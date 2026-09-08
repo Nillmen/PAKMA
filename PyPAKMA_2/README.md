@@ -46,11 +46,13 @@ PyPAKMA_2/
 │   │   └── pm_dialogs.py      # PMConstantDialog, PMFunctionDialog, PMCumulateDialog...
 │   │
 │   └── widget/                # Các thành phần Canvas & Đối tượng đồ họa (Ánh xạ từ gui/widget/)
-│       ├── widget.py          # Lớp cơ sở Widget (BaseWidget)
-│       ├── widget_panel.py    # WidgetPanel (Scene, Lưới thông minh vô cực, sinh tên c1, f1...)
+│       ├── widget.py          # Lớp cơ sở Widget & ResizeHandle (Ánh xạ từ Widget.java & ResizeModifier.java)
+│       ├── widget_panel.py    # WidgetPanel (Scene, Lưới thông minh vô cực, sinh tên c1, f1, rect1...)
 │       ├── widget_view.py     # WidgetView (Camera Viewport, Pan, Zoom, Selection)
 │       ├── connection.py      # ConnectionWidget (Nối dây quan hệ EffectArrow)
-│       └── pm_widgets.py      # PMConstantWidget, PMFunctionWidget, PMCumulateWidget...
+│       ├── pm_widgets.py      # PMConstantWidget, PMFunctionWidget, PMCumulateWidget...
+│       ├── shapes.py          # RectWidget, OvalWidget, SpringWidget, ArrowWidget
+│       └── gauges.py          # AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget
 │
 ├── util/                      # Tiện ích chung & Quản trị tài nguyên
 │   ├── constants.py           # Single Source of Truth chứa 100% hằng số của toàn dự án

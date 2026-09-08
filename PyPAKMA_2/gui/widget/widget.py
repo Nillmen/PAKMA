@@ -15,8 +15,8 @@ from util.constants import (
     WIDGET_LABEL_HEIGHT, WIDGET_MIN_WIDTH,
     WIDGET_LABEL_FONT_FAMILY, WIDGET_LABEL_FONT_SIZE, WIDGET_LABEL_COLOR,
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    RESIZE_HANDLE_SIZE, COLOR_HANDLE_FILL, COLOR_HANDLE_BORDER, HANDLE_BORDER_WIDTH,
-    SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT
+    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, COLOR_HANDLE_FILL, COLOR_HANDLE_BORDER, HANDLE_BORDER_WIDTH,
+    SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT, MENU_PROPERTIES, MENU_DELETE
 )
 
 
@@ -259,7 +259,7 @@ class Widget(QGraphicsItem):
         Đảm bảo Qt không bị xé hình hay để lại bóng vệt mờ khi di chuyển.
         """
         if self.is_resizable:
-            margin = RESIZE_HANDLE_SIZE + 4.0
+            margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN
             return self._rect.adjusted(-margin, -margin, margin, margin)
         else:
             w = max(self.ICON_WIDTH + self.PADDING * 2, WIDGET_MIN_WIDTH)
@@ -344,9 +344,9 @@ class Widget(QGraphicsItem):
     def contextMenuEvent(self, event):
         """Menu ngữ cảnh khi nhấp chuột phải vào Widget."""
         menu = QMenu()
-        act_props = menu.addAction("Properties...")
+        act_props = menu.addAction(MENU_PROPERTIES)
         menu.addSeparator()
-        act_del = menu.addAction("Delete")
+        act_del = menu.addAction(MENU_DELETE)
 
         chosen = menu.exec(event.screenPos())
         if chosen == act_props:
@@ -356,7 +356,3 @@ class Widget(QGraphicsItem):
                 self.setSelected(True)
                 self.scene().delete_selected()
         event.accept()
-
-
-# Bí danh tương thích ngược
-BaseWidget = Widget

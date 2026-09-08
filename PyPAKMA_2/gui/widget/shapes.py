@@ -2,6 +2,7 @@
 Ánh xạ từ RectWidget.java, OvalWidget.java, SpringWidget.java, ArrowWidget.java.
 Định nghĩa các đối tượng hình khối và hoạt họa trên Tab Animation.
 Hỗ trợ đầy đủ 8 điểm neo co giãn kích thước (Resize Handles), tự vẽ mượt mà chống giật lag.
+Toàn bộ thông số kích thước, màu sắc được quy tụ 100% tại util/constants.py.
 """
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
@@ -12,7 +13,15 @@ from PyQt6.QtGui import (
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    SHAPE_PREFIX_RECT, SHAPE_PREFIX_OVAL, SHAPE_PREFIX_SPRING, SHAPE_PREFIX_ARROW
+    SHAPE_PREFIX_RECT, SHAPE_PREFIX_OVAL, SHAPE_PREFIX_SPRING, SHAPE_PREFIX_ARROW,
+    RECT_DEFAULT_WIDTH, RECT_DEFAULT_HEIGHT, RECT_COLOR_FILL, RECT_COLOR_BORDER,
+    RECT_BORDER_WIDTH, RECT_CORNER_RADIUS,
+    OVAL_DEFAULT_WIDTH, OVAL_DEFAULT_HEIGHT, OVAL_COLOR_FILL, OVAL_COLOR_BORDER,
+    OVAL_BORDER_WIDTH,
+    SPRING_DEFAULT_WIDTH, SPRING_DEFAULT_HEIGHT, SPRING_COLOR, SPRING_WIDTH,
+    SPRING_DEFAULT_COILS, SPRING_LEAD_OFFSET,
+    ARROW_DEFAULT_WIDTH, ARROW_DEFAULT_HEIGHT, ARROW_SHAPE_COLOR_FILL,
+    ARROW_SHAPE_COLOR_BORDER, ARROW_SHAPE_BORDER_WIDTH, ARROW_HEAD_MAX_LEN
 )
 
 
@@ -23,15 +32,15 @@ class RectWidget(Widget):
     PREFIX = SHAPE_PREFIX_RECT
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_RECT}1", parent=None,
-                 width: float = 100.0, height: float = 60.0):
+                 width: float = RECT_DEFAULT_WIDTH, height: float = RECT_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
 
-        # Thuộc tính thẩm mỹ hiện đại
-        self.fill_color = QColor("#EEF2FC")
-        self.border_color = QColor("#3366CC")
-        self.border_width = 1.5
-        self.corner_radius = 4.0
+        # Thuộc tính thẩm mỹ từ constants
+        self.fill_color = QColor(RECT_COLOR_FILL)
+        self.border_color = QColor(RECT_COLOR_BORDER)
+        self.border_width = RECT_BORDER_WIDTH
+        self.corner_radius = RECT_CORNER_RADIUS
 
         self._init_handles()
 
@@ -69,14 +78,14 @@ class OvalWidget(Widget):
     PREFIX = SHAPE_PREFIX_OVAL
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_OVAL}1", parent=None,
-                 width: float = 80.0, height: float = 80.0):
+                 width: float = OVAL_DEFAULT_WIDTH, height: float = OVAL_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
 
-        # Thuộc tính thẩm mỹ
-        self.fill_color = QColor("#E8F5E9")
-        self.border_color = QColor("#2E7D32")
-        self.border_width = 1.5
+        # Thuộc tính thẩm mỹ từ constants
+        self.fill_color = QColor(OVAL_COLOR_FILL)
+        self.border_color = QColor(OVAL_COLOR_BORDER)
+        self.border_width = OVAL_BORDER_WIDTH
 
         self._init_handles()
 
@@ -114,14 +123,14 @@ class SpringWidget(Widget):
     PREFIX = SHAPE_PREFIX_SPRING
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_SPRING}1", parent=None,
-                 width: float = 120.0, height: float = 40.0):
+                 width: float = SPRING_DEFAULT_WIDTH, height: float = SPRING_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
 
-        self.spring_color = QColor("#D97706")  # Màu đồng sáng kỹ thuật
-        self.spring_width = 2.2
-        self.num_coils = 6                     # Số vòng lò xo
-        self.lead_offset = 12.0                # Đoạn thẳng 2 đầu lò xo
+        self.spring_color = QColor(SPRING_COLOR)
+        self.spring_width = SPRING_WIDTH
+        self.num_coils = SPRING_DEFAULT_COILS
+        self.lead_offset = SPRING_LEAD_OFFSET
 
         self._init_handles()
 
@@ -185,13 +194,13 @@ class ArrowWidget(Widget):
     PREFIX = SHAPE_PREFIX_ARROW
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_ARROW}1", parent=None,
-                 width: float = 110.0, height: float = 36.0):
+                 width: float = ARROW_DEFAULT_WIDTH, height: float = ARROW_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
 
-        self.fill_color = QColor("#4F46E5")  # Xanh chàm hiện đại
-        self.border_color = QColor("#312E81")
-        self.border_width = 1.5
+        self.fill_color = QColor(ARROW_SHAPE_COLOR_FILL)
+        self.border_color = QColor(ARROW_SHAPE_COLOR_BORDER)
+        self.border_width = ARROW_SHAPE_BORDER_WIDTH
 
         self._init_handles()
 
@@ -212,7 +221,7 @@ class ArrowWidget(Widget):
         # 2. Tính toán tọa độ thân và mũi tên
         cy = r.center().y()
         stem_h2 = (r.height() * 0.36) / 2.0
-        head_len = min(r.width() * 0.35, 28.0)
+        head_len = min(r.width() * 0.35, ARROW_HEAD_MAX_LEN)
         head_h2 = (r.height() * 0.85) / 2.0
         neck_x = r.right() - head_len
 

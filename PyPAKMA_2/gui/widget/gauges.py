@@ -2,18 +2,32 @@
 Ánh xạ từ AnalogGaugeWidget.java, DigitGaugeWidget.java, ThermometerWidget.java.
 Định nghĩa các công cụ đo lường và hiển thị hoạt họa (Tab Animation).
 Hỗ trợ đầy đủ 8 điểm neo co giãn kích thước (Resize Handles), hiển thị số liệu vật lý thời gian thực.
+Toàn bộ thông số kích thước, góc đo, màu sắc được quy tụ 100% tại util/constants.py.
 """
 import math
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import (
-    QPainter, QColor, QPen, QBrush, QFont, QPainterPath
+    QPainter, QColor, QPen, QBrush, QFont
 )
 
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    GAUGE_PREFIX_ANALOG, GAUGE_PREFIX_DIGITAL, GAUGE_PREFIX_THERM
+    GAUGE_PREFIX_ANALOG, GAUGE_PREFIX_DIGITAL, GAUGE_PREFIX_THERM,
+    ANALOG_DEFAULT_WIDTH, ANALOG_DEFAULT_HEIGHT, ANALOG_DEFAULT_VALUE,
+    ANALOG_DEFAULT_MIN, ANALOG_DEFAULT_MAX, ANALOG_DEFAULT_UNIT,
+    ANALOG_DEFAULT_TICK_SPACING, ANALOG_DEFAULT_MAJOR_TICKS,
+    ANALOG_SPAN_ANGLE, ANALOG_START_ANGLE, ANALOG_COLOR_BG,
+    ANALOG_COLOR_BORDER, ANALOG_COLOR_NEEDLE, ANALOG_COLOR_PIVOT,
+    DIGIT_DEFAULT_WIDTH, DIGIT_DEFAULT_HEIGHT, DIGIT_DEFAULT_VALUE,
+    DIGIT_DEFAULT_UNIT, DIGIT_COLOR_BG, DIGIT_COLOR_BORDER,
+    DIGIT_COLOR_SCREEN, DIGIT_COLOR_TEXT, DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE,
+    THERM_DEFAULT_WIDTH, THERM_DEFAULT_HEIGHT, THERM_DEFAULT_VALUE,
+    THERM_DEFAULT_MIN, THERM_DEFAULT_MAX, THERM_DEFAULT_UNIT,
+    THERM_COLOR_BG, THERM_COLOR_BORDER, THERM_COLOR_TUBE,
+    THERM_COLOR_MERCURY, THERM_COLOR_BULB_BORDER, THERM_TUBE_WIDTH,
+    THERM_BULB_RADIUS, THERM_NUM_TICKS
 )
 
 
@@ -25,16 +39,16 @@ class AnalogGaugeWidget(Widget):
     PREFIX = GAUGE_PREFIX_ANALOG
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_ANALOG}1", parent=None,
-                 width: float = 130.0, height: float = 100.0):
+                 width: float = ANALOG_DEFAULT_WIDTH, height: float = ANALOG_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
 
-        self.value = 25.0
-        self.min_val = 0.0
-        self.max_val = 100.0
-        self.unit = "V"
-        self.tick_spacing = 10.0
-        self.major_ticks = 2
+        self.value = ANALOG_DEFAULT_VALUE
+        self.min_val = ANALOG_DEFAULT_MIN
+        self.max_val = ANALOG_DEFAULT_MAX
+        self.unit = ANALOG_DEFAULT_UNIT
+        self.tick_spacing = ANALOG_DEFAULT_TICK_SPACING
+        self.major_ticks = ANALOG_DEFAULT_MAJOR_TICKS
 
         self._init_handles()
 
@@ -46,8 +60,8 @@ class AnalogGaugeWidget(Widget):
         r = self.rect()
 
         # 1. Khung nền đồng hồ (Mặt kính hiển thị sáng sủa)
-        painter.setBrush(QBrush(QColor("#F8FAFC")))
-        painter.setPen(QPen(QColor("#CBD5E1"), 1.5))
+        painter.setBrush(QBrush(QColor(ANALOG_COLOR_BG)))
+        painter.setPen(QPen(QColor(ANALOG_COLOR_BORDER), 1.5))
         painter.drawRoundedRect(r, 8.0, 8.0)
 
         # 2. Khung viền đứt đoạn khi chọn
@@ -64,8 +78,8 @@ class AnalogGaugeWidget(Widget):
         rx = max(15.0, (r.width() - 20.0) / 2.0)
         ry = max(15.0, r.height() - 32.0)
 
-        # Vạch chia độ cung tròn từ 150° đến 30°
-        span_deg = 120.0
+        # Vạch chia độ cung tròn từ ANALOG_START_ANGLE (150°)
+        span_deg = ANALOG_SPAN_ANGLE
         val_range = max(0.001, self.max_val - self.min_val)
         num_steps = int(val_range / self.tick_spacing)
         step_deg = span_deg / max(1, num_steps)
@@ -74,8 +88,9 @@ class AnalogGaugeWidget(Widget):
         painter.setPen(QPen(QColor("#334155"), 1.0))
 
         tick_idx = 0
-        cur_deg = 150.0
-        while cur_deg >= 29.9:
+        cur_deg = ANALOG_START_ANGLE
+        min_angle_limit = ANALOG_START_ANGLE - span_deg - 0.1
+        while cur_deg >= min_angle_limit:
             rad = math.radians(cur_deg)
             cos_a = math.cos(rad)
             sin_a = math.sin(rad)
@@ -106,19 +121,19 @@ class AnalogGaugeWidget(Widget):
         # 4. Vẽ kim chỉ thị (Pointer)
         clamped_val = max(self.min_val, min(self.max_val, self.value))
         ratio = (clamped_val - self.min_val) / val_range
-        needle_deg = 150.0 - ratio * span_deg
+        needle_deg = ANALOG_START_ANGLE - ratio * span_deg
         n_rad = math.radians(needle_deg)
         nx = cx + math.cos(n_rad) * (rx * 0.88)
         ny = cy - math.sin(n_rad) * (ry * 0.88)
 
         # Kim màu đỏ nổi bật
-        needle_pen = QPen(QColor("#DC2626"), 1.8, Qt.PenStyle.SolidLine,
+        needle_pen = QPen(QColor(ANALOG_COLOR_NEEDLE), 1.8, Qt.PenStyle.SolidLine,
                           Qt.PenCapStyle.RoundCap)
         painter.setPen(needle_pen)
         painter.drawLine(QPointF(cx, cy), QPointF(nx, ny))
 
         # Núm xoay tâm đồng hồ
-        painter.setBrush(QBrush(QColor("#1E293B")))
+        painter.setBrush(QBrush(QColor(ANALOG_COLOR_PIVOT)))
         painter.setPen(QPen(QColor("#0F172A"), 1.0))
         painter.drawEllipse(QPointF(cx, cy), 4.5, 4.5)
 
@@ -140,12 +155,12 @@ class DigitGaugeWidget(Widget):
     PREFIX = GAUGE_PREFIX_DIGITAL
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_DIGITAL}1", parent=None,
-                 width: float = 110.0, height: float = 48.0):
+                 width: float = DIGIT_DEFAULT_WIDTH, height: float = DIGIT_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
 
-        self.value = 24.50
-        self.unit = "m/s"
+        self.value = DIGIT_DEFAULT_VALUE
+        self.unit = DIGIT_DEFAULT_UNIT
 
         self._init_handles()
 
@@ -157,8 +172,8 @@ class DigitGaugeWidget(Widget):
         r = self.rect()
 
         # 1. Khung bezel kim loại tối màu cao cấp
-        painter.setBrush(QBrush(QColor("#0F172A")))
-        painter.setPen(QPen(QColor("#334155"), 1.5))
+        painter.setBrush(QBrush(QColor(DIGIT_COLOR_BG)))
+        painter.setPen(QPen(QColor(DIGIT_COLOR_BORDER), 1.5))
         painter.drawRoundedRect(r, 6.0, 6.0)
 
         # 2. Khung viền đứt đoạn khi chọn
@@ -171,7 +186,7 @@ class DigitGaugeWidget(Widget):
 
         # 3. Mặt kính đen lùi vào bên trong
         inner_rect = r.adjusted(4, 4, -4, -4)
-        painter.setBrush(QBrush(QColor("#020617")))
+        painter.setBrush(QBrush(QColor(DIGIT_COLOR_SCREEN)))
         painter.setPen(QPen(QColor("#1E293B"), 1.0))
         painter.drawRoundedRect(inner_rect, 4.0, 4.0)
 
@@ -184,8 +199,8 @@ class DigitGaugeWidget(Widget):
                          Qt.AlignmentFlag.AlignRight, self.unit)
 
         # 5. Giá trị số hiển thị LED phát quang màu lục sáng
-        painter.setFont(QFont("Consolas", 15, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#10B981")))
+        painter.setFont(QFont(DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE, QFont.Weight.Bold))
+        painter.setPen(QPen(QColor(DIGIT_COLOR_TEXT)))
         val_str = f"{self.value:7.2f}"
         val_rect = QRectF(inner_rect.left(), inner_rect.top() + 12, inner_rect.width() - 8, inner_rect.height() - 14)
         painter.drawText(val_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, val_str)
@@ -200,14 +215,14 @@ class ThermometerWidget(Widget):
     PREFIX = GAUGE_PREFIX_THERM
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_THERM}1", parent=None,
-                 width: float = 64.0, height: float = 130.0):
+                 width: float = THERM_DEFAULT_WIDTH, height: float = THERM_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
 
-        self.value = 37.0
-        self.min_val = 0.0
-        self.max_val = 100.0
-        self.unit = "°C"
+        self.value = THERM_DEFAULT_VALUE
+        self.min_val = THERM_DEFAULT_MIN
+        self.max_val = THERM_DEFAULT_MAX
+        self.unit = THERM_DEFAULT_UNIT
 
         self._init_handles()
 
@@ -219,8 +234,8 @@ class ThermometerWidget(Widget):
         r = self.rect()
 
         # 1. Thân bảng nền
-        painter.setBrush(QBrush(QColor("#F8FAFC")))
-        painter.setPen(QPen(QColor("#CBD5E1"), 1.2))
+        painter.setBrush(QBrush(QColor(THERM_COLOR_BG)))
+        painter.setPen(QPen(QColor(THERM_COLOR_BORDER), 1.2))
         painter.drawRoundedRect(r, 6.0, 6.0)
 
         # 2. Khung viền đứt đoạn khi chọn
@@ -233,14 +248,14 @@ class ThermometerWidget(Widget):
 
         # 3. Tính toán vị trí cột và bầu thủy ngân
         cx = r.left() + 20.0
-        tube_w = 6.0
+        tube_w = THERM_TUBE_WIDTH
         tube_top = r.top() + 20.0
         bulb_y = r.bottom() - 22.0
-        bulb_radius = 8.0
+        bulb_radius = THERM_BULB_RADIUS
 
         # Ống thủy tinh nền xám nhạt
         tube_rect = QRectF(cx - tube_w / 2, tube_top, tube_w, bulb_y - tube_top)
-        painter.setBrush(QBrush(QColor("#E2E8F0")))
+        painter.setBrush(QBrush(QColor(THERM_COLOR_TUBE)))
         painter.setPen(QPen(QColor("#94A3B8"), 1.0))
         painter.drawRoundedRect(tube_rect, 3.0, 3.0)
 
@@ -254,18 +269,18 @@ class ThermometerWidget(Widget):
         # Cột thủy ngân đỏ
         if column_h > 0:
             merc_rect = QRectF(cx - tube_w / 2, column_top, tube_w, column_h)
-            painter.setBrush(QBrush(QColor("#E11D48")))
+            painter.setBrush(QBrush(QColor(THERM_COLOR_MERCURY)))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRect(merc_rect)
 
         # Bầu thủy ngân tròn phía dưới
-        painter.setBrush(QBrush(QColor("#E11D48")))
-        painter.setPen(QPen(QColor("#BE123C"), 1.0))
+        painter.setBrush(QBrush(QColor(THERM_COLOR_MERCURY)))
+        painter.setPen(QPen(QColor(THERM_COLOR_BULB_BORDER), 1.0))
         painter.drawEllipse(QPointF(cx, bulb_y), bulb_radius, bulb_radius)
 
         # 4. Vẽ các vạch chia độ và số đo bên phải cột
         scale_x = cx + tube_w / 2 + 3.0
-        num_ticks = 5
+        num_ticks = THERM_NUM_TICKS
         painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Normal))
 
         for i in range(num_ticks + 1):

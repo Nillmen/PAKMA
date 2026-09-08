@@ -16,7 +16,7 @@ from util.constants import (
     BTN_OK, BTN_CANCEL, LBL_NAME, LBL_DESCRIPTION,
     LBL_INPUTS_DEPENDENCIES, LBL_NO_INPUTS
 )
-from gui.widget import Widget, BaseWidget
+from gui.widget import Widget
 
 
 class BasePropertyDialog(QDialog):
@@ -29,7 +29,7 @@ class BasePropertyDialog(QDialog):
       - Cập nhật dữ liệu tức thì lên Canvas khi nhấn OK.
     """
 
-    def __init__(self, widget: BaseWidget, parent=None):
+    def __init__(self, widget: Widget, parent=None):
         super().__init__(parent)
         self.widget = widget
         self.setWindowTitle(f"Properties of {self.widget.name}")
@@ -161,7 +161,7 @@ class BasePropertyDialog(QDialog):
         if new_name != self.widget.name and self.widget.scene():
             existing_names = {
                 item.name for item in self.widget.scene().items()
-                if isinstance(item, BaseWidget) and item != self.widget
+                if isinstance(item, Widget) and item != self.widget
             }
             if new_name in existing_names:
                 QMessageBox.warning(
