@@ -20,7 +20,7 @@ from util.constants import (
 )
 from gui.widget.widget import Widget
 from gui.widget.pm_widgets import PM_WIDGET_MAP
-from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget
+from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget, PylonWidget
 from gui.widget.shapes import (
     RectWidget, OvalWidget, SpringWidget, ArrowWidget,
     VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget
@@ -348,12 +348,18 @@ class WidgetPanel(QGraphicsScene):
         if not selected:
             return
 
-        # 1. Xóa các mũi tên trước
+        # 1. Xóa các chốt Pylon riêng lẻ nếu được chọn
+        for item in selected:
+            if isinstance(item, PylonWidget):
+                if item.connection:
+                    item.connection.remove_pylon(item)
+
+        # 2. Xóa các mũi tên
         for item in selected:
             if isinstance(item, ConnectionWidget):
                 item.remove_self()
 
-        # 2. Xóa các Widget và tự động xóa các mũi tên nối vào nó
+        # 3. Xóa các Widget và tự động xóa các mũi tên nối vào nó
         for item in selected:
             if isinstance(item, Widget):
                 for arrow in list(item.connected_arrows):

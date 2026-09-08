@@ -6,7 +6,7 @@ from util.constants import Icons
 from gui.widget.widget import Widget, HandlePosition, ResizeHandle
 from gui.widget.widget_panel import WidgetPanel, ANIMATION_WIDGET_MAP
 from gui.widget.widget_view import WidgetView
-from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget
+from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget, PylonWidget
 from gui.widget.pm_widgets import (
     PMWidget, PMConstantWidget, PMFunctionWidget,
     PMCumulateWidget, PMVariationWidget, PMMeasureWidget,
@@ -27,7 +27,7 @@ __all__ = [
     "Widget", "HandlePosition", "ResizeHandle",
     "WidgetPanel",
     "WidgetView",
-    "ConnectionWidget", "ConnectionRubberBandWidget",
+    "ConnectionWidget", "ConnectionRubberBandWidget", "PylonWidget",
     "PMWidget", "PMConstantWidget", "PMFunctionWidget",
     "PMCumulateWidget", "PMVariationWidget", "PMMeasureWidget",
     "PMAdoptWidget", "PMSteerWidget", "PMTriggerWidget",

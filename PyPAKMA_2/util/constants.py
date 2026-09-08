@@ -231,6 +231,20 @@ RUBBERBAND_COLOR_VALID = "#10B981"      # Màu xanh lá khi rê trúng Node đí
 RUBBERBAND_COLOR_INVALID = "#EF4444"    # Màu đỏ cảnh báo khi kéo ngược vào chính nó
 RUBBERBAND_WIDTH = 2.0                  # Độ dày dây chun đàn hồi
 
+# Chốt bẻ góc đường nối (PylonWidget - Ánh xạ chuẩn từ PylonWidget.java)
+PYLON_SIZE = 8.0                  # Kích thước hình vuông chốt bẻ góc (pixel)
+PYLON_COLOR_FILL = "#1A1A1A"      # Nền đen/xám đậm kỹ thuật
+PYLON_COLOR_BORDER = "#808080"    # Viền xám sáng
+PYLON_COLOR_SELECTED = "#0078D7"  # Viền xanh khi được chọn
+PYLON_COLOR_HOVER = "#0099FF"     # Viền sáng khi hover chuột
+
+# Thuộc tính Serialization tương thích 100% Java JPAKMA XML (.pap / .pm)
+ATTR_VIA_COUNT = "via#count"
+VIA_PREFIX = "via#"
+ATTR_FROM = "from"
+ATTR_TO = "to"
+TERM_SEP = "@"
+
 # ========== 11. CẤU HÌNH HỘP THOẠI THUỘC TÍNH (PROPERTIES DIALOGS) ==========
 DLG_DEFAULT_WIDTH = 450           # Chiều rộng mặc định của hộp thoại thuộc tính
 DLG_DEFAULT_HEIGHT = 400          # Chiều cao mặc định của hộp thoại thuộc tính
