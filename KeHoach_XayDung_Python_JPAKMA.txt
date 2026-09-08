@@ -189,6 +189,19 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Ánh xạ chuẩn xác 1:1 từ `ConnectionRubberBandWidget.java` và `ConnectionRubberbandStrategy.java` của Java JPAKMA.
   + Khôi phục thao tác kéo chuột (Drag) tương tác trực quan: Nhấp giữ chuột trên Node nguồn và kéo rê sang Node đích, dây chun (`RubberBand`) tự động co giãn theo con trỏ chuột, đổi màu xanh lá khi rê trúng Node đích hợp lệ và tạo mũi tên liên kết ngay khi nhả chuột (Release).
   + Đồng thời vẫn hỗ trợ linh hoạt thao tác Click-Click (nhấp Node nguồn rồi nhấp Node đích) cho người dùng.
+- [2026-09-08 17:25] Hoàn thiện Toàn bộ Cây Thư mục (Mẹ & Con) Chuẩn hóa 1:1 với JPAKMA:
+  + Thiết lập toàn bộ 18 packages và sub-packages phản ánh chuẩn xác cấu trúc của `de.uniwuerzburg.physik.pakma`:
+    * `gui/` (`action/`, `command/`, `control/`, `dlg/`, `util/`, `widget/`)
+    * `gui/widget/` (`gauges/`, `graphwidget/`, `plotter3d/`)
+    * `model/` (Document, Model, WidgetModel, NotificationCenter, DocumentReader, DocumentWriter)
+    * `pme/` (ModelTopology, ModelScripter, PMEEngine) & `pme/script/` (Token, PASCLScanner, ASTNode, PASCLParser, BuiltInFunctions, VarTable, PASCLInterpreter)
+    * `measle/` (MeasurementBuffer, MeasleManager, MeasleControlCenter) & `measle/dev/` (LabProDev, MouseDev) & `measle/util/` (Oscilloscope)
+    * `svg/` (SVGRenderer)
+    * `util/` (constants, resource_manager) & `util/convert/`, `util/io/`, `util/xml/`
+  + Bóc tách thành công phân hệ Gauges thành package riêng biệt `gui/widget/gauges/` gồm `abstract_gauge.py`, `analog_gauge.py`, `digit_gauge.py`, `thermometer.py` và `__init__.py`.
+  + Tách chiến lược chuột `ConnectionRubberbandStrategy` vào package `gui/control/`.
+  + Khởi tạo đầy đủ các file `__init__.py` chuẩn Python, loại bỏ các file `.gitkeep` thừa.
+  + Kiểm thử nạp toàn diện (Import Verification) thành công 100% không một lỗi; toàn bộ unit test cũ chạy thông suốt.
 
 
 =============================================================================

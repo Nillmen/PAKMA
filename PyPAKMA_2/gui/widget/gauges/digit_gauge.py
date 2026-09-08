@@ -1,0 +1,78 @@
+"""
+Ánh xạ từ DigitGaugeWidget.java và Digit.java.
+Đồng hồ đo hiển thị điện tử LED / 7-Segment sắc nét tuyệt đối bằng phông chữ đơn cách Consolas.
+"""
+from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtGui import (
+    QPainter, QColor, QPen, QBrush, QFont
+)
+
+from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
+from util.constants import (
+    COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    GAUGE_PREFIX_DIGITAL,
+    DIGIT_DEFAULT_WIDTH, DIGIT_DEFAULT_HEIGHT, DIGIT_DEFAULT_VALUE,
+    DIGIT_DEFAULT_UNIT, DIGIT_COLOR_BG, DIGIT_COLOR_BORDER,
+    DIGIT_COLOR_SCREEN, DIGIT_COLOR_TEXT, DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE
+)
+
+
+class DigitGaugeWidget(AbstractGaugeWidget):
+    """
+    Đồng hồ đo hiển thị điện tử LED / 7-Segment (Ánh xạ từ DigitGaugeWidget.java).
+    Sử dụng viền hiển thị bóng bẩy và phông chữ đơn cách Consolas rõ nét tuyệt đối.
+    """
+    PREFIX = GAUGE_PREFIX_DIGITAL
+
+    def __init__(self, name: str = f"{GAUGE_PREFIX_DIGITAL}1", parent=None,
+                 width: float = DIGIT_DEFAULT_WIDTH, height: float = DIGIT_DEFAULT_HEIGHT):
+        super().__init__(
+            name=name, parent=parent, width=width, height=height,
+            min_val=-999999.0, max_val=999999.0,
+            default_val=DIGIT_DEFAULT_VALUE, unit=DIGIT_DEFAULT_UNIT
+        )
+        self._init_handles()
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+
+        r = self.rect()
+
+        # 1. Khung bezel kim loại tối màu cao cấp
+        painter.setBrush(QBrush(QColor(DIGIT_COLOR_BG)))
+        painter.setPen(QPen(QColor(DIGIT_COLOR_BORDER), 1.5))
+        painter.drawRoundedRect(r, 6.0, 6.0)
+
+        # 2. Khung viền đứt đoạn khi chọn
+        if self.isSelected():
+            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
+            sel_fill = QColor(COLOR_SELECTION_FILL)
+            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
+            painter.setBrush(QBrush(sel_fill))
+            painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6.0, 6.0)
+
+        # 3. Mặt kính đen lùi vào bên trong
+        inner_rect = r.adjusted(4, 4, -4, -4)
+        painter.setBrush(QBrush(QColor(DIGIT_COLOR_SCREEN)))
+        painter.setPen(QPen(QColor("#1E293B"), 1.0))
+        painter.drawRoundedRect(inner_rect, 4.0, 4.0)
+
+        # 4. Nhãn tên và đơn vị ở hàng trên
+        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
+        painter.setPen(QPen(QColor("#94A3B8")))
+        painter.drawText(QRectF(inner_rect.left() + 6, inner_rect.top() + 2, 60, 12),
+                         Qt.AlignmentFlag.AlignLeft, self.name)
+        painter.drawText(QRectF(inner_rect.right() - 40, inner_rect.top() + 2, 36, 12),
+                         Qt.AlignmentFlag.AlignRight, self.unit)
+
+        # 5. Giá trị số hiển thị LED phát quang màu lục sáng
+        painter.setFont(QFont(DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE, QFont.Weight.Bold))
+        painter.setPen(QPen(QColor(DIGIT_COLOR_TEXT)))
+        val_str = f"{self.value:7.2f}"
+        val_rect = QRectF(inner_rect.left(), inner_rect.top() + 12, inner_rect.width() - 8, inner_rect.height() - 14)
+        painter.drawText(val_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, val_str)
+
+        painter.restore()

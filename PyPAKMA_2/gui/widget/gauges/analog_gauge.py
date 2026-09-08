@@ -1,0 +1,135 @@
+"""
+Ánh xạ từ AnalogGaugeWidget.java.
+Đồng hồ đo kim tương tự với mặt đồng hồ tròn, vạch chia độ chính/phụ, kim quay và núm xoay tâm.
+"""
+import math
+from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from PyQt6.QtCore import Qt, QRectF, QPointF
+from PyQt6.QtGui import (
+    QPainter, QColor, QPen, QBrush, QFont
+)
+
+from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
+from util.constants import (
+    COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    GAUGE_PREFIX_ANALOG,
+    ANALOG_DEFAULT_WIDTH, ANALOG_DEFAULT_HEIGHT, ANALOG_DEFAULT_VALUE,
+    ANALOG_DEFAULT_MIN, ANALOG_DEFAULT_MAX, ANALOG_DEFAULT_UNIT,
+    ANALOG_DEFAULT_TICK_SPACING, ANALOG_DEFAULT_MAJOR_TICKS,
+    ANALOG_SPAN_ANGLE, ANALOG_START_ANGLE, ANALOG_COLOR_BG,
+    ANALOG_COLOR_BORDER, ANALOG_COLOR_NEEDLE, ANALOG_COLOR_PIVOT
+)
+
+
+class AnalogGaugeWidget(AbstractGaugeWidget):
+    """
+    Đồng hồ đo kim tương tự (Ánh xạ từ AnalogGaugeWidget.java).
+    Hiển thị mặt đồng hồ tròn với vạch chia độ chính/phụ, kim quay và núm xoay tâm.
+    """
+    PREFIX = GAUGE_PREFIX_ANALOG
+
+    def __init__(self, name: str = f"{GAUGE_PREFIX_ANALOG}1", parent=None,
+                 width: float = ANALOG_DEFAULT_WIDTH, height: float = ANALOG_DEFAULT_HEIGHT):
+        super().__init__(
+            name=name, parent=parent, width=width, height=height,
+            min_val=ANALOG_DEFAULT_MIN, max_val=ANALOG_DEFAULT_MAX,
+            default_val=ANALOG_DEFAULT_VALUE, unit=ANALOG_DEFAULT_UNIT
+        )
+        self.tick_spacing = ANALOG_DEFAULT_TICK_SPACING
+        self.major_ticks = ANALOG_DEFAULT_MAJOR_TICKS
+
+        self._init_handles()
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+
+        r = self.rect()
+
+        # 1. Khung nền đồng hồ (Mặt kính hiển thị sáng sủa)
+        painter.setBrush(QBrush(QColor(ANALOG_COLOR_BG)))
+        painter.setPen(QPen(QColor(ANALOG_COLOR_BORDER), 1.5))
+        painter.drawRoundedRect(r, 8.0, 8.0)
+
+        # 2. Khung viền đứt đoạn khi chọn
+        if self.isSelected():
+            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
+            sel_fill = QColor(COLOR_SELECTION_FILL)
+            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
+            painter.setBrush(QBrush(sel_fill))
+            painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 8.0, 8.0)
+
+        # 3. Tính toán hình học Skala (Chuẩn theo AnalogGaugeWidget.java)
+        cx = r.center().x()
+        cy = r.bottom() - 14.0
+        rx = max(15.0, (r.width() - 20.0) / 2.0)
+        ry = max(15.0, r.height() - 32.0)
+
+        # Vạch chia độ cung tròn từ ANALOG_START_ANGLE (150°)
+        span_deg = ANALOG_SPAN_ANGLE
+        val_range = max(0.001, self.max_val - self.min_val)
+        num_steps = int(val_range / self.tick_spacing)
+        step_deg = span_deg / max(1, num_steps)
+
+        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Normal))
+        painter.setPen(QPen(QColor("#334155"), 1.0))
+
+        tick_idx = 0
+        cur_deg = ANALOG_START_ANGLE
+        min_angle_limit = ANALOG_START_ANGLE - span_deg - 0.1
+        while cur_deg >= min_angle_limit:
+            rad = math.radians(cur_deg)
+            cos_a = math.cos(rad)
+            sin_a = math.sin(rad)
+
+            # Điểm ngoài
+            p_out = QPointF(cx + cos_a * rx, cy - sin_a * ry)
+
+            is_major = (tick_idx % self.major_ticks == 0)
+            factor = 0.86 if is_major else 0.93
+            p_in = QPointF(cx + cos_a * (rx * factor), cy - sin_a * (ry * factor))
+
+            # Nét vẽ vạch
+            pen_w = 1.4 if is_major else 0.8
+            painter.setPen(QPen(QColor("#1E293B" if is_major else "#64748B"), pen_w))
+            painter.drawLine(p_in, p_out)
+
+            # Số hiển thị ở vạch chính
+            if is_major:
+                tick_val = self.min_val + tick_idx * self.tick_spacing
+                val_str = f"{int(tick_val)}" if tick_val.is_integer() else f"{tick_val:.1f}"
+                text_p = QPointF(cx + cos_a * (rx * 0.72) - 10.0, cy - sin_a * (ry * 0.72) - 5.0)
+                painter.drawText(QRectF(text_p.x(), text_p.y(), 20.0, 10.0),
+                                 Qt.AlignmentFlag.AlignCenter, val_str)
+
+            cur_deg -= step_deg
+            tick_idx += 1
+
+        # 4. Vẽ kim chỉ thị (Pointer)
+        clamped_val = max(self.min_val, min(self.max_val, self.value))
+        ratio = (clamped_val - self.min_val) / val_range
+        needle_deg = ANALOG_START_ANGLE - ratio * span_deg
+        n_rad = math.radians(needle_deg)
+        nx = cx + math.cos(n_rad) * (rx * 0.88)
+        ny = cy - math.sin(n_rad) * (ry * 0.88)
+
+        # Kim màu đỏ nổi bật
+        needle_pen = QPen(QColor(ANALOG_COLOR_NEEDLE), 1.8, Qt.PenStyle.SolidLine,
+                          Qt.PenCapStyle.RoundCap)
+        painter.setPen(needle_pen)
+        painter.drawLine(QPointF(cx, cy), QPointF(nx, ny))
+
+        # Núm xoay tâm đồng hồ
+        painter.setBrush(QBrush(QColor(ANALOG_COLOR_PIVOT)))
+        painter.setPen(QPen(QColor("#0F172A"), 1.0))
+        painter.drawEllipse(QPointF(cx, cy), 4.5, 4.5)
+
+        # 5. Nhãn tên và giá trị ở góc dưới
+        painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+        painter.setPen(QPen(QColor("#0F172A")))
+        label_text = f"{self.name}: {self.value:.1f} {self.unit}"
+        painter.drawText(QRectF(r.left(), r.bottom() - 14.0, r.width(), 14.0),
+                         Qt.AlignmentFlag.AlignCenter, label_text)
+
+        painter.restore()

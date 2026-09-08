@@ -24,16 +24,16 @@ Dự án áp dụng nguyên lý kiến trúc kết hợp:
 
 ---
 
-## 📂 Cấu trúc Dự án
+## 📂 Cấu trúc Dự án (Ánh xạ Chuẩn hóa 1:1 theo JPAKMA)
 
 ```
 PyPAKMA_2/
-├── main.py                    # Điểm khởi động duy nhất của ứng dụng
+├── main.py                    # Điểm khởi động duy nhất của ứng dụng (<-> jpakma.java)
 ├── requirements.txt           # Danh mục thư viện phụ thuộc
 ├── .gitignore
 ├── README.md
 │
-├── gui/                       # Giao diện người dùng (Ánh xạ từ gui/ của Java)
+├── gui/                       # Giao diện người dùng PyQt6 thuần OOP (<-> de.uniwuerzburg.physik.pakma.gui)
 │   ├── application.py         # <-> Application.java
 │   ├── main_frame.py          # <-> MainFrame.java
 │   ├── main_view.py           # <-> MainView.java (3 Tab & Toolbar 18 nút hoán đổi ngữ cảnh)
@@ -41,22 +41,80 @@ PyPAKMA_2/
 │   ├── pm_view.py             # <-> PMView.java (Tab Model & 10 công cụ mô hình)
 │   ├── script_view.py         # <-> ScriptView.java (Tab Script & Extensions 4 sub-tabs, Console)
 │   │
-│   ├── dlg/                   # Hộp thoại thuộc tính (Ánh xạ từ gui/dlg/)
-│   │   ├── base_dialog.py     # BasePropertyDialog
+│   ├── action/                # Hành động người dùng (<-> gui.action)
+│   │   └── action_strategy.py # ActionStrategy (<-> ActionStrategy.java)
+│   ├── command/               # Lệnh tương tác Canvas theo Command Pattern (<-> gui.command)
+│   │   ├── command.py         # Command, CompoundCommand (<-> Command.java)
+│   │   └── command_processor.py # Quản lý lịch sử Undo/Redo (<-> CommandProcessor.java)
+│   ├── control/               # Chiến lược chuột & tương tác Canvas (<-> gui.control)
+│   │   ├── control_strategy.py # ControlStrategy (<-> ControlStrategy.java)
+│   │   ├── connection_rubberband_strategy.py # Dây chun nối dây (<-> ConnectionRubberbandStrategy.java)
+│   │   └── widget_control.py  # WidgetControl (<-> WidgetControl.java)
+│   ├── dlg/                   # Hộp thoại cấu hình thuộc tính (<-> gui.dlg)
+│   │   ├── base_dialog.py     # BasePropertyDialog (<-> AbstractDialog.java, PropertyDialog.java)
 │   │   └── pm_dialogs.py      # PMConstantDialog, PMFunctionDialog, PMCumulateDialog...
+│   ├── util/                  # Tiện ích giao diện (<-> gui.util)
+│   │   └── gui_util.py        # GUIUtil, DashStroke (<-> DashStroke.java, EventUtil.java)
 │   │
-│   └── widget/                # Các thành phần Canvas & Đối tượng đồ họa (Ánh xạ từ gui/widget/)
-│       ├── widget.py          # Lớp cơ sở Widget & ResizeHandle (Ánh xạ từ Widget.java & ResizeModifier.java)
+│   └── widget/                # Các thành phần Canvas & Đối tượng đồ họa (<-> gui.widget)
+│       ├── widget.py          # Widget cơ sở & ResizeHandle 8 điểm (<-> Widget.java, ResizeModifier.java)
 │       ├── widget_panel.py    # WidgetPanel (Scene, Lưới thông minh vô cực, sinh tên c1, f1, rect1...)
 │       ├── widget_view.py     # WidgetView (Camera Viewport, Pan, Zoom, Selection)
-│       ├── connection.py      # ConnectionWidget & ConnectionRubberBandWidget (Nối dây quan hệ & Dây chun kéo thả)
+│       ├── connection.py      # ConnectionWidget & ConnectionRubberBandWidget (Nối dây quan hệ)
 │       ├── pm_widgets.py      # PMConstantWidget, PMFunctionWidget, PMCumulateWidget...
 │       ├── shapes.py          # RectWidget, OvalWidget, SpringWidget, ArrowWidget
-│       └── gauges.py          # AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget
+│       │
+│       ├── gauges/            # Đồng hồ đo lường (<-> gui.widget.gauges)
+│       │   ├── abstract_gauge.py # AbstractGaugeWidget (<-> AbstractGauge.java)
+│       │   ├── analog_gauge.py   # AnalogGaugeWidget (<-> AnalogGaugeWidget.java)
+│       │   ├── digit_gauge.py    # DigitGaugeWidget (<-> DigitGaugeWidget.java, Digit.java)
+│       │   └── thermometer.py    # ThermometerWidget (<-> ThermometerWidget.java)
+│       ├── graphwidget/       # Đồ thị 2D thời gian thực (<-> gui.widget.graphwidget)
+│       │   └── graph_widget.py   # GraphWidget (<-> GraphWidget.java, GraphCurve.java)
+│       └── plotter3d/         # Đồ thị 3D không gian (<-> gui.widget.plotter3d)
+│           └── plotter3d_widget.py # Plotter3DWidget (<-> Plotter3DWidget.java)
 │
-├── util/                      # Tiện ích chung & Quản trị tài nguyên
+├── model/                     # Quản lý dữ liệu mô hình vật lý (<-> de.uniwuerzburg.physik.pakma.model)
+│   ├── document.py            # Document (<-> Document.java)
+│   ├── model.py               # Model (<-> Model.java)
+│   ├── widget_model.py        # WidgetModel (<-> WidgetModel.java)
+│   ├── notification_center.py # NotificationCenter Observer Pattern (<-> NotificationCenter.java)
+│   ├── document_reader.py     # DocumentReader XML parser (<-> DocumentReader.java)
+│   └── document_writer.py     # DocumentWriter XML serializer (<-> DocumentWriter.java)
+│
+├── pme/                       # Động cơ mô hình hóa vật lý (PME) (<-> de.uniwuerzburg.physik.pakma.pme)
+│   ├── model_topology.py      # Sắp xếp thứ tự tính toán biến (<-> ModelTopology.java)
+│   ├── model_scripter.py      # Sinh mã kịch bản từ Model (<-> ModelScripter.java)
+│   ├── pme_engine.py          # Động cơ vi phân Euler, RK4 (<-> EulerScripter.java, RungeKuttaScripter.java)
+│   │
+│   └── script/                # Ngôn ngữ kịch bản PASCL (<-> pme.script)
+│       ├── token.py           # Token, TokenType (<-> Token.java)
+│       ├── pascl_scanner.py   # Bộ quét từ vựng Scanner (<-> PASCLScanner.java, Tokenizer.java)
+│       ├── script_node.py     # Cây cú pháp AST (<-> ScriptNode.java, StatementNode.java)
+│       ├── pascl_parser.py    # Bộ phân tích cú pháp Parser (<-> PASCLParser.java)
+│       ├── built_in_functions.py # Các hàm toán học tích hợp (<-> BuiltInFunctions.java)
+│       ├── var_table.py       # Bảng biến Symbol Table (<-> VarTable.java)
+│       └── pascl_interpreter.py # Trình thông dịch Runtime (<-> PASCLInterpreter.java)
+│
+├── measle/                    # Đo lường & Cảm biến phần cứng (<-> de.uniwuerzburg.physik.pakma.measle)
+│   ├── buffer.py              # MeasurementBuffer mảng số liệu (<-> MeasurementBuffer.java)
+│   ├── measle_manager.py      # MeasleManager điều phối (<-> MeasleManager.java)
+│   ├── measle_control_center.py # MeasleControlCenter (<-> MeasleControlCenter.java)
+│   ├── dev/                   # Trình điều khiển phần cứng (<-> measle.dev)
+│   │   ├── labpro_dev.py      # Cảm biến Vernier LabPro (<-> LabProDev.java)
+│   │   └── mouse_dev.py       # Cảm biến chuột (<-> MouseDev.java)
+│   └── util/                  # Tiện ích đo lường (<-> measle.util)
+│       └── oscilloscope.py    # Dao động ký ảo (<-> Oscilloscope.java)
+│
+├── svg/                       # Xuất nhập vector SVG (<-> de.uniwuerzburg.physik.pakma.svg)
+│   └── svg_renderer.py        # SVGRenderer (<-> SVGRenderer.java)
+│
+├── util/                      # Tiện ích dùng chung (<-> de.uniwuerzburg.physik.pakma.util)
 │   ├── constants.py           # Single Source of Truth chứa 100% hằng số của toàn dự án
-│   └── resource_manager.py    # Quản lý nạp ảnh, cache RAM, nạp stylesheet QSS
+│   ├── resource_manager.py    # Quản lý nạp ảnh, cache RAM, nạp stylesheet QSS
+│   ├── convert/               # Bộ chuyển đổi Base64/Hex (<-> util.convert)
+│   ├── io/                    # Luồng ký tự (<-> util.io)
+│   └── xml/                   # Bộ xử lý XML (<-> util.xml)
 │
 └── resources/                 # Tài nguyên tĩnh
     ├── images/                # Bộ icon .gif gốc từ JPAKMA

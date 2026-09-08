@@ -1,0 +1,32 @@
+"""
+Ánh xạ từ AbstractGauge.java.
+Định nghĩa lớp cơ sở trừu tượng cho tất cả các đồng hồ đo lường và hiển thị hoạt họa (Gauges).
+"""
+from PyQt6.QtWidgets import QWidget
+from gui.widget.widget import Widget
+
+
+class AbstractGaugeWidget(Widget):
+    """
+    Lớp cơ sở cho toàn bộ các thiết bị đo (Ánh xạ từ AbstractGauge.java).
+    Cung cấp các trường giá trị đo (value, min_val, max_val, unit) và hỗ trợ co giãn kích thước.
+    """
+    def __init__(self, name: str, parent: QWidget = None,
+                 width: float = 100.0, height: float = 100.0,
+                 min_val: float = 0.0, max_val: float = 100.0,
+                 default_val: float = 0.0, unit: str = ""):
+        super().__init__(name=name, parent=parent, width=width, height=height)
+        self.is_resizable = True
+        self.value = default_val
+        self.min_val = min_val
+        self.max_val = max_val
+        self.unit = unit
+
+    def set_value(self, val: float):
+        """Cập nhật giá trị hiển thị của đồng hồ đo."""
+        self.value = val
+        self.update()
+
+    def get_value(self) -> float:
+        """Lấy giá trị hiện tại."""
+        return self.value
