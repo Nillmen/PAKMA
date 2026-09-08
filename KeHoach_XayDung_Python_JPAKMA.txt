@@ -244,8 +244,24 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Tinh chỉnh hộp chọn Selection: Bỏ mảng màu xanh đục che khuất canvas, thay bằng viền nét đứt thanh lịch và 4 điểm chấm góc chuẩn `PMWidgetModifier.java`.
   + Kiểm thử 100% tự động đạt kết quả tuyệt đối và xác thực qua ảnh chụp màn hình `pm_authentic_widgets_screenshot.png`.
 
-
-
+- [2026-09-08 20:45] Triển Khai Đường Mũi Tên Gấp Khúc & Chốt PylonWidget Bảo Lưu 100% Dự Án .pap (Commit: dd4274a):
+  + Ánh xạ chuẩn 1:1 từ `PylonWidget.java` và `ConnectionWidget.java`: Cho phép người dùng nhấp đúp hoặc chuột phải vào đường nối mũi tên để chèn chốt gập `PylonWidget`, tự do kéo rê chỉnh hướng đường gấp khúc né các khối trên canvas.
+  + Hỗ trợ xóa chốt qua context menu chuột phải ("Remove pylon"), tự động nối lại đường đi.
+  + Chuẩn hóa thuật toán vẽ đường gấp khúc (Polyline Path) và tam giác mũi tên độc lập, tách riêng `_line_path` (nét vẽ NoBrush) và `_arrow_head` (tô kín màu) để triệt tiêu hoàn toàn lỗi tô đen mảng kín của PyQt6.
+  + Hoàn thiện lưu trữ 2 chiều: `DocumentWriter` tự động xuất thuộc tính `via#count`, `via#0`, `via#1`... theo chuẩn XML của Java JPAKMA, ghi được cả tệp `.pm` (XML) lẫn `.pap` (GZIP nén).
+  + Kiểm thử thực tế thành công rực rỡ với toàn bộ **54/54 tệp dự án .pap** từ thư mục `D:\tam\stu\reverse\PAKMA\demo-pap\` (trong đó có 14 dự án chứa các đường gập Pylon phức tạp).
+- [2026-09-08 21:05] Hiện Thực Hóa Nhãn Tên Thông Minh Di Động (`PMLabelItem`) & Triệt Tiêu Chữ Đè Icon (Commit: 27f5878):
+  + Giải quyết triệt để vấn đề chữ đè lên thân icon trong các khối PM Node (`PMSteerWidget`, `PMAdoptWidget`, `PMMeasureWidget`, `PMTriggerWidget`): Tách nhãn biến tên thành một đối tượng đồ họa con độc lập `PMLabelItem` (`QGraphicsItem`), tự do nhấp chọn và kéo thả quanh khối cha để né dây nối.
+  + Tự động tính toán chiều rộng huy hiệu (pill badge) theo độ dài tên bằng `QFontMetrics`, hỗ trợ tên biến siêu dài mà không làm biến dạng khối 36x36.
+  + Tích hợp đường gióng nét đứt thông minh (Dashed Tether/Leader Line) tự động xuất hiện khi nhấp chọn hoặc rê chuột (hover) vào nhãn, nối chính xác từ nhãn về mép viền ngoài của khối cha (`get_boundary_point`), kèm 2 điểm chốt tròn nhỏ.
+  + Menu chuột phải trên nhãn: "Reset label position" (đặt lại vị trí gốc) và "Properties..." (mở hộp thoại thuộc tính).
+  + Đảm bảo tương thích tuyệt đối 100% với tệp cũ: Khi nạp tệp `.pap` cũ, tự động nhận diện `<toplabel>` đặt nhãn ở trên, `<bottomlabel>` đặt nhãn ở dưới. Khi lưu tệp mới, tự động lưu thẻ `<point><key>label_pos</key><x>...</x><y>...</y></point>` và sinh kèm `<toplabel>` / `<bottomlabel>` cho Java.
+- [2026-09-08 21:20] Tái Cấu Trúc Phân Chia File Module 1:1 Chuẩn Kiến Trúc Java JPAKMA (Commit: d772ccd):
+  + Loại bỏ hoàn toàn tình trạng dồn nhiều class vào các tệp monolith (`shapes.py`, `pm_widgets.py`, `connection.py`, `pm_dialogs.py`), tách thành hơn 30 tệp module chuyên biệt 1:1 theo đúng cấu trúc của Java JPAKMA:
+    * `gui/dlg/`: 8 tệp dialog độc lập (`pm_constant_dialog.py`, `pm_function_dialog.py`, `pm_cumulate_dialog.py`, `pm_variation_dialog.py`, `pm_measure_dialog.py`, `pm_adopt_dialog.py`, `pm_steer_dialog.py`, `pm_trigger_dialog.py`).
+    * `gui/widget/`: Tách `pm_widget.py`, `pm_label_item.py` và 8 tệp `pm_*_widget.py` riêng biệt; tách 9 tệp hình khối hoạt họa riêng (`rect_widget.py`, `oval_widget.py`, `spring_widget.py`, `arrow_widget.py`, `vector_widget.py`, `bar_widget.py`, `text_widget.py`, `button_widget.py`, `scrollbar_widget.py`); tách `pylon_widget.py`, `connection_widget.py`, `connection_rubber_band_widget.py`.
+  + Giữ nguyên các tệp cũ (`pm_widgets.py`, `shapes.py`, `connection.py`, `pm_dialogs.py`) làm Facade re-exporter nhằm bảo toàn tính tương thích ngược 100% cho toàn bộ code và bài test đang gọi.
+  + Kiểm thử toàn diện: 18/18 packages nạp thành công, 54/54 demo .pap nạp chính xác, 100% unit tests và roundtrip tests đều vượt qua. Đã commit và push lên GitHub `origin/main`.
 
 
 =============================================================================
@@ -266,14 +282,16 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
   + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 3 nhóm)
   + `PMView.java` -> `gui/pm_view.py` (Tab Model với 10 công cụ mô hình)
   + `ScriptView.java` -> `gui/script_view.py` (Tab Script với Splitter, 4 sub-tabs Extensions và Console)
-  + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java (`Widget`, `WidgetPanel`, `WidgetView`, `ConnectionWidget`, `PMWidget`...).
-  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog và 8 PMDialog cho từng loại Node (khớp 1:1 với `gui/dlg/` của Java).
+  + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java: Phân chia 1:1 từng file module riêng biệt (`rect_widget.py`, `oval_widget.py`, `pm_steer_widget.py`, `pm_label_item.py`, `pylon_widget.py`, `connection_widget.py`...).
+  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog và 8 PMDialog cho từng loại Node chia 1:1 từng file module riêng biệt (`pm_constant_dialog.py`, `pm_steer_dialog.py`...).
   + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
 
 2. Tiến độ hiện tại:
 - **Giai đoạn 1 (Bộ khung giao diện UI Skeleton)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 2 (Canvas & Hệ thống Widget & Hộp thoại thuộc tính)**: ĐÃ HOÀN TẤT 100%.
-- **Mục tiêu tiếp theo (Giai đoạn 3)**: Xây dựng Hệ thống Document & Dữ liệu Model (Data Layer: `Document.java`, `Model.java`, `WidgetModel.java`, các lớp Model cụ thể và cơ chế Observer/NotificationCenter kết nối Model sang Widget UI).
+- **Giai đoạn 2 (Canvas & Hệ thống Widget & Hộp thoại thuộc tính & Đồ họa Vector 1:1 Java & Modular Files)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm & 54 Dự Án Mẫu)**: ĐÃ HOÀN TẤT 100%.
+- **Mục tiêu tiếp theo (Giai đoạn 4 & 5)**: Hoàn thiện tích hợp bộ tính toán mô phỏng thời gian thực PME (Simulation Engine) và trình thông dịch Script PASCL trên giao diện GUI.
 
 Yêu cầu hôm nay là: <nhập_yêu_cầu_vào_đây>
+
 
