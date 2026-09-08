@@ -171,10 +171,12 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Giữ thư mục `gui/workspace/` làm shim chuyển tiếp (re-export) tương thích ngược hoàn toàn.
   + Cập nhật toàn bộ các file `gui/pm_view.py`, `gui/graph_view.py`, `gui/dlg/base_dialog.py` trực tiếp sang `gui.widget`.
   + Xóa bỏ hoàn toàn thư mục `gui/workspace/` cũ để triệt tiêu technical debt. Kiểm thử 100% tự động đạt kết quả tuyệt đối.
-- [2026-09-08 07:37] Khởi tạo Git repository và đẩy toàn bộ mã nguồn PyPAKMA_2 lên GitHub:
-  + Bổ sung `.gitignore` chuẩn Python, `requirements.txt` và tài liệu giới thiệu `README.md`.
-  + Khởi tạo nhánh `main`, commit 144 files mã nguồn sạch.
-  + Đẩy thành công lên remote repository: https://github.com/Nillmen/PyPAKMA.git.
+- [2026-09-08 07:37] Khởi tạo Git repository và đẩy mã nguồn PyPAKMA_2 lên GitHub (https://github.com/Nillmen/PyPAKMA.git).
+- [2026-09-08 07:50] Khởi tạo Master Workspace Git Repository tổng thể tại thư mục gốc `PAKMA/`:
+  + Đóng gói đầy đủ cả 3 trụ cột: `JPAKMA/` (Mã nguồn Java gốc + file jar build sẵn), `PyPAKMA_2/` (Dự án Python chính thuần code), và `KeHoach_XayDung_Python_JPAKMA.txt` (Kế hoạch kiến trúc).
+  + Lọc sạch 100% file rác build Maven và cache Python qua `.gitignore`.
+  + Đẩy thành công lên Private Repository GitHub: https://github.com/Nillmen/PAKMA.git (nhánh `main`).
+
 
 =============================================================================
 PROMPT CHUYỂN GIAO CONTEXT (DÀNH CHO CHATBOT AI MỚI)
