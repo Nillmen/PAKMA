@@ -14,7 +14,8 @@ from PyQt6.QtGui import QFont, QPixmap
 from util.constants import (
     DLG_DEFAULT_WIDTH, DLG_DEFAULT_HEIGHT, DLG_HEADER_ICON_SIZE,
     BTN_OK, BTN_CANCEL, LBL_NAME, LBL_DESCRIPTION,
-    LBL_INPUTS_DEPENDENCIES, LBL_NO_INPUTS
+    LBL_INPUTS_DEPENDENCIES, LBL_NO_INPUTS,
+    DLG_STYLE_TYPE_LABEL, DLG_STYLE_DEP_LABEL
 )
 from gui.widget import Widget
 
@@ -68,7 +69,7 @@ class BasePropertyDialog(QDialog):
         title_lbl = QLabel(f"Object: {self.widget.name}")
         title_lbl.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
         type_lbl = QLabel(f"Type: {self.widget.__class__.__name__}")
-        type_lbl.setStyleSheet("color: #666666; font-size: 11px;")
+        type_lbl.setStyleSheet(DLG_STYLE_TYPE_LABEL)
         title_box.addWidget(title_lbl)
         title_box.addWidget(type_lbl)
         header_layout.addLayout(title_box)
@@ -114,7 +115,7 @@ class BasePropertyDialog(QDialog):
             dep_lbl = QLabel(f"Available input variables:  <b>{inputs_str}</b>")
         else:
             dep_lbl = QLabel(f"<i>{LBL_NO_INPUTS}</i>")
-            dep_lbl.setStyleSheet("color: #888888;")
+            dep_lbl.setStyleSheet(DLG_STYLE_DEP_LABEL)
         dep_lbl.setWordWrap(True)
         dep_layout.addWidget(dep_lbl)
 

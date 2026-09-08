@@ -15,8 +15,10 @@ from util.constants import (
     THERM_DEFAULT_WIDTH, THERM_DEFAULT_HEIGHT, THERM_DEFAULT_VALUE,
     THERM_DEFAULT_MIN, THERM_DEFAULT_MAX, THERM_DEFAULT_UNIT,
     THERM_COLOR_BG, THERM_COLOR_BORDER, THERM_COLOR_TUBE,
-    THERM_COLOR_MERCURY, THERM_COLOR_BULB_BORDER, THERM_TUBE_WIDTH,
-    THERM_BULB_RADIUS, THERM_NUM_TICKS
+    THERM_COLOR_TUBE_BORDER, THERM_COLOR_MERCURY, THERM_COLOR_BULB_BORDER,
+    THERM_COLOR_TICK, THERM_COLOR_TICK_TEXT, THERM_COLOR_HEADER,
+    THERM_TUBE_WIDTH, THERM_BULB_RADIUS, THERM_NUM_TICKS,
+    THERM_FONT_FAMILY, THERM_FONT_SIZE_TICK, THERM_FONT_SIZE_HEADER
 )
 
 
@@ -65,7 +67,7 @@ class ThermometerWidget(AbstractGaugeWidget):
         # Ống thủy tinh nền xám nhạt
         tube_rect = QRectF(cx - tube_w / 2, tube_top, tube_w, bulb_y - tube_top)
         painter.setBrush(QBrush(QColor(THERM_COLOR_TUBE)))
-        painter.setPen(QPen(QColor("#94A3B8"), 1.0))
+        painter.setPen(QPen(QColor(THERM_COLOR_TUBE_BORDER), 1.0))
         painter.drawRoundedRect(tube_rect, 3.0, 3.0)
 
         # Tính chiều cao cột thủy ngân theo giá trị
@@ -90,7 +92,7 @@ class ThermometerWidget(AbstractGaugeWidget):
         # 4. Vẽ các vạch chia độ và số đo bên phải cột
         scale_x = cx + tube_w / 2 + 3.0
         num_ticks = THERM_NUM_TICKS
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Normal))
+        painter.setFont(QFont(THERM_FONT_FAMILY, THERM_FONT_SIZE_TICK, QFont.Weight.Normal))
 
         for i in range(num_ticks + 1):
             t_ratio = i / float(num_ticks)
@@ -98,18 +100,18 @@ class ThermometerWidget(AbstractGaugeWidget):
             tick_val = self.min_val + t_ratio * val_range
 
             # Vạch chia
-            painter.setPen(QPen(QColor("#475569"), 1.0))
+            painter.setPen(QPen(QColor(THERM_COLOR_TICK), 1.0))
             painter.drawLine(QPointF(scale_x, ty), QPointF(scale_x + 5.0, ty))
 
             # Số giá trị
-            painter.setPen(QPen(QColor("#1E293B")))
+            painter.setPen(QPen(QColor(THERM_COLOR_TICK_TEXT)))
             val_txt = f"{int(tick_val)}"
             painter.drawText(QRectF(scale_x + 6.0, ty - 5.0, 24.0, 10.0),
                              Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, val_txt)
 
         # 5. Tên và đơn vị ở đỉnh
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#0F172A")))
+        painter.setFont(QFont(THERM_FONT_FAMILY, THERM_FONT_SIZE_HEADER, QFont.Weight.Bold))
+        painter.setPen(QPen(QColor(THERM_COLOR_HEADER)))
         header_text = f"{self.name} ({self.unit})"
         painter.drawText(QRectF(r.left(), r.top() + 4.0, r.width(), 12.0),
                          Qt.AlignmentFlag.AlignCenter, header_text)

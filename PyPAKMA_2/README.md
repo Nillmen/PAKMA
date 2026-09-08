@@ -62,7 +62,7 @@ PyPAKMA_2/
 │       ├── widget_view.py     # WidgetView (Camera Viewport, Pan, Zoom, Selection)
 │       ├── connection.py      # ConnectionWidget & ConnectionRubberBandWidget (Nối dây quan hệ)
 │       ├── pm_widgets.py      # PMConstantWidget, PMFunctionWidget, PMCumulateWidget...
-│       ├── shapes.py          # RectWidget, OvalWidget, SpringWidget, ArrowWidget
+│       ├── shapes.py          # RectWidget, OvalWidget, SpringWidget, ArrowWidget, VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget
 │       │
 │       ├── gauges/            # Đồng hồ đo lường (<-> gui.widget.gauges)
 │       │   ├── abstract_gauge.py # AbstractGaugeWidget (<-> AbstractGauge.java)
@@ -152,12 +152,19 @@ python main.py
 - [x] **Camera & Điều hướng Viewport**: Kéo chuột rê khung nhìn (Pan), phóng to/thu nhỏ mượt mà theo vị trí con trỏ chuột (Zoom 0.2x - 5.0x), quét hộp chọn (Rubberband), phím tắt `Ctrl + 0` đưa về chuẩn 100%.
 - [x] **Hệ thống Canvas & Node Đồ họa (`gui/widget/`)**:
   - Đặt các Node `c1`, `f1`, `a1`... lên Canvas và tự động nhảy về Pointer.
-  - Công cụ nối dây `ConnectionWidget` liên kết dữ liệu định hướng giữa các Node.
+  - Công cụ nối dây `ConnectionWidget` và dây chun đàn hồi `ConnectionRubberBandWidget` hỗ trợ cả kéo thả (Drag & Drop) và nhấp chọn (Click-Click).
   - Tự động sinh tên tăng dần duy nhất.
+- [x] **Phân hệ Widgets Tab Animation & 8 Điểm neo Resize**:
+  - Ánh xạ đầy đủ toàn bộ 28 công cụ Palette Animation: `RectWidget`, `OvalWidget`, `SpringWidget`, `ArrowWidget`, `VectorWidget` ($\vec{v}, \vec{F}$), `BarWidget`, `TextWidget`, `ButtonWidget`, `ScrollbarWidget`.
+  - Phân tách triệt để `VectorWidget` (mũi tên vector mỏng) vs `ArrowWidget` (mũi tên khối) sửa triệt để lỗi tráo đổi icon.
+  - Hệ thống 8 điểm neo co giãn `ResizeHandle` thông minh theo chuẩn Java `ResizeModifier.java`.
+  - Phân hệ đo lường `gui/widget/gauges/`: `AnalogGaugeWidget` (kim quay), `DigitGaugeWidget` (LED 7 đoạn), `ThermometerWidget` (thủy ngân).
 - [x] **Hộp thoại Thuộc tính Node (`gui/dlg/`)**:
   - Nhấp đúp chuột mở hộp thoại cấu hình thuộc tính; chuột phải mở Context Menu (*Properties...*, *Delete*).
   - Tự động kiểm tra và cảnh báo chống trùng lặp tên trên toàn Canvas.
   - Tự động dò tìm các biến đầu vào kết nối từ `ConnectionWidget` để đưa vào danh sách phụ thuộc.
+- [x] **Quy tụ 100% Constants (`util/constants.py`)**:
+  - Single Source of Truth cho toàn bộ hằng số màu sắc, font chữ, độ dày nét, bán kính, kích thước mặc định và tiền tố tên widget. Không còn bất kỳ magic string/number nào rải rác trong mã nguồn.
 
 ---
 

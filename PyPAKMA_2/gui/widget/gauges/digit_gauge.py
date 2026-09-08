@@ -14,7 +14,9 @@ from util.constants import (
     GAUGE_PREFIX_DIGITAL,
     DIGIT_DEFAULT_WIDTH, DIGIT_DEFAULT_HEIGHT, DIGIT_DEFAULT_VALUE,
     DIGIT_DEFAULT_UNIT, DIGIT_COLOR_BG, DIGIT_COLOR_BORDER,
-    DIGIT_COLOR_SCREEN, DIGIT_COLOR_TEXT, DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE
+    DIGIT_COLOR_SCREEN, DIGIT_COLOR_TEXT, DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE,
+    DIGIT_COLOR_INNER_BORDER, DIGIT_COLOR_LABEL,
+    DIGIT_FONT_FAMILY_LABEL, DIGIT_FONT_SIZE_LABEL
 )
 
 
@@ -57,12 +59,12 @@ class DigitGaugeWidget(AbstractGaugeWidget):
         # 3. Mặt kính đen lùi vào bên trong
         inner_rect = r.adjusted(4, 4, -4, -4)
         painter.setBrush(QBrush(QColor(DIGIT_COLOR_SCREEN)))
-        painter.setPen(QPen(QColor("#1E293B"), 1.0))
+        painter.setPen(QPen(QColor(DIGIT_COLOR_INNER_BORDER), 1.0))
         painter.drawRoundedRect(inner_rect, 4.0, 4.0)
 
         # 4. Nhãn tên và đơn vị ở hàng trên
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#94A3B8")))
+        painter.setFont(QFont(DIGIT_FONT_FAMILY_LABEL, DIGIT_FONT_SIZE_LABEL, QFont.Weight.Bold))
+        painter.setPen(QPen(QColor(DIGIT_COLOR_LABEL)))
         painter.drawText(QRectF(inner_rect.left() + 6, inner_rect.top() + 2, 60, 12),
                          Qt.AlignmentFlag.AlignLeft, self.name)
         painter.drawText(QRectF(inner_rect.right() - 40, inner_rect.top() + 2, 36, 12),

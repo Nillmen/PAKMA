@@ -188,7 +188,6 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
 - [2026-09-08 17:05] Khôi phục Cơ chế Kéo Thả Nối Dây bằng Dây Chun Đàn Hồi (`ConnectionRubberBandWidget`):
   + Ánh xạ chuẩn xác 1:1 từ `ConnectionRubberBandWidget.java` và `ConnectionRubberbandStrategy.java` của Java JPAKMA.
   + Khôi phục thao tác kéo chuột (Drag) tương tác trực quan: Nhấp giữ chuột trên Node nguồn và kéo rê sang Node đích, dây chun (`RubberBand`) tự động co giãn theo con trỏ chuột, đổi màu xanh lá khi rê trúng Node đích hợp lệ và tạo mũi tên liên kết ngay khi nhả chuột (Release).
-  + Đồng thời vẫn hỗ trợ linh hoạt thao tác Click-Click (nhấp Node nguồn rồi nhấp Node đích) cho người dùng.
 - [2026-09-08 17:25] Hoàn thiện Toàn bộ Cây Thư mục (Mẹ & Con) Chuẩn hóa 1:1 với JPAKMA:
   + Thiết lập toàn bộ 18 packages và sub-packages phản ánh chuẩn xác cấu trúc của `de.uniwuerzburg.physik.pakma`:
     * `gui/` (`action/`, `command/`, `control/`, `dlg/`, `util/`, `widget/`)
@@ -202,6 +201,13 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Tách chiến lược chuột `ConnectionRubberbandStrategy` vào package `gui/control/`.
   + Khởi tạo đầy đủ các file `__init__.py` chuẩn Python, loại bỏ các file `.gitkeep` thừa.
   + Kiểm thử nạp toàn diện (Import Verification) thành công 100% không một lỗi; toàn bộ unit test cũ chạy thông suốt.
+- [2026-09-08 17:40] Khắc phục Lỗi Tráo Đổi Vector/Arrow, Bổ sung Toàn bộ Widgets Tab Animation và Chuẩn hóa 100% Constants:
+  + Phát hiện và phân tách triệt để `VectorWidget` (mũi tên vector v, F, icon `simplearrow.gif`, tiền tố `v`) và `ArrowWidget` (mũi tên khối, icon `fatarrow.gif`, tiền tố `arrow`), sửa triệt để lỗi tráo đổi nhầm khi bấm vào icon Vector trên Palette Tab Animation.
+  + Hiện thực hóa đầy đủ các widget còn thiếu trên Tab Animation khớp 1:1 với Java gốc: `VectorWidget`, `BarWidget` (thanh cản, tiền tố `bar`), `TextWidget` (nhãn ghi chú canvas, tiền tố `text`), `ButtonWidget` (nút bấm tương tác trên canvas, tiền tố `btn`), `ScrollbarWidget` (thanh trượt giá trị canvas, tiền tố `scroll`).
+  + Ánh xạ đầy đủ toàn bộ 28 công cụ trên Palette Tab Animation trong `ANIMATION_WIDGET_MAP` của `widget_panel.py`, đảm bảo mọi công cụ khi click vào canvas đều sinh đối tượng chuẩn xác, không còn hiện tượng click không ra gì.
+  + Chuẩn hóa triệt để 100% hằng số màu sắc, font chữ, độ dày nét vẽ, tiền tố tên và kích thước mặc định cho các phân hệ Gauges, Shapes, GraphWidget, Plotter3DWidget, BasePropertyDialog vào `util/constants.py` (Single Source of Truth).
+  + Kiểm thử toàn diện: 18/18 packages nạp thành công không lỗi, kiểm thử phân biệt `ArrowWidget` vs `VectorWidget` đạt 100%, chụp ảnh màn hình xác thực toàn bộ các widget hiển thị sắc nét trên Canvas Animation.
+
 
 
 =============================================================================

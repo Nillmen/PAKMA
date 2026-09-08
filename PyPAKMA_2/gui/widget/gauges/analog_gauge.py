@@ -17,7 +17,10 @@ from util.constants import (
     ANALOG_DEFAULT_MIN, ANALOG_DEFAULT_MAX, ANALOG_DEFAULT_UNIT,
     ANALOG_DEFAULT_TICK_SPACING, ANALOG_DEFAULT_MAJOR_TICKS,
     ANALOG_SPAN_ANGLE, ANALOG_START_ANGLE, ANALOG_COLOR_BG,
-    ANALOG_COLOR_BORDER, ANALOG_COLOR_NEEDLE, ANALOG_COLOR_PIVOT
+    ANALOG_COLOR_BORDER, ANALOG_COLOR_NEEDLE, ANALOG_COLOR_PIVOT,
+    ANALOG_COLOR_TICK_MAJOR, ANALOG_COLOR_TICK_MINOR,
+    ANALOG_COLOR_TEXT, ANALOG_COLOR_LABEL,
+    ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_TICK, ANALOG_FONT_SIZE_LABEL
 )
 
 
@@ -72,8 +75,8 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
         num_steps = int(val_range / self.tick_spacing)
         step_deg = span_deg / max(1, num_steps)
 
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Normal))
-        painter.setPen(QPen(QColor("#334155"), 1.0))
+        painter.setFont(QFont(ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_TICK, QFont.Weight.Normal))
+        painter.setPen(QPen(QColor(ANALOG_COLOR_TEXT), 1.0))
 
         tick_idx = 0
         cur_deg = ANALOG_START_ANGLE
@@ -92,7 +95,7 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
 
             # Nét vẽ vạch
             pen_w = 1.4 if is_major else 0.8
-            painter.setPen(QPen(QColor("#1E293B" if is_major else "#64748B"), pen_w))
+            painter.setPen(QPen(QColor(ANALOG_COLOR_TICK_MAJOR if is_major else ANALOG_COLOR_TICK_MINOR), pen_w))
             painter.drawLine(p_in, p_out)
 
             # Số hiển thị ở vạch chính
@@ -122,12 +125,12 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
 
         # Núm xoay tâm đồng hồ
         painter.setBrush(QBrush(QColor(ANALOG_COLOR_PIVOT)))
-        painter.setPen(QPen(QColor("#0F172A"), 1.0))
+        painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL), 1.0))
         painter.drawEllipse(QPointF(cx, cy), 4.5, 4.5)
 
         # 5. Nhãn tên và giá trị ở góc dưới
-        painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#0F172A")))
+        painter.setFont(QFont(ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_LABEL, QFont.Weight.Bold))
+        painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL)))
         label_text = f"{self.name}: {self.value:.1f} {self.unit}"
         painter.drawText(QRectF(r.left(), r.bottom() - 14.0, r.width(), 14.0),
                          Qt.AlignmentFlag.AlignCenter, label_text)

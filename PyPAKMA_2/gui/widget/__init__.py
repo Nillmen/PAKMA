@@ -14,11 +14,14 @@ from gui.widget.pm_widgets import (
     PM_WIDGET_MAP
 )
 from gui.widget.shapes import (
-    RectWidget, OvalWidget, SpringWidget, ArrowWidget
+    RectWidget, OvalWidget, SpringWidget, ArrowWidget,
+    VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget
 )
 from gui.widget.gauges import (
     AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget
 )
+from gui.widget.graphwidget import GraphWidget
+from gui.widget.plotter3d import Plotter3DWidget
 
 __all__ = [
     "Widget", "HandlePosition", "ResizeHandle",
@@ -30,6 +33,8 @@ __all__ = [
     "PMAdoptWidget", "PMSteerWidget", "PMTriggerWidget",
     "PM_WIDGET_MAP",
     "RectWidget", "OvalWidget", "SpringWidget", "ArrowWidget",
+    "VectorWidget", "BarWidget", "TextWidget", "ButtonWidget", "ScrollbarWidget",
     "AnalogGaugeWidget", "DigitGaugeWidget", "ThermometerWidget",
+    "GraphWidget", "Plotter3DWidget",
     "ANIMATION_WIDGET_MAP"
 ]

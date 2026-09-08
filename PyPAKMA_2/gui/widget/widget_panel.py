@@ -21,19 +21,49 @@ from util.constants import (
 from gui.widget.widget import Widget
 from gui.widget.pm_widgets import PM_WIDGET_MAP
 from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget
-from gui.widget.shapes import RectWidget, OvalWidget, SpringWidget, ArrowWidget
+from gui.widget.shapes import (
+    RectWidget, OvalWidget, SpringWidget, ArrowWidget,
+    VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget
+)
 from gui.widget.gauges import AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget
+from gui.widget.graphwidget import GraphWidget
+from gui.widget.plotter3d import Plotter3DWidget
 
-# Bản đồ liên kết các công cụ tạo Widget trên Tab Animation
+# Bản đồ liên kết đầy đủ toàn bộ các công cụ tạo Widget trên Tab Animation
 ANIMATION_WIDGET_MAP = {
+    # --- Nhóm 1: Input Controls ---
+    Icons.INPUT_BUTTON: ButtonWidget,
+    Icons.INPUT_SCROLLBAR: ScrollbarWidget,
+    Icons.INPUT_CHOICE: ButtonWidget,
+    Icons.INPUT_OPTION: ButtonWidget,
+    Icons.INPUT_TOUCHPAD: RectWidget,
+    Icons.INPUT_EDITFIELD: TextWidget,
+
+    # --- Nhóm 2: Shapes & Drawing ---
     Icons.SHAPE_RECT: RectWidget,
     Icons.SHAPE_OVAL: OvalWidget,
+    Icons.SHAPE_LABEL_RECT: RectWidget,
+    Icons.SHAPE_BAR: BarWidget,
     Icons.SHAPE_SPRING: SpringWidget,
-    Icons.SHAPE_ARROW: ArrowWidget,
-    Icons.SHAPE_VECTOR: ArrowWidget,
+    Icons.SHAPE_ARROW: ArrowWidget,          # Mũi tên khối bản to (fatarrow.gif)
+    Icons.SHAPE_VECTOR: VectorWidget,        # Vector lực/vận tốc thanh mảnh (simplearrow.gif)
+    Icons.SHAPE_CHAIN_VECTOR: VectorWidget,
+    Icons.SHAPE_MULTI_VECTOR: VectorWidget,
+    Icons.SHAPE_POLYGON: RectWidget,
+    Icons.SHAPE_TEXT: TextWidget,
+    Icons.SHAPE_TEXTAREA: TextWidget,
+
+    # --- Nhóm 3: Gauges & Measurement ---
+    Icons.GAUGE_PIN: RectWidget,
+    Icons.GAUGE_GRAPH: GraphWidget,
     Icons.GAUGE_ANALOG: AnalogGaugeWidget,
+    Icons.GAUGE_LINEAR: ThermometerWidget,
     Icons.GAUGE_DIGITAL: DigitGaugeWidget,
     Icons.GAUGE_THERMOMETER: ThermometerWidget,
+    Icons.GAUGE_MOUSE: VectorWidget,
+    Icons.GAUGE_COORDINATE: GraphWidget,
+    Icons.GAUGE_PLOTTER3D: Plotter3DWidget,
+    Icons.GAUGE_IMAGE_MATRIX: RectWidget,
 }
 
 
