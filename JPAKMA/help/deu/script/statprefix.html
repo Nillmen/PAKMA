@@ -1,0 +1,53 @@
+<HTML>
+<HEAD>
+  <TITLE>PASCL Sprachreferenz</TITLE>
+  <META REVISION="$Revision: 1.2 $">
+  <META http-equiv="content-type" content="text/html;charset=ISO-8859-1">
+</HEAD>
+<BODY BACKGROUND="../../images/nb.gif">
+
+<BLOCKQUOTE>
+Anweisungen (statements) können folgende Präfixe vorangestellt werden,
+um deren Ausführungsweise zu beeinflussen:
+
+<UL>
+  <LI><A NAME="locked"></A><B>locked</B>
+      <P>Die folgende Anweisung (oder Anweisungsblock) wird mit
+      "verriegelter" graphischer Anzeige ausgeführt, das bedeutet, daß
+      alle Änderungen an graphischen Elementen erst <EM>nach</EM>
+      Ausführung dieser Anweisung angezeigt werden.</P>
+      <P>Da jede Auffrischung der Anzeige Rechenzeit kostet, ist es
+      sinnvoll, erst alle Anzeigeelemente verriegelt zu modifizieren,
+      um danach einmalig die Anzeige auffrischen zu lassen.</P>
+      <P></P>
+      <P><B>Beispiel:</B></P>
+      <P>
+        <TT>locked begin</TT><BR>
+        <TT>  Rect1.moveTo( x1, y1 );</TT><BR>
+        <TT>  Oval1.moveTo( x2, y2 );</TT><BR>
+        <TT>end</TT><BR>
+      </P>
+  </LI>
+  <LI><A NAME="timed"></A><B>timed</B>
+      <P>Die folgende Anweisung (oder Anweisungsblock) nimmt
+      mindestens eine Zeiteinheit in Anspruch. Die Länge einer
+      Zeiteinheit wird mit der Funktion <TT>setTimestep()</TT>
+      festgelegt.</P>
+      <P>Dieser Prefix ist für eine gleichmäßig ablaufende Animation
+      unverzichtbar.</P>
+      <P></P>
+      <P><B>Beispiel:</B></P>
+      <P>
+        <TT>setTimestep( 40 /* Zeit in ms */ );</TT><BR>
+        <TT></TT><BR>
+        <TT>for x:=0 to 200 do timed locked begin</TT><BR>
+        <TT>  Rect1.moveTo( x, 100 );</TT><BR>
+        <TT>  Oval1.moveTo( x, 200 );</TT><BR>
+        <TT>end</TT><BR>
+      </P>
+  </LI>
+</UL>
+</BLOCKQUOTE>
+
+</BODY>
+</HTML>

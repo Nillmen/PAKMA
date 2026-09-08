@@ -1,0 +1,213 @@
+"""
+Ánh xạ từ GraphView.java (Tab Animation).
+Bao gồm:
+  - ButtonBar trên: Nút Delete All, Toggle Grid, Widget Control Center, Groups, Clear Canvas.
+  - Palette trái: 3 nhóm thu gọn (Input Controls, Shapes & Drawing, Gauges & Measurement).
+  - Canvas phải: Không gian đồ họa WorkspaceScene và WorkspaceView với Pan/Zoom/Select.
+"""
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, 
+                              QToolBar, QToolButton, QScrollArea)
+from PyQt6.QtCore import Qt, QSize
+
+from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE, PALETTE_BTN_SIZE,
+                            PALETTE_WIDTH, PALETTE_SCROLL_WIDTH,
+                            COLLAPSE_BTN_HEIGHT, COLLAPSE_ICON_WIDTH, COLLAPSE_ICON_HEIGHT,
+                            ANIMATION_CANVAS_WIDTH, ANIMATION_CANVAS_HEIGHT)
+from util.resource_manager import Icons, get_icon
+from gui.widget import WidgetPanel, WidgetView, WorkspaceScene, WorkspaceView
+
+
+class CollapsibleGroup(QWidget):
+    """
+    Ánh xạ từ ToolBar.CollapseButton (ToolBar.java dòng 163-239).
+    Nhấn nút mũi tên => Ẩn/Hiện toàn bộ nhóm nút phía dưới.
+    """
+    def __init__(self, collapsed=False, parent=None):
+        super().__init__(parent)
+        self._collapsed = collapsed
+        self._items = []
+        
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        
+        # Nút thu gọn/mở rộng (CSS được định nghĩa trong main.qss qua objectName)
+        self.toggle_btn = QToolButton()
+        self.toggle_btn.setObjectName("CollapseButton")
+        self.toggle_btn.setCheckable(True)
+        self.toggle_btn.setChecked(not collapsed)
+        self.toggle_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self.toggle_btn.setIconSize(QSize(COLLAPSE_ICON_WIDTH, COLLAPSE_ICON_HEIGHT))
+        self.toggle_btn.setFixedWidth(PALETTE_WIDTH)
+        self.toggle_btn.setFixedHeight(COLLAPSE_BTN_HEIGHT)
+        self._update_icon()
+        self.toggle_btn.toggled.connect(self._on_toggle)
+        layout.addWidget(self.toggle_btn, 0, Qt.AlignmentFlag.AlignHCenter)
+        
+        # Container cho các icon
+        self.content = QWidget()
+        self.content_layout = QVBoxLayout(self.content)
+        self.content_layout.setContentsMargins(0, 0, 0, 0)
+        self.content_layout.setSpacing(1)
+        self.content_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(self.content)
+        
+        self.content.setVisible(not collapsed)
+        
+    def add_tool(self, icon_identifier: str, tooltip: str):
+        """Thêm một nút công cụ vào nhóm, icon_identifier là hằng số Icons.*"""
+        btn = QToolButton()
+        btn.setObjectName("PaletteToolButton")
+        btn.setIcon(get_icon(icon_identifier))
+        btn.setIconSize(QSize(PALETTE_ICON_SIZE, PALETTE_ICON_SIZE))
+        btn.setToolTip(tooltip)
+        btn.setCheckable(True)
+        btn.setFixedSize(PALETTE_BTN_SIZE, PALETTE_BTN_SIZE)
+        self.content_layout.addWidget(btn, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._items.append(btn)
+        return btn
+        
+    def _on_toggle(self, checked):
+        self._collapsed = not checked
+        self.content.setVisible(checked)
+        self._update_icon()
+        
+    def _update_icon(self):
+        if self._collapsed:
+            self.toggle_btn.setIcon(get_icon(Icons.COLLAPSE_V_CLOSED))
+        else:
+            self.toggle_btn.setIcon(get_icon(Icons.COLLAPSE_V_OPENED))
+
+
+class GraphView(QWidget):
+    """
+    Ánh xạ từ GraphView.java (Tab Animation).
+    Bao gồm ButtonBar trên, Palette 3 nhóm thu gọn bên trái, và Canvas vẽ bên phải.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.design_buttons = []
+        self.init_ui()
+
+    def init_ui(self):
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+
+        # ========== 1. KHỞI TẠO CANVAS & VIEWPORT TRƯỚC ==========
+        self.canvas_scene = WorkspaceScene(width=ANIMATION_CANVAS_WIDTH, height=ANIMATION_CANVAS_HEIGHT)
+        self.canvas_view = WorkspaceView(self.canvas_scene)
+
+        # ========== 2. BUTTON BAR (Thanh ngang phía trên) ==========
+        btnbar = QToolBar("Animation Buttons")
+        btnbar.setIconSize(QSize(BUTTONBAR_ICON_SIZE, BUTTONBAR_ICON_SIZE))
+        btnbar.setMovable(False)
+
+        act_trash = btnbar.addAction(get_icon(Icons.TRASH), "Delete All")
+        act_trash.setToolTip("Delete all objects on this panel")
+        act_trash.triggered.connect(self.canvas_scene.delete_all)
+        self.design_buttons.append(act_trash)
+
+        act_grid = btnbar.addAction(get_icon(Icons.GRID), "Toggle Grid")
+        act_grid.setToolTip("Toggle grid")
+        act_grid.setCheckable(True)
+        act_grid.setChecked(True)
+        act_grid.toggled.connect(self.canvas_scene.toggle_grid)
+        self.design_buttons.append(act_grid)
+
+        act_wc = btnbar.addAction(get_icon(Icons.WC_CENTER), "Widget Control Center")
+        act_wc.setToolTip("Launch object control center")
+        self.design_buttons.append(act_wc)
+
+        act_groups = btnbar.addAction(get_icon(Icons.GROUPS), "Groups")
+        act_groups.setToolTip("Edit groups")
+
+        act_clear = btnbar.addAction(get_icon(Icons.CLEAR_CANVAS), "Clear Canvas")
+        act_clear.setToolTip("Clear canvas from stamped objects")
+
+        main_layout.addWidget(btnbar)
+
+        # ========== 3. CONTENT AREA ==========
+        content_layout = QHBoxLayout()
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+
+        # --- Palette dọc bên trái ---
+        palette_widget = QWidget()
+        palette_widget.setFixedWidth(PALETTE_WIDTH)
+        palette_layout = QVBoxLayout(palette_widget)
+        palette_layout.setContentsMargins(2, 2, 2, 2)
+        palette_layout.setSpacing(2)
+        palette_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
+
+        # Pointer (luôn hiện, không thuộc nhóm thu gọn nào)
+        self.pointer_btn = QToolButton()
+        self.pointer_btn.setObjectName("PaletteToolButton")
+        self.pointer_btn.setIcon(get_icon(Icons.POINTER))
+        self.pointer_btn.setIconSize(QSize(PALETTE_ICON_SIZE, PALETTE_ICON_SIZE))
+        self.pointer_btn.setToolTip("Selection tool")
+        self.pointer_btn.setCheckable(True)
+        self.pointer_btn.setChecked(True)
+        self.pointer_btn.setFixedSize(PALETTE_BTN_SIZE, PALETTE_BTN_SIZE)
+        self.pointer_btn.clicked.connect(lambda: self.canvas_scene.set_tool(Icons.POINTER))
+        palette_layout.addWidget(self.pointer_btn, 0, Qt.AlignmentFlag.AlignHCenter)
+
+        # --- Nhóm 1: Input Controls (mở sẵn) ---
+        group1 = CollapsibleGroup(collapsed=False)
+        group1.add_tool(Icons.INPUT_BUTTON, "Button")
+        group1.add_tool(Icons.INPUT_CHOICE, "Radiobuttons")
+        group1.add_tool(Icons.INPUT_OPTION, "Checkboxes")
+        group1.add_tool(Icons.INPUT_SCROLLBAR, "Scrollbar")
+        group1.add_tool(Icons.INPUT_TOUCHPAD, "2D Input")
+        group1.add_tool(Icons.INPUT_EDITFIELD, "Input field")
+        palette_layout.addWidget(group1)
+
+        # --- Nhóm 2: Shapes & Drawing (mở sẵn) ---
+        group2 = CollapsibleGroup(collapsed=False)
+        group2.add_tool(Icons.SHAPE_RECT, "Rectangle")
+        group2.add_tool(Icons.SHAPE_OVAL, "Oval")
+        group2.add_tool(Icons.SHAPE_LABEL_RECT, "Rectangle with labels")
+        group2.add_tool(Icons.SHAPE_BAR, "Bar")
+        group2.add_tool(Icons.SHAPE_SPRING, "Spring")
+        group2.add_tool(Icons.SHAPE_ARROW, "Arrow")
+        group2.add_tool(Icons.SHAPE_VECTOR, "Vector")
+        group2.add_tool(Icons.SHAPE_CHAIN_VECTOR, "Chain vector")
+        group2.add_tool(Icons.SHAPE_MULTI_VECTOR, "Multi vector")
+        group2.add_tool(Icons.SHAPE_POLYGON, "Polygon")
+        group2.add_tool(Icons.SHAPE_TEXT, "Text")
+        group2.add_tool(Icons.SHAPE_TEXTAREA, "Formatted text")
+        palette_layout.addWidget(group2)
+
+        # --- Nhóm 3: Gauges & Measurement (đóng sẵn) ---
+        group3 = CollapsibleGroup(collapsed=True)
+        group3.add_tool(Icons.GAUGE_PIN, "Pin widget")
+        group3.add_tool(Icons.GAUGE_GRAPH, "Graph")
+        group3.add_tool(Icons.GAUGE_ANALOG, "Analog gauge")
+        group3.add_tool(Icons.GAUGE_LINEAR, "Linear gauge")
+        group3.add_tool(Icons.GAUGE_DIGITAL, "Digital gauge")
+        group3.add_tool(Icons.GAUGE_THERMOMETER, "Thermometer")
+        group3.add_tool(Icons.GAUGE_MOUSE, "Mouse measurement")
+        group3.add_tool(Icons.GAUGE_COORDINATE, "Coordinates")
+        group3.add_tool(Icons.GAUGE_PLOTTER3D, "3D Graph")
+        group3.add_tool(Icons.GAUGE_IMAGE_MATRIX, "Image matrix")
+        palette_layout.addWidget(group3)
+
+        # Spacer đẩy lên trên
+        palette_layout.addStretch()
+
+        # ScrollArea bọc palette
+        scroll = QScrollArea()
+        scroll.setObjectName("PaletteScrollArea")
+        scroll.setWidget(palette_widget)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setFixedWidth(PALETTE_SCROLL_WIDTH)
+
+        content_layout.addWidget(scroll)
+
+        # --- Canvas Viewport ---
+        content_layout.addWidget(self.canvas_view, 1)
+
+        main_layout.addLayout(content_layout, 1)

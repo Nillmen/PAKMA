@@ -1,0 +1,38 @@
+# Python Byte-code & Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Python Environments
+.env
+.venv
+env/
+venv/
+ENV/
+
+# Maven & Java Build Output
+target/*
+!target/*.jar
+*.class
+.project
+.classpath
+.settings/
+
+# Temporary Backups & Archives
+PyPAKMA_2 copy/
+*.rar
+*.zip
+*.tar.gz
+*.bak
+
+# IDE & OS Artifacts
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store

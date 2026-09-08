@@ -1,0 +1,43 @@
+BÁO CÁO CẬP NHẬT THƯ VIỆN, SỬA LỖI VÀ NÂNG CẤP KIẾN TRÚC JPAKMA
+--------------------------------------------------
+
+1. Thư viện giao tiếp cổng COM (Serial Port):
+   - Đã gỡ bỏ: `extensions/comm.jar` (và `win32com.dll`). Đây là thư viện cũ của Sun Microsystems (javax.comm), không còn được hỗ trợ trên các hệ điều hành và JDK hiện đại từ rất lâu, chỉ chạy được trên môi trường 32-bit cũ.
+   - Đã thay thế bằng: `com.fazecast.jSerialComm` (v2.10.3). Thư viện mã nguồn mở này hoạt động tốt đa nền tảng (Windows, Linux, Mac), tự động nhúng các DLL cần thiết và tương thích với mọi kiến trúc 64-bit và phiên bản JDK hiện tại.
+   - Các file bị ảnh hưởng và đã được sửa lại code: 
+     + de/uniwuerzburg/physik/pakma/measle/dev/LabProDev.java
+     + de/uniwuerzburg/physik/pakma/measle/dev/LabProIO.java
+     + de/uniwuerzburg/physik/pakma/measle/dev/LabProLoader.java
+
+2. Thư viện xử lý ảnh Vector (SVG):
+   - Đã gỡ bỏ: `extensions/batik.jar`. Phiên bản rất cũ có thể không tương thích với các môi trường Java hiện tại.
+   - Đã thay thế bằng: Toàn bộ các gói `org.apache.batik` đã được cấu hình tải tự động qua Maven. Sử dụng thư viện `org.apache.xmlgraphics:batik-all` (phiên bản 1.17 mới nhất) để hỗ trợ xử lý đồ họa SVG một cách an toàn và tương thích nhất.
+
+3. Phân hệ theo chuẩn Java mới (JPMS):
+   - Dự án đã được chuyển đổi để tương thích hoàn toàn với Hệ thống Module của Java (Java Platform Module System) từ JDK 9 trở lên.
+   - Đã tạo file `module-info.java` để khai báo rõ ràng các dependencies: `java.desktop`, `java.xml`, `com.fazecast.jSerialComm`, và `batik.all`. Đồng thời phân tách rõ các packages nội bộ (`gui`, `model`, `measle`) để tránh lộ lọt mã nguồn và tối ưu hóa quản lý bộ nhớ.
+
+4. Quản lý dự án & Build:
+   - Sử dụng Maven (`pom.xml`) để tự động hóa hoàn toàn quá trình quản lý thư viện và biên dịch. Đã cấu hình Maven hỗ trợ biên dịch theo module-path mới.
+   - Đã thêm Maven Wrapper (`mvnw`). Dự án nay có thể được tự động tải thư viện và biên dịch chỉ với lệnh: `mvnw clean compile` (không yêu cầu cài đặt Maven hay Ant trên máy).
+   
+5. Chuyển đổi kiến trúc và các lỗi cú pháp đã xử lý:
+   - Xóa bỏ Applet trong `jpakma.java` vì lớp JApplet dành cho trình duyệt đã bị đánh dấu Deprecated (lỗi thời) từ lâu và bị xóa hoàn toàn khỏi thư viện lõi từ phiên bản JDK 21.
+   - Chuyển dự án sang dạng Desktop Application chuẩn (gọi trực tiếp Application/JFrame qua hàm main()) để không còn phụ thuộc vào kiến trúc Applet cũ.
+   - Để tuân thủ chặt chẽ quy tắc của JPMS (không cho phép code nằm ở Default Package), file gốc `jpakma.java` đã được di chuyển vào đúng thư mục package `de/uniwuerzburg/physik/pakma/` và thêm khai báo package tương ứng.
+   - `MultiImageWidget1.java`: Đã xóa. Đây là bản sao lưu (copy) lỗi của `MultiImageWidget.java`. Việc giữ lại gây lỗi trùng lặp tên class (`_MultiImageWidget`) khi biên dịch.
+   - `SetVectorCommand.java`: Đã xóa do chưa phát triển xong và sai logic thiết kế. Theo chú thích của tác giả cũ (tiếng Đức), file này định dùng để thay đổi (Undo/Redo) các thông số của Vector thông qua cơ chế Command, nhưng do tính toán hệ tọa độ sai nên tác giả đã dời logic trực tiếp vào Widget và bỏ dở file này. Nếu sau này cần phát triển tính năng Undo/Redo cho Vector, cần xem xét lại kiến trúc tính toán tọa độ (Coordinate Transformation) ở lớp này.
+   - Thư mục `graphwidget.groeling`: Đã xóa toàn bộ thư mục này. Đây chỉ là thư mục sao lưu rác của tác giả chứa bản nháp cũ của các file vẽ đồ thị (`GraphPoint.java`, `DotShape.java`). Nếu không xóa sẽ gây lỗi xung đột class với phiên bản chính thức trong thư mục `graphwidget`.
+   - `SelectGroupAction.java`: Đã sửa lỗi sai chính tả `startsWidth` thành `startsWith` và thiếu import thư viện Model. Tính năng chọn nhóm trên giao diện đã hoạt động bình thường.
+   - Đổi tên biến `enum` thành `enumerator` trong `EnumIterator.java` vì từ khóa `enum` đã bị cấm đặt tên biến từ Java 1.5.
+
+6. Sửa lỗi Encoding (Hàng loạt file `.java` bị thay đổi):
+   - Trước khi sửa các lỗi trên, dự án gặp một lỗi biên dịch hàng loạt là "illegal character" (ký tự không hợp lệ) ở đầu tất cả các file.
+   - Nguyên nhân là do các file mã nguồn cũ bị lưu dưới dạng UTF-8 có chứa BOM (Byte Order Mark) - một ký tự ẩn ở ngay dòng số 1 của file. Trình biên dịch Java không hiểu ký tự này.
+   - Đã chạy mã tự động để **quét và xóa bỏ ký tự ẩn BOM trên toàn bộ hơn 450 file mã nguồn `.java`** của dự án. Việc này dẫn đến rất nhiều file bị thay đổi nội dung (thực chất chỉ là xóa đi ký tự ẩn ở đầu file) nhằm đảm bảo biên dịch thành công.
+
+7. Định hướng tối ưu hóa và xử lý lỗi tương thích trong tương lai:
+   - Dự án hiện đang tương thích và chạy ổn định 100% trên Java 17. Tuy nhiên, nếu tiếp tục nâng cấp hoặc refactor mã nguồn, cần lưu ý các điểm sau:
+   - Hàm/Cú pháp Deprecated (Lỗi thời - Bị gạch chéo): Điển hình là các khai báo như `new Double(text)`, `new Integer(...)` hay hàm `finalize()`. Từ Java 9, chúng bị đánh dấu là sẽ bị loại bỏ trong tương lai. Nếu sau này nâng cấp lên Java 21 hoặc 25, cần tối ưu lại bằng cách dùng cú pháp mới như `Double.parseDouble(text)` hoặc `Double.valueOf(text)`.
+   - Cảnh báo thiếu Generics (Raw Types): Code cũ khai báo biến không có kiểu dữ liệu cụ thể (ví dụ `Iterator i = events.iterator();` thay vì `Iterator<EventEntry> i`). Do cơ chế Type Erasure của Java, code này vẫn chạy hoàn toàn bình thường để đảm bảo tính tương thích ngược, IDE chỉ cảnh báo vàng nhắc nhở về phong cách lập trình đời mới (Type Safety). Có thể bổ sung `<E>` nếu muốn refactor lại code sau này.
+   - Lỗi hiển thị cắt chữ (UI Rendering) trên JDK 21: Khi chạy trên JDK 21, các nhãn (Label) của Widget nếu chứa chữ `m` hoặc `w` có thể bị cắt xén thành dấu ba chấm (`...`). Nguyên nhân do các phiên bản JDK mới thay đổi engine vẽ chữ (FontMetrics) dẫn đến chiều rộng của chữ bị tăng thêm phần thập phân, nhưng logic cũ trong `LabeledWidget.java` ép kiểu `(int)` làm mất phần thập phân này. Hướng khắc phục: Cần sửa lại logic tính toán kích thước ở hàm `paintComponent` của lớp `Label` (file `de/uniwuerzburg/physik/pakma/gui/widget/LabeledWidget.java`) bằng cách dùng `Math.ceil()` kết hợp cộng thêm 2 pixel đệm an toàn.

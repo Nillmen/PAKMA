@@ -1,0 +1,207 @@
+KẾ HOẠCH VÀ QUY TẮC DỰNG LẠI DỰ ÁN JPAKMA BẰNG PYTHON (PYTHON MIGRATION PLAN)
+=============================================================================
+⚠️ CẢNH BÁO: TUYỆT ĐỐI KHÔNG XÓA FILE NÀY ⚠️
+File này đóng vai trò là "bộ não" của toàn bộ tiến trình, lưu trữ định hướng kiến trúc, lộ trình phát triển và lịch sử cập nhật.
+
+QUY TẮC LÀM VIỆC CHUNG (BẮT BUỘC):
+- Chỉ ghi LOG LỊCH SỬ THAO TÁC ở cuối file khi có thay đổi THỰC SỰ ảnh hưởng đến project (tạo file code mới, hoàn thành tính năng, tái cấu trúc kiến trúc).
+- Tuyệt đối không ghi log cho những thay đổi quá nhỏ lẻ, lặt vặt (sửa typo, khảo sát đọc file).
+- Định dạng log ngắn gọn, đồng nhất, kèm mốc thời gian rõ ràng ([YYYY-MM-DD HH:MM]).
+- Cấu trúc mã nguồn phải tuân thủ nghiêm ngặt và ánh xạ 1:1 bám sát kiến trúc Java gốc của JPAKMA.
+
+=============================================================================
+TỔNG QUAN HAI PHIÊN BẢN (VERSION 1 vs VERSION 2):
+-----------------------------------------------------------------------------
+1. Phiên bản 1 (PyPAKMA - `D:\tam\stu\reverse\PAKMA\PyPAKMA`):
+   - Phương pháp: Dùng Qt Designer (`.ui` XML) để vẽ layout tĩnh và nạp vào qua `uic.loadUi()`.
+   - Kết quả: Đã dựng được prototype có nối dây, động cơ PME cơ bản và đồ thị pyqtgraph.
+   - Hạn chế: Bị giới hạn bởi cơ chế kéo thả XML của Qt Designer, khó quản lý phân tầng đa tab phức tạp và khó ánh xạ trực tiếp các class nâng cao của Java Swing gốc.
+
+2. Phiên bản 2 (PyPAKMA_2 - `D:\tam\stu\reverse\PAKMA\PyPAKMA_2` - TRỌNG TÂM HIỆN TẠI):
+   - Phương pháp: **Pure Python Code UI Architecture (100% Code thuần, KHÔNG dùng file .ui)**.
+   - Triết lý: Ánh xạ chuẩn xác 1:1 cấu trúc Java Swing sang PyQt6. Mọi cửa sổ, layout, toolbar, palette và canvas đều được khởi tạo bằng mã nguồn Python hướng đối tượng (OOP).
+   - Tương ứng các lớp cốt lõi:
+     + `jpakma.java` / `PakmaApplication`  --> `main.py`, `application.py`
+     + `MainFrame.java`                    --> `gui/main_frame.py` (QMainWindow quản lý Shell)
+     + `MainView.java`                     --> `gui/main_view.py` (Quản lý 3 Tabs & Toolbar ngữ cảnh động)
+     + `ToolBar.java` + `CollapseButton`    --> `CollapsibleGroup` (Thanh thu gọn/mở rộng nhóm palette)
+     + `GraphView.java`                    --> `gui/graph_view.py` (Tab Animation: ButtonBar, Palette 3 nhóm, Canvas)
+     + `PMView.java`                       --> `gui/pm_view.py` (Tab Model: ButtonBar, 10 công cụ dọc, Canvas)
+     + `ScriptView.java`                   --> `gui/script_view.py` (Tab Script: Splitter 85/15, Script + Extensions 4 tabs, Console)
+     + Tài nguyên ảnh: `resources/images/` (chứa toàn bộ icon `.gif` gốc).
+
+=============================================================================
+CHIẾN LƯỢC KỸ THUẬT: KẾT HỢP ÁNH XẠ 1:1 VÀ THƯ VIỆN HIỆN ĐẠI (HYBRID ARCHITECTURE)
+-----------------------------------------------------------------------------
+Nguyên lý: "Giữ nguyên 100% Cấu trúc & Thuật toán lõi của Java gốc, nhưng Thay thế linh kiện hiển thị và tính toán bằng thư viện Python hiện đại để tối ưu hóa hiệu suất."
+
+1. CÁC THÀNH PHẦN COPY NGUYÊN VẸN 1:1 TỪ JAVA SANG PYTHON (BỘ NÃO NGHIỆP VỤ):
+   - Cấu trúc Kiến trúc (Architecture): Phân chia package `gui`, `model`, `pme`, `measle`, `util`.
+   - Hệ thống Dữ liệu & Lưu File (`Document.java`, `Model.java`, `WidgetModel.java`):
+     + Giữ nguyên 100% cấu trúc schema XML và tên các thuộc tính (Attributes) để mở và lưu được các file dự án `.pm` của trường đại học tạo từ xưa.
+   - Động cơ Mô phỏng PME (`PMEEngine.java`, `PMEThread.java`):
+     + Thuật toán giải số phương trình vi phân (Euler, Runge-Kutta bậc 4 - RK4).
+     + Cơ chế điều phối bước nhảy thời gian `dt` và vòng lặp mô phỏng.
+   - Trình Biên Dịch Script PASCL (`de.uniwuerzburg.physik.pakma.pme.script.*`):
+     + Trình phân tích từ vựng (Lexer), Cú pháp (Parser) và cây cú pháp trừu tượng (AST) của ngôn ngữ PASCL bắt buộc phải dịch 1:1 từ Java vì đây là ngôn ngữ lập trình đặc thù của tác giả gốc.
+   - Bố cục Giao diện Vĩ mô (Layout Views):
+     + 3 Tab chính (`GraphView`, `PMView`, `ScriptView`), thanh công cụ Toolbar 18 nút hoán đổi ngữ cảnh, Palette phân nhóm thu gọn.
+
+2. CÁC THÀNH PHẦN THAY THẾ BẰNG THƯ VIỆN PYTHON HIỆN ĐẠI (TỐI ƯU HIỆU SUẤT):
+   - Đồ thị Thời gian Thực (Real-time Graphing):
+     + Java cũ: Dùng CPU vẽ từng pixel và đoạn thẳng (`Graphics2D.drawLine`). Khi dữ liệu lên đến vài nghìn điểm sẽ gây đơ giật màn hình.
+     + Nâng cấp Python: Tích hợp thư viện **`pyqtgraph`** (chạy bằng GPU / OpenGL) vào `GraphWidget` -> vẽ mượt mà hàng trăm nghìn điểm ở 60 FPS.
+   - Tính toán Mảng số học & Nội suy (Numerical Computation):
+     + Java cũ: Vòng lặp `for (int i=0; i<n; i++)` duyệt mảng số thực.
+     + Nâng cấp Python: Dùng **`numpy`** (lõi C) để tính toán vector hóa (Vectorized Math), tăng tốc độ tính toán gấp 5 - 20 lần.
+   - Giao tiếp Cảm biến Phần cứng (Hardware Interface):
+     + Java cũ: Thư viện `javax.comm` / `win32com.dll` chỉ chạy trên nền tảng 32-bit cũ.
+     + Nâng cấp Python: Dùng **`pyserial`** tương thích 100% Windows 64-bit hiện đại, tự động đệm dữ liệu (buffer) từ cảm biến Vernier LabPro mà không tràn RAM.
+   - Định kiểu Giao diện (Styling):
+     + Java cũ: Code chay hàm `paintComponent()` để vẽ bo góc, màu sắc.
+     + Nâng cấp Python: Dùng **QSS (Qt Style Sheets)** tách biệt trong thư mục `resources/style/`, tinh chỉnh giao diện chỉ bằng CSS.
+
+3. DANH MỤC THƯ VIỆN DỰ KIẾN (TECH STACK SPECIFICATION):
+   + `PyQt6`: Khung giao diện chính, QGraphicsScene, QGraphicsView, Signal/Slot, Action.
+   + `pyqtgraph`: Render đồ thị khoa học thời gian thực hỗ trợ tăng tốc phần cứng GPU.
+   + `numpy`: Thư viện tính toán mảng ma trận, nội suy và hỗ trợ bộ giải ODE.
+   + `pyserial`: Giao tiếp cổng COM với cảm biến Vernier LabPro.
+   + `xml.etree.ElementTree` / `defusedxml`: Đọc/ghi file cấu trúc dự án `.pm` (XML).
+
+=============================================================================
+LỘ TRÌNH PHÁT TRIỂN CHI TIẾT CHO PyPAKMA_2 (ROADMAP):
+-----------------------------------------------------------------------------
+
+
+GIAI ĐOẠN 1: BỘ KHUNG GIAO DIỆN THUẦN CODE (UI SKELETON) [HOÀN TẤT 100%]
+-----------------------------------------------------------------------------
+Mục tiêu: Dựng toàn bộ vỏ giao diện 3 Tab, Toolbar, Palette và các nút thu gọn mà không cần bất kỳ file .ui nào.
+- Bước 1.1: Khởi tạo dự án PyPAKMA_2, sao chép tài nguyên `resources/images/`.
+- Bước 1.2: Xây dựng `MainFrame` (căn giữa cửa sổ, quản lý tiêu đề).
+- Bước 1.3: Xây dựng `MainView` tích hợp Toolbar 18 nút đúng thứ tự Java; cơ chế hoán đổi ngữ cảnh tự động (Compile + Font chỉ hiện ở tab Script, Snapshot ở tab Visual).
+- Bước 1.4: Xây dựng `GraphView` (Animation Tab) với thanh công cụ ngang (Trash, Grid, WCCenter, Groups, ClearCanvas) và thanh Palette dọc chuẩn 3 nhóm (Input Controls, Shapes, Gauges) có nút CollapseButton đóng/mở mượt mà.
+- Bước 1.5: Xây dựng `PMView` (Model Tab) với thanh ngang và 10 công cụ mô hình (Pointer, Effect Arrow, Constant, Function, Accumulate, Variation, Measure, Adopt, Steer, Trigger).
+- Bước 1.6: Xây dựng `ScriptView` (Script Tab) với Splitter dọc 85/15, Tab Script + Tab Extensions (4 sub-tabs: SetupAnimation, UpdateAnimation, TidyupAnimation, Subroutines) và MessageList Console. Tối ưu bằng QPlainTextEdit để tránh lag.
+
+GIAI ĐOẠN 2: CANVAS & HỆ THỐNG WIDGET (CANVAS & GRAPHICS ITEMS) [HOÀN TẤT 100%]
+-----------------------------------------------------------------------------
+Mục tiêu: Đưa các đối tượng đồ họa lên Canvas khi người dùng chọn công cụ trên Palette.
+- Bước 2.1: Xây dựng lớp cơ sở `Widget` và `PMWidget` kế thừa `QGraphicsItem` [HOÀN THÀNH].
+  + Thiết kế icon-based tối giản chuẩn JPAKMA gốc (kích thước ~24x24 hoặc 32x32 với nhãn tên bên dưới).
+  + Hỗ trợ chọn (Selection), kéo di chuyển (Move), bật/tắt hiển thị lưới (Snap to Grid).
+- Bước 2.2: Tương tác Tool Selection trên Palette [HOÀN THÀNH]:
+  + Khi bấm vào 1 công cụ trên Palette (vd: Constant, Rect, Graph...) → chuyển con trỏ sang chế độ vẽ tương ứng.
+  + Click vào Canvas → tạo mới Widget tại tọa độ click chuột và tự động trả con trỏ về công cụ Pointer.
+- Bước 2.3: Xây dựng công cụ `Effect Arrow` (Nối dây quan hệ giữa các Node Model) [HOÀN THÀNH]:
+  + Kéo thả từ Widget nguồn sang Widget đích để tạo đường mũi tên kết nối.
+  + Mũi tên tự động uốn cong và cập nhật vị trí khi di chuyển Widget.
+- Bước 2.4: Menu ngữ cảnh (Context Menu / Chuột phải) và Dialog thuộc tính [HOÀN THÀNH]:
+  + Chuột phải vào Widget để mở Context Menu (Properties..., Delete).
+  + Nhấp đúp chuột để mở Dialog thuộc tính (nhập giá trị hằng số, công thức hàm toán học, kiểm tra trùng lặp tên, tự động phát hiện biến đầu vào từ EffectArrow).
+
+GIAI ĐOẠN 3: HỆ THỐNG DOCUMENT & DỮ LIỆU MODEL (DATA LAYER) [BƯỚC TIẾP THEO]
+-----------------------------------------------------------------------------
+Mục tiêu: Quản lý toàn bộ cấu trúc dữ liệu, lưu trữ và nạp file dự án.
+- Bước 3.1: Phục dựng `Document.java` quản lý danh sách `Model` và trạng thái `isModified`.
+- Bước 3.2: Phục dựng hệ thống NotificationCenter / Observer Pattern để truyền tín hiệu thay đổi giữa Model và Widget UI.
+- Bước 3.3: Phục dựng các lớp Model cụ thể từ Java:
+  + `ConstantModel`: Lưu trữ giá trị hằng số thực.
+  + `FunctionModel`: Tính toán biểu thức toán học với các đối số động.
+  + `AccumulatorModel`: Tích phân tích lũy biến theo thời gian.
+  + `VariationModel`, `AdoptModel`, `SteerModel`, `TriggerModel`.
+- Bước 3.4: Xử lý định dạng lưu file `.pm` (XML/ZIP) tương thích với JPAKMA gốc.
+
+GIAI ĐOẠN 4: ĐỘNG CƠ MÔ PHỎNG VẬT LÝ PME (PHYSICS MODELING ENGINE)
+-----------------------------------------------------------------------------
+Mục tiêu: Chạy vòng lặp tính toán thời gian thực theo thuật toán giải vi phân.
+- Bước 4.1: Xây dựng `PMEEngine` phát nhịp Tick theo tần số cấu hình (dt).
+- Bước 4.2: Thuật toán giải số: Euler Method và Runge-Kutta 4 (RK4) dịch từ mã Java.
+- Bước 4.3: Kết nối nút Run/Pause trên Toolbar để điều khiển luồng mô phỏng.
+
+GIAI ĐOẠN 5: TRÌNH THÔNG DỊCH SCRIPT (PASCL SCRIPT ENGINE)
+-----------------------------------------------------------------------------
+Mục tiêu: Biên dịch và chạy mã lệnh tại Tab Script để điều khiển mô hình Animation.
+- Bước 5.1: Phân tích cú pháp ngôn ngữ PASCL (Parser & Lexer).
+- Bước 5.2: Tích hợp nút Compile trên Toolbar để báo lỗi cú pháp xuống Console (MessageList).
+- Bước 5.3: Liên kết các khối lệnh Extensions (`SetupAnimation`, `UpdateAnimation`...) vào vòng lặp mô phỏng.
+
+GIAI ĐOẠN 6: GIAO TIẾP PHẦN CỨNG (MEASLE HARDWARE INTERFACE)
+-----------------------------------------------------------------------------
+Mục tiêu: Đọc dữ liệu từ cảm biến thực qua cổng nối tiếp (COM Port).
+- Bước 6.1: Giao tiếp cổng nối tiếp bằng thư viện `pyserial`.
+- Bước 6.2: Tích hợp driver thiết bị Vernier LabPro (và chế độ Mock giả lập khi không có phần cứng).
+
+=============================================================================
+LOG LỊCH SỬ THAO TÁC (WORK LOG):
+-----------------------------------------------------------------------------
+- [2026-09-06] Khởi tạo kế hoạch và dựng prototype PyPAKMA (v1) bằng PyQt6 + Qt Designer.
+- [2026-09-06 10:30 -> 14:39] Hoàn thành các tính năng prototype: Scene, Bezier Wiring, Observer, Document Save/Load, LabPro Mock, Graph real-time, PME Engine, Node Property Dialog.
+- [2026-09-07 09:41] Trùng tu giao diện Canvas Node sang thiết kế Icon-based tối giản chuẩn JPAKMA gốc.
+- [2026-09-07 10:11] Tái cấu trúc Tab Script: tạo phân cấp Tab con Script + Extensions (Setup, Update, Tidyup, Subroutines) và MessageList Console.
+- [2026-09-07 10:18] Tinh chỉnh Toolbar ngữ cảnh: chuẩn hóa trạng thái các nút Cut/Copy/Paste/Undo/Redo luôn hiển thị, hoán đổi động Snapshot <-> Compile & Font theo đúng ảnh chụp phần mềm Java gốc.
+- [2026-09-07 10:27] PHÊ DUYỆT KHỞI TẠO PyPAKMA_2: Chuyển hoàn toàn sang kiến trúc Pure Python Code UI (loại bỏ file .ui), ánh xạ 1:1 các class Java Swing.
+- [2026-09-07 10:48] Khởi tạo bộ khung PyPAKMA_2 thành công với main.py, application.py, main_frame.py, main_view.py, graph_view.py, pm_view.py, script_view.py. Chạy thử nghiệm thành công không lỗi.
+- [2026-09-07 17:54] Chuyển toàn bộ tài nguyên hình ảnh về `PyPAKMA_2/resources/images/`.
+- [2026-09-07 17:57] Viết lại hoàn chỉnh `main_view.py` đủ 18 nút Toolbar theo thứ tự Java gốc. Viết lại `graph_view.py` đủ thanh ngang và palette dọc; `pm_view.py` đủ thanh ngang và 10 công cụ PM; `script_view.py` đủ Splitter và 4 sub-tabs Extensions.
+- [2026-09-07 18:02] Tinh chỉnh cấu trúc palette: Xóa bỏ nhóm PM Widgets khỏi Tab Animation để trả lại đúng về Tab Model; Tab Animation chuẩn hóa còn đúng 3 nhóm (Input Controls, Shapes, Gauges).
+- [2026-09-07 18:05] Sửa lỗi giao diện: Tối ưu thanh Palette dọc với nút CollapseButton tự viết, cố định kích thước nút 30x30, ẩn thanh cuộn để chống xê dịch vị trí icon. Chuyển ScriptView sang QPlainTextEdit để triệt tiêu độ trễ (lag) khi mở tab Script.
+- [2026-09-07 18:30] Nâng cấp dự án Java gốc (`JPAKMA`): Cập nhật pom.xml và module-info.java, build thành công file thực thi Fat JAR độc lập `target/jpakma-1.0-SNAPSHOT.jar` (8.04 MB) chạy mượt mà trên môi trường hiện đại.
+- [2026-09-07 19:10] Viết lại toàn diện `KeHoach_XayDung_Python_JPAKMA.txt`, cập nhật lộ trình 6 giai đoạn phát triển cho PyPAKMA_2 (Pure Code Architecture).
+- [2026-09-07 19:17] Tái cấu trúc chuẩn hóa giao diện PyPAKMA_2: Bóc tách 100% CSS ra thư mục chuyên biệt `resources/style/` (chứa các file `.qss` như `main.qss`). Chuyển 100% hằng số kích thước/font/tên file/thư mục và danh mục `Icons` sang `util/constants.py` (Single Source of Truth). File `util/resource_manager.py` được tinh giản chỉ chứa 100% LOGIC xử lý (I/O, RAM Cache, nạp Stylesheet, Validate). Chuyển `application.py` vào `gui/application.py` (khớp 1:1 với `gui/Application.java` của Java), giúp `main.py` trở thành file mã nguồn duy nhất đứng ở thư mục gốc của dự án. Kiểm thử tự động đạt 100% thành công.
+- [2026-09-07 20:13] Định hình Chiến Lược Kỹ Thuật Hybrid Architecture: Xác lập ranh giới rõ ràng giữa các thành phần copy 1:1 từ Java (Document, PME Solver, PASCL Parser, Model XML) và các thành phần nâng cấp bằng thư viện hiện đại để tối ưu hiệu năng (pyqtgraph GPU rendering, numpy vectorized math, pyserial COM buffer, QSS CSS styling). Chuẩn bị sẵn sàng bước vào Giai đoạn 2 (Canvas & Widget System).
+- [2026-09-07 20:38] Hoàn thành Hệ thống Workspace & Canvas tương tác thông minh cho PyPAKMA_2:
+  + Xây dựng package `gui/workspace` gồm `BaseWidget` (QGraphicsItem, render icon + label, bounding box, selection dash), `PMWidget` và 8 lớp Node con (PMConstantWidget, PMFunctionWidget, PMCumulateWidget, PMVariationWidget, PMMeasureWidget, PMAdoptWidget, PMSteerWidget, PMTriggerWidget).
+  + Xây dựng `EffectArrow` (QGraphicsPathItem) kết nối tự động 2 Node, vẽ mũi tên định hướng, tự động uốn và di chuyển theo Node nguồn và đích.
+  + Xây dựng `WorkspaceScene`: Grid nền tọa độ chuẩn, bộ đếm tự sinh tên duy nhất (c1, c2, f1...), điều phối công cụ vẽ (Tool Dispatcher) và tự động dọn dẹp liên kết khi xóa Node.
+  + Xây dựng `WorkspaceView`: Điều khiển Camera Viewport, kéo rê khung nhìn (Pan) khi nhấp chuột trái vào khoảng trống hoặc chuột giữa (con trỏ ClosedHandCursor), kéo di chuyển đối tượng khi nhấp trực tiếp vào Widget, giữ Shift + kéo để quét chọn nhiều đối tượng (Rubberband), lăn chuột Zoom mượt mà (0.2x - 5.0x) và phím tắt Ctrl+0 đưa về 100%.
+  + Tích hợp hoàn chỉnh vào `PMView` và `GraphView`, kết nối Toolbar và Palette với chế độ chọn công cụ tự động trả về Pointer sau khi đặt Node. Kiểm thử tự động và chụp ảnh màn hình đạt 100% thành công.
+- [2026-09-07 20:43] Triệt tiêu 100% Magic Numbers trong Workspace: Chuyển toàn bộ thông số lưới (DEFAULT_GRID_SIZE, màu nền, viền, lưới), Camera zoom (ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP_FACTOR), kích thước và màu sắc Widget (WIDGET_ICON_*, WIDGET_PADDING, COLOR_SELECTION_*), thông số mũi tên (ARROW_HEAD_SIZE, ARROW_DEST_OFFSET, ARROW_COLOR_*) và tiền tố PM_PREFIX_* về tập trung duy nhất tại `util/constants.py`. Toàn bộ các file trong `gui/workspace/` và `gui/` đã được cập nhật chuẩn xác.
+- [2026-09-07 20:47] Nâng cấp Lưới Tọa độ Thông minh Tự sinh Vô cực (Smart Infinite Multi-Level Grid):
+  + Xóa bỏ giới hạn ô vuông tĩnh 400x400. Lưới nay tự sinh linh hoạt và phủ kín 100% toàn bộ không gian nhìn thấy của Viewport theo thời gian thực bất kể người dùng kéo rê (Pan) hay phóng to/thu nhỏ (Zoom) đến đâu.
+  + Phân cấp 2 tầng lưới: Lưới phụ (20px, nét nhạt) và Lưới chính (100px, nét đậm), tự động ẩn lưới phụ khi thu nhỏ quá xa (LOD) để chống răng cưa và rối mắt.
+  + Loại bỏ hoàn toàn đường viền nét đứt và 2 trục đậm dọc ngang cũ để toàn bộ không gian làm việc đạt độ tối giản, đồng nhất và hỗ trợ không gian ảo vô cực 40,000 x 40,000 pixel.
+- [2026-09-08 07:26] Chuẩn hóa Tái cấu trúc Thư mục khớp 1:1 với Java gốc (`gui/widget/`):
+  + Chuyển toàn bộ các thành phần đồ họa Canvas sang package `gui/widget/` (ánh xạ chuẩn xác 1:1 từ package `de.uniwuerzburg.physik.pakma.gui.widget` của Java).
+  + Ánh xạ cụ thể:
+    * `Widget.java` <-> `gui/widget/widget.py` (Lớp `Widget`, bí danh `BaseWidget`).
+    * `WidgetPanel.java` <-> `gui/widget/widget_panel.py` (Lớp `WidgetPanel(QGraphicsScene)`, bí danh `WorkspaceScene`).
+    * Camera/Viewport <-> `gui/widget/widget_view.py` (Lớp `WidgetView(QGraphicsView)`, bí danh `WorkspaceView`).
+    * `ConnectionWidget.java` <-> `gui/widget/connection.py` (Lớp `ConnectionWidget`, bí danh `EffectArrow`).
+    * `PMWidget.java` & `PM*Widget.java` <-> `gui/widget/pm_widgets.py`.
+  + Giữ thư mục `gui/workspace/` làm shim chuyển tiếp (re-export) tương thích ngược hoàn toàn.
+  + Cập nhật toàn bộ các file `gui/pm_view.py`, `gui/graph_view.py`, `gui/dlg/base_dialog.py` trực tiếp sang `gui.widget`.
+  + Xóa bỏ hoàn toàn thư mục `gui/workspace/` cũ để triệt tiêu technical debt. Kiểm thử 100% tự động đạt kết quả tuyệt đối.
+- [2026-09-08 07:37] Khởi tạo Git repository và đẩy toàn bộ mã nguồn PyPAKMA_2 lên GitHub:
+  + Bổ sung `.gitignore` chuẩn Python, `requirements.txt` và tài liệu giới thiệu `README.md`.
+  + Khởi tạo nhánh `main`, commit 144 files mã nguồn sạch.
+  + Đẩy thành công lên remote repository: https://github.com/Nillmen/PyPAKMA.git.
+
+=============================================================================
+PROMPT CHUYỂN GIAO CONTEXT (DÀNH CHO CHATBOT AI MỚI)
+=============================================================================
+Nếu bạn mở phiên chat mới, hãy copy toàn bộ đoạn dưới đây và gửi cho AI:
+
+[SYSTEM PROMPT - CONTEXT MIGRATION]
+Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại thư mục:
+`D:\tam\stu\reverse\PAKMA\PyPAKMA_2`
+Đây là dự án tái cấu trúc phần mềm mô phỏng vật lý JPAKMA từ Java sang Python.
+
+1. Kiến Trúc & Triết Lý:
+- Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
+- Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA`):
+  + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
+  + `MainView.java` -> `gui/main_view.py` (3 Tab chính: Animation, Model, Script và Toolbar 18 nút hoán đổi ngữ cảnh động)
+  + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 3 nhóm)
+  + `PMView.java` -> `gui/pm_view.py` (Tab Model với 10 công cụ mô hình)
+  + `ScriptView.java` -> `gui/script_view.py` (Tab Script với Splitter, 4 sub-tabs Extensions và Console)
+  + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java (`Widget`, `WidgetPanel`, `WidgetView`, `ConnectionWidget`, `PMWidget`...).
+  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog và 8 PMDialog cho từng loại Node (khớp 1:1 với `gui/dlg/` của Java).
+  + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
+
+2. Tiến độ hiện tại:
+- **Giai đoạn 1 (Bộ khung giao diện UI Skeleton)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 2 (Canvas & Hệ thống Widget & Hộp thoại thuộc tính)**: ĐÃ HOÀN TẤT 100%.
+- **Mục tiêu tiếp theo (Giai đoạn 3)**: Xây dựng Hệ thống Document & Dữ liệu Model (Data Layer: `Document.java`, `Model.java`, `WidgetModel.java`, các lớp Model cụ thể và cơ chế Observer/NotificationCenter kết nối Model sang Widget UI).
+
+Yêu cầu hôm nay là: <nhập_yêu_cầu_vào_đây>
+
