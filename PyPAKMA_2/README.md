@@ -183,4 +183,10 @@ python main.py
   - Trình phân tích từ vựng (Lexer) và cú pháp (Parser) cho ngôn ngữ PASCL.
 - [ ] **Giai đoạn 6: Giao tiếp Cảm biến Phần cứng (Measle Interface)** - ⏳ *[KẾ HOẠCH]*
   - Giao tiếp cổng COM kết nối cảm biến Vernier LabPro qua `pyserial`.
+- [ ] **Giai đoạn 7: Trợ lý AI Hướng dẫn Thông minh (AI In-App Copilot / SLM 2B - 4B)** - ⏳ *[KẾ HOẠCH]*
+  - Tự động sinh Synthetic Dataset Hỏi-Đáp & Viết mã PASCL bằng mô hình LLM lớn (Claude/GPT-4o).
+  - Tinh chỉnh LoRA / QLoRA cho mô hình ngôn ngữ nhỏ (2B - 4B như Qwen2.5-3B, Gemma-2-2B, Phi-3.5) trên Colab T4 hoặc GPU cục bộ.
+  - Triển khai suy luận Offline bằng GGUF 4-bit (llama.cpp, ngốn < 2.5GB RAM/VRAM) hoặc Web Server.
+  - Tích hợp Dock/Panel Chatbot hướng dẫn trực tiếp trong ứng dụng PyPAKMA_2.
+
 

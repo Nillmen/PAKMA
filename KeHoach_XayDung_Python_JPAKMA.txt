@@ -131,6 +131,27 @@ Mục tiêu: Đọc dữ liệu từ cảm biến thực qua cổng nối tiếp
 - Bước 6.1: Giao tiếp cổng nối tiếp bằng thư viện `pyserial`.
 - Bước 6.2: Tích hợp driver thiết bị Vernier LabPro (và chế độ Mock giả lập khi không có phần cứng).
 
+GIAI ĐOẠN 7: TRỢ LÝ AI HƯỚNG DẪN THÔNG MINH (AI COPILOT / SLM 2B - 4B)
+-----------------------------------------------------------------------------
+Mục tiêu: Tích hợp trợ lý AI thông minh (AI In-App Copilot) giúp giải thích vật lý, hướng dẫn sử dụng phần mềm, tự động sinh kịch bản mô phỏng và hỗ trợ viết mã lệnh PASCL.
+- Bước 7.1: Xây dựng Pipeline Sinh Tập Dữ Liệu Tổng Hợp (Synthetic Dataset Generation):
+  + Dùng mô hình LLM lớn (Claude 3.5 Sonnet / GPT-4o / Gemini 1.5 Pro) đọc hiểu toàn bộ cấu trúc dự án (kiến trúc UI 3 Tab, hệ thống Canvas, danh mục Node Model, cú pháp ngôn ngữ PASCL, schema file XML .pm).
+  + Tự động sinh hàng nghìn cặp mẫu dữ liệu Hỏi - Đáp chất lượng cao (Instruction-Tuning Pairs / Multi-turn Dialogue):
+    * Hướng dẫn thao tác giao diện: cách kéo thả, nối dây EffectArrow, cấu hình thông số hộp thoại Properties.
+    * Hướng dẫn giải bài toán vật lý: dao động điều hòa lò xo, con lắc đơn, chuyển động ném xiên, sóng dừng, va chạm đàn hồi.
+    * Hướng dẫn cú pháp kịch bản PASCL: vòng lặp mô phỏng, hàm lượng giác, tích phân số, gán biến hoạt họa cho Vector/Rect.
+    * Sửa lỗi và gỡ rối (Troubleshooting): chẩn đoán lỗi vòng lặp tính toán, lỗi cú pháp biên dịch tại Tab Script.
+- Bước 7.2: Huấn Luyện Tinh Chỉnh Mô Hình Nhỏ (LoRA / QLoRA Fine-tuning cho SLM 2B - 4B):
+  + Lựa chọn mô hình ngôn ngữ nhỏ tiên tiến (Small Language Models - SLM): Qwen2.5-3B-Instruct, Gemma-2-2B-it, Phi-3.5-mini (3.8B), Llama-3.2-3B.
+  + Tối ưu chi phí & tài nguyên: Huấn luyện bằng kỹ thuật QLoRA (4-bit quantization + LoRA adapters) trên Google Colab T4 miễn phí (16GB VRAM) hoặc GPU cục bộ (Local PC RTX 3050/4060) qua thư viện `unsloth` / `peft` / `trl`.
+  + Xuất mô hình adapter đã tinh chỉnh và lượng tử hóa sang định dạng GGUF (4-bit/5-bit) chỉ nặng ~1.5 - 2.5 GB.
+- Bước 7.3: Triển Khai Suy Luận Siêu Nhẹ (Local & Server Inference Engine):
+  + Chạy cục bộ (Local): Tích hợp engine suy luận `llama.cpp` / `llama-cpp-python` hoặc `ollama`, tiêu tốn cực ít RAM/VRAM (< 2.5GB), chạy mượt mà trên CPU hoặc GPU tiêu dùng không cần Internet.
+  + Chạy máy chủ (Colab / Cloud): Cung cấp API server FastAPI/vLLM chạy trên Colab T4 hoặc VPS để người dùng kết nối từ xa nếu máy cá nhân không có GPU rời.
+- Bước 7.4: Tích Hợp Giao Diện Trợ Lý Ảo Trên PyPAKMA_2:
+  + Dựng cửa sổ/thanh Dock bên cạnh hoặc Tab phụ "AI Assistant / Hướng Dẫn" bằng PyQt6 thuần code.
+  + Cho phép người dùng chat trực tiếp, đặt câu hỏi bằng tiếng Việt hoặc tiếng Anh để được hướng dẫn từng bước tạo mô hình mô phỏng.
+
 =============================================================================
 LOG LỊCH SỬ THAO TÁC (WORK LOG):
 -----------------------------------------------------------------------------
@@ -207,6 +228,12 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Ánh xạ đầy đủ toàn bộ 28 công cụ trên Palette Tab Animation trong `ANIMATION_WIDGET_MAP` của `widget_panel.py`, đảm bảo mọi công cụ khi click vào canvas đều sinh đối tượng chuẩn xác, không còn hiện tượng click không ra gì.
   + Chuẩn hóa triệt để 100% hằng số màu sắc, font chữ, độ dày nét vẽ, tiền tố tên và kích thước mặc định cho các phân hệ Gauges, Shapes, GraphWidget, Plotter3DWidget, BasePropertyDialog vào `util/constants.py` (Single Source of Truth).
   + Kiểm thử toàn diện: 18/18 packages nạp thành công không lỗi, kiểm thử phân biệt `ArrowWidget` vs `VectorWidget` đạt 100%, chụp ảnh màn hình xác thực toàn bộ các widget hiển thị sắc nét trên Canvas Animation.
+- [2026-09-08 18:50] Bổ sung Định hướng Giai đoạn 7 vào Kế hoạch Phát triển: Tích hợp Trợ lý AI Copilot (SLM 2B - 4B):
+  + Phê duyệt chiến lược: Sử dụng mô hình LLM lớn (Claude 3.5 Sonnet / GPT-4o / Gemini) đọc hiểu dự án để tự động sinh tập dữ liệu tổng hợp (Synthetic Dataset) gồm hàng nghìn kịch bản hướng dẫn, mẹo mô phỏng và mẫu code PASCL.
+  + Tinh chỉnh QLoRA cho các mô hình ngôn ngữ nhỏ SLM (2B - 4B parameters như Qwen2.5-3B, Gemma-2-2B, Phi-3.5) trên môi trường Google Colab T4 miễn phí (16GB VRAM) hoặc GPU cục bộ.
+  + Triển khai suy luận Offline nhẹ nhàng bằng GGUF 4-bit qua llama.cpp / ollama (ngốn dưới 2.5GB RAM/VRAM) hoặc Web API Server cho người dùng cấu hình máy yếu.
+  + Tích hợp trực tiếp giao diện Chatbot hướng dẫn vào PyPAKMA_2 bằng PyQt6.
+
 
 
 
