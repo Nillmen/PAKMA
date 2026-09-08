@@ -1,6 +1,7 @@
 """
 Package gui/widget của PyPAKMA_2 (Ánh xạ 1:1 từ de.uniwuerzburg.physik.pakma.gui.widget).
-Xuất khẩu toàn bộ các lớp đối tượng đồ họa Canvas, Scene, View, Connection, PM Widgets, Animation Shapes và Gauges.
+Toàn bộ các lớp đối tượng đồ họa Canvas, Scene, View, Connection, PM Widgets, Animation Shapes và Gauges
+được phân chia thành từng file module riêng biệt chuẩn 1:1 theo kiến trúc Java JPAKMA.
 """
 from util.constants import Icons
 from gui.widget.widget import Widget, HandlePosition, ResizeHandle

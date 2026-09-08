@@ -17,7 +17,7 @@ from util.constants import (
     LBL_INPUTS_DEPENDENCIES, LBL_NO_INPUTS,
     DLG_STYLE_TYPE_LABEL, DLG_STYLE_DEP_LABEL
 )
-from gui.widget import Widget
+from gui.widget.widget import Widget
 
 
 class BasePropertyDialog(QDialog):
