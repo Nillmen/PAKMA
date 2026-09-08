@@ -1,13 +1,15 @@
 """
-Ánh xạ từ WidgetPanel.java.
+Ánh xạ từ WidgetPanel.java & ConnectionRubberbandStrategy.java.
 Panel sân khấu đồ họa trung tâm của PyPAKMA (Canvas QGraphicsScene).
 Quản lý lưới tọa độ thông minh vô cực, sinh tên đối tượng, xử lý sự kiện đặt Widget và liên kết ConnectionWidget.
 Hỗ trợ tạo cả PM Widgets (Tab Model) và Shapes / Gauges (Tab Animation).
+Hỗ trợ kéo thả dây chun đàn hồi trực quan (ConnectionRubberBandWidget) theo chuẩn 1:1 Java gốc.
 """
 import math
+from typing import Optional
 from PyQt6.QtWidgets import QGraphicsScene
 from PyQt6.QtCore import Qt, QRectF, QPointF, QLineF, pyqtSignal
-from PyQt6.QtGui import QPainter, QColor, QPen, QTransform
+from PyQt6.QtGui import QPainter, QColor, QPen
 
 from util.constants import (
     Icons, MODEL_CANVAS_WIDTH, MODEL_CANVAS_HEIGHT,
@@ -18,7 +20,7 @@ from util.constants import (
 )
 from gui.widget.widget import Widget
 from gui.widget.pm_widgets import PM_WIDGET_MAP
-from gui.widget.connection import ConnectionWidget
+from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget
 from gui.widget.shapes import RectWidget, OvalWidget, SpringWidget, ArrowWidget
 from gui.widget.gauges import AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget
 
@@ -41,7 +43,7 @@ class WidgetPanel(QGraphicsScene):
     Hỗ trợ:
       - Lưới tọa độ thông minh tự sinh vô cực, tự thích ứng theo độ zoom (LOD).
       - Tự động tạo Widget khi nhấp chuột với công cụ đang chọn (Tab Model & Animation).
-      - Tạo liên kết ConnectionWidget 2 bước giữa 2 Node.
+      - Tạo liên kết kéo thả dây chun đàn hồi ConnectionRubberBandWidget trực tiếp giữa 2 Node.
       - Tự động đặt tên theo quy tắc prefix (c1, c2, f1, rect1, spring1...).
       - Xóa đối tượng và tự động dọn dẹp các đường liên kết liên quan.
     """
@@ -61,14 +63,34 @@ class WidgetPanel(QGraphicsScene):
         self.show_grid = True
         self.grid_size = DEFAULT_GRID_SIZE
         self.current_tool = Icons.POINTER
-        self._arrow_source = None
+        self._arrow_source: Optional[Widget] = None
+        self._rubberband: Optional[ConnectionRubberBandWidget] = None
         self._name_counters = {}
 
     def set_tool(self, tool_id: str):
         """Thiết lập công cụ vẽ đang được chọn."""
         self.current_tool = tool_id
         if tool_id != Icons.PM_EFFECT_ARROW:
-            self._arrow_source = None
+            self._cancel_rubberband()
+
+    def _cancel_rubberband(self):
+        """Hủy bỏ trạng thái kéo dây chun tạm thời."""
+        if self._rubberband:
+            self._rubberband.remove_self()
+            self._rubberband = None
+        self._arrow_source = None
+
+    def _find_widget_at(self, scene_pos: QPointF) -> Optional[Widget]:
+        """Tìm đối tượng Widget tại tọa độ chỉ định, bỏ qua dây chun và các item trung gian."""
+        for item in self.items(scene_pos):
+            if item == self._rubberband:
+                continue
+            curr = item
+            while curr and not isinstance(curr, Widget):
+                curr = curr.parentItem()
+            if isinstance(curr, Widget):
+                return curr
+        return None
 
     def toggle_grid(self, visible: bool = None):
         """Bật / tắt hiển thị đường lưới tọa độ."""
@@ -146,7 +168,7 @@ class WidgetPanel(QGraphicsScene):
         painter.restore()
 
     def mousePressEvent(self, event):
-        """Xử lý tạo Widget hoặc tạo ConnectionWidget khi nhấp chuột trên Canvas."""
+        """Xử lý tạo Widget hoặc bắt đầu kéo dây chun EffectArrow khi nhấp chuột trên Canvas."""
         scene_pos = event.scenePos() if hasattr(event, "scenePos") else event.position()
         if event.button() == Qt.MouseButton.LeftButton:
             # 1. Chế độ tạo Widget của Tab Model
@@ -189,29 +211,30 @@ class WidgetPanel(QGraphicsScene):
                 event.accept()
                 return
 
-            # 3. Chế độ liên kết mũi tên ConnectionWidget
+            # 3. Chế độ nối dây Effect Arrow kéo thả dây chun (Rubberband)
             elif self.current_tool == Icons.PM_EFFECT_ARROW:
-                clicked_item = self.itemAt(scene_pos, QTransform())
-                while clicked_item and not isinstance(clicked_item, Widget):
-                    clicked_item = clicked_item.parentItem()
+                clicked_item = self._find_widget_at(scene_pos)
 
-                if clicked_item and isinstance(clicked_item, Widget):
+                if clicked_item:
                     if self._arrow_source is None:
-                        # Nhấp lần 1: Chọn Node nguồn
+                        # Bắt đầu kéo dây chun từ Node nguồn
                         self._arrow_source = clicked_item
                         self.clearSelection()
                         clicked_item.setSelected(True)
+                        self._rubberband = ConnectionRubberBandWidget(clicked_item)
+                        self.addItem(self._rubberband)
+                        self._rubberband.set_target_pos(scene_pos)
                     else:
-                        # Nhấp lần 2: Nối tới Node đích
+                        # Nhấp lần 2 (nếu người dùng dùng chế độ Click-Click)
                         if self._arrow_source != clicked_item:
                             arrow = ConnectionWidget(self._arrow_source, clicked_item)
                             self.addItem(arrow)
-                        self._arrow_source = None
+                        self._cancel_rubberband()
                         self.current_tool = Icons.POINTER
                         self.tool_finished.emit()
                 else:
                     # Nhấp vào khoảng trống => Hủy liên kết mũi tên
-                    self._arrow_source = None
+                    self._cancel_rubberband()
                     self.current_tool = Icons.POINTER
                     self.tool_finished.emit()
 
@@ -219,9 +242,9 @@ class WidgetPanel(QGraphicsScene):
                 return
 
         elif event.button() == Qt.MouseButton.RightButton:
-            # Nhấp chuột phải hủy công cụ đang chọn, về Pointer
-            if self.current_tool != Icons.POINTER:
-                self._arrow_source = None
+            # Nhấp chuột phải hủy công cụ đang chọn / hủy dây chun, về Pointer
+            if self.current_tool != Icons.POINTER or self._rubberband is not None:
+                self._cancel_rubberband()
                 self.current_tool = Icons.POINTER
                 self.tool_finished.emit()
                 event.accept()
@@ -229,10 +252,62 @@ class WidgetPanel(QGraphicsScene):
 
         super().mousePressEvent(event)
 
+    def mouseMoveEvent(self, event):
+        """Xử lý kéo căng dây chun đàn hồi theo con trỏ chuột theo thời gian thực."""
+        scene_pos = event.scenePos() if hasattr(event, "scenePos") else event.position()
+        if self._rubberband is not None:
+            # Tìm xem chuột có đang rê qua một Widget khác hay không
+            hover_item = self._find_widget_at(scene_pos)
+            self._rubberband.set_target_pos(scene_pos, hover_item)
+            event.accept()
+            return
+
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        """Xử lý nhả chuột trên Node đích để hoàn tất liên kết kéo thả dây chun."""
+        scene_pos = event.scenePos() if hasattr(event, "scenePos") else event.position()
+        if self._rubberband is not None and self._arrow_source is not None:
+            released_item = self._find_widget_at(scene_pos)
+
+            # Nếu nhả chuột trúng Node đích hợp lệ (khác Node nguồn) -> Hoàn tất nối dây ngay lập tức!
+            if released_item and released_item != self._arrow_source:
+                arrow = ConnectionWidget(self._arrow_source, released_item)
+                self.addItem(arrow)
+                self._cancel_rubberband()
+                self.current_tool = Icons.POINTER
+                self.tool_finished.emit()
+                event.accept()
+                return
+
+            # Nếu nhả chuột tại chính Node nguồn (người dùng vừa click khởi đầu) -> Giữ dây chun tiếp tục theo chuột
+            elif released_item == self._arrow_source:
+                event.accept()
+                return
+
+            # Nếu nhả chuột vào khoảng trống khi đang kéo giữ chuột (Drag) -> Hủy bỏ
+            else:
+                p1 = self._arrow_source.scenePos()
+                dist = math.hypot(scene_pos.x() - p1.x(), scene_pos.y() - p1.y())
+                if dist > 15:
+                    self._cancel_rubberband()
+                    self.current_tool = Icons.POINTER
+                    self.tool_finished.emit()
+                    event.accept()
+                    return
+
+        super().mouseReleaseEvent(event)
+
     def keyPressEvent(self, event):
-        """Phím Delete / Backspace để xóa các đối tượng đang được chọn."""
+        """Phím Delete / Backspace để xóa các đối tượng đang được chọn, ESC để hủy công cụ."""
         if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             self.delete_selected()
+            event.accept()
+            return
+        elif event.key() == Qt.Key.Key_Escape:
+            self._cancel_rubberband()
+            self.current_tool = Icons.POINTER
+            self.tool_finished.emit()
             event.accept()
             return
         super().keyPressEvent(event)
@@ -257,6 +332,7 @@ class WidgetPanel(QGraphicsScene):
 
     def delete_all(self):
         """Xóa toàn bộ đối tượng trên Canvas và đặt lại bộ đếm tên."""
+        self._cancel_rubberband()
         for item in list(self.items()):
             if isinstance(item, ConnectionWidget):
                 item.remove_self()
@@ -268,7 +344,6 @@ class WidgetPanel(QGraphicsScene):
                 self.removeItem(item)
 
         self._name_counters.clear()
-        self._arrow_source = None
         self.update()
 
 

@@ -176,6 +176,19 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Đóng gói đầy đủ cả 3 trụ cột: `JPAKMA/` (Mã nguồn Java gốc + file jar build sẵn), `PyPAKMA_2/` (Dự án Python chính thuần code), và `KeHoach_XayDung_Python_JPAKMA.txt` (Kế hoạch kiến trúc).
   + Lọc sạch 100% file rác build Maven và cache Python qua `.gitignore`.
   + Đẩy thành công lên Private Repository GitHub: https://github.com/Nillmen/PAKMA.git (nhánh `main`).
+- [2026-09-08 16:45] Tích hợp Hệ thống 8 Điểm Neo Resize (ResizeHandle), Shapes & Gauges chuẩn 1:1 Java OOP:
+  + Hiện thực hóa `ResizeHandle` trong `gui/widget/widget.py` (ánh xạ từ `ResizeModifier.java`) với con trỏ chuột thông minh theo từng hướng kéo và ràng buộc kích thước tối thiểu (SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT).
+  + Phân tách rõ ràng: `PMWidget` (Tab Model) giữ kích thước chuẩn 32x32 không hiện điểm neo; các Widget bên Tab Animation tự động hiện 8 điểm neo khi được chọn.
+  + Xây dựng `gui/widget/shapes.py` gồm `RectWidget`, `OvalWidget`, `SpringWidget` (dao động lò xo harmonic), `ArrowWidget`.
+  + Xây dựng `gui/widget/gauges.py` gồm `AnalogGaugeWidget` (đồng hồ kim), `DigitGaugeWidget` (LED điện tử), `ThermometerWidget` (nhiệt kế thủy ngân).
+  + Kết nối Palette Animation và Canvas Scene qua `ANIMATION_WIDGET_MAP`. Kiểm thử tự động và visual screenshot đạt kết quả mỹ mãn.
+- [2026-09-08 16:55] Chuẩn hóa Triệt để 100% Constants và Dọn dẹp BaseWidget:
+  + Loại bỏ hoàn toàn bí danh `BaseWidget = Widget` trong `widget.py` và `base_dialog.py`, đưa toàn bộ mã nguồn về thống nhất lớp `Widget` chuẩn Java JPAKMA.
+  + Quy tụ 100% thông số kích thước, màu sắc, bán kính, phông chữ của Shapes và Gauges vào các Mục 12, 13, 14 của `util/constants.py` (Single Source of Truth).
+- [2026-09-08 17:05] Khôi phục Cơ chế Kéo Thả Nối Dây bằng Dây Chun Đàn Hồi (`ConnectionRubberBandWidget`):
+  + Ánh xạ chuẩn xác 1:1 từ `ConnectionRubberBandWidget.java` và `ConnectionRubberbandStrategy.java` của Java JPAKMA.
+  + Khôi phục thao tác kéo chuột (Drag) tương tác trực quan: Nhấp giữ chuột trên Node nguồn và kéo rê sang Node đích, dây chun (`RubberBand`) tự động co giãn theo con trỏ chuột, đổi màu xanh lá khi rê trúng Node đích hợp lệ và tạo mũi tên liên kết ngay khi nhả chuột (Release).
+  + Đồng thời vẫn hỗ trợ linh hoạt thao tác Click-Click (nhấp Node nguồn rồi nhấp Node đích) cho người dùng.
 
 
 =============================================================================

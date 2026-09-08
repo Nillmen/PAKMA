@@ -198,7 +198,7 @@ DEFAULT_CONSTANT_VALUE = 1.0
 DEFAULT_FUNCTION_FORMULA = "x"
 DEFAULT_ACCUMULATE_INITIAL = 0.0
 
-# ========== 10. CẤU HÌNH MŨI TÊN LIÊN KẾT (EFFECT ARROW) ==========
+# ========== 10. CẤU HÌNH MŨI TÊN LIÊN KẾT (EFFECT ARROW & RUBBERBAND) ==========
 ARROW_HEAD_SIZE = 9               # Kích thước tam giác đầu mũi tên
 ARROW_DEST_OFFSET = 20            # Khoảng cách lùi lại để không đè lên Node đích
 ARROW_MIN_DISTANCE = 10           # Khoảng cách tối thiểu để vẽ mũi tên
@@ -206,6 +206,12 @@ ARROW_COLOR_NORMAL = "#505050"    # Màu mũi tên khi không chọn
 ARROW_COLOR_SELECTED = "#3399FF"  # Màu mũi tên khi được chọn
 ARROW_WIDTH_NORMAL = 1.5          # Độ dày nét vẽ bình thường
 ARROW_WIDTH_SELECTED = 2.0        # Độ dày nét vẽ khi chọn
+
+# Dây chun đàn hồi khi kéo thả nối dây (ConnectionRubberBandWidget)
+RUBBERBAND_COLOR_SEARCHING = "#64748B"  # Màu xám đứt đoạn khi đang kéo tìm Node đích
+RUBBERBAND_COLOR_VALID = "#10B981"      # Màu xanh lá khi rê trúng Node đích hợp lệ
+RUBBERBAND_COLOR_INVALID = "#EF4444"    # Màu đỏ cảnh báo khi kéo ngược vào chính nó
+RUBBERBAND_WIDTH = 2.0                  # Độ dày dây chun đàn hồi
 
 # ========== 11. CẤU HÌNH HỘP THOẠI THUỘC TÍNH (PROPERTIES DIALOGS) ==========
 DLG_DEFAULT_WIDTH = 450           # Chiều rộng mặc định của hộp thoại thuộc tính
