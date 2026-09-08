@@ -227,4 +227,22 @@ LBL_OUTPUT_ANIMATION = "Output in animation"
 LBL_INPUTS_DEPENDENCIES = "Connected Inputs (Dependencies):"
 LBL_NO_INPUTS = "None (No inputs connected)"
 
+# ========== 12. CẤU HÌNH ĐIỂM NEO RESIZE & WIDGET HOẠT CẢNH (ANIMATION) ==========
+RESIZE_HANDLE_SIZE = 7.0           # Kích thước ô vuông điểm neo resize
+COLOR_HANDLE_FILL = "#ffffff"      # Màu tô nền điểm neo
+COLOR_HANDLE_BORDER = "#0055cc"    # Màu viền điểm neo
+HANDLE_BORDER_WIDTH = 1.2          # Độ dày viền điểm neo
+SHAPE_MIN_WIDTH = 24.0             # Chiều rộng tối thiểu khi co giãn hình khối
+SHAPE_MIN_HEIGHT = 16.0            # Chiều cao tối thiểu khi co giãn hình khối
+
+# Tiền tố tên tự sinh cho các Widget bên Tab Animation
+SHAPE_PREFIX_RECT = "rect"
+SHAPE_PREFIX_OVAL = "ball"
+SHAPE_PREFIX_SPRING = "spring"
+SHAPE_PREFIX_ARROW = "arrow"
+GAUGE_PREFIX_ANALOG = "gauge"
+GAUGE_PREFIX_DIGITAL = "dig"
+GAUGE_PREFIX_THERM = "therm"
+
+
 

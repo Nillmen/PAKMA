@@ -21,6 +21,7 @@ target/*
 
 # Temporary Backups & Archives
 PyPAKMA_2 copy/
+PyPAKMA_friend/
 *.rar
 *.zip
 *.tar.gz

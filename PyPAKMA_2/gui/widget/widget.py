@@ -1,19 +1,104 @@
 """
-Ánh xạ từ Widget.java.
+Ánh xạ từ Widget.java & ResizeModifier.java.
 Lớp cơ sở cho toàn bộ các đối tượng đồ họa (Widgets) hiển thị trên Canvas.
 Kế thừa QGraphicsItem để tận dụng tối đa khả năng tăng tốc phần cứng C++ của Qt.
+Hỗ trợ 8 điểm neo Resize (ResizeHandle) co giãn linh hoạt khi được chọn.
 """
-from PyQt6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget, QMenu
+from typing import Optional, List
+from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QStyleOptionGraphicsItem, QWidget, QMenu
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor
 
-from util.resource_manager import get_icon, get_image_path
+from util.resource_manager import get_image_path
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
     WIDGET_LABEL_HEIGHT, WIDGET_MIN_WIDTH,
     WIDGET_LABEL_FONT_FAMILY, WIDGET_LABEL_FONT_SIZE, WIDGET_LABEL_COLOR,
-    COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA
+    COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    RESIZE_HANDLE_SIZE, COLOR_HANDLE_FILL, COLOR_HANDLE_BORDER, HANDLE_BORDER_WIDTH,
+    SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT
 )
+
+
+class HandlePosition:
+    """Vị trí của 8 điểm neo co giãn kích thước (Ánh xạ từ ResizeModifier)."""
+    TOP_LEFT = 0
+    TOP = 1
+    TOP_RIGHT = 2
+    RIGHT = 3
+    BOTTOM_RIGHT = 4
+    BOTTOM = 5
+    BOTTOM_LEFT = 6
+    LEFT = 7
+
+
+class ResizeHandle(QGraphicsRectItem):
+    """
+    Điểm neo co giãn kích thước hình chữ nhật nhỏ tại 8 vị trí biên/góc của Widget.
+    Ánh xạ từ ResizeModifier.java (HANDLE_WIDTH, HANDLE_HEIGHT, getHotSpot).
+    """
+    def __init__(self, position: int, parent: "Widget"):
+        size = RESIZE_HANDLE_SIZE
+        super().__init__(-size / 2, -size / 2, size, size, parent)
+        self.position = position
+        self.parent_widget: "Widget" = parent
+
+        self.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
+        self.setPen(QPen(QColor(COLOR_HANDLE_BORDER), HANDLE_BORDER_WIDTH))
+        self.setZValue(100)
+        self.setAcceptHoverEvents(True)
+        self._set_cursor()
+
+    def _set_cursor(self):
+        """Thiết lập con trỏ chuột định hướng thông minh tương ứng với từng góc/cạnh."""
+        cursors = {
+            HandlePosition.TOP_LEFT: Qt.CursorShape.SizeFDiagCursor,
+            HandlePosition.TOP: Qt.CursorShape.SizeVerCursor,
+            HandlePosition.TOP_RIGHT: Qt.CursorShape.SizeBDiagCursor,
+            HandlePosition.RIGHT: Qt.CursorShape.SizeHorCursor,
+            HandlePosition.BOTTOM_RIGHT: Qt.CursorShape.SizeFDiagCursor,
+            HandlePosition.BOTTOM: Qt.CursorShape.SizeVerCursor,
+            HandlePosition.BOTTOM_LEFT: Qt.CursorShape.SizeBDiagCursor,
+            HandlePosition.LEFT: Qt.CursorShape.SizeHorCursor,
+        }
+        self.setCursor(QCursor(cursors.get(self.position, Qt.CursorShape.ArrowCursor)))
+
+    def update_handle_pos(self, rect: QRectF):
+        """Cập nhật tọa độ của điểm neo theo biên của Widget cha."""
+        x, y, w, h = rect.x(), rect.y(), rect.width(), rect.height()
+        positions = {
+            HandlePosition.TOP_LEFT: (x, y),
+            HandlePosition.TOP: (x + w / 2, y),
+            HandlePosition.TOP_RIGHT: (x + w, y),
+            HandlePosition.RIGHT: (x + w, y + h / 2),
+            HandlePosition.BOTTOM_RIGHT: (x + w, y + h),
+            HandlePosition.BOTTOM: (x + w / 2, y + h),
+            HandlePosition.BOTTOM_LEFT: (x, y + h),
+            HandlePosition.LEFT: (x, y + h / 2),
+        }
+        pos = positions.get(self.position, (0.0, 0.0))
+        self.setPos(pos[0], pos[1])
+
+    def mousePressEvent(self, event):
+        """Bắt đầu thao tác kéo thả co giãn kích thước."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.parent_widget.start_resizing(self.position, event.scenePos())
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        """Cập nhật kích thước mới khi đang kéo rê chuột trên điểm neo."""
+        self.parent_widget.continue_resizing(self.position, event.scenePos())
+        event.accept()
+
+    def mouseReleaseEvent(self, event):
+        """Kết thúc thao tác co giãn kích thước."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.parent_widget.end_resizing()
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
 
 
 class Widget(QGraphicsItem):
@@ -23,19 +108,29 @@ class Widget(QGraphicsItem):
       - Tự động di chuyển (ItemIsMovable) và chọn (ItemIsSelectable).
       - Vẽ Icon và nhãn tên (Label) tự động căn giữa.
       - Hiển thị viền khung chọn chuẩn xác khi nhấp chuột.
-      - Tự động cập nhật các đường dây ConnectionWidget kết nối khi di chuyển.
+      - Tự động cập nhật các đường dây ConnectionWidget kết nối khi di chuyển/co giãn.
+      - Hỗ trợ 8 điểm neo co giãn (ResizeHandle) cho các Widget hoạt cảnh (Animation).
     """
     ICON_WIDTH = WIDGET_ICON_WIDTH
     ICON_HEIGHT = WIDGET_ICON_HEIGHT
     PADDING = WIDGET_PADDING
     LABEL_HEIGHT = WIDGET_LABEL_HEIGHT
 
-    def __init__(self, name: str = "widget", icon_id: str = None, parent=None):
+    def __init__(self, name: str = "widget", icon_id: str = None, parent=None,
+                 width: float = None, height: float = None):
         super().__init__(parent)
         self.name = name
         self.icon_id = icon_id
         self._pixmap = None
         
+        # Kích thước cơ sở
+        w = width if width is not None else max(self.ICON_WIDTH + self.PADDING * 2, WIDGET_MIN_WIDTH)
+        h = height if height is not None else (self.ICON_HEIGHT + self.LABEL_HEIGHT + self.PADDING * 2)
+        self._rect = QRectF(-w / 2, -h / 2, w, h)
+        
+        # Khả năng co giãn (mặc định False cho các Node của Tab Model)
+        self.is_resizable = False
+
         # Danh sách các mũi tên ConnectionWidget đang cắm vào/ra khỏi widget này
         self.connected_arrows = []
 
@@ -47,6 +142,109 @@ class Widget(QGraphicsItem):
         )
         self.setAcceptHoverEvents(True)
 
+        # 8 điểm neo co giãn kích thước (Resize Handles)
+        self.handles: List[ResizeHandle] = []
+        self._active_handle_pos: Optional[int] = None
+        self._drag_start_rect: Optional[QRectF] = None
+        self._drag_start_pos: Optional[QPointF] = None
+
+    def _init_handles(self):
+        """Khởi tạo 8 điểm neo co giãn kích thước khi is_resizable = True."""
+        if not self.handles and self.is_resizable:
+            self.handles = [ResizeHandle(i, self) for i in range(8)]
+            self._layout_handles()
+            self._update_handles_visibility()
+
+    def rect(self) -> QRectF:
+        """Trả về hình chữ nhật kích thước nội dung của Widget."""
+        return self._rect
+
+    def setRect(self, r: QRectF):
+        """Thiết lập kích thước nội dung mới, đồng thời cập nhật các điểm neo và liên kết."""
+        self.prepareGeometryChange()
+        self._rect = r
+        self._layout_handles()
+        self.notify_connections_changed()
+        self.update()
+
+    def set_custom_size(self, width: float, height: float):
+        """Thiết lập kích thước tùy chỉnh với ràng buộc kích thước tối thiểu (Min Size)."""
+        w = max(SHAPE_MIN_WIDTH, width)
+        h = max(SHAPE_MIN_HEIGHT, height)
+        self.setRect(QRectF(-w / 2, -h / 2, w, h))
+
+    def _layout_handles(self):
+        """Định vị lại 8 điểm neo trên các biên của hình chữ nhật nội dung."""
+        if not self.handles:
+            return
+        r = self.rect()
+        for h in self.handles:
+            h.update_handle_pos(r)
+
+    def _update_handles_visibility(self):
+        """Hiển thị điểm neo chỉ khi Widget được chọn và hỗ trợ co giãn."""
+        show = self.is_resizable and self.isSelected()
+        for h in self.handles:
+            h.setVisible(show)
+
+    def start_resizing(self, handle_pos: int, scene_pos: QPointF):
+        """Bắt đầu kéo co giãn từ một điểm neo xác định."""
+        self._active_handle_pos = handle_pos
+        self._drag_start_rect = QRectF(self._rect)
+        self._drag_start_pos = scene_pos
+
+    def continue_resizing(self, handle_pos: int, scene_pos: QPointF):
+        """Tính toán biến thiên chuột và áp dụng kích thước mới với ràng buộc tối thiểu."""
+        if self._drag_start_rect is None or self._drag_start_pos is None:
+            return
+
+        delta = scene_pos - self._drag_start_pos
+        dx = delta.x()
+        dy = delta.y()
+
+        r = QRectF(self._drag_start_rect)
+        pos = handle_pos
+
+        # Thay đổi cạnh trái
+        if pos in (HandlePosition.TOP_LEFT, HandlePosition.LEFT, HandlePosition.BOTTOM_LEFT):
+            new_left = self._drag_start_rect.left() + dx
+            if self._drag_start_rect.right() - new_left >= SHAPE_MIN_WIDTH:
+                r.setLeft(new_left)
+            else:
+                r.setLeft(self._drag_start_rect.right() - SHAPE_MIN_WIDTH)
+
+        # Thay đổi cạnh phải
+        if pos in (HandlePosition.TOP_RIGHT, HandlePosition.RIGHT, HandlePosition.BOTTOM_RIGHT):
+            new_right = self._drag_start_rect.right() + dx
+            if new_right - self._drag_start_rect.left() >= SHAPE_MIN_WIDTH:
+                r.setRight(new_right)
+            else:
+                r.setRight(self._drag_start_rect.left() + SHAPE_MIN_WIDTH)
+
+        # Thay đổi cạnh trên
+        if pos in (HandlePosition.TOP_LEFT, HandlePosition.TOP, HandlePosition.TOP_RIGHT):
+            new_top = self._drag_start_rect.top() + dy
+            if self._drag_start_rect.bottom() - new_top >= SHAPE_MIN_HEIGHT:
+                r.setTop(new_top)
+            else:
+                r.setTop(self._drag_start_rect.bottom() - SHAPE_MIN_HEIGHT)
+
+        # Thay đổi cạnh dưới
+        if pos in (HandlePosition.BOTTOM_LEFT, HandlePosition.BOTTOM, HandlePosition.BOTTOM_RIGHT):
+            new_bottom = self._drag_start_rect.bottom() + dy
+            if new_bottom - self._drag_start_rect.top() >= SHAPE_MIN_HEIGHT:
+                r.setBottom(new_bottom)
+            else:
+                r.setBottom(self._drag_start_rect.top() + SHAPE_MIN_HEIGHT)
+
+        self.setRect(r)
+
+    def end_resizing(self):
+        """Kết thúc thao tác kéo thả co giãn."""
+        self._active_handle_pos = None
+        self._drag_start_rect = None
+        self._drag_start_pos = None
+
     @property
     def pixmap(self) -> QPixmap:
         """Nạp và cache ảnh QPixmap để vẽ hiệu năng cao."""
@@ -56,13 +254,20 @@ class Widget(QGraphicsItem):
         return self._pixmap
 
     def boundingRect(self) -> QRectF:
-        """Khu vực bao quanh bao gồm cả icon và nhãn tên."""
-        w = max(self.ICON_WIDTH + self.PADDING * 2, WIDGET_MIN_WIDTH)
-        h = self.ICON_HEIGHT + self.LABEL_HEIGHT + self.PADDING * 2
-        return QRectF(-w / 2, -h / 2, w, h)
+        """
+        Khu vực bao quanh bao gồm nội dung, nhãn và lề cho các điểm neo Resize.
+        Đảm bảo Qt không bị xé hình hay để lại bóng vệt mờ khi di chuyển.
+        """
+        if self.is_resizable:
+            margin = RESIZE_HANDLE_SIZE + 4.0
+            return self._rect.adjusted(-margin, -margin, margin, margin)
+        else:
+            w = max(self.ICON_WIDTH + self.PADDING * 2, WIDGET_MIN_WIDTH)
+            h = self.ICON_HEIGHT + self.LABEL_HEIGHT + self.PADDING * 2
+            return QRectF(-w / 2, -h / 2, w, h)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
-        """Vẽ Icon, nhãn tên và viền chọn (Selection Box)."""
+        """Vẽ Icon, nhãn tên và viền chọn (Selection Box) cho các Node chuẩn."""
         rect = self.boundingRect()
 
         # 1. Vẽ khung chọn khi được Click (Selection highlight)
@@ -94,11 +299,20 @@ class Widget(QGraphicsItem):
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, self.name)
 
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
-        """Khi tọa độ Widget thay đổi -> tự động cập nhật các mũi tên kết nối."""
-        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self.scene():
-            for arrow in self.connected_arrows:
-                arrow.update_position()
+        """Xử lý cập nhật điểm neo khi thay đổi vùng chọn và cập nhật đường liên kết khi di chuyển."""
+        if change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
+            if self.is_resizable:
+                show = bool(value)
+                for h in self.handles:
+                    h.setVisible(show)
+        elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self.scene():
+            self.notify_connections_changed()
         return super().itemChange(change, value)
+
+    def notify_connections_changed(self):
+        """Thông báo cho toàn bộ các đường dây kết nối vẽ lại theo tọa độ mới."""
+        for arrow in self.connected_arrows:
+            arrow.update_position()
 
     def add_arrow(self, arrow):
         """Đăng ký một mũi tên kết nối."""

@@ -2,6 +2,7 @@
 Ánh xạ từ WidgetPanel.java.
 Panel sân khấu đồ họa trung tâm của PyPAKMA (Canvas QGraphicsScene).
 Quản lý lưới tọa độ thông minh vô cực, sinh tên đối tượng, xử lý sự kiện đặt Widget và liên kết ConnectionWidget.
+Hỗ trợ tạo cả PM Widgets (Tab Model) và Shapes / Gauges (Tab Animation).
 """
 import math
 from PyQt6.QtWidgets import QGraphicsScene
@@ -18,6 +19,20 @@ from util.constants import (
 from gui.widget.widget import Widget
 from gui.widget.pm_widgets import PM_WIDGET_MAP
 from gui.widget.connection import ConnectionWidget
+from gui.widget.shapes import RectWidget, OvalWidget, SpringWidget, ArrowWidget
+from gui.widget.gauges import AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget
+
+# Bản đồ liên kết các công cụ tạo Widget trên Tab Animation
+ANIMATION_WIDGET_MAP = {
+    Icons.SHAPE_RECT: RectWidget,
+    Icons.SHAPE_OVAL: OvalWidget,
+    Icons.SHAPE_SPRING: SpringWidget,
+    Icons.SHAPE_ARROW: ArrowWidget,
+    Icons.SHAPE_VECTOR: ArrowWidget,
+    Icons.GAUGE_ANALOG: AnalogGaugeWidget,
+    Icons.GAUGE_DIGITAL: DigitGaugeWidget,
+    Icons.GAUGE_THERMOMETER: ThermometerWidget,
+}
 
 
 class WidgetPanel(QGraphicsScene):
@@ -25,9 +40,9 @@ class WidgetPanel(QGraphicsScene):
     Panel đồ họa trung tâm của PyPAKMA (Ánh xạ từ WidgetPanel.java).
     Hỗ trợ:
       - Lưới tọa độ thông minh tự sinh vô cực, tự thích ứng theo độ zoom (LOD).
-      - Tự động tạo Widget khi nhấp chuột với công cụ đang chọn.
+      - Tự động tạo Widget khi nhấp chuột với công cụ đang chọn (Tab Model & Animation).
       - Tạo liên kết ConnectionWidget 2 bước giữa 2 Node.
-      - Tự động đặt tên theo quy tắc prefix (c1, c2, f1...).
+      - Tự động đặt tên theo quy tắc prefix (c1, c2, f1, rect1, spring1...).
       - Xóa đối tượng và tự động dọn dẹp các đường liên kết liên quan.
     """
     tool_finished = pyqtSignal()
@@ -154,7 +169,27 @@ class WidgetPanel(QGraphicsScene):
                 event.accept()
                 return
 
-            # 2. Chế độ liên kết mũi tên ConnectionWidget
+            # 2. Chế độ tạo Widget của Tab Animation (Shapes & Gauges)
+            elif self.current_tool in ANIMATION_WIDGET_MAP:
+                widget_cls = ANIMATION_WIDGET_MAP[self.current_tool]
+                prefix = getattr(widget_cls, "PREFIX", "item")
+                name = self.generate_name(prefix)
+                widget = widget_cls(name=name)
+                widget.setPos(scene_pos)
+                self.addItem(widget)
+
+                # Chọn đối tượng mới tạo (tự kích hoạt 8 điểm neo)
+                self.clearSelection()
+                widget.setSelected(True)
+
+                # Tự động trả về công cụ Pointer
+                self.current_tool = Icons.POINTER
+                self.widget_created.emit(widget)
+                self.tool_finished.emit()
+                event.accept()
+                return
+
+            # 3. Chế độ liên kết mũi tên ConnectionWidget
             elif self.current_tool == Icons.PM_EFFECT_ARROW:
                 clicked_item = self.itemAt(scene_pos, QTransform())
                 while clicked_item and not isinstance(clicked_item, Widget):

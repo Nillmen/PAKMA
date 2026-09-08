@@ -4,9 +4,10 @@ Bao gồm:
   - ButtonBar trên: Nút Delete All, Toggle Grid, Widget Control Center, Groups, Clear Canvas.
   - Palette trái: 3 nhóm thu gọn (Input Controls, Shapes & Drawing, Gauges & Measurement).
   - Canvas phải: Không gian đồ họa WorkspaceScene và WorkspaceView với Pan/Zoom/Select.
+  - Tự động kết nối công cụ vẽ Shapes & Gauges và tự chuyển về Pointer khi đặt xong.
 """
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, 
-                              QToolBar, QToolButton, QScrollArea)
+                              QToolBar, QToolButton, QScrollArea, QButtonGroup)
 from PyQt6.QtCore import Qt, QSize
 
 from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE, PALETTE_BTN_SIZE,
@@ -54,7 +55,7 @@ class CollapsibleGroup(QWidget):
         
         self.content.setVisible(not collapsed)
         
-    def add_tool(self, icon_identifier: str, tooltip: str):
+    def add_tool(self, icon_identifier: str, tooltip: str) -> QToolButton:
         """Thêm một nút công cụ vào nhóm, icon_identifier là hằng số Icons.*"""
         btn = QToolButton()
         btn.setObjectName("PaletteToolButton")
@@ -141,6 +142,10 @@ class GraphView(QWidget):
         palette_layout.setSpacing(2)
         palette_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
 
+        # Quản lý độc quyền các nút công cụ trên Palette
+        self.tool_button_group = QButtonGroup(self)
+        self.tool_button_group.setExclusive(True)
+
         # Pointer (luôn hiện, không thuộc nhóm thu gọn nào)
         self.pointer_btn = QToolButton()
         self.pointer_btn.setObjectName("PaletteToolButton")
@@ -151,47 +156,51 @@ class GraphView(QWidget):
         self.pointer_btn.setChecked(True)
         self.pointer_btn.setFixedSize(PALETTE_BTN_SIZE, PALETTE_BTN_SIZE)
         self.pointer_btn.clicked.connect(lambda: self.canvas_scene.set_tool(Icons.POINTER))
+        self.tool_button_group.addButton(self.pointer_btn)
         palette_layout.addWidget(self.pointer_btn, 0, Qt.AlignmentFlag.AlignHCenter)
 
         # --- Nhóm 1: Input Controls (mở sẵn) ---
         group1 = CollapsibleGroup(collapsed=False)
-        group1.add_tool(Icons.INPUT_BUTTON, "Button")
-        group1.add_tool(Icons.INPUT_CHOICE, "Radiobuttons")
-        group1.add_tool(Icons.INPUT_OPTION, "Checkboxes")
-        group1.add_tool(Icons.INPUT_SCROLLBAR, "Scrollbar")
-        group1.add_tool(Icons.INPUT_TOUCHPAD, "2D Input")
-        group1.add_tool(Icons.INPUT_EDITFIELD, "Input field")
+        self._add_tool(group1, Icons.INPUT_BUTTON, "Button")
+        self._add_tool(group1, Icons.INPUT_CHOICE, "Radiobuttons")
+        self._add_tool(group1, Icons.INPUT_OPTION, "Checkboxes")
+        self._add_tool(group1, Icons.INPUT_SCROLLBAR, "Scrollbar")
+        self._add_tool(group1, Icons.INPUT_TOUCHPAD, "2D Input")
+        self._add_tool(group1, Icons.INPUT_EDITFIELD, "Input field")
         palette_layout.addWidget(group1)
 
         # --- Nhóm 2: Shapes & Drawing (mở sẵn) ---
         group2 = CollapsibleGroup(collapsed=False)
-        group2.add_tool(Icons.SHAPE_RECT, "Rectangle")
-        group2.add_tool(Icons.SHAPE_OVAL, "Oval")
-        group2.add_tool(Icons.SHAPE_LABEL_RECT, "Rectangle with labels")
-        group2.add_tool(Icons.SHAPE_BAR, "Bar")
-        group2.add_tool(Icons.SHAPE_SPRING, "Spring")
-        group2.add_tool(Icons.SHAPE_ARROW, "Arrow")
-        group2.add_tool(Icons.SHAPE_VECTOR, "Vector")
-        group2.add_tool(Icons.SHAPE_CHAIN_VECTOR, "Chain vector")
-        group2.add_tool(Icons.SHAPE_MULTI_VECTOR, "Multi vector")
-        group2.add_tool(Icons.SHAPE_POLYGON, "Polygon")
-        group2.add_tool(Icons.SHAPE_TEXT, "Text")
-        group2.add_tool(Icons.SHAPE_TEXTAREA, "Formatted text")
+        self._add_tool(group2, Icons.SHAPE_RECT, "Rectangle")
+        self._add_tool(group2, Icons.SHAPE_OVAL, "Oval")
+        self._add_tool(group2, Icons.SHAPE_LABEL_RECT, "Rectangle with labels")
+        self._add_tool(group2, Icons.SHAPE_BAR, "Bar")
+        self._add_tool(group2, Icons.SHAPE_SPRING, "Spring")
+        self._add_tool(group2, Icons.SHAPE_ARROW, "Arrow")
+        self._add_tool(group2, Icons.SHAPE_VECTOR, "Vector")
+        self._add_tool(group2, Icons.SHAPE_CHAIN_VECTOR, "Chain vector")
+        self._add_tool(group2, Icons.SHAPE_MULTI_VECTOR, "Multi vector")
+        self._add_tool(group2, Icons.SHAPE_POLYGON, "Polygon")
+        self._add_tool(group2, Icons.SHAPE_TEXT, "Text")
+        self._add_tool(group2, Icons.SHAPE_TEXTAREA, "Formatted text")
         palette_layout.addWidget(group2)
 
         # --- Nhóm 3: Gauges & Measurement (đóng sẵn) ---
         group3 = CollapsibleGroup(collapsed=True)
-        group3.add_tool(Icons.GAUGE_PIN, "Pin widget")
-        group3.add_tool(Icons.GAUGE_GRAPH, "Graph")
-        group3.add_tool(Icons.GAUGE_ANALOG, "Analog gauge")
-        group3.add_tool(Icons.GAUGE_LINEAR, "Linear gauge")
-        group3.add_tool(Icons.GAUGE_DIGITAL, "Digital gauge")
-        group3.add_tool(Icons.GAUGE_THERMOMETER, "Thermometer")
-        group3.add_tool(Icons.GAUGE_MOUSE, "Mouse measurement")
-        group3.add_tool(Icons.GAUGE_COORDINATE, "Coordinates")
-        group3.add_tool(Icons.GAUGE_PLOTTER3D, "3D Graph")
-        group3.add_tool(Icons.GAUGE_IMAGE_MATRIX, "Image matrix")
+        self._add_tool(group3, Icons.GAUGE_PIN, "Pin widget")
+        self._add_tool(group3, Icons.GAUGE_GRAPH, "Graph")
+        self._add_tool(group3, Icons.GAUGE_ANALOG, "Analog gauge")
+        self._add_tool(group3, Icons.GAUGE_LINEAR, "Linear gauge")
+        self._add_tool(group3, Icons.GAUGE_DIGITAL, "Digital gauge")
+        self._add_tool(group3, Icons.GAUGE_THERMOMETER, "Thermometer")
+        self._add_tool(group3, Icons.GAUGE_MOUSE, "Mouse measurement")
+        self._add_tool(group3, Icons.GAUGE_COORDINATE, "Coordinates")
+        self._add_tool(group3, Icons.GAUGE_PLOTTER3D, "3D Graph")
+        self._add_tool(group3, Icons.GAUGE_IMAGE_MATRIX, "Image matrix")
         palette_layout.addWidget(group3)
+
+        # Khi hoàn thành tạo Widget -> Tự động chuyển về Pointer
+        self.canvas_scene.tool_finished.connect(self._on_tool_finished)
 
         # Spacer đẩy lên trên
         palette_layout.addStretch()
@@ -211,3 +220,15 @@ class GraphView(QWidget):
         content_layout.addWidget(self.canvas_view, 1)
 
         main_layout.addLayout(content_layout, 1)
+
+    def _add_tool(self, group: CollapsibleGroup, icon_id: str, tooltip: str) -> QToolButton:
+        """Thêm công cụ vào nhóm, đưa vào nhóm nút độc quyền và gán sự kiện kích hoạt."""
+        btn = group.add_tool(icon_id, tooltip)
+        self.tool_button_group.addButton(btn)
+        btn.clicked.connect(lambda checked, tid=icon_id: self.canvas_scene.set_tool(tid))
+        return btn
+
+    def _on_tool_finished(self):
+        """Tự động chuyển về Pointer khi đã đặt xong một Widget lên Canvas."""
+        self.pointer_btn.setChecked(True)
+        self.canvas_scene.set_tool(Icons.POINTER)
