@@ -3,7 +3,7 @@
 Bao gồm:
   - ButtonBar trên: Nút Delete All, Toggle Grid, Widget Control Center, Groups, Clear Canvas.
   - Palette trái: 3 nhóm thu gọn (Input Controls, Shapes & Drawing, Gauges & Measurement).
-  - Canvas phải: Không gian đồ họa WorkspaceScene và WorkspaceView với Pan/Zoom/Select.
+  - Canvas phải: Không gian đồ họa WidgetPanel và WidgetView với Pan/Zoom/Select.
   - Tự động kết nối công cụ vẽ Shapes & Gauges và tự chuyển về Pointer khi đặt xong.
 """
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, 
@@ -15,7 +15,7 @@ from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE, PALETTE_BTN_
                             COLLAPSE_BTN_HEIGHT, COLLAPSE_ICON_WIDTH, COLLAPSE_ICON_HEIGHT,
                             ANIMATION_CANVAS_WIDTH, ANIMATION_CANVAS_HEIGHT)
 from util.resource_manager import Icons, get_icon
-from gui.widget import WidgetPanel, WidgetView, WorkspaceScene, WorkspaceView
+from gui.widget import WidgetPanel, WidgetView
 
 
 class CollapsibleGroup(QWidget):
@@ -97,8 +97,8 @@ class GraphView(QWidget):
         main_layout.setSpacing(0)
 
         # ========== 1. KHỞI TẠO CANVAS & VIEWPORT TRƯỚC ==========
-        self.canvas_scene = WorkspaceScene(width=ANIMATION_CANVAS_WIDTH, height=ANIMATION_CANVAS_HEIGHT)
-        self.canvas_view = WorkspaceView(self.canvas_scene)
+        self.canvas_scene = WidgetPanel(width=ANIMATION_CANVAS_WIDTH, height=ANIMATION_CANVAS_HEIGHT)
+        self.canvas_view = WidgetView(self.canvas_scene)
 
         # ========== 2. BUTTON BAR (Thanh ngang phía trên) ==========
         btnbar = QToolBar("Animation Buttons")

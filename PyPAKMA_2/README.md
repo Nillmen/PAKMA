@@ -49,7 +49,7 @@ PyPAKMA_2/
 │       ├── widget.py          # Lớp cơ sở Widget & ResizeHandle (Ánh xạ từ Widget.java & ResizeModifier.java)
 │       ├── widget_panel.py    # WidgetPanel (Scene, Lưới thông minh vô cực, sinh tên c1, f1, rect1...)
 │       ├── widget_view.py     # WidgetView (Camera Viewport, Pan, Zoom, Selection)
-│       ├── connection.py      # ConnectionWidget (Nối dây quan hệ EffectArrow)
+│       ├── connection.py      # ConnectionWidget & ConnectionRubberBandWidget (Nối dây quan hệ & Dây chun kéo thả)
 │       ├── pm_widgets.py      # PMConstantWidget, PMFunctionWidget, PMCumulateWidget...
 │       ├── shapes.py          # RectWidget, OvalWidget, SpringWidget, ArrowWidget
 │       └── gauges.py          # AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget

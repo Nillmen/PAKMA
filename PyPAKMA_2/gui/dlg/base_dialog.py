@@ -24,7 +24,7 @@ class BasePropertyDialog(QDialog):
     Cửa sổ thuộc tính cơ sở cho mọi Widget trên Canvas.
     Hỗ trợ:
       - Hiển thị Icon, Loại đối tượng và Tên trên thanh tiêu đề Header.
-      - Tự động phát hiện và liệt kê các Node nguồn đang cắm dây EffectArrow vào.
+      - Tự động phát hiện và liệt kê các Node nguồn đang cắm dây ConnectionWidget vào.
       - Kiểm tra tính hợp lệ và duy nhất của Tên đối tượng trước khi áp dụng.
       - Cập nhật dữ liệu tức thì lên Canvas khi nhấn OK.
     """
@@ -132,7 +132,7 @@ class BasePropertyDialog(QDialog):
         main_layout.addWidget(btn_box)
 
     def get_input_sources(self):
-        """Lấy danh sách các Widget đang nối mũi tên EffectArrow vào Widget này."""
+        """Lấy danh sách các Widget đang nối mũi tên ConnectionWidget vào Widget này."""
         sources = []
         for arrow in getattr(self.widget, "connected_arrows", []):
             if arrow.dest == self.widget and arrow.source:

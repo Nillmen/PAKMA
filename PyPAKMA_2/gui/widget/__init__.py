@@ -4,9 +4,9 @@ Xuất khẩu toàn bộ các lớp đối tượng đồ họa Canvas, Scene, V
 """
 from util.constants import Icons
 from gui.widget.widget import Widget, HandlePosition, ResizeHandle
-from gui.widget.widget_panel import WidgetPanel, WorkspaceScene, ANIMATION_WIDGET_MAP
-from gui.widget.widget_view import WidgetView, WorkspaceView
-from gui.widget.connection import ConnectionWidget, EffectArrow
+from gui.widget.widget_panel import WidgetPanel, ANIMATION_WIDGET_MAP
+from gui.widget.widget_view import WidgetView
+from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget
 from gui.widget.pm_widgets import (
     PMWidget, PMConstantWidget, PMFunctionWidget,
     PMCumulateWidget, PMVariationWidget, PMMeasureWidget,
@@ -22,9 +22,9 @@ from gui.widget.gauges import (
 
 __all__ = [
     "Widget", "HandlePosition", "ResizeHandle",
-    "WidgetPanel", "WorkspaceScene",
-    "WidgetView", "WorkspaceView",
-    "ConnectionWidget", "EffectArrow",
+    "WidgetPanel",
+    "WidgetView",
+    "ConnectionWidget", "ConnectionRubberBandWidget",
     "PMWidget", "PMConstantWidget", "PMFunctionWidget",
     "PMCumulateWidget", "PMVariationWidget", "PMMeasureWidget",
     "PMAdoptWidget", "PMSteerWidget", "PMTriggerWidget",

@@ -180,8 +180,3 @@ class ConnectionRubberBandWidget(QGraphicsPathItem):
         """Dọn dẹp dây chun khi hoàn thành hoặc hủy bỏ."""
         if self.scene():
             self.scene().removeItem(self)
-
-
-# Bí danh tương thích ngược
-EffectArrow = ConnectionWidget
-ConnectionRubberband = ConnectionRubberBandWidget

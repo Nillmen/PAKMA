@@ -168,7 +168,7 @@ class WidgetPanel(QGraphicsScene):
         painter.restore()
 
     def mousePressEvent(self, event):
-        """Xử lý tạo Widget hoặc bắt đầu kéo dây chun EffectArrow khi nhấp chuột trên Canvas."""
+        """Xử lý tạo Widget hoặc bắt đầu kéo dây chun ConnectionRubberBandWidget khi nhấp chuột trên Canvas."""
         scene_pos = event.scenePos() if hasattr(event, "scenePos") else event.position()
         if event.button() == Qt.MouseButton.LeftButton:
             # 1. Chế độ tạo Widget của Tab Model
@@ -345,7 +345,3 @@ class WidgetPanel(QGraphicsScene):
 
         self._name_counters.clear()
         self.update()
-
-
-# Bí danh tương thích ngược
-WorkspaceScene = WidgetPanel

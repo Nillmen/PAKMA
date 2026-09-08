@@ -3,7 +3,7 @@
 Bao gồm:
   - ButtonBar trên: Nút Delete All, Toggle Grid.
   - Toolbar dọc trái: 10 công cụ (Pointer, Effect Arrow, 8 PM Widgets).
-  - Canvas phải: Không gian đồ họa WorkspaceScene và WorkspaceView với Pan/Zoom/Select.
+  - Canvas phải: Không gian đồ họa WidgetPanel và WidgetView với Pan/Zoom/Select.
 """
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
                               QToolBar, QScrollArea)
@@ -14,13 +14,13 @@ from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE,
                             PALETTE_SCROLL_MAX_WIDTH,
                             MODEL_CANVAS_WIDTH, MODEL_CANVAS_HEIGHT)
 from util.resource_manager import Icons, get_icon
-from gui.widget import WidgetPanel, WidgetView, WorkspaceScene, WorkspaceView
+from gui.widget import WidgetPanel, WidgetView
 
 
 class PMView(QWidget):
     """
     Ánh xạ từ PMView.java (Tab Model).
-    Quản lý mô hình vật lý với hệ thống Canvas Workspace, Camera Viewport,
+    Quản lý mô hình vật lý với hệ thống Canvas WidgetPanel, Camera Viewport WidgetView,
     thanh công cụ ButtonBar và Palette công cụ mô hình.
     """
 
@@ -36,8 +36,8 @@ class PMView(QWidget):
         main_layout.setSpacing(0)
 
         # ========== 1. KHỞI TẠO CANVAS & VIEWPORT TRƯỚC ==========
-        self.canvas_scene = WorkspaceScene(width=MODEL_CANVAS_WIDTH, height=MODEL_CANVAS_HEIGHT)
-        self.canvas_view = WorkspaceView(self.canvas_scene)
+        self.canvas_scene = WidgetPanel(width=MODEL_CANVAS_WIDTH, height=MODEL_CANVAS_HEIGHT)
+        self.canvas_view = WidgetView(self.canvas_scene)
 
         # ========== 2. BUTTON BAR (Thanh ngang phía trên) ==========
         btnbar = QToolBar("Model Buttons")

@@ -166,7 +166,3 @@ class WidgetView(QGraphicsView):
             return
 
         super().keyPressEvent(event)
-
-
-# Bí danh tương thích ngược
-WorkspaceView = WidgetView
