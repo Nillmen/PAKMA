@@ -46,34 +46,46 @@ class ConnectionWidget(QGraphicsPathItem):
         self.update_position()
 
     def update_position(self):
-        """Tính toán lại đường nối và hình mũi tên tam giác khi Node di chuyển."""
+        """Tính toán lại đường nối và hình mũi tên tam giác khi Node di chuyển bằng Boundary Clipping."""
         if not self.source or not self.dest:
             return
 
-        p1 = self.source.scenePos()
-        p2 = self.dest.scenePos()
+        c1 = self.source.scenePos()
+        c2 = self.dest.scenePos()
 
-        # Đường thẳng từ tâm nguồn đến tâm đích
-        dx = p2.x() - p1.x()
-        dy = p2.y() - p1.y()
+        # Tính toán điểm bắt đầu dừng chính xác trên mép viền của Node nguồn
+        if hasattr(self.source, "get_boundary_point"):
+            start_point = c1 + self.source.get_boundary_point(c2)
+        else:
+            start_point = c1
+
+        # Tính toán điểm kết thúc dừng chính xác trên mép viền của Node đích
+        if hasattr(self.dest, "get_boundary_point"):
+            end_point = c2 + self.dest.get_boundary_point(c1)
+        else:
+            dx = c2.x() - c1.x()
+            dy = c2.y() - c1.y()
+            dist = math.hypot(dx, dy)
+            offset = ARROW_DEST_OFFSET
+            ratio = max(0.0, (dist - offset) / dist) if dist > 0 else 0.0
+            end_point = QPointF(c1.x() + dx * ratio, c1.y() + dy * ratio)
+
+        # Tính độ dài và góc vector nối giữa 2 điểm viền biên
+        dx = end_point.x() - start_point.x()
+        dy = end_point.y() - start_point.y()
         distance = math.hypot(dx, dy)
 
         if distance < ARROW_MIN_DISTANCE:
             self.setPath(QPainterPath())
             return
 
-        # Tính toán điểm kết thúc lùi lại một chút để không bị icon của đích đè lên
-        offset = ARROW_DEST_OFFSET
-        ratio = max(0.0, (distance - offset) / distance)
-        end_point = QPointF(p1.x() + dx * ratio, p1.y() + dy * ratio)
-
-        path = QPainterPath(p1)
+        path = QPainterPath(start_point)
         path.lineTo(end_point)
 
         # Tính góc mũi tên
         angle = math.atan2(dy, dx)
 
-        # Vẽ 2 cánh của mũi tên tam giác
+        # Vẽ 2 cánh của mũi tên tam giác chạm đúng mép viền ngoài Node đích
         arrow_p1 = end_point - QPointF(
             math.cos(angle - math.pi / 7) * self.ARROW_SIZE,
             math.sin(angle - math.pi / 7) * self.ARROW_SIZE
@@ -144,12 +156,22 @@ class ConnectionRubberBandWidget(QGraphicsPathItem):
         self._update_path(arrow_color)
 
     def _update_path(self, arrow_color: QColor):
-        """Vẽ lại đường dây chun và mũi tên tam giác bám theo chuột."""
+        """Vẽ lại đường dây chun và mũi tên tam giác bám theo chuột xuất phát từ mép viền."""
         if not self.source:
             return
 
-        p1 = self.source.scenePos()
-        p2 = self.to_pos
+        c1 = self.source.scenePos()
+        if hasattr(self.source, "get_boundary_point"):
+            p1 = c1 + self.source.get_boundary_point(self.to_pos)
+        else:
+            p1 = c1
+
+        if self.to_widget and hasattr(self.to_widget, "get_boundary_point"):
+            c2 = self.to_widget.scenePos()
+            p2 = c2 + self.to_widget.get_boundary_point(p1)
+        else:
+            p2 = self.to_pos
+
         dx = p2.x() - p1.x()
         dy = p2.y() - p1.y()
         distance = math.hypot(dx, dy)

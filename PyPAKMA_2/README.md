@@ -150,10 +150,11 @@ python main.py
   - **Tab Script**: Giao diện chia màn hình 85/15, Tab Script + Tab Extensions (4 sub-tabs: Setup, Update, Tidyup, Subroutines) và MessageList Console.
 - [x] **Lưới Tọa độ Thông minh Tự sinh Vô cực (Smart Infinite Multi-Level Grid)**: Phủ kín 100% tầm nhìn Viewport, phân cấp lưới phụ 20px / lưới chính 100px, tự động ẩn lưới phụ khi zoom xa (LOD). Không gian ảo $40000 \times 40000$ pixel.
 - [x] **Camera & Điều hướng Viewport**: Kéo chuột rê khung nhìn (Pan), phóng to/thu nhỏ mượt mà theo vị trí con trỏ chuột (Zoom 0.2x - 5.0x), quét hộp chọn (Rubberband), phím tắt `Ctrl + 0` đưa về chuẩn 100%.
-- [x] **Hệ thống Canvas & Node Đồ họa (`gui/widget/`)**:
-  - Đặt các Node `c1`, `f1`, `a1`... lên Canvas và tự động nhảy về Pointer.
-  - Công cụ nối dây `ConnectionWidget` và dây chun đàn hồi `ConnectionRubberBandWidget` hỗ trợ cả kéo thả (Drag & Drop) và nhấp chọn (Click-Click).
-  - Tự động sinh tên tăng dần duy nhất.
+- [x] **Hệ thống Canvas & Node Đồ họa Tab Model (`gui/widget/pm_widgets.py`)**:
+  - Chuyển đổi 100% các Node sang **Khối Linh Kiện Vector (Diagram Blocks)** chuẩn Java JPAKMA: `PMConstantWidget` (khối tròn vector), `PMFunctionWidget` (khối chữ nhật khoang 80%), `PMCumulateWidget` (xilanh tích phân $\int$), `PMVariationWidget`...
+  - Tích hợp cổng kết nối **Terminals** (Cổng vào đỏ mép trái, cổng ra xanh lá mép phải).
+  - Thuật toán **Cắt Viền Biên Tự Động (Boundary Clipping)** cho `ConnectionWidget` và dây chun đàn hồi `ConnectionRubberBandWidget`: Mũi tên dừng chính xác tại mép ngoài, không bao giờ đâm xuyên qua Node hay cắt ngang nhãn chữ.
+  - Hộp chọn Selection thanh lịch: viền nét đứt tinh tế và 4 điểm góc chuẩn `PMWidgetModifier.java`.
 - [x] **Phân hệ Widgets Tab Animation & 8 Điểm neo Resize**:
   - Ánh xạ đầy đủ toàn bộ 28 công cụ Palette Animation: `RectWidget`, `OvalWidget`, `SpringWidget`, `ArrowWidget`, `VectorWidget` ($\vec{v}, \vec{F}$), `BarWidget`, `TextWidget`, `ButtonWidget`, `ScrollbarWidget`.
   - Phân tách triệt để `VectorWidget` (mũi tên vector mỏng) vs `ArrowWidget` (mũi tên khối) sửa triệt để lỗi tráo đổi icon.

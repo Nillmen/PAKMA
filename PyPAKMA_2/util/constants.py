@@ -198,6 +198,24 @@ DEFAULT_CONSTANT_VALUE = 1.0
 DEFAULT_FUNCTION_FORMULA = "x"
 DEFAULT_ACCUMULATE_INITIAL = 0.0
 
+# Định dạng đồ họa vector cho khối Node mô hình (PM Widgets Authentic Vector - JPAKMA)
+PM_COLOR_FILL = "#FFFFFF"            # Nền trắng sạch tinh tế chuẩn JPAKMA
+PM_COLOR_BORDER = "#0066CC"          # Viền xanh kỹ thuật chuẩn
+PM_BORDER_WIDTH = 2.0                # Độ dày nét vẽ viền khối 2px
+PM_TERMINAL_COLOR_IN = "#EF4444"     # Cổng vào (Input Terminal) màu đỏ
+PM_TERMINAL_COLOR_OUT = "#10B981"    # Cổng ra (Output Terminal) màu xanh lá
+PM_TERMINAL_RADIUS = 3.5             # Bán kính điểm chốt cổng kết nối
+
+# Kích thước chuẩn các khối PM (Size 1)
+PM_CONSTANT_SIZE = 36.0              # Đường kính hình tròn Constant
+PM_FUNCTION_WIDTH = 54.0             # Chiều rộng khối Function
+PM_FUNCTION_HEIGHT = 36.0            # Chiều cao khối Function
+PM_CUMULATE_WIDTH = 68.0             # Chiều rộng khối Tích phân (Cumulate)
+PM_CUMULATE_HEIGHT = 36.0            # Chiều cao khối Tích phân
+PM_VARIATION_WIDTH = 64.0            # Chiều rộng khối Biến thiên
+PM_VARIATION_HEIGHT = 36.0           # Chiều cao khối Biến thiên
+PM_GENERIC_SIZE = 36.0               # Kích thước khối mặc định (Measure, Adopt, Steer, Trigger)
+
 # ========== 10. CẤU HÌNH MŨI TÊN LIÊN KẾT (EFFECT ARROW & RUBBERBAND) ==========
 ARROW_HEAD_SIZE = 9               # Kích thước tam giác đầu mũi tên
 ARROW_DEST_OFFSET = 20            # Khoảng cách lùi lại để không đè lên Node đích
