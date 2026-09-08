@@ -8,7 +8,7 @@ from gui.widget.widget_panel import WidgetPanel, ANIMATION_WIDGET_MAP
 from gui.widget.widget_view import WidgetView
 from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget, PylonWidget
 from gui.widget.pm_widgets import (
-    PMWidget, PMConstantWidget, PMFunctionWidget,
+    PMWidget, PMLabelItem, PMConstantWidget, PMFunctionWidget,
     PMCumulateWidget, PMVariationWidget, PMMeasureWidget,
     PMAdoptWidget, PMSteerWidget, PMTriggerWidget,
     PM_WIDGET_MAP
@@ -28,7 +28,7 @@ __all__ = [
     "WidgetPanel",
     "WidgetView",
     "ConnectionWidget", "ConnectionRubberBandWidget", "PylonWidget",
-    "PMWidget", "PMConstantWidget", "PMFunctionWidget",
+    "PMWidget", "PMLabelItem", "PMConstantWidget", "PMFunctionWidget",
     "PMCumulateWidget", "PMVariationWidget", "PMMeasureWidget",
     "PMAdoptWidget", "PMSteerWidget", "PMTriggerWidget",
     "PM_WIDGET_MAP",

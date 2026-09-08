@@ -127,9 +127,18 @@ class DocumentWriter:
         if wm.comment:
             cls._add_tag(lines, "string", "description", wm.comment)
 
+        # Ghi thuộc tính vị trí nhãn tên di động (label_pos) và nhãn tương thích Java JPAKMA
+        label_pos = wm.get("label_pos")
+        if label_pos and isinstance(label_pos, (tuple, list)) and len(label_pos) >= 2:
+            cls._add_point_tag(lines, "label_pos", float(label_pos[0]), float(label_pos[1]))
+            if float(label_pos[1]) < 0:
+                cls._add_tag(lines, "string", "toplabel", wm.name)
+            else:
+                cls._add_tag(lines, "string", "bottomlabel", wm.name)
+
         # Thêm các thuộc tính mở rộng từ data dictionary
         for k, v in getattr(wm, "data", {}).items():
-            if k in ("name", "__NAME__", "x", "y", "width", "height", "formula", "expression", "val", "value", "__CLASS__", "__PID__"):
+            if k in ("name", "__NAME__", "x", "y", "width", "height", "formula", "expression", "val", "value", "__CLASS__", "__PID__", "label_pos", "toplabel", "bottomlabel"):
                 continue
             cls._add_generic_tag(lines, k, v)
 

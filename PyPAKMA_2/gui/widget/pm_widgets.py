@@ -2,19 +2,20 @@
 Ánh xạ từ PMWidget.java và các lớp con PM*Widget.java trong JPAKMA.
 Định nghĩa toàn bộ các khối Node mô hình vật lý trên Tab Model.
 Mỗi Widget là một khối linh kiện sơ đồ (Diagram Block) đồ họa vector sắc nét chuẩn 1:1 với Java:
-  - PMConstantWidget: Khối tròn vector nền trắng, viền xanh, tên hằng số ở giữa.
+  - PMConstantWidget: Khối tròn vector nền trắng, viền xanh.
   - PMFunctionWidget: Khối chữ nhật vector có vạch ngăn khoang 80% (xSegmentLine).
   - PMCumulateWidget: Khối tích phân vector với xilanh/ống bơm (spritze polygon) và ký hiệu ∫.
   - PMVariationWidget: Khối biến thiên với 2 khoang hội tụ.
   - PMMeasureWidget, PMAdoptWidget, PMSteerWidget, PMTriggerWidget: Các khối chức năng đặc thù.
+Hỗ trợ Nhãn tên thông minh di động (Smart Draggable Label - PMLabelItem) kèm đường gióng nét đứt (Tether line).
 Hỗ trợ cổng kết nối (Terminals) và thuật toán tính giao điểm viền biên (Boundary Clipping).
 """
 import math
-from typing import Optional
-from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from typing import Optional, Any
+from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsItem, QMenu
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import (
-    QPainter, QColor, QPen, QBrush, QFont, QPolygonF
+    QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QPolygonF
 )
 
 from gui.widget.widget import Widget
@@ -34,8 +35,175 @@ from util.constants import (
     PM_PREFIX_CONSTANT, PM_PREFIX_FUNCTION, PM_PREFIX_ACCUMULATE,
     PM_PREFIX_VARIATION, PM_PREFIX_MEASURE, PM_PREFIX_ADOPT,
     PM_PREFIX_STEER, PM_PREFIX_TRIGGER,
-    DEFAULT_CONSTANT_VALUE, DEFAULT_FUNCTION_FORMULA, DEFAULT_ACCUMULATE_INITIAL
+    DEFAULT_CONSTANT_VALUE, DEFAULT_FUNCTION_FORMULA, DEFAULT_ACCUMULATE_INITIAL,
+    LABEL_FONT_FAMILY, LABEL_FONT_SIZE, LABEL_COLOR_TEXT,
+    LABEL_COLOR_BG, LABEL_COLOR_BORDER, LABEL_COLOR_SELECTED,
+    LABEL_TETHER_COLOR, ATTR_LABEL_POS, ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL
 )
+
+
+class PMLabelItem(QGraphicsItem):
+    """
+    Nhãn tên thông minh có thể di chuyển tự do (Smart Draggable Label).
+    Kế thừa QGraphicsItem, là đối tượng con (child) của PMWidget.
+    - Bám dính tự động theo khối cha khi khối cha di chuyển.
+    - Cho phép nhấp chọn và kéo rê tự do tới bất kỳ vị trí nào quanh khối cha để né dây nối.
+    - Khi được chọn hoặc rê chuột (hover), vẽ một đường gióng nét đứt (Tether/Leader Line)
+      nối từ nhãn về mép viền của khối cha.
+    - Tự động đo đạc độ dài tên bằng QFontMetrics và vẽ badge nền bo góc tinh tế.
+    """
+    def __init__(self, parent_pm_widget: "PMWidget", text: str = "", default_offset: QPointF = QPointF(0, 28)):
+        super().__init__(parent=parent_pm_widget)
+        self.parent_widget = parent_pm_widget
+        self._text = text
+        self.setPos(default_offset)
+        self.setZValue(20)  # Nằm trên khối cha và đường nối
+
+        self.setFlags(
+            QGraphicsItem.GraphicsItemFlag.ItemIsMovable |
+            QGraphicsItem.GraphicsItemFlag.ItemIsSelectable |
+            QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges
+        )
+        self.setAcceptHoverEvents(True)
+        self._is_hovered = False
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def text(self) -> str:
+        return self._text
+
+    def set_text(self, text: str):
+        self.prepareGeometryChange()
+        self._text = text
+        self.update()
+
+    def _get_font(self) -> QFont:
+        return QFont(LABEL_FONT_FAMILY, LABEL_FONT_SIZE, QFont.Weight.Bold)
+
+    def boundingRect(self) -> QRectF:
+        font = self._get_font()
+        fm = QFontMetrics(font)
+        text_width = fm.horizontalAdvance(self._text) if self._text else 20
+        text_height = fm.height()
+        pad_x = 6.0
+        pad_y = 2.0
+        w = text_width + pad_x * 2
+        h = text_height + pad_y * 2
+        badge_rect = QRectF(-w / 2, -h / 2, w, h)
+
+        if (self.isSelected() or self._is_hovered) and self.parent_widget:
+            boundary_in_parent = self.parent_widget.get_boundary_point(self.scenePos())
+            boundary_in_label = boundary_in_parent - self.pos()
+            tether_rect = QRectF(QPointF(0, 0), boundary_in_label).normalized()
+            return badge_rect.united(tether_rect).adjusted(-4, -4, 4, 4)
+
+        return badge_rect.adjusted(-2, -2, 2, 2)
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+
+        font = self._get_font()
+        fm = QFontMetrics(font)
+        text_width = fm.horizontalAdvance(self._text) if self._text else 20
+        text_height = fm.height()
+        pad_x = 6.0
+        pad_y = 2.0
+        w = text_width + pad_x * 2
+        h = text_height + pad_y * 2
+        badge_rect = QRectF(-w / 2, -h / 2, w, h)
+
+        dist_from_center = math.hypot(self.pos().x(), self.pos().y())
+        is_inside = dist_from_center < 12.0
+
+        # 1. Vẽ đường gióng nét đứt (Tether line) khi được chọn hoặc hover (và không nằm trong tâm khối)
+        if (self.isSelected() or self._is_hovered) and not is_inside and self.parent_widget:
+            boundary_in_parent = self.parent_widget.get_boundary_point(self.scenePos())
+            boundary_in_label = boundary_in_parent - self.pos()
+
+            # Vẽ đường nét đứt
+            pen_tether = QPen(QColor(LABEL_TETHER_COLOR), 1.2, Qt.PenStyle.DashLine)
+            painter.setPen(pen_tether)
+            painter.drawLine(QPointF(0, 0), boundary_in_label)
+
+            # Điểm neo nhỏ tại mép khối cha
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(QColor(LABEL_COLOR_SELECTED)))
+            painter.drawEllipse(boundary_in_label, 2.5, 2.5)
+
+        # 2. Vẽ badge nền nhãn hoặc vẽ chữ trực tiếp
+        if is_inside and not self.isSelected() and not self._is_hovered:
+            painter.setFont(font)
+            painter.setPen(QPen(QColor(LABEL_COLOR_TEXT)))
+            painter.drawText(badge_rect, Qt.AlignmentFlag.AlignCenter, self._text)
+        else:
+            if self.isSelected():
+                border_pen = QPen(QColor(LABEL_COLOR_SELECTED), 1.5)
+                bg_brush = QBrush(QColor("#EFF6FF"))
+            elif self._is_hovered:
+                border_pen = QPen(QColor("#38BDF8"), 1.2)
+                bg_brush = QBrush(QColor(LABEL_COLOR_BG))
+            else:
+                border_pen = QPen(QColor(LABEL_COLOR_BORDER), 1.0)
+                bg_brush = QBrush(QColor(LABEL_COLOR_BG))
+
+            painter.setPen(border_pen)
+            painter.setBrush(bg_brush)
+            painter.drawRoundedRect(badge_rect, 4.0, 4.0)
+
+            painter.setFont(font)
+            painter.setPen(QPen(QColor(LABEL_COLOR_TEXT)))
+            painter.drawText(badge_rect, Qt.AlignmentFlag.AlignCenter, self._text)
+
+        painter.restore()
+
+    def hoverEnterEvent(self, event):
+        self._is_hovered = True
+        self.prepareGeometryChange()
+        self.update()
+        super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event):
+        self._is_hovered = False
+        self.prepareGeometryChange()
+        self.update()
+        super().hoverLeaveEvent(event)
+
+    def mousePressEvent(self, event):
+        self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        super().mouseReleaseEvent(event)
+
+    def itemChange(self, change, value):
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
+            self.prepareGeometryChange()
+            if self.parent_widget:
+                self.parent_widget.label_pos = value
+        elif change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
+            self.prepareGeometryChange()
+        return super().itemChange(change, value)
+
+    def mouseDoubleClickEvent(self, event):
+        """Nhấp đúp chuột vào nhãn sẽ mở hộp thoại thuộc tính của khối cha."""
+        if hasattr(self.parent_widget, "open_properties_dialog"):
+            self.parent_widget.open_properties_dialog()
+        event.accept()
+
+    def contextMenuEvent(self, event):
+        """Menu ngữ cảnh trên nhãn: Đặt lại vị trí gốc hoặc mở Properties."""
+        menu = QMenu()
+        act_reset = menu.addAction("Reset label position (Đặt lại vị trí gốc)")
+        menu.addSeparator()
+        act_props = menu.addAction("Properties...")
+        action = menu.exec(event.screenPos())
+        if action == act_reset and self.parent_widget:
+            self.setPos(self.parent_widget.get_default_label_offset())
+        elif action == act_props and hasattr(self.parent_widget, "open_properties_dialog"):
+            self.parent_widget.open_properties_dialog()
+        event.accept()
 
 
 class PMWidget(Widget):
@@ -43,10 +211,19 @@ class PMWidget(Widget):
     Lớp cơ sở cho các Widget mô hình vật lý (Tab Model).
     Ánh xạ từ PMWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
     """
-    def __init__(self, name: str, icon_id: str, width: float = PM_GENERIC_SIZE, height: float = PM_GENERIC_SIZE, parent=None):
+    def __init__(self, name: Any, icon_id: str, width: float = PM_GENERIC_SIZE, height: float = PM_GENERIC_SIZE, parent=None):
+        self._model = None
+        if hasattr(name, "name") and hasattr(name, "get"):
+            # Đối tượng WidgetModel được truyền vào
+            self._model = name
+            actual_name = str(name.name)
+        else:
+            actual_name = str(name)
+
         self._width = width
         self._height = height
-        super().__init__(name=name, icon_id=icon_id, parent=parent, width=width, height=height)
+        self._name = actual_name
+        super().__init__(name=actual_name, icon_id=icon_id, parent=parent, width=width, height=height)
         self.is_resizable = False  # Các khối PM trong Java có kích thước cố định
         self.formula = "0"
         self.value = 0.0
@@ -57,6 +234,61 @@ class PMWidget(Widget):
         self.fill_color = QColor(PM_COLOR_FILL)
         self.border_color = QColor(PM_COLOR_BORDER)
         self.border_width = PM_BORDER_WIDTH
+
+        # Khởi tạo Smart Draggable Label (Nhãn tên thông minh di động)
+        default_offset = self.get_default_label_offset()
+        self.label_item = PMLabelItem(self, text=actual_name, default_offset=default_offset)
+        self.label_pos = default_offset
+
+        if self._model:
+            self.load_from_model(self._model)
+
+    def load_from_model(self, wm):
+        """Khôi phục vị trí nhãn, giá trị và biểu thức từ WidgetModel."""
+        if not wm:
+            return
+        if hasattr(wm, "x") and hasattr(wm, "y"):
+            self.setPos(float(wm.x), float(wm.y))
+        if hasattr(wm, "expression") and wm.expression:
+            self.formula = wm.expression
+        if hasattr(wm, "value") and wm.value:
+            self.value = wm.value
+
+        # 1. Kiểm tra nếu có tọa độ di chuyển thông minh chính xác (label_pos)
+        label_pos = wm.get("label_pos")
+        if label_pos and isinstance(label_pos, (tuple, list)) and len(label_pos) >= 2:
+            self.set_label_pos(QPointF(float(label_pos[0]), float(label_pos[1])))
+        # 2. Hoặc nếu dự án cũ từ Java JPAKMA có toplabel / bottomlabel
+        elif wm.get("toplabel"):
+            self.set_label_pos(QPointF(0, -self._height / 2 - 10))
+        elif wm.get("bottomlabel"):
+            self.set_label_pos(QPointF(0, self._height / 2 + 10))
+
+    def get_default_label_offset(self) -> QPointF:
+        """Tọa độ mặc định của nhãn tên: bên dưới khối cho các khối có icon."""
+        return QPointF(0, self._height / 2 + 10)
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @name.setter
+    def name(self, val: str):
+        self._name = str(val)
+        if hasattr(self, "label_item") and self.label_item is not None:
+            self.label_item.set_text(self._name)
+
+    def set_label_pos(self, pos: QPointF):
+        """Thiết lập tọa độ di chuyển nhãn."""
+        if hasattr(self, "label_item") and self.label_item is not None:
+            self.label_item.setPos(pos)
+            self.label_pos = pos
+
+    def get_label_pos(self) -> QPointF:
+        """Lấy tọa độ di chuyển nhãn tương đối với khối cha."""
+        if hasattr(self, "label_item") and self.label_item is not None:
+            return self.label_item.pos()
+        return self.get_default_label_offset()
 
     def rect(self) -> QRectF:
         """Khu vực hình học của khối linh kiện căn giữa tại (0, 0)."""
@@ -138,7 +370,7 @@ class PMWidget(Widget):
 class PMConstantWidget(PMWidget):
     """
     Thẻ Hằng số - Ánh xạ từ PMConstantWidget.java.
-    Đồ họa: Khối tròn vector nền trắng, viền xanh đậm 2px, tên hằng số in giữa.
+    Đồ họa: Khối tròn vector nền trắng, viền xanh đậm 2px, tên hằng số ở giữa.
     """
     PREFIX = PM_PREFIX_CONSTANT
     DIALOG_CLASS = PMConstantDialog
@@ -147,6 +379,10 @@ class PMConstantWidget(PMWidget):
         super().__init__(name=name, icon_id=Icons.PM_CONSTANT,
                          width=PM_CONSTANT_SIZE, height=PM_CONSTANT_SIZE, parent=parent)
         self.value = DEFAULT_CONSTANT_VALUE
+
+    def get_default_label_offset(self) -> QPointF:
+        """Khối tròn hằng số mặc định đặt nhãn ở tâm."""
+        return QPointF(0, 0)
 
     def get_boundary_point(self, target_scene_pos: QPointF) -> QPointF:
         """Giao điểm chính xác với đường tròn bán kính r."""
@@ -164,11 +400,6 @@ class PMConstantWidget(PMWidget):
         painter.setBrush(QBrush(self.fill_color))
         painter.setPen(QPen(self.border_color, self.border_width))
         painter.drawEllipse(r)
-
-        # In tên hằng số ở chính giữa vòng tròn
-        painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#0F172A")))
-        painter.drawText(r, Qt.AlignmentFlag.AlignCenter, self.name)
 
         # Cổng ra bên phải (Hằng số chỉ có Output)
         self.draw_terminals(painter, has_input=False, has_output=True)
@@ -189,6 +420,10 @@ class PMFunctionWidget(PMWidget):
                          width=PM_FUNCTION_WIDTH, height=PM_FUNCTION_HEIGHT, parent=parent)
         self.formula = DEFAULT_FUNCTION_FORMULA
 
+    def get_default_label_offset(self) -> QPointF:
+        """Khối hàm số mặc định đặt nhãn ở khoang bên trái."""
+        return QPointF(-self._width * 0.1, 0)
+
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -202,12 +437,6 @@ class PMFunctionWidget(PMWidget):
         # Vạch ngăn đứng tại 80% chiều rộng chuẩn JPAKMA
         x_seg = r.left() + r.width() * 0.8
         painter.drawLine(QPointF(x_seg, r.top()), QPointF(x_seg, r.bottom()))
-
-        # In tên hàm trong khoang bên trái
-        text_area = QRectF(r.left() + 2, r.top() + 2, r.width() * 0.76, r.height() - 4)
-        painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
-        painter.setPen(QPen(QColor("#0F172A")))
-        painter.drawText(text_area, Qt.AlignmentFlag.AlignCenter, self.name)
 
         # Cổng vào bên trái, Cổng ra bên phải
         self.draw_terminals(painter, has_input=True, has_output=True)
@@ -269,10 +498,6 @@ class PMCumulateWidget(PMWidget):
         painter.setPen(QPen(QColor("#0F172A")))
         painter.drawText(QRectF(x_inner, y_inner, inner_size, inner_size), Qt.AlignmentFlag.AlignCenter, "∫")
 
-        # In tên biến trong khoang xilanh bên trái
-        painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
-        painter.drawText(QRectF(r.left() + 4, mid_y - 8, x_outer - r.left() - 4, 16), Qt.AlignmentFlag.AlignCenter, self.name)
-
         self.draw_terminals(painter, has_input=True, has_output=True)
         self.draw_selection(painter)
         painter.restore()
@@ -326,11 +551,6 @@ class PMVariationWidget(PMWidget):
         # Hộp biến thiên bên phải
         painter.drawRect(QRectF(x_dg, y_dg, width_dg, height_dg))
 
-        # Tên biến trong hộp trái
-        painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
-        painter.setPen(QPen(QColor("#0F172A")))
-        painter.drawText(QRectF(x_fg + 2, y_fg + 2, width_fg * 0.76, height_fg - 4), Qt.AlignmentFlag.AlignCenter, self.name)
-
         self.draw_terminals(painter, has_input=True, has_output=True)
         self.draw_selection(painter)
         painter.restore()
@@ -363,10 +583,6 @@ class PMMeasureWidget(PMWidget):
         painter.drawLine(QPointF(r.left() + 0.25 * rw, r.top() + 0.25 * rw),
                          QPointF(r.left() + 0.70 * rw, r.top() + 0.25 * rw))
         painter.drawEllipse(QRectF(r.left() + 0.35 * rw, r.top() + 0.35 * rw, 0.3 * rw, 0.3 * rw))
-
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#0F172A")))
-        painter.drawText(QRectF(r.left() + 2, r.bottom() - 12, rw - 4, 10), Qt.AlignmentFlag.AlignCenter, self.name)
 
         self.draw_terminals(painter, has_input=False, has_output=True)
         self.draw_selection(painter)
@@ -403,10 +619,6 @@ class PMAdoptWidget(PMWidget):
         painter.drawLine(QPointF(r.left() + 0.65 * rw, cy), QPointF(r.left() + 0.80 * rw, cy))
         painter.setBrush(QBrush(self.border_color))
         painter.drawEllipse(QPointF(r.left() + 0.70 * rw, cy), 2, 2)
-
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#0F172A")))
-        painter.drawText(QRectF(r.left() + 2, r.bottom() - 12, rw - 4, 10), Qt.AlignmentFlag.AlignCenter, self.name)
 
         self.draw_terminals(painter, has_input=True, has_output=True)
         self.draw_selection(painter)
@@ -449,10 +661,6 @@ class PMSteerWidget(PMWidget):
         painter.setBrush(QBrush(self.border_color))
         painter.drawEllipse(QPointF(r.center().x(), r.top() + 0.28 * rw), 2.5, 2.5)
 
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#0F172A")))
-        painter.drawText(QRectF(r.left() + 2, r.bottom() - 12, rw - 4, 10), Qt.AlignmentFlag.AlignCenter, self.name)
-
         self.draw_terminals(painter, has_input=True, has_output=False)
         self.draw_selection(painter)
         painter.restore()
@@ -484,11 +692,6 @@ class PMTriggerWidget(PMWidget):
         # Thanh cờ kích hoạt (từ PMTriggerWidget.java)
         painter.fillRect(QRectF(r.left() + 0.30 * rw, r.top() + 0.22 * rw, 0.40 * rw, 0.56 * rw),
                          QBrush(self.border_color))
-
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#FFFFFF")))
-        painter.drawText(QRectF(r.left() + 0.30 * rw, r.top() + 0.22 * rw, 0.40 * rw, 0.56 * rw),
-                         Qt.AlignmentFlag.AlignCenter, self.name)
 
         self.draw_terminals(painter, has_input=True, has_output=True)
         self.draw_selection(painter)

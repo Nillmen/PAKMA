@@ -245,6 +245,18 @@ ATTR_FROM = "from"
 ATTR_TO = "to"
 TERM_SEP = "@"
 
+# Cấu hình Nhãn tên thông minh di động (Smart Draggable Label - PMLabelItem)
+LABEL_FONT_FAMILY = "Segoe UI"
+LABEL_FONT_SIZE = 8
+LABEL_COLOR_TEXT = "#0F172A"
+LABEL_COLOR_BG = "#FFFFFF"
+LABEL_COLOR_BORDER = "#CBD5E1"
+LABEL_COLOR_SELECTED = "#0078D7"
+LABEL_TETHER_COLOR = "#64748B"
+ATTR_LABEL_POS = "label_pos"
+ATTR_TOP_LABEL = "toplabel"
+ATTR_BOTTOM_LABEL = "bottomlabel"
+
 # ========== 11. CẤU HÌNH HỘP THOẠI THUỘC TÍNH (PROPERTIES DIALOGS) ==========
 DLG_DEFAULT_WIDTH = 450           # Chiều rộng mặc định của hộp thoại thuộc tính
 DLG_DEFAULT_HEIGHT = 400          # Chiều cao mặc định của hộp thoại thuộc tính
