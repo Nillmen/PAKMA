@@ -131,26 +131,28 @@ Mục tiêu: Đọc dữ liệu từ cảm biến thực qua cổng nối tiếp
 - Bước 6.1: Giao tiếp cổng nối tiếp bằng thư viện `pyserial`.
 - Bước 6.2: Tích hợp driver thiết bị Vernier LabPro (và chế độ Mock giả lập khi không có phần cứng).
 
-GIAI ĐOẠN 7: TRỢ LÝ AI HƯỚNG DẪN THÔNG MINH (AI COPILOT / SLM 2B - 4B)
+GIAI ĐOẠN 7: TRỢ LÝ AI ĐA PHƯƠNG THỨC HƯỚNG DẪN THÔNG MINH (AI COPILOT / SLM & VLM 2B - 4B)
 -----------------------------------------------------------------------------
-Mục tiêu: Tích hợp trợ lý AI thông minh (AI In-App Copilot) giúp giải thích vật lý, hướng dẫn sử dụng phần mềm, tự động sinh kịch bản mô phỏng và hỗ trợ viết mã lệnh PASCL.
-- Bước 7.1: Xây dựng Pipeline Sinh Tập Dữ Liệu Tổng Hợp (Synthetic Dataset Generation):
-  + Dùng mô hình LLM lớn (Claude 3.5 Sonnet / GPT-4o / Gemini 1.5 Pro) đọc hiểu toàn bộ cấu trúc dự án (kiến trúc UI 3 Tab, hệ thống Canvas, danh mục Node Model, cú pháp ngôn ngữ PASCL, schema file XML .pm).
-  + Tự động sinh hàng nghìn cặp mẫu dữ liệu Hỏi - Đáp chất lượng cao (Instruction-Tuning Pairs / Multi-turn Dialogue):
-    * Hướng dẫn thao tác giao diện: cách kéo thả, nối dây EffectArrow, cấu hình thông số hộp thoại Properties.
-    * Hướng dẫn giải bài toán vật lý: dao động điều hòa lò xo, con lắc đơn, chuyển động ném xiên, sóng dừng, va chạm đàn hồi.
-    * Hướng dẫn cú pháp kịch bản PASCL: vòng lặp mô phỏng, hàm lượng giác, tích phân số, gán biến hoạt họa cho Vector/Rect.
-    * Sửa lỗi và gỡ rối (Troubleshooting): chẩn đoán lỗi vòng lặp tính toán, lỗi cú pháp biên dịch tại Tab Script.
-- Bước 7.2: Huấn Luyện Tinh Chỉnh Mô Hình Nhỏ (LoRA / QLoRA Fine-tuning cho SLM 2B - 4B):
-  + Lựa chọn mô hình ngôn ngữ nhỏ tiên tiến (Small Language Models - SLM): Qwen2.5-3B-Instruct, Gemma-2-2B-it, Phi-3.5-mini (3.8B), Llama-3.2-3B.
-  + Tối ưu chi phí & tài nguyên: Huấn luyện bằng kỹ thuật QLoRA (4-bit quantization + LoRA adapters) trên Google Colab T4 miễn phí (16GB VRAM) hoặc GPU cục bộ (Local PC RTX 3050/4060) qua thư viện `unsloth` / `peft` / `trl`.
-  + Xuất mô hình adapter đã tinh chỉnh và lượng tử hóa sang định dạng GGUF (4-bit/5-bit) chỉ nặng ~1.5 - 2.5 GB.
-- Bước 7.3: Triển Khai Suy Luận Siêu Nhẹ (Local & Server Inference Engine):
-  + Chạy cục bộ (Local): Tích hợp engine suy luận `llama.cpp` / `llama-cpp-python` hoặc `ollama`, tiêu tốn cực ít RAM/VRAM (< 2.5GB), chạy mượt mà trên CPU hoặc GPU tiêu dùng không cần Internet.
-  + Chạy máy chủ (Colab / Cloud): Cung cấp API server FastAPI/vLLM chạy trên Colab T4 hoặc VPS để người dùng kết nối từ xa nếu máy cá nhân không có GPU rời.
-- Bước 7.4: Tích Hợp Giao Diện Trợ Lý Ảo Trên PyPAKMA_2:
-  + Dựng cửa sổ/thanh Dock bên cạnh hoặc Tab phụ "AI Assistant / Hướng Dẫn" bằng PyQt6 thuần code.
-  + Cho phép người dùng chat trực tiếp, đặt câu hỏi bằng tiếng Việt hoặc tiếng Anh để được hướng dẫn từng bước tạo mô hình mô phỏng.
+Mục tiêu: Tích hợp trợ lý AI đa phương thức thông minh (Multimodal AI In-App Copilot) hỗ trợ cả văn bản và hình ảnh (VLM), giúp "nhìn" màn hình Canvas, chẩn đoán lỗi nối dây trực quan, giải thích hiện tượng vật lý và tự động sinh kịch bản mô phỏng.
+- Bước 7.1: Xây dựng Pipeline Sinh Tập Dữ Liệu Đa Phương Thức Tổng Hợp (Multimodal Synthetic Dataset):
+  + Dùng mô hình LLM/VLM lớn (Claude 3.5 Sonnet / GPT-4o / Gemini 1.5 Pro) đọc hiểu toàn bộ dự án và phân tích các ảnh chụp màn hình mẫu (Workspace Screenshots).
+  + Tự động sinh hàng nghìn cặp mẫu dữ liệu Đa phương thức (Ảnh chụp Canvas + Câu hỏi - Trả lời):
+    * Thị giác Canvas (Visual Canvas Understanding): Nhìn sơ đồ khối Tab Model để nhận diện các Node (c1, f1, a1...) và hướng đi của dây EffectArrow.
+    * Chẩn đoán lỗi trực quan (Visual Debugging): Phát hiện sai sót khi nhìn ảnh (vd: "Node f1 thiếu dây nối từ c1", "Mũi tên vector v1 bị ngược chiều lò xo").
+    * Đọc đề bài từ ảnh (Textbook Problem OCR): Cho phép học sinh chụp ảnh bài tập vật lý trong sách giáo khoa, AI đọc đề và hướng dẫn từng bước lắp ghép mô hình trên PyPAKMA.
+    * Hướng dẫn code kịch bản PASCL và giải thích đồ thị pyqtgraph thực tế.
+- Bước 7.2: Huấn Luyện Tinh Chỉnh Mô Hình Thị Giác Nhỏ (LoRA / QLoRA cho VLM & SLM 2B - 4B):
+  + Lựa chọn các mô hình Vision-Language (VLM) và Language (SLM) tiên tiến hàng đầu:
+    * VLM (Hiểu ảnh + chữ): **Qwen2-VL-2B-Instruct**, **SmolVLM-2.2B**, **PaliGemma-2-3B**.
+    * SLM (Thuần chữ siêu nhẹ): **Qwen2.5-3B-Instruct**, **Gemma-2-2B-it**, **Phi-3.5-mini (3.8B)**.
+  + Tối ưu chi phí & tài nguyên: Huấn luyện Vision-Language QLoRA trên Google Colab T4 miễn phí (16GB VRAM) hoặc GPU cá nhân qua thư viện `unsloth` / `peft` / `trl`.
+  + Xuất mô hình adapter đã tinh chỉnh và lượng tử hóa sang định dạng GGUF / AWQ (4-bit) chỉ nặng ~1.8 - 2.8 GB.
+- Bước 7.3: Triển Khai Suy Luận Siêu Nhẹ Đa Nền Tảng (Local & Cloud Inference Engine):
+  + Chạy cục bộ (Local Offline): Tích hợp engine suy luận `llama.cpp` (hỗ trợ mmproj cho Vision) hoặc `ollama`, tiêu tốn cực ít VRAM (~2.5 - 3.5 GB), chạy mượt mà ngay trên laptop phổ thông.
+  + Chạy máy chủ (Colab / VPS Server): Cung cấp API server FastAPI / vLLM chạy trên Colab T4 cho người dùng máy yếu không có GPU rời.
+- Bước 7.4: Tích Hợp Giao Diện Trợ Lý Thị Giác Đa Năng Trên PyPAKMA_2:
+  + Dựng thanh Dock/Panel bên cạnh bằng PyQt6 thuần code với nút "Chụp nhanh Canvas" (Quick Snapshot to AI).
+  + Người dùng chỉ cần bấm nút, ảnh Canvas sẽ được tự động gửi kèm câu hỏi vào Chatbot để AI phân tích và giải đáp trực quan ngay lập tức.
 
 =============================================================================
 LOG LỊCH SỬ THAO TÁC (WORK LOG):
