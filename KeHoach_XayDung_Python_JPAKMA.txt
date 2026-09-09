@@ -110,7 +110,7 @@ Mục đích: Thiết lập bộ nguyên tắc kỹ thuật và công cụ kiể
 =============================================================================
 BẢNG ĐÁNH GIÁ VÀ ĐỐI CHIẾU TOÀN DIỆN DỰ ÁN JAVA GỐC (JPAKMA AUDIT & GAP ANALYSIS):
 -----------------------------------------------------------------------------
-Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA gốc (`de.uniwuerzburg.physik.pakma`), phân tích toàn bộ 452 tệp Java và lập bảng đối chiếu với 104 tệp Python hiện có của PyPAKMA_2 nhằm xác định rõ lộ trình sao chép chuẩn xác 1:1.
+Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA gốc (`de.uniwuerzburg.physik.pakma`), phân tích toàn bộ 452 tệp Java và lập bảng đối chiếu với 106 tệp Python (85 tệp code + 21 tệp __init__.py) và 2 tệp .qss của PyPAKMA_2 nhằm xác định rõ lộ trình sao chép chuẩn xác 1:1.
 
 1. BẢNG THỐNG KÊ VÀ ĐỐI CHIẾU 23 PACKAGES (JAVA vs PYTHON):
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
@@ -166,6 +166,32 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
      * Giai đoạn 7 (PASCL Script VM): 42 AST classes cho trình phân tích cú pháp Script (~42 file Java).
      * Giai đoạn 8 (Measle Hardware): Driver phần cứng cảm biến Vernier LabPro & Serial COM (~22 file Java).
 - Đánh giá tổng quan: PyPAKMA_2 hiện đã sao chép hoàn chỉnh 100% Giai đoạn 1 (Giao diện Shell), Giai đoạn 2 (Toàn bộ 8 PM Nodes đồ họa vector Canvas), và Giai đoạn 3 (Document, SettingsModel, XML Round-trip 54/54 demo .pap), tương đương đạt 70% độ hoàn thiện chức năng của ứng dụng gốc.
+
+4. BẢNG TIẾN ĐỘ MASTER 9 GIAI ĐOẠN & TỶ LỆ HOÀN THÀNH TỔNG THỂ (OVERALL PROGRESS MATRIX):
++----+---------------------------------------------+--------------------+---------------------------------------------------------------+
+| GĐ | Tên Giai Đoạn                               | Tiến Độ (%)        | Hạng mục Đã Xong / Mục tiêu Kế tiếp                           |
++----+---------------------------------------------+--------------------+---------------------------------------------------------------+
+| 01 | Bộ Khung Giao Diện Thuần Code (UI Skeleton)  | ĐÃ HOÀN TẤT 100%   | MainFrame, MainView, Toolbar 18 nút, 3 Views, CollapsibleGroup|
+| 02 | Canvas & Hệ Thống PM Model Widgets Vector   | ĐÃ HOÀN TẤT 100%   | 8 PM Nodes vector 1:1 Java, EffectArrow cắt viền, PylonWidget |
+|    |                                             |                    | nhãn thông minh PMLabelItem, tách 30+ tệp modular             |
+| 03 | Hệ Thống Document & Dữ Liệu Model           | ĐÃ HOÀN TẤT 100%   | Property-Bag WidgetModel, SettingsModel, Transaction Queue,    |
+|    |                                             |                    | Query Helpers, PMConsistencyDialog, 54/54 demo .pap           |
+| 04 | Hoàn Thiện Toàn Diện Tab Animation          | Đạt 35% (KẾ TIẾP)  | Đã có khung Shapes & Gauges; CẦN: PropertyDialog 18 Sheets,   |
+|    | (GraphView & Animation Objects)             |                    | 14 Widgets chuyên biệt, Xoay tương tác & 2 điểm mút vector    |
+| 05 | Kiến Trúc Tương Tác Chuột & Hoàn Tác        | Đạt 25%            | Đã có CommandProcessor, Rubberband; CẦN: 50 Commands,         |
+|    | (Undo/Redo & Canvas Controls)               |                    | 21 Mouse Controls State Machine, 48 Actions                   |
+| 06 | Động Cơ Mô Phỏng Vật Lý PME                 | Đạt 40%            | Đã có PMEEngine, PMEThread; CẦN: ModelTopology sort,          |
+|    | (Physics Modeling Engine & Solvers)         |                    | ModelScripter Euler/RK4                                       |
+| 07 | Trình Biên Dịch & Máy Ảo Script PASCL       | Đạt 45%            | Đã có Lexer, Tokenizer, Parser cơ bản; CẦN: 42 AST classes,   |
+|    |                                             |                    | liên kết 4 tabs Extensions, bảng hàm/biến đầy đủ              |
+| 08 | Giao Tiếp Phần Cứng Đo Lường & Dao Động Ký  | Đạt 50%            | Đã có MeasurementBuffer, Oscilloscope, Mock sensor;           |
+|    | (Measle & Oscilloscope)                     |                    | CẦN: Driver Vernier LabPro hoàn chỉnh qua pyserial            |
+| 09 | Trợ Lý AI Đa Phương Thức Thông Minh         | THIẾT KẾ XONG      | Đã hoàn tất thiết kế Pipeline dữ liệu tổng hợp & QLoRA        |
+|    | (Copilot SLM/VLM 2B - 4B)                   |                    | mô hình thị giác nhỏ 2B - 4B (Qwen2-VL, SmolVLM)             |
++----+---------------------------------------------+--------------------+---------------------------------------------------------------+
+|    | TỔNG THỂ DỰ ÁN                              | ĐẠT KHOẢNG 70%     | Nền tảng cốt lõi (Giai đoạn 1, 2, 3) đã hoàn tất 100%,         |
+|    |                                             | CHỨC NĂNG NGHIỆP VỤ| sẵn sàng chuyển trọng tâm sang Giai đoạn 4 (Animation Tab)   |
++----+---------------------------------------------+--------------------+---------------------------------------------------------------+
 
 
 =============================================================================
@@ -479,6 +505,7 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 1. Kiến Trúc & Triết Lý:
 - Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
 - Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages):
+  + Hiện trạng tệp: 106 tệp .py (85 tệp code logic + 21 tệp package `__init__.py`) và 2 tệp stylesheet ngoài (`main.qss`, `dialog.qss`), đạt 100% Giai đoạn 1, 2, 3 (~70% độ phủ nghiệp vụ lõi).
   + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
   + `MainView.java` -> `gui/main_view.py` (3 Tab chính: Animation, Model, Script và Toolbar 18 nút hoán đổi ngữ cảnh động)
   + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 3 nhóm)
