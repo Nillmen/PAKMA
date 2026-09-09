@@ -25,7 +25,8 @@ class DocumentReader:
 
         try:
             root = ET.fromstring(content)
-            cls._parse_document(root, doc)
+            with doc.transaction():
+                cls._parse_document(root, doc)
             doc.mark_clean()
         except Exception as e:
             print(f"[DocumentReader] Error parsing XML from {file_path}: {e}")
@@ -95,7 +96,13 @@ class DocumentReader:
             cls_name = parsed_data.get("__CLASS__", "") or parsed_data.get("className", "")
 
             # Phân loại theo mục đích sử dụng
-            if name == "__SCRIPT__" or "text" in parsed_data and pid == "":
+            if name == "__SETTINGS__":
+                # Thiết lập mô phỏng và cấu hình dự án (__SETTINGS__)
+                for k, v in parsed_data.items():
+                    if k != "name":
+                        doc.settings.put(k, v)
+
+            elif name == "__SCRIPT__" or "text" in parsed_data and pid == "":
                 # Script code tab
                 script_text = parsed_data.get("text", "")
                 if script_text:

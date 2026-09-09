@@ -1,0 +1,215 @@
+"""
+Ánh xạ từ SettingsModel.java.
+Model đặc biệt lưu trữ toàn bộ các tùy chọn thiết lập dự án (__SETTINGS__):
+- Thuật toán giải số học (Euler vs Runge-Kutta 4)
+- Tham số bước nhảy thời gian (dt), thời gian bắt đầu, kết thúc, gia tốc thời gian
+- Biến thời gian ngầm định ('t') và điều kiện dừng
+- Các kịch bản mở rộng (setupScript, updateScript, tidyupScript, subsScript)
+- Cờ hiển thị các đối tượng mô hình trong tab Hoạt họa (modelInAnimation)
+"""
+from typing import Any, Optional
+from model.widget_model import WidgetModel
+
+
+class SettingsModel(WidgetModel):
+    """
+    Model cấu hình dự án (Ánh xạ 1:1 từ SettingsModel.java).
+    Lưu trữ cấu hình mô phỏng dưới tên quy ước '__SETTINGS__'.
+    """
+    MODEL_SETTINGS = "__SETTINGS__"
+
+    # Hằng số định danh thuộc tính (Constants từ SettingsModel.java)
+    ATTR_CORE_PROGRAM_OPTION = "coreProgramOption"  # 0: Euler, 1: Runge-Kutta 4
+    ATTR_TIME_STEP = "coreTimeStep"
+    ATTR_START_TIME = "coreStartTime"
+    ATTR_END_TIME = "coreEndTime"
+    ATTR_CORE_TIME_SPEED_UP = "coreTimeSpeedUp"
+    ATTR_PSEUDO_OPTION = "corePseudoOption"
+    ATTR_STEPS_OPTION = "coreStepsOption"
+    ATTR_STEPS = "coreSteps"
+    ATTR_BREAK_OPTION = "coreBreakOption"
+    ATTR_BREAK_CONDITION = "coreBreakCondition"
+    ATTR_IMPLICIT_VARIABLE = "implicitVariable"
+
+    ATTR_STAMP_STEP = "stampStep"
+    ATTR_STAMP_CLEAR = "stampClear"
+    ATTR_AUTO_SCRIPT = "autoScript"
+    ATTR_AUTO_START = "autoRun"
+
+    ATTR_SETUP_SCRIPT = "setupScript"
+    ATTR_UPDATE_SCRIPT = "updateScript"
+    ATTR_TIDYUP_SCRIPT = "tidyupScript"
+    ATTR_SUBS_SCRIPT = "subsScript"
+
+    ATTR_CANVAS_SIZE = "canvasSize"
+    ATTR_FRAME_SIZE = "frameSize"
+    ATTR_RESTORE_FRAME_SIZE = "restoreFrameSize"
+
+    ATTR_RUN_LOOP = "loopMode"
+    ATTR_MODEL_IN_ANIMATION = "modelInAnimation"
+
+    def __init__(self, doc: Optional[Any] = None):
+        super().__init__(name=self.MODEL_SETTINGS, widget_type="de.uniwuerzburg.physik.pakma.model.SettingsModel")
+        self.doc = doc
+
+        # Khởi tạo các giá trị mặc định chuẩn từ SettingsModel.java
+        self.put(self.ATTR_CORE_PROGRAM_OPTION, 0)
+        self.put(self.ATTR_PSEUDO_OPTION, 0)
+        self.put(self.ATTR_START_TIME, "0.0")
+        self.put(self.ATTR_TIME_STEP, "0.1")
+        self.put(self.ATTR_END_TIME, "20.0")
+        self.put(self.ATTR_CORE_TIME_SPEED_UP, "1.0")
+        self.put(self.ATTR_STEPS, "10")
+        self.put(self.ATTR_STEPS_OPTION, 0)
+        self.put(self.ATTR_BREAK_OPTION, 0)
+        self.put(self.ATTR_BREAK_CONDITION, "")
+        self.put(self.ATTR_IMPLICIT_VARIABLE, "t")
+        self.put(self.ATTR_STAMP_STEP, 10)
+        self.put(self.ATTR_STAMP_CLEAR, 0)
+        self.put(self.ATTR_AUTO_SCRIPT, 0)
+        self.put(self.ATTR_AUTO_START, 0)
+        self.put(self.ATTR_SETUP_SCRIPT, "")
+        self.put(self.ATTR_UPDATE_SCRIPT, "")
+        self.put(self.ATTR_TIDYUP_SCRIPT, "")
+        self.put(self.ATTR_SUBS_SCRIPT, "")
+        self.put(self.ATTR_RUN_LOOP, 0)
+        self.put(self.ATTR_MODEL_IN_ANIMATION, 0)
+
+    # -----------------------------------------------------------------
+    # Pythonic Getters & Setters tiện dụng cho các module khác
+    # -----------------------------------------------------------------
+
+    @property
+    def is_rk4(self) -> bool:
+        """Kiểm tra xem thuật toán giải là Runge-Kutta 4 (True) hay Euler (False)."""
+        val = self.get(self.ATTR_CORE_PROGRAM_OPTION, 0)
+        try:
+            return int(val) == 1
+        except (ValueError, TypeError):
+            return False
+
+    @is_rk4.setter
+    def is_rk4(self, val: bool):
+        self.put(self.ATTR_CORE_PROGRAM_OPTION, 1 if val else 0)
+
+    @property
+    def solver_type(self) -> str:
+        """Tên thuật toán giải vi phân ('Euler' hoặc 'Runge-Kutta 4')."""
+        return "Runge-Kutta 4" if self.is_rk4 else "Euler"
+
+    @solver_type.setter
+    def solver_type(self, name: str):
+        if "rk" in name.lower() or "runge" in name.lower():
+            self.is_rk4 = True
+        else:
+            self.is_rk4 = False
+
+    @property
+    def start_time(self) -> float:
+        val = self.get(self.ATTR_START_TIME, "0.0")
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return 0.0
+
+    @start_time.setter
+    def start_time(self, val: float):
+        self.put(self.ATTR_START_TIME, str(val))
+
+    @property
+    def end_time(self) -> float:
+        val = self.get(self.ATTR_END_TIME, "20.0")
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return 20.0
+
+    @end_time.setter
+    def end_time(self, val: float):
+        self.put(self.ATTR_END_TIME, str(val))
+
+    @property
+    def time_step(self) -> float:
+        val = self.get(self.ATTR_TIME_STEP, "0.1")
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return 0.1
+
+    @time_step.setter
+    def time_step(self, val: float):
+        self.put(self.ATTR_TIME_STEP, str(val))
+
+    @property
+    def time_speedup(self) -> float:
+        val = self.get(self.ATTR_CORE_TIME_SPEED_UP, "1.0")
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return 1.0
+
+    @time_speedup.setter
+    def time_speedup(self, val: float):
+        self.put(self.ATTR_CORE_TIME_SPEED_UP, str(val))
+
+    @property
+    def implicit_variable(self) -> str:
+        return str(self.get(self.ATTR_IMPLICIT_VARIABLE, "t"))
+
+    @implicit_variable.setter
+    def implicit_variable(self, val: str):
+        self.put(self.ATTR_IMPLICIT_VARIABLE, str(val))
+
+    @property
+    def break_condition(self) -> str:
+        return str(self.get(self.ATTR_BREAK_CONDITION, ""))
+
+    @break_condition.setter
+    def break_condition(self, val: str):
+        self.put(self.ATTR_BREAK_CONDITION, str(val))
+
+    @property
+    def model_in_animation(self) -> bool:
+        """Cờ hiển thị các node mô hình trong tab Hoạt họa."""
+        val = self.get(self.ATTR_MODEL_IN_ANIMATION, 0)
+        try:
+            return int(val) != 0
+        except (ValueError, TypeError):
+            return bool(val)
+
+    @model_in_animation.setter
+    def model_in_animation(self, val: bool):
+        self.put(self.ATTR_MODEL_IN_ANIMATION, 1 if val else 0)
+
+    # 4 Kịch bản Extensions
+    @property
+    def setup_script(self) -> str:
+        return str(self.get(self.ATTR_SETUP_SCRIPT, ""))
+
+    @setup_script.setter
+    def setup_script(self, val: str):
+        self.put(self.ATTR_SETUP_SCRIPT, str(val))
+
+    @property
+    def update_script(self) -> str:
+        return str(self.get(self.ATTR_UPDATE_SCRIPT, ""))
+
+    @update_script.setter
+    def update_script(self, val: str):
+        self.put(self.ATTR_UPDATE_SCRIPT, str(val))
+
+    @property
+    def tidyup_script(self) -> str:
+        return str(self.get(self.ATTR_TIDYUP_SCRIPT, ""))
+
+    @tidyup_script.setter
+    def tidyup_script(self, val: str):
+        self.put(self.ATTR_TIDYUP_SCRIPT, str(val))
+
+    @property
+    def subs_script(self) -> str:
+        return str(self.get(self.ATTR_SUBS_SCRIPT, ""))
+
+    @subs_script.setter
+    def subs_script(self, val: str):
+        self.put(self.ATTR_SUBS_SCRIPT, str(val))

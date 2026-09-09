@@ -9,6 +9,7 @@ Quản lý tầng dữ liệu của ứng dụng PAKMA:
 """
 from model.notification_center import NotificationCenter
 from model.widget_model import WidgetModel
+from model.settings_model import SettingsModel
 from model.model import Model
 from model.document import Document
 from model.document_reader import DocumentReader
@@ -17,6 +18,7 @@ from model.document_writer import DocumentWriter
 __all__ = [
     "NotificationCenter",
     "WidgetModel",
+    "SettingsModel",
     "Model",
     "Document",
     "DocumentReader",

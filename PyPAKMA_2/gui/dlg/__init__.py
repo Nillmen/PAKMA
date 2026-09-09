@@ -7,12 +7,12 @@ from gui.dlg.base_dialog import BasePropertyDialog
 from gui.dlg.pm_dialogs import (
     PMConstantDialog, PMFunctionDialog, PMCumulateDialog,
     PMVariationDialog, PMMeasureDialog, PMAdoptDialog,
-    PMSteerDialog, PMTriggerDialog
+    PMSteerDialog, PMTriggerDialog, PMConsistencyDialog
 )
 
 __all__ = [
     "BasePropertyDialog",
     "PMConstantDialog", "PMFunctionDialog", "PMCumulateDialog",
     "PMVariationDialog", "PMMeasureDialog", "PMAdoptDialog",
-    "PMSteerDialog", "PMTriggerDialog"
+    "PMSteerDialog", "PMTriggerDialog", "PMConsistencyDialog"
 ]

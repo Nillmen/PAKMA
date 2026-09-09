@@ -1,18 +1,22 @@
 """
 Ánh xạ từ Document.java.
 Đại diện cho toàn bộ tệp dự án PAKMA (.pap / .pm / .xml) chứa Model vật lý, Script PASCL, và Cấu hình Hoạt họa.
-Hỗ trợ đầy đủ siêu dữ liệu (metadata) và bảo toàn trạng thái 100% tương thích với Java JPAKMA.
+Hỗ trợ đầy đủ siêu dữ liệu (metadata), bảo toàn trạng thái 100% tương thích với Java JPAKMA.
+Tích hợp SettingsModel, Hàng đợi Transaction tránh giật lag UI và các API Query Helper cho 8 loại PM Node.
 """
-from typing import Any
+from typing import Any, Optional
+from contextlib import contextmanager
 from model.model import Model
+from model.settings_model import SettingsModel
+from model.widget_model import WidgetModel
 from model.notification_center import NotificationCenter
 
 
 class Document:
     """
     Tài liệu làm việc chính của phiên làm việc (Ánh xạ từ Document.java).
-    Bao gồm siêu dữ liệu dự án, mô hình vật lý Model, mã kịch bản Script, các đối tượng hoạt họa Animation,
-    và danh sách các kết nối mũi tên (kèm chốt bẻ góc via#).
+    Bao gồm siêu dữ liệu dự án, cấu hình mô phỏng SettingsModel, mô hình vật lý Model,
+    mã kịch bản Script, các đối tượng hoạt họa Animation, và danh sách các kết nối mũi tên.
     """
     def __init__(self, file_path: str = ""):
         self.file_path: str = file_path
@@ -23,21 +27,96 @@ class Document:
         self.date: str = ""
         self.keywords: str = ""
 
+        # Cấu hình dự án & mô phỏng (__SETTINGS__)
+        self.settings: SettingsModel = SettingsModel(doc=self)
+
+        # Mô hình vật lý & kết nối
         self.model: Model = Model()
         self.script_content: str = ""
         self.animation_elements: list[dict[str, Any]] = []
         self.connections_data: list[dict[str, Any]] = []
         self.raw_widgets: list[dict[str, Any]] = []
 
+        # Hàng đợi giao dịch (Transaction Queue từ Document.java)
+        self._transaction_level: int = 0
+        self._event_queue: list[tuple[str, Any]] = []
+
+    # -----------------------------------------------------------------
+    # Transaction Queue Mechanism (Ánh xạ từ Document.java lines 87-120)
+    # -----------------------------------------------------------------
+
+    def is_transaction(self) -> bool:
+        """Kiểm tra xem hệ thống có đang trong khối giao dịch hàng loạt hay không."""
+        return self._transaction_level > 0
+
+    def isTransaction(self) -> bool:
+        return self.is_transaction()
+
+    def begin_transaction(self) -> int:
+        """Bắt đầu một giao dịch (tăng cấp độ lồng transaction level)."""
+        self._transaction_level += 1
+        return self._transaction_level
+
+    def beginTransaction(self) -> int:
+        return self.begin_transaction()
+
+    def end_transaction(self):
+        """
+        Kết thúc giao dịch. Khi cấp độ transaction về 0, toàn bộ sự kiện tích lũy
+        sẽ được xả đồng loạt qua NotificationCenter để View cập nhật 1 lần duy nhất.
+        """
+        if self._transaction_level > 0:
+            self._transaction_level -= 1
+            if self._transaction_level == 0:
+                self._flush_event_queue()
+
+    def endTransaction(self):
+        self.end_transaction()
+
+    @contextmanager
+    def transaction(self):
+        """Python Context Manager cho giao dịch: with doc.transaction(): ..."""
+        self.begin_transaction()
+        try:
+            yield self
+        finally:
+            self.end_transaction()
+
+    def post_notification(self, event_name: str, data: Any = None):
+        """
+        Phát thông báo qua NotificationCenter.
+        Nếu đang trong transaction, thông báo được gom vào hàng đợi chờ kết thúc giao dịch.
+        """
+        if self.is_transaction():
+            # Tránh lặp lại sự kiện giống hệt nhau trong cùng 1 transaction
+            event_pair = (event_name, data)
+            if event_pair not in self._event_queue:
+                self._event_queue.append(event_pair)
+        else:
+            NotificationCenter.default_center().post_notification(event_name, data)
+
+    def _flush_event_queue(self):
+        """Xả toàn bộ sự kiện tích lũy trong hàng đợi."""
+        if not self._event_queue:
+            return
+        events_to_fire = list(self._event_queue)
+        self._event_queue.clear()
+        for event_name, data in events_to_fire:
+            NotificationCenter.default_center().post_notification(event_name, data)
+
+    # -----------------------------------------------------------------
+    # Quản lý Trạng thái Tài liệu (Dirty / Clean)
+    # -----------------------------------------------------------------
+
     def mark_dirty(self):
         """Đánh dấu tài liệu có thay đổi chưa lưu."""
         self.is_dirty = True
-        NotificationCenter.default_center().post_notification("document_dirty", self)
+        self.post_notification("document_dirty", self)
 
     def mark_clean(self):
         """Đánh dấu tài liệu đã được lưu."""
         self.is_dirty = False
-        NotificationCenter.default_center().post_notification("document_clean", self)
+        self.post_notification("document_clean", self)
 
     def clear(self):
         """Xóa trắng nội dung tài liệu về trạng thái ban đầu."""
@@ -50,4 +129,86 @@ class Document:
         self.connections_data.clear()
         self.raw_widgets.clear()
         self.model.clear()
+        self.settings = SettingsModel(doc=self)
         self.mark_clean()
+        self.post_notification("document_cleared", self)
+
+    # -----------------------------------------------------------------
+    # Query Helper APIs cho PME Solvers & Topo Engine
+    # -----------------------------------------------------------------
+
+    def get(self, name: str) -> Optional[WidgetModel]:
+        """Lấy một Model theo tên định danh (tương thích 1:1 với Document.get của Java)."""
+        if name == SettingsModel.MODEL_SETTINGS:
+            return self.settings
+        return self.model.get_widget(name)
+
+    def get_model(self, name: str) -> Optional[WidgetModel]:
+        return self.get(name)
+
+    def put(self, widget_model: WidgetModel) -> bool:
+        """Thêm hoặc cập nhật một WidgetModel vào tài liệu (tương thích Document.put của Java)."""
+        if widget_model is None or not widget_model.name:
+            return False
+        if widget_model.name == SettingsModel.MODEL_SETTINGS:
+            if isinstance(widget_model, SettingsModel):
+                self.settings = widget_model
+            else:
+                self.settings = SettingsModel(doc=self)
+                self.settings.data.update(widget_model.data)
+                self.settings.properties.update(widget_model.properties)
+            self.settings.doc = self
+            self.mark_dirty()
+            return True
+        else:
+            self.model.add_widget(widget_model)
+            self.mark_dirty()
+            return True
+
+    def get_pm_widgets(self) -> list[WidgetModel]:
+        """Lấy danh sách toàn bộ các PM Node mô hình."""
+        return list(self.model.widgets.values())
+
+    def get_constant_models(self) -> list[WidgetModel]:
+        """Lấy danh sách các Node hằng số (PMConstantWidget / Konstantengröße)."""
+        return [wm for wm in self.model.widgets.values() if "PMConstantWidget" in wm.widget_type or wm.widget_type == "Constant"]
+
+    def get_function_models(self) -> list[WidgetModel]:
+        """Lấy danh sách các Node hàm số (PMFunctionWidget / Funktionsgröße)."""
+        return [wm for wm in self.model.widgets.values() if "PMFunctionWidget" in wm.widget_type or wm.widget_type == "Function"]
+
+    def get_accumulator_models(self) -> list[WidgetModel]:
+        """Lấy danh sách các Node tích lũy (PMCumulateWidget / Sammelgröße)."""
+        return [wm for wm in self.model.widgets.values() if "PMCumulateWidget" in wm.widget_type or wm.widget_type == "Cumulate"]
+
+    def get_cumulate_models(self) -> list[WidgetModel]:
+        """Bí danh cho get_accumulator_models()."""
+        return self.get_accumulator_models()
+
+    def get_variation_models(self) -> list[WidgetModel]:
+        """Lấy danh sách các Node biến thiên đạo hàm (PMVariationWidget / Veränderungsgröße)."""
+        return [wm for wm in self.model.widgets.values() if "PMVariationWidget" in wm.widget_type or wm.widget_type == "Variation"]
+
+    def get_measure_models(self) -> list[WidgetModel]:
+        """Lấy danh sách các Node đo lường (PMMeasureWidget / Messwert)."""
+        return [wm for wm in self.model.widgets.values() if "PMMeasureWidget" in wm.widget_type or wm.widget_type == "Measure"]
+
+    def get_adopt_models(self) -> list[WidgetModel]:
+        """Lấy danh sách các Node gán giá trị (PMAdoptWidget / Wertübernahme)."""
+        return [wm for wm in self.model.widgets.values() if "PMAdoptWidget" in wm.widget_type or wm.widget_type == "Adopt"]
+
+    def get_steer_models(self) -> list[WidgetModel]:
+        """Lấy danh sách các Node điều khiển (PMSteerWidget / Steuerwert)."""
+        return [wm for wm in self.model.widgets.values() if "PMSteerWidget" in wm.widget_type or wm.widget_type == "Steer"]
+
+    def get_trigger_models(self) -> list[WidgetModel]:
+        """Lấy danh sách các Node kích hoạt (PMTriggerWidget / Auslöser)."""
+        return [wm for wm in self.model.widgets.values() if "PMTriggerWidget" in wm.widget_type or wm.widget_type == "Trigger"]
+
+    def get_connections(self) -> list[tuple[str, str]]:
+        """Lấy danh sách các kết nối dữ liệu (source, dest)."""
+        return list(self.model.connections)
+
+    def get_animation_widgets(self) -> list[dict[str, Any]]:
+        """Lấy danh sách các đối tượng hoạt họa trên Canvas tab Animation."""
+        return list(self.animation_elements)

@@ -18,6 +18,7 @@ from gui.dlg.pm_measure_dialog import PMMeasureDialog
 from gui.dlg.pm_adopt_dialog import PMAdoptDialog
 from gui.dlg.pm_steer_dialog import PMSteerDialog
 from gui.dlg.pm_trigger_dialog import PMTriggerDialog
+from gui.dlg.pm_consistency_dialog import PMConsistencyDialog
 
 __all__ = [
     "PMConstantDialog",
@@ -28,4 +29,5 @@ __all__ = [
     "PMAdoptDialog",
     "PMSteerDialog",
     "PMTriggerDialog",
+    "PMConsistencyDialog",
 ]

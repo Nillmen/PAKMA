@@ -121,13 +121,13 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 03 | pakma/gui/action                 | 48        | gui/action/             | 2 (1 code)       | Hệ thống 48 Action Toolbar & Context Menu (`ActionStrategy`)| Đạt 20% (Khung xương cơ bản)|
 | 04 | pakma/gui/command                | 50        | gui/command/            | 3 (2 code)       | Hệ thống Hoàn tác đa cấp Undo/Redo (`CommandProcessor`)     | Đạt 25% (Lõi Processor xong)|
 | 05 | pakma/gui/control                | 21        | gui/control/            | 4 (3 code)       | State Machine chuột Canvas (Drag, Rubberband, Resize, Pylon)| Đạt 35% (Đã có Rubberband)  |
-| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 11 (10 code)     | 8 Hộp thoại PMDialog, `PropertyDialog` đa tab & 18 Sheets    | Đạt 40% (8 PMDialog xong)   |
+| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 12 (11 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog đa tab       | Đạt 45% (PMDialogs & Consistency) |
 | 07 | pakma/gui/util                   | 10        | gui/util/               | 2 (1 code)       | Tiện ích đồ họa, FontChooser, DashStroke, Event Adapters    | Đạt 30% (Đã có gui_util)    |
 | 08 | pakma/gui/widget                 | 81        | gui/widget/             | 29 (28 code)     | 8 PM Nodes vector, Nối dây Pylon, 14 Animation Widgets      | Đạt 60% (PM Nodes 100% xong)|
 | 09 | pakma/gui/widget/gauges          | 7         | gui/widget/gauges/      | 5 (4 code)       | Phân hệ đồng hồ: Analog, Digit LED, Thermometer, Linear     | Đạt 70% (Đã có 3 gauges)    |
 | 10 | pakma/gui/widget/graphwidget     | 5         | gui/widget/graphwidget/ | 2 (1 code)       | Đồ thị 2D khoa học thời gian thực (tích hợp `pyqtgraph` GPU) | Đạt 50% (Đã có wrapper GPU) |
 | 11 | pakma/gui/widget/plotter3d       | 9         | gui/widget/plotter3d/   | 2 (1 code)       | Đồ thị không gian 3D (3D Engine, Mesh Polygon, Transforms)  | Đạt 30% (Khung sườn cơ bản) |
-| 12 | pakma/model                      | 15        | model/                  | 7 (6 code)       | Tầng Dữ liệu: Document, WidgetModel, NotificationCenter, XML | Đạt 70% (Lưu/đọc tốt, thiếu SettingsModel) |
+| 12 | pakma/model                      | 15        | model/                  | 8 (7 code)       | Tầng Dữ liệu: Document, WidgetModel, SettingsModel, XML      | ĐÃ HOÀN TẤT 100%            |
 | 13 | pakma/pme                        | 15        | pme/                    | 4 (3 code)       | Động cơ PME: ModelTopology (phân tích chu trình), Scripter  | Đạt 40% (Lõi Engine xong)   |
 | 14 | pakma/pme/script                 | 42        | pme/script/             | 8 (7 code)       | Trình biên dịch & Máy ảo thông dịch PASCL (AST 42 classes)   | Đạt 45% (Lexer/Parser xong) |
 | 15 | pakma/measle                     | 10        | measle/                 | 4 (3 code)       | Quản lý thiết bị đo lường & đệm dữ liệu (MeasurementBuffer) | Đạt 50% (Buffer/Manager xong)|
@@ -177,24 +177,24 @@ Mục tiêu: Đưa các đối tượng mô hình đồ họa vector lên Canvas
 - Bước 2.5: Hiện thực hóa nhãn tên thông minh di động `PMLabelItem`: Tách nhãn tên thành đối tượng con độc lập, tự do kéo thả quanh khối cha để né dây nối, hỗ trợ tên biến siêu dài, tích hợp đường gióng nét đứt (Dashed Tether Line) và bảo lưu 100% vị trí trong file `.pap`.
 - Bước 2.6: Tái cấu trúc phân chia 1:1 modular: Loại bỏ hoàn toàn các file monolith, tách thành hơn 30 file module chuyên biệt trong `gui/widget/` và `gui/dlg/`.
 
-GIAI ĐOẠN 3: HỆ THỐNG DOCUMENT & DỮ LIỆU MODEL (DATA & PERSISTENCE LAYER) [ĐANG HOÀN THIỆN ~70%]
+GIAI ĐOẠN 3: HỆ THỐNG DOCUMENT & DỮ LIỆU MODEL (DATA & PERSISTENCE LAYER) [ĐÃ HOÀN TẤT 100%]
 -----------------------------------------------------------------------------
 Mục tiêu: Quản lý toàn bộ cấu trúc dữ liệu, lưu trữ và nạp file dự án theo mô hình Property-Bag của Java JPAKMA.
-- Bước 3.1: Xây dựng `Document.java` -> `model/document.py` quản lý toàn bộ danh sách `WidgetModel` và cờ trạng thái `is_dirty` [HOÀN THÀNH CƠ BẢN].
-- Bước 3.2: Xây dựng `NotificationCenter` (Observer Pattern) đồng bộ tín hiệu thay đổi 2 chiều giữa tầng Data Model và tầng Canvas Widget [HOÀN THÀNH].
-- Bước 3.3: Thống nhất Mô hình Dữ liệu Thuộc tính (Unified Property-Bag Model - `WidgetModel.java` <-> `model/widget_model.py`) [HOÀN THÀNH]:
+- Bước 3.1: Xây dựng `Document.java` -> `model/document.py` quản lý toàn bộ danh sách `WidgetModel` và cờ trạng thái `is_dirty` [HOÀN TẤT 100%].
+- Bước 3.2: Xây dựng `NotificationCenter` (Observer Pattern) đồng bộ tín hiệu thay đổi 2 chiều giữa tầng Data Model và tầng Canvas Widget [HOÀN TẤT 100%].
+- Bước 3.3: Thống nhất Mô hình Dữ liệu Thuộc tính (Unified Property-Bag Model - `WidgetModel.java` <-> `model/widget_model.py`) [HOÀN TẤT 100%]:
   + Làm rõ bản chất kiến trúc Java gốc: JPAKMA KHÔNG chia thành 8 class con `ConstantModel`, `FunctionModel`... mà toàn bộ các Node (kể cả Model lẫn Animation) đều dùng chung một lớp dữ liệu `WidgetModel` kế thừa `Model`.
   + Phân biệt Node qua thuộc tính `__CLASS__` (tên class Java của widget sở hữu), `formula` (công thức biểu thức), `value` (giá trị thực), tọa độ và kích thước.
-- Bước 3.4: Xây dựng `DocumentReader` và `DocumentWriter` hỗ trợ cả 2 định dạng file: `.pm` (XML chuẩn) và `.pap` (GZIP nén tương thích 100% với JPAKMA gốc) [HOÀN THÀNH].
-- Bước 3.5: Bảo lưu cấu trúc đường gấp khúc và chốt Pylon (`via#count`, `via#0`, `via#1`...) và nhãn di động `PMLabelItem` (`label_pos`, `<toplabel>`, `<bottomlabel>`) [HOÀN THÀNH].
-- Bước 3.6: Xây dựng `SettingsModel` (`model/settings_model.py`) kế thừa `WidgetModel` [CẦN LÀM]:
-  + Lưu cấu hình mô phỏng dự án: phương pháp giải số (`coreProgramOption`: Euler vs RK4), thời gian `coreStartTime` ($t_0$), `coreTimeStep` ($dt$), `coreEndTime` ($t_{end}$), điều kiện dừng `coreBreakCondition`, biến thời gian `implicitVariable` ("t"), 4 kịch bản Extensions (`setupScript`, `updateScript`...), và cờ `modelInAnimation`.
-- Bước 3.7: Bổ sung Hàng đợi Transaction (`beginTransaction()`, `endTransaction()`) và Query Helpers cho 8 PM Nodes trong `Document` [CẦN LÀM]:
-  + Bổ sung cơ chế gom cụm sự kiện khi nạp file / sửa đổi hàng loạt để chống giật lag.
-  + Cung cấp các API truy vấn trực tiếp cho PME Solver: `get_constant_models()`, `get_function_models()`, `get_accumulator_models()`, v.v.
-- Bước 3.8: Xây dựng Hộp thoại Kiểm tra Tính Nhất Quán Mô Hình (`PMConsistencyDialog`) [CẦN LÀM]:
-  + Kiểm tra lỗi cú pháp, biến chưa nối dây, vòng lặp đại số kín trước khi cho phép chạy mô phỏng.
-- Kết quả kiểm thử hiện tại: Nạp và lưu thành công tuyệt đối **54/54 tệp dự án mẫu phức tạp** từ thư mục `PAKMA/demo-pap/`.
+- Bước 3.4: Xây dựng `DocumentReader` và `DocumentWriter` hỗ trợ cả 2 định dạng file: `.pm` (XML chuẩn) và `.pap` (GZIP nén tương thích 100% với JPAKMA gốc) [HOÀN TẤT 100%].
+- Bước 3.5: Bảo lưu cấu trúc đường gấp khúc và chốt Pylon (`via#count`, `via#0`, `via#1`...) và nhãn di động `PMLabelItem` (`label_pos`, `<toplabel>`, `<bottomlabel>`) [HOÀN TẤT 100%].
+- Bước 3.6: Xây dựng `SettingsModel` (`model/settings_model.py`) kế thừa `WidgetModel` [HOÀN TẤT 100%]:
+  + Lưu cấu hình mô phỏng dự án (`__SETTINGS__`): phương pháp giải số (`coreProgramOption`: Euler vs RK4), thời gian `coreStartTime` ($t_0$), `coreTimeStep` ($dt$), `coreEndTime` ($t_{end}$), gia tốc thời gian `coreTimeSpeedUp`, điều kiện dừng `coreBreakCondition`, biến thời gian `implicitVariable` ("t"), 4 kịch bản Extensions (`setupScript`, `updateScript`, `tidyupScript`, `subsScript`), và cờ `modelInAnimation`.
+- Bước 3.7: Bổ sung Hàng đợi Transaction (`beginTransaction()`, `endTransaction()`) và Query Helpers cho 8 PM Nodes trong `Document` [HOÀN TẤT 100%]:
+  + Bổ sung cơ chế gom cụm sự kiện khi nạp file / sửa đổi hàng loạt để chống giật lag UI (hỗ trợ cả Java style lẫn Python Context Manager `with doc.transaction():`).
+  + Cung cấp các API truy vấn trực tiếp cho PME Solver: `get_constant_models()`, `get_function_models()`, `get_accumulator_models()`, `get_variation_models()`, `get_measure_models()`, `get_adopt_models()`, `get_steer_models()`, `get_trigger_models()`.
+- Bước 3.8: Xây dựng Hộp thoại Kiểm tra Tính Nhất Quán Mô Hình (`PMConsistencyDialog`) [HOÀN TẤT 100%]:
+  + Ánh xạ 1:1 từ `PMConsistencyDialog.java`: Báo cáo 4 chỉ số lỗi (Vòng lặp đại số kín `iCS`, không nhất quán thời gian `iTI`, lỗi cú pháp công thức `iSE`, lỗi gán giá trị Adopt `iTL`), tích hợp nút OK và Help.
+- Kết quả kiểm thử: Đọc và ghi bảo toàn tuyệt đối **54/54 tệp dự án mẫu phức tạp** từ thư mục `PAKMA/demo-pap/` cùng 100% các bài test đơn vị trong `test_phase3_completion.py`.
 
 GIAI ĐOẠN 4: HOÀN THIỆN TOÀN DIỆN TAB ANIMATION (GRAPHVIEW & ANIMATION OBJECTS) [TRỌNG TÂM TIẾP THEO]
 -----------------------------------------------------------------------------
@@ -438,6 +438,13 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Bổ sung Bước 4.7 vào Giai đoạn 4 trong Kế hoạch để hiện thực hóa trọn vẹn khả năng xoay tương tác này.
 - [2026-09-09 09:25] Bổ Sung 5 Trụ Cột Đảm Bảo Tính Toàn Vẹn & Chống Bỏ Sót Chức Năng Vào Kế Hoạch (Feature Parity Framework):
   + Thiết lập 5 trụ cột khoa học: (1) Kiểm kê Schema XML từ 54 demo (32 Widget classes, 100% thuộc tính), (2) Rà soát 4 bề mặt UI & 48 Action classes, (3) Ma trận 15 Modifiers tương tác chuột, (4) Kiểm thử đối chiếu song song với Fat JAR `jpakma-1.0-SNAPSHOT.jar`, (5) Nguyên tắc "Mã nguồn Java là chân lý duy nhất" (Source-First Parity Rule).
+- [2026-09-09 14:15] Hoàn Thiện 100% Giai Đoạn 3 (Data & Persistence Layer Parity):
+  + Tạo mới `SettingsModel` (`model/settings_model.py` <-> `SettingsModel.java`): Quản lý toàn bộ cấu hình bài toán mô phỏng (`__SETTINGS__`: Euler vs RK4, $t_0$, $dt$, $t_{end}$, gia tốc thời gian, điều kiện dừng, biến thời gian ngầm định, 4 kịch bản Extensions và cờ `modelInAnimation`).
+  + Nâng cấp `Document` (`model/document.py` <-> `Document.java`): Tích hợp `doc.settings`, xây dựng Hàng đợi Transaction `beginTransaction()`, `endTransaction()`, `is_transaction()`, hỗ trợ Python context manager `with doc.transaction():`, gom cụm sự kiện khi nạp/chỉnh sửa hàng loạt để chống giật lag UI.
+  + Cung cấp toàn diện các Query Helper APIs trên `Document` cho động cơ PME và ModelTopology: `get_constant_models()`, `get_function_models()`, `get_accumulator_models()`, `get_variation_models()`, `get_measure_models()`, `get_adopt_models()`, `get_steer_models()`, `get_trigger_models()`.
+  + Nâng cấp `DocumentReader` & `DocumentWriter`: Đọc và ghi bảo toàn tuyệt đối khối thẻ `<assoc><name>__SETTINGS__</name><items>...` và các trường vector, bảo toàn trọn vẹn toàn bộ tham số mô phỏng khi lưu/mở file.
+  + Tạo mới `PMConsistencyDialog` (`gui/dlg/pm_consistency_dialog.py` <-> `PMConsistencyDialog.java`): Hộp thoại kiểm tra tính nhất quán mô hình hiển thị 4 trường lỗi (`iCS`, `iTI`, `iSE`, `iTL`), nút OK mặc định và nút Help.
+  + Kiểm thử thành công tuyệt đối: Vượt qua 100% bài kiểm thử đơn vị (`test_phase3_completion.py`), nạp thành công 54/54 tệp demo `.pap` và toàn bộ 18 packages của dự án.
 
 
 =============================================================================
@@ -459,13 +466,13 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
   + `PMView.java` -> `gui/pm_view.py` (Tab Model với 10 công cụ mô hình)
   + `ScriptView.java` -> `gui/script_view.py` (Tab Script với Splitter, 4 sub-tabs Extensions và Console)
   + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java: Phân chia 1:1 từng file module riêng biệt (`rect_widget.py`, `oval_widget.py`, `pm_steer_widget.py`, `pm_label_item.py`, `pylon_widget.py`, `connection_widget.py`...).
-  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node và PropertyDialog đa tab chia 1:1 từng file module riêng biệt.
+  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog và PropertyDialog đa tab chia 1:1 từng file module riêng biệt.
   + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
 
 2. Tiến độ Master Roadmap 9 Giai đoạn:
 - **Giai đoạn 1 (Bộ khung giao diện UI Skeleton & Shell)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 2 (Canvas & Hệ thống PM Model Widgets Vector 1:1 Java & Modular Files)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm & 54 Dự Án Mẫu)**: ĐANG HOÀN THIỆN ~70% (Đã xong đọc/ghi file .pap/.pm, cần bổ sung SettingsModel, Transaction Queue).
+- **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm, SettingsModel & 54 Dự Án Mẫu)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 4 (Hoàn thiện toàn diện Tab Animation - PropertyDialog, 14 Widgets, Inspector, Dynamic Binding)**: TRỌNG TÂM TIẾP THEO.
 - **Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác Undo/Redo - CommandProcessor, State Machine)**: SẴN SÀNG TRIỂN KHAI.
 - **Giai đoạn 6 (Động cơ mô phỏng PME - ModelTopology, ModelScripter, Euler, RK4)**: SẴN SÀNG KẾT NỐI.

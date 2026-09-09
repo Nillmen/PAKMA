@@ -64,6 +64,10 @@ class DocumentWriter:
             "    <items>"
         ]
 
+        # 0. Xuất Cấu hình Mô phỏng & Dự án (__SETTINGS__)
+        if hasattr(doc, "settings") and doc.settings:
+            lines.extend(cls._format_settings_assoc(doc.settings))
+
         # 1. Xuất Script nếu có
         if doc.script_content:
             lines.append("      <assoc>")
@@ -184,6 +188,45 @@ class DocumentWriter:
         return lines
 
     @classmethod
+    def _format_settings_assoc(cls, settings) -> list[str]:
+        """Định dạng đối tượng SettingsModel (__SETTINGS__) thành khối thẻ XML <assoc>."""
+        lines = [
+            "      <assoc>",
+            "        <name>__SETTINGS__</name>",
+            "        <items>"
+        ]
+        all_props: dict[str, Any] = {}
+        if hasattr(settings, "properties"):
+            all_props.update(settings.properties)
+        if hasattr(settings, "data"):
+            all_props.update(settings.data)
+
+        # Thứ tự các trường ưu tiên xuất ra khớp với JPAKMA
+        order_keys = [
+            "coreProgramOption", "coreTimeStep", "coreStartTime", "coreEndTime",
+            "coreTimeSpeedUp", "corePseudoOption", "coreStepsOption", "coreSteps",
+            "coreBreakOption", "coreBreakCondition", "implicitVariable", "stampStep",
+            "stampClear", "autoScript", "autoRun", "setupScript", "updateScript",
+            "tidyupScript", "subsScript", "canvasSize", "frameSize", "restoreFrameSize",
+            "loopMode", "modelInAnimation"
+        ]
+
+        written_keys = set()
+        for key in order_keys:
+            if key in all_props:
+                val = all_props[key]
+                written_keys.add(key)
+                cls._add_generic_tag(lines, key, val)
+
+        for key, val in all_props.items():
+            if key not in written_keys and key not in ("name", "__NAME__", "__CLASS__", "__PID__"):
+                cls._add_generic_tag(lines, key, val)
+
+        lines.append("        </items>")
+        lines.append("      </assoc>")
+        return lines
+
+    @classmethod
     def _format_generic_assoc(cls, name: str, data: dict[str, Any]) -> list[str]:
         """Định dạng đối tượng generic thành khối thẻ XML <assoc>."""
         lines = [
@@ -211,6 +254,15 @@ class DocumentWriter:
             cls._add_tag(lines, "double", key, val)
         elif isinstance(val, str):
             cls._add_tag(lines, "string", key, val)
+        elif isinstance(val, (list, tuple)):
+            lines.append("          <vector>")
+            lines.append(f"            <key>{cls._escape(key)}</key>")
+            lines.append(f"            <size>{len(val)}</size>")
+            for item in val:
+                lines.append("            <string>")
+                lines.append(f"              <value>{cls._escape(str(item))}</value>")
+                lines.append("            </string>")
+            lines.append("          </vector>")
 
     @classmethod
     def _add_tag(cls, lines: list[str], tag: str, key: str, value: Any):
