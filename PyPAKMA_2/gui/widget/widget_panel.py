@@ -23,48 +23,55 @@ from gui.widget.pm_widgets import PM_WIDGET_MAP
 from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget, PylonWidget
 from gui.widget.shapes import (
     RectWidget, OvalWidget, SpringWidget, ArrowWidget,
-    VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget
+    VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget,
+    ChoiceWidget, OptionWidget, TouchpadWidget, EditWidget,
+    LabeledWidget, PolygonWidget, ChainVectorWidget, MultiVectorWidget,
+    TextAreaWidget, PinWidget, CoordinateWidget, MouseMeasureWidget,
+    ImageWidget, MultiImageWidget
 )
-from gui.widget.gauges import AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget
+from gui.widget.gauges import (
+    AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget, LinearGaugeWidget
+)
 from gui.widget.graphwidget import GraphWidget
 from gui.widget.plotter3d import Plotter3DWidget
 
-# Bản đồ liên kết đầy đủ toàn bộ các công cụ tạo Widget trên Tab Animation
+# Bản đồ liên kết đầy đủ toàn bộ các công cụ tạo Widget trên Tab Animation (Xóa bỏ 100% Fallback)
 ANIMATION_WIDGET_MAP = {
     # --- Nhóm 1: Input Controls ---
     Icons.INPUT_BUTTON: ButtonWidget,
     Icons.INPUT_SCROLLBAR: ScrollbarWidget,
-    Icons.INPUT_CHOICE: ButtonWidget,
-    Icons.INPUT_OPTION: ButtonWidget,
-    Icons.INPUT_TOUCHPAD: RectWidget,
-    Icons.INPUT_EDITFIELD: TextWidget,
+    Icons.INPUT_CHOICE: ChoiceWidget,
+    Icons.INPUT_OPTION: OptionWidget,
+    Icons.INPUT_TOUCHPAD: TouchpadWidget,
+    Icons.INPUT_EDITFIELD: EditWidget,
 
     # --- Nhóm 2: Shapes & Drawing ---
     Icons.SHAPE_RECT: RectWidget,
     Icons.SHAPE_OVAL: OvalWidget,
-    Icons.SHAPE_LABEL_RECT: RectWidget,
+    Icons.SHAPE_LABEL_RECT: LabeledWidget,
     Icons.SHAPE_BAR: BarWidget,
     Icons.SHAPE_SPRING: SpringWidget,
     Icons.SHAPE_ARROW: ArrowWidget,          # Mũi tên khối bản to (fatarrow.gif)
     Icons.SHAPE_VECTOR: VectorWidget,        # Vector lực/vận tốc thanh mảnh (simplearrow.gif)
-    Icons.SHAPE_CHAIN_VECTOR: VectorWidget,
-    Icons.SHAPE_MULTI_VECTOR: VectorWidget,
-    Icons.SHAPE_POLYGON: RectWidget,
+    Icons.SHAPE_CHAIN_VECTOR: ChainVectorWidget,
+    Icons.SHAPE_MULTI_VECTOR: MultiVectorWidget,
+    Icons.SHAPE_POLYGON: PolygonWidget,
     Icons.SHAPE_TEXT: TextWidget,
-    Icons.SHAPE_TEXTAREA: TextWidget,
+    Icons.SHAPE_TEXTAREA: TextAreaWidget,
 
     # --- Nhóm 3: Gauges & Measurement ---
-    Icons.GAUGE_PIN: RectWidget,
+    Icons.GAUGE_PIN: PinWidget,
     Icons.GAUGE_GRAPH: GraphWidget,
     Icons.GAUGE_ANALOG: AnalogGaugeWidget,
-    Icons.GAUGE_LINEAR: ThermometerWidget,
+    Icons.GAUGE_LINEAR: LinearGaugeWidget,
     Icons.GAUGE_DIGITAL: DigitGaugeWidget,
     Icons.GAUGE_THERMOMETER: ThermometerWidget,
-    Icons.GAUGE_MOUSE: VectorWidget,
-    Icons.GAUGE_COORDINATE: GraphWidget,
+    Icons.GAUGE_MOUSE: MouseMeasureWidget,
+    Icons.GAUGE_COORDINATE: CoordinateWidget,
     Icons.GAUGE_PLOTTER3D: Plotter3DWidget,
-    Icons.GAUGE_IMAGE_MATRIX: RectWidget,
+    Icons.GAUGE_IMAGE_MATRIX: MultiImageWidget,
 }
+
 
 
 class WidgetPanel(QGraphicsScene):

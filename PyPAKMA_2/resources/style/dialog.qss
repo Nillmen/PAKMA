@@ -132,3 +132,96 @@ QLineEdit#errorFieldInactive {
     border-radius: 4px;
     padding: 2px;
 }
+
+/* ====================================================================
+ * PropertyDialog & PropertySheets Styles
+ * ==================================================================== */
+
+QTabWidget#propertyTabWidget::pane {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: #ffffff;
+    top: -1px;
+}
+
+QTabBar::tab {
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    padding: 6px 14px;
+    margin-right: 2px;
+    font-weight: 500;
+}
+
+QTabBar::tab:selected {
+    background-color: #ffffff;
+    color: #0f172a;
+    border-bottom: 2px solid #2563eb;
+    font-weight: 600;
+}
+
+QTabBar::tab:hover:!selected {
+    background-color: #e2e8f0;
+    color: #1e293b;
+}
+
+/* Radio buttons & Checkboxes in PropertyDialog */
+QDialog QRadioButton, QDialog QCheckBox {
+    color: #1e293b;
+    font-weight: 500;
+    spacing: 6px;
+}
+
+QDialog QRadioButton::indicator, QDialog QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+}
+
+/* QSlider for Alpha / Opacity */
+QDialog QSlider::groove:horizontal {
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 3px;
+}
+
+QDialog QSlider::sub-page:horizontal {
+    background: #3b82f6;
+    border-radius: 3px;
+}
+
+QDialog QSlider::handle:horizontal {
+    background: #2563eb;
+    border: 2px solid #ffffff;
+    width: 16px;
+    margin-top: -5px;
+    margin-bottom: -5px;
+    border-radius: 8px;
+}
+
+QDialog QSlider::handle:horizontal:hover {
+    background: #1d4ed8;
+}
+
+/* Color Preview Frame */
+QFrame#colorPreviewFrame {
+    border: 2px solid #94a3b8;
+    border-radius: 4px;
+}
+
+/* Nút Input Assistance đặc thù */
+QPushButton#btnInputAss {
+    background-color: #f8fafc;
+    border: 1px solid #94a3b8;
+    color: #334155;
+    font-size: 11px;
+    padding: 5px 12px;
+}
+
+QPushButton#btnInputAss:hover {
+    background-color: #e2e8f0;
+    border-color: #64748b;
+    color: #0f172a;
+}

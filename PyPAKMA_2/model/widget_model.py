@@ -49,11 +49,94 @@ class WidgetModel:
         else:
             self.properties[key] = value
 
+    def contains(self, key: str) -> bool:
+        """Kiểm tra thuộc tính có tồn tại trong model không (tương thích contains trong Java)."""
+        return key in self.data or hasattr(self, key) or key in self.properties
+
+    def __contains__(self, key: str) -> bool:
+        return self.contains(key)
+
     def __getitem__(self, key: str) -> Any:
         return self.get(key)
 
     def __setitem__(self, key: str, value: Any):
         self.put(key, value)
+
+    def get_string(self, key: str, default: str = "") -> str:
+        """Lấy giá trị chuỗi (tương thích getString trong Java)."""
+        val = self.get(key, default)
+        return str(val) if val is not None else default
+
+    def get_int(self, key: str, default: int = 0) -> int:
+        """Lấy giá trị số nguyên (tương thích getInt trong Java)."""
+        val = self.get(key, default)
+        try:
+            return int(float(val))
+        except (ValueError, TypeError):
+            return default
+
+    def get_double(self, key: str, default: float = 0.0) -> float:
+        """Lấy giá trị số thực (tương thích getDouble trong Java)."""
+        val = self.get(key, default)
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return default
+
+    def set_double(self, key: str, value: float):
+        """Lưu giá trị số thực (tương thích setDouble trong Java)."""
+        self.put(key, float(value))
+
+    def set_int(self, key: str, value: int):
+        """Lưu giá trị số nguyên (tương thích setInt trong Java)."""
+        self.put(key, int(value))
+
+    def set_string(self, key: str, value: str):
+        """Lưu giá trị chuỗi (tương thích setString trong Java)."""
+        self.put(key, str(value))
+
+
+    def get_point(self, key: str, default=(0.0, 0.0)) -> tuple[float, float]:
+        """Lấy tọa độ điểm Point2D (tương thích getPoint trong Java)."""
+        val = self.get(key, default)
+        if isinstance(val, (tuple, list)) and len(val) >= 2:
+            try:
+                return (float(val[0]), float(val[1]))
+            except (ValueError, TypeError):
+                return default
+        if isinstance(val, dict):
+            return (float(val.get("x", 0.0)), float(val.get("y", 0.0)))
+        return default
+
+    def set_point(self, key: str, x: float, y: float):
+        """Lưu tọa độ điểm Point2D (tương thích setPoint trong Java)."""
+        self.put(key, (float(x), float(y)))
+
+    def get_color(self, key: str, default=None):
+        """Lấy giá trị màu sắc QColor (tương thích getColor trong Java)."""
+        val = self.get(key, default)
+        if val is None:
+            return default
+        if hasattr(val, "red"):
+            return val
+        from PyQt6.QtGui import QColor
+        if isinstance(val, str) and (val.startswith("#") or val.isalpha()):
+            return QColor(val)
+        if isinstance(val, (tuple, list)) and len(val) >= 3:
+            return QColor(*val)
+        return default
+
+    def set_color(self, key: str, color):
+        """Lưu giá trị màu sắc (tương thích setColor trong Java)."""
+        if hasattr(color, "name"):
+            self.put(key, color.name())
+        else:
+            self.put(key, str(color))
+
+    def remove(self, key: str):
+        """Xóa một thuộc tính (tương thích remove trong Java)."""
+        self.data.pop(key, None)
+        self.properties.pop(key, None)
 
     def __contains__(self, key: str) -> bool:
         return key in self.data or hasattr(self, key) or key in self.properties

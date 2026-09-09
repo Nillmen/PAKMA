@@ -3,7 +3,7 @@
 Khối hình bầu dục / quả cầu tròn đồ họa tùy biến màu sắc và co giãn 8 chiều.
 """
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 
 from gui.widget.widget import Widget
@@ -24,6 +24,7 @@ class OvalWidget(Widget):
                  width: float = OVAL_DEFAULT_WIDTH, height: float = OVAL_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.is_rotatable = True
 
         # Thuộc tính thẩm mỹ từ constants
         self.fill_color = QColor(OVAL_COLOR_FILL)
@@ -31,6 +32,12 @@ class OvalWidget(Widget):
         self.border_width = OVAL_BORDER_WIDTH
 
         self._init_handles()
+
+    def boundingRect(self) -> QRectF:
+        """Khu vực bao quanh trong hệ tọa độ cục bộ (Qt tự tính toán affine transform trên scene)."""
+        from util.constants import RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
+        margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
+        return self._rect.adjusted(-margin, -margin, margin, margin)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
@@ -51,9 +58,17 @@ class OvalWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawEllipse(r.adjusted(1, 1, -1, -1))
 
-        # 3. Vẽ nhãn tên ở tâm
-        painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
-        painter.setPen(QPen(self.border_color))
-        painter.drawText(r, Qt.AlignmentFlag.AlignCenter, self.name)
-
         painter.restore()
+
+    def create_property_dialog(self, parent=None):
+        """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (OrtSheet, WinkelSheet, FarbSheet)."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.winkel_sheet import WinkelSheet
+        from gui.dlg.farb_sheet import FarbSheet
+
+        pd = PropertyDialog(self.model, parent=parent)
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(WinkelSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        return pd

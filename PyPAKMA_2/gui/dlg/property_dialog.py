@@ -1,0 +1,140 @@
+"""
+Ánh xạ từ PropertyDialog.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Hộp thoại cấu hình thuộc tính đa tab cho các đối tượng Animation Widget trên Canvas.
+"""
+from typing import List, Optional
+from PyQt6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
+    QPushButton, QWidget
+)
+from PyQt6.QtCore import Qt
+
+from model.widget_model import WidgetModel
+from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from util.constants import (
+    TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL
+)
+
+
+class PropertyDialog(QDialog):
+    """
+    Hộp thoại thuộc tính đa tab (Ánh xạ 1:1 từ PropertyDialog.java).
+    Chứa QTabWidget chứa các Sheet chuyên biệt: OrtSheet, WinkelSheet, FarbSheet...
+    """
+    FRONT = 1
+    BACK = 0
+
+    def __init__(self, model: WidgetModel, parent=None):
+        super().__init__(parent)
+        self.model = model
+        self.sheets: List[PropertyDialogSheet] = []
+
+        # 1. Cấu hình cửa sổ
+        name = model.name if hasattr(model, "name") and model.name else "Widget"
+        self.setWindowTitle(f"{TITLE_PROPERTIES_OF}{name}")
+        self.setMinimumSize(420, 360)
+        self.setModal(True)
+
+        # 2. Bố cục chính
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(12, 12, 12, 12)
+        main_layout.setSpacing(10)
+
+        # 3. Tab Widget
+        self.tab_widget = QTabWidget(self)
+        self.tab_widget.setObjectName("propertyTabWidget")
+        self.tab_widget.currentChanged.connect(self._on_tab_changed)
+        main_layout.addWidget(self.tab_widget)
+
+        # 4. Hàng nút bấm phía dưới (Input Assistance, Cancel, Ok)
+        btn_bar = QHBoxLayout()
+        btn_bar.setSpacing(8)
+
+        self.btn_input_ass = QPushButton(BTN_INPUT_ASSISTANCE, self)
+        self.btn_input_ass.setObjectName("btnInputAss")
+        self.btn_input_ass.setEnabled(False)
+        self.btn_input_ass.clicked.connect(self._on_input_assistance)
+        btn_bar.addWidget(self.btn_input_ass)
+
+        btn_bar.addStretch()
+
+        self.btn_cancel = QPushButton(BTN_CANCEL, self)
+        self.btn_cancel.setObjectName("btnCancel")
+        self.btn_cancel.clicked.connect(self.reject)
+        btn_bar.addWidget(self.btn_cancel)
+
+        self.btn_ok = QPushButton(BTN_OK, self)
+        self.btn_ok.setObjectName("btnOk")
+        self.btn_ok.setDefault(True)
+        self.btn_ok.clicked.connect(self._on_ok)
+        btn_bar.addWidget(self.btn_ok)
+
+        main_layout.addLayout(btn_bar)
+
+    def get_model(self) -> WidgetModel:
+        return self.model
+
+    def add_sheet(self, sheet: PropertyDialogSheet, location: int = BACK):
+        """Thêm một Tab thuộc tính vào hộp thoại."""
+        if sheet in self.sheets:
+            return
+
+        icon = sheet.get_icon()
+        title = sheet.get_title()
+
+        if location == self.FRONT:
+            self.sheets.insert(0, sheet)
+            if icon:
+                self.tab_widget.insertTab(0, sheet, icon, title)
+            else:
+                self.tab_widget.insertTab(0, sheet, title)
+        else:
+            self.sheets.append(sheet)
+            if icon:
+                self.tab_widget.addTab(sheet, icon, title)
+            else:
+                self.tab_widget.addTab(sheet, title)
+
+        # Nạp thuộc tính vào Sheet
+        sheet.load_properties(self.model)
+
+        # Cập nhật trạng thái nút Trợ giúp nhập liệu
+        self._update_input_assistance_state()
+
+    def _on_tab_changed(self, index: int):
+        self._update_input_assistance_state()
+
+    def _update_input_assistance_state(self):
+        current = self.tab_widget.currentWidget()
+        if isinstance(current, PropertyDialogSheet):
+            has_ia = current.get_input_assistance() is not None
+            self.btn_input_ass.setEnabled(has_ia)
+        else:
+            self.btn_input_ass.setEnabled(False)
+
+    def _on_input_assistance(self):
+        current = self.tab_widget.currentWidget()
+        if isinstance(current, PropertyDialogSheet):
+            ia = current.get_input_assistance()
+            if ia:
+                ia.show()
+
+    def _on_ok(self):
+        """Lưu toàn bộ thuộc tính trên các Tab vào WidgetModel."""
+        doc = getattr(self.model, "doc", None)
+        if doc and hasattr(doc, "transaction"):
+            with doc.transaction():
+                self.save_properties()
+        else:
+            if hasattr(self.model, "beginTransaction"):
+                self.model.beginTransaction()
+            self.save_properties()
+            if hasattr(self.model, "endTransaction"):
+                self.model.endTransaction()
+
+        self.accept()
+
+    def save_properties(self):
+        """Duyệt lưu thuộc tính của toàn bộ các sheets."""
+        for sheet in self.sheets:
+            sheet.save_properties(self.model)

@@ -1,0 +1,129 @@
+"""
+Ánh xạ từ LinearGaugeWidget.java & ScaledGaugeWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.gauges.
+Thước đo mức thẳng (Linear Gauge) có vạch chia độ chính/phụ, nhãn số và kim chỉ mức.
+"""
+from typing import Optional
+from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from PyQt6.QtCore import Qt, QRectF, QPointF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF
+
+from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
+from util.constants import (
+    COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
+    GAUGE_PREFIX_LINEAR, LINEAR_GAUGE_DEFAULT_WIDTH, LINEAR_GAUGE_DEFAULT_HEIGHT,
+    LINEAR_GAUGE_MIN, LINEAR_GAUGE_MAX,
+    LINEAR_GAUGE_COLOR_BG, LINEAR_GAUGE_COLOR_BORDER, LINEAR_GAUGE_COLOR_NEEDLE
+)
+
+
+class LinearGaugeWidget(AbstractGaugeWidget):
+    """
+    Thước đo mức thẳng (Ánh xạ từ LinearGaugeWidget.java / lingauge.gif).
+    """
+    PREFIX = GAUGE_PREFIX_LINEAR
+
+    def __init__(self, name: str = f"{GAUGE_PREFIX_LINEAR}1", parent: QWidget = None,
+                 width: float = LINEAR_GAUGE_DEFAULT_WIDTH, height: float = LINEAR_GAUGE_DEFAULT_HEIGHT,
+                 min_val: float = LINEAR_GAUGE_MIN, max_val: float = LINEAR_GAUGE_MAX,
+                 default_val: float = 35.0, unit: str = "V"):
+        super().__init__(name=name, parent=parent, width=width, height=height,
+                         min_val=min_val, max_val=max_val, default_val=default_val, unit=unit)
+        self.is_resizable = True
+        self._init_handles()
+
+        # Cấu hình thang đo trong WidgetModel
+        if not self.model.contains("min"):
+            self.model.put("min", min_val)
+            self.model.put("max", max_val)
+            self.model.put("value", default_val)
+            self.model.put("unit", unit)
+            self.model.put("tickSpacing", 20.0)
+            self.model.put("majorTicks", 2)
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        r = self.rect()
+
+        # 1. Vẽ khung nền đồng hồ
+        fill_col = self.color if self.color else QColor(LINEAR_GAUGE_COLOR_BG)
+        painter.setBrush(QBrush(fill_col))
+        painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_BORDER), 1.5))
+        painter.drawRoundedRect(r, 6.0, 6.0)
+
+        # Viền chọn khi đối tượng được chọn
+        if self.isSelected():
+            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
+            sel_fill = QColor(COLOR_SELECTION_FILL)
+            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
+            painter.setBrush(QBrush(sel_fill))
+            painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6.0, 6.0)
+
+        # 2. Vạch chia độ và thanh đo ngang
+        margin_x = 22.0
+        scale_left = r.left() + margin_x
+        scale_right = r.right() - margin_x
+        scale_width = scale_right - scale_left
+        scale_y = r.bottom() - 18.0
+
+        if scale_width > 20.0:
+            # Đường ray chia độ
+            painter.setPen(QPen(QColor("#64748B"), 1.2))
+            painter.drawLine(QPointF(scale_left, scale_y), QPointF(scale_right, scale_y))
+
+            min_v = float(self.model.get("min", self.min_val))
+            max_v = float(self.model.get("max", self.max_val))
+            curr_v = float(self.model.get("value", self.value))
+            tick_spacing = float(self.model.get("tickSpacing", 20.0))
+            if tick_spacing <= 0:
+                tick_spacing = 20.0
+
+            font_tick = QFont(SHAPE_FONT_FAMILY, 7)
+            painter.setFont(font_tick)
+
+            # Vẽ các vạch chia độ (Ticks)
+            num_steps = int((max_v - min_v) / tick_spacing)
+            if 0 < num_steps <= 20:
+                step_px = scale_width / num_steps
+                for i in range(num_steps + 1):
+                    tx = scale_left + i * step_px
+                    val = min_v + i * tick_spacing
+
+                    if i % 2 == 0:
+                        # Vạch chính (Major tick)
+                        painter.setPen(QPen(QColor("#1E293B"), 1.4))
+                        painter.drawLine(QPointF(tx, scale_y - 8.0), QPointF(tx, scale_y))
+                        # Nhãn số
+                        lbl_str = f"{val:.0f}"
+                        lbl_r = QRectF(tx - 15.0, scale_y - 20.0, 30.0, 10.0)
+                        painter.drawText(lbl_r, Qt.AlignmentFlag.AlignCenter, lbl_str)
+                    else:
+                        # Vạch phụ (Minor tick)
+                        painter.setPen(QPen(QColor("#94A3B8"), 1.0))
+                        painter.drawLine(QPointF(tx, scale_y - 5.0), QPointF(tx, scale_y))
+
+            # 3. Vẽ kim chỉ mức (Needle Indicator)
+            norm_val = (curr_v - min_v) / (max_v - min_v) if max_v != min_v else 0.5
+            norm_val = max(0.0, min(1.0, norm_val))
+            needle_x = scale_left + norm_val * scale_width
+
+            # Kim tam giác chỉ ngược lên hoặc xuống
+            needle_head = QPolygonF([
+                QPointF(needle_x, scale_y + 1.0),
+                QPointF(needle_x - 5.0, scale_y + 10.0),
+                QPointF(needle_x + 5.0, scale_y + 10.0)
+            ])
+            painter.setBrush(QBrush(QColor(LINEAR_GAUGE_COLOR_NEEDLE)))
+            painter.setPen(QPen(QColor("#991B1B"), 1.0))
+            painter.drawPolygon(needle_head)
+
+        # 4. Tiêu đề tên và đơn vị ở góc trên
+        unit_str = str(self.model.get("unit", self.unit))
+        header_text = f"{self.name} [{unit_str}]" if unit_str else self.name
+        painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD))
+        painter.setPen(QPen(QColor("#0F172A")))
+        painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, header_text)
+
+        painter.restore()

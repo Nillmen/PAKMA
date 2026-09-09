@@ -14,18 +14,25 @@ from gui.widget.pm_widgets import (
     PMAdoptWidget, PMSteerWidget, PMTriggerWidget,
     PM_WIDGET_MAP
 )
+from gui.widget.rotate_modifier import RotateModifier
+from gui.widget.arrow_widget_modifier import ArrowWidgetModifier, ArrowHandle
 from gui.widget.shapes import (
     RectWidget, OvalWidget, SpringWidget, ArrowWidget,
-    VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget
+    VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget,
+    ChoiceWidget, OptionWidget, TouchpadWidget, EditWidget,
+    LabeledWidget, PolygonWidget, ChainVectorWidget, MultiVectorWidget,
+    TextAreaWidget, PinWidget, CoordinateWidget, MouseMeasureWidget,
+    ImageWidget, MultiImageWidget
 )
 from gui.widget.gauges import (
-    AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget
+    AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget, LinearGaugeWidget
 )
 from gui.widget.graphwidget import GraphWidget
 from gui.widget.plotter3d import Plotter3DWidget
 
 __all__ = [
     "Widget", "HandlePosition", "ResizeHandle",
+    "RotateModifier", "ArrowWidgetModifier", "ArrowHandle",
     "WidgetPanel",
     "WidgetView",
     "ConnectionWidget", "ConnectionRubberBandWidget", "PylonWidget",
@@ -35,7 +42,13 @@ __all__ = [
     "PM_WIDGET_MAP",
     "RectWidget", "OvalWidget", "SpringWidget", "ArrowWidget",
     "VectorWidget", "BarWidget", "TextWidget", "ButtonWidget", "ScrollbarWidget",
-    "AnalogGaugeWidget", "DigitGaugeWidget", "ThermometerWidget",
+    "ChoiceWidget", "OptionWidget", "TouchpadWidget", "EditWidget",
+    "LabeledWidget", "PolygonWidget", "ChainVectorWidget", "MultiVectorWidget",
+    "TextAreaWidget", "PinWidget", "CoordinateWidget", "MouseMeasureWidget",
+    "ImageWidget", "MultiImageWidget",
+    "AnalogGaugeWidget", "DigitGaugeWidget", "ThermometerWidget", "LinearGaugeWidget",
     "GraphWidget", "Plotter3DWidget",
     "ANIMATION_WIDGET_MAP"
 ]
+
+

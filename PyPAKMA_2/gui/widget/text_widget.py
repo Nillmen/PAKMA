@@ -48,8 +48,30 @@ class TextWidget(Widget):
             painter.drawRoundedRect(r, 4.0, 4.0)
 
         painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, QFont.Weight.Normal))
-        painter.setPen(QPen(self.text_color))
-        display_text = f"{self.name}: {self.content}"
+        display_text = self.content
         painter.drawText(r.adjusted(6, 2, -6, -2), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, display_text)
 
         painter.restore()
+
+    def create_property_dialog(self, parent=None):
+        """Tạo hộp thoại thuộc tính đa tab cho TextWidget (OrtSheet, TextSheet, FarbSheet)."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.text_sheet import TextSheet
+        from gui.dlg.farb_sheet import FarbSheet
+
+        pd = PropertyDialog(self.model, parent=parent)
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(TextSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        return pd
+
+    def update_from_model(self):
+        super().update_from_model()
+        if hasattr(self, "model") and self.model:
+            script_txt = self.model.get_string("text-script", "")
+            if script_txt:
+                self.content = script_txt
+            else:
+                self.content = self.model.get_string("text", self.content)
+            self.update()

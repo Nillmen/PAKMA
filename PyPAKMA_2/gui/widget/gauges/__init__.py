@@ -10,10 +10,13 @@ from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
 from gui.widget.gauges.analog_gauge import AnalogGaugeWidget
 from gui.widget.gauges.digit_gauge import DigitGaugeWidget
 from gui.widget.gauges.thermometer import ThermometerWidget
+from gui.widget.gauges.linear_gauge_widget import LinearGaugeWidget
 
 __all__ = [
     "AbstractGaugeWidget",
     "AnalogGaugeWidget",
     "DigitGaugeWidget",
     "ThermometerWidget",
+    "LinearGaugeWidget",
 ]
+

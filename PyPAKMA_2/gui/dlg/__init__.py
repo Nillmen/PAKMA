@@ -9,10 +9,21 @@ from gui.dlg.pm_dialogs import (
     PMVariationDialog, PMMeasureDialog, PMAdoptDialog,
     PMSteerDialog, PMTriggerDialog, PMConsistencyDialog
 )
+from gui.dlg.property_dialog import PropertyDialog
+from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.ort_sheet import OrtSheet
+from gui.dlg.winkel_sheet import WinkelSheet
+from gui.dlg.farb_sheet import FarbSheet
+from gui.dlg.text_sheet import TextSheet
+from gui.dlg.fusspunkt_sheet import FusspunktSheet, EndpunktSheet
+from gui.dlg.spring_sheet import SpringSheet
 
 __all__ = [
     "BasePropertyDialog",
     "PMConstantDialog", "PMFunctionDialog", "PMCumulateDialog",
     "PMVariationDialog", "PMMeasureDialog", "PMAdoptDialog",
-    "PMSteerDialog", "PMTriggerDialog", "PMConsistencyDialog"
+    "PMSteerDialog", "PMTriggerDialog", "PMConsistencyDialog",
+    "PropertyDialog", "PropertyDialogSheet",
+    "OrtSheet", "WinkelSheet", "FarbSheet", "TextSheet",
+    "FusspunktSheet", "EndpunktSheet", "SpringSheet"
 ]

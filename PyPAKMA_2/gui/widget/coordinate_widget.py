@@ -1,0 +1,128 @@
+"""
+Ánh xạ từ CoordinateWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
+Hệ trục tọa độ Descartes Oxy khoa học (Coordinate Axes) với dải đo, vạch chia và nhãn số.
+"""
+from typing import Optional
+from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from PyQt6.QtCore import Qt, QRectF, QPointF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF
+
+from gui.widget.widget import Widget
+from util.constants import (
+    COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    SHAPE_FONT_FAMILY,
+    GAUGE_PREFIX_COORD, COORD_DEFAULT_WIDTH, COORD_DEFAULT_HEIGHT,
+    COORD_COLOR_AXIS, COORD_COLOR_BG, COORD_COLOR_BORDER,
+    ATTR_XRANGE, ATTR_YRANGE, ATTR_XDIRECTION, ATTR_YDIRECTION
+)
+
+
+class CoordinateWidget(Widget):
+    """
+    Hệ trục tọa độ Descartes Oxy trên Canvas (Ánh xạ từ CoordinateWidget.java / coordinate.gif).
+    """
+    PREFIX = GAUGE_PREFIX_COORD
+
+    def __init__(self, name: str = f"{GAUGE_PREFIX_COORD}1", parent=None,
+                 width: float = COORD_DEFAULT_WIDTH, height: float = COORD_DEFAULT_HEIGHT):
+        super().__init__(name=name, parent=parent, width=width, height=height)
+        self.is_resizable = True
+        self._init_handles()
+
+        # Thiết lập dải tọa độ mặc định trong WidgetModel
+        if not self.model.contains(ATTR_XRANGE):
+            self.model.put(ATTR_XRANGE, 25.0)
+            self.model.put(ATTR_YRANGE, 25.0)
+            self.model.put(ATTR_XDIRECTION, 1)  # 1: Hướng sang phải (Right)
+            self.model.put(ATTR_YDIRECTION, 0)  # 0: Hướng lên trên (Up)
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        r = self.rect()
+
+        # 1. Vẽ khung nền tọa độ
+        fill_col = self.color if self.color else QColor(COORD_COLOR_BG)
+        painter.setBrush(QBrush(fill_col))
+        painter.setPen(QPen(QColor(COORD_COLOR_BORDER), 1.2))
+        painter.drawRect(r)
+
+        # Viền chọn khi đối tượng được chọn
+        if self.isSelected():
+            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
+            sel_fill = QColor(COLOR_SELECTION_FILL)
+            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
+            painter.setBrush(QBrush(sel_fill))
+            painter.drawRect(r.adjusted(1, 1, -1, -1))
+
+        # Tâm tọa độ O(0,0) tại trung tâm của khung
+        cx = r.x() + r.width() / 2.0
+        cy = r.y() + r.height() / 2.0
+        pad = 8.0
+
+        axis_col = QColor(COORD_COLOR_AXIS)
+        painter.setPen(QPen(axis_col, 1.8))
+
+        # 2. Trục hoành Ox (Ngang)
+        painter.drawLine(QPointF(r.left() + pad, cy), QPointF(r.right() - pad, cy))
+        # Mũi tên đầu trục Ox (bên phải)
+        arrow_x = QPolygonF([
+            QPointF(r.right() - pad, cy),
+            QPointF(r.right() - pad - 6.0, cy - 3.5),
+            QPointF(r.right() - pad - 6.0, cy + 3.5)
+        ])
+        painter.setBrush(QBrush(axis_col))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawPolygon(arrow_x)
+
+        # 3. Trục tung Oy (Dọc)
+        painter.setPen(QPen(axis_col, 1.8))
+        painter.drawLine(QPointF(cx, r.bottom() - pad), QPointF(cx, r.top() + pad))
+        # Mũi tên đầu trục Oy (trên đỉnh)
+        arrow_y = QPolygonF([
+            QPointF(cx, r.top() + pad),
+            QPointF(cx - 3.5, r.top() + pad + 6.0),
+            QPointF(cx + 3.5, r.top() + pad + 6.0)
+        ])
+        painter.setBrush(QBrush(axis_col))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawPolygon(arrow_y)
+
+        # 4. Các vạch chia và nhãn số
+        painter.setPen(QPen(axis_col, 1.2))
+        dash = 3.5
+        # Vạch trên Ox
+        x_min_pos = r.left() + pad + 15.0
+        x_max_pos = r.right() - pad - 15.0
+        painter.drawLine(QPointF(x_min_pos, cy - dash), QPointF(x_min_pos, cy + dash))
+        painter.drawLine(QPointF(x_max_pos, cy - dash), QPointF(x_max_pos, cy + dash))
+
+        # Vạch trên Oy
+        y_min_pos = r.bottom() - pad - 15.0
+        y_max_pos = r.top() + pad + 15.0
+        painter.drawLine(QPointF(cx - dash, y_min_pos), QPointF(cx + dash, y_min_pos))
+        painter.drawLine(QPointF(cx - dash, y_max_pos), QPointF(cx + dash, y_max_pos))
+
+        # 5. Nhãn số dải đo
+        font = QFont(SHAPE_FONT_FAMILY, 7)
+        painter.setFont(font)
+        painter.setPen(QPen(QColor("#0F172A")))
+
+        x_range = float(self.model.get(ATTR_XRANGE, 25.0))
+        y_range = float(self.model.get(ATTR_YRANGE, 25.0))
+
+        # Nhãn Ox
+        painter.drawText(QRectF(x_max_pos - 15, cy + 4, 30, 10), Qt.AlignmentFlag.AlignCenter, f"{x_range:.0f}")
+        painter.drawText(QRectF(x_min_pos - 15, cy + 4, 30, 10), Qt.AlignmentFlag.AlignCenter, f"{-x_range:.0f}")
+
+        # Nhãn Oy
+        painter.drawText(QRectF(cx + 4, y_max_pos - 5, 30, 10), Qt.AlignmentFlag.AlignLeft, f"{y_range:.0f}")
+        painter.drawText(QRectF(cx + 4, y_min_pos - 5, 30, 10), Qt.AlignmentFlag.AlignLeft, f"{-y_range:.0f}")
+
+        # Tên trục "x", "y"
+        painter.setFont(QFont(SHAPE_FONT_FAMILY, 8, QFont.Weight.Bold))
+        painter.drawText(QRectF(r.right() - pad - 12, cy - 14, 12, 12), Qt.AlignmentFlag.AlignCenter, "x")
+        painter.drawText(QRectF(cx + 5, r.top() + pad, 12, 12), Qt.AlignmentFlag.AlignCenter, "y")
+
+        painter.restore()

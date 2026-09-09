@@ -25,6 +25,7 @@ class RectWidget(Widget):
                  width: float = RECT_DEFAULT_WIDTH, height: float = RECT_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.is_rotatable = True
 
         # Thuộc tính thẩm mỹ từ constants
         self.fill_color = QColor(RECT_COLOR_FILL)
@@ -33,6 +34,12 @@ class RectWidget(Widget):
         self.corner_radius = RECT_CORNER_RADIUS
 
         self._init_handles()
+
+    def boundingRect(self) -> QRectF:
+        """Khu vực bao quanh trong hệ tọa độ cục bộ (Qt tự tính toán affine transform trên scene)."""
+        from util.constants import RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
+        margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
+        return self._rect.adjusted(-margin, -margin, margin, margin)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
@@ -53,9 +60,17 @@ class RectWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), self.corner_radius, self.corner_radius)
 
-        # 3. Vẽ nhãn tên ở tâm
-        painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, QFont.Weight.Bold))
-        painter.setPen(QPen(self.border_color))
-        painter.drawText(r, Qt.AlignmentFlag.AlignCenter, self.name)
-
         painter.restore()
+
+    def create_property_dialog(self, parent=None):
+        """Tạo hộp thoại thuộc tính đa tab cho RectWidget (OrtSheet, WinkelSheet, FarbSheet)."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.winkel_sheet import WinkelSheet
+        from gui.dlg.farb_sheet import FarbSheet
+
+        pd = PropertyDialog(self.model, parent=parent)
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(WinkelSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        return pd

@@ -51,9 +51,4 @@ class ScrollbarWidget(Widget):
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 4.0, 4.0)
-
-        painter.setFont(QFont(SHAPE_FONT_FAMILY, 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#0F172A")))
-        painter.drawText(thumb_rect, Qt.AlignmentFlag.AlignCenter, self.name)
-
         painter.restore()

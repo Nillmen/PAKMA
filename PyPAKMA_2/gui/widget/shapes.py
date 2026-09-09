@@ -20,6 +20,19 @@ from gui.widget.bar_widget import BarWidget
 from gui.widget.text_widget import TextWidget
 from gui.widget.button_widget import ButtonWidget
 from gui.widget.scrollbar_widget import ScrollbarWidget
+from gui.widget.choice_widget import ChoiceWidget
+from gui.widget.option_widget import OptionWidget
+from gui.widget.touchpad_widget import TouchpadWidget
+from gui.widget.edit_widget import EditWidget
+from gui.widget.labeled_widget import LabeledWidget
+from gui.widget.polygon_widget import PolygonWidget
+from gui.widget.chain_vector_widget import ChainVectorWidget
+from gui.widget.multi_vector_widget import MultiVectorWidget
+from gui.widget.text_area_widget import TextAreaWidget
+from gui.widget.pin_widget import PinWidget
+from gui.widget.coordinate_widget import CoordinateWidget
+from gui.widget.mouse_measure_widget import MouseMeasureWidget
+from gui.widget.image_widget import ImageWidget, MultiImageWidget
 
 __all__ = [
     "RectWidget",
@@ -31,4 +44,19 @@ __all__ = [
     "TextWidget",
     "ButtonWidget",
     "ScrollbarWidget",
+    "ChoiceWidget",
+    "OptionWidget",
+    "TouchpadWidget",
+    "EditWidget",
+    "LabeledWidget",
+    "PolygonWidget",
+    "ChainVectorWidget",
+    "MultiVectorWidget",
+    "TextAreaWidget",
+    "PinWidget",
+    "CoordinateWidget",
+    "MouseMeasureWidget",
+    "ImageWidget",
+    "MultiImageWidget",
 ]
+

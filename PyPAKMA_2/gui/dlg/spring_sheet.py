@@ -1,0 +1,64 @@
+"""
+Ánh xạ từ SpringSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Tab cấu hình Lò xo: Điểm gốc (Vector tail), Bề rộng lò xo (Coil width) và Số vòng cuộn (Segments).
+"""
+from PyQt6.QtWidgets import (
+    QGridLayout, QLabel, QLineEdit
+)
+from gui.dlg.fusspunkt_sheet import FusspunktSheet
+from model.widget_model import WidgetModel
+from util.constants import (
+    TAB_SPRING, LBL_MORE_PROPERTIES, LBL_COIL_WIDTH, LBL_SEGMENTS,
+    ATTR_BREADTH, ATTR_SEGMENTS, SPRING_DEFAULT_COILS
+)
+
+
+class SpringSheet(FusspunktSheet):
+    """
+    Tab thuộc tính Lò xo (Ánh xạ 1:1 từ SpringSheet.java, kế thừa FusspunktSheet).
+    """
+    def __init__(self, owner=None, title: str = TAB_SPRING, parent=None):
+        super().__init__(owner=owner, title=title, parent=parent)
+
+        box_more = self.create_sub_panel(LBL_MORE_PROPERTIES)
+        grid = QGridLayout(box_more)
+        grid.setContentsMargins(12, 16, 12, 12)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(8)
+
+        lbl_b = QLabel(LBL_COIL_WIDTH, box_more)
+        self.edit_breadth = QLineEdit(box_more)
+        self.edit_breadth.setPlaceholderText("Bề rộng lò xo (vd: 20)")
+        grid.addWidget(lbl_b, 0, 0)
+        grid.addWidget(self.edit_breadth, 0, 1)
+
+        lbl_s = QLabel(LBL_SEGMENTS, box_more)
+        self.edit_segments = QLineEdit(box_more)
+        self.edit_segments.setPlaceholderText("Số vòng cuộn (vd: 12)")
+        grid.addWidget(lbl_s, 1, 0)
+        grid.addWidget(self.edit_segments, 1, 1)
+
+        # Chèn box_more vào trước stretch
+        self.main_layout.insertWidget(self.main_layout.count() - 1, box_more)
+
+    def load_properties(self, model: WidgetModel):
+        super().load_properties(model)
+        b = model.get_double(ATTR_BREADTH, 20.0)
+        self.edit_breadth.setText(str(b))
+
+        s = model.get_int(ATTR_SEGMENTS, SPRING_DEFAULT_COILS)
+        self.edit_segments.setText(str(s))
+
+    def save_properties(self, model: WidgetModel):
+        super().save_properties(model)
+        try:
+            b = float(self.edit_breadth.text().strip())
+            model.put(ATTR_BREADTH, b)
+        except ValueError:
+            pass
+
+        try:
+            s = int(self.edit_segments.text().strip())
+            model.put(ATTR_SEGMENTS, s)
+        except ValueError:
+            pass

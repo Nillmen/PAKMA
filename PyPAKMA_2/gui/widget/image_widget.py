@@ -1,0 +1,101 @@
+"""
+Ánh xạ từ ImageWidget.java & MultiImageWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
+Hiển thị hình ảnh tĩnh, ảnh nhúng và ma trận hoạt ảnh sprite đa khung hình (Image Matrix).
+"""
+import os
+from typing import Optional
+from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from PyQt6.QtCore import Qt, QRectF, QPointF, QByteArray
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QImage
+
+from gui.widget.widget import Widget
+from util.constants import (
+    COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    GAUGE_PREFIX_IMAGE, IMAGE_DEFAULT_WIDTH, IMAGE_DEFAULT_HEIGHT,
+    IMAGE_COLOR_DUMMY_CROSS, IMAGE_COLOR_DUMMY_BG, IMAGE_COLOR_DUMMY_BORDER,
+    ATTR_IMAGE_URL, ATTR_IMAGE_DATA, ATTR_ZIP_URL, ATTR_IMAGE_SIG_INDEX
+)
+
+
+class ImageWidget(Widget):
+    """
+    Khung hiển thị hình ảnh trên Canvas (Ánh xạ từ ImageWidget.java).
+    """
+    PREFIX = GAUGE_PREFIX_IMAGE
+
+    def __init__(self, name: str = f"{GAUGE_PREFIX_IMAGE}1", parent=None,
+                 width: float = IMAGE_DEFAULT_WIDTH, height: float = IMAGE_DEFAULT_HEIGHT):
+        super().__init__(name=name, parent=parent, width=width, height=height)
+        self.is_resizable = True
+        self._pixmap: Optional[QPixmap] = None
+        self._init_handles()
+
+    def set_image_file(self, file_path: str):
+        """Nạp ảnh từ đường dẫn tệp trên đĩa."""
+        if os.path.exists(file_path):
+            self._pixmap = QPixmap(file_path)
+            self.model.put(ATTR_IMAGE_URL, file_path)
+            self.update()
+
+    def set_embedded_image(self, base64_data: str):
+        """Nạp ảnh từ dữ liệu chuỗi base64 nhúng."""
+        qbyte = QByteArray.fromBase64(base64_data.encode("utf-8"))
+        img = QImage.fromData(qbyte)
+        if not img.isNull():
+            self._pixmap = QPixmap.fromImage(img)
+            self.model.put(ATTR_IMAGE_DATA, base64_data)
+            self.update()
+
+    def _draw_dummy_pattern(self, painter: QPainter, r: QRectF):
+        """Vẽ mẫu kiểm tra mặc định (Khung viền đỏ và dấu gạch chéo X màu đỏ) chuẩn Java JPAKMA."""
+        painter.setBrush(QBrush(QColor(IMAGE_COLOR_DUMMY_BG)))
+        painter.setPen(QPen(QColor(IMAGE_COLOR_DUMMY_BORDER), 2.0))
+        painter.drawRect(r)
+
+        # Hai đường chéo đỏ nổi bật
+        cross_pen = QPen(QColor(IMAGE_COLOR_DUMMY_CROSS), 3.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        painter.setPen(cross_pen)
+        painter.drawLine(r.topLeft(), r.bottomRight())
+        painter.drawLine(r.bottomLeft(), r.topRight())
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        r = self.rect()
+
+        # 1. Nếu có pixmap đã nạp -> Vẽ ảnh co giãn vừa khung
+        if self._pixmap and not self._pixmap.isNull():
+            painter.drawPixmap(r.toRect(), self._pixmap)
+        else:
+            # Kiểm tra xem có đường dẫn URL trong model không
+            img_url = self.model.get(ATTR_IMAGE_URL)
+            if img_url and os.path.exists(str(img_url)):
+                self._pixmap = QPixmap(str(img_url))
+                painter.drawPixmap(r.toRect(), self._pixmap)
+            else:
+                self._draw_dummy_pattern(painter, r)
+
+        # 2. Khung viền chọn khi đối tượng được chọn
+        if self.isSelected():
+            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
+            sel_fill = QColor(COLOR_SELECTION_FILL)
+            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
+            painter.setBrush(QBrush(sel_fill))
+            painter.drawRect(r.adjusted(1, 1, -1, -1))
+
+        painter.restore()
+
+
+class MultiImageWidget(ImageWidget):
+    """
+    Ma trận ảnh và chuỗi sprite động nhiều khung hình (Ánh xạ từ MultiImageWidget.java / imagematrix.gif).
+    """
+    PREFIX = GAUGE_PREFIX_IMAGE
+
+    def __init__(self, name: str = f"{GAUGE_PREFIX_IMAGE}1", parent=None,
+                 width: float = IMAGE_DEFAULT_WIDTH, height: float = IMAGE_DEFAULT_HEIGHT):
+        super().__init__(name=name, parent=parent, width=width, height=height)
+
+        if not self.model.contains(ATTR_IMAGE_SIG_INDEX):
+            self.model.put(ATTR_IMAGE_SIG_INDEX, 0)

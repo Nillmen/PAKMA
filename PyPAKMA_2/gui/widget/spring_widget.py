@@ -1,86 +1,128 @@
 """
 Ánh xạ từ SpringWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
 Lò xo dao động đàn hồi harmonic với các vòng xoắn chuẩn vật lý.
+Kế thừa ArrowWidget và dùng ArrowWidgetModifier: kéo điểm ngọn để vừa xoay 360 độ vừa co giãn độ dài lò xo.
 """
+import math
+from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
-from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath
 
-from gui.widget.widget import Widget
+from gui.widget.arrow_widget import ArrowWidget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
     SHAPE_PREFIX_SPRING, SPRING_DEFAULT_WIDTH, SPRING_DEFAULT_HEIGHT,
-    SPRING_COLOR, SPRING_WIDTH, SPRING_DEFAULT_COILS, SPRING_LEAD_OFFSET
+    SPRING_COLOR, SPRING_WIDTH, SPRING_DEFAULT_COILS, SPRING_LEAD_OFFSET,
+    ATTR_SEGMENTS, ATTR_BREADTH
 )
 
 
-class SpringWidget(Widget):
+class SpringWidget(ArrowWidget):
     """
     Lò xo dao động đàn hồi harmonic với các vòng xoắn chuẩn vật lý (Ánh xạ từ SpringWidget.java).
+    Kế thừa ArrowWidget và hỗ trợ xoay tự do 360 độ và co giãn qua 2 điểm mút.
     """
     PREFIX = SHAPE_PREFIX_SPRING
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_SPRING}1", parent=None,
                  width: float = SPRING_DEFAULT_WIDTH, height: float = SPRING_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
-        self.is_resizable = True
 
         self.spring_color = QColor(SPRING_COLOR)
         self.spring_width = SPRING_WIDTH
         self.num_coils = SPRING_DEFAULT_COILS
         self.lead_offset = SPRING_LEAD_OFFSET
+        self.breadth = max(24.0, height)
 
-        self._init_handles()
+        if hasattr(self, "model") and self.model:
+            if ATTR_SEGMENTS not in self.model.data:
+                self.model.put(ATTR_SEGMENTS, self.num_coils)
 
-    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
+        """Vẽ đường zigzag / harmonic của lò xo 360 độ từ p_from đến p_to."""
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        r = self.rect()
+        p1 = self.p_from
+        p2 = self.p_to
 
-        # 1. Khung viền đứt đoạn khi được chọn
-        if self.isSelected():
-            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
-            sel_fill = QColor(COLOR_SELECTION_FILL)
-            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
-            painter.setBrush(QBrush(sel_fill))
-            painter.drawRoundedRect(r, 4, 4)
+        dx = p2.x() - p1.x()
+        dy = p2.y() - p1.y()
+        length = math.hypot(dx, dy)
+        if length < 1.0:
+            length = 1.0
 
-        # 2. Tạo đường dẫn vector lò xo hình sin/zigzag (Chuẩn công thức từ SpringWidget.java)
-        span = (r.right() - self.lead_offset) - (r.left() + self.lead_offset)
-        cy = r.center().y()
-        amp = max(4.0, (r.height() - 10.0) / 2.0)
+        # Vector chỉ phương đơn vị và vector pháp tuyến
+        mx = dx / length
+        my = dy / length
+        nx = -my
+        ny = mx
+
+        lead = min(self.lead_offset, length * 0.15)
+        amp = self.breadth / 2.0  # Biên độ dao động nửa bề rộng
 
         path = QPainterPath()
-        x0 = r.left()
-        path.moveTo(x0, cy)
-        path.lineTo(x0 + self.lead_offset, cy)
+        path.moveTo(p1)
 
+        # Đoạn chì đầu mút gốc
+        lead_start = QPointF(p1.x() + mx * lead, p1.y() + my * lead)
+        path.lineTo(lead_start)
+
+        # Phần thân cuộn lò xo (zigzag harmonic)
+        span = length - 2.0 * lead
         if span > 10.0 and self.num_coils > 0:
             step = span / (4.0 * self.num_coils)
-            curr_x = x0 + self.lead_offset
-            for _ in range(self.num_coils):
-                # Đỉnh sóng trên
-                path.lineTo(curr_x + step, cy - amp)
-                # Đáy sóng dưới
-                path.lineTo(curr_x + 3 * step, cy + amp)
-                curr_x += 4 * step
-            path.lineTo(r.right() - self.lead_offset, cy)
+            for i in range(self.num_coils):
+                # Đỉnh sóng dương
+                d1 = (4 * i + 1) * step
+                p_peak1 = QPointF(lead_start.x() + mx * d1 + nx * amp, lead_start.y() + my * d1 + ny * amp)
+                path.lineTo(p_peak1)
 
-        path.lineTo(r.right(), cy)
+                # Đỉnh sóng âm
+                d2 = (4 * i + 3) * step
+                p_peak2 = QPointF(lead_start.x() + mx * d2 - nx * amp, lead_start.y() + my * d2 - ny * amp)
+                path.lineTo(p_peak2)
 
-        # 3. Vẽ đường lò xo nét đậm
+            lead_end = QPointF(p2.x() - mx * lead, p2.y() - my * lead)
+            path.lineTo(lead_end)
+
+        # Đoạn chì đầu mút ngọn
+        path.lineTo(p2)
+
+        # Vẽ đường lò xo nét đậm
         pen = QPen(self.spring_color, self.spring_width, Qt.PenStyle.SolidLine,
                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(path)
 
-        # 4. Vẽ nhãn tên phía trên lò xo
-        painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD, QFont.Weight.Bold))
-        painter.setPen(QPen(self.spring_color))
-        label_rect = QRectF(r.left(), r.top() - 14, r.width(), 14)
-        painter.drawText(label_rect, Qt.AlignmentFlag.AlignCenter, self.name)
-
         painter.restore()
+
+    def update_from_model(self):
+        super().update_from_model()
+        if hasattr(self, "model") and self.model:
+            seg = self.model.get_int(ATTR_SEGMENTS, -1)
+            if seg > 0:
+                self.num_coils = seg
+            b = self.model.get_double(ATTR_BREADTH, -1.0)
+            if b > 0:
+                self.breadth = b
+            c = self.model.get_color("color", None)
+            if c:
+                self.spring_color = c
+            self.update()
+
+    def create_property_dialog(self, parent=None):
+        """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (SpringSheet, EndpunktSheet, FarbSheet)."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.spring_sheet import SpringSheet
+        from gui.dlg.fusspunkt_sheet import EndpunktSheet
+        from gui.dlg.farb_sheet import FarbSheet
+
+        pd = PropertyDialog(self.model, parent=parent)
+        pd.add_sheet(SpringSheet(pd))
+        pd.add_sheet(EndpunktSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        return pd

@@ -4,7 +4,8 @@ Lớp cơ sở cho toàn bộ các đối tượng đồ họa (Widgets) hiển 
 Kế thừa QGraphicsItem để tận dụng tối đa khả năng tăng tốc phần cứng C++ của Qt.
 Hỗ trợ 8 điểm neo Resize (ResizeHandle) co giãn linh hoạt khi được chọn.
 """
-from typing import Optional, List
+import math
+from typing import Optional, List, Any
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QStyleOptionGraphicsItem, QWidget, QMenu
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor
@@ -16,8 +17,10 @@ from util.constants import (
     WIDGET_LABEL_FONT_FAMILY, WIDGET_LABEL_FONT_SIZE, WIDGET_LABEL_COLOR,
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, COLOR_HANDLE_FILL, COLOR_HANDLE_BORDER, HANDLE_BORDER_WIDTH,
-    SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT, MENU_PROPERTIES, MENU_DELETE
+    SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT, MENU_PROPERTIES, MENU_DELETE, MENU_ROTATE,
+    ATTR_ANGLE, ATTR_ROTATE_POINT
 )
+
 
 
 class HandlePosition:
@@ -116,10 +119,18 @@ class Widget(QGraphicsItem):
     PADDING = WIDGET_PADDING
     LABEL_HEIGHT = WIDGET_LABEL_HEIGHT
 
-    def __init__(self, name: str = "widget", icon_id: str = None, parent=None,
-                 width: float = None, height: float = None):
+    def __init__(self, name: Any = "", icon_id: str = None, parent=None,
+                 width: float = None, height: float = None, model=None):
         super().__init__(parent)
-        self.name = name
+        if hasattr(name, "name") and hasattr(name, "get"):
+            actual_name = str(name.name)
+            self.model = name
+        else:
+            actual_name = str(name)
+            from model.widget_model import WidgetModel
+            self.model = model or WidgetModel(name=actual_name)
+
+        self.name = actual_name
         self.icon_id = icon_id
         self._pixmap = None
         
@@ -127,9 +138,21 @@ class Widget(QGraphicsItem):
         w = width if width is not None else max(self.ICON_WIDTH + self.PADDING * 2, WIDGET_MIN_WIDTH)
         h = height if height is not None else (self.ICON_HEIGHT + self.LABEL_HEIGHT + self.PADDING * 2)
         self._rect = QRectF(-w / 2, -h / 2, w, h)
+
+        if self.model:
+            if "x" not in self.model.data:
+                self.model.put("x", 0)
+            if "y" not in self.model.data:
+                self.model.put("y", 0)
+            if "width" not in self.model.data:
+                self.model.put("width", int(w) if float(w).is_integer() else w)
+            if "height" not in self.model.data:
+                self.model.put("height", int(h) if float(h).is_integer() else h)
         
-        # Khả năng co giãn (mặc định False cho các Node của Tab Model)
+        # Khả năng co giãn và xoay (mặc định False cho các Node của Tab Model)
         self.is_resizable = False
+        self.is_rotatable = False
+        self._rotate_modifier = None
 
         # Danh sách các mũi tên ConnectionWidget đang cắm vào/ra khỏi widget này
         self.connected_arrows = []
@@ -159,10 +182,30 @@ class Widget(QGraphicsItem):
         """Trả về hình chữ nhật kích thước nội dung của Widget."""
         return self._rect
 
+    @property
+    def color(self) -> Optional[QColor]:
+        """Màu sắc của Widget từ WidgetModel (Ánh xạ từ Widget.java getColor)."""
+        if self.model and self.model.contains("color"):
+            c = self.model.get("color")
+            if isinstance(c, QColor):
+                return c
+            elif c is not None:
+                return QColor(str(c))
+        return None
+
+    @color.setter
+    def color(self, val: Any):
+        if self.model:
+            self.model.put("color", val)
+            self.update()
+
     def setRect(self, r: QRectF):
         """Thiết lập kích thước nội dung mới, đồng thời cập nhật các điểm neo và liên kết."""
         self.prepareGeometryChange()
         self._rect = r
+        if hasattr(self, "model") and self.model:
+            self.model.put("width", r.width())
+            self.model.put("height", r.height())
         self._layout_handles()
         self.notify_connections_changed()
         self.update()
@@ -198,7 +241,10 @@ class Widget(QGraphicsItem):
         if self._drag_start_rect is None or self._drag_start_pos is None:
             return
 
-        delta = scene_pos - self._drag_start_pos
+        # Tính toán biến thiên theo hệ tọa độ cục bộ của đối tượng để chuẩn xác ngay cả khi đã xoay
+        local_start = self.mapFromScene(self._drag_start_pos)
+        local_curr = self.mapFromScene(scene_pos)
+        delta = local_curr - local_start
         dx = delta.x()
         dy = delta.y()
 
@@ -259,7 +305,7 @@ class Widget(QGraphicsItem):
         Đảm bảo Qt không bị xé hình hay để lại bóng vệt mờ khi di chuyển.
         """
         if self.is_resizable:
-            margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN
+            margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
             return self._rect.adjusted(-margin, -margin, margin, margin)
         else:
             w = max(self.ICON_WIDTH + self.PADDING * 2, WIDGET_MIN_WIDTH)
@@ -280,33 +326,59 @@ class Widget(QGraphicsItem):
 
         # 2. Vẽ Icon ở nửa trên
         pm = self.pixmap
+        cx = rect.center().x()
         if pm and not pm.isNull():
-            icon_x = -pm.width() / 2
+            icon_x = cx - pm.width() / 2
             icon_y = rect.top() + self.PADDING
             painter.drawPixmap(int(icon_x), int(icon_y), pm)
-        else:
-            # Fallback nếu không có icon: vẽ hộp hình chữ nhật nhỏ
+        elif not self.is_resizable:
+            # Fallback nếu không có icon (chỉ dành cho Node mô hình Tab Model)
             painter.setPen(QPen(Qt.GlobalColor.black, 1))
             painter.setBrush(QBrush(QColor(220, 220, 220)))
-            painter.drawRect(-12, int(rect.top() + self.PADDING), 24, 24)
+            painter.drawRect(int(cx - 12), int(rect.top() + self.PADDING), 24, 24)
 
-        # 3. Vẽ nhãn tên (Label) ở nửa dưới
-        painter.setPen(QPen(QColor(WIDGET_LABEL_COLOR)))
-        font = QFont(WIDGET_LABEL_FONT_FAMILY, WIDGET_LABEL_FONT_SIZE, QFont.Weight.Bold)
-        painter.setFont(font)
-        text_rect = QRectF(rect.left(), rect.bottom() - self.LABEL_HEIGHT - 2,
-                           rect.width(), self.LABEL_HEIGHT)
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, self.name)
+        # 3. Vẽ nhãn tên (Label) ở nửa dưới (chỉ vẽ cho Node mô hình Tab Model)
+        if not self.is_resizable:
+            painter.setPen(QPen(QColor(WIDGET_LABEL_COLOR)))
+            font = QFont(WIDGET_LABEL_FONT_FAMILY, WIDGET_LABEL_FONT_SIZE, QFont.Weight.Bold)
+            painter.setFont(font)
+            text_rect = QRectF(rect.left(), rect.bottom() - self.LABEL_HEIGHT - 2,
+                               rect.width(), self.LABEL_HEIGHT)
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, self.name)
 
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
         """Xử lý cập nhật điểm neo khi thay đổi vùng chọn và cập nhật đường liên kết khi di chuyển."""
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
-            if self.is_resizable:
-                show = bool(value)
+            show = bool(value)
+            if not show and self._rotate_modifier is not None:
+                self.exit_rotate_mode()
+            if self.is_resizable and self._rotate_modifier is None:
                 for h in self.handles:
                     h.setVisible(show)
         elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self.scene():
+            new_pos = value
+            old_pos = self.pos()
+            dx = new_pos.x() - old_pos.x()
+            dy = new_pos.y() - old_pos.y()
+
+            # 1. Cập nhật x, y và dời RotatePoint theo AlternMoveTransformCommand của Java JPAKMA
+            if hasattr(self, "model") and self.model:
+                self.model.put("x", new_pos.x())
+                self.model.put("y", new_pos.y())
+                pt = self.model.get_point(ATTR_ROTATE_POINT, None)
+                if pt is not None:
+                    self.model.set_point(ATTR_ROTATE_POINT, float(pt[0]) + dx, float(pt[1]) + dy)
+
+            # 2. Dời các điểm của RotateModifier theo thời gian thực nếu đang mở
+            if self._rotate_modifier is not None:
+                self._rotate_modifier.center_pt += QPointF(dx, dy)
+                self._rotate_modifier.hand_pt += QPointF(dx, dy)
+                self._rotate_modifier.prepareGeometryChange()
+                self._rotate_modifier.update()
+
             self.notify_connections_changed()
+            return new_pos
+
         return super().itemChange(change, value)
 
     def notify_connections_changed(self):
@@ -329,28 +401,148 @@ class Widget(QGraphicsItem):
         self.open_properties_dialog()
         super().mouseDoubleClickEvent(event)
 
+    def create_property_dialog(self, parent=None):
+        """Ánh xạ từ Widget.createPropertyDialog() của Java JPAKMA."""
+        return None
+
+    def update_from_model(self):
+        """Cập nhật lại hình học và màu sắc của Widget từ WidgetModel sau khi lưu PropertyDialog."""
+        if hasattr(self, "model") and self.model:
+            # 1. Cập nhật vị trí
+            x = self.model.get("x", None)
+            y = self.model.get("y", None)
+            if x is not None and y is not None:
+                try:
+                    self.setPos(float(x), float(y))
+                except (ValueError, TypeError):
+                    pass
+
+            # 2. Cập nhật kích thước
+            w = self.model.get("width", None)
+            h = self.model.get("height", None)
+            if w is not None and h is not None:
+                try:
+                    fw, fh = float(w), float(h)
+                    self._rect = QRectF(-fw / 2, -fh / 2, fw, fh)
+                    self._layout_handles()
+                except (ValueError, TypeError):
+                    pass
+
+            # 3. Cập nhật màu sắc nếu có thuộc tính fill_color
+            c = self.model.get_color("color", None)
+            if c and hasattr(self, "fill_color"):
+                self.fill_color = c
+
+            # 4. Cập nhật màu viền nếu có thuộc tính border_color
+            bc = self.model.get_color("bordercolor", None)
+            if bc and hasattr(self, "border_color"):
+                self.border_color = bc
+
+            # 5. Cập nhật góc quay nếu là đối tượng hỗ trợ xoay
+            if getattr(self, "is_rotatable", False) or self.model.contains(ATTR_ANGLE):
+                ang = float(self.model.get_double(ATTR_ANGLE, 0.0))
+                self.set_angle_rad(ang)
+
+            self.update()
+
     def open_properties_dialog(self):
         """Mở hộp thoại thuộc tính chuyên biệt cho Widget."""
+        parent_view = None
+        if self.scene() and self.scene().views():
+            parent_view = self.scene().views()[0]
+
+        # 1. Thử tạo qua create_property_dialog() (PropertyDialog đa tab)
+        pd = self.create_property_dialog(parent=parent_view)
+        if pd:
+            if pd.exec():
+                self.update_from_model()
+            return
+
+        # 2. Hoặc mở qua DIALOG_CLASS cũ (cho PMWidget)
         dialog_cls = getattr(self, "DIALOG_CLASS", None)
         if dialog_cls:
-            parent_view = None
-            if self.scene() and self.scene().views():
-                parent_view = self.scene().views()[0]
             dlg = dialog_cls(self, parent=parent_view)
             dlg.exec()
         else:
             print(f"[Widget] Chưa có hộp thoại thuộc tính cho: {self.name}")
 
+    def enter_rotate_mode(self):
+        """Kích hoạt chế độ xoay đối tượng 360 độ qua RotateModifier (Ánh xạ từ RotateWidgetAction.java)."""
+        if not self.scene():
+            return
+        if self._rotate_modifier is None:
+            from gui.widget.rotate_modifier import RotateModifier
+            self._rotate_modifier = RotateModifier(self)
+            self.scene().addItem(self._rotate_modifier)
+        # Ẩn 8 điểm neo co giãn tạm thời trong khi đang xoay
+        for h in self.handles:
+            h.setVisible(False)
+        self.update()
+
+    def exit_rotate_mode(self):
+        """Thoát chế độ xoay và hoàn trả lại các điểm neo ban đầu."""
+        if self._rotate_modifier is not None and self.scene():
+            self.scene().removeItem(self._rotate_modifier)
+            self._rotate_modifier = None
+        if self.isSelected() and self.is_resizable:
+            for h in self.handles:
+                h.setVisible(True)
+        self.update()
+
+    def set_angle_rad(self, angle_rad: float):
+        """Thiết lập góc quay theo Radian sử dụng cơ chế transform gốc của Qt."""
+        self.prepareGeometryChange()
+        if hasattr(self, "model") and self.model:
+            self.model.set_double(ATTR_ANGLE, angle_rad)
+
+        pivot_scene = self.get_rotate_point()
+        local_pivot = self.mapFromScene(pivot_scene)
+        self.setTransformOriginPoint(local_pivot)
+        self.setRotation(math.degrees(angle_rad))
+        self.update()
+
+    def get_rotate_point(self) -> QPointF:
+        """Lấy tâm xoay theo tọa độ Scene (không gọi sceneBoundingRect để tránh đệ quy)."""
+        if hasattr(self, "model") and self.model:
+            pt = self.model.get_point(ATTR_ROTATE_POINT, None)
+            if pt is not None:
+                return QPointF(float(pt[0]), float(pt[1]))
+        return self.scenePos()
+
+    def get_angle(self) -> float:
+        """Lấy góc quay hiện tại theo Radian."""
+        if hasattr(self, "model") and self.model:
+            return float(self.model.get_double(ATTR_ANGLE, 0.0))
+        return 0.0
+
+    def update_rotation(self):
+        """Cập nhật hiển thị khi góc quay hoặc tâm quay thay đổi."""
+        self.set_angle_rad(self.get_angle())
+
     def contextMenuEvent(self, event):
-        """Menu ngữ cảnh khi nhấp chuột phải vào Widget."""
+        """Menu ngữ cảnh khi nhấp chuột phải vào Widget (Ánh xạ getContextMenu() từ Java)."""
         menu = QMenu()
         act_props = menu.addAction(MENU_PROPERTIES)
+
+        # Bổ sung tính năng Rotate cho các Shape của Tab Animation
+        act_rot = None
+        if getattr(self, "is_rotatable", False) or (self.is_resizable and not hasattr(self, "DIALOG_CLASS")):
+            if self._rotate_modifier is not None:
+                act_rot = menu.addAction("Exit Rotate")
+            else:
+                act_rot = menu.addAction(MENU_ROTATE)
+
         menu.addSeparator()
         act_del = menu.addAction(MENU_DELETE)
 
         chosen = menu.exec(event.screenPos())
         if chosen == act_props:
             self.open_properties_dialog()
+        elif act_rot and chosen == act_rot:
+            if self._rotate_modifier is not None:
+                self.exit_rotate_mode()
+            else:
+                self.enter_rotate_mode()
         elif chosen == act_del:
             if self.scene() and hasattr(self.scene(), "delete_selected"):
                 self.setSelected(True)

@@ -49,8 +49,4 @@ class BarWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRect(r.adjusted(1, 1, -1, -1))
 
-        painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD, QFont.Weight.Bold))
-        painter.setPen(QPen(self.border_color))
-        painter.drawText(r, Qt.AlignmentFlag.AlignCenter, self.name)
-
         painter.restore()

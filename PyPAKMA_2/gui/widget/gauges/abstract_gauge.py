@@ -23,10 +23,17 @@ class AbstractGaugeWidget(Widget):
         self.unit = unit
 
     def set_value(self, val: float):
-        """Cập nhật giá trị hiển thị của đồng hồ đo."""
-        self.value = val
+        """Cập nhật giá trị hiển thị của đồng hồ đo và đồng bộ WidgetModel."""
+        try:
+            self.value = float(val)
+        except (ValueError, TypeError):
+            self.value = 0.0
+        if hasattr(self, "model") and self.model:
+            self.model.put("value", self.value)
         self.update()
 
     def get_value(self) -> float:
         """Lấy giá trị hiện tại."""
+        if hasattr(self, "model") and self.model:
+            return float(self.model.get("value", self.value))
         return self.value
