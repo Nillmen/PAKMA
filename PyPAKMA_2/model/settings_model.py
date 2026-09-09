@@ -9,44 +9,58 @@ Model đặc biệt lưu trữ toàn bộ các tùy chọn thiết lập dự á
 """
 from typing import Any, Optional
 from model.widget_model import WidgetModel
+from util.constants import (
+    MODEL_SETTINGS, ATTR_CORE_PROGRAM_OPTION, ATTR_TIME_STEP,
+    ATTR_START_TIME, ATTR_END_TIME, ATTR_CORE_TIME_SPEED_UP,
+    ATTR_PSEUDO_OPTION, ATTR_STEPS_OPTION, ATTR_STEPS,
+    ATTR_BREAK_OPTION, ATTR_BREAK_CONDITION, ATTR_IMPLICIT_VARIABLE,
+    ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT, ATTR_AUTO_START,
+    ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT, ATTR_TIDYUP_SCRIPT, ATTR_SUBS_SCRIPT,
+    ATTR_CANVAS_SIZE, ATTR_FRAME_SIZE, ATTR_RESTORE_FRAME_SIZE,
+    ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION,
+    DEFAULT_SIM_PROGRAM_OPTION, DEFAULT_SIM_START_TIME, DEFAULT_SIM_TIME_STEP,
+    DEFAULT_SIM_END_TIME, DEFAULT_SIM_SPEED_UP, DEFAULT_SIM_IMPLICIT_VAR,
+    DEFAULT_SIM_STAMP_STEP
+)
 
 
 class SettingsModel(WidgetModel):
     """
     Model cấu hình dự án (Ánh xạ 1:1 từ SettingsModel.java).
     Lưu trữ cấu hình mô phỏng dưới tên quy ước '__SETTINGS__'.
+    Các hằng số được định nghĩa tập trung tại util/constants.py và ánh xạ vào lớp.
     """
-    MODEL_SETTINGS = "__SETTINGS__"
+    MODEL_SETTINGS = MODEL_SETTINGS
 
     # Hằng số định danh thuộc tính (Constants từ SettingsModel.java)
-    ATTR_CORE_PROGRAM_OPTION = "coreProgramOption"  # 0: Euler, 1: Runge-Kutta 4
-    ATTR_TIME_STEP = "coreTimeStep"
-    ATTR_START_TIME = "coreStartTime"
-    ATTR_END_TIME = "coreEndTime"
-    ATTR_CORE_TIME_SPEED_UP = "coreTimeSpeedUp"
-    ATTR_PSEUDO_OPTION = "corePseudoOption"
-    ATTR_STEPS_OPTION = "coreStepsOption"
-    ATTR_STEPS = "coreSteps"
-    ATTR_BREAK_OPTION = "coreBreakOption"
-    ATTR_BREAK_CONDITION = "coreBreakCondition"
-    ATTR_IMPLICIT_VARIABLE = "implicitVariable"
+    ATTR_CORE_PROGRAM_OPTION = ATTR_CORE_PROGRAM_OPTION
+    ATTR_TIME_STEP = ATTR_TIME_STEP
+    ATTR_START_TIME = ATTR_START_TIME
+    ATTR_END_TIME = ATTR_END_TIME
+    ATTR_CORE_TIME_SPEED_UP = ATTR_CORE_TIME_SPEED_UP
+    ATTR_PSEUDO_OPTION = ATTR_PSEUDO_OPTION
+    ATTR_STEPS_OPTION = ATTR_STEPS_OPTION
+    ATTR_STEPS = ATTR_STEPS
+    ATTR_BREAK_OPTION = ATTR_BREAK_OPTION
+    ATTR_BREAK_CONDITION = ATTR_BREAK_CONDITION
+    ATTR_IMPLICIT_VARIABLE = ATTR_IMPLICIT_VARIABLE
 
-    ATTR_STAMP_STEP = "stampStep"
-    ATTR_STAMP_CLEAR = "stampClear"
-    ATTR_AUTO_SCRIPT = "autoScript"
-    ATTR_AUTO_START = "autoRun"
+    ATTR_STAMP_STEP = ATTR_STAMP_STEP
+    ATTR_STAMP_CLEAR = ATTR_STAMP_CLEAR
+    ATTR_AUTO_SCRIPT = ATTR_AUTO_SCRIPT
+    ATTR_AUTO_START = ATTR_AUTO_START
 
-    ATTR_SETUP_SCRIPT = "setupScript"
-    ATTR_UPDATE_SCRIPT = "updateScript"
-    ATTR_TIDYUP_SCRIPT = "tidyupScript"
-    ATTR_SUBS_SCRIPT = "subsScript"
+    ATTR_SETUP_SCRIPT = ATTR_SETUP_SCRIPT
+    ATTR_UPDATE_SCRIPT = ATTR_UPDATE_SCRIPT
+    ATTR_TIDYUP_SCRIPT = ATTR_TIDYUP_SCRIPT
+    ATTR_SUBS_SCRIPT = ATTR_SUBS_SCRIPT
 
-    ATTR_CANVAS_SIZE = "canvasSize"
-    ATTR_FRAME_SIZE = "frameSize"
-    ATTR_RESTORE_FRAME_SIZE = "restoreFrameSize"
+    ATTR_CANVAS_SIZE = ATTR_CANVAS_SIZE
+    ATTR_FRAME_SIZE = ATTR_FRAME_SIZE
+    ATTR_RESTORE_FRAME_SIZE = ATTR_RESTORE_FRAME_SIZE
 
-    ATTR_RUN_LOOP = "loopMode"
-    ATTR_MODEL_IN_ANIMATION = "modelInAnimation"
+    ATTR_RUN_LOOP = ATTR_RUN_LOOP
+    ATTR_MODEL_IN_ANIMATION = ATTR_MODEL_IN_ANIMATION
 
     def __init__(self, doc: Optional[Any] = None):
         super().__init__(name=self.MODEL_SETTINGS, widget_type="de.uniwuerzburg.physik.pakma.model.SettingsModel")

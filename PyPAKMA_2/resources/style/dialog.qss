@@ -1,0 +1,134 @@
+/* ====================================================================
+ * PyPAKMA_2 - Dialogs Stylesheet (QSS)
+ * Vị trí: resources/style/dialog.qss
+ * Quản lý toàn bộ giao diện của BasePropertyDialog, PMDialogs & PMConsistencyDialog.
+ * Tách rời toàn bộ CSS nội dòng (inline) ra file QSS để dễ bảo trì và nâng cấp.
+ * ==================================================================== */
+
+/* Kiểu dáng nền chung của Hộp thoại */
+QDialog {
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 12px;
+}
+
+/* Tiêu đề loại đối tượng trong BasePropertyDialog */
+QLabel#dialogTypeLabel {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* Nhãn biến phụ thuộc trong BasePropertyDialog */
+QLabel#dialogDepLabel {
+    color: #64748b;
+    font-size: 11px;
+    font-style: italic;
+}
+
+/* Khung viền nhóm thuộc tính (QGroupBox) */
+QGroupBox {
+    font-weight: 600;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    margin-top: 12px;
+    padding-top: 14px;
+    background-color: #ffffff;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 10px;
+    padding: 0 4px;
+    background-color: #ffffff;
+}
+
+/* Hộp nhập liệu văn bản trong Dialog */
+QDialog QLineEdit {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 4px 8px;
+    background-color: #ffffff;
+    color: #0f172a;
+    selection-background-color: #3b82f6;
+    selection-color: #ffffff;
+}
+
+QDialog QLineEdit:focus {
+    border: 1px solid #2563eb;
+    background-color: #ffffff;
+}
+
+/* Hộp chọn QComboBox */
+QDialog QComboBox {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 4px 8px;
+    background-color: #ffffff;
+    color: #0f172a;
+}
+
+QDialog QComboBox:focus {
+    border: 1px solid #2563eb;
+}
+
+/* Nút bấm trong Hộp thoại */
+QDialog QPushButton {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 5px 14px;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    font-weight: 500;
+}
+
+QDialog QPushButton:hover {
+    background-color: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+QDialog QPushButton:pressed {
+    background-color: #cbd5e1;
+}
+
+QDialog QPushButton:default {
+    background-color: #2563eb;
+    color: #ffffff;
+    border: 1px solid #1d4ed8;
+}
+
+QDialog QPushButton:default:hover {
+    background-color: #1d4ed8;
+}
+
+/* ====================================================================
+ * PMConsistencyDialog Styles
+ * ==================================================================== */
+
+QFrame#errorsFrame {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+}
+
+/* Trường số đếm lỗi khi CÓ lỗi (> 0) */
+QLineEdit#errorFieldActive {
+    background-color: #fee2e2;
+    color: #b91c1c;
+    font-weight: bold;
+    border: 1px solid #ef4444;
+    border-radius: 4px;
+    padding: 2px;
+}
+
+/* Trường số đếm lỗi khi KHÔNG có lỗi (= 0) */
+QLineEdit#errorFieldInactive {
+    background-color: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 2px;
+}

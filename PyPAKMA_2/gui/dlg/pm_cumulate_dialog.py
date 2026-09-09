@@ -3,7 +3,10 @@
 Hộp thoại thuộc tính cho Thẻ Tích phân / Tích lũy (PMCumulateWidget).
 """
 from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox
-from util.constants import LBL_UNIT, LBL_OUTPUT_ANIMATION
+from util.constants import (
+    LBL_UNIT, LBL_OUTPUT_ANIMATION,
+    LBL_RATE_OF_CHANGE, LBL_INITIAL_VALUE, LBL_VARIATION_NAME
+)
 from gui.dlg.base_dialog import BasePropertyDialog
 
 
@@ -13,15 +16,15 @@ class PMCumulateDialog(BasePropertyDialog):
     def init_custom_fields(self, layout: QFormLayout):
         formula_str = getattr(self.widget, "formula", "0")
         self.edit_formula = QLineEdit(formula_str)
-        layout.addRow("Rate of change (dx/dt):", self.edit_formula)
+        layout.addRow(LBL_RATE_OF_CHANGE, self.edit_formula)
 
         init_val_str = str(getattr(self.widget, "initial_value", 0.0))
         self.edit_init_val = QLineEdit(init_val_str)
-        layout.addRow("Initial value (x₀):", self.edit_init_val)
+        layout.addRow(LBL_INITIAL_VALUE, self.edit_init_val)
 
         var_name_str = getattr(self.widget, "variation_name", f"d{self.widget.name}")
         self.edit_var_name = QLineEdit(var_name_str)
-        layout.addRow("Variation variable name:", self.edit_var_name)
+        layout.addRow(LBL_VARIATION_NAME, self.edit_var_name)
 
         unit_str = getattr(self.widget, "unit", "")
         self.edit_unit = QLineEdit(unit_str)

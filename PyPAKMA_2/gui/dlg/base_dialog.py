@@ -13,10 +13,11 @@ from PyQt6.QtGui import QFont, QPixmap
 
 from util.constants import (
     DLG_DEFAULT_WIDTH, DLG_DEFAULT_HEIGHT, DLG_HEADER_ICON_SIZE,
-    BTN_OK, BTN_CANCEL, LBL_NAME, LBL_DESCRIPTION,
-    LBL_INPUTS_DEPENDENCIES, LBL_NO_INPUTS,
-    DLG_STYLE_TYPE_LABEL, DLG_STYLE_DEP_LABEL
+    BTN_OK, BTN_CANCEL, LBL_OBJECT, LBL_TYPE, LBL_NAME, LBL_DESCRIPTION,
+    GRP_GENERAL, GRP_PARAMETERS, GRP_CONNECTED_INPUTS,
+    LBL_AVAILABLE_INPUTS, LBL_NO_INPUTS, FILE_DIALOG_QSS
 )
+from util.resource_manager import load_stylesheet
 from gui.widget.widget import Widget
 
 
@@ -36,6 +37,14 @@ class BasePropertyDialog(QDialog):
         self.setWindowTitle(f"Properties of {self.widget.name}")
         self.resize(DLG_DEFAULT_WIDTH, DLG_DEFAULT_HEIGHT)
         self.setModal(True)
+
+        # Nạp stylesheet nếu app chưa nạp
+        from PyQt6.QtWidgets import QApplication
+        app = QApplication.instance()
+        if app and not app.styleSheet():
+            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
+            if dlg_css:
+                self.setStyleSheet(dlg_css)
 
         self.edit_name = None
         self.edit_desc = None
@@ -66,10 +75,10 @@ class BasePropertyDialog(QDialog):
         # Tiêu đề & Loại đối tượng
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
-        title_lbl = QLabel(f"Object: {self.widget.name}")
+        title_lbl = QLabel(f"{LBL_OBJECT} {self.widget.name}")
         title_lbl.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
-        type_lbl = QLabel(f"Type: {self.widget.__class__.__name__}")
-        type_lbl.setStyleSheet(DLG_STYLE_TYPE_LABEL)
+        type_lbl = QLabel(f"{LBL_TYPE} {self.widget.__class__.__name__}")
+        type_lbl.setObjectName("dialogTypeLabel")
         title_box.addWidget(title_lbl)
         title_box.addWidget(type_lbl)
         header_layout.addLayout(title_box)
@@ -78,7 +87,7 @@ class BasePropertyDialog(QDialog):
         main_layout.addLayout(header_layout)
 
         # ========== 2. FORM THUỘC TÍNH CƠ BẢN ==========
-        general_group = QGroupBox("General")
+        general_group = QGroupBox(GRP_GENERAL)
         general_layout = QFormLayout(general_group)
         general_layout.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         general_layout.setContentsMargins(10, 10, 10, 10)
@@ -94,7 +103,7 @@ class BasePropertyDialog(QDialog):
         main_layout.addWidget(general_group)
 
         # ========== 3. FORM THUỘC TÍNH RIÊNG (Custom Fields) ==========
-        self.custom_group = QGroupBox("Parameters")
+        self.custom_group = QGroupBox(GRP_PARAMETERS)
         self.custom_layout = QFormLayout(self.custom_group)
         self.custom_layout.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         self.custom_layout.setContentsMargins(10, 10, 10, 10)
@@ -105,17 +114,17 @@ class BasePropertyDialog(QDialog):
         main_layout.addWidget(self.custom_group)
 
         # ========== 4. DANH SÁCH LIÊN KẾT ĐẦU VÀO (Inputs / Dependencies) ==========
-        dep_group = QGroupBox("Connected Inputs")
+        dep_group = QGroupBox(GRP_CONNECTED_INPUTS)
         dep_layout = QVBoxLayout(dep_group)
         dep_layout.setContentsMargins(10, 8, 10, 8)
 
         input_sources = self.get_input_sources()
         if input_sources:
             inputs_str = ", ".join([src.name for src in input_sources])
-            dep_lbl = QLabel(f"Available input variables:  <b>{inputs_str}</b>")
+            dep_lbl = QLabel(f"{LBL_AVAILABLE_INPUTS}  <b>{inputs_str}</b>")
         else:
             dep_lbl = QLabel(f"<i>{LBL_NO_INPUTS}</i>")
-            dep_lbl.setStyleSheet(DLG_STYLE_DEP_LABEL)
+        dep_lbl.setObjectName("dialogDepLabel")
         dep_lbl.setWordWrap(True)
         dep_layout.addWidget(dep_lbl)
 

@@ -10,6 +10,7 @@ DIR_STYLE = "style"
 
 # Tên các file stylesheet QSS
 FILE_MAIN_QSS = "main.qss"
+FILE_DIALOG_QSS = "dialog.qss"
 EXT_QSS = ".qss"
 
 # ========== 2. DANH MỤC HẰNG SỐ TÊN FILE ICON (ICON FILE CONSTANTS) ==========
@@ -267,11 +268,18 @@ BTN_OK = "OK"
 BTN_CANCEL = "Cancel"
 BTN_HELP = "Help"
 
-# Kiểu dáng CSS chuẩn cho Dialog
-DLG_STYLE_TYPE_LABEL = "color: #666666; font-size: 11px;"
-DLG_STYLE_DEP_LABEL = "color: #888888;"
+# Kiểu dáng CSS chuẩn cho Dialog (Khuyến nghị chuyển sang dùng resources/style/dialog.qss)
+DLG_STYLE_TYPE_LABEL = ""  # Sử dụng QLabel#dialogTypeLabel trong dialog.qss
+DLG_STYLE_DEP_LABEL = ""   # Sử dụng QLabel#dialogDepLabel trong dialog.qss
+
+# Nhãn các nhóm thông tin (Group Titles)
+GRP_GENERAL = "General"
+GRP_PARAMETERS = "Parameters"
+GRP_CONNECTED_INPUTS = "Connected Inputs"
 
 # Nhãn các trường nhập liệu chuẩn
+LBL_OBJECT = "Object:"
+LBL_TYPE = "Type:"
 LBL_NAME = "Name:"
 LBL_DESCRIPTION = "Description:"
 LBL_VALUE = "Value:"
@@ -279,7 +287,42 @@ LBL_UNIT = "Unit:"
 LBL_FORMULA = "Formula:"
 LBL_OUTPUT_ANIMATION = "Output in animation"
 LBL_INPUTS_DEPENDENCIES = "Connected Inputs (Dependencies):"
+LBL_AVAILABLE_INPUTS = "Available input variables:"
 LBL_NO_INPUTS = "None (No inputs connected)"
+
+# Nhãn chuyên biệt cho từng loại PMDialog
+LBL_RATE_OF_CHANGE = "Rate of change (dx/dt):"
+LBL_INITIAL_VALUE = "Initial value (x₀):"
+LBL_VARIATION_NAME = "Variation variable name:"
+LBL_SENSOR_INPUT = "Sensor Input:"
+LBL_ADOPT_VARIABLE = "Adopt Variable:"
+LBL_CONTROL_SIGNAL = "Control Signal:"
+LBL_TRIGGER_CONDITION = "Trigger Condition:"
+LBL_ACTION_SCRIPT = "Action Script:"
+
+# Danh sách cổng cảm biến đầu vào (PMMeasureWidget)
+MEASURE_CHANNELS = [
+    "Channel 1 (Analog)",
+    "Channel 2 (Analog)",
+    "DIG/SONIC 1 (Motion)",
+    "DIG/SONIC 2 (Photogate)",
+    "Internal Timer (Clock)"
+]
+
+# Hộp thoại Kiểm tra Tính Nhất quán (PMConsistencyDialog)
+TITLE_CONSISTENCY_FAILED = "Consistency test failed"
+TITLE_CONSISTENCY_HELP = "Consistency Test Help"
+LBL_CONSISTENCY_CIRCULAR = "Circular statements:"
+LBL_CONSISTENCY_TIME = "Time inconsistencies:"
+LBL_CONSISTENCY_SYNTAX = "Syntax errors:"
+LBL_CONSISTENCY_ADOPT = "Value adoption error:"
+MSG_CONSISTENCY_HELP = (
+    "<b>Consistency Test Details:</b><br><br>"
+    "• <b>Circular statements</b>: Algebraic feedback loops between functions without an accumulator/integrator.<br>"
+    "• <b>Time inconsistencies</b>: Inconsistent time indexes across connected differential variables.<br>"
+    "• <b>Syntax errors</b>: Formula parse errors in functions or accumulator rates.<br>"
+    "• <b>Value adoption error</b>: Mismatched source/target data connections in Adopt widgets."
+)
 
 # Menu ngữ cảnh chuẩn cho Widget
 MENU_PROPERTIES = "Properties..."
@@ -455,6 +498,49 @@ GRAPH_DEFAULT_CURVE_COLOR = "#0055CC"
 PLOTTER3D_PREFIX = "plot3d"
 PLOTTER3D_DEFAULT_WIDTH = 220.0
 PLOTTER3D_DEFAULT_HEIGHT = 180.0
+
+# ========== 17. CẤU HÌNH THIẾT LẬP DỰ ÁN & MÔ PHỎNG (SETTINGS MODEL) ==========
+MODEL_SETTINGS = "__SETTINGS__"
+
+# Tên các thuộc tính cấu hình trong XML/SettingsModel (Ánh xạ 1:1 SettingsModel.java)
+ATTR_CORE_PROGRAM_OPTION = "coreProgramOption"  # 0: Euler, 1: Runge-Kutta 4
+ATTR_TIME_STEP = "coreTimeStep"
+ATTR_START_TIME = "coreStartTime"
+ATTR_END_TIME = "coreEndTime"
+ATTR_CORE_TIME_SPEED_UP = "coreTimeSpeedUp"
+ATTR_PSEUDO_OPTION = "corePseudoOption"
+ATTR_STEPS_OPTION = "coreStepsOption"
+ATTR_STEPS = "coreSteps"
+ATTR_BREAK_OPTION = "coreBreakOption"
+ATTR_BREAK_CONDITION = "coreBreakCondition"
+ATTR_IMPLICIT_VARIABLE = "implicitVariable"
+
+ATTR_STAMP_STEP = "stampStep"
+ATTR_STAMP_CLEAR = "stampClear"
+ATTR_AUTO_SCRIPT = "autoScript"
+ATTR_AUTO_START = "autoRun"
+
+ATTR_SETUP_SCRIPT = "setupScript"
+ATTR_UPDATE_SCRIPT = "updateScript"
+ATTR_TIDYUP_SCRIPT = "tidyupScript"
+ATTR_SUBS_SCRIPT = "subsScript"
+
+ATTR_CANVAS_SIZE = "canvasSize"
+ATTR_FRAME_SIZE = "frameSize"
+ATTR_RESTORE_FRAME_SIZE = "restoreFrameSize"
+
+ATTR_RUN_LOOP = "loopMode"
+ATTR_MODEL_IN_ANIMATION = "modelInAnimation"
+
+# Giá trị mặc định chuẩn Java JPAKMA
+DEFAULT_SIM_PROGRAM_OPTION = 0       # 0: Euler, 1: Runge-Kutta 4
+DEFAULT_SIM_START_TIME = "0.0"
+DEFAULT_SIM_TIME_STEP = "0.1"
+DEFAULT_SIM_END_TIME = "20.0"
+DEFAULT_SIM_SPEED_UP = "1.0"
+DEFAULT_SIM_IMPLICIT_VAR = "t"
+DEFAULT_SIM_STAMP_STEP = 10
+
 
 
 
