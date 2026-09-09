@@ -11,8 +11,10 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    COLOR_HANDLE_FILL,
     SHAPE_PREFIX_MULTI_VECTOR, MULTI_VECTOR_DEFAULT_WIDTH, MULTI_VECTOR_DEFAULT_HEIGHT,
     ATTR_FOOT_LINE, ATTR_HEAD_LINE, ATTR_FOOT_COLOR, ATTR_HEAD_COLOR,
+    MULTI_VECTOR_FOOT_COLOR, MULTI_VECTOR_HEAD_COLOR,
     VECTOR_COLOR_LINE, VECTOR_HEAD_SIZE
 )
 
@@ -34,8 +36,8 @@ class MultiVectorWidget(Widget):
             self.model.put("count", 5)
             self.model.put(ATTR_FOOT_LINE, True)
             self.model.put(ATTR_HEAD_LINE, False)
-            self.model.put(ATTR_FOOT_COLOR, "#0F172A")
-            self.model.put(ATTR_HEAD_COLOR, "#DC2626")
+            self.model.put(ATTR_FOOT_COLOR, MULTI_VECTOR_FOOT_COLOR)
+            self.model.put(ATTR_HEAD_COLOR, MULTI_VECTOR_HEAD_COLOR)
             self.model.put("length", 30.0)
 
     def _draw_arrow(self, painter: QPainter, start: QPointF, end: QPointF, color: QColor):
@@ -91,7 +93,7 @@ class MultiVectorWidget(Widget):
 
         # 1. Vẽ đường gốc (Foot Line)
         if self.model.get(ATTR_FOOT_LINE, True):
-            foot_color = QColor(self.model.get(ATTR_FOOT_COLOR, "#0F172A"))
+            foot_color = QColor(self.model.get(ATTR_FOOT_COLOR, MULTI_VECTOR_FOOT_COLOR))
             painter.setPen(QPen(foot_color, 1.8))
             painter.drawLine(QPointF(start_x, base_y), QPointF(end_x, base_y))
 
@@ -110,13 +112,13 @@ class MultiVectorWidget(Widget):
             self._draw_arrow(painter, foot_pt, tip_pt, vec_color)
 
             # Chấm tròn điểm gốc
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
             painter.setPen(QPen(vec_color, 1.2))
             painter.drawEllipse(foot_pt, 2.0, 2.0)
 
         # 3. Vẽ đường nối các ngọn vector (Head Line) nếu được bật
         if self.model.get(ATTR_HEAD_LINE, False) and len(tips) >= 2:
-            head_color = QColor(self.model.get(ATTR_HEAD_COLOR, "#DC2626"))
+            head_color = QColor(self.model.get(ATTR_HEAD_COLOR, MULTI_VECTOR_HEAD_COLOR))
             painter.setPen(QPen(head_color, 1.5, Qt.PenStyle.DashLine))
             for i in range(len(tips) - 1):
                 painter.drawLine(tips[i], tips[i + 1])

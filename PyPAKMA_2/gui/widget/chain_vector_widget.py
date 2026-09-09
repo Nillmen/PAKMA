@@ -11,6 +11,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    COLOR_HANDLE_FILL,
     SHAPE_PREFIX_CHAIN_VECTOR, CHAIN_VECTOR_DEFAULT_WIDTH, CHAIN_VECTOR_DEFAULT_HEIGHT,
     ATTR_SUM_VECTOR, ATTR_SUM_COLOR, CHAIN_VECTOR_SUM_COLOR,
     VECTOR_COLOR_LINE, VECTOR_HEAD_SIZE
@@ -117,14 +118,14 @@ class ChainVectorWidget(Widget):
             self._draw_arrow(painter, curr_pt, next_pt, chain_color, line_width=2.2)
 
             # Chấm tròn nhỏ tại điểm nối các vector
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
             painter.setPen(QPen(chain_color, 1.2))
             painter.drawEllipse(curr_pt, 2.5, 2.5)
 
             curr_pt = next_pt
 
         # Chấm tròn tại đỉnh cuối cùng
-        painter.setBrush(QBrush(QColor("#FFFFFF")))
+        painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
         painter.setPen(QPen(chain_color, 1.2))
         painter.drawEllipse(curr_pt, 2.5, 2.5)
 

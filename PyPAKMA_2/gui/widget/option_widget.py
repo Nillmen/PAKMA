@@ -10,6 +10,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    COLOR_HANDLE_FILL, COLOR_CHECK_ACTIVE,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_OPTION, OPTION_DEFAULT_WIDTH, OPTION_DEFAULT_HEIGHT,
     OPTION_COLOR_BG, OPTION_COLOR_BORDER, OPTION_COLOR_TEXT,
@@ -98,13 +99,13 @@ class OptionWidget(Widget):
             box_rect = QRectF(cx, cy - box_size / 2.0, box_size, box_size)
 
             # Ô vuông checkbox
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
             painter.setPen(QPen(QColor(OPTION_COLOR_BORDER), 1.5))
             painter.drawRoundedRect(box_rect, 2.5, 2.5)
 
             # Dấu tích (Checkmark) nếu bit đang bật
             if self.is_option_checked(i):
-                painter.setPen(QPen(QColor("#2563EB"), 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+                painter.setPen(QPen(QColor(COLOR_CHECK_ACTIVE), 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
                 # Điểm uốn của dấu tick: (cx+2, cy), (cx+4.5, cy+3), (cx+9, cy-3)
                 painter.drawLine(QPointF(cx + 2.5, cy), QPointF(cx + 4.5, cy + 3.0))
                 painter.drawLine(QPointF(cx + 4.5, cy + 3.0), QPointF(cx + 8.5, cy - 3.0))

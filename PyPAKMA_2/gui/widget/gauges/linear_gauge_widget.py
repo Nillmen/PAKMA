@@ -13,7 +13,9 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
     GAUGE_PREFIX_LINEAR, LINEAR_GAUGE_DEFAULT_WIDTH, LINEAR_GAUGE_DEFAULT_HEIGHT,
     LINEAR_GAUGE_MIN, LINEAR_GAUGE_MAX,
-    LINEAR_GAUGE_COLOR_BG, LINEAR_GAUGE_COLOR_BORDER, LINEAR_GAUGE_COLOR_NEEDLE
+    LINEAR_GAUGE_COLOR_BG, LINEAR_GAUGE_COLOR_BORDER, LINEAR_GAUGE_COLOR_NEEDLE,
+    LINEAR_GAUGE_COLOR_TICK_MAJOR, LINEAR_GAUGE_COLOR_TICK_MINOR,
+    LINEAR_GAUGE_COLOR_VALUE_BAR, LINEAR_GAUGE_COLOR_TEXT
 )
 
 
@@ -70,7 +72,7 @@ class LinearGaugeWidget(AbstractGaugeWidget):
 
         if scale_width > 20.0:
             # Đường ray chia độ
-            painter.setPen(QPen(QColor("#64748B"), 1.2))
+            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_BORDER), 1.2))
             painter.drawLine(QPointF(scale_left, scale_y), QPointF(scale_right, scale_y))
 
             min_v = float(self.model.get("min", self.min_val))
@@ -93,7 +95,7 @@ class LinearGaugeWidget(AbstractGaugeWidget):
 
                     if i % 2 == 0:
                         # Vạch chính (Major tick)
-                        painter.setPen(QPen(QColor("#1E293B"), 1.4))
+                        painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MAJOR), 1.4))
                         painter.drawLine(QPointF(tx, scale_y - 8.0), QPointF(tx, scale_y))
                         # Nhãn số
                         lbl_str = f"{val:.0f}"
@@ -101,7 +103,7 @@ class LinearGaugeWidget(AbstractGaugeWidget):
                         painter.drawText(lbl_r, Qt.AlignmentFlag.AlignCenter, lbl_str)
                     else:
                         # Vạch phụ (Minor tick)
-                        painter.setPen(QPen(QColor("#94A3B8"), 1.0))
+                        painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MINOR), 1.0))
                         painter.drawLine(QPointF(tx, scale_y - 5.0), QPointF(tx, scale_y))
 
             # 3. Vẽ kim chỉ mức (Needle Indicator)
@@ -116,14 +118,14 @@ class LinearGaugeWidget(AbstractGaugeWidget):
                 QPointF(needle_x + 5.0, scale_y + 10.0)
             ])
             painter.setBrush(QBrush(QColor(LINEAR_GAUGE_COLOR_NEEDLE)))
-            painter.setPen(QPen(QColor("#991B1B"), 1.0))
+            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_VALUE_BAR), 1.0))
             painter.drawPolygon(needle_head)
 
         # 4. Tiêu đề mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
         text = self.model.get("text", "")
         if text:
             painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD))
-            painter.setPen(QPen(QColor("#0F172A")))
+            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TEXT)))
             painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, str(text))
 
         painter.restore()

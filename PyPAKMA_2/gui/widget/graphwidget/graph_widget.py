@@ -12,7 +12,10 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    GRAPH_PREFIX, GRAPH_DEFAULT_WIDTH, GRAPH_DEFAULT_HEIGHT, GRAPH_DEFAULT_CURVE_COLOR
+    COLOR_HANDLE_FILL,
+    GRAPH_PREFIX, GRAPH_DEFAULT_WIDTH, GRAPH_DEFAULT_HEIGHT, GRAPH_DEFAULT_CURVE_COLOR,
+    GRAPH_COLOR_BG, GRAPH_COLOR_BORDER, GRAPH_COLOR_GRID, GRAPH_COLOR_AXIS,
+    GRAPH_COLOR_TEXT, GRAPH_COLOR_CURVE_DEFAULT
 )
 
 
@@ -72,9 +75,9 @@ class GraphWidget(Widget):
         r = self.rect()
 
         # 1. Khung nền Card bên ngoài
-        bg_col = self.color if self.color else QColor("#F8FAFC")
+        bg_col = self.color if self.color else QColor(GRAPH_COLOR_BG)
         painter.setBrush(QBrush(bg_col))
-        painter.setPen(QPen(QColor("#CBD5E1"), 1.2))
+        painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.2))
         painter.drawRoundedRect(r, 6.0, 6.0)
 
         # 2. Khung viền chọn khi đối tượng được chọn
@@ -92,8 +95,8 @@ class GraphWidget(Widget):
                            max(20.0, r.height() - pad_t - pad_b))
 
         # Nền trắng của vùng đồ thị
-        painter.setBrush(QBrush(QColor("#FFFFFF")))
-        painter.setPen(QPen(QColor("#94A3B8"), 1.0))
+        painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
+        painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
         painter.drawRect(plot_rect)
 
         # 4. Lấy thang đo từ model
@@ -116,8 +119,8 @@ class GraphWidget(Widget):
         font_axis = QFont("Segoe UI", 7)
         painter.setFont(font_axis)
 
-        grid_pen = QPen(QColor("#E2E8F0"), 1.0, Qt.PenStyle.DotLine)
-        text_pen = QPen(QColor("#64748B"))
+        grid_pen = QPen(QColor(GRAPH_COLOR_GRID), 1.0, Qt.PenStyle.DotLine)
+        text_pen = QPen(QColor(GRAPH_COLOR_TEXT))
 
         num_divs = 4
         # Các đường lưới dọc & nhãn trục X
@@ -128,7 +131,7 @@ class GraphWidget(Widget):
             painter.drawLine(QPointF(sx, plot_rect.top()), QPointF(sx, plot_rect.bottom()))
 
             # Vạch chia nhỏ và nhãn số trục X
-            painter.setPen(QPen(QColor("#94A3B8"), 1.0))
+            painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
             painter.drawLine(QPointF(sx, plot_rect.bottom()), QPointF(sx, plot_rect.bottom() + 3))
 
             painter.setPen(text_pen)
@@ -143,7 +146,7 @@ class GraphWidget(Widget):
             painter.drawLine(QPointF(plot_rect.left(), sy), QPointF(plot_rect.right(), sy))
 
             # Vạch chia nhỏ và nhãn số trục Y
-            painter.setPen(QPen(QColor("#94A3B8"), 1.0))
+            painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
             painter.drawLine(QPointF(plot_rect.left() - 3, sy), QPointF(plot_rect.left(), sy))
 
             painter.setPen(text_pen)
@@ -151,7 +154,7 @@ class GraphWidget(Widget):
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, f"{val_y:.0f}")
 
         # 6. Vẽ trục tọa độ chính (Axes) nếu đường 0 nằm trong dải
-        axis_pen = QPen(QColor("#475569"), 1.2)
+        axis_pen = QPen(QColor(GRAPH_COLOR_AXIS), 1.2)
         painter.setPen(axis_pen)
 
         if x_min <= 0.0 <= x_max:
@@ -184,7 +187,7 @@ class GraphWidget(Widget):
                 painter.drawPath(curve_path)
         else:
             # Nếu chưa có dữ liệu nạp: Vẽ đường cong mô phỏng dao động điều hòa mẫu
-            sample_color = QColor(GRAPH_DEFAULT_CURVE_COLOR)
+            sample_color = QColor(GRAPH_COLOR_CURVE_DEFAULT)
             painter.setPen(QPen(sample_color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             curve_path = QPainterPath()
 
@@ -202,7 +205,7 @@ class GraphWidget(Widget):
             painter.drawPath(curve_path)
 
             # Vẽ một số điểm neo lấy mẫu (Sample Points)
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
             painter.setPen(QPen(sample_color, 1.2))
             for i in range(0, steps + 1, 10):
                 cur_x = x_min + i * (x_max - x_min) / steps
@@ -212,7 +215,7 @@ class GraphWidget(Widget):
 
         # 8. Nhãn tiêu đề đồ thị nhỏ gọn ở góc trên
         painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#0055CC")))
+        painter.setPen(QPen(QColor(GRAPH_COLOR_CURVE_DEFAULT)))
         painter.drawText(plot_rect.adjusted(6, 4, -6, 0),
                          Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, "f(x)")
 

@@ -11,7 +11,7 @@ from gui.widget.pm_widget import PMWidget
 from gui.dlg.pm_cumulate_dialog import PMCumulateDialog
 from util.constants import (
     Icons, PM_PREFIX_ACCUMULATE, PM_CUMULATE_WIDTH, PM_CUMULATE_HEIGHT,
-    DEFAULT_ACCUMULATE_INITIAL
+    DEFAULT_ACCUMULATE_INITIAL, LABEL_COLOR_TEXT
 )
 
 
@@ -66,7 +66,7 @@ class PMCumulateWidget(PMWidget):
 
         # In ký hiệu tích phân ∫ trong khoang nhỏ
         painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#0F172A")))
+        painter.setPen(QPen(QColor(LABEL_COLOR_TEXT)))
         painter.drawText(QRectF(x_inner, y_inner, inner_size, inner_size), Qt.AlignmentFlag.AlignCenter, "∫")
 
         self.draw_terminals(painter, has_input=True, has_output=True)

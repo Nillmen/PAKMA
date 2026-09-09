@@ -19,7 +19,18 @@ from util.constants import (
     ATTR_CORE_TIME_SPEED_UP, ATTR_BREAK_OPTION, ATTR_BREAK_CONDITION,
     ATTR_IMPLICIT_VARIABLE, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR,
     ATTR_AUTO_SCRIPT, ATTR_AUTO_START, ATTR_RESTORE_FRAME_SIZE,
-    ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION
+    ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION,
+    PROJECT_OPTIONS_TITLE, PROJECT_OPTIONS_MIN_WIDTH,
+    PROJECT_OPTIONS_TAB_GENERAL, PROJECT_OPTIONS_TAB_CALC,
+    GRP_LOADING, LBL_RUN_IMMEDIATELY, LBL_REMEMBER_SIZE,
+    GRP_SCRIPT, LBL_AUTO_SCRIPT, LBL_LOOPED_EXECUTION,
+    LOOP_MODE_SINGLE, LOOP_MODE_ENDLESS,
+    GRP_STAMPING, LBL_EVERY, LBL_STEPS, LBL_STAMP_CLEAR,
+    GRP_MODELING, LBL_MODEL_IN_ANIMATION, TIP_MODEL_IN_ANIMATION,
+    GRP_SOLVER_METHOD, SOLVER_EULER, SOLVER_EULER_ENHANCED, SOLVER_RUNGE_KUTTA,
+    GRP_TIME_SETTINGS, LBL_START_TIME, LBL_TIME_STEP, LBL_END_TIME, LBL_TIME_SPEED_UP,
+    GRP_BREAK_CONDITION, LBL_BREAK_END, LBL_BREAK_COND,
+    GRP_IMPLICIT_VAR, LBL_TIME_VAR
 )
 from util.resource_manager import get_icon, load_stylesheet
 from model.settings_model import SettingsModel
@@ -37,10 +48,10 @@ class ProjectOptionsDialog(QDialog):
         self.settings_model = settings_model
         self.on_saved_callback = on_saved
 
-        self.setWindowTitle("Project options")
+        self.setWindowTitle(PROJECT_OPTIONS_TITLE)
         self.setModal(True)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
-        self.setMinimumWidth(480)
+        self.setMinimumWidth(PROJECT_OPTIONS_MIN_WIDTH)
 
         # Nạp CSS ngoài nếu cần
         app = QApplication.instance()
@@ -62,10 +73,10 @@ class ProjectOptionsDialog(QDialog):
         self.tab_widget = QTabWidget(self)
 
         tab_general = self._create_general_tab()
-        self.tab_widget.addTab(tab_general, get_icon(Icons.PRJ_OPTIONS), "General")
+        self.tab_widget.addTab(tab_general, get_icon(Icons.PRJ_OPTIONS), PROJECT_OPTIONS_TAB_GENERAL)
 
         tab_calc = self._create_calculation_tab()
-        self.tab_widget.addTab(tab_calc, get_icon(Icons.TAB_MODEL), "Calculation")
+        self.tab_widget.addTab(tab_calc, get_icon(Icons.TAB_MODEL), PROJECT_OPTIONS_TAB_CALC)
 
         main_layout.addWidget(self.tab_widget)
 
@@ -98,49 +109,49 @@ class ProjectOptionsDialog(QDialog):
         layout.setSpacing(10)
 
         # Group 1: Loading
-        grp_loading = QGroupBox("Loading")
+        grp_loading = QGroupBox(GRP_LOADING)
         box_loading = QVBoxLayout(grp_loading)
-        self.cb_run_immediately = QCheckBox("Start script on load")
-        self.cb_remember_size = QCheckBox("Restore window size")
+        self.cb_run_immediately = QCheckBox(LBL_RUN_IMMEDIATELY)
+        self.cb_remember_size = QCheckBox(LBL_REMEMBER_SIZE)
         box_loading.addWidget(self.cb_run_immediately)
         box_loading.addWidget(self.cb_remember_size)
         layout.addWidget(grp_loading, 0, 0)
 
         # Group 2: Script
-        grp_script = QGroupBox("Script")
+        grp_script = QGroupBox(GRP_SCRIPT)
         box_script = QVBoxLayout(grp_script)
-        self.cb_auto_script = QCheckBox("Model-based script generation")
+        self.cb_auto_script = QCheckBox(LBL_AUTO_SCRIPT)
         box_script.addWidget(self.cb_auto_script)
 
         row_loop = QHBoxLayout()
-        row_loop.addWidget(QLabel("Looped execution:"))
+        row_loop.addWidget(QLabel(LBL_LOOPED_EXECUTION))
         self.combo_loop_mode = QComboBox()
-        self.combo_loop_mode.addItems(["single run", "endless"])
+        self.combo_loop_mode.addItems([LOOP_MODE_SINGLE, LOOP_MODE_ENDLESS])
         row_loop.addWidget(self.combo_loop_mode)
         box_script.addLayout(row_loop)
         layout.addWidget(grp_script, 0, 1)
 
         # Group 3: Stamping
-        grp_stamp = QGroupBox("Stamping")
+        grp_stamp = QGroupBox(GRP_STAMPING)
         box_stamp = QVBoxLayout(grp_stamp)
         row_step = QHBoxLayout()
-        row_step.addWidget(QLabel("every"))
+        row_step.addWidget(QLabel(LBL_EVERY))
         self.txt_stamp_step = QLineEdit("0")
         self.txt_stamp_step.setFixedWidth(50)
         row_step.addWidget(self.txt_stamp_step)
-        row_step.addWidget(QLabel("steps"))
+        row_step.addWidget(QLabel(LBL_STEPS))
         row_step.addStretch()
         box_stamp.addLayout(row_step)
 
-        self.cb_stamp_clear = QCheckBox("Clear on start")
+        self.cb_stamp_clear = QCheckBox(LBL_STAMP_CLEAR)
         box_stamp.addWidget(self.cb_stamp_clear)
         layout.addWidget(grp_stamp, 1, 0)
 
         # Group 4: Modeling (Trọng tâm: Model in animation panel)
-        grp_model = QGroupBox("Modeling")
+        grp_model = QGroupBox(GRP_MODELING)
         box_model = QVBoxLayout(grp_model)
-        self.cb_model_in_animation = QCheckBox("Model in animation panel")
-        self.cb_model_in_animation.setToolTip("Show PM Model nodes palette in Tab Animation")
+        self.cb_model_in_animation = QCheckBox(LBL_MODEL_IN_ANIMATION)
+        self.cb_model_in_animation.setToolTip(TIP_MODEL_IN_ANIMATION)
         box_model.addWidget(self.cb_model_in_animation)
         layout.addWidget(grp_model, 1, 1)
 
@@ -154,12 +165,12 @@ class ProjectOptionsDialog(QDialog):
         layout.setSpacing(10)
 
         # Group 1: Integration method (ODE Solver)
-        grp_solver = QGroupBox("Integration method")
+        grp_solver = QGroupBox(GRP_SOLVER_METHOD)
         box_solver = QVBoxLayout(grp_solver)
         self.btn_group_solver = QButtonGroup(self)
-        self.rb_euler = QRadioButton("Euler")
-        self.rb_euler_enh = QRadioButton("Euler, enhanced")
-        self.rb_runge_kutta = QRadioButton("Runge-Kutta")
+        self.rb_euler = QRadioButton(SOLVER_EULER)
+        self.rb_euler_enh = QRadioButton(SOLVER_EULER_ENHANCED)
+        self.rb_runge_kutta = QRadioButton(SOLVER_RUNGE_KUTTA)
         self.btn_group_solver.addButton(self.rb_euler, 0)
         self.btn_group_solver.addButton(self.rb_euler_enh, 1)
         self.btn_group_solver.addButton(self.rb_runge_kutta, 2)
@@ -169,31 +180,31 @@ class ProjectOptionsDialog(QDialog):
         layout.addWidget(grp_solver, 0, 0)
 
         # Group 2: Time settings (t0, dt, tEnd, SpeedUp)
-        grp_time = QGroupBox("Time settings")
+        grp_time = QGroupBox(GRP_TIME_SETTINGS)
         grid_time = QGridLayout(grp_time)
-        grid_time.addWidget(QLabel("Start value t0:"), 0, 0)
+        grid_time.addWidget(QLabel(LBL_START_TIME), 0, 0)
         self.txt_start_time = QLineEdit("0.0")
         grid_time.addWidget(self.txt_start_time, 0, 1)
 
-        grid_time.addWidget(QLabel("Increment dt:"), 1, 0)
+        grid_time.addWidget(QLabel(LBL_TIME_STEP), 1, 0)
         self.txt_time_step = QLineEdit("0.01")
         grid_time.addWidget(self.txt_time_step, 1, 1)
 
-        grid_time.addWidget(QLabel("tEnde:"), 2, 0)
+        grid_time.addWidget(QLabel(LBL_END_TIME), 2, 0)
         self.txt_end_time = QLineEdit("10.0")
         grid_time.addWidget(self.txt_end_time, 2, 1)
 
-        grid_time.addWidget(QLabel("Time speed-up:"), 3, 0)
+        grid_time.addWidget(QLabel(LBL_TIME_SPEED_UP), 3, 0)
         self.txt_speed_up = QLineEdit("1.0")
         grid_time.addWidget(self.txt_speed_up, 3, 1)
         layout.addWidget(grp_time, 0, 1)
 
         # Group 3: Break condition
-        grp_break = QGroupBox("Break condition")
+        grp_break = QGroupBox(GRP_BREAK_CONDITION)
         box_break = QVBoxLayout(grp_break)
         self.btn_group_break = QButtonGroup(self)
-        self.rb_break_end = QRadioButton("t > tEnde")
-        self.rb_break_cond = QRadioButton("Condition")
+        self.rb_break_end = QRadioButton(LBL_BREAK_END)
+        self.rb_break_cond = QRadioButton(LBL_BREAK_COND)
         self.btn_group_break.addButton(self.rb_break_end, 0)
         self.btn_group_break.addButton(self.rb_break_cond, 1)
         box_break.addWidget(self.rb_break_end)
@@ -206,10 +217,10 @@ class ProjectOptionsDialog(QDialog):
         layout.addWidget(grp_break, 1, 0)
 
         # Group 4: Implicit variable
-        grp_var = QGroupBox("Implicit variable")
+        grp_var = QGroupBox(GRP_IMPLICIT_VAR)
         box_var = QVBoxLayout(grp_var)
         row_var = QHBoxLayout()
-        row_var.addWidget(QLabel("Time variable:"))
+        row_var.addWidget(QLabel(LBL_TIME_VAR))
         self.txt_implicit_var = QLineEdit("t")
         self.txt_implicit_var.setFixedWidth(50)
         row_var.addWidget(self.txt_implicit_var)

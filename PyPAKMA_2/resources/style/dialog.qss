@@ -225,3 +225,14 @@ QPushButton#btnInputAss:hover {
     border-color: #64748b;
     color: #0f172a;
 }
+
+/* Các ô bảng màu swatch trong FarbSheet */
+QPushButton#swatchButton {
+    border: 1px solid #94a3b8;
+    border-radius: 3px;
+}
+
+QPushButton#swatchButton:hover {
+    border: 2px solid #2563eb;
+}
+

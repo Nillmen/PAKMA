@@ -155,7 +155,7 @@ class PMWidget(Widget):
         # Cổng vào bên trái (Input Terminal - Đỏ)
         if has_input:
             p_in = self.get_input_terminal_pos()
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            painter.setBrush(QBrush(QColor(PM_COLOR_FILL)))
             painter.drawEllipse(p_in, r, r)
             painter.setBrush(QBrush(QColor(PM_TERMINAL_COLOR_IN)))
             painter.drawEllipse(p_in, r * 0.5, r * 0.5)
@@ -163,7 +163,7 @@ class PMWidget(Widget):
         # Cổng ra bên phải (Output Terminal - Xanh lá)
         if has_output:
             p_out = self.get_output_terminal_pos()
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            painter.setBrush(QBrush(QColor(PM_COLOR_FILL)))
             painter.drawEllipse(p_out, r, r)
             painter.setBrush(QBrush(QColor(PM_TERMINAL_COLOR_OUT)))
             painter.drawEllipse(p_out, r * 0.5, r * 0.5)

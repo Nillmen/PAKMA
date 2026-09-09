@@ -53,3 +53,50 @@ QPlainTextEdit#ScriptEditor {
     background-color: #ffffff;
     color: #000000;
 }
+
+/* ====================================================================
+ * Cửa sổ phụ trợ ButtonBar: WidgetControlFrame & GroupFrame
+ * ==================================================================== */
+
+/* Bảng danh sách đối tượng & nhóm */
+QTableWidget#controlTable {
+    background-color: #ffffff;
+    gridline-color: #e2e8f0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 11px;
+    selection-background-color: #e0e7ff;
+    selection-color: #1e293b;
+}
+
+QTableWidget#controlTable QHeaderView::section {
+    background-color: #f8fafc;
+    color: #334155;
+    font-weight: bold;
+    border: 1px solid #e2e8f0;
+    padding: 3px;
+}
+
+/* Căn giữa ô checkbox trong bảng */
+QTableWidget#controlTable QCheckBox#tableCheckbox {
+    margin-left: 20px;
+}
+
+/* ====================================================================
+ * Widget Hoạt họa Canvas nhúng (Embedded Canvas Widgets)
+ * ==================================================================== */
+
+/* Ô nhập liệu EditWidget trên Canvas */
+QLineEdit#canvasEditWidget {
+    border: 1px solid #94a3b8;
+    border-radius: 3px;
+    background-color: #ffffff;
+    color: #0f172a;
+    padding: 1px 4px;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 11px;
+}
+
+QLineEdit#canvasEditWidget:focus {
+    border: 1px solid #2563eb;
+}
+

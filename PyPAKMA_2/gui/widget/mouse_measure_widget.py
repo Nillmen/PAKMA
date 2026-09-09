@@ -14,6 +14,7 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_MOUSE, MOUSE_MEASURE_DEFAULT_SIZE,
     MOUSE_MEASURE_COLOR_BG, MOUSE_MEASURE_COLOR_BORDER,
+    TEXT_COLOR_TEXT,
     Icons
 )
 
@@ -66,7 +67,7 @@ class MouseMeasureWidget(Widget):
 
             # Con lăn chuột (Scroll Wheel)
             wheel_r = QRectF(mid_x - 1.5, body_r.top() + 3.0, 3.0, 6.0)
-            painter.setBrush(QBrush(QColor("#0F172A")))
+            painter.setBrush(QBrush(QColor(TEXT_COLOR_TEXT)))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRoundedRect(wheel_r, 1.0, 1.0)
 

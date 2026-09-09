@@ -13,7 +13,16 @@ from PyQt6.QtGui import QColor, QFont, QIcon
 
 from gui.widget.widget import Widget
 from gui.widget.widget_panel import WidgetPanel
-from util.constants import Icons
+from gui.widget.widget import Widget
+from gui.widget.widget_panel import WidgetPanel
+from util.constants import (
+    Icons,
+    WCC_FRAME_TITLE, WCC_DEFAULT_WIDTH, WCC_DEFAULT_HEIGHT,
+    WCC_COLUMNS, WCC_COL_WIDTH_VIS, WCC_COL_WIDTH_LOCK, WCC_COL_WIDTH_Z,
+    WCC_COLOR_CLASS_TEXT,
+    WCC_BTN_BRING_FRONT, WCC_BTN_SEND_BACK, WCC_BTN_TOGGLE_VIS, WCC_BTN_TOGGLE_LOCK,
+    WCC_TIP_BRING_FRONT, WCC_TIP_SEND_BACK, WCC_TIP_TOGGLE_VIS, WCC_TIP_TOGGLE_LOCK
+)
 from util.resource_manager import get_icon
 
 
@@ -22,7 +31,7 @@ class WidgetControlFrame(QWidget):
     Cửa sổ Trung tâm điều khiển đối tượng (Object Control Center).
     Hiển thị dạng bảng đồng bộ thời gian thực với Canvas hoạt họa.
     """
-    FRAME_TITLE = "Object Control Center"
+    FRAME_TITLE = WCC_FRAME_TITLE
 
     def __init__(self, panel: WidgetPanel, parent=None):
         super().__init__(parent, Qt.WindowType.Tool)
@@ -30,7 +39,7 @@ class WidgetControlFrame(QWidget):
         self._syncing_selection = False
 
         self.setWindowTitle(self.FRAME_TITLE)
-        self.resize(460, 320)
+        self.resize(WCC_DEFAULT_WIDTH, WCC_DEFAULT_HEIGHT)
         self.init_ui()
         self.refresh_table()
 
@@ -44,59 +53,45 @@ class WidgetControlFrame(QWidget):
         layout.setSpacing(6)
 
         # 1. Bảng danh sách đối tượng
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Object", "Class", "Visible", "Locked", "Z-Order"])
+        self.table = QTableWidget(0, len(WCC_COLUMNS))
+        self.table.setObjectName("controlTable")
+        self.table.setHorizontalHeaderLabels(WCC_COLUMNS)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
-        self.table.setColumnWidth(2, 60)
-        self.table.setColumnWidth(3, 60)
-        self.table.setColumnWidth(4, 60)
+        self.table.setColumnWidth(2, WCC_COL_WIDTH_VIS)
+        self.table.setColumnWidth(3, WCC_COL_WIDTH_LOCK)
+        self.table.setColumnWidth(4, WCC_COL_WIDTH_Z)
 
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.itemSelectionChanged.connect(self._on_table_selection_changed)
         self.table.itemDoubleClicked.connect(self._on_item_double_clicked)
-        self.table.setStyleSheet(
-            "QTableWidget {"
-            "  background-color: #FFFFFF;"
-            "  gridline-color: #E2E8F0;"
-            "  font-family: 'Segoe UI';"
-            "  font-size: 11px;"
-            "}"
-            "QHeaderView::section {"
-            "  background-color: #F8FAFC;"
-            "  color: #334155;"
-            "  font-weight: bold;"
-            "  border: 1px solid #E2E8F0;"
-            "  padding: 3px;"
-            "}"
-        )
         layout.addWidget(self.table)
 
         # 2. Thanh công cụ thao tác nhanh (Toolbar / Buttons)
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(6)
 
-        self.btn_front = QPushButton("▲ Bring Front")
-        self.btn_front.setToolTip("Đưa đối tượng lên lớp trên cùng (Bring to Front)")
+        self.btn_front = QPushButton(WCC_BTN_BRING_FRONT)
+        self.btn_front.setToolTip(WCC_TIP_BRING_FRONT)
         self.btn_front.clicked.connect(self._bring_to_front)
         btn_layout.addWidget(self.btn_front)
 
-        self.btn_back = QPushButton("▼ Send Back")
-        self.btn_back.setToolTip("Đưa đối tượng xuống lớp dưới cùng (Send to Back)")
+        self.btn_back = QPushButton(WCC_BTN_SEND_BACK)
+        self.btn_back.setToolTip(WCC_TIP_SEND_BACK)
         self.btn_back.clicked.connect(self._send_to_back)
         btn_layout.addWidget(self.btn_back)
 
-        self.btn_toggle_vis = QPushButton("👁 Visible")
-        self.btn_toggle_vis.setToolTip("Bật / tắt hiển thị đối tượng đang chọn")
+        self.btn_toggle_vis = QPushButton(WCC_BTN_TOGGLE_VIS)
+        self.btn_toggle_vis.setToolTip(WCC_TIP_TOGGLE_VIS)
         self.btn_toggle_vis.clicked.connect(self._toggle_selected_visibility)
         btn_layout.addWidget(self.btn_toggle_vis)
 
-        self.btn_toggle_lock = QPushButton("🔒 Lock")
-        self.btn_toggle_lock.setToolTip("Khóa / mở khóa di chuyển đối tượng đang chọn")
+        self.btn_toggle_lock = QPushButton(WCC_BTN_TOGGLE_LOCK)
+        self.btn_toggle_lock.setToolTip(WCC_TIP_TOGGLE_LOCK)
         self.btn_toggle_lock.clicked.connect(self._toggle_selected_lock)
         btn_layout.addWidget(self.btn_toggle_lock)
 
@@ -135,21 +130,21 @@ class WidgetControlFrame(QWidget):
             cls_name = w.__class__.__name__
             item_cls = QTableWidgetItem(cls_name)
             item_cls.setFlags(item_cls.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            item_cls.setForeground(QColor("#64748B"))
+            item_cls.setForeground(QColor(WCC_COLOR_CLASS_TEXT))
             self.table.setItem(row, 1, item_cls)
 
             # Cột 2: Checkbox Visible (Ẩn/Hiện)
             cb_vis = QCheckBox()
+            cb_vis.setObjectName("tableCheckbox")
             cb_vis.setChecked(w.isVisible())
-            cb_vis.setStyleSheet("margin-left: 20px;")
             cb_vis.toggled.connect(lambda checked, widget=w: self._on_visibility_toggled(widget, checked))
             self.table.setCellWidget(row, 2, cb_vis)
 
             # Cột 3: Checkbox Locked (Khóa/Mở khóa)
             is_locked = bool(w.model.get("locked", 0))
             cb_lock = QCheckBox()
+            cb_lock.setObjectName("tableCheckbox")
             cb_lock.setChecked(is_locked)
-            cb_lock.setStyleSheet("margin-left: 20px;")
             cb_lock.toggled.connect(lambda checked, widget=w: self._on_lock_toggled(widget, checked))
             self.table.setCellWidget(row, 3, cb_lock)
 

@@ -10,6 +10,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    COLOR_HANDLE_FILL, COLOR_CHECK_ACTIVE,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_CHOICE, CHOICE_DEFAULT_WIDTH, CHOICE_DEFAULT_HEIGHT,
     CHOICE_COLOR_BG, CHOICE_COLOR_BORDER, CHOICE_COLOR_TEXT,
@@ -92,13 +93,13 @@ class ChoiceWidget(Widget):
             cx = start_x + radio_radius
 
             # Vòng tròn ngoài của radio
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
             painter.setPen(QPen(QColor(CHOICE_COLOR_BORDER), 1.5))
             painter.drawEllipse(QPointF(cx, cy), radio_radius, radio_radius)
 
             # Chấm tròn bên trong nếu đang được chọn (1-based index)
             if (i + 1) == selected_val:
-                painter.setBrush(QBrush(QColor("#2563EB")))
+                painter.setBrush(QBrush(QColor(COLOR_CHECK_ACTIVE)))
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.drawEllipse(QPointF(cx, cy), radio_radius - 2.2, radio_radius - 2.2)
 

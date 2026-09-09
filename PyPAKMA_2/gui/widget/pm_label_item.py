@@ -19,7 +19,7 @@ from PyQt6.QtGui import (
 from util.constants import (
     LABEL_FONT_FAMILY, LABEL_FONT_SIZE, LABEL_COLOR_TEXT,
     LABEL_COLOR_BG, LABEL_COLOR_BORDER, LABEL_COLOR_SELECTED,
-    LABEL_TETHER_COLOR
+    LABEL_TETHER_COLOR, COLOR_PM_LABEL_BG, COLOR_PM_LABEL_BORDER
 )
 
 if TYPE_CHECKING:
@@ -118,9 +118,9 @@ class PMLabelItem(QGraphicsItem):
         else:
             if self.isSelected():
                 border_pen = QPen(QColor(LABEL_COLOR_SELECTED), 1.5)
-                bg_brush = QBrush(QColor("#EFF6FF"))
+                bg_brush = QBrush(QColor(COLOR_PM_LABEL_BG))
             elif self._is_hovered:
-                border_pen = QPen(QColor("#38BDF8"), 1.2)
+                border_pen = QPen(QColor(COLOR_PM_LABEL_BORDER), 1.2)
                 bg_brush = QBrush(QColor(LABEL_COLOR_BG))
             else:
                 border_pen = QPen(QColor(LABEL_COLOR_BORDER), 1.0)

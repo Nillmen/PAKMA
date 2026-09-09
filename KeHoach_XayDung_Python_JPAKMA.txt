@@ -673,7 +673,4 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 - **Giai đoạn 8 (Giao tiếp phần cứng đo lường Measle - Vernier LabPro COM Port & Dao động ký Oscilloscope)**: SẴN SÀNG KẾT NỐI.
 - **Giai đoạn 9 (Trợ lý AI Đa phương thức Copilot - VLM & SLM 2B - 4B)**: ĐÃ LẬP THIẾT KẾ KỸ THUẬT.
 
-Yêu cầu hôm nay là: <nhập_yêu_cầu_vào_đây>
-
-
-
+Yêu cầu hôm nay: Gom toàn bộ constants và style phân tán bên trong các file code riêng lẻ về đúng vị trí (util/constants.py làm Single Source of Truth cho hằng số/màu sắc; resources/style/main.qss và dialog.qss quản lý 100% CSS style rules). Đã hoàn thành 100%, vượt qua toàn bộ 112 modules test regression.

@@ -12,7 +12,8 @@ from PyQt6.QtCore import Qt
 from model.widget_model import WidgetModel
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from util.constants import (
-    TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL
+    TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL,
+    PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK
 )
 
 
@@ -21,8 +22,8 @@ class PropertyDialog(QDialog):
     Hộp thoại thuộc tính đa tab (Ánh xạ 1:1 từ PropertyDialog.java).
     Chứa QTabWidget chứa các Sheet chuyên biệt: OrtSheet, WinkelSheet, FarbSheet...
     """
-    FRONT = 1
-    BACK = 0
+    FRONT = PROPERTY_DIALOG_FRONT
+    BACK = PROPERTY_DIALOG_BACK
 
     def __init__(self, model: WidgetModel, parent=None):
         super().__init__(parent)

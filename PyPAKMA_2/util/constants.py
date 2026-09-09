@@ -735,6 +735,8 @@ ATTR_FOOT_LINE = "footLine"
 ATTR_HEAD_LINE = "headLine"
 ATTR_FOOT_COLOR = "footColor"
 ATTR_HEAD_COLOR = "headColor"
+MULTI_VECTOR_FOOT_COLOR = "#0F172A"
+MULTI_VECTOR_HEAD_COLOR = "#DC2626"
 
 TEXTAREA_DEFAULT_WIDTH = 140.0
 TEXTAREA_DEFAULT_HEIGHT = 80.0
@@ -783,5 +785,129 @@ ATTR_IMAGE_URL = "image"
 ATTR_IMAGE_DATA = "embedded"
 ATTR_ZIP_URL = "ziparchive"
 ATTR_IMAGE_SIG_INDEX = "index"
+
+# ========== 21. HẰNG SỐ CỬA SỔ PHỤ TRỢ & CẤU HÌNH DỰ ÁN (WCC, GROUPS, PROJECT OPTIONS) ==========
+# --- WidgetControlFrame (Object Control Center) ---
+WCC_FRAME_TITLE = "Object Control Center"
+WCC_DEFAULT_WIDTH = 460
+WCC_DEFAULT_HEIGHT = 320
+WCC_COLUMNS = ["Object", "Class", "Visible", "Locked", "Z-Order"]
+WCC_COL_WIDTH_VIS = 60
+WCC_COL_WIDTH_LOCK = 60
+WCC_COL_WIDTH_Z = 60
+WCC_COLOR_CLASS_TEXT = "#64748B"
+WCC_BTN_BRING_FRONT = "▲ Bring Front"
+WCC_BTN_SEND_BACK = "▼ Send Back"
+WCC_BTN_TOGGLE_VIS = "👁 Visible"
+WCC_BTN_TOGGLE_LOCK = "🔒 Lock"
+WCC_TIP_BRING_FRONT = "Đưa đối tượng lên lớp trên cùng (Bring to Front)"
+WCC_TIP_SEND_BACK = "Đưa đối tượng xuống lớp dưới cùng (Send to Back)"
+WCC_TIP_TOGGLE_VIS = "Bật / tắt hiển thị đối tượng đang chọn"
+WCC_TIP_TOGGLE_LOCK = "Khóa / mở khóa di chuyển đối tượng đang chọn"
+
+# --- GroupFrame (Group List) ---
+GROUP_FRAME_TITLE = "Group List"
+GROUP_DEFAULT_WIDTH = 420
+GROUP_DEFAULT_HEIGHT = 300
+GROUP_COLUMNS = ["Group Name", "Items", "Visible", "Locked"]
+GROUP_COL_WIDTH_VIS = 60
+GROUP_COL_WIDTH_LOCK = 60
+GROUP_DEFAULT_PREFIX = "Group "
+GROUP_BTN_ADD = "+ Add Group"
+GROUP_BTN_REMOVE = "- Ungroup"
+GROUP_BTN_SELECT_MEMBERS = "Select Members"
+GROUP_TIP_ADD = "Tạo nhóm mới từ các đối tượng đang được chọn trên Canvas"
+GROUP_TIP_REMOVE = "Xóa nhóm đang chọn (không xóa đối tượng)"
+GROUP_TIP_SELECT_MEMBERS = "Chọn đồng loạt tất cả đối tượng trong nhóm này trên Canvas"
+
+# --- ProjectOptionsDialog ---
+PROJECT_OPTIONS_TITLE = "Project options"
+PROJECT_OPTIONS_MIN_WIDTH = 480
+PROJECT_OPTIONS_TAB_GENERAL = "General"
+PROJECT_OPTIONS_TAB_CALC = "Calculation"
+
+GRP_LOADING = "Loading"
+LBL_RUN_IMMEDIATELY = "Start script on load"
+LBL_REMEMBER_SIZE = "Restore window size"
+
+GRP_SCRIPT = "Script"
+LBL_AUTO_SCRIPT = "Model-based script generation"
+LBL_LOOPED_EXECUTION = "Looped execution:"
+LOOP_MODE_SINGLE = "single run"
+LOOP_MODE_ENDLESS = "endless"
+
+GRP_STAMPING = "Stamping"
+LBL_EVERY = "every"
+LBL_STEPS = "steps"
+LBL_STAMP_CLEAR = "Clear on start"
+
+GRP_MODELING = "Modeling"
+LBL_MODEL_IN_ANIMATION = "Model in animation panel"
+TIP_MODEL_IN_ANIMATION = "Show PM Model nodes palette in Tab Animation"
+
+GRP_SOLVER_METHOD = "Integration method"
+SOLVER_EULER = "Euler"
+SOLVER_EULER_ENHANCED = "Euler, enhanced"
+SOLVER_RUNGE_KUTTA = "Runge-Kutta"
+
+GRP_TIME_SETTINGS = "Time settings"
+LBL_START_TIME = "Start value t0:"
+LBL_TIME_STEP = "Increment dt:"
+LBL_END_TIME = "tEnde:"
+LBL_TIME_SPEED_UP = "Time speed-up:"
+
+GRP_BREAK_CONDITION = "Break condition"
+LBL_BREAK_END = "t > tEnde"
+LBL_BREAK_COND = "Condition"
+
+GRP_IMPLICIT_VAR = "Implicit variable"
+LBL_TIME_VAR = "Time variable:"
+
+# --- FarbSheet & PropertyDialog Constants ---
+SWATCH_PALETTE_COLORS = [
+    "#FFFFFF", "#E2E8F0", "#94A3B8", "#1E293B",
+    "#EF4444", "#F97316", "#FBBF24", "#10B981",
+    "#06B6D4", "#3B82F6", "#8B5CF6", "#EC4899"
+]
+DEFAULT_FILL_COLOR = "#3B82F6"
+DEFAULT_BORDER_COLOR = "#1D4ED8"
+LINE_STYLE_SOLID = "Solid"
+LINE_STYLE_DASH = "Dash"
+LINE_STYLE_DOT = "Dot"
+LINE_STYLE_DASHDOT = "DashDot"
+LINE_STYLES = [LINE_STYLE_SOLID, LINE_STYLE_DASH, LINE_STYLE_DOT, LINE_STYLE_DASHDOT]
+
+PROPERTY_DIALOG_FRONT = 1
+PROPERTY_DIALOG_BACK = 0
+ATTR_SCRIPT_SUFFIX = "-script"
+
+# ========== 22. HẰNG SỐ MÀU SẮC ĐỒ HỌA BỔ SUNG (EXTENDED GRAPHICS COLORS) ==========
+GRAPH_COLOR_BG = "#F8FAFC"
+GRAPH_COLOR_BORDER = "#CBD5E1"
+GRAPH_COLOR_GRID = "#E2E8F0"
+GRAPH_COLOR_AXIS = "#475569"
+GRAPH_COLOR_TEXT = "#64748B"
+GRAPH_COLOR_CURVE_DEFAULT = "#0055CC"
+
+PLOTTER3D_COLOR_BG = "#F8FAFC"
+PLOTTER3D_COLOR_BORDER = "#CBD5E1"
+PLOTTER3D_COLOR_GRID = "#E2E8F0"
+PLOTTER3D_COLOR_AXIS_X = "#EF4444"
+PLOTTER3D_COLOR_AXIS_Y = "#10B981"
+PLOTTER3D_COLOR_AXIS_Z = "#3B82F6"
+PLOTTER3D_COLOR_CURVE_DEFAULT = "#8B5CF6"
+PLOTTER3D_COLOR_MARKER_BG = "#EC4899"
+PLOTTER3D_COLOR_MARKER_BORDER = "#FFFFFF"
+PLOTTER3D_COLOR_TITLE = "#6366F1"
+
+COLOR_PM_LABEL_BG = "#EFF6FF"
+COLOR_PM_LABEL_BORDER = "#38BDF8"
+COLOR_CHECK_ACTIVE = "#2563EB"
+
+LINEAR_GAUGE_COLOR_TICK_MAJOR = "#1E293B"
+LINEAR_GAUGE_COLOR_TICK_MINOR = "#94A3B8"
+LINEAR_GAUGE_COLOR_VALUE_BAR = "#991B1B"
+LINEAR_GAUGE_COLOR_TEXT = "#0F172A"
+
 
 

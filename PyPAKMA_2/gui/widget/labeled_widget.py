@@ -13,6 +13,7 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, SHAPE_FONT_SIZE_BOLD,
     SHAPE_PREFIX_LABEL_RECT, LABEL_RECT_DEFAULT_WIDTH, LABEL_RECT_DEFAULT_HEIGHT,
     RECT_COLOR_FILL, RECT_COLOR_BORDER, RECT_BORDER_WIDTH, RECT_CORNER_RADIUS,
+    TEXT_COLOR_TEXT,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL
 )
 
@@ -69,7 +70,7 @@ class LabeledWidget(Widget):
         # 2. Vẽ 4 nhãn văn bản ở 4 biên
         font = QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD)
         painter.setFont(font)
-        painter.setPen(QPen(QColor("#1E293B")))
+        painter.setPen(QPen(QColor(TEXT_COLOR_TEXT)))
 
         top_txt = self.model.get(ATTR_TOP_LABEL, "")
         if top_txt:

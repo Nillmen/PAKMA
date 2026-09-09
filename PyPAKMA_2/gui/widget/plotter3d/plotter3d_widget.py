@@ -12,7 +12,11 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF, QPaint
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    PLOTTER3D_PREFIX, PLOTTER3D_DEFAULT_WIDTH, PLOTTER3D_DEFAULT_HEIGHT
+    PLOTTER3D_PREFIX, PLOTTER3D_DEFAULT_WIDTH, PLOTTER3D_DEFAULT_HEIGHT,
+    PLOTTER3D_COLOR_BG, PLOTTER3D_COLOR_BORDER, PLOTTER3D_COLOR_GRID,
+    PLOTTER3D_COLOR_AXIS_X, PLOTTER3D_COLOR_AXIS_Y, PLOTTER3D_COLOR_AXIS_Z,
+    PLOTTER3D_COLOR_CURVE_DEFAULT, PLOTTER3D_COLOR_MARKER_BG, PLOTTER3D_COLOR_MARKER_BORDER,
+    PLOTTER3D_COLOR_TITLE
 )
 
 
@@ -43,9 +47,9 @@ class Plotter3DWidget(Widget):
         r = self.rect()
 
         # 1. Khung nền Card bên ngoài
-        bg_col = self.color if self.color else QColor("#F8FAFC")
+        bg_col = self.color if self.color else QColor(PLOTTER3D_COLOR_BG)
         painter.setBrush(QBrush(bg_col))
-        painter.setPen(QPen(QColor("#CBD5E1"), 1.2))
+        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_BORDER), 1.2))
         painter.drawRoundedRect(r, 6.0, 6.0)
 
         # 2. Khung viền chọn khi đối tượng được chọn
@@ -79,7 +83,7 @@ class Plotter3DWidget(Widget):
             return QPointF(sx, sy)
 
         # 4. Vẽ lưới mặt sàn Oxy (Floor Grid)
-        grid_pen = QPen(QColor("#E2E8F0"), 1.0, Qt.PenStyle.SolidLine)
+        grid_pen = QPen(QColor(PLOTTER3D_COLOR_GRID), 1.0, Qt.PenStyle.SolidLine)
         painter.setPen(grid_pen)
 
         steps = 4
@@ -104,28 +108,28 @@ class Plotter3DWidget(Widget):
         z_pt = project(0.0, 0.0, 0.95)
 
         # Trục X (Đỏ)
-        painter.setPen(QPen(QColor("#EF4444"), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_AXIS_X), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         painter.drawLine(o_pt, x_pt)
         # Trục Y (Xanh lá)
-        painter.setPen(QPen(QColor("#10B981"), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_AXIS_Y), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         painter.drawLine(o_pt, y_pt)
         # Trục Z (Xanh dương)
-        painter.setPen(QPen(QColor("#3B82F6"), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_AXIS_Z), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         painter.drawLine(o_pt, z_pt)
 
         # Nhãn tên các trục
         font_axes = QFont("Segoe UI", 7, QFont.Weight.Bold)
         painter.setFont(font_axes)
 
-        painter.setPen(QPen(QColor("#DC2626")))
+        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_AXIS_X)))
         painter.drawText(x_pt + QPointF(4, 3), "X")
-        painter.setPen(QPen(QColor("#059669")))
+        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_AXIS_Y)))
         painter.drawText(y_pt + QPointF(-10, 3), "Y")
-        painter.setPen(QPen(QColor("#2563EB")))
+        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_AXIS_Z)))
         painter.drawText(z_pt + QPointF(-4, -4), "Z")
 
         # 6. Vẽ quỹ đạo 3D mẫu (Sample 3D Helix Trajectory)
-        curve_pen = QPen(QColor("#8B5CF6"), 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        curve_pen = QPen(QColor(PLOTTER3D_COLOR_CURVE_DEFAULT), 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         painter.setPen(curve_pen)
         helix_path = QPainterPath()
 
@@ -155,13 +159,13 @@ class Plotter3DWidget(Widget):
             0.55 * math.sin(t_max),
             0.85
         )
-        painter.setBrush(QBrush(QColor("#EC4899")))
-        painter.setPen(QPen(QColor("#FFFFFF"), 1.2))
+        painter.setBrush(QBrush(QColor(PLOTTER3D_COLOR_MARKER_BG)))
+        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_MARKER_BORDER), 1.2))
         painter.drawEllipse(last_pt, 3.5, 3.5)
 
         # 7. Nhãn biểu tượng 3D góc trên
         painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor("#6366F1")))
+        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_TITLE)))
         painter.drawText(r.adjusted(10, 8, 0, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, "Plot 3D")
 
         painter.restore()

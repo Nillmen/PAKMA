@@ -13,6 +13,13 @@ from PyQt6.QtGui import QColor
 
 from gui.widget.widget import Widget
 from gui.widget.widget_panel import WidgetPanel
+from util.constants import (
+    GROUP_FRAME_TITLE, GROUP_DEFAULT_WIDTH, GROUP_DEFAULT_HEIGHT,
+    GROUP_COLUMNS, GROUP_COL_WIDTH_VIS, GROUP_COL_WIDTH_LOCK,
+    GROUP_DEFAULT_PREFIX,
+    GROUP_BTN_ADD, GROUP_BTN_REMOVE, GROUP_BTN_SELECT_MEMBERS,
+    GROUP_TIP_ADD, GROUP_TIP_REMOVE, GROUP_TIP_SELECT_MEMBERS
+)
 
 
 class GroupFrame(QWidget):
@@ -20,7 +27,7 @@ class GroupFrame(QWidget):
     Cửa sổ Quản lý nhóm đối tượng (Group List).
     Quản lý danh sách các nhóm thành phần trên Canvas.
     """
-    FRAME_TITLE = "Group List"
+    FRAME_TITLE = GROUP_FRAME_TITLE
 
     def __init__(self, panel: WidgetPanel, parent=None):
         super().__init__(parent, Qt.WindowType.Tool)
@@ -29,7 +36,7 @@ class GroupFrame(QWidget):
         self._group_counter = 1
 
         self.setWindowTitle(self.FRAME_TITLE)
-        self.resize(420, 280)
+        self.resize(GROUP_DEFAULT_WIDTH, GROUP_DEFAULT_HEIGHT)
         self.init_ui()
         self._load_existing_groups_from_scene()
         self.refresh_table()
@@ -40,51 +47,37 @@ class GroupFrame(QWidget):
         layout.setSpacing(6)
 
         # 1. Bảng danh sách các nhóm
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Group Name", "Items", "Visible", "Locked"])
+        self.table = QTableWidget(0, len(GROUP_COLUMNS))
+        self.table.setObjectName("controlTable")
+        self.table.setHorizontalHeaderLabels(GROUP_COLUMNS)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
-        self.table.setColumnWidth(2, 60)
-        self.table.setColumnWidth(3, 60)
+        self.table.setColumnWidth(2, GROUP_COL_WIDTH_VIS)
+        self.table.setColumnWidth(3, GROUP_COL_WIDTH_LOCK)
 
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.itemSelectionChanged.connect(self._on_table_selection_changed)
-        self.table.setStyleSheet(
-            "QTableWidget {"
-            "  background-color: #FFFFFF;"
-            "  gridline-color: #E2E8F0;"
-            "  font-family: 'Segoe UI';"
-            "  font-size: 11px;"
-            "}"
-            "QHeaderView::section {"
-            "  background-color: #F8FAFC;"
-            "  color: #334155;"
-            "  font-weight: bold;"
-            "  border: 1px solid #E2E8F0;"
-            "  padding: 3px;"
-            "}"
-        )
         layout.addWidget(self.table)
 
         # 2. Thanh nút chức năng
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(6)
 
-        self.btn_add = QPushButton("+ Add Group")
-        self.btn_add.setToolTip("Tạo nhóm mới từ các đối tượng đang được chọn trên Canvas")
+        self.btn_add = QPushButton(GROUP_BTN_ADD)
+        self.btn_add.setToolTip(GROUP_TIP_ADD)
         self.btn_add.clicked.connect(self._create_group_from_selection)
         btn_layout.addWidget(self.btn_add)
 
-        self.btn_remove = QPushButton("- Ungroup")
-        self.btn_remove.setToolTip("Xóa nhóm đang chọn (không xóa đối tượng)")
+        self.btn_remove = QPushButton(GROUP_BTN_REMOVE)
+        self.btn_remove.setToolTip(GROUP_TIP_REMOVE)
         self.btn_remove.clicked.connect(self._remove_selected_group)
         btn_layout.addWidget(self.btn_remove)
 
-        self.btn_select_all = QPushButton("Select Members")
-        self.btn_select_all.setToolTip("Chọn đồng loạt tất cả đối tượng trong nhóm này trên Canvas")
+        self.btn_select_all = QPushButton(GROUP_BTN_SELECT_MEMBERS)
+        self.btn_select_all.setToolTip(GROUP_TIP_SELECT_MEMBERS)
         self.btn_select_all.clicked.connect(self._select_group_members)
         btn_layout.addWidget(self.btn_select_all)
 
@@ -122,17 +115,17 @@ class GroupFrame(QWidget):
 
             # Cột 2: Checkbox Visible
             cb_vis = QCheckBox()
+            cb_vis.setObjectName("tableCheckbox")
             all_vis = self._is_group_all_visible(members)
             cb_vis.setChecked(all_vis)
-            cb_vis.setStyleSheet("margin-left: 20px;")
             cb_vis.toggled.connect(lambda checked, gn=g_name: self._toggle_group_visibility(gn, checked))
             self.table.setCellWidget(row, 2, cb_vis)
 
             # Cột 3: Checkbox Locked
             cb_lock = QCheckBox()
+            cb_lock.setObjectName("tableCheckbox")
             all_locked = self._is_group_all_locked(members)
             cb_lock.setChecked(all_locked)
-            cb_lock.setStyleSheet("margin-left: 20px;")
             cb_lock.toggled.connect(lambda checked, gn=g_name: self._toggle_group_lock(gn, checked))
             self.table.setCellWidget(row, 3, cb_lock)
 
@@ -188,7 +181,7 @@ class GroupFrame(QWidget):
             QMessageBox.information(self, "Group Info", "Vui lòng chọn ít nhất 1 đối tượng trên Canvas để tạo nhóm.")
             return
 
-        default_name = f"Group_{self._group_counter}"
+        default_name = f"{GROUP_DEFAULT_PREFIX}{self._group_counter}"
         name, ok = QInputDialog.getText(self, "New Group", "Nhập tên nhóm mới:", text=default_name)
         if ok and name.strip():
             name = name.strip()

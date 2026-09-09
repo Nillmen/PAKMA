@@ -14,7 +14,8 @@ from model.widget_model import WidgetModel
 from util.constants import (
     TAB_COLOR, LBL_FILL_COLOR, LBL_BORDER_COLOR, LBL_OPACITY,
     LBL_LINE_STYLE, LINE_STYLE_SOLID, LINE_STYLE_DASH, LINE_STYLE_DOT,
-    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA, ATTR_DASHES
+    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA, ATTR_DASHES,
+    SWATCH_PALETTE_COLORS, DEFAULT_FILL_COLOR, DEFAULT_BORDER_COLOR
 )
 
 
@@ -33,20 +34,15 @@ class ColorPreviewWidget(QFrame):
         self.update()
 
     def paintEvent(self, event):
-        super().paintEvent(event)
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = self.rect()
 
-        r = self.rect().adjusted(2, 2, -2, -2)
-
-        # Vẽ lưới caro nền trắng-xám mô tả độ trong suốt
-        grid_size = 6
-        for x in range(int(r.left()), int(r.right()), grid_size):
-            for y in range(int(r.top()), int(r.bottom()), grid_size):
-                if ((x // grid_size) + (y // grid_size)) % 2 == 0:
-                    painter.fillRect(x, y, grid_size, grid_size, QColor(240, 240, 240))
-                else:
-                    painter.fillRect(x, y, grid_size, grid_size, QColor(210, 210, 210))
+        # Vẽ nền bàn cờ caro (Checkerboard) tượng trưng cho Alpha
+        grid = 6
+        for y in range(0, r.height(), grid):
+            for x in range(0, r.width(), grid):
+                col = QColor(240, 240, 240) if ((x // grid) + (y // grid)) % 2 == 0 else QColor(200, 200, 200)
+                painter.fillRect(x, y, grid, grid, col)
 
         # Tô màu và viền
         painter.setBrush(self.fill_color)
@@ -58,17 +54,13 @@ class FarbSheet(PropertyDialogSheet):
     """
     Tab thuộc tính Màu sắc & Trong suốt (Ánh xạ 1:1 từ FarbSheet.java).
     """
-    PRESET_COLORS = [
-        "#FFFFFF", "#E2E8F0", "#94A3B8", "#1E293B",
-        "#EF4444", "#F97316", "#FBBF24", "#10B981",
-        "#06B6D4", "#3B82F6", "#8B5CF6", "#EC4899"
-    ]
+    PRESET_COLORS = SWATCH_PALETTE_COLORS
 
     def __init__(self, owner=None, title: str = TAB_COLOR, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
 
-        self.current_fill = QColor("#3B82F6")
-        self.current_border = QColor("#1D4ED8")
+        self.current_fill = QColor(DEFAULT_FILL_COLOR)
+        self.current_border = QColor(DEFAULT_BORDER_COLOR)
         self.current_alpha = 255
 
         layout = QVBoxLayout(self)
@@ -86,8 +78,9 @@ class FarbSheet(PropertyDialogSheet):
         grid_swatches.setSpacing(4)
         for i, hex_c in enumerate(self.PRESET_COLORS):
             btn = QPushButton(box_fill)
+            btn.setObjectName("swatchButton")
             btn.setFixedSize(24, 24)
-            btn.setStyleSheet(f"background-color: {hex_c}; border: 1px solid #94a3b8; border-radius: 3px;")
+            btn.setStyleSheet(f"background-color: {hex_c};")
             btn.clicked.connect(lambda _, c=hex_c: self._set_fill_from_preset(c))
             grid_swatches.addWidget(btn, i // 6, i % 6)
 
@@ -179,7 +172,7 @@ class FarbSheet(PropertyDialogSheet):
         if c:
             self.current_fill = c
         else:
-            self.current_fill = QColor("#3B82F6")
+            self.current_fill = QColor(DEFAULT_FILL_COLOR)
 
         # 2. Alpha
         a = model.get_int(ATTR_ALPHA, -1)
@@ -195,7 +188,7 @@ class FarbSheet(PropertyDialogSheet):
         if bc:
             self.current_border = bc
         else:
-            self.current_border = QColor("#1D4ED8")
+            self.current_border = QColor(DEFAULT_BORDER_COLOR)
 
         # 4. Dashes
         dashes = model.get_string(ATTR_DASHES, "")

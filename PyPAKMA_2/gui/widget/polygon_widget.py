@@ -11,6 +11,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    COLOR_HANDLE_FILL,
     SHAPE_PREFIX_POLYGON, POLYGON_DEFAULT_WIDTH, POLYGON_DEFAULT_HEIGHT,
     POLYGON_COLOR_FILL, POLYGON_COLOR_BORDER, POLYGON_BORDER_WIDTH,
     ATTR_POINTS_COUNT, ATTR_IS_CLOSED
@@ -141,7 +142,7 @@ class PolygonWidget(Widget):
             painter.drawRect(r.adjusted(1, 1, -1, -1))
 
             # Vẽ các chấm tròn nhỏ tại từng đỉnh để hỗ trợ nhận diện đỉnh
-            painter.setBrush(QBrush(QColor("#FFFFFF")))
+            painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
             painter.setPen(QPen(QColor(POLYGON_COLOR_BORDER), 1.2))
             for pt in poly:
                 painter.drawEllipse(pt, 3.0, 3.0)

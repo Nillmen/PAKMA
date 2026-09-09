@@ -13,6 +13,7 @@ from util.constants import (
     SHAPE_FONT_FAMILY,
     GAUGE_PREFIX_COORD, COORD_DEFAULT_WIDTH, COORD_DEFAULT_HEIGHT,
     COORD_COLOR_AXIS, COORD_COLOR_BG, COORD_COLOR_BORDER,
+    TEXT_COLOR_TEXT,
     ATTR_XRANGE, ATTR_YRANGE, ATTR_XDIRECTION, ATTR_YDIRECTION
 )
 
@@ -107,7 +108,7 @@ class CoordinateWidget(Widget):
         # 5. Nhãn số dải đo
         font = QFont(SHAPE_FONT_FAMILY, 7)
         painter.setFont(font)
-        painter.setPen(QPen(QColor("#0F172A")))
+        painter.setPen(QPen(QColor(TEXT_COLOR_TEXT)))
 
         x_range = float(self.model.get(ATTR_XRANGE, 25.0))
         y_range = float(self.model.get(ATTR_YRANGE, 25.0))

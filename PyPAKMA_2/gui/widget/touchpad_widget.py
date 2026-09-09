@@ -10,6 +10,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    COLOR_HANDLE_FILL, BAR_COLOR_BORDER,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
     INPUT_PREFIX_TOUCHPAD, TOUCHPAD_DEFAULT_WIDTH, TOUCHPAD_DEFAULT_HEIGHT,
     TOUCHPAD_MIN_X, TOUCHPAD_MAX_X, TOUCHPAD_MIN_Y, TOUCHPAD_MAX_Y,
@@ -103,7 +104,7 @@ class TouchpadWidget(Widget):
 
         # 2. Vùng Pad cảm ứng bên trong
         pad_r = self.get_pad_rect()
-        painter.setBrush(QBrush(QColor("#FFFFFF")))
+        painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
         painter.setPen(QPen(QColor(TOUCHPAD_COLOR_BORDER), 1.0))
         painter.drawRect(pad_r)
 
@@ -122,18 +123,18 @@ class TouchpadWidget(Widget):
         cross_pt = self.val_to_pos(vx, vy)
 
         # Đường gióng nét đứt
-        painter.setPen(QPen(QColor("#DC2626"), 1.0, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_CROSS), 1.0, Qt.PenStyle.DashLine))
         painter.drawLine(QPointF(pad_r.left(), cross_pt.y()), QPointF(pad_r.right(), cross_pt.y()))
         painter.drawLine(QPointF(cross_pt.x(), pad_r.top()), QPointF(cross_pt.x(), pad_r.bottom()))
 
         # Tâm tròn chữ thập màu đỏ nổi bật
         painter.setBrush(QBrush(QColor(TOUCHPAD_COLOR_CROSS)))
-        painter.setPen(QPen(QColor("#FFFFFF"), 1.2))
+        painter.setPen(QPen(QColor(COLOR_HANDLE_FILL), 1.2))
         painter.drawEllipse(cross_pt, 4.5, 4.5)
 
         # 5. Hiển thị thông số tọa độ nhỏ ở góc trên bên trái
         painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD))
-        painter.setPen(QPen(QColor("#475569")))
+        painter.setPen(QPen(QColor(BAR_COLOR_BORDER)))
         coord_txt = f"({vx:+.2f}, {vy:+.2f})"
         painter.drawText(pad_r.adjusted(4, 2, 0, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, coord_txt)
 

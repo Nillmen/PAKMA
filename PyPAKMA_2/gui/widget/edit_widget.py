@@ -40,21 +40,8 @@ class EditWidget(Widget):
     def _init_embedded_editor(self):
         """Khởi tạo QLineEdit nhúng bên trong QGraphicsItem thông qua QGraphicsProxyWidget."""
         self._line_edit = QLineEdit()
+        self._line_edit.setObjectName("canvasEditWidget")
         self._line_edit.setText(str(self.model.get("value", "0.0")))
-        self._line_edit.setStyleSheet(
-            "QLineEdit {"
-            "  border: 1px solid #94A3B8;"
-            "  border-radius: 3px;"
-            "  background-color: #FFFFFF;"
-            "  color: #0F172A;"
-            "  padding: 1px 4px;"
-            "  font-family: 'Segoe UI';"
-            "  font-size: 11px;"
-            "}"
-            "QLineEdit:focus {"
-            "  border: 1px solid #2563EB;"
-            "}"
-        )
         self._line_edit.editingFinished.connect(self._on_text_changed)
 
         self._proxy = QGraphicsProxyWidget(self)

@@ -6,6 +6,8 @@ from typing import Optional, TYPE_CHECKING
 from PyQt6.QtWidgets import QWidget, QGroupBox, QLayout, QVBoxLayout
 from PyQt6.QtGui import QIcon
 
+from util.constants import ATTR_SCRIPT_SUFFIX
+
 if TYPE_CHECKING:
     from gui.dlg.property_dialog import PropertyDialog
     from model.widget_model import WidgetModel
@@ -16,7 +18,7 @@ class PropertyDialogSheet(QWidget):
     Lớp cơ sở trừu tượng cho các Tab thuộc tính (Property Sheets).
     Ánh xạ 1:1 từ PropertyDialogSheet.java.
     """
-    SCRIPT_SUFFIX = "-script"
+    SCRIPT_SUFFIX = ATTR_SCRIPT_SUFFIX
 
     def __init__(self, owner: Optional['PropertyDialog'] = None, title: str = "", icon: Optional[QIcon] = None, parent=None):
         super().__init__(parent or owner)
