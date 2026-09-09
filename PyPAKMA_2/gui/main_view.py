@@ -4,6 +4,8 @@ from PyQt6.QtCore import QSize
 from gui.graph_view import GraphView
 from gui.pm_view import PMView
 from gui.script_view import ScriptView
+from gui.dlg.project_options_dialog import ProjectOptionsDialog
+from model.document import Document
 from util.constants import MAIN_TOOLBAR_ICON_SIZE
 from util.resource_manager import Icons, get_icon
 
@@ -17,6 +19,7 @@ class MainView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         
+        self.document = Document()
         self.current_view = None
         self.views = []
 
@@ -46,6 +49,7 @@ class MainView(QWidget):
 
         # Tab 0: Animation (GraphView)
         self.graph_view = GraphView(self)
+        self.graph_view.set_document(self.document)
         self.views.append(self.graph_view)
         self.tabbed_pane.addTab(self.graph_view, 
                                 get_icon(Icons.TAB_ANIMATION),
@@ -120,6 +124,7 @@ class MainView(QWidget):
         # --- prjoptions ---
         act = toolbar.addAction(get_icon(Icons.PRJ_OPTIONS), "Project Options")
         act.setToolTip("Change project options")
+        act.triggered.connect(self.open_project_options)
         self.design_buttons.append(act)
 
         # --- measlesetup ---
@@ -208,3 +213,22 @@ class MainView(QWidget):
         else:
             self.current_view = None
         self.update_buttons()
+
+    def open_project_options(self):
+        """Mở hộp thoại cấu hình dự án (ProjectOptionsDialog - nút prjoptions.gif)."""
+        if not hasattr(self, "document") or self.document is None:
+            self.document = Document()
+        dlg = ProjectOptionsDialog(self.document.settings, self, on_saved=self._on_project_options_saved)
+        dlg.exec()
+
+    def _on_project_options_saved(self, settings):
+        """Đồng bộ các thiết lập từ SettingsModel sang các View."""
+        if hasattr(self, "graph_view") and self.graph_view:
+            self.graph_view.set_model_in_animation(settings.model_in_animation)
+
+    def set_document(self, doc: Document):
+        """Thiết lập tài liệu Document hiện tại và đồng bộ sang các Tab."""
+        self.document = doc
+        if hasattr(self, "graph_view") and self.graph_view:
+            self.graph_view.set_document(doc)
+

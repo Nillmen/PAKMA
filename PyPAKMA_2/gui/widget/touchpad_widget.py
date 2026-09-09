@@ -141,7 +141,7 @@ class TouchpadWidget(Widget):
 
     def mousePressEvent(self, event):
         """Nhấp chuột vào pad để di chuyển tâm chữ thập."""
-        if event.button() == Qt.MouseButton.LeftButton and not self.is_design_mode:
+        if event.button() == Qt.MouseButton.LeftButton and not getattr(self, "is_design_mode", False):
             pad_r = self.get_pad_rect()
             if pad_r.contains(event.pos()):
                 self._is_dragging_pad = True
@@ -155,7 +155,7 @@ class TouchpadWidget(Widget):
 
     def mouseMoveEvent(self, event):
         """Kéo rê chuột cập nhật tọa độ thời gian thực."""
-        if self._is_dragging_pad and not self.is_design_mode:
+        if self._is_dragging_pad and not getattr(self, "is_design_mode", False):
             vx, vy = self.pos_to_val(event.pos())
             self.model.put("value0", vx)
             self.model.put("value1", vy)

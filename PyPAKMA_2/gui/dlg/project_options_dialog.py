@@ -1,0 +1,314 @@
+"""
+Ánh xạ 1:1 từ ProjectOptionsDialog.java.
+Hộp thoại cấu hình tham số toàn cục của dự án (Project Options):
+- Tab 1: General (Nạp dự án, kịch bản Script, Stamping vệt quỹ đạo, và cờ hiển thị Model in Animation).
+- Tab 2: Calculation (Phương pháp giải số Euler/RK4, bước nhảy dt, t0, tEnd, điều kiện ngắt, biến thời gian).
+Toàn bộ kiểu dáng được chuẩn hóa theo Pure Code UI và hệ thống QSS.
+"""
+from typing import Optional, Callable
+from PyQt6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
+    QLineEdit, QPushButton, QCheckBox, QRadioButton, QButtonGroup,
+    QComboBox, QTabWidget, QGroupBox, QWidget, QMessageBox, QApplication
+)
+from PyQt6.QtCore import Qt, pyqtSignal
+
+from util.constants import (
+    Icons, FILE_DIALOG_QSS,
+    ATTR_CORE_PROGRAM_OPTION, ATTR_TIME_STEP, ATTR_START_TIME, ATTR_END_TIME,
+    ATTR_CORE_TIME_SPEED_UP, ATTR_BREAK_OPTION, ATTR_BREAK_CONDITION,
+    ATTR_IMPLICIT_VARIABLE, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR,
+    ATTR_AUTO_SCRIPT, ATTR_AUTO_START, ATTR_RESTORE_FRAME_SIZE,
+    ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION
+)
+from util.resource_manager import get_icon, load_stylesheet
+from model.settings_model import SettingsModel
+
+
+class ProjectOptionsDialog(QDialog):
+    """
+    Hộp thoại cấu hình dự án (Ánh xạ từ ProjectOptionsDialog.java).
+    Quản lý các thông số của SettingsModel và tùy chọn 'Model in animation panel'.
+    """
+    settings_saved = pyqtSignal(object)
+
+    def __init__(self, settings_model: Optional[SettingsModel] = None, parent=None, on_saved: Optional[Callable] = None):
+        super().__init__(parent)
+        self.settings_model = settings_model
+        self.on_saved_callback = on_saved
+
+        self.setWindowTitle("Project options")
+        self.setModal(True)
+        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
+        self.setMinimumWidth(480)
+
+        # Nạp CSS ngoài nếu cần
+        app = QApplication.instance()
+        if app and not app.styleSheet():
+            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
+            if dlg_css:
+                self.setStyleSheet(dlg_css)
+
+        self.init_ui()
+        if self.settings_model:
+            self.load_from_model(self.settings_model)
+
+    def init_ui(self):
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(12, 12, 12, 12)
+        main_layout.setSpacing(10)
+
+        # 1. Tab Widget chính (2 tab: General và Calculation)
+        self.tab_widget = QTabWidget(self)
+
+        tab_general = self._create_general_tab()
+        self.tab_widget.addTab(tab_general, get_icon(Icons.PRJ_OPTIONS), "General")
+
+        tab_calc = self._create_calculation_tab()
+        self.tab_widget.addTab(tab_calc, get_icon(Icons.TAB_MODEL), "Calculation")
+
+        main_layout.addWidget(self.tab_widget)
+
+        # 2. Bottom Button Bar (OK, Cancel, Help)
+        btn_layout = QHBoxLayout()
+        btn_layout.addStretch()
+
+        self.btn_help = QPushButton("Help")
+        self.btn_help.setObjectName("btnHelp")
+        self.btn_help.clicked.connect(self._show_help)
+        btn_layout.addWidget(self.btn_help)
+
+        self.btn_cancel = QPushButton("Cancel")
+        self.btn_cancel.clicked.connect(self.reject)
+        btn_layout.addWidget(self.btn_cancel)
+
+        self.btn_ok = QPushButton("OK")
+        self.btn_ok.setObjectName("btnOk")
+        self.btn_ok.setDefault(True)
+        self.btn_ok.clicked.connect(self.save_and_accept)
+        btn_layout.addWidget(self.btn_ok)
+
+        main_layout.addLayout(btn_layout)
+
+    def _create_general_tab(self) -> QWidget:
+        """Tab 1: General Options (Loading, Script, Stamping, Modeling)."""
+        widget = QWidget()
+        layout = QGridLayout(widget)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(10)
+
+        # Group 1: Loading
+        grp_loading = QGroupBox("Loading")
+        box_loading = QVBoxLayout(grp_loading)
+        self.cb_run_immediately = QCheckBox("Start script on load")
+        self.cb_remember_size = QCheckBox("Restore window size")
+        box_loading.addWidget(self.cb_run_immediately)
+        box_loading.addWidget(self.cb_remember_size)
+        layout.addWidget(grp_loading, 0, 0)
+
+        # Group 2: Script
+        grp_script = QGroupBox("Script")
+        box_script = QVBoxLayout(grp_script)
+        self.cb_auto_script = QCheckBox("Model-based script generation")
+        box_script.addWidget(self.cb_auto_script)
+
+        row_loop = QHBoxLayout()
+        row_loop.addWidget(QLabel("Looped execution:"))
+        self.combo_loop_mode = QComboBox()
+        self.combo_loop_mode.addItems(["single run", "endless"])
+        row_loop.addWidget(self.combo_loop_mode)
+        box_script.addLayout(row_loop)
+        layout.addWidget(grp_script, 0, 1)
+
+        # Group 3: Stamping
+        grp_stamp = QGroupBox("Stamping")
+        box_stamp = QVBoxLayout(grp_stamp)
+        row_step = QHBoxLayout()
+        row_step.addWidget(QLabel("every"))
+        self.txt_stamp_step = QLineEdit("0")
+        self.txt_stamp_step.setFixedWidth(50)
+        row_step.addWidget(self.txt_stamp_step)
+        row_step.addWidget(QLabel("steps"))
+        row_step.addStretch()
+        box_stamp.addLayout(row_step)
+
+        self.cb_stamp_clear = QCheckBox("Clear on start")
+        box_stamp.addWidget(self.cb_stamp_clear)
+        layout.addWidget(grp_stamp, 1, 0)
+
+        # Group 4: Modeling (Trọng tâm: Model in animation panel)
+        grp_model = QGroupBox("Modeling")
+        box_model = QVBoxLayout(grp_model)
+        self.cb_model_in_animation = QCheckBox("Model in animation panel")
+        self.cb_model_in_animation.setToolTip("Show PM Model nodes palette in Tab Animation")
+        box_model.addWidget(self.cb_model_in_animation)
+        layout.addWidget(grp_model, 1, 1)
+
+        return widget
+
+    def _create_calculation_tab(self) -> QWidget:
+        """Tab 2: Calculation & Numerical ODE Solver Options."""
+        widget = QWidget()
+        layout = QGridLayout(widget)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(10)
+
+        # Group 1: Integration method (ODE Solver)
+        grp_solver = QGroupBox("Integration method")
+        box_solver = QVBoxLayout(grp_solver)
+        self.btn_group_solver = QButtonGroup(self)
+        self.rb_euler = QRadioButton("Euler")
+        self.rb_euler_enh = QRadioButton("Euler, enhanced")
+        self.rb_runge_kutta = QRadioButton("Runge-Kutta")
+        self.btn_group_solver.addButton(self.rb_euler, 0)
+        self.btn_group_solver.addButton(self.rb_euler_enh, 1)
+        self.btn_group_solver.addButton(self.rb_runge_kutta, 2)
+        box_solver.addWidget(self.rb_euler)
+        box_solver.addWidget(self.rb_euler_enh)
+        box_solver.addWidget(self.rb_runge_kutta)
+        layout.addWidget(grp_solver, 0, 0)
+
+        # Group 2: Time settings (t0, dt, tEnd, SpeedUp)
+        grp_time = QGroupBox("Time settings")
+        grid_time = QGridLayout(grp_time)
+        grid_time.addWidget(QLabel("Start value t0:"), 0, 0)
+        self.txt_start_time = QLineEdit("0.0")
+        grid_time.addWidget(self.txt_start_time, 0, 1)
+
+        grid_time.addWidget(QLabel("Increment dt:"), 1, 0)
+        self.txt_time_step = QLineEdit("0.01")
+        grid_time.addWidget(self.txt_time_step, 1, 1)
+
+        grid_time.addWidget(QLabel("tEnde:"), 2, 0)
+        self.txt_end_time = QLineEdit("10.0")
+        grid_time.addWidget(self.txt_end_time, 2, 1)
+
+        grid_time.addWidget(QLabel("Time speed-up:"), 3, 0)
+        self.txt_speed_up = QLineEdit("1.0")
+        grid_time.addWidget(self.txt_speed_up, 3, 1)
+        layout.addWidget(grp_time, 0, 1)
+
+        # Group 3: Break condition
+        grp_break = QGroupBox("Break condition")
+        box_break = QVBoxLayout(grp_break)
+        self.btn_group_break = QButtonGroup(self)
+        self.rb_break_end = QRadioButton("t > tEnde")
+        self.rb_break_cond = QRadioButton("Condition")
+        self.btn_group_break.addButton(self.rb_break_end, 0)
+        self.btn_group_break.addButton(self.rb_break_cond, 1)
+        box_break.addWidget(self.rb_break_end)
+
+        row_cond = QHBoxLayout()
+        row_cond.addWidget(self.rb_break_cond)
+        self.txt_break_cond = QLineEdit()
+        row_cond.addWidget(self.txt_break_cond)
+        box_break.addLayout(row_cond)
+        layout.addWidget(grp_break, 1, 0)
+
+        # Group 4: Implicit variable
+        grp_var = QGroupBox("Implicit variable")
+        box_var = QVBoxLayout(grp_var)
+        row_var = QHBoxLayout()
+        row_var.addWidget(QLabel("Time variable:"))
+        self.txt_implicit_var = QLineEdit("t")
+        self.txt_implicit_var.setFixedWidth(50)
+        row_var.addWidget(self.txt_implicit_var)
+        row_var.addStretch()
+        box_var.addLayout(row_var)
+        layout.addWidget(grp_var, 1, 1)
+
+        return widget
+
+    def load_from_model(self, model: SettingsModel):
+        """Đọc và nạp các giá trị từ SettingsModel vào các trường giao diện."""
+        self.settings_model = model
+
+        # General Tab
+        self.cb_run_immediately.setChecked(bool(model.get(ATTR_AUTO_START, False)))
+        self.cb_remember_size.setChecked(bool(model.get(ATTR_RESTORE_FRAME_SIZE, True)))
+        self.cb_auto_script.setChecked(bool(model.get(ATTR_AUTO_SCRIPT, True)))
+
+        loop_val = int(model.get(ATTR_RUN_LOOP, 0))
+        self.combo_loop_mode.setCurrentIndex(1 if loop_val == 1 else 0)
+
+        self.txt_stamp_step.setText(str(model.get(ATTR_STAMP_STEP, "0")))
+        self.cb_stamp_clear.setChecked(bool(model.get(ATTR_STAMP_CLEAR, False)))
+
+        # modelInAnimation
+        self.cb_model_in_animation.setChecked(bool(model.model_in_animation))
+
+        # Calculation Tab
+        prog_opt = int(model.get(ATTR_CORE_PROGRAM_OPTION, 2))
+        if prog_opt == 0:
+            self.rb_euler.setChecked(True)
+        elif prog_opt == 1:
+            self.rb_euler_enh.setChecked(True)
+        else:
+            self.rb_runge_kutta.setChecked(True)
+
+        self.txt_start_time.setText(str(model.get(ATTR_START_TIME, "0.0")))
+        self.txt_time_step.setText(str(model.get(ATTR_TIME_STEP, "0.01")))
+        self.txt_end_time.setText(str(model.get(ATTR_END_TIME, "10.0")))
+        self.txt_speed_up.setText(str(model.get(ATTR_CORE_TIME_SPEED_UP, "1.0")))
+
+        break_opt = int(model.get(ATTR_BREAK_OPTION, 0))
+        if break_opt == 1:
+            self.rb_break_cond.setChecked(True)
+        else:
+            self.rb_break_end.setChecked(True)
+
+        self.txt_break_cond.setText(str(model.get(ATTR_BREAK_CONDITION, "")))
+        self.txt_implicit_var.setText(str(model.get(ATTR_IMPLICIT_VARIABLE, "t")))
+
+    def save_to_model(self, model: SettingsModel):
+        """Lưu các giá trị từ giao diện vào SettingsModel."""
+        # General Tab
+        model.put(ATTR_AUTO_START, self.cb_run_immediately.isChecked())
+        model.put(ATTR_RESTORE_FRAME_SIZE, self.cb_remember_size.isChecked())
+        model.put(ATTR_AUTO_SCRIPT, self.cb_auto_script.isChecked())
+        model.put(ATTR_RUN_LOOP, self.combo_loop_mode.currentIndex())
+        model.put(ATTR_STAMP_STEP, self.txt_stamp_step.text().strip() or "0")
+        model.put(ATTR_STAMP_CLEAR, self.cb_stamp_clear.isChecked())
+
+        # modelInAnimation
+        model.model_in_animation = self.cb_model_in_animation.isChecked()
+
+        # Calculation Tab
+        solver_id = self.btn_group_solver.checkedId()
+        if solver_id >= 0:
+            model.put(ATTR_CORE_PROGRAM_OPTION, solver_id)
+
+        model.put(ATTR_START_TIME, self.txt_start_time.text().strip() or "0.0")
+        model.put(ATTR_TIME_STEP, self.txt_time_step.text().strip() or "0.01")
+        model.put(ATTR_END_TIME, self.txt_end_time.text().strip() or "10.0")
+        model.put(ATTR_CORE_TIME_SPEED_UP, self.txt_speed_up.text().strip() or "1.0")
+
+        model.put(ATTR_BREAK_OPTION, 1 if self.rb_break_cond.isChecked() else 0)
+        model.put(ATTR_BREAK_CONDITION, self.txt_break_cond.text().strip())
+        model.put(ATTR_IMPLICIT_VARIABLE, self.txt_implicit_var.text().strip() or "t")
+
+    def save_and_accept(self):
+        """Xử lý khi người dùng nhấn OK."""
+        if self.settings_model:
+            self.save_to_model(self.settings_model)
+            self.settings_saved.emit(self.settings_model)
+
+        if self.on_saved_callback:
+            self.on_saved_callback(self.settings_model)
+
+        self.accept()
+
+    def _show_help(self):
+        """Hiển thị trợ giúp về các thông số cấu hình dự án."""
+        QMessageBox.information(
+            self, "Project Options Help",
+            "Project Options Configuration:\n\n"
+            "- General Tab:\n"
+            "  + Auto Script: Generates simulation equations automatically from model nodes.\n"
+            "  + Model in animation panel: Shows PM Model Nodes directly on Tab Animation.\n"
+            "  + Stamping: Leave visual trail of moving shapes every N simulation steps.\n\n"
+            "- Calculation Tab:\n"
+            "  + Integration Method: Euler vs 4th-order Runge-Kutta (RK4) numerical ODE solver.\n"
+            "  + Time Settings: Start time (t0), step increment (dt), and final time (tEnd).\n"
+            "  + Implicit Variable: Independent time coordinate name (default 't')."
+        )

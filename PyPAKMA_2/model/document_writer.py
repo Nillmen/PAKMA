@@ -41,6 +41,11 @@ class DocumentWriter:
             return False
 
     @classmethod
+    def to_string(cls, doc: Document) -> str:
+        """Sinh chuỗi XML hoàn chỉnh theo chuẩn pakma-project (alias cho generate_xml)."""
+        return cls.generate_xml(doc)
+
+    @classmethod
     def generate_xml(cls, doc: Document) -> str:
         """Sinh chuỗi XML hoàn chỉnh theo chuẩn pakma-project."""
         date_str = doc.date or datetime.now().strftime("%d.%m.%Y")

@@ -119,11 +119,11 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             painter.setPen(QPen(QColor("#991B1B"), 1.0))
             painter.drawPolygon(needle_head)
 
-        # 4. Tiêu đề tên và đơn vị ở góc trên
-        unit_str = str(self.model.get("unit", self.unit))
-        header_text = f"{self.name} [{unit_str}]" if unit_str else self.name
-        painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD))
-        painter.setPen(QPen(QColor("#0F172A")))
-        painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, header_text)
+        # 4. Tiêu đề mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
+        text = self.model.get("text", "")
+        if text:
+            painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD))
+            painter.setPen(QPen(QColor("#0F172A")))
+            painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, str(text))
 
         painter.restore()

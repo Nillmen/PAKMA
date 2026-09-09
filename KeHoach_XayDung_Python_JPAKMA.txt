@@ -240,7 +240,7 @@ Mục tiêu: Quản lý toàn bộ cấu trúc dữ liệu, lưu trữ và nạp
   + Ánh xạ 1:1 từ `PMConsistencyDialog.java`: Báo cáo 4 chỉ số lỗi (Vòng lặp đại số kín `iCS`, không nhất quán thời gian `iTI`, lỗi cú pháp công thức `iSE`, lỗi gán giá trị Adopt `iTL`), tích hợp nút OK và Help.
 - Kết quả kiểm thử: Đọc và ghi bảo toàn tuyệt đối **54/54 tệp dự án mẫu phức tạp** từ thư mục `PAKMA/demo-pap/` cùng 100% các bài test đơn vị trong `test_phase3_completion.py`.
 
-GIAI ĐOẠN 4: HOÀN THIỆN TOÀN DIỆN TAB ANIMATION (GRAPHVIEW & ANIMATION OBJECTS) [ĐANG THỰC HIỆN - ĐẠT 75%]
+GIAI ĐOẠN 4: HOÀN THIỆN TOÀN DIỆN TAB ANIMATION (GRAPHVIEW & ANIMATION OBJECTS) [ĐANG THỰC HIỆN - ĐẠT 90%]
 -----------------------------------------------------------------------------
 Mục tiêu: Đưa Tab Animation (GraphView) đạt độ hoàn thiện 100% chuẩn xác 1:1 theo JPAKMA gốc, xóa bỏ hoàn toàn các lớp fallback tượng trưng, hoàn thiện hộp thoại thuộc tính đa tab và cơ chế liên kết động lực học.
 - Bước 4.1: Xây dựng Hệ thống Hộp thoại Thuộc tính Đa Tab Animation (`PropertyDialog`) [ĐÃ HOÀN TẤT 100%]:
@@ -280,16 +280,29 @@ Mục tiêu: Đưa Tab Animation (GraphView) đạt độ hoàn thiện 100% chu
     * `ImageWidget` & `MultiImageWidget` (`image_widget.py` <-> `ImageWidget.java` & `MultiImageWidget.java`): Khung hiển thị ảnh tĩnh (tệp đĩa/base64 nhúng) và ma trận hoạt ảnh sprite; hiển thị hình hoa thị chéo đỏ kiểm thử chuẩn Java khi chưa nạp ảnh.
   + **Triệt tiêu 100% Fallback**: Cập nhật bản đồ liên kết `ANIMATION_WIDGET_MAP` trong `widget_panel.py`, xuất xưởng qua `shapes.py`, `gauges/__init__.py` và `gui/widget/__init__.py`. Xác thực thành công 100% qua 54/54 tệp dự án mẫu phức tạp trong `demo-pap/`.
 
-- Bước 4.4: Hoàn thiện Các Cửa Sổ Bổ Trợ ButtonBar của Tab Animation [TRỌNG TÂM TIẾP THEO]:
-  + `InspectorFrame` / `InspectorView` (nút `WC_CENTER` / `wccenter.gif`): Quản lý danh sách đối tượng, phân tầng Z-order (Bring to Front, Send to Back), khóa đối tượng (Lock), ẩn/hiện (Visibility) và chỉnh sửa nhanh thuộc tính.
-  + `GroupFrame` / `GroupView` (nút `GROUPS` / `groups.gif`): Cửa sổ gom nhóm đối tượng (Group/Ungroup), quản lý đối tượng phức hợp (Composite Widget).
-  + `ClearCanvasAction` (nút `CLEAR_CANVAS` / `clearcanvas.gif`): Dọn sạch vệt quỹ đạo (Trajectory Trails) của các vật thể khi chạy mô phỏng mà không làm mất hình khối gốc.
+- Bước 4.4: Hoàn thiện Các Cửa Sổ Bổ Trợ ButtonBar của Tab Animation [ĐÃ HOÀN TẤT 100%]:
+  + `WidgetControlFrame` (`gui/widget_control_frame.py` <-> `WidgetControlFrame.java` & `WidgetControlView.java` - nút `WC_CENTER` / `wccenter.gif`):
+    * Bảng danh sách toàn bộ đối tượng Canvas (Object Name, Class, Visible Checkbox, Locked Checkbox, Z-Order level).
+    * Phân tầng Z-order: 2 nút "▲ Bring to Front" và "▼ Send to Back" hoán đổi độ sâu hiển thị của đối tượng trên Canvas.
+    * Đồng bộ 2 chiều tức thời với Canvas: Nhấp chọn dòng trong bảng tự động highlight đối tượng trên Canvas và ngược lại.
+    * Hỗ trợ ẩn/hiện (`setVisible`), khóa chỉnh sửa/di chuyển (`ItemIsMovable`, `ItemIsSelectable`).
+  + `GroupFrame` (`gui/group_frame.py` <-> `GroupFrame.java` & `GroupView.java` - nút `GROUPS` / `groups.gif`):
+    * Bảng danh bạ nhóm đối tượng (Group Name, Member Count, Visible, Locked).
+    * Chức năng tạo nhóm mới (+ Add Group) gom cụm các đối tượng đang được chọn trên Canvas.
+    * Chức năng giải tán nhóm (- Ungroup) và chọn nhanh toàn bộ thành viên nhóm (Select Members).
+    * Thao tác hàng loạt: Ẩn/Hiện toàn bộ nhóm hoặc Khóa/Mở khóa toàn bộ nhóm chỉ với 1 click.
+  + `ClearCanvasAction` (`gui/widget/widget_panel.py` & `gui/graph_view.py` - nút `CLEAR_CANVAS` / `clearcanvas.gif`):
+    * Triển khai hàm `clear_stamped_canvas()` quét và xóa sạch 100% các vệt quỹ đạo mô phỏng (`_is_stamp == True`) mà bảo tồn nguyên vẹn các đối tượng vật lý gốc.
 
-- Bước 4.5: Bổ sung Nhóm Palette Thứ 4: "PM Widgets in Animation" (`ATTR_MODEL_IN_ANIMATION`):
-  + Cho phép hiển thị nhóm thứ 4 trên Palette của Tab Animation chứa các PM Node cơ bản (Constant, Function, Steer...).
-  + Hỗ trợ đặt trực tiếp các thanh trượt điều khiển (Steer) hoặc hộp hiển thị (Measure) của Model ngay trong màn hình Animation để tinh chỉnh tham số tức thời.
+- Bước 4.5: Bổ sung Nhóm Palette Thứ 4: "PM Widgets in Animation" (`ATTR_MODEL_IN_ANIMATION`) [ĐÃ HOÀN TẤT 100%]:
+  + Bổ sung nhóm thứ 4 trên Palette của Tab Animation chứa 6 công cụ PM Nodes: Effect Arrow (`Icons.PM_EFFECT_ARROW`), Constant (`Icons.PM_CONSTANT`), Function (`Icons.PM_FUNCTION`), Cumulate (`Icons.PM_ACCUMULATE`), Variation (`Icons.PM_VARIATION`), Measure (`Icons.PM_MEASURE`).
+  + Tự động ẩn/hiện động theo cấu hình dự án `SettingsModel.ATTR_MODEL_IN_ANIMATION = "modelInAnimation"` qua phương thức `GraphView.set_model_in_animation()`.
+  + Xây dựng hộp thoại cấu hình dự án `ProjectOptionsDialog` (`gui/dlg/project_options_dialog.py` <-> `ProjectOptionsDialog.java`):
+    * Quản lý 2 Tabs: Tab General (Loading, Script, Stamping, Modeling - checkbox "Model in animation panel") và Tab Calculation (Phương pháp giải số Euler/RK4, bước nhảy $dt$, $t_0$, $t_{end}$, điều kiện ngắt, biến thời gian).
+    * Đấu nối nút `prjoptions.gif` trên Toolbar chính (`MainView`), lưu cấu hình vào `SettingsModel` và tự động phát tín hiệu đồng bộ hóa hiển thị sang `GraphView`.
+  + Hỗ trợ đặt trực tiếp các Node mô hình hoặc hộp hiển thị (Measure) của Model ngay trong màn hình Animation và liên kết dây nối `ConnectionWidget` chuẩn xác.
 
-- Bước 4.6: Tích hợp Đồ thị Khoa học 2D (`GraphWidget`) & Đồ thị Không gian 3D (`Plotter3DWidget`):
+- Bước 4.6: Tích hợp Đồ thị Khoa học 2D (`GraphWidget`) & Đồ thị Không gian 3D (`Plotter3DWidget`) [TRỌNG TÂM TIẾP THEO]:
   + Tích hợp thư viện `pyqtgraph` vào `GraphWidget` vẽ đồ thị tham số thời gian thực với tốc độ GPU 60 FPS.
   + Hoàn thiện Engine đồ họa 3D hiển thị mặt cong và đường quỹ đạo trong không gian 3 chiều (`Plotter3DWidget`).
 
@@ -574,6 +587,53 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Tách biệt triệt để MVC: Việc hiện đại hóa đồ họa (kim đo, mặt số, lưới đồ thị, khử răng cưa) chỉ nằm ở tầng View (`paint()`), trong khi toàn bộ thuộc tính cốt lõi (`value`, `min`, `max`, `x-term`, `y-term`, `angle-term`, `valueterm`) được bảo lưu nguyên vẹn 1:1 trong `WidgetModel`.
     * API chuẩn mực: Các phương thức `set_value()`, `get_value()`, `setPos()`, `set_angle_rad()`, `add_point()`, `clear_points()` đều đã được hiện thực đầy đủ trên mọi lớp widget đo lường (`AbstractGaugeWidget`) và đồ thị khoa học (`GraphWidget`, `Plotter3DWidget`).
     * Ưu việt đồ họa Qt6: Cơ chế Scene Graph tăng tốc phần cứng của `QGraphicsScene` loại bỏ hoàn toàn hiện tượng giật lag, xé hình của Java Swing cũ, đảm bảo kim đồng hồ quay, lò xo co giãn và đồ thị vẽ theo thời gian thực đạt tốc độ 60 - 120 FPS mượt mà.
+- [2026-09-09 19:20] Chuẩn Hóa 1:1 ScrollbarWidget, Triệt Tiêu Hoàn Toàn Tên Biến Tab Animation & Fix Lỗi is_design_mode:
+  + Tái thiết kế ScrollbarWidget chuẩn xác 1:1 Java Swing:
+    * Mặc định dạng dọc tỷ lệ 36x64 (Scrollbar.java) với 2 nút mũi tên tam giác đen đặc trưng (▲ đỉnh, ▼ đáy).
+    * Con trượt ở giữa có dải màu gradient lam nhạt (#EAF2FA -> #C2DAF2), viền xanh #6B94C2 và 3 đường gờ bám ngang sắc nét khớp 1:1 ảnh gốc.
+    * Tự động nhận diện và chuyển đổi sang dạng thanh ngang với 2 mũi tên ◄/► và 3 gờ dọc khi kéo giãn chiều rộng > chiều cao.
+  + Rà soát và xóa bỏ triệt để tên biến trên toàn bộ đối tượng Tab Animation:
+    * ButtonWidget: Xóa vẽ self.name ("button1"), chỉ vẽ nhãn text nếu được cấu hình (ví dụ "Ok") hoặc để nút trống.
+    * Đồng hồ đo & Cảm biến: Loại bỏ in self.name trên AnalogGaugeWidget ("analog1: ..."), LinearGaugeWidget ("linear1"), DigitGaugeWidget ("digit1"), ThermometerWidget ("thermometer1").
+    * Thêm cơ chế bảo vệ trong Widget.paint(): Khẳng định chỉ PMWidget (Tab Model) mới được phép vẽ nhãn tên trên canvas.
+  + Khắc phục triệt để lỗi AttributeError: 'OptionWidget' object has no attribute 'is_design_mode':
+    * Bổ sung thuộc tính is_design_mode = False và phương thức set_design_mode() vào lớp cơ sở Widget.py.
+    * Cập nhật OptionWidget, ChoiceWidget, TouchpadWidget dùng getattr an toàn và luôn gọi super().mousePressEvent(event) để bảo đảm vừa kích hoạt tương tác vừa cho phép chọn/kéo di chuyển đối tượng.
+- [2026-09-09 19:35] Hoàn Thiện Bước 4.4 Giai Đoạn 4: Các Cửa Sổ Bổ Trợ ButtonBar Tab Animation (WidgetControlCenter, Groups & ClearCanvas):
+  + Xây dựng `WidgetControlFrame` (`gui/widget_control_frame.py` <-> `WidgetControlFrame.java` & `WidgetControlView.java`):
+    * Quản lý danh mục đối tượng trên Canvas qua bảng QTableWidget 5 cột (Object, Class, Visible, Locked, Z-Order).
+    * Phân tầng độ sâu Z-order: 2 nút "▲ Bring to Front" và "▼ Send to Back" hoán đổi Z-value trực tiếp trên Canvas.
+    * Đồng bộ hóa tương tác 2 chiều Canvas <-> Bảng: Nhấp dòng tự động chọn đối tượng trên Canvas; chọn đối tượng trên Canvas tự động cuộn đến dòng tương ứng.
+    * Tích hợp checkboxes thao tác trực tiếp: Ẩn/Hiện đối tượng (`setVisible`), Khóa/Mở khóa chỉnh sửa (`ItemIsMovable`, `ItemIsSelectable`).
+  + Xây dựng `GroupFrame` (`gui/group_frame.py` <-> `GroupFrame.java` & `GroupView.java`):
+    * Bảng quản lý nhóm 4 cột (Group Name, Member Count, Visible, Locked).
+    * Nút "+ Add Group" gom cụm các đối tượng đang được chọn trên Canvas vào nhóm mới, tự động đặt tên theo tiền tố `Group 1`, `Group 2`...
+    * Nút "- Ungroup" giải tán nhóm và "Select Members" chọn nhanh toàn bộ thành viên nhóm trên Canvas.
+    * Checkboxes điều khiển đồng loạt: Ẩn/Hiện hoặc Khóa/Mở khóa toàn bộ đối tượng trong nhóm chỉ bằng 1 thao tác.
+  + Triển khai `clear_stamped_canvas()` (`gui/widget/widget_panel.py` & `gui/graph_view.py`):
+    * Quét và xóa sạch các đối tượng vệt quỹ đạo mô phỏng (`_is_stamp == True`), bảo tồn 100% các đối tượng hình học và dụng cụ đo gốc trên Canvas.
+  + Đấu nối toàn bộ 3 Action trên ButtonBar Tab Animation (`gui/graph_view.py`):
+    * Nút `wccenter.gif` (`act_wc`) -> `open_widget_control_center()`
+    * Nút `groups.gif` (`act_groups`) -> `open_group_frame()`
+    * Nút `clearcanvas.gif` (`act_clear`) -> `clear_canvas_trails()`
+  + Kiểm thử & Nghiệm thu:
+    * Tạo bộ kiểm thử `scratch/test_phase4_step4.py` kiểm tra toàn bộ tính năng Z-order, visibility, lock, group creation, bulk toggle và clear stamps. Kết quả: 100% Pass.
+    * Xuất ảnh nghiệm thu: `test_widget_control_center_screenshot.png` và `test_group_frame_screenshot.png`.
+    * Kiểm thử hồi quy: 54/54 tệp demo `.pap` tiếp tục nạp an toàn 100%.
+- [2026-09-09 19:40] Hoàn Thiện Bước 4.5 Giai Đoạn 4: Bổ Sung Nhóm Palette Thứ 4 "PM Widgets in Animation" & Hộp Thoại Cấu Hình ProjectOptionsDialog:
+  + Tích hợp Nhóm 4 trên Palette Tab Animation (`GraphView` - `gui/graph_view.py` <-> `GraphView.java` dòng 251-276):
+    * Bổ sung nhóm thứ 4 chứa 6 công cụ PM Nodes: Effect Arrow (`Icons.PM_EFFECT_ARROW`), Constant (`Icons.PM_CONSTANT`), Function (`Icons.PM_FUNCTION`), Cumulate (`Icons.PM_ACCUMULATE`), Variation (`Icons.PM_VARIATION`), Measure (`Icons.PM_MEASURE`).
+    * Cơ chế ẩn/hiện động: Mặc định ẩn nhóm 4, tự động mở khi cấu hình `modelInAnimation` được bật (khớp 1:1 qua `set_model_in_animation()` và `is_model_in_animation()`).
+    * Hỗ trợ tạo PMConstantWidget, PMFunctionWidget và nối dây Effect Arrow bằng ConnectionRubberBandWidget trực tiếp trên Canvas của Tab Animation.
+  + Xây dựng `ProjectOptionsDialog` (`gui/dlg/project_options_dialog.py` <-> `ProjectOptionsDialog.java`):
+    * Thiết kế 2 Tabs chuyên nghiệp: Tab 1 "General" (Loading, Script, Stamping vệt quỹ đạo, và checkbox "Model in animation panel") và Tab 2 "Calculation" (Phương pháp giải số Euler, Euler Enhanced, RK4, bước nhảy dt, t0, tEnd, điều kiện ngắt, biến thời gian ngầm định).
+    * Đấu nối nút `prjoptions.gif` trên Toolbar chính (`MainView`), hỗ trợ đọc/ghi hai chiều qua `SettingsModel` và phát tín hiệu đồng bộ tức thời sang `GraphView`.
+  + Nâng cấp `DocumentWriter` và `DocumentReader`: Bổ sung các phương thức tiện ích `to_string(doc)` và `read_from_string(xml_str)` phục vụ tuần tự hóa nhanh.
+  + Kiểm thử & Nghiệm thu:
+    * Tạo bộ kiểm thử toàn diện `scratch/test_phase4_step5.py`: Vượt qua 100% các kiểm tra về palette group 4, ẩn/hiện, đặt PM Node, nối dây canvas, cấu hình dialog và round-trip XML .pm.
+    * Xuất 3 ảnh chụp nghiệm thu sắc nét: `test_model_in_animation_screenshot.png`, `test_project_options_dialog_screenshot.png`, `test_project_options_calc_screenshot.png`.
+    * Kiểm toán tệp hiện tại: **133 tệp Python** (112 tệp logic chuyên biệt + 21 tệp package `__init__.py`) + **2 tệp QSS ngoài** (`main.qss`, `dialog.qss`).
+    * Tiến độ: Giai đoạn 4 đạt **90%**, tổng thể dự án đạt **~84%**.
 
 
 
@@ -590,22 +650,22 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 1. Kiến Trúc & Triết Lý:
 - Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
 - Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages):
-  + Hiện trạng tệp: 130 tệp .py (109 tệp code logic + 21 tệp package `__init__.py`) và 2 tệp stylesheet ngoài (`main.qss`, `dialog.qss`), đạt 100% Giai đoạn 1, 2, 3 và 75% Giai đoạn 4 (hoàn tất Bước 4.1, 4.2 & 4.3; ~80% độ phủ nghiệp vụ lõi).
+  + Hiện trạng tệp: 133 tệp .py (112 tệp code logic + 21 tệp package `__init__.py`) và 2 tệp stylesheet ngoài (`main.qss`, `dialog.qss`), đạt 100% Giai đoạn 1, 2, 3 và 90% Giai đoạn 4 (hoàn tất Bước 4.1, 4.2, 4.3, 4.4 & 4.5; ~84% độ phủ nghiệp vụ lõi).
 
   + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
   + `MainView.java` -> `gui/main_view.py` (3 Tab chính: Animation, Model, Script và Toolbar 18 nút hoán đổi ngữ cảnh động)
-  + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 3 nhóm)
+  + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 4 nhóm, ButtonBar bổ trợ WidgetControlFrame, GroupFrame, ClearCanvas)
   + `PMView.java` -> `gui/pm_view.py` (Tab Model với 10 công cụ mô hình)
   + `ScriptView.java` -> `gui/script_view.py` (Tab Script với Splitter, 4 sub-tabs Extensions và Console)
   + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java: Phân chia 1:1 từng file module riêng biệt (`rect_widget.py`, `oval_widget.py`, `pm_steer_widget.py`, `pm_label_item.py`, `pylon_widget.py`, `connection_widget.py`...).
-  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog và PropertyDialog đa tab chia 1:1 từng file module riêng biệt.
+  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog, PropertyDialog đa tab và ProjectOptionsDialog chia 1:1 từng file module riêng biệt.
   + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
 
 2. Tiến độ Master Roadmap 9 Giai đoạn:
 - **Giai đoạn 1 (Bộ khung giao diện UI Skeleton & Shell)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 2 (Canvas & Hệ thống PM Model Widgets Vector 1:1 Java & Modular Files)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm, SettingsModel & 54 Dự Án Mẫu)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 4 (Hoàn thiện toàn diện Tab Animation - Đã xong Bước 4.1, 4.2 & 4.3; Trọng tâm tiếp theo: Bước 4.4 - Inspector, Groups, ClearCanvas Trajectory Trails)**: ĐANG THỰC HIỆN (75%).
+- **Giai đoạn 4 (Hoàn thiện toàn diện Tab Animation - Đã xong Bước 4.1, 4.2, 4.3, 4.4 & 4.5; Trọng tâm tiếp theo: Bước 4.6 - Tích hợp Đồ thị Khoa học 2D GraphWidget & Plotter3DWidget)**: ĐANG THỰC HIỆN (90%).
 - **Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác Undo/Redo - CommandProcessor, State Machine)**: SẴN SÀNG TRIỂN KHAI.
 - **Giai đoạn 6 (Động cơ mô phỏng PME - ModelTopology, ModelScripter, Euler, RK4)**: SẴN SÀNG KẾT NỐI.
 - **Giai đoạn 7 (Trình biên dịch & Máy ảo thực thi Script PASCL - 42 AST classes, Console)**: SẴN SÀNG KẾT NỐI.

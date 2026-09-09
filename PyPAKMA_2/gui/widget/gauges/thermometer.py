@@ -109,11 +109,12 @@ class ThermometerWidget(AbstractGaugeWidget):
             painter.drawText(QRectF(scale_x + 6.0, ty - 5.0, 24.0, 10.0),
                              Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, val_txt)
 
-        # 5. Tên và đơn vị ở đỉnh
-        painter.setFont(QFont(THERM_FONT_FAMILY, THERM_FONT_SIZE_HEADER, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor(THERM_COLOR_HEADER)))
-        header_text = f"{self.name} ({self.unit})"
-        painter.drawText(QRectF(r.left(), r.top() + 4.0, r.width(), 12.0),
-                         Qt.AlignmentFlag.AlignCenter, header_text)
+        # 5. Tiêu đề mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
+        text = self.model.get("text", "")
+        if text:
+            painter.setFont(QFont(THERM_FONT_FAMILY, THERM_FONT_SIZE_HEADER, QFont.Weight.Bold))
+            painter.setPen(QPen(QColor(THERM_COLOR_HEADER)))
+            painter.drawText(QRectF(r.left(), r.top() + 4.0, r.width(), 12.0),
+                             Qt.AlignmentFlag.AlignCenter, str(text))
 
         painter.restore()

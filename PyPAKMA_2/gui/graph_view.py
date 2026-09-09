@@ -119,13 +119,17 @@ class GraphView(QWidget):
 
         act_wc = btnbar.addAction(get_icon(Icons.WC_CENTER), "Widget Control Center")
         act_wc.setToolTip("Launch object control center")
+        act_wc.triggered.connect(self.open_widget_control_center)
         self.design_buttons.append(act_wc)
 
         act_groups = btnbar.addAction(get_icon(Icons.GROUPS), "Groups")
         act_groups.setToolTip("Edit groups")
+        act_groups.triggered.connect(self.open_group_frame)
+        self.design_buttons.append(act_groups)
 
         act_clear = btnbar.addAction(get_icon(Icons.CLEAR_CANVAS), "Clear Canvas")
         act_clear.setToolTip("Clear canvas from stamped objects")
+        act_clear.triggered.connect(self.clear_canvas_trails)
 
         main_layout.addWidget(btnbar)
 
@@ -199,6 +203,18 @@ class GraphView(QWidget):
         self._add_tool(group3, Icons.GAUGE_IMAGE_MATRIX, "Image matrix")
         palette_layout.addWidget(group3)
 
+        # --- Nhóm 4: PM Widgets in Animation (khớp 1:1 GraphView.java dòng 251-276) ---
+        self.group_pm = CollapsibleGroup(collapsed=True)
+        self._add_tool(self.group_pm, Icons.PM_EFFECT_ARROW, "Effect Arrow")
+        self._add_tool(self.group_pm, Icons.PM_CONSTANT, "Constant Widget")
+        self._add_tool(self.group_pm, Icons.PM_FUNCTION, "Function Widget")
+        self._add_tool(self.group_pm, Icons.PM_ACCUMULATE, "Cumulate Widget")
+        self._add_tool(self.group_pm, Icons.PM_VARIATION, "Variation Widget")
+        self._add_tool(self.group_pm, Icons.PM_MEASURE, "Measure Widget")
+        palette_layout.addWidget(self.group_pm)
+        # Ẩn theo mặc định trừ khi modelInAnimation được bật trong SettingsModel
+        self.group_pm.setVisible(False)
+
         # Khi hoàn thành tạo Widget -> Tự động chuyển về Pointer
         self.canvas_scene.tool_finished.connect(self._on_tool_finished)
 
@@ -232,3 +248,46 @@ class GraphView(QWidget):
         """Tự động chuyển về Pointer khi đã đặt xong một Widget lên Canvas."""
         self.pointer_btn.setChecked(True)
         self.canvas_scene.set_tool(Icons.POINTER)
+
+    def open_widget_control_center(self):
+        """Mở cửa sổ Trung tâm điều khiển đối tượng (WidgetControlFrame - nút wccenter.gif)."""
+        if not hasattr(self, "_wc_frame") or self._wc_frame is None:
+            from gui.widget_control_frame import WidgetControlFrame
+            self._wc_frame = WidgetControlFrame(self.canvas_scene, self)
+        self._wc_frame.refresh_table()
+        self._wc_frame.show()
+        self._wc_frame.raise_()
+        self._wc_frame.activateWindow()
+
+    def open_group_frame(self):
+        """Mở cửa sổ Quản lý nhóm đối tượng (GroupFrame - nút groups.gif)."""
+        if not hasattr(self, "_group_frame") or self._group_frame is None:
+            from gui.group_frame import GroupFrame
+            self._group_frame = GroupFrame(self.canvas_scene, self)
+        self._group_frame.refresh_table()
+        self._group_frame.show()
+        self._group_frame.raise_()
+        self._group_frame.activateWindow()
+
+    def clear_canvas_trails(self):
+        """Dọn sạch vệt quỹ đạo mô phỏng trên Canvas (ClearCanvasAction - nút clearcanvas.gif)."""
+        removed = self.canvas_scene.clear_stamped_canvas()
+        print(f"[ClearCanvas] Đã dọn sạch {removed} vệt quỹ đạo mô phỏng trên Canvas.")
+
+    def set_model_in_animation(self, enabled: bool):
+        """
+        Ẩn / Hiện nhóm công cụ PM Widgets trên Tab Animation.
+        Ánh xạ 1:1 từ GraphView.java: update(Observable, Object) -> modelButtons.setHidden(!show).
+        """
+        self.group_pm.setVisible(enabled)
+
+    def is_model_in_animation(self) -> bool:
+        """Kiểm tra trạng thái hiển thị của nhóm PM Widgets trên Tab Animation."""
+        return not self.group_pm.isHidden()
+
+    def set_document(self, doc):
+        """Gắn kết Document với GraphView và đồng bộ cấu hình SettingsModel."""
+        self.document = doc
+        if hasattr(doc, "settings") and doc.settings:
+            self.set_model_in_animation(doc.settings.model_in_animation)
+

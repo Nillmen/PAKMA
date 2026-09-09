@@ -18,6 +18,8 @@ from gui.dlg.text_sheet import TextSheet
 from gui.dlg.fusspunkt_sheet import FusspunktSheet, EndpunktSheet
 from gui.dlg.spring_sheet import SpringSheet
 
+from gui.dlg.project_options_dialog import ProjectOptionsDialog
+
 __all__ = [
     "BasePropertyDialog",
     "PMConstantDialog", "PMFunctionDialog", "PMCumulateDialog",
@@ -25,5 +27,7 @@ __all__ = [
     "PMSteerDialog", "PMTriggerDialog", "PMConsistencyDialog",
     "PropertyDialog", "PropertyDialogSheet",
     "OrtSheet", "WinkelSheet", "FarbSheet", "TextSheet",
-    "FusspunktSheet", "EndpunktSheet", "SpringSheet"
+    "FusspunktSheet", "EndpunktSheet", "SpringSheet",
+    "ProjectOptionsDialog"
 ]
+

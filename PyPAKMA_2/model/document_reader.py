@@ -33,6 +33,21 @@ class DocumentReader:
 
         return doc
 
+    @classmethod
+    def read_from_string(cls, content: str) -> Document:
+        """Đọc và khởi tạo đối tượng Document trực tiếp từ chuỗi XML."""
+        doc = Document()
+        if not content:
+            return doc
+        try:
+            root = ET.fromstring(content)
+            with doc.transaction():
+                cls._parse_document(root, doc)
+            doc.mark_clean()
+        except Exception as e:
+            print(f"[DocumentReader] Error parsing XML from string: {e}")
+        return doc
+
     @staticmethod
     def _load_file_content(file_path: str) -> str:
         """Đọc nội dung văn bản từ tệp, tự động phát hiện và giải nén GZIP nếu cần."""

@@ -128,11 +128,12 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
         painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL), 1.0))
         painter.drawEllipse(QPointF(cx, cy), 4.5, 4.5)
 
-        # 5. Nhãn tên và giá trị ở góc dưới
-        painter.setFont(QFont(ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_LABEL, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL)))
-        label_text = f"{self.name}: {self.value:.1f} {self.unit}"
-        painter.drawText(QRectF(r.left(), r.bottom() - 14.0, r.width(), 14.0),
-                         Qt.AlignmentFlag.AlignCenter, label_text)
+        # 5. Nhãn mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
+        text = self.model.get("text", "")
+        if text:
+            painter.setFont(QFont(ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_LABEL, QFont.Weight.Bold))
+            painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL)))
+            painter.drawText(QRectF(r.left(), r.bottom() - 16.0, r.width(), 14.0),
+                             Qt.AlignmentFlag.AlignCenter, str(text))
 
         painter.restore()

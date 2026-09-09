@@ -62,13 +62,17 @@ class DigitGaugeWidget(AbstractGaugeWidget):
         painter.setPen(QPen(QColor(DIGIT_COLOR_INNER_BORDER), 1.0))
         painter.drawRoundedRect(inner_rect, 4.0, 4.0)
 
-        # 4. Nhãn tên và đơn vị ở hàng trên
-        painter.setFont(QFont(DIGIT_FONT_FAMILY_LABEL, DIGIT_FONT_SIZE_LABEL, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor(DIGIT_COLOR_LABEL)))
-        painter.drawText(QRectF(inner_rect.left() + 6, inner_rect.top() + 2, 60, 12),
-                         Qt.AlignmentFlag.AlignLeft, self.name)
-        painter.drawText(QRectF(inner_rect.right() - 40, inner_rect.top() + 2, 36, 12),
-                         Qt.AlignmentFlag.AlignRight, self.unit)
+        # 4. Nhãn mô tả và đơn vị ở hàng trên (chỉ hiển thị nếu có cấu hình 'text' trong model)
+        text = self.model.get("text", "")
+        if text or self.unit:
+            painter.setFont(QFont(DIGIT_FONT_FAMILY_LABEL, DIGIT_FONT_SIZE_LABEL, QFont.Weight.Bold))
+            painter.setPen(QPen(QColor(DIGIT_COLOR_LABEL)))
+            if text:
+                painter.drawText(QRectF(inner_rect.left() + 6, inner_rect.top() + 2, inner_rect.width() - 50, 12),
+                                 Qt.AlignmentFlag.AlignLeft, str(text))
+            if self.unit:
+                painter.drawText(QRectF(inner_rect.right() - 40, inner_rect.top() + 2, 36, 12),
+                                 Qt.AlignmentFlag.AlignRight, self.unit)
 
         # 5. Giá trị số hiển thị LED phát quang màu lục sáng
         painter.setFont(QFont(DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE, QFont.Weight.Bold))

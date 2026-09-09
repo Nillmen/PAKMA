@@ -44,8 +44,10 @@ class ButtonWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 5.0, 5.0)
 
-        painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor(BUTTON_COLOR_TEXT)))
-        painter.drawText(r, Qt.AlignmentFlag.AlignCenter, self.name)
+        text = self.model.get("text", "")
+        if text:
+            painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, QFont.Weight.Bold))
+            painter.setPen(QPen(QColor(BUTTON_COLOR_TEXT)))
+            painter.drawText(r, Qt.AlignmentFlag.AlignCenter, str(text))
 
         painter.restore()

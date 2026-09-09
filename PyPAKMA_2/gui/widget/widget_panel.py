@@ -388,3 +388,18 @@ class WidgetPanel(QGraphicsScene):
 
         self._name_counters.clear()
         self.update()
+
+    def clear_stamped_canvas(self) -> int:
+        """
+        Dọn sạch vệt quỹ đạo mô phỏng (Stamps / Trajectory Trails) trên Canvas
+        (Ánh xạ 1:1 từ ClearCanvasAction.java & clearStampCanvas() trong Java JPAKMA).
+        Chỉ xóa các dấu vết in tạm thời do hoạt họa mô phỏng sinh ra, bảo toàn 100% các Widget chính.
+        """
+        removed_count = 0
+        for item in list(self.items()):
+            # Các đối tượng vệt in mô phỏng hoặc đường vết quỹ đạo được đánh dấu _is_stamp = True
+            if getattr(item, "_is_stamp", False):
+                self.removeItem(item)
+                removed_count += 1
+        self.update()
+        return removed_count

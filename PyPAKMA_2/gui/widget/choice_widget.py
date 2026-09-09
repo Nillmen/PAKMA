@@ -112,7 +112,7 @@ class ChoiceWidget(Widget):
 
     def mousePressEvent(self, event):
         """Xử lý nhấp chuột chọn trực tiếp radio button tương ứng."""
-        if event.button() == Qt.MouseButton.LeftButton and not self.is_design_mode:
+        if event.button() == Qt.MouseButton.LeftButton and not getattr(self, "is_design_mode", False):
             options = self.get_options()
             count = len(options)
             if count > 0:
@@ -124,6 +124,4 @@ class ChoiceWidget(Widget):
                     new_val = idx + 1
                     self.model.put("value", new_val)
                     self.update()
-                    event.accept()
-                    return
         super().mousePressEvent(event)

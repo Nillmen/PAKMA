@@ -152,6 +152,7 @@ class Widget(QGraphicsItem):
         # Khả năng co giãn và xoay (mặc định False cho các Node của Tab Model)
         self.is_resizable = False
         self.is_rotatable = False
+        self.is_design_mode = False  # Chế độ thiết kế / tương tác
         self._rotate_modifier = None
 
         # Danh sách các mũi tên ConnectionWidget đang cắm vào/ra khỏi widget này
@@ -327,18 +328,19 @@ class Widget(QGraphicsItem):
         # 2. Vẽ Icon ở nửa trên
         pm = self.pixmap
         cx = rect.center().x()
+        from gui.widget.pm_widget import PMWidget
         if pm and not pm.isNull():
             icon_x = cx - pm.width() / 2
             icon_y = rect.top() + self.PADDING
             painter.drawPixmap(int(icon_x), int(icon_y), pm)
-        elif not self.is_resizable:
+        elif isinstance(self, PMWidget):
             # Fallback nếu không có icon (chỉ dành cho Node mô hình Tab Model)
             painter.setPen(QPen(Qt.GlobalColor.black, 1))
             painter.setBrush(QBrush(QColor(220, 220, 220)))
             painter.drawRect(int(cx - 12), int(rect.top() + self.PADDING), 24, 24)
 
-        # 3. Vẽ nhãn tên (Label) ở nửa dưới (chỉ vẽ cho Node mô hình Tab Model)
-        if not self.is_resizable:
+        # 3. Vẽ nhãn tên (Label) ở nửa dưới (CHỈ vẽ cho Node mô hình Tab Model, không vẽ cho Tab Animation)
+        if isinstance(self, PMWidget):
             painter.setPen(QPen(QColor(WIDGET_LABEL_COLOR)))
             font = QFont(WIDGET_LABEL_FONT_FAMILY, WIDGET_LABEL_FONT_SIZE, QFont.Weight.Bold)
             painter.setFont(font)
@@ -548,3 +550,7 @@ class Widget(QGraphicsItem):
                 self.setSelected(True)
                 self.scene().delete_selected()
         event.accept()
+
+    def set_design_mode(self, design: bool):
+        """Thiết lập chế độ thiết kế / tương tác (Ánh xạ 1:1 từ setDesignMode trong Widget.java)."""
+        self.is_design_mode = bool(design)

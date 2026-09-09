@@ -119,7 +119,7 @@ class OptionWidget(Widget):
 
     def mousePressEvent(self, event):
         """Xử lý nhấp chuột lật bit của tùy chọn tương ứng."""
-        if event.button() == Qt.MouseButton.LeftButton and not self.is_design_mode:
+        if event.button() == Qt.MouseButton.LeftButton and not getattr(self, "is_design_mode", False):
             options = self.get_options()
             count = len(options)
             if count > 0:
@@ -133,6 +133,4 @@ class OptionWidget(Widget):
                     new_val = curr_val ^ (1 << idx)
                     self.model.put("value", new_val)
                     self.update()
-                    event.accept()
-                    return
         super().mousePressEvent(event)
