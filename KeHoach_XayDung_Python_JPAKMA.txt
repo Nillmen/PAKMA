@@ -69,6 +69,45 @@ Nguyên lý: "Giữ nguyên 100% Cấu trúc & Thuật toán lõi của Java g�
    + `xml.etree.ElementTree` / `defusedxml`: Đọc/ghi file cấu trúc dự án `.pm` (XML).
 
 =============================================================================
+5 TRỤ CỘT ĐẢM BẢO TÍNH TOÀN VẸN & KHÔNG BỎ SÓT CHỨC NĂNG (FEATURE PARITY FRAMEWORK):
+-----------------------------------------------------------------------------
+Mục đích: Thiết lập bộ nguyên tắc kỹ thuật và công cụ kiểm chứng nghiêm ngặt nhằm đảm bảo khi tái hiện JPAKMA sang PyPAKMA_2 tuyệt đối không bỏ sót bất kỳ tính năng, thuộc tính hay hành vi tương tác nào.
+
+1. TRỤ CỘT 1: KIỂM KÊ DỮ LIỆU THỰC TẾ (DATA-DRIVEN XML SCHEMA AUDIT):
+   - Phương pháp: Dùng script quét tự động 100% các file dự án thực tế trong `PAKMA/demo-pap/`.
+   - Kết quả xác lập cơ sở dữ liệu:
+     * Phát hiện chính xác 32 lớp Widget được dùng trong đời thực (8 PM Nodes, 14 Animation Widgets, 6 Vector/Lò xo/Thanh cản, 4 Đồng hồ/Đồ thị).
+     * Thu thập danh mục toàn bộ các khóa thuộc tính (XML Keys) gắn với từng Widget (`RotatePoint`, `angle`, `arcAngle`, `from`, `to`, `via#`, `coordsys`...).
+   - Nguyên tắc: Một Widget trên Python chỉ được coi là hoàn thiện khi hỗ trợ đọc, ghi và hiển thị đầy đủ 100% các thuộc tính XML thực tế này.
+
+2. TRỤ CỘT 2: RÀ SOÁT 4 BỀ MẶT TIẾP XÚC GIAO DIỆN (UI SURFACES & ACTION AUDIT):
+   - Mọi chức năng người dùng tiếp cận đều nằm trên 4 bề mặt:
+     * Thanh Toolbar chính: Đủ 18 nút hoán đổi ngữ cảnh động (New, Open, Save, Print, Cut, Copy, Paste, Undo, Redo, Delete, Snapshot/Compile, Font, Run, Pause, Reset, Step, Help, Options).
+     * Thanh ButtonBar ngang trên từng Tab: Đủ 5 nút Tab Animation (`Trash`, `Grid`, `WC_CENTER`/Inspector, `GROUPS`, `CLEAR_CANVAS`) và 2 nút Tab Model (`Pointer`, `Trash`).
+     * Thanh Palette công cụ dọc: Đủ 10 công cụ Tab Model + 28 công cụ Tab Animation.
+     * Menu ngữ cảnh chuột phải (Context Menu): Rà soát 48 Action classes trong `gui/action/` của Java (`RotateWidgetAction`, `ShearWidgetAction`, `ChangeColorAction`, `DuplicateAction`, `ZOrderAction`...). Đưa 100% Actions vào Context Menu và phím tắt tương ứng trên PyQt6.
+
+3. TRỤ CỘT 3: MA TRẬN 15 BỘ TƯƠNG TÁC ĐỒ HỌA (MODIFIERS MATRIX):
+   - Rà soát toàn bộ 15 lớp Modifier của Java trong `gui/widget/`:
+     * `ResizeModifier`: Co giãn 8 điểm neo hình chữ nhật (Đã có).
+     * `RotateModifier`: Xoay tự do quanh Tâm xoay (`center`) bằng Cần xoay (`hand`) (Bước 4.7).
+     * `RotatePolygonModifier`: Xoay đa giác tự do (Giai đoạn 4).
+     * `ArrowWidgetModifier` / `PointerModifier`: Kéo 2 điểm mút đầu - ngọn (`from` - `to`) xoay hướng 360 độ và co giãn chiều dài cho Vector, Arrow, Lò xo (Bước 4.7).
+     * `PylonModifier`: Kéo chốt gập đường polyline né vật cản (Đã có).
+     * `ShearBorderModifier`: Kéo xiên hình khối (Giai đoạn 4).
+     * `PinWidgetModifier`: Xoay quanh trục chốt bản lề cơ học (Giai đoạn 4).
+     * `PMWidgetModifier`: Hộp chọn nét đứt + 4 điểm chấm góc PM (Đã có).
+   - Nguyên tắc: Mỗi lớp Modifier trong Java phải có hành vi chuột tương đương trên PyQt6.
+
+4. TRỤ CỘT 4: KIỂM THỬ ĐỐI CHIẾU SONG SONG VỚI FAT JAR (SIDE-BY-SIDE DUAL RUN):
+   - Tận dụng file thực thi Java Fat JAR độc lập: `JPAKMA/target/jpakma-1.0-SNAPSHOT.jar` (8.04 MB) chạy mượt mà trên máy tính.
+   - Quy trình đối chiếu: Mở song song 2 cửa sổ Java JPAKMA và PyPAKMA_2 trên cùng một màn hình, nạp cùng một tệp demo (`kanone.pap`, `gekpendel.pap`, `feder1.pap`), đối chiếu từng cử chỉ chuột (click đúp, chuột phải, kéo neo, bấm Run) để đảm bảo trải nghiệm giống 100%.
+
+5. TRỤ CỘT 5: NGUYÊN TẮC "MÃ NGUỒN JAVA LÀ CHÂN LÝ DUY NHẤT" (SOURCE-FIRST PRINCIPLE):
+   - Tuyệt đối không lập trình dựa trên suy đoán cảm tính (bài học từ việc từng phỏng đoán 8 lớp Model riêng biệt).
+   - Trước khi lập trình bất kỳ Widget, Dialog hay Thuật toán nào: Bước bắt buộc đầu tiên là mở trực tiếp file `.java` tương ứng, đọc các trường dữ liệu, public methods, listeners và các thẻ XML liên quan để thiết kế chính xác trước khi gõ code Python.
+
+=============================================================================
 BẢNG ĐÁNH GIÁ VÀ ĐỐI CHIẾU TOÀN DIỆN DỰ ÁN JAVA GỐC (JPAKMA AUDIT & GAP ANALYSIS):
 -----------------------------------------------------------------------------
 Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA gốc (`de.uniwuerzburg.physik.pakma`), phân tích toàn bộ 452 tệp Java và lập bảng đối chiếu với 104 tệp Python hiện có của PyPAKMA_2 nhằm xác định rõ lộ trình sao chép chuẩn xác 1:1.
@@ -397,6 +436,8 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Đối chiếu Java: Phát hiện các hình khối (Rect, Oval, Polygon, Border) xoay tự do qua `RotateModifier` (Tâm xoay Drehzentrum + Cần xoay Anfasser).
   + Phát hiện `VectorWidget`, `ArrowWidget`, `SpringWidget` trong Java dùng kiến trúc 2 điểm mút (`from` & `to`) để vừa xoay đổi hướng 360 độ vừa co giãn chiều dài, thay vì khung hộp chữ nhật 8 điểm.
   + Bổ sung Bước 4.7 vào Giai đoạn 4 trong Kế hoạch để hiện thực hóa trọn vẹn khả năng xoay tương tác này.
+- [2026-09-09 09:25] Bổ Sung 5 Trụ Cột Đảm Bảo Tính Toàn Vẹn & Chống Bỏ Sót Chức Năng Vào Kế Hoạch (Feature Parity Framework):
+  + Thiết lập 5 trụ cột khoa học: (1) Kiểm kê Schema XML từ 54 demo (32 Widget classes, 100% thuộc tính), (2) Rà soát 4 bề mặt UI & 48 Action classes, (3) Ma trận 15 Modifiers tương tác chuột, (4) Kiểm thử đối chiếu song song với Fat JAR `jpakma-1.0-SNAPSHOT.jar`, (5) Nguyên tắc "Mã nguồn Java là chân lý duy nhất" (Source-First Parity Rule).
 
 
 =============================================================================
