@@ -99,17 +99,55 @@ Mục tiêu: Đưa các đối tượng đồ họa lên Canvas khi người dù
   + Chuột phải vào Widget để mở Context Menu (Properties..., Delete).
   + Nhấp đúp chuột để mở Dialog thuộc tính (nhập giá trị hằng số, công thức hàm toán học, kiểm tra trùng lặp tên, tự động phát hiện biến đầu vào từ EffectArrow).
 
-GIAI ĐOẠN 3: HỆ THỐNG DOCUMENT & DỮ LIỆU MODEL (DATA LAYER) [BƯỚC TIẾP THEO]
+GIAI ĐOẠN 2.5: HOÀN THIỆN TOÀN DIỆN TAB ANIMATION (GRAPHVIEW & ANIMATION OBJECTS) [TRỌNG TÂM TIẾP THEO]
 -----------------------------------------------------------------------------
-Mục tiêu: Quản lý toàn bộ cấu trúc dữ liệu, lưu trữ và nạp file dự án.
-- Bước 3.1: Phục dựng `Document.java` quản lý danh sách `Model` và trạng thái `isModified`.
-- Bước 3.2: Phục dựng hệ thống NotificationCenter / Observer Pattern để truyền tín hiệu thay đổi giữa Model và Widget UI.
-- Bước 3.3: Phục dựng các lớp Model cụ thể từ Java:
-  + `ConstantModel`: Lưu trữ giá trị hằng số thực.
-  + `FunctionModel`: Tính toán biểu thức toán học với các đối số động.
-  + `AccumulatorModel`: Tích phân tích lũy biến theo thời gian.
-  + `VariationModel`, `AdoptModel`, `SteerModel`, `TriggerModel`.
-- Bước 3.4: Xử lý định dạng lưu file `.pm` (XML/ZIP) tương thích với JPAKMA gốc.
+Mục tiêu: Đưa Tab Animation (GraphView) đạt độ hoàn thiện 100% chuẩn xác 1:1 theo JPAKMA gốc, xóa bỏ hoàn toàn các lớp fallback tượng trưng, hoàn thiện hộp thoại thuộc tính đa tab và cơ chế liên kết động lực học.
+- Bước 2.5.1: Xây dựng Hệ thống Hộp thoại Thuộc tính Đa Tab Animation (`PropertyDialog`):
+  + Ánh xạ chuẩn từ `PropertyDialog.java` và các PropertySheet của Java (`gui/dlg/`):
+    * `OrtSheet`: Quản lý tọa độ (x, y), kích thước (w, h), góc xoay (angle/theta), điểm neo (Anchor/Origin), và trường gán công thức động học theo thời gian [x(t), y(t), alpha(t)] liên kết trực tiếp với biến số của Tab Model.
+    * `FarbSheet`: Quản lý màu nền (Fill Color), độ trong suốt (Alpha/Transparency), màu viền (Stroke Color), độ dày nét vẽ (Line Width), kiểu nét (Solid, Dash, Dot).
+    * `TextSheet`: Quản lý phông chữ (Font Family, Size, Style: Bold/Italic), căn lề (Alignment: Left, Center, Right) cho các widget chứa chữ.
+    * Các Sheet chuyên biệt: `SpringSheet` (chiều dài tự nhiên L0, số vòng xoắn, bán kính cuộn lò xo), `ArrowSheet` (tỷ lệ đầu mũi tên, kích thước cánh), `GaugeSheet` (giá trị min, max, đơn vị đo, vạch chia tick interval), `ControlSheet` (giá trị min/max của slider, bước nhảy step, biến số liên kết).
+  + Tích hợp tự động: Nhấp đúp chuột vào bất kỳ Animation Widget nào trên Canvas (Rect, Oval, Spring, Gauges...) đều mở đúng PropertyDialog tương ứng thay vì thông báo console.
+- Bước 2.5.2: Hiện thực hóa 14 Widgets Chuyên Biệt Xóa Bỏ Fallback Placeholder (`ANIMATION_WIDGET_MAP`):
+  + Phân hệ Input Controls:
+    * `ChoiceWidget`: Hộp lựa chọn thả xuống (Combobox) trên canvas, gắn giá trị với biến số.
+    * `OptionWidget`: Nút chọn độc quyền (Radio Button) hoặc hộp kiểm (Checkbox).
+    * `TouchpadWidget`: Bảng điều khiển cảm ứng chuột 2 chiều (x, y) thời gian thực.
+    * `EditWidget`: Hộp nhập liệu số học/văn bản trực tiếp ngay trên mặt canvas.
+  + Phân hệ Shapes:
+    * `BorderWidget` / `LabeledWidget`: Khung viền bao bọc phân nhóm đồ họa có tiêu đề trang trí.
+    * `ChainVectorWidget`: Chuỗi vector nối tiếp đầu đuôi (biểu diễn quy tắc cộng vector).
+    * `MultiVectorWidget`: Hệ nhiều vector cùng xuất phát từ một tâm (biểu diễn phân tích lực đồng quy).
+    * `PolygonWidget`: Đa giác tự do cho phép nhấp chọn, kéo thả và thêm/bớt các đỉnh.
+    * `TextAreaWidget`: Hộp văn bản chú thích đa dòng (Multi-line text box).
+    * `PinWidget`: Chốt ghim cố định tâm quay hoặc trục khớp nối động học.
+  + Phân hệ Gauges & Đo lường:
+    * `LinearGaugeWidget`: Thước đo mức trực quan dạng cột dọc hoặc thanh ngang.
+    * `MouseMeasureWidget`: Thước đo khoảng cách (dx, dy, distance) và góc nghiêng tương tác theo con trỏ chuột.
+    * `CoordinateWidget`: Hệ trục tọa độ khoa học Oxy có vạch chia độ (Tick marks), lưới số học và nhãn trục.
+    * `ImageWidget` / `MultiImageWidget`: Chèn ảnh minh họa tĩnh hoặc chuỗi hoạt ảnh động (sprite frame animation) từ tệp ảnh ngoài.
+- Bước 2.5.3: Hoàn thiện Các Cửa Sổ Bổ Trợ ButtonBar của Tab Animation:
+  + `InspectorFrame` / `InspectorView` (nút `WC_CENTER` / `wccenter.gif`): Quản lý danh sách đối tượng, phân tầng Z-order (Bring to Front, Send to Back), khóa đối tượng (Lock), ẩn/hiện (Visibility) và chỉnh sửa nhanh thuộc tính.
+  + `GroupFrame` / `GroupView` (nút `GROUPS` / `groups.gif`): Cửa sổ gom nhóm đối tượng (Group/Ungroup), quản lý đối tượng phức hợp (Composite Widget).
+  + `ClearCanvasAction` (nút `CLEAR_CANVAS` / `clearcanvas.gif`): Dọn sạch vệt quỹ đạo (Trajectory Trails) của các vật thể khi chạy mô phỏng mà không làm mất hình khối gốc.
+- Bước 2.5.4: Bổ sung Nhóm Palette Thứ 4: "PM Widgets in Animation" (`ATTR_MODEL_IN_ANIMATION`):
+  + Cho phép hiển thị nhóm thứ 4 trên Palette của Tab Animation chứa các PM Node cơ bản (Constant, Function, Steer...).
+  + Hỗ trợ đặt trực tiếp các thanh trượt điều khiển (Steer) hoặc hộp hiển thị (Measure) của Model ngay trong màn hình Animation để tinh chỉnh tham số tức thời.
+- Bước 2.5.5: Cơ chế Gán Biến & Chuyển Động Động Lực Học (Dynamic Animation Binding):
+  + Thiết lập kiến trúc liên kết giữa các trường hình học của Animation Widget với biến số đầu ra của động cơ PME: x = f(t), y = g(t), angle = h(t).
+  + Khi bấm Run trên Toolbar, các đối tượng hoạt họa tự động cập nhật vị trí, kích thước và góc quay mượt mà ở tần số 60 FPS theo đúng nghiệm phương trình vi phân.
+
+GIAI ĐOẠN 3: HỆ THỐNG DOCUMENT & DỮ LIỆU MODEL (DATA LAYER) [HOÀN TẤT 100%]
+-----------------------------------------------------------------------------
+Mục tiêu: Quản lý toàn bộ cấu trúc dữ liệu, lưu trữ và nạp file dự án. ĐÃ HOÀN TẤT VƯỢT MỨC KỲ VỌNG.
+- Bước 3.1: Xây dựng `Document.java` -> `model/document.py` quản lý toàn bộ danh sách `Model`, `WidgetModel` và cờ trạng thái `is_modified` [HOÀN THÀNH].
+- Bước 3.2: Xây dựng `NotificationCenter` (Observer Pattern) đồng bộ tín hiệu thay đổi 2 chiều giữa tầng Data Model và tầng Canvas Widget [HOÀN THÀNH].
+- Bước 3.3: Phục dựng đầy đủ 8 lớp Model chuẩn Java: `ConstantModel`, `FunctionModel`, `AccumulatorModel`, `VariationModel`, `MeasureModel`, `AdoptModel`, `SteerModel`, `TriggerModel` [HOÀN THÀNH].
+- Bước 3.4: Xây dựng `DocumentReader` và `DocumentWriter` hỗ trợ cả 2 định dạng file: `.pm` (XML chuẩn) và `.pap` (GZIP nén tương thích 100% với JPAKMA gốc) [HOÀN THÀNH].
+- Bước 3.5: Bảo lưu cấu trúc đường gấp khúc và chốt Pylon: Đọc/ghi thuộc tính `via#count`, `via#0`, `via#1`... tương thích 100% với dữ liệu Java [HOÀN THÀNH].
+- Bước 3.6: Nhãn thông minh di động `PMLabelItem`: Tương thích 2 chiều với các thẻ cũ `<toplabel>`, `<bottomlabel>` và lưu trữ tọa độ tùy chỉnh `<point><key>label_pos</key>...` [HOÀN THÀNH].
+- Kết quả kiểm thử: Nạp thành công tuyệt đối 54/54 tệp dự án mẫu phức tạp từ thư mục `PAKMA/demo-pap/`, bảo toàn 100% cấu trúc mô hình và giao diện.
 
 GIAI ĐOẠN 4: ĐỘNG CƠ MÔ PHỎNG VẬT LÝ PME (PHYSICS MODELING ENGINE)
 -----------------------------------------------------------------------------
@@ -262,6 +300,14 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * `gui/widget/`: Tách `pm_widget.py`, `pm_label_item.py` và 8 tệp `pm_*_widget.py` riêng biệt; tách 9 tệp hình khối hoạt họa riêng (`rect_widget.py`, `oval_widget.py`, `spring_widget.py`, `arrow_widget.py`, `vector_widget.py`, `bar_widget.py`, `text_widget.py`, `button_widget.py`, `scrollbar_widget.py`); tách `pylon_widget.py`, `connection_widget.py`, `connection_rubber_band_widget.py`.
   + Giữ nguyên các tệp cũ (`pm_widgets.py`, `shapes.py`, `connection.py`, `pm_dialogs.py`) làm Facade re-exporter nhằm bảo toàn tính tương thích ngược 100% cho toàn bộ code và bài test đang gọi.
   + Kiểm thử toàn diện: 18/18 packages nạp thành công, 54/54 demo .pap nạp chính xác, 100% unit tests và roundtrip tests đều vượt qua. Đã commit và push lên GitHub `origin/main`.
+- [2026-09-09 08:50] Khảo Sát Khoảng Trống Tab Animation và Hoạch Định Chi Tiết Giai Đoạn 2.5 (GraphView Completion):
+  + Đối chiếu sâu với `GraphView.java`, `PropertyDialog.java` và `InspectorFrame.java` của Java JPAKMA, nhận diện rõ 5 khoảng trống lớn tại Tab Animation:
+    1. Thiếu hộp thoại thuộc tính đa tab `PropertyDialog` (`OrtSheet`, `FarbSheet`, `TextSheet`, `SpringSheet`, `GaugeSheet`...).
+    2. 14 công cụ Animation trên Palette vẫn đang chạy chế độ fallback tượng trưng trong `ANIMATION_WIDGET_MAP`.
+    3. Ba nút công cụ trên ButtonBar ngang (`WC_CENTER` / InspectorFrame, `GROUPS` / GroupFrame, `CLEAR_CANVAS`) chưa được đấu nối cửa sổ chức năng.
+    4. Thiếu nhóm Palette thứ 4: "PM Widgets in Animation" (`ATTR_MODEL_IN_ANIMATION`).
+    5. Chưa có cơ chế Binding động lực học kết nối thuộc tính hình học (x, y, w, h, angle) với biến số PME Solver.
+  + Bổ sung toàn diện Giai đoạn 2.5 vào Lộ trình Phát triển (Roadmap) và đồng bộ trạng thái Giai đoạn 3 (Đã hoàn tất 100% với 54/54 demo .pap).
 
 
 =============================================================================
@@ -288,9 +334,10 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 
 2. Tiến độ hiện tại:
 - **Giai đoạn 1 (Bộ khung giao diện UI Skeleton)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 2 (Canvas & Hệ thống Widget & Hộp thoại thuộc tính & Đồ họa Vector 1:1 Java & Modular Files)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 2 (Canvas & Hệ thống Widget & Hộp thoại thuộc tính PM & Đồ họa Vector 1:1 Java & Modular Files)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 2.5 (Hoàn thiện toàn diện Tab Animation - GraphView, PropertyDialog, 14 Widgets, Inspector, Dynamic Binding)**: TRỌNG TÂM ĐANG TRIỂN KHAI.
 - **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm & 54 Dự Án Mẫu)**: ĐÃ HOÀN TẤT 100%.
-- **Mục tiêu tiếp theo (Giai đoạn 4 & 5)**: Hoàn thiện tích hợp bộ tính toán mô phỏng thời gian thực PME (Simulation Engine) và trình thông dịch Script PASCL trên giao diện GUI.
+- **Giai đoạn 4, 5 & 6 (Động cơ PME Solver, Script Engine PASCL, Phần cứng Measle)**: SẴN SÀNG KẾT NỐI.
 
 Yêu cầu hôm nay là: <nhập_yêu_cầu_vào_đây>
 
