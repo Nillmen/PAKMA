@@ -25,7 +25,7 @@ TỔNG QUAN HAI PHIÊN BẢN (VERSION 1 vs VERSION 2):
      + `MainFrame.java`                    --> `gui/main_frame.py` (QMainWindow quản lý Shell)
      + `MainView.java`                     --> `gui/main_view.py` (Quản lý 3 Tabs & Toolbar ngữ cảnh động)
      + `ToolBar.java` + `CollapseButton`    --> `CollapsibleGroup` (Thanh thu gọn/mở rộng nhóm palette)
-     + `GraphView.java`                    --> `gui/graph_view.py` (Tab Animation: ButtonBar, Palette 3 nhóm, Canvas)
+     + `GraphView.java`                    --> `gui/graph_view.py` (Tab Animation: ButtonBar, Palette 4 nhóm thu gọn, Canvas)
      + `PMView.java`                       --> `gui/pm_view.py` (Tab Model: ButtonBar, 10 công cụ dọc, Canvas)
      + `ScriptView.java`                   --> `gui/script_view.py` (Tab Script: Splitter 85/15, Script + Extensions 4 tabs, Console)
      + Tài nguyên ảnh: `resources/images/` (chứa toàn bộ icon `.gif` gốc).
@@ -83,20 +83,20 @@ Mục đích: Thiết lập bộ nguyên tắc kỹ thuật và công cụ kiể
 2. TRỤ CỘT 2: RÀ SOÁT 4 BỀ MẶT TIẾP XÚC GIAO DIỆN (UI SURFACES & ACTION AUDIT):
    - Mọi chức năng người dùng tiếp cận đều nằm trên 4 bề mặt:
      * Thanh Toolbar chính: Đủ 18 nút hoán đổi ngữ cảnh động (New, Open, Save, Print, Cut, Copy, Paste, Undo, Redo, Delete, Snapshot/Compile, Font, Run, Pause, Reset, Step, Help, Options).
-     * Thanh ButtonBar ngang trên từng Tab: Đủ 5 nút Tab Animation (`Trash`, `Grid`, `WC_CENTER`/Inspector, `GROUPS`, `CLEAR_CANVAS`) và 2 nút Tab Model (`Pointer`, `Trash`).
-     * Thanh Palette công cụ dọc: Đủ 10 công cụ Tab Model + 28 công cụ Tab Animation.
+     * Thanh ButtonBar ngang trên từng Tab: Đủ 5 nút Tab Animation (`Trash`, `Grid`, `WC_CENTER`/WidgetControlCenter, `GROUPS`/GroupFrame, `CLEAR_CANVAS`) và 2 nút Tab Model (`Pointer`, `Trash`).
+     * Thanh Palette công cụ dọc: Đủ 10 công cụ Tab Model + 28 công cụ Tab Animation (3 nhóm mặc định) + 6 công cụ Nhóm 4 "PM Widgets in Animation" (tự động bật/tắt theo cấu hình dự án `modelInAnimation`).
      * Menu ngữ cảnh chuột phải (Context Menu): Rà soát 48 Action classes trong `gui/action/` của Java (`RotateWidgetAction`, `ShearWidgetAction`, `ChangeColorAction`, `DuplicateAction`, `ZOrderAction`...). Đưa 100% Actions vào Context Menu và phím tắt tương ứng trên PyQt6.
 
 3. TRỤ CỘT 3: MA TRẬN 15 BỘ TƯƠNG TÁC ĐỒ HỌA (MODIFIERS MATRIX):
    - Rà soát toàn bộ 15 lớp Modifier của Java trong `gui/widget/`:
-     * `ResizeModifier`: Co giãn 8 điểm neo hình chữ nhật (Đã có).
-     * `RotateModifier`: Xoay tự do quanh Tâm xoay (`center`) bằng Cần xoay (`hand`) (Bước 4.7).
+     * `ResizeModifier`: Co giãn 8 điểm neo hình chữ nhật (ĐÃ HOÀN TẤT).
+     * `RotateModifier`: Xoay tự do quanh Tâm xoay (`center`) bằng Cần xoay (`hand`) (ĐÃ HOÀN TẤT - Bước 4.2).
      * `RotatePolygonModifier`: Xoay đa giác tự do (Giai đoạn 4).
-     * `ArrowWidgetModifier` / `PointerModifier`: Kéo 2 điểm mút đầu - ngọn (`from` - `to`) xoay hướng 360 độ và co giãn chiều dài cho Vector, Arrow, Lò xo (Bước 4.7).
-     * `PylonModifier`: Kéo chốt gập đường polyline né vật cản (Đã có).
+     * `ArrowWidgetModifier` / `PointerModifier`: Kéo 2 điểm mút đầu - ngọn (`from` - `to`) xoay hướng 360 độ và co giãn chiều dài cho Vector, Arrow, Lò xo (ĐÃ HOÀN TẤT - Bước 4.2).
+     * `PylonModifier`: Kéo chốt gập đường polyline né vật cản (ĐÃ HOÀN TẤT).
      * `ShearBorderModifier`: Kéo xiên hình khối (Giai đoạn 4).
-     * `PinWidgetModifier`: Xoay quanh trục chốt bản lề cơ học (Giai đoạn 4).
-     * `PMWidgetModifier`: Hộp chọn nét đứt + 4 điểm chấm góc PM (Đã có).
+     * `PinWidgetModifier`: Xoay quanh trục chốt bản lề cơ học (ĐÃ HOÀN TẤT).
+     * `PMWidgetModifier`: Hộp chọn nét đứt + 4 điểm chấm góc PM (ĐÃ HOÀN TẤT).
    - Nguyên tắc: Mỗi lớp Modifier trong Java phải có hành vi chuột tương đương trên PyQt6.
 
 4. TRỤ CỘT 4: KIỂM THỬ ĐỐI CHIẾU SONG SONG VỚI FAT JAR (SIDE-BY-SIDE DUAL RUN):
@@ -110,20 +110,20 @@ Mục đích: Thiết lập bộ nguyên tắc kỹ thuật và công cụ kiể
 =============================================================================
 BẢNG ĐÁNH GIÁ VÀ ĐỐI CHIẾU TOÀN DIỆN DỰ ÁN JAVA GỐC (JPAKMA AUDIT & GAP ANALYSIS):
 -----------------------------------------------------------------------------
-Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA gốc (`de.uniwuerzburg.physik.pakma`), phân tích toàn bộ 452 tệp Java và lập bảng đối chiếu với 130 tệp Python (109 tệp code + 21 tệp __init__.py) và 2 tệp .qss ngoài của PyPAKMA_2 nhằm xác định rõ lộ trình sao chép chuẩn xác 1:1.
+Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA gốc (`de.uniwuerzburg.physik.pakma`), phân tích toàn bộ 452 tệp Java và lập bảng đối chiếu với 133 tệp Python (112 tệp code + 21 tệp __init__.py) và 2 tệp .qss ngoài của PyPAKMA_2 nhằm xác định rõ lộ trình sao chép chuẩn xác 1:1.
 
 1. BẢNG THỐNG KÊ VÀ ĐỐI CHIẾU 23 PACKAGES (JAVA vs PYTHON):
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
 | STT| Package Java                     | File Java | Thư mục Python          | File Py (Code)   | Chức năng Lõi & Trách nhiệm Kiến trúc                        | Tình trạng & Độ phủ         |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
 | 01 | pakma (Thư mục gốc)              | 1         | .                       | 1 (1 code)       | Điểm khởi động chương trình (`jpakma.java` <-> `main.py`)    | ĐÃ HOÀN TẤT 100%            |
-| 02 | pakma/gui                        | 39        | gui/                    | 7 (6 code)       | Khung Shell chính, 3 Views, Inspector, Group, Trash, Grid   | Đạt 75% (Core Views hoàn tất)|
+| 02 | pakma/gui                        | 39        | gui/                    | 9 (8 code)       | Khung Shell chính, 3 Views, WidgetControlFrame, GroupFrame, ButtonBar Actions | Đạt 85% (Toàn bộ Core Views & Cửa sổ phụ trợ xong)|
 | 03 | pakma/gui/action                 | 48        | gui/action/             | 2 (1 code)       | Hệ thống 48 Action Toolbar & Context Menu (`ActionStrategy`)| Đạt 20% (Khung xương cơ bản)|
 | 04 | pakma/gui/command                | 50        | gui/command/            | 3 (2 code)       | Hệ thống Hoàn tác đa cấp Undo/Redo (`CommandProcessor`)     | Đạt 25% (Lõi Processor xong)|
 | 05 | pakma/gui/control                | 21        | gui/control/            | 4 (3 code)       | State Machine chuột Canvas (Drag, Rubberband, Resize, Pylon)| Đạt 35% (Đã có Rubberband)  |
-| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 20 (19 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog 7 sheets     | Đạt 70% (Core Sheets xong)   |
+| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 21 (20 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog 7 sheets, ProjectOptionsDialog| Đạt 80% (Hộp thoại thuộc tính & Cấu hình dự án xong)|
 | 07 | pakma/gui/util                   | 10        | gui/util/               | 2 (1 code)       | Tiện ích đồ họa, FontChooser, DashStroke, Event Adapters    | Đạt 30% (Đã có gui_util)    |
-| 08 | pakma/gui/widget                 | 81        | gui/widget/             | 44 (43 code)     | 8 PM Nodes vector, 14 Widgets hoạt họa chuyên biệt, Xoay 360°| Đạt 90% (14 Widgets xong)   |
+| 08 | pakma/gui/widget                 | 81        | gui/widget/             | 44 (43 code)     | 8 PM Nodes vector, 14 Widgets hoạt họa chuyên biệt, Xoay 360°, Scrollbar 1:1  | Đạt 95% (Toàn bộ Widgets & Modifiers xong)   |
 | 09 | pakma/gui/widget/gauges          | 7         | gui/widget/gauges/      | 6 (5 code)       | Phân hệ đồng hồ: Analog, Digit, Thermometer, LinearGauge     | Đạt 95% (Đầy đủ gauges)     |
 | 10 | pakma/gui/widget/graphwidget     | 5         | gui/widget/graphwidget/ | 2 (1 code)       | Đồ thị 2D khoa học thời gian thực (tích hợp `pyqtgraph` GPU) | Đạt 50% (Đã có wrapper GPU) |
 | 11 | pakma/gui/widget/plotter3d       | 9         | gui/widget/plotter3d/   | 2 (1 code)       | Đồ thị không gian 3D (3D Engine, Mesh Polygon, Transforms)  | Đạt 30% (Khung sườn cơ bản) |
@@ -140,32 +140,32 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 22 | pakma/util/xml                   | 3         | util/xml/               | 1 (0 code)       | Xử lý cấu trúc dữ liệu XML Reader/Writer/Consumer            | ĐÃ HOÀN TẤT 100% (ElementTree)|
 | 23 | module-info.java                 | 1         | .                       | 0 (0 code)       | Cấu hình Java Module System hiện đại (pom.xml/module-info)   | ĐÃ HOÀN TẤT 100%             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
-|    | TỔNG CỘNG                        | 452 files | 21 packages             | 130 .py + 2 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~80% tổng thể dự án           |                             |
-|    |                                  |           |                         | (109 code files) | (GĐ 1, 2, 3 hoàn tất 100%, GĐ 4 xong Bước 4.1, 4.2 & 4.3)   |                             |
+|    | TỔNG CỘNG                        | 452 files | 21 packages             | 133 .py + 2 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~84% tổng thể dự án           |                             |
+|    |                                  |           |                         | (112 code files) | (GĐ 1, 2, 3 hoàn tất 100%, GĐ 4 đạt 90% Bước 4.1 - 4.5)     |                             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
 
 2. ĐÁNH GIÁ 7 KHOẢNG TRỐNG KIẾN TRÚC LỚN CẦN HOÀN THIỆN ĐỂ SAO CHÉP 100% JPAKMA:
-- [Khoảng trống 1 - Tab Animation & Dialog Sheets]: ĐÃ HOÀN TẤT 100% Bước 4.1 (`PropertyDialog` đa tab 7 sheets), Bước 4.2 (Hệ thống Xoay 360° `RotateModifier` & Vector 2 đầu mút `ArrowWidgetModifier`), và Bước 4.3 (14 Animation Widgets chuyên biệt, xóa bỏ 100% Fallback Placeholder trong `ANIMATION_WIDGET_MAP`). CẦN: Bước 4.4 (GroupFrame, InspectorFrame, Trajectory Trails).
+- [Khoảng trống 1 - Tab Animation, Dialog Sheets & Cửa Sổ Bổ Trợ]: ĐÃ HOÀN TẤT 100% Bước 4.1 (`PropertyDialog` đa tab 7 sheets), Bước 4.2 (Hệ thống Xoay 360° `RotateModifier` & Vector 2 đầu mút `ArrowWidgetModifier`), Bước 4.3 (14 Animation Widgets chuyên biệt, xóa bỏ 100% Fallback Placeholder trong `ANIMATION_WIDGET_MAP`), Bước 4.4 (`WidgetControlFrame`, `GroupFrame`, `clear_stamped_canvas`) và Bước 4.5 (Hộp thoại `ProjectOptionsDialog` 2 tabs, Nhóm 4 PM in Animation). CẦN: Bước 4.6 (Tích hợp đồ thị khoa học 2D/3D pyqtgraph GPU) và Bước 4.7 (Dynamic Animation Binding chạy mô phỏng).
 - [Khoảng trống 2 - Hệ thống Hoàn tác Đa cấp (Undo/Redo Command Pattern)]: Java có 50 lớp Command chuyên biệt (`CreateWidgetCommand`, `DeleteWidgetCommand`, `MoveWidgetCommand`, `ColorWidgetCommand`, `InsertPylonCommand`...). Cần chuyển dịch từ thao tác trực tiếp sang hàng đợi Command để phím tắt Ctrl+Z / Ctrl+Y hoạt động hoàn hảo trên mọi hành vi Canvas.
 - [Khoảng trống 3 - State Machine Điều khiển Chuột (Canvas Mouse Control)]: Java có 21 lớp điều khiển chuột phân tách rành mạch (`ControlStrategy`, `CanvasMouseControl`, `EditPolygonControl`, `RotateControlBase`...). Cần chuẩn hóa cơ chế quản lý chuột Canvas thành State Pattern để loại bỏ các câu lệnh rẽ nhánh if/else phức tạp.
 - [Khoảng trống 4 - Động cơ Mô phỏng PME & Phân tích Topo Phụ thuộc]: Hiện PyPAKMA_2 đã có `PMEEngine` cơ bản, nhưng cần bổ sung `ModelTopology` (thuật toán Topological Sort phát hiện vòng lặp/feedback loop và sắp xếp thứ tự tính toán các Node) cùng bộ sinh mã `ModelScripter` (Euler, Runge-Kutta 4).
 - [Khoảng trống 5 - Trình Biên dịch & Máy ảo Thực thi Script PASCL]: Hoàn thiện cây cú pháp trừu tượng AST (42 lớp trong `pme/script/`), tối ưu hóa bảng biến `VarTable`, bảng hàm `FunctionTable`, và kết nối vòng lặp thực thi của 4 tab Extensions vào chu kỳ nhịp `dt` của PME.
 - [Khoảng trống 6 - Phân hệ Phần cứng Đo lường Measle & Dao động ký ảo]: Hoàn thiện giao tiếp nối tiếp cổng COM qua `pyserial` với thiết bị cảm biến Vernier LabPro, và kết nối dao động ký ảo `Oscilloscope` hiển thị xung tín hiệu vật lý thời gian thực.
-- [Khoảng trống 7 - Cửa sổ Phụ trợ ButtonBar Tab Animation]: Hiện thực hóa `InspectorFrame` (Z-order, visibility, locking), `GroupFrame` (quản lý composite widget) và `ClearCanvasAction` (dọn sạch vết vệt quỹ đạo).
+- [Khoảng trống 7 - Cửa sổ Phụ trợ ButtonBar & Tùy Chọn Dự Án Tab Animation]: ĐÃ HOÀN TẤT 100% qua Bước 4.4 và Bước 4.5: `WidgetControlFrame` (quản lý Z-order, visibility, lock, đồng bộ 2 chiều Canvas), `GroupFrame` (tạo nhóm, giải tán nhóm, chọn và điều khiển đồng loạt thành viên), `clear_stamped_canvas` (dọn sạch vệt quỹ đạo trajectory mà không mất đối tượng gốc), và `ProjectOptionsDialog` (hộp thoại cấu hình 2 tabs General & Calculation đồng bộ với `SettingsModel`).
 
 3. PHÂN TÍCH VÀ ĐỐI CHIẾU TỶ LỆ TỆP (FILE COUNT & CODE PARITY ANALYSIS):
 - Tổng số tệp Java gốc: 452 tệp (.java) phân bố trên 23 packages.
-- Tổng số tệp PyPAKMA_2 hiện tại: 130 tệp .py (gồm 109 tệp mã nguồn logic chuyên biệt + 21 tệp package __init__.py) và 2 tệp stylesheet ngoài (.qss: main.qss, dialog.qss).
-- Phân tích nguyên nhân chênh lệch số lượng tệp (109 file Python code vs 452 file Java):
+- Tổng số tệp PyPAKMA_2 hiện tại: 133 tệp .py (gồm 112 tệp mã nguồn logic chuyên biệt + 21 tệp package __init__.py) và 2 tệp stylesheet ngoài (.qss: main.qss, dialog.qss).
+- Phân tích nguyên nhân chênh lệch số lượng tệp (112 file Python code vs 452 file Java):
   1. Thư viện Chuẩn Python thay thế 18 tệp Java: Các package `util/convert` (14 file), `util/io` (1 file), `util/xml` (3 file) trong Java phải tự viết lại thuật toán Base64, Hex, giải nén và XML DOM Parser. Trong Python, các module tích hợp sẵn `gzip`, `xml.etree.ElementTree`, `base64`, `struct`, `io` có sẵn trong ngôn ngữ với hiệu năng C tối ưu, không cần tái tạo 18 file con.
   2. Triệt tiêu tầng Interface/Adapter rườm rà của Java: Java thuần đòi hỏi mỗi Listener hay Event phải có 1 file interface riêng (`DocumentAccessEventListener.java`, `ModelAccessEventListener.java`, `NotificationEvent.java`, `NotificationQueue.java`...). Python sử dụng First-Class Functions, Closures và Observer Pattern tinh gọn, gói trọn vẹn trong `NotificationCenter` và `Document`.
   3. Mô hình Thuộc tính Hợp nhất (Unified Property-Bag): Java JPAKMA dùng chung `WidgetModel` cho cả 8 PM Node và các Animation Widget mà không cần chia thành 8 class con `ConstantModel.java`, `FunctionModel.java`...
-  4. Khoảng trống tệp thực tế cần bổ sung ở các giai đoạn tiếp theo (~322 tệp Java còn lại):
-     * Giai đoạn 4 (Animation Tab): Inspector, Group, Trails (~10 file Java).
+  4. Khoảng trống tệp thực tế cần bổ sung ở các giai đoạn tiếp theo (~319 tệp Java còn lại):
+     * Giai đoạn 4 (Animation Tab): Đã hoàn thành WidgetControlFrame, GroupFrame, ProjectOptionsDialog. Còn lại tích hợp sâu pyqtgraph GPU và Dynamic Binding (~5-7 file Java).
      * Giai đoạn 5 (Command & Action): 50 Command classes + 21 Mouse Control classes + 48 Action classes (~119 file Java).
      * Giai đoạn 7 (PASCL Script VM): 42 AST classes cho trình phân tích cú pháp Script (~42 file Java).
      * Giai đoạn 8 (Measle Hardware): Driver phần cứng cảm biến Vernier LabPro & Serial COM (~22 file Java).
-- Đánh giá tổng quan: PyPAKMA_2 hiện đã sao chép hoàn chỉnh 100% Giai đoạn 1 (Giao diện Shell), Giai đoạn 2 (Toàn bộ 8 PM Nodes đồ họa vector Canvas), Giai đoạn 3 (Document, SettingsModel, XML Round-trip 54/54 demo .pap), Bước 4.1 (Hộp thoại PropertyDialog đa tab 7 sheets), Bước 4.2 (Xoay tương tác 360° & Vector 2 đầu mút), và Bước 4.3 (14 Animation Widgets chuyên biệt), tương đương đạt ~80% độ hoàn thiện chức năng của ứng dụng gốc.
+- Đánh giá tổng quan: PyPAKMA_2 hiện đã sao chép hoàn chỉnh 100% Giai đoạn 1 (Giao diện Shell), Giai đoạn 2 (Toàn bộ 8 PM Nodes đồ họa vector Canvas), Giai đoạn 3 (Document, SettingsModel, XML Round-trip 54/54 demo .pap), Bước 4.1 (Hộp thoại PropertyDialog đa tab 7 sheets), Bước 4.2 (Xoay tương tác 360° & Vector 2 đầu mút), Bước 4.3 (14 Animation Widgets chuyên biệt), Bước 4.4 (Cửa sổ bổ trợ WidgetControlFrame, GroupFrame, dọn vệt quỹ đạo clear_stamped_canvas) và Bước 4.5 (Nhóm Palette 4 PM in Animation & Hộp thoại ProjectOptionsDialog), tương đương đạt ~84% độ hoàn thiện chức năng của ứng dụng gốc.
 
 4. BẢNG TIẾN ĐỘ MASTER 9 GIAI ĐOẠN & TỶ LỆ HOÀN THÀNH TỔNG THỂ (OVERALL PROGRESS MATRIX):
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
@@ -176,10 +176,11 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 |    |                                             |                    | nhãn thông minh PMLabelItem, tách 30+ tệp modular             |
 | 03 | Hệ Thống Document & Dữ Liệu Model           | ĐÃ HOÀN TẤT 100%   | Property-Bag WidgetModel, SettingsModel, Transaction Queue,    |
 |    |                                             |                    | Query Helpers, PMConsistencyDialog, 54/54 demo .pap           |
-| 04 | Hoàn Thiện Toàn Diện Tab Animation          | Đạt 75% (TRỌNG TÂM)| ĐÃ XONG: Bước 4.1 (PropertyDialog 7 sheets), Bước 4.2 (Xoay   |
-|    | (GraphView & Animation Objects)             |                    | 360° RotateModifier, Vector 2 mút ArrowWidgetModifier),       |
-|    |                                             |                    | Bước 4.3 (14 Animation Widgets chuyên biệt xóa bỏ Fallback);   |
-|    |                                             |                    | CẦN: Bước 4.4 (Group/Inspector), Bước 4.5-4.7 (Binding/3D/PM) |
+| 04 | Hoàn Thiện Toàn Diện Tab Animation          | Đạt 90%            | ĐÃ XONG: Bước 4.1 (PropertyDialog 7 sheets), Bước 4.2 (Xoay   |
+|    | (GraphView & Animation Objects)             | (TRỌNG TÂM: B. 4.6)| 360° RotateModifier, Vector 2 mút ArrowWidgetModifier),       |
+|    |                                             |                    | Bước 4.3 (14 Animation Widgets chuyên biệt), Bước 4.4 (WCC,   |
+|    |                                             |                    | Groups, ClearStamps), Bước 4.5 (PM in Anim, ProjectOptions);   |
+|    |                                             |                    | CẦN: Bước 4.6 (2D/3D Graph pyqtgraph) & Bước 4.7 (Binding Run) |
 | 05 | Kiến Trúc Tương Tác Chuột & Hoàn Tác        | Đạt 25%            | Đã có CommandProcessor, Rubberband; CẦN: 50 Commands,         |
 |    | (Undo/Redo & Canvas Controls)               |                    | 21 Mouse Controls State Machine, 48 Actions                   |
 | 06 | Động Cơ Mô Phỏng Vật Lý PME                 | Đạt 40%            | Đã có PMEEngine, PMEThread; CẦN: ModelTopology sort,          |
@@ -191,8 +192,8 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 09 | Trợ Lý AI Đa Phương Thức Thông Minh         | THIẾT KẾ XONG      | Đã hoàn tất thiết kế Pipeline dữ liệu tổng hợp & QLoRA        |
 |    | (Copilot SLM/VLM 2B - 4B)                   |                    | mô hình thị giác nhỏ 2B - 4B (Qwen2-VL, SmolVLM)             |
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
-|    | TỔNG THỂ DỰ ÁN                              | ĐẠT KHOẢNG 80%     | Nền tảng cốt lõi (GĐ 1, 2, 3) + Bước 4.1, 4.2, 4.3 hoàn tất,  |
-|    |                                             | CHỨC NĂNG NGHIỆP VỤ| sẵn sàng chuyển sang Bước 4.4 (Inspector/Group/Trails)        |
+|    | TỔNG THỂ DỰ ÁN                              | ĐẠT KHOẢNG 84%     | Nền tảng cốt lõi (GĐ 1, 2, 3) + Bước 4.1, 4.2, 4.3, 4.4, 4.5  |
+|    |                                             | CHỨC NĂNG NGHIỆP VỤ| hoàn tất, sẵn sàng chuyển sang Bước 4.6 (2D/3D Graph GPU)     |
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
 
 
