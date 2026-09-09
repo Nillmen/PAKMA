@@ -184,6 +184,13 @@ Mục tiêu: Đưa Tab Animation (GraphView) đạt độ hoàn thiện 100% chu
 - Bước 4.6: Cơ chế Gán Biến & Chuyển Động Động Lực Học (Dynamic Animation Binding):
   + Thiết lập kiến trúc liên kết giữa các trường hình học của Animation Widget với biến số đầu ra của động cơ PME: x = f(t), y = g(t), angle = h(t).
   + Khi bấm Run trên Toolbar, các đối tượng hoạt họa tự động cập nhật vị trí, kích thước và góc quay mượt mà ở tần số 60 FPS theo đúng nghiệm phương trình vi phân.
+- Bước 4.7: Hiện Thực Hóa Hệ Thống Xoay Tương Tác & Điểm Mút Vector Đa Hướng (`RotateModifier.java`, `RotateWidgetAction.java`):
+  + Khảo sát hiện trạng: Hiện tại các Animation Widget trong PyPAKMA_2 mới chỉ có 8 điểm neo `ResizeHandle` co giãn hình chữ nhật tĩnh, **hoàn toàn chưa thể xoay bằng chuột trên Canvas**; các mũi tên `VectorWidget` đang bị cố định nằm ngang.
+  + Phục dựng chuẩn xác 1:1 theo cơ chế của Java Swing:
+    * **Xoay Tự Do Quanh Tâm Tùy Chọn (`RotateModifier`)**: Chuột phải vào Widget chọn "Rotate" (`RotateWidgetAction`). Chuyển sang chế độ xoay hiển thị **Tâm xoay (`center` / Drehzentrum)** có thể tự do kéo dời đi bất kỳ vị trí nào (ở giữa, ở mép, hoặc bên ngoài vật thể để làm tâm đòn bẩy/con lắc) và **Cần xoay (`hand` / Anfasser)** để kéo rê chuột xoay hình 360 độ quanh tâm đó.
+    * **Kiến trúc Điểm Mút 2 Đầu (`from` & `to`) cho Vector, Mũi tên và Lò xo**: Thay thế 8 điểm co giãn hộp chữ nhật bằng 2 điểm chốt đầu - ngọn linh hoạt cho `VectorWidget`, `ArrowWidget`, `SpringWidget`. Người dùng kéo rê điểm ngọn để **vừa xoay đổi hướng vector 360 độ vừa co giãn độ dài**.
+    * **Chốt Khớp Quay Cơ Học (`PinWidget`)**: Hoạt động như ổ trục bản lề quay (revolute joint) cho các thanh liên kết.
+    * **Cập Nhật Biến Góc Xoay Động Học**: Tọa độ góc `angle` được lưu trữ vào `WidgetModel` và quay mượt mà theo biến số mô hình PME (như góc nghiêng con lắc $\theta(t)$).
 
 GIAI ĐOẠN 5: KIẾN TRÚC TƯƠNG TÁC CHUỘT & HỆ THỐNG HOÀN TÁC TOÀN DIỆN (INTERACTION & UNDO/REDO ENGINE)
 -----------------------------------------------------------------------------
@@ -386,6 +393,10 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
 - [2026-09-09 09:15] Đính Chính Kiến Trúc Model và Xác Định Các Hạng Mục Còn Thiếu Của Giai Đoạn 3:
   + Làm rõ bản chất kiến trúc Java gốc: JPAKMA không có 8 class con riêng biệt (`ConstantModel`, `FunctionModel`...), mà sử dụng mô hình Unified Property-Bag (`WidgetModel` kế thừa `Model`). Khẳng định sự nhầm lẫn trong tài liệu cũ là do suy đoán ban đầu.
   + Đánh giá lại tiến độ: Giai đoạn 3 đạt khoảng 70% (đã hoàn tất phần Data Persistence lưu/nạp .pap/.pm 54/54 dự án mẫu). Xác định rõ các hạng mục còn thiếu để đạt 100% gồm: `SettingsModel` (lưu cấu hình mô phỏng dự án), Hàng đợi Transaction `beginTransaction()`/`endTransaction()`, API Query Helpers phân loại PM Nodes, và `PMConsistencyDialog`.
+- [2026-09-09 09:20] Khảo Sát Cơ Chế Xoay Widget Tab Animation & Điểm Mút Vector 2 Đầu (Rotate Parity):
+  + Đối chiếu Java: Phát hiện các hình khối (Rect, Oval, Polygon, Border) xoay tự do qua `RotateModifier` (Tâm xoay Drehzentrum + Cần xoay Anfasser).
+  + Phát hiện `VectorWidget`, `ArrowWidget`, `SpringWidget` trong Java dùng kiến trúc 2 điểm mút (`from` & `to`) để vừa xoay đổi hướng 360 độ vừa co giãn chiều dài, thay vì khung hộp chữ nhật 8 điểm.
+  + Bổ sung Bước 4.7 vào Giai đoạn 4 trong Kế hoạch để hiện thực hóa trọn vẹn khả năng xoay tương tác này.
 
 
 =============================================================================
