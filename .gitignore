@@ -41,6 +41,3 @@ $RECYCLE.BIN/
 # Scratch & Temporary Testing Scripts
 scratch/
 */scratch/
-
-# Legacy Borland Delphi 5.0 Codebase
-PAKMA_BorlandDelphi5.0/
