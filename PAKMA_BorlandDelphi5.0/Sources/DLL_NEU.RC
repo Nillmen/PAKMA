@@ -1,0 +1,21 @@
+1 VERSIONINFO 
+FILEVERSION 2, 51, 19, 0
+PRODUCTVERSION 2, 51, 19, 0
+FILEOS VOS__WINDOWS16
+FILETYPE VFT_DLL
+BEGIN
+	BLOCK "StringFileInfo"
+	BEGIN
+		BLOCK "040904E4"
+		BEGIN
+			VALUE "CompanyName", "Lehrstuhl für Didaktik der Physik - Uni Würzburg\000\000"
+			VALUE "FileDescription", "PAKMESS.DLL für neue Interface-Box\000"
+			VALUE "FileVersion", "2.51.19\000\000"
+			VALUE "InternalName", "PAKMESS - PAKMA.INI im PAKMA-Verzeichnis\000"
+			VALUE "LegalCopyright", "Didaktik der Physik - Uni Würzburg 1999\000\000"
+			VALUE "OriginalFilename", "PAKMESS.DLL\000"
+		END
+
+	END
+
+END

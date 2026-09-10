@@ -1,0 +1,8 @@
+1. Create new folder and extract dcAVI.zip to it.
+2. Choose menu "Component\Install Component..."
+3. In "Unit file name" field type path and filename of dcAVIReg.pas
+   or press "Browse" and select this file from standard open dialog.
+4. You may install TDCAVIPlayer either in existing package or in new
+   package. To create new package select "Into new package" page
+   and correctly fill "Package file name" field. Press OK.
+   TDCAVIPlayer component will be placed on 'Dream Company' page.

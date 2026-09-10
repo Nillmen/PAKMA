@@ -1,0 +1,25 @@
+Pakma-Sprachdatei
+2.99
+English
+[PAKMAIN:Menü]
+1||&File
+2||&New
+3||&Open
+4||&Save
+5||Save &as...
+6||Save module
+7||Core
+8||Ranges
+9||Active output-window
+10||Data
+11||Export Data
+12||Load module
+13||Core
+14||Activate old core
+15||Ranges
+16||Output-window
+17||Data
+18||Activate old data
+19||Start &project-info...
+20||Start &videoclip...
+22||&Exit
