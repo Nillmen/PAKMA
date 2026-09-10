@@ -1,23 +1,29 @@
 """
 Ánh xạ từ ButtonWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget (button.gif).
 Nút bấm tương tác trên Canvas hoạt họa.
+Được nâng cấp thẩm mỹ 3D Authentic (Metallic gradient, 3D Bevel highlight & Shadow, hiệu ứng lún nút khi click).
 """
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
+from PyQt6.QtCore import Qt, QPointF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QLinearGradient
 
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_BUTTON, BUTTON_DEFAULT_WIDTH, BUTTON_DEFAULT_HEIGHT,
-    BUTTON_COLOR_BG, BUTTON_COLOR_BORDER, BUTTON_COLOR_TEXT
+    BUTTON_COLOR_BORDER, BUTTON_COLOR_TEXT,
+    BUTTON_GRADIENT_TOP, BUTTON_GRADIENT_MID, BUTTON_GRADIENT_BOT,
+    BUTTON_PRESSED_TOP, BUTTON_PRESSED_BOT,
+    BUTTON_BEVEL_LIGHT, BUTTON_BEVEL_SHADOW, BUTTON_CORNER_RADIUS
 )
 
 
 class ButtonWidget(Widget):
     """
     Nút bấm tương tác trên Canvas (Ánh xạ từ ButtonWidget.java / button.gif).
+    Hỗ trợ nổi khối 3D chân thực, phân biệt rõ ràng với hình chữ nhật thụ động RectWidget,
+    kèm phản hồi xúc giác khi nhấp chuột (tactile click feedback).
     """
     PREFIX = INPUT_PREFIX_BUTTON
 
@@ -25,6 +31,7 @@ class ButtonWidget(Widget):
                  width: float = BUTTON_DEFAULT_WIDTH, height: float = BUTTON_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self._is_pressed = False
         self._init_handles()
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
@@ -33,21 +40,76 @@ class ButtonWidget(Widget):
 
         r = self.rect()
 
-        painter.setBrush(QBrush(QColor(BUTTON_COLOR_BG)))
-        painter.setPen(QPen(QColor(BUTTON_COLOR_BORDER), 1.5))
-        painter.drawRoundedRect(r, 5.0, 5.0)
+        # 1. Vẽ thân nút với dải chuyển sắc Gradient 3D
+        grad = QLinearGradient(r.topLeft(), r.bottomLeft())
+        if self._is_pressed:
+            grad.setColorAt(0.0, QColor(BUTTON_PRESSED_TOP))
+            grad.setColorAt(0.35, QColor(BUTTON_GRADIENT_MID))
+            grad.setColorAt(1.0, QColor(BUTTON_PRESSED_BOT))
+            border_col = QColor(BUTTON_COLOR_BORDER).darker(115)
+        else:
+            grad.setColorAt(0.0, QColor(BUTTON_GRADIENT_TOP))
+            grad.setColorAt(0.45, QColor(BUTTON_GRADIENT_MID))
+            grad.setColorAt(1.0, QColor(BUTTON_GRADIENT_BOT))
+            border_col = QColor(BUTTON_COLOR_BORDER)
 
+        painter.setBrush(QBrush(grad))
+        painter.setPen(QPen(border_col, 1.2))
+        painter.drawRoundedRect(r, BUTTON_CORNER_RADIUS, BUTTON_CORNER_RADIUS)
+
+        # 2. Đường viền phản quang 3D (Bevel Highlight trên đỉnh / Shadow ở đáy)
+        if not self._is_pressed and r.width() > 8 and r.height() > 8:
+            # Viền sáng mép trên
+            bevel_pen = QPen(QColor(BUTTON_BEVEL_LIGHT), 1.0)
+            painter.setPen(bevel_pen)
+            painter.drawLine(
+                QPointF(r.left() + BUTTON_CORNER_RADIUS, r.top() + 1.2),
+                QPointF(r.right() - BUTTON_CORNER_RADIUS, r.top() + 1.2)
+            )
+            # Viền bóng đổ nhẹ mép đáy
+            shadow_pen = QPen(QColor(BUTTON_BEVEL_SHADOW), 0.9)
+            painter.setPen(shadow_pen)
+            painter.drawLine(
+                QPointF(r.left() + BUTTON_CORNER_RADIUS, r.bottom() - 1.0),
+                QPointF(r.right() - BUTTON_CORNER_RADIUS, r.bottom() - 1.0)
+            )
+
+        # 3. Khung viền đứt đoạn khi đối tượng được chọn
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
             sel_fill = QColor(COLOR_SELECTION_FILL)
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
-            painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 5.0, 5.0)
+            painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), BUTTON_CORNER_RADIUS, BUTTON_CORNER_RADIUS)
 
+        # 4. Nhãn văn bản (Hơi thụt xuống 1px khi nút bị nhấn chìm)
         text = self.model.get("text", "")
+        if not text and getattr(self, "is_design_mode", False):
+            text = self.name
+
         if text:
+            text_rect = r.adjusted(1, 1, 1, 1) if self._is_pressed else r
             painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, QFont.Weight.Bold))
             painter.setPen(QPen(QColor(BUTTON_COLOR_TEXT)))
-            painter.drawText(r, Qt.AlignmentFlag.AlignCenter, str(text))
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, str(text))
 
         painter.restore()
+
+    def mousePressEvent(self, event):
+        """Xử lý lún nút khi nhấn chuột."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            if not getattr(self, "is_design_mode", False):
+                self._is_pressed = True
+                self.update()
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        """Xử lý nảy nút và tăng biến đếm giá trị khi nhả chuột (tương tự ButtonWidget.java)."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            if self._is_pressed:
+                self._is_pressed = False
+                val = int(self.model.get("value", 0)) + 1
+                self.model.put("value", val)
+                self.update()
+        super().mouseReleaseEvent(event)
+
