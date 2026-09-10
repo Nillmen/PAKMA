@@ -44,3 +44,8 @@ scratch/
 
 # Teacher's Demo Prototype
 PydemoPAKMA_teacher/
+
+# Test Screenshots & Root Images
+/*.png
+test_*.png
+*_screenshot.png
