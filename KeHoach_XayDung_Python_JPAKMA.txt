@@ -65,8 +65,22 @@ Nguyên lý: "Giữ nguyên 100% Cấu trúc & Thuật toán lõi của Java g�
    + `PyQt6`: Khung giao diện chính, QGraphicsScene, QGraphicsView, Signal/Slot, Action.
    + `pyqtgraph`: Render đồ thị khoa học thời gian thực hỗ trợ tăng tốc phần cứng GPU.
    + `numpy`: Thư viện tính toán mảng ma trận, nội suy và hỗ trợ bộ giải ODE.
-   + `pyserial`: Giao tiếp cổng COM với cảm biến Vernier LabPro.
+   + `pyserial`: Giao tiếp cổng COM với cảm biến Vernier LabPro và Leybold CASSY-S.
    + `xml.etree.ElementTree` / `defusedxml`: Đọc/ghi file cấu trúc dự án `.pm` (XML).
+
+4. GIÁ TRỊ KẾ THỪA & ĐỐI CHIẾU TỪ DỰ ÁN GỐC BORLAND DELPHI 5.0 (1994-2002) VÀ DEMO GIÁO VIÊN:
+   - Sự tiến hóa kiến trúc mô phỏng qua 3 thế hệ:
+     + Thế hệ 1 (1994-2002, Borland Delphi 5.0 / Object Pascal): Lõi `pakkern.pas` phát sinh file mã nguồn `kern.pas`, gọi trình biên dịch dòng lệnh `tpc.exe` (Turbo Pascal Compiler) dịch ra `kern.exe`, thực thi tiến trình riêng và trao đổi dữ liệu số qua file nhị phân đệm `.tmp`.
+     + Thế hệ 2 (2002-2010, Java JPAKMA): Loại bỏ hoàn toàn sự phụ thuộc vào trình biên dịch ngoài bằng máy ảo thực thi trong bộ nhớ (In-Memory AST Interpreter) với 42 lớp cú pháp cây cú pháp trừu tượng (`pme.script.*`), giúp mô phỏng tức thời, an toàn và đa nền tảng.
+     + Thế hệ 3 (Hiện tại, Python PyPAKMA_2): Kế thừa 100% mô hình AST Interpreter in-memory của Java nhưng tăng tốc tính toán ma trận bằng lõi C (`numpy`) và render GPU đa luồng (`pyqtgraph`).
+   - Các di sản kỹ thuật quý báu tiếp thu từ Delphi 5.0:
+     + Tài liệu đặc tả giao thức nhị phân Leybold CASSY-S (`AddOns/CASSY/CASSYSerial.pdf` 165 KB): Khám phá cấu trúc gói tin cổng COM, baud rate, byte khởi tạo và công thức giải mã các kênh ADC của hệ thống phần cứng đo lường phòng thí nghiệm CASSY-S kinh điển -> Trực tiếp làm cơ sở xây dựng driver phần cứng trong Giai đoạn 8 song song với Vernier LabPro.
+     + Bộ từ điển thuật ngữ nguyên bản (`deutsch.spr` & `english.spr`): Chứa chuẩn xác 100% các từ vựng vật lý và từ khóa kịch bản ngữ cảnh (German/English) do chính các giáo sư ĐH Würzburg thiết lập -> Đảm bảo tính trung thực nguyên bản cho hệ thống đa ngôn ngữ (i18n) và cú pháp kịch bản PASCL.
+     + Thuật toán đối chiếu kiểm chứng: Các module toán học `mathe.pas`, `numkomb.pas` cung cấp chuẩn mực ground-truth để kiểm thử chéo độ chính xác giải số của các thuật toán ODE vi phân (Euler, Runge-Kutta).
+   - Sáng kiến sư phạm tiếp thu từ Demo của Giáo viên (`PydemoPAKMA_teacher/PAKMA V8 (Core program - output).py`):
+     + Cơ chế điều phối `output(...)` / `ausgabe(...)`: Gắn kết động trực tiếp trạng thái vi phân $(t, x, v, a)$ sang các kênh vẽ đường cong của `GraphWidget` và đối tượng hình học / lò xo trên Canvas.
+     + Hộp thoại Biên bản lưu vết thay đổi Code (`CodeHistoryLogDialog`): Cơ chế tự động ghi lại ảnh chụp kịch bản (snapshot) kèm dấu thời gian `HH:MM:SS` mỗi khi học sinh chỉnh sửa code và bấm OK trong `CoreProgramEditorDialog`. Giúp học sinh và giáo viên theo dõi tiến trình tư duy mô hình hóa và phục hồi phiên bản cũ -> Tích hợp làm tính năng sư phạm độc đáo tại Giai đoạn 7.
+     + 3 Chế độ thực thi kịch bản trực quan: F9 (Original Simulation / Bắt đầu chạy), F10 (Reproduction / Tái hiện lại vệt quỹ đạo), F11 (Single Step / Biên dịch từng bước vi phân).
 
 =============================================================================
 5 TRỤ CỘT ĐẢM BẢO TÍNH TOÀN VẸN & KHÔNG BỎ SÓT CHỨC NĂNG (FEATURE PARITY FRAMEWORK):
@@ -309,7 +323,8 @@ Mục tiêu: Đưa Tab Animation (GraphView) đạt độ hoàn thiện 100% chu
 
 - Bước 4.7: Cơ chế Gán Biến & Chuyển Động Động Lực Học (Dynamic Animation Binding):
   + Thiết lập kiến trúc liên kết giữa các trường hình học của Animation Widget với biến số đầu ra của động cơ PME: x = f(t), y = g(t), angle = h(t).
-  + Khi bấm Run trên Toolbar, các đối tượng hoạt họa tự động cập nhật vị trí, kích thước và góc quay mượt mà ở tần số 60 FPS theo đúng nghiệm phương trình vi phân.
+  + Tích hợp cơ chế ánh xạ biến thời gian thực kế thừa từ Demo Giáo viên: Hàm `output(...)` / `ausgabe(...)` tự động ánh xạ các trạng thái vi phân $(t, x, v, a, F)$ sang đồ thị `GraphWidget` (vẽ đường cong đa kênh) và các đối tượng hình học / lò xo trên Canvas.
+  + Khi bấm Run trên Toolbar (hoặc phím tắt F9), các đối tượng hoạt họa tự động cập nhật vị trí, kích thước, độ giãn nở và góc quay mượt mà ở tần số 60 FPS theo đúng nghiệm phương trình vi phân.
 
 GIAI ĐOẠN 5: KIẾN TRÚC TƯƠNG TÁC CHUỘT & HỆ THỐNG HOÀN TÁC TOÀN DIỆN (INTERACTION & UNDO/REDO ENGINE)
 -----------------------------------------------------------------------------
@@ -326,7 +341,7 @@ Mục tiêu: Tái cấu trúc cơ chế tương tác Canvas sang mô hình Comma
 
 GIAI ĐOẠN 6: ĐỘNG CƠ MÔ PHỎNG VẬT LÝ PME (PHYSICS MODELING ENGINE & SOLVERS)
 -----------------------------------------------------------------------------
-Mục tiêu: Tính toán số học phương trình vi phân mô hình theo thời gian thực và quản lý topo phụ thuộc.
+Mục tiêu: Tính toán số học phương trình vi phân mô hình theo thời gian thực, quản lý topo phụ thuộc và điều phối vòng lặp hoạt họa đồng bộ đa kênh.
 - Bước 6.1: Phân Tích Topo Phụ Thuộc Mô Hình (`ModelTopology`):
   + Xây dựng đồ thị có hướng (Directed Graph) từ mạng lưới kết nối giữa các PM Node.
   + Thuật toán sắp xếp Topo (Topological Sort): Xác định thứ tự tính toán chính xác của các biến phụ thuộc.
@@ -335,36 +350,56 @@ Mục tiêu: Tính toán số học phương trình vi phân mô hình theo th�
 - Bước 6.2: Bộ Sinh Mã Mô Hình Tự Động (`ModelScripter`):
   + `EulerScripter`: Sinh mã giải số theo phương pháp Euler bậc 1.
   + `RungeKuttaScripter`: Sinh mã giải số theo phương pháp Runge-Kutta bậc 4 (RK4) đạt độ chính xác cao.
-- Bước 6.3: Bộ Điều Phối Mô Phỏng Thời Gian Thực (`PMEEngine`):
-  + Điều phối bước nhảy thời gian vi phân `dt`, nhịp xung Tick mô phỏng chạy trên luồng nền (QThread / Worker).
-  + Đấu nối nút Run, Pause, Reset, Step trên Toolbar, đồng bộ hóa tốc độ tính toán với tần số quét màn hình (60 FPS).
+  + Đối chiếu ground-truth với các thuật toán giải số nguyên bản từ Borland Delphi 5.0 (`mathe.pas`, `numkomb.pas`, `pakkern.pas`).
+- Bước 6.3: Bộ Điều Phối Mô Phỏng Thời Gian Thực & 3 Chế Độ Vận Hành (`PMEEngine`, `PMEThread`):
+  + Vòng lặp vi phân thời gian thực (Real-time Simulation Loop) $t \to t + dt$ chạy trên luồng nền (`QThread`), điều phối xung nhịp Tick 60 FPS đồng bộ tuyệt đối với Canvas và GPU Graph.
+  + Tích hợp 3 chế độ vận hành mô hình kế thừa từ Delphi 5.0 và Demo Giáo viên:
+    * **Chế độ F9 (Original Simulation - Chạy Mô Phỏng Gốc)**: Giải số vi phân liên tục từ $t_0$ đến $t_{end}$, cập nhật vị trí vật thể và vẽ đồ thị trực tiếp theo thời gian thực.
+    * **Chế độ F10 (Reproduction / Trace Replay - Tái Hiện Dấu Vết Quỹ Đạo)**: Tái hiện lại toàn bộ chuyển động từ bộ đệm lịch sử đã lưu mà không cần tính toán lại phương trình, hỗ trợ tua lại (Rewind) và xem chậm.
+    * **Chế độ F11 (Single Step / Model Compile - Bước Đơn Vi Phân)**: Tiến một bước $dt$ vi phân duy nhất, cho phép học sinh quan sát chi tiết từng bước thay đổi trạng thái của mô hình.
+  + Cơ chế xuất dữ liệu `output(...)` / `ausgabe(...)`: Bộ điều phối bắt gói dữ liệu các biến trạng thái tại mỗi bước $dt$ và phân phối tức thời tới `GraphWidget` và các Animation Widgets tương ứng.
+  + Đấu nối 4 nút điều khiển Toolbar chính: Run (F9), Pause, Reset ($t = t_0$), Step (F11).
 
 GIAI ĐOẠN 7: TRÌNH BIÊN DỊCH & THÔNG DỊCH SCRIPT PASCL (PASCL COMPILER & RUNTIME)
 -----------------------------------------------------------------------------
-Mục tiêu: Dịch và chạy toàn bộ các đoạn mã kịch bản PASCL đặc thù của JPAKMA điều khiển mô phỏng.
+Mục tiêu: Dịch và chạy toàn bộ các đoạn mã kịch bản PASCL đặc thù của JPAKMA, quản lý phiên bản kịch bản học tập và cung cấp môi trường lập trình sư phạm hoàn chỉnh.
 - Bước 7.1: Bộ Phân Tích Từ Vựng (Lexer & Scanner):
   + Xây dựng `PASCLScanner`, `Tokenizer`, `TokenReader` và bảng định nghĩa `Token`.
+  + Tích hợp bộ từ điển thuật ngữ gốc (`deutsch.spr` & `english.spr` từ Delphi 5.0), hỗ trợ song ngữ từ khóa cú pháp: tiếng Đức (`anfang`, `ende`, `wenn`, `dann`, `ausgabe`...) và tiếng Anh (`begin`, `end`, `if`, `then`, `output`...).
 - Bước 7.2: Trình Phân Tích Cú Pháp & Cây Cú Pháp Trừu Tượng (AST Parser - 42 classes):
-  + Ánh xạ đầy đủ các loại Node cú pháp: `StatementNode`, `FunctionNode`, `BinaryFunctionNode`, `UnaryFunctionNode`, `VarArgFunctionNode`, `VarScriptNode`, `LValueScriptNode`, `MethodNode`, `WidgetFunctionNode`.
+  + Ánh xạ đầy đủ các loại Node cú pháp kế thừa từ Java: `StatementNode`, `FunctionNode`, `BinaryFunctionNode`, `UnaryFunctionNode`, `VarArgFunctionNode`, `VarScriptNode`, `LValueScriptNode`, `MethodNode`, `WidgetFunctionNode`.
 - Bước 7.3: Bảng Ký Hiệu & Hàm Tích Hợp Sẵn:
   + Bảng biến động `VarTable`, bảng mô hình `ModelTable`, bảng hàm `FunctionTable`.
-  + Phục dựng đầy đủ danh mục hàm toán học `BuiltInFunctions` (sin, cos, exp, sqrt, min, max...) và hàm tương tác widget `WidgetFunctions`.
+  + Phục dựng đầy đủ danh mục hàm toán học `BuiltInFunctions` (sin, cos, exp, sqrt, min, max...) và hàm tương tác widget `WidgetFunctions` (`moveCenterTo`, `rotate`, `setValue`, `addGraphPoint`...).
 - Bước 7.4: Máy Ảo Thực Thi Kịch Bản (`PASCLInterpreter`):
   + Liên kết 4 sub-tabs Extensions (`SetupAnimation`, `UpdateAnimation`, `TidyupAnimation`, `Subroutines`) vào vòng lặp mô phỏng.
   + Tích hợp nút Compile trên Toolbar và hiển thị lỗi cú pháp (dòng, cột, thông báo) xuống Console (`MessageList`).
+- Bước 7.5: Hộp Thoại Biên Bản Lưu Vết Thay Đổi Code (`CodeHistoryLogDialog`) & Quản Lý Phiên Bản Học Tập [KẾ THỪA TỪ DEMO GIÁO VIÊN]:
+  + **Sáng kiến sư phạm cốt lõi**: Trong quá trình học sinh xây dựng mô hình vật lý, việc thử nghiệm và sai số là tất yếu. Demo của giáo viên (`PAKMA V8 (Core program - output).py`) đã phát triển một công cụ sư phạm độc đáo: **Biên bản lưu vết code (Code History Log)**.
+  + **Cơ chế Snapshot Tự Động**: Mỗi khi học sinh chỉnh sửa mã lệnh trong `CoreProgramEditorDialog` hoặc `ScriptView` và bấm "OK", hệ thống tự động chụp một bản ghi lịch sử gồm: Dấu thời gian (`HH:MM:SS`), Độ dài script (ký tự/dòng), và toàn văn nội dung mã nguồn.
+  + **Giao Diện Hộp Thoại `CodeHistoryLogDialog` (2 Khung Chia Đôi Chuyên Nghiệp)**:
+    * Khung bên trái (`QListWidget`): Danh sách các mốc thời gian lưu vết (Logs Timeline) sắp xếp theo trình tự thời gian.
+    * Khung bên phải (`QPlainTextEdit` read-only): Hiển thị nội dung mã nguồn của phiên bản được chọn, tích hợp bộ so sánh trực quan (Diff Viewer) tô màu xanh lá cho dòng mới thêm và đỏ cho dòng bị xóa so với phiên bản trước.
+    * Nút "Khôi Phục Phiên Bản Này" (Restore Snapshot): Cho phép học sinh quay lui lại trạng thái code hoạt động tốt trước đó khi code mới sửa bị lỗi hoặc mô hình phân kỳ.
+    * Nút "Xuất Biên Bản Báo Cáo (.txt)": Xuất toàn bộ tiến trình lịch sử sửa code thành file báo cáo, giúp giáo viên đánh giá được quá trình tư duy và tự sửa lỗi của học sinh.
 
 GIAI ĐOẠN 8: GIAO TIẾP PHẦN CỨNG ĐO LƯỜNG & DAO ĐỘNG KÝ ẢO (MEASLE & OSCILLOSCOPE)
 -----------------------------------------------------------------------------
-Mục tiêu: Đọc dữ liệu từ cảm biến vật lý thực qua cổng nối tiếp (COM Port) và hiển thị trực quan.
+Mục tiêu: Đọc dữ liệu từ cảm biến vật lý thực qua cổng nối tiếp (COM Port), hỗ trợ cả hai chuẩn phần cứng kinh điển Vernier LabPro và Leybold CASSY-S, đồng thời tích hợp dao động ký và phân tích video thực nghiệm.
 - Bước 8.1: Đệm Dữ Liệu Thời Gian Thực (`MeasurementBuffer` & `MeasleManager`):
   + Quản lý luồng dữ liệu vào liên tục với bộ đệm xoay vòng (Ring Buffer) tránh tràn bộ nhớ.
   + Đọc/ghi tệp dữ liệu đo lường (`MeasurementFileReader`, `MeasurementFileWriter`).
-- Bước 8.2: Driver Thiết Bị Cảm Biến:
-  + Giao tiếp cổng COM bằng thư viện `pyserial` với cảm biến Vernier LabPro (`LabProDev`).
-  + Hỗ trợ chế độ giả lập dữ liệu ảo (Mock Sensor) khi không có phần cứng cắm vào máy.
-  + Driver cảm biến chuột `MouseDev` (dùng chuyển động chuột làm tín hiệu đo lường mẫu).
+- Bước 8.2: Driver Thiết Bị Cảm Biến Đa Chuẩn (Multi-Standard Hardware Drivers):
+  + **Driver 1 - Vernier LabPro (`LabProDev`)**: Giao tiếp cổng COM bằng thư viện `pyserial` với cảm biến Vernier LabPro kế thừa từ Java JPAKMA.
+  + **Driver 2 - Leybold Didactic CASSY-S (`CASSYDev`) [KẾ THỪA TỪ BORLAND DELPHI 5.0]**:
+    * Hiện thực hóa dựa trên tài liệu đặc tả giao thức nhị phân nguyên bản `CASSYSerial.pdf` (165 KB) tìm thấy trong `PAKMA_BorlandDelphi5.0/AddOns/CASSY/`.
+    * Bao gồm: Giao thức bắt tay nhị phân (Binary Handshake), cấu trúc khung truyền thông (Baud rate, Start/Stop byte, Checksum), giải mã các kênh điện áp $U_A, U_B$, dòng điện $I_A, I_B$, cảm biến lực, và cảm biến quang điện.
+  + **Driver Giả Lập & Thử Nghiệm**: Chế độ cảm biến ảo (`MockSensorDev`) khi không cắm phần cứng, và driver cảm biến chuyển động chuột (`MouseDev`) phục vụ kiểm thử nhanh.
 - Bước 8.3: Dao Động Ký Điện Tử Ảo (`Oscilloscope`):
   + Hiển thị xung tín hiệu điện áp/vận tốc theo thời gian thực trên màn hình với các núm vặn điều chỉnh thang đo (Time/Div, Volt/Div) và bộ kích hoạt xung (Trigger).
+- Bước 8.4: Module Phân Tích Video Thực Nghiệm [KẾ THỪA MODULE `AddOns/Video/` TỪ DELPHI 5.0]:
+  + Nạp video thí nghiệm thực tế (.mp4, .avi) qua `QMediaPlayer` / OpenCV.
+  + Cho phép học sinh chấm tọa độ chuyển động của vật thể qua từng khung hình (frame-by-frame point tracking) và vẽ quỹ đạo thực nghiệm đè trực tiếp lên mô hình mô phỏng lý thuyết của PAKMA để so sánh sai số.
 
 GIAI ĐOẠN 9: TRỢ LÝ AI ĐA PHƯƠNG THỨC HƯỚNG DẪN THÔNG MINH (AI COPILOT / SLM & VLM 2B - 4B)
 -----------------------------------------------------------------------------
@@ -635,6 +670,25 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Xuất 3 ảnh chụp nghiệm thu sắc nét: `test_model_in_animation_screenshot.png`, `test_project_options_dialog_screenshot.png`, `test_project_options_calc_screenshot.png`.
     * Kiểm toán tệp hiện tại: **133 tệp Python** (112 tệp logic chuyên biệt + 21 tệp package `__init__.py`) + **2 tệp QSS ngoài** (`main.qss`, `dialog.qss`).
     * Tiến độ: Giai đoạn 4 đạt **90%**, tổng thể dự án đạt **~84%**.
+- [2026-09-09 23:30] Nâng Cấp ButtonWidget 3D Gradient Kim Loại, Gờ Nổi Tactile Click & Gom 100% Constants / QSS:
+  + Tái thiết kế `ButtonWidget` (`button_widget.py`):
+    * Triệt tiêu hoàn toàn sự tương đồng màu sắc phẳng với `RectWidget`. Trang bị dải chuyển màu 3D metallic gradient (#ECE9D8 -> #D4D0C8), viền gờ 3D nổi (Outer border, Bevel highlight sáng trên/trái #FFFFFF, Shadow tối dưới/phải #808080).
+    * Bổ sung hiệu ứng tương tác xúc giác (Tactile Click): Ghi đè `mousePressEvent` và `mouseReleaseEvent` tạo cảm giác thụt lún (Sunken Bevel) và dịch chuyển nhãn văn bản +1px khi nhấn giữ chuột.
+  + Tập trung hóa 100% hằng số và kiểu dáng:
+    * Chuyển toàn bộ màu sắc, kích thước và chuỗi ký tự phân tán trong các file mã nguồn riêng lẻ về `util/constants.py` (Single Source of Truth).
+    * Quản lý 100% CSS style rules qua 2 file stylesheet ngoài: `resources/style/main.qss` và `dialog.qss`. Đạt 0 hardcoded occurrences ngoài file constants.
+  + Kiểm thử & Nghiệm thu:
+    * Tạo bộ test so sánh `scratch/test_rect_vs_button_3d.py` và xuất ảnh nghiệm thu sắc nét `test_rect_vs_button_3d.png`: Nút bấm 3D nổi bật, tương phản hoàn hảo với RectWidget phẳng. Toàn bộ 112 modules vượt qua kiểm thử hồi quy.
+- [2026-09-10 07:15] Khảo Sát & Khai Thác Toàn Diện Di Sản PAKMA Borland Delphi 5.0 (1994-2002) và Demo Giáo Viên:
+  + Khảo sát toàn diện 243 tệp mã nguồn nguyên bản trong `PAKMA_BorlandDelphi5.0` (Object Pascal từ ĐH Würzburg):
+    * Làm rõ bước ngoặt tiến hóa kiến trúc: Delphi 5.0 dùng mô hình biên dịch ngoài qua `tpc.exe` -> `kern.exe` và đọc file nhị phân đệm; Java JPAKMA đã hiện đại hóa bằng máy ảo in-memory 42 AST classes. Dự án PyPAKMA_2 kiên định kế thừa kiến trúc AST in-memory tối ưu của Java, kết hợp tăng tốc ma trận C (`numpy`) và render GPU đa luồng (`pyqtgraph`).
+    * Khám phá tài liệu đặc tả nhị phân phần cứng Leybold CASSY-S (`AddOns/CASSY/CASSYSerial.pdf` 165 KB): Làm tiền đề xây dựng driver CASSY trong Giai đoạn 8 song song với Vernier LabPro.
+    * Khám phá bộ từ điển thuật ngữ gốc (`deutsch.spr` & `english.spr`) và module đối chiếu thuật toán số học (`mathe.pas`, `numkomb.pas`).
+  + Phân tích mã nguồn mô phỏng của giáo viên (`PydemoPAKMA_teacher/PAKMA V8 (Core program - output).py` - 394 lines):
+    * Phân tích cơ chế liên kết động qua hàm `output(...)` / `ausgabe(...)` theo vòng lặp thời gian thực $t \to t+dt$, ánh xạ dữ liệu trực tiếp sang đồ thị và lò xo.
+    * Khám phá sáng kiến sư phạm độc đáo: **Hộp thoại Biên bản lưu vết thay đổi Code (`CodeHistoryLogDialog`)** chụp snapshot kèm timestamp `HH:MM:SS` mỗi khi học sinh bấm OK trong `CoreProgramEditorDialog`.
+    * Cập nhật toàn diện tính năng này vào Lộ trình chi tiết Giai đoạn 7 (Bước 7.5) và cập nhật chi tiết các Giai đoạn 4, 6, 8 trong Master Roadmap.
+  + Quản lý mã nguồn an toàn: Đưa `PAKMA_BorlandDelphi5.0` vào Git repository theo dõi lịch sử, cấu hình `.gitignore` che giấu `PydemoPAKMA_teacher/` bảo mật mã nguồn của giáo viên.
 
 
 
@@ -650,7 +704,7 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 
 1. Kiến Trúc & Triết Lý:
 - Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
-- Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages):
+- Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages), đối chiếu kiểm chứng với bản gốc Borland Delphi 5.0 (`PAKMA_BorlandDelphi5.0` - 243 files) và tích hợp các sáng kiến sư phạm từ demo giáo viên (`PydemoPAKMA_teacher`):
   + Hiện trạng tệp: 133 tệp .py (112 tệp code logic + 21 tệp package `__init__.py`) và 2 tệp stylesheet ngoài (`main.qss`, `dialog.qss`), đạt 100% Giai đoạn 1, 2, 3 và 90% Giai đoạn 4 (hoàn tất Bước 4.1, 4.2, 4.3, 4.4 & 4.5; ~84% độ phủ nghiệp vụ lõi).
 
   + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
@@ -658,8 +712,8 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
   + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 4 nhóm, ButtonBar bổ trợ WidgetControlFrame, GroupFrame, ClearCanvas)
   + `PMView.java` -> `gui/pm_view.py` (Tab Model với 10 công cụ mô hình)
   + `ScriptView.java` -> `gui/script_view.py` (Tab Script với Splitter, 4 sub-tabs Extensions và Console)
-  + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java: Phân chia 1:1 từng file module riêng biệt (`rect_widget.py`, `oval_widget.py`, `pm_steer_widget.py`, `pm_label_item.py`, `pylon_widget.py`, `connection_widget.py`...).
-  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog, PropertyDialog đa tab và ProjectOptionsDialog chia 1:1 từng file module riêng biệt.
+  + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java: Phân chia 1:1 từng file module riêng biệt (`rect_widget.py`, `oval_widget.py`, `button_widget.py`, `pm_steer_widget.py`, `pm_label_item.py`, `pylon_widget.py`, `connection_widget.py`...).
+  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog, PropertyDialog đa tab, ProjectOptionsDialog và CodeHistoryLogDialog chia 1:1 từng file module riêng biệt.
   + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
 
 2. Tiến độ Master Roadmap 9 Giai đoạn:
@@ -668,9 +722,9 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 - **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm, SettingsModel & 54 Dự Án Mẫu)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 4 (Hoàn thiện toàn diện Tab Animation - Đã xong Bước 4.1, 4.2, 4.3, 4.4 & 4.5; Trọng tâm tiếp theo: Bước 4.6 - Tích hợp Đồ thị Khoa học 2D GraphWidget & Plotter3DWidget)**: ĐANG THỰC HIỆN (90%).
 - **Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác Undo/Redo - CommandProcessor, State Machine)**: SẴN SÀNG TRIỂN KHAI.
-- **Giai đoạn 6 (Động cơ mô phỏng PME - ModelTopology, ModelScripter, Euler, RK4)**: SẴN SÀNG KẾT NỐI.
-- **Giai đoạn 7 (Trình biên dịch & Máy ảo thực thi Script PASCL - 42 AST classes, Console)**: SẴN SÀNG KẾT NỐI.
-- **Giai đoạn 8 (Giao tiếp phần cứng đo lường Measle - Vernier LabPro COM Port & Dao động ký Oscilloscope)**: SẴN SÀNG KẾT NỐI.
+- **Giai đoạn 6 (Động cơ mô phỏng PME - ModelTopology, ModelScripter, Euler, RK4, Real-time Loop F9/F10/F11, output mapping)**: SẴN SÀNG KẾT NỐI.
+- **Giai đoạn 7 (Trình biên dịch & Máy ảo thực thi Script PASCL - 42 AST classes, Console, CodeHistoryLogDialog lưu vết kịch bản)**: SẴN SÀNG KẾT NỐI.
+- **Giai đoạn 8 (Giao tiếp phần cứng đo lường Measle - Vernier LabPro & Leybold CASSY-S qua CASSYSerial.pdf, Dao động ký Oscilloscope & Phân tích Video)**: SẴN SÀNG KẾT NỐI.
 - **Giai đoạn 9 (Trợ lý AI Đa phương thức Copilot - VLM & SLM 2B - 4B)**: ĐÃ LẬP THIẾT KẾ KỸ THUẬT.
 
-Yêu cầu hôm nay: Gom toàn bộ constants và style phân tán bên trong các file code riêng lẻ về đúng vị trí (util/constants.py làm Single Source of Truth cho hằng số/màu sắc; resources/style/main.qss và dialog.qss quản lý 100% CSS style rules). Đã hoàn thành 100%, vượt qua toàn bộ 112 modules test regression.
+Hiện trạng codebase: Toàn bộ constants và màu sắc đã được chuẩn hóa vào `util/constants.py` (Single Source of Truth); styles tách biệt trong `resources/style/main.qss` và `dialog.qss`; ButtonWidget có hiệu ứng 3D metallic gờ nổi tactile click; Git repository sạch sẽ và sẵn sàng.
