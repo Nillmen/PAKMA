@@ -236,3 +236,31 @@ QPushButton#swatchButton:hover {
     border: 2px solid #2563eb;
 }
 
+/* Danh sách QListWidget trong GraphenPlotterSheet */
+QDialog QListWidget {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background-color: #ffffff;
+    padding: 2px;
+    color: #0f172a;
+}
+
+QDialog QListWidget::item {
+    padding: 6px 8px;
+    border-radius: 3px;
+}
+
+QDialog QListWidget::item:hover {
+    background-color: #f1f5f9;
+}
+
+QDialog QListWidget::item:selected {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+
+/* Nút chọn màu ColorButton */
+ColorButton {
+    text-align: left;
+    padding: 5px 10px;
+}

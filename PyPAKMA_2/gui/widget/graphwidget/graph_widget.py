@@ -1,28 +1,33 @@
 """
 Ánh xạ từ GraphWidget.java, GraphCurve.java & GraphScale.java trong de.uniwuerzburg.physik.pakma.gui.widget.graphwidget.
 Đồ thị 2D thời gian thực hiển thị dữ liệu mô phỏng vật lý và tín hiệu từ cảm biến phần cứng (graph.gif).
-Hỗ trợ co giãn kích thước động 8 chiều, hệ trục tọa độ Oxy, lưới tọa độ, vạch chia số học và đường cong vật lý mượt mà.
+Hỗ trợ đa thang đo (Multi-Scale), đa đường cong (Multi-Curve), lưới tọa độ thích ứng và gán biến thời gian thực.
 """
 import math
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath
 
 from gui.widget.widget import Widget
+from gui.widget.graphwidget.graph_scale import GraphScale
+from gui.widget.graphwidget.graph_curve import GraphCurve
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     COLOR_HANDLE_FILL,
-    GRAPH_PREFIX, GRAPH_DEFAULT_WIDTH, GRAPH_DEFAULT_HEIGHT, GRAPH_DEFAULT_CURVE_COLOR,
+    GRAPH_PREFIX, GRAPH_DEFAULT_WIDTH, GRAPH_DEFAULT_HEIGHT,
     GRAPH_COLOR_BG, GRAPH_COLOR_BORDER, GRAPH_COLOR_GRID, GRAPH_COLOR_AXIS,
-    GRAPH_COLOR_TEXT, GRAPH_COLOR_CURVE_DEFAULT
+    GRAPH_COLOR_TEXT, GRAPH_COLOR_CURVE_DEFAULT,
+    ATTR_NUM_SCALES, ATTR_NUM_CURVES, ATTR_SCALE_PREFIX, ATTR_CURVE_PREFIX,
+    DOT_SHAPE_CIRCLE, DOT_SHAPE_SQUARE, DOT_SHAPE_CROSS, DOT_SHAPE_PLUS, DOT_SHAPE_STAR
 )
 
 
 class GraphWidget(Widget):
     """
     Widget đồ thị 2D thời gian thực trên Canvas (Ánh xạ từ GraphWidget.java / graph.gif).
-    Không hiển thị tên biến nội bộ trên mặt đồ họa, co giãn toàn diện theo khung chọn.
+    Quản lý danh sách các Thang đo (GraphScale) và Đường cong (GraphCurve),
+    hỗ trợ tuần tự hóa 100% thuộc tính XML chuẩn của JPAKMA.
     """
     PREFIX = GRAPH_PREFIX
 
@@ -31,34 +36,130 @@ class GraphWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
         self._init_handles()
-        self.curves: List[Dict[str, Any]] = []
 
-        # Cấu hình thang đo mặc định
-        if not self.model.contains("x_min"):
-            self.model.put("x_min", -10.0)
-            self.model.put("x_max", 10.0)
-            self.model.put("y_min", -10.0)
-            self.model.put("y_max", 10.0)
-            self.model.put("grid_on", True)
-            self.model.put("axes_on", True)
+        self.scales: List[GraphScale] = []
+        self.curves: List[GraphCurve] = []
 
-    def add_curve(self, name: str, color: str = GRAPH_DEFAULT_CURVE_COLOR):
+        # Đồng bộ từ model nếu có sẵn thuộc tính
+        self.sync_from_model()
+
+        # Nếu chưa có thang đo hoặc đường cong nào, tạo mặc định
+        if not self.scales:
+            self.scales.append(GraphScale("scale1"))
+            self.model.put(ATTR_NUM_SCALES, 1)
+            self.scales[0].save_to_model(self.model, f"{ATTR_SCALE_PREFIX}0")
+
+        if not self.curves:
+            self.curves.append(GraphCurve("curve1", attached_scale=0))
+            self.model.put(ATTR_NUM_CURVES, 1)
+            self.curves[0].save_to_model(self.model, f"{ATTR_CURVE_PREFIX}0")
+
+    def sync_from_model(self):
+        """Nạp danh sách scales và curves từ WidgetModel."""
+        self.scales.clear()
+        self.curves.clear()
+
+        # 1. Nạp Scales
+        num_scales = int(self.model.get(ATTR_NUM_SCALES, 0))
+        if num_scales == 0:
+            # Kiểm tra xem có scale0_* không
+            if self.model.contains(f"{ATTR_SCALE_PREFIX}0_aname") or self.model.contains(f"{ATTR_SCALE_PREFIX}0_xmin"):
+                num_scales = 1
+                while self.model.contains(f"{ATTR_SCALE_PREFIX}{num_scales}_aname"):
+                    num_scales += 1
+
+        for i in range(num_scales):
+            prefix = f"{ATTR_SCALE_PREFIX}{i}"
+            scale = GraphScale(f"scale{i+1}")
+            scale.load_from_model(self.model, prefix)
+            self.scales.append(scale)
+
+        # 2. Nạp Curves
+        num_curves = int(self.model.get(ATTR_NUM_CURVES, 0))
+        if num_curves == 0:
+            # Kiểm tra xem có curve0_* không
+            if self.model.contains(f"{ATTR_CURVE_PREFIX}0_aname") or self.model.contains(f"{ATTR_CURVE_PREFIX}0_termxfunc"):
+                num_curves = 1
+                while self.model.contains(f"{ATTR_CURVE_PREFIX}{num_curves}_aname"):
+                    num_curves += 1
+
+        for j in range(num_curves):
+            prefix = f"{ATTR_CURVE_PREFIX}{j}"
+            curve = GraphCurve(f"curve{j+1}", attached_scale=0)
+            curve.load_from_model(self.model, prefix)
+            self.curves.append(curve)
+
+    def sync_to_model(self):
+        """Lưu toàn bộ scales và curves vào WidgetModel."""
+        self.model.put(ATTR_NUM_SCALES, len(self.scales))
+        for i, scale in enumerate(self.scales):
+            scale.save_to_model(self.model, f"{ATTR_SCALE_PREFIX}{i}")
+
+        self.model.put(ATTR_NUM_CURVES, len(self.curves))
+        for j, curve in enumerate(self.curves):
+            curve.save_to_model(self.model, f"{ATTR_CURVE_PREFIX}{j}")
+
+    def add_scale(self, name: Optional[str] = None) -> GraphScale:
+        """Thêm một thang đo mới."""
+        idx = len(self.scales)
+        scale_name = name if name else f"scale{idx+1}"
+        scale = GraphScale(scale_name)
+        self.scales.append(scale)
+        self.sync_to_model()
+        self.update()
+        return scale
+
+    def add_curve(self, name: Optional[str] = None, attached_scale: int = 0) -> GraphCurve:
         """Bổ sung một đường cong đồ thị mới."""
-        self.curves.append({"name": name, "color": color, "points": []})
+        idx = len(self.curves)
+        curve_name = name if name else f"curve{idx+1}"
+        curve = GraphCurve(curve_name, attached_scale=attached_scale)
+        self.curves.append(curve)
+        self.sync_to_model()
+        self.update()
+        return curve
+
+    def get_scale(self, scale_id: int) -> Optional[GraphScale]:
+        """Lấy thang đo theo chỉ mục."""
+        if 0 <= scale_id < len(self.scales):
+            return self.scales[scale_id]
+        return None
+
+    def get_curve(self, curve_id: int) -> Optional[GraphCurve]:
+        """Lấy đường cong theo chỉ mục."""
+        if 0 <= curve_id < len(self.curves):
+            return self.curves[curve_id]
+        return None
 
     def add_point(self, curve_idx: int, x: float, y: float):
         """Thêm điểm dữ liệu vào đường cong chỉ định."""
         if 0 <= curve_idx < len(self.curves):
-            self.curves[curve_idx]["points"].append((x, y))
+            self.curves[curve_idx].add_point(x, y)
             self.update()
 
     def clear_curve(self, curve_idx: int = -1):
         """Xóa dữ liệu các điểm trên đường cong."""
         if curve_idx == -1:
             for c in self.curves:
-                c["points"].clear()
+                c.clear()
         elif 0 <= curve_idx < len(self.curves):
-            self.curves[curve_idx]["points"].clear()
+            self.curves[curve_idx].clear()
+        self.update()
+
+    def create_property_dialog(self, parent=None):
+        """Tạo hộp thoại cấu hình thuộc tính GraphenPlotterSheet chuẩn 1:1 JPAKMA."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.graphen_plotter_sheet import GraphenPlotterSheet
+
+        pd = PropertyDialog(self.model, parent=parent)
+        sheet = GraphenPlotterSheet(pd)
+        pd.add_sheet(sheet, PropertyDialog.FRONT)
+        return pd
+
+    def update_from_model(self):
+        """Được gọi sau khi đóng PropertyDialog với OK."""
+        super().update_from_model()
+        self.sync_from_model()
         self.update()
 
     def boundingRect(self) -> QRectF:
@@ -89,7 +190,7 @@ class GraphWidget(Widget):
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6.0, 6.0)
 
         # 3. Vùng vẽ đồ thị bên trong (Plot Viewport)
-        pad_l, pad_t, pad_r, pad_b = 32.0, 14.0, 14.0, 24.0
+        pad_l, pad_t, pad_r, pad_b = 36.0, 16.0, 16.0, 26.0
         plot_rect = QRectF(r.left() + pad_l, r.top() + pad_t,
                            max(20.0, r.width() - pad_l - pad_r),
                            max(20.0, r.height() - pad_t - pad_b))
@@ -99,92 +200,111 @@ class GraphWidget(Widget):
         painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
         painter.drawRect(plot_rect)
 
-        # 4. Lấy thang đo từ model
-        x_min = float(self.model.get("x_min", -10.0))
-        x_max = float(self.model.get("x_max", 10.0))
-        y_min = float(self.model.get("y_min", -10.0))
-        y_max = float(self.model.get("y_max", 10.0))
-        if x_max <= x_min:
-            x_max = x_min + 1.0
-        if y_max <= y_min:
-            y_max = y_min + 1.0
+        # 4. Lấy thang đo chính (Primary Scale)
+        primary_scale = self.scales[0] if self.scales else GraphScale()
 
-        # Hàm ánh xạ từ tọa độ vật lý sang tọa độ pixel cục bộ trên plot_rect
-        def to_screen(px: float, py: float) -> QPointF:
-            sx = plot_rect.left() + (px - x_min) / (x_max - x_min) * plot_rect.width()
-            sy = plot_rect.bottom() - (py - y_min) / (y_max - y_min) * plot_rect.height()
-            return QPointF(sx, sy)
-
-        # 5. Vẽ lưới tọa độ (Grid)
+        # 5. Vẽ lưới tọa độ (Grid) và nhãn số
         font_axis = QFont("Segoe UI", 7)
         painter.setFont(font_axis)
 
-        grid_pen = QPen(QColor(GRAPH_COLOR_GRID), 1.0, Qt.PenStyle.DotLine)
-        text_pen = QPen(QColor(GRAPH_COLOR_TEXT))
+        grid_pen = QPen(QColor(primary_scale.grid_color), 1.0, Qt.PenStyle.DotLine)
+        text_pen = QPen(QColor(primary_scale.text_color))
 
         num_divs = 4
         # Các đường lưới dọc & nhãn trục X
         for i in range(num_divs + 1):
-            val_x = x_min + i * (x_max - x_min) / num_divs
+            val_x = primary_scale.x_min + i * (primary_scale.x_max - primary_scale.x_min) / num_divs
             sx = plot_rect.left() + i * plot_rect.width() / num_divs
-            painter.setPen(grid_pen)
-            painter.drawLine(QPointF(sx, plot_rect.top()), QPointF(sx, plot_rect.bottom()))
+
+            if primary_scale.show_grid:
+                painter.setPen(grid_pen)
+                painter.drawLine(QPointF(sx, plot_rect.top()), QPointF(sx, plot_rect.bottom()))
 
             # Vạch chia nhỏ và nhãn số trục X
             painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
             painter.drawLine(QPointF(sx, plot_rect.bottom()), QPointF(sx, plot_rect.bottom() + 3))
 
             painter.setPen(text_pen)
-            painter.drawText(QRectF(sx - 15, plot_rect.bottom() + 4, 30, 14),
-                             Qt.AlignmentFlag.AlignCenter, f"{val_x:.0f}")
+            painter.drawText(QRectF(sx - 16, plot_rect.bottom() + 4, 32, 14),
+                             Qt.AlignmentFlag.AlignCenter, f"{val_x:.1f}".rstrip('0').rstrip('.'))
 
         # Các đường lưới ngang & nhãn trục Y
         for i in range(num_divs + 1):
-            val_y = y_min + i * (y_max - y_min) / num_divs
+            val_y = primary_scale.y_min + i * (primary_scale.y_max - primary_scale.y_min) / num_divs
             sy = plot_rect.bottom() - i * plot_rect.height() / num_divs
-            painter.setPen(grid_pen)
-            painter.drawLine(QPointF(plot_rect.left(), sy), QPointF(plot_rect.right(), sy))
+
+            if primary_scale.show_grid:
+                painter.setPen(grid_pen)
+                painter.drawLine(QPointF(plot_rect.left(), sy), QPointF(plot_rect.right(), sy))
 
             # Vạch chia nhỏ và nhãn số trục Y
             painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
             painter.drawLine(QPointF(plot_rect.left() - 3, sy), QPointF(plot_rect.left(), sy))
 
             painter.setPen(text_pen)
-            painter.drawText(QRectF(plot_rect.left() - 28, sy - 7, 24, 14),
-                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, f"{val_y:.0f}")
+            painter.drawText(QRectF(plot_rect.left() - 32, sy - 7, 28, 14),
+                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                             f"{val_y:.1f}".rstrip('0').rstrip('.'))
 
         # 6. Vẽ trục tọa độ chính (Axes) nếu đường 0 nằm trong dải
-        axis_pen = QPen(QColor(GRAPH_COLOR_AXIS), 1.2)
+        axis_pen = QPen(QColor(primary_scale.axes_color), 1.2)
         painter.setPen(axis_pen)
 
-        if x_min <= 0.0 <= x_max:
-            zero_x = to_screen(0.0, 0.0).x()
+        if primary_scale.x_min <= 0.0 <= primary_scale.x_max:
+            zero_x = primary_scale.to_screen(0.0, 0.0, plot_rect).x()
             painter.drawLine(QPointF(zero_x, plot_rect.top()), QPointF(zero_x, plot_rect.bottom()))
-        if y_min <= 0.0 <= y_max:
-            zero_y = to_screen(0.0, 0.0).y()
+        if primary_scale.y_min <= 0.0 <= primary_scale.y_max:
+            zero_y = primary_scale.to_screen(0.0, 0.0, plot_rect).y()
             painter.drawLine(QPointF(plot_rect.left(), zero_y), QPointF(plot_rect.right(), zero_y))
 
-        # 7. Vẽ đường cong dữ liệu (Curves)
-        has_curve_data = any(len(c.get("points", [])) > 1 for c in self.curves)
+        # 7. Vẽ các đường cong dữ liệu (Curves)
+        has_real_data = any(len(c.points) > 0 for c in self.curves)
 
-        if has_curve_data:
-            # Vẽ dữ liệu từ curves
-            for c in self.curves:
-                pts = c.get("points", [])
-                if len(pts) < 2:
+        if has_real_data:
+            # Vẽ dữ liệu thực từ các curves
+            for curve in self.curves:
+                scale = self.get_scale(curve.attached_scale)
+                if not scale:
+                    scale = primary_scale
+
+                pts = curve.points
+                if not pts:
                     continue
-                c_color = QColor(c.get("color", GRAPH_DEFAULT_CURVE_COLOR))
-                painter.setPen(QPen(c_color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-                curve_path = QPainterPath()
-                first = True
+
+                c_color = QColor(curve.line_color)
+
+                # Vẽ đoạn thẳng nối các điểm nếu lines_on được bật
+                if curve.lines_on and len(pts) >= 2:
+                    painter.setPen(QPen(c_color, curve.line_width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                    curve_path = QPainterPath()
+                    curve_path.moveTo(scale.to_screen(pts[0][0], pts[0][1], plot_rect))
+                    for px, py in pts[1:]:
+                        curve_path.lineTo(scale.to_screen(px, py, plot_rect))
+                    painter.drawPath(curve_path)
+
+                # Vẽ các điểm dấu (Marker dots)
+                d_color = QColor(curve.dot_color)
+                painter.setBrush(QBrush(d_color))
+                painter.setPen(QPen(d_color.darker(120), 1.0))
+                sz = curve.dot_size
+
                 for px, py in pts:
-                    s_pt = to_screen(px, py)
-                    if first:
-                        curve_path.moveTo(s_pt)
-                        first = False
-                    else:
-                        curve_path.lineTo(s_pt)
-                painter.drawPath(curve_path)
+                    s_pt = scale.to_screen(px, py, plot_rect)
+                    if not plot_rect.contains(s_pt):
+                        continue
+
+                    if curve.dot_shape == DOT_SHAPE_CIRCLE:
+                        painter.drawEllipse(s_pt, sz, sz)
+                    elif curve.dot_shape == DOT_SHAPE_SQUARE:
+                        painter.drawRect(QRectF(s_pt.x() - sz, s_pt.y() - sz, sz * 2, sz * 2))
+                    elif curve.dot_shape == DOT_SHAPE_CROSS:
+                        painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y() - sz), QPointF(s_pt.x() + sz, s_pt.y() + sz))
+                        painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y() + sz), QPointF(s_pt.x() + sz, s_pt.y() - sz))
+                    elif curve.dot_shape == DOT_SHAPE_PLUS:
+                        painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y()), QPointF(s_pt.x() + sz, s_pt.y()))
+                        painter.drawLine(QPointF(s_pt.x(), s_pt.y() - sz), QPointF(s_pt.x(), s_pt.y() + sz))
+                    else:  # Star or fallback
+                        painter.drawEllipse(s_pt, sz, sz)
         else:
             # Nếu chưa có dữ liệu nạp: Vẽ đường cong mô phỏng dao động điều hòa mẫu
             sample_color = QColor(GRAPH_COLOR_CURVE_DEFAULT)
@@ -193,10 +313,10 @@ class GraphWidget(Widget):
 
             steps = 60
             for i in range(steps + 1):
-                cur_x = x_min + i * (x_max - x_min) / steps
-                # Phương trình sóng dao động tắt dần mẫu: y = 7 * sin(x) * cos(0.2*x)
+                cur_x = primary_scale.x_min + i * (primary_scale.x_max - primary_scale.x_min) / steps
+                # Phương trình sóng dao động mẫu: y = 6.5 * sin(0.5*x) * cos(0.15*x)
                 cur_y = 6.5 * math.sin(cur_x * 0.5) * math.cos(cur_x * 0.15)
-                s_pt = to_screen(cur_x, cur_y)
+                s_pt = primary_scale.to_screen(cur_x, cur_y, plot_rect)
                 if i == 0:
                     curve_path.moveTo(s_pt)
                 else:
@@ -208,15 +328,17 @@ class GraphWidget(Widget):
             painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
             painter.setPen(QPen(sample_color, 1.2))
             for i in range(0, steps + 1, 10):
-                cur_x = x_min + i * (x_max - x_min) / steps
+                cur_x = primary_scale.x_min + i * (primary_scale.x_max - primary_scale.x_min) / steps
                 cur_y = 6.5 * math.sin(cur_x * 0.5) * math.cos(cur_x * 0.15)
-                s_pt = to_screen(cur_x, cur_y)
+                s_pt = primary_scale.to_screen(cur_x, cur_y, plot_rect)
                 painter.drawEllipse(s_pt, 2.5, 2.5)
 
-        # 8. Nhãn tiêu đề đồ thị nhỏ gọn ở góc trên
+        # 8. Nhãn tiêu đề tên đường cong nhỏ gọn ở góc trên
         painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        painter.setPen(QPen(QColor(GRAPH_COLOR_CURVE_DEFAULT)))
+        title_color = QColor(self.curves[0].line_color) if self.curves else QColor(GRAPH_COLOR_CURVE_DEFAULT)
+        painter.setPen(QPen(title_color))
+        curve_title = self.curves[0].name if self.curves else "f(x)"
         painter.drawText(plot_rect.adjusted(6, 4, -6, 0),
-                         Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, "f(x)")
+                         Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, curve_title)
 
         painter.restore()

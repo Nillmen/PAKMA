@@ -1,0 +1,147 @@
+"""
+Ánh xạ từ SkalenProperties.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Hộp thoại cấu hình chi tiết cho một Thang đo tọa độ (GraphScale): Giới hạn min/max, vạch chia, màu sắc, lưới.
+Tuân thủ 100% việc quản lý hằng số trong constants.py và định kiểu trong dialog.qss.
+"""
+from PyQt6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QGroupBox,
+    QLabel, QLineEdit, QCheckBox, QPushButton, QApplication
+)
+from PyQt6.QtCore import Qt
+
+from gui.widget.graphwidget.graph_scale import GraphScale
+from gui.dlg.color_button import ColorButton
+from util.constants import (
+    TITLE_SCALE_PROPERTIES, LBL_NAME_SCALE,
+    GRP_X_AXIS, GRP_Y_AXIS, GRP_OPTIONS_COLORS,
+    LBL_X_MIN, LBL_X_MAX, LBL_X_STEP, LBL_LABEL_X,
+    LBL_Y_MIN, LBL_Y_MAX, LBL_Y_STEP, LBL_LABEL_Y,
+    LBL_SHOW_GRID, LBL_GENTLE_GRID, LBL_AUTOSCALING,
+    LBL_AXES_COLOR, LBL_GRID_COLOR, LBL_TEXT_COLOR,
+    DLG_CHOOSE_AXES_COLOR, DLG_CHOOSE_GRID_COLOR, DLG_CHOOSE_TEXT_COLOR,
+    BTN_OK, BTN_CANCEL, FILE_DIALOG_QSS
+)
+from util.resource_manager import load_stylesheet
+
+
+class SkalenProperties(QDialog):
+    """
+    Hộp thoại cấu hình thuộc tính Thang đo (GraphScale).
+    """
+
+    def __init__(self, scale: GraphScale, parent=None):
+        super().__init__(parent)
+        self.scale = scale
+        self.setWindowTitle(TITLE_SCALE_PROPERTIES)
+        self.setMinimumWidth(380)
+        self.setModal(True)
+
+        app = QApplication.instance()
+        if app and not app.styleSheet():
+            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
+            if dlg_css:
+                self.setStyleSheet(dlg_css)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
+
+        # 1. Tên thang đo
+        form_top = QFormLayout()
+        self.txt_name = QLineEdit(self.scale.name, self)
+        form_top.addRow(LBL_NAME_SCALE + ":", self.txt_name)
+        layout.addLayout(form_top)
+
+        # 2. Nhóm giới hạn Trục X
+        grp_x = QGroupBox(GRP_X_AXIS, self)
+        layout_x = QFormLayout(grp_x)
+        self.txt_x_min = QLineEdit(str(self.scale.x_min), self)
+        self.txt_x_max = QLineEdit(str(self.scale.x_max), self)
+        self.txt_x_step = QLineEdit(str(self.scale.x_step), self)
+        self.txt_label_x = QLineEdit(self.scale.label_x, self)
+
+        layout_x.addRow(LBL_X_MIN + ":", self.txt_x_min)
+        layout_x.addRow(LBL_X_MAX + ":", self.txt_x_max)
+        layout_x.addRow(LBL_X_STEP + ":", self.txt_x_step)
+        layout_x.addRow(LBL_LABEL_X, self.txt_label_x)
+        layout.addWidget(grp_x)
+
+        # 3. Nhóm giới hạn Trục Y
+        grp_y = QGroupBox(GRP_Y_AXIS, self)
+        layout_y = QFormLayout(grp_y)
+        self.txt_y_min = QLineEdit(str(self.scale.y_min), self)
+        self.txt_y_max = QLineEdit(str(self.scale.y_max), self)
+        self.txt_y_step = QLineEdit(str(self.scale.y_step), self)
+        self.txt_label_y = QLineEdit(self.scale.label_y, self)
+
+        layout_y.addRow(LBL_Y_MIN + ":", self.txt_y_min)
+        layout_y.addRow(LBL_Y_MAX + ":", self.txt_y_max)
+        layout_y.addRow(LBL_Y_STEP + ":", self.txt_y_step)
+        layout_y.addRow(LBL_LABEL_Y, self.txt_label_y)
+        layout.addWidget(grp_y)
+
+        # 4. Tùy chọn hiển thị & Màu sắc
+        grp_opt = QGroupBox(GRP_OPTIONS_COLORS, self)
+        layout_opt = QVBoxLayout(grp_opt)
+
+        self.chk_grid = QCheckBox(LBL_SHOW_GRID, self)
+        self.chk_grid.setChecked(self.scale.show_grid)
+        self.chk_gentle = QCheckBox(LBL_GENTLE_GRID, self)
+        self.chk_gentle.setChecked(self.scale.gentle_grid)
+        self.chk_auto = QCheckBox(LBL_AUTOSCALING, self)
+        self.chk_auto.setChecked(self.scale.auto_scale)
+
+        layout_opt.addWidget(self.chk_grid)
+        layout_opt.addWidget(self.chk_gentle)
+        layout_opt.addWidget(self.chk_auto)
+
+        colors_row = QHBoxLayout()
+        self.btn_col_axes = ColorButton(self.scale.axes_color, LBL_AXES_COLOR, DLG_CHOOSE_AXES_COLOR, self)
+        self.btn_col_grid = ColorButton(self.scale.grid_color, LBL_GRID_COLOR, DLG_CHOOSE_GRID_COLOR, self)
+        self.btn_col_text = ColorButton(self.scale.text_color, LBL_TEXT_COLOR, DLG_CHOOSE_TEXT_COLOR, self)
+
+        colors_row.addWidget(self.btn_col_axes)
+        colors_row.addWidget(self.btn_col_grid)
+        colors_row.addWidget(self.btn_col_text)
+        layout_opt.addLayout(colors_row)
+        layout.addWidget(grp_opt)
+
+        # 5. Hàng nút Ok / Cancel
+        btn_bar = QHBoxLayout()
+        btn_bar.addStretch()
+
+        self.btn_cancel = QPushButton(BTN_CANCEL, self)
+        self.btn_cancel.clicked.connect(self.reject)
+        btn_bar.addWidget(self.btn_cancel)
+
+        self.btn_ok = QPushButton(BTN_OK, self)
+        self.btn_ok.setDefault(True)
+        self.btn_ok.clicked.connect(self._on_ok)
+        btn_bar.addWidget(self.btn_ok)
+
+        layout.addLayout(btn_bar)
+
+    def _on_ok(self):
+        """Lưu các giá trị vào scale."""
+        self.scale.name = self.txt_name.text().strip() or self.scale.name
+        try:
+            self.scale.x_min = float(self.txt_x_min.text())
+            self.scale.x_max = float(self.txt_x_max.text())
+            self.scale.x_step = float(self.txt_x_step.text())
+            self.scale.y_min = float(self.txt_y_min.text())
+            self.scale.y_max = float(self.txt_y_max.text())
+            self.scale.y_step = float(self.txt_y_step.text())
+        except ValueError:
+            pass
+
+        self.scale.label_x = self.txt_label_x.text().strip()
+        self.scale.label_y = self.txt_label_y.text().strip()
+        self.scale.show_grid = self.chk_grid.isChecked()
+        self.scale.gentle_grid = self.chk_gentle.isChecked()
+        self.scale.auto_scale = self.chk_auto.isChecked()
+
+        self.scale.axes_color = self.btn_col_axes.get_color()
+        self.scale.grid_color = self.btn_col_grid.get_color()
+        self.scale.text_color = self.btn_col_text.get_color()
+
+        self.accept()

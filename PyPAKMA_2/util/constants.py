@@ -508,9 +508,96 @@ GRAPH_DEFAULT_WIDTH = 220.0
 GRAPH_DEFAULT_HEIGHT = 150.0
 GRAPH_DEFAULT_CURVE_COLOR = "#0055CC"
 
+# XML keys và cấu hình chi tiết cho GraphScale & GraphCurve (Ánh xạ từ GraphWidget.java, GraphScale.java, GraphCurve.java)
+ATTR_NUM_SCALES = "numscales"
+ATTR_NUM_CURVES = "numcurves"
+ATTR_SCALE_PREFIX = "scale"
+ATTR_CURVE_PREFIX = "curve"
+
+ATTR_SCALE_ANAME = "aname"
+ATTR_SCALE_XMIN = "xmin"
+ATTR_SCALE_XMAX = "xmax"
+ATTR_SCALE_XSTEP = "xstep"
+ATTR_SCALE_YMIN = "ymin"
+ATTR_SCALE_YMAX = "ymax"
+ATTR_SCALE_YSTEP = "ystep"
+ATTR_SCALE_POS_X_AXIS = "posxachse"
+ATTR_SCALE_POS_Y_AXIS = "posyachse"
+ATTR_SCALE_LABEL_X = "textx"
+ATTR_SCALE_LABEL_Y = "texty"
+ATTR_SCALE_SCHRIFT_X = "schriftxachse"
+ATTR_SCALE_SCHRIFT_Y = "schriftyachse"
+ATTR_SCALE_GRID_X = "gridx"
+ATTR_SCALE_GRID_Y = "gridy"
+ATTR_SCALE_GENTLE_GRID = "gentlegridon"
+ATTR_SCALE_AUTOSCALING = "autoscaling"
+ATTR_SCALE_AXES_COLOR = "axescolor"
+ATTR_SCALE_GRID_COLOR = "gridcolor"
+ATTR_SCALE_TEXT_COLOR = "textcolor"
+
+ATTR_CURVE_ANAME = "aname"
+ATTR_CURVE_ATTACHED_SCALE = "attachedscale"
+ATTR_CURVE_LINES_ON = "lineson"
+ATTR_CURVE_LINE_COLOR = "linecolor"
+ATTR_CURVE_LINE_WIDTH = "linewidth"
+ATTR_CURVE_DOT_SHAPE = "dotshape"
+ATTR_CURVE_DOT_COLOR = "dotcolor"
+ATTR_CURVE_DOT_SIZE = "dotsize"
+ATTR_CURVE_TERM_X = "termxfunc"
+ATTR_CURVE_TERM_Y = "termyfunc"
+
+# Danh mục hình dạng điểm (Dot Shapes)
+DOT_SHAPE_CIRCLE = 0
+DOT_SHAPE_SQUARE = 1
+DOT_SHAPE_CROSS = 2
+DOT_SHAPE_PLUS = 3
+DOT_SHAPE_STAR = 4
+DOT_SHAPE_NAMES = ["Circle", "Square", "Cross", "Plus", "Star"]
+
+# Cấu hình 3D Plotter (Plotter3DWidget.java)
 PLOTTER3D_PREFIX = "plot3d"
 PLOTTER3D_DEFAULT_WIDTH = 220.0
 PLOTTER3D_DEFAULT_HEIGHT = 180.0
+ATTR_PLOT3D_NUM_X = "numx"
+ATTR_PLOT3D_NUM_Y = "numy"
+ATTR_PLOT3D_PTARRAY_PREFIX = "ptarrayx"
+ATTR_PLOT3D_DRAW_MODE = "drawmode"
+PLOTTER3D_MODE_WIREFRAME = 0
+PLOTTER3D_MODE_SURFACE = 1
+PLOTTER3D_DEFAULT_NUM_X = 16
+PLOTTER3D_DEFAULT_NUM_Y = 16
+PLOTTER3D_ROT_X_DEFAULT = -35.0
+PLOTTER3D_ROT_Z_DEFAULT = 35.0
+
+# Tiêu đề và nhãn hộp thoại Graph & Scale (GraphenPlotterSheet.java, SkalenProperties.java, GraphenProperties.java)
+TAB_GRAPH_TITLE = "Graph"
+TITLE_SCALE_PROPERTIES = "Properties of scale"
+TITLE_GRAPH_PROPERTIES = "Properties of graph"
+LBL_ATTACHED_SCALE = "Attached scale"
+LBL_AUTOSCALING = "Autoscaling"
+LBL_SHOW_GRID = "Show grid"
+LBL_GENTLE_GRID = "Gentle grid"
+LBL_SHOW_LINES = "Show lines"
+LBL_DOT_SHAPE = "Dot shape"
+LBL_DOT_SIZE = "Dot size"
+LBL_LINE_WIDTH = "Line width"
+LBL_FUNCTION_X = "Function x"
+LBL_FUNCTION_Y = "Function y"
+LBL_X_MIN = "x Minimum"
+LBL_X_MAX = "x Maximum"
+LBL_X_STEP = "x increment"
+LBL_Y_MIN = "y Minimum"
+LBL_Y_MAX = "y Maximum"
+LBL_Y_STEP = "y increment"
+LBL_AXES_COLOR = "Axes color"
+LBL_GRID_COLOR = "Grid color"
+LBL_TEXT_COLOR = "Text color"
+LBL_NAME_SCALE = "Name of this scale"
+LBL_NAME_GRAPH = "Name of graph"
+LBL_SCALE_BOX = "Scale"
+LBL_GRAPH_BOX = "Graph"
+LBL_IDLE = "idle"
+
 
 # ========== 17. CẤU HÌNH THIẾT LẬP DỰ ÁN & MÔ PHỎNG (SETTINGS MODEL) ==========
 MODEL_SETTINGS = "__SETTINGS__"
@@ -917,5 +1004,38 @@ LINEAR_GAUGE_COLOR_TICK_MINOR = "#94A3B8"
 LINEAR_GAUGE_COLOR_VALUE_BAR = "#991B1B"
 LINEAR_GAUGE_COLOR_TEXT = "#0F172A"
 
+COLOR_TEXT_WHITE = "#FFFFFF"
+COLOR_TEXT_BLACK = "#000000"
 
+# ========== 23. HẰNG SỐ HỘP THOẠI ĐỒ THỊ & THUỘC TÍNH (GRAPH & DIALOG CONSTANTS) ==========
+GRP_X_AXIS = "X-Axis"
+GRP_Y_AXIS = "Y-Axis"
+GRP_OPTIONS_COLORS = "Options & Colors"
+LBL_LABEL_X = "Label x:"
+LBL_LABEL_Y = "Label y:"
+DLG_CHOOSE_AXES_COLOR = "Choose Axes Color"
+DLG_CHOOSE_GRID_COLOR = "Choose Grid Color"
+DLG_CHOOSE_TEXT_COLOR = "Choose Text Color"
 
+GRP_FUNCTIONS_VARIABLES = "Functions / Variables"
+GRP_LINE_APPEARANCE = "Line Appearance"
+GRP_DOT_APPEARANCE = "Dot / Marker Appearance"
+LBL_COLOR_COLON = "Color:"
+LBL_LINE_COLOR = "Line Color"
+LBL_DOT_COLOR = "Dot Color"
+DLG_CHOOSE_LINE_COLOR = "Choose Line Color"
+DLG_CHOOSE_DOT_COLOR = "Choose Dot Color"
+DEFAULT_SCALE_NAME = "Default scale"
+
+BTN_NEW_ELLIPSIS = "New..."
+BTN_EDIT_ELLIPSIS = "Edit..."
+BTN_DELETE = "Delete"
+BTN_CUSTOM_COLOR = "Tùy chọn màu..."
+BTN_CHOOSE_BORDER_COLOR = "Chọn màu viền..."
+DLG_TITLE_CHOOSE_FILL_COLOR = "Chọn màu nền"
+DLG_TITLE_CHOOSE_BORDER_COLOR = "Chọn màu viền"
+MSG_CANNOT_DELETE_SCALE = "Cannot Delete Scale"
+
+COLOR_FALLBACK_GRAY = "#DCDCDC"
+COLOR_CHECKER_LIGHT = "#F0F0F0"
+COLOR_CHECKER_DARK = "#C8C8C8"

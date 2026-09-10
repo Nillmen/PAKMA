@@ -1,0 +1,74 @@
+"""
+Hỗ trợ tính toán và đánh giá biểu thức toán học an toàn cho mô phỏng vật lý và đồ thị.
+Hỗ trợ các hàm chuẩn: sin, cos, tan, exp, sqrt, abs, log, min, max, pi, e.
+"""
+import math
+from typing import Dict, Any, Optional, Tuple
+
+# Danh mục hàm toán học an toàn được phép sử dụng trong biểu thức
+SAFE_MATH_FUNCTIONS = {
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "asin": math.asin,
+    "acos": math.acos,
+    "atan": math.atan,
+    "atan2": math.atan2,
+    "sinh": math.sinh,
+    "cosh": math.cosh,
+    "tanh": math.tanh,
+    "sqrt": math.sqrt,
+    "exp": math.exp,
+    "log": math.log,
+    "log10": math.log10,
+    "abs": abs,
+    "min": min,
+    "max": max,
+    "pow": pow,
+    "pi": math.pi,
+    "e": math.e,
+}
+
+
+def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Optional[float]:
+    """
+    Đánh giá an toàn biểu thức toán học với các biến số trong context.
+    Ví dụ: eval_math_term("100 + 50*sin(t)", {"t": 1.57}) -> 150.0
+    """
+    if not expr or not isinstance(expr, str):
+        return None
+
+    clean_expr = expr.strip()
+    if not clean_expr:
+        return None
+
+    # Tạo namespace an toàn
+    safe_scope = dict(SAFE_MATH_FUNCTIONS)
+    if context:
+        safe_scope.update(context)
+
+    try:
+        # Sử dụng eval an toàn với __builtins__ bị vô hiệu hóa
+        result = eval(clean_expr, {"__builtins__": None}, safe_scope)
+        if isinstance(result, (int, float)):
+            return float(result)
+        return None
+    except Exception:
+        return None
+
+
+def eval_point_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Optional[Tuple[float, float]]:
+    """
+    Đánh giá biểu thức điểm tọa độ dạng '(x, y)' hoặc 'x, y'.
+    """
+    if not expr or not isinstance(expr, str):
+        return None
+
+    clean = expr.strip().strip("()[]")
+    parts = clean.split(",")
+    if len(parts) == 2:
+        x_val = eval_math_term(parts[0], context)
+        y_val = eval_math_term(parts[1], context)
+        if x_val is not None and y_val is not None:
+            return (x_val, y_val)
+    return None

@@ -18,7 +18,7 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, COLOR_HANDLE_FILL, COLOR_HANDLE_BORDER, HANDLE_BORDER_WIDTH,
     SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT, MENU_PROPERTIES, MENU_DELETE, MENU_ROTATE,
-    ATTR_ANGLE, ATTR_ROTATE_POINT
+    ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY
 )
 
 
@@ -336,7 +336,7 @@ class Widget(QGraphicsItem):
         elif isinstance(self, PMWidget):
             # Fallback nếu không có icon (chỉ dành cho Node mô hình Tab Model)
             painter.setPen(QPen(Qt.GlobalColor.black, 1))
-            painter.setBrush(QBrush(QColor(220, 220, 220)))
+            painter.setBrush(QBrush(QColor(COLOR_FALLBACK_GRAY)))
             painter.drawRect(int(cx - 12), int(rect.top() + self.PADDING), 24, 24)
 
         # 3. Vẽ nhãn tên (Label) ở nửa dưới (CHỈ vẽ cho Node mô hình Tab Model, không vẽ cho Tab Animation)
@@ -446,6 +446,82 @@ class Widget(QGraphicsItem):
                 self.set_angle_rad(ang)
 
             self.update()
+
+    def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
+        """
+        Cập nhật trạng thái động học của Widget theo thời gian thực (Bước 4.7 - Dynamic Animation Binding).
+        Đánh giá các biểu thức x_term, y_term, angle_term, width_term, height_term, value_term.
+        """
+        from util.math_util import eval_math_term, eval_point_term
+
+        ctx = dict(variables) if variables else {}
+        ctx["t"] = t
+
+        if not hasattr(self, "model") or not self.model:
+            return
+
+        # 1. Đánh giá vị trí (x_term, y_term)
+        x_term = self.model.get("x_term") or self.model.get("x-term")
+        y_term = self.model.get("y_term") or self.model.get("y-term")
+
+        cur_x = self.x()
+        cur_y = self.y()
+        updated_pos = False
+
+        if x_term:
+            new_x = eval_math_term(str(x_term), ctx)
+            if new_x is not None:
+                cur_x = new_x
+                updated_pos = True
+
+        if y_term:
+            new_y = eval_math_term(str(y_term), ctx)
+            if new_y is not None:
+                cur_y = new_y
+                updated_pos = True
+
+        if updated_pos:
+            self.setPos(cur_x, cur_y)
+
+        # 2. Đánh giá góc quay (angle_term / phi_term)
+        ang_term = self.model.get("angle_term") or self.model.get("angle-term") or self.model.get("phi_term")
+        if ang_term and (getattr(self, "is_rotatable", False) or hasattr(self, "set_angle_rad")):
+            new_ang = eval_math_term(str(ang_term), ctx)
+            if new_ang is not None:
+                self.set_angle_rad(new_ang)
+
+        # 3. Đánh giá kích thước (width_term, height_term)
+        w_term = self.model.get("width_term") or self.model.get("width-term")
+        h_term = self.model.get("height_term") or self.model.get("height-term")
+        if w_term or h_term:
+            cur_w = self._rect.width()
+            cur_h = self._rect.height()
+            if w_term:
+                nw = eval_math_term(str(w_term), ctx)
+                if nw is not None and nw > 1.0:
+                    cur_w = nw
+            if h_term:
+                nh = eval_math_term(str(h_term), ctx)
+                if nh is not None and nh > 1.0:
+                    cur_h = nh
+            self.setRect(QRectF(-cur_w / 2, -cur_h / 2, cur_w, cur_h))
+
+        # 4. Đánh giá giá trị đo (value_term) cho các thiết bị đo hoặc thanh trượt
+        val_term = self.model.get("value_term") or self.model.get("value-term") or self.model.get("valueterm")
+        if val_term and hasattr(self, "set_value"):
+            new_val = eval_math_term(str(val_term), ctx)
+            if new_val is not None:
+                self.set_value(new_val)
+
+        # 5. Nếu là GraphWidget: Cập nhật các đường cong có term_x_func, term_y_func
+        if hasattr(self, "curves") and hasattr(self, "add_point"):
+            for idx, curve in enumerate(self.curves):
+                px = eval_math_term(curve.term_x_func, ctx) if curve.term_x_func else t
+                py = eval_math_term(curve.term_y_func, ctx) if curve.term_y_func else None
+                if px is not None and py is not None:
+                    self.add_point(idx, px, py)
+
+        self.update()
 
     def open_properties_dialog(self):
         """Mở hộp thoại thuộc tính chuyên biệt cho Widget."""

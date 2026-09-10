@@ -17,17 +17,21 @@ from gui.dlg.farb_sheet import FarbSheet
 from gui.dlg.text_sheet import TextSheet
 from gui.dlg.fusspunkt_sheet import FusspunktSheet, EndpunktSheet
 from gui.dlg.spring_sheet import SpringSheet
+from gui.dlg.graphen_plotter_sheet import GraphenPlotterSheet
+from gui.dlg.skalen_properties import SkalenProperties
+from gui.dlg.graphen_properties import GraphenProperties
 
+from gui.dlg.color_button import ColorButton
 from gui.dlg.project_options_dialog import ProjectOptionsDialog
 
 __all__ = [
-    "BasePropertyDialog",
+    "BasePropertyDialog", "ColorButton",
     "PMConstantDialog", "PMFunctionDialog", "PMCumulateDialog",
     "PMVariationDialog", "PMMeasureDialog", "PMAdoptDialog",
     "PMSteerDialog", "PMTriggerDialog", "PMConsistencyDialog",
     "PropertyDialog", "PropertyDialogSheet",
     "OrtSheet", "WinkelSheet", "FarbSheet", "TextSheet",
     "FusspunktSheet", "EndpunktSheet", "SpringSheet",
+    "GraphenPlotterSheet", "SkalenProperties", "GraphenProperties",
     "ProjectOptionsDialog"
 ]
-

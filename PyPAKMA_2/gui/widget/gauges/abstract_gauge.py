@@ -32,6 +32,15 @@ class AbstractGaugeWidget(Widget):
             self.model.put("value", self.value)
         self.update()
 
+    def set_min_max(self, min_val: float, max_val: float):
+        """Cập nhật dải giá trị min và max của thiết bị đo."""
+        self.min_val = float(min_val)
+        self.max_val = float(max_val)
+        if hasattr(self, "model") and self.model:
+            self.model.put("min", self.min_val)
+            self.model.put("max", self.max_val)
+        self.update()
+
     def get_value(self) -> float:
         """Lấy giá trị hiện tại."""
         if hasattr(self, "model") and self.model:

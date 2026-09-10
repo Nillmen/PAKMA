@@ -1,0 +1,150 @@
+"""
+Ánh xạ từ GraphenProperties.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Hộp thoại cấu hình chi tiết cho một Đường cong đồ thị (GraphCurve): Thang đo gắn kèm, hàm số x/y, kiểu nét, kiểu điểm.
+Tuân thủ 100% việc quản lý hằng số trong constants.py và định kiểu trong dialog.qss.
+"""
+from typing import List
+from PyQt6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QGroupBox,
+    QLabel, QLineEdit, QCheckBox, QComboBox, QPushButton, QApplication
+)
+from PyQt6.QtCore import Qt
+
+from gui.widget.graphwidget.graph_curve import GraphCurve
+from gui.dlg.color_button import ColorButton
+from util.constants import (
+    TITLE_GRAPH_PROPERTIES, LBL_NAME_GRAPH, LBL_ATTACHED_SCALE,
+    GRP_FUNCTIONS_VARIABLES, LBL_FUNCTION_X, LBL_FUNCTION_Y,
+    GRP_LINE_APPEARANCE, LBL_SHOW_LINES, LBL_LINE_WIDTH, LBL_COLOR_COLON,
+    LBL_LINE_COLOR, DLG_CHOOSE_LINE_COLOR,
+    GRP_DOT_APPEARANCE, LBL_DOT_SHAPE, LBL_DOT_SIZE,
+    LBL_DOT_COLOR, DLG_CHOOSE_DOT_COLOR,
+    DOT_SHAPE_NAMES, DEFAULT_SCALE_NAME,
+    BTN_OK, BTN_CANCEL, FILE_DIALOG_QSS
+)
+from util.resource_manager import load_stylesheet
+
+
+class GraphenProperties(QDialog):
+    """
+    Hộp thoại cấu hình thuộc tính Đường cong (GraphCurve).
+    """
+
+    def __init__(self, curve: GraphCurve, scale_names: List[str], parent=None):
+        super().__init__(parent)
+        self.curve = curve
+        self.scale_names = scale_names
+        self.setWindowTitle(TITLE_GRAPH_PROPERTIES)
+        self.setMinimumWidth(380)
+        self.setModal(True)
+
+        app = QApplication.instance()
+        if app and not app.styleSheet():
+            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
+            if dlg_css:
+                self.setStyleSheet(dlg_css)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
+
+        # 1. Tên và thang đo gắn kèm
+        form_top = QFormLayout()
+        self.txt_name = QLineEdit(self.curve.name, self)
+        self.cmb_scale = QComboBox(self)
+        if scale_names:
+            self.cmb_scale.addItems(scale_names)
+            if 0 <= self.curve.attached_scale < len(scale_names):
+                self.cmb_scale.setCurrentIndex(self.curve.attached_scale)
+        else:
+            self.cmb_scale.addItem(DEFAULT_SCALE_NAME)
+
+        form_top.addRow(LBL_NAME_GRAPH + ":", self.txt_name)
+        form_top.addRow(LBL_ATTACHED_SCALE + ":", self.cmb_scale)
+        layout.addLayout(form_top)
+
+        # 2. Nhóm hàm số động học (Functions)
+        grp_func = QGroupBox(GRP_FUNCTIONS_VARIABLES, self)
+        layout_func = QFormLayout(grp_func)
+        self.txt_term_x = QLineEdit(self.curve.term_x_func, self)
+        self.txt_term_y = QLineEdit(self.curve.term_y_func, self)
+        layout_func.addRow(LBL_FUNCTION_X + ":", self.txt_term_x)
+        layout_func.addRow(LBL_FUNCTION_Y + ":", self.txt_term_y)
+        layout.addWidget(grp_func)
+
+        # 3. Nhóm định dạng Đường vẽ (Lines)
+        grp_line = QGroupBox(GRP_LINE_APPEARANCE, self)
+        layout_line = QFormLayout(grp_line)
+        self.chk_lines = QCheckBox(LBL_SHOW_LINES, self)
+        self.chk_lines.setChecked(self.curve.lines_on)
+        self.txt_line_width = QLineEdit(str(self.curve.line_width), self)
+
+        self.btn_line_color = ColorButton(self.curve.line_color, LBL_LINE_COLOR, DLG_CHOOSE_LINE_COLOR, self)
+
+        line_col_row = QHBoxLayout()
+        line_col_row.addWidget(self.btn_line_color)
+        line_col_row.addStretch()
+
+        layout_line.addRow("", self.chk_lines)
+        layout_line.addRow(LBL_LINE_WIDTH + ":", self.txt_line_width)
+        layout_line.addRow(LBL_COLOR_COLON, line_col_row)
+        layout.addWidget(grp_line)
+
+        # 4. Nhóm định dạng Điểm dữ liệu (Dots / Markers)
+        grp_dot = QGroupBox(GRP_DOT_APPEARANCE, self)
+        layout_dot = QFormLayout(grp_dot)
+        self.cmb_dot_shape = QComboBox(self)
+        self.cmb_dot_shape.addItems(DOT_SHAPE_NAMES)
+        if 0 <= self.curve.dot_shape < len(DOT_SHAPE_NAMES):
+            self.cmb_dot_shape.setCurrentIndex(self.curve.dot_shape)
+
+        self.txt_dot_size = QLineEdit(str(self.curve.dot_size), self)
+        self.btn_dot_color = ColorButton(self.curve.dot_color, LBL_DOT_COLOR, DLG_CHOOSE_DOT_COLOR, self)
+
+        dot_col_row = QHBoxLayout()
+        dot_col_row.addWidget(self.btn_dot_color)
+        dot_col_row.addStretch()
+
+        layout_dot.addRow(LBL_DOT_SHAPE + ":", self.cmb_dot_shape)
+        layout_dot.addRow(LBL_DOT_SIZE + ":", self.txt_dot_size)
+        layout_dot.addRow(LBL_COLOR_COLON, dot_col_row)
+        layout.addWidget(grp_dot)
+
+        # 5. Nút Ok / Cancel
+        btn_bar = QHBoxLayout()
+        btn_bar.addStretch()
+
+        self.btn_cancel = QPushButton(BTN_CANCEL, self)
+        self.btn_cancel.clicked.connect(self.reject)
+        btn_bar.addWidget(self.btn_cancel)
+
+        self.btn_ok = QPushButton(BTN_OK, self)
+        self.btn_ok.setDefault(True)
+        self.btn_ok.clicked.connect(self._on_ok)
+        btn_bar.addWidget(self.btn_ok)
+
+        layout.addLayout(btn_bar)
+
+    def _on_ok(self):
+        """Lưu thuộc tính vào curve."""
+        self.curve.name = self.txt_name.text().strip() or self.curve.name
+        self.curve.attached_scale = max(0, self.cmb_scale.currentIndex())
+        self.curve.term_x_func = self.txt_term_x.text().strip()
+        self.curve.term_y_func = self.txt_term_y.text().strip()
+        self.curve.lines_on = self.chk_lines.isChecked()
+
+        try:
+            self.curve.line_width = float(self.txt_line_width.text())
+        except ValueError:
+            pass
+
+        self.curve.line_color = self.btn_line_color.get_color()
+        self.curve.dot_shape = self.cmb_dot_shape.currentIndex()
+
+        try:
+            self.curve.dot_size = float(self.txt_dot_size.text())
+        except ValueError:
+            pass
+
+        self.curve.dot_color = self.btn_dot_color.get_color()
+        self.accept()

@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QPushButton,
     QColorDialog, QSlider, QComboBox, QFrame, QGroupBox
 )
-from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtGui import QColor, QPainter, QPixmap, QIcon, QPen
 from PyQt6.QtCore import Qt
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
@@ -15,7 +15,10 @@ from util.constants import (
     TAB_COLOR, LBL_FILL_COLOR, LBL_BORDER_COLOR, LBL_OPACITY,
     LBL_LINE_STYLE, LINE_STYLE_SOLID, LINE_STYLE_DASH, LINE_STYLE_DOT,
     ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA, ATTR_DASHES,
-    SWATCH_PALETTE_COLORS, DEFAULT_FILL_COLOR, DEFAULT_BORDER_COLOR
+    SWATCH_PALETTE_COLORS, DEFAULT_FILL_COLOR, DEFAULT_BORDER_COLOR,
+    COLOR_TEXT_WHITE, COLOR_TEXT_BLACK, COLOR_CHECKER_LIGHT, COLOR_CHECKER_DARK,
+    BTN_CUSTOM_COLOR, BTN_CHOOSE_BORDER_COLOR,
+    DLG_TITLE_CHOOSE_FILL_COLOR, DLG_TITLE_CHOOSE_BORDER_COLOR
 )
 
 
@@ -25,8 +28,8 @@ class ColorPreviewWidget(QFrame):
         super().__init__(parent)
         self.setObjectName("colorPreviewFrame")
         self.setFixedHeight(36)
-        self.fill_color = QColor(255, 255, 255, 255)
-        self.border_color = QColor(0, 0, 0, 255)
+        self.fill_color = QColor(COLOR_TEXT_WHITE)
+        self.border_color = QColor(COLOR_TEXT_BLACK)
 
     def set_colors(self, fill: QColor, border: QColor):
         self.fill_color = fill
@@ -41,7 +44,7 @@ class ColorPreviewWidget(QFrame):
         grid = 6
         for y in range(0, r.height(), grid):
             for x in range(0, r.width(), grid):
-                col = QColor(240, 240, 240) if ((x // grid) + (y // grid)) % 2 == 0 else QColor(200, 200, 200)
+                col = QColor(COLOR_CHECKER_LIGHT) if ((x // grid) + (y // grid)) % 2 == 0 else QColor(COLOR_CHECKER_DARK)
                 painter.fillRect(x, y, grid, grid, col)
 
         # Tô màu và viền
@@ -80,7 +83,9 @@ class FarbSheet(PropertyDialogSheet):
             btn = QPushButton(box_fill)
             btn.setObjectName("swatchButton")
             btn.setFixedSize(24, 24)
-            btn.setStyleSheet(f"background-color: {hex_c};")
+            pix = QPixmap(18, 18)
+            pix.fill(QColor(hex_c))
+            btn.setIcon(QIcon(pix))
             btn.clicked.connect(lambda _, c=hex_c: self._set_fill_from_preset(c))
             grid_swatches.addWidget(btn, i // 6, i % 6)
 
@@ -88,7 +93,7 @@ class FarbSheet(PropertyDialogSheet):
 
         # Nút chọn màu tùy ý và Xem trước
         h_custom = QHBoxLayout()
-        self.btn_custom_fill = QPushButton("Tùy chọn màu...", box_fill)
+        self.btn_custom_fill = QPushButton(BTN_CUSTOM_COLOR, box_fill)
         self.btn_custom_fill.clicked.connect(self._choose_custom_fill)
         h_custom.addWidget(self.btn_custom_fill)
 
@@ -122,7 +127,7 @@ class FarbSheet(PropertyDialogSheet):
         h_border.setContentsMargins(12, 14, 12, 10)
         h_border.setSpacing(10)
 
-        self.btn_border_color = QPushButton("Chọn màu viền...", box_border)
+        self.btn_border_color = QPushButton(BTN_CHOOSE_BORDER_COLOR, box_border)
         self.btn_border_color.clicked.connect(self._choose_border_color)
         h_border.addWidget(self.btn_border_color)
 
@@ -144,14 +149,14 @@ class FarbSheet(PropertyDialogSheet):
         self._refresh_preview()
 
     def _choose_custom_fill(self):
-        col = QColorDialog.getColor(self.current_fill, self, "Chọn màu nền")
+        col = QColorDialog.getColor(self.current_fill, self, DLG_TITLE_CHOOSE_FILL_COLOR)
         if col.isValid():
             self.current_fill = col
             self.current_fill.setAlpha(self.current_alpha)
             self._refresh_preview()
 
     def _choose_border_color(self):
-        col = QColorDialog.getColor(self.current_border, self, "Chọn màu viền")
+        col = QColorDialog.getColor(self.current_border, self, DLG_TITLE_CHOOSE_BORDER_COLOR)
         if col.isValid():
             self.current_border = col
             self._refresh_preview()

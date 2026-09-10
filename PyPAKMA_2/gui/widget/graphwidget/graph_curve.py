@@ -1,0 +1,86 @@
+"""
+Ánh xạ từ GraphCurve.java trong de.uniwuerzburg.physik.pakma.gui.widget.graphwidget.
+Quản lý dữ liệu và định dạng hiển thị của một đường cong đồ thị khoa học (Curve).
+"""
+from typing import List, Tuple
+from PyQt6.QtCore import QPointF
+from PyQt6.QtGui import QColor
+
+from util.constants import (
+    ATTR_CURVE_ANAME, ATTR_CURVE_ATTACHED_SCALE, ATTR_CURVE_LINES_ON,
+    ATTR_CURVE_LINE_COLOR, ATTR_CURVE_LINE_WIDTH,
+    ATTR_CURVE_DOT_SHAPE, ATTR_CURVE_DOT_COLOR, ATTR_CURVE_DOT_SIZE,
+    ATTR_CURVE_TERM_X, ATTR_CURVE_TERM_Y,
+    DOT_SHAPE_CIRCLE, GRAPH_DEFAULT_CURVE_COLOR
+)
+
+
+class GraphCurve:
+    """
+    Biểu diễn một đường cong vật lý (Curve) thuộc GraphWidget.
+    Mỗi đường cong gắn kèm với một Thang đo (attached_scale), lưu trữ chuỗi điểm dữ liệu (x, y)
+    và có các hàm gán biến động học termxfunc, termyfunc.
+    """
+
+    def __init__(self, name: str = "curve1", attached_scale: int = 0):
+        self.name: str = name
+        self.attached_scale: int = attached_scale
+
+        # Kiểu hiển thị đoạn thẳng (Lines)
+        self.lines_on: bool = True
+        self.line_color: str = GRAPH_DEFAULT_CURVE_COLOR
+        self.line_width: float = 1.8
+
+        # Kiểu hiển thị điểm dữ liệu (Dots / Markers)
+        self.dot_shape: int = DOT_SHAPE_CIRCLE
+        self.dot_color: str = GRAPH_DEFAULT_CURVE_COLOR
+        self.dot_size: float = 3.5
+
+        # Biểu thức tính toán động học thời gian thực
+        self.term_x_func: str = "t"
+        self.term_y_func: str = "y"
+
+        # Dữ liệu điểm số học [(x0, y0), (x1, y1), ...]
+        self.points: List[Tuple[float, float]] = []
+
+    def add_point(self, x: float, y: float):
+        """Thêm một điểm tọa độ vật lý mới vào đường cong."""
+        self.points.append((x, y))
+
+    def clear(self):
+        """Xóa toàn bộ điểm dữ liệu trên đường cong."""
+        self.points.clear()
+
+    def set_data(self, points: List[Tuple[float, float]]):
+        """Gán trực tiếp mảng các điểm dữ liệu."""
+        self.points = list(points)
+
+    def load_from_model(self, model, prefix: str):
+        """Nạp thuộc tính từ WidgetModel với tiền tố curve{index}_."""
+        self.name = str(model.get(f"{prefix}_{ATTR_CURVE_ANAME}", self.name))
+        self.attached_scale = int(model.get(f"{prefix}_{ATTR_CURVE_ATTACHED_SCALE}", self.attached_scale))
+        self.lines_on = bool(int(model.get(f"{prefix}_{ATTR_CURVE_LINES_ON}", 1 if self.lines_on else 0)))
+        self.line_color = str(model.get(f"{prefix}_{ATTR_CURVE_LINE_COLOR}", self.line_color))
+        self.line_width = float(model.get(f"{prefix}_{ATTR_CURVE_LINE_WIDTH}", self.line_width))
+
+        self.dot_shape = int(model.get(f"{prefix}_{ATTR_CURVE_DOT_SHAPE}", self.dot_shape))
+        self.dot_color = str(model.get(f"{prefix}_{ATTR_CURVE_DOT_COLOR}", self.dot_color))
+        self.dot_size = float(model.get(f"{prefix}_{ATTR_CURVE_DOT_SIZE}", self.dot_size))
+
+        self.term_x_func = str(model.get(f"{prefix}_{ATTR_CURVE_TERM_X}", self.term_x_func))
+        self.term_y_func = str(model.get(f"{prefix}_{ATTR_CURVE_TERM_Y}", self.term_y_func))
+
+    def save_to_model(self, model, prefix: str):
+        """Lưu thuộc tính vào WidgetModel với tiền tố curve{index}_."""
+        model.put(f"{prefix}_{ATTR_CURVE_ANAME}", self.name)
+        model.put(f"{prefix}_{ATTR_CURVE_ATTACHED_SCALE}", self.attached_scale)
+        model.put(f"{prefix}_{ATTR_CURVE_LINES_ON}", 1 if self.lines_on else 0)
+        model.put(f"{prefix}_{ATTR_CURVE_LINE_COLOR}", self.line_color)
+        model.put(f"{prefix}_{ATTR_CURVE_LINE_WIDTH}", self.line_width)
+
+        model.put(f"{prefix}_{ATTR_CURVE_DOT_SHAPE}", self.dot_shape)
+        model.put(f"{prefix}_{ATTR_CURVE_DOT_COLOR}", self.dot_color)
+        model.put(f"{prefix}_{ATTR_CURVE_DOT_SIZE}", self.dot_size)
+
+        model.put(f"{prefix}_{ATTR_CURVE_TERM_X}", self.term_x_func)
+        model.put(f"{prefix}_{ATTR_CURVE_TERM_Y}", self.term_y_func)
