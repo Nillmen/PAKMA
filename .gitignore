@@ -41,3 +41,6 @@ $RECYCLE.BIN/
 # Scratch & Temporary Testing Scripts
 scratch/
 */scratch/
+
+# Teacher's Demo Prototype
+PydemoPAKMA_teacher/
