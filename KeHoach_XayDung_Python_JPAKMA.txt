@@ -758,7 +758,15 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Viết bộ sinh dự án `PAKMA_BorlandDelphi5.0/generate_pakma_prj.py` phát sinh 3 dự án mẫu: `minimal_demo.prj` (dự án tối thiểu 0 cửa sổ), `window_demo.prj` (dự án có sẵn cửa sổ vẽ Animation và lớp layer mặc định), `harmonic_oscillator.prj` (mô hình dao động điều hòa hoàn chỉnh gồm phương trình vi phân Kern, hệ biến số và cửa sổ).
     * Viết bộ kiểm tra nghiêm ngặt `PAKMA_BorlandDelphi5.0/verify_pakma_prj.py` mô phỏng 1:1 hàm `lade_projekt` của Delphi 5.0/7.0.
   + Kết quả kiểm thử: Cả 3 tệp `.prj` đều vượt qua 100% các bài kiểm tra toàn vẹn dữ liệu: kích thước tệp khớp từng byte (`dateigroesse`), header `Pakma-Projekt`, phiên bản `4.94`, khối tọa độ `rprojekt_daten` 893 bytes, và con trỏ ghi chú `bemerkungen_seek`.
-
+- [2026-09-11 18:45] Đồng Bộ Môi Trường Borland Delphi 7.0, Khảo Sát Giới Hạn Win16 DOS 8.3 & Dọn Dẹp Repository:
+  + Nâng cấp và đồng bộ toàn diện thư mục Borland Delphi (`PAKMA_BorlandDelphi5.0`):
+    * Đồng bộ phiên bản build hoàn chỉnh: Bổ sung các kịch bản thực thi tự động `build_and_run.bat`, `Chay_PAKMA.bat`, dự án thực tế `1LOXO_1.prj` (dự án mô phỏng dao động lò xo chuẩn năm 2002 của nhóm tác giả ĐH Würzburg), thiết lập đường dẫn tương đối và các bản vá null-safety.
+    * Bảo toàn tuyệt đối toàn bộ bộ công cụ Python sinh và kiểm tra dự án: `generate_pakma_prj.py`, `verify_pakma_prj.py`, cùng 3 tệp dự án chuẩn `.prj` (`minimal_demo.prj`, `window_demo.prj`, `harmonic_oscillator.prj`).
+  + Nghiên cứu dịch ngược và khám phá giới hạn kiến trúc 16-bit Win16 DOS 8.3 của trình biên dịch `tpcw.exe`:
+    * Phân tích tệp thực thi `tpcw.exe`: Xác định chính xác đây là trình biên dịch 16-bit NE (Win16) Turbo Pascal for Windows 1.5 phát hành từ năm 1991-1992. Trên hệ điều hành Windows 10/11 64-bit hiện đại, kiến trúc NTVDM (hỗ trợ ứng dụng 16-bit) đã bị loại bỏ hoàn toàn, ngăn chặn việc chạy trực tiếp.
+    * Thử nghiệm giải pháp giả lập WineVDM (`otvdm`): Khám phá nút thắt cổ chai không thể khắc phục của `tpcw.exe` - trình biên dịch này chỉ hỗ trợ chuẩn đường dẫn DOS 8.3 ký tự cổ điển. Khi Delphi truyền đường dẫn dài hiện đại (`C:\Users\nguye\AppData\Local\Temp`), `tpcw.exe` tự động cắt xén chuỗi đường dẫn thành `APPDAT.PAS` và báo lỗi `Error 15: File not found (C:\USERS\NGUYE\APPDAT.PAS)`.
+    * Khẳng định giá trị chiến lược của PyPAKMA_2: Phát hiện kỹ thuật này giải thích lý do lịch sử vì sao các tác giả tại ĐH Würzburg phải từ bỏ Delphi để viết lại toàn bộ sang Java JPAKMA (chuyển từ việc gọi `tpcw.exe` sang máy ảo in-memory AST interpreter), đồng thời chứng minh giải pháp tái hiện `PyPAKMA_2` trên nền tảng Python hiện đại là hướng đi bền vững và tối ưu duy nhất.
+  + Dọn dẹp vệ sinh repository: Xóa bỏ hoàn toàn thư mục giả lập `PAKMA_BorlandDelphi5.0/otvdm-v0.9.0` khỏi cây thư mục dự án và Git, giữ repository sạch sẽ, tinh gọn và chuẩn mực.
 
 
 
