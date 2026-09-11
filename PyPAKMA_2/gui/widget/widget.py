@@ -570,20 +570,22 @@ class Widget(QGraphicsItem):
         if self.scene() and self.scene().views():
             parent_view = self.scene().views()[0]
 
-        # 1. Thử tạo qua create_property_dialog() (PropertyDialog đa tab)
+        # 1. Ưu tiên mở qua DIALOG_CLASS chuyên biệt (cho các khối PMWidget thuộc Tab Model)
+        dialog_cls = getattr(self, "DIALOG_CLASS", None)
+        if dialog_cls:
+            dlg = dialog_cls(self, parent=parent_view)
+            dlg.exec()
+            return
+
+        # 2. Hoặc mở qua create_property_dialog() (PropertyDialog đa tab cho Animation Widgets)
         pd = self.create_property_dialog(parent=parent_view)
         if pd:
             if pd.exec():
                 self.update_from_model()
             return
-
-        # 2. Hoặc mở qua DIALOG_CLASS cũ (cho PMWidget)
-        dialog_cls = getattr(self, "DIALOG_CLASS", None)
-        if dialog_cls:
-            dlg = dialog_cls(self, parent=parent_view)
-            dlg.exec()
         else:
             print(f"[Widget] Chưa có hộp thoại thuộc tính cho: {self.name}")
+
 
     def enter_rotate_mode(self):
         """Kích hoạt chế độ xoay đối tượng 360 độ qua RotateModifier (Ánh xạ từ RotateWidgetAction.java)."""

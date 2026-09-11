@@ -182,3 +182,8 @@ class PMWidget(Widget):
             painter.setPen(Qt.PenStyle.NoPen)
             for pt in [sel_rect.topLeft(), sel_rect.topRight(), sel_rect.bottomLeft(), sel_rect.bottomRight()]:
                 painter.drawRect(QRectF(pt.x() - dot_size / 2, pt.y() - dot_size / 2, dot_size, dot_size))
+
+    def create_property_dialog(self, parent=None):
+        """Các khối PMWidget trong Tab Model sử dụng DIALOG_CLASS chuyên biệt (PMConstantDialog, PMFunctionDialog...)."""
+        return None
+

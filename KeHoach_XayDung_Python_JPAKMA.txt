@@ -991,6 +991,16 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Kiểm thử hồi quy toàn bộ Giai đoạn 5 (40 tests: Step 5.1 14 tests, Step 5.2 9 tests, Step 5.3 11 tests, Parity 6 tests): **40/40 tests pass 100%**.
     * Kiểm toán tuân thủ: 0 hardcoded strings/colors (toàn bộ nằm trong `util/constants.py`), 0 inline style (`setStyleSheet`).
     * Kiểm toán tệp hiện tại: **162 tệp Python** (141 tệp logic chuyên biệt + 21 tệp package `__init__.py`) + **2 tệp QSS ngoài**.
+- [2026-09-11 20:17] Sửa Lỗi Thứ Tự Ưu Tiên Hộp Thoại Thuộc Tính: Khôi Phục PMDialog Chuẩn Cho Tab Model (Branch: tam_dev):
+  + Chẩn đoán nguyên nhân (Root Cause Analysis):
+    * Khi bổ sung Universal Base Fallback `create_property_dialog()` vào lớp cha `Widget`, vì `Widget.open_properties_dialog()` kiểm tra `create_property_dialog()` trước `DIALOG_CLASS`, các khối PM của Tab Model (`PMConstantWidget`, `PMFunctionWidget`, `PMCumulateWidget`...) đã vô tình tạo hộp thoại `PropertyDialog` (Location/Color của Animation) thay vì mở các hộp thoại chuyên biệt (`PMConstantDialog`, `PMFunctionDialog`...).
+  + Khắc phục triệt để:
+    * Trong `Widget.open_properties_dialog()`: Đảo thứ tự ưu tiên, kiểm tra thuộc tính `DIALOG_CLASS` trước. Nếu widget sở hữu `DIALOG_CLASS`, lập tức mở đúng hộp thoại chuyên biệt của khối PM đó.
+    * Trong `PMWidget`: Ghi đè phương thức `create_property_dialog(parent=None) -> None`, đảm bảo các khối PM Model không bao giờ bị nạp nhầm PropertyDialog của Animation.
+  + Kiểm toán & Nghiệm thu:
+    * Mở rộng `scratch/test_phase5_property_dialogs_parity.py`: Bổ sung kiểm thử tự động `test_pm_model_widgets_dedicated_dialogs` cho toàn bộ 8 khối PM (Constant, Function, Cumulate, Variation, Measure, Adopt, Steer, Trigger): 7/7 tests pass 100%.
+    * Kiểm thử hồi quy toàn diện: **41/41 tests pass 100%**.
+
 
 =============================================================================
 PROMPT CHUYỂN GIAO CONTEXT (DÀNH CHO CHATBOT AI MỚI)
