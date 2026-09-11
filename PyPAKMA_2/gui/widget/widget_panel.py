@@ -355,20 +355,32 @@ class WidgetPanel(QGraphicsScene):
         if not selected:
             return
 
-        # 1. Xóa các chốt Pylon riêng lẻ nếu được chọn
+        from gui.widget.rotate_modifier import RotateModifier
+
+        # 1. Xử lý các RotateModifier nếu có trong danh sách chọn (thoát xoay an toàn hoặc xóa modifier)
+        for item in selected:
+            if isinstance(item, RotateModifier):
+                if item.widget:
+                    item.widget.exit_rotate_mode()
+                elif item in self.items():
+                    self.removeItem(item)
+
+        # 2. Xóa các chốt Pylon riêng lẻ nếu được chọn
         for item in selected:
             if isinstance(item, PylonWidget):
                 if item.connection:
                     item.connection.remove_pylon(item)
 
-        # 2. Xóa các mũi tên
+        # 3. Xóa các mũi tên
         for item in selected:
             if isinstance(item, ConnectionWidget):
                 item.remove_self()
 
-        # 3. Xóa các Widget và tự động xóa các mũi tên nối vào nó
+        # 4. Xóa các Widget và tự động xóa các mũi tên nối vào nó cùng RotateModifier
         for item in selected:
             if isinstance(item, Widget):
+                if hasattr(item, "exit_rotate_mode"):
+                    item.exit_rotate_mode()
                 for arrow in list(item.connected_arrows):
                     arrow.remove_self()
                 self.removeItem(item)
@@ -377,6 +389,9 @@ class WidgetPanel(QGraphicsScene):
         """Xóa toàn bộ đối tượng trên Canvas và đặt lại bộ đếm tên."""
         self._cancel_rubberband()
         for item in list(self.items()):
+            if isinstance(item, Widget):
+                if hasattr(item, "exit_rotate_mode"):
+                    item.exit_rotate_mode()
             if isinstance(item, ConnectionWidget):
                 item.remove_self()
             elif isinstance(item, Widget):

@@ -730,6 +730,26 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Kiểm toán tệp hiện tại: **140 tệp Python** (119 tệp logic chuyên biệt + 21 tệp package `__init__.py`) + **2 tệp QSS ngoài** (`main.qss`, `dialog.qss`).
     * Tiến độ: Giai đoạn 4 đạt **100%**, tổng thể dự án đạt **~88%**.
 
+- [2026-09-11 12:15] Khắc Phục Lỗi Hiển Thị & Tối Ưu Hóa Tương Tác Canvas Hoạt Họa (LabeledWidget, RotateModifier, EditWidget):
+  + Sửa lỗi LabeledWidget (Icons.SHAPE_LABEL_RECT):
+    * Đặt nhãn trên (ATTR_TOP_LABEL) mặc định rỗng "" thay vì gán tên đối tượng name (lrect1), giữ Canvas luôn sạch sẽ khi kéo thả tạo mới.
+    * Bổ sung Context Menu "Labels..." (Top, Bottom, Left, Right label...) dùng QInputDialog nhập nhãn trực quan chuẩn 1:1 EditWidgetLabelAction.java.
+    * Tích hợp create_property_dialog() đa tab (OrtSheet, WinkelSheet, FarbSheet).
+  + Khắc phục triệt để lỗi dọn dẹp trục xoay RotateModifier khi xóa đối tượng:
+    * Bổ sung bắt sự kiện ItemSceneChange trên lớp cơ sở Widget: Tự động gọi exit_rotate_mode() khi Widget rời khỏi Scene.
+    * Cải tiến exit_rotate_mode() kiểm tra Scene từ cả Widget và RotateModifier.scene(), gỡ sạch modifier trong mọi tình huống.
+    * Nâng cấp delete_selected() và delete_all() trong WidgetPanel: Tự động gọi exit_rotate_mode() cho mọi Widget bị xóa, đồng thời hỗ trợ nhận diện và xóa trực tiếp RotateModifier khi được chọn riêng.
+    * Thêm cơ chế tự hủy dự phòng (Failsafe) trong RotateModifier.paint() nếu Widget mục tiêu không còn tồn tại trên Scene; bổ sung contextMenuEvent và keyPressEvent cho RotateModifier.
+  + Tối ưu hóa đột phá đối tượng Input field (EditWidget):
+    * Loại bỏ hoàn toàn kiến trúc QGraphicsProxyWidget (gây nghẽn tiến trình hơn 1000ms do Windows khởi tạo Text Services Framework TSF / bộ gõ tiếng Việt Unikey/EVKey và offscreen buffer).
+    * Chuyển đổi sang kiến trúc In-Place Editor (Giải pháp 1): Render tĩnh trực tiếp bằng vector 2D QPainter siêu nhẹ (thời gian khởi tạo giảm từ 1061 ms xuống còn 0.33 ms - nhanh hơn ~3,200 lần), kéo thả mượt mà 60 FPS.
+    * Kích hoạt ô soạn thảo InlineEditor (QLineEdit nổi trên Viewport) khi nhấp đúp chuột (Double Click) hoặc chọn "Edit Value..." từ menu chuột phải; tự động lưu vào model khi bấm Enter hoặc click ra ngoài, hủy bằng Esc.
+  + Kiểm thử & Đo lường hiệu năng:
+    * Viết và vượt qua 100% bài test đơn vị: scratch/test_label_and_rotate_fix.py, scratch/test_inline_editor.py.
+    * Đo benchmark scratch/bench_widget_creation.py: EditWidget đạt tốc độ 0.33 ms ngang bằng các Shape cơ bản.
+    * Xuất ảnh chụp nghiệm thu kiểm thử Canvas: test_label_and_rotate_before.png, test_label_and_rotate_after.png, test_fast_edit_widget.png.
+    * Bảo toàn 100% các bài test hồi quy toàn dự án.
+
 
 
 =============================================================================

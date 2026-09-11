@@ -164,6 +164,12 @@ class RotateModifier(QGraphicsItem):
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         """Vẽ cánh tay đòn, núm vặn cần xoay và vòng tròn tâm xoay."""
+        # Cơ chế tự dọn dẹp dự phòng: nếu đối tượng mục tiêu không còn tồn tại trên Scene
+        if not self.widget or self.widget.scene() is None:
+            if self.scene():
+                self.scene().removeItem(self)
+            return
+
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
@@ -273,3 +279,34 @@ class RotateModifier(QGraphicsItem):
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    def contextMenuEvent(self, event):
+        """Menu ngữ cảnh: Thoát chế độ xoay hoặc xóa đối tượng."""
+        if not self.widget or self.widget.scene() is None:
+            if self.scene():
+                self.scene().removeItem(self)
+            event.accept()
+            return
+
+        from PyQt6.QtWidgets import QMenu
+        from util.constants import MENU_DELETE
+        menu = QMenu()
+        act_exit = menu.addAction("Exit Rotate")
+        act_del = menu.addAction(MENU_DELETE)
+        chosen = menu.exec(event.screenPos())
+        if chosen == act_exit:
+            self.widget.exit_rotate_mode()
+        elif chosen == act_del:
+            if self.scene() and hasattr(self.scene(), "delete_selected"):
+                self.widget.setSelected(True)
+                self.scene().delete_selected()
+        event.accept()
+
+    def keyPressEvent(self, event):
+        """Bắt sự kiện phím Delete / Backspace khi RotateModifier được kích hoạt."""
+        if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            if self.scene() and hasattr(self.scene(), "delete_selected"):
+                self.scene().delete_selected()
+                event.accept()
+                return
+        super().keyPressEvent(event)

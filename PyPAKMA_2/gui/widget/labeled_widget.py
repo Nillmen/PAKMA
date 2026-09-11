@@ -30,9 +30,9 @@ class LabeledWidget(Widget):
         self.is_resizable = True
         self._init_handles()
 
-        # Khởi tạo nhãn mặc định trên và dưới
+        # Khởi tạo 4 nhãn mặc định đều là rỗng (chuẩn 1:1 JPAKMA)
         if not self.model.contains(ATTR_TOP_LABEL):
-            self.model.put(ATTR_TOP_LABEL, name)
+            self.model.put(ATTR_TOP_LABEL, "")
         if not self.model.contains(ATTR_BOTTOM_LABEL):
             self.model.put(ATTR_BOTTOM_LABEL, "")
         if not self.model.contains(ATTR_LEFT_LABEL):
@@ -93,3 +93,74 @@ class LabeledWidget(Widget):
             painter.drawText(right_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, str(right_txt))
 
         painter.restore()
+
+    def create_property_dialog(self, parent=None):
+        """Tạo hộp thoại thuộc tính đa tab cho LabeledWidget (OrtSheet, WinkelSheet, FarbSheet)."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.winkel_sheet import WinkelSheet
+        from gui.dlg.farb_sheet import FarbSheet
+
+        pd = PropertyDialog(self.model, parent=parent)
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(WinkelSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        return pd
+
+    def contextMenuEvent(self, event):
+        """Menu ngữ cảnh với menu con chỉnh sửa nhãn 4 phía (Ánh xạ getContextMenu() từ LabeledWidget.java)."""
+        from PyQt6.QtWidgets import QMenu, QInputDialog
+        from util.constants import MENU_PROPERTIES, MENU_ROTATE, MENU_DELETE
+
+        menu = QMenu()
+        act_props = menu.addAction(MENU_PROPERTIES)
+
+        # Menu con quản lý nhãn (Labels... -> Top, Bottom, Left, Right)
+        sub_labels = menu.addMenu("Labels...")
+        act_top = sub_labels.addAction("Top label...")
+        act_bot = sub_labels.addAction("Bottom label...")
+        act_left = sub_labels.addAction("Left label...")
+        act_right = sub_labels.addAction("Right label...")
+
+        # Xoay
+        act_rot = None
+        if self._rotate_modifier is not None:
+            act_rot = menu.addAction("Exit Rotate")
+        else:
+            act_rot = menu.addAction(MENU_ROTATE)
+
+        menu.addSeparator()
+        act_del = menu.addAction(MENU_DELETE)
+
+        chosen = menu.exec(event.screenPos())
+        if chosen == act_props:
+            self.open_properties_dialog()
+        elif chosen == act_top:
+            self._edit_label_dialog(ATTR_TOP_LABEL, "Top label")
+        elif chosen == act_bot:
+            self._edit_label_dialog(ATTR_BOTTOM_LABEL, "Bottom label")
+        elif chosen == act_left:
+            self._edit_label_dialog(ATTR_LEFT_LABEL, "Left label")
+        elif chosen == act_right:
+            self._edit_label_dialog(ATTR_RIGHT_LABEL, "Right label")
+        elif act_rot and chosen == act_rot:
+            if self._rotate_modifier is not None:
+                self.exit_rotate_mode()
+            else:
+                self.enter_rotate_mode()
+        elif chosen == act_del:
+            if self.scene() and hasattr(self.scene(), "delete_selected"):
+                self.setSelected(True)
+                self.scene().delete_selected()
+        event.accept()
+
+    def _edit_label_dialog(self, attr_name: str, label_title: str):
+        """Hộp thoại nhập nội dung nhãn (Ánh xạ EditWidgetLabelAction.java)."""
+        from PyQt6.QtWidgets import QInputDialog
+        cur_val = str(self.model.get(attr_name, "") or "")
+        parent_widget = self.scene().views()[0] if (self.scene() and self.scene().views()) else None
+        text, ok = QInputDialog.getText(parent_widget, f"Edit {label_title}", "Please enter a label text:", text=cur_val)
+        if ok:
+            self.model.put(attr_name, text)
+            self.prepareGeometryChange()
+            self.update()

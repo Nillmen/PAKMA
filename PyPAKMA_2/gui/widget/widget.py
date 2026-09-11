@@ -357,6 +357,10 @@ class Widget(QGraphicsItem):
             if self.is_resizable and self._rotate_modifier is None:
                 for h in self.handles:
                     h.setVisible(show)
+        elif change == QGraphicsItem.GraphicsItemChange.ItemSceneChange:
+            # Widget đang bị gỡ khỏi Scene (value is None) -> Dọn dẹp RotateModifier ngay lập tức
+            if value is None and self._rotate_modifier is not None:
+                self.exit_rotate_mode()
         elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self.scene():
             new_pos = value
             old_pos = self.pos()
@@ -559,9 +563,12 @@ class Widget(QGraphicsItem):
 
     def exit_rotate_mode(self):
         """Thoát chế độ xoay và hoàn trả lại các điểm neo ban đầu."""
-        if self._rotate_modifier is not None and self.scene():
-            self.scene().removeItem(self._rotate_modifier)
+        if self._rotate_modifier is not None:
+            mod = self._rotate_modifier
             self._rotate_modifier = None
+            sc = self.scene() or (mod.scene() if hasattr(mod, "scene") else None)
+            if sc and mod in sc.items():
+                sc.removeItem(mod)
         if self.isSelected() and self.is_resizable:
             for h in self.handles:
                 h.setVisible(True)
@@ -622,6 +629,7 @@ class Widget(QGraphicsItem):
             else:
                 self.enter_rotate_mode()
         elif chosen == act_del:
+            self.exit_rotate_mode()
             if self.scene() and hasattr(self.scene(), "delete_selected"):
                 self.setSelected(True)
                 self.scene().delete_selected()
