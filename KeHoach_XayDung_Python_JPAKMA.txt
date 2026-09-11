@@ -347,82 +347,204 @@ Mục tiêu: Đưa Tab Animation (GraphView) đạt độ hoàn thiện 100% chu
 
 GIAI ĐOẠN 5: KIẾN TRÚC TƯƠNG TÁC CHUỘT & HỆ THỐNG HOÀN TÁC TOÀN DIỆN (INTERACTION & UNDO/REDO ENGINE)
 -----------------------------------------------------------------------------
-Mục tiêu: Tái cấu trúc cơ chế tương tác Canvas sang mô hình Command Pattern và State Machine chuẩn Java Swing.
-- Bước 5.1: Xây dựng Hệ thống Lệnh Hoàn tác Command Pattern (`gui/command/` - ánh xạ 50 Command classes của Java):
-  + `CommandProcessor`: Quản lý ngăn xếp Undo/Redo (Undo Stack & Redo Stack), giới hạn kích thước lịch sử.
-  + Các lệnh cốt lõi: `CreateWidgetCommand`, `DeleteWidgetCommand`, `MoveWidgetCommand`, `ResizeWidgetCommand`, `ColorWidgetCommand`, `CreateConnectionCommand`, `InsertPylonCommand`, `MovePylonCommand`, `EditTextWidgetCommand`...
-  + Tích hợp phím tắt Ctrl+Z (Undo) và Ctrl+Y (Redo) trên toàn ứng dụng, đồng bộ trạng thái bật/tắt của nút Undo/Redo trên Toolbar.
+Mục tiêu: Tái cấu trúc toàn bộ cơ chế tương tác trực tiếp trên Canvas sang mô hình Command Pattern (Undo/Redo đa cấp), State Machine Điều Khiển Chuột (State Pattern), và Hệ thống Action độc lập chuẩn 1:1 theo thiết kế Java JPAKMA của Đại học Würzburg.
+
+⚠️ NGUYÊN TẮC KỸ THUẬT BẮT BUỘC (ARCHITECTURAL CONSTRAINTS):
+1. Chuẩn Hóa Vị Trí Constants (`PyPAKMA_2/util/constants.py`):
+   - Tuyệt đối KHÔNG hardcode bất kỳ chuỗi nhãn Action, mô tả Command, phím tắt Shortcuts, mã màu Hex/RGB, hay kích thước mặc định rải rác trong code Python.
+   - Toàn bộ chuỗi (`ACTION_UNDO = "Undo"`, `ACTION_REDO = "Redo"`, `ACTION_CUT = "Cut"`, `SHORTCUT_UNDO = "Ctrl+Z"`...), màu sắc vùng chọn Marquee Selection Box và thông điệp trạng thái phải được đưa tập trung vào `constants.py` (Single Source of Truth).
+2. Chuẩn Hóa Vị Trí Stylesheet (`PyPAKMA_2/resources/style/*.qss`):
+   - Triệt tiêu 100% Inline CSS: Tuyệt đối KHÔNG gọi `setStyleSheet(...)` trực tiếp dạng chuỗi trong các class của `gui/command/`, `gui/control/`, `gui/action/`, hay `gui/widget/`.
+   - 100% định kiểu giao diện phải được đặt trong các tệp `.qss` chuyên biệt bên trong thư mục `resources/style/` và nạp qua `resource_manager`.
+   - **Tính Linh Hoạt Của File Style**: Không nhất thiết phải giới hạn ở 2 tệp có sẵn (`main.qss` & `dialog.qss`). Hoàn toàn có thể tạo thêm các tệp `.qss` chuyên biệt mới (ví dụ: `action.qss`, `control.qss`, `canvas.qss`...) khi cần phân tách giao diện theo từng mô-đun chức năng một cách khoa học, gọn gàng và dễ bảo trì.
+3. Cơ Chế Hoàn Tác Độc Lập Cho Từng Tab (Per-View CommandProcessor):
+   - Chuẩn JPAKMA: Mỗi View (`PMView` - Tab Model, `GraphView` - Tab Animation) sở hữu một `CommandProcessor` riêng biệt, giúp lịch sử Undo của sơ đồ khối không bị lẫn với hoạt họa Animation.
+   - Khi chuyển Tab, `MainView` tự động chuyển giao kết nối nút Undo/Redo trên Toolbar tới `CommandProcessor` của Tab đang hoạt động.
+
+- Bước 5.1: Hệ Thống Lệnh Hoàn Tác Command Pattern (`gui/command/` - ánh xạ 50 Command classes của Java):
+  + **Cấu trúc lớp cơ sở `Command` & `CompoundCommand` (`command.py`)**:
+    * Lớp `Command`: Cung cấp giao diện chuẩn `execute(processor) -> bool`, `undo(processor) -> bool`, `get_description() -> str`, `is_revertible() -> bool`.
+    * Lớp `CompoundCommand`: Cho phép gom nhóm nhiều lệnh thao tác (ví dụ: xóa 3 widget + xóa 4 mũi tên nối) thành một transaction nguyên tử duy nhất (Atomic Transaction), bảo đảm tính toàn vẹn khi Undo/Redo.
+  + **Bộ xử lý lịch sử `CommandProcessor` (`command_processor.py`)**:
+    * Quản lý hai ngăn xếp `undo_stack` và `redo_stack` với giới hạn kích thước lịch sử `max_history` (mặc định 50 bước).
+    * Kế thừa từ `QObject` phát tín hiệu Qt: `can_undo_changed(bool)`, `can_redo_changed(bool)`, `command_executed(object)`.
+    * Cung cấp các API truy vấn: `get_undo_description()`, `get_redo_description()`, `undo_count()`, `redo_count()`.
+  + **Danh mục các lớp Command cốt lõi (chia 1:1 từng file module chuyên biệt)**:
+    * `create_widget_cmd.py` (`CreateWidgetCommand`): Thêm widget vào Scene và chọn đối tượng; `undo`: thoát rotate mode (nếu có) và gỡ widget khỏi Scene.
+    * `delete_widget_cmd.py` (`DeleteWidgetCommand`): Hỗ trợ xóa danh sách nhiều đối tượng cùng lúc (Widgets, ConnectionWidgets, Pylons). Tự động chụp và lưu trữ toàn bộ các đường liên kết `connected_arrows` bị ảnh hưởng; `undo`: khôi phục lại toàn bộ widget và các mũi tên liên kết vào đúng vị trí và trạng thái ban đầu mà không mất mát dữ liệu nối dây.
+    * `move_widget_cmd.py` (`MoveWidgetCommand`): Lưu vị trí ban đầu $(x_1, y_1)$ và vị trí mới $(x_2, y_2)$ (hỗ trợ di chuyển đồng thời nhóm nhiều widget); `execute`: tịnh tiến vị trí và cập nhật các mũi tên nối; `undo`: đưa đối tượng về tọa độ cũ.
+    * `resize_widget_cmd.py` (`ResizeWidgetCommand`): Lưu kích thước/hình chữ nhật cũ và mới; `undo`: khôi phục kích thước ban đầu.
+    * `rotate_widget_cmd.py` (`RotateWidgetCommand`): Lưu góc xoay cũ $\theta_1$ và góc mới $\theta_2$ cùng tọa độ tâm xoay `ATTR_ROTATE_POINT`; `undo`: khôi phục góc xoay và tâm xoay cũ.
+    * `color_widget_cmd.py` (`ColorWidgetCommand`): Hoàn tác thay đổi màu nền (fill) hoặc màu viền (stroke) theo đúng thuộc tính XML tương ứng.
+    * `connection_cmd.py` (`CreateConnectionCommand` & `DeleteConnectionCommand`): Quản lý việc tạo hoặc xóa mũi tên nối `ConnectionWidget` giữa 2 PM Node; `undo`: gỡ hoặc khôi phục liên kết.
+    * `pylon_cmd.py` (`InsertPylonCommand`, `RemovePylonCommand`, `MovePylonCommand`): Quản lý chốt gập uốn cong dây nối `PylonWidget`, bảo lưu danh sách điểm gãy `via#count`, `via#0`...
+    * `text_cmd.py` (`EditTextWidgetCommand` & `SetWidgetLabelCommand`): Quản lý hoàn tác chỉnh sửa nội dung văn bản `EditWidget` và 4 nhãn viền của `LabeledWidget`.
+    * `zorder_cmd.py` (`ZOrderCommand`): Quản lý hoàn tác thay đổi thứ tự hiển thị trước/sau (`zValue`) trên Canvas.
+    * `property_cmd.py` (`ChangePropertyCommand`): Hoàn tác tổng quát các thay đổi thuộc tính từ hộp thoại `PropertyDialog` (OrtSheet, WinkelSheet, FarbSheet...).
+    * `paste_widget_cmd.py` (`PasteWidgetCommand`): Quản lý việc dán cụm đối tượng từ Clipboard vào Canvas, tự động gán tên mới và hoàn tác toàn bộ cụm vừa dán.
+
 - Bước 5.2: State Machine Điều Khiển Chuột Canvas (`gui/control/` - ánh xạ 21 Control classes của Java):
-  + Áp dụng State Pattern: Chuyển đổi trạng thái chuột qua `ControlStrategy`, `CanvasMouseControl`, `WidgetDesignControl`.
-  + Tinh chỉnh các thao tác chuyên sâu: `EditPolygonControl` (thêm/bớt/kéo đỉnh đa giác), `PinWidgetControl` (xoay quanh chốt ghim), `ShearBorderControl` (kéo xiên hình khối).
-- Bước 5.3: Hệ thống Action và Menu Ngữ Cảnh (`gui/action/` - ánh xạ 48 Action classes của Java):
-  + Tách toàn bộ các logic xử lý sự kiện ra các Action độc lập (`ActionStrategy`, `ZOrderAction`, `SelectGroupAction`, `DuplicateAction`...).
+  + **Kiến trúc State Pattern cho tương tác chuột (`control_strategy.py`)**:
+    * Xây dựng lớp cơ sở trừu tượng `ControlStrategy`: Định nghĩa các hook sự kiện tương tác `mouse_press(event, panel)`, `mouse_move(event, panel)`, `mouse_release(event, panel)`, `mouse_double_click(event, panel)`, `key_press(event, panel)`, `context_menu(event, panel)`.
+  + **Bộ điều phối trạng thái chuột trung tâm (`canvas_mouse_control.py`)**:
+    * Quản lý chuyển đổi trạng thái mượt mà trên Canvas `WidgetPanel`:
+      - **Trạng thái POINTER / SELECTION**: Chọn đơn đối tượng, chọn thêm đối tượng khi giữ `Shift` hoặc `Ctrl`. Khi nhấn chuột vào vùng trống và kéo rê, tự động kích hoạt **Hộp Vùng Chọn Chữ Nhật Đàn Hồi (Marquee Selection Box)** nét đứt để chọn nhanh cụm nhiều Widget cùng lúc.
+      - **Trạng thái CREATING**: Khi nhấp chuột với công cụ Node hoặc Shape/Gauge đang chọn, tự động sinh tên mới không trùng lặp, khởi tạo Widget, gán `CreateWidgetCommand` chuyển cho `CommandProcessor` thực thi và tự động trả công cụ về `POINTER`.
+      - **Trạng thái RUBBERBAND_CONNECTING**: Kéo dây chun đàn hồi `ConnectionRubberBandWidget` từ Node nguồn sang Node đích, nhả chuột trên Node hợp lệ sẽ sinh `CreateConnectionCommand` hoàn tất nối dây.
+      - **Trạng thái DRAGGING_MOVE**: Khi người dùng kéo rê một hoặc nhiều Widget đang chọn, cập nhật vị trí thời gian thực; khi nhả chuột, nếu khoảng cách di chuyển $> 0$ thì đẩy `MoveWidgetCommand` vào `CommandProcessor`.
+      - **Trạng thái RESIZING**: Tương tác với 8 điểm neo `ResizeHandle` để co giãn đối tượng; khi nhả chuột đẩy `ResizeWidgetCommand` vào `CommandProcessor`.
+      - **Trạng thái ROTATING**: Tương tác với núm Hand của `RotateModifier` xoay đối tượng quanh núm Center; khi kết thúc sinh `RotateWidgetCommand`.
+      - **Trạng thái PYLON_INTERACTING**: Nhấp chuột trên thân mũi tên để tạo chốt uốn dây, kéo dời chốt Pylon sinh `MovePylonCommand`.
+  + **Phân tách các Controller chuyên biệt (1:1 class files)**:
+    * `widget_design_control.py`: Điều phối việc di chuyển và resize các widget đồ họa.
+    * `connection_rubberband_strategy.py`: Điều phối việc kéo dây chun đàn hồi và bắt dính Node đích.
+    * `pylon_widget_control.py`: Điều phối việc tạo, kéo dời và xóa chốt ghim Pylon.
+
+- Bước 5.3: Hệ Thống Action, Clipboard Nội Bộ & Menu Ngữ Cảnh Độc Lập (`gui/action/` - ánh xạ 48 Action classes của Java):
+  + **Cơ chế Clipboard Nội Bộ (Internal Model Clipboard - `clipboard_manager.py`)**:
+    * Xây dựng `ClipboardManager` (Singleton): Lưu trữ cấu trúc snapshot thuộc tính XML sạch (Dictionary/Model) của các đối tượng được chọn.
+    * Cơ chế Paste thông minh: Khi Paste, tự động sinh tên mới theo quy tắc prefix (tránh trùng tên đối tượng cũ), dịch chuyển vị trí $(x + 20, y + 20)$, và bọc trong `PasteWidgetCommand` để hỗ trợ Undo tức thời.
+  + **Danh mục các lớp Action chuẩn hóa kế thừa `QAction` (chia 1:1 từng file module)**:
+    * `undo_action.py` (`UndoAction` & `RedoAction`): Đăng ký lắng nghe tín hiệu `can_undo_changed`, `can_redo_changed` từ `CommandProcessor`; tự động cập nhật tooltip sinh động ("Undo Move", "Redo Create"...) và trạng thái bật/tắt (enabled/disabled) trên Toolbar.
+    * `edit_actions.py` (`CutAction`, `CopyAction`, `PasteAction`, `DuplicateAction`, `DeleteAction`, `SelectAllAction`):
+      - `CutAction` (`Ctrl+X`): Sao chép đối tượng vào Clipboard nội bộ, xóa khỏi Canvas qua `DeleteWidgetCommand`.
+      - `CopyAction` (`Ctrl+C`): Sao chép model của các đối tượng đang chọn vào Clipboard nội bộ.
+      - `PasteAction` (`Ctrl+V`): Dán các đối tượng từ Clipboard ra Canvas tại vị trí chuột qua `PasteWidgetCommand`.
+      - `DuplicateAction` (`Ctrl+D`): Nhân bản trực tiếp các widget đang chọn lệch 20px.
+      - `DeleteAction` (`Delete` / `Backspace`): Xóa các đối tượng đang chọn qua `DeleteWidgetCommand`.
+      - `SelectAllAction` (`Ctrl+A`): Chọn toàn bộ đối tượng trên Canvas.
+    * `zorder_action.py` (`BringToFrontAction`, `SendToBackAction`, `BringForwardAction`, `SendBackwardAction`): Thay đổi thứ tự lớp hiển thị trước/sau qua `ZOrderCommand`.
+    * `canvas_actions.py` (`GridAction`, `ClearCanvasAction`): Bật/tắt lưới tọa độ và dọn sạch vệt quỹ đạo mô phỏng (Stamps).
+    * `widget_actions.py` (`ChangeColorAction`, `RotateWidgetAction`, `EditWidgetLabelAction`, `EditTextWidgetAction`): Mở bảng chọn màu, kích hoạt xoay, sửa nhãn văn bản qua các Command tương ứng.
+  + **Đấu nối toàn diện giao diện ứng dụng**:
+    * Đồng bộ 18 nút Toolbar của `MainView`: Đấu nối các nút Undo, Redo, Cut, Copy, Paste, Delete với các Action tương ứng.
+    * Tích hợp Context Menu chuột phải: Menu chuột phải Canvas và Menu chuột phải Widget sử dụng chung các Action chuẩn hóa.
+    * Hệ thống phím tắt toàn cầu (Global Shortcuts): `Ctrl+Z`, `Ctrl+Y`, `Ctrl+X`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D`, `Delete`, `Ctrl+A`.
+
+---
 
 GIAI ĐOẠN 6: ĐỘNG CƠ MÔ PHỎNG VẬT LÝ PME (PHYSICS MODELING ENGINE & SOLVERS)
 -----------------------------------------------------------------------------
-Mục tiêu: Tính toán số học phương trình vi phân mô hình theo thời gian thực, quản lý topo phụ thuộc và điều phối vòng lặp hoạt họa đồng bộ đa kênh.
-- Bước 6.1: Phân Tích Topo Phụ Thuộc Mô Hình (`ModelTopology`):
-  + Xây dựng đồ thị có hướng (Directed Graph) từ mạng lưới kết nối giữa các PM Node.
-  + Thuật toán sắp xếp Topo (Topological Sort): Xác định thứ tự tính toán chính xác của các biến phụ thuộc.
-  + Phát hiện chu trình kín (Algebraic Loops / Cycles) và cảnh báo người dùng trên giao diện.
-  + Tách biệt biến trạng thái độc lập (State Variables từ Accumulator) và biến đại số trung gian (Function, Variation).
-- Bước 6.2: Bộ Sinh Mã Mô Hình Tự Động (`ModelScripter`):
-  + `EulerScripter`: Sinh mã giải số theo phương pháp Euler bậc 1.
-  + `RungeKuttaScripter`: Sinh mã giải số theo phương pháp Runge-Kutta bậc 4 (RK4) đạt độ chính xác cao.
-  + Đối chiếu ground-truth với các thuật toán giải số nguyên bản từ Borland Delphi 5.0 (`mathe.pas`, `numkomb.pas`, `pakkern.pas`).
-- Bước 6.3: Bộ Điều Phối Mô Phỏng Thời Gian Thực & 3 Chế Độ Vận Hành (`PMEEngine`, `PMEThread`):
-  + Vòng lặp vi phân thời gian thực (Real-time Simulation Loop) $t \to t + dt$ chạy trên luồng nền (`QThread`), điều phối xung nhịp Tick 60 FPS đồng bộ tuyệt đối với Canvas và GPU Graph.
-  + Tích hợp 3 chế độ vận hành mô hình kế thừa từ Delphi 5.0 và Demo Giáo viên:
-    * **Chế độ F9 (Original Simulation - Chạy Mô Phỏng Gốc)**: Giải số vi phân liên tục từ $t_0$ đến $t_{end}$, cập nhật vị trí vật thể và vẽ đồ thị trực tiếp theo thời gian thực.
-    * **Chế độ F10 (Reproduction / Trace Replay - Tái Hiện Dấu Vết Quỹ Đạo)**: Tái hiện lại toàn bộ chuyển động từ bộ đệm lịch sử đã lưu mà không cần tính toán lại phương trình, hỗ trợ tua lại (Rewind) và xem chậm.
-    * **Chế độ F11 (Single Step / Model Compile - Bước Đơn Vi Phân)**: Tiến một bước $dt$ vi phân duy nhất, cho phép học sinh quan sát chi tiết từng bước thay đổi trạng thái của mô hình.
-  + Cơ chế xuất dữ liệu `output(...)` / `ausgabe(...)`: Bộ điều phối bắt gói dữ liệu các biến trạng thái tại mỗi bước $dt$ và phân phối tức thời tới `GraphWidget` và các Animation Widgets tương ứng.
-  + Đấu nối 4 nút điều khiển Toolbar chính: Run (F9), Pause, Reset ($t = t_0$), Step (F11).
+Mục tiêu: Tính toán số học phương trình vi phân mô hình theo thời gian thực, quản lý topo phụ thuộc không trễ pha, và điều phối vòng lặp hoạt họa đồng bộ đa kênh với 3 chế độ vận hành (F9/F10/F11).
+
+- Bước 6.1: Phân Tích Topo Phụ Thuộc Mô Hình (`model/topology.py` <-> `ModelTopology.java`):
+  + **Xây dựng Đồ thị Có Hướng (Directed Acyclic Graph - DAG)**:
+    * Thiết lập mạng lưới phụ thuộc từ các liên kết `ConnectionWidget` giữa 8 loại PM Node:
+      - Nút Nguồn (State Sources): `Constant` (hằng số độc lập), `Accumulator` (biến trạng thái tích lũy vi phân $x, v$).
+      - Nút Trung Gian (Intermediate Evaluators): `Function` (hàm đại số phụ thuộc), `Variation` (tính đạo hàm vi phân $dx/dt = v$, $dv/dt = a$).
+      - Nút Tiêu Thụ / Điều Khiển (Sinks & Controllers): `Measure` (hộp hiển thị giá trị số), `Adopt` (gán biến phản hồi), `Steer` (thanh trượt can thiệp tham số thời gian thực), `Trigger` (điều kiện ngắt).
+  + **Thuật toán Sắp Xếp Topo (Topological Sort - Kahn's Algorithm / DFS Post-order)**:
+    * Xác định thứ tự đánh giá tuần tự của các biểu thức toán học, đảm bảo biến đầu vào luôn được tính trước biến đầu ra (Zero-lag dependency evaluation).
+  + **Phát Hiện Chu Trình Kín & Vòng Lặp Phản Hồi (Loop & Cycle Detection)**:
+    * Phân biệt rạch ròi 2 loại chu trình trong mô hình vật lý:
+      - Chu trình Tích Phân Hợp Lệ (Valid Differential Loop): Vòng lặp chứa ít nhất một khối `Accumulator` ($x \to v \to a \to \int \to x$). Đây là bản chất của phương trình vi phân động lực học và hoàn toàn được phép thực thi (có bước trễ $dt$).
+      - Chu trình Đại Số Cấm (Forbidden Algebraic Loop): Vòng lặp thuần túy giữa các khối `Function` không qua tích phân ($f_1 \to f_2 \to f_1$). Hệ thống tự động phát hiện, đánh dấu đỏ các Node liên quan và cảnh báo đồng bộ lên `PMConsistencyDialog`.
+
+- Bước 6.2: Bộ Sinh Mã Mô Hình Tự Động (`pme/model_scripter.py` <-> `ModelScripter.java`):
+  + **Bộ giải số Euler Bậc 1 (`EulerScripter`)**:
+    * Sinh mã giải số theo phương pháp Euler hiện (Forward Euler Method):
+      $$y_{n+1} = y_n + dt \cdot f(t_n, y_n)$$
+    * Thích hợp cho các bài toán động học cơ bản và giúp học sinh dễ dàng theo dõi từng bước biến thiên.
+  + **Bộ giải số Runge-Kutta Bậc 4 (`RungeKuttaScripter`)**:
+    * Sinh mã giải số phương pháp Runge-Kutta 4 giai đoạn kinh điển (RK4) đạt độ chính xác $O(dt^4)$:
+      $$k_1 = f(t_n, y_n)$$
+      $$k_2 = f\left(t_n + \frac{dt}{2}, y_n + \frac{dt}{2} k_1\right)$$
+      $$k_3 = f\left(t_n + \frac{dt}{2}, y_n + \frac{dt}{2} k_2\right)$$
+      $$k_4 = f(t_n + dt, y_n + dt \cdot k_3)$$
+      $$y_{n+1} = y_n + \frac{dt}{6}(k_1 + 2k_2 + 2k_3 + k_4)$$
+  + **Đối chiếu Ground-Truth với Borland Delphi 5.0**:
+    * Kiểm thử chéo kết quả giải số với các thuật toán nguyên bản trong `mathe.pas`, `numkomb.pas` và `pakkern.pas` từ dự án Delphi 2002 gốc, bảo đảm sai số số học $\le 10^{-12}$.
+
+- Bước 6.3: Bộ Điều Phối Mô Phỏng Đa Luồng & 3 Chế Độ Vận Hành (`PMEEngine`, `PMEThread`):
+  + **Vòng lặp vi phân thời gian thực trên luồng nền (`QThread`)**:
+    * Tiến trình tính toán vi phân $t \to t + dt$ chạy độc lập hoàn toàn trên `QThread`, loại bỏ 100% nguy cơ treo đơ giao diện khi mô hình phức tạp hoặc bước nhảy $dt$ siêu nhỏ.
+    * Đồng bộ nhịp xung Timer 60 FPS với bộ điều tốc `coreTimeSpeedUp` và tự động dừng khi thỏa mãn biểu thức ngắt `coreBreakCondition`.
+  + **Hiện thực hóa 3 chế độ vận hành (Kế thừa từ Delphi 5.0 và Demo Giáo viên)**:
+    * **Chế độ F9 (Original Simulation - Chạy Mô Phỏng Gốc)**: Giải số vi phân liên tục từ $t_0$ đến $t_{end}$, đồng thời ghi nhận lịch sử vào bộ đệm quỹ đạo.
+    * **Chế độ F10 (Reproduction / Trace Replay - Tái Hiện Dấu Vết Quỹ Đạo)**: Phát lại toàn bộ chuyển động từ bộ đệm lịch sử đã lưu mà không cần tính toán lại phương trình vi phân, hỗ trợ thanh tua thời gian (Scrubber), tua chậm (Slow-motion) và tua lại (Rewind).
+    * **Chế độ F11 (Single Step / Model Compile - Bước Đơn Vi Phân)**: Tiến đúng 1 bước vi phân $dt$ duy nhất, phục vụ học sinh quan sát chi tiết sự thay đổi tức thời của các biến số vật lý.
+  + **Cơ chế phát tán dữ liệu `output(...)` / `ausgabe(...)`**:
+    * Bắt gói trạng thái biến số $\{var_i: val_i\}$ tại mỗi bước $dt$ và phát tín hiệu Qt `simulation_step_computed(t, variables)`:
+      - Đồ thị `GraphWidget`: Tự động nạp điểm $(x(t), y(t))$ vào từng đường cong `GraphCurve` và vẽ mượt mà tăng tốc phần cứng.
+      - Canvas Animation: Tự động kích hoạt `apply_simulation_step(t, variables)` trên mọi Widget (lò xo co giãn, vật thể bay theo quỹ đạo, kim đồng hồ dịch chuyển).
+  + **Đấu nối điều khiển trên Toolbar**:
+    * 4 nút điều khiển mô phỏng: Run (F9), Pause, Reset ($t = t_0$), Step (F11) đồng bộ trạng thái Icon sinh động.
+
+---
 
 GIAI ĐOẠN 7: TRÌNH BIÊN DỊCH & THÔNG DỊCH SCRIPT PASCL (PASCL COMPILER & RUNTIME)
 -----------------------------------------------------------------------------
-Mục tiêu: Dịch và chạy toàn bộ các đoạn mã kịch bản PASCL đặc thù của JPAKMA, quản lý phiên bản kịch bản học tập và cung cấp môi trường lập trình sư phạm hoàn chỉnh.
-- Bước 7.1: Bộ Phân Tích Từ Vựng (Lexer & Scanner):
+Mục tiêu: Dịch và chạy toàn bộ các đoạn mã kịch bản ngôn ngữ PASCL đặc thù của JPAKMA, quản lý phiên bản kịch bản học tập với Diff Viewer, và cung cấp môi trường lập trình sư phạm hoàn chỉnh.
+
+- Bước 7.1: Bộ Phân Tích Từ Vựng Song Ngữ (Lexer & Scanner - `pme/script/scanner.py`):
   + Xây dựng `PASCLScanner`, `Tokenizer`, `TokenReader` và bảng định nghĩa `Token`.
-  + Tích hợp bộ từ điển thuật ngữ gốc (`deutsch.spr` & `english.spr` từ Delphi 5.0), hỗ trợ song ngữ từ khóa cú pháp: tiếng Đức (`anfang`, `ende`, `wenn`, `dann`, `ausgabe`...) và tiếng Anh (`begin`, `end`, `if`, `then`, `output`...).
-- Bước 7.2: Trình Phân Tích Cú Pháp & Cây Cú Pháp Trừu Tượng (AST Parser - 42 classes):
-  + Ánh xạ đầy đủ các loại Node cú pháp kế thừa từ Java: `StatementNode`, `FunctionNode`, `BinaryFunctionNode`, `UnaryFunctionNode`, `VarArgFunctionNode`, `VarScriptNode`, `LValueScriptNode`, `MethodNode`, `WidgetFunctionNode`.
-- Bước 7.3: Bảng Ký Hiệu & Hàm Tích Hợp Sẵn:
+  + **Tích hợp bộ từ điển thuật ngữ gốc (`deutsch.spr` & `english.spr` từ Delphi 5.0)**:
+    * Hỗ trợ cú pháp song ngữ Đức - Anh: tiếng Đức (`anfang`, `ende`, `wenn`, `dann`, `sonst`, `solange`, `wiederhole`, `ausgabe`...) và tiếng Anh (`begin`, `end`, `if`, `then`, `else`, `while`, `repeat`, `output`...).
+    * Hỗ trợ đầy đủ toán tử số học (`+`, `-`, `*`, `/`, `^`, `div`, `mod`), toán tử so sánh (`=`, `<>`, `<`, `<=`, `>`, `>=`) và toán tử logic (`nicht`/`not`, `und`/`and`, `oder`/`or`).
+
+- Bước 7.2: Trình Phân Tích Cú Pháp & 42 Lớp Cây Cú Pháp Trừu Tượng AST (`pme/script/ast/`):
+  + Hiện thực hóa 42 lớp Node cú pháp trừu tượng chuẩn 1:1 Java Swing:
+    * Cụm lệnh: `StatementNode`, `CompoundStatementNode`, `AssignNode`, `IfNode`, `WhileNode`, `RepeatNode`.
+    * Biểu thức & Hàm: `FunctionNode`, `BinaryFunctionNode`, `UnaryFunctionNode`, `VarArgFunctionNode`, `BuiltinFunctionNode`.
+    * Biến & Hằng: `VarScriptNode`, `LValueScriptNode`, `ConstantNode`.
+    * Tương tác Đồ họa: `WidgetFunctionNode` (hỗ trợ gọi các phương thức trực tiếp trên widget như `moveCenterTo(name, x, y)`, `rotate(name, angle)`, `setValue(name, val)`, `addGraphPoint(graph, x, y)`).
+
+- Bước 7.3: Bảng Ký Hiệu & Thư Viện Hàm Chuẩn (`VarTable`, `FunctionTable`):
   + Bảng biến động `VarTable`, bảng mô hình `ModelTable`, bảng hàm `FunctionTable`.
-  + Phục dựng đầy đủ danh mục hàm toán học `BuiltInFunctions` (sin, cos, exp, sqrt, min, max...) và hàm tương tác widget `WidgetFunctions` (`moveCenterTo`, `rotate`, `setValue`, `addGraphPoint`...).
-- Bước 7.4: Máy Ảo Thực Thi Kịch Bản (`PASCLInterpreter`):
-  + Liên kết 4 sub-tabs Extensions (`SetupAnimation`, `UpdateAnimation`, `TidyupAnimation`, `Subroutines`) vào vòng lặp mô phỏng.
-  + Tích hợp nút Compile trên Toolbar và hiển thị lỗi cú pháp (dòng, cột, thông báo) xuống Console (`MessageList`).
-- Bước 7.5: Hộp Thoại Biên Bản Lưu Vết Thay Đổi Code (`CodeHistoryLogDialog`) & Quản Lý Phiên Bản Học Tập [KẾ THỪA TỪ DEMO GIÁO VIÊN]:
-  + **Sáng kiến sư phạm cốt lõi**: Trong quá trình học sinh xây dựng mô hình vật lý, việc thử nghiệm và sai số là tất yếu. Demo của giáo viên (`PAKMA V8 (Core program - output).py`) đã phát triển một công cụ sư phạm độc đáo: **Biên bản lưu vết code (Code History Log)**.
-  + **Cơ chế Snapshot Tự Động**: Mỗi khi học sinh chỉnh sửa mã lệnh trong `CoreProgramEditorDialog` hoặc `ScriptView` và bấm "OK", hệ thống tự động chụp một bản ghi lịch sử gồm: Dấu thời gian (`HH:MM:SS`), Độ dài script (ký tự/dòng), và toàn văn nội dung mã nguồn.
+  + Phục dựng đầy đủ danh mục hàm toán học tích hợp sẵn: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `sqrt`, `exp`, `log`, `ln`, `abs`, `sgn`, `min`, `max`, `round`, `trunc`, `random`...
+  + Báo lỗi cú pháp chính xác: Chỉ rõ dòng (Line), cột (Column) và thông báo ngữ nghĩa lỗi xuất trực tiếp xuống Console `MessageList`.
+
+- Bước 7.4: Máy Ảo Thực Thi Kịch Bản (`PASCLInterpreter`) & Liên Kết 4 Tabs Extensions:
+  + Vòng đời thực thi 4 kịch bản Extensions:
+    * `SetupAnimation`: Thực thi 1 lần duy nhất khi bắt đầu mô phỏng ($t = t_0$) để thiết lập vị trí ban đầu của các vật thể.
+    * `UpdateAnimation`: Thực thi sau mỗi bước giải số vi phân $dt$ để cập nhật hình học và hiệu ứng đồ họa hoạt họa.
+    * `TidyupAnimation`: Thực thi khi kết thúc mô phỏng ($t \ge t_{end}$ hoặc điều kiện dừng thỏa mãn).
+    * `Subroutines`: Định nghĩa các hàm con và thủ tục tùy biến dùng chung trong toàn bộ dự án.
+  + Đấu nối nút "Compile" (F8) trên Toolbar: Kiểm tra tính hợp lệ của toàn bộ mã nguồn kịch bản và hiển thị trạng thái biên dịch tức thời.
+
+- Bước 7.5: Hộp Thoại Biên Bản Lưu Vết Thay Đổi Code (`CodeHistoryLogDialog`) [KẾ THỪA TỪ DEMO GIÁO VIÊN]:
+  + **Sáng kiến sư phạm cốt lõi**: Trong quá trình học sinh thử nghiệm mô hình, việc sai sót và thử lại là tất yếu. Demo của giáo viên (`PAKMA V8 (Core program - output).py`) đã tiên phong triển khai công cụ sư phạm độc đáo: **Biên bản lưu vết code (Code History Log)**.
+  + **Cơ chế Snapshot Tự Động**: Mỗi khi học sinh chỉnh sửa mã lệnh trong `CoreProgramEditorDialog` hoặc `ScriptView` và bấm "OK", hệ thống tự động chụp một bản ghi snapshot gồm: Dấu thời gian (`HH:MM:SS`), Độ dài script (ký tự/dòng), và toàn văn nội dung mã nguồn.
   + **Giao Diện Hộp Thoại `CodeHistoryLogDialog` (2 Khung Chia Đôi Chuyên Nghiệp)**:
     * Khung bên trái (`QListWidget`): Danh sách các mốc thời gian lưu vết (Logs Timeline) sắp xếp theo trình tự thời gian.
     * Khung bên phải (`QPlainTextEdit` read-only): Hiển thị nội dung mã nguồn của phiên bản được chọn, tích hợp bộ so sánh trực quan (Diff Viewer) tô màu xanh lá cho dòng mới thêm và đỏ cho dòng bị xóa so với phiên bản trước.
     * Nút "Khôi Phục Phiên Bản Này" (Restore Snapshot): Cho phép học sinh quay lui lại trạng thái code hoạt động tốt trước đó khi code mới sửa bị lỗi hoặc mô hình phân kỳ.
     * Nút "Xuất Biên Bản Báo Cáo (.txt)": Xuất toàn bộ tiến trình lịch sử sửa code thành file báo cáo, giúp giáo viên đánh giá được quá trình tư duy và tự sửa lỗi của học sinh.
 
+---
+
 GIAI ĐOẠN 8: GIAO TIẾP PHẦN CỨNG ĐO LƯỜNG & DAO ĐỘNG KÝ ẢO (MEASLE & OSCILLOSCOPE)
 -----------------------------------------------------------------------------
 Mục tiêu: Đọc dữ liệu từ cảm biến vật lý thực qua cổng nối tiếp (COM Port), hỗ trợ cả hai chuẩn phần cứng kinh điển Vernier LabPro và Leybold CASSY-S, đồng thời tích hợp dao động ký và phân tích video thực nghiệm.
+
 - Bước 8.1: Đệm Dữ Liệu Thời Gian Thực (`MeasurementBuffer` & `MeasleManager`):
-  + Quản lý luồng dữ liệu vào liên tục với bộ đệm xoay vòng (Ring Buffer) tránh tràn bộ nhớ.
-  + Đọc/ghi tệp dữ liệu đo lường (`MeasurementFileReader`, `MeasurementFileWriter`).
+  + Quản lý luồng dữ liệu vào liên tục với bộ đệm xoay vòng (Ring Buffer / Circular Buffer) tối ưu hóa bằng mảng `numpy` tránh tràn bộ nhớ RAM khi tần số lấy mẫu lên đến hàng chục kHz.
+  + Đọc và ghi tệp dữ liệu đo lường định dạng khoa học (`.dat`, `.csv`, `.pmdat`).
+
 - Bước 8.2: Driver Thiết Bị Cảm Biến Đa Chuẩn (Multi-Standard Hardware Drivers):
-  + **Driver 1 - Vernier LabPro (`LabProDev`)**: Giao tiếp cổng COM bằng thư viện `pyserial` với cảm biến Vernier LabPro kế thừa từ Java JPAKMA.
+  + **Driver 1 - Vernier LabPro (`LabProDev`)**:
+    * Giao tiếp cổng nối tiếp COM bằng thư viện `pyserial` với cảm biến Vernier LabPro kế thừa từ Java JPAKMA.
+    * Tự động nhận diện cổng kết nối (Auto-detect COM Port), bắt tay thiết bị và thu thập dữ liệu các kênh cảm biến: Chuyển động siêu âm (Motion Detector), Lực (Force Sensor), Cổng quang điện tử (Photogate), Cảm biến nhiệt độ.
   + **Driver 2 - Leybold Didactic CASSY-S (`CASSYDev`) [KẾ THỪA TỪ BORLAND DELPHI 5.0]**:
     * Hiện thực hóa dựa trên tài liệu đặc tả giao thức nhị phân nguyên bản `CASSYSerial.pdf` (165 KB) tìm thấy trong `PAKMA_BorlandDelphi5.0/AddOns/CASSY/`.
-    * Bao gồm: Giao thức bắt tay nhị phân (Binary Handshake), cấu trúc khung truyền thông (Baud rate, Start/Stop byte, Checksum), giải mã các kênh điện áp $U_A, U_B$, dòng điện $I_A, I_B$, cảm biến lực, và cảm biến quang điện.
-  + **Driver Giả Lập & Thử Nghiệm**: Chế độ cảm biến ảo (`MockSensorDev`) khi không cắm phần cứng, và driver cảm biến chuyển động chuột (`MouseDev`) phục vụ kiểm thử nhanh.
+    * Bao gồm: Giao thức bắt tay nhị phân (Binary Handshake), cấu trúc khung truyền thông (Baud rate, Start/Stop byte, Checksum), giải mã đồng thời các kênh điện áp $U_A, U_B$, dòng điện $I_A, I_B$, cảm biến lực và cảm biến chuyển động.
+  + **Driver Giả Lập & Thử Nghiệm**:
+    * Chế độ cảm biến ảo (`MockSensorDev`): Phát tín hiệu hình sin, xung vuông hoặc răng cưa phục vụ chạy thử khi không cắm phần cứng.
+    * Driver cảm biến chuyển động chuột (`MouseDev`): Biến tọa độ di chuyển chuột thành tín hiệu đo lường thời gian thực.
+
 - Bước 8.3: Dao Động Ký Điện Tử Ảo (`Oscilloscope`):
-  + Hiển thị xung tín hiệu điện áp/vận tốc theo thời gian thực trên màn hình với các núm vặn điều chỉnh thang đo (Time/Div, Volt/Div) và bộ kích hoạt xung (Trigger).
+  + Hiển thị xung tín hiệu điện áp/vận tốc theo thời gian thực trên màn hình với các núm xoay điều chỉnh thang đo (Time/Div, Volt/Div), chế độ kích hoạt xung (Trigger: Auto, Normal, Single, Edge Rising/Falling) bằng thư viện `pyqtgraph` tăng tốc GPU.
+
 - Bước 8.4: Module Phân Tích Video Thực Nghiệm [KẾ THỪA MODULE `AddOns/Video/` TỪ DELPHI 5.0]:
   + Nạp video thí nghiệm thực tế (.mp4, .avi) qua `QMediaPlayer` / OpenCV.
   + Cho phép học sinh chấm tọa độ chuyển động của vật thể qua từng khung hình (frame-by-frame point tracking) và vẽ quỹ đạo thực nghiệm đè trực tiếp lên mô hình mô phỏng lý thuyết của PAKMA để so sánh sai số.
 
+---
+
 GIAI ĐOẠN 9: TRỢ LÝ AI ĐA PHƯƠNG THỨC HƯỚNG DẪN THÔNG MINH (AI COPILOT / SLM & VLM 2B - 4B)
 -----------------------------------------------------------------------------
 Mục tiêu: Tích hợp trợ lý AI đa phương thức thông minh (Multimodal AI In-App Copilot) hỗ trợ cả văn bản và hình ảnh (VLM), giúp "nhìn" màn hình Canvas, chẩn đoán lỗi nối dây trực quan, giải thích hiện tượng vật lý và tự động sinh kịch bản mô phỏng.
+
 - Bước 9.1: Xây dựng Pipeline Sinh Tập Dữ Liệu Đa Phương Thức Tổng Hợp (Multimodal Synthetic Dataset):
   + Dùng mô hình LLM/VLM lớn (Claude 3.5 Sonnet / GPT-4o / Gemini 1.5 Pro) đọc hiểu toàn bộ dự án và phân tích các ảnh chụp màn hình mẫu (Workspace Screenshots).
   + Tự động sinh hàng nghìn cặp mẫu dữ liệu Đa phương thức (Ảnh chụp Canvas + Câu hỏi - Trả lời):
@@ -430,15 +552,18 @@ Mục tiêu: Tích hợp trợ lý AI đa phương thức thông minh (Multimoda
     * Chẩn đoán lỗi trực quan: Phát hiện sai sót khi nhìn ảnh (vd: "Node f1 thiếu dây nối từ c1", "Mũi tên vector v1 bị ngược chiều lò xo").
     * Đọc đề bài từ ảnh: Cho phép học sinh chụp ảnh bài tập vật lý trong sách giáo khoa, AI đọc đề và hướng dẫn từng bước lắp ghép mô hình trên PyPAKMA.
     * Hướng dẫn code kịch bản PASCL và giải thích đồ thị pyqtgraph thực tế.
+
 - Bước 9.2: Huấn Luyện Tinh Chỉnh Mô Hình Thị Giác Nhỏ (LoRA / QLoRA cho VLM & SLM 2B - 4B):
   + Lựa chọn các mô hình Vision-Language (VLM) và Language (SLM) tiên tiến hàng đầu:
     * VLM (Hiểu ảnh + chữ): **Qwen2-VL-2B-Instruct**, **SmolVLM-2.2B**, **PaliGemma-2-3B**.
     * SLM (Thuần chữ siêu nhẹ): **Qwen2.5-3B-Instruct**, **Gemma-2-2B-it**, **Phi-3.5-mini (3.8B)**.
   + Tối ưu chi phí & tài nguyên: Huấn luyện Vision-Language QLoRA trên Google Colab T4 miễn phí (16GB VRAM) hoặc GPU cá nhân qua thư viện `unsloth` / `peft` / `trl`.
   + Xuất mô hình adapter đã tinh chỉnh và lượng tử hóa sang định dạng GGUF / AWQ (4-bit) chỉ nặng ~1.8 - 2.8 GB.
+
 - Bước 9.3: Triển Khai Suy Luận Siêu Nhẹ Đa Nền Tảng (Local & Cloud Inference Engine):
   + Chạy cục bộ (Local Offline): Tích hợp engine suy luận `llama.cpp` (hỗ trợ mmproj cho Vision) hoặc `ollama`, tiêu tốn cực ít VRAM (~2.5 - 3.5 GB), chạy mượt mà ngay trên laptop phổ thông.
   + Chạy máy chủ (Colab / VPS Server): Cung cấp API server FastAPI / vLLM chạy trên Colab T4 cho người dùng máy yếu không có GPU rời.
+
 - Bước 9.4: Tích Hợp Giao Diện Trợ Lý Thị Giác Đa Năng Trên PyPAKMA_2:
   + Dựng thanh Dock/Panel bên cạnh bằng PyQt6 thuần code với nút "Chụp nhanh Canvas" (Quick Snapshot to AI).
   + Người dùng chỉ cần bấm nút, ảnh Canvas sẽ được tự động gửi kèm câu hỏi vào Chatbot để AI phân tích và giải đáp trực quan ngay lập tức.
@@ -769,6 +894,19 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Dọn dẹp vệ sinh repository & chuẩn hóa phân vùng:
     * Giữ thư mục `PAKMA_BorlandDelphi5.0` thuần khiết 100% môi trường Delphi gốc (đã dọn sạch các tệp zip `otvdm-v0.9.0.zip`, thư mục giả lập, và các tệp sinh tạm).
     * Toàn bộ bộ công cụ Python nghiên cứu dịch ngược định dạng nhị phân `.prj` (`generate_pakma_prj.py`, `verify_pakma_prj.py`) cùng các tệp dự án mẫu (`minimal_demo.prj`, `window_demo.prj`, `harmonic_oscillator.prj`) được bảo tồn và lưu trữ an toàn trong thư mục `scratch/`.
+- [2026-09-11 19:05] Rà Soát Toàn Diện Lộ Trình Master 9 Giai Đoạn & Nâng Cấp Đặc Tả Kỹ Thuật Chi Tiết Từ Giai Đoạn 5 Đến Giai Đoạn 9:
+  + Rà soát toàn bộ cấu trúc kiến trúc dự án PyPAKMA_2: Khẳng định tính liên kết chặt chẽ giữa các thành phần đã hoàn tất (GĐ 1-4) và các phân hệ kế tiếp (GĐ 5-9).
+  + Ban hành 2 nguyên tắc vàng kỹ thuật bắt buộc:
+    * Tập trung hóa 100% Constants (`PyPAKMA_2/util/constants.py`): Tuyệt đối không hardcode chuỗi, phím tắt, nhãn action, hay mã màu.
+    * Tách biệt 100% Stylesheet (`PyPAKMA_2/resources/style/*.qss`): Cho phép mở rộng linh hoạt thêm các tệp stylesheet chuyên biệt mới (`action.qss`, `control.qss`, `canvas.qss`...) nhằm phân tách cấu trúc mô-đun khoa học, triệt tiêu 100% inline CSS (`setStyleSheet`).
+  + Mở rộng đặc tả chi tiết Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác toàn diện):
+    * Command Pattern: 13 lớp Command chuyên biệt, CompoundCommand nguyên tử, CommandProcessor kế thừa QObject với tín hiệu Qt và kiến trúc Per-View CommandProcessor cho từng Tab.
+    * State Machine: ControlStrategy và CanvasMouseControl với 7 trạng thái rõ ràng (Pointer, Marquee Selection Box nét đứt, Creation, Rubberband Connection, Dragging Move, Resizing, Rotating, Pylon).
+    * Actions & Clipboard: ClipboardManager lưu trữ snapshot XML sạch, Paste tự tăng prefix và dời tọa độ (+20, +20), bộ Action kế thừa QAction đồng bộ Toolbar, Menu bar, Context Menu và phím tắt toàn cầu.
+  + Mở rộng đặc tả chi tiết Giai đoạn 6 (PME Solvers): Đồ thị DAG, Topo sort Kahn/DFS, phát hiện chu trình đại số cấm vs tích phân hợp lệ, bộ sinh mã Euler/RK4 đối chiếu Delphi 5.0, luồng nền QThread 60 FPS, 3 chế độ F9/F10/F11, mapping `output(...)`/`ausgabe(...)`.
+  + Mở rộng đặc tả chi tiết Giai đoạn 7 (PASCL Script VM): Từ điển song ngữ Đức - Anh (`deutsch.spr`, `english.spr`), 42 lớp AST classes, 4 tabs Extensions, Hộp thoại lưu vết kịch bản `CodeHistoryLogDialog` (Snapshot, Diff Viewer, Restore, Export).
+  + Mở rộng đặc tả chi tiết Giai đoạn 8 (Measle & Oscilloscope): Ring Buffer numpy, driver Vernier LabPro (`pyserial`), driver Leybold CASSY-S (`CASSYSerial.pdf` 165 KB nhị phân), Oscilloscope trigger GPU `pyqtgraph`, Video Analysis chấm tọa độ thực nghiệm đè lên mô phỏng.
+  + Mở rộng đặc tả chi tiết Giai đoạn 9 (Multimodal AI Copilot): Pipeline dữ liệu tổng hợp Canvas, QLoRA fine-tune VLM 2B-4B (Qwen2-VL, SmolVLM), suy luận offline `llama.cpp` < 3.5GB RAM, Dock Panel Quick Snapshot.
 
 
 
