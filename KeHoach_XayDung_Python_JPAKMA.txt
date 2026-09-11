@@ -766,7 +766,9 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Phân tích tệp thực thi `tpcw.exe`: Xác định chính xác đây là trình biên dịch 16-bit NE (Win16) Turbo Pascal for Windows 1.5 phát hành từ năm 1991-1992. Trên hệ điều hành Windows 10/11 64-bit hiện đại, kiến trúc NTVDM (hỗ trợ ứng dụng 16-bit) đã bị loại bỏ hoàn toàn, ngăn chặn việc chạy trực tiếp.
     * Thử nghiệm giải pháp giả lập WineVDM (`otvdm`): Khám phá nút thắt cổ chai không thể khắc phục của `tpcw.exe` - trình biên dịch này chỉ hỗ trợ chuẩn đường dẫn DOS 8.3 ký tự cổ điển. Khi Delphi truyền đường dẫn dài hiện đại (`C:\Users\nguye\AppData\Local\Temp`), `tpcw.exe` tự động cắt xén chuỗi đường dẫn thành `APPDAT.PAS` và báo lỗi `Error 15: File not found (C:\USERS\NGUYE\APPDAT.PAS)`.
     * Khẳng định giá trị chiến lược của PyPAKMA_2: Phát hiện kỹ thuật này giải thích lý do lịch sử vì sao các tác giả tại ĐH Würzburg phải từ bỏ Delphi để viết lại toàn bộ sang Java JPAKMA (chuyển từ việc gọi `tpcw.exe` sang máy ảo in-memory AST interpreter), đồng thời chứng minh giải pháp tái hiện `PyPAKMA_2` trên nền tảng Python hiện đại là hướng đi bền vững và tối ưu duy nhất.
-  + Dọn dẹp vệ sinh repository: Xóa bỏ hoàn toàn thư mục giả lập `PAKMA_BorlandDelphi5.0/otvdm-v0.9.0` khỏi cây thư mục dự án và Git, giữ repository sạch sẽ, tinh gọn và chuẩn mực.
+  + Dọn dẹp vệ sinh repository & chuẩn hóa phân vùng:
+    * Giữ thư mục `PAKMA_BorlandDelphi5.0` thuần khiết 100% môi trường Delphi gốc (đã dọn sạch các tệp zip `otvdm-v0.9.0.zip`, thư mục giả lập, và các tệp sinh tạm).
+    * Toàn bộ bộ công cụ Python nghiên cứu dịch ngược định dạng nhị phân `.prj` (`generate_pakma_prj.py`, `verify_pakma_prj.py`) cùng các tệp dự án mẫu (`minimal_demo.prj`, `window_demo.prj`, `harmonic_oscillator.prj`) được bảo tồn và lưu trữ an toàn trong thư mục `scratch/`.
 
 
 
