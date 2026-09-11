@@ -55,6 +55,10 @@ class WidgetModel:
         else:
             self.properties[key] = value
 
+    def set(self, key: str, value: Any):
+        """Thiết lập giá trị thuộc tính (alias cho put/setitem)."""
+        self.put(key, value)
+
     def contains(self, key: str) -> bool:
         """Kiểm tra thuộc tính có tồn tại trong model không (tương thích contains trong Java)."""
         return key in self.data or hasattr(self, key) or key in self.properties

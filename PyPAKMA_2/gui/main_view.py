@@ -5,6 +5,10 @@ from gui.graph_view import GraphView
 from gui.pm_view import PMView
 from gui.script_view import ScriptView
 from gui.dlg.project_options_dialog import ProjectOptionsDialog
+from gui.action import (
+    UndoAction, RedoAction, CutAction, CopyAction, PasteAction,
+    DuplicateAction, DeleteAction, SelectAllAction
+)
 from model.document import Document
 from util.constants import MAIN_TOOLBAR_ICON_SIZE
 from util.resource_manager import Icons, get_icon
@@ -31,6 +35,20 @@ class MainView(QWidget):
         self.snapshot_action = None
         self.design_buttons = []  # dsgnButtons trong Java
         
+        # Khởi tạo các Action chuẩn hóa kế thừa ActionStrategy
+        self.undo_action = UndoAction(self, panel_provider=self.get_current_panel)
+        self.redo_action = RedoAction(self, panel_provider=self.get_current_panel)
+        self.cut_action = CutAction(self, panel_provider=self.get_current_panel)
+        self.copy_action = CopyAction(self, panel_provider=self.get_current_panel)
+        self.paste_action = PasteAction(self, panel_provider=self.get_current_panel)
+        self.duplicate_action = DuplicateAction(self, panel_provider=self.get_current_panel)
+        self.delete_action = DeleteAction(self, panel_provider=self.get_current_panel)
+        self.select_all_action = SelectAllAction(self, panel_provider=self.get_current_panel)
+
+        for act in (self.undo_action, self.redo_action, self.cut_action, self.copy_action,
+                    self.paste_action, self.duplicate_action, self.delete_action, self.select_all_action):
+            self.addAction(act)
+
         self.init_ui()
 
     def init_ui(self):
@@ -77,7 +95,8 @@ class MainView(QWidget):
 
         # Bắt sự kiện chuyển Tab (Giống TabListener trong Java)
         self.tabbed_pane.currentChanged.connect(self.on_tab_changed)
-        self.update_buttons()
+        # Khởi tạo trạng thái ban đầu và kết nối Undo/Redo cho Tab 0
+        self.on_tab_changed(0)
 
     def create_button_bar(self):
         """
@@ -161,29 +180,24 @@ class MainView(QWidget):
         toolbar.addSeparator()
 
         # --- Copy ---
-        act = toolbar.addAction(get_icon(Icons.COPY), "Copy")
-        act.setToolTip("Copy selection to clipboard")
-        self.design_buttons.append(act)
+        toolbar.addAction(self.copy_action)
+        self.design_buttons.append(self.copy_action)
 
         # --- Cut ---
-        act = toolbar.addAction(get_icon(Icons.CUT), "Cut")
-        act.setToolTip("Cut selection to clipboard")
-        self.design_buttons.append(act)
+        toolbar.addAction(self.cut_action)
+        self.design_buttons.append(self.cut_action)
 
         # --- Paste ---
-        act = toolbar.addAction(get_icon(Icons.PASTE), "Paste")
-        act.setToolTip("Paste clipboard content")
-        self.design_buttons.append(act)
+        toolbar.addAction(self.paste_action)
+        self.design_buttons.append(self.paste_action)
 
         # --- Undo ---
-        act = toolbar.addAction(get_icon(Icons.UNDO), "Undo")
-        act.setToolTip("Undo changes")
-        self.design_buttons.append(act)
+        toolbar.addAction(self.undo_action)
+        self.design_buttons.append(self.undo_action)
 
         # --- Redo ---
-        act = toolbar.addAction(get_icon(Icons.REDO), "Redo")
-        act.setToolTip("Redo last undo")
-        self.design_buttons.append(act)
+        toolbar.addAction(self.redo_action)
+        self.design_buttons.append(self.redo_action)
         toolbar.addSeparator()
 
         # --- Help ---
@@ -191,6 +205,12 @@ class MainView(QWidget):
         act.setToolTip("Show help")
 
         return toolbar
+
+    def get_current_panel(self):
+        """Lấy WidgetPanel của View đang hoạt động (GraphView hoặc PMView)."""
+        if self.current_view and hasattr(self.current_view, "panel"):
+            return self.current_view.panel
+        return None
 
     def update_buttons(self):
         """
@@ -207,11 +227,19 @@ class MainView(QWidget):
         """
         Ánh xạ từ TabListener (inner class) trong MainView.java.
         Được gọi mỗi khi người dùng nhấn vào tab khác.
+        Tự động chuyển giao kết nối Undo/Redo tới CommandProcessor của Tab đang chọn (Per-View Undo).
         """
         if 0 <= index < len(self.views):
             self.current_view = self.views[index]
         else:
             self.current_view = None
+
+        # Đồng bộ CommandProcessor cho UndoAction / RedoAction theo Tab hiện tại
+        active_panel = self.get_current_panel()
+        processor = getattr(active_panel, "command_processor", None) if active_panel else None
+        self.undo_action.attach_processor(processor)
+        self.redo_action.attach_processor(processor)
+
         self.update_buttons()
 
     def open_project_options(self):

@@ -1080,6 +1080,9 @@ ACTION_CHANGE_COLOR = "Color..."
 ACTION_ROTATE = "Rotate"
 ACTION_LABELS = "Labels..."
 
+ACTION_GRID = "Toggle Grid"
+ACTION_CLEAR_CANVAS = "Clear Canvas"
+
 SHORTCUT_UNDO = "Ctrl+Z"
 SHORTCUT_REDO = "Ctrl+Y"
 SHORTCUT_REDO_ALT = "Ctrl+Shift+Z"
@@ -1087,7 +1090,9 @@ SHORTCUT_CUT = "Ctrl+X"
 SHORTCUT_COPY = "Ctrl+C"
 SHORTCUT_PASTE = "Ctrl+V"
 SHORTCUT_DUPLICATE = "Ctrl+D"
+SHORTCUT_DELETE = "Delete"
 SHORTCUT_SELECT_ALL = "Ctrl+A"
+SHORTCUT_GRID = "Ctrl+G"
 
 # Màu sắc và thông số hộp chọn vùng chữ nhật (Marquee Selection Box)
 COLOR_SELECTION_BOX_FILL = "#3B82F6"

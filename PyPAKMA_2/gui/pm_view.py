@@ -30,6 +30,11 @@ class PMView(QWidget):
         self.tool_actions = {}
         self.init_ui()
 
+    @property
+    def panel(self):
+        """Trả về WidgetPanel của Tab Model."""
+        return self.canvas_scene
+
     def init_ui(self):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)

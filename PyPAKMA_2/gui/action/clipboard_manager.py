@@ -1,0 +1,173 @@
+"""
+Bộ quản lý Clipboard Nội Bộ (Internal Model Clipboard - Singleton).
+Lưu trữ bản sao snapshot thuộc tính XML sạch (Dictionary/Model) của các Widget,
+hỗ trợ thao tác Sao chép (Copy), Cắt (Cut), Dán (Paste) và Nhân bản (Duplicate)
+đồng bộ với hệ thống hoàn tác Undo/Redo (PasteWidgetCommand).
+"""
+from typing import Sequence, Optional, List, Dict, Any
+from PyQt6.QtCore import QPointF
+from gui.widget.widget import Widget
+from gui.command.paste_widget_cmd import PasteWidgetCommand
+from model.widget_model import WidgetModel
+
+
+class ClipboardManager:
+    """
+    Bộ quản lý Clipboard nội bộ (Ánh xạ cơ chế Clipboard trong JPAKMA).
+    Lưu trữ cấu trúc thuộc tính XML của các đối tượng được chọn độc lập với clipboard hệ thống.
+    """
+    _instance: Optional["ClipboardManager"] = None
+
+    def __init__(self):
+        self._items: List[Dict[str, Any]] = []
+        self._paste_count: int = 0
+
+    @classmethod
+    def get_instance(cls) -> "ClipboardManager":
+        """Lấy thể hiện Singleton của ClipboardManager."""
+        if cls._instance is None:
+            cls._instance = ClipboardManager()
+        return cls._instance
+
+    def has_data(self) -> bool:
+        """Kiểm tra clipboard có dữ liệu đối tượng hay không."""
+        return len(self._items) > 0
+
+    def count(self) -> int:
+        """Số lượng đối tượng hiện có trong clipboard."""
+        return len(self._items)
+
+    def clear(self):
+        """Xóa sạch nội dung trong clipboard và đặt lại bộ đếm dán."""
+        self._items.clear()
+        self._paste_count = 0
+
+    def copy_widgets(self, widgets: Sequence[Widget]) -> int:
+        """
+        Sao chép danh sách các Widget vào clipboard nội bộ.
+        Chụp snapshot toàn bộ thuộc tính dữ liệu và lớp của Widget.
+        """
+        self._items.clear()
+        self._paste_count = 0
+
+        for w in widgets:
+            if not isinstance(w, Widget):
+                continue
+
+            # Sao chép snapshot thuộc tính từ WidgetModel
+            model_attrs = {}
+            if hasattr(w, "model") and w.model:
+                if hasattr(w.model, "data") and isinstance(w.model.data, dict):
+                    model_attrs.update(w.model.data)
+                if hasattr(w.model, "properties") and isinstance(w.model.properties, dict):
+                    model_attrs.update(w.model.properties)
+                if hasattr(w.model, "attributes") and isinstance(w.model.attributes, dict):
+                    model_attrs.update(w.model.attributes)
+
+            item_data = {
+                "class": w.__class__,
+                "prefix": getattr(w.__class__, "PREFIX", "w"),
+                "name": getattr(w, "name", "w"),
+                "x": float(w.x()),
+                "y": float(w.y()),
+                "width": float(getattr(w, "width", 100.0)),
+                "height": float(getattr(w, "height", 60.0)),
+                "model_attrs": model_attrs,
+            }
+
+            # Lưu thêm các thuộc tính đồ họa đặc thù nếu có
+            if hasattr(w, "fill_color") and w.fill_color:
+                item_data["fill_color"] = w.fill_color.name()
+            if hasattr(w, "border_color") and w.border_color:
+                item_data["border_color"] = w.border_color.name()
+            if hasattr(w, "angle"):
+                item_data["angle"] = float(w.angle)
+
+            self._items.append(item_data)
+
+        return len(self._items)
+
+    def paste_widgets(self, panel, offset: QPointF = QPointF(20.0, 20.0),
+                      target_pos: Optional[QPointF] = None) -> Optional[PasteWidgetCommand]:
+        """
+        Dán các đối tượng từ clipboard lên panel chỉ định.
+        Tự động tạo tên mới duy nhất (không trùng lặp) và tính toán tọa độ dịch chuyển.
+        Tự động đóng gói vào PasteWidgetCommand để hỗ trợ Undo/Redo.
+        """
+        if not self.has_data() or not panel:
+            return None
+
+        self._paste_count += 1
+        created_widgets: List[Widget] = []
+
+        # Tính toán độ lệch vị trí (mỗi lần Paste tiếp tục dịch thêm một nấc)
+        step = self._paste_count
+        dx = offset.x() * step
+        dy = offset.y() * step
+
+        for item_data in self._items:
+            widget_cls = item_data["class"]
+            prefix = item_data.get("prefix", "w")
+
+            # 1. Sinh tên mới duy nhất trong Scene
+            new_name = panel.generate_name(prefix)
+
+            # 2. Khởi tạo Widget mới
+            w = widget_cls(name=new_name)
+
+            # 3. Phục hồi kích thước nếu có
+            if hasattr(w, "set_size"):
+                w.set_size(item_data.get("width", 100.0), item_data.get("height", 60.0))
+
+            # 4. Thiết lập vị trí mới
+            new_x = item_data["x"] + dx
+            new_y = item_data["y"] + dy
+            w.setPos(new_x, new_y)
+
+            # 5. Phục hồi và cập nhật thuộc tính vào WidgetModel
+            if hasattr(w, "model") and w.model:
+                for k, v in item_data.get("model_attrs", {}).items():
+                    w.model.set(k, v)
+                w.model.set("Name", new_name)
+                w.model.set("x", str(new_x))
+                w.model.set("y", str(new_y))
+                w.model.set("Pos", f"{new_x} {new_y}")
+
+            # 6. Phục hồi góc xoay nếu có
+            if "angle" in item_data and hasattr(w, "set_angle"):
+                w.set_angle(item_data["angle"])
+
+            created_widgets.append(w)
+
+        if not created_widgets:
+            return None
+
+        cmd = PasteWidgetCommand(panel, created_widgets)
+        processor = getattr(panel, "command_processor", None)
+        if processor:
+            processor.execute(cmd)
+        else:
+            cmd.execute(None)
+
+        return cmd
+
+    def duplicate_widgets(self, panel, widgets: Sequence[Widget],
+                          offset: QPointF = QPointF(20.0, 20.0)) -> Optional[PasteWidgetCommand]:
+        """
+        Nhân bản trực tiếp các widget đang chọn (Ctrl+D) mà không làm mất nội dung Clipboard hiện tại.
+        """
+        if not widgets or not panel:
+            return None
+
+        # Tạm lưu trạng thái clipboard cũ
+        saved_items = list(self._items)
+        saved_count = self._paste_count
+
+        try:
+            self.copy_widgets(widgets)
+            cmd = self.paste_widgets(panel, offset=offset)
+            return cmd
+        finally:
+            # Khôi phục lại clipboard trước đó
+            self._items = saved_items
+            self._paste_count = saved_count

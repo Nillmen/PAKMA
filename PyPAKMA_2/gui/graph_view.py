@@ -91,6 +91,11 @@ class GraphView(QWidget):
         self.design_buttons = []
         self.init_ui()
 
+    @property
+    def panel(self):
+        """Trả về WidgetPanel của Tab Animation."""
+        return self.canvas_scene
+
     def init_ui(self):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
