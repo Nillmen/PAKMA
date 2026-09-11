@@ -749,6 +749,16 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Đo benchmark scratch/bench_widget_creation.py: EditWidget đạt tốc độ 0.33 ms ngang bằng các Shape cơ bản.
     * Xuất ảnh chụp nghiệm thu kiểm thử Canvas: test_label_and_rotate_before.png, test_label_and_rotate_after.png, test_fast_edit_widget.png.
     * Bảo toàn 100% các bài test hồi quy toàn dự án.
+- [2026-09-11 14:48] Reverse-Engineering Định Dạng Nhị Phân Borland Delphi 5.0/7.0 (.prj) & Bộ Sinh/Kiểm Tra Dự Án Gốc:
+  + Phân tích và dịch ngược toàn bộ cơ chế lưu/đọc tệp nhị phân PAKMA 2002 (.prj) từ mã nguồn gốc `paksave.pas`, `pakglob.pas`, `pakmain.pas`:
+    * Làm rõ cơ chế lưu trữ phân đoạn nhị phân (Binary Stream Blocks): Căn chỉnh 4 byte (`roundup(pos, 4)`), tiền tố độ dài 4 byte (`Longint`) và các khối dữ liệu tuần tự (`rprojekt_daten`, `reditor_daten`, `rrange_daten`, `rgraph_daten`, `rmess_daten`, `rausgabefenster_daten`, `relement_daten`).
+    * Khám phá cờ biên dịch trong `Pakma.dof`: `A=0` (`{$A-}`, Packed 1-byte Record Alignment, không có padding byte giữa các trường trong struct) và `H=0` (`{$H-}`, Chuỗi Pascal `ShortString` 256 bytes).
+    * Tái lập chính xác bộ mã hóa/giải mã số thực 48-bit nguyên bản của Borland Pascal/Delphi (`Real48`, 6 bytes): Tính toán số mũ $E = e + 129$ và 39 bit phần định trị (Mantissa) với bit 1 ngầm định ($v = (-1)^s \times 1.f \times 2^{E - 129}$).
+  + Xây dựng bộ công cụ phát sinh và xác thực dự án Delphi từ Python:
+    * Viết bộ sinh dự án `PAKMA_BorlandDelphi5.0/generate_pakma_prj.py` phát sinh 3 dự án mẫu: `minimal_demo.prj` (dự án tối thiểu 0 cửa sổ), `window_demo.prj` (dự án có sẵn cửa sổ vẽ Animation và lớp layer mặc định), `harmonic_oscillator.prj` (mô hình dao động điều hòa hoàn chỉnh gồm phương trình vi phân Kern, hệ biến số và cửa sổ).
+    * Viết bộ kiểm tra nghiêm ngặt `PAKMA_BorlandDelphi5.0/verify_pakma_prj.py` mô phỏng 1:1 hàm `lade_projekt` của Delphi 5.0/7.0.
+  + Kết quả kiểm thử: Cả 3 tệp `.prj` đều vượt qua 100% các bài kiểm tra toàn vẹn dữ liệu: kích thước tệp khớp từng byte (`dateigroesse`), header `Pakma-Projekt`, phiên bản `4.94`, khối tọa độ `rprojekt_daten` 893 bytes, và con trỏ ghi chú `bemerkungen_seek`.
+
 
 
 
