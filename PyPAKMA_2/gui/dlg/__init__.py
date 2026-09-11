@@ -23,6 +23,8 @@ from gui.dlg.graphen_properties import GraphenProperties
 
 from gui.dlg.color_button import ColorButton
 from gui.dlg.project_options_dialog import ProjectOptionsDialog
+from gui.dlg.scrollbar_dialog_sheet import ScrollBarDialogSheet
+from gui.dlg.button_group_sheet import ButtonGroupSheet
 
 __all__ = [
     "BasePropertyDialog", "ColorButton",
@@ -33,5 +35,6 @@ __all__ = [
     "OrtSheet", "WinkelSheet", "FarbSheet", "TextSheet",
     "FusspunktSheet", "EndpunktSheet", "SpringSheet",
     "GraphenPlotterSheet", "SkalenProperties", "GraphenProperties",
-    "ProjectOptionsDialog"
+    "ProjectOptionsDialog", "ScrollBarDialogSheet", "ButtonGroupSheet"
 ]
+

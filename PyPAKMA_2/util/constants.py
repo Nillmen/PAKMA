@@ -507,11 +507,50 @@ SCROLLBAR_COLOR_GRIP = "#5A81B2"
 SCROLLBAR_COLOR_BORDER = "#64748B"
 SCROLLBAR_COLOR_ARROW = "#0F172A"
 
+# --- ScrollBar Dialog & Attributes (Ánh xạ từ ScrollBarDialogSheet.java & ScrollbarWidget.java) ---
+ATTR_SB_MIN = "min"
+ATTR_SB_MAX = "max"
+ATTR_SB_INC = "increment"
+ATTR_SB_MIN_LABEL = "minlabel"
+ATTR_SB_MAX_LABEL = "maxlabel"
+ATTR_SB_VALUE_LABEL = "valuelabel"
+ATTR_SB_MIN_LABEL_PRE = "minlabelpre"
+ATTR_SB_MIN_LABEL_POST = "minlabelpost"
+ATTR_SB_MAX_LABEL_PRE = "maxlabelpre"
+ATTR_SB_MAX_LABEL_POST = "maxlabelpost"
+ATTR_SB_VALUE_LABEL_PRE = "valuelabelpre"
+ATTR_SB_VALUE_LABEL_POST = "valuelabelpost"
+ATTR_SB_INTVALUE = "intvalue"
+ATTR_SB_RANGE_FORMAT = "rangeformat"
+
+TAB_SCROLLBAR_RANGE = "Range"
+LBL_SB_MIN = "Minimum:"
+LBL_SB_MAX = "Maximum:"
+LBL_SB_INC = "Increment:"
+GRP_SB_RANGE = "Dải giá trị (Range)"
+GRP_SB_LABELS = "Nhãn hiển thị (Labels)"
+CHK_SB_MIN_LABEL = "Minimum"
+CHK_SB_MAX_LABEL = "Maximum"
+CHK_SB_VALUE_LABEL = "Value"
+LBL_SB_PRE = "Tiền tố:"
+LBL_SB_POST = "Hậu tố:"
+
+# --- Button Group Dialog & Attributes (Ánh xạ từ ButtonGroupSheet.java & ButtonGroupWidget.java) ---
+TAB_BUTTON_GROUP = "Options"
+GRP_BG_ITEMS = "Danh sách tùy chọn (Options)"
+GRP_BG_EDIT = "Nội dung tùy chọn đang chọn"
+BTN_BG_CREATE = "+ Thêm mục"
+BTN_BG_REMOVE = "- Xóa mục"
+BTN_BG_UP = "▲ Lên"
+BTN_BG_DOWN = "▼ Xuống"
+LBL_BG_ITEM_TEXT = "Nhãn tùy chọn:"
+
 # ========== 16. CẤU HÌNH ĐỒ THỊ VÀ 3D (GRAPH & PLOTTER3D) ==========
 GRAPH_PREFIX = "graph"
 GRAPH_DEFAULT_WIDTH = 220.0
 GRAPH_DEFAULT_HEIGHT = 150.0
 GRAPH_DEFAULT_CURVE_COLOR = "#0055CC"
+
 
 # XML keys và cấu hình chi tiết cho GraphScale & GraphCurve (Ánh xạ từ GraphWidget.java, GraphScale.java, GraphCurve.java)
 ATTR_NUM_SCALES = "numscales"

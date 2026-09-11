@@ -1,0 +1,158 @@
+"""
+Ánh xạ từ ScrollBarDialogSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Tab cấu hình Dải giá trị (Min, Max, Increment) và các Nhãn hiển thị cho ScrollbarWidget.
+"""
+from PyQt6.QtWidgets import (
+    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QCheckBox, QGroupBox
+)
+from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from model.widget_model import WidgetModel
+from util.constants import (
+    TAB_SCROLLBAR_RANGE, GRP_SB_RANGE, GRP_SB_LABELS,
+    LBL_SB_MIN, LBL_SB_MAX, LBL_SB_INC,
+    CHK_SB_MIN_LABEL, CHK_SB_MAX_LABEL, CHK_SB_VALUE_LABEL,
+    LBL_SB_PRE, LBL_SB_POST,
+    ATTR_SB_MIN, ATTR_SB_MAX, ATTR_SB_INC,
+    ATTR_SB_MIN_LABEL, ATTR_SB_MAX_LABEL, ATTR_SB_VALUE_LABEL,
+    ATTR_SB_MIN_LABEL_PRE, ATTR_SB_MIN_LABEL_POST,
+    ATTR_SB_MAX_LABEL_PRE, ATTR_SB_MAX_LABEL_POST,
+    ATTR_SB_VALUE_LABEL_PRE, ATTR_SB_VALUE_LABEL_POST
+)
+
+
+class ScrollBarDialogSheet(PropertyDialogSheet):
+    """
+    Tab thuộc tính Thanh trượt Scrollbar (Ánh xạ 1:1 từ ScrollBarDialogSheet.java).
+    Quản lý Minimum, Maximum, Increment và 3 nhóm nhãn tiền tố/hậu tố.
+    """
+    def __init__(self, owner=None, title: str = TAB_SCROLLBAR_RANGE, parent=None):
+        super().__init__(owner=owner, title=title, parent=parent)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(12)
+
+        # 1. Khung Dải giá trị (Range: Min, Max, Inc)
+        box_range = self.create_sub_panel(GRP_SB_RANGE)
+        grid_range = QGridLayout(box_range)
+        grid_range.setContentsMargins(12, 16, 12, 12)
+        grid_range.setHorizontalSpacing(10)
+        grid_range.setVerticalSpacing(8)
+
+        lbl_min = QLabel(LBL_SB_MIN, box_range)
+        self.edit_min = QLineEdit(box_range)
+        self.edit_min.setPlaceholderText("0.0")
+        grid_range.addWidget(lbl_min, 0, 0)
+        grid_range.addWidget(self.edit_min, 0, 1)
+
+        lbl_max = QLabel(LBL_SB_MAX, box_range)
+        self.edit_max = QLineEdit(box_range)
+        self.edit_max.setPlaceholderText("100.0")
+        grid_range.addWidget(lbl_max, 1, 0)
+        grid_range.addWidget(self.edit_max, 1, 1)
+
+        lbl_inc = QLabel(LBL_SB_INC, box_range)
+        self.edit_inc = QLineEdit(box_range)
+        self.edit_inc.setPlaceholderText("1.0")
+        grid_range.addWidget(lbl_inc, 2, 0)
+        grid_range.addWidget(self.edit_inc, 2, 1)
+
+        layout.addWidget(box_range)
+
+        # 2. Khung Nhãn hiển thị (Labels: Minimum, Maximum, Value)
+        box_labels = self.create_sub_panel(GRP_SB_LABELS)
+        grid_lbl = QGridLayout(box_labels)
+        grid_lbl.setContentsMargins(12, 16, 12, 12)
+        grid_lbl.setHorizontalSpacing(8)
+        grid_lbl.setVerticalSpacing(8)
+
+        # Dòng 0: Minimum
+        self.chk_min = QCheckBox(CHK_SB_MIN_LABEL, box_labels)
+        grid_lbl.addWidget(self.chk_min, 0, 0)
+        grid_lbl.addWidget(QLabel(LBL_SB_PRE, box_labels), 0, 1)
+        self.edit_min_pre = QLineEdit(box_labels)
+        grid_lbl.addWidget(self.edit_min_pre, 0, 2)
+        grid_lbl.addWidget(QLabel(LBL_SB_POST, box_labels), 0, 3)
+        self.edit_min_post = QLineEdit(box_labels)
+        grid_lbl.addWidget(self.edit_min_post, 0, 4)
+
+        # Dòng 1: Maximum
+        self.chk_max = QCheckBox(CHK_SB_MAX_LABEL, box_labels)
+        grid_lbl.addWidget(self.chk_max, 1, 0)
+        grid_lbl.addWidget(QLabel(LBL_SB_PRE, box_labels), 1, 1)
+        self.edit_max_pre = QLineEdit(box_labels)
+        grid_lbl.addWidget(self.edit_max_pre, 1, 2)
+        grid_lbl.addWidget(QLabel(LBL_SB_POST, box_labels), 1, 3)
+        self.edit_max_post = QLineEdit(box_labels)
+        grid_lbl.addWidget(self.edit_max_post, 1, 4)
+
+        # Dòng 2: Value
+        self.chk_val = QCheckBox(CHK_SB_VALUE_LABEL, box_labels)
+        grid_lbl.addWidget(self.chk_val, 2, 0)
+        grid_lbl.addWidget(QLabel(LBL_SB_PRE, box_labels), 2, 1)
+        self.edit_val_pre = QLineEdit(box_labels)
+        grid_lbl.addWidget(self.edit_val_pre, 2, 2)
+        grid_lbl.addWidget(QLabel(LBL_SB_POST, box_labels), 2, 3)
+        self.edit_val_post = QLineEdit(box_labels)
+        grid_lbl.addWidget(self.edit_val_post, 2, 4)
+
+        layout.addWidget(box_labels)
+        layout.addStretch()
+
+    def load_properties(self, model: WidgetModel):
+        self.edit_min.setText(str(model.get_double(ATTR_SB_MIN, 0.0)))
+        self.edit_max.setText(str(model.get_double(ATTR_SB_MAX, 100.0)))
+        self.edit_inc.setText(str(model.get_double(ATTR_SB_INC, 1.0)))
+
+        self.chk_min.setChecked(model.get_bool(ATTR_SB_MIN_LABEL, False))
+        self.chk_max.setChecked(model.get_bool(ATTR_SB_MAX_LABEL, False))
+        self.chk_val.setChecked(model.get_bool(ATTR_SB_VALUE_LABEL, False))
+
+        self.edit_min_pre.setText(model.get_string(ATTR_SB_MIN_LABEL_PRE, ""))
+        self.edit_min_post.setText(model.get_string(ATTR_SB_MIN_LABEL_POST, ""))
+        self.edit_max_pre.setText(model.get_string(ATTR_SB_MAX_LABEL_PRE, ""))
+        self.edit_max_post.setText(model.get_string(ATTR_SB_MAX_LABEL_POST, ""))
+        self.edit_val_pre.setText(model.get_string(ATTR_SB_VALUE_LABEL_PRE, ""))
+        self.edit_val_post.setText(model.get_string(ATTR_SB_VALUE_LABEL_POST, ""))
+
+    def save_properties(self, model: WidgetModel):
+        try:
+            val_min = float(self.edit_min.text().strip())
+        except (ValueError, TypeError):
+            val_min = 0.0
+
+        try:
+            val_max = float(self.edit_max.text().strip())
+        except (ValueError, TypeError):
+            val_max = 100.0
+
+        try:
+            val_inc = float(self.edit_inc.text().strip())
+        except (ValueError, TypeError):
+            val_inc = 1.0
+
+        # Chuẩn hóa min < max và inc > 0 theo ScrollBarDialogSheet.java
+        if val_min == val_max:
+            val_max = val_min + 10.0
+        elif val_min > val_max:
+            val_min, val_max = val_max, val_min
+
+        val_inc = abs(val_inc)
+        if val_inc == 0.0 or val_inc > (val_max - val_min):
+            val_inc = (val_max - val_min) / 10.0
+
+        model.put(ATTR_SB_MIN, val_min)
+        model.put(ATTR_SB_MAX, val_max)
+        model.put(ATTR_SB_INC, val_inc)
+
+        model.put(ATTR_SB_MIN_LABEL, self.chk_min.isChecked())
+        model.put(ATTR_SB_MAX_LABEL, self.chk_max.isChecked())
+        model.put(ATTR_SB_VALUE_LABEL, self.chk_val.isChecked())
+
+        model.put(ATTR_SB_MIN_LABEL_PRE, self.edit_min_pre.text())
+        model.put(ATTR_SB_MIN_LABEL_POST, self.edit_min_post.text())
+        model.put(ATTR_SB_MAX_LABEL_PRE, self.edit_max_pre.text())
+        model.put(ATTR_SB_MAX_LABEL_POST, self.edit_max_post.text())
+        model.put(ATTR_SB_VALUE_LABEL_PRE, self.edit_val_pre.text())
+        model.put(ATTR_SB_VALUE_LABEL_POST, self.edit_val_post.text())
+

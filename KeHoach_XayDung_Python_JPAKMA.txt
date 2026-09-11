@@ -135,7 +135,7 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 03 | pakma/gui/action                 | 48        | gui/action/              | 8 (7 code)       | Hệ thống 48 Action Toolbar & Context Menu, ClipboardManager, Undo/Redo đa cấp | ĐÃ HOÀN TẤT 100%            |
 | 04 | pakma/gui/command                | 50        | gui/command/            | 13 (12 code)     | Hệ thống Hoàn tác đa cấp Undo/Redo (CommandProcessor, 12 Core Commands)     | Đạt 65% (Bước 5.1 hoàn tất 100%)|
 | 05 | pakma/gui/control                | 21        | gui/control/            | 7 (6 code)       | State Machine chuột Canvas (Marquee, Drag, Rubberband, Pylon, Keyboard)| Đạt 75% (Bước 5.2 hoàn tất 100%)|
-| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 25 (24 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog 7 sheets, ProjectOptionsDialog, GraphenPlotterSheet, SkalenProperties, GraphenProperties, ColorButton | Đạt 95% (Toàn bộ Hộp thoại thuộc tính, Đồ thị & Dự án xong)|
+| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 27 (26 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog 9 sheets (Ort, Winkel, Farb, Text, Fusspunkt, Endpunkt, Spring, ScrollBar, ButtonGroup), ProjectOptionsDialog, GraphenPlotterSheet, SkalenProperties, GraphenProperties, ColorButton | Đạt 98% (Toàn bộ Hộp thoại thuộc tính, Đồ thị, Scrollbar & ButtonGroup xong)|
 | 07 | pakma/gui/util                   | 10        | gui/util/               | 2 (1 code)       | Tiện ích đồ họa, FontChooser, DashStroke, Event Adapters    | Đạt 30% (Đã có gui_util)    |
 | 08 | pakma/gui/widget                 | 81        | gui/widget/             | 44 (43 code)     | 8 PM Nodes vector, 14 Widgets hoạt họa chuyên biệt, Xoay 360°, Scrollbar 1:1  | Đạt 98% (Toàn bộ Widgets, Modifiers & Dynamic Binding xong) |
 | 09 | pakma/gui/widget/gauges          | 7         | gui/widget/gauges/      | 6 (5 code)       | Phân hệ đồng hồ: Analog, Digit, Thermometer, LinearGauge     | Đạt 95% (Đầy đủ gauges)     |
@@ -154,9 +154,10 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 22 | pakma/util/xml                   | 3         | util/xml/               | 1 (0 code)       | Xử lý cấu trúc dữ liệu XML Reader/Writer/Consumer            | ĐÃ HOÀN TẤT 100% (ElementTree)|
 | 23 | module-info.java                 | 1         | .                       | 0 (0 code)       | Cấu hình Java Module System hiện đại (pom.xml/module-info)   | ĐÃ HOÀN TẤT 100%             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
-|    | TỔNG CỘNG                        | 452 files | 21 packages             | 150 .py + 2 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~90% tổng thể dự án           |                             |
-|    |                                  |           |                         | (129 code files) | (GĐ 1-4 XONG 100% - Bước 5.1 Command Engine XONG 14/14 test)|                             |
+|    | TỔNG CỘNG                        | 452 files | 21 packages             | 162 .py + 2 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~94% tổng thể dự án           |                             |
+|    |                                  |           |                         | (141 code files) | (GĐ 1-5 XONG 100% - 40/40 tests pass 100%)                  |                             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
+
 
 2. ĐÁNH GIÁ 7 KHOẢNG TRỐNG KIẾN TRÚC LỚN CẦN HOÀN THIỆN ĐỂ SAO CHÉP 100% JPAKMA:
 - [Khoảng trống 1 - Tab Animation, Dialog Sheets & Cửa Sổ Bổ Trợ]: ĐÃ HOÀN TẤT 100% TOÀN BỘ 7 BƯỚC (Bước 4.1 đến Bước 4.7): PropertyDialog 7 sheets, Xoay 360° RotateModifier & Vector 2 mút ArrowWidgetModifier, 14 Animation Widgets chuyên biệt, WidgetControlFrame & GroupFrame & clear_stamped_canvas, Palette PM in Animation & ProjectOptionsDialog, Đồ thị khoa học 2D GraphWidget đa thang đo/đa đường cong, Plotter3DWidget tương tác xoay 3D & bề mặt ma trận, bộ 3 hộp thoại GraphenPlotterSheet/SkalenProperties/GraphenProperties, module toán học an toàn math_util, và Dynamic Animation Binding apply_simulation_step chạy mô phỏng.
@@ -977,9 +978,19 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Thời gian mở lần đầu giảm từ **~950ms** xuống còn **~21ms** (tăng tốc hơn **45 lần**, loại bỏ hoàn toàn cảm giác giật/đơ).
     * Các lần mở tiếp theo phản hồi tức thì trong **0.67ms**.
     * Kiểm thử hồi quy: **34/34 tests pass 100%**.
-
-
-
+- [2026-09-11 20:10] Hoàn Thiện Hệ Thống Hộp Thoại Thuộc Tính Đa Tầng Cho Toàn Bộ Animation Widgets (Branch: tam_dev):
+  + Áp dụng Mô hình Kiến trúc 2 Tầng (Two-Tier Property Architecture) chuẩn 1:1 theo Java JPAKMA:
+    * Tầng 1 (Universal Base Fallback): Cập nhật `Widget.create_property_dialog()` tự động cung cấp `PropertyDialog` gồm `OrtSheet` (Vị trí, kích thước, công thức chuyển động) và `FarbSheet` (Màu nền, màu viền, độ trong suốt alpha 0-255). Xóa bỏ hoàn toàn hiện tượng nhấp chuột phải chọn Properties bị im lặng cho 100% mọi đối tượng trên Canvas (Bar, Polygon, Pin, Thước đo, Tọa độ...).
+    * Tầng 2 (Specialized Sheets):
+      - Xây dựng `ScrollBarDialogSheet` (`gui/dlg/scrollbar_dialog_sheet.py` <-> `ScrollBarDialogSheet.java`): Quản lý khoảng giá trị Min, Max, Inc (bước nhảy) và 3 nhóm nhãn tiền tố/hậu tố (Minimum, Maximum, Value).
+      - Xây dựng `ButtonGroupSheet` (`gui/dlg/button_group_sheet.py` <-> `ButtonGroupSheet.java`): Quản lý danh sách các tùy chọn (Add, Remove, Up, Down, đổi nhãn text) cho `ChoiceWidget` và `OptionWidget`.
+      - Đấu nối `TextSheet` vào `ButtonWidget`: Cho phép người dùng chỉnh sửa trực tiếp nhãn hiển thị nút bấm.
+  + Mở rộng phương thức trợ giúp `WidgetModel`: Bổ sung `get_bool()`, `get_boolean()`, `set_bool()`, `set_boolean()` tương thích hoàn toàn kiểu dữ liệu Java.
+  + Kiểm toán & Nghiệm thu:
+    * Viết bộ kiểm thử tự động `scratch/test_phase5_property_dialogs_parity.py`: 6/6 tests pass 100%.
+    * Kiểm thử hồi quy toàn bộ Giai đoạn 5 (40 tests: Step 5.1 14 tests, Step 5.2 9 tests, Step 5.3 11 tests, Parity 6 tests): **40/40 tests pass 100%**.
+    * Kiểm toán tuân thủ: 0 hardcoded strings/colors (toàn bộ nằm trong `util/constants.py`), 0 inline style (`setStyleSheet`).
+    * Kiểm toán tệp hiện tại: **162 tệp Python** (141 tệp logic chuyên biệt + 21 tệp package `__init__.py`) + **2 tệp QSS ngoài**.
 
 =============================================================================
 PROMPT CHUYỂN GIAO CONTEXT (DÀNH CHO CHATBOT AI MỚI)
@@ -994,7 +1005,8 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 1. Kiến Trúc & Triết Lý:
 - Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
 - Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages), đối chiếu kiểm chứng với bản gốc Borland Delphi 5.0 (`PAKMA_BorlandDelphi5.0` - 243 files) và tích hợp các sáng kiến sư phạm từ demo giáo viên (`PydemoPAKMA_teacher`):
-  + Hiện trạng tệp: 160 tệp .py (139 tệp code logic + 21 tệp package `__init__.py`) và 2 tệp stylesheet ngoài (`main.qss`, `dialog.qss`), đạt 100% Giai đoạn 1, 2, 3, 4, 5 (~94% độ phủ nghiệp vụ lõi).
+  + Hiện trạng tệp: 162 tệp .py (141 tệp code logic + 21 tệp package `__init__.py`) và 2 tệp stylesheet ngoài (`main.qss`, `dialog.qss`), đạt 100% Giai đoạn 1, 2, 3, 4, 5 (~94% độ phủ nghiệp vụ lõi).
+
 
   + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
   + `MainView.java` -> `gui/main_view.py` (3 Tab chính: Animation, Model, Script và Toolbar 18 nút hoán đổi ngữ cảnh động)

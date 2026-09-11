@@ -105,6 +105,30 @@ class WidgetModel:
         """Lưu giá trị chuỗi (tương thích setString trong Java)."""
         self.put(key, str(value))
 
+    def get_bool(self, key: str, default: bool = False) -> bool:
+        """Lấy giá trị boolean (tương thích getBoolean trong Java)."""
+        val = self.get(key, default)
+        if isinstance(val, bool):
+            return val
+        if isinstance(val, (int, float)):
+            return bool(val)
+        if isinstance(val, str):
+            return val.lower() in ("true", "1", "yes", "on")
+        return bool(default)
+
+    def get_boolean(self, key: str, default: bool = False) -> bool:
+        """Bí danh cho get_bool khớp 1:1 tên hàm getBoolean trong Java."""
+        return self.get_bool(key, default)
+
+    def set_bool(self, key: str, value: bool):
+        """Lưu giá trị boolean (tương thích setBoolean trong Java)."""
+        self.put(key, bool(value))
+
+    def set_boolean(self, key: str, value: bool):
+        """Bí danh cho set_bool khớp 1:1 tên hàm setBoolean trong Java."""
+        self.set_bool(key, value)
+
+
 
     def get_point(self, key: str, default=(0.0, 0.0)) -> tuple[float, float]:
         """Lấy tọa độ điểm Point2D (tương thích getPoint trong Java)."""
