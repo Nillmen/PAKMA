@@ -456,16 +456,22 @@ end;
 procedure Toeffnenform.FormCreate(Sender: TObject);
 begin
 	Height := Height - ClientHeight - 27 + 425;
-	iruntime.Canvas.copyrect(rect(0,0,16,16), runtime_bmp.canvas, classes.rect(0,0,16,16));
-	ivisedit.Canvas.copyrect(rect(0,0,16,16), visedit_bmp.canvas, classes.rect(0,0,16,16));
-	ipakma_zuerst_laden.Canvas.copyrect(rect(0,0,46,16), was_zuerst_laden_bmp.canvas, classes.rect(0,0,46,16));
-	ivisedit_zuerst_laden.Canvas.copyrect(rect(0,0,46,16), was_zuerst_laden_bmp.canvas, classes.rect(46,0,92,16));
-  ibeim_laden_fragen.Canvas.copyrect(rect(0,0,46,16), was_zuerst_laden_bmp.canvas, classes.rect(92,0,138,16));
+	if (runtime_bmp <> nil) and not runtime_bmp.Empty then
+		iruntime.Canvas.copyrect(rect(0,0,16,16), runtime_bmp.canvas, classes.rect(0,0,16,16));
+	if (visedit_bmp <> nil) and not visedit_bmp.Empty then
+		ivisedit.Canvas.copyrect(rect(0,0,16,16), visedit_bmp.canvas, classes.rect(0,0,16,16));
+	if (was_zuerst_laden_bmp <> nil) and not was_zuerst_laden_bmp.Empty then
+	begin
+		ipakma_zuerst_laden.Canvas.copyrect(rect(0,0,46,16), was_zuerst_laden_bmp.canvas, classes.rect(0,0,46,16));
+		ivisedit_zuerst_laden.Canvas.copyrect(rect(0,0,46,16), was_zuerst_laden_bmp.canvas, classes.rect(46,0,92,16));
+		ibeim_laden_fragen.Canvas.copyrect(rect(0,0,46,16), was_zuerst_laden_bmp.canvas, classes.rect(92,0,138,16));
+	end;
 end;
 
 procedure Toeffnenform.cruntimeClick(Sender: TObject);
 begin
   cruntime.Checked := (temp_projekt_header.version > 4.4) and (temp_projekt_daten.kern_compiliert <> id_nicht_compiliert);
+	if (runtime_bmp <> nil) and not runtime_bmp.Empty then
   if cruntime.Checked then iruntime.Canvas.copyrect(rect(0,0,16,16), runtime_bmp.canvas, classes.rect(0,0,16,16))
   else iruntime.Canvas.copyrect(rect(0,0,16,16), runtime_bmp.canvas, classes.rect(16,0,32,16));
 end;

@@ -857,6 +857,12 @@ var
 	hh, tt, H_visedit: Thandle;
 	temp, shortpd, shorttd: array[0..255] of Char;
 begin
+	runtime_bmp := tbitmap.Create;
+	runtime_bmp.loadfromresourcename(hinstance, 'runtime');
+	visedit_bmp := tbitmap.Create;
+	visedit_bmp.loadfromresourcename(hinstance, 'visedit');
+	was_zuerst_laden_bmp := tbitmap.Create;
+	was_zuerst_laden_bmp.loadfromresourcename(hinstance, 'was_zuerst_laden');
 	CheckCassyDLL;
 	lade_dir := pd;{&SB91: neu}
 	Left := -2000;
@@ -1065,12 +1071,12 @@ begin
 	masterpunkt_bmp := tbitmap.Create;
 	masterpunkt_bmp.loadfromresourcename(hinstance, 'masterpunkt_bmp');
 	masterpunkt_Bmp.transparent := True;
-	runtime_bmp := tbitmap.Create;
-	runtime_bmp.loadfromresourcename(hinstance, 'runtime');
-	visedit_bmp := tbitmap.Create;
-	visedit_bmp.loadfromresourcename(hinstance, 'visedit');
-	was_zuerst_laden_bmp := tbitmap.Create;
-	was_zuerst_laden_bmp.loadfromresourcename(hinstance, 'was_zuerst_laden');
+// 	runtime_bmp := tbitmap.Create;
+// 	runtime_bmp.loadfromresourcename(hinstance, 'runtime');
+// 	visedit_bmp := tbitmap.Create;
+// 	visedit_bmp.loadfromresourcename(hinstance, 'visedit');
+// 	was_zuerst_laden_bmp := tbitmap.Create;
+// 	was_zuerst_laden_bmp.loadfromresourcename(hinstance, 'was_zuerst_laden');
   bmodus.Glyph.loadfromresourcename(hinstance, 'entwicklung2runtime');
   bmodus.numglyphs := 1;
   haekchen_bmp := tbitmap.Create;
@@ -6542,6 +6548,8 @@ procedure Tpakmaform.StatusBarDrawPanel(StatusBar: TStatusBar;
 	Panel: TStatusPanel; const Rect: TRect);
 begin
   if closeall then exit;
+  if (runtime_bmp = nil) or (visedit_bmp = nil) or (was_zuerst_laden_bmp = nil) then exit;
+  if (runtime_bmp.Handle = 0) or (visedit_bmp.Handle = 0) or (was_zuerst_laden_bmp.Handle = 0) then exit;
   if projektoptionen.kern_compiliert <> id_nicht_compiliert then statusbar.Canvas.copyrect(classes.rect(statusbar.panels[0].Width + 3,3,statusbar.panels[0].Width + 19,19),
       runtime_bmp.canvas, classes.rect(0,0,16,16))
   else statusbar.Canvas.copyrect(classes.rect(statusbar.panels[0].Width + 3,3,statusbar.panels[0].Width + 19,19), runtime_bmp.canvas, classes.rect(16,0,32,16));

@@ -113,9 +113,9 @@ begin
 		halt;
 	end;
 //	SetzeTempDir := stringtoboolean(getinistring('PAKMA.INI', 'SetzeTempDir', '0'));
-	GetWindowsDirectory(buf, 256);
+	GetTempPath(256, buf);
 	td := StrPas(buf);
-	if td[length(td)] = '\' then td := copy(td, 1, length(td) - 1);
+	if (length(td) > 0) and (td[length(td)] = '\') then td := copy(td, 1, length(td) - 1);
 	td := td + '\PAKTemp';
 
 (*	if SetzeTempDir then td := getinistring('PAKMA.INI', 'TempDir', td) else
