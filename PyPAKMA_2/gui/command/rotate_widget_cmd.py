@@ -1,0 +1,45 @@
+"""
+Lệnh xoay Widget trên Canvas (Ánh xạ từ RotateTransformWidgetCommand.java).
+"""
+from PyQt6.QtCore import QPointF
+from gui.command.command import Command
+from util.constants import CMD_ROTATE_WIDGET, ATTR_ANGLE, ATTR_ROTATE_POINT
+
+
+class RotateWidgetCommand(Command):
+    """
+    Xoay Widget quanh tâm xoay theo một góc nhất định.
+    Hỗ trợ hoàn tác (Undo) và làm lại (Redo).
+    """
+    def __init__(self, widget, old_angle: float, new_angle: float, old_center=None, new_center=None):
+        desc = f"{CMD_ROTATE_WIDGET}: {getattr(widget, 'name', widget.__class__.__name__)}"
+        super().__init__(description=desc)
+        self.widget = widget
+        self.old_angle = float(old_angle)
+        self.new_angle = float(new_angle)
+        self.old_center = QPointF(old_center) if old_center is not None else None
+        self.new_center = QPointF(new_center) if new_center is not None else None
+
+    def _apply_rotation(self, angle: float, center: QPointF = None) -> bool:
+        if center is not None:
+            self.widget.setTransformOriginPoint(center)
+            if hasattr(self.widget, "model") and self.widget.model:
+                self.widget.model.put(ATTR_ROTATE_POINT, f"{int(round(center.x()))},{int(round(center.y()))}")
+
+        self.widget.setRotation(angle)
+        if hasattr(self.widget, "model") and self.widget.model:
+            self.widget.model.put(ATTR_ANGLE, float(angle))
+            self.widget.model.put("Rotation", float(angle))
+
+        if getattr(self.widget, "_rotate_modifier", None):
+            self.widget._rotate_modifier.update_from_widget()
+
+        if self.widget.scene():
+            self.widget.scene().update()
+        return True
+
+    def do_it(self) -> bool:
+        return self._apply_rotation(self.new_angle, self.new_center)
+
+    def undo_it(self) -> bool:
+        return self._apply_rotation(self.old_angle, self.old_center)

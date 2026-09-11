@@ -154,6 +154,7 @@ class Widget(QGraphicsItem):
         self.is_rotatable = False
         self.is_design_mode = False  # Chế độ thiết kế / tương tác
         self._rotate_modifier = None
+        self._labels = {}
 
         # Danh sách các mũi tên ConnectionWidget đang cắm vào/ra khỏi widget này
         self.connected_arrows = []
@@ -211,11 +212,36 @@ class Widget(QGraphicsItem):
         self.notify_connections_changed()
         self.update()
 
+    @property
+    def width(self) -> float:
+        return self._rect.width()
+
+    @width.setter
+    def width(self, val: float):
+        self.set_custom_size(val, self.height)
+
+    @property
+    def height(self) -> float:
+        return self._rect.height()
+
+    @height.setter
+    def height(self, val: float):
+        self.set_custom_size(self.width, val)
+
     def set_custom_size(self, width: float, height: float):
         """Thiết lập kích thước tùy chỉnh với ràng buộc kích thước tối thiểu (Min Size)."""
         w = max(SHAPE_MIN_WIDTH, width)
         h = max(SHAPE_MIN_HEIGHT, height)
         self.setRect(QRectF(-w / 2, -h / 2, w, h))
+
+    def get_label(self, pos: str = "top") -> str:
+        """Lấy nội dung nhãn viền theo vị trí ('top', 'bottom', 'left', 'right')."""
+        return self._labels.get(str(pos).lower(), "")
+
+    def set_label(self, pos: str, text: str):
+        """Thiết lập nội dung nhãn viền theo vị trí ('top', 'bottom', 'left', 'right')."""
+        self._labels[str(pos).lower()] = str(text)
+        self.update()
 
     def _layout_handles(self):
         """Định vị lại 8 điểm neo trên các biên của hình chữ nhật nội dung."""

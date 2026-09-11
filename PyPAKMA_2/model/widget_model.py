@@ -28,9 +28,15 @@ class WidgetModel:
         """Lấy giá trị thuộc tính theo khóa (tương thích Java Model.get)."""
         if key in self.data:
             return self.data[key]
+        for k, v in self.data.items():
+            if k.lower() == str(key).lower():
+                return v
         if hasattr(self, key):
             return getattr(self, key)
-        return self.properties.get(key, default)
+        for k, v in self.properties.items():
+            if k.lower() == str(key).lower():
+                return v
+        return default
 
     def put(self, key: str, value: Any):
         """Thiết lập giá trị thuộc tính theo khóa (tương thích Java Model.put)."""

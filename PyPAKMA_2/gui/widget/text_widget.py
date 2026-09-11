@@ -22,13 +22,23 @@ class TextWidget(Widget):
     PREFIX = SHAPE_PREFIX_TEXT
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_TEXT}1", parent=None,
-                 width: float = TEXT_DEFAULT_WIDTH, height: float = TEXT_DEFAULT_HEIGHT):
+                 width: float = TEXT_DEFAULT_WIDTH, height: float = TEXT_DEFAULT_HEIGHT,
+                 text: str = None):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
-        self.content = TEXT_DEFAULT_CONTENT
+        self.content = str(text) if text is not None else TEXT_DEFAULT_CONTENT
         self.text_color = QColor(TEXT_COLOR_TEXT)
 
         self._init_handles()
+
+    @property
+    def text(self) -> str:
+        return self.content
+
+    @text.setter
+    def text(self, val: str):
+        self.content = str(val)
+        self.update()
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
