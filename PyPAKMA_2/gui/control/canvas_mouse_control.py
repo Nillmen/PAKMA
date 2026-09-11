@@ -1,0 +1,263 @@
+"""
+Ánh xạ từ CanvasMouseControl.java trong de.uniwuerzburg.physik.pakma.gui.control.
+Bộ điều phối trạng thái chuột trung tâm (State Machine) quản lý toàn bộ tương tác trên Canvas:
+  - Chọn đơn, chọn đa đối tượng, hộp chọn vùng Marquee Selection Box nét đứt.
+  - Tạo mới Widget qua CreateWidgetCommand.
+  - Kéo di chuyển Widget đồng bộ MoveWidgetCommand.
+  - Nối dây qua ConnectionRubberbandStrategy & CreateConnectionCommand.
+  - Thao tác chốt gập qua PylonWidgetControl.
+  - Xóa đối tượng qua DeleteWidgetCommand khi bấm Delete.
+"""
+from typing import Optional
+from PyQt6.QtWidgets import QGraphicsSceneMouseEvent
+from PyQt6.QtCore import Qt, QPointF
+from PyQt6.QtGui import QKeyEvent
+
+from gui.control.control_strategy import ControlStrategy
+from gui.control.selection_box import MarqueeSelectionBox
+from gui.control.widget_design_control import WidgetDesignControl
+from gui.control.pylon_widget_control import PylonWidgetControl
+from gui.control.connection_rubberband_strategy import ConnectionRubberbandStrategy
+
+from gui.command.create_widget_cmd import CreateWidgetCommand
+from gui.command.delete_widget_cmd import DeleteWidgetCommand
+from gui.widget.widget import Widget
+from gui.widget.pylon_widget import PylonWidget
+from gui.widget.connection_widget import ConnectionWidget
+from util.constants import Icons
+
+
+class CanvasMouseControl(ControlStrategy):
+    """
+    Bộ điều phối tương tác chuột và bàn phím trung tâm của Canvas (CanvasMouseControl.java).
+    """
+    STATE_IDLE = "idle"
+    STATE_MARQUEE = "marquee"
+    STATE_RUBBERBAND = "rubberband"
+
+    def __init__(self, panel=None):
+        super().__init__(panel)
+        self.state = self.STATE_IDLE
+        self.widget_design_control = WidgetDesignControl(panel)
+        self.pylon_control = PylonWidgetControl(panel)
+        self.rubberband_strategy: Optional[ConnectionRubberbandStrategy] = None
+        self.marquee_box = MarqueeSelectionBox()
+        self.marquee_origin: Optional[QPointF] = None
+
+    def set_panel(self, panel):
+        self.panel = panel
+        self.widget_design_control.panel = panel
+        self.pylon_control.panel = panel
+
+    def mouse_press(self, event: QGraphicsSceneMouseEvent) -> bool:
+        if not self.panel:
+            return False
+
+        scene_pos = event.scenePos()
+        current_tool = getattr(self.panel, "current_tool", Icons.POINTER)
+
+        # Xử lý chuột phải: Hủy công cụ vẽ / hủy nối dây về POINTER
+        if event.button() == Qt.MouseButton.RightButton:
+            if current_tool != Icons.POINTER or self.rubberband_strategy is not None:
+                self.cancel_active_tool()
+                event.accept()
+                return True
+            return False
+
+        if event.button() != Qt.MouseButton.LeftButton:
+            return False
+
+        # 1. Chế độ tạo Widget (Node Tab Model hoặc Shape/Gauge Tab Animation)
+        from gui.widget.widget_panel import PM_WIDGET_MAP, ANIMATION_WIDGET_MAP
+
+        if current_tool in PM_WIDGET_MAP or current_tool in ANIMATION_WIDGET_MAP:
+            mapping = PM_WIDGET_MAP if current_tool in PM_WIDGET_MAP else ANIMATION_WIDGET_MAP
+            widget_cls = mapping[current_tool]
+            prefix = getattr(widget_cls, "PREFIX", "w")
+            name = self.panel.generate_name(prefix)
+            widget = widget_cls(name=name)
+            widget.setPos(scene_pos)
+
+            # Thực thi tạo widget qua CreateWidgetCommand để hỗ trợ Undo
+            cmd = CreateWidgetCommand(self.panel, widget)
+            processor = self.get_command_processor()
+            if processor:
+                processor.execute(cmd)
+            else:
+                cmd.execute(None)
+
+            # Tự động trả công cụ về Pointer sau khi tạo
+            self.panel.current_tool = Icons.POINTER
+            if hasattr(self.panel, "tool_finished"):
+                self.panel.tool_finished.emit()
+            event.accept()
+            return True
+
+        # 2. Chế độ nối dây Effect Arrow bằng dây chun đàn hồi
+        if current_tool == Icons.PM_EFFECT_ARROW:
+            clicked_widget = self._find_widget_at(scene_pos)
+            if clicked_widget:
+                self.rubberband_strategy = ConnectionRubberbandStrategy(self.panel, clicked_widget)
+                self.state = self.STATE_RUBBERBAND
+                event.accept()
+                return True
+            else:
+                # Nhấp ra khoảng trống -> Hủy công cụ nối dây
+                self.cancel_active_tool()
+                event.accept()
+                return True
+
+        # 3. Chế độ POINTER (Mặc định): Phân tích đối tượng dưới con trỏ chuột
+        pylon = self._find_pylon_at(scene_pos)
+        if pylon:
+            return self.pylon_control.mouse_press(event)
+
+        widget = self._find_widget_at(scene_pos)
+        if widget:
+            return self.widget_design_control.mouse_press(event)
+
+        # 4. Nhấp vào vùng trống Canvas -> Kích hoạt Hộp chọn vùng chữ nhật (Marquee Selection Box)
+        modifiers = event.modifiers()
+        multi_select = bool(modifiers & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier))
+        if not multi_select:
+            self.panel.clearSelection()
+
+        self.state = self.STATE_MARQUEE
+        self.marquee_origin = scene_pos
+        self.marquee_box.update_bounds(scene_pos, scene_pos)
+        if self.marquee_box not in self.panel.items():
+            self.panel.addItem(self.marquee_box)
+
+        event.accept()
+        return True
+
+    def mouse_move(self, event: QGraphicsSceneMouseEvent) -> bool:
+        # Kéo hộp chọn vùng chữ nhật Marquee Selection
+        if self.state == self.STATE_MARQUEE:
+            if self.marquee_origin:
+                scene_pos = event.scenePos()
+                self.marquee_box.update_bounds(self.marquee_origin, scene_pos)
+                intersected_widgets = self.marquee_box.select_items_in_scene(self.panel)
+
+                # Cập nhật trạng thái được chọn cho các Widget trong Scene
+                for item in self.panel.items():
+                    if isinstance(item, Widget):
+                        item.setSelected(item in intersected_widgets)
+            event.accept()
+            return True
+
+        # Kéo dây chun đàn hồi
+        if self.state == self.STATE_RUBBERBAND and self.rubberband_strategy:
+            res = self.rubberband_strategy.mouse_move(event)
+            event.accept()
+            return res
+
+        # Kéo chốt Pylon
+        if self.pylon_control.is_dragging:
+            return self.pylon_control.mouse_move(event)
+
+        # Kéo di chuyển Widget
+        if self.widget_design_control.is_dragging:
+            return self.widget_design_control.mouse_move(event)
+
+        return False
+
+    def mouse_release(self, event: QGraphicsSceneMouseEvent) -> bool:
+        # Kết thúc kéo hộp chọn vùng chữ nhật Marquee
+        if self.state == self.STATE_MARQUEE:
+            self.state = self.STATE_IDLE
+            if self.marquee_box in self.panel.items():
+                self.panel.removeItem(self.marquee_box)
+            self.marquee_origin = None
+            event.accept()
+            return True
+
+        # Hoàn tất nối dây chun
+        if self.state == self.STATE_RUBBERBAND and self.rubberband_strategy:
+            res = self.rubberband_strategy.mouse_release(event)
+            self.rubberband_strategy = None
+            self.state = self.STATE_IDLE
+            if self.panel:
+                self.panel.current_tool = Icons.POINTER
+                if hasattr(self.panel, "tool_finished"):
+                    self.panel.tool_finished.emit()
+            event.accept()
+            return res
+
+        # Kết thúc kéo chốt Pylon
+        if self.pylon_control.is_dragging:
+            return self.pylon_control.mouse_release(event)
+
+        # Kết thúc kéo di chuyển Widget
+        if self.widget_design_control.is_dragging:
+            return self.widget_design_control.mouse_release(event)
+
+        return False
+
+    def mouse_double_click(self, event: QGraphicsSceneMouseEvent) -> bool:
+        # Chuyển tiếp cho widget_design_control để mở hộp thoại hoặc bộ soạn thảo
+        return self.widget_design_control.mouse_double_click(event)
+
+    def key_press(self, event: QKeyEvent) -> bool:
+        if not self.panel:
+            return False
+
+        # Phím Delete / Backspace: Xóa các đối tượng đang chọn qua DeleteWidgetCommand
+        if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            selected = list(self.panel.selectedItems())
+            if selected:
+                cmd = DeleteWidgetCommand(self.panel, selected)
+                processor = self.get_command_processor()
+                if processor:
+                    processor.execute(cmd)
+                else:
+                    cmd.execute(None)
+                event.accept()
+                return True
+
+        # Phím Escape: Hủy trạng thái hiện tại về POINTER
+        elif event.key() == Qt.Key.Key_Escape:
+            self.cancel_active_tool()
+            event.accept()
+            return True
+
+        return False
+
+    def cancel_active_tool(self):
+        """Hủy công cụ hiện tại hoặc thao tác kéo dở dang, trở về POINTER."""
+        if self.state == self.STATE_MARQUEE:
+            self.state = self.STATE_IDLE
+            if self.marquee_box in self.panel.items():
+                self.panel.removeItem(self.marquee_box)
+            self.marquee_origin = None
+
+        if self.rubberband_strategy:
+            self.rubberband_strategy.cleanup()
+            self.rubberband_strategy = None
+            self.state = self.STATE_IDLE
+
+        if self.panel:
+            self.panel.current_tool = Icons.POINTER
+            if hasattr(self.panel, "tool_finished"):
+                self.panel.tool_finished.emit()
+
+    def _find_widget_at(self, scene_pos: QPointF) -> Optional[Widget]:
+        if not self.panel:
+            return None
+        for item in self.panel.items(scene_pos):
+            if item == self.marquee_box:
+                continue
+            curr = item
+            while curr and not isinstance(curr, Widget):
+                curr = curr.parentItem()
+            if isinstance(curr, Widget):
+                return curr
+        return None
+
+    def _find_pylon_at(self, scene_pos: QPointF) -> Optional[PylonWidget]:
+        if not self.panel:
+            return None
+        for item in self.panel.items(scene_pos):
+            if isinstance(item, PylonWidget):
+                return item
+        return None

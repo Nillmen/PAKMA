@@ -34,6 +34,8 @@ from gui.widget.gauges import (
 )
 from gui.widget.graphwidget import GraphWidget
 from gui.widget.plotter3d import Plotter3DWidget
+from gui.command.command_processor import CommandProcessor
+from gui.control.canvas_mouse_control import CanvasMouseControl
 
 # Bản đồ liên kết đầy đủ toàn bộ các công cụ tạo Widget trên Tab Animation (Xóa bỏ 100% Fallback)
 ANIMATION_WIDGET_MAP = {
@@ -103,6 +105,11 @@ class WidgetPanel(QGraphicsScene):
         self._arrow_source: Optional[Widget] = None
         self._rubberband: Optional[ConnectionRubberBandWidget] = None
         self._name_counters = {}
+
+        # Bộ xử lý hoàn tác Undo/Redo độc lập cho Tab này (Per-View CommandProcessor)
+        self.command_processor = CommandProcessor()
+        # Bộ điều phối trạng thái chuột và bàn phím trung tâm (State Machine)
+        self.mouse_control = CanvasMouseControl(self)
 
     def set_tool(self, tool_id: str):
         """Thiết lập công cụ vẽ đang được chọn."""
@@ -205,185 +212,47 @@ class WidgetPanel(QGraphicsScene):
         painter.restore()
 
     def mousePressEvent(self, event):
-        """Xử lý tạo Widget hoặc bắt đầu kéo dây chun ConnectionRubberBandWidget khi nhấp chuột trên Canvas."""
-        scene_pos = event.scenePos() if hasattr(event, "scenePos") else event.position()
-        if event.button() == Qt.MouseButton.LeftButton:
-            # 1. Chế độ tạo Widget của Tab Model
-            if self.current_tool in PM_WIDGET_MAP:
-                widget_cls = PM_WIDGET_MAP[self.current_tool]
-                prefix = getattr(widget_cls, "PREFIX", "w")
-                name = self.generate_name(prefix)
-                widget = widget_cls(name=name)
-                widget.setPos(scene_pos)
-                self.addItem(widget)
-
-                # Chọn đối tượng mới tạo
-                self.clearSelection()
-                widget.setSelected(True)
-
-                # Tự động trả về công cụ Pointer
-                self.current_tool = Icons.POINTER
-                self.widget_created.emit(widget)
-                self.tool_finished.emit()
-                event.accept()
-                return
-
-            # 2. Chế độ tạo Widget của Tab Animation (Shapes & Gauges)
-            elif self.current_tool in ANIMATION_WIDGET_MAP:
-                widget_cls = ANIMATION_WIDGET_MAP[self.current_tool]
-                prefix = getattr(widget_cls, "PREFIX", "item")
-                name = self.generate_name(prefix)
-                widget = widget_cls(name=name)
-                widget.setPos(scene_pos)
-                self.addItem(widget)
-
-                # Chọn đối tượng mới tạo (tự kích hoạt 8 điểm neo)
-                self.clearSelection()
-                widget.setSelected(True)
-
-                # Tự động trả về công cụ Pointer
-                self.current_tool = Icons.POINTER
-                self.widget_created.emit(widget)
-                self.tool_finished.emit()
-                event.accept()
-                return
-
-            # 3. Chế độ nối dây Effect Arrow kéo thả dây chun (Rubberband)
-            elif self.current_tool == Icons.PM_EFFECT_ARROW:
-                clicked_item = self._find_widget_at(scene_pos)
-
-                if clicked_item:
-                    if self._arrow_source is None:
-                        # Bắt đầu kéo dây chun từ Node nguồn
-                        self._arrow_source = clicked_item
-                        self.clearSelection()
-                        clicked_item.setSelected(True)
-                        self._rubberband = ConnectionRubberBandWidget(clicked_item)
-                        self.addItem(self._rubberband)
-                        self._rubberband.set_target_pos(scene_pos)
-                    else:
-                        # Nhấp lần 2 (nếu người dùng dùng chế độ Click-Click)
-                        if self._arrow_source != clicked_item:
-                            arrow = ConnectionWidget(self._arrow_source, clicked_item)
-                            self.addItem(arrow)
-                        self._cancel_rubberband()
-                        self.current_tool = Icons.POINTER
-                        self.tool_finished.emit()
-                else:
-                    # Nhấp vào khoảng trống => Hủy liên kết mũi tên
-                    self._cancel_rubberband()
-                    self.current_tool = Icons.POINTER
-                    self.tool_finished.emit()
-
-                event.accept()
-                return
-
-        elif event.button() == Qt.MouseButton.RightButton:
-            # Nhấp chuột phải hủy công cụ đang chọn / hủy dây chun, về Pointer
-            if self.current_tool != Icons.POINTER or self._rubberband is not None:
-                self._cancel_rubberband()
-                self.current_tool = Icons.POINTER
-                self.tool_finished.emit()
-                event.accept()
-                return
-
+        """Xử lý sự kiện nhấn chuột thông qua State Machine CanvasMouseControl."""
+        if self.mouse_control and self.mouse_control.mouse_press(event):
+            return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
-        """Xử lý kéo căng dây chun đàn hồi theo con trỏ chuột theo thời gian thực."""
-        scene_pos = event.scenePos() if hasattr(event, "scenePos") else event.position()
-        if self._rubberband is not None:
-            # Tìm xem chuột có đang rê qua một Widget khác hay không
-            hover_item = self._find_widget_at(scene_pos)
-            self._rubberband.set_target_pos(scene_pos, hover_item)
-            event.accept()
+        """Xử lý sự kiện rê chuột thông qua State Machine CanvasMouseControl."""
+        if self.mouse_control and self.mouse_control.mouse_move(event):
             return
-
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        """Xử lý nhả chuột trên Node đích để hoàn tất liên kết kéo thả dây chun."""
-        scene_pos = event.scenePos() if hasattr(event, "scenePos") else event.position()
-        if self._rubberband is not None and self._arrow_source is not None:
-            released_item = self._find_widget_at(scene_pos)
-
-            # Nếu nhả chuột trúng Node đích hợp lệ (khác Node nguồn) -> Hoàn tất nối dây ngay lập tức!
-            if released_item and released_item != self._arrow_source:
-                arrow = ConnectionWidget(self._arrow_source, released_item)
-                self.addItem(arrow)
-                self._cancel_rubberband()
-                self.current_tool = Icons.POINTER
-                self.tool_finished.emit()
-                event.accept()
-                return
-
-            # Nếu nhả chuột tại chính Node nguồn (người dùng vừa click khởi đầu) -> Giữ dây chun tiếp tục theo chuột
-            elif released_item == self._arrow_source:
-                event.accept()
-                return
-
-            # Nếu nhả chuột vào khoảng trống khi đang kéo giữ chuột (Drag) -> Hủy bỏ
-            else:
-                p1 = self._arrow_source.scenePos()
-                dist = math.hypot(scene_pos.x() - p1.x(), scene_pos.y() - p1.y())
-                if dist > 15:
-                    self._cancel_rubberband()
-                    self.current_tool = Icons.POINTER
-                    self.tool_finished.emit()
-                    event.accept()
-                    return
-
+        """Xử lý sự kiện nhả chuột thông qua State Machine CanvasMouseControl."""
+        if self.mouse_control and self.mouse_control.mouse_release(event):
+            return
         super().mouseReleaseEvent(event)
 
-    def keyPressEvent(self, event):
-        """Phím Delete / Backspace để xóa các đối tượng đang được chọn, ESC để hủy công cụ."""
-        if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
-            self.delete_selected()
-            event.accept()
+    def mouseDoubleClickEvent(self, event):
+        """Xử lý nhấp đúp chuột mở PropertyDialog hoặc InlineEditor."""
+        if self.mouse_control and self.mouse_control.mouse_double_click(event):
             return
-        elif event.key() == Qt.Key.Key_Escape:
-            self._cancel_rubberband()
-            self.current_tool = Icons.POINTER
-            self.tool_finished.emit()
-            event.accept()
+        super().mouseDoubleClickEvent(event)
+
+    def keyPressEvent(self, event):
+        """Xử lý phím tắt thông qua CanvasMouseControl (Delete, Backspace, Escape)."""
+        if self.mouse_control and self.mouse_control.key_press(event):
             return
         super().keyPressEvent(event)
 
     def delete_selected(self):
-        """Xóa các đối tượng đang chọn và dọn dẹp các đường liên kết liên quan."""
+        """Xóa các đối tượng đang chọn qua DeleteWidgetCommand có lưu lịch sử Undo."""
         selected = list(self.selectedItems())
         if not selected:
             return
 
-        from gui.widget.rotate_modifier import RotateModifier
-
-        # 1. Xử lý các RotateModifier nếu có trong danh sách chọn (thoát xoay an toàn hoặc xóa modifier)
-        for item in selected:
-            if isinstance(item, RotateModifier):
-                if item.widget:
-                    item.widget.exit_rotate_mode()
-                elif item in self.items():
-                    self.removeItem(item)
-
-        # 2. Xóa các chốt Pylon riêng lẻ nếu được chọn
-        for item in selected:
-            if isinstance(item, PylonWidget):
-                if item.connection:
-                    item.connection.remove_pylon(item)
-
-        # 3. Xóa các mũi tên
-        for item in selected:
-            if isinstance(item, ConnectionWidget):
-                item.remove_self()
-
-        # 4. Xóa các Widget và tự động xóa các mũi tên nối vào nó cùng RotateModifier
-        for item in selected:
-            if isinstance(item, Widget):
-                if hasattr(item, "exit_rotate_mode"):
-                    item.exit_rotate_mode()
-                for arrow in list(item.connected_arrows):
-                    arrow.remove_self()
-                self.removeItem(item)
+        from gui.command.delete_widget_cmd import DeleteWidgetCommand
+        cmd = DeleteWidgetCommand(self, selected)
+        if self.command_processor:
+            self.command_processor.execute(cmd)
+        else:
+            cmd.execute(None)
 
     def delete_all(self):
         """Xóa toàn bộ đối tượng trên Canvas và đặt lại bộ đếm tên."""

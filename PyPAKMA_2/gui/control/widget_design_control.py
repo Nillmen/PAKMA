@@ -1,0 +1,145 @@
+"""
+Ánh xạ từ WidgetDesignControl.java trong de.uniwuerzburg.physik.pakma.gui.control.
+Chiến lược điều khiển tương tác di chuyển, chọn và mở hộp thoại thuộc tính cho Widget trên Canvas.
+"""
+from typing import Dict
+from PyQt6.QtWidgets import QGraphicsSceneMouseEvent
+from PyQt6.QtCore import Qt, QPointF
+from gui.control.control_strategy import ControlStrategy
+from gui.command.move_widget_cmd import MoveWidgetCommand
+from gui.widget.widget import Widget
+
+
+class WidgetDesignControl(ControlStrategy):
+    """
+    Bộ điều khiển tương tác thiết kế Widget (Ánh xạ từ WidgetDesignControl.java).
+    Theo dõi thao tác kéo chuột di chuyển (Drag Move) của một hoặc nhiều Widget,
+    khi nhả chuột tự động đẩy MoveWidgetCommand vào CommandProcessor để hoàn tác Undo/Redo.
+    """
+    def __init__(self, panel=None):
+        super().__init__(panel)
+        self.origin: QPointF = None
+        self.start_positions: Dict[Widget, QPointF] = {}
+        self.is_dragging = False
+
+    def mouse_press(self, event: QGraphicsSceneMouseEvent) -> bool:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return False
+
+        scene_pos = event.scenePos()
+        clicked_widget = self._find_widget_at(scene_pos)
+
+        if clicked_widget is None:
+            return False
+
+        # Nếu đối tượng chưa được chọn và không nhấn giữ Ctrl/Shift -> Chọn riêng nó
+        modifiers = event.modifiers()
+        multi_select = bool(modifiers & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier))
+
+        if not clicked_widget.isSelected() and not multi_select:
+            if self.panel:
+                self.panel.clearSelection()
+            clicked_widget.setSelected(True)
+        elif multi_select:
+            clicked_widget.setSelected(not clicked_widget.isSelected())
+
+        # Ghi nhận tọa độ ban đầu của toàn bộ các Widget đang được chọn
+        self.origin = scene_pos
+        self.start_positions = {}
+        if self.panel:
+            for item in self.panel.selectedItems():
+                if isinstance(item, Widget):
+                    self.start_positions[item] = item.scenePos()
+
+        self.is_dragging = True
+        return False  # Để Qt tiếp tục xử lý kéo thả mặc định của QGraphicsItem
+
+    def mouse_move(self, event: QGraphicsSceneMouseEvent) -> bool:
+        if not self.is_dragging:
+            return False
+
+        # Khi đang kéo rê chuột, đồng bộ vị trí các mũi tên liên kết theo thời gian thực
+        if self.panel:
+            for item in self.panel.selectedItems():
+                if isinstance(item, Widget):
+                    for arrow in getattr(item, "connected_arrows", []):
+                        if hasattr(arrow, "update_position"):
+                            arrow.update_position()
+                        elif hasattr(arrow, "update_path"):
+                            arrow.update_path()
+        return False
+
+    def mouse_release(self, event: QGraphicsSceneMouseEvent) -> bool:
+        if not self.is_dragging:
+            return False
+
+        self.is_dragging = False
+        if not self.start_positions:
+            return False
+
+        # Phát hiện những Widget thực sự bị dịch chuyển vị trí
+        moves = {}
+        for widget, old_pos in self.start_positions.items():
+            new_pos = widget.scenePos()
+            dx = new_pos.x() - old_pos.x()
+            dy = new_pos.y() - old_pos.y()
+            if abs(dx) >= 1.0 or abs(dy) >= 1.0:
+                moves[widget] = (old_pos, new_pos)
+
+        # Nếu có di chuyển -> đẩy MoveWidgetCommand vào CommandProcessor
+        if moves:
+            processor = self.get_command_processor()
+            cmd = MoveWidgetCommand(moves)
+            if processor:
+                # Trả widget về old_pos tạm thời để do_it() của Command áp dụng đồng bộ lên model
+                for widget, (old_pos, _) in moves.items():
+                    widget.setPos(old_pos)
+                processor.execute(cmd)
+            else:
+                cmd.execute(None)
+
+        self.start_positions.clear()
+        self.origin = None
+        return False
+
+    def mouse_double_click(self, event: QGraphicsSceneMouseEvent) -> bool:
+        """Nhấp đúp chuột để mở hộp thoại thuộc tính hoặc bộ soạn thảo trực tiếp."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return False
+
+        scene_pos = event.scenePos()
+        clicked_widget = self._find_widget_at(scene_pos)
+        if not clicked_widget:
+            return False
+
+        # 1. Nếu là EditWidget: kích hoạt inline editor
+        if hasattr(clicked_widget, "show_inline_editor"):
+            clicked_widget.show_inline_editor()
+            return True
+
+        # 2. Hoặc mở hộp thoại thuộc tính PropertyDialog
+        parent_view = None
+        if self.panel and self.panel.views():
+            parent_view = self.panel.views()[0]
+
+        if hasattr(clicked_widget, "create_property_dialog"):
+            dlg = clicked_widget.create_property_dialog(parent=parent_view)
+            if dlg:
+                dlg.exec()
+                return True
+        elif hasattr(clicked_widget, "show_property_dialog"):
+            clicked_widget.show_property_dialog(parent_view)
+            return True
+
+        return False
+
+    def _find_widget_at(self, scene_pos: QPointF) -> Widget:
+        if not self.panel:
+            return None
+        for item in self.panel.items(scene_pos):
+            curr = item
+            while curr and not isinstance(curr, Widget):
+                curr = curr.parentItem()
+            if isinstance(curr, Widget):
+                return curr
+        return None
