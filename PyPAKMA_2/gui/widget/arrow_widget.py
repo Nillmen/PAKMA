@@ -48,13 +48,19 @@ class ArrowWidget(Widget):
             pt_from = self.model.get_point(ATTR_FROM, None)
             pt_to = self.model.get_point(ATTR_TO, None)
             if pt_from is not None and pt_to is not None:
-                self.setPos(float(pt_from[0]), float(pt_from[1]))
+                fx, fy = float(pt_from[0]), float(pt_from[1])
+                tx, ty = float(pt_to[0]), float(pt_to[1])
+                self.setPos(fx, fy)
                 self.p_from = QPointF(0.0, 0.0)
-                self.p_to = QPointF(float(pt_to[0]) - float(pt_from[0]), float(pt_to[1]) - float(pt_from[1]))
+                self.p_to = QPointF(tx - fx, ty - fy)
+                self.model.put("x", fx)
+                self.model.put("y", fy)
             else:
                 sp = self.scenePos()
                 self.model.set_point(ATTR_FROM, sp.x(), sp.y())
                 self.model.set_point(ATTR_TO, sp.x() + width, sp.y())
+                self.model.put("x", sp.x())
+                self.model.put("y", sp.y())
                 self.model.put(ATTR_BREADTH, self.breadth)
 
         # Bộ điều khiển 2 điểm mút (ArrowWidgetModifier)
@@ -88,7 +94,7 @@ class ArrowWidget(Widget):
 
     def end_dragging_endpoint(self, spot_type: int, scene_pos: QPointF):
         """Kết thúc kéo rê điểm mút."""
-        self.update_from_model()
+        self.update()
 
     def set_to_point(self, x: float, y: float):
         """Cập nhật điểm ngọn (To point) và đồng bộ vào WidgetModel."""
@@ -100,6 +106,8 @@ class ArrowWidget(Widget):
             scene_to = self.mapToScene(self.p_to)
             self.model.set_point(ATTR_FROM, scene_from.x(), scene_from.y())
             self.model.set_point(ATTR_TO, scene_to.x(), scene_to.y())
+            self.model.put("x", scene_from.x())
+            self.model.put("y", scene_from.y())
 
         self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self.update()
@@ -107,13 +115,15 @@ class ArrowWidget(Widget):
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
             self.arrow_modifier.set_visible(bool(value))
-        elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self.scene():
+        elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
             if hasattr(self, "model") and self.model:
                 new_pos = value
-                dx = self.p_to.x()
-                dy = self.p_to.y()
+                dx = self.p_to.x() - self.p_from.x()
+                dy = self.p_to.y() - self.p_from.y()
                 self.model.set_point(ATTR_FROM, new_pos.x(), new_pos.y())
                 self.model.set_point(ATTR_TO, new_pos.x() + dx, new_pos.y() + dy)
+                self.model.put("x", new_pos.x())
+                self.model.put("y", new_pos.y())
         return super().itemChange(change, value)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
@@ -167,20 +177,38 @@ class ArrowWidget(Widget):
 
     def update_from_model(self):
         """Cập nhật tọa độ và kích thước từ model sau khi lưu PropertyDialog."""
-        super().update_from_model()
         if hasattr(self, "model") and self.model:
             pt_from = self.model.get_point(ATTR_FROM, None)
             pt_to = self.model.get_point(ATTR_TO, None)
             if pt_from is not None and pt_to is not None:
                 self.prepareGeometryChange()
-                self.setPos(float(pt_from[0]), float(pt_from[1]))
+                fx, fy = float(pt_from[0]), float(pt_from[1])
+                tx, ty = float(pt_to[0]), float(pt_to[1])
+                self.setPos(fx, fy)
                 self.p_from = QPointF(0.0, 0.0)
-                self.p_to = QPointF(float(pt_to[0]) - float(pt_from[0]), float(pt_to[1]) - float(pt_from[1]))
+                self.p_to = QPointF(tx - fx, ty - fy)
+                self.model.put("x", fx)
+                self.model.put("y", fy)
                 self.arrow_modifier.update_positions(self.p_from, self.p_to)
 
             b = self.model.get_double(ATTR_BREADTH, -1.0)
             if b > 0:
                 self.breadth = b
+
+            c = self.model.get_color("color", None)
+            if c:
+                if hasattr(self, "fill_color"):
+                    self.fill_color = c
+                if hasattr(self, "line_color"):
+                    self.line_color = c
+                if hasattr(self, "head_color"):
+                    self.head_color = c
+                if hasattr(self, "spring_color"):
+                    self.spring_color = c
+
+            bc = self.model.get_color("bordercolor", None)
+            if bc and hasattr(self, "border_color"):
+                self.border_color = bc
 
             self.update()
 

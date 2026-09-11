@@ -1000,6 +1000,20 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Kiểm toán & Nghiệm thu:
     * Mở rộng `scratch/test_phase5_property_dialogs_parity.py`: Bổ sung kiểm thử tự động `test_pm_model_widgets_dedicated_dialogs` cho toàn bộ 8 khối PM (Constant, Function, Cumulate, Variation, Measure, Adopt, Steer, Trigger): 7/7 tests pass 100%.
     * Kiểm thử hồi quy toàn diện: **41/41 tests pass 100%**.
+- [2026-09-11 20:35] Sửa Triệt Để Lỗi Dịch Vị Trí Khi Xoay 2 Điểm Mút Lần Đầu Cho Arrow, Vector, Spring Widget (Branch: tam_dev):
+  + Chẩn đoán nguyên nhân cốt lõi (Root Cause Analysis):
+    * Khi tạo mới đối tượng 2 điểm mút (ArrowWidget, VectorWidget, SpringWidget) trên Canvas, widget được gán tọa độ vị trí `setPos(scene_pos)` trước khi thêm vào QGraphicsScene.
+    * Do điều kiện `and self.scene():` trong `Widget.itemChange` và `ArrowWidget.itemChange`, sự kiện `ItemPositionChange` bị bỏ qua, dẫn đến `model['from']` và `model['x']`, `model['y']` giữ giá trị mặc định `(0, 0)`.
+    * Khi người dùng kéo điểm ngọn (`HOTSPOT_TO`) để xoay (ví dụ 90 độ), `set_to_point` cập nhật `ATTR_FROM` và `ATTR_TO` vào scene coordinates nhưng không đồng bộ `ATTR_X`, `ATTR_Y`.
+    * Khi thả chuột (`end_dragging_endpoint`), việc gọi `update_from_model()` -> `super().update_from_model()` đọc `x=0, y=0` từ model và gọi `setPos(0, 0)`, kích hoạt `ItemPositionChange` ghi đè lại `model['from']` thành `(0, 0)` làm widget bị giật vị trí về gốc tọa độ `(0, 0)`. Ở các lần kéo sau, do widget đã nằm tại `(0, 0)` nên hiện tượng không lặp lại.
+  + Khắc phục triệt để:
+    * Trong `gui/widget/widget.py`: Bỏ ràng buộc `and self.scene():` khi cập nhật `x`, `y` trong `itemChange(ItemPositionChange)`, đảm bảo mọi lệnh `setPos` đều đồng bộ `x`, `y` vào model.
+    * Trong `gui/widget/arrow_widget.py`:
+      - Đồng bộ `ATTR_X`, `ATTR_Y` song song với `ATTR_FROM` và `ATTR_TO` trong `__init__`, `set_to_point`, `itemChange` và `update_from_model`.
+      - Trong `end_dragging_endpoint`: Thay thế lệnh `update_from_model()` bằng `self.update()`, vì hình học và model đã được cập nhật liên tục thời gian thực trong lúc kéo.
+      - Trong `update_from_model`: Không gọi `super().update_from_model()` (tránh xung đột logic hình học hộp chữ nhật 4 góc `_rect` của Widget cha), đồng bộ độc lập `ATTR_FROM`, `ATTR_TO`, `ATTR_X`, `ATTR_Y` và cập nhật màu sắc fill/border/line/head/spring.
+  + Kiểm toán & Nghiệm thu:
+    * Xây dựng kịch bản kiểm thử toàn diện `scratch/test_drag_rotate_endpoint.py`: Kiểm thử tạo widget tại `(200, 150)`, xoay 90 độ kéo ngọn TO, kéo gốc FROM, di chuyển body widget và round-trip `update_from_model` cho cả 3 lớp `ArrowWidget`, `VectorWidget`, `SpringWidget`: 100% tests PASS, tọa độ giữ vững tuyệt đối.
 
 
 =============================================================================

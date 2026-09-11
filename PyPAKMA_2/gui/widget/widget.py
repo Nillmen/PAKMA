@@ -387,7 +387,7 @@ class Widget(QGraphicsItem):
             # Widget đang bị gỡ khỏi Scene (value is None) -> Dọn dẹp RotateModifier ngay lập tức
             if value is None and self._rotate_modifier is not None:
                 self.exit_rotate_mode()
-        elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self.scene():
+        elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
             new_pos = value
             old_pos = self.pos()
             dx = new_pos.x() - old_pos.x()
@@ -408,7 +408,8 @@ class Widget(QGraphicsItem):
                 self._rotate_modifier.prepareGeometryChange()
                 self._rotate_modifier.update()
 
-            self.notify_connections_changed()
+            if self.scene():
+                self.notify_connections_changed()
             return new_pos
 
         return super().itemChange(change, value)
