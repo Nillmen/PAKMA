@@ -256,20 +256,24 @@ class GraphView(QWidget):
 
     def open_widget_control_center(self):
         """Mở cửa sổ Trung tâm điều khiển đối tượng (WidgetControlFrame - nút wccenter.gif)."""
+        parent_win = self.window() or self
         if not hasattr(self, "_wc_frame") or self._wc_frame is None:
             from gui.widget_control_frame import WidgetControlFrame
-            self._wc_frame = WidgetControlFrame(self.canvas_scene, self)
-        self._wc_frame.refresh_table()
+            self._wc_frame = WidgetControlFrame(self.canvas_scene, parent_win)
+        else:
+            self._wc_frame.refresh_table()
         self._wc_frame.show()
         self._wc_frame.raise_()
         self._wc_frame.activateWindow()
 
     def open_group_frame(self):
         """Mở cửa sổ Quản lý nhóm đối tượng (GroupFrame - nút groups.gif)."""
+        parent_win = self.window() or self
         if not hasattr(self, "_group_frame") or self._group_frame is None:
             from gui.group_frame import GroupFrame
-            self._group_frame = GroupFrame(self.canvas_scene, self)
-        self._group_frame.refresh_table()
+            self._group_frame = GroupFrame(self.canvas_scene, parent_win)
+        else:
+            self._group_frame.refresh_table()
         self._group_frame.show()
         self._group_frame.raise_()
         self._group_frame.activateWindow()

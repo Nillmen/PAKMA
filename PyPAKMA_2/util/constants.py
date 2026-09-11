@@ -898,12 +898,14 @@ WCC_COL_WIDTH_Z = 60
 WCC_COLOR_CLASS_TEXT = "#64748B"
 WCC_BTN_BRING_FRONT = "▲ Bring Front"
 WCC_BTN_SEND_BACK = "▼ Send Back"
-WCC_BTN_TOGGLE_VIS = "👁 Visible"
-WCC_BTN_TOGGLE_LOCK = "🔒 Lock"
+WCC_BTN_TOGGLE_VIS = "Visible"
+WCC_BTN_TOGGLE_LOCK = "Lock"
+WCC_BTN_PROPS = "Props"
 WCC_TIP_BRING_FRONT = "Đưa đối tượng lên lớp trên cùng (Bring to Front)"
 WCC_TIP_SEND_BACK = "Đưa đối tượng xuống lớp dưới cùng (Send to Back)"
 WCC_TIP_TOGGLE_VIS = "Bật / tắt hiển thị đối tượng đang chọn"
 WCC_TIP_TOGGLE_LOCK = "Khóa / mở khóa di chuyển đối tượng đang chọn"
+WCC_TIP_PROPS = "Mở hộp thoại thuộc tính của đối tượng đang chọn"
 
 # --- GroupFrame (Group List) ---
 GROUP_FRAME_TITLE = "Group List"

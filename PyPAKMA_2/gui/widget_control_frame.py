@@ -13,15 +13,15 @@ from PyQt6.QtGui import QColor, QFont, QIcon
 
 from gui.widget.widget import Widget
 from gui.widget.widget_panel import WidgetPanel
-from gui.widget.widget import Widget
-from gui.widget.widget_panel import WidgetPanel
 from util.constants import (
     Icons,
     WCC_FRAME_TITLE, WCC_DEFAULT_WIDTH, WCC_DEFAULT_HEIGHT,
     WCC_COLUMNS, WCC_COL_WIDTH_VIS, WCC_COL_WIDTH_LOCK, WCC_COL_WIDTH_Z,
     WCC_COLOR_CLASS_TEXT,
     WCC_BTN_BRING_FRONT, WCC_BTN_SEND_BACK, WCC_BTN_TOGGLE_VIS, WCC_BTN_TOGGLE_LOCK,
-    WCC_TIP_BRING_FRONT, WCC_TIP_SEND_BACK, WCC_TIP_TOGGLE_VIS, WCC_TIP_TOGGLE_LOCK
+    WCC_BTN_PROPS,
+    WCC_TIP_BRING_FRONT, WCC_TIP_SEND_BACK, WCC_TIP_TOGGLE_VIS, WCC_TIP_TOGGLE_LOCK,
+    WCC_TIP_PROPS
 )
 from util.resource_manager import get_icon
 
@@ -92,11 +92,13 @@ class WidgetControlFrame(QWidget):
 
         self.btn_toggle_lock = QPushButton(WCC_BTN_TOGGLE_LOCK)
         self.btn_toggle_lock.setToolTip(WCC_TIP_TOGGLE_LOCK)
+        self.btn_toggle_lock.setIcon(get_icon(Icons.LOCKED))
         self.btn_toggle_lock.clicked.connect(self._toggle_selected_lock)
         btn_layout.addWidget(self.btn_toggle_lock)
 
-        self.btn_props = QPushButton("⚙ Props")
-        self.btn_props.setToolTip("Mở hộp thoại thuộc tính của đối tượng đang chọn")
+        self.btn_props = QPushButton(WCC_BTN_PROPS)
+        self.btn_props.setToolTip(WCC_TIP_PROPS)
+        self.btn_props.setIcon(get_icon(Icons.PRJ_OPTIONS))
         self.btn_props.clicked.connect(self._open_selected_properties)
         btn_layout.addWidget(self.btn_props)
 

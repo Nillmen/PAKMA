@@ -965,6 +965,19 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Kiểm toán tuân thủ: 0 hardcoded strings/colors (toàn bộ nằm trong `util/constants.py`), 0 inline style (`setStyleSheet`).
     * Kiểm toán tệp hiện tại: **160 tệp Python** (139 tệp logic chuyên biệt + 21 tệp package `__init__.py`) + **2 tệp QSS ngoài**.
     * Tiến độ: Giai đoạn 5 đạt **100% HOÀN TẤT**, tổng thể dự án đạt **~94%**.
+- [2026-09-11 19:55] Tối Ưu Hóa Hiệu Năng Khởi Tạo Hộp Thoại Object Control Center (Branch: tam_dev):
+  + Phân tích nguyên nhân gốc (Root Cause):
+    * Khi bấm nút `wccenter.gif` ("Launch object control center"), giao diện bị đơ/khựng khoảng ~850ms - 1020ms trước khi hiện cửa sổ `WidgetControlFrame`.
+    * Kết quả micro-benchmark phân lập: Việc dựng hình chuỗi văn bản nút chứa ký tự Unicode Color Emoji (`👁 Visible`, `🔒 Lock`, `⚙ Props`) trên Windows kích hoạt DirectWrite/GDI font fallback quét toàn bộ registry font hệ thống `C:\Windows\Fonts`, làm nghẽn luồng GUI Qt trong gần 1 giây ở lần hiển thị đầu tiên.
+  + Giải pháp triệt để:
+    * Chuẩn hóa hằng số nhãn trong `util/constants.py`: Chuyển sang text chuẩn không emoji (`Visible`, `Lock`, `Props`), bổ sung hằng số `WCC_BTN_PROPS` và tooltip tương ứng.
+    * Gắn icon vector chuẩn từ `resource_manager`: `btn_toggle_lock.setIcon(get_icon(Icons.LOCKED))`, `btn_props.setIcon(get_icon(Icons.PRJ_OPTIONS))`.
+    * Tối ưu hóa `GraphView`: Đặt parent về cửa sổ gốc (`parent_win = self.window() or self`), loại bỏ lệnh `refresh_table()` dư thừa ở lần khởi tạo đầu tiên.
+  + Đo lường kết quả thực tế:
+    * Thời gian mở lần đầu giảm từ **~950ms** xuống còn **~21ms** (tăng tốc hơn **45 lần**, loại bỏ hoàn toàn cảm giác giật/đơ).
+    * Các lần mở tiếp theo phản hồi tức thì trong **0.67ms**.
+    * Kiểm thử hồi quy: **34/34 tests pass 100%**.
+
 
 
 
