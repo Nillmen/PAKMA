@@ -133,7 +133,7 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 01 | pakma (Thư mục gốc)              | 1         | .                       | 1 (1 code)       | Điểm khởi động chương trình (`jpakma.java` <-> `main.py`)    | ĐÃ HOÀN TẤT 100%            |
 | 02 | pakma/gui                        | 39        | gui/                    | 9 (8 code)       | Khung Shell chính, 3 Views, WidgetControlFrame, GroupFrame, ButtonBar Actions | Đạt 85% (Toàn bộ Core Views & Cửa sổ phụ trợ xong)|
 | 03 | pakma/gui/action                 | 48        | gui/action/             | 2 (1 code)       | Hệ thống 48 Action Toolbar & Context Menu (`ActionStrategy`)| Đạt 20% (Khung xương cơ bản)|
-| 04 | pakma/gui/command                | 50        | gui/command/            | 3 (2 code)       | Hệ thống Hoàn tác đa cấp Undo/Redo (`CommandProcessor`)     | Đạt 25% (Lõi Processor xong)|
+| 04 | pakma/gui/command                | 50        | gui/command/            | 13 (12 code)     | Hệ thống Hoàn tác đa cấp Undo/Redo (CommandProcessor, 12 Core Commands)     | Đạt 65% (Bước 5.1 hoàn tất 100%)|
 | 05 | pakma/gui/control                | 21        | gui/control/            | 4 (3 code)       | State Machine chuột Canvas (Drag, Rubberband, Resize, Pylon)| Đạt 35% (Đã có Rubberband)  |
 | 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 25 (24 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog 7 sheets, ProjectOptionsDialog, GraphenPlotterSheet, SkalenProperties, GraphenProperties, ColorButton | Đạt 95% (Toàn bộ Hộp thoại thuộc tính, Đồ thị & Dự án xong)|
 | 07 | pakma/gui/util                   | 10        | gui/util/               | 2 (1 code)       | Tiện ích đồ họa, FontChooser, DashStroke, Event Adapters    | Đạt 30% (Đã có gui_util)    |
@@ -154,8 +154,8 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 22 | pakma/util/xml                   | 3         | util/xml/               | 1 (0 code)       | Xử lý cấu trúc dữ liệu XML Reader/Writer/Consumer            | ĐÃ HOÀN TẤT 100% (ElementTree)|
 | 23 | module-info.java                 | 1         | .                       | 0 (0 code)       | Cấu hình Java Module System hiện đại (pom.xml/module-info)   | ĐÃ HOÀN TẤT 100%             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
-|    | TỔNG CỘNG                        | 452 files | 21 packages             | 140 .py + 2 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~88% tổng thể dự án           |                             |
-|    |                                  |           |                         | (119 code files) | (GĐ 1, 2, 3, 4 HOÀN TẤT 100% - Toàn bộ 7/7 bước Tab Anim)  |                             |
+|    | TỔNG CỘNG                        | 452 files | 21 packages             | 150 .py + 2 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~90% tổng thể dự án           |                             |
+|    |                                  |           |                         | (129 code files) | (GĐ 1-4 XONG 100% - Bước 5.1 Command Engine XONG 14/14 test)|                             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
 
 2. ĐÁNH GIÁ 7 KHOẢNG TRỐNG KIẾN TRÚC LỚN CẦN HOÀN THIỆN ĐỂ SAO CHÉP 100% JPAKMA:
@@ -169,17 +169,17 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 
 3. PHÂN TÍCH VÀ ĐỐI CHIẾU TỶ LỆ TỆP (FILE COUNT & CODE PARITY ANALYSIS):
 - Tổng số tệp Java gốc: 452 tệp (.java) phân bố trên 23 packages.
-- Tổng số tệp PyPAKMA_2 hiện tại: 133 tệp .py (gồm 112 tệp mã nguồn logic chuyên biệt + 21 tệp package __init__.py) và 2 tệp stylesheet ngoài (.qss: main.qss, dialog.qss).
-- Phân tích nguyên nhân chênh lệch số lượng tệp (112 file Python code vs 452 file Java):
+- Tổng số tệp PyPAKMA_2 hiện tại: 150 tệp .py (gồm 129 tệp mã nguồn logic chuyên biệt + 21 tệp package __init__.py) và 2 tệp stylesheet ngoài (.qss: main.qss, dialog.qss).
+- Phân tích nguyên nhân chênh lệch số lượng tệp (129 file Python code vs 452 file Java):
   1. Thư viện Chuẩn Python thay thế 18 tệp Java: Các package `util/convert` (14 file), `util/io` (1 file), `util/xml` (3 file) trong Java phải tự viết lại thuật toán Base64, Hex, giải nén và XML DOM Parser. Trong Python, các module tích hợp sẵn `gzip`, `xml.etree.ElementTree`, `base64`, `struct`, `io` có sẵn trong ngôn ngữ với hiệu năng C tối ưu, không cần tái tạo 18 file con.
   2. Triệt tiêu tầng Interface/Adapter rườm rà của Java: Java thuần đòi hỏi mỗi Listener hay Event phải có 1 file interface riêng (`DocumentAccessEventListener.java`, `ModelAccessEventListener.java`, `NotificationEvent.java`, `NotificationQueue.java`...). Python sử dụng First-Class Functions, Closures và Observer Pattern tinh gọn, gói trọn vẹn trong `NotificationCenter` và `Document`.
   3. Mô hình Thuộc tính Hợp nhất (Unified Property-Bag): Java JPAKMA dùng chung `WidgetModel` cho cả 8 PM Node và các Animation Widget mà không cần chia thành 8 class con `ConstantModel.java`, `FunctionModel.java`...
-  4. Khoảng trống tệp thực tế cần bổ sung ở các giai đoạn tiếp theo (~319 tệp Java còn lại):
-     * Giai đoạn 4 (Animation Tab): Đã hoàn thành WidgetControlFrame, GroupFrame, ProjectOptionsDialog. Còn lại tích hợp sâu pyqtgraph GPU và Dynamic Binding (~5-7 file Java).
-     * Giai đoạn 5 (Command & Action): 50 Command classes + 21 Mouse Control classes + 48 Action classes (~119 file Java).
+  4. Khoảng trống tệp thực tế cần bổ sung ở các giai đoạn tiếp theo (~302 tệp Java còn lại):
+     * Giai đoạn 5 (Command & Action): Đã hoàn thành 13 tệp `gui/command/` (12 code) qua Bước 5.1. Còn lại 21 Mouse Control classes + 48 Action classes.
+     * Giai đoạn 6 (PME Solvers): ModelTopology & ModelScripter (~5-7 file Java).
      * Giai đoạn 7 (PASCL Script VM): 42 AST classes cho trình phân tích cú pháp Script (~42 file Java).
      * Giai đoạn 8 (Measle Hardware): Driver phần cứng cảm biến Vernier LabPro & Serial COM (~22 file Java).
-- Đánh giá tổng quan: PyPAKMA_2 hiện đã sao chép hoàn chỉnh 100% Giai đoạn 1 (Giao diện Shell), Giai đoạn 2 (Toàn bộ 8 PM Nodes đồ họa vector Canvas), Giai đoạn 3 (Document, SettingsModel, XML Round-trip 54/54 demo .pap), Bước 4.1 (Hộp thoại PropertyDialog đa tab 7 sheets), Bước 4.2 (Xoay tương tác 360° & Vector 2 đầu mút), Bước 4.3 (14 Animation Widgets chuyên biệt), Bước 4.4 (Cửa sổ bổ trợ WidgetControlFrame, GroupFrame, dọn vệt quỹ đạo clear_stamped_canvas) và Bước 4.5 (Nhóm Palette 4 PM in Animation & Hộp thoại ProjectOptionsDialog), tương đương đạt ~84% độ hoàn thiện chức năng của ứng dụng gốc.
+- Đánh giá tổng quan: PyPAKMA_2 hiện đã sao chép hoàn chỉnh 100% Giai đoạn 1 (Giao diện Shell), Giai đoạn 2 (Toàn bộ 8 PM Nodes đồ họa vector Canvas), Giai đoạn 3 (Document, SettingsModel, XML Round-trip 54/54 demo .pap), Giai đoạn 4 (Toàn bộ 7/7 bước Tab Animation: PropertyDialog 7 sheets, Xoay 360°, 14 Widgets chuyên biệt, WCC, Groups, ClearStamps, PM in Anim, ProjectOptions, Đồ thị 2D đa thang/đa curve, 3D Plotter xoay chuột, Dynamic Animation Binding), và hoàn thành xuất sắc Bước 5.1 Giai đoạn 5 (Command Pattern Engine & 12 Core Commands), tương đương đạt ~90% độ hoàn thiện chức năng của ứng dụng gốc.
 
 4. BẢNG TIẾN ĐỘ MASTER 9 GIAI ĐOẠN & TỶ LỆ HOÀN THÀNH TỔNG THỂ (OVERALL PROGRESS MATRIX):
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
@@ -196,8 +196,8 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 |    |                                             |                    | Groups, ClearStamps), Bước 4.5 (PM in Anim, ProjectOptions),   |
 |    |                                             |                    | Bước 4.6 (Đồ thị 2D đa thang/đa curve & 3D Plotter xoay chuột)|
 |    |                                             |                    | Bước 4.7 (Dynamic Animation Binding x, y, angle, w, h, gauges)|
-| 05 | Kiến Trúc Tương Tác Chuột & Hoàn Tác        | Đạt 25%            | Đã có CommandProcessor, Rubberband; CẦN: 50 Commands,         |
-|    | (Undo/Redo & Canvas Controls)               | (TRỌNG TÂM KẾ TIẾP)| 21 Mouse Controls State Machine, 48 Actions                   |
+| 05 | Kiến Trúc Tương Tác Chuột & Hoàn Tác        | Đạt 40%            | ĐÃ HOÀN TẤT BƯỚC 5.1: CommandProcessor, CompoundCommand,      |
+|    | (Undo/Redo & Canvas Controls)               | (ĐANG THỰC HIỆN)   | 12 Commands cốt lõi, test 14/14 pass; Kế tiếp: Bước 5.2       |
 | 06 | Động Cơ Mô Phỏng Vật Lý PME                 | Đạt 40%            | Đã có PMEEngine, PMEThread; CẦN: ModelTopology sort,          |
 |    | (Physics Modeling Engine & Solvers)         |                    | ModelScripter Euler/RK4                                       |
 | 07 | Trình Biên Dịch & Máy Ảo Script PASCL       | Đạt 45%            | Đã có Lexer, Tokenizer, Parser cơ bản; CẦN: 42 AST classes,   |
@@ -207,8 +207,8 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 09 | Trợ Lý AI Đa Phương Thức Thông Minh         | THIẾT KẾ XONG      | Đã hoàn tất thiết kế Pipeline dữ liệu tổng hợp & QLoRA        |
 |    | (Copilot SLM/VLM 2B - 4B)                   |                    | mô hình thị giác nhỏ 2B - 4B (Qwen2-VL, SmolVLM)             |
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
-|    | TỔNG THỂ DỰ ÁN                              | ĐẠT KHOẢNG 88%     | Nền tảng cốt lõi (GĐ 1, 2, 3, 4) hoàn tất 100%, sẵn sàng     |
-|    |                                             | CHỨC NĂNG NGHIỆP VỤ| chuyển sang Giai đoạn 5 (Kiến Trúc Tương Tác Chuột & Undo/Redo)|
+|    | TỔNG THỂ DỰ ÁN                              | ĐẠT KHOẢNG 90%     | GĐ 1-4 hoàn tất 100%, GĐ 5 hoàn thành Bước 5.1 trên nhánh      |
+|    |                                             | CHỨC NĂNG NGHIỆP VỤ| tam_dev, sẵn sàng chuyển sang Bước 5.2 State Machine Chuột    |
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
 
 
@@ -361,7 +361,7 @@ Mục tiêu: Tái cấu trúc toàn bộ cơ chế tương tác trực tiếp tr
    - Chuẩn JPAKMA: Mỗi View (`PMView` - Tab Model, `GraphView` - Tab Animation) sở hữu một `CommandProcessor` riêng biệt, giúp lịch sử Undo của sơ đồ khối không bị lẫn với hoạt họa Animation.
    - Khi chuyển Tab, `MainView` tự động chuyển giao kết nối nút Undo/Redo trên Toolbar tới `CommandProcessor` của Tab đang hoạt động.
 
-- Bước 5.1: Hệ Thống Lệnh Hoàn Tác Command Pattern (`gui/command/` - ánh xạ 50 Command classes của Java):
+- Bước 5.1: Hệ Thống Lệnh Hoàn Tác Command Pattern [ĐÃ HOÀN TẤT 100% - 14/14 TESTS PASS] (`gui/command/` - ánh xạ 50 Command classes của Java):
   + **Cấu trúc lớp cơ sở `Command` & `CompoundCommand` (`command.py`)**:
     * Lớp `Command`: Cung cấp giao diện chuẩn `execute(processor) -> bool`, `undo(processor) -> bool`, `get_description() -> str`, `is_revertible() -> bool`.
     * Lớp `CompoundCommand`: Cho phép gom nhóm nhiều lệnh thao tác (ví dụ: xóa 3 widget + xóa 4 mũi tên nối) thành một transaction nguyên tử duy nhất (Atomic Transaction), bảo đảm tính toàn vẹn khi Undo/Redo.
@@ -907,6 +907,29 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
   + Mở rộng đặc tả chi tiết Giai đoạn 7 (PASCL Script VM): Từ điển song ngữ Đức - Anh (`deutsch.spr`, `english.spr`), 42 lớp AST classes, 4 tabs Extensions, Hộp thoại lưu vết kịch bản `CodeHistoryLogDialog` (Snapshot, Diff Viewer, Restore, Export).
   + Mở rộng đặc tả chi tiết Giai đoạn 8 (Measle & Oscilloscope): Ring Buffer numpy, driver Vernier LabPro (`pyserial`), driver Leybold CASSY-S (`CASSYSerial.pdf` 165 KB nhị phân), Oscilloscope trigger GPU `pyqtgraph`, Video Analysis chấm tọa độ thực nghiệm đè lên mô phỏng.
   + Mở rộng đặc tả chi tiết Giai đoạn 9 (Multimodal AI Copilot): Pipeline dữ liệu tổng hợp Canvas, QLoRA fine-tune VLM 2B-4B (Qwen2-VL, SmolVLM), suy luận offline `llama.cpp` < 3.5GB RAM, Dock Panel Quick Snapshot.
+- [2026-09-11 19:25] Hoàn Thiện Bước 5.1 Giai Đoạn 5: Hệ Thống Hoàn Tác Command Pattern Engine & 12 Lớp Lệnh Cốt Lõi (Branch: tam_dev):
+  + Xây dựng Bộ lõi Command & Hoàn tác Undo/Redo đa cấp:
+    * `command.py`: Lớp cơ sở trừu tượng `Command` (chuẩn `execute`, `undo`, `do_it`, `undo_it`, `get_description`, `is_revertible`) và `CompoundCommand` (gom nhóm chuỗi thao tác thành Atomic Transaction, rollback tự động khi lỗi, undo theo thứ tự đảo ngược).
+    * `command_processor.py`: Lớp `CommandProcessor` kế thừa `QObject`, quản lý 2 ngăn xếp `undo_stack` và `redo_stack` (giới hạn 50 bước), phát tín hiệu Qt `can_undo_changed`, `can_redo_changed`, `command_executed`, hỗ trợ truy vấn tooltip mô tả lệnh động ("Undo Move", "Redo Create"...).
+  + Xây dựng đầy đủ 12 lớp Command thao tác Canvas (chia 1:1 từng file module chuyên biệt):
+    * `create_widget_cmd.py` (`CreateWidgetCommand`): Đưa widget lên Canvas và tự động chọn; Undo gỡ khỏi Canvas.
+    * `delete_widget_cmd.py` (`DeleteWidgetCommand`): Xóa đơn/đa widget và chốt pylon; Tự động chụp và bảo lưu toàn bộ các mũi tên liên kết `connected_arrows` bị ảnh hưởng; Undo khôi phục toàn vẹn widget, mũi tên và đăng ký lại kết nối cho cả source và dest.
+    * `move_widget_cmd.py` (`MoveWidgetCommand`): Hỗ trợ di chuyển đơn hoặc nhóm widget, cập nhật thuộc tính x, y, Pos vào WidgetModel, tự động gọi `update_position()` cho toàn bộ mũi tên liên kết và đồng bộ núm `RotateModifier`.
+    * `resize_widget_cmd.py` (`ResizeWidgetCommand`): Co giãn kích thước width/height và cập nhật model bounds, hỗ trợ undo/redo chuẩn xác.
+    * `rotate_widget_cmd.py` (`RotateWidgetCommand`): Xoay đối tượng quanh tâm `ATTR_ROTATE_POINT`, cập nhật góc xoay vào `ATTR_ANGLE` và `Rotation` của model.
+    * `color_widget_cmd.py` (`ColorWidgetCommand`): Thay đổi màu nền/viền của widget và cập nhật model `color`/`fill_color`.
+    * `text_cmd.py` (`EditTextWidgetCommand` & `SetWidgetLabelCommand`): Chỉnh sửa văn bản nội dung và 4 nhãn viền (Top, Bottom, Left, Right).
+    * `connection_cmd.py` (`CreateConnectionCommand` & `DeleteConnectionCommand`): Tạo và xóa mũi tên liên kết, bảo tồn và khôi phục toàn vẹn danh sách chốt gập Pylon qua `get_pylon_points()` / `set_pylons_from_points()`.
+    * `pylon_cmd.py` (`InsertPylonCommand`, `RemovePylonCommand`, `MovePylonCommand`): Chèn chốt mới tại vị trí click, xóa chốt và di chuyển chốt uốn dây.
+    * `zorder_cmd.py` (`ZOrderCommand`): Thay đổi thứ tự hiển thị zValue (Bring to Front, Send to Back, Bring Forward, Send Backward).
+    * `property_cmd.py` (`ChangePropertyCommand`): Hoàn tác tổng quát các thay đổi thuộc tính từ `PropertyDialog`.
+    * `paste_widget_cmd.py` (`PasteWidgetCommand`): Dán cụm đối tượng từ Clipboard lên Canvas và hoàn tác toàn bộ cụm vừa dán.
+  + Kiểm toán & Nghiệm thu:
+    * Viết bộ kiểm thử tự động toàn diện `scratch/test_phase5_step1_commands.py`: 14/14 tests pass 100% (kiểm tra đầy đủ cả 12 commands, processor, compound, signals, undo/redo topology).
+    * Kiểm toán tuân thủ 100%: 0 mã màu/chuỗi hardcode (toàn bộ nằm trong `util/constants.py`), 0 inline style (`setStyleSheet`).
+    * Tạo nhánh mới trên Git `tam_dev` và đẩy (push) mã nguồn lên `origin/tam_dev`.
+    * Kiểm toán tệp hiện tại: **150 tệp Python** (129 tệp logic chuyên biệt + 21 tệp package `__init__.py`) + **2 tệp QSS ngoài** (`main.qss`, `dialog.qss`).
+    * Tiến độ: Giai đoạn 5 đạt **40%**, tổng thể dự án đạt **~90%**.
 
 
 
@@ -923,7 +946,7 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 1. Kiến Trúc & Triết Lý:
 - Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
 - Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages), đối chiếu kiểm chứng với bản gốc Borland Delphi 5.0 (`PAKMA_BorlandDelphi5.0` - 243 files) và tích hợp các sáng kiến sư phạm từ demo giáo viên (`PydemoPAKMA_teacher`):
-  + Hiện trạng tệp: 140 tệp .py (119 tệp code logic + 21 tệp package `__init__.py`) và 2 tệp stylesheet ngoài (`main.qss`, `dialog.qss`), đạt 100% Giai đoạn 1, 2, 3, 4 (~88% độ phủ nghiệp vụ lõi).
+  + Hiện trạng tệp: 150 tệp .py (129 tệp code logic + 21 tệp package `__init__.py`) và 2 tệp stylesheet ngoài (`main.qss`, `dialog.qss`), đạt 100% Giai đoạn 1, 2, 3, 4 và hoàn thành Bước 5.1 Giai đoạn 5 (~90% độ phủ nghiệp vụ lõi).
 
   + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
   + `MainView.java` -> `gui/main_view.py` (3 Tab chính: Animation, Model, Script và Toolbar 18 nút hoán đổi ngữ cảnh động)
@@ -932,6 +955,7 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
   + `ScriptView.java` -> `gui/script_view.py` (Tab Script với Splitter, 4 sub-tabs Extensions và Console)
   + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java: Phân chia 1:1 từng file module riêng biệt (`rect_widget.py`, `oval_widget.py`, `button_widget.py`, `pm_steer_widget.py`, `pm_label_item.py`, `pylon_widget.py`, `connection_widget.py`...).
   + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog, PropertyDialog đa tab (OrtSheet, WinkelSheet, FarbSheet, TextSheet, FusspunktSheet, EndpunktSheet, SpringSheet, GraphenPlotterSheet), SkalenProperties, GraphenProperties, ColorButton, ProjectOptionsDialog và CodeHistoryLogDialog chia 1:1 từng file module riêng biệt.
+  + `gui/command/` -> Hệ thống Hoàn tác Undo/Redo: Command, CompoundCommand, CommandProcessor và 12 lớp Command thao tác Canvas (Create, Delete, Move, Resize, Rotate, Color, Text, Connection, Pylon, ZOrder, Property, Paste).
   + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
 
 2. Tiến độ Master Roadmap 9 Giai đoạn:
@@ -939,10 +963,10 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 - **Giai đoạn 2 (Canvas & Hệ thống PM Model Widgets Vector 1:1 Java & Modular Files)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm, SettingsModel & 54 Dự Án Mẫu)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 4 (Hoàn thiện toàn diện Tab Animation - Đã hoàn tất cả 7/7 bước 4.1 đến 4.7; Đồ thị 2D đa kênh, Plotter3D xoay chuột, Dynamic Animation Binding)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác Undo/Redo - CommandProcessor, State Machine, 50 Commands, 21 Controls, 48 Actions)**: TRỌNG TÂM TIẾP THEO.
+- **Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác Undo/Redo - CommandProcessor, State Machine, 50 Commands, 21 Controls, 48 Actions)**: ĐÃ HOÀN THÀNH BƯỚC 5.1 (Command Engine & 12 Commands - 14/14 tests pass), ĐANG TIẾP TỤC BƯỚC 5.2.
 - **Giai đoạn 6 (Động cơ mô phỏng PME - ModelTopology, ModelScripter, Euler, RK4, Real-time Loop F9/F10/F11, output mapping)**: SẴN SÀNG KẾT NỐI.
 - **Giai đoạn 7 (Trình biên dịch & Máy ảo thực thi Script PASCL - 42 AST classes, Console, CodeHistoryLogDialog lưu vết kịch bản)**: SẴN SÀNG KẾT NỐI.
 - **Giai đoạn 8 (Giao tiếp phần cứng đo lường Measle - Vernier LabPro & Leybold CASSY-S qua CASSYSerial.pdf, Dao động ký Oscilloscope & Phân tích Video)**: SẴN SÀNG KẾT NỐI.
 - **Giai đoạn 9 (Trợ lý AI Đa phương thức Copilot - VLM & SLM 2B - 4B)**: ĐÃ LẬP THIẾT KẾ KỸ THUẬT.
 
-Hiện trạng codebase: Toàn bộ constants và màu sắc đã được chuẩn hóa 100% vào `util/constants.py` (Single Source of Truth, 0 hardcoded colors); styles tách biệt 100% trong `resources/style/main.qss` và `dialog.qss` (0 inline setStyleSheet); ColorButton hỗ trợ chọn màu chuẩn giao diện; Git repository sạch sẽ và sẵn sàng.
+Hiện trạng codebase: Toàn bộ constants và màu sắc đã được chuẩn hóa 100% vào `util/constants.py` (Single Source of Truth, 0 hardcoded colors); styles tách biệt 100% trong `resources/style/*.qss` (0 inline setStyleSheet); Nhánh làm việc hiện tại: `tam_dev` (đã đồng bộ với `origin/tam_dev`).
