@@ -1,0 +1,78 @@
+================================================================================
+BẢN KHAI BÁO SỬ DỤNG CÔNG CỤ AI / LLM - BÁO CÁO TIẾN ĐỘ TUẦN (GIAI ĐOẠN 1)
+ĐỀ TÀI: NGHIÊN CỨU & XÂY DỰNG LẠI PHẦN MỀM MÔ PHỎNG VẬT LÝ PyPAKMA BẰNG PYTHON
+ĐỊNH HƯỚNG BÁO CÁO: HOÀN THIỆN HỆ THỐNG GIAO DIỆN NGƯỜI DÙNG (UI/UX FRONTEND SKELETON)
+HÌNH THỨC THỰC HIỆN: NHÓM
+================================================================================
+
+[MỤC 1]: BẠN CÓ DÙNG LLM/AI CODE/AI AGENT HỖ TRỢ CÔNG VIỆC TUẦN NÀY KHÔNG?
+-> Chọn: [X] Có
+
+--------------------------------------------------------------------------------
+[MỤC 2]: KHAI BÁO CHI TIẾT CÔNG CỤ AI ĐÃ DÙNG (DÙNG ĐỂ COPY VÀO FORM)
+--------------------------------------------------------------------------------
+
+>>> Ô 1: Công cụ AI
+Gemini (Google)
+
+>>> Ô 2: Phiên bản / model
+Gemini 3.8 Flash
+
+>>> Ô 3: Prompt đã dùng (Chuỗi các Prompt tương tác lặp theo tiến trình thực tế)
+Trong quá trình code giao diện cho giai đoạn 1, nhóm em đã chia nhỏ công việc và đưa ra nhiều prompt liên tục để hỏi AI, từ việc tạo khung đến nhờ sửa lỗi. Dưới đây là các prompt tiêu biểu nhóm đã dùng:
+
+[Prompt 1 - Hỏi cách tạo khung cửa sổ chính]:
+"Nhóm mình đang cần viết giao diện bằng PyQt6 cho app PyPAKMA. App này làm bằng Python thuần, không xài file .ui nha. Hướng dẫn mình cách chia thư mục code cho phần giao diện (gui) với lại viết code tạo cái cửa sổ chính (kế thừa QMainWindow), ở giữa màn hình, có Menu Bar và Status Bar nhé."
+
+[Prompt 2 - Hỏi cách làm Tab và thanh Toolbar]:
+"Bây giờ mình muốn trong cái cửa sổ chính đó có 3 tab là Animation, Model với Script (xài QTabWidget). Xong rồi làm thêm 1 cái Toolbar có mấy cái nút. Làm sao để khi mình bấm chuyển qua tab Script thì nó hiện mấy nút riêng của tab Script, còn mấy tab kia thì hiện nút khác vậy?"
+
+[Prompt 3 - Hỏi cách vẽ khung đồ họa và menu bên cạnh (Animation Tab)]:
+"Trong tab Animation, mình muốn chia màn hình ra, phần bự ở giữa để vẽ đồ họa (xài QGraphicsView), còn bên phải là cái thanh công cụ dọc. Chỉ mình cách làm cái menu xổ xuống (kiểu bấm vào tiêu đề thì nó thu gọn lại hoặc mở ra) bằng PyQt6 với nha."
+
+[Prompt 4 - Hỏi cách làm phần gõ code trong tab Script]:
+"Ở tab Script, mình muốn chia màn hình trên dưới (tỷ lệ 8-2). Ở trên là chỗ gõ text, có thêm mấy cái tab nhỏ (Setup, Update, Tidyup, Subroutines). Ở dưới là một cái khung Console để hiện thông báo. Cho mình xin code mẫu nha."
+
+[Prompt 5 - Prompt nhờ AI sửa lỗi giật layout của Collapsible Menu]:
+"Cái code menu xổ xuống vừa rồi chạy thử bị lỗi. Khi bấm mở/đóng cái menu, cả cái cửa sổ nó bị co giật và các nhóm bên dưới đè lên nhau. Làm sao để tính toán lại kích thước cho nó mượt mà và đẩy các widget khác xuống đúng vị trí?"
+
+[Prompt 6 - Prompt sửa lỗi lag khi gõ text dài]:
+"Phần gõ text ở tab Script đang dùng QTextEdit, nhưng copy một đoạn code dài vào thì nó bị đơ và lag quá. Có widget nào của PyQt6 chuyên dùng để gõ code nhẹ hơn không? Hướng dẫn mình cách thay thế nhé."
+
+[Prompt 7 - Prompt hỏi cách làm đồng bộ trạng thái Toolbar]:
+"Mình gặp vấn đề với cái Toolbar. Khi chuyển đi chuyển lại giữa các tab nhanh quá thì mấy cái nút bị ẩn/hiện sai lung tung, có lúc mất luôn icon. Làm sao để viết hàm bắt sự kiện `currentChanged` cho chuẩn để cập nhật lại đúng trạng thái của 18 cái nút vậy?"
+
+[Prompt 8 - Prompt hỏi cách dọn dẹp CSS (Refactoring)]:
+"Code hiện tại đang dùng `setStyleSheet` set màu trực tiếp cho từng nút nhìn rối quá. Hướng dẫn mình cách tạo một file `.qss` riêng (giống CSS) rồi load nó vào file `main.py` để quản lý màu sắc tập trung cho toàn bộ cửa sổ nha."
+
+>>> Ô 4: Nội dung AI tạo ra
+- Gợi ý cách chia thư mục code (ví dụ tạo thư mục `gui/` chứa các file `main_frame.py`, `main_view.py`...).
+- Sinh ra các đoạn code mẫu (boilerplate code) cơ bản để tạo giao diện như: cửa sổ `QMainWindow`, `QTabWidget` với 3 tab, `QGraphicsView` cho vùng đồ họa và `QSplitter` chia đôi vùng gõ code.
+- Phản hồi các prompt sửa lỗi: 
+  + Hướng dẫn đổi từ `QTextEdit` sang `QPlainTextEdit` cho nhẹ hơn.
+  + Hướng dẫn cách tạo file `.qss` và dùng `setStyleSheet` ở cấp toàn cục để nạp từ file ngoài.
+  + Đưa ra vài gợi ý cơ bản để sửa lỗi giật layout của cái menu thu gọn (sử dụng sizeHint) và hàm bắt sự kiện tab.
+
+>>> Ô 5: Phần bạn đã sửa / hoàn thiện (PHẦN NHÓM TRỰC TIẾP SỬA VÀ HOÀN THIỆN - ĐIỂM NHẤN CỦA NHÓM)
+Mặc dù AI có cho code mẫu, nhưng code chạy thực tế bị lỗi khá nhiều và không giống với phần mềm mẫu. Nhóm em đã phải tự thảo luận, đọc tài liệu PyQt6 và code tay lại rất nhiều để ra được giao diện cuối cùng, cụ thể:
+
+1. Tự thiết kế lại logic của thanh Toolbar và Tab:
+   - Code AI cho các nút bấm trên Toolbar bị sắp xếp lộn xộn. Nhóm em đã phải tự bật phần mềm JPAKMA tham khảo lên, ghi chép lại thứ tự của 18 cái nút, tự tìm icon ghép vào và code lại phần bắt sự kiện chuyển tab để các nút ẩn/hiện đúng logic.
+   - Nhóm cũng tự tay cấu hình phím tắt cho từng nút để tránh bị trùng lặp.
+
+2. Trực tiếp sửa lỗi layout giật cục của nhóm công cụ (CollapsibleGroup):
+   - Mặc dù AI có gợi ý cách sửa, nhưng code vẫn bị lỗi tràn viền khi thu nhỏ cửa sổ. Nhóm em đã phải tự nghiên cứu cách dùng hàm tính toán `minimumSizeHint`, set lại chính sách `setSizePolicy` và tự viết thêm animation để menu cuộn lên xuống mượt mà như app thật.
+
+3. Dọn dẹp code và gom CSS:
+   - Code của AI viết rất rối vì dùng `setStyleSheet` chèn trực tiếp vào từng thẻ (inline). Nhóm em đã xóa sạch các dòng đó, tự tạo file `resources/style/main.qss` riêng.
+   - Nhóm còn tự thiết kế thêm file `util/constants.py` để lưu toàn bộ các biến màu sắc, kích thước, tên nút... giúp code sạch sẽ và dễ chỉnh sửa hơn rất nhiều (áp dụng chuẩn Clean Architecture).
+
+4. Tuân thủ đúng kiến trúc phần mềm:
+   - Trong giai đoạn này, nhóm em chỉ tập trung code 100% phần giao diện (UI) và các hiệu ứng click chuột, chuyển tab.
+   - Nhóm chủ động KHÔNG đụng đến các hàm tính toán vật lý hay xử lý code bên trong (do Giai đoạn 1 chưa yêu cầu) để đảm bảo phần giao diện hoạt động ổn định nhất, tách biệt hoàn toàn khỏi phần logic.
+
+================================================================================
+GỢI Ý KHI BẢO VỆ / TRAO ĐỔI VỚI GIẢNG VIÊN (GVHD):
+- Trọng tâm câu trả lời của nhóm:
+  "Thưa thầy/cô, trong tuần này nhóm em tập trung hoàn thiện 100% cái khung giao diện cho phần mềm. Bọn em có dùng Gemini để hỏi cách chia thư mục và xin một số đoạn code khung của PyQt6. Tuy nhiên, code AI sinh ra bị khá nhiều lỗi như: giật layout khi thu gọn menu, giật lag khi gõ text dài, và code màu sắc bị rải rác. Nhóm em đã phải chia nhau ra nghiên cứu tài liệu PyQt6, bật phần mềm tham khảo lên để tự tay sắp xếp lại thứ tự nút, tự viết thuật toán tính toán kích thước cửa sổ để hết giật, và gom toàn bộ mã màu ra file config riêng cho sạch code. Hiện tại, toàn bộ giao diện đã hoạt động trơn tru. Ở giai đoạn này bọn em cố ý tách biệt hoàn toàn phần UI, chưa code phần tính toán vật lý bên trong để đảm bảo kiến trúc rõ ràng ạ."
+================================================================================

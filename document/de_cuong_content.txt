@@ -1,0 +1,137 @@
+BỘ GIÁO DỤC VÀ ĐÀO TẠO
+TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HCM
+KHOA ĐÀO TẠO CHẤT LƯỢNG CAO
+center6985
+ĐỀ CƯƠNG TIỂU LUẬN CHUYÊN NGÀNH CÔNG NGHỆ PHẦN MỀM
+ĐỀ TÀI: PHẦN MỀM MÔ PHỎNG THÍ NGHIỆM VẬT LÝ, HỖ TRỢ GIẢNG DẠY PYPAKMA
+GVHD: PGS.TS Hoàng Văn Dũng
+Thành viên nhóm
+Nguyễn Đức Tâm - 23110151
+Nguyễn Thế Tân - 23110152
+Lưu Quang Tiến - 23110157
+Học kỳ 1 - Năm học: 2026 - 2027
+DANH SÁCH THAM GIA ĐỀ TÀI
+HỌC KÌ 1, NĂM HỌC: 2026 - 2027
+HỌ VÀ TÊN
+MÃ SỐ SINH VIÊN
+Nguyễn Đức Tâm
+23110151
+Nguyễn Thế Tân
+23110152
+Lưu Quang Tiến
+23110157
+Nhận xét của giảng viên:
+..............................................................................................................................................
+..............................................................................................................................................
+..............................................................................................................................................
+..............................................................................................................................................
+..............................................................................................................................................
+..............................................................................................................................................
+..............................................................................................................................................
+..............................................................................................................................................
+..............................................................................................................................................
+..............................................................................................................................................
+Điểm: …………………………
+Ngày 12 tháng 9 năm 2026
+Giảng viên ký
+Lý do chọn đề tài.
+PAKMA 2002 và JPAKMA là những phần mềm mô phỏng thí nghiệm vật lý được xây dựng nhằm hỗ trợ giảng dạy và học tập. Các phần mềm mô phỏng giúp sinh viên dễ hình dung các hiện tượng vật lý, thực hiện thí nghiệm và quan sát kết quả trực quan, đồng thời hỗ trợ giảng viên minh họa nội dung bài học trong quá trình giảng dạy. Tuy nhiên, các phần mềm này được phát triển trên nền tảng và công nghệ tương đối cũ, dẫn đến khó khăn trong việc cài đặt, vận hành trên các hệ điều hành hiện đại cũng như bảo trì và phát triển thêm các chức năng mới.
+Trong khi đó, các công nghệ lập trình hiện nay đã phát triển mạnh, đặc biệt là Python với hệ sinh thái thư viện phong phú, hỗ trợ tốt cho tính toán, mô phỏng và trực quan hóa dữ liệu. Vì vậy, nhóm lựa chọn nghiên cứu PAKMA 2002 và JPAKMA, tham khảo các chức năng và ý tưởng phù hợp để xây dựng lại phần mềm trên nền tảng công nghệ mới bằng Python, với tên gọi PyPAKMA.
+Đề tài hướng đến việc tạo ra một phần mềm hỗ trợ hiệu quả cho hoạt động dạy và học vật lý, giúp người học dễ dàng quan sát và thực hành các thí nghiệm mô phỏng, đồng thời hỗ trợ giảng viên trong việc minh họa và trình bày nội dung bài học. Phần mềm cũng được định hướng hoạt động trên các nền tảng hiện đại, dễ sử dụng, dễ bảo trì và có khả năng mở rộng thêm các thí nghiệm trong tương lai.
+Mục tiêu đề tài.
+Mục tiêu tổng quát.
+Xây dựng PyPAKMA – phần mềm mô phỏng thí nghiệm vật lý hỗ trợ giảng dạy, kế thừa và tham khảo các ý tưởng từ PAKMA 2002 và JPAKMA, đồng thời phát triển lại trên nền tảng công nghệ mới sử dụng Python.
+Mục tiêu cụ thể.
+Khảo sát và tìm hiểu PAKMA 2002 và JPAKMA.
+Phân tích các chức năng và mô hình mô phỏng của các phần mềm tiền nhiệm.
+Xác định các chức năng phù hợp để kế thừa và phát triển lại.
+Xây dựng phần mềm bằng công nghệ và ngôn ngữ hiện đại.
+Mô phỏng một số thí nghiệm vật lý tiêu biểu.
+Cho phép người dùng tương tác và thay đổi các thông số của thí nghiệm.
+Hiển thị trực quan quá trình và kết quả mô phỏng.
+Thiết kế phần mềm theo hướng dễ sử dụng, bảo trì và mở rộng.
+Tạo nền tảng để bổ sung thêm các thí nghiệm và chức năng trong tương lai.
+Đối tượng và phạm vi nghiên cứu.
+Đối tượng nghiên cứu.
+Phần mềm PAKMA 2002.
+Phần mềm JPAKMA.
+Các phương pháp mô phỏng thí nghiệm vật lý.
+Ngôn ngữ Python và các thư viện hỗ trợ.
+Các phương pháp phân tích, thiết kế và phát triển phần mềm.
+Giao diện và trải nghiệm người dùng đối với phần mềm mô phỏng.
+Phạm vi nghiên cứu.
+Đề tài tập trung nghiên cứu và phát triển PyPAKMA dựa trên việc tham khảo PAKMA 2002 và JPAKMA. Phần mềm sẽ tập trung vào việc mô phỏng một số thí nghiệm vật lý tiêu biểu, cho phép người dùng lựa chọn thí nghiệm, thiết lập các thông số, thực hiện mô phỏng và quan sát kết quả.
+Về nền tảng, đề tài định hướng phát triển theo hướng đa nền tảng, có khả năng triển khai trên nhiều thiết bị như: Máy tính (Các hệ điều hành phổ biến như Windows, Linux, macOS, …) và điện thoại (Android, IOS, …).
+Trong giai đoạn đầu, nhóm tập trung xây dựng nền tảng và các chức năng cốt lõi của PyPAKMA. Số lượng thí nghiệm và các chức năng nâng cao sẽ được phát triển tùy theo thời gian và khả năng thực hiện của nhóm.
+PyPAKMA được định hướng là phần mềm hỗ trợ giảng dạy và học tập, không nhằm thay thế hoàn toàn các thí nghiệm vật lý thực tế.
+Công nghệ dự kiến sử dụng.
+Công nghệ
+Vai trò
+Python
+Ngôn ngữ lập trình chính trong dự án.
+PySide, PyQt6, Tkinter, …
+Xây dựng giao diện người dùng.
+NumPy, Matplotlib, …
+Thực hiện việc tính toán, xử lý thông tin thí nghiệm.
+Git, GitHub
+Quản lý code của dự án, đảm bảo làm việc nhóm ổn định.
+PyCharm, Antigravity, VS Code, …
+Một số môi trường code phục vụ nhóm phát triển dự án.
+…
+…
+Cấu trúc và nghiệp vụ dự kiến.
+Cấu trúc dự kiến.
+Thành phần
+Nhiệm vụ
+Giao diện người dùng
+Hiển thị giao diện, danh sách thí nghiệm và các chức năng điều khiển
+Quản lý thí nghiệm
+Quản lý danh sách, lựa chọn và trạng thái thí nghiệm
+Module mô phỏng
+Thực hiện quá trình mô phỏng của từng thí nghiệm
+Module tính toán
+Thực hiện các phép tính vật lý và xử lý thông số
+Module hiển thị
+Hiển thị hiện tượng, thông số và kết quả mô phỏng
+Quản lý dữ liệu
+Lưu trữ và quản lý dữ liệu, thông số của thí nghiệm
+Nghiệp vụ dự kiến.
+STT
+Nghiệp vụ
+Mô tả
+1
+Khởi động phần mềm
+Mở PyPAKMA và hiển thị giao diện chính
+2
+Xem danh sách thí nghiệm
+Hiển thị các thí nghiệm vật lý có trong phần mềm
+3
+Lựa chọn thí nghiệm
+Người dùng chọn thí nghiệm muốn thực hiện
+4
+Thiết lập thông số
+Nhập hoặc điều chỉnh các thông số của thí nghiệm
+5
+Bắt đầu mô phỏng
+Khởi chạy quá trình mô phỏng
+6
+Điều khiển mô phỏng
+Cho phép tạm dừng, tiếp tục hoặc điều chỉnh quá trình mô phỏng
+7
+Quan sát mô phỏng
+Theo dõi hiện tượng vật lý được mô phỏng
+8
+Xem kết quả
+Hiển thị kết quả sau khi thực hiện mô phỏng
+9
+Xem đồ thị
+Hiển thị các đồ thị liên quan đến thí nghiệm
+10
+Thiết lập lại thí nghiệm
+Đưa các thông số về trạng thái ban đầu
+11
+Chuyển thí nghiệm
+Quay lại danh sách và lựa chọn thí nghiệm khác
+12
+Thoát phần mềm
+Đóng ứng dụng

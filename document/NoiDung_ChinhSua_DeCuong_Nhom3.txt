@@ -1,0 +1,96 @@
+================================================================================
+HƯỚNG DẪN CHỈNH SỬA VÀ BỔ SUNG ĐỀ CƯƠNG TIỂU LUẬN CHUYÊN NGÀNH (NHÓM 3)
+ĐỀ TÀI: PHẦN MỀM MÔ PHỎNG THÍ NGHIỆM VẬT LÝ, HỖ TRỢ GIẢNG DẠY PyPAKMA
+TÀI LIỆU GỐC: Đề cương đề tài nhóm 3.docx
+================================================================================
+
+Tài liệu này tổng hợp toàn bộ các điểm cần CHỈNH SỬA (thay thế đoạn cũ) và BỔ SUNG (thêm mục mới) để bạn mở file Word và copy-paste vào cho chuẩn xác nhất.
+
+--------------------------------------------------------------------------------
+PHẦN 1: CÁC VỊ TRÍ CẦN CHỈNH SỬA (THAY THẾ ĐOẠN CŨ)
+--------------------------------------------------------------------------------
+
+[VỊ TRÍ 1]: Mục "Đối tượng và phạm vi nghiên cứu" -> Đoạn "Phạm vi nghiên cứu" (Trang 2)
+- Đoạn cũ: Có câu "...triển khai trên nhiều thiết bị như: Máy tính (...) và điện thoại (Android, IOS, …)."
+- Xóa đoạn cũ trên và THAY BẰNG:
+"Về nền tảng, đề tài tập trung phát triển ứng dụng Desktop đa nền tảng, có khả năng vận hành ổn định trên các hệ điều hành phổ biến: Windows, macOS và Linux. Phần mềm hướng đến việc hỗ trợ giảng viên minh họa bài giảng trên lớp và giúp sinh viên tự học, tự thực hành thí nghiệm trên máy tính cá nhân."
+
+--------------------------------------------------------------------------------
+
+[VỊ TRÍ 2]: Bảng mục "Công nghệ dự kiến sử dụng" (Trang 2 - 3)
+- Xóa bảng công nghệ cũ (đang ghi chung chung PySide, Tkinter...) và THAY BẰNG bảng chuẩn sau:
+
+| Công nghệ | Vai trò |
+| :--- | :--- |
+| Python | Ngôn ngữ lập trình chính của toàn bộ hệ thống. |
+| PyQt6 (Pure Python OOP) | Xây dựng giao diện người dùng phân tầng theo mô hình hướng đối tượng thuần (100% mã nguồn Python, không dùng file .ui tĩnh). |
+| QSS (Qt Style Sheets) | Quản lý định kiểu giao diện tách biệt, tập trung và chuẩn hóa thẩm mỹ người dùng. |
+| NumPy | Xử lý mảng số học, tính toán vector hóa và hỗ trợ bộ giải số phương trình vi phân (ODE). |
+| PyQtGraph | Vẽ đồ thị khoa học thời gian thực hỗ trợ tăng tốc phần cứng GPU (thay thế việc vẽ bằng CPU cũ của Java). |
+| XML (ElementTree) | Phân tích cú pháp và lưu trữ cấu trúc dự án mô phỏng .pm định dạng XML. |
+| SLM / VLM 2B - 4B (Local) | Nghiên cứu thử nghiệm trợ lý AI cục bộ hỗ trợ giải thích hiện tượng vật lý và gợi ý thông số thí nghiệm (Tính năng mở rộng). |
+| Git & GitHub | Quản lý phiên bản mã nguồn và điều phối làm việc nhóm. |
+| VS Code, Antigravity, PyCharm | Môi trường phát triển tích hợp (IDE). |
+
+--------------------------------------------------------------------------------
+
+[VỊ TRÍ 3]: Mục "Cấu trúc và nghiệp vụ dự kiến" (Trang 3)
+
+A. Bảng "Cấu trúc dự kiến" (Thay thế toàn bộ bảng cũ để phản ánh đúng bản chất Studio mô phỏng):
+
+| Thành phần | Nhiệm vụ |
+| :--- | :--- |
+| Phân hệ Sơ đồ khối (Tab Model) | Cho phép người dùng kéo thả linh kiện tính toán vật lý (tích phân, khối cộng, hằng số...) và nối dây liên kết (wire connection) để thiết lập hệ phương trình vi phân. |
+| Phân hệ Hoạt họa (Tab Animation) | Canvas đồ họa hiển thị trực quan các đối tượng vật lý (con lắc, lò xo, vật nặng, thước đo, đồng hồ, vectơ lực...) đồng bộ theo thời gian thực. |
+| Phân hệ Kịch bản (Tab Script) | Môi trường soạn thảo mã kịch bản PASCL (Setup, Update, Tidyup) để lập trình chu trình mô phỏng và khung Console thông báo. |
+| Động cơ mô phỏng (PME Engine) | Trực tiếp tính toán các giải thuật số vi phân (Euler, Runge-Kutta RK4) và điều phối bước nhảy thời gian dt. |
+| Quản lý dự án (Document & IO) | Đọc và lưu trữ toàn bộ trạng thái bài thí nghiệm ra file dự án .pm (định dạng XML). |
+| Trợ lý học tập AI (AI Assistant) | Module cục bộ tương tác hỏi đáp lý thuyết và hỗ trợ phân tích kết quả thí nghiệm (Tính năng mở rộng). |
+
+B. Bảng "Nghiệp vụ dự kiến":
+- Giữ nguyên các nghiệp vụ từ 1 đến 12 trong file cũ.
+- BỔ SUNG THÊM nghiệp vụ số 13 vào cuối bảng:
+| STT | Nghiệp vụ | Mô tả |
+| :--- | :--- | :--- |
+| 13 | Trợ lý AI hỗ trợ học tập (Mở rộng) | Cung cấp khung chat thông minh giải thích bản chất hiện tượng vật lý của thí nghiệm đang chạy, phân tích xu hướng đồ thị và hỗ trợ sửa lỗi cú pháp kịch bản. |
+
+--------------------------------------------------------------------------------
+PHẦN 2: CÁC MỤC MỚI CẦN BỔ SUNG VÀO CUỐI FILE WORD (TRANG 3 - 4)
+--------------------------------------------------------------------------------
+
+[MỤC THÊM MỚI 1]: Kế hoạch thực hiện dự kiến (Roadmap 15 tuần)
+
+Kế hoạch thực hiện đề tài trong học kỳ 1 (15 tuần) được chia thành 5 giai đoạn phát triển lặp tăng dần:
+
+| Giai đoạn | Thời gian | Nội dung công việc chính |
+| :--- | :--- | :--- |
+| Giai đoạn 1 | Tuần 1 – 3 | Khảo sát phần mềm tham khảo, phân tích kiến trúc mã nguồn. Dựng bộ khung giao diện chính (UI Skeleton) bằng PyQt6 gồm cửa sổ chính, thanh Toolbar 18 nút và 3 Tab làm việc. |
+| Giai đoạn 2 | Tuần 4 – 6 | Xây dựng Tầng dữ liệu (Model/Document), bộ parser đọc/ghi file .pm (XML). Hoàn thiện Canvas đồ họa và cơ chế nối dây (Pylon connection). |
+| Giai đoạn 3 | Tuần 7 – 10 | Xây dựng Động cơ mô phỏng (PME Engine), cài đặt thuật toán giải số vi phân Euler, Runge-Kutta RK4 và vòng lặp mô phỏng thời gian thực. |
+| Giai đoạn 4 | Tuần 11 – 12 | Tích hợp đồ thị thời gian thực (PyQtGraph), trình phân tích cú pháp kịch bản PASCL và nghiên cứu thử nghiệm module Trợ lý AI. |
+| Giai đoạn 5 | Tuần 13 – 15 | Thử nghiệm các bài thí nghiệm mẫu (Con lắc đơn, Dao động lò xo, Chuyển động ném xiên). Tối ưu hiệu năng, đóng gói ứng dụng và viết báo cáo tổng kết. |
+
+--------------------------------------------------------------------------------
+
+[MỤC THÊM MỚI 2]: Phân công nhiệm vụ thành viên nhóm
+
+| Thành viên | MSSV | Vai trò & Nhiệm vụ phụ trách chính |
+| :--- | :--- | :--- |
+| Nguyễn Đức Tâm | 23110151 | Trưởng nhóm. Quản lý kiến trúc dự án; phụ trách Động cơ mô phỏng (PME Engine), giải thuật số ODE và tích hợp hệ thống. |
+| Nguyễn Thế Tân | 23110152 | Thành viên. Phụ trách Giao diện người dùng (Tab Animation, Tab Model), hệ thống Palette công cụ thu gọn và chuẩn hóa định kiểu QSS. |
+| Lưu Quang Tiến | 23110157 | Thành viên. Phụ trách Tầng dữ liệu (XML Document), đọc/ghi file .pm, Tab Script và nghiên cứu module Trợ lý AI hỗ trợ học tập. |
+
+--------------------------------------------------------------------------------
+
+[MỤC THÊM MỚI 3]: Dự kiến kết quả đạt được (Deliverables)
+
+1. Sản phẩm phần mềm:
+   - Phần mềm mô phỏng thí nghiệm vật lý PyPAKMA hoàn chỉnh, chạy độc lập trên máy tính (Windows, macOS, Linux).
+   - Tích hợp đầy đủ 3 phân hệ: Soạn thảo sơ đồ khối tính toán (Model), Trực quan hóa hiện tượng (Animation) và Điều khiển kịch bản (Script).
+   - Module thử nghiệm Trợ lý học tập AI cục bộ (SLM 2B - 4B).
+
+2. Tài liệu và học liệu đi kèm:
+   - Bộ mã nguồn hoàn chỉnh được quản lý trên GitHub theo chuẩn Clean Architecture kèm hướng dẫn cài đặt.
+   - Bộ sưu tập ít nhất 3 - 5 bài thí nghiệm vật lý mẫu chuẩn mực (.pm) minh họa cho các bài học cơ học phổ biến (con lắc, lò xo, va chạm...).
+   - Báo cáo tiểu luận chuyên ngành Công nghệ phần mềm hoàn chỉnh và video demo chạy thực tế.
+================================================================================
