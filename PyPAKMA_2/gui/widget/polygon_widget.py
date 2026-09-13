@@ -28,6 +28,7 @@ class PolygonWidget(Widget):
                  width: float = POLYGON_DEFAULT_WIDTH, height: float = POLYGON_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.is_rotatable = True
         self._init_handles()
 
         # Khởi tạo mặc định đa giác 3 đỉnh (tam giác cân) vừa khít self.rect()

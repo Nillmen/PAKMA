@@ -58,7 +58,7 @@ class WidgetDesignControl(ControlStrategy):
         if not self.is_dragging:
             return False
 
-        # Khi đang kéo rê chuột, đồng bộ vị trí các mũi tên liên kết theo thời gian thực
+        # Khi đang kéo rê chuột, đồng bộ vị trí các mũi tên liên kết và bộ điều khiển xoay theo thời gian thực
         if self.panel:
             for item in self.panel.selectedItems():
                 if isinstance(item, Widget):
@@ -67,6 +67,8 @@ class WidgetDesignControl(ControlStrategy):
                             arrow.update_position()
                         elif hasattr(arrow, "update_path"):
                             arrow.update_path()
+                    if getattr(item, "_rotate_modifier", None):
+                        item._rotate_modifier.update_from_widget()
         return False
 
     def mouse_release(self, event: QGraphicsSceneMouseEvent) -> bool:

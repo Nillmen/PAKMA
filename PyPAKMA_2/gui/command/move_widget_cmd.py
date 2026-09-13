@@ -3,7 +3,7 @@ Lệnh di chuyển Widget trên Canvas (Ánh xạ từ MoveWidgetCommand.java).
 """
 from PyQt6.QtCore import QPointF
 from gui.command.command import Command
-from util.constants import CMD_MOVE_WIDGET, ATTR_X, ATTR_Y
+from util.constants import CMD_MOVE_WIDGET, ATTR_X, ATTR_Y, ATTR_ROTATE_POINT
 
 
 class MoveWidgetCommand(Command):
@@ -38,6 +38,9 @@ class MoveWidgetCommand(Command):
     def _apply_positions(self, is_undo: bool = False) -> bool:
         for widget, (old_pos, new_pos) in self.moves.items():
             target_pos = old_pos if is_undo else new_pos
+            prev_pos = widget.pos()
+            dx = target_pos.x() - prev_pos.x()
+            dy = target_pos.y() - prev_pos.y()
             widget.setPos(target_pos)
 
             # Cập nhật vào Model

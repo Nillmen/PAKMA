@@ -21,15 +21,18 @@ class RotateWidgetCommand(Command):
         self.new_center = QPointF(new_center) if new_center is not None else None
 
     def _apply_rotation(self, angle: float, center: QPointF = None) -> bool:
-        if center is not None:
-            self.widget.setTransformOriginPoint(center)
-            if hasattr(self.widget, "model") and self.widget.model:
-                self.widget.model.put(ATTR_ROTATE_POINT, f"{int(round(center.x()))},{int(round(center.y()))}")
+        if center is not None and hasattr(self.widget, "model") and self.widget.model:
+            self.widget.model.set_point(ATTR_ROTATE_POINT, center.x(), center.y())
+            if hasattr(self.widget, "update_transform_origin"):
+                self.widget.update_transform_origin()
 
-        self.widget.setRotation(angle)
-        if hasattr(self.widget, "model") and self.widget.model:
-            self.widget.model.put(ATTR_ANGLE, float(angle))
-            self.widget.model.put("Rotation", float(angle))
+        if hasattr(self.widget, "set_angle_rad"):
+            self.widget.set_angle_rad(angle)
+        else:
+            import math
+            self.widget.setRotation(math.degrees(angle))
+            if hasattr(self.widget, "model") and self.widget.model:
+                self.widget.model.put(ATTR_ANGLE, float(angle))
 
         if getattr(self.widget, "_rotate_modifier", None):
             self.widget._rotate_modifier.update_from_widget()

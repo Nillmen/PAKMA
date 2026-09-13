@@ -108,6 +108,14 @@ class CanvasMouseControl(ControlStrategy):
                 return True
 
         # 3. Chế độ POINTER (Mặc định): Phân tích đối tượng dưới con trỏ chuột
+        rotate_mod = self._find_rotate_modifier_at(scene_pos)
+        if rotate_mod:
+            # Ưu tiên cao nhất cho bộ điều khiển xoay: Giữ nguyên chọn widget và giao quyền cho RotateModifier
+            if rotate_mod.widget:
+                rotate_mod.widget.setSelected(True)
+            self.widget_design_control.is_dragging = False
+            return False
+
         pylon = self._find_pylon_at(scene_pos)
         if pylon:
             return self.pylon_control.mouse_press(event)
@@ -261,3 +269,19 @@ class CanvasMouseControl(ControlStrategy):
             if isinstance(item, PylonWidget):
                 return item
         return None
+
+    def _find_rotate_modifier_at(self, scene_pos: QPointF):
+        """Tìm bộ điều khiển xoay RotateModifier dưới con trỏ chuột."""
+        if not self.panel:
+            return None
+        from gui.widget.rotate_modifier import RotateModifier
+        from util.constants import HOTSPOT_NONE
+        for item in self.panel.items(scene_pos):
+            if isinstance(item, RotateModifier):
+                return item
+        for item in self.panel.items():
+            if isinstance(item, RotateModifier):
+                if item.get_hotspot(scene_pos) != HOTSPOT_NONE:
+                    return item
+        return None
+

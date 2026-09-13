@@ -26,6 +26,7 @@ class TextWidget(Widget):
                  text: str = None):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.is_rotatable = True
         self.content = str(text) if text is not None else TEXT_DEFAULT_CONTENT
         self.text_color = QColor(TEXT_COLOR_TEXT)
 

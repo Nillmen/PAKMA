@@ -48,6 +48,30 @@ class CommandProcessor(QObject):
         """Bí danh của execute() phục vụ tương thích ngược."""
         return self.execute(cmd)
 
+    def push(self, cmd: Command) -> bool:
+        """
+        Đẩy một lệnh đã được áp dụng trực tiếp (ví dụ qua thao tác kéo chuột tương tác)
+        vào undo_stack mà không kích hoạt lại do_it().
+        """
+        if cmd.is_revertible():
+            cmd._done = True
+            cmd._processor = self
+            prev_can_undo = self.can_undo()
+            prev_can_redo = self.can_redo()
+            self.undo_stack.append(cmd)
+            if len(self.undo_stack) > self.max_history:
+                self.undo_stack.pop(0)
+            self.redo_stack.clear()
+
+            self.command_executed.emit(cmd)
+
+            if self.can_undo() != prev_can_undo:
+                self.can_undo_changed.emit(self.can_undo())
+            if self.can_redo() != prev_can_redo:
+                self.can_redo_changed.emit(self.can_redo())
+            return True
+        return False
+
     def can_undo(self) -> bool:
         """Kiểm tra có lệnh nào có thể hoàn tác không."""
         return len(self.undo_stack) > 0

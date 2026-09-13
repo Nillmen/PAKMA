@@ -28,6 +28,7 @@ class LabeledWidget(Widget):
                  width: float = LABEL_RECT_DEFAULT_WIDTH, height: float = LABEL_RECT_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.is_rotatable = True
         self._init_handles()
 
         # Khởi tạo 4 nhãn mặc định đều là rỗng (chuẩn 1:1 JPAKMA)

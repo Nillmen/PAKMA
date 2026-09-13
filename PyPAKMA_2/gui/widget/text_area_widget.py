@@ -27,6 +27,7 @@ class TextAreaWidget(Widget):
                  width: float = TEXTAREA_DEFAULT_WIDTH, height: float = TEXTAREA_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.is_rotatable = True
         self._init_handles()
 
         # Khởi tạo nội dung mẫu mặc định

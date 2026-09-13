@@ -204,10 +204,32 @@ class Widget(QGraphicsItem):
     def setRect(self, r: QRectF):
         """Thiết lập kích thước nội dung mới, đồng thời cập nhật các điểm neo và liên kết."""
         self.prepareGeometryChange()
+        old_rect = QRectF(self._rect)
         self._rect = r
         if hasattr(self, "model") and self.model:
             self.model.put("width", r.width())
             self.model.put("height", r.height())
+
+            # Cập nhật tâm xoay tỷ lệ theo kích thước mới (Ánh xạ từ AlternResizeTransformCommand.java)
+            if old_rect.width() > 0 and old_rect.height() > 0 and (r != old_rect):
+                pt_data = self.model.get_point(ATTR_ROTATE_POINT, None)
+                if pt_data is not None:
+                    old_pivot_scene = QPointF(float(pt_data[0]), float(pt_data[1]))
+                    old_local = self.mapFromScene(old_pivot_scene)
+                    u = (old_local.x() - old_rect.left()) / old_rect.width()
+                    v = (old_local.y() - old_rect.top()) / old_rect.height()
+                    new_local = QPointF(r.left() + u * r.width(), r.top() + v * r.height())
+                    new_pivot_scene = self.mapToScene(new_local)
+                else:
+                    new_pivot_scene = self.mapToScene(r.center())
+
+                self.model.set_point(ATTR_ROTATE_POINT, new_pivot_scene.x(), new_pivot_scene.y())
+                if self._rotate_modifier is not None:
+                    self._rotate_modifier.center_pt = new_pivot_scene
+                    self._rotate_modifier.refit()
+                # Lưu ý: Không gọi update_transform_origin() trong từng frame kéo chuột co giãn
+                # để giữ cố định điểm neo (anchor). update_transform_origin() được gọi trong end_resizing().
+
         self._layout_handles()
         self.notify_connections_changed()
         self.update()
@@ -317,6 +339,7 @@ class Widget(QGraphicsItem):
         self._active_handle_pos = None
         self._drag_start_rect = None
         self._drag_start_pos = None
+        self.update_transform_origin()
 
     @property
     def pixmap(self) -> QPixmap:
@@ -397,16 +420,18 @@ class Widget(QGraphicsItem):
             if hasattr(self, "model") and self.model:
                 self.model.put("x", new_pos.x())
                 self.model.put("y", new_pos.y())
-                pt = self.model.get_point(ATTR_ROTATE_POINT, None)
-                if pt is not None:
-                    self.model.set_point(ATTR_ROTATE_POINT, float(pt[0]) + dx, float(pt[1]) + dy)
+                if not getattr(self, "_ignore_rotate_point_shift", False):
+                    pt = self.model.get_point(ATTR_ROTATE_POINT, None)
+                    if pt is not None:
+                        self.model.set_point(ATTR_ROTATE_POINT, float(pt[0]) + dx, float(pt[1]) + dy)
 
             # 2. Dời các điểm của RotateModifier theo thời gian thực nếu đang mở
             if self._rotate_modifier is not None:
-                self._rotate_modifier.center_pt += QPointF(dx, dy)
-                self._rotate_modifier.hand_pt += QPointF(dx, dy)
-                self._rotate_modifier.prepareGeometryChange()
-                self._rotate_modifier.update()
+                if not getattr(self, "_ignore_rotate_point_shift", False):
+                    self._rotate_modifier.center_pt += QPointF(dx, dy)
+                    self._rotate_modifier.hand_pt += QPointF(dx, dy)
+                    self._rotate_modifier.prepareGeometryChange()
+                    self._rotate_modifier.update()
 
             if self.scene():
                 self.notify_connections_changed()
@@ -596,6 +621,9 @@ class Widget(QGraphicsItem):
             from gui.widget.rotate_modifier import RotateModifier
             self._rotate_modifier = RotateModifier(self)
             self.scene().addItem(self._rotate_modifier)
+        else:
+            self._rotate_modifier.refit_all()
+        self.update_transform_origin()
         # Ẩn 8 điểm neo co giãn tạm thời trong khi đang xoay
         for h in self.handles:
             h.setVisible(False)
@@ -614,15 +642,38 @@ class Widget(QGraphicsItem):
                 h.setVisible(True)
         self.update()
 
+    def update_transform_origin(self):
+        """
+        Tính toán và cố định transformOriginPoint theo tâm xoay ATTR_ROTATE_POINT.
+        Có bù trừ pos để widget tuyệt đối không bị giật/nhảy vị trí trên Scene khi rotation != 0.
+        """
+        pivot_scene = self.get_rotate_point()
+        local_pivot = self.mapFromScene(pivot_scene)
+        old_origin = self.transformOriginPoint()
+
+        if (local_pivot - old_origin).manhattanLength() < 1e-4:
+            return
+
+        if abs(self.rotation()) > 1e-4:
+            ref_before = self.mapToScene(QPointF(0.0, 0.0))
+            self.setTransformOriginPoint(local_pivot)
+            ref_after = self.mapToScene(QPointF(0.0, 0.0))
+            shift = ref_after - ref_before
+            if shift.manhattanLength() > 1e-4:
+                self._ignore_rotate_point_shift = True
+                try:
+                    self.setPos(self.pos() - shift)
+                finally:
+                    self._ignore_rotate_point_shift = False
+        else:
+            self.setTransformOriginPoint(local_pivot)
+
     def set_angle_rad(self, angle_rad: float):
         """Thiết lập góc quay theo Radian sử dụng cơ chế transform gốc của Qt."""
         self.prepareGeometryChange()
         if hasattr(self, "model") and self.model:
             self.model.set_double(ATTR_ANGLE, angle_rad)
 
-        pivot_scene = self.get_rotate_point()
-        local_pivot = self.mapFromScene(pivot_scene)
-        self.setTransformOriginPoint(local_pivot)
         self.setRotation(math.degrees(angle_rad))
         self.update()
 
@@ -632,6 +683,8 @@ class Widget(QGraphicsItem):
             pt = self.model.get_point(ATTR_ROTATE_POINT, None)
             if pt is not None:
                 return QPointF(float(pt[0]), float(pt[1]))
+        if hasattr(self, "rect"):
+            return self.mapToScene(self.rect().center())
         return self.scenePos()
 
     def get_angle(self) -> float:
@@ -642,6 +695,7 @@ class Widget(QGraphicsItem):
 
     def update_rotation(self):
         """Cập nhật hiển thị khi góc quay hoặc tâm quay thay đổi."""
+        self.update_transform_origin()
         self.set_angle_rad(self.get_angle())
 
     def contextMenuEvent(self, event):
@@ -649,9 +703,10 @@ class Widget(QGraphicsItem):
         menu = QMenu()
         act_props = menu.addAction(MENU_PROPERTIES)
 
-        # Bổ sung tính năng Rotate cho các Shape của Tab Animation
+        # Tính năng Rotate cho các Widget đồ họa / Shape biến đổi (Ánh xạ từ TransformWidgetBase trong Java)
+        # Nhóm 1 tương tác (InteractiveWidgetBase: Button, Choice, Option, Scrollbar, Touchpad, EditField) không có xoay
         act_rot = None
-        if getattr(self, "is_rotatable", False) or (self.is_resizable and not hasattr(self, "DIALOG_CLASS")):
+        if getattr(self, "is_rotatable", False):
             if self._rotate_modifier is not None:
                 act_rot = menu.addAction("Exit Rotate")
             else:
