@@ -149,3 +149,33 @@ class PolygonWidget(Widget):
                 painter.drawEllipse(pt, 3.0, 3.0)
 
         painter.restore()
+
+    def get_context_menu(self):
+        """Tạo menu chuột phải cho PolygonWidget với hành động Edit path (Ánh xạ PolygonWidget.java)."""
+        from util.constants import MENU_EDIT_PATH
+        menu = super().get_context_menu()
+        menu.addSeparator()
+        act_edit_path = menu.addAction(MENU_EDIT_PATH)
+        act_edit_path.triggered.connect(self._edit_path_dialog)
+        return menu
+
+    def _edit_path_dialog(self):
+        """Mở hộp thoại chỉnh sửa số lượng và tọa độ các đỉnh của đa giác."""
+        from PyQt6.QtWidgets import QInputDialog
+        cur_count = int(self.model.get(ATTR_POINTS_COUNT, 3))
+        parent_view = self.scene().views()[0] if (self.scene() and self.scene().views()) else None
+        num, ok = QInputDialog.getInt(parent_view, "Edit Polygon Path", "Enter number of vertices (points):", cur_count, 3, 30, 1)
+        if ok and num != cur_count:
+            self.model.put(ATTR_POINTS_COUNT, num)
+            # Tự động phân bổ lại N đỉnh đều theo hình elip nội tiếp
+            import math
+            r = self.rect()
+            cx, cy = 0.0, 0.0
+            rx, ry = r.width() / 2.0, r.height() / 2.0
+            for i in range(num):
+                angle = -math.pi / 2 + (2 * math.pi * i) / num
+                px = cx + rx * math.cos(angle)
+                py = cy + ry * math.sin(angle)
+                self.model.put(f"p{i:02d}", (px, py))
+            self.update()
+

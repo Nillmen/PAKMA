@@ -1,4 +1,5 @@
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QToolBar)
+import os
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QToolBar, QFileDialog)
 from PyQt6.QtCore import QSize
 
 from gui.graph_view import GraphView
@@ -9,8 +10,13 @@ from gui.action import (
     UndoAction, RedoAction, CutAction, CopyAction, PasteAction,
     DuplicateAction, DeleteAction, SelectAllAction
 )
+from gui.action.run_action import (
+    RunSimulationAction, PauseSimulationAction, StepSimulationAction,
+    ReplaySimulationAction, ResetSimulationAction
+)
+from pme.pme_engine import PMEEngine
 from model.document import Document
-from util.constants import MAIN_TOOLBAR_ICON_SIZE
+from util.constants import MAIN_TOOLBAR_ICON_SIZE, FILE_DIALOG_FILTER_PROJECTS
 from util.resource_manager import Icons, get_icon
 
 
@@ -35,6 +41,16 @@ class MainView(QWidget):
         self.snapshot_action = None
         self.design_buttons = []  # dsgnButtons trong Java
         
+        # Khởi tạo PMEEngine và các Action mô phỏng vật lý (Phase 6 - PME)
+        self.pme_engine = PMEEngine.get_instance(self.document)
+        self.pme_engine.attach_main_view(self)
+
+        self.run_action = RunSimulationAction(self.pme_engine, self)
+        self.pause_action = PauseSimulationAction(self.pme_engine, self)
+        self.step_action = StepSimulationAction(self.pme_engine, self)
+        self.replay_action = ReplaySimulationAction(self.pme_engine, self)
+        self.reset_action = ResetSimulationAction(self.pme_engine, self)
+
         # Khởi tạo các Action chuẩn hóa kế thừa ActionStrategy
         self.undo_action = UndoAction(self, panel_provider=self.get_current_panel)
         self.redo_action = RedoAction(self, panel_provider=self.get_current_panel)
@@ -46,7 +62,8 @@ class MainView(QWidget):
         self.select_all_action = SelectAllAction(self, panel_provider=self.get_current_panel)
 
         for act in (self.undo_action, self.redo_action, self.cut_action, self.copy_action,
-                    self.paste_action, self.duplicate_action, self.delete_action, self.select_all_action):
+                    self.paste_action, self.duplicate_action, self.delete_action, self.select_all_action,
+                    self.run_action, self.pause_action, self.step_action, self.replay_action, self.reset_action):
             self.addAction(act)
 
         self.init_ui()
@@ -111,6 +128,7 @@ class MainView(QWidget):
         # --- exit ---
         act = toolbar.addAction(get_icon(Icons.EXIT), "Exit")
         act.setToolTip("Closes this application")
+        act.triggered.connect(self.exit_application)
         toolbar.addSeparator()
 
         # --- locked (Mode toggle) ---
@@ -122,11 +140,13 @@ class MainView(QWidget):
         # --- new ---
         act = toolbar.addAction(get_icon(Icons.NEW), "New")
         act.setToolTip("Create new project")
+        act.triggered.connect(self.new_project)
         self.design_buttons.append(act)
 
         # --- load ---
         act = toolbar.addAction(get_icon(Icons.LOAD), "Open")
         act.setToolTip("Open existing project")
+        act.triggered.connect(self.open_file_dialog)
 
         # --- save ---
         act = toolbar.addAction(get_icon(Icons.SAVE), "Save")
@@ -168,15 +188,12 @@ class MainView(QWidget):
         toolbar.addSeparator()
 
         # --- run ---
-        self.run_button = toolbar.addAction(
-            get_icon(Icons.RUN), "Run")
-        self.run_button.setToolTip("Run script")
+        self.run_button = self.run_action
+        toolbar.addAction(self.run_action)
 
         # --- pause ---
-        self.pause_button = toolbar.addAction(
-            get_icon(Icons.PAUSE), "Pause")
-        self.pause_button.setToolTip("Pause script")
-        self.pause_button.setEnabled(False)
+        self.pause_button = self.pause_action
+        toolbar.addAction(self.pause_action)
         toolbar.addSeparator()
 
         # --- Copy ---
@@ -240,6 +257,11 @@ class MainView(QWidget):
         self.undo_action.attach_processor(processor)
         self.redo_action.attach_processor(processor)
 
+        # Căn giữa nội dung của tab mới hiển thị
+        if self.current_view and hasattr(self.current_view, "canvas_view"):
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(0, self.current_view.canvas_view.center_on_content)
+
         self.update_buttons()
 
     def open_project_options(self):
@@ -255,8 +277,53 @@ class MainView(QWidget):
             self.graph_view.set_model_in_animation(settings.model_in_animation)
 
     def set_document(self, doc: Document):
-        """Thiết lập tài liệu Document hiện tại và đồng bộ sang các Tab."""
+        """Thiết lập tài liệu Document hiện tại và đồng bộ sang tất cả các Tab và PME Engine."""
         self.document = doc
+        if hasattr(self, "pme_engine") and self.pme_engine:
+            self.pme_engine.set_document(doc)
         if hasattr(self, "graph_view") and self.graph_view:
             self.graph_view.set_document(doc)
+        if hasattr(self, "pm_view") and self.pm_view:
+            self.pm_view.set_document(doc)
+        if hasattr(self, "script_view") and self.script_view:
+            self.script_view.set_document(doc)
+
+    def load_file(self, file_path: str):
+        """Nạp tệp dự án từ đĩa (.pap, .pm, .xml) và hiển thị lên toàn bộ các Tab."""
+        if not os.path.exists(file_path):
+            return
+        from model.document_reader import DocumentReader
+        doc = DocumentReader.read_from_file(file_path)
+        self.set_document(doc)
+        base_name = os.path.basename(file_path)
+        title = doc.title if doc.title else base_name
+        parent_frame = self.window()
+        if parent_frame and hasattr(parent_frame, "set_title"):
+            parent_frame.set_title(title)
+
+    def open_file_dialog(self):
+        """Mở hộp thoại chọn tệp dự án PAKMA để nạp lên giao diện."""
+        demo_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Open PAKMA Project",
+            demo_dir if os.path.exists(demo_dir) else "",
+            FILE_DIALOG_FILTER_PROJECTS
+        )
+        if file_path:
+            self.load_file(file_path)
+
+    def new_project(self):
+        """Tạo một dự án mới hoàn toàn trống."""
+        new_doc = Document()
+        self.set_document(new_doc)
+        parent_frame = self.window()
+        if parent_frame and hasattr(parent_frame, "set_title"):
+            parent_frame.set_title("Untitled")
+
+    def exit_application(self):
+        """Đóng ứng dụng."""
+        parent_frame = self.window()
+        if parent_frame:
+            parent_frame.close()
 

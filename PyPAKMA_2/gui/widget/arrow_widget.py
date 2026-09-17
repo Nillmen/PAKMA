@@ -17,7 +17,8 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
     SHAPE_PREFIX_ARROW, ARROW_DEFAULT_WIDTH, ARROW_DEFAULT_HEIGHT,
     ARROW_SHAPE_COLOR_FILL, ARROW_SHAPE_COLOR_BORDER, ARROW_SHAPE_BORDER_WIDTH,
-    HOTSPOT_FROM, HOTSPOT_TO, ATTR_FROM, ATTR_TO, ATTR_BREADTH
+    HOTSPOT_FROM, HOTSPOT_TO, ATTR_FROM, ATTR_TO, ATTR_BREADTH,
+    ATTR_X, ATTR_Y
 )
 
 
@@ -30,9 +31,11 @@ class ArrowWidget(Widget):
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_ARROW}1", parent=None,
                  width: float = ARROW_DEFAULT_WIDTH, height: float = ARROW_DEFAULT_HEIGHT):
+        self._in_init = True
         super().__init__(name=name, parent=parent, width=width, height=height)
         # Các đối tượng 2 điểm mút không dùng 8 hộp co giãn tĩnh mà dùng ArrowWidgetModifier
         self.is_resizable = False
+        self.is_rotatable = False
 
         self.fill_color = QColor(ARROW_SHAPE_COLOR_FILL)
         self.border_color = QColor(ARROW_SHAPE_COLOR_BORDER)
@@ -50,51 +53,101 @@ class ArrowWidget(Widget):
             if pt_from is not None and pt_to is not None:
                 fx, fy = float(pt_from[0]), float(pt_from[1])
                 tx, ty = float(pt_to[0]), float(pt_to[1])
-                self.setPos(fx, fy)
                 self.p_from = QPointF(0.0, 0.0)
                 self.p_to = QPointF(tx - fx, ty - fy)
-                self.model.put("x", fx)
-                self.model.put("y", fy)
+                self.setPos(fx, fy)
+                self.model.put(ATTR_X, fx)
+                self.model.put(ATTR_Y, fy)
             else:
                 sp = self.scenePos()
                 self.model.set_point(ATTR_FROM, sp.x(), sp.y())
                 self.model.set_point(ATTR_TO, sp.x() + width, sp.y())
-                self.model.put("x", sp.x())
-                self.model.put("y", sp.y())
+                self.model.put(ATTR_X, sp.x())
+                self.model.put(ATTR_Y, sp.y())
                 self.model.put(ATTR_BREADTH, self.breadth)
+        self._in_init = False
 
         # Bộ điều khiển 2 điểm mút (ArrowWidgetModifier)
         self.arrow_modifier = ArrowWidgetModifier(self)
         self.arrow_modifier.update_positions(self.p_from, self.p_to)
 
     def boundingRect(self) -> QRectF:
-        """Tính toán khung bao quanh động bao phủ cả điểm gốc, ngọn và bề rộng."""
-        pad = max(self.breadth, 20.0) + 12.0
-        min_x = min(self.p_from.x(), self.p_to.x()) - pad
-        min_y = min(self.p_from.y(), self.p_to.y()) - pad
-        max_x = max(self.p_from.x(), self.p_to.x()) + pad
-        max_y = max(self.p_from.y(), self.p_to.y()) + pad
+        p1 = self.p_from
+        p2 = self.p_to
+        if math.isnan(p1.x()) or math.isnan(p1.y()):
+            p1 = QPointF(0.0, 0.0)
+        if math.isnan(p2.x()) or math.isnan(p2.y()):
+            p2 = p1
+        margin = max(getattr(self, "breadth", 24.0), getattr(self, "head_size", 20.0), 24.0) + 12.0
+        min_x = min(p1.x(), p2.x()) - margin
+        min_y = min(p1.y(), p2.y()) - margin
+        max_x = max(p1.x(), p2.x()) + margin
+        max_y = max(p1.y(), p2.y()) + margin
         return QRectF(min_x, min_y, max_x - min_x, max_y - min_y)
 
     def start_dragging_endpoint(self, spot_type: int, scene_pos: QPointF):
         """Bắt đầu kéo rê điểm mút."""
-        pass
+        self._is_dragging_endpoint = True
+        self._drag_spot_type = spot_type
+        self._drag_start_from = self.mapToScene(self.p_from)
+        self._drag_start_to = self.mapToScene(self.p_to)
+        if spot_type == HOTSPOT_FROM:
+            self._drag_fixed_tip_scene = self.mapToScene(self.p_to)
+        elif spot_type == HOTSPOT_TO:
+            self._drag_fixed_tail_scene = self.mapToScene(self.p_from)
 
     def continue_dragging_endpoint(self, spot_type: int, scene_pos: QPointF):
         """Kéo rê điểm mút -> Vừa xoay 360 độ vừa thay đổi chiều dài theo thời gian thực."""
         if spot_type == HOTSPOT_TO:
-            local_pos = self.mapFromScene(scene_pos)
-            self.set_to_point(local_pos.x(), local_pos.y())
+            tail_scene = getattr(self, "_drag_fixed_tail_scene", None)
+            if tail_scene is None:
+                tail_scene = self.mapToScene(self.p_from)
+                self._drag_fixed_tail_scene = tail_scene
+            self.set_endpoints(tail_scene, scene_pos)
         elif spot_type == HOTSPOT_FROM:
-            old_tip_scene = self.mapToScene(self.p_to)
-            self.setPos(scene_pos)
-            new_tip_local = old_tip_scene - scene_pos
-            self.p_from = QPointF(0.0, 0.0)
-            self.set_to_point(new_tip_local.x(), new_tip_local.y())
+            tip_scene = getattr(self, "_drag_fixed_tip_scene", None)
+            if tip_scene is None:
+                tip_scene = self.mapToScene(self.p_to)
+                self._drag_fixed_tip_scene = tip_scene
+            self.set_endpoints(scene_pos, tip_scene)
 
     def end_dragging_endpoint(self, spot_type: int, scene_pos: QPointF):
-        """Kết thúc kéo rê điểm mút."""
+        """Kết thúc kéo rê điểm mút và ghi nhận hoàn tác qua ArrowWidgetCommand."""
+        self._is_dragging_endpoint = False
+        self._drag_fixed_tip_scene = None
+        self._drag_fixed_tail_scene = None
+
+        if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+            self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self.update()
+
+        # Đẩy ArrowWidgetCommand vào CommandProcessor phục vụ Undo/Redo
+        old_from = getattr(self, "_drag_start_from", None)
+        old_to = getattr(self, "_drag_start_to", None)
+        cur_from = self.mapToScene(self.p_from)
+        cur_to = self.mapToScene(self.p_to)
+
+        if old_from and old_to and ((cur_from - old_from).manhattanLength() > 0.5 or (cur_to - old_to).manhattanLength() > 0.5):
+            from gui.command.arrow_widget_cmd import ArrowWidgetCommand
+            cmd = ArrowWidgetCommand(self, old_from, old_to, cur_from, cur_to)
+            processor = None
+            sc = self.scene()
+            if sc:
+                if hasattr(sc, "command_processor"):
+                    processor = sc.command_processor
+                elif hasattr(sc, "views") and sc.views():
+                    v = sc.views()[0]
+                    if hasattr(v, "command_processor"):
+                        processor = v.command_processor
+
+            if processor and hasattr(processor, "push"):
+                processor.push(cmd)
+            elif processor and hasattr(processor, "undo_stack"):
+                processor.undo_stack.append(cmd)
+                if hasattr(processor, "can_undo_changed"):
+                    processor.can_undo_changed.emit(True)
+                if hasattr(processor, "command_executed"):
+                    processor.command_executed.emit(cmd)
 
     def set_to_point(self, x: float, y: float):
         """Cập nhật điểm ngọn (To point) và đồng bộ vào WidgetModel."""
@@ -106,16 +159,54 @@ class ArrowWidget(Widget):
             scene_to = self.mapToScene(self.p_to)
             self.model.set_point(ATTR_FROM, scene_from.x(), scene_from.y())
             self.model.set_point(ATTR_TO, scene_to.x(), scene_to.y())
-            self.model.put("x", scene_from.x())
-            self.model.put("y", scene_from.y())
+            self.model.put(ATTR_X, scene_from.x())
+            self.model.put(ATTR_Y, scene_from.y())
 
-        self.arrow_modifier.update_positions(self.p_from, self.p_to)
+        if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+            self.arrow_modifier.update_positions(self.p_from, self.p_to)
+
+    def set_endpoints(self, scene_from: QPointF, scene_to: QPointF):
+        """Cập nhật tọa độ 2 điểm mút (Gốc & Ngọn) từ Scene Coordinates."""
+        self._in_init = True
+        self.setPos(scene_from)
+        self._in_init = False
+        self.prepareGeometryChange()
+        self.p_from = QPointF(0.0, 0.0)
+        self.p_to = QPointF(scene_to.x() - scene_from.x(), scene_to.y() - scene_from.y())
+        if hasattr(self, "model") and self.model:
+            self.model.set_point(ATTR_FROM, scene_from.x(), scene_from.y())
+            self.model.set_point(ATTR_TO, scene_to.x(), scene_to.y())
+            self.model.put(ATTR_X, scene_from.x())
+            self.model.put(ATTR_Y, scene_from.y())
+        if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+            self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self.update()
+
+    def set_polar(self, length: float, angle_rad: float):
+        """Đặt điểm ngọn theo độ dài và góc xoay radian."""
+        dx = length * math.cos(angle_rad)
+        dy = -length * math.sin(angle_rad)
+        self.set_to_point(self.p_from.x() + dx, self.p_from.y() + dy)
+
+    def set_length(self, length: float):
+        """Thay đổi độ dài của vector / mũi tên theo phương hiện tại."""
+        dx = self.p_to.x() - self.p_from.x()
+        dy = self.p_to.y() - self.p_from.y()
+        cur_len = math.hypot(dx, dy)
+        if cur_len > 1e-4:
+            scale = length / cur_len
+            self.set_to_point(self.p_from.x() + dx * scale, self.p_from.y() + dy * scale)
+        else:
+            self.set_to_point(self.p_from.x() + length, self.p_from.y())
 
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
             self.arrow_modifier.set_visible(bool(value))
+            if value and hasattr(self, "arrow_modifier"):
+                self.arrow_modifier.update_positions(self.p_from, self.p_to)
         elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
+            if getattr(self, "_in_init", False) or getattr(self, "_is_dragging_endpoint", False):
+                return super().itemChange(change, value)
             if hasattr(self, "model") and self.model:
                 new_pos = value
                 dx = self.p_to.x() - self.p_from.x()
@@ -128,11 +219,13 @@ class ArrowWidget(Widget):
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         """Vẽ mũi tên khối đa giác 360 độ từ p_from đến p_to."""
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
         p1 = self.p_from
         p2 = self.p_to
+        if math.isnan(p1.x()) or math.isnan(p1.y()) or math.isnan(p2.x()) or math.isnan(p2.y()):
+            return
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         dx = p2.x() - p1.x()
         dy = p2.y() - p1.y()
@@ -177,19 +270,27 @@ class ArrowWidget(Widget):
 
     def update_from_model(self):
         """Cập nhật tọa độ và kích thước từ model sau khi lưu PropertyDialog."""
+        super().update_from_model()
         if hasattr(self, "model") and self.model:
             pt_from = self.model.get_point(ATTR_FROM, None)
             pt_to = self.model.get_point(ATTR_TO, None)
             if pt_from is not None and pt_to is not None:
-                self.prepareGeometryChange()
                 fx, fy = float(pt_from[0]), float(pt_from[1])
                 tx, ty = float(pt_to[0]), float(pt_to[1])
-                self.setPos(fx, fy)
+                if math.isnan(fx) or math.isnan(fy):
+                    fx, fy = 0.0, 0.0
+                if math.isnan(tx) or math.isnan(ty):
+                    tx, ty = fx, fy
+                self.prepareGeometryChange()
                 self.p_from = QPointF(0.0, 0.0)
                 self.p_to = QPointF(tx - fx, ty - fy)
+                self._in_init = True
+                self.setPos(fx, fy)
+                self._in_init = False
                 self.model.put("x", fx)
                 self.model.put("y", fy)
-                self.arrow_modifier.update_positions(self.p_from, self.p_to)
+                if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+                    self.arrow_modifier.update_positions(self.p_from, self.p_to)
 
             b = self.model.get_double(ATTR_BREADTH, -1.0)
             if b > 0:

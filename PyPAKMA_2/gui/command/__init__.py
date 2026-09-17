@@ -8,6 +8,7 @@ from gui.command.create_widget_cmd import CreateWidgetCommand
 from gui.command.delete_widget_cmd import DeleteWidgetCommand
 from gui.command.move_widget_cmd import MoveWidgetCommand
 from gui.command.resize_widget_cmd import ResizeWidgetCommand
+from gui.command.arrow_widget_cmd import ArrowWidgetCommand
 from gui.command.rotate_widget_cmd import RotateWidgetCommand
 from gui.command.color_widget_cmd import ColorWidgetCommand
 from gui.command.text_cmd import EditTextWidgetCommand, SetWidgetLabelCommand
@@ -25,6 +26,7 @@ __all__ = [
     "DeleteWidgetCommand",
     "MoveWidgetCommand",
     "ResizeWidgetCommand",
+    "ArrowWidgetCommand",
     "RotateWidgetCommand",
     "ColorWidgetCommand",
     "EditTextWidgetCommand",

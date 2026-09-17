@@ -116,6 +116,14 @@ class CanvasMouseControl(ControlStrategy):
             self.widget_design_control.is_dragging = False
             return False
 
+        arrow_handle = self._find_arrow_handle_at(scene_pos)
+        if arrow_handle:
+            # Giao quyền điều khiển 2 điểm mút cho ArrowHandle, ngăn WidgetDesignControl kéo thân
+            if hasattr(arrow_handle, "widget") and arrow_handle.widget:
+                arrow_handle.widget.setSelected(True)
+            self.widget_design_control.is_dragging = False
+            return False
+
         pylon = self._find_pylon_at(scene_pos)
         if pylon:
             return self.pylon_control.mouse_press(event)
@@ -284,4 +292,15 @@ class CanvasMouseControl(ControlStrategy):
                 if item.get_hotspot(scene_pos) != HOTSPOT_NONE:
                     return item
         return None
+
+    def _find_arrow_handle_at(self, scene_pos: QPointF):
+        """Tìm điểm neo ArrowHandle (Fusspunkt/Endpunkt) dưới con trỏ chuột."""
+        if not self.panel:
+            return None
+        from gui.widget.arrow_widget_modifier import ArrowHandle
+        for item in self.panel.items(scene_pos):
+            if isinstance(item, ArrowHandle) and item.isVisible():
+                return item
+        return None
+
 

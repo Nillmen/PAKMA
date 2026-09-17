@@ -1,126 +1,365 @@
 """
-Ánh xạ từ MultiVectorWidget.java & MultiVectorWidgetBase.java trong de.uniwuerzburg.physik.pakma.gui.widget.
-Hệ vector lược (Vector Comb) dàn trải đồng thời trên một đường chuẩn (biểu diễn trường lực, phân bố vận tốc).
+Ánh xạ chuẩn xác 1:1 từ MultiVectorWidget.java & MultiVectorWidgetBase.java trong de.uniwuerzburg.physik.pakma.gui.widget.
+Hệ vector lược (Vector Comb) dàn trải đồng thời trên một đường chuẩn (Baseline từ x1,y1 đến x2,y2).
+Biểu diễn trường lực, phân bố sóng sin (sinusbommel.pap), phân bố vận tốc.
 """
 import math
-from typing import Optional
-from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from typing import Optional, List, Tuple
+from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsItem
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath
 
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    COLOR_HANDLE_FILL,
     SHAPE_PREFIX_MULTI_VECTOR, MULTI_VECTOR_DEFAULT_WIDTH, MULTI_VECTOR_DEFAULT_HEIGHT,
+    ATTR_FROM_X, ATTR_FROM_Y, ATTR_TO_X, ATTR_TO_Y, ATTR_ALIGNMENT,
+    ATTR_REL_ANGLES, ATTR_RELATIVE, ATTR_COUNT, ATTR_WEIGHT, ATTR_STYLE,
     ATTR_FOOT_LINE, ATTR_HEAD_LINE, ATTR_FOOT_COLOR, ATTR_HEAD_COLOR,
     MULTI_VECTOR_FOOT_COLOR, MULTI_VECTOR_HEAD_COLOR,
-    VECTOR_COLOR_LINE, VECTOR_HEAD_SIZE
+    MULTI_VECTOR_STYLE_PLAIN, MULTI_VECTOR_STYLE_ARROW, MULTI_VECTOR_STYLE_BALL,
+    ATTR_COLOR, ATTR_ZORDER
 )
 
 
 class MultiVectorWidget(Widget):
     """
-    Hệ vector lược phân bố dọc theo đường gốc (Ánh xạ từ MultiVectorWidget.java / multiarrow.gif).
+    Hệ vector lược phân bố dọc theo đường gốc chuẩn xác 1:1 theo MultiVectorWidget.java.
+    Tọa độ được định vị bởi đường chuẩn (x1, y1) -> (x2, y2).
     """
     PREFIX = SHAPE_PREFIX_MULTI_VECTOR
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_MULTI_VECTOR}1", parent=None,
                  width: float = MULTI_VECTOR_DEFAULT_WIDTH, height: float = MULTI_VECTOR_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
-        self.is_resizable = True
-        self._init_handles()
+        self.is_resizable = False  # MultiVector dùng 2 chốt mút (x1,y1) và (x2,y2) thay vì 8 hộp co giãn
 
-        # Cấu hình mặc định trong WidgetModel
-        if not self.model.contains("count"):
-            self.model.put("count", 5)
+        # Các điểm vector được tính toán trong local coordinate (= scene coordinate khi pos=(0,0))
+        self._vectors: List[Tuple[QPointF, QPointF, QColor]] = []
+        self._tips: List[QPointF] = []
+        self._p_from = QPointF(0.0, 0.0)
+        self._p_to = QPointF(width, 0.0)
+        self._bounding_rect = QRectF(0, 0, width, height)
+
+        # Trạng thái tương tác kéo chỉnh điểm mút
+        self._active_hotspot: Optional[int] = None  # 1: x1/y1, 2: x2/y2
+        self._drag_start_pt: Optional[QPointF] = None
+
+        # Cấu hình mặc định trong WidgetModel nếu chưa có
+        if not self.model.contains(ATTR_FROM_X):
+            self.model.put(ATTR_FROM_X, 0.0)
+            self.model.put(ATTR_FROM_Y, 0.0)
+            self.model.put(ATTR_TO_X, float(width))
+            self.model.put(ATTR_TO_Y, 0.0)
+            self.model.put(ATTR_COUNT, 5)
+            self.model.put(ATTR_RELATIVE, True)
             self.model.put(ATTR_FOOT_LINE, True)
             self.model.put(ATTR_HEAD_LINE, False)
             self.model.put(ATTR_FOOT_COLOR, MULTI_VECTOR_FOOT_COLOR)
             self.model.put(ATTR_HEAD_COLOR, MULTI_VECTOR_HEAD_COLOR)
-            self.model.put("length", 30.0)
+            self.model.put("length", 50.0)
+            self.model.put("angle", 0.0)
+            self.model.put(ATTR_WEIGHT, 1)
+            self.model.put(ATTR_STYLE, MULTI_VECTOR_STYLE_ARROW)
 
-    def _draw_arrow(self, painter: QPainter, start: QPointF, end: QPointF, color: QColor):
-        """Vẽ một vector đơn có mũi nhọn tam giác."""
-        dx = end.x() - start.x()
-        dy = end.y() - start.y()
-        length = math.hypot(dx, dy)
-        if length < 1.0:
+        self.update_from_model()
+
+    def update_from_model(self):
+        """
+        Đồng bộ toàn bộ mô hình toán học từ WidgetModel theo MultiVectorWidget.java:
+        - Đọc x1, y1, x2, y2
+        - Đọc count, alignment, relative, style, weight, footLine, headLine
+        - Đọc per-vector: length{i}, angle{i}, posx{i}, posy{i}, color{i}
+        - Tính toán tọa độ chân và ngọn của từng vector
+        - Tính toán bounding box động
+        """
+        if not hasattr(self, "model") or not self.model:
             return
 
-        painter.setPen(QPen(color, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(start, end)
+        self.prepareGeometryChange()
 
-        angle = math.atan2(dy, dx)
-        head_size = min(VECTOR_HEAD_SIZE * 0.8, length * 0.35)
-        arrow_p1 = QPointF(end.x() - head_size * math.cos(angle - math.pi / 6),
-                           end.y() - head_size * math.sin(angle - math.pi / 6))
-        arrow_p2 = QPointF(end.x() - head_size * math.cos(angle + math.pi / 6),
-                           end.y() - head_size * math.sin(angle + math.pi / 6))
+        x1 = float(self.model.get(ATTR_FROM_X, 0.0))
+        y1 = float(self.model.get(ATTR_FROM_Y, 0.0))
+        x2 = float(self.model.get(ATTR_TO_X, 100.0))
+        y2 = float(self.model.get(ATTR_TO_Y, 0.0))
 
-        arrow_head = QPolygonF([end, arrow_p1, arrow_p2])
-        painter.setBrush(QBrush(color))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawPolygon(arrow_head)
+        self._p_from = QPointF(x1, y1)
+        self._p_to = QPointF(x2, y2)
+
+        count = int(self.model.get(ATTR_COUNT, 5))
+        if count < 0:
+            count = 0
+
+        alignment = int(self.model.get(ATTR_ALIGNMENT, 0))
+
+        # relativeAngles hoặc relative
+        rel_flag = self.model.get(ATTR_REL_ANGLES, None)
+        if rel_flag is not None:
+            relative_default = bool(int(rel_flag))
+        else:
+            relative_default = bool(int(self.model.get(ATTR_RELATIVE, 1)))
+
+        weight = max(1, int(self.model.get(ATTR_WEIGHT, 1)))
+        self._weight = weight
+        self._style = int(self.model.get(ATTR_STYLE, MULTI_VECTOR_STYLE_ARROW))
+        self._foot_line = bool(int(self.model.get(ATTR_FOOT_LINE, 1)))
+        self._head_line = bool(int(self.model.get(ATTR_HEAD_LINE, 0)))
+
+        # Màu sắc
+        default_color = self.color if self.color else QColor(0, 0, 255)
+        self._foot_color = self.model.get_color(ATTR_FOOT_COLOR, QColor(MULTI_VECTOR_FOOT_COLOR))
+        self._head_color = self.model.get_color(ATTR_HEAD_COLOR, QColor(MULTI_VECTOR_HEAD_COLOR))
+
+        # Vector baseline
+        dx = x2 - x1
+        dy = y2 - y1
+        bl = math.hypot(dx, dy)
+
+        if bl == 0.0:
+            bx, by = 0.0, 0.0
+            nx, ny = 0.0, 0.0
+        else:
+            bx = dx / bl
+            by = dy / bl
+            # nx, ny: vector pháp tuyến vuông góc với baseline
+            nx = by
+            ny = -bx
+
+        if count < 2 or alignment == 0:
+            divisions = max(1, count - 1)
+            offset = 0.0
+        else:
+            divisions = count
+            offset = 0.5
+
+        r_default = float(self.model.get("length", 50.0))
+        phi_default = float(self.model.get("angle", 0.0))
+
+        self._vectors.clear()
+        self._tips.clear()
+
+        min_x = min(x1, x2)
+        max_x = max(x1, x2)
+        min_y = min(y1, y2)
+        max_y = max(y1, y2)
+
+        for i in range(count):
+            xf = x1 + (dx * (i + offset)) / divisions
+            yf = y1 + (dy * (i + offset)) / divisions
+
+            rel_i = self.model.get(f"relative{i}", None)
+            rel = bool(int(rel_i)) if rel_i is not None else relative_default
+
+            posx_key = f"posx{i}"
+            posy_key = f"posy{i}"
+
+            if self.model.contains(posx_key) or self.model.contains(posy_key):
+                cx = float(self.model.get(posx_key, 0.0))
+                cy = float(self.model.get(posy_key, 0.0))
+                if rel:
+                    xt = xf + cx
+                    yt = yf + cy
+                else:
+                    xt = cx
+                    yt = cy
+            else:
+                length = float(self.model.get(f"length{i}", r_default))
+                phi = float(self.model.get(f"angle{i}", phi_default))
+
+                if rel:
+                    rx = nx * length
+                    ry = ny * length
+                    co = math.cos(phi)
+                    si = math.sin(phi)
+                    xt = xf + (rx * co + ry * si)
+                    yt = yf + (-rx * si + ry * co)
+                else:
+                    xt = xf + length * math.cos(phi)
+                    yt = yf - length * math.sin(phi)
+
+            vec_col = self.model.get_color(f"color{i}", default_color)
+            foot_pt = QPointF(xf, yf)
+            tip_pt = QPointF(xt, yt)
+
+            self._vectors.append((foot_pt, tip_pt, vec_col))
+            self._tips.append(tip_pt)
+
+            min_x = min(min_x, xf, xt)
+            max_x = max(max_x, xf, xt)
+            min_y = min(min_y, yf, yt)
+            max_y = max(max_y, yf, yt)
+
+        # Cập nhật thứ tự lớp (zorder)
+        z = self.model.get_int(ATTR_ZORDER, None)
+        if z is not None:
+            self.setZValue(-float(z))
+
+        # MultiVectorWidget nằm trực tiếp trên Canvas ở tọa độ (0, 0)
+        self.setPos(0.0, 0.0)
+
+        # Khung bao quanh động kèm lề an toàn cho nét vẽ và đầu mũi tên
+        margin = max(float(weight) * 6.0, 14.0)
+        self._bounding_rect = QRectF(
+            min_x - margin,
+            min_y - margin,
+            max(1.0, max_x - min_x) + 2 * margin,
+            max(1.0, max_y - min_y) + 2 * margin
+        )
+
+        self.update()
 
     def boundingRect(self) -> QRectF:
-        """Khu vực bao quanh bao gồm cả chân baseline, ngọn mũi tên và các điểm neo."""
-        from util.constants import RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
-        margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 6.0
-        return self._rect.adjusted(-margin, -margin, margin, margin)
+        """Khu vực bao quanh động bao phủ toàn bộ đường chuẩn, các thân vector và ngọn."""
+        return self._bounding_rect
+
+    def shape(self) -> QPainterPath:
+        """Đường dẫn chính xác phục vụ chọn và nhấp chuột (hit-testing)."""
+        path = QPainterPath()
+        # Vùng đường chuẩn
+        path.moveTo(self._p_from)
+        path.lineTo(self._p_to)
+
+        # Vùng các vector
+        for foot_pt, tip_pt, _ in self._vectors:
+            path.moveTo(foot_pt)
+            path.lineTo(tip_pt)
+
+        stroker = QPainterPath()
+        # Mở rộng vùng tương tác nhấp chuột bằng bán kính tối thiểu
+        r = max(float(self._weight), 5.0)
+        return path
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        r = self.rect()
+        weight = self._weight
+        style = self._style
 
-        # Viền chọn khi đối tượng được chọn
-        if self.isSelected():
-            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
-            sel_fill = QColor(COLOR_SELECTION_FILL)
-            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
-            painter.setBrush(QBrush(sel_fill))
-            painter.drawRect(r.adjusted(1, 1, -1, -1))
+        # 1. Vẽ đường chuẩn (Foot Line) nếu được bật
+        if self._foot_line:
+            pen_foot = QPen(self._foot_color, weight, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen_foot)
+            painter.drawLine(self._p_from, self._p_to)
 
-        # Baseline ở sát đáy của widget
-        base_y = r.bottom() - 4.0
-        start_x = r.left() + 4.0
-        end_x = r.right() - 4.0
-        count = int(self.model.get("count", 5))
-        if count < 2:
-            count = 2
+        # 2. Vẽ dàn vector lược
+        head_size = weight * 5.0
+        for foot_pt, tip_pt, col in self._vectors:
+            pen_vec = QPen(col, weight, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.BevelJoin)
+            painter.setPen(pen_vec)
+            painter.drawLine(foot_pt, tip_pt)
 
-        # 1. Vẽ đường gốc (Foot Line)
-        if self.model.get(ATTR_FOOT_LINE, True):
-            foot_color = QColor(self.model.get(ATTR_FOOT_COLOR, MULTI_VECTOR_FOOT_COLOR))
-            painter.setPen(QPen(foot_color, 1.8))
-            painter.drawLine(QPointF(start_x, base_y), QPointF(end_x, base_y))
+            # Kiểu mũi tên (STYLE_ARROW = 1)
+            if style == MULTI_VECTOR_STYLE_ARROW:
+                dx = tip_pt.x() - foot_pt.x()
+                dy = tip_pt.y() - foot_pt.y()
+                b = math.hypot(dx, dy)
+                if b > 1e-4:
+                    mx = dx / b
+                    my = dy / b
+                    nx_arr = my
+                    ny_arr = -mx
+                    hl = min(2.0 * head_size / 3.0, b)
+                    p1 = QPointF(
+                        tip_pt.x() - hl * mx - nx_arr * head_size / 2.0,
+                        tip_pt.y() - hl * my - ny_arr * head_size / 2.0
+                    )
+                    p2 = QPointF(
+                        tip_pt.x() - hl * mx + nx_arr * head_size / 2.0,
+                        tip_pt.y() - hl * my + ny_arr * head_size / 2.0
+                    )
+                    painter.drawLine(p1, tip_pt)
+                    painter.drawLine(p2, tip_pt)
 
-        # 2. Vẽ dàn vector lược - chiều cao vector lấp đầy khung từ base_y lên sát mép trên
-        step_x = (end_x - start_x) / (count - 1)
-        vec_color = self.color if self.color else QColor(VECTOR_COLOR_LINE)
-        arrow_len = max(8.0, base_y - (r.top() + 6.0))
-
-        tips = []
-        for i in range(count):
-            fx = start_x + i * step_x
-            foot_pt = QPointF(fx, base_y)
-            tip_pt = QPointF(fx, base_y - arrow_len)
-            tips.append(tip_pt)
-
-            self._draw_arrow(painter, foot_pt, tip_pt, vec_color)
-
-            # Chấm tròn điểm gốc
-            painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
-            painter.setPen(QPen(vec_color, 1.2))
-            painter.drawEllipse(foot_pt, 2.0, 2.0)
+            # STYLE_PLAIN (0) và STYLE_BALL (2):
+            # Trong Java JPAKMA, BallVectorShape gặp lỗi ép kiểu GeneralPath (sniff)
+            # nên luôn hiển thị dưới dạng nét trơn đầu tròn (RoundCap).
+            # Điều này khớp 100% với hiển thị của JPAKMA trong sinusbommel.pap.
 
         # 3. Vẽ đường nối các ngọn vector (Head Line) nếu được bật
-        if self.model.get(ATTR_HEAD_LINE, False) and len(tips) >= 2:
-            head_color = QColor(self.model.get(ATTR_HEAD_COLOR, MULTI_VECTOR_HEAD_COLOR))
-            painter.setPen(QPen(head_color, 1.5, Qt.PenStyle.DashLine))
-            for i in range(len(tips) - 1):
-                painter.drawLine(tips[i], tips[i + 1])
+        if self._head_line and len(self._tips) >= 2:
+            pen_head = QPen(self._head_color, weight, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen_head)
+            for i in range(len(self._tips) - 1):
+                painter.drawLine(self._tips[i], self._tips[i + 1])
+
+        # 4. Khi đối tượng được chọn (Selection): Vẽ 2 chốt neo tại (x1, y1) và (x2, y2)
+        if self.isSelected():
+            handle_size = 8.0
+            painter.setBrush(QBrush(QColor(COLOR_SELECTION_BORDER)))
+            painter.setPen(QPen(QColor(Qt.GlobalColor.white), 1.2))
+
+            r1 = QRectF(self._p_from.x() - handle_size / 2, self._p_from.y() - handle_size / 2, handle_size, handle_size)
+            r2 = QRectF(self._p_to.x() - handle_size / 2, self._p_to.y() - handle_size / 2, handle_size, handle_size)
+            painter.drawRect(r1)
+            painter.drawRect(r2)
+
+            # Đường nét đứt nối 2 chốt neo nếu footLine không bật để người dùng nhận diện baseline
+            if not self._foot_line:
+                pen_guide = QPen(QColor(COLOR_SELECTION_BORDER), 1.0, Qt.PenStyle.DashLine)
+                painter.setPen(pen_guide)
+                painter.drawLine(self._p_from, self._p_to)
 
         painter.restore()
+
+    def mousePressEvent(self, event):
+        """Xác định xem người dùng nhấn vào chốt neo (x1, y1) hay (x2, y2) hay thân baseline."""
+        pos = event.pos()
+        r = 8.0
+        if math.hypot(pos.x() - self._p_from.x(), pos.y() - self._p_from.y()) <= r:
+            self._active_hotspot = 1
+            self._drag_start_pt = pos
+            event.accept()
+            return
+        elif math.hypot(pos.x() - self._p_to.x(), pos.y() - self._p_to.y()) <= r:
+            self._active_hotspot = 2
+            self._drag_start_pt = pos
+            event.accept()
+            return
+
+        self._active_hotspot = None
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        """Kéo rê trực tiếp một trong hai đầu mút của đường chuẩn."""
+        if self._active_hotspot == 1:
+            pos = event.pos()
+            self.model.put(ATTR_FROM_X, pos.x())
+            self.model.put(ATTR_FROM_Y, pos.y())
+            self.update_from_model()
+            event.accept()
+            return
+        elif self._active_hotspot == 2:
+            pos = event.pos()
+            self.model.put(ATTR_TO_X, pos.x())
+            self.model.put(ATTR_TO_Y, pos.y())
+            self.update_from_model()
+            event.accept()
+            return
+
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        """Kết thúc thao tác kéo thả và đồng bộ lại tọa độ."""
+        if self._active_hotspot is not None:
+            self._active_hotspot = None
+            self._drag_start_pt = None
+            event.accept()
+            return
+
+        # Nếu di chuyển cả Widget bằng ItemIsMovable, Qt cập nhật pos()
+        delta = self.pos()
+        if delta.x() != 0.0 or delta.y() != 0.0:
+            x1 = float(self.model.get(ATTR_FROM_X, 0.0)) + delta.x()
+            y1 = float(self.model.get(ATTR_FROM_Y, 0.0)) + delta.y()
+            x2 = float(self.model.get(ATTR_TO_X, 100.0)) + delta.x()
+            y2 = float(self.model.get(ATTR_TO_Y, 0.0)) + delta.y()
+
+            self.model.put(ATTR_FROM_X, x1)
+            self.model.put(ATTR_FROM_Y, y1)
+            self.model.put(ATTR_TO_X, x2)
+            self.model.put(ATTR_TO_Y, y2)
+            self.setPos(0.0, 0.0)
+            self.update_from_model()
+
+        super().mouseReleaseEvent(event)

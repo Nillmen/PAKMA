@@ -28,6 +28,7 @@ class ImageWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
         self.is_rotatable = True
+        self.supports_shear = True
         self._pixmap: Optional[QPixmap] = None
         self._init_handles()
 

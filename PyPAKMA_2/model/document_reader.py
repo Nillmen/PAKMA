@@ -138,7 +138,10 @@ class DocumentReader:
 
             elif pid == "GR":
                 # Tab Hoạt họa Animation
-                doc.animation_elements.append(parsed_data)
+                if cls_name:
+                    doc.animation_elements.append(parsed_data)
+                else:
+                    doc.metadata_items[name] = parsed_data
 
             else:
                 # Nếu không có PID cụ thể, kiểm tra tên lớp
@@ -146,8 +149,10 @@ class DocumentReader:
                     doc.connections_data.append(parsed_data)
                 elif "PM" in cls_name:
                     doc.model.add_widget(wm)
-                else:
+                elif cls_name:
                     doc.animation_elements.append(parsed_data)
+                else:
+                    doc.metadata_items[name] = parsed_data
 
     @staticmethod
     def _parse_assoc_items(assoc_elem: ET.Element) -> dict[str, Any]:

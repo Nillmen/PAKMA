@@ -1,0 +1,86 @@
+/* ==========================================================================
+   PyPAKMA_2 - Simulation Control Stylesheet (simulation.qss)
+   Định kiểu cho động cơ mô phỏng PME, thanh tua thời gian (Scrubber)
+   và các nút điều khiển thời gian thực.
+   ========================================================================== */
+
+/* Trạng thái phát (Running Indicator) */
+QLabel#simStatusRunning {
+    color: #10B981;
+    font-weight: bold;
+    font-size: 11px;
+}
+
+QLabel#simStatusPaused {
+    color: #F59E0B;
+    font-weight: bold;
+    font-size: 11px;
+}
+
+QLabel#simStatusStopped {
+    color: #6B7280;
+    font-weight: bold;
+    font-size: 11px;
+}
+
+/* Thanh trượt tua lại dòng thời gian Replay (Time Scrubber Slider) */
+QSlider#replayScrubber::groove:horizontal {
+    height: 6px;
+    background: #E5E7EB;
+    border-radius: 3px;
+}
+
+QSlider#replayScrubber::sub-page:horizontal {
+    background: #3B82F6;
+    border-radius: 3px;
+}
+
+QSlider#replayScrubber::handle:horizontal {
+    background: #1D4ED8;
+    border: 2px solid #FFFFFF;
+    width: 14px;
+    margin-top: -4px;
+    margin-bottom: -4px;
+    border-radius: 7px;
+}
+
+QSlider#replayScrubber::handle:horizontal:hover {
+    background: #2563EB;
+    width: 16px;
+    margin-top: -5px;
+    margin-bottom: -5px;
+    border-radius: 8px;
+}
+
+/* Khung điều khiển mô phỏng nổi (Simulation Bar Panel) */
+QFrame#simControlPanel {
+    background-color: #F9FAFB;
+    border: 1px solid #D1D5DB;
+    border-radius: 6px;
+    padding: 4px;
+}
+
+/* Nút bấm trong bảng điều khiển mô phỏng */
+QPushButton.simControlBtn {
+    background-color: #FFFFFF;
+    border: 1px solid #D1D5DB;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 11px;
+    color: #374151;
+}
+
+QPushButton.simControlBtn:hover {
+    background-color: #F3F4F6;
+    border-color: #9CA3AF;
+}
+
+QPushButton.simControlBtn:pressed {
+    background-color: #E5E7EB;
+}
+
+QPushButton.simControlBtn:disabled {
+    color: #9CA3AF;
+    background-color: #F9FAFB;
+    border-color: #E5E7EB;
+}

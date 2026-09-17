@@ -19,7 +19,8 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_EDIT, EDIT_DEFAULT_WIDTH, EDIT_DEFAULT_HEIGHT,
     EDIT_COLOR_BG, EDIT_COLOR_BORDER, EDIT_COLOR_TEXT,
-    MENU_PROPERTIES, MENU_DELETE
+    MENU_PROPERTIES, MENU_DELETE,
+    ATTR_VALUE
 )
 
 
@@ -62,11 +63,12 @@ class EditWidget(Widget):
                  width: float = EDIT_DEFAULT_WIDTH, height: float = EDIT_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.has_labels = True
         self._active_editor: Optional[InlineEditor] = None
         self._init_handles()
 
-        if not self.model.contains("value"):
-            self.model.put("value", "0.0")
+        if not self.model.contains(ATTR_VALUE):
+            self.model.put(ATTR_VALUE, "0.0")
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
@@ -91,7 +93,7 @@ class EditWidget(Widget):
         if not self._active_editor:
             painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, QFont.Weight.Normal))
             painter.setPen(QPen(QColor(EDIT_COLOR_TEXT)))
-            val_str = str(self.model.get("value", "0.0"))
+            val_str = str(self.model.get(ATTR_VALUE, "0.0"))
             text_rect = r.adjusted(6.0, 2.0, -6.0, -2.0)
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, val_str)
 
@@ -115,19 +117,8 @@ class EditWidget(Widget):
 
         editor = InlineEditor(self, viewport)
         editor.setObjectName("canvasInlineEditor")
-        editor.setStyleSheet("""
-            QLineEdit#canvasInlineEditor {
-                border: 1px solid #2563eb;
-                border-radius: 3px;
-                background-color: #ffffff;
-                color: #0f172a;
-                padding: 1px 4px;
-                font-family: "Segoe UI", Arial, sans-serif;
-                font-size: 11px;
-            }
-        """)
         editor.setGeometry(vp_rect)
-        editor.setText(str(self.model.get("value", "0.0")))
+        editor.setText(str(self.model.get(ATTR_VALUE, "0.0")))
         editor.selectAll()
         editor.show()
         editor.setFocus()
@@ -140,12 +131,23 @@ class EditWidget(Widget):
         if self._active_editor:
             if text is None:
                 text = self._active_editor.text()
-            self.model.put("value", text)
+            self.model.put(ATTR_VALUE, text)
             ed = self._active_editor
             self._active_editor = None
             ed.hide()
             ed.deleteLater()
             self.update()
+            try:
+                from pme.pme_engine import PMEEngine
+                engine = PMEEngine.get_instance()
+                if engine:
+                    try:
+                        num_val = float(text)
+                        engine.update_variable(self.name, num_val)
+                    except ValueError:
+                        engine.update_variable(self.name, text)
+            except Exception:
+                pass
 
     def cancel_inline_editing(self):
         """Hủy chỉnh sửa mà không lưu giá trị."""
@@ -158,12 +160,12 @@ class EditWidget(Widget):
 
     def set_value(self, val):
         """Thiết lập giá trị chuỗi/số học (hỗ trợ mô phỏng động)."""
-        self.model.put("value", str(val))
+        self.model.put(ATTR_VALUE, str(val))
         self.update()
 
     def get_value(self) -> str:
         """Lấy giá trị hiện tại của ô nhập."""
-        return str(self.model.get("value", "0.0"))
+        return str(self.model.get(ATTR_VALUE, "0.0"))
 
     def setRect(self, r: QRectF):
         super().setRect(r)
@@ -183,24 +185,20 @@ class EditWidget(Widget):
         self.start_inline_editing()
         event.accept()
 
-    def contextMenuEvent(self, event):
-        """Menu ngữ cảnh với mục Edit Value."""
-        menu = QMenu()
-        act_edit = menu.addAction("Edit Value...")
-        act_props = menu.addAction(MENU_PROPERTIES)
-        menu.addSeparator()
-        act_del = menu.addAction(MENU_DELETE)
+    def get_context_menu(self):
+        """Menu ngữ cảnh với mục Edit Value... bổ sung vào menu chuẩn (Ánh xạ EditWidget.java)."""
+        from PyQt6.QtGui import QAction
+        menu = super().get_context_menu()
+        first_action = menu.actions()[0] if menu.actions() else None
+        act_edit = QAction("Edit Value...", menu)
+        act_edit.triggered.connect(self.start_inline_editing)
+        if first_action:
+            menu.insertAction(first_action, act_edit)
+            menu.insertSeparator(first_action)
+        else:
+            menu.addAction(act_edit)
+        return menu
 
-        chosen = menu.exec(event.screenPos())
-        if chosen == act_edit:
-            self.start_inline_editing()
-        elif chosen == act_props:
-            self.open_properties_dialog()
-        elif chosen == act_del:
-            if self.scene() and hasattr(self.scene(), "delete_selected"):
-                self.setSelected(True)
-                self.scene().delete_selected()
-        event.accept()
 
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho EditWidget (OrtSheet, FarbSheet)."""

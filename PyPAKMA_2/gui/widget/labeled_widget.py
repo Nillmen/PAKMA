@@ -29,8 +29,9 @@ class LabeledWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
         self.is_rotatable = True
+        self.supports_shear = True
+        self.has_labels = True
         self._init_handles()
-
         # Khởi tạo 4 nhãn mặc định đều là rỗng (chuẩn 1:1 JPAKMA)
         if not self.model.contains(ATTR_TOP_LABEL):
             self.model.put(ATTR_TOP_LABEL, "")
@@ -108,52 +109,6 @@ class LabeledWidget(Widget):
         pd.add_sheet(FarbSheet(pd))
         return pd
 
-    def contextMenuEvent(self, event):
-        """Menu ngữ cảnh với menu con chỉnh sửa nhãn 4 phía (Ánh xạ getContextMenu() từ LabeledWidget.java)."""
-        from PyQt6.QtWidgets import QMenu, QInputDialog
-        from util.constants import MENU_PROPERTIES, MENU_ROTATE, MENU_DELETE
-
-        menu = QMenu()
-        act_props = menu.addAction(MENU_PROPERTIES)
-
-        # Menu con quản lý nhãn (Labels... -> Top, Bottom, Left, Right)
-        sub_labels = menu.addMenu("Labels...")
-        act_top = sub_labels.addAction("Top label...")
-        act_bot = sub_labels.addAction("Bottom label...")
-        act_left = sub_labels.addAction("Left label...")
-        act_right = sub_labels.addAction("Right label...")
-
-        # Xoay
-        act_rot = None
-        if self._rotate_modifier is not None:
-            act_rot = menu.addAction("Exit Rotate")
-        else:
-            act_rot = menu.addAction(MENU_ROTATE)
-
-        menu.addSeparator()
-        act_del = menu.addAction(MENU_DELETE)
-
-        chosen = menu.exec(event.screenPos())
-        if chosen == act_props:
-            self.open_properties_dialog()
-        elif chosen == act_top:
-            self._edit_label_dialog(ATTR_TOP_LABEL, "Top label")
-        elif chosen == act_bot:
-            self._edit_label_dialog(ATTR_BOTTOM_LABEL, "Bottom label")
-        elif chosen == act_left:
-            self._edit_label_dialog(ATTR_LEFT_LABEL, "Left label")
-        elif chosen == act_right:
-            self._edit_label_dialog(ATTR_RIGHT_LABEL, "Right label")
-        elif act_rot and chosen == act_rot:
-            if self._rotate_modifier is not None:
-                self.exit_rotate_mode()
-            else:
-                self.enter_rotate_mode()
-        elif chosen == act_del:
-            if self.scene() and hasattr(self.scene(), "delete_selected"):
-                self.setSelected(True)
-                self.scene().delete_selected()
-        event.accept()
 
     def _edit_label_dialog(self, attr_name: str, label_title: str):
         """Hộp thoại nhập nội dung nhãn (Ánh xạ EditWidgetLabelAction.java)."""

@@ -77,3 +77,21 @@ class ScriptView(QWidget):
 
         splitter.addWidget(self.msg_list)
         splitter.setSizes(SCRIPT_SPLITTER_SIZES)
+
+    def set_document(self, doc):
+        """Nạp nội dung kịch bản PASCL và các tab mở rộng Extensions từ Document."""
+        if not doc:
+            self.text_pane.setPlainText("")
+            self.txt_setup.setPlainText("")
+            self.txt_update.setPlainText("")
+            self.txt_tidyup.setPlainText("")
+            self.txt_subroutines.setPlainText("")
+            return
+
+        if hasattr(doc, "script_content"):
+            self.text_pane.setPlainText(doc.script_content or "")
+        if hasattr(doc, "settings") and doc.settings:
+            self.txt_setup.setPlainText(doc.settings.setup_script or "")
+            self.txt_update.setPlainText(doc.settings.update_script or "")
+            self.txt_tidyup.setPlainText(doc.settings.tidyup_script or "")
+            self.txt_subroutines.setPlainText(doc.settings.subs_script or "")

@@ -142,3 +142,63 @@ class PMView(QWidget):
         """Tự động chuyển về công cụ Pointer khi đặt xong Node/Arrow."""
         self.pointer_act.setChecked(True)
         self.canvas_scene.set_tool(Icons.POINTER)
+
+    def set_document(self, doc):
+        """Nạp dữ liệu mô hình vật lý và các đường nối từ Document lên Canvas Tab Model."""
+        self.canvas_scene.clear()
+        if not doc or not hasattr(doc, "model"):
+            return
+
+        from gui.widget.pm_widgets import (
+            PMConstantWidget, PMFunctionWidget, PMCumulateWidget,
+            PMVariationWidget, PMMeasureWidget, PMAdoptWidget,
+            PMSteerWidget, PMTriggerWidget
+        )
+        from gui.widget.connection import ConnectionWidget
+        from PyQt6.QtCore import QPointF
+
+        class_map = {
+            "PMConstantWidget": PMConstantWidget,
+            "PMFunctionWidget": PMFunctionWidget,
+            "PMCumulateWidget": PMCumulateWidget,
+            "PMVariationWidget": PMVariationWidget,
+            "PMMeasureWidget": PMMeasureWidget,
+            "PMAdoptWidget": PMAdoptWidget,
+            "PMSteerWidget": PMSteerWidget,
+            "PMTriggerWidget": PMTriggerWidget,
+        }
+
+        widget_instances = {}
+        # 1. Dựng các khối Node PM
+        for name, wm in doc.model.widgets.items():
+            cls_name = wm.widget_type.split(".")[-1]
+            widget_cls = class_map.get(cls_name, PMFunctionWidget)
+            w = widget_cls(wm)
+            self.canvas_scene.addItem(w)
+            widget_instances[name] = w
+
+        # 2. Dựng các đường liên kết mũi tên ConnectionWidget
+        for conn_data in getattr(doc, "connections_data", []):
+            from_str = conn_data.get("from", "")
+            to_str = conn_data.get("to", "")
+            src_name = from_str.split("@")[0] if "@" in from_str else from_str
+            dst_name = to_str.split("@")[0] if "@" in to_str else to_str
+
+            src_w = widget_instances.get(src_name)
+            dst_w = widget_instances.get(dst_name)
+            if src_w and dst_w:
+                conn = ConnectionWidget(src_w, dst_w)
+                self.canvas_scene.addItem(conn)
+                via_count = conn_data.get("via#count", 0)
+                if via_count > 0:
+                    pylon_points = []
+                    for i in range(via_count):
+                        key = f"via#{i}"
+                        if key in conn_data:
+                            pt = conn_data[key]
+                            pylon_points.append(QPointF(float(pt[0]), float(pt[1])))
+                    conn.set_pylons_from_points(pylon_points)
+
+        self.canvas_view.center_on_content()
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(0, self.canvas_view.center_on_content)

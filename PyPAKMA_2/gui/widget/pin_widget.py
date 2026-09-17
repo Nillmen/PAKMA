@@ -12,7 +12,8 @@ from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_PIN, PIN_DIAMETER, PIN_COLOR_DEFAULT, PIN_COLOR_BORDER, PIN_COLOR_CENTER,
-    ATTR_RIGID_CONNECTION, ATTR_ANGLE
+    ATTR_RIGID_CONNECTION, ATTR_ANGLE, ATTR_TARGET_COUNT, ATTR_TARGET_NAME, ATTR_TARGET_KEY,
+    TARGET_CENTER, ATTR_FROM, ATTR_TO
 )
 
 
@@ -32,6 +33,96 @@ class PinWidget(Widget):
         if not self.model.contains(ATTR_RIGID_CONNECTION):
             self.model.put(ATTR_RIGID_CONNECTION, 1)
             self.model.put(ATTR_ANGLE, 0.0)
+
+    def propagate_pos_to_targets(self, new_center: QPointF):
+        """Lan truyền vị trí tâm chốt ghim tới các đối tượng liên kết (targetName, targetKey)."""
+        target_count = int(self.model.get(ATTR_TARGET_COUNT, 0))
+        if target_count <= 0 or not self.scene():
+            return
+
+        items_by_name = {getattr(it, "name", ""): it for it in self.scene().items()}
+        for i in range(target_count):
+            t_name = str(self.model.get(f"{ATTR_TARGET_NAME}{i}", ""))
+            t_key = str(self.model.get(f"{ATTR_TARGET_KEY}{i}", ""))
+            target = items_by_name.get(t_name)
+            if not target:
+                continue
+
+            if t_key == TARGET_CENTER:
+                target.setPos(new_center)
+                target.update()
+            elif hasattr(target, "p_from") and hasattr(target, "p_to"):
+                if t_key == ATTR_FROM:
+                    old_to_scene = target.scenePos() + target.p_to
+                    if hasattr(target, "set_endpoints"):
+                        target.set_endpoints(new_center, old_to_scene)
+                    else:
+                        target.setPos(new_center)
+                        target.p_to = target.mapFromScene(old_to_scene)
+                        target.update()
+                elif t_key == ATTR_TO:
+                    old_from_scene = target.scenePos() + target.p_from
+                    if hasattr(target, "set_endpoints"):
+                        target.set_endpoints(old_from_scene, new_center)
+                    else:
+                        target.p_to = target.mapFromScene(new_center)
+                        target.update()
+
+    def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
+        """Cập nhật vị trí/góc quay chốt ghim và tự động kéo theo các đối tượng liên kết."""
+        super().apply_simulation_step(t, variables)
+        d = PIN_DIAMETER
+        center = self.scenePos() + QPointF(d / 2.0, d / 2.0)
+        self.propagate_pos_to_targets(center)
+
+    def set_angle_rad(self, new_angle: float):
+        """
+        Cập nhật góc quay của PinWidget và xoay các đối tượng được ghim (targets)
+        quanh tâm của PinWidget (Ánh xạ PinWidgetRotateCommand.java).
+        """
+        self.model.put(ATTR_ANGLE, new_angle)
+        self.update()
+
+        target_count = int(self.model.get(ATTR_TARGET_COUNT, 0))
+        if target_count <= 0 or not self.scene():
+            return
+
+        center = self.scenePos() + QPointF(PIN_DIAMETER / 2.0, PIN_DIAMETER / 2.0)
+        items_by_name = {getattr(it, "name", ""): it for it in self.scene().items()}
+
+        for i in range(target_count):
+            t_name = str(self.model.get(f"{ATTR_TARGET_NAME}{i}", ""))
+            t_key = str(self.model.get(f"{ATTR_TARGET_KEY}{i}", ""))
+            target = items_by_name.get(t_name)
+            if not target:
+                continue
+
+            dist_key = f"pin_dist_{i}"
+            dist = float(self.model.get(dist_key, 0.0))
+            if dist <= 0.0:
+                if hasattr(target, "p_from") and t_key in (ATTR_FROM, ATTR_TO):
+                    pt = target.scenePos() + (target.p_to if t_key == ATTR_TO else target.p_from)
+                    dist = math.hypot(pt.x() - center.x(), pt.y() - center.y())
+                else:
+                    dist = math.hypot(target.x() - center.x(), target.y() - center.y())
+                if dist < 1.0:
+                    dist = 95.0
+                self.model.put(dist_key, dist)
+
+            # Vị trí mới khi quay quanh tâm pivot (con lắc buông xuống: góc 0 là thẳng đứng, y hướng xuống)
+            nx = center.x() + dist * math.sin(new_angle)
+            ny = center.y() + dist * math.cos(new_angle)
+
+            if t_key == "$center$":
+                target.setPos(nx, ny)
+                target.update()
+            elif hasattr(target, "p_from") and hasattr(target, "p_to"):
+                local_pt = target.mapFromScene(QPointF(nx, ny))
+                if t_key == "from":
+                    target.p_from = local_pt
+                elif t_key == "to":
+                    target.p_to = local_pt
+                target.update()
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
@@ -71,3 +162,28 @@ class PinWidget(Widget):
         painter.drawLine(QPointF(center_x, center_y), QPointF(tip_x, tip_y))
 
         painter.restore()
+
+    def clear_connections(self):
+        """Xóa tất cả các liên kết dây nối gắn vào chốt pin (Ánh xạ ClearPinConnectionAction.java)."""
+        scene = self.scene()
+        if not scene:
+            return
+        from gui.widget.connection_widget import ConnectionWidget
+        conns_to_remove = []
+        for item in scene.items():
+            if isinstance(item, ConnectionWidget):
+                if getattr(item, "source", None) == self or getattr(item, "target", None) == self:
+                    conns_to_remove.append(item)
+                elif hasattr(item, "from_name") and (item.from_name == self.name or getattr(item, "to_name", None) == self.name):
+                    conns_to_remove.append(item)
+        for conn in conns_to_remove:
+            conn.remove_self()
+
+    def get_context_menu(self):
+        """Tạo menu chuột phải cho PinWidget với hành động Clear connections (Ánh xạ PinWidget.java)."""
+        from util.constants import MENU_CLEAR_CONNECTIONS
+        menu = super().get_context_menu()
+        menu.addSeparator()
+        act_clear = menu.addAction(MENU_CLEAR_CONNECTIONS)
+        act_clear.triggered.connect(self.clear_connections)
+        return menu

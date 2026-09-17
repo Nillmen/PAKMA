@@ -11,7 +11,9 @@ DIR_STYLE = "style"
 # Tên các file stylesheet QSS
 FILE_MAIN_QSS = "main.qss"
 FILE_DIALOG_QSS = "dialog.qss"
+FILE_SIMULATION_QSS = "simulation.qss"
 EXT_QSS = ".qss"
+FILE_DIALOG_FILTER_PROJECTS = "PAKMA Projects (*.pap *.pm *.xml);;All Files (*)"
 
 # ========== 2. DANH MỤC HẰNG SỐ TÊN FILE ICON (ICON FILE CONSTANTS) ==========
 class Icons:
@@ -522,6 +524,12 @@ ATTR_SB_VALUE_LABEL_PRE = "valuelabelpre"
 ATTR_SB_VALUE_LABEL_POST = "valuelabelpost"
 ATTR_SB_INTVALUE = "intvalue"
 ATTR_SB_RANGE_FORMAT = "rangeformat"
+ATTR_VALUE = "value"
+ATTR_VALUE_0 = "value0"
+ATTR_VALUE_1 = "value1"
+ATTR_TARGET_0 = "target0"
+ATTR_TARGET_1 = "target1"
+ATTR_TARGET_VAR = "targetVar"
 
 TAB_SCROLLBAR_RANGE = "Range"
 LBL_SB_MIN = "Minimum:"
@@ -598,13 +606,24 @@ DOT_SHAPE_PLUS = 3
 DOT_SHAPE_STAR = 4
 DOT_SHAPE_NAMES = ["Circle", "Square", "Cross", "Plus", "Star"]
 
-# Cấu hình 3D Plotter (Plotter3DWidget.java)
+# Cấu hình 3D Plotter (Plotter3DWidget.java & Engine3D.java)
 PLOTTER3D_PREFIX = "plot3d"
 PLOTTER3D_DEFAULT_WIDTH = 220.0
 PLOTTER3D_DEFAULT_HEIGHT = 180.0
+PLOTTER3D_MESH_SIZE = 1000
+PLOTTER3D_DEFAULT_APERTURE = 1000.0
+PLOTTER3D_DEFAULT_TICKS = 10
+PLOTTER3D_DEFAULT_X = 10
+PLOTTER3D_DEFAULT_Y = 10
+
+# Chế độ vẽ đồ họa 3D (Engine3D.java)
+ENGINE3D_WIREFRAME = 1
+ENGINE3D_HIDDEN_LINE_REMOVAL = 2
+ENGINE3D_FLAT_SHADING = 3
+
 ATTR_PLOT3D_NUM_X = "numx"
 ATTR_PLOT3D_NUM_Y = "numy"
-ATTR_PLOT3D_PTARRAY_PREFIX = "ptarrayx"
+ATTR_PLOT3D_PTARRAY_PREFIX = "ptarray"
 ATTR_PLOT3D_DRAW_MODE = "drawmode"
 PLOTTER3D_MODE_WIREFRAME = 0
 PLOTTER3D_MODE_SURFACE = 1
@@ -612,6 +631,11 @@ PLOTTER3D_DEFAULT_NUM_X = 16
 PLOTTER3D_DEFAULT_NUM_Y = 16
 PLOTTER3D_ROT_X_DEFAULT = -35.0
 PLOTTER3D_ROT_Z_DEFAULT = 35.0
+
+# Màu sắc chiếu sáng và khung tọa độ 3D (Scale3D.java & Engine3D.java)
+PLOTTER3D_COLOR_DARK_DEFAULT = "#1a1a1a"
+PLOTTER3D_COLOR_LIGHT_DEFAULT = "#e6e6e6"
+PLOTTER3D_COLOR_SCALE_DEFAULT = "#404040"
 
 # Tiêu đề và nhãn hộp thoại Graph & Scale (GraphenPlotterSheet.java, SkalenProperties.java, GraphenProperties.java)
 TAB_GRAPH_TITLE = "Graph"
@@ -739,27 +763,54 @@ ATTR_START_X_TERM = "xstartterm"
 ATTR_START_Y_TERM = "ystartterm"
 ATTR_END_X_TERM = "xendterm"
 ATTR_END_Y_TERM = "yendterm"
+ATTR_TERM_X_START = "xstartterm"
+ATTR_TERM_Y_START = "ystartterm"
+ATTR_TERM_X_END = "xendterm"
+ATTR_TERM_Y_END = "yendterm"
+ATTR_TERM_LENGTH = "lengthterm"
+ATTR_TERM_VALUE = "valueterm"
+ATTR_COORDSYS = "coordsys"
+ATTR_IS_POLAR = "ispolarused"
 ATTR_FROM = "from"
 ATTR_TO = "to"
+TARGET_CENTER = "$center$"
 
 ATTR_BREADTH = "breadth"
 ATTR_SEGMENTS = "segments"
+ATTR_BORDER = "border"
 ATTR_BORDER_COLOR = "bordercolor"
 ATTR_TEXT = "text"
 ATTR_TEXT_SCRIPT = "text-script"
+ATTR_TEXT_TERM = "textterm"
+ATTR_COLOR_SCRIPT = "color-script"
+ATTR_COLOR_TERM = "colorterm"
+ATTR_COLOR_R_SCRIPT = "colorr-script"
+ATTR_COLOR_G_SCRIPT = "colorg-script"
+ATTR_COLOR_B_SCRIPT = "colorb-script"
+ATTR_RIGID_CONNECTION = "rigidconnection"
 ATTR_DASHES = "dashes"
 ATTR_ALPHA = "alpha"
 
 # Các khóa thuộc tính hình học và kiểu dáng cơ sở
+ATTR_NAME = "name"
 ATTR_X = "x"
 ATTR_Y = "y"
 ATTR_WIDTH = "width"
 ATTR_HEIGHT = "height"
 ATTR_ANGLE = "angle"
 ATTR_COLOR = "color"
+ATTR_ZORDER = "zorder"
+ATTR_HIDDEN = "hidden"
+ATTR_TARGET_NAME = "targetName"
+ATTR_TARGET_KEY = "targetKey"
+ATTR_TARGET_COUNT = "targetCount"
+ATTR_CLASS = "__CLASS__"
+ATTR_CLASS_NAME = "className"
+ATTR_PID = "__PID__"
 
 # ========== 19. HẰNG SỐ XOAY VÀ ĐIỂM MÚT VECTOR (ROTATION & ARROW MODIFIER) ==========
 MENU_ROTATE = "Rotate"
+MENU_EXIT_ROTATE = "Exit Rotate"
 
 # Điểm nóng tương tác (Hotspots - Ánh xạ 1:1 từ Java RotateModifier & ArrowWidgetModifier)
 HOTSPOT_NONE = 0
@@ -870,12 +921,25 @@ CHAIN_VECTOR_SUM_COLOR = "#DC2626"
 
 MULTI_VECTOR_DEFAULT_WIDTH = 140.0
 MULTI_VECTOR_DEFAULT_HEIGHT = 50.0
+ATTR_FROM_X = "x1"
+ATTR_FROM_Y = "y1"
+ATTR_TO_X = "x2"
+ATTR_TO_Y = "y2"
+ATTR_ALIGNMENT = "alignment"
+ATTR_REL_ANGLES = "relativeAngles"
+ATTR_RELATIVE = "relative"
 ATTR_FOOT_LINE = "footLine"
 ATTR_HEAD_LINE = "headLine"
 ATTR_FOOT_COLOR = "footColor"
 ATTR_HEAD_COLOR = "headColor"
 MULTI_VECTOR_FOOT_COLOR = "#0F172A"
 MULTI_VECTOR_HEAD_COLOR = "#DC2626"
+ATTR_COUNT = "count"
+ATTR_WEIGHT = "weight"
+ATTR_STYLE = "style"
+MULTI_VECTOR_STYLE_PLAIN = 0
+MULTI_VECTOR_STYLE_ARROW = 1
+MULTI_VECTOR_STYLE_BALL = 2
 
 TEXTAREA_DEFAULT_WIDTH = 140.0
 TEXTAREA_DEFAULT_HEIGHT = 80.0
@@ -1092,6 +1156,7 @@ CMD_DELETE_WIDGET = "Delete Widget"
 CMD_MOVE_WIDGET = "Move Widget"
 CMD_RESIZE_WIDGET = "Resize Widget"
 CMD_ROTATE_WIDGET = "Rotate Widget"
+CMD_CHANGE_ENDPOINTS = "Change Endpoints"
 CMD_COLOR_WIDGET = "Change Color"
 CMD_CREATE_CONNECTION = "Create Connection"
 CMD_DELETE_CONNECTION = "Delete Connection"
@@ -1124,6 +1189,20 @@ ACTION_LABELS = "Labels..."
 ACTION_GRID = "Toggle Grid"
 ACTION_CLEAR_CANVAS = "Clear Canvas"
 
+# Menu ngữ cảnh chuẩn hóa phân cấp (Ánh xạ getContextMenu() từ JPAKMA)
+MENU_COPY_PASTE = "Copy&Paste"
+MENU_Z_ORDER = "Z-Order"
+MENU_STAMP_IT = "Stamp it"
+MENU_SHEAR = "Shear..."
+MENU_EDIT_PATH = "Edit path..."
+MENU_RESET_GRAPH = "Reset"
+MENU_CLEAR_CONNECTIONS = "Clear connections"
+MENU_DRAW_GRID = "Draw grid"
+MENU_CHANGE_COLOR = "Change color..."
+
+ATTR_STAMP = "stamp"
+ATTR_GRID = "grid"
+
 SHORTCUT_UNDO = "Ctrl+Z"
 SHORTCUT_REDO = "Ctrl+Y"
 SHORTCUT_REDO_ALT = "Ctrl+Shift+Z"
@@ -1139,4 +1218,83 @@ SHORTCUT_GRID = "Ctrl+G"
 COLOR_SELECTION_BOX_FILL = "#3B82F6"
 COLOR_SELECTION_BOX_BORDER = "#1D4ED8"
 SELECTION_BOX_ALPHA = 40
+
+# ========== 14. HẰNG SỐ ĐỘNG CƠ MÔ PHỎNG PME (GIAI ĐOẠN 6) ==========
+# Action Labels
+ACTION_SIM_RUN = "Run"
+ACTION_SIM_STOP = "Stop"
+ACTION_SIM_PAUSE = "Pause"
+ACTION_SIM_STEP = "Step"
+ACTION_SIM_RESET = "Reset"
+ACTION_SIM_REPLAY = "Replay"
+
+# Tooltips
+TOOLTIP_SIM_RUN = "Run simulation (F9)"
+TOOLTIP_SIM_STOP = "Stop simulation (F9)"
+TOOLTIP_SIM_PAUSE = "Pause simulation (Space)"
+TOOLTIP_SIM_RESUME = "Resume simulation (Space)"
+TOOLTIP_SIM_STEP = "Single step (F11)"
+TOOLTIP_SIM_REPLAY = "Replay trace (F10)"
+TOOLTIP_SIM_RESET = "Reset simulation to t0"
+
+# Global Shortcuts
+SHORTCUT_SIM_RUN = "F9"
+SHORTCUT_SIM_REPLAY = "F10"
+SHORTCUT_SIM_STEP = "F11"
+SHORTCUT_SIM_PAUSE = "Space"
+
+# Simulation States
+SIM_STATE_STOPPED = "STOPPED"
+SIM_STATE_RUNNING = "RUNNING"
+SIM_STATE_PAUSED = "PAUSED"
+SIM_STATE_REPLAYING = "REPLAYING"
+
+# Solver Core Program Options (Ánh xạ từ PMScriptGenerator.java)
+SOLVER_OPT_EULER_LN = 0
+SOLVER_OPT_EULER_ENHANCED_LN = 1
+SOLVER_OPT_RK4_LN = 2
+SOLVER_OPT_EULER_QN = 3
+SOLVER_OPT_EULER_ENHANCED_QN = 4
+SOLVER_OPT_RK4_QN = 5
+SOLVER_OPT_EULER_PSEUDO_LN = 6
+SOLVER_OPT_EULER_PSEUDO_QN = 7
+
+# Model Parameter Keys (Ánh xạ từ ModelParameters.java & SettingsModel.java)
+ATTR_CORE_PROGRAM_OPTION = "coreProgramOption"
+ATTR_IMPLICIT_VARIABLE = "implicitVariable"
+ATTR_TIME_STEP = "coreTimeStep"
+ATTR_START_TIME = "coreStartTime"
+ATTR_END_TIME = "coreEndTime"
+ATTR_CORE_TIME_SPEED_UP = "coreTimeSpeedUp"
+ATTR_BREAK_OPTION = "coreBreakOption"
+ATTR_BREAK_CONDITION = "coreBreakCondition"
+ATTR_STEPS_OPTION = "coreStepsOption"
+ATTR_STEPS = "coreSteps"
+ATTR_STAMP_STEP = "stampStep"
+ATTR_STAMP_CLEAR = "stampClear"
+ATTR_AUTO_SCRIPT = "autoScript"
+ATTR_AUTO_START = "autoStart"
+ATTR_RUN_LOOP = "runLoop"
+ATTR_MODEL_IN_ANIMATION = "modelInAnimation"
+
+# Subroutine names & Suffixes (ModelParameters.java)
+ANIMATION_SUB = "updateAnimation"
+SETUP_SUB = "setupAnimation"
+TIDYUP_SUB = "tidyupAnimation"
+E_SUFFIX = "Old"
+EE_SUFFIX = "Old"
+RK_SUFFIX = "RK"
+DOUBLE_UNDERSCORE = "__"
+OUTPUT_COUNTER = "Index__"
+
+# Thuộc tính PM Node (Ánh xạ từ PMWidget.java)
+ATTR_FORMULA = "formula"
+ATTR_START = "start"
+ATTR_CONDITION = "condition"
+ATTR_TRIGGER_CONDITION = "triggerCondition"
+ATTR_RELAIS = "relais"
+ATTR_RELAIS_CONDITION = "relaisCondition"
+ATTR_MEASURE_TYPE = "measureType"
+ATTR_GUI_ELEMENT = "guiElement"
+
 

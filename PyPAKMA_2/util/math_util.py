@@ -27,13 +27,19 @@ SAFE_MATH_FUNCTIONS = {
     "pow": pow,
     "pi": math.pi,
     "e": math.e,
+    "format": lambda val, fmt="": (fmt % val if "%" in fmt else f"{val:{fmt}}") if fmt else str(val),
+    "str": str,
+    "round": round,
+    "int": int,
+    "float": float,
 }
 
 
-def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Optional[float]:
+def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Any:
     """
-    Đánh giá an toàn biểu thức toán học với các biến số trong context.
-    Ví dụ: eval_math_term("100 + 50*sin(t)", {"t": 1.57}) -> 150.0
+    Đánh giá an toàn biểu thức toán học hoặc định dạng chuỗi với các biến số trong context.
+    Hỗ trợ tính số học: eval_math_term("100 + 50*sin(t)", {"t": 1.57}) -> 150.0
+    Hỗ trợ chuỗi & màu sắc: eval_math_term("'#ff0000'") -> '#ff0000'
     """
     if not expr or not isinstance(expr, str):
         return None
@@ -52,8 +58,13 @@ def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Optio
         result = eval(clean_expr, {"__builtins__": None}, safe_scope)
         if isinstance(result, (int, float)):
             return float(result)
+        if isinstance(result, (str, bool)):
+            return result
         return None
     except Exception:
+        # Xử lý các mã màu hex hoặc tên màu không có dấu nháy đơn
+        if clean_expr.startswith("#"):
+            return clean_expr
         return None
 
 

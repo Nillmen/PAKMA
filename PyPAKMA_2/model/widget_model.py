@@ -11,9 +11,16 @@ class WidgetModel:
     Lớp dữ liệu thuần túy đại diện cho Node trên mô hình vật lý hoặc đối tượng đồ họa (Ánh xạ từ WidgetModel.java).
     Hỗ trợ cả truy cập thuộc tính trực tiếp lẫn dạng từ điển linh hoạt để khớp với cấu trúc thuộc tính XML.
     """
-    def __init__(self, name: str = "", widget_type: str = "", x: float = 0.0, y: float = 0.0):
+    def __init__(self, name: Any = "", widget_type: str = "", x: float = 0.0, y: float = 0.0):
         self.data: dict[str, Any] = {}
-        self.name = name
+        self.doc = None
+        if not isinstance(name, str):
+            # Hỗ trợ cú pháp khởi tạo Java: WidgetModel(doc, name)
+            self.doc = name
+            name = str(widget_type) if widget_type else ""
+            widget_type = ""
+
+        self.name = str(name)
         self.widget_type = widget_type
         self.x = x
         self.y = y
@@ -154,8 +161,25 @@ class WidgetModel:
         if hasattr(val, "red"):
             return val
         from PyQt6.QtGui import QColor
-        if isinstance(val, str) and (val.startswith("#") or val.isalpha()):
-            return QColor(val)
+        if isinstance(val, (int, float)):
+            u_val = int(val) & 0xFFFFFFFF
+            a = (u_val >> 24) & 0xFF
+            r = (u_val >> 16) & 0xFF
+            g = (u_val >> 8) & 0xFF
+            b = u_val & 0xFF
+            return QColor(r, g, b, a)
+        if isinstance(val, str):
+            try:
+                u_val = int(val) & 0xFFFFFFFF
+                a = (u_val >> 24) & 0xFF
+                r = (u_val >> 16) & 0xFF
+                g = (u_val >> 8) & 0xFF
+                b = u_val & 0xFF
+                return QColor(r, g, b, a)
+            except ValueError:
+                pass
+            if val.startswith("#") or val.isalpha():
+                return QColor(val)
         if isinstance(val, (tuple, list)) and len(val) >= 3:
             return QColor(*val)
         return default
@@ -174,6 +198,29 @@ class WidgetModel:
 
     def __contains__(self, key: str) -> bool:
         return key in self.data or hasattr(self, key) or key in self.properties
+
+    @property
+    def class_name(self) -> str:
+        return self.widget_type or self.get("className") or self.get("__CLASS__") or ""
+
+    def get_class_name(self) -> str:
+        return self.class_name
+
+    def getClassName(self) -> str:
+        return self.class_name
+
+    @property
+    def display_name(self) -> str:
+        # Ánh xạ từ WidgetModel.java getDisplayName():
+        # Ưu tiên thuộc tính __NAME__, sau đó đến toplabel hoặc tên định danh name
+        val = self.get("__NAME__") or self.get("toplabel") or self.name
+        return str(val) if val else self.name
+
+    def get_display_name(self) -> str:
+        return self.display_name
+
+    def getDisplayName(self) -> str:
+        return self.display_name
 
     def to_dict(self) -> dict[str, Any]:
         """Tuần tự hóa thuộc tính thành dictionary."""

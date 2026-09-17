@@ -28,6 +28,8 @@ class PMWidget(Widget):
     Lớp cơ sở cho các Widget mô hình vật lý (Tab Model).
     Ánh xạ từ PMWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
     """
+    IS_PM_WIDGET = True
+
     def __init__(self, name: Any, icon_id: str, width: float = PM_GENERIC_SIZE, height: float = PM_GENERIC_SIZE, parent=None):
         self._model = None
         if hasattr(name, "name") and hasattr(name, "get"):

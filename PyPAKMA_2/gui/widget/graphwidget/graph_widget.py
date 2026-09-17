@@ -35,6 +35,7 @@ class GraphWidget(Widget):
                  width: float = GRAPH_DEFAULT_WIDTH, height: float = GRAPH_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.supports_shear = True
         self._init_handles()
 
         self.scales: List[GraphScale] = []
@@ -261,6 +262,8 @@ class GraphWidget(Widget):
         has_real_data = any(len(c.points) > 0 for c in self.curves)
 
         if has_real_data:
+            painter.save()
+            painter.setClipRect(plot_rect)
             # Vẽ dữ liệu thực từ các curves
             for curve in self.curves:
                 scale = self.get_scale(curve.attached_scale)
@@ -305,33 +308,7 @@ class GraphWidget(Widget):
                         painter.drawLine(QPointF(s_pt.x(), s_pt.y() - sz), QPointF(s_pt.x(), s_pt.y() + sz))
                     else:  # Star or fallback
                         painter.drawEllipse(s_pt, sz, sz)
-        else:
-            # Nếu chưa có dữ liệu nạp: Vẽ đường cong mô phỏng dao động điều hòa mẫu
-            sample_color = QColor(GRAPH_COLOR_CURVE_DEFAULT)
-            painter.setPen(QPen(sample_color, 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            curve_path = QPainterPath()
-
-            steps = 60
-            for i in range(steps + 1):
-                cur_x = primary_scale.x_min + i * (primary_scale.x_max - primary_scale.x_min) / steps
-                # Phương trình sóng dao động mẫu: y = 6.5 * sin(0.5*x) * cos(0.15*x)
-                cur_y = 6.5 * math.sin(cur_x * 0.5) * math.cos(cur_x * 0.15)
-                s_pt = primary_scale.to_screen(cur_x, cur_y, plot_rect)
-                if i == 0:
-                    curve_path.moveTo(s_pt)
-                else:
-                    curve_path.lineTo(s_pt)
-
-            painter.drawPath(curve_path)
-
-            # Vẽ một số điểm neo lấy mẫu (Sample Points)
-            painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
-            painter.setPen(QPen(sample_color, 1.2))
-            for i in range(0, steps + 1, 10):
-                cur_x = primary_scale.x_min + i * (primary_scale.x_max - primary_scale.x_min) / steps
-                cur_y = 6.5 * math.sin(cur_x * 0.5) * math.cos(cur_x * 0.15)
-                s_pt = primary_scale.to_screen(cur_x, cur_y, plot_rect)
-                painter.drawEllipse(s_pt, 2.5, 2.5)
+            painter.restore()
 
         # 8. Nhãn tiêu đề tên đường cong nhỏ gọn ở góc trên
         painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
@@ -342,3 +319,18 @@ class GraphWidget(Widget):
                          Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, curve_title)
 
         painter.restore()
+
+    def reset_graph(self):
+        """Xóa sạch các điểm dữ liệu của tất cả đường cong trên đồ thị (Ánh xạ ClearGraphWidgetAction.java)."""
+        for curve in self.curves:
+            curve.clear()
+        self.update()
+
+    def get_context_menu(self):
+        """Tạo menu chuột phải cho GraphWidget với hành động Reset (Ánh xạ GraphWidget.java)."""
+        from util.constants import MENU_RESET_GRAPH
+        menu = super().get_context_menu()
+        menu.addSeparator()
+        act_reset = menu.addAction(MENU_RESET_GRAPH)
+        act_reset.triggered.connect(self.reset_graph)
+        return menu

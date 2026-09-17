@@ -28,6 +28,7 @@ class TextAreaWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
         self.is_rotatable = True
+        self.supports_shear = True
         self._init_handles()
 
         # Khởi tạo nội dung mẫu mặc định
@@ -44,41 +45,68 @@ class TextAreaWidget(Widget):
 
         r = self.rect()
 
-        # 1. Vẽ khung nền
-        fill_col = self.color if self.color else QColor(TEXTAREA_COLOR_BG)
-        painter.setBrush(QBrush(fill_col))
-        border_col = self.model.get("bordercolor", TEXTAREA_COLOR_BORDER)
-        painter.setPen(QPen(QColor(border_col), 1.2))
-        painter.drawRoundedRect(r, 4.0, 4.0)
+        # 1. Vẽ khung nền (Ánh xạ chuẩn TextAreaWidget.java: Mặc định trong suốt, chỉ tô khi có bgcolor)
+        bg_val = self.model.get("bgcolor") or self.model.get("bgColor")
+        if bg_val:
+            bg_col = self.model.get_color("bgcolor", QColor(255, 255, 255))
+            painter.setBrush(QBrush(bg_col))
+        else:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
 
-        # Viền chọn khi đối tượng được chọn
-        if self.isSelected():
+        border_val = self.model.get("bordercolor") or self.model.get("borderColor")
+        if border_val:
+            border_col = self.model.get_color("bordercolor", QColor(180, 180, 180))
+            painter.setPen(QPen(border_col, 1.0))
+            painter.drawRect(r)
+        elif self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
             sel_fill = QColor(COLOR_SELECTION_FILL)
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
-            painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 4.0, 4.0)
+            painter.drawRect(r)
+        else:
+            # Khung viền mờ màu xám trong chế độ thiết kế (như Java JPAKMA: Color.gray)
+            painter.setPen(QPen(QColor(200, 200, 200), 1.0))
+            painter.drawRect(r)
 
-        # 2. Vẽ nội dung văn bản đa dòng
+        # 2. Vẽ nội dung văn bản đa dòng (Màu chữ lấy từ self.color - mặc định đen)
         text_content = str(self.model.get("text", ""))
         is_html = self.model.get(ATTR_HTML, False)
         align_mode = int(self.model.get(ATTR_ALIGN, 0))
 
-        content_rect = r.adjusted(6.0, 6.0, -6.0, -6.0)
+        content_rect = r.adjusted(2.0, 2.0, -2.0, -2.0)
 
         font_family = str(self.model.get("fontfamily", SHAPE_FONT_FAMILY))
-        font_size = int(self.model.get("fontsize", 10))
-        font = QFont(font_family, font_size)
+        if font_family.lower() in ("sans serif", "sansserif"):
+            font_family = "sans-serif"
+        font_size = max(8, int(self.model.get("fontsize", 10)))
+        font = QFont(font_family)
+        font.setPixelSize(font_size)
+        font_style = int(self.model.get("fontstyle", 0))
+        if font_style & 1:
+            font.setBold(True)
+        if font_style & 2:
+            font.setItalic(True)
         painter.setFont(font)
 
+        text_color = self.color if self.color else QColor(0, 0, 0)
+
         if is_html:
-            # Render tài liệu HTML phong phú
+            # Render tài liệu HTML phong phú với màu chữ đồng bộ và căn lề chuẩn
             doc = QTextDocument()
             doc.setDefaultFont(font)
+            align_css = "left"
+            if align_mode == 1:
+                align_css = "center"
+            elif align_mode == 2:
+                align_css = "right"
+            doc.setDefaultStyleSheet(f"body {{ color: {text_color.name()}; text-align: {align_css}; margin: 0; padding: 0; }}")
             doc.setTextWidth(content_rect.width())
             doc.setHtml(text_content)
+            painter.save()
             painter.translate(content_rect.topLeft())
             doc.drawContents(painter)
+            painter.restore()
         else:
             # Render văn bản thường tự xuống dòng
             flags = Qt.TextFlag.TextWordWrap
@@ -90,7 +118,7 @@ class TextAreaWidget(Widget):
                 flags |= Qt.AlignmentFlag.AlignLeft
             flags |= Qt.AlignmentFlag.AlignTop
 
-            painter.setPen(QPen(QColor(TEXTAREA_COLOR_TEXT)))
+            painter.setPen(QPen(text_color))
             painter.drawText(content_rect, flags, text_content)
 
         painter.restore()

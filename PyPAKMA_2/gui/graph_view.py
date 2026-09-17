@@ -13,7 +13,9 @@ from PyQt6.QtCore import Qt, QSize
 from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE, PALETTE_BTN_SIZE,
                             PALETTE_WIDTH, PALETTE_SCROLL_WIDTH,
                             COLLAPSE_BTN_HEIGHT, COLLAPSE_ICON_WIDTH, COLLAPSE_ICON_HEIGHT,
-                            ANIMATION_CANVAS_WIDTH, ANIMATION_CANVAS_HEIGHT)
+                            ANIMATION_CANVAS_WIDTH, ANIMATION_CANVAS_HEIGHT,
+                            ATTR_NAME, ATTR_CLASS, ATTR_CLASS_NAME,
+                            ATTR_ZORDER, ATTR_HIDDEN)
 from util.resource_manager import Icons, get_icon
 from gui.widget import WidgetPanel, WidgetView
 
@@ -295,8 +297,79 @@ class GraphView(QWidget):
         return not self.group_pm.isHidden()
 
     def set_document(self, doc):
-        """Gắn kết Document với GraphView và đồng bộ cấu hình SettingsModel."""
+        """Gắn kết Document với GraphView, nạp các Widget Hoạt họa và đồng bộ cấu hình SettingsModel."""
         self.document = doc
+        self.canvas_scene.clear()
+        if not doc:
+            return
+
         if hasattr(doc, "settings") and doc.settings:
             self.set_model_in_animation(doc.settings.model_in_animation)
+
+        from model.widget_model import WidgetModel
+        from gui.widget.shapes import (
+            RectWidget, OvalWidget, SpringWidget, ArrowWidget,
+            VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget,
+            ChoiceWidget, OptionWidget, TouchpadWidget, EditWidget,
+            LabeledWidget, PolygonWidget, ChainVectorWidget, MultiVectorWidget,
+            TextAreaWidget, PinWidget, CoordinateWidget, MouseMeasureWidget
+        )
+        from gui.widget.gauges import (
+            AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget, LinearGaugeWidget
+        )
+        from gui.widget.graphwidget import GraphWidget
+        from gui.widget.plotter3d import Plotter3DWidget
+
+        java_to_py = {
+            "RectWidget": RectWidget,
+            "OvalWidget": OvalWidget,
+            "TextWidget": TextWidget,
+            "ButtonWidget": ButtonWidget,
+            "BarWidget": BarWidget,
+            "SimpleArrowWidget": VectorWidget,
+            "VectorWidget": VectorWidget,
+            "ArrowWidget": ArrowWidget,
+            "ScrollbarWidget": ScrollbarWidget,
+            "TouchpadWidget": TouchpadWidget,
+            "CoordinateWidget": CoordinateWidget,
+            "SpringWidget": SpringWidget,
+            "PinWidget": PinWidget,
+            "LabeledWidget": LabeledWidget,
+            "GraphWidget": GraphWidget,
+            "ChoiceWidget": ChoiceWidget,
+            "OptionWidget": OptionWidget,
+            "EditWidget": EditWidget,
+            "PolygonWidget": PolygonWidget,
+            "ChainVectorWidget": ChainVectorWidget,
+            "MultiVectorWidget": MultiVectorWidget,
+            "TextAreaWidget": TextAreaWidget,
+            "TextViewWidget": TextAreaWidget,
+            "MouseMeasureWidget": MouseMeasureWidget,
+            "Plotter3DWidget": Plotter3DWidget,
+            "AnalogGaugeWidget": AnalogGaugeWidget,
+            "LinearGaugeWidget": LinearGaugeWidget,
+            "DigitGaugeWidget": DigitGaugeWidget,
+            "ThermometerWidget": ThermometerWidget,
+        }
+
+        for anim in getattr(doc, "animation_elements", []):
+            raw_cls = anim.get(ATTR_CLASS) or anim.get(ATTR_CLASS_NAME) or ""
+            cls_name = raw_cls.split(".")[-1] if raw_cls else ""
+            w_cls = java_to_py.get(cls_name)
+            if w_cls:
+                wm = WidgetModel(name=anim.get(ATTR_NAME, ""))
+                for k, v in anim.items():
+                    wm.put(k, v)
+                w = w_cls(wm)
+                w.update_from_model()
+                z = wm.get_int(ATTR_ZORDER, None)
+                if z is not None:
+                    w.setZValue(-float(z))
+                if wm.contains(ATTR_HIDDEN):
+                    w.setVisible(wm.get_int(ATTR_HIDDEN, 0) == 0)
+                self.canvas_scene.addItem(w)
+
+        self.canvas_view.center_on_content()
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(0, self.canvas_view.center_on_content)
 

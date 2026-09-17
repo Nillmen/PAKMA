@@ -18,8 +18,23 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, COLOR_HANDLE_FILL, COLOR_HANDLE_BORDER, HANDLE_BORDER_WIDTH,
     SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT, MENU_PROPERTIES, MENU_DELETE, MENU_ROTATE,
-    ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY
+    MENU_COPY_PASTE, MENU_Z_ORDER, MENU_STAMP_IT, MENU_SHEAR,
+    ACTION_CUT, ACTION_COPY, ACTION_DUPLICATE, ACTION_DELETE,
+    ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK, ACTION_LABELS,
+    ATTR_STAMP, TAB_ANGLE,
+    ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL,
+    ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY,
+    ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_COLOR, ATTR_BORDER_COLOR,
+    ATTR_ZORDER, ATTR_HIDDEN, ATTR_FROM, ATTR_TO, ATTR_TEXT, ATTR_BREADTH,
+    ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_ANGLE, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
+    ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS,
+    ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
+    ATTR_IS_POLAR, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM,
+    ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT, ATTR_TERM_SHEAR_ANGLE,
+    SHORTCUT_CUT, SHORTCUT_COPY, SHORTCUT_PASTE, SHORTCUT_DUPLICATE, SHORTCUT_DELETE,
+    MENU_EXIT_ROTATE
 )
+
 
 
 
@@ -140,18 +155,25 @@ class Widget(QGraphicsItem):
         self._rect = QRectF(-w / 2, -h / 2, w, h)
 
         if self.model:
-            if "x" not in self.model.data:
-                self.model.put("x", 0)
-            if "y" not in self.model.data:
-                self.model.put("y", 0)
-            if "width" not in self.model.data:
-                self.model.put("width", int(w) if float(w).is_integer() else w)
-            if "height" not in self.model.data:
-                self.model.put("height", int(h) if float(h).is_integer() else h)
+            has_endpoints = (
+                "x1" in self.model.data or
+                "from" in self.model.data or "to" in self.model.data
+            )
+            if not has_endpoints:
+                if "x" not in self.model.data:
+                    self.model.put("x", 0)
+                if "y" not in self.model.data:
+                    self.model.put("y", 0)
+                if "width" not in self.model.data:
+                    self.model.put("width", int(w) if float(w).is_integer() else w)
+                if "height" not in self.model.data:
+                    self.model.put("height", int(h) if float(h).is_integer() else h)
         
         # Khả năng co giãn và xoay (mặc định False cho các Node của Tab Model)
         self.is_resizable = False
         self.is_rotatable = False
+        self.supports_shear = False  # Làm xiên hình học (Ánh xạ BorderWidget.java)
+        self.has_labels = False      # Quản lý 4 nhãn biên (Ánh xạ LabeledWidget.java)
         self.is_design_mode = False  # Chế độ thiết kế / tương tác
         self._rotate_modifier = None
         self._labels = {}
@@ -188,11 +210,9 @@ class Widget(QGraphicsItem):
     def color(self) -> Optional[QColor]:
         """Màu sắc của Widget từ WidgetModel (Ánh xạ từ Widget.java getColor)."""
         if self.model and self.model.contains("color"):
-            c = self.model.get("color")
-            if isinstance(c, QColor):
+            c = self.model.get_color("color")
+            if isinstance(c, QColor) and c.isValid():
                 return c
-            elif c is not None:
-                return QColor(str(c))
         return None
 
     @color.setter
@@ -475,49 +495,112 @@ class Widget(QGraphicsItem):
 
 
     def update_from_model(self):
-        """Cập nhật lại hình học và màu sắc của Widget từ WidgetModel sau khi lưu PropertyDialog."""
+        """Cập nhật lại hình học và màu sắc của Widget từ WidgetModel sau khi lưu PropertyDialog hoặc nạp từ file .pap."""
         if hasattr(self, "model") and self.model:
-            # 1. Cập nhật vị trí
-            x = self.model.get("x", None)
-            y = self.model.get("y", None)
-            if x is not None and y is not None:
+            # 1. Cập nhật kích thước và vị trí
+            pt_from = self.model.get_point(ATTR_FROM, None)
+            pt_to = self.model.get_point(ATTR_TO, None)
+
+            if pt_from is not None and pt_to is not None and hasattr(self, "p_from") and hasattr(self, "p_to"):
+                # Đối với các Widget 2 điểm mút (ArrowWidget, VectorWidget, BarWidget, SpringWidget)
                 try:
-                    self.setPos(float(x), float(y))
+                    fx, fy = float(pt_from[0]), float(pt_from[1])
+                    tx, ty = float(pt_to[0]), float(pt_to[1])
+                    self._in_init = True
+                    self.setPos(fx, fy)
+                    self._in_init = False
+                    self.p_from = QPointF(0.0, 0.0)
+                    self.p_to = QPointF(tx - fx, ty - fy)
+                    if hasattr(self, "prepareGeometryChange"):
+                        self.prepareGeometryChange()
+                    if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+                        self.arrow_modifier.update_positions(self.p_from, self.p_to)
                 except (ValueError, TypeError):
                     pass
+                if hasattr(self, "breadth"):
+                    br = self.model.get(ATTR_BREADTH, None)
+                    if br is not None:
+                        try:
+                            self.breadth = float(br)
+                        except (ValueError, TypeError):
+                            pass
+            else:
+                # Đối với các Widget hình khối, hộp chọn, nút bấm
+                w = self.model.get(ATTR_WIDTH, None)
+                h = self.model.get(ATTR_HEIGHT, None)
+                fw = float(w) if w is not None else self._rect.width()
+                fh = float(h) if h is not None else self._rect.height()
+                if w is not None or h is not None:
+                    try:
+                        self.setRect(QRectF(-fw / 2, -fh / 2, fw, fh))
+                        self._layout_handles()
+                    except (ValueError, TypeError):
+                        pass
 
-            # 2. Cập nhật kích thước
-            w = self.model.get("width", None)
-            h = self.model.get("height", None)
-            if w is not None and h is not None:
-                try:
-                    fw, fh = float(w), float(h)
-                    self._rect = QRectF(-fw / 2, -fh / 2, fw, fh)
-                    self._layout_handles()
-                except (ValueError, TypeError):
-                    pass
+                x = self.model.get(ATTR_X, None)
+                y = self.model.get(ATTR_Y, None)
+                if x is not None and y is not None:
+                    try:
+                        # Trong Java JPAKMA, (x, y) là tọa độ góc trên-trái.
+                        # Do _rect trong Qt được định tâm ở (0, 0), tọa độ tâm trên Scene = (x + fw/2, y + fh/2).
+                        self.setPos(float(x) + fw / 2.0, float(y) + fh / 2.0)
+                    except (ValueError, TypeError):
+                        pass
 
-            # 3. Cập nhật màu sắc nếu có thuộc tính fill_color
-            c = self.model.get_color("color", None)
-            if c and hasattr(self, "fill_color"):
-                self.fill_color = c
+            # 2. Cập nhật màu sắc nếu có thuộc tính fill_color / line_color / head_color
+            c = self.model.get_color(ATTR_COLOR, None)
+            if c:
+                if hasattr(self, "fill_color"):
+                    self.fill_color = c
+                if hasattr(self, "spring_color"):
+                    self.spring_color = c
+                if hasattr(self, "line_color"):
+                    self.line_color = c
+                if hasattr(self, "head_color"):
+                    self.head_color = c
+                if hasattr(self, "color"):
+                    try:
+                        self.color = c
+                    except Exception:
+                        pass
 
-            # 4. Cập nhật màu viền nếu có thuộc tính border_color
-            bc = self.model.get_color("bordercolor", None)
+            # 3. Cập nhật màu viền nếu có thuộc tính border_color
+            bc = self.model.get_color(ATTR_BORDER_COLOR, None)
             if bc and hasattr(self, "border_color"):
                 self.border_color = bc
 
-            # 5. Cập nhật góc quay nếu là đối tượng hỗ trợ xoay
-            if getattr(self, "is_rotatable", False) or self.model.contains(ATTR_ANGLE):
+            # 4. Cập nhật góc quay nếu là đối tượng hỗ trợ xoay
+            # Chú ý: ArrowWidget/BarWidget/VectorWidget định hướng theo from/to.
+            # Đối tượng có p00..p03 đã mang sẵn tọa độ xoay trong đỉnh (BorderWidget/PolygonWidget).
+            has_points = self.model.contains("p00") or self.model.contains("pointsCount")
+            if getattr(self, "is_rotatable", False) and not has_points and self.model.contains(ATTR_ANGLE):
                 ang = float(self.model.get_double(ATTR_ANGLE, 0.0))
-                self.set_angle_rad(ang)
+                if hasattr(self, "set_angle_rad"):
+                    self.set_angle_rad(ang)
+
+            # 5. Cập nhật thứ tự lớp (z-order)
+            z = self.model.get_int(ATTR_ZORDER, None)
+            if z is not None:
+                # Trong Java Swing: zorder=0 là trên cùng (front), giá trị lớn là nền đáy (back)
+                # Trong Qt: zValue càng lớn càng hiển thị bên trên -> ánh xạ: -float(z)
+                self.setZValue(-float(z))
+
+            # 6. Cập nhật trạng thái ẩn hiện (hidden)
+            if self.model.contains(ATTR_HIDDEN):
+                hid = self.model.get_int(ATTR_HIDDEN, 0)
+                self.setVisible(hid == 0)
+
+            # 7. Cập nhật nhãn văn bản nếu có
+            if hasattr(self, "update_labels"):
+                self.update_labels()
 
             self.update()
 
     def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
         """
-        Cập nhật trạng thái động học của Widget theo thời gian thực (Bước 4.7 - Dynamic Animation Binding).
-        Đánh giá các biểu thức x_term, y_term, angle_term, width_term, height_term, value_term.
+        Cập nhật trạng thái động học của Widget theo thời gian thực (Giai đoạn 6B - Multi-Term Animation Binding).
+        Đánh giá toàn diện: xterm, yterm, xstartterm, ystartterm, xendterm, yendterm, lengthterm, angleterm,
+        widthterm, heightterm, valueterm, text-script, color-script.
         """
         from util.math_util import eval_math_term, eval_point_term
 
@@ -527,39 +610,113 @@ class Widget(QGraphicsItem):
         if not hasattr(self, "model") or not self.model:
             return
 
-        # 1. Đánh giá vị trí (x_term, y_term)
-        x_term = self.model.get("x_term") or self.model.get("x-term")
-        y_term = self.model.get("y_term") or self.model.get("y-term")
+        def _transform_pt(px: float, py: float):
+            coordsys_name = self.model.get(ATTR_COORDSYS)
+            if coordsys_name and self.scene():
+                coord_w = next((it for it in self.scene().items() if getattr(it, "name", "") == coordsys_name and hasattr(it, "to_screen")), None)
+                if coord_w:
+                    return coord_w.to_screen(px, py)
+            return px, py
 
-        cur_x = self.x()
-        cur_y = self.y()
-        updated_pos = False
+        # 1. Đánh giá đối tượng 2 điểm mút (ArrowWidget, VectorWidget, BarWidget, SpringWidget...)
+        if hasattr(self, "p_from") and hasattr(self, "p_to"):
+            x_start_term = self.model.get(ATTR_TERM_X_START)
+            y_start_term = self.model.get(ATTR_TERM_Y_START)
+            x_end_term = self.model.get(ATTR_TERM_X_END)
+            y_end_term = self.model.get(ATTR_TERM_Y_END)
+            len_term = self.model.get(ATTR_TERM_LENGTH)
+            ang_term = self.model.get(ATTR_TERM_ANGLE)
+            is_polar = bool(self.model.get_int(ATTR_IS_POLAR, 0))
 
-        if x_term:
-            new_x = eval_math_term(str(x_term), ctx)
-            if new_x is not None:
-                cur_x = new_x
-                updated_pos = True
+            cur_p1 = self.scenePos() + self.p_from
+            cur_p2 = self.scenePos() + self.p_to
+            p1_x, p1_y = cur_p1.x(), cur_p1.y()
+            p2_x, p2_y = cur_p2.x(), cur_p2.y()
+            updated_pts = False
 
-        if y_term:
-            new_y = eval_math_term(str(y_term), ctx)
-            if new_y is not None:
-                cur_y = new_y
-                updated_pos = True
+            if x_start_term:
+                val = eval_math_term(str(x_start_term), ctx)
+                if val is not None:
+                    p1_x = val
+                    updated_pts = True
+            if y_start_term:
+                val = eval_math_term(str(y_start_term), ctx)
+                if val is not None:
+                    p1_y = val
+                    updated_pts = True
 
-        if updated_pos:
-            self.setPos(cur_x, cur_y)
+            if is_polar or (len_term and not (x_end_term or y_end_term)):
+                new_l = eval_math_term(str(len_term), ctx) if len_term else None
+                new_a = eval_math_term(str(ang_term), ctx) if ang_term else None
+                if new_l is not None or new_a is not None:
+                    cur_dx = p2_x - p1_x
+                    cur_dy = p2_y - p1_y
+                    cur_l = math.hypot(cur_dx, cur_dy)
+                    cur_a = math.atan2(-cur_dy, cur_dx)
+                    use_l = new_l if new_l is not None else cur_l
+                    use_a = new_a if new_a is not None else cur_a
+                    p2_x = p1_x + use_l * math.cos(use_a)
+                    p2_y = p1_y - use_l * math.sin(use_a)
+                    updated_pts = True
+            else:
+                if x_end_term:
+                    val = eval_math_term(str(x_end_term), ctx)
+                    if val is not None:
+                        p2_x = val
+                        updated_pts = True
+                if y_end_term:
+                    val = eval_math_term(str(y_end_term), ctx)
+                    if val is not None:
+                        p2_y = val
+                        updated_pts = True
 
-        # 2. Đánh giá góc quay (angle_term / phi_term)
-        ang_term = self.model.get("angle_term") or self.model.get("angle-term") or self.model.get("phi_term")
-        if ang_term and (getattr(self, "is_rotatable", False) or hasattr(self, "set_angle_rad")):
-            new_ang = eval_math_term(str(ang_term), ctx)
-            if new_ang is not None:
-                self.set_angle_rad(new_ang)
+            if updated_pts:
+                p1_x, p1_y = _transform_pt(p1_x, p1_y)
+                p2_x, p2_y = _transform_pt(p2_x, p2_y)
+                if hasattr(self, "set_endpoints"):
+                    self.set_endpoints(QPointF(p1_x, p1_y), QPointF(p2_x, p2_y))
+                else:
+                    self.setPos(p1_x, p1_y)
+                    self.prepareGeometryChange()
+                    self.p_from = QPointF(0.0, 0.0)
+                    self.p_to = QPointF(p2_x - p1_x, p2_y - p1_y)
+                    if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+                        self.arrow_modifier.update_positions(self.p_from, self.p_to)
+                    self.update()
+        else:
+            # 2. Đánh giá vị trí (xterm, yterm) cho hình khối và chốt ghim
+            x_term = self.model.get(ATTR_TERM_X)
+            y_term = self.model.get(ATTR_TERM_Y)
+            cur_x = self.x()
+            cur_y = self.y()
+            updated_pos = False
 
-        # 3. Đánh giá kích thước (width_term, height_term)
-        w_term = self.model.get("width_term") or self.model.get("width-term")
-        h_term = self.model.get("height_term") or self.model.get("height-term")
+            if x_term:
+                new_x = eval_math_term(str(x_term), ctx)
+                if new_x is not None:
+                    cur_x = new_x
+                    updated_pos = True
+
+            if y_term:
+                new_y = eval_math_term(str(y_term), ctx)
+                if new_y is not None:
+                    cur_y = new_y
+                    updated_pos = True
+
+            if updated_pos:
+                cur_x, cur_y = _transform_pt(cur_x, cur_y)
+                self.setPos(cur_x, cur_y)
+
+            # 3. Đánh giá góc quay (angleterm)
+            ang_term = self.model.get(ATTR_TERM_ANGLE)
+            if ang_term and (getattr(self, "is_rotatable", False) or hasattr(self, "set_angle_rad")):
+                new_ang = eval_math_term(str(ang_term), ctx)
+                if new_ang is not None:
+                    self.set_angle_rad(new_ang)
+
+        # 4. Đánh giá kích thước (widthterm, heightterm)
+        w_term = self.model.get(ATTR_TERM_WIDTH)
+        h_term = self.model.get(ATTR_TERM_HEIGHT)
         if w_term or h_term:
             cur_w = self._rect.width()
             cur_h = self._rect.height()
@@ -573,14 +730,60 @@ class Widget(QGraphicsItem):
                     cur_h = nh
             self.setRect(QRectF(-cur_w / 2, -cur_h / 2, cur_w, cur_h))
 
-        # 4. Đánh giá giá trị đo (value_term) cho các thiết bị đo hoặc thanh trượt
-        val_term = self.model.get("value_term") or self.model.get("value-term") or self.model.get("valueterm")
+        # 5. Đánh giá giá trị đo (valueterm) cho các thiết bị đo hoặc thanh trượt
+        val_term = self.model.get(ATTR_TERM_VALUE)
         if val_term and hasattr(self, "set_value"):
             new_val = eval_math_term(str(val_term), ctx)
             if new_val is not None:
                 self.set_value(new_val)
 
-        # 5. Nếu là GraphWidget: Cập nhật các đường cong có term_x_func, term_y_func
+        # 6. Đánh giá văn bản động (text-script / textterm) cho TextWidget, TextAreaWidget
+        txt_term = self.model.get(ATTR_TEXT_SCRIPT) or self.model.get(ATTR_TEXT_TERM)
+        if txt_term:
+            new_txt = eval_math_term(str(txt_term), ctx)
+            if new_txt is not None:
+                if isinstance(new_txt, float):
+                    new_txt_str = f"{new_txt:.2f}".rstrip('0').rstrip('.') if '.' in f"{new_txt:.2f}" else f"{new_txt:.0f}"
+                else:
+                    new_txt_str = str(new_txt)
+                if hasattr(self, "content"):
+                    self.content = new_txt_str
+                elif hasattr(self, "setText"):
+                    self.setText(new_txt_str)
+                elif hasattr(self, "text"):
+                    self.text = new_txt_str
+
+        # 7. Đánh giá màu sắc động (color-script / colorterm / RGB channels)
+        col_term = self.model.get(ATTR_COLOR_SCRIPT) or self.model.get(ATTR_COLOR_TERM)
+        r_term = self.model.get(ATTR_COLOR_R_SCRIPT)
+        g_term = self.model.get(ATTR_COLOR_G_SCRIPT)
+        b_term = self.model.get(ATTR_COLOR_B_SCRIPT)
+
+        if r_term or g_term or b_term:
+            rv = int(eval_math_term(str(r_term), ctx) or 0) if r_term else 0
+            gv = int(eval_math_term(str(g_term), ctx) or 0) if g_term else 0
+            bv = int(eval_math_term(str(b_term), ctx) or 0) if b_term else 0
+            new_c = QColor(max(0, min(255, rv)), max(0, min(255, gv)), max(0, min(255, bv)))
+            if hasattr(self, "fill_color"): self.fill_color = new_c
+            if hasattr(self, "line_color"): self.line_color = new_c
+            if hasattr(self, "head_color"): self.head_color = new_c
+        elif col_term:
+            cv = eval_math_term(str(col_term), ctx)
+            if cv is not None:
+                try:
+                    if isinstance(cv, (int, float)):
+                        ival = int(cv) & 0xFFFFFFFF
+                        new_c = QColor((ival >> 16) & 0xFF, (ival >> 8) & 0xFF, ival & 0xFF, (ival >> 24) & 0xFF)
+                    else:
+                        new_c = QColor(str(cv))
+                    if new_c.isValid():
+                        if hasattr(self, "fill_color"): self.fill_color = new_c
+                        if hasattr(self, "line_color"): self.line_color = new_c
+                        if hasattr(self, "head_color"): self.head_color = new_c
+                except Exception:
+                    pass
+
+        # 8. Nếu là GraphWidget: Cập nhật các đường cong có term_x_func, term_y_func
         if hasattr(self, "curves") and hasattr(self, "add_point"):
             for idx, curve in enumerate(self.curves):
                 px = eval_math_term(curve.term_x_func, ctx) if curve.term_x_func else t
@@ -590,7 +793,7 @@ class Widget(QGraphicsItem):
 
         self.update()
 
-    def open_properties_dialog(self):
+    def open_properties_dialog(self, initial_tab: Optional[str] = None):
         """Mở hộp thoại thuộc tính chuyên biệt cho Widget."""
         parent_view = None
         if self.scene() and self.scene().views():
@@ -606,11 +809,17 @@ class Widget(QGraphicsItem):
         # 2. Hoặc mở qua create_property_dialog() (PropertyDialog đa tab cho Animation Widgets)
         pd = self.create_property_dialog(parent=parent_view)
         if pd:
+            if initial_tab and hasattr(pd, "select_tab_by_title"):
+                pd.select_tab_by_title(initial_tab)
             if pd.exec():
                 self.update_from_model()
             return
         else:
             print(f"[Widget] Chưa có hộp thoại thuộc tính cho: {self.name}")
+
+    def open_shear_dialog(self):
+        """Mở hộp thoại thuộc tính tập trung vào tab góc xiên (WinkelSheet / Angle)."""
+        self.open_properties_dialog(initial_tab=TAB_ANGLE)
 
 
     def enter_rotate_mode(self):
@@ -698,37 +907,172 @@ class Widget(QGraphicsItem):
         self.update_transform_origin()
         self.set_angle_rad(self.get_angle())
 
-    def contextMenuEvent(self, event):
-        """Menu ngữ cảnh khi nhấp chuột phải vào Widget (Ánh xạ getContextMenu() từ Java)."""
+    def get_context_menu(self) -> QMenu:
+        """Tạo menu ngữ cảnh phân cấp hoàn chỉnh cho Widget (Ánh xạ getContextMenu() từ Java gốc)."""
         menu = QMenu()
-        act_props = menu.addAction(MENU_PROPERTIES)
 
-        # Tính năng Rotate cho các Widget đồ họa / Shape biến đổi (Ánh xạ từ TransformWidgetBase trong Java)
-        # Nhóm 1 tương tác (InteractiveWidgetBase: Button, Choice, Option, Scrollbar, Touchpad, EditField) không có xoay
-        act_rot = None
+        # 1. Properties... (Ánh xạ appendPropertyMenuEntry() từ Widget.java)
+        if hasattr(self, "open_properties_dialog"):
+            act_props = menu.addAction(MENU_PROPERTIES)
+            act_props.triggered.connect(lambda: self.open_properties_dialog())
+            menu.addSeparator()
+
+        # 2. Nhãn 4 phía (Labels...) nếu Widget hỗ trợ nhãn biên (Ánh xạ LabeledWidget.java)
+        if getattr(self, "has_labels", False):
+            self._append_label_submenu(menu)
+            menu.addSeparator()
+
+        # 3. Menu con Copy&Paste (Ánh xạ Submenu 'Copy&Paste' từ Widget.java)
+        sub_cp = menu.addMenu(MENU_COPY_PASTE)
+        act_copy = sub_cp.addAction(f"{ACTION_COPY}\t{SHORTCUT_COPY}")
+        act_copy.triggered.connect(self.copy_self)
+
+        act_cut = sub_cp.addAction(f"{ACTION_CUT}\t{SHORTCUT_CUT}")
+        act_cut.triggered.connect(self.cut_self)
+
+        act_dup = sub_cp.addAction(f"{ACTION_DUPLICATE}\t{SHORTCUT_DUPLICATE}")
+        act_dup.triggered.connect(self.duplicate_self)
+
+        act_del = sub_cp.addAction(f"{ACTION_DELETE}\t{SHORTCUT_DELETE}")
+        act_del.triggered.connect(self.delete_self)
+
+        # 4. Menu con Z-Order (Ánh xạ Submenu 'Z-Order' từ Widget.java)
+        sub_z = menu.addMenu(MENU_Z_ORDER)
+        act_front = sub_z.addAction(ACTION_BRING_TO_FRONT)
+        act_front.triggered.connect(self.move_to_front)
+
+        act_back = sub_z.addAction(ACTION_SEND_TO_BACK)
+        act_back.triggered.connect(self.move_to_back)
+
+        # 5. Checkbox 'Stamp it' (Ánh xạ AnimWidgetBase.java)
+        if self.supports_stamping():
+            menu.addSeparator()
+            act_stamp = menu.addAction(MENU_STAMP_IT)
+            act_stamp.setCheckable(True)
+            act_stamp.setChecked(bool(self.model.get(ATTR_STAMP, False)))
+            act_stamp.toggled.connect(self.set_stamp)
+
+        # 6. Xoay (Rotate) cho các đối tượng TransformWidgetBase (is_rotatable)
         if getattr(self, "is_rotatable", False):
-            if self._rotate_modifier is not None:
-                act_rot = menu.addAction("Exit Rotate")
+            menu.addSeparator()
+            if getattr(self, "_rotate_modifier", None) is not None:
+                act_rot = menu.addAction(MENU_EXIT_ROTATE)
+                act_rot.triggered.connect(self.exit_rotate_mode)
             else:
                 act_rot = menu.addAction(MENU_ROTATE)
+                act_rot.triggered.connect(self.enter_rotate_mode)
 
-        menu.addSeparator()
-        act_del = menu.addAction(MENU_DELETE)
+        # 7. Kéo xiên (Shear) cho các đối tượng BorderWidget (Rect, Oval, Image, Text, Plotter3D, Graph)
+        if getattr(self, "supports_shear", False):
+            act_shear = menu.addAction(MENU_SHEAR)
+            act_shear.triggered.connect(self.open_shear_dialog)
 
-        chosen = menu.exec(event.screenPos())
-        if chosen == act_props:
-            self.open_properties_dialog()
-        elif act_rot and chosen == act_rot:
-            if self._rotate_modifier is not None:
-                self.exit_rotate_mode()
-            else:
-                self.enter_rotate_mode()
-        elif chosen == act_del:
-            self.exit_rotate_mode()
-            if self.scene() and hasattr(self.scene(), "delete_selected"):
-                self.setSelected(True)
-                self.scene().delete_selected()
+        return menu
+
+    def contextMenuEvent(self, event):
+        """Menu ngữ cảnh khi nhấp chuột phải vào Widget (Ánh xạ getContextMenu() từ Java)."""
+        menu = self.get_context_menu()
+        if menu and not menu.isEmpty():
+            menu.exec(event.screenPos())
         event.accept()
+
+    def supports_stamping(self) -> bool:
+        """Kiểm tra đối tượng có hỗ trợ đóng dấu vệt hoạt cảnh hay không (AnimWidgetBase)."""
+        if getattr(self, "IS_PM_WIDGET", False):
+            return False
+        # Không áp dụng cho các phần tử kết nối dây/chốt
+        from gui.widget.pylon_widget import PylonWidget
+        from gui.widget.connection_widget import ConnectionWidget
+        if isinstance(self, (PylonWidget, ConnectionWidget)):
+            return False
+        return True
+
+    def set_stamp(self, stamp: bool):
+        """Bật/tắt thuộc tính đóng dấu chuyển động (ATTR_STAMP)."""
+        if self.model:
+            self.model.put(ATTR_STAMP, bool(stamp))
+
+    def copy_self(self):
+        """Sao chép đối tượng vào Clipboard nội bộ."""
+        from gui.action.clipboard_manager import ClipboardManager
+        ClipboardManager.get_instance().copy_widgets([self])
+
+    def cut_self(self):
+        """Cắt đối tượng vào Clipboard nội bộ và xóa khỏi Canvas."""
+        self.copy_self()
+        self.delete_self()
+
+    def duplicate_self(self):
+        """Nhân bản đối tượng lệch +10px (Ánh xạ DuplicateAction.java)."""
+        panel = self.scene()
+        if panel:
+            from gui.action.clipboard_manager import ClipboardManager
+            ClipboardManager.get_instance().duplicate_widgets(panel, [self])
+
+    def delete_self(self):
+        """Xóa đối tượng khỏi Canvas qua DeleteWidgetCommand."""
+        self.exit_rotate_mode()
+        panel = self.scene()
+        if panel:
+            from gui.command.delete_widget_cmd import DeleteWidgetCommand
+            cmd = DeleteWidgetCommand(panel, [self])
+            processor = getattr(panel, "command_processor", None)
+            if processor:
+                processor.execute(cmd)
+            else:
+                cmd.execute(None)
+
+    def move_to_front(self):
+        """Đưa đối tượng lên lớp trên cùng (Ánh xạ moveToFront() / ZOrderAction.java)."""
+        panel = self.scene()
+        if panel:
+            from gui.command.zorder_cmd import ZOrderCommand
+            from util.constants import ACTION_BRING_TO_FRONT
+            cmd = ZOrderCommand(panel, [self], ACTION_BRING_TO_FRONT)
+            processor = getattr(panel, "command_processor", None)
+            if processor:
+                processor.execute(cmd)
+            else:
+                cmd.execute(None)
+
+    def move_to_back(self):
+        """Đưa đối tượng xuống lớp dưới cùng (Ánh xạ moveToBack() / ZOrderAction.java)."""
+        panel = self.scene()
+        if panel:
+            from gui.command.zorder_cmd import ZOrderCommand
+            from util.constants import ACTION_SEND_TO_BACK
+            cmd = ZOrderCommand(panel, [self], ACTION_SEND_TO_BACK)
+            processor = getattr(panel, "command_processor", None)
+            if processor:
+                processor.execute(cmd)
+            else:
+                cmd.execute(None)
+
+    def _append_label_submenu(self, menu: QMenu):
+        """Thêm menu con Labels... để chỉnh sửa nhãn 4 phía (Ánh xạ LabeledWidget.java)."""
+        sub_labels = menu.addMenu(ACTION_LABELS)
+        act_top = sub_labels.addAction("Top label...")
+        act_top.triggered.connect(lambda: self._edit_label_dialog(ATTR_TOP_LABEL, "Top label"))
+
+        act_bot = sub_labels.addAction("Bottom label...")
+        act_bot.triggered.connect(lambda: self._edit_label_dialog(ATTR_BOTTOM_LABEL, "Bottom label"))
+
+        act_left = sub_labels.addAction("Left label...")
+        act_left.triggered.connect(lambda: self._edit_label_dialog(ATTR_LEFT_LABEL, "Left label"))
+
+        act_right = sub_labels.addAction("Right label...")
+        act_right.triggered.connect(lambda: self._edit_label_dialog(ATTR_RIGHT_LABEL, "Right label"))
+
+    def _edit_label_dialog(self, attr_name: str, label_title: str):
+        """Hộp thoại chỉnh sửa nhãn văn bản (Ánh xạ EditWidgetLabelAction.java)."""
+        from PyQt6.QtWidgets import QInputDialog
+        cur_val = str(self.model.get(attr_name, "") or "")
+        parent_view = self.scene().views()[0] if (self.scene() and self.scene().views()) else None
+        text, ok = QInputDialog.getText(parent_view, f"Edit {label_title}", "Please enter a label text:", text=cur_val)
+        if ok:
+            self.model.put(attr_name, text)
+            self.update()
+
 
     def set_design_mode(self, design: bool):
         """Thiết lập chế độ thiết kế / tương tác (Ánh xạ 1:1 từ setDesignMode trong Widget.java)."""

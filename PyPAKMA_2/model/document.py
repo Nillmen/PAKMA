@@ -36,6 +36,7 @@ class Document:
         self.animation_elements: list[dict[str, Any]] = []
         self.connections_data: list[dict[str, Any]] = []
         self.raw_widgets: list[dict[str, Any]] = []
+        self.metadata_items: dict[str, Any] = {}
 
         # Hàng đợi giao dịch (Transaction Queue từ Document.java)
         self._transaction_level: int = 0

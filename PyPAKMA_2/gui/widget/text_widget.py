@@ -3,7 +3,7 @@
 Hộp văn bản / Ghi chú trên Canvas hoạt họa.
 """
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 
 from gui.widget.widget import Widget
@@ -11,7 +11,8 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     SHAPE_PREFIX_TEXT, TEXT_DEFAULT_WIDTH, TEXT_DEFAULT_HEIGHT,
-    TEXT_COLOR_BG, TEXT_COLOR_BORDER, TEXT_COLOR_TEXT, TEXT_DEFAULT_CONTENT
+    TEXT_COLOR_BG, TEXT_COLOR_BORDER, TEXT_COLOR_TEXT, TEXT_DEFAULT_CONTENT,
+    ATTR_BORDER
 )
 
 
@@ -27,6 +28,7 @@ class TextWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
         self.is_rotatable = True
+        self.supports_shear = True
         self.content = str(text) if text is not None else TEXT_DEFAULT_CONTENT
         self.text_color = QColor(TEXT_COLOR_TEXT)
 
@@ -47,20 +49,41 @@ class TextWidget(Widget):
 
         r = self.rect()
 
+        # 1. Viền chọn khi đang được chọn trong chế độ thiết kế
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
             sel_fill = QColor(COLOR_SELECTION_FILL)
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
-            painter.drawRoundedRect(r, 4.0, 4.0)
+            painter.drawRect(r.adjusted(1, 1, -1, -1))
         else:
-            painter.setPen(QPen(QColor(TEXT_COLOR_BORDER), 1.0, Qt.PenStyle.DotLine))
-            painter.setBrush(QBrush(QColor(TEXT_COLOR_BG)))
-            painter.drawRoundedRect(r, 4.0, 4.0)
+            # Ở chế độ hoạt họa thông thường, chỉ vẽ viền nếu border > 0
+            border_val = self.model.get_int(ATTR_BORDER, 0) if (hasattr(self, "model") and self.model) else 0
+            if border_val > 0:
+                bc = self.model.get_color("bordercolor", QColor(Qt.GlobalColor.black)) if self.model else QColor(Qt.GlobalColor.black)
+                painter.setPen(QPen(bc, float(border_val)))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawRect(r)
 
-        painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, QFont.Weight.Normal))
+        # 2. Cỡ chữ co giãn tỷ lệ theo chiều cao khung và tự động vừa vặn (Chuẩn BorderWidget của Java JPAKMA)
+        from PyQt6.QtGui import QFontMetrics
         display_text = self.content
-        painter.drawText(r.adjusted(6, 2, -6, -2), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, display_text)
+        font_size = max(10, int(r.height() * 0.55))
+        font = QFont(SHAPE_FONT_FAMILY, font_size, QFont.Weight.Normal)
+        fm = QFontMetrics(font)
+        while font_size > 10 and fm.horizontalAdvance(display_text) > r.width():
+            font_size -= 1
+            font.setPointSize(font_size)
+            fm = QFontMetrics(font)
+
+        painter.setFont(font)
+
+        # 3. Màu chữ từ thuộc tính color trong model
+        col = self.color if self.color else self.text_color
+        painter.setPen(QPen(col))
+        text_w = max(r.width(), float(fm.horizontalAdvance(display_text) + 4))
+        text_rect = QRectF(r.left(), r.top(), text_w, r.height())
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, display_text)
 
         painter.restore()
 

@@ -28,7 +28,7 @@ class WidgetView(QGraphicsView):
             QPainter.RenderHint.SmoothPixmapTransform
         )
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
-        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
 
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
@@ -43,27 +43,81 @@ class WidgetView(QGraphicsView):
         """Trả về hệ số phóng đại hiện tại."""
         return self._zoom_level
 
-    def center_on_default_bounds(self):
-        """Căn giữa khung nhìn vào vùng làm việc mặc định (0, 0, default_width, default_height)."""
+    def center_on_content(self):
+        """Căn giữa góc nhìn vào toàn bộ nội dung hiện có trên Canvas."""
         scene = self.scene()
-        if scene and hasattr(scene, "default_width") and hasattr(scene, "default_height"):
-            self.centerOn(scene.default_width / 2, scene.default_height / 2)
-        elif scene:
-            self.centerOn(scene.sceneRect().center())
+        if scene:
+            import math
+            rect = scene.itemsBoundingRect()
+            if not (math.isnan(rect.x()) or math.isnan(rect.y()) or math.isnan(rect.width()) or math.isnan(rect.height())):
+                if not rect.isEmpty() and rect.width() > 0 and rect.height() > 0:
+                    vp_w = self.viewport().width()
+                    vp_h = self.viewport().height()
+                    if vp_w > 50 and vp_h > 50:
+                        cx = rect.center().x()
+                        cy = rect.center().y()
+                        if rect.width() > vp_w:
+                            cx = rect.left() + vp_w / 2.0 - 20.0
+                        if rect.height() > vp_h:
+                            cy = rect.top() + vp_h / 2.0 - 20.0
+                        self.centerOn(cx, cy)
+                        return
+                    self.centerOn(rect.center())
+                    return
+            # Fallback: tính bounding box an toàn trên các item hợp lệ
+            from PyQt6.QtCore import QRectF
+            valid_rect = QRectF()
+            for item in scene.items():
+                if item.isVisible():
+                    br = item.sceneBoundingRect()
+                    if not (math.isnan(br.x()) or math.isnan(br.y()) or math.isnan(br.width()) or math.isnan(br.height())):
+                        valid_rect = valid_rect.united(br)
+            if valid_rect.isValid() and not valid_rect.isEmpty() and valid_rect.width() > 0:
+                self.centerOn(valid_rect.center())
+                return
+        # Nếu chưa có đối tượng, căn vào tâm gốc tọa độ
+        self.centerOn(0, 0)
+
+    def scroll_to_origin(self):
+        """Đưa góc nhìn về vị trí căn giữa nội dung."""
+        self.center_on_content()
+
+    def center_on_default_bounds(self):
+        """Căn góc nhìn vào nội dung hiện có."""
+        self.center_on_content()
+
+    def zoom_in(self):
+        """Phóng to góc nhìn 1 nấc."""
+        factor = ZOOM_STEP_FACTOR
+        new_zoom = self._zoom_level * factor
+        if new_zoom <= ZOOM_MAX:
+            self._zoom_level = new_zoom
+            self.scale(factor, factor)
+            self.zoom_changed.emit(self._zoom_level)
+
+    def zoom_out(self):
+        """Thu nhỏ góc nhìn 1 nấc."""
+        factor = 1.0 / ZOOM_STEP_FACTOR
+        new_zoom = self._zoom_level * factor
+        if new_zoom >= ZOOM_MIN:
+            self._zoom_level = new_zoom
+            self.scale(factor, factor)
+            self.zoom_changed.emit(self._zoom_level)
 
     def reset_zoom(self):
-        """Đặt lại mức zoom về 1.0 (100%) và căn giữa vùng làm việc mặc định."""
+        """Đặt lại mức zoom về 1.0 (100%) và căn giữa vào nội dung."""
         self._zoom_level = ZOOM_DEFAULT
         self.resetTransform()
         self.zoom_changed.emit(self._zoom_level)
-        self.center_on_default_bounds()
+        self.center_on_content()
 
     def showEvent(self, event):
-        """Khi hiển thị View lần đầu, tự động căn giữa vào vùng làm việc mặc định."""
+        """Khi hiển thị View lần đầu, tự động căn giữa vào nội dung sau khi layout hoàn tất."""
         super().showEvent(event)
         if not hasattr(self, "_init_centered"):
             self._init_centered = True
-            self.center_on_default_bounds()
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(0, self.center_on_content)
 
     def mousePressEvent(self, event: QMouseEvent):
         """

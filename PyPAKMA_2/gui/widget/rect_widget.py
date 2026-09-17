@@ -1,23 +1,26 @@
 """
-Ánh xạ từ RectWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
-Khối hình chữ nhật đồ họa tùy biến màu sắc và co giãn 8 chiều (Resize Handles).
+Ánh xạ từ RectWidget.java & ImageWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
+Khối hình chữ nhật đồ họa tùy biến màu sắc, hỗ trợ ảnh nhúng (Embedded GIF / Image) và co giãn 8 chiều.
 """
+import os
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
-from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
+from PyQt6.QtCore import Qt, QRectF, QPointF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QPolygonF
 
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     SHAPE_PREFIX_RECT, RECT_DEFAULT_WIDTH, RECT_DEFAULT_HEIGHT,
-    RECT_COLOR_FILL, RECT_COLOR_BORDER, RECT_BORDER_WIDTH, RECT_CORNER_RADIUS
+    RECT_COLOR_FILL, RECT_COLOR_BORDER, RECT_BORDER_WIDTH, RECT_CORNER_RADIUS,
+    ATTR_IMAGE_DATA, ATTR_IMAGE_URL, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_COLOR,
+    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
 )
 
 
 class RectWidget(Widget):
     """
-    Khối hình chữ nhật đồ họa tùy biến màu sắc và co giãn (Ánh xạ từ RectWidget.java).
+    Khối hình chữ nhật đồ họa tùy biến màu sắc và hỗ trợ ảnh nhúng (Ánh xạ 1:1 từ RectWidget.java).
     """
     PREFIX = SHAPE_PREFIX_RECT
 
@@ -26,18 +29,57 @@ class RectWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
         self.is_rotatable = True
+        self.supports_shear = True
 
-        # Thuộc tính thẩm mỹ từ constants
+        # Thuộc tính thẩm mỹ
         self.fill_color = QColor(RECT_COLOR_FILL)
         self.border_color = QColor(RECT_COLOR_BORDER)
-        self.border_width = RECT_BORDER_WIDTH
-        self.corner_radius = RECT_CORNER_RADIUS
+        self.border_width = 0.0
+        self.corner_radius = 0.0
+        self._image_pixmap: QPixmap = None
 
+        self._load_image_from_model()
         self._init_handles()
+
+    def _load_image_from_model(self):
+        """Giải mã ảnh nhúng (hex GIF) hoặc nạp ảnh từ đường dẫn/URL theo chuẩn Java ImageWidget."""
+        if not hasattr(self, "model") or not self.model:
+            return
+
+        embedded_hex = self.model.get_string(ATTR_IMAGE_DATA, "")
+        if embedded_hex:
+            try:
+                data = bytes.fromhex(embedded_hex)
+                pm = QPixmap()
+                if pm.loadFromData(data):
+                    self._image_pixmap = pm
+                    return
+            except Exception:
+                pass
+
+        img_path = self.model.get_string(ATTR_IMAGE_URL, "")
+        if img_path:
+            from util.resource_manager import get_image_path
+            base = os.path.basename(img_path)
+            res_path = get_image_path(base)
+            if os.path.exists(res_path):
+                self._image_pixmap = QPixmap(res_path)
+            elif os.path.exists(img_path):
+                self._image_pixmap = QPixmap(img_path)
+
+    def update_from_model(self):
+        """Cập nhật lại hình học, ảnh nhúng, viền và màu sắc từ model."""
+        super().update_from_model()
+        self._load_image_from_model()
+        if hasattr(self, "model") and self.model:
+            b_val = self.model.get_int(ATTR_BORDER, 0)
+            self.border_width = float(b_val)
+            bc = self.model.get_color(ATTR_BORDER_COLOR, None)
+            if bc:
+                self.border_color = bc
 
     def boundingRect(self) -> QRectF:
         """Khu vực bao quanh trong hệ tọa độ cục bộ (Qt tự tính toán affine transform trên scene)."""
-        from util.constants import RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
         margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
         return self._rect.adjusted(-margin, -margin, margin, margin)
 
@@ -47,18 +89,63 @@ class RectWidget(Widget):
 
         r = self.rect()
 
-        # 1. Vẽ thân hình chữ nhật bo góc nhẹ
-        painter.setBrush(QBrush(self.fill_color))
-        painter.setPen(QPen(self.border_color, self.border_width))
-        painter.drawRoundedRect(r, self.corner_radius, self.corner_radius)
+        # 1. Nếu có ảnh nhúng (Embedded GIF/Image), vẽ ảnh phủ kín khung vừa khít (Chuẩn RectWidget.java)
+        if self._image_pixmap and not self._image_pixmap.isNull():
+            # Áp dụng độ trong suốt alpha nếu model có chỉ định
+            if self.color and self.color.alpha() < 255:
+                painter.setOpacity(self.color.alpha() / 255.0)
+            painter.drawPixmap(r.toRect(), self._image_pixmap)
+        else:
+            # 2. Thiết lập màu tô và viền (hỗ trợ nét đứt dashes)
+            fill_col = self.color if self.color else self.fill_color
+            painter.setBrush(QBrush(fill_col))
 
-        # 2. Khung viền đứt đoạn khi được chọn
+            border_w = float(self.model.get_int("border", int(self.border_width))) if hasattr(self, "model") and self.model else self.border_width
+            b_col = self.border_color
+            if hasattr(self, "model") and self.model:
+                bc = self.model.get_color("bordercolor", None)
+                if bc:
+                    b_col = bc
+
+            from util.dash_utils import parse_dash_pattern
+            dashes_str = self.model.get_string("dashes", "") if hasattr(self, "model") and self.model else ""
+            dash_pattern = parse_dash_pattern(dashes_str) if dashes_str else []
+
+            if border_w > 0:
+                pen = QPen(b_col, border_w)
+                if dash_pattern:
+                    pen.setDashPattern(dash_pattern)
+                painter.setPen(pen)
+            else:
+                painter.setPen(Qt.PenStyle.NoPen)
+
+            # Kiểm tra xem có 4 đỉnh đa giác p00..p03 không (BorderWidget.java)
+            has_poly = False
+            if hasattr(self, "model") and self.model and self.model.contains("p00") and self.model.contains("p01"):
+                p0 = self.model.get_point("p00", None)
+                p1 = self.model.get_point("p01", None)
+                p2 = self.model.get_point("p02", None)
+                p3 = self.model.get_point("p03", None)
+                if p0 and p1 and p2 and p3:
+                    poly = QPolygonF([
+                        self.mapFromScene(QPointF(float(p0[0]), float(p0[1]))),
+                        self.mapFromScene(QPointF(float(p1[0]), float(p1[1]))),
+                        self.mapFromScene(QPointF(float(p2[0]), float(p2[1]))),
+                        self.mapFromScene(QPointF(float(p3[0]), float(p3[1])))
+                    ])
+                    painter.drawPolygon(poly)
+                    has_poly = True
+
+            if not has_poly:
+                painter.drawRect(r)
+
+        # 3. Khung viền đứt đoạn khi được chọn
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
             sel_fill = QColor(COLOR_SELECTION_FILL)
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
-            painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), self.corner_radius, self.corner_radius)
+            painter.drawRect(r.adjusted(1, 1, -1, -1))
 
         painter.restore()
 

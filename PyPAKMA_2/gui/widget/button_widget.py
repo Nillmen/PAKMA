@@ -15,7 +15,8 @@ from util.constants import (
     BUTTON_COLOR_BORDER, BUTTON_COLOR_TEXT,
     BUTTON_GRADIENT_TOP, BUTTON_GRADIENT_MID, BUTTON_GRADIENT_BOT,
     BUTTON_PRESSED_TOP, BUTTON_PRESSED_BOT,
-    BUTTON_BEVEL_LIGHT, BUTTON_BEVEL_SHADOW, BUTTON_CORNER_RADIUS
+    BUTTON_BEVEL_LIGHT, BUTTON_BEVEL_SHADOW, BUTTON_CORNER_RADIUS,
+    ATTR_TEXT, ATTR_VALUE
 )
 
 
@@ -31,6 +32,7 @@ class ButtonWidget(Widget):
                  width: float = BUTTON_DEFAULT_WIDTH, height: float = BUTTON_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.has_labels = True
         self._is_pressed = False
         self._init_handles()
 
@@ -83,7 +85,7 @@ class ButtonWidget(Widget):
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), BUTTON_CORNER_RADIUS, BUTTON_CORNER_RADIUS)
 
         # 4. Nhãn văn bản (Hơi thụt xuống 1px khi nút bị nhấn chìm)
-        text = self.model.get("text", "")
+        text = self.model.get(ATTR_TEXT, "")
         if not text and getattr(self, "is_design_mode", False):
             text = self.name
 
@@ -103,15 +105,32 @@ class ButtonWidget(Widget):
                 self.update()
         super().mousePressEvent(event)
 
-    def mouseReleaseEvent(self, event):
+    def click(self):
+        """Kích hoạt hành vi bấm nút theo chương trình hoặc kiểm thử."""
+        self._is_pressed = True
+        self.mouseReleaseEvent(None)
+
+    def mouseReleaseEvent(self, event=None):
         """Xử lý nảy nút và tăng biến đếm giá trị khi nhả chuột (tương tự ButtonWidget.java)."""
-        if event.button() == Qt.MouseButton.LeftButton:
+        is_left = True if event is None else (event.button() == Qt.MouseButton.LeftButton)
+        if is_left:
             if self._is_pressed:
                 self._is_pressed = False
-                val = int(self.model.get("value", 0)) + 1
-                self.model.put("value", val)
+                val = int(self.model.get(ATTR_VALUE, 0)) + 1
+                self.model.put(ATTR_VALUE, val)
                 self.update()
-        super().mouseReleaseEvent(event)
+                try:
+                    from pme.pme_engine import PMEEngine
+                    engine = PMEEngine.get_instance()
+                    if engine:
+                        engine.update_variable(self.name, val)
+                except Exception:
+                    pass
+        if event is not None:
+            try:
+                super().mouseReleaseEvent(event)
+            except Exception:
+                pass
 
     def create_property_dialog(self, parent=None):
         """Hộp thoại thuộc tính cho ButtonWidget (TextSheet, OrtSheet, FarbSheet)."""

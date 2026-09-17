@@ -100,3 +100,14 @@ QLineEdit#canvasEditWidget:focus {
     border: 1px solid #2563eb;
 }
 
+/* Ô nhập trực tiếp in-place khi nhấp đúp EditWidget (canvasInlineEditor) */
+QLineEdit#canvasInlineEditor {
+    border: 1px solid #2563eb;
+    border-radius: 3px;
+    background-color: #ffffff;
+    color: #0f172a;
+    padding: 1px 4px;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 11px;
+}
+

@@ -14,7 +14,7 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_OPTION, OPTION_DEFAULT_WIDTH, OPTION_DEFAULT_HEIGHT,
     OPTION_COLOR_BG, OPTION_COLOR_BORDER, OPTION_COLOR_TEXT,
-    ATTR_BUTTON
+    ATTR_BUTTON, ATTR_VALUE
 )
 
 
@@ -28,6 +28,7 @@ class OptionWidget(Widget):
                  width: float = OPTION_DEFAULT_WIDTH, height: float = OPTION_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.has_labels = True
         self._init_handles()
 
         # Khởi tạo mặc định 3 tùy chọn nếu model chưa có
@@ -35,7 +36,7 @@ class OptionWidget(Widget):
             self.model.put(f"{ATTR_BUTTON}0", "Option 1")
             self.model.put(f"{ATTR_BUTTON}1", "Option 2")
             self.model.put(f"{ATTR_BUTTON}2", "Option 3")
-            self.model.put("value", 1)  # Bit 0 bật mặc định (Option 1 bật)
+            self.model.put(ATTR_VALUE, 1)  # Bit 0 bật mặc định (Option 1 bật)
 
     def get_options(self) -> List[str]:
         """Lấy danh sách nhãn các tùy chọn từ model."""
@@ -55,7 +56,7 @@ class OptionWidget(Widget):
 
     def is_option_checked(self, index: int) -> bool:
         """Kiểm tra tùy chọn tại chỉ mục index (0-based) có được chọn theo bitmask không."""
-        val = int(self.model.get("value", 0))
+        val = int(self.model.get(ATTR_VALUE, 0))
         return (val & (1 << index)) != 0
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
@@ -129,11 +130,18 @@ class OptionWidget(Widget):
                 rel_y = event.pos().y() - (r.y() + 8.0)
                 idx = int(rel_y // row_height)
                 if 0 <= idx < count:
-                    curr_val = int(self.model.get("value", 0))
+                    curr_val = int(self.model.get(ATTR_VALUE, 0))
                     # Đảo bit thứ idx
                     new_val = curr_val ^ (1 << idx)
-                    self.model.put("value", new_val)
+                    self.model.put(ATTR_VALUE, new_val)
                     self.update()
+                    try:
+                        from pme.pme_engine import PMEEngine
+                        engine = PMEEngine.get_instance()
+                        if engine:
+                            engine.update_variable(self.name, new_val)
+                    except Exception:
+                        pass
         super().mousePressEvent(event)
 
     def create_property_dialog(self, parent=None):

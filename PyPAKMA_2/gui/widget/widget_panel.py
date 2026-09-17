@@ -94,10 +94,10 @@ class WidgetPanel(QGraphicsScene):
         self.default_width = width
         self.default_height = height
         
-        # Mở rộng không gian làm việc ảo vô cực
-        half_w = CANVAS_VIRTUAL_WIDTH / 2
-        half_h = CANVAS_VIRTUAL_HEIGHT / 2
-        self.setSceneRect(-half_w, -half_h, CANVAS_VIRTUAL_WIDTH, CANVAS_VIRTUAL_HEIGHT)
+        # Không gian làm việc mở rộng đối xứng vô tận cho phép kéo rê (pan) và thu phóng (zoom) 360 độ tự do
+        half_w = max(width, CANVAS_VIRTUAL_WIDTH) / 2
+        half_h = max(height, CANVAS_VIRTUAL_HEIGHT) / 2
+        self.setSceneRect(-half_w, -half_h, half_w * 2, half_h * 2)
         
         self.show_grid = True
         self.grid_size = DEFAULT_GRID_SIZE

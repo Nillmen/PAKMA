@@ -1,11 +1,11 @@
 """
 Ánh xạ từ TouchpadWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
-Bàn điều khiển cảm ứng 2D (Touchpad) theo dõi và cung cấp giá trị tọa độ (x, y) trên Canvas hoạt họa.
+Bàn điều khiển cảm ứng 2D (Touchpad) với 2 thanh cuộn cổ điển (Scrollbars) và mặt di chuột.
 """
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF
 
 from gui.widget.widget import Widget
 from util.constants import (
@@ -15,20 +15,25 @@ from util.constants import (
     INPUT_PREFIX_TOUCHPAD, TOUCHPAD_DEFAULT_WIDTH, TOUCHPAD_DEFAULT_HEIGHT,
     TOUCHPAD_MIN_X, TOUCHPAD_MAX_X, TOUCHPAD_MIN_Y, TOUCHPAD_MAX_Y,
     TOUCHPAD_COLOR_BG, TOUCHPAD_COLOR_BORDER, TOUCHPAD_COLOR_GRID, TOUCHPAD_COLOR_CROSS,
-    ATTR_XMIN, ATTR_XMAX, ATTR_YMIN, ATTR_YMAX, ATTR_GRID, ATTR_FETCHED
+    ATTR_XMIN, ATTR_XMAX, ATTR_YMIN, ATTR_YMAX, ATTR_GRID, ATTR_FETCHED,
+    ATTR_VALUE_0, ATTR_VALUE_1, ATTR_TARGET_0, ATTR_TARGET_1,
+    MENU_DRAW_GRID
 )
 
 
 class TouchpadWidget(Widget):
     """
-    Bàn di chuột cảm ứng 2D trên Canvas hoạt họa (Ánh xạ từ TouchpadWidget.java / touchpad.gif).
+    Bàn di chuột cảm ứng 2D trên Canvas hoạt họa (Ánh xạ chuẩn 1:1 từ TouchpadWidget.java / touchpad.gif).
+    Bao gồm mặt cảm ứng (TouchPanel), thanh cuộn dọc bên phải (sbV) và thanh cuộn ngang bên dưới (sbH).
     """
     PREFIX = INPUT_PREFIX_TOUCHPAD
+    SB_SIZE = 15.0  # Độ rộng thanh cuộn chuẩn Java Swing
 
     def __init__(self, name: str = f"{INPUT_PREFIX_TOUCHPAD}1", parent=None,
                  width: float = TOUCHPAD_DEFAULT_WIDTH, height: float = TOUCHPAD_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.has_labels = True
         self._is_dragging_pad = False
         self._init_handles()
 
@@ -38,14 +43,15 @@ class TouchpadWidget(Widget):
             self.model.put(ATTR_XMAX, TOUCHPAD_MAX_X)
             self.model.put(ATTR_YMIN, TOUCHPAD_MIN_Y)
             self.model.put(ATTR_YMAX, TOUCHPAD_MAX_Y)
-            self.model.put(ATTR_GRID, True)
-            self.model.put("value0", 0.0)  # Tọa độ X ban đầu
-            self.model.put("value1", 0.0)  # Tọa độ Y ban đầu
+            self.model.put(ATTR_GRID, False)
+            self.model.put(ATTR_VALUE_0, 0.0)  # Tọa độ X ban đầu
+            self.model.put(ATTR_VALUE_1, 0.0)  # Tọa độ Y ban đầu
 
     def get_pad_rect(self) -> QRectF:
-        """Khu vực làm việc cảm ứng bên trong đường viền có khoảng đệm."""
+        """Khu vực làm việc cảm ứng bên trong đường viền (trừ diện tích 2 thanh cuộn phải và dưới)."""
         r = self.rect()
-        return r.adjusted(8.0, 8.0, -8.0, -8.0)
+        sb = self.SB_SIZE
+        return QRectF(r.left() + 1.0, r.top() + 1.0, max(20.0, r.width() - sb - 2.0), max(20.0, r.height() - sb - 2.0))
 
     def val_to_pos(self, vx: float, vy: float) -> QPointF:
         """Chuyển đổi giá trị vật lý (vx, vy) sang tọa độ điểm cục bộ trên Pad."""
@@ -55,11 +61,9 @@ class TouchpadWidget(Widget):
         ymax = float(self.model.get(ATTR_YMAX, TOUCHPAD_MAX_Y))
 
         pad_r = self.get_pad_rect()
-        # Chuẩn hóa về [0, 1]
         norm_x = (vx - xmin) / (xmax - xmin) if xmax != xmin else 0.5
         norm_y = (vy - ymin) / (ymax - ymin) if ymax != ymin else 0.5
 
-        # Y hướng lên trên (toạ độ toán học) nên đảo chiều Y màn hình
         px = pad_r.left() + norm_x * pad_r.width()
         py = pad_r.bottom() - norm_y * pad_r.height()
         return QPointF(px, py)
@@ -75,7 +79,6 @@ class TouchpadWidget(Widget):
         norm_x = (pt.x() - pad_r.left()) / pad_r.width() if pad_r.width() > 0 else 0.5
         norm_y = (pad_r.bottom() - pt.y()) / pad_r.height() if pad_r.height() > 0 else 0.5
 
-        # Kẹp trong [0, 1]
         norm_x = max(0.0, min(1.0, norm_x))
         norm_y = max(0.0, min(1.0, norm_y))
 
@@ -88,11 +91,13 @@ class TouchpadWidget(Widget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         r = self.rect()
+        sb = self.SB_SIZE
+        pad_r = self.get_pad_rect()
 
-        # 1. Vẽ khung vỏ ngoài
-        painter.setBrush(QBrush(QColor(TOUCHPAD_COLOR_BG)))
-        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_BORDER), 1.5))
-        painter.drawRoundedRect(r, 6.0, 6.0)
+        # 1. Khung viền ngoài toàn bộ Touchpad (Góc vuông chuẩn Java Swing)
+        painter.setPen(QPen(QColor("#808080"), 1.0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(r)
 
         # Viền chọn khi đối tượng đang được chọn
         if self.isSelected():
@@ -100,45 +105,156 @@ class TouchpadWidget(Widget):
             sel_fill = QColor(COLOR_SELECTION_FILL)
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
-            painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6.0, 6.0)
+            painter.drawRect(r.adjusted(1, 1, -1, -1))
 
-        # 2. Vùng Pad cảm ứng bên trong
-        pad_r = self.get_pad_rect()
-        painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
-        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_BORDER), 1.0))
+        # 2. Mặt Pad cảm ứng (Tông màu hồng nhạt #ECCFCF hoặc pha từ thuộc tính color của model)
+        painter.setPen(QPen(QColor("#808080"), 1.0))
+        # Màu nền pad
+        pad_bg = QColor("#FFFFFF")
+        if self.color:
+            # Pha màu color lên nền trắng
+            r_c, g_c, b_c, a_c = self.color.red(), self.color.green(), self.color.blue(), self.color.alpha()
+            alpha_f = a_c / 255.0
+            pad_bg = QColor(
+                int(255 * (1 - alpha_f) + r_c * alpha_f),
+                int(255 * (1 - alpha_f) + g_c * alpha_f),
+                int(255 * (1 - alpha_f) + b_c * alpha_f)
+            )
+        else:
+            pad_bg = QColor("#ECCFCF")
+
+        painter.setBrush(QBrush(pad_bg))
         painter.drawRect(pad_r)
 
-        # 3. Lưới tọa độ bên trong Pad (nếu grid=True)
-        if self.model.get(ATTR_GRID, True):
+        # 3. Lưới tọa độ (Grid) nếu được bật
+        if self.model.get(ATTR_GRID, False):
             painter.setPen(QPen(QColor(TOUCHPAD_COLOR_GRID), 1.0, Qt.PenStyle.DotLine))
-            # Trục giữa ngang và dọc
             mid_x = pad_r.left() + pad_r.width() / 2.0
             mid_y = pad_r.top() + pad_r.height() / 2.0
             painter.drawLine(QPointF(mid_x, pad_r.top()), QPointF(mid_x, pad_r.bottom()))
             painter.drawLine(QPointF(pad_r.left(), mid_y), QPointF(pad_r.right(), mid_y))
 
-        # 4. Vẽ điểm tâm chữ thập (Crosshair Handle)
-        vx = float(self.model.get("value0", 0.0))
-        vy = float(self.model.get("value1", 0.0))
+        # 4. Thanh cuộn dọc (Scrollbar V) bên phải
+        v_track = QRectF(pad_r.right(), r.top() + 1.0, sb, pad_r.height())
+        self._paint_scrollbar_v(painter, v_track)
+
+        # 5. Thanh cuộn ngang (Scrollbar H) bên dưới
+        h_track = QRectF(r.left() + 1.0, pad_r.bottom(), pad_r.width(), sb)
+        self._paint_scrollbar_h(painter, h_track)
+
+        # 6. Khối vuông góc nối ở góc dưới - phải
+        corner_rect = QRectF(pad_r.right(), pad_r.bottom(), sb, sb)
+        painter.setPen(QPen(QColor("#A0A0A0"), 1.0))
+        painter.setBrush(QBrush(QColor("#D4D0C8")))
+        painter.drawRect(corner_rect)
+
+        # 7. Vẽ điểm con trỏ chữ thập (Crosshair Point) trên mặt Pad
+        vx = float(self.model.get(ATTR_VALUE_0, 0.0))
+        vy = float(self.model.get(ATTR_VALUE_1, 0.0))
         cross_pt = self.val_to_pos(vx, vy)
 
-        # Đường gióng nét đứt
-        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_CROSS), 1.0, Qt.PenStyle.DashLine))
-        painter.drawLine(QPointF(pad_r.left(), cross_pt.y()), QPointF(pad_r.right(), cross_pt.y()))
-        painter.drawLine(QPointF(cross_pt.x(), pad_r.top()), QPointF(cross_pt.x(), pad_r.bottom()))
-
-        # Tâm tròn chữ thập màu đỏ nổi bật
-        painter.setBrush(QBrush(QColor(TOUCHPAD_COLOR_CROSS)))
-        painter.setPen(QPen(QColor(COLOR_HANDLE_FILL), 1.2))
-        painter.drawEllipse(cross_pt, 4.5, 4.5)
-
-        # 5. Hiển thị thông số tọa độ nhỏ ở góc trên bên trái
-        painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD))
-        painter.setPen(QPen(QColor(BAR_COLOR_BORDER)))
-        coord_txt = f"({vx:+.2f}, {vy:+.2f})"
-        painter.drawText(pad_r.adjusted(4, 2, 0, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, coord_txt)
+        # Vòng tròn hồng tâm nhỏ màu đỏ hoặc đen viền trắng
+        painter.setPen(QPen(Qt.GlobalColor.black, 1.2))
+        painter.setBrush(QBrush(Qt.GlobalColor.black))
+        painter.drawEllipse(cross_pt, 2.5, 2.5)
 
         painter.restore()
+
+    def _paint_scrollbar_v(self, painter: QPainter, track: QRectF):
+        """Vẽ thanh cuộn dọc phong cách Java Swing cổ điển."""
+        # Nền rãnh trượt
+        painter.setPen(QPen(QColor("#A0A0A0"), 1.0))
+        painter.setBrush(QBrush(QColor("#ECE9D8")))
+        painter.drawRect(track)
+
+        btn_size = track.width()
+        # Nút mũi tên lên
+        up_btn = QRectF(track.left(), track.top(), btn_size, btn_size)
+        self._paint_button(painter, up_btn, "up")
+
+        # Nút mũi tên xuống
+        down_btn = QRectF(track.left(), track.bottom() - btn_size, btn_size, btn_size)
+        self._paint_button(painter, down_btn, "down")
+
+        # Con trượt (Thumb)
+        usable_h = track.height() - 2 * btn_size
+        if usable_h > 15:
+            thumb_h = max(14.0, usable_h * 0.3)
+            # Tọa độ Y theo vy (chuẩn hóa [0, 1])
+            ymin = float(self.model.get(ATTR_YMIN, TOUCHPAD_MIN_Y))
+            ymax = float(self.model.get(ATTR_YMAX, TOUCHPAD_MAX_Y))
+            vy = float(self.model.get(ATTR_VALUE_1, 0.0))
+            norm_y = (vy - ymin) / (ymax - ymin) if ymax != ymin else 0.5
+            # Y = 1 ở trên cùng, Y = 0 ở dưới cùng
+            thumb_y = track.top() + btn_size + (1.0 - norm_y) * (usable_h - thumb_h)
+            thumb_rect = QRectF(track.left() + 1, thumb_y, btn_size - 2, thumb_h)
+            self._paint_thumb(painter, thumb_rect, horizontal=False)
+
+    def _paint_scrollbar_h(self, painter: QPainter, track: QRectF):
+        """Vẽ thanh cuộn ngang phong cách Java Swing cổ điển."""
+        # Nền rãnh trượt
+        painter.setPen(QPen(QColor("#A0A0A0"), 1.0))
+        painter.setBrush(QBrush(QColor("#ECE9D8")))
+        painter.drawRect(track)
+
+        btn_size = track.height()
+        # Nút mũi tên trái
+        left_btn = QRectF(track.left(), track.top(), btn_size, btn_size)
+        self._paint_button(painter, left_btn, "left")
+
+        # Nút mũi tên phải
+        right_btn = QRectF(track.right() - btn_size, track.top(), btn_size, btn_size)
+        self._paint_button(painter, right_btn, "right")
+
+        # Con trượt (Thumb)
+        usable_w = track.width() - 2 * btn_size
+        if usable_w > 15:
+            thumb_w = max(14.0, usable_w * 0.3)
+            xmin = float(self.model.get(ATTR_XMIN, TOUCHPAD_MIN_X))
+            xmax = float(self.model.get(ATTR_XMAX, TOUCHPAD_MAX_X))
+            vx = float(self.model.get(ATTR_VALUE_0, 0.0))
+            norm_x = (vx - xmin) / (xmax - xmin) if xmax != xmin else 0.5
+            thumb_x = track.left() + btn_size + norm_x * (usable_w - thumb_w)
+            thumb_rect = QRectF(thumb_x, track.top() + 1, thumb_w, btn_size - 2)
+            self._paint_thumb(painter, thumb_rect, horizontal=True)
+
+    def _paint_button(self, painter: QPainter, r: QRectF, direction: str):
+        """Vẽ nút bấm đầu thanh cuộn kèm mũi tên chỉ hướng."""
+        painter.setPen(QPen(QColor("#707070"), 1.0))
+        painter.setBrush(QBrush(QColor("#D4D0C8")))
+        painter.drawRect(r)
+
+        # Mũi tên nhỏ 3 điểm
+        cx = r.center().x()
+        cy = r.center().y()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(QColor("#333333")))
+        if direction == "up":
+            poly = QPolygonF([QPointF(cx, cy - 2), QPointF(cx - 3, cy + 2), QPointF(cx + 3, cy + 2)])
+        elif direction == "down":
+            poly = QPolygonF([QPointF(cx, cy + 2), QPointF(cx - 3, cy - 2), QPointF(cx + 3, cy - 2)])
+        elif direction == "left":
+            poly = QPolygonF([QPointF(cx - 2, cy), QPointF(cx + 2, cy - 3), QPointF(cx + 2, cy + 3)])
+        else:  # right
+            poly = QPolygonF([QPointF(cx + 2, cy), QPointF(cx - 2, cy - 3), QPointF(cx - 2, cy + 3)])
+        painter.drawPolygon(poly)
+
+    def _paint_thumb(self, painter: QPainter, r: QRectF, horizontal: bool):
+        """Vẽ con trượt thanh cuộn với 2 vạch gân nhỏ ở giữa."""
+        painter.setPen(QPen(QColor("#707070"), 1.0))
+        painter.setBrush(QBrush(QColor("#C8D8E8")))
+        painter.drawRect(r)
+
+        # Vẽ 2 vạch gân nhỏ
+        painter.setPen(QPen(QColor("#8090A0"), 1.0))
+        cx = r.center().x()
+        cy = r.center().y()
+        if horizontal:
+            painter.drawLine(QPointF(cx - 2, r.top() + 3), QPointF(cx - 2, r.bottom() - 3))
+            painter.drawLine(QPointF(cx + 2, r.top() + 3), QPointF(cx + 2, r.bottom() - 3))
+        else:
+            painter.drawLine(QPointF(r.left() + 3, cy - 2), QPointF(r.right() - 3, cy - 2))
+            painter.drawLine(QPointF(r.left() + 3, cy + 2), QPointF(r.right() - 3, cy + 2))
 
     def mousePressEvent(self, event):
         """Nhấp chuột vào pad để di chuyển tâm chữ thập."""
@@ -147,8 +263,9 @@ class TouchpadWidget(Widget):
             if pad_r.contains(event.pos()):
                 self._is_dragging_pad = True
                 vx, vy = self.pos_to_val(event.pos())
-                self.model.put("value0", vx)
-                self.model.put("value1", vy)
+                self.model.put(ATTR_VALUE_0, vx)
+                self.model.put(ATTR_VALUE_1, vy)
+                self._dispatch_to_engine(vx, vy)
                 self.update()
                 event.accept()
                 return
@@ -158,8 +275,9 @@ class TouchpadWidget(Widget):
         """Kéo rê chuột cập nhật tọa độ thời gian thực."""
         if self._is_dragging_pad and not getattr(self, "is_design_mode", False):
             vx, vy = self.pos_to_val(event.pos())
-            self.model.put("value0", vx)
-            self.model.put("value1", vy)
+            self.model.put(ATTR_VALUE_0, vx)
+            self.model.put(ATTR_VALUE_1, vy)
+            self._dispatch_to_engine(vx, vy)
             self.update()
             event.accept()
             return
@@ -172,3 +290,31 @@ class TouchpadWidget(Widget):
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    def _dispatch_to_engine(self, vx: float, vy: float):
+        """Lan truyền tọa độ mới vào PMEEngine thời gian thực (Interactive Steering)."""
+        try:
+            from pme.pme_engine import PMEEngine
+            engine = PMEEngine.get_instance()
+            if engine:
+                t0 = self.model.get(ATTR_TARGET_0) or f"{self.name}_x"
+                t1 = self.model.get(ATTR_TARGET_1) or f"{self.name}_y"
+                engine.update_variable(t0, vx)
+                engine.update_variable(t1, vy)
+        except Exception:
+            pass
+
+    def get_context_menu(self):
+        """Tạo menu chuột phải cho TouchpadWidget với checkbox Draw grid (Ánh xạ TouchpadWidget.java)."""
+        menu = super().get_context_menu()
+        menu.addSeparator()
+        act_grid = menu.addAction(MENU_DRAW_GRID)
+        act_grid.setCheckable(True)
+        act_grid.setChecked(bool(self.model.get(ATTR_GRID, False)))
+        act_grid.toggled.connect(self._toggle_grid)
+        return menu
+
+    def _toggle_grid(self, checked: bool):
+        """Bật / tắt vẽ lưới tọa độ trên Touchpad."""
+        self.model.put(ATTR_GRID, checked)
+        self.update()

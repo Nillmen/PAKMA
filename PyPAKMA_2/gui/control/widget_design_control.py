@@ -127,7 +127,8 @@ class WidgetDesignControl(ControlStrategy):
         if hasattr(clicked_widget, "create_property_dialog"):
             dlg = clicked_widget.create_property_dialog(parent=parent_view)
             if dlg:
-                dlg.exec()
+                if dlg.exec():
+                    clicked_widget.update_from_model()
                 return True
         elif hasattr(clicked_widget, "show_property_dialog"):
             clicked_widget.show_property_dialog(parent_view)

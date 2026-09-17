@@ -1,22 +1,380 @@
 """
-Ánh xạ từ EulerScripter.java, RungeKuttaScripter.java & PMScriptGenerator.java.
-Động cơ tính toán vi phân số học (Physics Modeling Engine) hỗ trợ các phương pháp tích phân Euler và Runge-Kutta bậc 4 (RK4).
+Ánh xạ từ RunScriptAction.java, PASCLEvent.java và kiến trúc mô phỏng Delphi 5.0.
+Bộ điều phối mô phỏng vật lý trung tâm (Physics Modeling Engine - PMEEngine).
+Quản lý vòng đời mô phỏng, luồng vi phân nền (PMEThread), bộ đệm lưu vết chuyển động
+(SimulationTraceBuffer), 3 chế độ vận hành (F9/F10/F11) và phân phối dữ liệu hoạt họa thời gian thực.
 """
-from model.model import Model
+from typing import Optional, Any
+from PyQt6.QtCore import QObject, pyqtSignal
+from model.document import Document
+from model.widget_model import WidgetModel
+from pme.model_topology import ModelTopology
+from pme.model_parameters import ModelParameters
+from pme.solvers.base_solver import BaseSolver
+from pme.solvers.euler_solver import EulerSolver
+from pme.solvers.rk4_solver import RungeKutta4Solver
+from pme.pme_thread import PMEThread
+from util.constants import (
+    SIM_STATE_STOPPED, SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING,
+    SOLVER_OPT_EULER_LN, SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_RK4_LN,
+    SOLVER_OPT_EULER_QN, SOLVER_OPT_EULER_ENHANCED_QN, SOLVER_OPT_RK4_QN,
+    ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR
+)
 
 
-class PMEEngine:
+from pme.simulation_trace_buffer import SimulationTraceBuffer
+
+
+class PMEEngine(QObject):
     """
-    Động cơ mô phỏng động học và giải phương trình vi phân số học.
+    Động cơ điều phối mô phỏng vật lý trung tâm (PME Engine).
     """
-    def __init__(self, model: Model):
-        self.model = model
-        self.running: bool = False
+    state_changed = pyqtSignal(str)              # SIM_STATE_*
+    step_dispatched = pyqtSignal(float, dict)    # (t, variables)
+    simulation_finished = pyqtSignal()
+    trace_replay_progress = pyqtSignal(int, int) # (current_index, total_steps)
 
-    def step_euler(self):
-        """Thực hiện một bước tích phân Euler bậc 1."""
-        self.model.time += self.model.dt
+    _instance: Optional['PMEEngine'] = None
 
-    def step_rk4(self):
-        """Thực hiện một bước tích phân Runge-Kutta bậc 4."""
-        self.model.time += self.model.dt
+    @classmethod
+    def get_instance(cls, doc: Optional[Document] = None) -> 'PMEEngine':
+        """Singleton pattern cho động cơ PME toàn ứng dụng."""
+        if cls._instance is None:
+            cls._instance = PMEEngine(doc or Document())
+        elif doc is not None and cls._instance.doc != doc:
+            cls._instance.set_document(doc)
+        return cls._instance
+
+    def __init__(self, doc: Document, parent=None):
+        super().__init__(parent)
+        self.doc: Document = doc
+        self.topology: Optional[ModelTopology] = None
+        self.solver: Optional[BaseSolver] = None
+        self.thread: Optional[PMEThread] = None
+
+        self.state: str = SIM_STATE_STOPPED
+        self.trace_buffer = SimulationTraceBuffer()
+        self.replay_index: int = 0
+        self.main_view = None
+        self.script_interpreter = None
+
+    def set_document(self, doc: Document):
+        """Chuyển giao tài liệu mô hình làm việc mới."""
+        if self.is_running():
+            self.stop()
+        if self.script_interpreter and self.script_interpreter.is_running():
+            self.script_interpreter.stop()
+        self.script_interpreter = None
+        self.doc = doc
+        self.topology = None
+        self.solver = None
+        self.trace_buffer.clear()
+        self.state = SIM_STATE_STOPPED
+        self.state_changed.emit(self.state)
+
+    def attach_main_view(self, main_view):
+        """Gắn liên kết với MainView để điều phối giao diện."""
+        self.main_view = main_view
+
+    def is_running(self) -> bool:
+        return self.state == SIM_STATE_RUNNING
+
+    def is_paused(self) -> bool:
+        return self.state == SIM_STATE_PAUSED
+
+    def is_stopped(self) -> bool:
+        return self.state == SIM_STATE_STOPPED
+
+    def is_replaying(self) -> bool:
+        return self.state == SIM_STATE_REPLAYING
+
+    def _create_solver(self) -> BaseSolver:
+        """Khởi tạo bộ giải số tương ứng với tùy chọn cấu hình."""
+        self.topology = ModelTopology(self.doc)
+        opt = self.doc.settings.get_int("coreProgramOption", 0)
+
+        # Ánh xạ tùy chọn phương pháp giải số
+        if opt in (SOLVER_OPT_RK4_LN, SOLVER_OPT_RK4_QN):
+            solver = RungeKutta4Solver(self.doc, self.topology)
+        elif opt in (SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_EULER_ENHANCED_QN):
+            solver = EulerSolver(self.doc, self.topology, enhanced=True)
+        else:
+            solver = EulerSolver(self.doc, self.topology, enhanced=False)
+
+        if hasattr(self, "user_overrides") and solver and hasattr(solver, "state"):
+            solver.state.update(self.user_overrides)
+        return solver
+
+    # =========================================================================
+    # 3 CHẾ ĐỘ VẬN HÀNH: F9 (ORIGINAL SIMULATION), F10 (REPLAY), F11 (STEP)
+    # =========================================================================
+
+    def run_or_stop(self):
+        """Thực thi hoặc Dừng mô phỏng (Phím tắt F9 / Nút Run)."""
+        if self.is_running():
+            self.stop()
+        elif self.is_paused():
+            self.resume()
+        elif self.is_replaying():
+            self.stop()
+        else:
+            self.start_simulation()
+
+    def _is_script_driven(self) -> bool:
+        """Kiểm tra xem dự án có phải là kịch bản PASCL hoạt họa độc lập (như sinusbommel.pap) hay không."""
+        has_script = bool(self.doc.script_content and self.doc.script_content.strip())
+        has_pm_widgets = bool(self.doc.model.widgets) if hasattr(self.doc, "model") and self.doc.model else False
+        return has_script and not has_pm_widgets
+
+    def start_simulation(self):
+        """Bắt đầu chạy mô phỏng vi phân liên tục hoặc kịch bản hoạt họa (Chế độ F9)."""
+        self.stop()
+
+        # 1. Chế độ kịch bản hoạt họa PASCL (Script-driven Animation như sinusbommel.pap)
+        if self._is_script_driven():
+            scene = None
+            if self.main_view and hasattr(self.main_view, "graph_view"):
+                scene = getattr(self.main_view.graph_view, "canvas_scene", None)
+            if scene:
+                from pme.script.pascl_interpreter import PASCLInterpreter
+                self.script_interpreter = PASCLInterpreter()
+                if self.script_interpreter.compile(self.doc.script_content):
+                    self.script_interpreter.simulation_finished.connect(self._on_simulation_finished)
+                    self.state = SIM_STATE_RUNNING
+                    self.state_changed.emit(self.state)
+                    self.script_interpreter.execute(scene)
+                    return
+
+        # 2. Chế độ mô hình vi phân ODE thông thường (Model-driven ODE Physics như kanone.pap, gekpendel.pap)
+        self.topology = ModelTopology(self.doc)
+        if not self.topology.check_consistency(show_dialog=True):
+            return
+
+        self.solver = self._create_solver()
+        self.trace_buffer.clear()
+
+        # Dọn sạch vết Stamping nếu có cấu hình stampClear
+        if self.doc.settings.get_bool(ATTR_STAMP_CLEAR, False):
+            self.clear_canvas_stamps()
+
+        # Khởi tạo luồng tính toán nền
+        self.thread = PMEThread(self.solver)
+        self.thread.step_computed.connect(self._on_step_computed)
+        self.thread.simulation_finished.connect(self._on_simulation_finished)
+        self.thread.simulation_stopped.connect(self._on_simulation_stopped)
+
+        self.state = SIM_STATE_RUNNING
+        self.state_changed.emit(self.state)
+        self.thread.start()
+
+    def pause(self):
+        """Tạm dừng tính toán mô phỏng (Phím Space)."""
+        if self.is_running():
+            if self.script_interpreter and self.script_interpreter.is_running():
+                self.script_interpreter.pause()
+                self.state = SIM_STATE_PAUSED
+                self.state_changed.emit(self.state)
+            elif self.thread:
+                self.thread.pause_simulation(True)
+                self.state = SIM_STATE_PAUSED
+                self.state_changed.emit(self.state)
+
+    def resume(self):
+        """Tiếp tục tính toán sau khi tạm dừng."""
+        if self.is_paused():
+            if self.script_interpreter and self.script_interpreter.is_paused():
+                self.script_interpreter.resume()
+                self.state = SIM_STATE_RUNNING
+                self.state_changed.emit(self.state)
+            elif self.thread:
+                self.thread.pause_simulation(False)
+                self.state = SIM_STATE_RUNNING
+                self.state_changed.emit(self.state)
+
+    def toggle_pause(self):
+        """Hoán đổi trạng thái Pause / Resume."""
+        if self.is_running():
+            self.pause()
+        elif self.is_paused():
+            self.resume()
+
+    def single_step(self):
+        """Tiến đúng 1 bước vi phân dt (Chế độ F11)."""
+        if self._is_script_driven():
+            # Trong chế độ script, không hỗ trợ single step ODE
+            return
+
+        if self.is_stopped():
+            # Khởi tạo mô hình và bước đầu tiên
+            self.topology = ModelTopology(self.doc)
+            if not self.topology.check_consistency(show_dialog=True):
+                return
+            self.solver = self._create_solver()
+            self.trace_buffer.clear()
+
+            self.thread = PMEThread(self.solver)
+            self.thread.step_computed.connect(self._on_step_computed)
+            self.thread.simulation_finished.connect(self._on_simulation_finished)
+            self.thread.simulation_stopped.connect(self._on_simulation_stopped)
+
+            self.thread.paused = True
+            self.thread.trigger_single_step()
+            self.state = SIM_STATE_PAUSED
+            self.state_changed.emit(self.state)
+            self.thread.start()
+        elif self.is_running():
+            self.pause()
+            if self.thread:
+                self.thread.trigger_single_step()
+        elif self.is_paused():
+            if self.thread:
+                self.thread.trigger_single_step()
+
+    def stop(self):
+        """Dừng hoàn toàn quá trình mô phỏng."""
+        if self.script_interpreter:
+            self.script_interpreter.stop()
+            self.script_interpreter = None
+        if self.thread and self.thread.isRunning():
+            try:
+                self.thread.step_computed.disconnect()
+                self.thread.simulation_finished.disconnect()
+                self.thread.simulation_stopped.disconnect()
+            except Exception:
+                pass
+            self.thread.stop_simulation()
+            self.thread.wait(500)
+        self.state = SIM_STATE_STOPPED
+        self.state_changed.emit(self.state)
+
+    def reset(self):
+        """Đưa mô hình về thời điểm ban đầu t = t0."""
+        self.stop()
+        if self._is_script_driven():
+            if self.main_view and hasattr(self.main_view, "graph_view"):
+                self.main_view.graph_view.set_document(self.doc)
+            self.state = SIM_STATE_STOPPED
+            self.state_changed.emit(self.state)
+            return
+
+        if self.solver is None:
+            self.solver = self._create_solver()
+        else:
+            self.solver.reset()
+
+        # Phát trạng thái khởi đầu tại t0
+        self.dispatch_simulation_step(self.solver.time, self.solver.state)
+        self.state = SIM_STATE_STOPPED
+        self.state_changed.emit(self.state)
+
+    def replay_trace(self, start_index: int = 0):
+        """Tái hiện dấu vết chuyển động từ bộ đệm lịch sử (Chế độ F10)."""
+        if self.trace_buffer.size() == 0:
+            print("[PMEEngine] Trace buffer is empty, running simulation first...")
+            self.start_simulation()
+            return
+
+        self.stop()
+        self.state = SIM_STATE_REPLAYING
+        self.state_changed.emit(self.state)
+        self.seek_trace_index(start_index)
+
+    def seek_trace_index(self, index: int):
+        """Tua dòng thời gian tới chỉ mục snapshot chỉ định."""
+        snap = self.trace_buffer.get_snapshot(index)
+        if snap is not None:
+            t, state = snap
+            self.replay_index = index
+            self.dispatch_simulation_step(t, state)
+            self.trace_replay_progress.emit(index, self.trace_buffer.size())
+
+    def update_variable(self, var_name: str, val: float):
+        """Cập nhật giá trị biến số tức thời vào solver từ tương tác người dùng (Scrollbar, Touchpad, EditWidget)."""
+        if not hasattr(self, "user_overrides"):
+            self.user_overrides = {}
+        try:
+            self.user_overrides[var_name] = float(val)
+        except Exception:
+            self.user_overrides[var_name] = val
+
+        if self.solver and hasattr(self.solver, "state"):
+            self.solver.state[var_name] = self.user_overrides[var_name]
+            if self.state != SIM_STATE_RUNNING:
+                self.dispatch_simulation_step(self.solver.time, self.solver.state)
+
+    def get_variable(self, var_name: str, default=None):
+        """Lấy giá trị hiện tại của biến số từ solver hoặc user_overrides."""
+        if self.solver and hasattr(self.solver, "state") and var_name in self.solver.state:
+            return self.solver.state[var_name]
+        if hasattr(self, "user_overrides") and var_name in self.user_overrides:
+            return self.user_overrides[var_name]
+        return default
+
+    # =========================================================================
+    # PHÂN PHỐI DỮ LIỆU TỨC THỜI (LIVE DATA DISPATCHER)
+    # =========================================================================
+
+    def _on_step_computed(self, t: float, state: dict):
+        """Xử lý khi luồng nền tính toán xong 1 bước vi phân."""
+        self.trace_buffer.append(t, state)
+        self.dispatch_simulation_step(t, state)
+
+    def _on_simulation_finished(self):
+        """Xử lý khi mô phỏng hoàn tất."""
+        self.state = SIM_STATE_STOPPED
+        self.state_changed.emit(self.state)
+        self.simulation_finished.emit()
+
+    def _on_simulation_stopped(self):
+        self.state = SIM_STATE_STOPPED
+        self.state_changed.emit(self.state)
+
+    def dispatch_simulation_step(self, t: float, state: dict[str, float]):
+        """
+        Phát tán dữ liệu thời gian t và từ điển biến số tới các thành phần giao diện:
+        - Animation Widgets: Tọa độ x, y, góc xoay, kích thước, kim đo Gauges
+        - Đồ thị GraphWidget: Điểm đường cong thời gian thực
+        - Stamping: In dấu vệt quỹ đạo
+        - Model Tab: Cập nhật chỉ số hiển thị của MeasureWidget
+        """
+        self.step_dispatched.emit(t, state)
+
+        # 1. Cập nhật Tab Hoạt họa (Animation Tab - GraphView)
+        if self.main_view and hasattr(self.main_view, "graph_view"):
+            gv = self.main_view.graph_view
+            panel = getattr(gv, "panel", None) or getattr(gv, "widget_panel", None) or getattr(gv, "canvas_scene", None)
+            if panel:
+                stamp_step = self.doc.settings.get_int(ATTR_STAMP_STEP, 1)
+
+                for item in panel.items():
+                    # Cập nhật động lực học
+                    if hasattr(item, "apply_simulation_step"):
+                        item.apply_simulation_step(t, state)
+
+                    # Cơ chế Stamping quỹ đạo
+                    if hasattr(item, "model") and item.model:
+                        is_stamp = item.model.get_bool(ATTR_STAMP, False)
+                        if is_stamp:
+                            step_idx = len(self.trace_buffer.snapshots)
+                            if stamp_step <= 1 or (step_idx % stamp_step == 1):
+                                if hasattr(item, "stamp_current_state"):
+                                    item.stamp_current_state()
+
+        # 2. Cập nhật Tab Mô hình (Model Tab - PMView)
+        if self.main_view and hasattr(self.main_view, "pm_view"):
+            pv = self.main_view.pm_view
+            panel = getattr(pv, "panel", None) or getattr(pv, "widget_panel", None) or getattr(pv, "canvas_scene", None)
+            if panel:
+                for item in panel.items():
+                    if hasattr(item, "set_current_value") and hasattr(item, "name"):
+                        if item.name in state:
+                            item.set_current_value(state[item.name])
+
+    def clear_canvas_stamps(self):
+        """Xóa sạch các vệt quỹ đạo Stamping trên Canvas."""
+        if self.main_view and hasattr(self.main_view, "graph_view"):
+            gv = self.main_view.graph_view
+            if hasattr(gv, "clear_canvas_trails"):
+                gv.clear_canvas_trails()
+            elif hasattr(gv, "clear_stamped_canvas"):
+                gv.clear_stamped_canvas()

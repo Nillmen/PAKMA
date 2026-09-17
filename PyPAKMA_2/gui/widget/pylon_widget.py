@@ -78,8 +78,17 @@ class PylonWidget(QGraphicsItem):
     def contextMenuEvent(self, event):
         menu = QMenu()
         remove_action = menu.addAction("Remove pylon (Xóa chốt)")
+        menu.addSeparator()
+        sub_z = menu.addMenu("Z-Order")
+        act_front = sub_z.addAction("Bring to Front")
+        act_front.triggered.connect(self.move_to_front)
+        act_back = sub_z.addAction("Send to Back")
+        act_back.triggered.connect(self.move_to_back)
+        menu.addSeparator()
+        act_del = menu.addAction("Delete")
+
         action = menu.exec(event.screenPos())
-        if action == remove_action and self.connection:
+        if (action == remove_action or action == act_del) and self.connection:
             self.connection.remove_pylon(self)
         event.accept()
 

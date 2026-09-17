@@ -13,6 +13,7 @@
           <include>images/**</include>
           <include>help/**</include>
           <include>lang/**</include>
+          <include>lib/**</include>
           <include>de/**/*.properties</include>
           <include>de/**/*.gif</include>
           <include>de/**/*.png</include>

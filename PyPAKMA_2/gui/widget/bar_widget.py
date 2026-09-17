@@ -1,52 +1,84 @@
-"""
-Ánh xạ từ BarWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget (bar.gif).
-Thanh chắn / Thước đo chữ nhật tùy biến màu sắc và co giãn.
-"""
+import math
+from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
+from PyQt6.QtCore import Qt, QPointF, QRectF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
 
-from gui.widget.widget import Widget
+from gui.widget.arrow_widget import ArrowWidget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
     SHAPE_PREFIX_BAR, BAR_DEFAULT_WIDTH, BAR_DEFAULT_HEIGHT,
-    BAR_COLOR_FILL, BAR_COLOR_BORDER, BAR_BORDER_WIDTH
+    BAR_COLOR_FILL, BAR_COLOR_BORDER, BAR_BORDER_WIDTH,
+    ATTR_BREADTH
 )
 
 
-class BarWidget(Widget):
+class BarWidget(ArrowWidget):
     """
-    Thanh chắn / Thước đo chữ nhật (Ánh xạ từ BarWidget.java / bar.gif).
+    Thanh chắn / Thước đo chữ nhật (Ánh xạ 1:1 từ BarWidget.java).
+    Kế thừa ArrowWidget, có 2 điểm mút (from, to) và độ dày breadth.
     """
     PREFIX = SHAPE_PREFIX_BAR
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_BAR}1", parent=None,
                  width: float = BAR_DEFAULT_WIDTH, height: float = BAR_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
-        self.is_resizable = True
-
         self.fill_color = QColor(BAR_COLOR_FILL)
         self.border_color = QColor(BAR_COLOR_BORDER)
         self.border_width = BAR_BORDER_WIDTH
+        self.breadth = max(20.0, height)
 
-        self._init_handles()
+    def boundingRect(self) -> QRectF:
+        p1 = self.p_from
+        p2 = self.p_to
+        if math.isnan(p1.x()) or math.isnan(p1.y()):
+            p1 = QPointF(0.0, 0.0)
+        if math.isnan(p2.x()) or math.isnan(p2.y()):
+            p2 = p1
+        half_b = (getattr(self, "breadth", 20.0) or 20.0) / 2.0 + 4.0
+        min_x = min(p1.x(), p2.x()) - half_b
+        min_y = min(p1.y(), p2.y()) - half_b
+        max_x = max(p1.x(), p2.x()) + half_b
+        max_y = max(p1.y(), p2.y()) + half_b
+        return QRectF(min_x, min_y, max_x - min_x, max_y - min_y)
 
-    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
+        p1 = self.p_from
+        p2 = self.p_to
+        if math.isnan(p1.x()) or math.isnan(p1.y()) or math.isnan(p2.x()) or math.isnan(p2.y()):
+            return
+
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        dx = p2.x() - p1.x()
+        dy = p2.y() - p1.y()
+        length = math.hypot(dx, dy)
+        if length < 1e-4:
+            length = 1e-4
 
-        r = self.rect()
+        mx = dx / length
+        my = dy / length
+        half_b = (getattr(self, "breadth", 20.0) or 20.0) / 2.0
+        nx = my * half_b
+        ny = -mx * half_b
 
-        painter.setBrush(QBrush(self.fill_color))
+        poly = QPolygonF([
+            QPointF(p1.x() + nx, p1.y() + ny),
+            QPointF(p2.x() + nx, p2.y() + ny),
+            QPointF(p2.x() - nx, p2.y() - ny),
+            QPointF(p1.x() - nx, p1.y() - ny),
+        ])
+
+        col = self.color if self.color else self.fill_color
+        painter.setBrush(QBrush(col))
         painter.setPen(QPen(self.border_color, self.border_width))
-        painter.drawRect(r)
+        painter.drawPolygon(poly)
 
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
             sel_fill = QColor(COLOR_SELECTION_FILL)
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
-            painter.drawRect(r.adjusted(1, 1, -1, -1))
+            painter.drawPolygon(poly)
 
         painter.restore()

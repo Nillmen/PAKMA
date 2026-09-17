@@ -87,6 +87,10 @@ class ArrowWidgetModifier:
 
     def update_positions(self, from_pos: QPointF, to_pos: QPointF):
         """Cập nhật tọa độ cục bộ của 2 điểm neo theo from và to."""
+        if math.isnan(from_pos.x()) or math.isnan(from_pos.y()):
+            from_pos = QPointF(0.0, 0.0)
+        if math.isnan(to_pos.x()) or math.isnan(to_pos.y()):
+            to_pos = from_pos
         self.from_handle.setPos(from_pos)
         self.to_handle.setPos(to_pos)
 

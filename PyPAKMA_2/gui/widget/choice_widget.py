@@ -14,7 +14,7 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_CHOICE, CHOICE_DEFAULT_WIDTH, CHOICE_DEFAULT_HEIGHT,
     CHOICE_COLOR_BG, CHOICE_COLOR_BORDER, CHOICE_COLOR_TEXT,
-    ATTR_BUTTON
+    ATTR_BUTTON, ATTR_VALUE
 )
 
 
@@ -28,6 +28,7 @@ class ChoiceWidget(Widget):
                  width: float = CHOICE_DEFAULT_WIDTH, height: float = CHOICE_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.has_labels = True
         self._init_handles()
 
         # Khởi tạo mặc định 3 nút nếu model chưa có
@@ -35,7 +36,7 @@ class ChoiceWidget(Widget):
             self.model.put(f"{ATTR_BUTTON}0", "Choice 1")
             self.model.put(f"{ATTR_BUTTON}1", "Choice 2")
             self.model.put(f"{ATTR_BUTTON}2", "Choice 3")
-            self.model.put("value", 1)  # Chọn nút 1 mặc định (1-based index như Java JPAKMA)
+            self.model.put(ATTR_VALUE, 1)  # Chọn nút 1 mặc định (1-based index như Java JPAKMA)
 
     def get_options(self) -> List[str]:
         """Lấy danh sách nhãn các nút chọn từ model."""
@@ -79,7 +80,7 @@ class ChoiceWidget(Widget):
             painter.restore()
             return
 
-        selected_val = int(self.model.get("value", 1))
+        selected_val = int(self.model.get(ATTR_VALUE, 1))
         row_height = (r.height() - 16.0) / max(count, 1)
         radio_radius = 5.0
         start_x = r.x() + 14.0
@@ -123,8 +124,15 @@ class ChoiceWidget(Widget):
                 idx = int(rel_y // row_height)
                 if 0 <= idx < count:
                     new_val = idx + 1
-                    self.model.put("value", new_val)
+                    self.model.put(ATTR_VALUE, new_val)
                     self.update()
+                    try:
+                        from pme.pme_engine import PMEEngine
+                        engine = PMEEngine.get_instance()
+                        if engine:
+                            engine.update_variable(self.name, new_val)
+                    except Exception:
+                        pass
         super().mousePressEvent(event)
 
     def create_property_dialog(self, parent=None):

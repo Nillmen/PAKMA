@@ -102,6 +102,17 @@ class PropertyDialog(QDialog):
         # Cập nhật trạng thái nút Trợ giúp nhập liệu
         self._update_input_assistance_state()
 
+    def select_tab_by_title(self, title: str) -> bool:
+        """Chọn tab theo tiêu đề (không phân biệt hoa thường)."""
+        if not title:
+            return False
+        for i in range(self.tab_widget.count()):
+            tab_txt = self.tab_widget.tabText(i)
+            if title.lower() in tab_txt.lower():
+                self.tab_widget.setCurrentIndex(i)
+                return True
+        return False
+
     def _on_tab_changed(self, index: int):
         self._update_input_assistance_state()
 

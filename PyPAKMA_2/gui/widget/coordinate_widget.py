@@ -43,10 +43,9 @@ class CoordinateWidget(Widget):
 
         r = self.rect()
 
-        # 1. Vẽ khung nền tọa độ
-        fill_col = self.color if self.color else QColor(COORD_COLOR_BG)
-        painter.setBrush(QBrush(fill_col))
-        painter.setPen(QPen(QColor(COORD_COLOR_BORDER), 1.2))
+        # 1. Vẽ khung viền tọa độ (Nền trong suốt chuẩn Java CoordinateWidget.java)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(Qt.GlobalColor.black, 1.0))
         painter.drawRect(r)
 
         # Viền chọn khi đối tượng được chọn
@@ -62,7 +61,7 @@ class CoordinateWidget(Widget):
         cy = r.y() + r.height() / 2.0
         pad = 8.0
 
-        axis_col = QColor(COORD_COLOR_AXIS)
+        axis_col = self.color if self.color else QColor(COORD_COLOR_AXIS)
         painter.setPen(QPen(axis_col, 1.8))
 
         # 2. Trục hoành Ox (Ngang)
@@ -105,25 +104,52 @@ class CoordinateWidget(Widget):
         painter.drawLine(QPointF(cx - dash, y_min_pos), QPointF(cx + dash, y_min_pos))
         painter.drawLine(QPointF(cx - dash, y_max_pos), QPointF(cx + dash, y_max_pos))
 
-        # 5. Nhãn số dải đo
+        # 5. Nhãn số dải đo (Chữ màu đen như Java)
         font = QFont(SHAPE_FONT_FAMILY, 7)
         painter.setFont(font)
-        painter.setPen(QPen(QColor(TEXT_COLOR_TEXT)))
+        painter.setPen(QPen(Qt.GlobalColor.black))
 
         x_range = float(self.model.get(ATTR_XRANGE, 25.0))
         y_range = float(self.model.get(ATTR_YRANGE, 25.0))
 
         # Nhãn Ox
-        painter.drawText(QRectF(x_max_pos - 15, cy + 4, 30, 10), Qt.AlignmentFlag.AlignCenter, f"{x_range:.0f}")
-        painter.drawText(QRectF(x_min_pos - 15, cy + 4, 30, 10), Qt.AlignmentFlag.AlignCenter, f"{-x_range:.0f}")
+        painter.drawText(QRectF(x_max_pos - 15, cy + 4, 30, 10), Qt.AlignmentFlag.AlignCenter, f"{x_range:.1f}")
+        painter.drawText(QRectF(x_min_pos - 15, cy + 4, 30, 10), Qt.AlignmentFlag.AlignCenter, f"{-x_range:.1f}")
 
         # Nhãn Oy
-        painter.drawText(QRectF(cx + 4, y_max_pos - 5, 30, 10), Qt.AlignmentFlag.AlignLeft, f"{y_range:.0f}")
-        painter.drawText(QRectF(cx + 4, y_min_pos - 5, 30, 10), Qt.AlignmentFlag.AlignLeft, f"{-y_range:.0f}")
+        painter.drawText(QRectF(cx + 4, y_max_pos - 5, 30, 10), Qt.AlignmentFlag.AlignLeft, f"{y_range:.1f}")
+        painter.drawText(QRectF(cx + 4, y_min_pos - 5, 30, 10), Qt.AlignmentFlag.AlignLeft, f"{-y_range:.1f}")
 
         # Tên trục "x", "y"
         painter.setFont(QFont(SHAPE_FONT_FAMILY, 8, QFont.Weight.Bold))
+        painter.setPen(QPen(Qt.GlobalColor.black))
         painter.drawText(QRectF(r.right() - pad - 12, cy - 14, 12, 12), Qt.AlignmentFlag.AlignCenter, "x")
         painter.drawText(QRectF(cx + 5, r.top() + pad, 12, 12), Qt.AlignmentFlag.AlignCenter, "y")
 
         painter.restore()
+
+    def to_screen(self, px: float, py: float) -> tuple[float, float]:
+        """
+        Chuyển đổi tọa độ vật lý (px, py) sang tọa độ màn hình Canvas (Ánh xạ CoordinateTransform.java).
+        """
+        r = self.rect()
+        xrange = float(self.model.get(ATTR_XRANGE, 25.0))
+        yrange = float(self.model.get(ATTR_YRANGE, 25.0))
+        xdirection = int(self.model.get(ATTR_XDIRECTION, 1))
+        ydirection = int(self.model.get(ATTR_YDIRECTION, 0))
+
+        if xdirection == 0:  # VALUE_XDIRECTION_LEFT
+            xrange = -xrange
+        if ydirection == 0:  # VALUE_YDIRECTION_UP
+            yrange = -yrange
+
+        # Dash margins theo chuẩn JPAKMA: DASH_X_MARGIN = 15, DASH_Y_MARGIN = 15
+        xscreen = max(1.0, r.width() / 2.0 - 15.0)
+        yscreen = max(1.0, r.height() / 2.0 - 15.0)
+
+        center_x = self.x()
+        center_y = self.y()
+
+        sx = center_x + (px * xscreen / xrange) if xrange != 0 else center_x
+        sy = center_y + (py * yscreen / yrange) if yrange != 0 else center_y
+        return sx, sy
