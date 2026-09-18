@@ -7,7 +7,7 @@ import math
 from typing import Optional, List, Tuple
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsItem
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath, QPainterPathStroker
 
 from gui.widget.widget import Widget
 from util.constants import (
@@ -214,20 +214,26 @@ class MultiVectorWidget(Widget):
 
     def shape(self) -> QPainterPath:
         """Đường dẫn chính xác phục vụ chọn và nhấp chuột (hit-testing)."""
-        path = QPainterPath()
+        base_path = QPainterPath()
         # Vùng đường chuẩn
-        path.moveTo(self._p_from)
-        path.lineTo(self._p_to)
+        base_path.moveTo(self._p_from)
+        base_path.lineTo(self._p_to)
 
         # Vùng các vector
         for foot_pt, tip_pt, _ in self._vectors:
-            path.moveTo(foot_pt)
-            path.lineTo(tip_pt)
+            base_path.moveTo(foot_pt)
+            base_path.lineTo(tip_pt)
 
-        stroker = QPainterPath()
-        # Mở rộng vùng tương tác nhấp chuột bằng bán kính tối thiểu
-        r = max(float(self._weight), 5.0)
-        return path
+        stroker = QPainterPathStroker()
+        stroker.setWidth(max(float(self._weight) * 3.0, 12.0))
+        stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
+        stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        stroke_path = stroker.createStroke(base_path)
+
+        # Thêm 2 điểm chốt neo ở đầu mút đường chuẩn để nhấp chuột chính xác
+        stroke_path.addEllipse(self._p_from, 8.0, 8.0)
+        stroke_path.addEllipse(self._p_to, 8.0, 8.0)
+        return stroke_path
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()

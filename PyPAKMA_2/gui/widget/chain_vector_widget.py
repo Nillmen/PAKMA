@@ -6,7 +6,7 @@ import math
 from typing import Optional, List, Tuple
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsItem
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath, QPainterPathStroker
 
 from gui.widget.widget import Widget
 from util.constants import (
@@ -68,7 +68,7 @@ class ChainVectorWidget(Widget):
 
         x_pos = float(self.model.get("posx", self.model.get("x", 0.0)))
         y_pos = float(self.model.get("posy", self.model.get("y", 0.0)))
-        self._origin = QPointF(x_pos, y_pos)
+        self._origin = QPointF(0.0, 0.0)
 
         count = int(self.model.get(ATTR_COUNT, 3))
         if count < 0:
@@ -94,14 +94,14 @@ class ChainVectorWidget(Widget):
         self._vectors.clear()
         self._sum_vector = None
 
-        curr_x = x_pos
-        curr_y = y_pos
+        curr_x = 0.0
+        curr_y = 0.0
         curr_angle = 0.0
 
-        min_x = x_pos
-        max_x = x_pos
-        min_y = y_pos
-        max_y = y_pos
+        min_x = 0.0
+        max_x = 0.0
+        min_y = 0.0
+        max_y = 0.0
 
         for i in range(count):
             rel_i = self.model.get(f"relative{i}", None)
@@ -111,14 +111,14 @@ class ChainVectorWidget(Widget):
             posy_key = f"posy{i}"
 
             if self.model.contains(posx_key) or self.model.contains(posy_key):
-                cx = float(self.model.get(posx_key, curr_x))
-                cy = float(self.model.get(posy_key, curr_y))
+                cx = float(self.model.get(posx_key, curr_x + x_pos))
+                cy = float(self.model.get(posy_key, curr_y + y_pos))
                 if rel:
                     xt = curr_x + cx
                     yt = curr_y + cy
                 else:
-                    xt = cx
-                    yt = cy
+                    xt = cx - x_pos
+                    yt = cy - y_pos
             else:
                 r = float(self.model.get(f"length{i}", r_default))
                 phi = float(self.model.get(f"angle{i}", phi_default))
@@ -148,13 +148,15 @@ class ChainVectorWidget(Widget):
 
         # Vector tổng hợp nếu được bật (Resultant Vector từ origin tới ngọn cuối)
         if self._sum_vector_enabled and count > 0:
-            self._sum_vector = (QPointF(x_pos, y_pos), QPointF(curr_x, curr_y), sum_color)
+            self._sum_vector = (QPointF(0.0, 0.0), QPointF(curr_x, curr_y), sum_color)
 
         z = self.model.get_int(ATTR_ZORDER, None)
         if z is not None:
             self.setZValue(-float(z))
 
-        self.setPos(0.0, 0.0)
+        self._in_init = True
+        self.setPos(x_pos, y_pos)
+        self._in_init = False
 
         margin = max(float(weight) * 6.0, 14.0)
         self._bounding_rect = QRectF(
@@ -170,14 +172,24 @@ class ChainVectorWidget(Widget):
         return self._bounding_rect
 
     def shape(self) -> QPainterPath:
-        path = QPainterPath()
+        base_path = QPainterPath()
         for p_from, p_to, _ in self._vectors:
-            path.moveTo(p_from)
-            path.lineTo(p_to)
+            base_path.moveTo(p_from)
+            base_path.lineTo(p_to)
         if self._sum_vector:
-            path.moveTo(self._sum_vector[0])
-            path.lineTo(self._sum_vector[1])
-        return path
+            base_path.moveTo(self._sum_vector[0])
+            base_path.lineTo(self._sum_vector[1])
+
+        stroker = QPainterPathStroker()
+        stroker.setWidth(max(float(self._weight) * 3.0, 12.0))
+        stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
+        stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        stroke_path = stroker.createStroke(base_path)
+
+        # Chốt neo Origin tại điểm xuất phát chuỗi vector (0, 0)
+        origin_rect = QRectF(self._origin.x() - 8.0, self._origin.y() - 8.0, 16.0, 16.0)
+        stroke_path.addRect(origin_rect)
+        return stroke_path
 
     def _draw_single_arrow(self, painter: QPainter, p_from: QPointF, p_to: QPointF, col: QColor, weight: int, style: int):
         pen_vec = QPen(col, weight, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.BevelJoin)
@@ -235,20 +247,14 @@ class ChainVectorWidget(Widget):
 
         painter.restore()
 
-    def mouseReleaseEvent(self, event):
-        delta = self.pos()
-        if delta.x() != 0.0 or delta.y() != 0.0:
-            x_pos = float(self.model.get("posx", self.model.get("x", 0.0))) + delta.x()
-            y_pos = float(self.model.get("posy", self.model.get("y", 0.0))) + delta.y()
-            if self.model.contains("posx"):
-                self.model.put("posx", x_pos)
-            if self.model.contains("posy"):
-                self.model.put("posy", y_pos)
-            if self.model.contains("x"):
-                self.model.put("x", x_pos)
-            if self.model.contains("y"):
-                self.model.put("y", y_pos)
-            self.setPos(0.0, 0.0)
-            self.update_from_model()
-
-        super().mouseReleaseEvent(event)
+    def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
+            if getattr(self, "_in_init", False):
+                return super().itemChange(change, value)
+            if hasattr(self, "model") and self.model:
+                new_pos = value
+                self.model.put("posx", new_pos.x())
+                self.model.put("posy", new_pos.y())
+                self.model.put("x", new_pos.x())
+                self.model.put("y", new_pos.y())
+        return super().itemChange(change, value)

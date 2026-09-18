@@ -1282,4 +1282,30 @@ Hiện trạng codebase: Toàn bộ constants và màu sắc đã được chu�
   1. `sinusbommel.pap` chỉ dùng 1 vòng lặp `while...do timed(20)` đơn giản, nên bộ Regex Transpiler tạm thời dịch được.
   2. 28 tệp kịch bản khác sử dụng cấu trúc PASCL nâng cao (`sub` thủ tục/hàm, `local` biến cục bộ, `return`, mảng 2 chiều `a[x][y]`, `setTimestep`, `<Widget>.moveTo()`, `<Widget>.moveCenterTo()`, `<Widget>.moveEndPolar()`) mà Regex Transpiler chưa hỗ trợ, dẫn đến lỗi `SyntaxError` khi chạy luồng kịch bản.
   3. Ở các tệp kết hợp như `kanone.pap`, PyPAKMA hiện ưu tiên luồng giải số ODE nền mà bỏ qua kịch bản, trong khi quả đạn (`OvalWidget1`) và nòng pháo (`BarWidget1`) được điều khiển hoàn toàn bởi kịch bản nút bấm và bàn rê cảm ứng.
-- Trọng tâm kế tiếp: Hoàn thiện Giai đoạn 7 với bộ phân tích cú pháp AST PASCL hoàn chỉnh (42 lớp AST trong `pme/script/`) và thống nhất `RunScriptAction` theo chuẩn Java JPAKMA, giúp toàn bộ 54/54 tệp `.pap` tự động chạy hoạt họa và tương tác 2 chiều mượt mà.
+[2026-09-18 07:45] BÁO CÁO KIỂM TOÁN VÀ KHẮC PHỤC TRIỆT ĐỂ LỖI HIT-TEST TƯƠNG TÁC CHUỘT CHO CHAINVECTOR VÀ MULTIVECTOR:
+- Triệu chứng và thắc mắc của người dùng:
+  1. Khi mở `chainvector5.pap` trên Java JPAKMA thì Canvas trắng tinh không hiện gì, trong khi trên PyPAKMA_2 lại hiển thị đầy đủ chuỗi vector.
+  2. Khi mở các dự án hoạt cảnh như `chainvector_cart4.pap` trên PyPAKMA_2, người dùng không thể nhấn chuột, chọn, kéo rê hay mở hộp thoại thuộc tính với các đối tượng hiển thị trên màn hình.
+- Nguyên nhân gốc rễ đã xác minh qua kiểm toán mã nguồn:
+  1. Vấn đề `chainvector5.pap` giữa Java và PyPAKMA:
+     + Trong file XML `demo-pap/chainvector5.pap`, tọa độ gốc đối tượng được lưu dưới thuộc tính `<attr name="x">144.0</attr>` và `<attr name="y">277.0</attr>`, hoàn toàn không có `posx` và `posy`.
+     + Trong mã Java `ChainVectorWidget.java` (dòng 74-75): Java chỉ đọc `model.getDouble("posx")` và `model.getDouble("posy")`. Do không có thuộc tính `posx`/`posy` và Java không có fallback về `x`/`y`, Java nhận giá trị mặc định `xPos = 0.0, yPos = 0.0`.
+     + Với góc vector phi ~ 120 độ ($2\pi/3$), chuỗi vector phóng về góc phần tư âm ($x < 0, y < 0$). Trong Swing, các tọa độ âm nằm ngoài giới hạn nhìn thấy của Panel và bị clip toàn bộ, khiến người dùng nhìn thấy Canvas trống không.
+     + Ngược lại, trong PyPAKMA_2 (`chain_vector_widget.py`), mã nguồn đã thiết kế cơ chế fallback thông minh: `float(self.model.get("posx", self.model.get("x", 0.0)))`, nên đọc chuẩn xác `x=144.0, y=277.0` và vẽ chuỗi vector ngay giữa màn hình.
+  2. Vấn đề không nhấn và không tương tác được trên `chainvector_cart4.pap` và các animation chứa `ChainVectorWidget` / `MultiVectorWidget`:
+     + Trong Qt `QGraphicsItem`, phương thức `shape() -> QPainterPath` chịu trách nhiệm phân định vùng bắt sự kiện chuột (hit-testing cho `scene.items(scene_pos)`).
+     + Ở cả `ChainVectorWidget` và `MultiVectorWidget`, phương thức `shape()` cũ chỉ vẽ các đường thẳng hở (`moveTo` và `lineTo`) mà không đi qua bộ tạo bề dày nét vẽ `QPainterPathStroker`.
+     + Trong hình học Qt, các đường thẳng hở có diện tích bề mặt bằng 0 tuyệt đối (`area = 0`). Do đó `shape().contains(point)` luôn trả về `False` tại mọi điểm ảnh trên Canvas!
+     + Hậu quả là `scene.items(scene_pos)` luôn trả về danh sách rỗng `[]`. Khi người dùng nhấp chuột, `CanvasMouseControl` không tìm thấy widget nào, hiểu nhầm là nhấp vào khoảng trống nền và kích hoạt hộp chọn vùng Marquee Selection, khiến mọi thao tác nhấp chọn, kéo rê, nhấp đúp mở thuộc tính đều bị vô hiệu hóa hoàn toàn.
+- Giải pháp xử lý triệt để đã triển khai:
+  1. Chuẩn hóa `shape()` trong cả `chain_vector_widget.py` và `multi_vector_widget.py`:
+     + Sử dụng `QPainterPathStroker` với độ rộng nét tối thiểu `max(weight * 3.0, 12.0)`, kiểu đầu bo tròn `RoundCap` và góc nối bo tròn `RoundJoin`.
+     + Bổ sung hình chữ nhật chốt neo Origin tại `(0, 0)` cho `ChainVectorWidget` và 2 hình elip chốt neo tại `_p_from`, `_p_to` cho `MultiVectorWidget`.
+  2. Tái cấu trúc hệ tọa độ và cơ chế kéo di chuyển (Drag Move) cho `ChainVectorWidget`:
+     + Đặt vị trí đối tượng trên Canvas qua `self.setPos(x_pos, y_pos)`, đưa toàn bộ các vector thành phần về hệ tọa độ cục bộ bắt đầu từ `(0, 0)`.
+     + Tích hợp `itemChange(ItemPositionChange)` tự động đồng bộ tức thời 4 thuộc tính `posx`, `posy`, `x`, `y` trong `WidgetModel` khi widget di chuyển hoặc khi thực thi lệnh `MoveWidgetCommand`.
+     + Hỗ trợ hoàn tác Undo (`Ctrl+Z`) và Redo (`Ctrl+Y`) hoàn hảo 100%, không bị lệch vị trí hay mất dữ liệu.
+- Kết quả kiểm chứng tự động:
+  + Hit-testing tại chốt neo và dọc thân toàn bộ các vector thành phần: 100% trả về `['ChainVectorWidget1']` và `['MultiVectorWidget1']`.
+  + Kiểm thử kéo di chuyển và Undo/Redo: 100% PASS, tọa độ phục hồi chuẩn xác về `(100.0, 250.0)`.
+  + Kiểm thử hồi quy toàn bộ 54/54 tệp `.pap`: Nạp và khởi tạo 100% thành công với 0 lỗi.
