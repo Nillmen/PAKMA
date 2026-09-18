@@ -3,7 +3,7 @@
 Widget đồ thị không gian 3 chiều hiển thị bề mặt hàm số vật lý z = f(x, y) và hệ trục tọa độ 3D.
 Tích hợp Engine3D, Scale3D, Graph3D và Transform3D cho phép tương tác xoay góc nhìn chuột thời gian thực.
 """
-from typing import Optional, List, Union
+from typing import Optional, List, Union, Any
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsSceneMouseEvent
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush
@@ -33,17 +33,19 @@ class Plotter3DWidget(Widget):
     """
     PREFIX = PLOTTER3D_PREFIX
 
-    def __init__(self, model_or_name: Union[WidgetModel, str] = f"{PLOTTER3D_PREFIX}1",
+    def __init__(self, name: Union[WidgetModel, str, Any] = f"{PLOTTER3D_PREFIX}1",
                  parent=None,
                  width: float = PLOTTER3D_DEFAULT_WIDTH,
                  height: float = PLOTTER3D_DEFAULT_HEIGHT,
+                 model: Optional[WidgetModel] = None,
                  aperture: float = PLOTTER3D_DEFAULT_APERTURE,
                  draw_mode: int = ENGINE3D_FLAT_SHADING,
                  light: Optional[Point3D] = None,
                  x_ticks: int = PLOTTER3D_DEFAULT_TICKS,
                  y_ticks: int = PLOTTER3D_DEFAULT_TICKS,
-                 z_ticks: int = PLOTTER3D_DEFAULT_TICKS):
-        super().__init__(name=model_or_name, parent=parent, width=width, height=height)
+                 z_ticks: int = PLOTTER3D_DEFAULT_TICKS,
+                 **kwargs):
+        super().__init__(name=name, parent=parent, width=width, height=height, model=model)
         self.is_resizable = True
         self.supports_shear = True
         self._init_handles()
