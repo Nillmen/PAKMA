@@ -16,7 +16,9 @@ from gui.action.run_action import (
 )
 from pme.pme_engine import PMEEngine
 from model.document import Document
-from util.constants import MAIN_TOOLBAR_ICON_SIZE, FILE_DIALOG_FILTER_PROJECTS
+from util.constants import (
+    MAIN_TOOLBAR_ICON_SIZE, FILE_DIALOG_FILTER_PROJECTS, FILE_DIALOG_FILTER_SAVE
+)
 from util.resource_manager import Icons, get_icon
 
 
@@ -150,7 +152,9 @@ class MainView(QWidget):
 
         # --- save ---
         act = toolbar.addAction(get_icon(Icons.SAVE), "Save")
-        act.setToolTip("Save current project")
+        act.setToolTip("Save project (.pap, .xml) [Ctrl+S]")
+        act.setShortcut("Ctrl+S")
+        act.triggered.connect(self.save_file)
         self.design_buttons.append(act)
         toolbar.addSeparator()
 
@@ -326,4 +330,151 @@ class MainView(QWidget):
         parent_frame = self.window()
         if parent_frame:
             parent_frame.close()
+
+    def sync_document_from_views(self):
+        """
+        Đồng bộ hóa trạng thái hiện tại từ toàn bộ các Tab (ScriptView, GraphView, PMView)
+        vào đối tượng Document trước khi lưu xuống đĩa.
+        """
+        if not hasattr(self, "document") or self.document is None:
+            self.document = Document()
+
+        doc = self.document
+
+        # 1. Đồng bộ từ ScriptView
+        if hasattr(self, "script_view") and self.script_view:
+            doc.script_content = self.script_view.text_pane.toPlainText()
+            if hasattr(doc, "settings") and doc.settings:
+                doc.settings.setup_script = self.script_view.txt_setup.toPlainText()
+                doc.settings.update_script = self.script_view.txt_update.toPlainText()
+                doc.settings.tidyup_script = self.script_view.txt_tidyup.toPlainText()
+                doc.settings.subs_script = self.script_view.txt_subroutines.toPlainText()
+
+        # 2. Đồng bộ từ PMView (Model Nodes & Connections)
+        if hasattr(self, "pm_view") and self.pm_view and hasattr(self.pm_view, "canvas_scene"):
+            from gui.widget.connection import ConnectionWidget
+            from gui.widget.pm_widget import PMWidget
+
+            new_connections = []
+            for item in self.pm_view.canvas_scene.items():
+                if isinstance(item, PMWidget) and hasattr(item, "model"):
+                    wm = item.model
+                    pos = item.pos()
+                    r = item.rect()
+                    wm.put("x", int(round(pos.x())))
+                    wm.put("y", int(round(pos.y())))
+                    wm.put("width", int(round(r.width())))
+                    wm.put("height", int(round(r.height())))
+                    wm.put("__PID__", "PM")
+                    doc.model.add_widget(wm)
+                elif isinstance(item, ConnectionWidget):
+                    conn_data = {
+                        "__CLASS__": "de.uniwuerzburg.physik.pakma.gui.widget.ConnectionWidget",
+                        "__PID__": "PM",
+                        "name": getattr(item, "name", f"ConnectionWidget{len(new_connections) + 1}")
+                    }
+                    if hasattr(item, "source_widget") and item.source_widget and hasattr(item.source_widget, "name"):
+                        conn_data["from"] = item.source_widget.name
+                    if hasattr(item, "target_widget") and item.target_widget and hasattr(item.target_widget, "name"):
+                        conn_data["to"] = item.target_widget.name
+
+                    if hasattr(item, "get_pylon_points"):
+                        pylons = item.get_pylon_points()
+                        conn_data["via#count"] = len(pylons)
+                        for i, pt in enumerate(pylons):
+                            conn_data[f"via#{i}"] = (pt.x(), pt.y())
+
+                    new_connections.append(conn_data)
+
+            if new_connections:
+                doc.connections_data = new_connections
+
+        # 3. Đồng bộ từ GraphView (Animation Widgets)
+        if hasattr(self, "graph_view") and self.graph_view and hasattr(self.graph_view, "canvas_scene"):
+            from gui.widget.widget import Widget
+
+            new_anim_elements = []
+            for item in self.graph_view.canvas_scene.items():
+                if isinstance(item, Widget) and hasattr(item, "model"):
+                    wm = item.model
+                    pos = item.pos()
+                    r = item.rect()
+
+                    wm.put("x", int(round(pos.x())))
+                    wm.put("y", int(round(pos.y())))
+                    wm.put("width", int(round(r.width())))
+                    wm.put("height", int(round(r.height())))
+                    wm.put("__PID__", "GR")
+
+                    anim_dict = {}
+                    if hasattr(wm, "data"):
+                        anim_dict.update(wm.data)
+                    if hasattr(wm, "properties"):
+                        anim_dict.update(wm.properties)
+
+                    anim_dict["name"] = wm.name
+                    anim_dict["__NAME__"] = wm.name
+                    if "__CLASS__" not in anim_dict:
+                        cls_name = item.__class__.__name__
+                        anim_dict["__CLASS__"] = f"de.uniwuerzburg.physik.pakma.gui.widget.{cls_name}"
+
+                    new_anim_elements.append(anim_dict)
+
+            if new_anim_elements:
+                doc.animation_elements = new_anim_elements
+
+    def save_file(self) -> bool:
+        """Lưu dự án hiện tại vào file đã nạp hoặc gọi save_file_as nếu chưa có đường dẫn."""
+        if not hasattr(self, "document") or not self.document or not self.document.file_path:
+            return self.save_file_as()
+
+        self.sync_document_from_views()
+        from model.document_writer import DocumentWriter
+        compress = self.document.file_path.lower().endswith(".pap")
+        success = DocumentWriter.write_to_file(self.document, self.document.file_path, compress=compress)
+        if success:
+            base_name = os.path.basename(self.document.file_path)
+            title = self.document.title if self.document.title else base_name
+            parent_frame = self.window()
+            if parent_frame and hasattr(parent_frame, "set_title"):
+                parent_frame.set_title(title)
+        return success
+
+    def save_file_as(self) -> bool:
+        """Mở hộp thoại Lưu dự án cho phép chọn định dạng .pap (nén) hoặc .xml (thuần)."""
+        if not hasattr(self, "document") or self.document is None:
+            self.document = Document()
+
+        demo_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
+        default_path = self.document.file_path if self.document.file_path else os.path.join(demo_dir, "untitled.pap")
+
+        file_path, selected_filter = QFileDialog.getSaveFileName(
+            self,
+            "Save PAKMA Project",
+            default_path,
+            FILE_DIALOG_FILTER_SAVE
+        )
+
+        if not file_path:
+            return False
+
+        if not (file_path.lower().endswith(".pap") or file_path.lower().endswith(".xml") or file_path.lower().endswith(".pm")):
+            if "xml" in selected_filter.lower():
+                file_path += ".xml"
+            else:
+                file_path += ".pap"
+
+        self.sync_document_from_views()
+        from model.document_writer import DocumentWriter
+        compress = file_path.lower().endswith(".pap")
+        success = DocumentWriter.write_to_file(self.document, file_path, compress=compress)
+        if success:
+            self.document.file_path = file_path
+            base_name = os.path.basename(file_path)
+            title = self.document.title if self.document.title else base_name
+            parent_frame = self.window()
+            if parent_frame and hasattr(parent_frame, "set_title"):
+                parent_frame.set_title(title)
+        return success
+
 

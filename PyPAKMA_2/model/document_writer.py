@@ -251,10 +251,19 @@ class DocumentWriter:
     def _add_generic_tag(cls, lines: list[str], key: str, val: Any):
         if isinstance(val, (tuple, list)) and len(val) == 2 and isinstance(val[0], (int, float)) and isinstance(val[1], (int, float)):
             cls._add_point_tag(lines, key, float(val[0]), float(val[1]))
+        elif hasattr(val, "rgba"):
+            # QColor object
+            rgba = val.rgba()
+            signed_int = rgba if rgba < 0x80000000 else rgba - 0x100000000
+            cls._add_tag(lines, "color", key, signed_int)
         elif isinstance(val, bool):
             cls._add_tag(lines, "integer", key, 1 if val else 0)
         elif isinstance(val, int):
-            cls._add_tag(lines, "integer", key, val)
+            k_lower = key.lower()
+            if "color" in k_lower or k_lower in ("bgcolor", "bordercolor", "fillcolor") or k_lower.startswith("col[") or k_lower.startswith("color"):
+                cls._add_tag(lines, "color", key, val)
+            else:
+                cls._add_tag(lines, "integer", key, val)
         elif isinstance(val, float):
             cls._add_tag(lines, "double", key, val)
         elif isinstance(val, str):
@@ -268,6 +277,8 @@ class DocumentWriter:
                 lines.append(f"              <value>{cls._escape(str(item))}</value>")
                 lines.append("            </string>")
             lines.append("          </vector>")
+        else:
+            cls._add_tag(lines, "string", key, str(val))
 
     @classmethod
     def _add_tag(cls, lines: list[str], tag: str, key: str, value: Any):

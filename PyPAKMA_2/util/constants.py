@@ -14,6 +14,7 @@ FILE_DIALOG_QSS = "dialog.qss"
 FILE_SIMULATION_QSS = "simulation.qss"
 EXT_QSS = ".qss"
 FILE_DIALOG_FILTER_PROJECTS = "PAKMA Projects (*.pap *.pm *.xml);;All Files (*)"
+FILE_DIALOG_FILTER_SAVE = "PAKMA Compressed Project (*.pap);;PAKMA XML File (*.xml);;All Files (*)"
 
 # ========== 2. DANH MỤC HẰNG SỐ TÊN FILE ICON (ICON FILE CONSTANTS) ==========
 class Icons:
