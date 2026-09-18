@@ -1,0 +1,85 @@
+================================================================================
+BẢN KHAI BÁO SỬ DỤNG CÔNG CỤ AI / LLM - BÁO CÁO TIẾN ĐỘ TUẦN (GIAI ĐOẠN 2 / TUẦN 2)
+ĐỀ TÀI: NGHIÊN CỨU & XÂY DỰNG LẠI PHẦN MỀM MÔ PHỎNG VẬT LÝ PyPAKMA BẰNG PYTHON
+ĐỊNH HƯỚNG BÁO CÁO: CANVAS & HỆ THỐNG PM MODEL WIDGETS (TAB MODEL) — ĐỒ HỌA VECTOR, DÂY NỐI BOUNDARY CLIPPING, CHỐT GẬP PYLON & NHÃN THÔNG MINH DI ĐỘNG
+HÌNH THỨC THỰC HIỆN: NHÓM
+================================================================================
+
+[MỤC 1]: BẠN CÓ DÙNG LLM/AI CODE/AI AGENT HỖ TRỢ CÔNG VIỆC TUẦN NÀY KHÔNG?
+-> Chọn: [X] Có
+
+--------------------------------------------------------------------------------
+[MỤC 2]: KHAI BÁO CHI TIẾT CÔNG CỤ AI ĐÃ DÙNG (DÙNG ĐỂ COPY VÀO FORM)
+--------------------------------------------------------------------------------
+
+>>> Ô 1: Công cụ AI
+Gemini (Google)
+
+>>> Ô 2: Phiên bản / model
+Gemini 3.8 Flash
+
+>>> Ô 3: Prompt đã dùng (Chuỗi các Prompt tương tác lặp theo tiến trình thực tế)
+Trong tuần 2 (Giai đoạn 2), nhóm em tập trung xây dựng không gian làm việc Tab Model: đưa các khối mô hình vật lý lên Canvas, vẽ dây nối quan hệ giữa các biến số, làm chốt gập uốn cong né vật cản và nhãn tên di động. Dưới đây là các prompt tiêu biểu nhóm đã dùng để hỏi và trao đổi với AI:
+
+[Prompt 1 - Hỏi cách vẽ 8 khối PM Node bằng đồ họa vector trong PyQt6]:
+"Nhóm mình đang làm Tab Model của PyPAKMA bằng PyQt6. Bản Java cũ có 8 khối mô hình là Constant, Function, Accumulate, Variation, Measure, Adopt, Steer, Trigger. Trong Java nó dùng hàm paintComponent() để vẽ. Làm sao để viết các class này kế thừa QGraphicsItem trong PyQt6 để vẽ các hình chữ nhật bo góc, hình tròn, tam giác bằng QPainter dạng vector cho sắc nét, không bị vỡ hình khi phóng to/thu nhỏ?"
+
+[Prompt 2 - Hỏi cách làm dây nối EffectArrow giữa 2 Node trên QGraphicsScene]:
+"Bây giờ mình muốn làm dây nối EffectArrow giữa 2 khối Node trên QGraphicsScene. Khi bấm chuột từ Node nguồn kéo qua Node đích thì nó vẽ một đường mũi tên nối giữa 2 tâm đối tượng. Cho mình xin code mẫu nối 2 QGraphicsItem với nha."
+
+[Prompt 3 - Prompt nhờ AI sửa lỗi mũi tên cắm ngập vào giữa thân Node (Boundary Clipping)]:
+"Code mũi tên nối giữa 2 Node vừa rồi chạy thử bị lỗi: đầu mũi tên nó cứ cắm thẳng vào giữa tâm của icon nhìn rất xấu và đè lên chữ. Làm sao để tính toán giao điểm giữa đoạn thẳng nối 2 tâm với đường viền bao quanh hình chữ nhật của Node đích để đầu mũi tên dừng lại ngay tại mép ngoài (Boundary Clipping)?"
+
+[Prompt 4 - Hỏi cách làm chốt gập uốn cong PylonWidget để né vật cản]:
+"Trong phần mềm mẫu Java, dây nối không chỉ đi thẳng mà người dùng có thể click đúp vào dây để tạo ra các chốt gập (gọi là Pylon), kéo chốt đó để dây uốn cong né các Node khác (kiểu đường polyline). Trong PyQt6 thì nên thiết kế class PylonWidget này như thế nào để khi kéo chốt thì dây nối tự gãy khúc theo các điểm chốt đó?"
+
+[Prompt 5 - Prompt sửa lỗi dây nối không cập nhật khi kéo di chuyển Node hoặc Pylon]:
+"Mình làm được chốt Pylon rồi nhưng khi dùng chuột kéo di chuyển cái Node hoặc kéo cái chốt Pylon thì sợi dây nó đứng yên không đi theo, phải click ra ngoài màn hình nó mới vẽ lại. Làm sao để khi kéo Node hoặc Pylon thì sợi dây tự động update vị trí theo thời gian thực?"
+
+[Prompt 6 - Hỏi cách làm nhãn tên PMLabelItem di động và vẽ đường gióng nét đứt (Tether Line)]:
+"Mỗi khối Node có một cái tên hiển thị (nhãn). Nhưng nếu tên dài quá thì nó bị che mất hoặc đè lên dây nối. Mình muốn nhãn tên này là một item con có thể kéo thả di chuyển tự do xung quanh Node cha, và khi kéo ra xa thì có một đường nét đứt (dashed line) nối từ nhãn về tâm Node để biết nhãn đó của khối nào. Chỉ mình cách làm với."
+
+[Prompt 7 - Hỏi cách mở Hộp thoại Thuộc tính khi click đúp vào Node trên Canvas]:
+"Khi click đúp vào từng khối Node (ví dụ Constant hay Function), mình muốn nó bật lên một hộp thoại (QDialog) để nhập công thức, giá trị ban đầu, đơn vị. Làm sao để bắt sự kiện mouseDoubleClickEvent trên QGraphicsItem rồi truyền dữ liệu qua lại với hộp thoại?"
+
+[Prompt 8 - Prompt hỏi cách tái cấu trúc chia nhỏ file code (Refactoring Modular)]:
+"Tất cả code vẽ 8 cái Node, dây nối Arrow, chốt Pylon với mấy cái hộp thoại thuộc tính hiện tại đang dồn chung trong 1 file dài hơn 2000 dòng nhìn rất ngợp. Hướng dẫn mình cách tách nhỏ thành từng file riêng trong thư mục `gui/widget/` và `gui/dlg/` mà không bị lỗi vòng lặp import (circular import) nha."
+
+>>> Ô 4: Nội dung AI tạo ra
+- Gợi ý cấu trúc lớp cơ sở `PMWidget` kế thừa `QGraphicsItem`, cài đặt phương thức `boundingRect()` và `paint()` sử dụng `QPainterPath`, `QPen`, `QBrush` để vẽ hình khối vector.
+- Cung cấp đoạn code khung cơ bản vẽ mũi tên nối giữa 2 tâm đối tượng bằng `QGraphicsLineItem`.
+- Đưa ra gợi ý thuật toán hình học cơ bản tính giao điểm giữa đường nối tâm và 4 cạnh bounding rect của hình chữ nhật.
+- Gợi ý đặt cờ `ItemSendsGeometryChanges` và ghi đè hàm `itemChange(ItemPositionChange, ...)` để phát tín hiệu cập nhật dây nối khi Node di chuyển.
+- Hướng dẫn tạo item con `QGraphicsSimpleTextItem` với cờ `ItemIsMovable` và vẽ đường nối `QLineF` dạng nét đứt `Qt.PenStyle.DashLine`.
+- Cung cấp mẫu tạo `QDialog` và bắt sự kiện `mouseDoubleClickEvent` trên Canvas item.
+- Gợi ý cách phân chia thư mục package trong Python và sử dụng import tương đối/tuyệt đối để hạn chế circular dependency.
+
+>>> Ô 5: Phần bạn đã sửa / hoàn thiện (PHẦN NHÓM TRỰC TIẾP SỬA VÀ HOÀN THIỆN - ĐIỂM NHẤN CỦA NHÓM)
+Mặc dù AI có cung cấp các đoạn code mẫu sơ khai, nhưng khi ráp nối vào hệ thống thực tế thì phát sinh hàng loạt lỗi phức tạp về hình học và kiến trúc. Nhóm em đã phải tự nghiên cứu sâu mã nguồn Java JPAKMA gốc, tự giải toán hình học và viết lại toàn bộ các module cốt lõi:
+
+1. Tự giải quyết trọn vẹn giải thuật Cắt Viền Biên Tự Động (Boundary Clipping Math) cho mọi hình dạng:
+   - Code AI cho chỉ tính giao điểm với hình chữ nhật đơn giản và bị lỗi nghiêm trọng khi góc xiên thay đổi (lỗi chia cho 0 gây crash NaN, đầu mũi tên bị lệch hoặc nhảy giật).
+   - Nhóm em đã tự mở mã nguồn Java gốc (`EffectArrow.java` và `Widget.java`) để trích xuất và tối ưu giải thuật cắt viền tổng quát cho toàn bộ 8 hình dạng hình học khác nhau: hình chữ nhật (Constant, Function, Variation), hình chữ nhật bo góc viền đôi (Accumulate), tam giác nhọn (Steer, Adopt), và hình elip/bo tròn (Measure, Trigger).
+   - Nhóm tự viết thêm vector pháp tuyến bù trừ khoảng hở thẩm mỹ (offset an toàn 2px) giúp đầu tam giác mũi tên luôn tiếp xúc hoàn hảo ở mép ngoài của icon mà tuyệt đối không cắm ngập vào trong.
+
+2. Tự thiết kế và hiện thực hóa cơ chế Chốt gập PylonWidget đa điểm (Polyline Routing):
+   - AI chỉ cho code với 1 điểm trung gian cố định. Nhóm em đã tự thiết kế lớp `PylonWidget` kế thừa `PMWidget`, hỗ trợ mảng động chứa danh sách vô số điểm chốt (`via#count`, `via#0`, `via#1`...).
+   - Tự lập trình giải thuật chiếu vuông góc từ con trỏ chuột đến từng đoạn thẳng của polyline để chèn thêm chốt đúng vị trí khi click đúp, xóa chốt khi bấm Delete/Backspace, và bảo lưu trọn vẹn danh sách điểm gập khi lưu/mở tệp XML .pm/.pap.
+
+3. Phát triển nhãn tên thông minh di động PMLabelItem kèm đường gióng nét đứt (Dashed Tether Line):
+   - AI đề xuất nhãn tên dính chết vào giữa Node, khiến chữ bị dây nối đè lên rối mắt. Nhóm em đã chủ động tách nhãn thành class `PMLabelItem` độc lập, có thể kéo thả di chuyển tự do 360 độ quanh Node cha để né các chùm dây nối.
+   - Nhóm tự tay tính toán hình học đường gióng: tự động ẩn đường gióng khi nhãn nằm gọn bên trong phạm vi Node, và chỉ kích hoạt đường nét đứt mảnh (dashed tether line) khi nhãn bị kéo ra ngoài để người dùng luôn nhận biết nhãn đó thuộc về biến số nào. Tọa độ tương đối của nhãn được lưu và khôi phục chuẩn xác theo file gốc.
+
+4. Xây dựng hệ thống 8 Hộp thoại Thuộc tính PMDialog phân tách 1:1 và liên kết dữ liệu hai chiều:
+   - Thay vì 1 dialog gộp thô sơ của AI, nhóm tự tay lập trình 8 lớp dialog chuyên biệt tương ứng 8 Node trong thư mục `gui/dlg/` (`PMConstantDialog`, `PMFunctionDialog`, `PMAccumulateDialog`, `PMVariationDialog`...).
+   - Kết nối sự kiện đúp chuột mở đúng dialog, hỗ trợ nhập công thức biểu thức toán học, kiểm tra tính hợp lệ của tên biến và đồng bộ 2 chiều dữ liệu vào `WidgetModel`.
+
+5. Tái cấu trúc mã nguồn theo chuẩn Clean Architecture và tương thích ngược:
+   - Nhóm đã xóa bỏ hoàn toàn file code monolith hơn 2000 dòng, phân chia thành hơn 30 tệp module độc lập trong `gui/widget/` và `gui/dlg/`.
+   - Tuân thủ nghiêm ngặt nguyên tắc Clean Code: không hardcode mã màu (dùng constants và stylesheet QSS), tổ chức dữ liệu theo mô hình Property-Bag của JPAKMA, bảo đảm toàn bộ 54/54 tệp dự án mẫu phức tạp trong `demo-pap/` được hiển thị chuẩn xác không sai lệch tọa độ.
+
+================================================================================
+GỢI Ý KHI BẢO VỆ / TRAO ĐỔI VỚI GIẢNG VIÊN (GVHD):
+- Trọng tâm câu trả lời của nhóm:
+  "Thưa thầy/cô, trong tuần 2 (giai đoạn 2), nhóm em tập trung hoàn thành 100% phân hệ Canvas Tab Model và 8 khối PM Node mô hình hóa vật lý. Bọn em có sử dụng Gemini để tham khảo cú pháp vẽ vector QGraphicsItem và gợi ý cách bắt sự kiện chuột. Tuy nhiên, code AI sinh ra chỉ là các hình vẽ tĩnh đơn giản và gặp nhiều lỗi nghiêm trọng: đầu mũi tên cắm ngập xuyên vào giữa icon, dây nối không co giãn khi kéo vật thể, và nhãn tên bị đè lên dây rất rối mắt. Nhóm em đã phải tự mở mã nguồn Java gốc JPAKMA ra đối chiếu, tự tay giải toán hình học cho giải thuật Boundary Clipping để cắt mũi tên chính xác tại mép biên của từng loại hình học, tự thiết kế hệ thống chốt gập Pylon đa điểm và nhãn thông minh di động kèm đường gióng nét đứt. Đồng thời nhóm đã tái cấu trúc tách thành hơn 30 file module riêng biệt theo chuẩn Clean Architecture. Toàn bộ các khối mô hình và dây nối trên Tab Model hiện tại đã vận hành mượt mà và tương thích ngược tuyệt đối với dữ liệu gốc ạ."
+================================================================================
