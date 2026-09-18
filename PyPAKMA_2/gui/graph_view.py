@@ -352,6 +352,7 @@ class GraphView(QWidget):
             "ThermometerWidget": ThermometerWidget,
         }
 
+        self.animation_widgets = []
         for anim in getattr(doc, "animation_elements", []):
             raw_cls = anim.get(ATTR_CLASS) or anim.get(ATTR_CLASS_NAME) or ""
             cls_name = raw_cls.split(".")[-1] if raw_cls else ""
@@ -361,6 +362,7 @@ class GraphView(QWidget):
                 for k, v in anim.items():
                     wm.put(k, v)
                 w = w_cls(wm)
+                w._anim_dict = anim
                 w.update_from_model()
                 z = wm.get_int(ATTR_ZORDER, None)
                 if z is not None:
@@ -368,6 +370,7 @@ class GraphView(QWidget):
                 if wm.contains(ATTR_HIDDEN):
                     w.setVisible(wm.get_int(ATTR_HIDDEN, 0) == 0)
                 self.canvas_scene.addItem(w)
+                self.animation_widgets.append(w)
 
         self.canvas_view.center_on_content()
         from PyQt6.QtCore import QTimer

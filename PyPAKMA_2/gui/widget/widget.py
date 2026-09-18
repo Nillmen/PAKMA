@@ -221,7 +221,7 @@ class Widget(QGraphicsItem):
             self.model.put("color", val)
             self.update()
 
-    def setRect(self, r: QRectF):
+    def setRect(self, r: QRectF, update_pivot: bool = False):
         """Thiết lập kích thước nội dung mới, đồng thời cập nhật các điểm neo và liên kết."""
         self.prepareGeometryChange()
         old_rect = QRectF(self._rect)
@@ -231,7 +231,8 @@ class Widget(QGraphicsItem):
             self.model.put("height", r.height())
 
             # Cập nhật tâm xoay tỷ lệ theo kích thước mới (Ánh xạ từ AlternResizeTransformCommand.java)
-            if old_rect.width() > 0 and old_rect.height() > 0 and (r != old_rect):
+            # Chỉ cập nhật khi người dùng kéo co giãn tương tác (update_pivot=True)
+            if update_pivot and old_rect.width() > 0 and old_rect.height() > 0 and (r != old_rect):
                 pt_data = self.model.get_point(ATTR_ROTATE_POINT, None)
                 if pt_data is not None:
                     old_pivot_scene = QPointF(float(pt_data[0]), float(pt_data[1]))
@@ -352,7 +353,7 @@ class Widget(QGraphicsItem):
             else:
                 r.setBottom(self._drag_start_rect.top() + SHAPE_MIN_HEIGHT)
 
-        self.setRect(r)
+        self.setRect(r, update_pivot=True)
 
     def end_resizing(self):
         """Kết thúc thao tác kéo thả co giãn."""
@@ -432,14 +433,19 @@ class Widget(QGraphicsItem):
                 self.exit_rotate_mode()
         elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
             new_pos = value
+            if getattr(self, "_ignore_position_change", False):
+                return new_pos
+
             old_pos = self.pos()
             dx = new_pos.x() - old_pos.x()
             dy = new_pos.y() - old_pos.y()
 
             # 1. Cập nhật x, y và dời RotatePoint theo AlternMoveTransformCommand của Java JPAKMA
             if hasattr(self, "model") and self.model:
-                self.model.put("x", new_pos.x())
-                self.model.put("y", new_pos.y())
+                if not (hasattr(self, "p_from") and hasattr(self, "p_to")):
+                    top_left = self.mapToScene(self._rect.topLeft()) + (new_pos - old_pos)
+                    self.model.put("x", top_left.x())
+                    self.model.put("y", top_left.y())
                 if not getattr(self, "_ignore_rotate_point_shift", False):
                     pt = self.model.get_point(ATTR_ROTATE_POINT, None)
                     if pt is not None:
@@ -497,55 +503,59 @@ class Widget(QGraphicsItem):
     def update_from_model(self):
         """Cập nhật lại hình học và màu sắc của Widget từ WidgetModel sau khi lưu PropertyDialog hoặc nạp từ file .pap."""
         if hasattr(self, "model") and self.model:
-            # 1. Cập nhật kích thước và vị trí
-            pt_from = self.model.get_point(ATTR_FROM, None)
-            pt_to = self.model.get_point(ATTR_TO, None)
+            self._ignore_position_change = True
+            try:
+                # 1. Cập nhật kích thước và vị trí
+                pt_from = self.model.get_point(ATTR_FROM, None)
+                pt_to = self.model.get_point(ATTR_TO, None)
 
-            if pt_from is not None and pt_to is not None and hasattr(self, "p_from") and hasattr(self, "p_to"):
-                # Đối với các Widget 2 điểm mút (ArrowWidget, VectorWidget, BarWidget, SpringWidget)
-                try:
-                    fx, fy = float(pt_from[0]), float(pt_from[1])
-                    tx, ty = float(pt_to[0]), float(pt_to[1])
-                    self._in_init = True
-                    self.setPos(fx, fy)
-                    self._in_init = False
-                    self.p_from = QPointF(0.0, 0.0)
-                    self.p_to = QPointF(tx - fx, ty - fy)
-                    if hasattr(self, "prepareGeometryChange"):
-                        self.prepareGeometryChange()
-                    if hasattr(self, "arrow_modifier") and self.arrow_modifier:
-                        self.arrow_modifier.update_positions(self.p_from, self.p_to)
-                except (ValueError, TypeError):
-                    pass
-                if hasattr(self, "breadth"):
-                    br = self.model.get(ATTR_BREADTH, None)
-                    if br is not None:
+                if pt_from is not None and pt_to is not None and hasattr(self, "p_from") and hasattr(self, "p_to"):
+                    # Đối với các Widget 2 điểm mút (ArrowWidget, VectorWidget, BarWidget, SpringWidget)
+                    try:
+                        fx, fy = float(pt_from[0]), float(pt_from[1])
+                        tx, ty = float(pt_to[0]), float(pt_to[1])
+                        self._in_init = True
+                        self.setPos(fx, fy)
+                        self._in_init = False
+                        self.p_from = QPointF(0.0, 0.0)
+                        self.p_to = QPointF(tx - fx, ty - fy)
+                        if hasattr(self, "prepareGeometryChange"):
+                            self.prepareGeometryChange()
+                        if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+                            self.arrow_modifier.update_positions(self.p_from, self.p_to)
+                    except (ValueError, TypeError):
+                        pass
+                    if hasattr(self, "breadth"):
+                        br = self.model.get(ATTR_BREADTH, None)
+                        if br is not None:
+                            try:
+                                self.breadth = float(br)
+                            except (ValueError, TypeError):
+                                pass
+                else:
+                    # Đối với các Widget hình khối, hộp chọn, nút bấm
+                    w = self.model.get(ATTR_WIDTH, None)
+                    h = self.model.get(ATTR_HEIGHT, None)
+                    fw = float(w) if w is not None else self._rect.width()
+                    fh = float(h) if h is not None else self._rect.height()
+                    if w is not None or h is not None:
                         try:
-                            self.breadth = float(br)
+                            self.setRect(QRectF(-fw / 2, -fh / 2, fw, fh), update_pivot=False)
+                            self._layout_handles()
                         except (ValueError, TypeError):
                             pass
-            else:
-                # Đối với các Widget hình khối, hộp chọn, nút bấm
-                w = self.model.get(ATTR_WIDTH, None)
-                h = self.model.get(ATTR_HEIGHT, None)
-                fw = float(w) if w is not None else self._rect.width()
-                fh = float(h) if h is not None else self._rect.height()
-                if w is not None or h is not None:
-                    try:
-                        self.setRect(QRectF(-fw / 2, -fh / 2, fw, fh))
-                        self._layout_handles()
-                    except (ValueError, TypeError):
-                        pass
 
-                x = self.model.get(ATTR_X, None)
-                y = self.model.get(ATTR_Y, None)
-                if x is not None and y is not None:
-                    try:
-                        # Trong Java JPAKMA, (x, y) là tọa độ góc trên-trái.
-                        # Do _rect trong Qt được định tâm ở (0, 0), tọa độ tâm trên Scene = (x + fw/2, y + fh/2).
-                        self.setPos(float(x) + fw / 2.0, float(y) + fh / 2.0)
-                    except (ValueError, TypeError):
-                        pass
+                    x = self.model.get(ATTR_X, None)
+                    y = self.model.get(ATTR_Y, None)
+                    if x is not None and y is not None:
+                        try:
+                            # Trong Java JPAKMA, (x, y) là tọa độ góc trên-trái.
+                            # Do _rect trong Qt được định tâm ở (0, 0), tọa độ tâm trên Scene = (x + fw/2, y + fh/2).
+                            self.setPos(float(x) + fw / 2.0, float(y) + fh / 2.0)
+                        except (ValueError, TypeError):
+                            pass
+            finally:
+                self._ignore_position_change = False
 
             # 2. Cập nhật màu sắc nếu có thuộc tính fill_color / line_color / head_color
             c = self.model.get_color(ATTR_COLOR, None)

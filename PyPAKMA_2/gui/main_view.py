@@ -391,34 +391,103 @@ class MainView(QWidget):
 
         # 3. Đồng bộ từ GraphView (Animation Widgets)
         if hasattr(self, "graph_view") and self.graph_view and hasattr(self.graph_view, "canvas_scene"):
-            from gui.widget.widget import Widget
+            from gui.widget.widget import Widget, ResizeHandle
+            from gui.widget.rotate_modifier import RotateModifier
+            from util.constants import ATTR_FROM, ATTR_TO, ATTR_BREADTH, ATTR_ROTATE_POINT
+
+            tracked_widgets = getattr(self.graph_view, "animation_widgets", [])
+            scene_items_set = set(self.graph_view.canvas_scene.items())
+            ordered_widgets = [w for w in tracked_widgets if w in scene_items_set]
+
+            # Thêm bất kỳ Widget mới nào được tạo trên scene mà chưa có trong tracked_widgets
+            for item in self.graph_view.canvas_scene.items():
+                if isinstance(item, Widget) and hasattr(item, "model") and item not in ordered_widgets:
+                    if not isinstance(item, (ResizeHandle, RotateModifier)):
+                        ordered_widgets.append(item)
 
             new_anim_elements = []
-            for item in self.graph_view.canvas_scene.items():
-                if isinstance(item, Widget) and hasattr(item, "model"):
-                    wm = item.model
-                    pos = item.pos()
-                    r = item.rect()
+            for item in ordered_widgets:
+                if not isinstance(item, Widget) or not hasattr(item, "model") or not item.model:
+                    continue
 
-                    wm.put("x", int(round(pos.x())))
-                    wm.put("y", int(round(pos.y())))
-                    wm.put("width", int(round(r.width())))
-                    wm.put("height", int(round(r.height())))
-                    wm.put("__PID__", "GR")
-
+                wm = item.model
+                # Sử dụng lại dictionary ban đầu nếu có để bảo tồn 100% các trường XML gốc
+                if hasattr(item, "_anim_dict") and isinstance(item._anim_dict, dict):
+                    anim_dict = item._anim_dict
+                else:
                     anim_dict = {}
                     if hasattr(wm, "data"):
                         anim_dict.update(wm.data)
                     if hasattr(wm, "properties"):
                         anim_dict.update(wm.properties)
-
                     anim_dict["name"] = wm.name
                     anim_dict["__NAME__"] = wm.name
-                    if "__CLASS__" not in anim_dict:
-                        cls_name = item.__class__.__name__
-                        anim_dict["__CLASS__"] = f"de.uniwuerzburg.physik.pakma.gui.widget.{cls_name}"
+                    cls_name = item.__class__.__name__
+                    anim_dict["__CLASS__"] = f"de.uniwuerzburg.physik.pakma.gui.widget.{cls_name}"
+                    anim_dict["__PID__"] = "GR"
 
-                    new_anim_elements.append(anim_dict)
+                # 1. Widget 2 điểm mút (ArrowWidget, VectorWidget, BarWidget, SpringWidget)
+                if hasattr(item, "p_from") and hasattr(item, "p_to"):
+                    p1 = item.mapToScene(item.p_from)
+                    p2 = item.mapToScene(item.p_to)
+                    p1_tuple = (round(p1.x(), 4), round(p1.y(), 4))
+                    p2_tuple = (round(p2.x(), 4), round(p2.y(), 4))
+
+                    anim_dict["from"] = p1_tuple
+                    anim_dict["to"] = p2_tuple
+                    wm.set_point(ATTR_FROM, p1_tuple[0], p1_tuple[1])
+                    wm.set_point(ATTR_TO, p2_tuple[0], p2_tuple[1])
+
+                    if hasattr(item, "breadth"):
+                        anim_dict["breadth"] = round(float(item.breadth), 4)
+                        wm.put(ATTR_BREADTH, anim_dict["breadth"])
+
+                    # Loại bỏ các khóa bounding-box tránh xung đột tọa độ mút
+                    anim_dict.pop("x", None)
+                    anim_dict.pop("y", None)
+                    anim_dict.pop("width", None)
+                    anim_dict.pop("height", None)
+
+                # 2. Widget hình khối / bảng điều khiển / cảm biến chuẩn (Rect, Oval, Button, Gauges...)
+                else:
+                    top_left = item.mapToScene(item.rect().topLeft())
+                    w = item.rect().width()
+                    h = item.rect().height()
+
+                    x_val = round(top_left.x(), 4)
+                    y_val = round(top_left.y(), 4)
+                    w_val = round(w, 4)
+                    h_val = round(h, 4)
+
+                    anim_dict["x"] = x_val
+                    anim_dict["y"] = y_val
+                    anim_dict["width"] = w_val
+                    anim_dict["height"] = h_val
+
+                    wm.put("x", x_val)
+                    wm.put("y", y_val)
+                    wm.put("width", w_val)
+                    wm.put("height", h_val)
+
+                    # Đồng bộ tâm xoay RotatePoint
+                    pt_data = wm.get_point(ATTR_ROTATE_POINT, None)
+                    if pt_data is not None:
+                        anim_dict["RotatePoint"] = (round(float(pt_data[0]), 4), round(float(pt_data[1]), 4))
+
+                    # Đồng bộ 4 góc p00, p01, p02, p03 nếu phần tử ban đầu có lưu trữ
+                    if "p00" in anim_dict:
+                        anim_dict["p00"] = (x_val, y_val)
+                    if "p01" in anim_dict:
+                        tr = item.mapToScene(item.rect().topRight())
+                        anim_dict["p01"] = (round(tr.x(), 4), round(tr.y(), 4))
+                    if "p02" in anim_dict:
+                        br = item.mapToScene(item.rect().bottomRight())
+                        anim_dict["p02"] = (round(br.x(), 4), round(br.y(), 4))
+                    if "p03" in anim_dict:
+                        bl = item.mapToScene(item.rect().bottomLeft())
+                        anim_dict["p03"] = (round(bl.x(), 4), round(bl.y(), 4))
+
+                new_anim_elements.append(anim_dict)
 
             if new_anim_elements:
                 doc.animation_elements = new_anim_elements

@@ -205,7 +205,7 @@ class ArrowWidget(Widget):
             if value and hasattr(self, "arrow_modifier"):
                 self.arrow_modifier.update_positions(self.p_from, self.p_to)
         elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
-            if getattr(self, "_in_init", False) or getattr(self, "_is_dragging_endpoint", False):
+            if getattr(self, "_ignore_position_change", False) or getattr(self, "_in_init", False) or getattr(self, "_is_dragging_endpoint", False):
                 return super().itemChange(change, value)
             if hasattr(self, "model") and self.model:
                 new_pos = value
@@ -213,8 +213,6 @@ class ArrowWidget(Widget):
                 dy = self.p_to.y() - self.p_from.y()
                 self.model.set_point(ATTR_FROM, new_pos.x(), new_pos.y())
                 self.model.set_point(ATTR_TO, new_pos.x() + dx, new_pos.y() + dy)
-                self.model.put("x", new_pos.x())
-                self.model.put("y", new_pos.y())
         return super().itemChange(change, value)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
