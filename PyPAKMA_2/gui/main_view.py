@@ -152,9 +152,9 @@ class MainView(QWidget):
 
         # --- save ---
         act = toolbar.addAction(get_icon(Icons.SAVE), "Save")
-        act.setToolTip("Save project (.pap, .xml) [Ctrl+S]")
+        act.setToolTip("Save project as .pap or .xml [Ctrl+S]")
         act.setShortcut("Ctrl+S")
-        act.triggered.connect(self.save_file)
+        act.triggered.connect(self.save_file_as)
         self.design_buttons.append(act)
         toolbar.addSeparator()
 
@@ -438,6 +438,8 @@ class MainView(QWidget):
             parent_frame = self.window()
             if parent_frame and hasattr(parent_frame, "set_title"):
                 parent_frame.set_title(title)
+            if parent_frame and hasattr(parent_frame, "statusBar"):
+                parent_frame.statusBar().showMessage(f"Project saved: {base_name}", 4000)
         return success
 
     def save_file_as(self) -> bool:
@@ -475,6 +477,8 @@ class MainView(QWidget):
             parent_frame = self.window()
             if parent_frame and hasattr(parent_frame, "set_title"):
                 parent_frame.set_title(title)
+            if parent_frame and hasattr(parent_frame, "statusBar"):
+                parent_frame.statusBar().showMessage(f"Project saved: {base_name}", 4000)
         return success
 
 

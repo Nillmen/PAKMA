@@ -21,6 +21,9 @@ class MainFrame(QMainWindow):
         self.main_view = MainView(self)
         self.setCentralWidget(self.main_view)
 
+        # Status Bar
+        self.statusBar().showMessage("Ready")
+
         # Center window
         self.center_window()
 
