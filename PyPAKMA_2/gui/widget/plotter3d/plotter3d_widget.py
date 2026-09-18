@@ -21,6 +21,10 @@ from util.constants import (
     PLOTTER3D_PREFIX, PLOTTER3D_DEFAULT_WIDTH, PLOTTER3D_DEFAULT_HEIGHT,
     PLOTTER3D_MESH_SIZE, PLOTTER3D_DEFAULT_APERTURE, PLOTTER3D_DEFAULT_TICKS,
     PLOTTER3D_COLOR_BG, PLOTTER3D_COLOR_BORDER,
+    PLOTTER3D_ORBIT_BTN_SIZE, PLOTTER3D_ORBIT_BTN_MARGIN,
+    PLOTTER3D_ORBIT_BTN_RADIUS, PLOTTER3D_ORBIT_BTN_TEXT,
+    PLOTTER3D_ORBIT_BTN_BG_ACTIVE, PLOTTER3D_ORBIT_BTN_TEXT_ACTIVE, PLOTTER3D_ORBIT_BTN_BORDER_ACTIVE,
+    PLOTTER3D_ORBIT_BTN_BG_INACTIVE, PLOTTER3D_ORBIT_BTN_TEXT_INACTIVE, PLOTTER3D_ORBIT_BTN_BORDER_INACTIVE,
     ENGINE3D_FLAT_SHADING,
     ATTR_PLOT3D_NUM_X, ATTR_PLOT3D_NUM_Y, ATTR_PLOT3D_PTARRAY_PREFIX
 )
@@ -73,6 +77,14 @@ class Plotter3DWidget(Widget):
         # Trạng thái xoay tương tác chuột
         self._is_rotating_3d: bool = False
         self._last_mouse_pos: Optional[QPointF] = None
+        self._orbit_mode: bool = False
+
+        self.setToolTip(
+            "3D Graph:\n"
+            "• Kéo chuột trái để di chuyển widget trên canvas\n"
+            "• Kéo chuột phải (hoặc Alt+chuột trái) để xoay 3D\n"
+            "• Nhấp nút '3D' ở góc trên-phải để bật/tắt chế độ xoay bằng chuột trái"
+        )
 
         self.sync_from_model()
 
@@ -156,31 +168,58 @@ class Plotter3DWidget(Widget):
         self.world_transform.rotate_z(-delta_x * mouse_x_factor)
         self.update()
 
+    def get_orbit_button_rect(self) -> QRectF:
+        """Khu vực nút Orbit Mode Toggle ở góc trên bên phải."""
+        r = self.rect()
+        return QRectF(r.right() - PLOTTER3D_ORBIT_BTN_SIZE - PLOTTER3D_ORBIT_BTN_MARGIN,
+                      r.top() + PLOTTER3D_ORBIT_BTN_MARGIN,
+                      PLOTTER3D_ORBIT_BTN_SIZE,
+                      PLOTTER3D_ORBIT_BTN_SIZE)
+
     def mousePressEvent(self, event: QGraphicsSceneMouseEvent):
         """
-        Kích hoạt xoay góc 3D:
-        - Trong Presentation Mode: Nhấp chuột trái kéo rê trực tiếp.
-        - Trong Design Mode: Nhấp chuột phải, hoặc giữ Ctrl/Alt + chuột trái để xoay 3D;
-          chuột trái bình thường dùng để chọn và di chuyển widget trên canvas.
+        Xử lý sự kiện nhấn chuột:
+        1. Nhấp vào nút '3D' ở góc trên-phải: Bật/Tắt chế độ Orbit xoay 3D trực tiếp.
+        2. Kéo chuột phải (Right Button) HOẶC giữ Alt/Ctrl/Shift + Chuột trái: Xoay không gian 3D.
+        3. Nếu đang bật Orbit Mode: Chuột trái xoay 3D.
+        4. Mặc định: Chuột trái chọn và kéo thả di chuyển vị trí widget trên Canvas (Drag Move).
         """
         btn = event.button()
-        modifiers = event.modifiers()
-        is_ctrl_or_alt = bool(modifiers & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier))
+        pos = event.pos()
 
-        should_rotate = (not self.is_design_mode and btn == Qt.MouseButton.LeftButton) or \
-                        (btn == Qt.MouseButton.RightButton) or \
-                        (is_ctrl_or_alt and btn == Qt.MouseButton.LeftButton)
+        # 1. Nhấp vào nút Orbit Toggle
+        if btn == Qt.MouseButton.LeftButton and self.get_orbit_button_rect().contains(pos):
+            self._orbit_mode = not getattr(self, "_orbit_mode", False)
+            if self._orbit_mode:
+                self.setCursor(Qt.CursorShape.OpenHandCursor)
+            else:
+                self.unsetCursor()
+            self.update()
+            event.accept()
+            return
+
+        # 2. Xác định xem có xoay 3D hay không
+        modifiers = event.modifiers()
+        is_modifier = bool(modifiers & (Qt.KeyboardModifier.ControlModifier | 
+                                        Qt.KeyboardModifier.AltModifier | 
+                                        Qt.KeyboardModifier.ShiftModifier))
+
+        should_rotate = (btn == Qt.MouseButton.RightButton) or \
+                        (is_modifier and btn == Qt.MouseButton.LeftButton) or \
+                        (getattr(self, "_orbit_mode", False) and btn == Qt.MouseButton.LeftButton)
 
         if should_rotate:
             self._is_rotating_3d = True
             self._last_mouse_pos = event.pos()
+            if getattr(self, "_orbit_mode", False):
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
             return
 
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QGraphicsSceneMouseEvent):
-        """Kéo rê chuột để xoay không gian 3D mượt mà."""
+        """Kéo rê chuột để xoay không gian 3D mượt mà khi đang ở chế độ xoay."""
         if self._is_rotating_3d and self._last_mouse_pos is not None:
             delta = event.pos() - self._last_mouse_pos
             self.react_on_mouse(delta.x(), delta.y())
@@ -191,10 +230,14 @@ class Plotter3DWidget(Widget):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QGraphicsSceneMouseEvent):
-        """Kết thúc thao tác xoay 3D."""
+        """Kết thúc thao tác xoay 3D hoặc kéo thả di chuyển."""
         if self._is_rotating_3d:
             self._is_rotating_3d = False
             self._last_mouse_pos = None
+            if getattr(self, "_orbit_mode", False):
+                self.setCursor(Qt.CursorShape.OpenHandCursor)
+            else:
+                self.unsetCursor()
             event.accept()
             return
 
@@ -250,4 +293,31 @@ class Plotter3DWidget(Widget):
         # 9. Hoàn tác tịnh tiến trục Y (Khớp dòng 215 Plotter3DWidget.java: translate(0, -MESH_SIZE, 0))
         self.world_transform.translate(0.0, -PLOTTER3D_MESH_SIZE, 0.0)
 
+        painter.restore()
+
+        # 10. Vẽ nút Orbit Toggle (3D) ở góc trên bên phải (vẽ trong hệ tọa độ phẳng 2D của Widget)
+        btn_rect = self.get_orbit_button_rect()
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        is_orbit = getattr(self, "_orbit_mode", False)
+
+        if is_orbit:
+            btn_bg = QColor(PLOTTER3D_ORBIT_BTN_BG_ACTIVE)
+            text_col = QColor(PLOTTER3D_ORBIT_BTN_TEXT_ACTIVE)
+            border_col = QColor(PLOTTER3D_ORBIT_BTN_BORDER_ACTIVE)
+        else:
+            btn_bg = QColor(PLOTTER3D_ORBIT_BTN_BG_INACTIVE)
+            text_col = QColor(PLOTTER3D_ORBIT_BTN_TEXT_INACTIVE)
+            border_col = QColor(PLOTTER3D_ORBIT_BTN_BORDER_INACTIVE)
+
+        painter.setBrush(QBrush(btn_bg))
+        painter.setPen(QPen(border_col, 1.0))
+        painter.drawRoundedRect(btn_rect, PLOTTER3D_ORBIT_BTN_RADIUS, PLOTTER3D_ORBIT_BTN_RADIUS)
+
+        font = painter.font()
+        font.setPointSize(8)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QPen(text_col))
+        painter.drawText(btn_rect, Qt.AlignmentFlag.AlignCenter, PLOTTER3D_ORBIT_BTN_TEXT)
         painter.restore()

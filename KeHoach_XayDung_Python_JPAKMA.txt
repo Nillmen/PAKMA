@@ -344,7 +344,10 @@ Mục tiêu: Đưa Tab Animation (GraphView) đạt độ hoàn thiện 100% chu
     * **Khắc phục triệt để lỗi bóng mờ kéo dài (ghosting streak trails) khi di chuyển widget**:
       - Nguyên nhân gốc rễ: Công thức chiếu cũ khiến tọa độ $Y$ chiếu vượt xuống $488.4$ (tràn ra ngoài `boundingRect` $329.0$). Qt's `MinimalViewportUpdate` chỉ làm mới trong bounding box nên phần vẽ tràn bên dưới không được xóa khi di chuyển, tạo vệt bẩn.
       - Giải pháp: Chuẩn hóa tỉ lệ chiếu theo Java ($scl = 0.5 \times \frac{\text{mindim}}{\text{proj\_factor}}$), kẹp toàn bộ điểm chiếu trong giới hạn `rect()`, kết hợp `painter.setClipRect(self.rect())` cô lập tuyệt đối khu vực vẽ trong khung widget, chấm dứt 100% hiện tượng tràn viền.
-    * **Tương tác xoay 3D thời gian thực**: Ánh xạ 1:1 `react_on_mouse(delta_x, delta_y)`, xoay mượt mà góc nghiêng và phương vị theo độ dịch chuyển chuột.
+    * **Tương tác xoay 3D thông minh & Kéo thả di chuyển (Dual Interaction & 3D Orbit Toggle)**:
+      - Tách bạch hoàn hảo 2 thao tác: Kéo chuột trái (Left-click drag) mặc định để chọn và kéo thả di chuyển vị trí widget trên Canvas (tương thích toàn diện `ItemIsMovable` và `MoveWidgetCommand` có Undo/Redo); Kéo chuột phải (Right-click drag) hoặc phím tắt Alt/Ctrl/Shift + Chuột trái để xoay không gian 3D 360° tức thì.
+      - Nút chuyển chế độ "3D" tương tác (Orbit Toggle Badge): Tích hợp nút huy hiệu phẳng "3D" tinh tế tại góc trên bên phải widget. Nhấp chuột vào nút để bật/tắt chế độ xoay 3D bằng chuột trái (chuyển đổi con trỏ sang `OpenHandCursor` / `ClosedHandCursor`).
+      - Tuân thủ nguyên tắc thiết kế 100% Constants: Khai báo toàn bộ thông số kích thước và màu sắc nút (`PLOTTER3D_ORBIT_BTN_SIZE`, `PLOTTER3D_ORBIT_BTN_BG_ACTIVE`, `PLOTTER3D_ORBIT_BTN_BG_INACTIVE`...) trong `PyPAKMA_2/util/constants.py`, tuyệt đối 0 hardcoded strings.
     * **Nạp dữ liệu ma trận**: Hỗ trợ đầy đủ `numx`, `numy`, `ptarrayx{x}y{y}` khớp 100% demo `welle3d.pap`.
 
 - Bước 4.7: Cơ chế Gán Biến & Chuyển Động Động Lực Học (Dynamic Animation Binding) [ĐÃ HOÀN TẤT 100%]:
