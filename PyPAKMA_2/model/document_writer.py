@@ -131,10 +131,23 @@ class DocumentWriter:
 
         if wm.expression:
             cls._add_tag(lines, "string", "formula", wm.expression)
-        if wm.value:
+        elif wm.get("formula"):
+            cls._add_tag(lines, "string", "formula", str(wm.get("formula")))
+
+        if wm.value is not None and wm.value != 0:
             cls._add_tag(lines, "double", "val", float(wm.value))
+        elif wm.get("val") is not None:
+            try:
+                cls._add_tag(lines, "double", "val", float(wm.get("val")))
+            except (ValueError, TypeError):
+                pass
+        elif wm.value is not None:
+            cls._add_tag(lines, "double", "val", float(wm.value))
+
         if wm.comment:
             cls._add_tag(lines, "string", "description", wm.comment)
+        elif wm.get("description"):
+            cls._add_tag(lines, "string", "description", str(wm.get("description")))
 
         # Ghi thuộc tính vị trí nhãn tên di động (label_pos) và nhãn tương thích Java JPAKMA
         label_pos = wm.get("label_pos")

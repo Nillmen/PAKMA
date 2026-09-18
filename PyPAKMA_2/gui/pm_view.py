@@ -188,6 +188,8 @@ class PMView(QWidget):
             dst_w = widget_instances.get(dst_name)
             if src_w and dst_w:
                 conn = ConnectionWidget(src_w, dst_w)
+                if "name" in conn_data:
+                    conn.name = conn_data["name"]
                 self.canvas_scene.addItem(conn)
                 via_count = conn_data.get("via#count", 0)
                 if via_count > 0:

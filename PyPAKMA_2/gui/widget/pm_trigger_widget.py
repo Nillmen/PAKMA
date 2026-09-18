@@ -21,6 +21,7 @@ class PMTriggerWidget(PMWidget):
     """
     PREFIX = PM_PREFIX_TRIGGER
     DIALOG_CLASS = PMTriggerDialog
+    JAVA_CLASS = "de.uniwuerzburg.physik.pakma.gui.widget.PMTriggerWidget"
 
     def __init__(self, name: str = f"{PM_PREFIX_TRIGGER}1", parent=None):
         super().__init__(name=name, icon_id=Icons.PM_TRIGGER,

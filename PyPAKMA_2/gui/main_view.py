@@ -355,37 +355,48 @@ class MainView(QWidget):
             from gui.widget.connection import ConnectionWidget
             from gui.widget.pm_widget import PMWidget
 
+            new_widgets = {}
             new_connections = []
             for item in self.pm_view.canvas_scene.items():
-                if isinstance(item, PMWidget) and hasattr(item, "model"):
+                if isinstance(item, PMWidget) and hasattr(item, "model") and item.model:
                     wm = item.model
                     pos = item.pos()
                     r = item.rect()
-                    wm.put("x", int(round(pos.x())))
-                    wm.put("y", int(round(pos.y())))
-                    wm.put("width", int(round(r.width())))
-                    wm.put("height", int(round(r.height())))
+                    wm.put("x", round(pos.x(), 4))
+                    wm.put("y", round(pos.y(), 4))
+                    wm.put("width", round(r.width(), 4))
+                    wm.put("height", round(r.height(), 4))
                     wm.put("__PID__", "PM")
-                    doc.model.add_widget(wm)
+                    java_cls = getattr(item, "JAVA_CLASS", f"de.uniwuerzburg.physik.pakma.gui.widget.{item.__class__.__name__}")
+                    wm.widget_type = java_cls
+                    wm.put("__CLASS__", java_cls)
+                    if hasattr(item, "formula") and item.formula:
+                        wm.expression = str(item.formula)
+                        wm.put("formula", str(item.formula))
+                    if hasattr(item, "value") and item.value is not None:
+                        wm.value = item.value
+                        wm.put("val", item.value)
+                    if hasattr(item, "label_item") and item.label_item:
+                        lpos = item.label_item.pos()
+                        wm.put("label_pos", (round(lpos.x(), 4), round(lpos.y(), 4)))
+                    new_widgets[wm.name] = wm
                 elif isinstance(item, ConnectionWidget):
-                    conn_data = {
-                        "__CLASS__": "de.uniwuerzburg.physik.pakma.gui.widget.ConnectionWidget",
-                        "__PID__": "PM",
-                        "name": getattr(item, "name", f"ConnectionWidget{len(new_connections) + 1}")
-                    }
-                    if hasattr(item, "source_widget") and item.source_widget and hasattr(item.source_widget, "name"):
-                        conn_data["from"] = item.source_widget.name
-                    if hasattr(item, "target_widget") and item.target_widget and hasattr(item.target_widget, "name"):
-                        conn_data["to"] = item.target_widget.name
-
-                    if hasattr(item, "get_pylon_points"):
-                        pylons = item.get_pylon_points()
-                        conn_data["via#count"] = len(pylons)
-                        for i, pt in enumerate(pylons):
-                            conn_data[f"via#{i}"] = (pt.x(), pt.y())
-
+                    conn_data = item.to_model_dict() if hasattr(item, "to_model_dict") else {}
+                    if not conn_data:
+                        src_name = getattr(item.source, "name", "")
+                        dst_name = getattr(item.dest, "name", "")
+                        conn_data = {
+                            "__CLASS__": "de.uniwuerzburg.physik.pakma.gui.widget.ConnectionWidget",
+                            "__PID__": "PM",
+                            "from": f"{src_name}@out0",
+                            "to": f"{dst_name}@in0",
+                            "via#count": 0,
+                        }
+                    conn_data["name"] = getattr(item, "name", f"ConnectionWidget{len(new_connections) + 1}")
                     new_connections.append(conn_data)
 
+            if new_widgets:
+                doc.model.widgets = new_widgets
             if new_connections:
                 doc.connections_data = new_connections
 

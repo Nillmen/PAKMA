@@ -21,6 +21,7 @@ class PMAdoptWidget(PMWidget):
     """
     PREFIX = PM_PREFIX_ADOPT
     DIALOG_CLASS = PMAdoptDialog
+    JAVA_CLASS = "de.uniwuerzburg.physik.pakma.gui.widget.PMAdoptWidget"
 
     def __init__(self, name: str = f"{PM_PREFIX_ADOPT}1", parent=None):
         super().__init__(name=name, icon_id=Icons.PM_ADOPT,

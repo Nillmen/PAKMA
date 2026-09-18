@@ -21,6 +21,7 @@ class PMMeasureWidget(PMWidget):
     """
     PREFIX = PM_PREFIX_MEASURE
     DIALOG_CLASS = PMMeasureDialog
+    JAVA_CLASS = "de.uniwuerzburg.physik.pakma.gui.widget.PMMeasureWidget"
 
     def __init__(self, name: str = f"{PM_PREFIX_MEASURE}1", parent=None):
         super().__init__(name=name, icon_id=Icons.PM_MEASURE,

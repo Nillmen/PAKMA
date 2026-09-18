@@ -42,12 +42,21 @@ class PMWidget(Widget):
         self._width = width
         self._height = height
         self._name = actual_name
-        super().__init__(name=actual_name, icon_id=icon_id, parent=parent, width=width, height=height)
+        super().__init__(name=self._model if self._model is not None else actual_name,
+                         icon_id=icon_id, parent=parent, width=width, height=height, model=self._model)
         self.is_resizable = False  # Các khối PM trong Java có kích thước cố định
         self.formula = "0"
         self.value = 0.0
         self.unit = ""
         self.description = ""
+
+        # Gán JAVA_CLASS chuẩn vào model để bảo toàn kiểu khối khi lưu file
+        java_cls = getattr(self, "JAVA_CLASS", f"de.uniwuerzburg.physik.pakma.gui.widget.{self.__class__.__name__}")
+        if self.model:
+            if not getattr(self.model, "widget_type", ""):
+                self.model.widget_type = java_cls
+            self.model.put("__CLASS__", java_cls)
+            self.model.put("__PID__", "PM")
 
         # Màu sắc và kiểu dáng đồ họa vector chuẩn JPAKMA
         self.fill_color = QColor(PM_COLOR_FILL)
@@ -66,12 +75,26 @@ class PMWidget(Widget):
         """Khôi phục vị trí nhãn, giá trị và biểu thức từ WidgetModel."""
         if not wm:
             return
+        self.model = wm
+        self._model = wm
         if hasattr(wm, "x") and hasattr(wm, "y"):
             self.setPos(float(wm.x), float(wm.y))
         if hasattr(wm, "expression") and wm.expression:
             self.formula = wm.expression
-        if hasattr(wm, "value") and wm.value:
+        elif wm.get("formula"):
+            self.formula = str(wm.get("formula"))
+        if hasattr(wm, "value") and wm.value is not None:
             self.value = wm.value
+        elif wm.get("val") is not None:
+            try:
+                self.value = float(wm.get("val"))
+            except (ValueError, TypeError):
+                pass
+        elif wm.get("value") is not None:
+            try:
+                self.value = float(wm.get("value"))
+            except (ValueError, TypeError):
+                pass
 
         # 1. Kiểm tra nếu có tọa độ di chuyển thông minh chính xác (label_pos)
         label_pos = wm.get("label_pos")

@@ -21,6 +21,7 @@ class PMSteerWidget(PMWidget):
     """
     PREFIX = PM_PREFIX_STEER
     DIALOG_CLASS = PMSteerDialog
+    JAVA_CLASS = "de.uniwuerzburg.physik.pakma.gui.widget.PMSteerWidget"
 
     def __init__(self, name: str = f"{PM_PREFIX_STEER}1", parent=None):
         super().__init__(name=name, icon_id=Icons.PM_STEER,

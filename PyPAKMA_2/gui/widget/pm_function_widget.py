@@ -22,6 +22,7 @@ class PMFunctionWidget(PMWidget):
     """
     PREFIX = PM_PREFIX_FUNCTION
     DIALOG_CLASS = PMFunctionDialog
+    JAVA_CLASS = "de.uniwuerzburg.physik.pakma.gui.widget.PMFunctionWidget"
 
     def __init__(self, name: str = f"{PM_PREFIX_FUNCTION}1", parent=None):
         super().__init__(name=name, icon_id=Icons.PM_FUNCTION,

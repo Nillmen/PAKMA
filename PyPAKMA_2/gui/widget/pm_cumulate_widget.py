@@ -22,6 +22,7 @@ class PMCumulateWidget(PMWidget):
     """
     PREFIX = PM_PREFIX_ACCUMULATE
     DIALOG_CLASS = PMCumulateDialog
+    JAVA_CLASS = "de.uniwuerzburg.physik.pakma.gui.widget.PMCumulateWidget"
 
     def __init__(self, name: str = f"{PM_PREFIX_ACCUMULATE}1", parent=None):
         super().__init__(name=name, icon_id=Icons.PM_ACCUMULATE,
