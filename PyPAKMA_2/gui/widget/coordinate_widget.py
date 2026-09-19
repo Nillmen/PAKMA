@@ -162,3 +162,14 @@ class CoordinateWidget(Widget):
         sx = center_x + (px * xscreen / xrange) if xrange != 0 else center_x
         sy = center_y + (py * yscreen / yrange) if yrange != 0 else center_y
         return sx, sy
+
+    def delta_to_screen(self, dx: float, dy: float) -> tuple[float, float]:
+        """Chuyển đổi độ dài kích thước (dx, dy) sang độ dài màn hình (deltaTransformToScreen)."""
+        r = self.rect()
+        xrange = abs(float(self.model.get(ATTR_XRANGE, 25.0)))
+        yrange = abs(float(self.model.get(ATTR_YRANGE, 25.0)))
+        xscreen = max(1.0, r.width() / 2.0 - 23.0)
+        yscreen = max(1.0, r.height() / 2.0 - 23.0)
+        sdx = abs(float(dx) * xscreen / xrange) if xrange != 0 else abs(float(dx))
+        sdy = abs(float(dy) * yscreen / yrange) if yrange != 0 else abs(float(dy))
+        return sdx, sdy

@@ -42,6 +42,27 @@ class ASTEvaluator:
         self.timestep_ms: float = 20.0  # Mặc định 20ms = 50 FPS
 
         self._setup_builtins()
+        self._hoist_subroutines(self.program)
+
+    def _hoist_subroutines(self, node: Optional[ASTNode]):
+        """Thu thập trước toàn bộ định nghĩa hàm con (Subroutines) trong cây cú pháp AST."""
+        if node is None:
+            return
+        if isinstance(node, ProgramNode):
+            for stmt in node.statements:
+                self._hoist_subroutines(stmt)
+        elif isinstance(node, SubDefNode):
+            self.subroutines[node.name.lower()] = node
+            self._hoist_subroutines(node.body)
+        elif isinstance(node, BlockNode):
+            for stmt in node.statements:
+                self._hoist_subroutines(stmt)
+        elif hasattr(node, "body") and isinstance(getattr(node, "body"), ASTNode):
+            self._hoist_subroutines(node.body)
+        if hasattr(node, "then_branch") and isinstance(getattr(node, "then_branch"), ASTNode):
+            self._hoist_subroutines(node.then_branch)
+        if hasattr(node, "else_branch") and isinstance(getattr(node, "else_branch"), ASTNode):
+            self._hoist_subroutines(node.else_branch)
 
     def _setup_builtins(self):
         """Khởi tạo các hàm và hằng số tích hợp sẵn (Built-in Functions)."""
@@ -70,11 +91,19 @@ class ASTEvaluator:
             "defined": lambda x: x is not None,
             "allWidgets": lambda: self.ctx.get_all_widgets(),
             "setGroupVisible": self._fn_set_group_visible,
-            "clearCanvas": lambda: None,
+            "clearCanvas": self._fn_clear_canvas,
             "prepare": lambda: None,
         }
         builtins.update(extra_builtins)
         self.globals.update(builtins)
+
+    def _fn_clear_canvas(self):
+        if self.ctx and self.ctx.scene:
+            if hasattr(self.ctx.scene, "clear_stamped_canvas"):
+                if hasattr(self.ctx, "dispatch_to_gui"):
+                    self.ctx.dispatch_to_gui(self.ctx.scene.clear_stamped_canvas)
+                else:
+                    self.ctx.scene.clear_stamped_canvas()
 
     def _fn_set_timestep(self, ms: float):
         self.timestep_ms = max(1.0, float(ms))

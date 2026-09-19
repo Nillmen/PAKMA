@@ -528,6 +528,37 @@ class Widget(QGraphicsItem):
 
             self.update()
 
+    def stamp_current_state(self):
+        """
+        In vệt trạng thái hiện tại lên Canvas (Stamping).
+        Tương ứng với stampWidget / stampComponent trong WidgetPanel.java.
+        """
+        scene = self.scene()
+        if not scene or not self.isVisible():
+            return
+        from PyQt6.QtWidgets import QGraphicsPixmapItem, QStyleOptionGraphicsItem
+        from PyQt6.QtGui import QPixmap, QPainter
+        from PyQt6.QtCore import Qt
+
+        rect = self.boundingRect()
+        w = max(2, int(rect.width() + 0.5))
+        h = max(2, int(rect.height() + 0.5))
+        pixmap = QPixmap(w, h)
+        pixmap.fill(Qt.GlobalColor.transparent)
+
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.translate(-rect.left(), -rect.top())
+        option = QStyleOptionGraphicsItem()
+        self.paint(painter, option, None)
+        painter.end()
+
+        stamp_item = QGraphicsPixmapItem(pixmap)
+        stamp_item.setPos(self.scenePos() + rect.topLeft())
+        stamp_item.setZValue(self.zValue() - 0.01)
+        stamp_item._is_stamp = True
+        scene.addItem(stamp_item)
+
     def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
         """
         Cập nhật trạng thái động học của Widget theo thời gian thực (Giai đoạn 6B - Multi-Term Animation Binding).

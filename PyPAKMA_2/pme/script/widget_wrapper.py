@@ -98,31 +98,61 @@ class WidgetWrapper:
             return coord_w.to_screen(float(x), float(y))
         return float(x), float(y)
 
+    def _transform_delta(self, dx: float, dy: float) -> tuple[float, float]:
+        """Chuyển đổi kích thước độ dài nếu widget gắn với coordsys (deltaTransformToScreen)."""
+        coord_name = self._get_coordsys_name()
+        if not coord_name or not self._scene:
+            return float(dx), float(dy)
+        coord_w = next((it for it in self._scene.items() if getattr(it, "name", "") == coord_name and hasattr(it, "delta_to_screen")), None)
+        if coord_w:
+            return coord_w.delta_to_screen(float(dx), float(dy))
+        return float(dx), float(dy)
+
     def moveTo(self, x: float, y: float):
         """Di chuyển tọa độ vị trí của widget (Ánh xạ MoveWidgetCommand.java / MovePolygonWidgetCommand.java)."""
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
+        w = float(self.getWidth() or 0.0)
+        h = float(self.getHeight() or 0.0)
         self.setAttr("x", sx)
         self.setAttr("y", sy)
+        center_x = sx + w / 2.0
+        center_y = sy + h / 2.0
         if hasattr(self._context, "dispatch_to_gui"):
-            self._context.dispatch_to_gui(self._apply_move_to, self._widget, sx, sy)
+            self._context.dispatch_to_gui(self._apply_move_to, self._widget, center_x, center_y)
         else:
-            self._apply_move_to(self._widget, sx, sy)
+            self._apply_move_to(self._widget, center_x, center_y)
 
     @staticmethod
-    def _apply_move_to(widget, sx, sy):
+    def _apply_move_to(widget, cx, cy):
         try:
             if hasattr(widget, "setPos"):
-                widget.setPos(sx, sy)
+                widget.setPos(cx, cy)
             if hasattr(widget, "update"):
                 widget.update()
         except Exception:
             pass
 
     def resize(self, w: float, h: float):
-        """Thay đổi kích thước width và height của widget."""
-        self.setAttr("width", w)
-        self.setAttr("height", h)
+        """Thay đổi kích thước width và height của widget (Ánh xạ ResizePolygonWidgetCommand.java)."""
+        sw, sh = self._transform_delta(float(w), float(h))
+        self.setAttr("width", sw)
+        self.setAttr("height", sh)
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_resize, self._widget, sw, sh)
+        else:
+            self._apply_resize(self._widget, sw, sh)
+
+    @staticmethod
+    def _apply_resize(widget, sw, sh):
+        try:
+            from PyQt6.QtCore import QRectF
+            if hasattr(widget, "setRect"):
+                widget.setRect(QRectF(-sw / 2.0, -sh / 2.0, sw, sh), update_pivot=False)
+            if hasattr(widget, "update"):
+                widget.update()
+        except Exception:
+            pass
 
     def getValue(self, *args) -> Any:
         """Lấy giá trị value (nút bấm, thanh trượt, bàn rê cảm ứng 2 trục Touchpad)."""
@@ -203,9 +233,9 @@ class WidgetWrapper:
         self.setAttr("x", top_left_x)
         self.setAttr("y", top_left_y)
         if hasattr(self._context, "dispatch_to_gui"):
-            self._context.dispatch_to_gui(self._apply_move_to, self._widget, top_left_x, top_left_y)
+            self._context.dispatch_to_gui(self._apply_move_to, self._widget, sx, sy)
         else:
-            self._apply_move_to(self._widget, top_left_x, top_left_y)
+            self._apply_move_to(self._widget, sx, sy)
 
     def moveStart(self, x: float, y: float):
         """Đặt điểm gốc bắt đầu (from) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
