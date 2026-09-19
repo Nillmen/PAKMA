@@ -1442,5 +1442,15 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + Giai đoạn 10 (Đóng gói độc lập .exe cho Windows & Tài liệu người dùng): Sắp triển khai.
   + Bổ sung phần hướng dẫn và cơ chế vận hành hoạt cảnh khi người dùng bấm nút Run (F9) cho cả 2 luồng ODE Physics và PASCL Script In-Memory VM.
 
-
-
+[2026-09-19 08:35] FIX TOÀN DIỆN KANONE INTERACTIVE SIMULATION, QUỸ ĐẠO BÓNG VÀ TỌA ĐỘ WIDGET:
+- Giải quyết triệt để vấn đề bóng không bay / đứng im một chỗ khi nhấn nút 'Feuer':
+  + Phát hiện nguyên nhân: Trong `kanone.pap`, các hàm con (`updateAnimation`, `prepare`, `PtInRect`...) được định nghĩa SAU vòng lặp vô tận (`loop begin ... end`). Do trình đánh giá AST cũ nạp hàm tuần tự, bảng `subroutines` bị rỗng dẫn đến lệnh `updateAnimation()` không được thực thi.
+  + Giải pháp: Triển khai cơ chế Function Hoisting (`_hoist_subroutines`) trong `ASTEvaluator`, quét trước toàn bộ AST để đăng ký mọi subroutine trước khi bắt đầu thực thi.
+  + Khi bắn, bóng bay theo đường cong parabol mượt mà qua các frame và in vệt quỹ đạo (stamping) lên màn hình.
+- Chuẩn hóa vị trí bia đích (Target) và tường cản (Wall) tiếp đất chính xác:
+  + Bổ sung hàm `delta_to_screen(dx, dy)` vào `CoordinateWidget` để chuyển đổi đúng kích thước từ hệ tọa độ vật lý sang màn hình.
+  + Sửa hàm `moveTo` và `resize` trong `WidgetWrapper` để quy đổi đúng giữa Top-Left của JPAKMA và Center của Qt GraphicsItem. Nhờ đó chân của bia đích và tường luôn nằm phẳng trên mặt đất (`bottom_y = 500.0`), không còn bị bay lơ lửng.
+- Làm rõ logic ngẫu nhiên và vector gió:
+  + Giải thích cơ chế `while abs(xpos1)<70 do xpos1 := random(400) - 100;` của kịch bản gốc PASCL: cho phép bia/tường có tỉ lệ ngẫu nhiên xuất hiện bên trái khẩu pháo khi có gió ngược (`vwind < 0`).
+  + Xác minh mũi tên gió (`SimpleArrowWidget1`) được cố định gốc tại tọa độ `(207.58, 267.0)` và chỉ thay đổi độ dài cũng như hướng vector theo biến `vwind`.
+- Cập nhật Canvas Stamping: Thêm hàm `stamp_current_state()` cho `Widget` và ánh xạ hàm tích hợp `clearCanvas()` để xóa vệt khi bắt đầu lượt bắn mới.
