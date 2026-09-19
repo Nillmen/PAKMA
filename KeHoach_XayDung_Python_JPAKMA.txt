@@ -1360,6 +1360,33 @@ Hiện trạng codebase: Toàn bộ constants và màu sắc đã được chu�
   + `scratch/test_pascl_parser.py`: **54/54 tệp dự án .pap (100.0%)** trong thư mục `demo-pap/` được phân tích cú pháp thành công tuyệt đối, 0 lỗi!
   + `scratch/test_pascl_ast_evaluator.py`: 5/5 bài kiểm thử đơn vị máy ảo (toán tử, mảng 2D, hàm đệ quy Fibonacci, vòng lặp break/continue, điều khiển Widget) đạt 100% PASS.
   + `scratch/test_gui_script_phase7.py`: 100% PASS kiểm thử tích hợp GUI, Console, Diff Viewer và Khôi phục snapshot.
-  + `scratch/test_live_script_simulation.py`: 100% PASS chạy mô phỏng hoạt họa thời gian thực, tạm dừng (Pause), tiếp tục (Resume), dừng (Stop) cho `sinusbommel.pap` và `chainvector5.pap`.
   + Ảnh chụp màn hình xác thực: `script_view_compiled.png` và `code_history_diff_verified.png`.
+
+[2026-09-19 07:30] ĐẠI TU KIẾN TRÚC MÃ NGUỒN: MODULAR HÓA CONSTANTS, TẬP TRUNG HÓA DESIGN TOKENS VÀ TÁCH CÁC TỆP ĐA LỚP CHUẨN 1:1 JAVA JPAKMA:
+- Mục tiêu:
+  + Phân rã tệp `constants.py` khổng lồ (1.312 dòng) thành gói module có cấu trúc phân tầng theo nghiệp vụ.
+  + Tập trung hóa Design Tokens và định kiểu giao diện (`gui/style/`), loại bỏ inline CSS phân tán và chuẩn hóa mã icon.
+  + Tách các tệp chứa nhiều class (1-class-per-file) chuẩn theo cấu trúc Java gốc JPAKMA nhằm nâng cao tính mở rộng và dễ bảo trì.
+- Các hạng mục đã triển khai:
+  1. `util/constants/` (Gói hằng số phân tầng):
+     + `paths.py`, `icons.py`, `gui_constants.py`, `canvas_constants.py`, `widget_constants.py`, `arrow_constants.py`, `shapes_constants.py`, `gauges_constants.py`, `dialog_constants.py`, `simulation_constants.py`, `action_constants.py`.
+     + `__init__.py`: Re-export toàn bộ hằng số với danh sách `__all__`, bảo đảm 100% tương thích ngược cho mọi import hiện hữu.
+  2. `gui/style/` (Design Tokens & Styles tập trung):
+     + `style_tokens.py`, `__init__.py`: `Colors`, `Fonts`, `ButtonStyles`, `FrameStyles`, `DiffColors`.
+     + Cập nhật `script_view.py` và `code_history_log_dialog.py` sử dụng các style chuẩn và icon `Icons.COMPILE`.
+  3. `pme/script/` (Phân rã máy ảo PASCL):
+     + Tách `pascl_interpreter.py` (1.160 dòng) thành: `signals.py` (tín hiệu luồng), `dynamic_array.py` (mảng động), `widget_wrapper.py` (wrapper widget), `script_context.py` (ngăn xếp biến), `built_in_math.py` (hàm toán học), `ast_evaluator.py` (duyệt cây AST), `script_thread.py` (điều phối luồng), `pascl_interpreter.py` (lớp Facade).
+     + Tách `ast_nodes.py` thành: `nodes/base.py`, `nodes/statements.py`, `nodes/expressions.py`, và `ast_nodes.py` (Facade).
+  4. Phân rã Widget Base, Actions, Commands & Dialogs:
+     + `gui/widget/resize_handle.py`: Tách `HandlePosition`, `ResizeHandle` khỏi `widget.py`.
+     + `gui/action/`: Tách 17 lớp Action độc lập (Cut, Copy, Paste, Duplicate, Delete, Run, Pause, Step, Replay, Reset, Z-Order, Color, Rotate, Label, Text, Grid, Clear, Redo).
+     + `gui/command/`: Tách các command Pylon, Connection, Text, Compound.
+     + `gui/dlg/`: Tách `endpunkt_sheet.py`, `color_preview_widget.py`.
+- Kết quả kiểm chứng tự động:
+  + `test_pascl_ast_evaluator.py`: 5/5 unit tests PASSED (100%).
+  + `test_pascl_parser.py`: 54/54 demo .pap files PARSED SUCCESSFUL (100%).
+  + `test_gui_script_phase7.py`: 100% PASS kiểm thử tích hợp GUI & snapshot.
+  + `test_live_script_simulation.py`: 100% PASS mô phỏng thời gian thực.
+  + Toàn bộ 77 tệp thay đổi đã được commit vào nhánh `tam_dev` (`56d7523`).
+
 
