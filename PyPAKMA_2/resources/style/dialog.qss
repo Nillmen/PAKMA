@@ -264,3 +264,69 @@ ColorButton {
     text-align: left;
     padding: 5px 10px;
 }
+
+/* ====================================================================
+ * Code History Log Dialog & Diff Viewer
+ * ==================================================================== */
+
+QFrame#HistoryHeaderFrame {
+    background-color: #f6f8fa;
+    border-radius: 6px;
+    padding: 6px;
+}
+
+QListWidget#HistoryTimelineList {
+    border: 1px solid #d0d7de;
+    border-radius: 4px;
+    background-color: #ffffff;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 11px;
+}
+
+QListWidget#HistoryTimelineList::item {
+    padding: 6px 8px;
+    border-bottom: 1px solid #f0f2f5;
+}
+
+QListWidget#HistoryTimelineList::item:selected {
+    background-color: #e8f0fe;
+    color: #1a73e8;
+    font-weight: bold;
+}
+
+QTextEdit#HistoryDiffViewer {
+    border: 1px solid #d0d7de;
+    border-radius: 4px;
+    background-color: #fdfdfd;
+    line-height: 1.4;
+}
+
+QPushButton#ToggleRawButton {
+    padding: 3px 8px;
+    font-size: 11px;
+}
+
+QPushButton#HistoryRestoreButton {
+    background-color: #2ea44f;
+    color: white;
+    font-weight: bold;
+    padding: 6px 14px;
+    border-radius: 4px;
+    border: 1px solid #2c974b;
+}
+
+QPushButton#HistoryRestoreButton:hover {
+    background-color: #2c974b;
+}
+
+QPushButton#HistoryRestoreButton:disabled {
+    background-color: #94d3a2;
+}
+
+QPushButton#HistoryExportButton,
+QPushButton#HistoryCloseButton {
+    padding: 6px 12px;
+    border: 1px solid #d0d7de;
+    border-radius: 4px;
+}
+

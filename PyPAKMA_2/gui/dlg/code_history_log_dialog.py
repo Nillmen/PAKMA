@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont, QColor
 
-from util.constants import Icons, Colors, Fonts, FrameStyles, DiffColors
+from util.constants import Icons, Colors, Fonts, DiffColors
 from util.resource_manager import get_icon
 
 
@@ -45,9 +45,9 @@ class CodeHistoryLogDialog(QDialog):
         main_layout.setContentsMargins(16, 16, 16, 16)
         main_layout.setSpacing(12)
 
-        # 1. HEADER
+        # 1. HEADER (Style quản lý tập trung qua resources/style/dialog.qss)
         header_frame = QFrame()
-        header_frame.setStyleSheet(FrameStyles.HEADER_FRAME)
+        header_frame.setObjectName("HistoryHeaderFrame")
         header_layout = QHBoxLayout(header_frame)
         header_layout.setContentsMargins(10, 8, 10, 8)
 
@@ -62,6 +62,7 @@ class CodeHistoryLogDialog(QDialog):
         lbl_title = QLabel("Lịch sử Phiên bản & Nhật ký Biên dịch PASCL")
         lbl_title.setFont(QFont(Fonts.UI_FAMILY, Fonts.TITLE_SIZE, QFont.Weight.Bold))
         lbl_subtitle = QLabel("So sánh thay đổi (Diff) giữa các phiên bản đã biên dịch và khôi phục mã nguồn khi cần.")
+        lbl_subtitle.setObjectName("HistorySubtitle")
         lbl_subtitle.setStyleSheet(f"color: {Colors.TEXT_MUTED}; font-size: {Fonts.SUBTITLE_SIZE}px;")
         title_vbox.addWidget(lbl_title)
         title_vbox.addWidget(lbl_subtitle)
@@ -84,7 +85,7 @@ class CodeHistoryLogDialog(QDialog):
         left_layout.addWidget(lbl_timeline)
 
         self.list_snapshots = QListWidget()
-        self.list_snapshots.setStyleSheet(FrameStyles.TIMELINE_LIST)
+        self.list_snapshots.setObjectName("HistoryTimelineList")
         self.list_snapshots.currentRowChanged.connect(self._on_snapshot_selected)
         left_layout.addWidget(self.list_snapshots)
 
@@ -103,23 +104,16 @@ class CodeHistoryLogDialog(QDialog):
         right_header.addStretch()
 
         self.btn_toggle_raw = QPushButton("Xem Mã thuần (Raw)")
+        self.btn_toggle_raw.setObjectName("ToggleRawButton")
         self.btn_toggle_raw.setCheckable(True)
-        self.btn_toggle_raw.setStyleSheet("padding: 3px 8px; font-size: 11px;")
         self.btn_toggle_raw.toggled.connect(self._on_toggle_raw)
         right_header.addWidget(self.btn_toggle_raw)
         right_layout.addLayout(right_header)
 
         self.text_diff = QTextEdit()
+        self.text_diff.setObjectName("HistoryDiffViewer")
         self.text_diff.setReadOnly(True)
         self.text_diff.setFont(QFont("Consolas", 10))
-        self.text_diff.setStyleSheet("""
-            QTextEdit {
-                border: 1px solid #d0d7de;
-                border-radius: 4px;
-                background-color: #fdfdfd;
-                line-height: 1.4;
-            }
-        """)
         right_layout.addWidget(self.text_diff)
 
         splitter.addWidget(right_widget)
@@ -133,34 +127,19 @@ class CodeHistoryLogDialog(QDialog):
         btn_layout.setSpacing(10)
 
         self.btn_restore = QPushButton("Khôi phục bản này vào Editor")
-        self.btn_restore.setStyleSheet("""
-            QPushButton {
-                background-color: #2ea44f;
-                color: white;
-                font-weight: bold;
-                padding: 6px 14px;
-                border-radius: 4px;
-                border: 1px solid #2c974b;
-            }
-            QPushButton:hover {
-                background-color: #2c974b;
-            }
-            QPushButton:disabled {
-                background-color: #94d3a2;
-            }
-        """)
+        self.btn_restore.setObjectName("HistoryRestoreButton")
         self.btn_restore.clicked.connect(self._restore_selected_snapshot)
         btn_layout.addWidget(self.btn_restore)
 
         self.btn_export = QPushButton("Xuất Nhật ký (.txt)...")
-        self.btn_export.setStyleSheet("padding: 6px 12px; border: 1px solid #d0d7de; border-radius: 4px;")
+        self.btn_export.setObjectName("HistoryExportButton")
         self.btn_export.clicked.connect(self._export_log_file)
         btn_layout.addWidget(self.btn_export)
 
         btn_layout.addStretch()
 
         self.btn_close = QPushButton("Đóng")
-        self.btn_close.setStyleSheet("padding: 6px 16px; border: 1px solid #d0d7de; border-radius: 4px;")
+        self.btn_close.setObjectName("HistoryCloseButton")
         self.btn_close.clicked.connect(self.accept)
         btn_layout.addWidget(self.btn_close)
 
