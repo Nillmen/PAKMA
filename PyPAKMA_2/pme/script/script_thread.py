@@ -23,9 +23,25 @@ class ScriptThread(QThread):
         evaluator = ASTEvaluator(self.program, self.ctx)
         try:
             evaluator.run()
-            self.script_finished.emit()
+        except RuntimeError as e:
+            if "wrapped C/C++ object" in str(e) or "has been deleted" in str(e):
+                pass
+            else:
+                try:
+                    if self.ctx and not self.ctx.should_stop():
+                        print(f"[ScriptThread] AST Runtime error: {e}")
+                        self.script_error.emit(str(e))
+                except Exception:
+                    pass
         except Exception as e:
-            if not self.ctx.should_stop():
-                print(f"[ScriptThread] AST Runtime error: {e}")
-                self.script_error.emit(str(e))
-            self.script_finished.emit()
+            try:
+                if self.ctx and not self.ctx.should_stop():
+                    print(f"[ScriptThread] AST Runtime error: {e}")
+                    self.script_error.emit(str(e))
+            except Exception:
+                pass
+        finally:
+            try:
+                self.script_finished.emit()
+            except Exception:
+                pass

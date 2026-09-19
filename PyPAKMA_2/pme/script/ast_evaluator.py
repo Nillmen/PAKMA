@@ -192,6 +192,23 @@ class ASTEvaluator:
         # Mặc định: Gán vào toàn cục
         self.globals[name] = value
 
+    def _should_stop(self) -> bool:
+        if self.ctx is None:
+            return True
+        try:
+            return bool(self.ctx.should_stop())
+        except (RuntimeError, Exception):
+            return True
+
+    def _sleep(self, ms: float):
+        if self._should_stop():
+            return
+        try:
+            if self.ctx:
+                self.ctx.sleep(ms)
+        except (RuntimeError, Exception):
+            pass
+
     # =========================================================================
     # VÒNG LẶP CHÍNH THỰC THI CHƯƠNG TRÌNH
     # =========================================================================
@@ -202,24 +219,29 @@ class ASTEvaluator:
             self._exec_program(self.program)
         except ReturnSignal:
             pass
+        except RuntimeError as e:
+            if "wrapped C/C++ object" in str(e) or "has been deleted" in str(e):
+                return
+            if not self._should_stop():
+                raise e
         except Exception as e:
-            if not self.ctx.should_stop():
+            if not self._should_stop():
                 raise e
 
     def _exec_program(self, node: ProgramNode):
         for stmt in node.statements:
-            if self.ctx.should_stop():
+            if self._should_stop():
                 break
             self._exec_statement(stmt)
 
     def _exec_statement(self, stmt: ASTNode):
-        if self.ctx.should_stop():
+        if self._should_stop():
             return
 
         # 1. Khối lệnh begin ... end
         if isinstance(stmt, BlockNode):
             for s in stmt.statements:
-                if self.ctx.should_stop():
+                if self._should_stop():
                     break
                 self._exec_statement(s)
             return
@@ -326,12 +348,12 @@ class ASTEvaluator:
         # 8. while condition do statement
         if isinstance(stmt, WhileNode):
             delay = self._eval_expr(stmt.timed_delay) if stmt.timed_delay else None
-            while not self.ctx.should_stop():
+            while not self._should_stop():
                 cond = self._eval_expr(stmt.condition)
                 if not self._is_truthy(cond):
                     break
                 if delay is not None:
-                    self.ctx.sleep(delay)
+                    self._sleep(delay)
                 try:
                     self._exec_statement(stmt.body)
                 except BreakSignal:
@@ -348,12 +370,12 @@ class ASTEvaluator:
             step = -1 if stmt.is_downto else 1
 
             curr = start
-            while not self.ctx.should_stop():
+            while not self._should_stop():
                 if (stmt.is_downto and curr < end) or (not stmt.is_downto and curr > end):
                     break
                 self._set_var(stmt.var_name, curr)
                 if delay is not None:
-                    self.ctx.sleep(delay)
+                    self._sleep(delay)
                 try:
                     self._exec_statement(stmt.body)
                 except BreakSignal:
@@ -366,9 +388,9 @@ class ASTEvaluator:
         # 10. loop statement
         if isinstance(stmt, LoopNode):
             delay = self._eval_expr(stmt.timed_delay) if stmt.timed_delay else None
-            while not self.ctx.should_stop():
+            while not self._should_stop():
                 if delay is not None:
-                    self.ctx.sleep(delay)
+                    self._sleep(delay)
                 try:
                     self._exec_statement(stmt.body)
                 except BreakSignal:
@@ -379,7 +401,7 @@ class ASTEvaluator:
 
         # 11. repeat statements until condition
         if isinstance(stmt, RepeatNode):
-            while not self.ctx.should_stop():
+            while not self._should_stop():
                 try:
                     for s in stmt.statements:
                         self._exec_statement(s)

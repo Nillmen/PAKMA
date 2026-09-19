@@ -72,7 +72,7 @@ class PASCLInterpreter(QObject):
         if not self.ast_program:
             return False
 
-        self.context = ScriptContext(scene)
+        self.context = ScriptContext(scene, parent=self)
         self.thread = ScriptThread(self.ast_program, self.context)
         self.thread.script_finished.connect(self._on_finished)
 
@@ -99,9 +99,9 @@ class PASCLInterpreter(QObject):
             self.context.stop()
         if self.thread and self.thread.isRunning():
             self.thread.quit()
-            if not self.thread.wait(500):
+            if not self.thread.wait(1000):
                 self.thread.terminate()
-                self.thread.wait(200)
+                self.thread.wait(500)
         self._is_running = False
         self._is_paused = False
 

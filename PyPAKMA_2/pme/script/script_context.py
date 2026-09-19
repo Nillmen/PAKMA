@@ -18,8 +18,8 @@ class ScriptContext(QObject):
     step_executed = pyqtSignal()
     ui_action_dispatched = pyqtSignal(object, tuple)
 
-    def __init__(self, scene):
-        super().__init__()
+    def __init__(self, scene, parent=None):
+        super().__init__(parent)
         self.scene = scene
         self._stopped = False
         self._paused = False
@@ -34,8 +34,11 @@ class ScriptContext(QObject):
 
     def dispatch_to_gui(self, func, *args):
         """Chuyển giao hành động cập nhật GUI an toàn sang luồng GUI qua Queued Signal."""
-        if not self._stopped:
-            self.ui_action_dispatched.emit(func, args)
+        try:
+            if not self._stopped:
+                self.ui_action_dispatched.emit(func, args)
+        except (RuntimeError, Exception):
+            pass
 
     def _execute_gui_action(self, func, args):
         """Thực thi thao tác đồ họa trên luồng GUI chính."""
@@ -129,9 +132,16 @@ class ScriptContext(QObject):
         total_sec = max(0.0005, float(ms) / 1000.0)
         start = time.time()
         while (time.time() - start) < total_sec:
-            if self._stopped:
+            try:
+                if self._stopped:
+                    return
+                while self._paused and not self._stopped:
+                    time.sleep(0.02)
+            except (RuntimeError, Exception):
                 return
-            while self._paused and not self._stopped:
-                time.sleep(0.02)
             time.sleep(min(0.015, max(0.0005, total_sec - (time.time() - start))))
-        self.step_executed.emit()
+        try:
+            if not self._stopped:
+                self.step_executed.emit()
+        except (RuntimeError, Exception):
+            pass
