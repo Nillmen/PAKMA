@@ -96,15 +96,16 @@ class ScriptView(QWidget):
         console_layout.setSpacing(0)
 
         # Thanh nút thao tác Console Bar
+        from gui.style import FrameStyles, ButtonStyles, Colors
         bar_frame = QFrame()
-        bar_frame.setStyleSheet("background-color: #f0f2f5; border-top: 1px solid #d0d7de; border-bottom: 1px solid #d0d7de;")
+        bar_frame.setStyleSheet(FrameStyles.CONSOLE_BAR)
         bar_layout = QHBoxLayout(bar_frame)
         bar_layout.setContentsMargins(8, 4, 8, 4)
         bar_layout.setSpacing(8)
 
         lbl_console = QLabel("Console Output & Compilation:")
         lbl_console.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
-        lbl_console.setStyleSheet("color: #24292f;")
+        lbl_console.setStyleSheet(f"color: {Colors.TEXT_MAIN};")
         bar_layout.addWidget(lbl_console)
 
         bar_layout.addStretch()
@@ -116,19 +117,7 @@ class ScriptView(QWidget):
             self.btn_quick_compile.setIcon(btn_icon)
         self.btn_quick_compile.setToolTip("Biên dịch cú pháp kịch bản hiện tại sang AST [F8]")
         self.btn_quick_compile.setShortcut("F8")
-        self.btn_quick_compile.setStyleSheet("""
-            QPushButton {
-                background-color: #2ea44f;
-                color: white;
-                font-weight: bold;
-                padding: 3px 10px;
-                border-radius: 3px;
-                border: 1px solid #2c974b;
-            }
-            QPushButton:hover {
-                background-color: #2c974b;
-            }
-        """)
+        self.btn_quick_compile.setStyleSheet(ButtonStyles.PRIMARY_GREEN)
         self.btn_quick_compile.clicked.connect(self.compile_script)
         bar_layout.addWidget(self.btn_quick_compile)
 
@@ -138,14 +127,14 @@ class ScriptView(QWidget):
         if log_icon and not log_icon.isNull():
             self.btn_history.setIcon(log_icon)
         self.btn_history.setToolTip("Xem lại lịch sử các lần biên dịch, so sánh Diff và khôi phục mã nguồn")
-        self.btn_history.setStyleSheet("padding: 3px 10px; border: 1px solid #d0d7de; border-radius: 3px; background-color: #ffffff;")
+        self.btn_history.setStyleSheet(ButtonStyles.OUTLINE_DEFAULT)
         self.btn_history.clicked.connect(self.open_history_dialog)
         bar_layout.addWidget(self.btn_history)
 
         # Nút Xóa Console
         self.btn_clear_console = QPushButton("Clear")
         self.btn_clear_console.setToolTip("Xóa trắng bảng thông báo")
-        self.btn_clear_console.setStyleSheet("padding: 3px 8px; border: 1px solid #d0d7de; border-radius: 3px; background-color: #ffffff;")
+        self.btn_clear_console.setStyleSheet(ButtonStyles.CLEAR_DEFAULT)
         self.btn_clear_console.clicked.connect(self.clear_console)
         bar_layout.addWidget(self.btn_clear_console)
 
@@ -157,7 +146,7 @@ class ScriptView(QWidget):
         self.msg_list.setReadOnly(True)
         self.msg_list.setFont(console_font)
         self.msg_list.setPlaceholderText("Console Output / Compilation Messages...")
-        self.msg_list.setStyleSheet("border: none; background-color: #ffffff; padding: 4px;")
+        self.msg_list.setStyleSheet(FrameStyles.CONSOLE_OUTPUT)
         console_layout.addWidget(self.msg_list)
 
         splitter.addWidget(console_container)

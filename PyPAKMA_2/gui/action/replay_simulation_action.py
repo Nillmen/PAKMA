@@ -1,0 +1,19 @@
+"""
+Action tái hiện chuyển động từ bộ đệm lưu vết trong PME (Phím tắt F10).
+"""
+from PyQt6.QtGui import QAction, QKeySequence
+from pme.pme_engine import PMEEngine
+from util.constants import ACTION_SIM_REPLAY, TOOLTIP_SIM_REPLAY, SHORTCUT_SIM_REPLAY
+
+
+class ReplaySimulationAction(QAction):
+    """Action tái hiện chuyển động từ bộ đệm lưu vết (Phím tắt F10)."""
+    def __init__(self, engine: PMEEngine, parent=None):
+        super().__init__(ACTION_SIM_REPLAY, parent)
+        self.engine = engine
+        self.setToolTip(TOOLTIP_SIM_REPLAY)
+        self.setShortcut(QKeySequence(SHORTCUT_SIM_REPLAY))
+        self.triggered.connect(self._on_triggered)
+
+    def _on_triggered(self):
+        self.engine.replay_trace()

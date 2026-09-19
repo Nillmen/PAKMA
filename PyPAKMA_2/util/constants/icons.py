@@ -1,0 +1,100 @@
+"""
+Danh mục hằng số tên file icon trong resources/images/.
+Tập trung tại Icons để tuyệt đối không có magic string ở bất cứ file logic nào.
+"""
+
+class Icons:
+    # --- Main Toolbar ---
+    EXIT = "exit.gif"
+    LOCKED = "locked.gif"
+    UNLOCKED = "unlocked.gif"
+    NEW = "new.gif"
+    LOAD = "load.gif"
+    SAVE = "save.gif"
+    COMPILE = "ed_Compile.gif"
+    FONT = "ed_Font.gif"
+    PRJ_OPTIONS = "prjoptions.gif"
+    MEASLE_SETUP = "measlesetup.gif"
+    EVENT_LOG = "eventlog.gif"
+    SNAPSHOT = "snapshot.gif"
+    RUN = "run.gif"
+    PAUSE = "pause.gif"
+    PAUSED = "paused.gif"
+    STOP = "stop.gif"
+    COPY = "ed_Copy.gif"
+    CUT = "ed_Cut.gif"
+    PASTE = "ed_Paste.gif"
+    UNDO = "ed_Undo.gif"
+    REDO = "ed_Redo.gif"
+    HELP = "help.gif"
+
+    # --- Main Tabs ---
+    TAB_ANIMATION = "graphview.gif"
+    TAB_MODEL = "modelview.gif"
+    TAB_SCRIPT = "scriptview.gif"
+
+    # --- Horizontal Button Bar (btnbar) ---
+    TRASH = "trash.gif"
+    GRID = "grid.gif"
+    WC_CENTER = "wccenter.gif"
+    GROUPS = "groups.gif"
+    CLEAR_CANVAS = "clearcanvas.gif"
+
+    # --- Collapse Buttons (Collapsor) ---
+    COLLAPSE_V_CLOSED = "collapse0.gif"
+    COLLAPSE_V_OPENED = "collapse1.gif"
+    COLLAPSE_H_CLOSED = "collapse2.gif"
+    COLLAPSE_H_OPENED = "collapse3.gif"
+
+    # --- General Selection & Connect Tools ---
+    POINTER = "pointer.gif"
+    PM_EFFECT_ARROW = "pm_effectarrow.gif"
+
+    # --- Animation Palette: Input Controls ---
+    INPUT_BUTTON = "button.gif"
+    INPUT_CHOICE = "choice.gif"
+    INPUT_OPTION = "option.gif"
+    INPUT_SCROLLBAR = "scrollbar.gif"
+    INPUT_TOUCHPAD = "touchpad.gif"
+    INPUT_EDITFIELD = "editfield.gif"
+
+    # --- Animation Palette: Shapes & Drawing ---
+    SHAPE_RECT = "rect.gif"
+    SHAPE_OVAL = "oval.gif"
+    SHAPE_LABEL_RECT = "labelrect.gif"
+    SHAPE_BAR = "bar.gif"
+    SHAPE_SPRING = "spring.gif"
+    SHAPE_ARROW = "fatarrow.gif"
+    SHAPE_VECTOR = "simplearrow.gif"
+    SHAPE_CHAIN_VECTOR = "chainarrow.gif"
+    SHAPE_MULTI_VECTOR = "multiarrow.gif"
+    SHAPE_POLYGON = "poly.gif"
+    SHAPE_TEXT = "text.gif"
+    SHAPE_TEXTAREA = "textarea.gif"
+
+    # --- Animation Palette: Gauges & Measurement ---
+    GAUGE_PIN = "pinpoint.gif"
+    GAUGE_GRAPH = "graph.gif"
+    GAUGE_ANALOG = "anagauge.gif"
+    GAUGE_LINEAR = "lingauge.gif"
+    GAUGE_DIGITAL = "diggauge.gif"
+    GAUGE_THERMOMETER = "thermgauge.gif"
+    GAUGE_MOUSE = "mouse.gif"
+    GAUGE_COORDINATE = "coordinate.gif"
+    GAUGE_PLOTTER3D = "plotter3d.gif"
+    GAUGE_IMAGE_MATRIX = "imagematrix.gif"
+
+    # --- Model Palette: PM Widgets ---
+    PM_CONSTANT = "pm_constant.gif"
+    PM_FUNCTION = "pm_function.gif"
+    PM_ACCUMULATE = "pm_accumulate.gif"
+    PM_VARIATION = "pm_variation.gif"
+    PM_MEASURE = "pm_measure.gif"
+    PM_ADOPT = "pm_adopt.gif"
+    PM_STEER = "pm_steer.gif"
+    PM_TRIGGER = "pm_trigger.gif"
+
+    # --- Hardware & Logo ---
+    DEV_OK = "dev_ok.gif"
+    DEV_ERROR = "dev_error.gif"
+    LOGO = "jpakma-logo.png"

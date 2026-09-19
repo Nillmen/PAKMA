@@ -71,28 +71,6 @@ class Command(ABC):
         pass
 
 
-class CompoundCommand(Command):
-    """
-    Gộp nhiều lệnh con thành một lệnh nguyên tử duy nhất (Ánh xạ từ CompoundCommand.java).
-    """
-    def __init__(self, commands: Any = None, description: str = CMD_COMPOUND):
-        if isinstance(commands, str):
-            description = commands
-            commands = None
-        super().__init__(description=description)
-        self.commands: list[Command] = list(commands) if commands else []
+from gui.command.compound_command import CompoundCommand
 
-    def add(self, cmd: Command):
-        self.commands.append(cmd)
-
-    def do_it(self) -> bool:
-        for cmd in self.commands:
-            if not cmd.execute(self.get_command_processor()):
-                return False
-        return True
-
-    def undo_it(self) -> bool:
-        for cmd in reversed(self.commands):
-            if not cmd.undo(self.get_command_processor()):
-                return False
-        return True
+__all__ = ["Command", "CompoundCommand"]

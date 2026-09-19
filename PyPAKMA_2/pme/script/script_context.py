@@ -1,0 +1,114 @@
+"""
+Ngữ cảnh thực thi kịch bản (Script Execution Context) cho máy ảo PASCL.
+Tương ứng với LocalVarStack.java và VarTable.java trong JPAKMA.
+Cung cấp API truy cập đối tượng Widget, điều phối cập nhật luồng GUI an toàn và xử lý độ trễ.
+"""
+import time
+from typing import Any, List, Optional, Set
+from PyQt6.QtCore import QObject, pyqtSignal, QTimer
+
+from pme.script.widget_wrapper import WidgetWrapper, WidgetGroupWrapper
+
+
+class ScriptContext(QObject):
+    """
+    Ngữ cảnh thực thi kịch bản (Script Execution Context).
+    Cung cấp API truy cập đối tượng, điều phối cập nhật luồng GUI an toàn và xử lý độ trễ.
+    """
+    step_executed = pyqtSignal()
+
+    def __init__(self, scene):
+        super().__init__()
+        self.scene = scene
+        self._stopped = False
+        self._paused = False
+        self._pending_widgets: Set[Any] = set()
+
+        self._flush_timer = QTimer(self)
+        self._flush_timer.setInterval(25)  # 40 FPS
+        self._flush_timer.timeout.connect(self._flush_dirty_widgets)
+        self._flush_timer.start()
+
+    def mark_widget_dirty(self, widget):
+        """Ghi nhận widget cần cập nhật vào tập hợp."""
+        self._pending_widgets.add(widget)
+
+    def _flush_dirty_widgets(self):
+        """Hàm đồng bộ chạy trên GUI thread để cập nhật giao diện nhịp nhàng."""
+        if not self._pending_widgets:
+            return
+        to_update = list(self._pending_widgets)
+        self._pending_widgets.clear()
+        for widget in to_update:
+            try:
+                if hasattr(widget, "update_from_model"):
+                    widget.update_from_model()
+                elif hasattr(widget, "update"):
+                    widget.update()
+            except RuntimeError:
+                pass
+
+    def get_widget(self, name: str) -> Optional[WidgetWrapper]:
+        """Tìm widget theo tên trong Scene và bọc trong WidgetWrapper."""
+        if not self.scene:
+            return None
+        try:
+            for item in self.scene.items():
+                if getattr(item, "name", "") == name:
+                    return WidgetWrapper(item, self.scene, self)
+        except RuntimeError:
+            pass
+        return None
+
+    def get_widget_group(self, items: list) -> WidgetGroupWrapper:
+        """Tạo nhóm tập hợp các widget."""
+        wrappers = []
+        for it in items:
+            if isinstance(it, WidgetWrapper):
+                wrappers.append(it)
+            elif isinstance(it, str):
+                w = self.get_widget(it)
+                if w:
+                    wrappers.append(w)
+        return WidgetGroupWrapper(wrappers)
+
+    def get_all_widgets(self) -> WidgetGroupWrapper:
+        """Lấy toàn bộ các widget trong Scene (< * >)."""
+        wrappers = []
+        if self.scene:
+            try:
+                for item in self.scene.items():
+                    if hasattr(item, "model") and item.model:
+                        wrappers.append(WidgetWrapper(item, self.scene, self))
+            except Exception:
+                pass
+        return WidgetGroupWrapper(wrappers)
+
+    def should_stop(self) -> bool:
+        return self._stopped
+
+    def is_paused(self) -> bool:
+        return self._paused
+
+    def stop(self):
+        self._stopped = True
+        if hasattr(self, "_flush_timer") and self._flush_timer.isActive():
+            self._flush_timer.stop()
+
+    def pause(self):
+        self._paused = True
+
+    def resume(self):
+        self._paused = False
+
+    def sleep(self, ms: float):
+        """Tạm dừng luồng có kiểm tra cờ dừng và cờ tạm dừng liên tục."""
+        total_sec = max(0.0005, float(ms) / 1000.0)
+        start = time.time()
+        while (time.time() - start) < total_sec:
+            if self._stopped:
+                return
+            while self._paused and not self._stopped:
+                time.sleep(0.02)
+            time.sleep(min(0.015, max(0.0005, total_sec - (time.time() - start))))
+        self.step_executed.emit()

@@ -18,7 +18,9 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont, QColor
 
+from util.constants import Icons
 from util.resource_manager import get_icon
+from gui.style import Colors, Fonts, FrameStyles, DiffColors
 
 
 class CodeHistoryLogDialog(QDialog):
@@ -46,12 +48,12 @@ class CodeHistoryLogDialog(QDialog):
 
         # 1. HEADER
         header_frame = QFrame()
-        header_frame.setStyleSheet("background-color: #f6f8fa; border-radius: 6px; padding: 6px;")
+        header_frame.setStyleSheet(FrameStyles.HEADER_FRAME)
         header_layout = QHBoxLayout(header_frame)
         header_layout.setContentsMargins(10, 8, 10, 8)
 
         icon_lbl = QLabel()
-        hist_icon = get_icon("menu_compile.png") or get_icon("application.gif")
+        hist_icon = get_icon(Icons.COMPILE)
         if hist_icon and not hist_icon.isNull():
             icon_lbl.setPixmap(hist_icon.pixmap(32, 32))
         header_layout.addWidget(icon_lbl)
@@ -59,9 +61,9 @@ class CodeHistoryLogDialog(QDialog):
         title_vbox = QVBoxLayout()
         title_vbox.setSpacing(2)
         lbl_title = QLabel("Lịch sử Phiên bản & Nhật ký Biên dịch PASCL")
-        lbl_title.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
+        lbl_title.setFont(QFont(Fonts.UI_FAMILY, Fonts.TITLE_SIZE, QFont.Weight.Bold))
         lbl_subtitle = QLabel("So sánh thay đổi (Diff) giữa các phiên bản đã biên dịch và khôi phục mã nguồn khi cần.")
-        lbl_subtitle.setStyleSheet("color: #57606a; font-size: 11px;")
+        lbl_subtitle.setStyleSheet(f"color: {Colors.TEXT_MUTED}; font-size: {Fonts.SUBTITLE_SIZE}px;")
         title_vbox.addWidget(lbl_title)
         title_vbox.addWidget(lbl_subtitle)
         header_layout.addLayout(title_vbox)
@@ -79,28 +81,11 @@ class CodeHistoryLogDialog(QDialog):
         left_layout.setSpacing(6)
 
         lbl_timeline = QLabel("Các mốc thời gian (Snapshots):")
-        lbl_timeline.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
+        lbl_timeline.setFont(QFont(Fonts.UI_FAMILY, Fonts.DEFAULT_UI_SIZE, QFont.Weight.DemiBold))
         left_layout.addWidget(lbl_timeline)
 
         self.list_snapshots = QListWidget()
-        self.list_snapshots.setStyleSheet("""
-            QListWidget {
-                border: 1px solid #d0d7de;
-                border-radius: 4px;
-                background-color: #ffffff;
-                font-family: 'Segoe UI';
-                font-size: 11px;
-            }
-            QListWidget::item {
-                padding: 6px 8px;
-                border-bottom: 1px solid #f0f2f5;
-            }
-            QListWidget::item:selected {
-                background-color: #e8f0fe;
-                color: #1a73e8;
-                font-weight: bold;
-            }
-        """)
+        self.list_snapshots.setStyleSheet(FrameStyles.TIMELINE_LIST)
         self.list_snapshots.currentRowChanged.connect(self._on_snapshot_selected)
         left_layout.addWidget(self.list_snapshots)
 
@@ -261,17 +246,17 @@ class CodeHistoryLogDialog(QDialog):
         for line in diff:
             escaped = line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             if line.startswith("+++") or line.startswith("---"):
-                html_lines.append(f"<span style='color: #57606a; font-weight: bold;'>{escaped}</span>")
+                html_lines.append(f"<span style='color: {Colors.TEXT_MUTED}; font-weight: bold;'>{escaped}</span>")
             elif line.startswith("@@"):
-                html_lines.append(f"<span style='color: #8250df; background-color: #fbefff;'>{escaped}</span>")
+                html_lines.append(f"<span style='color: {DiffColors.HUNK_TEXT}; background-color: #fbefff;'>{escaped}</span>")
             elif line.startswith("+"):
                 # Dòng được thêm mới ở editor hiện tại so với snapshot
-                html_lines.append(f"<span style='background-color: #dafbe1; color: #116329; display: block;'>{escaped}</span>")
+                html_lines.append(f"<span style='background-color: {DiffColors.ADD_BG}; color: {DiffColors.ADD_TEXT}; display: block;'>{escaped}</span>")
             elif line.startswith("-"):
                 # Dòng có trong snapshot nhưng bị xóa/thay đổi ở editor hiện tại
-                html_lines.append(f"<span style='background-color: #ffebe9; color: #cf222e; display: block;'>{escaped}</span>")
+                html_lines.append(f"<span style='background-color: {DiffColors.DEL_BG}; color: {DiffColors.DEL_TEXT}; display: block;'>{escaped}</span>")
             else:
-                html_lines.append(f"<span style='color: #24292f;'>{escaped}</span>")
+                html_lines.append(f"<span style='color: {DiffColors.NORMAL_TEXT};'>{escaped}</span>")
         html_lines.append("</pre>")
         self.text_diff.setHtml("\n".join(html_lines))
 

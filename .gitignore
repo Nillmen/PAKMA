@@ -12,8 +12,8 @@ venv/
 ENV/
 
 # Maven & Java Build Output
-target/*
-!target/*.jar
+**/target/
+target/
 *.class
 .project
 .classpath

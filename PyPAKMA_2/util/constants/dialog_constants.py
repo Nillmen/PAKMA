@@ -1,0 +1,225 @@
+"""
+Cấu hình hộp thoại thuộc tính (Property Dialogs & Sheets), nhãn các trường, các nút bấm và thông báo.
+"""
+
+DLG_DEFAULT_WIDTH = 450           # Chiều rộng mặc định của hộp thoại thuộc tính
+DLG_DEFAULT_HEIGHT = 400          # Chiều cao mặc định của hộp thoại thuộc tính
+DLG_HEADER_ICON_SIZE = 32         # Kích thước icon hiển thị ở tiêu đề dialog
+
+# Nhãn nút bấm chuẩn trong Dialog
+BTN_OK = "OK"
+BTN_CANCEL = "Cancel"
+BTN_HELP = "Help"
+
+DLG_STYLE_TYPE_LABEL = ""
+DLG_STYLE_DEP_LABEL = ""
+
+# Nhãn các nhóm thông tin (Group Titles)
+GRP_GENERAL = "General"
+GRP_PARAMETERS = "Parameters"
+GRP_CONNECTED_INPUTS = "Connected Inputs"
+
+# Nhãn các trường nhập liệu chuẩn
+LBL_OBJECT = "Object:"
+LBL_TYPE = "Type:"
+LBL_NAME = "Name:"
+LBL_DESCRIPTION = "Description:"
+LBL_VALUE = "Value:"
+LBL_UNIT = "Unit:"
+LBL_FORMULA = "Formula:"
+LBL_OUTPUT_ANIMATION = "Output in animation"
+LBL_INPUTS_DEPENDENCIES = "Connected Inputs (Dependencies):"
+LBL_AVAILABLE_INPUTS = "Available input variables:"
+LBL_NO_INPUTS = "None (No inputs connected)"
+
+# Nhãn chuyên biệt cho từng loại PMDialog
+LBL_RATE_OF_CHANGE = "Rate of change (dx/dt):"
+LBL_INITIAL_VALUE = "Initial value (x₀):"
+LBL_VARIATION_NAME = "Variation variable name:"
+LBL_SENSOR_INPUT = "Sensor Input:"
+LBL_ADOPT_VARIABLE = "Adopt Variable:"
+LBL_CONTROL_SIGNAL = "Control Signal:"
+LBL_TRIGGER_CONDITION = "Trigger Condition:"
+LBL_ACTION_SCRIPT = "Action Script:"
+
+MEASURE_CHANNELS = [
+    "Channel 1 (Analog)",
+    "Channel 2 (Analog)",
+    "DIG/SONIC 1 (Motion)",
+    "DIG/SONIC 2 (Photogate)",
+    "Internal Timer (Clock)"
+]
+
+# Hộp thoại Kiểm tra Tính Nhất quán (PMConsistencyDialog)
+TITLE_CONSISTENCY_FAILED = "Consistency test failed"
+TITLE_CONSISTENCY_HELP = "Consistency Test Help"
+LBL_CONSISTENCY_CIRCULAR = "Circular statements:"
+LBL_CONSISTENCY_TIME = "Time inconsistencies:"
+LBL_CONSISTENCY_SYNTAX = "Syntax errors:"
+LBL_CONSISTENCY_ADOPT = "Value adoption error:"
+MSG_CONSISTENCY_HELP = (
+    "<b>Consistency Test Details:</b><br><br>"
+    "• <b>Circular statements</b>: Algebraic feedback loops between functions without an accumulator/integrator.<br>"
+    "• <b>Time inconsistencies</b>: Inconsistent time indexes across connected differential variables.<br>"
+    "• <b>Syntax errors</b>: Formula parse errors in functions or accumulator rates.<br>"
+    "• <b>Value adoption error</b>: Mismatched source/target data connections in Adopt widgets."
+)
+
+MENU_PROPERTIES = "Properties..."
+MENU_DELETE = "Delete"
+
+# --- ScrollBar Dialog & Attributes ---
+ATTR_SB_MIN = "min"
+ATTR_SB_MAX = "max"
+ATTR_SB_INC = "increment"
+ATTR_SB_MIN_LABEL = "minlabel"
+ATTR_SB_MAX_LABEL = "maxlabel"
+ATTR_SB_VALUE_LABEL = "valuelabel"
+ATTR_SB_MIN_LABEL_PRE = "minlabelpre"
+ATTR_SB_MIN_LABEL_POST = "minlabelpost"
+ATTR_SB_MAX_LABEL_PRE = "maxlabelpre"
+ATTR_SB_MAX_LABEL_POST = "maxlabelpost"
+ATTR_SB_VALUE_LABEL_PRE = "valuelabelpre"
+ATTR_SB_VALUE_LABEL_POST = "valuelabelpost"
+ATTR_SB_INTVALUE = "intvalue"
+ATTR_SB_RANGE_FORMAT = "rangeformat"
+ATTR_VALUE_0 = "value0"
+ATTR_VALUE_1 = "value1"
+ATTR_TARGET_0 = "target0"
+ATTR_TARGET_1 = "target1"
+ATTR_TARGET_VAR = "targetVar"
+
+TAB_SCROLLBAR_RANGE = "Range"
+LBL_SB_MIN = "Minimum:"
+LBL_SB_MAX = "Maximum:"
+LBL_SB_INC = "Increment:"
+GRP_SB_RANGE = "Dải giá trị (Range)"
+GRP_SB_LABELS = "Nhãn hiển thị (Labels)"
+CHK_SB_MIN_LABEL = "Minimum"
+CHK_SB_MAX_LABEL = "Maximum"
+CHK_SB_VALUE_LABEL = "Value"
+LBL_SB_PRE = "Tiền tố:"
+LBL_SB_POST = "Hậu tố:"
+
+# --- Button Group Dialog & Attributes ---
+TAB_BUTTON_GROUP = "Options"
+GRP_BG_ITEMS = "Danh sách tùy chọn (Options)"
+GRP_BG_EDIT = "Nội dung tùy chọn đang chọn"
+BTN_BG_CREATE = "+ Thêm mục"
+BTN_BG_REMOVE = "- Xóa mục"
+BTN_BG_UP = "▲ Lên"
+BTN_BG_DOWN = "▼ Xuống"
+LBL_BG_ITEM_TEXT = "Nhãn tùy chọn:"
+
+# --- PropertyDialog & Sheets Constants ---
+BTN_INPUT_ASSISTANCE = "Input assistance"
+TITLE_PROPERTIES_OF = "Properties of "
+
+TAB_LOCATION = "Location"
+TAB_ANGLE = "Angle"
+TAB_COLOR = "Color"
+TAB_TEXT = "Text"
+TAB_VECTOR_TAIL = "Vector tail"
+TAB_VECTOR_TIP = "Vector tip"
+TAB_SPRING = "Spring"
+TAB_COORDINATE_SYSTEM = "Coordinate system"
+
+LBL_LOCATION = "Location"
+LBL_SIZE = "Size"
+LBL_COORD_X = "X"
+LBL_COORD_Y = "Y"
+LBL_WIDTH = "Width"
+LBL_HEIGHT = "Height"
+LBL_ANGLE_ROTATION = "Angle of rotation"
+LBL_ANGLE_SHEAR = "Angle of shear"
+LBL_SCALE_UNIT = "Scale Unit"
+LBL_DEGREES = "Degrees"
+LBL_RADIANS = "Radians"
+LBL_FILL_COLOR = "Fill Color"
+LBL_BORDER_COLOR = "Border Color"
+LBL_OPACITY = "Opacity (Alpha)"
+LBL_LINE_STYLE = "Line Style"
+LINE_STYLE_SOLID = "Solid"
+LINE_STYLE_DASH = "Dash"
+LINE_STYLE_DOT = "Dot"
+LINE_STYLE_DASHDOT = "DashDot"
+LINE_STYLES = [LINE_STYLE_SOLID, LINE_STYLE_DASH, LINE_STYLE_DOT, LINE_STYLE_DASHDOT]
+LBL_TEXT_CONTENT = "Text:"
+LBL_SCRIPT_MODE = "Script mode"
+LBL_SEGMENTS = "Segments"
+LBL_COIL_WIDTH = "Coil Width"
+LBL_MORE_PROPERTIES = "More properties:"
+
+# --- Graph & Scale Dialog Strings ---
+TAB_GRAPH_TITLE = "Graph"
+TITLE_SCALE_PROPERTIES = "Properties of scale"
+TITLE_GRAPH_PROPERTIES = "Properties of graph"
+LBL_ATTACHED_SCALE = "Attached scale"
+LBL_AUTOSCALING = "Autoscaling"
+LBL_SHOW_GRID = "Show grid"
+LBL_GENTLE_GRID = "Gentle grid"
+LBL_SHOW_LINES = "Show lines"
+LBL_DOT_SHAPE = "Dot shape"
+LBL_DOT_SIZE = "Dot size"
+LBL_LINE_WIDTH = "Line width"
+LBL_FUNCTION_X = "Function x"
+LBL_FUNCTION_Y = "Function y"
+LBL_X_MIN = "x Minimum"
+LBL_X_MAX = "x Maximum"
+LBL_X_STEP = "x increment"
+LBL_Y_MIN = "y Minimum"
+LBL_Y_MAX = "y Maximum"
+LBL_Y_STEP = "y increment"
+LBL_AXES_COLOR = "Axes color"
+LBL_GRID_COLOR = "Grid color"
+LBL_TEXT_COLOR = "Text color"
+LBL_NAME_SCALE = "Name of this scale"
+LBL_NAME_GRAPH = "Name of graph"
+LBL_SCALE_BOX = "Scale"
+LBL_GRAPH_BOX = "Graph"
+LBL_IDLE = "idle"
+
+GRP_X_AXIS = "X-Axis"
+GRP_Y_AXIS = "Y-Axis"
+GRP_OPTIONS_COLORS = "Options & Colors"
+LBL_LABEL_X = "Label x:"
+LBL_LABEL_Y = "Label y:"
+DLG_CHOOSE_AXES_COLOR = "Choose Axes Color"
+DLG_CHOOSE_GRID_COLOR = "Choose Grid Color"
+DLG_CHOOSE_TEXT_COLOR = "Choose Text Color"
+
+GRP_FUNCTIONS_VARIABLES = "Functions / Variables"
+GRP_LINE_APPEARANCE = "Line Appearance"
+GRP_DOT_APPEARANCE = "Dot / Marker Appearance"
+LBL_COLOR_COLON = "Color:"
+LBL_LINE_COLOR = "Line Color"
+LBL_DOT_COLOR = "Dot Color"
+DLG_CHOOSE_LINE_COLOR = "Choose Line Color"
+DLG_CHOOSE_DOT_COLOR = "Choose Dot Color"
+DEFAULT_SCALE_NAME = "Default scale"
+
+BTN_NEW_ELLIPSIS = "New..."
+BTN_EDIT_ELLIPSIS = "Edit..."
+BTN_DELETE = "Delete"
+BTN_CUSTOM_COLOR = "Tùy chọn màu..."
+BTN_CHOOSE_BORDER_COLOR = "Chọn màu viền..."
+DLG_TITLE_CHOOSE_FILL_COLOR = "Chọn màu nền"
+DLG_TITLE_CHOOSE_BORDER_COLOR = "Chọn màu viền"
+MSG_CANNOT_DELETE_SCALE = "Cannot Delete Scale"
+
+SWATCH_PALETTE_COLORS = [
+    "#FFFFFF", "#E2E8F0", "#94A3B8", "#1E293B",
+    "#EF4444", "#F97316", "#FBBF24", "#10B981",
+    "#06B6D4", "#3B82F6", "#8B5CF6", "#EC4899"
+]
+DEFAULT_FILL_COLOR = "#3B82F6"
+DEFAULT_BORDER_COLOR = "#1D4ED8"
+PROPERTY_DIALOG_FRONT = 1
+PROPERTY_DIALOG_BACK = 0
+ATTR_SCRIPT_SUFFIX = "-script"
+
+COLOR_FALLBACK_GRAY = "#DCDCDC"
+COLOR_CHECKER_LIGHT = "#F0F0F0"
+COLOR_CHECKER_DARK = "#C8C8C8"
+COLOR_TEXT_WHITE = "#FFFFFF"
+COLOR_TEXT_BLACK = "#000000"
