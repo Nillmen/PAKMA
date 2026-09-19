@@ -1,6 +1,6 @@
 """
-Các token định kiểu giao diện (Design Tokens, Colors, Fonts, ButtonStyles, FrameStyles, DiffColors) tập trung cho PyPAKMA_2.
-Loại bỏ magic string CSS và mã màu cứng trong các widget và dialog.
+Hằng số định kiểu giao diện (Colors, Fonts, ButtonStyles, FrameStyles, DiffColors) tập trung cho PyPAKMA_2.
+Đặt trong util/constants/ theo đúng cấu trúc quản lý hằng số của dự án.
 """
 
 

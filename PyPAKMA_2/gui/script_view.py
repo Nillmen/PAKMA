@@ -96,7 +96,7 @@ class ScriptView(QWidget):
         console_layout.setSpacing(0)
 
         # Thanh nút thao tác Console Bar
-        from gui.style import FrameStyles, ButtonStyles, Colors
+        from util.constants import FrameStyles, ButtonStyles, Colors
         bar_frame = QFrame()
         bar_frame.setStyleSheet(FrameStyles.CONSOLE_BAR)
         bar_layout = QHBoxLayout(bar_frame)

@@ -18,9 +18,8 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont, QColor
 
-from util.constants import Icons
+from util.constants import Icons, Colors, Fonts, FrameStyles, DiffColors
 from util.resource_manager import get_icon
-from gui.style import Colors, Fonts, FrameStyles, DiffColors
 
 
 class CodeHistoryLogDialog(QDialog):
