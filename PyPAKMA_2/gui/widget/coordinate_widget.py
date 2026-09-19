@@ -128,10 +128,18 @@ class CoordinateWidget(Widget):
 
         painter.restore()
 
-    def to_screen(self, px: float, py: float) -> tuple[float, float]:
+    def to_screen(self, px: float, py: float = None) -> tuple[float, float]:
         """
         Chuyển đổi tọa độ vật lý (px, py) sang tọa độ màn hình Canvas (Ánh xạ CoordinateTransform.java).
+        Hỗ trợ cả to_screen(px, py) và to_screen(QPointF).
         """
+        from PyQt6.QtCore import QPointF
+        if isinstance(px, QPointF):
+            py = px.y()
+            px = px.x()
+        elif py is None:
+            py = 0.0
+
         r = self.rect()
         xrange = float(self.model.get(ATTR_XRANGE, 25.0))
         yrange = float(self.model.get(ATTR_YRANGE, 25.0))
@@ -143,10 +151,11 @@ class CoordinateWidget(Widget):
         if ydirection == 0:  # VALUE_YDIRECTION_UP
             yrange = -yrange
 
-        # Dash margins theo chuẩn JPAKMA: DASH_X_MARGIN = 15, DASH_Y_MARGIN = 15
-        xscreen = max(1.0, r.width() / 2.0 - 15.0)
-        yscreen = max(1.0, r.height() / 2.0 - 15.0)
+        # Dash margins theo chuẩn JPAKMA: DASH_X_MARGIN = 23, DASH_Y_MARGIN = 23
+        xscreen = max(1.0, r.width() / 2.0 - 23.0)
+        yscreen = max(1.0, r.height() / 2.0 - 23.0)
 
+        # Trong PyPAKMA, Widget được định vị với tâm tại self.pos() (rect: [-w/2, -h/2, w, h])
         center_x = self.x()
         center_y = self.y()
 

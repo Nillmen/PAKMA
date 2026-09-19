@@ -386,6 +386,17 @@ class ScrollbarWidget(Widget):
         except TypeError:
             pass
 
+    def get_value(self) -> float:
+        """Lấy giá trị hiện tại của thanh cuộn."""
+        return float(self.model.get(ATTR_VALUE, self.current_value))
+
+    def set_value(self, val: float):
+        """Thiết lập giá trị cho thanh cuộn và cập nhật vị trí con trượt."""
+        fval = float(val)
+        self.current_value = fval
+        self.model.put(ATTR_VALUE, fval)
+        self.update()
+
     def _dispatch_to_engine(self, new_val: float):
         """Lan truyền giá trị mới vào PMEEngine thời gian thực (Interactive Steering)."""
         try:

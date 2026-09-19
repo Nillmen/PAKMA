@@ -18,7 +18,7 @@ from util.constants import (
     SIM_STATE_STOPPED, SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING,
     SOLVER_OPT_EULER_LN, SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_RK4_LN,
     SOLVER_OPT_EULER_QN, SOLVER_OPT_EULER_ENHANCED_QN, SOLVER_OPT_RK4_QN,
-    ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR
+    ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT
 )
 
 
@@ -121,17 +121,30 @@ class PMEEngine(QObject):
             self.start_simulation()
 
     def _is_script_driven(self) -> bool:
-        """Kiểm tra xem dự án có phải là kịch bản PASCL hoạt họa độc lập (như sinusbommel.pap) hay không."""
+        """Kiểm tra xem dự án có phải là kịch bản PASCL hoạt họa hay không."""
         has_script = bool(self.doc.script_content and self.doc.script_content.strip())
+        if not has_script:
+            return False
+
+        # Nếu autoScript tắt (autoScript == 0 / False), dự án chạy bằng kịch bản PASCL tùy biến (như kanone.pap, gekpendel.pap, mondlandung.pap,...)
+        auto_script = self.doc.settings.get_bool(ATTR_AUTO_SCRIPT, True) if hasattr(self.doc, "settings") and self.doc.settings else True
+        if not auto_script:
+            return True
+
+        # Nếu không có widget mô hình ODE nào, bắt buộc chạy theo kịch bản (như sinusbommel.pap, funcplot4.pap,...)
         has_pm_widgets = bool(self.doc.model.widgets) if hasattr(self.doc, "model") and self.doc.model else False
-        return has_script and not has_pm_widgets
+        return not has_pm_widgets
 
     def start_simulation(self):
         """Bắt đầu chạy mô phỏng vi phân liên tục hoặc kịch bản hoạt họa (Chế độ F9)."""
         self.stop()
 
-        # 1. Chế độ kịch bản hoạt họa PASCL (Script-driven Animation như sinusbommel.pap)
+        # 1. Chế độ kịch bản hoạt họa PASCL (Script-driven Animation như kanone.pap, sinusbommel.pap)
         if self._is_script_driven():
+            # Tự động chuyển sang Tab Hoạt họa (Animation Tab - index 0) để người dùng theo dõi và tương tác
+            if self.main_view and hasattr(self.main_view, "tabbed_pane"):
+                self.main_view.tabbed_pane.setCurrentIndex(0)
+
             scene = None
             if self.main_view and hasattr(self.main_view, "graph_view"):
                 scene = getattr(self.main_view.graph_view, "canvas_scene", None)

@@ -208,6 +208,8 @@ class PASCLParser:
         candidates.append(os.path.join(here, "lib", os.path.basename(inc_path)))
         # PAKMA root / JPAKMA / lib
         pakma_root = os.path.dirname(here)
+        candidates.append(os.path.join(pakma_root, inc_path))
+        candidates.append(os.path.join(pakma_root, "lib", os.path.basename(inc_path)))
         candidates.append(os.path.join(pakma_root, "JPAKMA", inc_path))
         candidates.append(os.path.join(pakma_root, "JPAKMA", "lib", os.path.basename(inc_path)))
 

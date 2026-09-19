@@ -191,10 +191,7 @@ class GraphWidget(Widget):
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6.0, 6.0)
 
         # 3. Vùng vẽ đồ thị bên trong (Plot Viewport)
-        pad_l, pad_t, pad_r, pad_b = 36.0, 16.0, 16.0, 26.0
-        plot_rect = QRectF(r.left() + pad_l, r.top() + pad_t,
-                           max(20.0, r.width() - pad_l - pad_r),
-                           max(20.0, r.height() - pad_t - pad_b))
+        plot_rect = self.get_plot_rect()
 
         # Nền trắng của vùng đồ thị
         painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
@@ -325,6 +322,36 @@ class GraphWidget(Widget):
         for curve in self.curves:
             curve.clear()
         self.update()
+
+    def get_plot_rect(self) -> QRectF:
+        """Vùng vẽ đồ thị bên trong (Plot Viewport trừ đi lề số trục)."""
+        r = self.rect()
+        pad_l, pad_t, pad_r, pad_b = 36.0, 16.0, 16.0, 26.0
+        return QRectF(r.left() + pad_l, r.top() + pad_t,
+                      max(20.0, r.width() - pad_l - pad_r),
+                      max(20.0, r.height() - pad_t - pad_b))
+
+    def to_screen(self, px: float, py: float = None, scale_idx: int = 0) -> tuple[float, float]:
+        """
+        Chuyển đổi tọa độ toán học (px, py) trên đồ thị sang tọa độ Canvas (Ánh xạ GraphWidgetTrans trong CoordinateTransform.java).
+        Cho phép GraphWidget đóng vai trò là hệ quy chiếu coordsys cho các widget khác (ví dụ: transe5.pap).
+        """
+        from PyQt6.QtCore import QPointF
+        if isinstance(px, QPointF):
+            py = px.y()
+            px = px.x()
+        elif py is None:
+            py = 0.0
+
+        plot_rect = self.get_plot_rect()
+        scale = self.get_scale(scale_idx)
+        if not scale and self.scales:
+            scale = self.scales[0]
+        if not scale:
+            return self.x() + float(px), self.y() + float(py)
+
+        pt = scale.to_screen(float(px), float(py), plot_rect)
+        return self.x() + pt.x(), self.y() + pt.y()
 
     def get_context_menu(self):
         """Tạo menu chuột phải cho GraphWidget với hành động Reset (Ánh xạ GraphWidget.java)."""

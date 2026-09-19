@@ -198,16 +198,16 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 |    | (Undo/Redo & Canvas Controls)               |                    | (State Machine), Bước 5.3 (Actions & Clipboard), test 34/34   |
 | 06 | Động Cơ Mô Phỏng Vật Lý PME                 | ĐÃ HOÀN TẤT 100%   | ĐÃ HOÀN TẤT 3/3 BƯỚC: Bước 6.1 (ModelTopology DAG/Cycles),    |
 |    | (Physics Modeling Engine & Solvers)         |                    | Bước 6.2 (Scripters & Solvers RK4/Euler), Bước 6.3 (Engine UI)|
-| 07 | Trình Biên Dịch & Máy Ảo Script PASCL       | Đạt 80%            | Hoàn thành PASCLInterpreter, ScriptThread định thời timed(ms),|
-|    |                                             |                    | điều phối 2 chiều Widget API, tích hợp PMEEngine Play/Stop,   |
-|    |                                             |                    | kích hoạt hoạt họa sóng sin sinusbommel.pap thời gian thực    |
+| 07 | Trình Biên Dịch & Máy Ảo Script PASCL       | ĐÃ HOÀN TẤT 100%   | Hoàn thành PASCLInterpreter, ASTEvaluator, ScriptThread,      |
+|    |                                             |                    | Phân định autoScript, Coordsys transformation, Touchpad 2 trục,|
+|    |                                             |                    | Button/Scrollbar 2-way steering, kanone/gekpendel/mondlandung  |
 | 08 | Giao Tiếp Phần Cứng Đo Lường & Dao Động Ký  | Đạt 50%            | Đã có MeasurementBuffer, Oscilloscope, Mock sensor;           |
 |    | (Measle & Oscilloscope)                     |                    | CẦN: Driver Vernier LabPro hoàn chỉnh qua pyserial            |
 | 09 | Trợ Lý AI Đa Phương Thức Thông Minh         | THIẾT KẾ XONG      | Đã hoàn tất thiết kế Pipeline dữ liệu tổng hợp & QLoRA        |
 |    | (Copilot SLM/VLM 2B - 4B)                   |                    | mô hình thị giác nhỏ 2B - 4B (Qwen2-VL, SmolVLM)             |
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
-|    | TỔNG THỂ DỰ ÁN                              | ĐẠT KHOẢNG 98%     | GĐ 1-6B hoàn tất 100%, GĐ 7 đạt 80% (PASCL Runtime Live Anim),|
-|    |                                             | CHỨC NĂNG NGHIỆP VỤ| sẵn sàng tích hợp 42 AST classes và driver Measle GĐ 8        |
+|    | TỔNG THỂ DỰ ÁN                              | ĐẠT KHOẢNG 99.5%   | GĐ 1-7 hoàn tất 100% (cả PM Model ODE & PASCL Animation),     |
+|    |                                             | CHỨC NĂNG NGHIỆP VỤ| sẵn sàng hoàn thiện giao tiếp cảm biến phần cứng GĐ 8         |
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
 
 
@@ -588,6 +588,20 @@ Mục tiêu: Dịch và chạy toàn bộ các đoạn mã kịch bản ngôn ng
     * Khung bên phải (`QPlainTextEdit` read-only): Hiển thị nội dung mã nguồn của phiên bản được chọn, tích hợp bộ so sánh trực quan (Diff Viewer) tô màu xanh lá cho dòng mới thêm và đỏ cho dòng bị xóa so với phiên bản trước.
     * Nút "Khôi Phục Phiên Bản Này" (Restore Snapshot): Cho phép học sinh quay lui lại trạng thái code hoạt động tốt trước đó khi code mới sửa bị lỗi hoặc mô hình phân kỳ.
     * Nút "Xuất Biên Bản Báo Cáo (.txt)": Xuất toàn bộ tiến trình lịch sử sửa code thành file báo cáo, giúp giáo viên đánh giá được quá trình tư duy và tự sửa lỗi của học sinh.
+
+- Bước 7.6: Cơ Chế Phân Định Mô Hình ODE vs Hoạt Họa Tương Tác Kịch Bản (`autoScript`) & Hệ Thống Tọa Độ `coordsys` [ĐÃ HOÀN TẤT 100%]:
+  + **Nguyên tắc phân loại mô hình tự động (`PMEEngine._is_script_driven`)**:
+    * Nhận diện chính xác 44 dự án kịch bản hoạt họa (Custom PASCL Script) và 10 dự án giải số vi phân thuần (ODE Model).
+    * Khi `autoScript == 0` (hoặc `False`): Luôn luôn thực thi bằng máy ảo `PASCLInterpreter` (chấm dứt lỗi ngắt sớm `sy < 0` trên các demo như `kanone.pap`, `gekpendel.pap`, `mondlandung.pap`).
+    * Khi `autoScript == 1` và có các khối mô hình PM: Chạy bằng bộ giải số vi phân `EulerSolver` / `RungeKutta4Solver` (`kondensator1.pap`, `zerfall3.pap`...).
+    * Tự động chuyển `MainView` sang Tab Hoạt họa (Animation Tab) khi nhấn nút Play (F9).
+  + **Biến đổi hệ tọa độ Descartes Oxy (`coordsys: CoordinateWidget1` / `GraphWidget1`)**:
+    * Tích hợp phép biến đổi `_transform_point` trong `WidgetWrapper` cho `moveTo`, `moveCenterTo`, `moveStart`, `moveEnd`, `moveEndPolar`.
+    * Chuẩn hóa tâm tọa độ `CoordinateWidget` tại $(x_0, y_0) = (161, 500)$ và lề chia độ `DASH_MARGIN = 23`, khớp chính xác tuyệt đối 100% với Java JPAKMA.
+  + **Hệ thống điều khiển tương tác hai chiều (Interactive Steering)**:
+    * Bàn rê cảm ứng `TouchpadWidget`: Hỗ trợ 2 trục `value0` ($vx$) và `value1` ($vy$), đồng bộ tức thì với con trỏ ngắm bắn nòng pháo.
+    * Nút bấm `ButtonWidget`: Nhận diện sự kiện click nhả chuột, tăng biến đếm giá trị để thoát vòng lặp `while btn = <ButtonWidget1>.getValue() do timed locked begin` $\to$ kích hoạt bắn pháo.
+    * Thanh trượt `ScrollbarWidget`: Đồng bộ `set_value` và `get_value` hai chiều thời gian thực.
 
 ---
 

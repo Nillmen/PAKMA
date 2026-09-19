@@ -291,6 +291,27 @@ class TouchpadWidget(Widget):
             return
         super().mouseReleaseEvent(event)
 
+    def get_value(self, idx: int = 0) -> float:
+        """Lấy giá trị theo trục (0: trục X / value0, 1: trục Y / value1)."""
+        if idx == 0:
+            return float(self.model.get(ATTR_VALUE_0, 0.0))
+        elif idx == 1:
+            return float(self.model.get(ATTR_VALUE_1, 0.0))
+        return float(self.model.get("value", 0.0))
+
+    def set_value(self, *args):
+        """Thiết lập giá trị (hỗ trợ set_value(v) hoặc set_value(idx, v))."""
+        if len(args) == 1:
+            self.model.put(ATTR_VALUE_0, float(args[0]))
+        elif len(args) >= 2:
+            idx = int(args[0])
+            val = float(args[1])
+            if idx == 0:
+                self.model.put(ATTR_VALUE_0, val)
+            elif idx == 1:
+                self.model.put(ATTR_VALUE_1, val)
+        self.update()
+
     def _dispatch_to_engine(self, vx: float, vy: float):
         """Lan truyền tọa độ mới vào PMEEngine thời gian thực (Interactive Steering)."""
         try:

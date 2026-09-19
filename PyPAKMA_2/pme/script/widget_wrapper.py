@@ -78,13 +78,37 @@ class WidgetWrapper:
     def setBgColor(self, color: Any):
         self.setAttr("bgColor", color)
 
+    def _get_coordsys_name(self) -> Optional[str]:
+        """Lấy tên hệ tọa độ gắn kèm nếu có (coordsys / coordSys)."""
+        if hasattr(self._widget, "model") and self._widget.model:
+            cs = self._widget.model.get("coordsys") or self._widget.model.get("coordSys")
+            if cs:
+                return str(cs)
+        if hasattr(self._widget, "coordsys") and getattr(self._widget, "coordsys"):
+            return str(getattr(self._widget, "coordsys"))
+        return None
+
+    def _transform_point(self, x: float, y: float) -> tuple[float, float]:
+        """Chuyển đổi tọa độ (x, y) sang màn hình nếu widget gắn với coordsys (Ánh xạ CoordinateTransform.java)."""
+        coord_name = self._get_coordsys_name()
+        if not coord_name or not self._scene:
+            return float(x), float(y)
+        coord_w = next((it for it in self._scene.items() if getattr(it, "name", "") == coord_name and hasattr(it, "to_screen")), None)
+        if coord_w:
+            return coord_w.to_screen(float(x), float(y))
+        return float(x), float(y)
+
     def moveTo(self, x: float, y: float):
-        """Di chuyển tọa độ vị trí của widget."""
-        self.setAttr("x", x)
-        self.setAttr("y", y)
+        """Di chuyển tọa độ vị trí của widget (Ánh xạ MoveWidgetCommand.java / MovePolygonWidgetCommand.java)."""
+        fx, fy = float(x), float(y)
+        sx, sy = self._transform_point(fx, fy)
+        self.setAttr("x", sx)
+        self.setAttr("y", sy)
         try:
             if hasattr(self._widget, "setPos"):
-                self._widget.setPos(float(x), float(y))
+                self._widget.setPos(sx, sy)
+            if hasattr(self._widget, "update"):
+                self._widget.update()
         except Exception:
             pass
 
@@ -93,13 +117,162 @@ class WidgetWrapper:
         self.setAttr("width", w)
         self.setAttr("height", h)
 
-    def getValue(self) -> Any:
-        """Lấy giá trị value (nút bấm, thanh trượt...)."""
+    def getValue(self, *args) -> Any:
+        """Lấy giá trị value (nút bấm, thanh trượt, bàn rê cảm ứng 2 trục Touchpad)."""
+        if args:
+            idx = int(args[0])
+            val = self.getAttr(f"value{idx}", None)
+            if val is not None:
+                return val
+            val = self.getAttr(f"value_{idx}", None)
+            if val is not None:
+                return val
+            if hasattr(self._widget, "get_value"):
+                try:
+                    return self._widget.get_value(idx)
+                except Exception:
+                    pass
+            return self.getAttr("value", 0)
         return self.getAttr("value", 0)
 
-    def setValue(self, val: Any):
-        """Đặt giá trị value."""
-        self.setAttr("value", val)
+    def setValue(self, *args):
+        """Đặt giá trị value (hỗ trợ cả giá trị đơn và đa trục)."""
+        if len(args) == 1:
+            self.setAttr("value", args[0])
+            if hasattr(self._widget, "set_value"):
+                try:
+                    self._widget.set_value(args[0])
+                except Exception:
+                    pass
+        elif len(args) >= 2:
+            idx = int(args[0])
+            val = args[1]
+            self.setAttr(f"value{idx}", val)
+            if hasattr(self._widget, "set_value"):
+                try:
+                    self._widget.set_value(idx, val)
+                except Exception:
+                    pass
+
+    def setText(self, text: Any):
+        """Đặt nội dung văn bản hiển thị cho nút hoặc nhãn."""
+        self.setAttr("text", str(text))
+        if hasattr(self._widget, "set_text"):
+            try:
+                self._widget.set_text(str(text))
+            except Exception:
+                pass
+        elif hasattr(self._widget, "update"):
+            self._widget.update()
+
+    def getText(self) -> str:
+        """Lấy văn bản hiển thị của widget."""
+        return str(self.getAttr("text", ""))
+
+    def moveCenterTo(self, x: float, y: float):
+        """Di chuyển tâm của widget tới tọa độ (x, y) (Ánh xạ MoveWidgetCenterCommand.java)."""
+        fx, fy = float(x), float(y)
+        sx, sy = self._transform_point(fx, fy)
+        w = float(self.getWidth() or 0.0)
+        h = float(self.getHeight() or 0.0)
+        top_left_x = sx - w / 2.0
+        top_left_y = sy - h / 2.0
+        self.setAttr("x", top_left_x)
+        self.setAttr("y", top_left_y)
+        try:
+            if hasattr(self._widget, "setPos"):
+                self._widget.setPos(top_left_x, top_left_y)
+            if hasattr(self._widget, "update"):
+                self._widget.update()
+        except Exception:
+            pass
+
+    def moveStart(self, x: float, y: float):
+        """Đặt điểm gốc bắt đầu (from) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
+        from PyQt6.QtCore import QPointF
+        fx, fy = float(x), float(y)
+        sx, sy = self._transform_point(fx, fy)
+        self.setAttr("from", f"({sx}, {sy})")
+        try:
+            if hasattr(self._widget, "set_endpoints"):
+                cur_to = self._widget.mapToScene(self._widget.p_to) if hasattr(self._widget, "p_to") else QPointF(sx, sy)
+                self._widget.set_endpoints(QPointF(sx, sy), cur_to)
+            elif hasattr(self._widget, "set_from_point"):
+                self._widget.set_from_point(QPointF(sx, sy))
+            elif hasattr(self._widget, "p_from"):
+                self._widget.p_from = QPointF(sx, sy)
+            if hasattr(self._widget, "update"):
+                self._widget.update()
+        except Exception:
+            pass
+
+    def moveEnd(self, x: float, y: float):
+        """Đặt điểm ngọn kết thúc (to) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
+        from PyQt6.QtCore import QPointF
+        fx, fy = float(x), float(y)
+        sx, sy = self._transform_point(fx, fy)
+        self.setAttr("to", f"({sx}, {sy})")
+        try:
+            if hasattr(self._widget, "set_endpoints"):
+                cur_from = self._widget.mapToScene(self._widget.p_from) if hasattr(self._widget, "p_from") else self._widget.scenePos()
+                self._widget.set_endpoints(cur_from, QPointF(sx, sy))
+            elif hasattr(self._widget, "set_to_point"):
+                self._widget.set_to_point(QPointF(sx, sy))
+            elif hasattr(self._widget, "p_to"):
+                self._widget.p_to = QPointF(sx, sy)
+            if hasattr(self._widget, "update"):
+                self._widget.update()
+        except Exception:
+            pass
+
+    def moveEndPolar(self, r: float, phi: float):
+        """Đặt điểm ngọn theo tọa độ cực (chiều dài r, góc quay phi)."""
+        import math
+        from PyQt6.QtCore import QPointF
+        fr, fphi = float(r), float(phi)
+        coord_name = self._get_coordsys_name()
+        if coord_name:
+            sx, sy = self._transform_point(fr * math.cos(fphi), fr * math.sin(fphi))
+            self.moveEnd(sx, sy)
+        else:
+            cur_from = self._widget.mapToScene(self._widget.p_from) if hasattr(self._widget, "p_from") else self._widget.scenePos()
+            dx = fr * math.cos(fphi)
+            dy = -fr * math.sin(fphi)
+            self.moveEnd(cur_from.x() + dx, cur_from.y() + dy)
+
+    def moveVector(self, x1: float, y1: float, x2: float, y2: float):
+        """Đặt đồng thời cả điểm gốc và điểm ngọn cho vector."""
+        self.moveStart(x1, y1)
+        self.moveEnd(x2, y2)
+
+    def moveVectorPolar(self, x: float, y: float, r: float, phi: float):
+        """Đặt điểm gốc và điểm ngọn theo tọa độ cực."""
+        self.moveStart(x, y)
+        self.moveEndPolar(r, phi)
+
+    def rotate(self, angle: float):
+        """Xoay góc quay của widget."""
+        self.setAttr("angle", float(angle))
+        try:
+            if hasattr(self._widget, "setRotation"):
+                self._widget.setRotation(float(angle))
+        except Exception:
+            pass
+
+    def getX(self) -> float:
+        return float(self.getAttr("x", 0.0))
+
+    def getY(self) -> float:
+        return float(self.getAttr("y", 0.0))
+
+    def getWidth(self) -> float:
+        return float(self.getAttr("width", 0.0))
+
+    def getHeight(self) -> float:
+        return float(self.getAttr("height", 0.0))
+
+    def isVisible(self) -> bool:
+        return bool(self.getAttr("visible", 1))
 
     def setVisible(self, val: Any):
         """Ẩn/hiện widget trên scene."""
@@ -128,9 +301,14 @@ class WidgetWrapper:
             pass
 
     def stamp(self):
-        """Vẽ dấu vết tia sáng hoặc điểm quét (Raytrace/Plotting)."""
-        if hasattr(self._context, "mark_widget_dirty"):
-            self._context.mark_widget_dirty(self._widget)
+        """Vẽ dấu vết tia sáng hoặc điểm quét (Raytrace/Plotting/Trajectory Stamping)."""
+        try:
+            if hasattr(self._widget, "stamp_current_state"):
+                self._widget.stamp_current_state()
+            elif hasattr(self._context, "mark_widget_dirty"):
+                self._context.mark_widget_dirty(self._widget)
+        except Exception:
+            pass
 
 
 class WidgetGroupWrapper:
