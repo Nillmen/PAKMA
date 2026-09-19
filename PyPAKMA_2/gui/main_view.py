@@ -161,7 +161,8 @@ class MainView(QWidget):
         # --- Compile (Chỉ hiện ở tab Script) ---
         self.compile_button = toolbar.addAction(
             get_icon(Icons.COMPILE), "Compile")
-        self.compile_button.setToolTip("Compile")
+        self.compile_button.setToolTip("Compile PASCL Script [F8]")
+        self.compile_button.triggered.connect(self.compile_script)
         self.design_buttons.append(self.compile_button)
 
         # --- prjoptions ---
@@ -176,7 +177,8 @@ class MainView(QWidget):
 
         # --- eventlog ---
         act = toolbar.addAction(get_icon(Icons.EVENT_LOG), "Event Log")
-        act.setToolTip("Open event log")
+        act.setToolTip("Open script history & event log")
+        act.triggered.connect(self.open_history_log)
         self.design_buttons.append(act)
 
         # --- snapshot ---
@@ -274,6 +276,16 @@ class MainView(QWidget):
             self.document = Document()
         dlg = ProjectOptionsDialog(self.document.settings, self, on_saved=self._on_project_options_saved)
         dlg.exec()
+
+    def compile_script(self):
+        """Kích hoạt biên dịch kịch bản trong ScriptView."""
+        if hasattr(self, "script_view") and self.script_view:
+            self.script_view.compile_script()
+
+    def open_history_log(self):
+        """Mở hộp thoại lịch sử phiên bản kịch bản và so sánh diff."""
+        if hasattr(self, "script_view") and self.script_view:
+            self.script_view.open_history_dialog()
 
     def _on_project_options_saved(self, settings):
         """Đồng bộ các thiết lập từ SettingsModel sang các View."""

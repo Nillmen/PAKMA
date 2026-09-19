@@ -136,9 +136,11 @@ class PMEEngine(QObject):
             if self.main_view and hasattr(self.main_view, "graph_view"):
                 scene = getattr(self.main_view.graph_view, "canvas_scene", None)
             if scene:
+                import os
                 from pme.script.pascl_interpreter import PASCLInterpreter
+                base_path = os.path.dirname(self.doc.file_path) if self.doc.file_path else ""
                 self.script_interpreter = PASCLInterpreter()
-                if self.script_interpreter.compile(self.doc.script_content):
+                if self.script_interpreter.compile(self.doc.script_content, base_path=base_path):
                     self.script_interpreter.simulation_finished.connect(self._on_simulation_finished)
                     self.state = SIM_STATE_RUNNING
                     self.state_changed.emit(self.state)

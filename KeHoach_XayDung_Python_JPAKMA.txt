@@ -1323,3 +1323,43 @@ Hiện trạng codebase: Toàn bộ constants và màu sắc đã được chu�
   + Hit-testing tại chốt neo và dọc thân toàn bộ các vector thành phần: 100% trả về `['ChainVectorWidget1']` và `['MultiVectorWidget1']`.
   + Kiểm thử kéo di chuyển và Undo/Redo: 100% PASS, tọa độ phục hồi chuẩn xác về `(100.0, 250.0)`.
   + Kiểm thử hồi quy toàn bộ 54/54 tệp `.pap`: Nạp và khởi tạo 100% thành công với 0 lỗi.
+
+[2026-09-19 07:15] BÁO CÁO HOÀN THÀNH 100% GIAI ĐOẠN 7: TRÌNH BIÊN DỊCH & MÁY ẢO THỰC THI SCRIPT PASCL:
+- Mục tiêu giai đoạn:
+  + Giải quyết triệt để hạn chế của bộ Regex Transpiler cũ, loại bỏ hoàn toàn các lỗi `SyntaxError` khi chạy kịch bản PASCL nâng cao.
+  + Hiện thực hóa bộ Lexer, Recursive Descent Parser và AST In-Memory Virtual Machine ánh xạ 1:1 từ `PASCLScanner.java`, `PASCLParser.java`, `ScriptNode.java` và `PASCLInterpreter.java`.
+  + Bổ sung công cụ quản lý lịch sử phiên bản mã nguồn và hiển thị sai khác Diff Viewer (`CodeHistoryLogDialog`).
+- Các hạng mục đã triển khai:
+  1. `pme/script/token.py`:
+     + Bổ sung và chuẩn hóa toàn bộ các loại Token: `TokenType` với từ khóa song ngữ Anh - Đức, toán tử gán kép (`+=`, `-=`, `*=`, `/=`), toán tử bitwise (`&`, `|`, `^`, `~`, `shl`, `shr`), phân cách, và tham chiếu widget `<WidgetName>`.
+  2. `pme/script/pascl_scanner.py`:
+     + Hiện thực hóa bộ tách từ vựng quét chuẩn xác hằng số khoa học (`1e-3`), chuỗi ký tự kèm escape sequence HTML/XML (`\"`, `\\"`), đối tượng Widget `<WidgetName>` bằng regex boundary check tránh nhầm lẫn với toán tử so sánh `<`.
+     + Hỗ trợ toán tử gán có khoảng trắng giữa hai ký tự (ví dụ `: =` trong `fadenstrahlrohr.pap`).
+  3. `pme/script/ast_nodes.py`:
+     + Xây dựng hệ thống nút cây cú pháp đầy đủ: `ProgramNode`, `BlockNode`, `ConstDefNode`, `LocalVarDeclNode`, `AssignNode`, `ArrayAssignNode`, `SetAssignNode`, `IfNode`, `WhileNode`, `ForNode`, `LoopNode`, `RepeatNode`, `CaseNode`, `SubDefNode`, `ReturnNode`, `BreakNode`, `ContinueNode`, `TimedNode`, `LockedNode`, `IncludeNode`, `SetLiteralNode`, `BinaryOpNode`, `UnaryOpNode`, `FuncCallNode`, `MethodCallNode`.
+  4. `pme/script/pascl_parser.py`:
+     + Trình phân tích cú pháp đệ quy xuống (Recursive Descent Parser) với thang độ ưu tiên toán tử chuẩn xác 10 cấp độ.
+     + Hỗ trợ chỉ thị `include "lib/jpakma.inc";`, tự động tìm kiếm và nạp các hàm thư viện chuẩn.
+     + Xử lý dấu chấm phẩy linh hoạt trước nhánh `else` (`if cond then stmt; else stmt;`).
+     + Hỗ trợ tham số khuyết/mặc định dạng `func(a, b, , d)` bằng `ConstantNode(None)`.
+  5. `pme/script/pascl_interpreter.py`:
+     + Xây dựng máy ảo AST In-Memory VM (`ASTEvaluator`) duyệt trực tiếp cây cú pháp mà không dùng Regex hay sinh mã Python trung gian.
+     + Quản lý ngăn xếp phạm vi biến cục bộ (`scope_stack`), biến toàn cục (`globals`), hằng số và danh sách thủ tục `sub` tự định nghĩa hỗ trợ gọi đệ quy (Recursive Functions).
+     + Hỗ trợ mảng đa chiều động `DynamicArray` tự co giãn cho `a[x][y]`.
+     + Cung cấp đầy đủ các hàm toán học và tiện ích chuẩn (`sin`, `cos`, `tan`, `sqrt`, `exp`, `log`, `abs`, `round`, `floor`, `ceil`, `pop`, `push`, `setTimestep`, `setGroupVisible`, `allWidgets`).
+     + Nâng cấp `WidgetWrapper` với đầy đủ phương thức: `moveTo(x, y)`, `resize(w, h)`, `getValue()`, `setValue()`, `setVisible()`, `stamp()`, `setColor()`, `setAttr()`, `getAttr()`.
+  6. `gui/dlg/code_history_log_dialog.py`:
+     + Hộp thoại quản lý lịch sử phiên bản mã nguồn với Timeline các mốc snapshot, hiển thị trạng thái thành công (màu xanh) hoặc lỗi cú pháp (màu đỏ).
+     + Trình hiển thị sai khác Diff Viewer làm nổi bật dòng thêm mới (xanh lá `#dafbe1`) và dòng xóa/khác (đỏ `#ffebe9`).
+     + Nút "Khôi phục bản này vào Editor" và "Xuất Nhật ký (.txt)".
+  7. Tích hợp giao diện:
+     + `gui/script_view.py`: Bổ sung thanh công cụ nhanh với nút "Compile (F8)", "History & Log...", "Clear", cơ chế tự động ghi snapshot khi nạp/biên dịch và in thông báo lỗi dòng/cột chi tiết ra Console.
+     + `gui/main_view.py`: Kết nối nút toolbar `compile_button` và `event_log` với `ScriptView`.
+     + `pme/pme_engine.py`: Tích hợp máy ảo AST mới vào `start_simulation()` cho các dự án hoạt họa script-driven.
+- Kết quả kiểm chứng tự động:
+  + `scratch/test_pascl_parser.py`: **54/54 tệp dự án .pap (100.0%)** trong thư mục `demo-pap/` được phân tích cú pháp thành công tuyệt đối, 0 lỗi!
+  + `scratch/test_pascl_ast_evaluator.py`: 5/5 bài kiểm thử đơn vị máy ảo (toán tử, mảng 2D, hàm đệ quy Fibonacci, vòng lặp break/continue, điều khiển Widget) đạt 100% PASS.
+  + `scratch/test_gui_script_phase7.py`: 100% PASS kiểm thử tích hợp GUI, Console, Diff Viewer và Khôi phục snapshot.
+  + `scratch/test_live_script_simulation.py`: 100% PASS chạy mô phỏng hoạt họa thời gian thực, tạm dừng (Pause), tiếp tục (Resume), dừng (Stop) cho `sinusbommel.pap` và `chainvector5.pap`.
+  + Ảnh chụp màn hình xác thực: `script_view_compiled.png` và `code_history_diff_verified.png`.
+
