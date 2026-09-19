@@ -16,6 +16,7 @@ class ScriptContext(QObject):
     Cung cấp API truy cập đối tượng, điều phối cập nhật luồng GUI an toàn và xử lý độ trễ.
     """
     step_executed = pyqtSignal()
+    ui_action_dispatched = pyqtSignal(object, tuple)
 
     def __init__(self, scene):
         super().__init__()
@@ -24,10 +25,24 @@ class ScriptContext(QObject):
         self._paused = False
         self._pending_widgets: Set[Any] = set()
 
+        self.ui_action_dispatched.connect(self._execute_gui_action)
+
         self._flush_timer = QTimer(self)
         self._flush_timer.setInterval(25)  # 40 FPS
         self._flush_timer.timeout.connect(self._flush_dirty_widgets)
         self._flush_timer.start()
+
+    def dispatch_to_gui(self, func, *args):
+        """Chuyển giao hành động cập nhật GUI an toàn sang luồng GUI qua Queued Signal."""
+        if not self._stopped:
+            self.ui_action_dispatched.emit(func, args)
+
+    def _execute_gui_action(self, func, args):
+        """Thực thi thao tác đồ họa trên luồng GUI chính."""
+        try:
+            func(*args)
+        except Exception:
+            pass
 
     def mark_widget_dirty(self, widget):
         """Ghi nhận widget cần cập nhật vào tập hợp."""
@@ -92,8 +107,16 @@ class ScriptContext(QObject):
 
     def stop(self):
         self._stopped = True
-        if hasattr(self, "_flush_timer") and self._flush_timer.isActive():
-            self._flush_timer.stop()
+        if hasattr(self, "_flush_timer"):
+            try:
+                from PyQt6.QtCore import QThread
+                if self.thread() == QThread.currentThread():
+                    if self._flush_timer.isActive():
+                        self._flush_timer.stop()
+                else:
+                    self.dispatch_to_gui(self._flush_timer.stop)
+            except Exception:
+                pass
 
     def pause(self):
         self._paused = True

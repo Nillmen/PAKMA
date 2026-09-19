@@ -100,10 +100,21 @@ class ASTEvaluator:
                     if hasattr(item, "model") and item.model:
                         if item.model.get("group", "") == group_name:
                             item.model.put("visible", 1 if is_vis else 0)
-                            if hasattr(item, "setVisible"):
+                            item.model.put("hidden", 0 if is_vis else 1)
+                            if hasattr(self.ctx, "dispatch_to_gui"):
+                                self.ctx.dispatch_to_gui(self._apply_item_visible, item, is_vis)
+                            elif hasattr(item, "setVisible"):
                                 item.setVisible(is_vis)
             except Exception:
                 pass
+
+    @staticmethod
+    def _apply_item_visible(item, is_vis):
+        try:
+            if hasattr(item, "setVisible"):
+                item.setVisible(is_vis)
+        except Exception:
+            pass
 
     # =========================================================================
     # QUẢN LÝ BIẾN VÀ PHẠM VI (SCOPE MANAGEMENT)

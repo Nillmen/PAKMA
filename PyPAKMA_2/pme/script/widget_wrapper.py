@@ -104,11 +104,18 @@ class WidgetWrapper:
         sx, sy = self._transform_point(fx, fy)
         self.setAttr("x", sx)
         self.setAttr("y", sy)
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_move_to, self._widget, sx, sy)
+        else:
+            self._apply_move_to(self._widget, sx, sy)
+
+    @staticmethod
+    def _apply_move_to(widget, sx, sy):
         try:
-            if hasattr(self._widget, "setPos"):
-                self._widget.setPos(sx, sy)
-            if hasattr(self._widget, "update"):
-                self._widget.update()
+            if hasattr(widget, "setPos"):
+                widget.setPos(sx, sy)
+            if hasattr(widget, "update"):
+                widget.update()
         except Exception:
             pass
 
@@ -139,31 +146,47 @@ class WidgetWrapper:
         """Đặt giá trị value (hỗ trợ cả giá trị đơn và đa trục)."""
         if len(args) == 1:
             self.setAttr("value", args[0])
-            if hasattr(self._widget, "set_value"):
-                try:
-                    self._widget.set_value(args[0])
-                except Exception:
-                    pass
+            if hasattr(self._context, "dispatch_to_gui"):
+                self._context.dispatch_to_gui(self._apply_set_value, self._widget, (args[0],))
+            else:
+                self._apply_set_value(self._widget, (args[0],))
         elif len(args) >= 2:
             idx = int(args[0])
             val = args[1]
             self.setAttr(f"value{idx}", val)
-            if hasattr(self._widget, "set_value"):
-                try:
-                    self._widget.set_value(idx, val)
-                except Exception:
-                    pass
+            if hasattr(self._context, "dispatch_to_gui"):
+                self._context.dispatch_to_gui(self._apply_set_value, self._widget, (idx, val))
+            else:
+                self._apply_set_value(self._widget, (idx, val))
+
+    @staticmethod
+    def _apply_set_value(widget, val_args):
+        try:
+            if hasattr(widget, "set_value"):
+                widget.set_value(*val_args)
+            elif hasattr(widget, "update"):
+                widget.update()
+        except Exception:
+            pass
 
     def setText(self, text: Any):
         """Đặt nội dung văn bản hiển thị cho nút hoặc nhãn."""
-        self.setAttr("text", str(text))
-        if hasattr(self._widget, "set_text"):
-            try:
-                self._widget.set_text(str(text))
-            except Exception:
-                pass
-        elif hasattr(self._widget, "update"):
-            self._widget.update()
+        text_str = str(text)
+        self.setAttr("text", text_str)
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_set_text, self._widget, text_str)
+        else:
+            self._apply_set_text(self._widget, text_str)
+
+    @staticmethod
+    def _apply_set_text(widget, text_str):
+        try:
+            if hasattr(widget, "set_text"):
+                widget.set_text(text_str)
+            elif hasattr(widget, "update"):
+                widget.update()
+        except Exception:
+            pass
 
     def getText(self) -> str:
         """Lấy văn bản hiển thị của widget."""
@@ -179,66 +202,86 @@ class WidgetWrapper:
         top_left_y = sy - h / 2.0
         self.setAttr("x", top_left_x)
         self.setAttr("y", top_left_y)
-        try:
-            if hasattr(self._widget, "setPos"):
-                self._widget.setPos(top_left_x, top_left_y)
-            if hasattr(self._widget, "update"):
-                self._widget.update()
-        except Exception:
-            pass
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_move_to, self._widget, top_left_x, top_left_y)
+        else:
+            self._apply_move_to(self._widget, top_left_x, top_left_y)
 
     def moveStart(self, x: float, y: float):
         """Đặt điểm gốc bắt đầu (from) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
-        from PyQt6.QtCore import QPointF
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
         self.setAttr("from", f"({sx}, {sy})")
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_move_start, self._widget, sx, sy)
+        else:
+            self._apply_move_start(self._widget, sx, sy)
+
+    @staticmethod
+    def _apply_move_start(widget, sx, sy):
+        from PyQt6.QtCore import QPointF
         try:
-            if hasattr(self._widget, "set_endpoints"):
-                cur_to = self._widget.mapToScene(self._widget.p_to) if hasattr(self._widget, "p_to") else QPointF(sx, sy)
-                self._widget.set_endpoints(QPointF(sx, sy), cur_to)
-            elif hasattr(self._widget, "set_from_point"):
-                self._widget.set_from_point(QPointF(sx, sy))
-            elif hasattr(self._widget, "p_from"):
-                self._widget.p_from = QPointF(sx, sy)
-            if hasattr(self._widget, "update"):
-                self._widget.update()
+            if hasattr(widget, "set_endpoints"):
+                cur_to = widget.mapToScene(widget.p_to) if hasattr(widget, "p_to") else QPointF(sx, sy)
+                widget.set_endpoints(QPointF(sx, sy), cur_to)
+            elif hasattr(widget, "set_from_point"):
+                widget.set_from_point(QPointF(sx, sy))
+            elif hasattr(widget, "p_from"):
+                widget.p_from = QPointF(sx, sy)
+            if hasattr(widget, "update"):
+                widget.update()
         except Exception:
             pass
 
     def moveEnd(self, x: float, y: float):
         """Đặt điểm ngọn kết thúc (to) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
-        from PyQt6.QtCore import QPointF
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
         self.setAttr("to", f"({sx}, {sy})")
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_move_end, self._widget, sx, sy)
+        else:
+            self._apply_move_end(self._widget, sx, sy)
+
+    @staticmethod
+    def _apply_move_end(widget, sx, sy):
+        from PyQt6.QtCore import QPointF
         try:
-            if hasattr(self._widget, "set_endpoints"):
-                cur_from = self._widget.mapToScene(self._widget.p_from) if hasattr(self._widget, "p_from") else self._widget.scenePos()
-                self._widget.set_endpoints(cur_from, QPointF(sx, sy))
-            elif hasattr(self._widget, "set_to_point"):
-                self._widget.set_to_point(QPointF(sx, sy))
-            elif hasattr(self._widget, "p_to"):
-                self._widget.p_to = QPointF(sx, sy)
-            if hasattr(self._widget, "update"):
-                self._widget.update()
+            if hasattr(widget, "set_endpoints"):
+                cur_from = widget.mapToScene(widget.p_from) if hasattr(widget, "p_from") else widget.scenePos()
+                widget.set_endpoints(cur_from, QPointF(sx, sy))
+            elif hasattr(widget, "set_to_point"):
+                widget.set_to_point(QPointF(sx, sy))
+            elif hasattr(widget, "p_to"):
+                widget.p_to = QPointF(sx, sy)
+            if hasattr(widget, "update"):
+                widget.update()
         except Exception:
             pass
 
     def moveEndPolar(self, r: float, phi: float):
         """Đặt điểm ngọn theo tọa độ cực (chiều dài r, góc quay phi)."""
         import math
-        from PyQt6.QtCore import QPointF
         fr, fphi = float(r), float(phi)
         coord_name = self._get_coordsys_name()
         if coord_name:
             sx, sy = self._transform_point(fr * math.cos(fphi), fr * math.sin(fphi))
             self.moveEnd(sx, sy)
         else:
-            cur_from = self._widget.mapToScene(self._widget.p_from) if hasattr(self._widget, "p_from") else self._widget.scenePos()
+            fx, fy = 0.0, 0.0
+            if hasattr(self._widget, "model") and self._widget.model:
+                pt_from = self._widget.model.get_point("from", None)
+                if pt_from:
+                    fx, fy = float(pt_from[0]), float(pt_from[1])
+                elif hasattr(self._widget, "scenePos"):
+                    sp = self._widget.scenePos()
+                    fx, fy = sp.x(), sp.y()
+            elif hasattr(self._widget, "scenePos"):
+                sp = self._widget.scenePos()
+                fx, fy = sp.x(), sp.y()
             dx = fr * math.cos(fphi)
             dy = -fr * math.sin(fphi)
-            self.moveEnd(cur_from.x() + dx, cur_from.y() + dy)
+            self.moveEnd(fx + dx, fy + dy)
 
     def moveVector(self, x1: float, y1: float, x2: float, y2: float):
         """Đặt đồng thời cả điểm gốc và điểm ngọn cho vector."""
@@ -252,10 +295,18 @@ class WidgetWrapper:
 
     def rotate(self, angle: float):
         """Xoay góc quay của widget."""
-        self.setAttr("angle", float(angle))
+        ang = float(angle)
+        self.setAttr("angle", ang)
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_rotate, self._widget, ang)
+        else:
+            self._apply_rotate(self._widget, ang)
+
+    @staticmethod
+    def _apply_rotate(widget, angle):
         try:
-            if hasattr(self._widget, "setRotation"):
-                self._widget.setRotation(float(angle))
+            if hasattr(widget, "setRotation"):
+                widget.setRotation(angle)
         except Exception:
             pass
 
@@ -278,35 +329,63 @@ class WidgetWrapper:
         """Ẩn/hiện widget trên scene."""
         is_vis = bool(val)
         self.setAttr("visible", 1 if is_vis else 0)
+        self.setAttr("hidden", 0 if is_vis else 1)
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_visible, self._widget, is_vis)
+        else:
+            self._apply_visible(self._widget, is_vis)
+
+    @staticmethod
+    def _apply_visible(widget, is_vis):
         try:
-            if hasattr(self._widget, "setVisible"):
-                self._widget.setVisible(is_vis)
+            if hasattr(widget, "setVisible"):
+                widget.setVisible(is_vis)
         except Exception:
             pass
 
     def clearGraph(self):
         """Xóa trắng đồ thị đối với Plot/Graph Widget."""
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_clear_graph, self._widget)
+        else:
+            self._apply_clear_graph(self._widget)
+
+    @staticmethod
+    def _apply_clear_graph(widget):
         try:
-            if hasattr(self._widget, "clear_graph"):
-                self._widget.clear_graph()
-        except RuntimeError:
+            if hasattr(widget, "clear_graph"):
+                widget.clear_graph()
+        except Exception:
             pass
 
     def addGraphPoint(self, curve_idx: int, x: float, y: float):
         """Thêm điểm vẽ vào đường cong đồ thị."""
+        c_idx, fx, fy = int(curve_idx), float(x), float(y)
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_add_point, self._widget, c_idx, fx, fy)
+        else:
+            self._apply_add_point(self._widget, c_idx, fx, fy)
+
+    @staticmethod
+    def _apply_add_point(widget, curve_idx, x, y):
         try:
-            if hasattr(self._widget, "add_point"):
-                self._widget.add_point(curve_idx, x, y)
-        except RuntimeError:
+            if hasattr(widget, "add_point"):
+                widget.add_point(curve_idx, x, y)
+        except Exception:
             pass
 
     def stamp(self):
         """Vẽ dấu vết tia sáng hoặc điểm quét (Raytrace/Plotting/Trajectory Stamping)."""
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_stamp, self._widget)
+        else:
+            self._apply_stamp(self._widget)
+
+    @staticmethod
+    def _apply_stamp(widget):
         try:
-            if hasattr(self._widget, "stamp_current_state"):
-                self._widget.stamp_current_state()
-            elif hasattr(self._context, "mark_widget_dirty"):
-                self._context.mark_widget_dirty(self._widget)
+            if hasattr(widget, "stamp_current_state"):
+                widget.stamp_current_state()
         except Exception:
             pass
 
