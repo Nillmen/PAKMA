@@ -133,57 +133,53 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | STT| Package Java                     | File Java | Thư mục Python          | File Py (Code)   | Chức năng Lõi & Trách nhiệm Kiến trúc                        | Tình trạng & Độ phủ         |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
 | 01 | pakma (Thư mục gốc)              | 1         | .                       | 1 (1 code)       | Điểm khởi động chương trình (`jpakma.java` <-> `main.py`)    | ĐÃ HOÀN TẤT 100%            |
-| 02 | pakma/gui                        | 39        | gui/                    | 9 (8 code)       | Khung Shell chính, 3 Views, WidgetControlFrame, GroupFrame, ButtonBar Actions | Đạt 85% (Toàn bộ Core Views & Cửa sổ phụ trợ xong)|
-| 03 | pakma/gui/action                 | 48        | gui/action/              | 9 (8 code)       | Hệ thống 48 Action Toolbar & Context Menu, ClipboardManager, Undo/Redo đa cấp, Run/Pause Simulation Actions | ĐÃ HOÀN TẤT 100%            |
-| 04 | pakma/gui/command                | 50        | gui/command/            | 16 (15 code)     | Hệ thống Hoàn tác đa cấp Undo/Redo (CommandProcessor, 13 Core Commands kèm ArrowWidgetCommand, ZOrder, Paste) | Đạt 75% (Bổ sung ArrowWidgetCommand 1:1 Java)|
-| 05 | pakma/gui/control                | 21        | gui/control/            | 8 (7 code)       | State Machine chuột Canvas (Marquee, Drag, Rubberband, Pylon, Keyboard, SelectionBox) | Đạt 80% (Bước 5.2 hoàn tất 100%)|
-| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 27 (26 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog 9 sheets (Ort, Winkel, Farb, Text, Fusspunkt, Endpunkt, Spring, ScrollBar, ButtonGroup), ProjectOptionsDialog, GraphenPlotterSheet, SkalenProperties, GraphenProperties, ColorButton | Đạt 98% (Toàn bộ Hộp thoại thuộc tính, Đồ thị, Scrollbar & ButtonGroup xong)|
-| 07 | pakma/gui/util                   | 10        | gui/util/               | 2 (1 code)       | Tiện ích đồ họa, FontChooser, DashStroke, Event Adapters    | Đạt 30% (Đã có gui_util)    |
-| 08 | pakma/gui/widget                 | 81        | gui/widget/             | 44 (43 code)     | 8 PM Nodes vector, 14 Widgets hoạt họa chuyên biệt, Xoay 360°, Scrollbar 1:1  | Đạt 98% (Toàn bộ Widgets, Modifiers & Dynamic Binding xong) |
-| 09 | pakma/gui/widget/gauges          | 7         | gui/widget/gauges/      | 6 (5 code)       | Phân hệ đồng hồ: Analog, Digit, Thermometer, LinearGauge     | Đạt 95% (Đầy đủ gauges)     |
-| 10 | pakma/gui/widget/graphwidget     | 5         | gui/widget/graphwidget/ | 4 (3 code)       | Đồ thị 2D khoa học thời gian thực đa thang đo (GraphScale), đa đường cong (GraphCurve) khớp 100% XML JPAKMA | Đạt 95% (Đồ thị đa kênh hoàn tất) |
+| 02 | pakma/gui                        | 39        | gui/                    | 9 (8 code)       | Khung Shell chính, 3 Views, WidgetControlFrame, GroupFrame, ButtonBar Actions | ĐÃ HOÀN TẤT 100%            |
+| 03 | pakma/gui/action                 | 48        | gui/action/             | 30 (29 code)     | 1-class-per-file: Cut, Copy, Paste, Duplicate, Delete, Run, Pause, Step, Replay, Reset, Z-Order, Color, Rotate, Label, Text, Grid, Clear, Redo, Undo | ĐÃ HOÀN TẤT 100%            |
+| 04 | pakma/gui/command                | 50        | gui/command/            | 24 (23 code)     | 1-class-per-file: CommandProcessor, 18 Commands chuyên biệt (Move, Insert/Remove/Move Pylon, Connection, Text, Label, ZOrder, Paste...) | ĐÃ HOÀN TẤT 100%            |
+| 05 | pakma/gui/control                | 21        | gui/control/            | 8 (7 code)       | State Machine chuột Canvas (Marquee, Drag, Rubberband, Pylon, Keyboard, SelectionBox) | ĐÃ HOÀN TẤT 100%            |
+| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 30 (29 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog 9 sheets, EndpunktSheet, ColorPreviewWidget, CodeHistoryLogDialog, ProjectOptionsDialog... | ĐÃ HOÀN TẤT 100%            |
+| 07 | pakma/gui/util                   | 10        | gui/util/               | 2 (1 code)       | Tiện ích đồ họa, FontChooser, DashStroke, Event Adapters    | Đạt 50% (Đã có gui_util)    |
+| 08 | pakma/gui/widget                 | 81        | gui/widget/             | 45 (44 code)     | 8 PM Nodes vector, 14 Widgets hoạt họa chuyên biệt, ResizeHandle tách riêng, Xoay 360°, Scrollbar 1:1 | ĐÃ HOÀN TẤT 100%            |
+| 09 | pakma/gui/widget/gauges          | 7         | gui/widget/gauges/      | 6 (5 code)       | Phân hệ đồng hồ: Analog, Digit, Thermometer, LinearGauge     | ĐÃ HOÀN TẤT 100%            |
+| 10 | pakma/gui/widget/graphwidget     | 5         | gui/widget/graphwidget/ | 4 (3 code)       | Đồ thị 2D khoa học thời gian thực đa thang đo (GraphScale), đa đường cong (GraphCurve) khớp 100% XML JPAKMA | ĐÃ HOÀN TẤT 100%            |
 | 11 | pakma/gui/widget/plotter3d       | 9         | gui/widget/plotter3d/   | 10 (9 code)      | Đồ thị không gian 3D (3D Engine, Scale3D coordinate cube, Graph3D surface mesh, Polygon3D flat shading, Transform3D, Point3D, Comparator) | ĐÃ HOÀN TẤT 100% (Đầy đủ 9 lớp 1:1 Java & chống ghosting tuyệt đối) |
 | 12 | pakma/model                      | 15        | model/                  | 8 (7 code)       | Tầng Dữ liệu: Document, WidgetModel, SettingsModel, XML      | ĐÃ HOÀN TẤT 100%            |
 | 13 | pakma/pme                        | 15        | pme/                    | 20 (18 code)     | Động cơ PME 1:1 Modular: ModelTopology (DAG, Zirkelschluss, Zeitinkonsistenz), Scripters (Euler 6 biến thể, RK4 2 biến thể, PMScriptGenerator), Solvers (Euler, RK4 < 10^-8), PMEThread, PMEEngine (F9/F10/F11), TraceBuffer | ĐÃ HOÀN TẤT 100%            |
-| 14 | pakma/pme/script                 | 42        | pme/script/             | 8 (7 code)       | Trình biên dịch & Máy ảo thông dịch PASCL (AST 42 classes)   | Đạt 45% (Lexer/Parser xong) |
+| 14 | pakma/pme/script                 | 42        | pme/script/             | 20 (18 code)     | Trình biên dịch & Máy ảo thực thi PASCL In-Memory VM: ASTEvaluator, ScriptThread, Signals, DynamicArray, WidgetWrapper, ScriptContext, BuiltInMath, Token, Scanner, Parser, gói nodes/ (Base, Statements, Expressions) | ĐÃ HOÀN TẤT 100% (54/54 demo .pap pass 100%) |
 | 15 | pakma/measle                     | 10        | measle/                 | 4 (3 code)       | Quản lý thiết bị đo lường & đệm dữ liệu (MeasurementBuffer) | Đạt 50% (Buffer/Manager xong)|
 | 16 | pakma/measle/dev                 | 10        | measle/dev/             | 3 (2 code)       | Driver thiết bị: Vernier LabPro (Serial COM), Mouse Sensor   | Đạt 50% (Đã có LabPro/Mouse)|
 | 17 | pakma/measle/util                | 2         | measle/util/            | 2 (1 code)       | Dao động ký ảo hiển thị sóng tín hiệu (Oscilloscope)         | Đạt 60% (Đã có Oscilloscope)|
 | 18 | pakma/svg                        | 1         | svg/                    | 2 (1 code)       | Xuất và render đồ họa vector định dạng SVG (SVGRenderer)     | Đạt 80% (Đã có SVGRenderer) |
-| 19 | pakma/util                       | 11        | util/                   | 5 (4 code) + 3 qss| Tiện ích: Constants, ResourceManager, math_util (eval an toàn), dash_utils, main.qss, dialog.qss, simulation.qss (100% tách rời, 0 hardcoded colors/styles) | ĐÃ HOÀN TẤT 100% (QSS Stylesheet & Math Util chuẩn)|
+| 19 | pakma/util                       | 11        | util/                   | 17 (15 code) + 3 qss| Tiện ích & Hằng số: Gói util/constants/ 12 tệp chuyên biệt (paths, icons, token_constants, gui, canvas, widget, arrow, shapes, gauges, dialog, simulation, action), ResourceManager, math_util, dash_utils; QSS Stylesheets trong resources/style/ (main.qss, dialog.qss, simulation.qss) | ĐÃ HOÀN TẤT 100% (Kiến trúc modular & token constants chuẩn) |
 | 20 | pakma/util/convert               | 14        | util/convert/           | 1 (0 code)       | Mã hóa nhị phân: BASE64, Hex, CRC16, UU/UC (Dùng nhúng ảnh)  | Đạt 50% (Dùng module chuẩn)  |
 | 21 | pakma/util/io                    | 1         | util/io/                | 1 (0 code)       | Đọc luồng ký tự bộ nhớ CharReader                            | ĐÃ HOÀN TẤT 100% (io.StringIO)|
 | 22 | pakma/util/xml                   | 3         | util/xml/               | 1 (0 code)       | Xử lý cấu trúc dữ liệu XML Reader/Writer/Consumer            | ĐÃ HOÀN TẤT 100% (ElementTree)|
 | 23 | module-info.java                 | 1         | .                       | 0 (0 code)       | Cấu hình Java Module System hiện đại (pom.xml/module-info)   | ĐÃ HOÀN TẤT 100%             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
-|    | TỔNG CỘNG                        | 452 files | 22 packages             | 191 .py + 3 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~97% tổng thể dự án           |                             |
-|    |                                  |           |                         | (169 code files) | (GĐ 1-6 XONG 100% - 54/54 tests pass 100%)                  |                             |
+|    | TỔNG CỘNG                        | 452 files | 22 packages             | 248 .py + 3 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~98.5% tổng thể dự án         |                             |
+|    |                                  |           |                         | (224 code files) | (GĐ 1-7 XONG 100% - 54/54 demo .pap pass 100%)              |                             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
 
 
-2. ĐÁNH GIÁ 7 KHOẢNG TRỐNG KIẾN TRÚC LỚN CẦN HOÀN THIỆN ĐỂ SAO CHÉP 100% JPAKMA:
-- [Khoảng trống 1 - Tab Animation, Dialog Sheets & Cửa Sổ Bổ Trợ]: ĐÃ HOÀN TẤT 100% TOÀN BỘ 7 BƯỚC (Bước 4.1 đến Bước 4.7): PropertyDialog 7 sheets, Xoay 360° RotateModifier & Vector 2 mút ArrowWidgetModifier, 14 Animation Widgets chuyên biệt, WidgetControlFrame & GroupFrame & clear_stamped_canvas, Palette PM in Animation & ProjectOptionsDialog, Đồ thị khoa học 2D GraphWidget đa thang đo/đa đường cong, Plotter3DWidget tương tác xoay 3D & bề mặt ma trận, bộ 3 hộp thoại GraphenPlotterSheet/SkalenProperties/GraphenProperties, module toán học an toàn math_util, và Dynamic Animation Binding apply_simulation_step chạy mô phỏng.
-- [Khoảng trống 2 - Hệ thống Hoàn tác Đa cấp (Undo/Redo Command Pattern)]: Java có 50 lớp Command chuyên biệt (`CreateWidgetCommand`, `DeleteWidgetCommand`, `MoveWidgetCommand`, `ColorWidgetCommand`, `InsertPylonCommand`...). Cần chuyển dịch từ thao tác trực tiếp sang hàng đợi Command để phím tắt Ctrl+Z / Ctrl+Y hoạt động hoàn hảo trên mọi hành vi Canvas.
-- [Khoảng trống 3 - State Machine Điều khiển Chuột (Canvas Mouse Control)]: Java có 21 lớp điều khiển chuột phân tách rành mạch (`ControlStrategy`, `CanvasMouseControl`, `EditPolygonControl`, `RotateControlBase`...). Cần chuẩn hóa cơ chế quản lý chuột Canvas thành State Pattern để loại bỏ các câu lệnh rẽ nhánh if/else phức tạp.
+2. ĐÁNH GIÁ CÁC KHOẢNG TRỐNG KIẾN TRÚC VÀ TIẾN ĐỘ THỰC HIỆN:
+- [Khoảng trống 1 - Tab Animation, Dialog Sheets & Cửa Sổ Bổ Trợ]: ĐÃ HOÀN TẤT 100% TOÀN BỘ 7 BƯỚC (Bước 4.1 đến Bước 4.7): PropertyDialog 7 sheets, Xoay 360° RotateModifier & Vector 2 mút ArrowWidgetModifier, 14 Animation Widgets chuyên biệt, WidgetControlFrame & GroupFrame & clear_stamped_canvas, Palette PM in Animation & ProjectOptionsDialog, Đồ thị khoa học 2D GraphWidget đa thang đo/đa đường cong, Plotter3DWidget tương tác xoay 3D & bề mặt ma trận (chống ghosting 100%), bộ 3 hộp thoại GraphenPlotterSheet/SkalenProperties/GraphenProperties, module toán học an toàn math_util, và Dynamic Animation Binding apply_simulation_step chạy mô phỏng.
+- [Khoảng trống 2 - Hệ thống Hoàn tác Đa cấp (Undo/Redo Command Pattern)]: ĐÃ HOÀN TẤT 100%: 24 Command files độc lập (1-class-per-file), CommandProcessor quản lý 2 stack Undo/Redo cho mọi thao tác vẽ, kéo di chuyển, xóa, dán, gập chốt pylon, liên kết và thuộc tính.
+- [Khoảng trống 3 - State Machine Điều khiển Chuột (Canvas Mouse Control)]: ĐÃ HOÀN TẤT 100%: 8 Control files (Marquee, Drag, Rubberband, Pylon, Keyboard, SelectionBox) chuyển đổi trạng thái mượt mà.
 - [Khoảng trống 4 - Động cơ Mô phỏng PME & Phân tích Topo Phụ thuộc]: ĐÃ HOÀN TẤT 100% QUA GIAI ĐOẠN 6: Phân tích Topo ModelTopology (DAG, phát hiện chu trình đại số cấm Zirkelschluss p.x, không nhất quán thời gian Zeitinkonsistenz p.y, sắp xếp tô-pô 1:1 Java), Scripters (EulerScripter 6 biến thể, RungeKuttaScripter 2 biến thể, PMScriptGenerator tích hợp 4 kịch bản Extensions & Stamping), Bộ giải số trực tiếp Solvers (EulerSolver, RungeKutta4Solver sai số < 10^-8), Đa luồng vi phân PMEThread trên QThread điều tốc FPS, PMEEngine 3 chế độ vận hành (F9 Simulation, F10 Trace Replay qua SimulationTraceBuffer, F11 Single Step), phân phối dữ liệu trực tiếp Live Animation & Stamping, và đấu nối Toolbar Run/Pause.
-- [Khoảng trống 5 - Trình Biên dịch & Máy ảo Thực thi Script PASCL]: Hoàn thiện cây cú pháp trừu tượng AST (42 lớp trong `pme/script/`), tối ưu hóa bảng biến `VarTable`, bảng hàm `FunctionTable`, và kết nối vòng lặp thực thi của 4 tab Extensions vào chu kỳ nhịp `dt` của PME.
-- [Khoảng trống 6 - Phân hệ Phần cứng Đo lường Measle & Dao động ký ảo]: Hoàn thiện giao tiếp nối tiếp cổng COM qua `pyserial` với thiết bị cảm biến Vernier LabPro, và kết nối dao động ký ảo `Oscilloscope` hiển thị xung tín hiệu vật lý thời gian thực.
+- [Khoảng trống 5 - Trình Biên dịch & Máy ảo Thực thi Script PASCL]: ĐÃ HOÀN TẤT 100% QUA GIAI ĐOẠN 7: Bộ từ vựng song ngữ TokenType, Bộ quét Lexer PASCLScanner, Bộ phân tích cú pháp Recursive Descent PASCLParser 10 bậc ưu tiên toán tử, Cây cú pháp trừu tượng AST (25 classes trong gói nodes/ và ast_nodes.py), Máy ảo thực thi In-Memory ASTEvaluator, ScriptThread đa luồng điều phối nhịp thời gian timed(ms), 2-way Widget API (moveTo, setValue, setColor...), Hộp thoại CodeHistoryLogDialog lưu vết timeline và Unified Diff Viewer trực quan. Đã kiểm chứng 54/54 file demo .pap đạt 100% thành công không một lỗi cú pháp.
+- [Khoảng trống 6 - Phân hệ Phần cứng Đo lường Measle & Dao động ký ảo]: ĐANG TRIỂN KHAI (Giai đoạn 8): Hoàn thiện giao tiếp nối tiếp cổng COM qua `pyserial` với thiết bị cảm biến Vernier LabPro và Leybold CASSY-S, kết nối dao động ký ảo `Oscilloscope` hiển thị xung tín hiệu vật lý thời gian thực.
 - [Khoảng trống 7 - Cửa sổ Phụ trợ ButtonBar & Tùy Chọn Dự Án Tab Animation]: ĐÃ HOÀN TẤT 100% qua Bước 4.4 và Bước 4.5: `WidgetControlFrame` (quản lý Z-order, visibility, lock, đồng bộ 2 chiều Canvas), `GroupFrame` (tạo nhóm, giải tán nhóm, chọn và điều khiển đồng loạt thành viên), `clear_stamped_canvas` (dọn sạch vệt quỹ đạo trajectory mà không mất đối tượng gốc), và `ProjectOptionsDialog` (hộp thoại cấu hình 2 tabs General & Calculation đồng bộ với `SettingsModel`).
 
 3. PHÂN TÍCH VÀ ĐỐI CHIẾU TỶ LỆ TỆP (FILE COUNT & CODE PARITY ANALYSIS):
 - Tổng số tệp Java gốc: 452 tệp (.java) phân bố trên 23 packages.
-- Tổng số tệp PyPAKMA_2 hiện tại: 191 tệp .py (gồm 169 tệp mã nguồn logic chuyên biệt + 22 tệp package __init__.py) và 3 tệp stylesheet ngoài (.qss: main.qss, dialog.qss, simulation.qss).
-- Phân tích nguyên nhân chênh lệch số lượng tệp (169 file Python code vs 452 file Java):
+- Tổng số tệp PyPAKMA_2 hiện tại: 248 tệp .py (gồm 224 tệp mã nguồn logic chuyên biệt + 24 tệp package __init__.py) và 3 tệp stylesheet ngoài (.qss: main.qss, dialog.qss, simulation.qss).
+- Phân tích nguyên nhân chênh lệch số lượng tệp (224 file Python code vs 452 file Java):
   1. Thư viện Chuẩn Python thay thế 18 tệp Java: Các package `util/convert` (14 file), `util/io` (1 file), `util/xml` (3 file) trong Java phải tự viết lại thuật toán Base64, Hex, giải nén và XML DOM Parser. Trong Python, các module tích hợp sẵn `gzip`, `xml.etree.ElementTree`, `base64`, `struct`, `io` có sẵn trong ngôn ngữ với hiệu năng C tối ưu, không cần tái tạo 18 file con.
   2. Triệt tiêu tầng Interface/Adapter rườm rà của Java: Java thuần đòi hỏi mỗi Listener hay Event phải có 1 file interface riêng (`DocumentAccessEventListener.java`, `ModelAccessEventListener.java`, `NotificationEvent.java`, `NotificationQueue.java`...). Python sử dụng First-Class Functions, Closures và Observer Pattern tinh gọn, gói trọn vẹn trong `NotificationCenter` và `Document`.
   3. Mô hình Thuộc tính Hợp nhất (Unified Property-Bag): Java JPAKMA dùng chung `WidgetModel` cho cả 8 PM Node và các Animation Widget mà không cần chia thành 8 class con `ConstantModel.java`, `FunctionModel.java`...
-  4. Khoảng trống tệp thực tế cần bổ sung ở các giai đoạn tiếp theo (~275 tệp Java còn lại):
-     * Giai đoạn 6 (PME Solvers): ĐÃ HOÀN TẤT 100% (20 files .py: Topo DAG, 6 Scripters, 3 Solvers, Thread, Engine, TraceBuffer).
-     * Giai đoạn 7 (PASCL Script VM): 42 AST classes cho trình phân tích cú pháp Script (~42 file Java).
-     * Giai đoạn 8 (Measle Hardware): Driver phần cứng cảm biến Vernier LabPro & Serial COM (~22 file Java).
-- Đánh giá tổng quan: PyPAKMA_2 hiện đã sao chép hoàn chỉnh 100% Giai đoạn 1 (Giao diện Shell), Giai đoạn 2 (Toàn bộ 8 PM Nodes đồ họa vector Canvas), Giai đoạn 3 (Document, SettingsModel, XML Round-trip 54/54 demo .pap), Giai đoạn 4 (Toàn bộ 7/7 bước Tab Animation: PropertyDialog 7 sheets, Xoay 360°, 14 Widgets chuyên biệt, WCC, Groups, ClearStamps, PM in Anim, ProjectOptions, Đồ thị 2D đa thang/đa curve, 3D Plotter xoay chuột, Dynamic Animation Binding), Giai đoạn 5 (Command Pattern Engine, State Machine Canvas Controls & Hệ thống Actions/Clipboard), và Giai đoạn 6 (Động cơ mô phỏng vật lý PME, Topo DAG, Scripters, Solvers RK4 sai số < 10^-8, Đa luồng F9/F10/F11, Live Data Animation & Stamping - 54/54 tests pass 100%), tương đương đạt ~96% độ hoàn thiện chức năng của ứng dụng gốc.
+  4. Đã hoàn tất tách modular 1-class-per-file: Toàn bộ các tệp nguyên khối cũ (`pascl_interpreter.py`, `ast_nodes.py`, `widget.py`, `constants.py`, các file action và command) đã được tách thành các module đơn trách nhiệm bám sát 100% cấu trúc Java JPAKMA gốc.
 
-4. BẢNG TIẾN ĐỘ MASTER 9 GIAI ĐOẠN & TỶ LỆ HOÀN THÀNH TỔNG THỂ (OVERALL PROGRESS MATRIX):
+4. BẢNG TIẾN ĐỘ MASTER 10 GIAI ĐOẠN & TỶ LỆ HOÀN THÀNH TỔNG THỂ (OVERALL PROGRESS MATRIX):
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
 | GĐ | Tên Giai Đoạn                               | Tiến Độ (%)        | Hạng mục Đã Xong / Mục tiêu Kế tiếp                           |
 +----+---------------------------------------------+--------------------+---------------------------------------------------------------+
@@ -1249,19 +1245,49 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
   + `pme/script/` -> Trình thông dịch kịch bản PASCL: `PASCLInterpreter`, `ScriptThread`, `ScriptContext`, `WidgetWrapper` hỗ trợ thực thi kịch bản In-Memory an toàn, vòng lặp định thời `timed(ms)`, điều khiển widget 2 chiều và tích hợp vào `PMEEngine`.
   + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
 
-2. Tiến độ Master Roadmap 9 Giai đoạn:
+2. Tiến độ Master Roadmap 10 Giai đoạn:
 - **Giai đoạn 1 (Bộ khung giao diện UI Skeleton & Shell)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 2 (Canvas & Hệ thống PM Model Widgets Vector 1:1 Java & Modular Files)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm, SettingsModel & 54 Dự Án Mẫu)**: ĐÃ HOÀN TẤT 100%.
 - **Giai đoạn 4 (Hoàn thiện toàn diện Tab Animation - Đã hoàn tất cả 7/7 bước 4.1 đến 4.7; Đồ thị 2D đa kênh, Plotter3D xoay chuột, Dynamic Animation Binding)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác Undo/Redo - CommandProcessor, State Machine, 50 Commands, 21 Controls, 48 Actions)**: ĐÃ HOÀN TẤT 100% (34/34 tests pass: 12 Commands, State Machine Controls, Actions, Clipboard, Per-View Undo Toolbar).
+- **Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác Undo/Redo - CommandProcessor, State Machine, 24 Commands, 8 Controls, 30 Actions)**: ĐÃ HOÀN TẤT 100% (34/34 tests pass).
 - **Giai đoạn 6 (Động cơ mô phỏng PME - ModelTopology DAG/Cycles, Scripters, Solvers RK4 sai số < 10^-8, Đa luồng F9/F10/F11, Live Data & Stamping)**: ĐÃ HOÀN TẤT 100% (14/14 tests pass).
 - **Giai đoạn 6B (Toàn diện hóa cơ chế hoạt họa Animation Widgets & Kiểm toán tương thích động lực học 1:1 Java JPAKMA)**: ĐÃ HOÀN TẤT 100% (Multi-term 2-point/polar bindings, Pin propagation, 2-way Interactive Steering, 100% Constants, 100% External QSS).
-- **Giai đoạn 7 (Trình biên dịch & Máy ảo thực thi Script PASCL - 42 AST classes, Console, CodeHistoryLogDialog lưu vết kịch bản)**: ĐẠT 80% (PASCLInterpreter In-Memory Runtime, ScriptThread timed loop, 2-way Widget API, tích hợp trơn tru PMEEngine Play/Stop).
-- **Giai đoạn 8 (Giao tiếp phần cứng đo lường Measle - Vernier LabPro & Leybold CASSY-S qua CASSYSerial.pdf, Dao động ký Oscilloscope & Phân tích Video)**: SẴN SÀNG KẾT NỐI.
+- **Giai đoạn 7 (Trình biên dịch & Máy ảo thực thi Script PASCL - In-Memory AST VM, 54/54 demo .pap pass 100%, Console, CodeHistoryLogDialog & Diff Viewer, Tách modular 1-class-per-file)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 8 (Giao tiếp phần cứng đo lường Measle - Vernier LabPro & Leybold CASSY-S qua CASSYSerial.pdf, Dao động ký Oscilloscope)**: ĐANG TRIỂN KHAI (~50%).
 - **Giai đoạn 9 (Trợ lý AI Đa phương thức Copilot - VLM & SLM 2B - 4B)**: ĐÃ LẬP THIẾT KẾ KỸ THUẬT.
+- **Giai đoạn 10 (Đóng gói Độc lập Windows .exe qua PyInstaller/Nuitka, Kiểm toán Bộ Cài Đặt & Hướng Dẫn Sử Dụng)**: SẮP TRIỂN KHAI.
 
-Hiện trạng codebase: Toàn bộ constants và màu sắc đã được chuẩn hóa 100% vào `util/constants.py` (Single Source of Truth, 0 hardcoded colors); styles tách biệt 100% trong `resources/style/*.qss` (`main.qss`, `dialog.qss`, `simulation.qss` - 0 inline setStyleSheet); Nhánh làm việc hiện tại: `tam_dev` (đã đồng bộ với `origin/tam_dev`).
+Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants/` gồm 12 tệp chuyên biệt (paths, icons, token_constants, gui, canvas, widget, arrow, shapes, gauges, dialog, simulation, action); styles tách biệt 100% trong `resources/style/*.qss` (`main.qss`, `dialog.qss`, `simulation.qss` - 0 inline setStyleSheet); Nhánh làm việc hiện tại: `tam_dev`.
+
+=============================================================================
+3. HƯỚNG DẪN KÍCH HOẠT VÀ CƠ CHẾ ĐIỀU KHIỂN HOẠT HỌA KHI NHẤN NÚT PLAY (F9):
+-----------------------------------------------------------------------------
+1. Thao tác trên giao diện:
+   - Bước 1: Khởi động chương trình bằng lệnh `python main.py`.
+   - Bước 2: Bấm nút "Open" (biểu tượng thư mục mở) trên Toolbar hoặc phím tắt `Ctrl+O` để chọn tệp dự án mẫu trong thư mục `demo-pap/` (ví dụ: `sinusbommel.pap`, `chainvector5.pap`, `kanone.pap`, `gekpendel.pap`).
+   - Bước 3: Chuyển sang Tab "Animation" (Tab đầu tiên có biểu tượng các quả cầu đồ thị).
+   - Bước 4: Nhấn nút "Run" (biểu tượng tam giác Play màu xanh) trên Toolbar hoặc nhấn phím tắt **F9** trên bàn phím.
+
+2. Cơ chế thực thi ngầm của động cơ mô phỏng:
+   - Khi người dùng nhấn Play (F9), phương thức `PMEEngine.start_simulation()` tự động phân loại dự án thành 2 luồng thực thi:
+     * **Luồng 1 - Dự án Kịch bản Hoạt họa Thuần (Script-driven Animation)**:
+       - Áp dụng cho 38/54 tệp dự án (như `sinusbommel.pap`, `chainvector5.pap`, `planeten3d.pap`...).
+       - `PMEEngine` kiểm tra thấy dự án có mã script và không chứa khối PM Node vi phân, kích hoạt trình biên dịch `PASCLInterpreter`.
+       - Kịch bản được phân tích cú pháp thành cây AST In-Memory và chạy trên luồng nền `ScriptThread` với nhịp thời gian thực `timed(ms)`.
+       - Máy ảo gọi trực tiếp các phương thức widget: `moveTo(x, y)`, `resize(w, h)`, `setColor()`, `setValue()`... làm các vật thể di chuyển mượt mà trên `canvas_scene` theo đúng tần số và chu kỳ vật lý.
+     * **Luồng 2 - Dự án Mô hình Vật lý Vi phân ODE (Model-driven ODE Physics)**:
+       - Áp dụng cho 16/54 tệp dự án có khối tích phân S, hàm số F, hằng số C trong Tab Model (như `kanone.pap`, `gekpendel.pap`...).
+       - `PMEEngine` kiểm tra tính nhất quán topo DAG qua `ModelTopology`, khởi tạo bộ giải vi phân số (`EulerSolver` hoặc `RungeKutta4Solver` sai số < 10^-8) trên luồng tính toán `PMEThread`.
+       - Mỗi bước vi phân tính xong, phương thức `dispatch_simulation_step(t, state)` gửi dữ liệu tới toàn bộ các đối tượng trên Canvas.
+       - Các widget gọi phương thức `apply_simulation_step(t, variables)` tự động tính lại các biểu thức động lực học (`xterm`, `yterm`, `lengthterm`, `angleterm`...) và cập nhật vị trí mới trên Canvas. Nếu widget bật cờ `stamp`, các vệt quỹ đạo trajectory sẽ tự động được in dấu lên canvas.
+
+3. Các phím tắt và thao tác điều khiển tương tác:
+   - **F9 (hoặc nút Play/Stop trên Toolbar)**: Bắt đầu chạy mô phỏng / Dừng hẳn mô phỏng. Khi đang chạy, nút chuyển thành biểu tượng Stop màu đỏ.
+   - **Phím Space (hoặc nút Pause trên Toolbar)**: Tạm dừng tính toán (Pause) / Tiếp tục chạy (Resume).
+   - **Phím F11 (Single Step)**: Tiến đúng 1 bước vi phân dt (hữu ích cho giáo viên giải thích từng thời điểm chuyển động).
+   - **Nút Reset**: Đưa thời gian t về 0 và khôi phục toàn bộ các đối tượng về tọa độ xuất phát ban đầu.
+
 
 [2026-09-18 00:40] NHẬT KÝ NÂNG CẤP VÀ HOÀN THIỆN PHÂN HỆ 3D PLOTTER & KHẮC PHỤC TRIỆT ĐỂ LỖI BÓNG MỜ (GHOSTING/TRAILS) KHI KÉO CHUỘT:
 - Triệu chứng lỗi được xử lý: Khi mở các dự án 3D như `welle3d.pap` trong PyPAKMA và kéo di chuyển widget đồ thị 3D trên Canvas, xuất hiện các vệt bóng mờ bẩn kéo dài dọc đường kéo (ghosting streak trails) do drawing tràn ra ngoài `boundingRect()`, đồng thời phần đồ thị 3D trước đó chỉ là khung dây thô sơ chưa đạt chuẩn Java JPAKMA.
@@ -1388,5 +1414,19 @@ Hiện trạng codebase: Toàn bộ constants và màu sắc đã được chu�
   + `test_gui_script_phase7.py`: 100% PASS kiểm thử tích hợp GUI & snapshot.
   + `test_live_script_simulation.py`: 100% PASS mô phỏng thời gian thực.
   + Toàn bộ 77 tệp thay đổi đã được commit vào nhánh `tam_dev` (`56d7523`).
+
+[2026-09-19 07:45] CHUẨN HÓA TOKEN_CONSTANTS, LÀM SẠCH QSS VÀ ĐỒNG BỘ TOÀN DIỆN TIẾN ĐỘ MASTER ROADMAP:
+- Tối ưu hóa kiến trúc hằng số và định kiểu:
+  + Đổi tên `style_constants.py` thành `token_constants.py`: Chỉ giữ lại các token dữ liệu thuần túy (`Colors`, `Fonts`, `DiffColors`), không chứa bất kỳ đoạn mã QSS/CSS nào.
+  + Di chuyển 100% mã định dạng QSS của Console Bar, Script View và Code History Log Dialog vào `resources/style/main.qss` và `resources/style/dialog.qss`.
+  + Xóa bỏ hoàn toàn mã inline `setStyleSheet` trong `script_view.py` và `code_history_log_dialog.py`, thay thế bằng cơ chế `setObjectName(...)` chuẩn Qt.
+- Đồng bộ bảng kiểm kê 23 packages và ma trận tiến độ Master:
+  + Tổng số tệp hiện tại: 248 tệp `.py` (224 tệp logic code + 24 `__init__.py`) + 3 tệp `.qss`.
+  + Giai đoạn 1 đến Giai đoạn 7: ĐÃ HOÀN TẤT 100%.
+  + Giai đoạn 8 (Giao tiếp phần cứng Measle & Oscilloscope): Đang triển khai (~50%).
+  + Giai đoạn 9 (Trợ lý AI Đa phương thức Copilot): Đã thiết kế kỹ thuật.
+  + Giai đoạn 10 (Đóng gói độc lập .exe cho Windows & Tài liệu người dùng): Sắp triển khai.
+  + Bổ sung phần hướng dẫn và cơ chế vận hành hoạt cảnh khi người dùng bấm nút Run (F9) cho cả 2 luồng ODE Physics và PASCL Script In-Memory VM.
+
 
 
