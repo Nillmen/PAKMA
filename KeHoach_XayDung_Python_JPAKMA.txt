@@ -1454,3 +1454,15 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + Giải thích cơ chế `while abs(xpos1)<70 do xpos1 := random(400) - 100;` của kịch bản gốc PASCL: cho phép bia/tường có tỉ lệ ngẫu nhiên xuất hiện bên trái khẩu pháo khi có gió ngược (`vwind < 0`).
   + Xác minh mũi tên gió (`SimpleArrowWidget1`) được cố định gốc tại tọa độ `(207.58, 267.0)` và chỉ thay đổi độ dài cũng như hướng vector theo biến `vwind`.
 - Cập nhật Canvas Stamping: Thêm hàm `stamp_current_state()` cho `Widget` và ánh xạ hàm tích hợp `clearCanvas()` để xóa vệt khi bắt đầu lượt bắn mới.
+
+[2026-09-21 06:40] FIX LỖI GỐC VECTOR GIÓ BỊ TRÔI DẠT VÀ LẬT LIÊN TỤC TRONG MỘT LƯỢT BẮN:
+- Nguyên nhân gốc rễ:
+  + Trong `Widget.update_from_model()`, điều kiện kiểm tra `if pt_from is not None and pt_to is not None and hasattr(self, 'p_from')` bị rớt vào nhánh `else:` dành cho widget hình hộp chữ nhật khi `pt_to` được lưu dưới dạng chuỗi `(sx, sy)`.
+  + Nhánh `else:` đã liên tục cộng thêm độ dịch nửa khung `(x + fw/2, y + fh/2)` tương đương `(+16, +16)px` vào tọa độ `pos()` ở mỗi chu kỳ Timer 25ms (`_flush_dirty_widgets`), khiến gốc mũi tên bị trôi xéo liên tục 40 lần/giây.
+  + Cùng lúc đó, lệnh `moveEnd` cố gắng kéo điểm ngọn về vị trí cũ khiến vector bị kéo ngược hướng, gây hiện tượng vừa trôi dạt vừa lật qua lật lại liên tục.
+- Giải pháp:
+  + Tách biệt hoàn toàn điều kiện `if hasattr(self, 'p_from') and hasattr(self, 'p_to'):` trong `Widget.update_from_model()`, triệt tiêu tuyệt đối việc áp dụng logic hộp chữ nhật lên widget 2 điểm mút.
+  + Nâng cấp `WidgetModel.get_point()` để tự động parse chuỗi `(x, y)` hoặc `x, y` thành tuple số thực `(float, float)`.
+  + Chuẩn hóa `WidgetWrapper.moveStart()` và `moveEnd()` lưu giá trị tuple số thực vào model và luôn lấy tọa độ gốc từ model thay vì scenePos bị lệch.
+  + Kiểm thử tự động 100% qua 3 phát bắn liên tiếp: gốc mũi tên gió cố định tuyệt đối tại `(207.59, 267.00)` với độ lệch bằng 0.
+
