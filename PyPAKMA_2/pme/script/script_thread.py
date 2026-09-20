@@ -20,9 +20,9 @@ class ScriptThread(QThread):
         self.ctx = ctx
 
     def run(self):
-        evaluator = ASTEvaluator(self.program, self.ctx)
+        self.evaluator = ASTEvaluator(self.program, self.ctx)
         try:
-            evaluator.run()
+            self.evaluator.run()
         except RuntimeError as e:
             if "wrapped C/C++ object" in str(e) or "has been deleted" in str(e):
                 pass

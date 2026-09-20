@@ -81,9 +81,7 @@ class TextWidget(Widget):
         # 3. Màu chữ từ thuộc tính color trong model
         col = self.color if self.color else self.text_color
         painter.setPen(QPen(col))
-        text_w = max(r.width(), float(fm.horizontalAdvance(display_text) + 4))
-        text_rect = QRectF(r.left(), r.top(), text_w, r.height())
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, display_text)
+        painter.drawText(r, Qt.AlignmentFlag.AlignCenter, display_text)
 
         painter.restore()
 

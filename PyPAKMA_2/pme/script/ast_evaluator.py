@@ -367,11 +367,11 @@ class ASTEvaluator:
             start = int(self._eval_expr(stmt.start_expr))
             end = int(self._eval_expr(stmt.end_expr))
             delay = self._eval_expr(stmt.timed_delay) if stmt.timed_delay else None
-            step = -1 if stmt.is_downto else 1
+            step = -1 if (stmt.is_downto or start > end) else 1
 
             curr = start
             while not self._should_stop():
-                if (stmt.is_downto and curr < end) or (not stmt.is_downto and curr > end):
+                if (step < 0 and curr < end) or (step > 0 and curr > end):
                     break
                 self._set_var(stmt.var_name, curr)
                 if delay is not None:
