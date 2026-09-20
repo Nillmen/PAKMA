@@ -147,6 +147,14 @@ class WidgetModel:
                 return default
         if isinstance(val, dict):
             return (float(val.get("x", 0.0)), float(val.get("y", 0.0)))
+        if isinstance(val, str):
+            cleaned = val.strip("()[]{} ")
+            parts = cleaned.split(",")
+            if len(parts) >= 2:
+                try:
+                    return (float(parts[0].strip()), float(parts[1].strip()))
+                except (ValueError, TypeError):
+                    return default
         return default
 
     def set_point(self, key: str, x: float, y: float):

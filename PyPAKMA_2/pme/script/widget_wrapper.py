@@ -241,7 +241,9 @@ class WidgetWrapper:
         """Đặt điểm gốc bắt đầu (from) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
-        self.setAttr("from", f"({sx}, {sy})")
+        if hasattr(self._widget, "model") and self._widget.model:
+            self._widget.model.set_point("from", sx, sy)
+        self.setAttr("from", (sx, sy))
         if hasattr(self._context, "dispatch_to_gui"):
             self._context.dispatch_to_gui(self._apply_move_start, self._widget, sx, sy)
         else:
@@ -252,7 +254,11 @@ class WidgetWrapper:
         from PyQt6.QtCore import QPointF
         try:
             if hasattr(widget, "set_endpoints"):
-                cur_to = widget.mapToScene(widget.p_to) if hasattr(widget, "p_to") else QPointF(sx, sy)
+                if hasattr(widget, "model") and widget.model:
+                    pt_to = widget.model.get_point("to", None)
+                    cur_to = QPointF(float(pt_to[0]), float(pt_to[1])) if pt_to else (widget.mapToScene(widget.p_to) if hasattr(widget, "p_to") else QPointF(sx, sy))
+                else:
+                    cur_to = widget.mapToScene(widget.p_to) if hasattr(widget, "p_to") else QPointF(sx, sy)
                 widget.set_endpoints(QPointF(sx, sy), cur_to)
             elif hasattr(widget, "set_from_point"):
                 widget.set_from_point(QPointF(sx, sy))
@@ -267,7 +273,9 @@ class WidgetWrapper:
         """Đặt điểm ngọn kết thúc (to) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
-        self.setAttr("to", f"({sx}, {sy})")
+        if hasattr(self._widget, "model") and self._widget.model:
+            self._widget.model.set_point("to", sx, sy)
+        self.setAttr("to", (sx, sy))
         if hasattr(self._context, "dispatch_to_gui"):
             self._context.dispatch_to_gui(self._apply_move_end, self._widget, sx, sy)
         else:
@@ -278,7 +286,11 @@ class WidgetWrapper:
         from PyQt6.QtCore import QPointF
         try:
             if hasattr(widget, "set_endpoints"):
-                cur_from = widget.mapToScene(widget.p_from) if hasattr(widget, "p_from") else widget.scenePos()
+                if hasattr(widget, "model") and widget.model:
+                    pt_from = widget.model.get_point("from", None)
+                    cur_from = QPointF(float(pt_from[0]), float(pt_from[1])) if pt_from else (widget.mapToScene(widget.p_from) if hasattr(widget, "p_from") else widget.scenePos())
+                else:
+                    cur_from = widget.mapToScene(widget.p_from) if hasattr(widget, "p_from") else widget.scenePos()
                 widget.set_endpoints(cur_from, QPointF(sx, sy))
             elif hasattr(widget, "set_to_point"):
                 widget.set_to_point(QPointF(sx, sy))

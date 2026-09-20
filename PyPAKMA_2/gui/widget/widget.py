@@ -427,26 +427,25 @@ class Widget(QGraphicsItem):
         if hasattr(self, "model") and self.model:
             self._ignore_position_change = True
             try:
-                # 1. Cập nhật kích thước và vị trí
-                pt_from = self.model.get_point(ATTR_FROM, None)
-                pt_to = self.model.get_point(ATTR_TO, None)
-
-                if pt_from is not None and pt_to is not None and hasattr(self, "p_from") and hasattr(self, "p_to"):
+                if hasattr(self, "p_from") and hasattr(self, "p_to"):
                     # Đối với các Widget 2 điểm mút (ArrowWidget, VectorWidget, BarWidget, SpringWidget)
-                    try:
-                        fx, fy = float(pt_from[0]), float(pt_from[1])
-                        tx, ty = float(pt_to[0]), float(pt_to[1])
-                        self._in_init = True
-                        self.setPos(fx, fy)
-                        self._in_init = False
-                        self.p_from = QPointF(0.0, 0.0)
-                        self.p_to = QPointF(tx - fx, ty - fy)
-                        if hasattr(self, "prepareGeometryChange"):
-                            self.prepareGeometryChange()
-                        if hasattr(self, "arrow_modifier") and self.arrow_modifier:
-                            self.arrow_modifier.update_positions(self.p_from, self.p_to)
-                    except (ValueError, TypeError):
-                        pass
+                    pt_from = self.model.get_point(ATTR_FROM, None)
+                    pt_to = self.model.get_point(ATTR_TO, None)
+                    if pt_from is not None and pt_to is not None:
+                        try:
+                            fx, fy = float(pt_from[0]), float(pt_from[1])
+                            tx, ty = float(pt_to[0]), float(pt_to[1])
+                            self._in_init = True
+                            self.setPos(fx, fy)
+                            self._in_init = False
+                            self.p_from = QPointF(0.0, 0.0)
+                            self.p_to = QPointF(tx - fx, ty - fy)
+                            if hasattr(self, "prepareGeometryChange"):
+                                self.prepareGeometryChange()
+                            if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+                                self.arrow_modifier.update_positions(self.p_from, self.p_to)
+                        except (ValueError, TypeError):
+                            pass
                     if hasattr(self, "breadth"):
                         br = self.model.get(ATTR_BREADTH, None)
                         if br is not None:
