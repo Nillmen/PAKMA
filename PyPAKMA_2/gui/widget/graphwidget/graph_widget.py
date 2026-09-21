@@ -135,7 +135,11 @@ class GraphWidget(Widget):
     def add_point(self, curve_idx: int, x: float, y: float):
         """Thêm điểm dữ liệu vào đường cong chỉ định."""
         if 0 <= curve_idx < len(self.curves):
-            self.curves[curve_idx].add_point(x, y)
+            curve = self.curves[curve_idx]
+            curve.add_point(x, y)
+            scale = self.get_scale(curve.attached_scale)
+            if scale and getattr(scale, "auto_scale", False):
+                scale.update_auto_bounds(x, y)
             self.update()
 
     def clear_curve(self, curve_idx: int = -1):
@@ -275,6 +279,7 @@ class GraphWidget(Widget):
 
                 # Vẽ đoạn thẳng nối các điểm nếu lines_on được bật
                 if curve.lines_on and len(pts) >= 2:
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
                     painter.setPen(QPen(c_color, curve.line_width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
                     curve_path = QPainterPath()
                     curve_path.moveTo(scale.to_screen(pts[0][0], pts[0][1], plot_rect))
@@ -321,7 +326,13 @@ class GraphWidget(Widget):
         """Xóa sạch các điểm dữ liệu của tất cả đường cong trên đồ thị (Ánh xạ ClearGraphWidgetAction.java)."""
         for curve in self.curves:
             curve.clear()
+        for scale in self.scales:
+            scale._auto_bounds_initialized = False
         self.update()
+
+    def clear_graph(self):
+        """Bí danh cho reset_graph (tương thích PASCL script clearGraph)."""
+        self.reset_graph()
 
     def get_plot_rect(self) -> QRectF:
         """Vùng vẽ đồ thị bên trong (Plot Viewport trừ đi lề số trục)."""

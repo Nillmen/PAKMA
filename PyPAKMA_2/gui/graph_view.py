@@ -108,9 +108,10 @@ class GraphView(QWidget):
         self.canvas_view = WidgetView(self.canvas_scene)
 
         # ========== 2. BUTTON BAR (Thanh ngang phía trên) ==========
-        btnbar = QToolBar("Animation Buttons")
-        btnbar.setIconSize(QSize(BUTTONBAR_ICON_SIZE, BUTTONBAR_ICON_SIZE))
-        btnbar.setMovable(False)
+        self.btnbar = QToolBar("Animation Buttons")
+        self.btnbar.setIconSize(QSize(BUTTONBAR_ICON_SIZE, BUTTONBAR_ICON_SIZE))
+        self.btnbar.setMovable(False)
+        btnbar = self.btnbar
 
         act_trash = btnbar.addAction(get_icon(Icons.TRASH), "Delete All")
         act_trash.setToolTip("Delete all objects on this panel")
@@ -229,20 +230,26 @@ class GraphView(QWidget):
         palette_layout.addStretch()
 
         # ScrollArea bọc palette
-        scroll = QScrollArea()
-        scroll.setObjectName("PaletteScrollArea")
-        scroll.setWidget(palette_widget)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        scroll.setFixedWidth(PALETTE_SCROLL_WIDTH)
+        self.palette_scroll = QScrollArea()
+        self.palette_scroll.setObjectName("PaletteScrollArea")
+        self.palette_scroll.setWidget(palette_widget)
+        self.palette_scroll.setWidgetResizable(True)
+        self.palette_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.palette_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.palette_scroll.setFixedWidth(PALETTE_SCROLL_WIDTH)
 
-        content_layout.addWidget(scroll)
+        content_layout.addWidget(self.palette_scroll)
 
         # --- Canvas Viewport ---
         content_layout.addWidget(self.canvas_view, 1)
 
         main_layout.addLayout(content_layout, 1)
+
+    def set_presentation_mode(self, mode: bool):
+        """Chuyển đổi giữa chế độ Thiết kế (Design Mode) và Trình chiếu / Tương tác (Presentation Mode)."""
+        self.btnbar.setVisible(not mode)
+        self.palette_scroll.setVisible(not mode)
+        self.canvas_scene.set_design_mode(not mode)
 
     def _add_tool(self, group: CollapsibleGroup, icon_id: str, tooltip: str) -> QToolButton:
         """Thêm công cụ vào nhóm, đưa vào nhóm nút độc quyền và gán sự kiện kích hoạt."""
@@ -372,6 +379,7 @@ class GraphView(QWidget):
                 self.canvas_scene.addItem(w)
                 self.animation_widgets.append(w)
 
+        self.canvas_scene.set_design_mode(True)
         self.canvas_view.center_on_content()
         from PyQt6.QtCore import QTimer
         QTimer.singleShot(0, self.canvas_view.center_on_content)

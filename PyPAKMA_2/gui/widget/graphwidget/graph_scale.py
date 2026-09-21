@@ -100,7 +100,31 @@ class GraphScale:
         self.grid_x = float(model.get(f"{prefix}_{ATTR_SCALE_GRID_X}", self.grid_x))
         self.grid_y = float(model.get(f"{prefix}_{ATTR_SCALE_GRID_Y}", self.grid_y))
         self.gentle_grid = bool(int(model.get(f"{prefix}_{ATTR_SCALE_GENTLE_GRID}", 1 if self.gentle_grid else 0)))
-        self.auto_scale = bool(int(model.get(f"{prefix}_{ATTR_SCALE_AUTOSCALING}", 1 if self.auto_scale else 0)))
+        auto_val = model.get(f"{prefix}_{ATTR_SCALE_AUTOSCALING}", None)
+        if auto_val is None:
+            auto_val = model.get(f"{prefix}_automarginon", 1 if self.auto_scale else 0)
+        self.auto_scale = bool(int(auto_val))
+        self._auto_bounds_initialized = False
+
+    def update_auto_bounds(self, px: float, py: float):
+        """Tự động mở rộng biên trục tọa độ theo dữ liệu (Ánh xạ từ GraphScale.java updateKOS)."""
+        if getattr(self, "_auto_bounds_initialized", False):
+            if px < self.x_min:
+                self.x_min = px
+            elif px > self.x_max:
+                self.x_max = px
+            if py < self.y_min:
+                self.y_min = py
+            elif py > self.y_max:
+                self.y_max = py
+        else:
+            self._auto_bounds_initialized = True
+            margin_x = max(1.0, abs(px) * 0.2)
+            margin_y = max(0.1, abs(py) * 0.2)
+            self.x_min = min(0.0, px - margin_x)
+            self.x_max = max(1.0, px + margin_x)
+            self.y_min = min(-0.1, py - margin_y)
+            self.y_max = max(0.1, py + margin_y)
 
         self.axes_color = str(model.get(f"{prefix}_{ATTR_SCALE_AXES_COLOR}", self.axes_color))
         self.grid_color = str(model.get(f"{prefix}_{ATTR_SCALE_GRID_COLOR}", self.grid_color))

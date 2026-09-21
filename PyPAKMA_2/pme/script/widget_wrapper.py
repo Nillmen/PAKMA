@@ -347,8 +347,11 @@ class WidgetWrapper:
     @staticmethod
     def _apply_rotate(widget, angle):
         try:
-            if hasattr(widget, "setRotation"):
-                widget.setRotation(angle)
+            if hasattr(widget, "set_angle_rad"):
+                widget.set_angle_rad(angle)
+            elif hasattr(widget, "setRotation"):
+                import math
+                widget.setRotation(math.degrees(angle))
         except Exception:
             pass
 

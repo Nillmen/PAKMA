@@ -103,6 +103,8 @@ class ButtonWidget(Widget):
             if not getattr(self, "is_design_mode", False):
                 self._is_pressed = True
                 self.update()
+                event.accept()
+                return
         super().mousePressEvent(event)
 
     def click(self):

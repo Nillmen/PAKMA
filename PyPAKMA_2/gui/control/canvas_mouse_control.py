@@ -53,6 +53,10 @@ class CanvasMouseControl(ControlStrategy):
         if not self.panel:
             return False
 
+        # Nếu không ở chế độ thiết kế (Presentation / Simulation Running), để các Widget tự nhận tương tác chuột
+        if not getattr(self.panel, "is_design_mode", True):
+            return False
+
         scene_pos = event.scenePos()
         current_tool = getattr(self.panel, "current_tool", Icons.POINTER)
 
@@ -211,11 +215,13 @@ class CanvasMouseControl(ControlStrategy):
         return False
 
     def mouse_double_click(self, event: QGraphicsSceneMouseEvent) -> bool:
+        if not getattr(self.panel, "is_design_mode", True):
+            return False
         # Chuyển tiếp cho widget_design_control để mở hộp thoại hoặc bộ soạn thảo
         return self.widget_design_control.mouse_double_click(event)
 
     def key_press(self, event: QKeyEvent) -> bool:
-        if not self.panel:
+        if not self.panel or not getattr(self.panel, "is_design_mode", True):
             return False
 
         # Phím Delete / Backspace: Xóa các đối tượng đang chọn qua DeleteWidgetCommand

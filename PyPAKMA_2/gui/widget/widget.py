@@ -1039,3 +1039,8 @@ class Widget(QGraphicsItem):
     def set_design_mode(self, design: bool):
         """Thiết lập chế độ thiết kế / tương tác (Ánh xạ 1:1 từ setDesignMode trong Widget.java)."""
         self.is_design_mode = bool(design)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, design)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, design)
+        if not design:
+            self.setSelected(False)
+            self._update_handles_visibility()

@@ -110,6 +110,16 @@ class WidgetPanel(QGraphicsScene):
         self.command_processor = CommandProcessor()
         # Bộ điều phối trạng thái chuột và bàn phím trung tâm (State Machine)
         self.mouse_control = CanvasMouseControl(self)
+        self.is_design_mode: bool = True
+
+    def set_design_mode(self, design: bool):
+        """Thiết lập chế độ thiết kế / tương tác cho Scene và toàn bộ các Widget (Ánh xạ từ WidgetPanel.java)."""
+        self.is_design_mode = bool(design)
+        if not design:
+            self.clearSelection()
+        for item in self.items():
+            if isinstance(item, Widget):
+                item.set_design_mode(design)
 
     def set_tool(self, tool_id: str):
         """Thiết lập công cụ vẽ đang được chọn."""

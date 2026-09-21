@@ -46,6 +46,9 @@ class MainView(QWidget):
         # Khởi tạo PMEEngine và các Action mô phỏng vật lý (Phase 6 - PME)
         self.pme_engine = PMEEngine.get_instance(self.document)
         self.pme_engine.attach_main_view(self)
+        self.pme_engine.state_changed.connect(self._on_sim_state_changed)
+        self.is_presentation_mode = False
+        self.mode_action = None
 
         self.run_action = RunSimulationAction(self.pme_engine, self)
         self.pause_action = PauseSimulationAction(self.pme_engine, self)
@@ -134,9 +137,10 @@ class MainView(QWidget):
         toolbar.addSeparator()
 
         # --- locked (Mode toggle) ---
-        act = toolbar.addAction(get_icon(Icons.LOCKED), "Toggle Mode")
-        act.setToolTip("Toggle presentation/design mode")
-        self.design_buttons.append(act)
+        self.mode_action = toolbar.addAction(get_icon(Icons.LOCKED), "Toggle Mode")
+        self.mode_action.setToolTip("Toggle presentation/design mode")
+        self.mode_action.triggered.connect(self.toggle_mode)
+        self.design_buttons.append(self.mode_action)
         toolbar.addSeparator()
 
         # --- new ---
@@ -303,6 +307,31 @@ class MainView(QWidget):
             self.pm_view.set_document(doc)
         if hasattr(self, "script_view") and self.script_view:
             self.script_view.set_document(doc)
+        self.is_presentation_mode = False
+        if hasattr(self, "mode_action") and self.mode_action:
+            self.mode_action.setIcon(get_icon(Icons.LOCKED))
+
+    def toggle_mode(self):
+        """Chuyển đổi Presentation Mode / Design Mode (Ánh xạ từ ModeAction.java)."""
+        self.is_presentation_mode = not getattr(self, "is_presentation_mode", False)
+        icon_id = Icons.UNLOCKED if self.is_presentation_mode else Icons.LOCKED
+        if hasattr(self, "mode_action") and self.mode_action:
+            self.mode_action.setIcon(get_icon(icon_id))
+        for v in self.views:
+            if hasattr(v, "set_presentation_mode"):
+                v.set_presentation_mode(self.is_presentation_mode)
+
+    def _on_sim_state_changed(self, state: str):
+        """Đồng bộ chế độ tương tác tự động khi mô phỏng chạy / dừng (Ánh xạ runtimeExecEvent từ GraphView.java)."""
+        from util.constants import SIM_STATE_RUNNING, SIM_STATE_PAUSED
+        is_running = (state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED))
+        for v in self.views:
+            panel = getattr(v, "panel", None)
+            if panel and hasattr(panel, "set_design_mode"):
+                if is_running:
+                    panel.set_design_mode(False)
+                else:
+                    panel.set_design_mode(not getattr(self, "is_presentation_mode", False))
 
     def load_file(self, file_path: str):
         """Nạp tệp dự án từ đĩa (.pap, .pm, .xml) và hiển thị lên toàn bộ các Tab."""

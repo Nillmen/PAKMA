@@ -45,9 +45,10 @@ class PMView(QWidget):
         self.canvas_view = WidgetView(self.canvas_scene)
 
         # ========== 2. BUTTON BAR (Thanh ngang phía trên) ==========
-        btnbar = QToolBar("Model Buttons")
-        btnbar.setIconSize(QSize(BUTTONBAR_ICON_SIZE, BUTTONBAR_ICON_SIZE))
-        btnbar.setMovable(False)
+        self.btnbar = QToolBar("Model Buttons")
+        self.btnbar.setIconSize(QSize(BUTTONBAR_ICON_SIZE, BUTTONBAR_ICON_SIZE))
+        self.btnbar.setMovable(False)
+        btnbar = self.btnbar
 
         act_trash = btnbar.addAction(get_icon(Icons.TRASH), "Delete All")
         act_trash.setToolTip("Delete all objects on this panel")
@@ -69,10 +70,11 @@ class PMView(QWidget):
         content_layout.setSpacing(0)
 
         # --- Toolbar dọc bên trái (Palette Model Tools) ---
-        toolbar = QToolBar("Model Tools")
-        toolbar.setOrientation(Qt.Orientation.Vertical)
-        toolbar.setIconSize(QSize(PALETTE_ICON_SIZE, PALETTE_ICON_SIZE))
-        toolbar.setMovable(False)
+        self.left_toolbar = QToolBar("Model Tools")
+        self.left_toolbar.setOrientation(Qt.Orientation.Vertical)
+        self.left_toolbar.setIconSize(QSize(PALETTE_ICON_SIZE, PALETTE_ICON_SIZE))
+        self.left_toolbar.setMovable(False)
+        toolbar = self.left_toolbar
 
         self.tool_group = QActionGroup(self)
         self.tool_group.setExclusive(True)
@@ -201,6 +203,13 @@ class PMView(QWidget):
                             pylon_points.append(QPointF(float(pt[0]), float(pt[1])))
                     conn.set_pylons_from_points(pylon_points)
 
+        self.canvas_scene.set_design_mode(True)
         self.canvas_view.center_on_content()
         from PyQt6.QtCore import QTimer
         QTimer.singleShot(0, self.canvas_view.center_on_content)
+
+    def set_presentation_mode(self, mode: bool):
+        """Chuyển đổi giữa chế độ Thiết kế (Design Mode) và Trình chiếu / Tương tác (Presentation Mode)."""
+        self.btnbar.setVisible(not mode)
+        self.left_toolbar.setVisible(not mode)
+        self.canvas_scene.set_design_mode(not mode)
