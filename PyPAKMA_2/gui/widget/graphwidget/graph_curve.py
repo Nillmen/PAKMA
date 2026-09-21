@@ -60,11 +60,15 @@ class GraphCurve:
         self.name = str(model.get(f"{prefix}_{ATTR_CURVE_ANAME}", self.name))
         self.attached_scale = int(model.get(f"{prefix}_{ATTR_CURVE_ATTACHED_SCALE}", self.attached_scale))
         self.lines_on = bool(int(model.get(f"{prefix}_{ATTR_CURVE_LINES_ON}", 1 if self.lines_on else 0)))
-        self.line_color = str(model.get(f"{prefix}_{ATTR_CURVE_LINE_COLOR}", self.line_color))
+        l_col = model.get_color(f"{prefix}_linescolor", None) or model.get_color(f"{prefix}_{ATTR_CURVE_LINE_COLOR}", None)
+        if l_col:
+            self.line_color = l_col.name()
         self.line_width = float(model.get(f"{prefix}_{ATTR_CURVE_LINE_WIDTH}", self.line_width))
 
         self.dot_shape = int(model.get(f"{prefix}_{ATTR_CURVE_DOT_SHAPE}", self.dot_shape))
-        self.dot_color = str(model.get(f"{prefix}_{ATTR_CURVE_DOT_COLOR}", self.dot_color))
+        d_col = model.get_color(f"{prefix}_pointcolor", None) or model.get_color(f"{prefix}_{ATTR_CURVE_DOT_COLOR}", None)
+        if d_col:
+            self.dot_color = d_col.name()
         self.dot_size = float(model.get(f"{prefix}_{ATTR_CURVE_DOT_SIZE}", self.dot_size))
 
         self.term_x_func = str(model.get(f"{prefix}_{ATTR_CURVE_TERM_X}", self.term_x_func))

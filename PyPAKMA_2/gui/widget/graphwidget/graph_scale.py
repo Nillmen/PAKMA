@@ -106,6 +106,18 @@ class GraphScale:
         self.auto_scale = bool(int(auto_val))
         self._auto_bounds_initialized = False
 
+        ax_col = model.get_color(f"{prefix}_coloraxis", None) or model.get_color(f"{prefix}_{ATTR_SCALE_AXES_COLOR}", None)
+        if ax_col:
+            self.axes_color = ax_col.name()
+
+        gr_col = model.get_color(f"{prefix}_colorgrid", None) or model.get_color(f"{prefix}_{ATTR_SCALE_GRID_COLOR}", None)
+        if gr_col:
+            self.grid_color = gr_col.name()
+
+        tx_col = model.get_color(f"{prefix}_colortext", None) or model.get_color(f"{prefix}_{ATTR_SCALE_TEXT_COLOR}", None)
+        if tx_col:
+            self.text_color = tx_col.name()
+
     def update_auto_bounds(self, px: float, py: float):
         """Tự động mở rộng biên trục tọa độ theo dữ liệu (Ánh xạ từ GraphScale.java updateKOS)."""
         if getattr(self, "_auto_bounds_initialized", False):
@@ -125,10 +137,6 @@ class GraphScale:
             self.x_max = max(1.0, px + margin_x)
             self.y_min = min(-0.1, py - margin_y)
             self.y_max = max(0.1, py + margin_y)
-
-        self.axes_color = str(model.get(f"{prefix}_{ATTR_SCALE_AXES_COLOR}", self.axes_color))
-        self.grid_color = str(model.get(f"{prefix}_{ATTR_SCALE_GRID_COLOR}", self.grid_color))
-        self.text_color = str(model.get(f"{prefix}_{ATTR_SCALE_TEXT_COLOR}", self.text_color))
 
     def save_to_model(self, model, prefix: str):
         """Lưu thuộc tính vào WidgetModel với tiền tố scale{index}_."""
