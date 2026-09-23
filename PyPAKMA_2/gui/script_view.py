@@ -181,11 +181,57 @@ class ScriptView(QWidget):
                 "error_count": 0
             })
 
+    def _create_script_from_model(self):
+        """
+        Ánh xạ từ CompileAction.createScript() trong ScriptView.java (dòng 452-462).
+        Nếu auto_script bật, tự động sinh kịch bản PASCL từ ModelTopology
+        và cập nhật vào trình soạn thảo trước khi biên dịch.
+        """
+        if not self.document:
+            return
+
+        from util.constants import ATTR_AUTO_SCRIPT
+        settings = getattr(self.document, "settings", None)
+        auto_script = True
+        if settings:
+            auto_script = settings.get_bool(ATTR_AUTO_SCRIPT, True) if hasattr(settings, "get_bool") else True
+
+        if not auto_script:
+            return
+
+        main_win = self.window()
+        if main_win and hasattr(main_win, "sync_document_from_views"):
+            main_win.sync_document_from_views()
+
+        # Kiểm tra có PM Widget nào trong model không
+        has_pm_widgets = (
+            hasattr(self.document, "model")
+            and self.document.model
+            and bool(getattr(self.document.model, "widgets", None))
+        )
+        if not has_pm_widgets:
+            return
+
+        try:
+            from pme.pms_script_generator import PMScriptGenerator
+            gen = PMScriptGenerator(self.document)
+            script = gen.generate_script()
+            if script and script.strip():
+                self.document.script_content = script
+                self.text_pane.setPlainText(script)
+        except Exception as e:
+            ts = time.strftime("%Y-%m-%d %H:%M:%S")
+            self.msg_list.appendPlainText(f"[{ts}] [AutoGen] Error generating script from model: {e}\n")
+
     def compile_script(self) -> bool:
         """
         Biên dịch kịch bản PASCL sang Cây cú pháp trừu tượng AST (Ánh xạ từ PASCLParser.java).
+        Tự động gọi createScript trước khi biên dịch (Ánh xạ từ CompileAction.java dòng 448).
         Xuất thông báo thành công hoặc danh sách lỗi dòng/cột trực quan ra Console.
         """
+        # Tự động sinh script từ model topology trước khi biên dịch (giống Java CompileAction)
+        self._create_script_from_model()
+
         code = self.text_pane.toPlainText()
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
 

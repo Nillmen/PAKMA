@@ -15,9 +15,11 @@ from gui.action.run_action import (
     ReplaySimulationAction, ResetSimulationAction
 )
 from pme.pme_engine import PMEEngine
+from pme.pms_script_generator import PMScriptGenerator
 from model.document import Document
 from util.constants import (
-    MAIN_TOOLBAR_ICON_SIZE, FILE_DIALOG_FILTER_PROJECTS, FILE_DIALOG_FILTER_SAVE
+    MAIN_TOOLBAR_ICON_SIZE, FILE_DIALOG_FILTER_PROJECTS, FILE_DIALOG_FILTER_SAVE,
+    ATTR_AUTO_SCRIPT
 )
 from util.resource_manager import Icons, get_icon
 
@@ -255,6 +257,8 @@ class MainView(QWidget):
         Ánh xạ từ TabListener (inner class) trong MainView.java.
         Được gọi mỗi khi người dùng nhấn vào tab khác.
         Tự động chuyển giao kết nối Undo/Redo tới CommandProcessor của Tab đang chọn (Per-View Undo).
+        Khi chuyển sang Tab Script (index=2), tự động sinh kịch bản PASCL từ mô hình ODE
+        nếu auto_script đang bật (Ánh xạ từ RunScriptAction.createScript trong Java).
         """
         if 0 <= index < len(self.views):
             self.current_view = self.views[index]
@@ -272,7 +276,58 @@ class MainView(QWidget):
             from PyQt6.QtCore import QTimer
             QTimer.singleShot(0, self.current_view.canvas_view.center_on_content)
 
+        # Khi chuyển sang Tab Script (index=2): tự động sinh script từ Model topology
+        # Ánh xạ từ RunScriptAction.createScript() + CompileAction.createScript() trong Java
+        if index == 2:
+            self._auto_generate_script()
+
         self.update_buttons()
+
+    def _auto_generate_script(self):
+        """
+        Ánh xạ từ RunScriptAction.createScript() + CompileAction.createScript() trong Java.
+        Nếu auto_script bật (mặc định True) và mô hình ODE có các PM Widget,
+        tự động sinh kịch bản PASCL từ ModelTopology và nạp vào ScriptView.
+        """
+        if not hasattr(self, "document") or not self.document:
+            return
+        if not hasattr(self, "script_view") or not self.script_view:
+            return
+
+        # Kiểm tra cờ auto_script (Java: SettingsModel.ATTR_AUTO_SCRIPT, mặc định true)
+        settings = getattr(self.document, "settings", None)
+        auto_script = True
+        if settings:
+            auto_script = settings.get_bool(ATTR_AUTO_SCRIPT, True)
+
+        if not auto_script:
+            # auto_script tắt → giữ nguyên kịch bản thủ công, không ghi đè
+            return
+
+        # Đồng bộ dữ liệu mới nhất từ PMView vào Document trước khi kiểm tra
+        self.sync_document_from_views()
+
+        # Kiểm tra có PM Widget nào trong model không
+        has_pm_widgets = (
+            hasattr(self.document, "model")
+            and self.document.model
+            and bool(self.document.model.widgets)
+        )
+        if not has_pm_widgets:
+            return
+
+        try:
+            gen = PMScriptGenerator(self.document)
+            script = gen.generate_script()
+            if script and script.strip():
+                # Cập nhật vào Document
+                self.document.script_content = script
+                # Nạp lại vào ScriptView
+                self.script_view.text_pane.setPlainText(script)
+        except Exception as e:
+            import traceback
+            print(f"[AutoGenScript] Error generating script from model: {e}")
+            traceback.print_exc()
 
     def open_project_options(self):
         """Mở hộp thoại cấu hình dự án (ProjectOptionsDialog - nút prjoptions.gif)."""
@@ -403,6 +458,7 @@ class MainView(QWidget):
                     wm = item.model
                     pos = item.pos()
                     r = item.rect()
+                    wm.name = item.name
                     wm.put("x", round(pos.x(), 4))
                     wm.put("y", round(pos.y(), 4))
                     wm.put("width", round(r.width(), 4))
@@ -417,10 +473,18 @@ class MainView(QWidget):
                     if hasattr(item, "value") and item.value is not None:
                         wm.value = item.value
                         wm.put("val", item.value)
+                        wm.put("value", item.value)
+                        if "constant" in java_cls.lower():
+                            wm.put("formula", str(item.value))
+                    if hasattr(item, "initial_value") and item.initial_value is not None:
+                        wm.put("start", str(item.initial_value))
+                        wm.put("init_val", item.initial_value)
+                        wm.put("val", item.initial_value)
+                        wm.put("value", item.initial_value)
                     if hasattr(item, "label_item") and item.label_item:
                         lpos = item.label_item.pos()
                         wm.put("label_pos", (round(lpos.x(), 4), round(lpos.y(), 4)))
-                    new_widgets[wm.name] = wm
+                    new_widgets[item.name] = wm
                 elif isinstance(item, ConnectionWidget):
                     conn_data = item.to_model_dict() if hasattr(item, "to_model_dict") else {}
                     if not conn_data:
@@ -468,15 +532,16 @@ class MainView(QWidget):
                     anim_dict = item._anim_dict
                 else:
                     anim_dict = {}
-                    if hasattr(wm, "data"):
-                        anim_dict.update(wm.data)
-                    if hasattr(wm, "properties"):
-                        anim_dict.update(wm.properties)
-                    anim_dict["name"] = wm.name
-                    anim_dict["__NAME__"] = wm.name
-                    cls_name = item.__class__.__name__
-                    anim_dict["__CLASS__"] = f"de.uniwuerzburg.physik.pakma.gui.widget.{cls_name}"
-                    anim_dict["__PID__"] = "GR"
+
+                if hasattr(wm, "data"):
+                    anim_dict.update(wm.data)
+                if hasattr(wm, "properties"):
+                    anim_dict.update(wm.properties)
+                anim_dict["name"] = wm.name
+                anim_dict["__NAME__"] = wm.name
+                cls_name = item.__class__.__name__
+                anim_dict["__CLASS__"] = f"de.uniwuerzburg.physik.pakma.gui.widget.{cls_name}"
+                anim_dict["__PID__"] = "GR"
 
                 # 1. Widget 2 điểm mút (ArrowWidget, VectorWidget, BarWidget, SpringWidget)
                 if hasattr(item, "p_from") and hasattr(item, "p_to"):

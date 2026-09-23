@@ -5,7 +5,7 @@ Hộp thoại cấu hình thuộc tính đa tab cho các đối tượng Animati
 from typing import List, Optional
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
-    QPushButton, QWidget
+    QPushButton, QWidget, QLabel, QLineEdit, QMessageBox
 )
 from PyQt6.QtCore import Qt
 
@@ -25,9 +25,27 @@ class PropertyDialog(QDialog):
     FRONT = PROPERTY_DIALOG_FRONT
     BACK = PROPERTY_DIALOG_BACK
 
-    def __init__(self, model: WidgetModel, parent=None):
+    def __init__(self, model: WidgetModel, parent=None, widget=None):
         super().__init__(parent)
         self.model = model
+        self.widget = widget
+        if self.widget is None and hasattr(parent, "model"):
+            self.widget = parent
+        self.scene = None
+        if self.widget and hasattr(self.widget, "scene") and callable(self.widget.scene):
+            self.scene = self.widget.scene()
+        elif hasattr(parent, "scene") and callable(parent.scene):
+            self.scene = parent.scene()
+        elif hasattr(parent, "canvas_scene"):
+            self.scene = parent.canvas_scene
+
+        # Tự động tìm widget sở hữu model này trên Scene nếu widget chưa được truyền vào
+        if self.widget is None and self.scene:
+            for it in self.scene.items():
+                if getattr(it, "model", None) == self.model:
+                    self.widget = it
+                    break
+
         self.sheets: List[PropertyDialogSheet] = []
 
         # 1. Cấu hình cửa sổ
@@ -36,10 +54,34 @@ class PropertyDialog(QDialog):
         self.setMinimumSize(420, 360)
         self.setModal(True)
 
+        # Nạp stylesheet từ resources/style/dialog.qss nếu app chưa nạp
+        from PyQt6.QtWidgets import QApplication
+        from util.resource_manager import load_stylesheet
+        from util.constants import FILE_DIALOG_QSS
+        app = QApplication.instance()
+        if app and not app.styleSheet():
+            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
+            if dlg_css:
+                self.setStyleSheet(dlg_css)
+
         # 2. Bố cục chính
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(12, 12, 12, 12)
         main_layout.setSpacing(10)
+
+        # 2b. Hàng nhập Tên đối tượng (Object Name)
+        name_bar = QHBoxLayout()
+        name_bar.setContentsMargins(2, 0, 2, 2)
+        name_bar.setSpacing(8)
+        lbl_name = QLabel("Name:", self)
+        lbl_name.setObjectName("lblObjectName")
+        self.edit_name = QLineEdit(self)
+        self.edit_name.setObjectName("editWidgetName")
+        self.edit_name.setText(name)
+        self.edit_name.setPlaceholderText("Object name...")
+        name_bar.addWidget(lbl_name)
+        name_bar.addWidget(self.edit_name)
+        main_layout.addLayout(name_bar)
 
         # 3. Tab Widget
         self.tab_widget = QTabWidget(self)
@@ -132,7 +174,41 @@ class PropertyDialog(QDialog):
                 ia.show()
 
     def _on_ok(self):
-        """Lưu toàn bộ thuộc tính trên các Tab vào WidgetModel."""
+        """Lưu tên đối tượng và toàn bộ thuộc tính trên các Tab vào WidgetModel."""
+        new_name = self.edit_name.text().strip()
+        if not new_name:
+            QMessageBox.warning(self, "Invalid Name", "Object name cannot be empty.")
+            self.edit_name.setFocus()
+            return
+
+        old_name = self.model.name if hasattr(self.model, "name") else ""
+        if new_name != old_name:
+            doc = getattr(self.model, "doc", None)
+            if doc and hasattr(doc, "model") and doc.model:
+                existing = doc.model.get_widget(new_name)
+                if existing is not None and existing != self.model:
+                    QMessageBox.warning(
+                        self, "Duplicate Name",
+                        f"An object named '{new_name}' already exists in this model.\nPlease choose a different name."
+                    )
+                    self.edit_name.setFocus()
+                    return
+
+            if doc and hasattr(doc, "rename_widget"):
+                doc.rename_widget(old_name, new_name)
+            elif doc and hasattr(doc, "model") and hasattr(doc.model, "rename_widget"):
+                doc.model.rename_widget(old_name, new_name)
+
+            self.model.name = new_name
+            self.model.put("__NAME__", new_name)
+            self.model.put("name", new_name)
+
+            if self.widget and hasattr(self.widget, "name"):
+                self.widget.name = new_name
+            if self.parent() and hasattr(self.parent(), "name"):
+                self.parent().name = new_name
+            self.setWindowTitle(f"{TITLE_PROPERTIES_OF}{new_name}")
+
         doc = getattr(self.model, "doc", None)
         if doc and hasattr(doc, "transaction"):
             with doc.transaction():

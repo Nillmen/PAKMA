@@ -27,6 +27,12 @@ QLabel#dialogDepLabel {
     font-style: italic;
 }
 
+/* Nhãn Tên đối tượng trong PropertyDialog */
+QLabel#lblObjectName {
+    font-weight: bold;
+    color: #1e293b;
+}
+
 /* Khung viền nhóm thuộc tính (QGroupBox) */
 QGroupBox {
     font-weight: 600;
@@ -60,6 +66,14 @@ QDialog QLineEdit {
 QDialog QLineEdit:focus {
     border: 1px solid #2563eb;
     background-color: #ffffff;
+}
+
+/* Hộp nhập liệu chỉ đọc hoặc bị vô hiệu hóa trong Dialog */
+QDialog QLineEdit:read-only,
+QDialog QLineEdit:disabled {
+    background-color: rgba(0, 0, 0, 0.04);
+    color: #64748b;
+    border-color: #e2e8f0;
 }
 
 /* Hộp chọn QComboBox */
@@ -273,6 +287,11 @@ QFrame#HistoryHeaderFrame {
     background-color: #f6f8fa;
     border-radius: 6px;
     padding: 6px;
+}
+
+QLabel#HistorySubtitle {
+    color: #64748b;
+    font-size: 11px;
 }
 
 QListWidget#HistoryTimelineList {

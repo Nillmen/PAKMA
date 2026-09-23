@@ -135,9 +135,54 @@ class PMEEngine(QObject):
         has_pm_widgets = bool(self.doc.model.widgets) if hasattr(self.doc, "model") and self.doc.model else False
         return not has_pm_widgets
 
+    def _auto_create_script(self):
+        """
+        Ánh xạ từ RunScriptAction.createScript() trong Java (dòng 100-109).
+        Nếu auto_script bật, tự động sinh kịch bản PASCL từ ModelTopology và cập nhật doc.script_content.
+        """
+        if not self.doc:
+            return
+
+        settings = getattr(self.doc, "settings", None)
+        auto_script = True
+        if settings:
+            auto_script = settings.get_bool(ATTR_AUTO_SCRIPT, True)
+
+        if not auto_script:
+            return
+
+        # Đồng bộ model từ GUI trước khi kiểm tra và sinh script
+        if self.main_view and hasattr(self.main_view, "sync_document_from_views"):
+            self.main_view.sync_document_from_views()
+
+        has_pm_widgets = (
+            hasattr(self.doc, "model")
+            and self.doc.model
+            and bool(self.doc.model.widgets)
+        )
+        if not has_pm_widgets:
+            return
+
+        try:
+            from pme.pms_script_generator import PMScriptGenerator
+
+            gen = PMScriptGenerator(self.doc)
+            script = gen.generate_script()
+            if script and script.strip():
+                self.doc.script_content = script
+                # Cập nhật vào ScriptView nếu đang mở
+                if self.main_view and hasattr(self.main_view, "script_view") and self.main_view.script_view:
+                    self.main_view.script_view.text_pane.setPlainText(script)
+        except Exception as e:
+            print(f"[PMEEngine._auto_create_script] Error: {e}")
+
     def start_simulation(self):
         """Bắt đầu chạy mô phỏng vi phân liên tục hoặc kịch bản hoạt họa (Chế độ F9)."""
         self.stop()
+
+        # Tự động sinh kịch bản PASCL từ model trước khi chạy
+        # Ánh xạ từ RunScriptAction.runScript() dòng 52-53: createScript(doc)
+        self._auto_create_script()
 
         # 1. Chế độ kịch bản hoạt họa PASCL (Script-driven Animation như kanone.pap, sinusbommel.pap)
         if self._is_script_driven():

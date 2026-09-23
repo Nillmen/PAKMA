@@ -115,14 +115,14 @@ class SpringWidget(ArrowWidget):
             self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (SpringSheet, EndpunktSheet, FarbSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (Start point/Coils, End point, Color)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.spring_sheet import SpringSheet
         from gui.dlg.fusspunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
-        pd.add_sheet(SpringSheet(pd))
-        pd.add_sheet(EndpunktSheet(pd))
-        pd.add_sheet(FarbSheet(pd))
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
+        pd.add_sheet(SpringSheet(pd, title="Start point / Coils"))
+        pd.add_sheet(EndpunktSheet(pd, title="End point"))
+        pd.add_sheet(FarbSheet(pd, title="Color"))
         return pd

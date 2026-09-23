@@ -80,7 +80,7 @@ class SettingsModel(WidgetModel):
         self.put(self.ATTR_IMPLICIT_VARIABLE, "t")
         self.put(self.ATTR_STAMP_STEP, 10)
         self.put(self.ATTR_STAMP_CLEAR, 0)
-        self.put(self.ATTR_AUTO_SCRIPT, 0)
+        self.put(self.ATTR_AUTO_SCRIPT, 1)
         self.put(self.ATTR_AUTO_START, 0)
         self.put(self.ATTR_SETUP_SCRIPT, "")
         self.put(self.ATTR_UPDATE_SCRIPT, "")

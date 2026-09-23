@@ -62,6 +62,17 @@ class EndpunktSheet(PropertyDialogSheet):
         tx = self.edit_x.text().strip()
         ty = self.edit_y.text().strip()
 
+        # Tự động suy luận thông minh nếu người dùng nhập <ball>.getX và ô kia chỉ ghi "Y" hoặc "getY"
+        import re
+        mx = re.search(r"<([\w\s]+)>", tx)
+        my = re.search(r"<([\w\s]+)>", ty)
+        if mx and not my and ty.lower() in ("y", "gety", "gety()"):
+            ty = f"<{mx.group(1).strip()}>.getY"
+            self.edit_y.setText(ty)
+        elif my and not mx and tx.lower() in ("x", "getx", "getx()"):
+            tx = f"<{my.group(1).strip()}>.getX"
+            self.edit_x.setText(tx)
+
         try:
             val_x = float(tx)
             is_num_x = True
@@ -75,9 +86,9 @@ class EndpunktSheet(PropertyDialogSheet):
             is_num_y = False
 
         old_to = model.get_point(ATTR_TO, (50.0, 0.0))
-        new_x = val_x if is_num_x else old_to[0]
-        new_y = val_y if is_num_y else old_to[1]
-        model.set_point(ATTR_TO, new_x, new_y)
+        resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_to[0], companion=ty)
+        resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_to[1], companion=tx)
+        model.set_point(ATTR_TO, resolved_x, resolved_y)
 
         if not is_num_x and tx:
             model.put(ATTR_END_X_TERM, tx)
@@ -88,3 +99,117 @@ class EndpunktSheet(PropertyDialogSheet):
             model.put(ATTR_END_Y_TERM, ty)
         else:
             model.remove(ATTR_END_Y_TERM)
+
+    def _resolve_coord(self, term: str, is_x: bool, model: WidgetModel, fallback: float, companion: str = "") -> float:
+        """Giải mã tọa độ thiết kế từ biểu thức tham chiếu đối tượng (vd: <ball>.getX())."""
+        if not term:
+            return fallback
+        try:
+            return float(term)
+        except ValueError:
+            pass
+
+        import re
+        m = re.search(r"<([\w\s]+)>", term)
+        target_name = m.group(1).strip() if m else None
+        if not target_name and companion:
+            cm = re.search(r"<([\w\s]+)>", companion)
+            if cm:
+                target_name = cm.group(1).strip()
+
+        if not target_name:
+            return fallback
+
+        # 1. Tra cứu trực tiếp trên Canvas Scene
+        scene = None
+        if hasattr(self, "owner") and self.owner:
+            scene = getattr(self.owner, "scene", None)
+            if not scene and hasattr(self.owner, "widget") and self.owner.widget:
+                scene = getattr(self.owner.widget, "scene", lambda: None)()
+            if not scene and hasattr(self.owner, "parent") and self.owner.parent():
+                p = self.owner.parent()
+                if hasattr(p, "scene") and callable(p.scene):
+                    scene = p.scene()
+                elif hasattr(p, "canvas_scene"):
+                    scene = p.canvas_scene
+
+        if scene:
+            # 1a. Tra cứu chính xác theo tên trên Canvas Scene
+            for it in scene.items():
+                it_name = getattr(it, "name", "").strip().lower()
+                model_name = getattr(it.model, "name", "").strip().lower() if hasattr(it, "model") and it.model else ""
+                if it_name == target_name.lower() or model_name == target_name.lower():
+                    if hasattr(it, "rect") and hasattr(it, "mapToScene"):
+                        pt = it.mapToScene(it.rect().center())
+                        return float(pt.x() if is_x else pt.y())
+                    return float(it.scenePos().x() if is_x else it.scenePos().y())
+
+            # 1b. Dự phòng thông minh: nếu tìm "ball", "bong", "oval"... tự động liên kết với OvalWidget trên Scene
+            if target_name.lower() in ("ball", "circle", "oval", "sphere", "bong", "quabong", "qua_bong", "qua_cau"):
+                for it in scene.items():
+                    cname = it.__class__.__name__
+                    it_name = getattr(it, "name", "").strip().lower()
+                    if cname == "OvalWidget" or it_name.startswith("oval"):
+                        if hasattr(it, "rect") and hasattr(it, "mapToScene"):
+                            pt = it.mapToScene(it.rect().center())
+                            return float(pt.x() if is_x else pt.y())
+                        return float(it.scenePos().x() if is_x else it.scenePos().y())
+
+            # 1c. Dự phòng nếu chỉ có duy nhất 1 đối tượng khác trên Scene
+            from gui.widget.widget import Widget
+            other_widgets = [
+                it for it in scene.items()
+                if isinstance(it, Widget)
+                and it != getattr(self, "owner", None)
+                and it != getattr(getattr(self, "owner", None), "widget", None)
+                and not getattr(it, "_is_handle", False)
+                and not getattr(it, "_is_modifier", False)
+                and it.__class__.__name__ not in ("ResizeHandle", "RotateModifier", "ArrowWidgetModifier")
+            ]
+            if len(other_widgets) == 1:
+                it = other_widgets[0]
+                if hasattr(it, "rect") and hasattr(it, "mapToScene"):
+                    pt = it.mapToScene(it.rect().center())
+                    return float(pt.x() if is_x else pt.y())
+                return float(it.scenePos().x() if is_x else it.scenePos().y())
+
+        # 2. Tra cứu trên doc.animation_elements và doc.get(target_name)
+        doc = getattr(model, "doc", None)
+        if not doc and hasattr(self, "owner") and self.owner:
+            doc = getattr(self.owner, "doc", None)
+            if not doc and hasattr(self.owner, "widget") and self.owner.widget:
+                doc = getattr(self.owner.widget, "doc", None)
+
+        if doc:
+            for elem in getattr(doc, "animation_elements", []):
+                e_name = (elem.get("name") or elem.get("__NAME__", "")).strip().lower()
+                c_name = elem.get("__CLASS__", "")
+                is_match = (e_name == target_name.lower())
+                if not is_match and target_name.lower() in ("ball", "circle", "oval", "sphere", "bong", "quabong"):
+                    is_match = e_name.startswith("oval") or "oval" in c_name.lower()
+
+                if is_match:
+                    x = float(elem.get("x", 0.0) or 0.0)
+                    y = float(elem.get("y", 0.0) or 0.0)
+                    w = float(elem.get("width", 0.0) or 0.0)
+                    h = float(elem.get("height", 0.0) or 0.0)
+                    if is_x:
+                        return x + w / 2.0
+                    else:
+                        return y + h / 2.0
+
+            twm = doc.get(target_name)
+            if twm:
+                tx = twm.get("x", None)
+                ty = twm.get("y", None)
+                tw = float(twm.get("width", 0.0) or 0.0)
+                th = float(twm.get("height", 0.0) or 0.0)
+                if is_x and tx is not None:
+                    return float(tx) + tw / 2.0
+                elif not is_x and ty is not None:
+                    return float(ty) + th / 2.0
+                pt_from = twm.get_point("from", None)
+                if pt_from:
+                    return float(pt_from[0] if is_x else pt_from[1])
+
+        return fallback

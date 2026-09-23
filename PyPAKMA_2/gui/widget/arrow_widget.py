@@ -8,7 +8,7 @@ import math
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsItem
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF, QPainterPath, QPainterPathStroker
 
 from gui.widget.widget import Widget
 from gui.widget.arrow_widget_modifier import ArrowWidgetModifier
@@ -84,6 +84,22 @@ class ArrowWidget(Widget):
         max_x = max(p1.x(), p2.x()) + margin
         max_y = max(p1.y(), p2.y()) + margin
         return QRectF(min_x, min_y, max_x - min_x, max_y - min_y)
+
+    def shape(self) -> QPainterPath:
+        """Định nghĩa đường bao tương tác chuột chính xác theo dải thân (tránh chiếm toàn bộ bounding box chữ nhật)."""
+        p1 = self.p_from
+        p2 = self.p_to
+        if math.isnan(p1.x()) or math.isnan(p1.y()) or math.isnan(p2.x()) or math.isnan(p2.y()):
+            return super().shape()
+        path = QPainterPath()
+        path.moveTo(p1)
+        path.lineTo(p2)
+        stroker = QPainterPathStroker()
+        stroke_w = max(getattr(self, "breadth", 24.0), getattr(self, "head_size", 20.0), 24.0) + 6.0
+        stroker.setWidth(stroke_w)
+        stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
+        stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        return stroker.createStroke(path)
 
     def start_dragging_endpoint(self, spot_type: int, scene_pos: QPointF):
         """Bắt đầu kéo rê điểm mút."""
@@ -317,7 +333,7 @@ class ArrowWidget(Widget):
         from gui.dlg.fusspunkt_sheet import FusspunktSheet, EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(FusspunktSheet(pd))
         pd.add_sheet(EndpunktSheet(pd))
         pd.add_sheet(FarbSheet(pd))

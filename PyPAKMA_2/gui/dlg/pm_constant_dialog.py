@@ -3,7 +3,7 @@
 Hộp thoại thuộc tính cho Thẻ Hằng số (PMConstantWidget).
 """
 from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox
-from util.constants import LBL_VALUE, LBL_UNIT, LBL_OUTPUT_ANIMATION
+from util.constants import LBL_VALUE, LBL_OUTPUT_ANIMATION
 from gui.dlg.base_dialog import BasePropertyDialog
 
 
@@ -14,10 +14,6 @@ class PMConstantDialog(BasePropertyDialog):
         val_str = str(getattr(self.widget, "value", 1.0))
         self.edit_val = QLineEdit(val_str)
         layout.addRow(LBL_VALUE, self.edit_val)
-
-        unit_str = getattr(self.widget, "unit", "")
-        self.edit_unit = QLineEdit(unit_str)
-        layout.addRow(LBL_UNIT, self.edit_unit)
 
         is_output = getattr(self.widget, "output_in_animation", False)
         self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
@@ -34,6 +30,12 @@ class PMConstantDialog(BasePropertyDialog):
             return False
 
         self.widget.value = val
-        self.widget.unit = self.edit_unit.text().strip()
         self.widget.output_in_animation = self.cb_output.isChecked()
+
+        if hasattr(self.widget, "model") and self.widget.model:
+            self.widget.model.value = val
+            self.widget.model.put("value", val)
+            self.widget.model.put("val", val)
+            self.widget.model.put("formula", str(val))
+
         return True

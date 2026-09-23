@@ -355,17 +355,117 @@ class WidgetWrapper:
         except Exception:
             pass
 
+    def moveStartPointTo(self, x: float, y: float):
+        """Bí danh của moveStart(x, y) phục vụ tương thích tối đa."""
+        self.moveStart(x, y)
+
+    def moveEndPointTo(self, x: float, y: float):
+        """Bí danh của moveEnd(x, y) phục vụ tương thích tối đa."""
+        self.moveEnd(x, y)
+
     def getX(self) -> float:
+        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
+            if self._widget.__class__.__name__ == "OvalWidget":
+                return float(self._widget.mapToScene(self._widget.rect().center()).x())
+            return float(self._widget.mapToScene(self._widget.rect().topLeft()).x())
+        elif hasattr(self._widget, "scenePos"):
+            return float(self._widget.scenePos().x())
         return float(self.getAttr("x", 0.0))
 
     def getY(self) -> float:
+        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
+            if self._widget.__class__.__name__ == "OvalWidget":
+                return float(self._widget.mapToScene(self._widget.rect().center()).y())
+            return float(self._widget.mapToScene(self._widget.rect().topLeft()).y())
+        elif hasattr(self._widget, "scenePos"):
+            return float(self._widget.scenePos().y())
         return float(self.getAttr("y", 0.0))
 
     def getWidth(self) -> float:
+        if hasattr(self._widget, "rect"):
+            return float(self._widget.rect().width())
         return float(self.getAttr("width", 0.0))
 
     def getHeight(self) -> float:
+        if hasattr(self._widget, "rect"):
+            return float(self._widget.rect().height())
         return float(self.getAttr("height", 0.0))
+
+    def getCenterX(self) -> float:
+        """Tọa độ X tâm đối tượng hình khối."""
+        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
+            return float(self._widget.mapToScene(self._widget.rect().center()).x())
+        return self.getX() + self.getWidth() / 2.0
+
+    def getCenterY(self) -> float:
+        """Tọa độ Y tâm đối tượng hình khối."""
+        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
+            return float(self._widget.mapToScene(self._widget.rect().center()).y())
+        return self.getY() + self.getHeight() / 2.0
+
+    def getStartX(self) -> float:
+        """Tọa độ X điểm gốc của widget 2 điểm mút (Arrow, Spring, Bar)."""
+        pt = self.getAttr("from", None)
+        if pt is not None and isinstance(pt, (list, tuple)) and len(pt) >= 1:
+            return float(pt[0])
+        if hasattr(self._widget, "model") and self._widget.model:
+            p = self._widget.model.get_point("from", None)
+            if p is not None:
+                return float(p[0])
+        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "p_from"):
+            return float(self._widget.mapToScene(self._widget.p_from).x())
+        return self.getX()
+
+    def getStartY(self) -> float:
+        """Tọa độ Y điểm gốc của widget 2 điểm mút."""
+        pt = self.getAttr("from", None)
+        if pt is not None and isinstance(pt, (list, tuple)) and len(pt) >= 2:
+            return float(pt[1])
+        if hasattr(self._widget, "model") and self._widget.model:
+            p = self._widget.model.get_point("from", None)
+            if p is not None:
+                return float(p[1])
+        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "p_from"):
+            return float(self._widget.mapToScene(self._widget.p_from).y())
+        return self.getY()
+
+    def getEndX(self) -> float:
+        """Tọa độ X điểm ngọn của widget 2 điểm mút."""
+        pt = self.getAttr("to", None)
+        if pt is not None and isinstance(pt, (list, tuple)) and len(pt) >= 1:
+            return float(pt[0])
+        if hasattr(self._widget, "model") and self._widget.model:
+            p = self._widget.model.get_point("to", None)
+            if p is not None:
+                return float(p[0])
+        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "p_to"):
+            return float(self._widget.mapToScene(self._widget.p_to).x())
+        return self.getX() + self.getWidth()
+
+    def getEndY(self) -> float:
+        """Tọa độ Y điểm ngọn của widget 2 điểm mút."""
+        pt = self.getAttr("to", None)
+        if pt is not None and isinstance(pt, (list, tuple)) and len(pt) >= 2:
+            return float(pt[1])
+        if hasattr(self._widget, "model") and self._widget.model:
+            p = self._widget.model.get_point("to", None)
+            if p is not None:
+                return float(p[1])
+        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "p_to"):
+            return float(self._widget.mapToScene(self._widget.p_to).y())
+        return self.getY() + self.getHeight()
+
+    def getPointX(self, attr: str = "to") -> float:
+        """Ánh xạ GetPointXFunctionNode trong Java."""
+        if str(attr).lower() in ("from", "start", "fusspunkt"):
+            return self.getStartX()
+        return self.getEndX()
+
+    def getPointY(self, attr: str = "to") -> float:
+        """Ánh xạ GetPointYFunctionNode trong Java."""
+        if str(attr).lower() in ("from", "start", "fusspunkt"):
+            return self.getStartY()
+        return self.getEndY()
 
     def isVisible(self) -> bool:
         return bool(self.getAttr("visible", 1))
@@ -451,6 +551,22 @@ class WidgetGroupWrapper:
     def moveTo(self, x: float, y: float):
         for w in self._wrappers:
             w.moveTo(x, y)
+
+    def moveStart(self, x: float, y: float):
+        for w in self._wrappers:
+            w.moveStart(x, y)
+
+    def moveEnd(self, x: float, y: float):
+        for w in self._wrappers:
+            w.moveEnd(x, y)
+
+    def moveStartPointTo(self, x: float, y: float):
+        for w in self._wrappers:
+            w.moveStartPointTo(x, y)
+
+    def moveEndPointTo(self, x: float, y: float):
+        for w in self._wrappers:
+            w.moveEndPointTo(x, y)
 
     def setVisible(self, val: Any):
         for w in self._wrappers:

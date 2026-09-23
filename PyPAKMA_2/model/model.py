@@ -30,6 +30,27 @@ class Model:
             self.connections = [c for c in self.connections if c[0] != name and c[1] != name]
             NotificationCenter.default_center().post_notification("model_changed", name)
 
+    def rename_widget(self, old_name: str, new_name: str):
+        """Đổi tên một WidgetModel trong mô hình và cập nhật các liên kết phụ thuộc."""
+        if old_name == new_name or not old_name or not new_name:
+            return
+        wm = self.widgets.pop(old_name, None)
+        if wm is not None:
+            wm.name = new_name
+            wm.put("__NAME__", new_name)
+            wm.put("name", new_name)
+            self.widgets[new_name] = wm
+
+        # Cập nhật danh sách liên kết dây
+        new_conns = []
+        for src, dst in self.connections:
+            s = new_name if src == old_name else src
+            d = new_name if dst == old_name else dst
+            new_conns.append((s, d))
+        self.connections = new_conns
+
+        NotificationCenter.default_center().post_notification("model_changed", (old_name, new_name))
+
     def add_connection(self, source_name: str, dest_name: str):
         """Thêm liên kết dữ liệu giữa biến nguồn và biến đích."""
         conn = (source_name, dest_name)

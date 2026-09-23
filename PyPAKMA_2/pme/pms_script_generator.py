@@ -77,26 +77,63 @@ class PMScriptGenerator:
             if not name:
                 continue
 
-            # Di chuyển theo x_term, y_term
-            x_term = elem.get("x_term") or elem.get("x-term")
-            y_term = elem.get("y_term") or elem.get("y-term")
+            # 1. Di chuyển khối theo xterm, yterm (Ánh xạ TransformWidgetBase.java dòng 286-291)
+            x_term = elem.get("xterm") or elem.get("x_term") or elem.get("x-term")
+            y_term = elem.get("yterm") or elem.get("y_term") or elem.get("y-term")
             if x_term or y_term:
-                sx = str(x_term) if x_term else f"<{name}>.getX()"
-                sy = str(y_term) if y_term else f"<{name}>.getY()"
+                default_cx = 0.0
+                default_cy = 0.0
+                if "x" in elem:
+                    default_cx = float(elem.get("x", 0.0) or 0.0) + float(elem.get("width", 0.0) or 0.0) / 2.0
+                if "y" in elem:
+                    default_cy = float(elem.get("y", 0.0) or 0.0) + float(elem.get("height", 0.0) or 0.0) / 2.0
+                sx = str(x_term) if x_term else str(round(default_cx, 2))
+                sy = str(y_term) if y_term else str(round(default_cy, 2))
                 update_lines.append(f"<{name}>.moveCenterTo({sx}, {sy});")
 
-            # Xoay theo angle_term
-            ang_term = elem.get("angle_term") or elem.get("angle-term") or elem.get("phi_term")
+            # 2. Xoay theo angleterm
+            ang_term = elem.get("angleterm") or elem.get("angle_term") or elem.get("angle-term") or elem.get("phi_term")
             if ang_term:
                 update_lines.append(f"<{name}>.rotate({ang_term});")
 
-            # Co giãn kích thước
-            w_term = elem.get("width_term") or elem.get("width-term")
-            h_term = elem.get("height_term") or elem.get("height-term")
+            # 3. Co giãn kích thước
+            w_term = elem.get("widthterm") or elem.get("width_term") or elem.get("width-term")
+            h_term = elem.get("heightterm") or elem.get("height_term") or elem.get("height-term")
             if w_term or h_term:
                 sw = str(w_term) if w_term else f"<{name}>.getWidth()"
                 sh = str(h_term) if h_term else f"<{name}>.getHeight()"
                 update_lines.append(f"<{name}>.resize({sw}, {sh});")
+
+            # 4. Widget 2 điểm mút (Lò xo Spring, Mũi tên Arrow, Vector - Ánh xạ ArrowWidget.java dòng 439-460)
+            xs_term = elem.get("xstartterm") or elem.get("x_start_term")
+            ys_term = elem.get("ystartterm") or elem.get("y_start_term")
+            xe_term = elem.get("xendterm") or elem.get("x_end_term")
+            ye_term = elem.get("yendterm") or elem.get("y_end_term")
+
+            pt_from = elem.get("from")
+            pt_to = elem.get("to")
+            from_x = float(pt_from[0]) if pt_from and len(pt_from) > 0 else 0.0
+            from_y = float(pt_from[1]) if pt_from and len(pt_from) > 1 else 0.0
+            to_x = float(pt_to[0]) if pt_to and len(pt_to) > 0 else 100.0
+            to_y = float(pt_to[1]) if pt_to and len(pt_to) > 1 else 100.0
+
+            has_start = bool(xs_term or ys_term)
+            has_end = bool(xe_term or ye_term)
+
+            if has_start and has_end:
+                sx1 = str(xs_term) if xs_term else str(round(from_x, 2))
+                sy1 = str(ys_term) if ys_term else str(round(from_y, 2))
+                sx2 = str(xe_term) if xe_term else str(round(to_x, 2))
+                sy2 = str(ye_term) if ye_term else str(round(to_y, 2))
+                update_lines.append(f"<{name}>.moveVector({sx1}, {sy1}, {sx2}, {sy2});")
+            elif has_start:
+                sx = str(xs_term) if xs_term else str(round(from_x, 2))
+                sy = str(ys_term) if ys_term else str(round(from_y, 2))
+                update_lines.append(f"<{name}>.moveStart({sx}, {sy});")
+            elif has_end:
+                sx = str(xe_term) if xe_term else str(round(to_x, 2))
+                sy = str(ye_term) if ye_term else str(round(to_y, 2))
+                update_lines.append(f"<{name}>.moveEnd({sx}, {sy});")
 
             # Đóng dấu vết quỹ đạo (Stamping)
             is_stamp = elem.get(ATTR_STAMP, False)

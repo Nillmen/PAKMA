@@ -129,6 +129,10 @@ class WidgetDesignControl(ControlStrategy):
             if dlg:
                 if dlg.exec():
                     clicked_widget.update_from_model()
+                    if hasattr(clicked_widget, "model") and hasattr(clicked_widget.model, "name") and clicked_widget.model.name:
+                        clicked_widget.name = clicked_widget.model.name
+                    if self.panel:
+                        self.panel.update()
                 return True
         elif hasattr(clicked_widget, "show_property_dialog"):
             clicked_widget.show_property_dialog(parent_view)
@@ -139,10 +143,20 @@ class WidgetDesignControl(ControlStrategy):
     def _find_widget_at(self, scene_pos: QPointF) -> Widget:
         if not self.panel:
             return None
+        found_widgets = []
         for item in self.panel.items(scene_pos):
             curr = item
             while curr and not isinstance(curr, Widget):
                 curr = curr.parentItem()
-            if isinstance(curr, Widget):
-                return curr
-        return None
+            if isinstance(curr, Widget) and curr not in found_widgets:
+                found_widgets.append(curr)
+
+        if not found_widgets:
+            return None
+
+        # Nếu có nhiều Widget chồng lên nhau (như lò xo đè lên quả bóng):
+        # Nếu Widget trên cùng đang được chọn, chuyển chọn sang Widget kế tiếp bên dưới để người dùng có thể chọn đối tượng bị che khuất
+        if len(found_widgets) > 1 and found_widgets[0].isSelected():
+            return found_widgets[1]
+
+        return found_widgets[0]

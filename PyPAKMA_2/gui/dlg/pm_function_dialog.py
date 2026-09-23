@@ -3,7 +3,7 @@
 Hộp thoại thuộc tính cho Thẻ Hàm số (PMFunctionWidget).
 """
 from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox
-from util.constants import LBL_FORMULA, LBL_UNIT, LBL_OUTPUT_ANIMATION
+from util.constants import LBL_FORMULA, LBL_OUTPUT_ANIMATION
 from gui.dlg.base_dialog import BasePropertyDialog
 
 
@@ -14,10 +14,6 @@ class PMFunctionDialog(BasePropertyDialog):
         formula_str = getattr(self.widget, "formula", "x")
         self.edit_formula = QLineEdit(formula_str)
         layout.addRow(LBL_FORMULA, self.edit_formula)
-
-        unit_str = getattr(self.widget, "unit", "")
-        self.edit_unit = QLineEdit(unit_str)
-        layout.addRow(LBL_UNIT, self.edit_unit)
 
         is_output = getattr(self.widget, "output_in_animation", False)
         self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
@@ -32,6 +28,10 @@ class PMFunctionDialog(BasePropertyDialog):
             return False
 
         self.widget.formula = formula_text
-        self.widget.unit = self.edit_unit.text().strip()
         self.widget.output_in_animation = self.cb_output.isChecked()
+
+        if hasattr(self.widget, "model") and self.widget.model:
+            self.widget.model.expression = formula_text
+            self.widget.model.put("formula", formula_text)
+
         return True

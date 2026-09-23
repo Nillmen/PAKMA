@@ -122,3 +122,16 @@ class TextAreaWidget(Widget):
             painter.drawText(content_rect, flags, text_content)
 
         painter.restore()
+
+    def create_property_dialog(self, parent=None):
+        """Tạo hộp thoại thuộc tính đa tab cho TextAreaWidget (TextSheet, OrtSheet, FarbSheet)."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.text_sheet import TextSheet
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.farb_sheet import FarbSheet
+
+        pd = PropertyDialog(self.model, parent=parent)
+        pd.add_sheet(TextSheet(pd))
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        return pd

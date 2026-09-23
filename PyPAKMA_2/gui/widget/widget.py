@@ -416,7 +416,7 @@ class Widget(QGraphicsItem):
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         return pd
@@ -425,6 +425,8 @@ class Widget(QGraphicsItem):
     def update_from_model(self):
         """Cập nhật lại hình học và màu sắc của Widget từ WidgetModel sau khi lưu PropertyDialog hoặc nạp từ file .pap."""
         if hasattr(self, "model") and self.model:
+            if hasattr(self.model, "name") and self.model.name and self.model.name != self.name:
+                self.name = self.model.name
             self._ignore_position_change = True
             try:
                 if hasattr(self, "p_from") and hasattr(self, "p_to"):
@@ -558,6 +560,59 @@ class Widget(QGraphicsItem):
         stamp_item._is_stamp = True
         scene.addItem(stamp_item)
 
+    def _eval_bound_term(self, term_str: str, ctx: dict, is_x: bool) -> Optional[float]:
+        """Đánh giá biểu thức toán học hoặc tham chiếu widget (<ball>.getX / <ball>.getY) trong quá trình mô phỏng."""
+        if not term_str or not isinstance(term_str, str):
+            return None
+        import re
+        from util.math_util import eval_math_term
+
+        pattern = r"<([\w\s]+)>(?:\.(get[a-zA-Z0-9_]*|\w+)(?:\(\))?)?"
+        def _replace_widget_ref(match):
+            target_name = match.group(1).strip()
+            method_name = (match.group(2) or "").lower()
+            target_item = None
+            if self.scene():
+                # 1. Tra cứu chính xác theo tên widget hoặc model name
+                target_item = next(
+                    (it for it in self.scene().items()
+                     if getattr(it, "name", "").strip().lower() == target_name.lower()
+                     or (hasattr(it, "model") and getattr(it.model, "name", "").strip().lower() == target_name.lower())),
+                    None
+                )
+                # 2. Dự phòng thông minh cho quả cầu / bóng / oval
+                if target_item is None and target_name.lower() in ("ball", "circle", "oval", "sphere", "bong", "quabong", "qua_bong", "qua_cau"):
+                    target_item = next(
+                        (it for it in self.scene().items()
+                         if it.__class__.__name__ == "OvalWidget" or getattr(it, "name", "").lower().startswith("oval")),
+                        None
+                    )
+                # 3. Dự phòng nếu chỉ có duy nhất 1 widget khác trên canvas
+                if target_item is None:
+                    other_widgets = [
+                        it for it in self.scene().items()
+                        if hasattr(it, "rect") and it != self
+                        and not getattr(it, "_is_handle", False)
+                        and not getattr(it, "_is_modifier", False)
+                        and it.__class__.__name__ not in ("ResizeHandle", "RotateModifier", "ArrowWidgetModifier")
+                    ]
+                    if len(other_widgets) == 1:
+                        target_item = other_widgets[0]
+
+            if target_item is not None:
+                if is_x or "x" in method_name:
+                    if hasattr(target_item, "rect") and hasattr(target_item, "mapToScene"):
+                        return str(target_item.mapToScene(target_item.rect().center()).x())
+                    return str(target_item.scenePos().x())
+                else:
+                    if hasattr(target_item, "rect") and hasattr(target_item, "mapToScene"):
+                        return str(target_item.mapToScene(target_item.rect().center()).y())
+                    return str(target_item.scenePos().y())
+            return "0.0"
+
+        replaced_expr = re.sub(pattern, _replace_widget_ref, term_str)
+        return eval_math_term(replaced_expr, ctx)
+
     def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
         """
         Cập nhật trạng thái động học của Widget theo thời gian thực (Giai đoạn 6B - Multi-Term Animation Binding).
@@ -597,19 +652,19 @@ class Widget(QGraphicsItem):
             updated_pts = False
 
             if x_start_term:
-                val = eval_math_term(str(x_start_term), ctx)
+                val = self._eval_bound_term(str(x_start_term), ctx, is_x=True)
                 if val is not None:
                     p1_x = val
                     updated_pts = True
             if y_start_term:
-                val = eval_math_term(str(y_start_term), ctx)
+                val = self._eval_bound_term(str(y_start_term), ctx, is_x=False)
                 if val is not None:
                     p1_y = val
                     updated_pts = True
 
             if is_polar or (len_term and not (x_end_term or y_end_term)):
-                new_l = eval_math_term(str(len_term), ctx) if len_term else None
-                new_a = eval_math_term(str(ang_term), ctx) if ang_term else None
+                new_l = self._eval_bound_term(str(len_term), ctx, is_x=True) if len_term else None
+                new_a = self._eval_bound_term(str(ang_term), ctx, is_x=False) if ang_term else None
                 if new_l is not None or new_a is not None:
                     cur_dx = p2_x - p1_x
                     cur_dy = p2_y - p1_y
@@ -622,12 +677,12 @@ class Widget(QGraphicsItem):
                     updated_pts = True
             else:
                 if x_end_term:
-                    val = eval_math_term(str(x_end_term), ctx)
+                    val = self._eval_bound_term(str(x_end_term), ctx, is_x=True)
                     if val is not None:
                         p2_x = val
                         updated_pts = True
                 if y_end_term:
-                    val = eval_math_term(str(y_end_term), ctx)
+                    val = self._eval_bound_term(str(y_end_term), ctx, is_x=False)
                     if val is not None:
                         p2_y = val
                         updated_pts = True
@@ -654,13 +709,13 @@ class Widget(QGraphicsItem):
             updated_pos = False
 
             if x_term:
-                new_x = eval_math_term(str(x_term), ctx)
+                new_x = self._eval_bound_term(str(x_term), ctx, is_x=True)
                 if new_x is not None:
                     cur_x = new_x
                     updated_pos = True
 
             if y_term:
-                new_y = eval_math_term(str(y_term), ctx)
+                new_y = self._eval_bound_term(str(y_term), ctx, is_x=False)
                 if new_y is not None:
                     cur_y = new_y
                     updated_pos = True
@@ -775,6 +830,10 @@ class Widget(QGraphicsItem):
                 pd.select_tab_by_title(initial_tab)
             if pd.exec():
                 self.update_from_model()
+                if hasattr(self.model, "name") and self.model.name:
+                    self.name = self.model.name
+                if self.scene():
+                    self.scene().update()
             return
         else:
             print(f"[Widget] Chưa có hộp thoại thuộc tính cho: {self.name}")

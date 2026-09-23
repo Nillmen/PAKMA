@@ -137,7 +137,7 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 03 | pakma/gui/action                 | 48        | gui/action/             | 30 (29 code)     | 1-class-per-file: Cut, Copy, Paste, Duplicate, Delete, Run, Pause, Step, Replay, Reset, Z-Order, Color, Rotate, Label, Text, Grid, Clear, Redo, Undo | ĐÃ HOÀN TẤT 100%            |
 | 04 | pakma/gui/command                | 50        | gui/command/            | 24 (23 code)     | 1-class-per-file: CommandProcessor, 18 Commands chuyên biệt (Move, Insert/Remove/Move Pylon, Connection, Text, Label, ZOrder, Paste...) | ĐÃ HOÀN TẤT 100%            |
 | 05 | pakma/gui/control                | 21        | gui/control/            | 8 (7 code)       | State Machine chuột Canvas (Marquee, Drag, Rubberband, Pylon, Keyboard, SelectionBox) | ĐÃ HOÀN TẤT 100%            |
-| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 30 (29 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog 9 sheets, EndpunktSheet, ColorPreviewWidget, CodeHistoryLogDialog, ProjectOptionsDialog... | ĐÃ HOÀN TẤT 100%            |
+| 06 | pakma/gui/dlg                    | 56        | gui/dlg/                | 32 (31 code)     | 8 PMDialog, PMConsistencyDialog, PropertyDialog, ButtonDialogSheet, OnChangeScriptSheet, EndpunktSheet, FusspunktSheet, ColorPreviewWidget, CodeHistoryLogDialog, ProjectOptionsDialog... 100% QSS chuẩn | ĐÃ HOÀN TẤT 100%            |
 | 07 | pakma/gui/util                   | 10        | gui/util/               | 2 (1 code)       | Tiện ích đồ họa, FontChooser, DashStroke, Event Adapters    | Đạt 50% (Đã có gui_util)    |
 | 08 | pakma/gui/widget                 | 81        | gui/widget/             | 45 (44 code)     | 8 PM Nodes vector, 14 Widgets hoạt họa chuyên biệt, ResizeHandle tách riêng, Xoay 360°, Scrollbar 1:1 | ĐÃ HOÀN TẤT 100%            |
 | 09 | pakma/gui/widget/gauges          | 7         | gui/widget/gauges/      | 6 (5 code)       | Phân hệ đồng hồ: Analog, Digit, Thermometer, LinearGauge     | ĐÃ HOÀN TẤT 100%            |
@@ -156,8 +156,8 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 22 | pakma/util/xml                   | 3         | util/xml/               | 1 (0 code)       | Xử lý cấu trúc dữ liệu XML Reader/Writer/Consumer            | ĐÃ HOÀN TẤT 100% (ElementTree)|
 | 23 | module-info.java                 | 1         | .                       | 0 (0 code)       | Cấu hình Java Module System hiện đại (pom.xml/module-info)   | ĐÃ HOÀN TẤT 100%             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
-|    | TỔNG CỘNG                        | 452 files | 22 packages             | 248 .py + 3 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~98.5% tổng thể dự án         |                             |
-|    |                                  |           |                         | (224 code files) | (GĐ 1-7 XONG 100% - 54/54 demo .pap pass 100%)              |                             |
+|    | TỔNG CỘNG                        | 452 files | 22 packages             | 250 .py + 3 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~99.0% tổng thể dự án         |                             |
+|    |                                  |           |                         | (226 code files) | (GĐ 1-7 XONG 100% - 54/54 demo .pap pass 100%)              |                             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
 
 
@@ -172,8 +172,8 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 
 3. PHÂN TÍCH VÀ ĐỐI CHIẾU TỶ LỆ TỆP (FILE COUNT & CODE PARITY ANALYSIS):
 - Tổng số tệp Java gốc: 452 tệp (.java) phân bố trên 23 packages.
-- Tổng số tệp PyPAKMA_2 hiện tại: 248 tệp .py (gồm 224 tệp mã nguồn logic chuyên biệt + 24 tệp package __init__.py) và 3 tệp stylesheet ngoài (.qss: main.qss, dialog.qss, simulation.qss).
-- Phân tích nguyên nhân chênh lệch số lượng tệp (224 file Python code vs 452 file Java):
+- Tổng số tệp PyPAKMA_2 hiện tại: 250 tệp .py (gồm 226 tệp mã nguồn logic chuyên biệt + 24 tệp package __init__.py) và 3 tệp stylesheet ngoài (.qss: main.qss, dialog.qss, simulation.qss).
+- Phân tích nguyên nhân chênh lệch số lượng tệp (226 file Python code vs 452 file Java):
   1. Thư viện Chuẩn Python thay thế 18 tệp Java: Các package `util/convert` (14 file), `util/io` (1 file), `util/xml` (3 file) trong Java phải tự viết lại thuật toán Base64, Hex, giải nén và XML DOM Parser. Trong Python, các module tích hợp sẵn `gzip`, `xml.etree.ElementTree`, `base64`, `struct`, `io` có sẵn trong ngôn ngữ với hiệu năng C tối ưu, không cần tái tạo 18 file con.
   2. Triệt tiêu tầng Interface/Adapter rườm rà của Java: Java thuần đòi hỏi mỗi Listener hay Event phải có 1 file interface riêng (`DocumentAccessEventListener.java`, `ModelAccessEventListener.java`, `NotificationEvent.java`, `NotificationQueue.java`...). Python sử dụng First-Class Functions, Closures và Observer Pattern tinh gọn, gói trọn vẹn trong `NotificationCenter` và `Document`.
   3. Mô hình Thuộc tính Hợp nhất (Unified Property-Bag): Java JPAKMA dùng chung `WidgetModel` cho cả 8 PM Node và các Animation Widget mà không cần chia thành 8 class con `ConstantModel.java`, `FunctionModel.java`...
@@ -1465,4 +1465,39 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + Nâng cấp `WidgetModel.get_point()` để tự động parse chuỗi `(x, y)` hoặc `x, y` thành tuple số thực `(float, float)`.
   + Chuẩn hóa `WidgetWrapper.moveStart()` và `moveEnd()` lưu giá trị tuple số thực vào model và luôn lấy tọa độ gốc từ model thay vì scenePos bị lệch.
   + Kiểm thử tự động 100% qua 3 phát bắn liên tiếp: gốc mũi tên gió cố định tuyệt đối tại `(207.59, 267.00)` với độ lệch bằng 0.
+
+[2026-09-21 18:00] HOÀN THIỆN MÔ PHỎNG CON LẮC KÉP GEKPENDEL, PINWIDGET VÀ GRAPH AUTO-SCALING:
+- Kịch bản tương tác và vòng lặp for:
+  + Sửa trình đánh giá AST (`ASTEvaluator`) tự động giảm bước (`auto-decrement`) khi `start > end` trong vòng lặp `for .. to`, tuân thủ chuẩn ngữ nghĩa Pascal/PASCL.
+  + Căn giữa nội dung văn bản `TextWidget` theo cả trục ngang và trục dọc.
+- Điều khiển chế độ chạy và tương tác nút:
+  + Chuyển đổi linh hoạt giữa Chế độ Thiết kế (Design Mode) và Chế độ Mô phỏng (Run Mode) trên Canvas và Toolbar.
+  + Nút bấm `ButtonWidget` tiếp nhận và xử lý sự kiện nhấp chuột trực tiếp trong Run Mode, kích hoạt kịch bản On-Click / On-Change script để đảo chiều hoặc điều khiển tham số.
+- Đồ họa PinWidget & Đồ thị thời gian thực GraphWidget:
+  + Tính toán chuẩn xác góc quay và hình học trục kim xoay của `PinWidget` theo biến góc truyền vào.
+  + `GraphWidget` và `GraphScale`: Tự động co giãn thang đo (auto-scaling) và lấy mẫu vẽ đường cong đa biến theo thời gian thực mượt mà.
+
+[2026-09-23 09:30] ĐẠI TU HỆ THỐNG DIALOG CHUẨN 1:1 JAVA JPAKMA VÀ TỰ ĐỘNG SINH KỊCH BẢN (AUTO-SCRIPT GENERATION):
+- Đối chiếu toàn diện với gói `de.uniwuerzburg.physik.pakma.gui.dlg` trong Java:
+  + Bổ sung `ButtonDialogSheet` (`button_dialog_sheet.py`): Cấu hình nhãn nút (Label) và tệp biểu tượng (Icon file).
+  + Bổ sung `OnChangeScriptSheet` (`on_change_script_sheet.py`): Soạn thảo kịch bản PASCL kích hoạt khi giá trị widget thay đổi hoặc khi nhấp chuột.
+  + Nâng cấp `EndpunktSheet` & `FusspunktSheet`: Ánh xạ 1:1 tính năng liên kết điểm mút (End point / Start point) với đối tượng đích trên Canvas Scene (`_resolve_coord`), tự động suy luận thông minh khi người dùng nhập `<ball>.getX()` / `<ball>.getY()`.
+  + Chuẩn hóa `PropertyDialog`: Quản lý linh hoạt danh sách Tab theo loại đối tượng (Button, Pylon, Endpoint, Footpoint, Script, Arrow, Ort, Winkel, Farb), bổ sung trường chỉnh sửa tên đối tượng (`Name:`) với kiểm tra trùng lặp và đồng bộ tự động `doc.rename_widget()`.
+  + Nâng cấp `PMSteerDialog`: Đầy đủ các thuộc tính điều khiển giá trị tối thiểu, tối đa, bước nhảy delta, giá trị ban đầu cho các khối điều khiển tham số.
+- Tự động sinh kịch bản PASCL từ mạng vi phân PM (Ánh xạ `RunScriptAction` & `CompileAction` trong Java):
+  + Triển khai `PMScriptGenerator`: Tự động biên dịch mô hình mạng vi phân ODE (`PMModel`) thành kịch bản mô phỏng PASCL (tính toán gia tốc, vận tốc, tọa độ và cập nhật động học các widget hoạt họa qua `moveCenterTo`, `moveVector`, `moveEnd`, `moveStart`).
+  + Tự động kích hoạt khi chuyển sang Tab Script (`ScriptView`), trước khi biên dịch (F8) và trước khi bắt đầu chạy mô phỏng (F9) nếu cờ `auto_script` bật.
+
+[2026-09-23 23:00] TẬP TRUNG HÓA 100% STYLE VÀO DIALOG.QSS, ĐỒNG BỘ TRỰC TIẾP MODEL VÀ KHẮC PHỤC LỖI NỔ DAO ĐỘNG LÒ XO (HARMONIC OSCILLATOR EXPLOSION):
+- Xóa bỏ triệt để 100% mã inline `setStyleSheet` phân tán trong các Dialog:
+  + Chuyển toàn bộ CSS tùy biến của `property_dialog.py`, `code_history_log_dialog.py`, `pm_cumulate_dialog.py`, `pm_variation_dialog.py`, `base_dialog.py` vào `resources/style/dialog.qss`.
+  + Chuẩn hóa selector Qt: `#lblObjectName`, `#HistorySubtitle`, `QDialog QLineEdit:read-only, QDialog QLineEdit:disabled`.
+  + Tích hợp bộ nạp QSS dự phòng (`load_stylesheet(FILE_DIALOG_QSS)`) tự động kích hoạt khi hộp thoại mở độc lập hoặc trong môi trường kiểm thử.
+- Đồng bộ tức thời dữ liệu thuộc tính vào `widget.model`:
+  + Trong các hộp thoại vi phân (`PMCumulateDialog`, `PMConstantDialog`, `PMFunctionDialog`, `PMVariationDialog`), phương thức `apply_custom_fields()` trực tiếp ghi đè các trường (`start`, `rate`/`formula`, `value`, `variation_name`) vào `widget.model`, chấm dứt triệt để tình trạng lệch pha dữ liệu giữa GUI và Engine tính toán.
+- Điều tra vật lý & toán học giải quyết hiện tượng dao động lò xo bị kéo dãn vô cực và bóng bay mất khỏi màn hình:
+  + Bản chất toán học: Thuật toán tích phân số vi phân Euler (`Forward Euler`) đòi hỏi tốc độ biến thiên trong nút Tích lũy (Cumulate) phải chứa `* dt` (ví dụ: `v*dt` và `a*dt`). Khi người dùng chỉ nhập `v` hoặc `a` mà không nhân với `dt` (bước thời gian dt ~ 0.02), bước tích phân bị phóng đại gấp 50 lần mỗi frame, ma trận truyền trạng thái có giá trị riêng |lambda| > 1, dẫn đến hiện tượng khuếch đại bùng nổ theo hàm mũ (y ~ 10^9 chỉ sau 1 giây). Đã bổ sung văn bản hướng dẫn placeholder trực quan `vd: v*dt, a*dt...` trong `PMCumulateDialog`.
+  + Ánh xạ hệ tọa độ Canvas và vị trí cân bằng: Tọa độ bóng trên màn hình hiển thị trong `OrtSheet` phải bù thêm vị trí cân bằng ban đầu (Y = 250 + y thay vì đặt trực tiếp độ dời vi phân y). Khi gán trực tiếp y, bóng nhảy vọt lên mép trên màn hình (0, 0) và lò xo bị kéo căng vượt ngưỡng hiển thị.
+  + Liên kết động học lò xo - vật nặng: Nâng cấp `_eval_bound_term()` trong `Widget` cho phép đánh giá biểu thức tham chiếu đối tượng `<ball>.getX()` / `<ball>.getY()` trong thời gian thực, giữ mút lò xo luôn gắn chặt vào tâm quả cầu trong suốt quá trình dao động điều hòa.
+
 

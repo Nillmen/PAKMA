@@ -37,6 +37,16 @@ class CodeHistoryLogDialog(QDialog):
         self.resize(920, 600)
         self.setMinimumSize(750, 480)
 
+        # Nạp stylesheet từ resources/style/dialog.qss nếu app chưa nạp
+        from PyQt6.QtWidgets import QApplication
+        from util.resource_manager import load_stylesheet
+        from util.constants import FILE_DIALOG_QSS
+        app = QApplication.instance()
+        if app and not app.styleSheet():
+            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
+            if dlg_css:
+                self.setStyleSheet(dlg_css)
+
         self._init_ui()
         self._populate_snapshots()
 
@@ -63,7 +73,6 @@ class CodeHistoryLogDialog(QDialog):
         lbl_title.setFont(QFont(Fonts.UI_FAMILY, Fonts.TITLE_SIZE, QFont.Weight.Bold))
         lbl_subtitle = QLabel("So sánh thay đổi (Diff) giữa các phiên bản đã biên dịch và khôi phục mã nguồn khi cần.")
         lbl_subtitle.setObjectName("HistorySubtitle")
-        lbl_subtitle.setStyleSheet(f"color: {Colors.TEXT_MUTED}; font-size: {Fonts.SUBTITLE_SIZE}px;")
         title_vbox.addWidget(lbl_title)
         title_vbox.addWidget(lbl_subtitle)
         header_layout.addLayout(title_vbox)

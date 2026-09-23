@@ -9,7 +9,8 @@ SHAPE_FONT_SIZE_TITLE = 9
 
 # Tiền tố tên tự sinh cho Shapes
 SHAPE_PREFIX_RECT = "rect"
-SHAPE_PREFIX_OVAL = "ball"
+SHAPE_PREFIX_OVAL = "oval"
+SHAPE_PREFIX_BALL = "ball"
 SHAPE_PREFIX_SPRING = "spring"
 SHAPE_PREFIX_ARROW = "arrow"
 SHAPE_PREFIX_VECTOR = "v"
@@ -164,3 +165,7 @@ ATTR_COLOR_B_SCRIPT = "colorb-script"
 ATTR_RIGID_CONNECTION = "rigidconnection"
 ATTR_DASHES = "dashes"
 ATTR_ALPHA = "alpha"
+ATTR_START_ANGLE = "startAngle"
+ATTR_ARC_ANGLE = "arcAngle"
+ATTR_BORDER_START_ANGLE = "borderStartAngle"
+ATTR_BORDER_ARC_ANGLE = "borderArcAngle"

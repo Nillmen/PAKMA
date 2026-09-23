@@ -117,6 +117,9 @@ class PMWidget(Widget):
     @name.setter
     def name(self, val: str):
         self._name = str(val)
+        if hasattr(self, "model") and self.model:
+            self.model.name = self._name
+            self.model.put("__NAME__", self._name)
         if hasattr(self, "label_item") and self.label_item is not None:
             self.label_item.set_text(self._name)
 

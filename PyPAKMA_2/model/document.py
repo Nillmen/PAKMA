@@ -162,9 +162,22 @@ class Document:
             self.mark_dirty()
             return True
         else:
+            widget_model.doc = self
             self.model.add_widget(widget_model)
             self.mark_dirty()
             return True
+
+    def rename_widget(self, old_name: str, new_name: str):
+        """Đổi tên Widget trên toàn bộ tài liệu (model, metadata, animation_elements)."""
+        if old_name == new_name or not old_name or not new_name:
+            return
+        self.model.rename_widget(old_name, new_name)
+        if old_name in self.metadata_items:
+            self.metadata_items[new_name] = self.metadata_items.pop(old_name)
+        for elem in self.animation_elements:
+            if isinstance(elem, dict) and elem.get("name") == old_name:
+                elem["name"] = new_name
+        self.mark_dirty()
 
     def get_pm_widgets(self) -> list[WidgetModel]:
         """Lấy danh sách toàn bộ các PM Node mô hình."""

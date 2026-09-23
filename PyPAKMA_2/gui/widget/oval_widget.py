@@ -2,15 +2,20 @@
 Ánh xạ từ OvalWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
 Khối hình bầu dục / quả cầu tròn đồ họa tùy biến màu sắc và co giãn 8 chiều.
 """
+from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush
 
 from gui.widget.widget import Widget
+from util.dash_utils import parse_dash_pattern
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
+    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN,
     SHAPE_PREFIX_OVAL, OVAL_DEFAULT_WIDTH, OVAL_DEFAULT_HEIGHT,
-    OVAL_COLOR_FILL, OVAL_COLOR_BORDER, OVAL_BORDER_WIDTH
+    OVAL_COLOR_FILL, OVAL_COLOR_BORDER, OVAL_BORDER_WIDTH,
+    ATTR_START_ANGLE, ATTR_ARC_ANGLE, ATTR_BORDER_START_ANGLE, ATTR_BORDER_ARC_ANGLE,
+    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES
 )
 
 
@@ -19,6 +24,14 @@ class OvalWidget(Widget):
     Khối hình bầu dục / quả cầu tròn đồ họa (Ánh xạ từ OvalWidget.java).
     """
     PREFIX = SHAPE_PREFIX_OVAL
+    DEFAULT_WIDTH = OVAL_DEFAULT_WIDTH
+    DEFAULT_HEIGHT = OVAL_DEFAULT_HEIGHT
+
+    # Hằng số thuộc tính XML (Ánh xạ 1:1 từ OvalWidget.java)
+    ATTR_STARTANGLE = ATTR_START_ANGLE
+    ATTR_ARCANGLE = ATTR_ARC_ANGLE
+    ATTR_BORDERSTARTANGLE = ATTR_BORDER_START_ANGLE
+    ATTR_BORDERARCANGLE = ATTR_BORDER_ARC_ANGLE
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_OVAL}1", parent=None,
                  width: float = OVAL_DEFAULT_WIDTH, height: float = OVAL_DEFAULT_HEIGHT):
@@ -27,7 +40,7 @@ class OvalWidget(Widget):
         self.is_rotatable = True
         self.supports_shear = True
 
-        # Thuộc tính thẩm mỹ từ constants
+        # Thuộc tính kiểu dáng / phong cách từ constants (Style & Aesthetics)
         self.fill_color = QColor(OVAL_COLOR_FILL)
         self.border_color = QColor(OVAL_COLOR_BORDER)
         self.border_width = OVAL_BORDER_WIDTH
@@ -36,30 +49,28 @@ class OvalWidget(Widget):
 
     def boundingRect(self) -> QRectF:
         """Khu vực bao quanh trong hệ tọa độ cục bộ (Qt tự tính toán affine transform trên scene)."""
-        from util.constants import RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
         margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
         return self._rect.adjusted(-margin, -margin, margin, margin)
 
-    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         r = self.rect()
 
         # 1. Kiểm tra xem có cấu hình hình quạt / cung tròn (Arc/Pie) hay không
-        aa = int(self.model.get("arcAngle", -1)) if hasattr(self, "model") and self.model else -1
-        sa = int(self.model.get("startAngle", 0)) if hasattr(self, "model") and self.model else 0
+        aa = int(self.model.get(self.ATTR_ARCANGLE, -1)) if hasattr(self, "model") and self.model else -1
+        sa = int(self.model.get(self.ATTR_STARTANGLE, 0)) if hasattr(self, "model") and self.model else 0
 
-        border_w = float(self.model.get_int("border", int(self.border_width))) if hasattr(self, "model") and self.model else self.border_width
+        border_w = float(self.model.get_int(ATTR_BORDER, int(self.border_width))) if hasattr(self, "model") and self.model else self.border_width
         b_col = self.border_color
         if hasattr(self, "model") and self.model:
-            bc = self.model.get_color("bordercolor", None)
+            bc = self.model.get_color(ATTR_BORDER_COLOR, None)
             if bc:
                 b_col = bc
 
         # Thiết lập bút vẽ viền (hỗ trợ nét đứt dashes)
-        from util.dash_utils import parse_dash_pattern
-        dashes_str = self.model.get_string("dashes", "") if hasattr(self, "model") and self.model else ""
+        dashes_str = self.model.get_string(ATTR_DASHES, "") if hasattr(self, "model") and self.model else ""
         dash_pattern = parse_dash_pattern(dashes_str) if dashes_str else []
 
         if border_w > 0:
@@ -80,8 +91,8 @@ class OvalWidget(Widget):
 
             # Vẽ viền cung riêng biệt nếu có cấu hình
             if border_w > 0:
-                baa = int(self.model.get("borderArcAngle", aa))
-                bsa = int(self.model.get("borderStartAngle", sa))
+                baa = int(self.model.get(self.ATTR_BORDERARCANGLE, aa))
+                bsa = int(self.model.get(self.ATTR_BORDERSTARTANGLE, sa))
                 b2 = border_w / 2.0
                 r_arc = r.adjusted(b2, b2, -b2, -b2)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -112,7 +123,7 @@ class OvalWidget(Widget):
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))

@@ -14,8 +14,7 @@ from PyQt6.QtGui import QFont, QPixmap
 from util.constants import (
     DLG_DEFAULT_WIDTH, DLG_DEFAULT_HEIGHT, DLG_HEADER_ICON_SIZE,
     BTN_OK, BTN_CANCEL, LBL_OBJECT, LBL_TYPE, LBL_NAME, LBL_DESCRIPTION,
-    GRP_GENERAL, GRP_PARAMETERS, GRP_CONNECTED_INPUTS,
-    LBL_AVAILABLE_INPUTS, LBL_NO_INPUTS, FILE_DIALOG_QSS
+    GRP_GENERAL, GRP_PARAMETERS, FILE_DIALOG_QSS
 )
 from util.resource_manager import load_stylesheet
 from gui.widget.widget import Widget
@@ -113,24 +112,7 @@ class BasePropertyDialog(QDialog):
         self.init_custom_fields(self.custom_layout)
         main_layout.addWidget(self.custom_group)
 
-        # ========== 4. DANH SÁCH LIÊN KẾT ĐẦU VÀO (Inputs / Dependencies) ==========
-        dep_group = QGroupBox(GRP_CONNECTED_INPUTS)
-        dep_layout = QVBoxLayout(dep_group)
-        dep_layout.setContentsMargins(10, 8, 10, 8)
-
-        input_sources = self.get_input_sources()
-        if input_sources:
-            inputs_str = ", ".join([src.name for src in input_sources])
-            dep_lbl = QLabel(f"{LBL_AVAILABLE_INPUTS}  <b>{inputs_str}</b>")
-        else:
-            dep_lbl = QLabel(f"<i>{LBL_NO_INPUTS}</i>")
-        dep_lbl.setObjectName("dialogDepLabel")
-        dep_lbl.setWordWrap(True)
-        dep_layout.addWidget(dep_lbl)
-
-        main_layout.addWidget(dep_group)
-
-        # ========== 5. NÚT ĐIỀU KHIỂN (OK / Cancel) ==========
+        # ========== 4. NÚT ĐIỀU KHIỂN (OK / Cancel) ==========
         btn_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -187,6 +169,9 @@ class BasePropertyDialog(QDialog):
 
         # 4. Lưu tên và mô tả chung
         self.widget.name = new_name
+        if hasattr(self.widget, "model") and self.widget.model:
+            self.widget.model.name = new_name
+            self.widget.model.put("__NAME__", new_name)
         self.widget.description = self.edit_desc.text().strip()
 
         # 5. Cập nhật giao diện Widget trên Canvas

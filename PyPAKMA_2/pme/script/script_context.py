@@ -68,12 +68,35 @@ class ScriptContext(QObject):
 
     def get_widget(self, name: str) -> Optional[WidgetWrapper]:
         """Tìm widget theo tên trong Scene và bọc trong WidgetWrapper."""
-        if not self.scene:
+        if not self.scene or not name:
             return None
+        target_name = name.strip().lower()
         try:
+            # 1. Tra cứu chính xác theo tên (không phân biệt hoa thường)
             for item in self.scene.items():
-                if getattr(item, "name", "") == name:
+                it_name = getattr(item, "name", "").strip().lower()
+                model_name = getattr(item.model, "name", "").strip().lower() if hasattr(item, "model") and item.model else ""
+                if it_name == target_name or model_name == target_name:
                     return WidgetWrapper(item, self.scene, self)
+
+            # 2. Dự phòng thông minh cho quả cầu / bóng / oval
+            if target_name in ("ball", "circle", "oval", "sphere", "bong", "quabong", "qua_bong", "qua_cau"):
+                for item in self.scene.items():
+                    if item.__class__.__name__ == "OvalWidget" or getattr(item, "name", "").lower().startswith("oval"):
+                        return WidgetWrapper(item, self.scene, self)
+
+            # 3. Dự phòng nếu chỉ có duy nhất 1 widget hình khối trên canvas
+            from gui.widget.widget import Widget
+            other_widgets = [
+                it for it in self.scene.items()
+                if isinstance(it, Widget)
+                and hasattr(it, "rect")
+                and not getattr(it, "_is_handle", False)
+                and not getattr(it, "_is_modifier", False)
+                and it.__class__.__name__ not in ("ResizeHandle", "RotateModifier", "ArrowWidgetModifier")
+            ]
+            if len(other_widgets) == 1:
+                return WidgetWrapper(other_widgets[0], self.scene, self)
         except RuntimeError:
             pass
         return None

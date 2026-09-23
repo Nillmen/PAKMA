@@ -219,6 +219,11 @@ class ModelScripter:
         for wm in self.topology.list_of_cumulates.models:
             if self.topology.pm_wm_time_list.get_time_index(wm) == n:
                 formula = str(wm.get(ATTR_FORMULA, "0.0") or wm.expression or "0.0")
+                if formula in ("0.0", "0", "") and hasattr(self.topology, "connection_table") and self.topology.connection_table:
+                    for cv in self.topology.connection_table.vectors:
+                        if cv.to_cv_contains(wm):
+                            formula = cv.get_wm().display_name
+                            break
                 self.add_line(self.script.assign_line(f"d{wm.display_name}", formula))
 
     def print_variation(self, cond: bool, n: int):
