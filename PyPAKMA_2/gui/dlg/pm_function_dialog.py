@@ -2,18 +2,31 @@
 Ánh xạ từ PMFunctionDialog.java.
 Hộp thoại thuộc tính cho Thẻ Hàm số (PMFunctionWidget).
 """
-from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox
+from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox, QLabel
 from util.constants import LBL_FORMULA, LBL_OUTPUT_ANIMATION
 from gui.dlg.base_dialog import BasePropertyDialog
+from gui.dlg.formula_line_edit import FormulaLineEdit
 
 
 class PMFunctionDialog(BasePropertyDialog):
     """Hộp thoại thuộc tính cho Thẻ Hàm số (PMFunctionWidget)."""
 
     def init_custom_fields(self, layout: QFormLayout):
-        formula_str = getattr(self.widget, "formula", "x")
-        self.edit_formula = QLineEdit(formula_str)
+        formula_str = getattr(self.widget, "formula", "0")
+        input_sources = self.get_input_sources()
+        input_vars = [src.name for src in input_sources if hasattr(src, "name")]
+        input_vars.extend(["t", "dt"])
+
+        self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars)
+        self.edit_formula.setText(formula_str)
+        self.edit_formula.setPlaceholderText("Công thức hàm số (vd: sin(omega*t), Ur/R...)")
+
+        self.lbl_formula_status = QLabel("")
+        self.lbl_formula_status.setObjectName("formulaStatusLabel")
+        self.edit_formula.set_status_label(self.lbl_formula_status)
+
         layout.addRow(LBL_FORMULA, self.edit_formula)
+        layout.addRow("", self.lbl_formula_status)
 
         is_output = getattr(self.widget, "output_in_animation", False)
         self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)

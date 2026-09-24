@@ -2,7 +2,7 @@
 Ánh xạ 1:1 từ EndpunktSheet.java trong JPAKMA.
 Tab cấu hình Điểm ngọn / Đích vector (Vector tip / to) cho Vector, Arrow, Lò xo.
 """
-from PyQt6.QtWidgets import QVBoxLayout, QGridLayout, QLabel, QLineEdit
+from PyQt6.QtWidgets import QVBoxLayout, QGridLayout, QLabel, QLineEdit, QComboBox
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -14,6 +14,7 @@ from util.constants import (
 class EndpunktSheet(PropertyDialogSheet):
     """
     Tab thuộc tính Điểm ngọn / Đích vector (Ánh xạ 1:1 từ EndpunktSheet.java).
+    Hỗ trợ Dropdown gắn trực tiếp vào vật thể (Attach to Object) và nhập tọa độ thủ công.
     """
     def __init__(self, owner=None, title: str = TAB_VECTOR_TIP, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
@@ -22,9 +23,38 @@ class EndpunktSheet(PropertyDialogSheet):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(12)
 
+        # 1. Khung Gắn vào đối tượng (Attach to Object) - Trực quan không cần gõ code
+        box_attach = self.create_sub_panel("Attach to Object (Gắn trực tiếp vào vật thể)")
+        grid_attach = QGridLayout(box_attach)
+        grid_attach.setContentsMargins(12, 14, 12, 12)
+        grid_attach.setHorizontalSpacing(10)
+        grid_attach.setVerticalSpacing(8)
+
+        lbl_target = QLabel("Target Object:", box_attach)
+        self.combo_target = QComboBox(box_attach)
+        grid_attach.addWidget(lbl_target, 0, 0)
+        grid_attach.addWidget(self.combo_target, 0, 1)
+
+        lbl_anchor = QLabel("Anchor Point:", box_attach)
+        self.combo_anchor = QComboBox(box_attach)
+        self.combo_anchor.addItems(["Center (Tâm)", "Top (Đỉnh)", "Bottom (Đáy)", "Left (Trái)", "Right (Phải)"])
+        grid_attach.addWidget(lbl_anchor, 1, 0)
+        grid_attach.addWidget(self.combo_anchor, 1, 1)
+
+        self.lbl_attach_status = QLabel("Nhập tọa độ thủ công bên dưới", box_attach)
+        self.lbl_attach_status.setObjectName("attachStatusLabel")
+        self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px;")
+        grid_attach.addWidget(self.lbl_attach_status, 2, 0, 1, 2)
+
+        self.combo_target.currentIndexChanged.connect(self._on_target_changed)
+        self.combo_anchor.currentIndexChanged.connect(self._on_anchor_changed)
+
+        layout.addWidget(box_attach)
+
+        # 2. Khung Tọa độ chi tiết (Coordinates / Terms)
         box_end = self.create_sub_panel(TAB_VECTOR_TIP)
         grid = QGridLayout(box_end)
-        grid.setContentsMargins(12, 16, 12, 12)
+        grid.setContentsMargins(12, 14, 12, 12)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
 
@@ -43,7 +73,92 @@ class EndpunktSheet(PropertyDialogSheet):
         layout.addWidget(box_end)
         layout.addStretch()
 
+    def _populate_target_combo(self):
+        """Liệt kê danh sách các Widget khác trên Canvas Scene để người dùng chọn gắn vào."""
+        self.combo_target.blockSignals(True)
+        self.combo_target.clear()
+        self.combo_target.addItem("-- None (Manual Coordinates) --", None)
+
+        scene = None
+        owner = getattr(self, "owner", None)
+        if owner:
+            scene = getattr(owner, "scene", None)
+            if callable(scene):
+                scene = scene()
+            if not scene and hasattr(owner, "widget") and owner.widget:
+                scene = getattr(owner.widget, "scene", lambda: None)
+                if callable(scene):
+                    scene = scene()
+            if not scene and hasattr(owner, "parent") and owner.parent():
+                p = owner.parent()
+                if hasattr(p, "scene") and callable(p.scene):
+                    scene = p.scene()
+                elif hasattr(p, "canvas_scene"):
+                    scene = p.canvas_scene
+
+        curr_widget = getattr(owner, "widget", None) if owner else None
+        if curr_widget is None and owner and hasattr(owner, "model"):
+            curr_widget = getattr(owner, "parent", None)
+
+        if scene:
+            from gui.widget.widget import Widget
+            for it in scene.items():
+                if isinstance(it, Widget) and it != curr_widget:
+                    if getattr(it, "_is_handle", False) or getattr(it, "_is_modifier", False):
+                        continue
+                    if it.__class__.__name__ in ("ResizeHandle", "RotateModifier", "ArrowWidgetModifier"):
+                        continue
+                    w_name = getattr(it, "name", "")
+                    c_name = it.__class__.__name__.replace("Widget", "")
+                    label_text = f"🎯 {w_name} ({c_name})" if w_name else f"🎯 {c_name}"
+                    self.combo_target.addItem(label_text, w_name)
+
+        self.combo_target.blockSignals(False)
+
+    def _on_target_changed(self, index: int):
+        target_name = self.combo_target.currentData()
+        if not target_name:
+            self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
+            self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px;")
+            return
+
+        self._apply_anchor_to_edits(target_name)
+
+    def _on_anchor_changed(self, index: int):
+        target_name = self.combo_target.currentData()
+        if target_name:
+            self._apply_anchor_to_edits(target_name)
+
+    def _apply_anchor_to_edits(self, target_name: str):
+        anchor = self.combo_anchor.currentText().split()[0].lower()
+        prefix = f"<{target_name}>" if (" " in target_name or not target_name.isidentifier()) else target_name
+        if anchor == "center":
+            method_x = "x"
+            method_y = "y"
+        elif anchor == "top":
+            method_x = "x"
+            method_y = "top"
+        elif anchor == "bottom":
+            method_x = "x"
+            method_y = "bottom"
+        elif anchor == "left":
+            method_x = "left"
+            method_y = "y"
+        elif anchor == "right":
+            method_x = "right"
+            method_y = "y"
+        else:
+            method_x = "x"
+            method_y = "y"
+
+        self.edit_x.setText(f"{prefix}.{method_x}")
+        self.edit_y.setText(f"{prefix}.{method_y}")
+        self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name} ({self.combo_anchor.currentText()})")
+        self.lbl_attach_status.setStyleSheet("color: #1a7f37; font-size: 11px; font-weight: 500;")
+
     def load_properties(self, model: WidgetModel):
+        self._populate_target_combo()
+
         xterm = model.get_string(ATTR_END_X_TERM, "")
         if xterm:
             self.edit_x.setText(xterm)
@@ -58,19 +173,49 @@ class EndpunktSheet(PropertyDialogSheet):
             pt_to = model.get_point(ATTR_TO, (50.0, 0.0))
             self.edit_y.setText(str(pt_to[1]))
 
+        # Tự động chọn đối tượng trong dropdown nếu xterm/yterm có chứa <target> hoặc target.x
+        matched = False
+        import re
+        term_to_check = f"{xterm} {yterm}"
+        m = re.search(r"<([\w\s]+)>", term_to_check)
+        if not m:
+            m = re.search(r"\b([a-zA-Z_]\w*)\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)\b", term_to_check)
+        if m:
+            target_name = m.group(1).strip()
+            for idx in range(1, self.combo_target.count()):
+                item_data = str(self.combo_target.itemData(idx) or "")
+                if item_data.lower() == target_name.lower():
+                    self.combo_target.blockSignals(True)
+                    self.combo_target.setCurrentIndex(idx)
+                    self.combo_target.blockSignals(False)
+                    self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name}")
+                    self.lbl_attach_status.setStyleSheet("color: #1a7f37; font-size: 11px; font-weight: 500;")
+                    matched = True
+                    break
+
+        if not matched:
+            self.combo_target.setCurrentIndex(0)
+            self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
+            self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px;")
+
     def save_properties(self, model: WidgetModel):
         tx = self.edit_x.text().strip()
         ty = self.edit_y.text().strip()
 
-        # Tự động suy luận thông minh nếu người dùng nhập <ball>.getX và ô kia chỉ ghi "Y" hoặc "getY"
+        # Tự động suy luận thông minh nếu người dùng nhập <ball>.getX hoặc ball.x và ô kia chỉ ghi "Y" hoặc "getY"
         import re
-        mx = re.search(r"<([\w\s]+)>", tx)
-        my = re.search(r"<([\w\s]+)>", ty)
+        pattern_target = r"<([\w\s]+)>|\b([a-zA-Z_]\w*)\.(?:get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)"
+        mx = re.search(pattern_target, tx)
+        my = re.search(pattern_target, ty)
         if mx and not my and ty.lower() in ("y", "gety", "gety()"):
-            ty = f"<{mx.group(1).strip()}>.getY"
+            t_name = (mx.group(1) or mx.group(2)).strip()
+            prefix = f"<{t_name}>" if (" " in t_name or not t_name.isidentifier()) else t_name
+            ty = f"{prefix}.y"
             self.edit_y.setText(ty)
         elif my and not mx and tx.lower() in ("x", "getx", "getx()"):
-            tx = f"<{my.group(1).strip()}>.getX"
+            t_name = (my.group(1) or my.group(2)).strip()
+            prefix = f"<{t_name}>" if (" " in t_name or not t_name.isidentifier()) else t_name
+            tx = f"{prefix}.x"
             self.edit_x.setText(tx)
 
         try:
@@ -101,7 +246,7 @@ class EndpunktSheet(PropertyDialogSheet):
             model.remove(ATTR_END_Y_TERM)
 
     def _resolve_coord(self, term: str, is_x: bool, model: WidgetModel, fallback: float, companion: str = "") -> float:
-        """Giải mã tọa độ thiết kế từ biểu thức tham chiếu đối tượng (vd: <ball>.getX())."""
+        """Giải mã tọa độ thiết kế từ biểu thức tham chiếu đối tượng (vd: <ball>.getX(), ball.x, ball.top...)."""
         if not term:
             return fallback
         try:
@@ -111,21 +256,64 @@ class EndpunktSheet(PropertyDialogSheet):
 
         import re
         m = re.search(r"<([\w\s]+)>", term)
-        target_name = m.group(1).strip() if m else None
+        prop = ""
+        if m:
+            target_name = m.group(1).strip()
+            pm = re.search(r"<[\w\s]+>\.([a-zA-Z0-9_]+)", term)
+            if pm:
+                prop = pm.group(1).lower()
+        else:
+            m = re.search(r"\b([a-zA-Z_]\w*)\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)\b", term)
+            if m:
+                target_name = m.group(1).strip()
+                prop = m.group(2).lower()
+            else:
+                target_name = None
+
         if not target_name and companion:
             cm = re.search(r"<([\w\s]+)>", companion)
+            if not cm:
+                cm = re.search(r"\b([a-zA-Z_]\w*)\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)\b", companion)
             if cm:
                 target_name = cm.group(1).strip()
 
         if not target_name:
             return fallback
 
+        def _calc_coord(it):
+            if hasattr(it, "rect") and hasattr(it, "mapToScene"):
+                pt = it.mapToScene(it.rect().center())
+                w = float(it.rect().width())
+                h = float(it.rect().height())
+            else:
+                pt = it.scenePos()
+                w = 0.0
+                h = 0.0
+
+            p = (prop or "").lower()
+            if is_x or "x" in p or p in ("left", "right"):
+                if p == "left":
+                    return float(pt.x() - w / 2.0)
+                elif p == "right":
+                    return float(pt.x() + w / 2.0)
+                return float(pt.x())
+            else:
+                if p == "top":
+                    return float(pt.y() - h / 2.0)
+                elif p == "bottom":
+                    return float(pt.y() + h / 2.0)
+                return float(pt.y())
+
         # 1. Tra cứu trực tiếp trên Canvas Scene
         scene = None
         if hasattr(self, "owner") and self.owner:
             scene = getattr(self.owner, "scene", None)
+            if callable(scene):
+                scene = scene()
             if not scene and hasattr(self.owner, "widget") and self.owner.widget:
-                scene = getattr(self.owner.widget, "scene", lambda: None)()
+                scene = getattr(self.owner.widget, "scene", lambda: None)
+                if callable(scene):
+                    scene = scene()
             if not scene and hasattr(self.owner, "parent") and self.owner.parent():
                 p = self.owner.parent()
                 if hasattr(p, "scene") and callable(p.scene):
@@ -139,10 +327,7 @@ class EndpunktSheet(PropertyDialogSheet):
                 it_name = getattr(it, "name", "").strip().lower()
                 model_name = getattr(it.model, "name", "").strip().lower() if hasattr(it, "model") and it.model else ""
                 if it_name == target_name.lower() or model_name == target_name.lower():
-                    if hasattr(it, "rect") and hasattr(it, "mapToScene"):
-                        pt = it.mapToScene(it.rect().center())
-                        return float(pt.x() if is_x else pt.y())
-                    return float(it.scenePos().x() if is_x else it.scenePos().y())
+                    return _calc_coord(it)
 
             # 1b. Dự phòng thông minh: nếu tìm "ball", "bong", "oval"... tự động liên kết với OvalWidget trên Scene
             if target_name.lower() in ("ball", "circle", "oval", "sphere", "bong", "quabong", "qua_bong", "qua_cau"):
@@ -150,10 +335,7 @@ class EndpunktSheet(PropertyDialogSheet):
                     cname = it.__class__.__name__
                     it_name = getattr(it, "name", "").strip().lower()
                     if cname == "OvalWidget" or it_name.startswith("oval"):
-                        if hasattr(it, "rect") and hasattr(it, "mapToScene"):
-                            pt = it.mapToScene(it.rect().center())
-                            return float(pt.x() if is_x else pt.y())
-                        return float(it.scenePos().x() if is_x else it.scenePos().y())
+                        return _calc_coord(it)
 
             # 1c. Dự phòng nếu chỉ có duy nhất 1 đối tượng khác trên Scene
             from gui.widget.widget import Widget
@@ -167,11 +349,7 @@ class EndpunktSheet(PropertyDialogSheet):
                 and it.__class__.__name__ not in ("ResizeHandle", "RotateModifier", "ArrowWidgetModifier")
             ]
             if len(other_widgets) == 1:
-                it = other_widgets[0]
-                if hasattr(it, "rect") and hasattr(it, "mapToScene"):
-                    pt = it.mapToScene(it.rect().center())
-                    return float(pt.x() if is_x else pt.y())
-                return float(it.scenePos().x() if is_x else it.scenePos().y())
+                return _calc_coord(other_widgets[0])
 
         # 2. Tra cứu trên doc.animation_elements và doc.get(target_name)
         doc = getattr(model, "doc", None)
@@ -181,6 +359,7 @@ class EndpunktSheet(PropertyDialogSheet):
                 doc = getattr(self.owner.widget, "doc", None)
 
         if doc:
+            p = (prop or "").lower()
             for elem in getattr(doc, "animation_elements", []):
                 e_name = (elem.get("name") or elem.get("__NAME__", "")).strip().lower()
                 c_name = elem.get("__CLASS__", "")
@@ -193,10 +372,20 @@ class EndpunktSheet(PropertyDialogSheet):
                     y = float(elem.get("y", 0.0) or 0.0)
                     w = float(elem.get("width", 0.0) or 0.0)
                     h = float(elem.get("height", 0.0) or 0.0)
-                    if is_x:
-                        return x + w / 2.0
+                    cx = x + w / 2.0
+                    cy = y + h / 2.0
+                    if is_x or "x" in p or p in ("left", "right"):
+                        if p == "left":
+                            return cx - w / 2.0
+                        elif p == "right":
+                            return cx + w / 2.0
+                        return cx
                     else:
-                        return y + h / 2.0
+                        if p == "top":
+                            return cy - h / 2.0
+                        elif p == "bottom":
+                            return cy + h / 2.0
+                        return cy
 
             twm = doc.get(target_name)
             if twm:
@@ -204,10 +393,21 @@ class EndpunktSheet(PropertyDialogSheet):
                 ty = twm.get("y", None)
                 tw = float(twm.get("width", 0.0) or 0.0)
                 th = float(twm.get("height", 0.0) or 0.0)
-                if is_x and tx is not None:
-                    return float(tx) + tw / 2.0
-                elif not is_x and ty is not None:
-                    return float(ty) + th / 2.0
+                if tx is not None and ty is not None:
+                    cx = float(tx) + tw / 2.0
+                    cy = float(ty) + th / 2.0
+                    if is_x or "x" in p or p in ("left", "right"):
+                        if p == "left":
+                            return cx - tw / 2.0
+                        elif p == "right":
+                            return cx + tw / 2.0
+                        return cx
+                    else:
+                        if p == "top":
+                            return cy - th / 2.0
+                        elif p == "bottom":
+                            return cy + th / 2.0
+                        return cy
                 pt_from = twm.get_point("from", None)
                 if pt_from:
                     return float(pt_from[0] if is_x else pt_from[1])

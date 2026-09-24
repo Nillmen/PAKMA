@@ -2,25 +2,40 @@
 Ánh xạ từ PMVariationDialog.java.
 Hộp thoại thuộc tính cho Thẻ Biến thiên (PMVariationWidget).
 """
-from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox
-from util.constants import LBL_FORMULA, LBL_OUTPUT_ANIMATION, LBL_VARIATION_NAME
+from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QLabel
+from util.constants import LBL_OUTPUT_ANIMATION
 from gui.dlg.base_dialog import BasePropertyDialog
+from gui.dlg.formula_line_edit import FormulaLineEdit
 
 
 class PMVariationDialog(BasePropertyDialog):
     """Hộp thoại thuộc tính cho Thẻ Biến thiên (PMVariationWidget)."""
 
     def init_custom_fields(self, layout: QFormLayout):
-        # 1. Công thức tính toán (Formula)
-        formula_str = getattr(self.widget, "formula", "0")
-        self.edit_formula = QLineEdit(formula_str)
-        layout.addRow(LBL_FORMULA, self.edit_formula)
+        name = (self.widget.name or "x").strip()
 
-        # 2. Tên vi phân (Name of variation): read-only, tự động 'd + Name' chuẩn Java
-        var_name_str = f"d{self.widget.name}"
+        # 1. Công thức tính toán (Calculation of variation)
+        formula_str = getattr(self.widget, "formula", "0")
+        input_sources = self.get_input_sources()
+        input_vars = [src.name for src in input_sources if hasattr(src, "name")]
+        input_vars.extend(["t", "dt"])
+
+        self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars)
+        self.edit_formula.setText(formula_str)
+        self.lbl_formula = QLabel(f"Calculation of variation (d{name}):")
+        self.lbl_formula_status = QLabel("")
+        self.lbl_formula_status.setObjectName("formulaStatusLabel")
+        self.edit_formula.set_status_label(self.lbl_formula_status)
+
+        layout.addRow(self.lbl_formula, self.edit_formula)
+        layout.addRow("", self.lbl_formula_status)
+
+        # 2. Tên vi phân (Name of variation: d<name>): read-only, tự động 'd + Name' chuẩn Java
+        var_name_str = f"d{name}"
         self.edit_var_name = QLineEdit(var_name_str)
         self.edit_var_name.setReadOnly(True)
-        layout.addRow(LBL_VARIATION_NAME, self.edit_var_name)
+        self.lbl_var_name = QLabel(f"Name of variation (d{name}):")
+        layout.addRow(self.lbl_var_name, self.edit_var_name)
 
         if self.edit_name:
             self.edit_name.textChanged.connect(self._on_name_changed)
@@ -32,7 +47,12 @@ class PMVariationDialog(BasePropertyDialog):
         layout.addRow("", self.cb_output)
 
     def _on_name_changed(self, new_name: str):
-        self.edit_var_name.setText(f"d{new_name.strip()}")
+        name = new_name.strip() or "x"
+        self.edit_var_name.setText(f"d{name}")
+        if hasattr(self, "lbl_formula"):
+            self.lbl_formula.setText(f"Calculation of variation (d{name}):")
+        if hasattr(self, "lbl_var_name"):
+            self.lbl_var_name.setText(f"Name of variation (d{name}):")
 
     def apply_custom_fields(self) -> bool:
         formula_text = self.edit_formula.text().strip()

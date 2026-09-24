@@ -349,3 +349,12 @@ QPushButton#HistoryCloseButton {
     border-radius: 4px;
 }
 
+/* Nhãn hiển thị trạng thái cú pháp công thức (Live Formula Validation) và Gắn đối tượng */
+QLabel#formulaStatusLabel,
+QLabel#attachStatusLabel {
+    font-size: 11px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+}
+
+

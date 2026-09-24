@@ -33,9 +33,9 @@ LBL_AVAILABLE_INPUTS = "Available input variables:"
 LBL_NO_INPUTS = "None (No inputs connected)"
 
 # Nhãn chuyên biệt cho từng loại PMDialog
-LBL_RATE_OF_CHANGE = "Rate of change (dx/dt):"
-LBL_INITIAL_VALUE = "Initial value (x₀):"
-LBL_VARIATION_NAME = "Variation variable name:"
+LBL_RATE_OF_CHANGE = "Calculation of variation:"
+LBL_INITIAL_VALUE = "Initial value:"
+LBL_VARIATION_NAME = "Name of variation:"
 LBL_SENSOR_INPUT = "Sensor Input:"
 LBL_ADOPT_VARIABLE = "Adopt Variable:"
 LBL_CONTROL_SIGNAL = "Control Signal:"

@@ -561,16 +561,19 @@ class Widget(QGraphicsItem):
         scene.addItem(stamp_item)
 
     def _eval_bound_term(self, term_str: str, ctx: dict, is_x: bool) -> Optional[float]:
-        """Đánh giá biểu thức toán học hoặc tham chiếu widget (<ball>.getX / <ball>.getY) trong quá trình mô phỏng."""
+        """Đánh giá biểu thức toán học hoặc tham chiếu widget (<ball>.getX / ball.x / ball.top...) trong quá trình mô phỏng."""
         if not term_str or not isinstance(term_str, str):
             return None
         import re
         from util.math_util import eval_math_term
 
-        pattern = r"<([\w\s]+)>(?:\.(get[a-zA-Z0-9_]*|\w+)(?:\(\))?)?"
+        # Hỗ trợ cả <Tên Đối Tượng>.method() lẫn đối_tượng.prop / <đối_tượng>
+        pattern = r"(?:<([\w\s]+)>|(?:\b([a-zA-Z_]\w*)))\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)(?:\(\))?|<([\w\s]+)>"
         def _replace_widget_ref(match):
-            target_name = match.group(1).strip()
-            method_name = (match.group(2) or "").lower()
+            target_name = (match.group(1) or match.group(2) or match.group(4) or "").strip()
+            prop_name = (match.group(3) or "").lower()
+            is_bracketed = bool(match.group(1) or match.group(4))
+
             target_item = None
             if self.scene():
                 # 1. Tra cứu chính xác theo tên widget hoặc model name
@@ -587,8 +590,8 @@ class Widget(QGraphicsItem):
                          if it.__class__.__name__ == "OvalWidget" or getattr(it, "name", "").lower().startswith("oval")),
                         None
                     )
-                # 3. Dự phòng nếu chỉ có duy nhất 1 widget khác trên canvas
-                if target_item is None:
+                # 3. Dự phòng nếu chỉ có duy nhất 1 widget khác trên canvas (chỉ áp dụng khi người dùng dùng ngoặc <...>)
+                if target_item is None and is_bracketed:
                     other_widgets = [
                         it for it in self.scene().items()
                         if hasattr(it, "rect") and it != self
@@ -599,16 +602,48 @@ class Widget(QGraphicsItem):
                     if len(other_widgets) == 1:
                         target_item = other_widgets[0]
 
-            if target_item is not None:
-                if is_x or "x" in method_name:
-                    if hasattr(target_item, "rect") and hasattr(target_item, "mapToScene"):
-                        return str(target_item.mapToScene(target_item.rect().center()).x())
-                    return str(target_item.scenePos().x())
-                else:
-                    if hasattr(target_item, "rect") and hasattr(target_item, "mapToScene"):
-                        return str(target_item.mapToScene(target_item.rect().center()).y())
-                    return str(target_item.scenePos().y())
-            return "0.0"
+            if target_item is None:
+                # Nếu không tìm thấy target và không có ngoặc nhọn, giữ nguyên từ khóa để tránh can thiệp biến thường
+                if not is_bracketed:
+                    return match.group(0)
+                return "0.0"
+
+            # Tìm tọa độ tâm và kích thước
+            if hasattr(target_item, "rect") and hasattr(target_item, "mapToScene"):
+                center_pt = target_item.mapToScene(target_item.rect().center())
+                w = float(target_item.rect().width())
+                h = float(target_item.rect().height())
+            else:
+                center_pt = target_item.scenePos()
+                w = 0.0
+                h = 0.0
+
+            if prop_name in ("width", "w"):
+                return str(w)
+            if prop_name in ("height", "h"):
+                return str(h)
+
+            # Xác định chiều X hay Y
+            check_x = is_x
+            if "x" in prop_name or prop_name in ("left", "right"):
+                check_x = True
+            elif "y" in prop_name or prop_name in ("top", "bottom"):
+                check_x = False
+
+            if check_x:
+                res_x = center_pt.x()
+                if prop_name == "left":
+                    res_x -= w / 2.0
+                elif prop_name == "right":
+                    res_x += w / 2.0
+                return str(res_x)
+            else:
+                res_y = center_pt.y()
+                if prop_name == "top":
+                    res_y -= h / 2.0
+                elif prop_name == "bottom":
+                    res_y += h / 2.0
+                return str(res_y)
 
         replaced_expr = re.sub(pattern, _replace_widget_ref, term_str)
         return eval_math_term(replaced_expr, ctx)

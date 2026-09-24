@@ -1501,3 +1501,18 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + Liên kết động học lò xo - vật nặng: Nâng cấp `_eval_bound_term()` trong `Widget` cho phép đánh giá biểu thức tham chiếu đối tượng `<ball>.getX()` / `<ball>.getY()` trong thời gian thực, giữ mút lò xo luôn gắn chặt vào tâm quả cầu trong suốt quá trình dao động điều hòa.
 
 
+
+[2026-09-24 20:00] ĐẠI TU TRẢI NGHIỆM NGƯỜI DÙNG (UX/UI): BỘ KIỂM TRA CÔNG THỨC THỜI GIAN THỰC (LIVE VALIDATION), GẮN ĐỐI TƯỢNG TRỰC QUAN VÀ CÚ PHÁP ĐƠN GIẢN HÓA:
+- Khắc phục triệt để nhãn cứng gây hiểu lầm trong các hộp thoại vi phân PM:
+  + Thay thế nhãn cứng gây hiểu nhầm Rate of change (dx/dt):, Initial value (x₀):, Variation variable name: bằng nhãn động thích ứng theo tên biến (Calculation of variation (dv):, Start value for v:, Name of variation (dv):).
+  + Nút Tích phân (Cumulate) đại diện cho độ biến thiên hữu hạn dv = a*dt (Forward Euler) chứ không phải đạo hàm liên tục dv/dt. Việc nhãn cũ ghi dx/dt đã khiến người dùng bỏ sót * dt, gây nổ biên độ lò xo gấp 50 lần.
+  + Bổ sung cơ chế thông minh phát hiện thiếu * dt khi lưu hộp thoại PMCumulateDialog, tự động hiển thị gợi ý nhân thêm bước thời gian * dt với 1 cú nhấp chuột.
+- Bộ kiểm tra cú pháp và biến số thời gian thực (FormulaLineEdit - Live Formula Validator):
+  + Tích hợp bộ đệm thời gian gõ (Debounce Timer 250ms) tránh báo lỗi vội vã khi người dùng đang soạn thảo.
+  + Phân tích cú pháp AST (ast.parse) kiểm tra chính xác cặp dấu ngoặc đơn, toán tử lũy thừa (^ -> **), và đối chiếu biến sử dụng với tập biến đầu vào được kết nối (allowed_variables), biến hệ thống (t, dt), hằng số toán học (pi, e), và hàm số (sin, cos, sqrt, exp, v.v.).
+  + Phản hồi thị giác trực quan tức thì: viền xanh lá #2ea44f kèm thông báo ✓ Cú pháp hợp lệ (Sử dụng: ...) khi đúng; viền đỏ #cf222e kèm thông báo lỗi cụ thể (thiếu ngoặc, lỗi toán tử, biến chưa kết nối) khi sai cú pháp.
+- Đơn giản hóa cú pháp liên kết đối tượng đồ họa và gắn mút (Attach to Object):
+  + Thay thế thao tác gõ thủ công cú pháp rườm rà <ball>.getX() / <ball>.getY() bằng bảng gắn đối tượng trực quan Attach to Object trong EndpunktSheet và FusspunktSheet.
+  + Tự động liệt kê danh sách đối tượng tương tác trên Canvas Scene vào dropdown Target Object và hỗ trợ các vị trí neo Anchor (Center, Top, Bottom, Left, Right).
+  + Hỗ trợ cú pháp chấm trực quan và gọn gàng ball.x, ball.y, ball.top, ball.bottom, ball.left, ball.right song song với cú pháp cũ <ball>.getX(), <ball>.getY() (tương thích ngược 100% với các tệp .pap của JPAKMA).
+  + Nâng cấp _eval_bound_term() trong Widget và _resolve_coord() trong các sheet để tự động tính toán tọa độ theo đúng vị trí neo của đối tượng cả ở Chế độ Thiết kế lẫn trong quá trình Mô phỏng thời gian thực.

@@ -2,36 +2,49 @@
 Ánh xạ từ PMCumulateDialog.java.
 Hộp thoại thuộc tính cho Thẻ Tích phân / Tích lũy (PMCumulateWidget).
 """
-from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox
-from util.constants import (
-    LBL_OUTPUT_ANIMATION, LBL_RATE_OF_CHANGE,
-    LBL_INITIAL_VALUE, LBL_VARIATION_NAME
-)
+from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox, QLabel
+from util.constants import LBL_OUTPUT_ANIMATION
 from gui.dlg.base_dialog import BasePropertyDialog
+from gui.dlg.formula_line_edit import FormulaLineEdit
 
 
 class PMCumulateDialog(BasePropertyDialog):
     """Hộp thoại thuộc tính cho Thẻ Tích phân / Tích lũy (PMCumulateWidget)."""
 
     def init_custom_fields(self, layout: QFormLayout):
-        # 1. Tốc độ biến thiên (Formula / Rate of change)
-        formula_str = getattr(self.widget, "formula", "0")
-        self.edit_formula = QLineEdit(formula_str)
-        self.edit_formula.setPlaceholderText("vd: v*dt, a*dt...")
-        layout.addRow(LBL_RATE_OF_CHANGE, self.edit_formula)
+        name = (self.widget.name or "x").strip()
 
-        # 2. Giá trị ban đầu (Initial value)
+        # 1. Tính toán độ biến thiên trong bước dt (Calculation of variation: d<name> = ... * dt)
+        formula_str = getattr(self.widget, "formula", "0")
+        input_sources = self.get_input_sources()
+        input_vars = [src.name for src in input_sources if hasattr(src, "name")]
+        input_vars.extend(["t", "dt", name])
+
+        self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars)
+        self.edit_formula.setText(formula_str)
+        self.edit_formula.setPlaceholderText(f"vd: a*dt, {name}*dt (độ biến thiên trong bước dt)...")
+        self.lbl_formula = QLabel(f"Calculation of variation (d{name}):")
+        self.lbl_formula_status = QLabel("")
+        self.lbl_formula_status.setObjectName("formulaStatusLabel")
+        self.edit_formula.set_status_label(self.lbl_formula_status)
+
+        layout.addRow(self.lbl_formula, self.edit_formula)
+        layout.addRow("", self.lbl_formula_status)
+
+        # 2. Giá trị ban đầu (Start value for <name>)
         init_val_str = str(getattr(self.widget, "initial_value", 0.0))
         self.edit_init_val = QLineEdit(init_val_str)
-        layout.addRow(LBL_INITIAL_VALUE, self.edit_init_val)
+        self.lbl_init_val = QLabel(f"Start value for {name}:")
+        layout.addRow(self.lbl_init_val, self.edit_init_val)
 
-        # 3. Tên biến vi phân (Variation name): Tự động gắn 'd + Name' và KHÓA read-only chuẩn Java
-        var_name_str = f"d{self.widget.name}"
+        # 3. Tên biến vi phân (Name of variation: d<name>): Tự động gắn 'd + Name' và KHÓA read-only chuẩn Java
+        var_name_str = f"d{name}"
         self.edit_var_name = QLineEdit(var_name_str)
         self.edit_var_name.setReadOnly(True)
-        layout.addRow(LBL_VARIATION_NAME, self.edit_var_name)
+        self.lbl_var_name = QLabel(f"Name of variation (d{name}):")
+        layout.addRow(self.lbl_var_name, self.edit_var_name)
 
-        # Tự động cập nhật tên vi phân khi người dùng đổi tên ở ô Name
+        # Tự động cập nhật các nhãn d<name> khi người dùng đổi tên ở ô Name
         if self.edit_name:
             self.edit_name.textChanged.connect(self._on_name_changed)
 
@@ -42,7 +55,19 @@ class PMCumulateDialog(BasePropertyDialog):
         layout.addRow("", self.cb_output)
 
     def _on_name_changed(self, new_name: str):
-        self.edit_var_name.setText(f"d{new_name.strip()}")
+        name = new_name.strip() or "x"
+        self.edit_var_name.setText(f"d{name}")
+        if hasattr(self, "lbl_formula"):
+            self.lbl_formula.setText(f"Calculation of variation (d{name}):")
+        if hasattr(self, "lbl_init_val"):
+            self.lbl_init_val.setText(f"Start value for {name}:")
+        if hasattr(self, "lbl_var_name"):
+            self.lbl_var_name.setText(f"Name of variation (d{name}):")
+        if hasattr(self, "edit_formula") and isinstance(self.edit_formula, FormulaLineEdit):
+            input_sources = self.get_input_sources()
+            input_vars = [src.name for src in input_sources if hasattr(src, "name")]
+            input_vars.extend(["t", "dt", name])
+            self.edit_formula.set_allowed_variables(input_vars)
 
     def apply_custom_fields(self) -> bool:
         init_val_text = self.edit_init_val.text().strip()
@@ -58,6 +83,28 @@ class PMCumulateDialog(BasePropertyDialog):
             QMessageBox.warning(self, "Invalid Formula", "Rate of change formula cannot be empty.")
             self.edit_formula.setFocus()
             return False
+
+        # Kiểm tra thông minh: nếu công thức tính biến thiên không chứa 'dt' (trừ số 0)
+        # và người dùng có thể nhầm lẫn giữa đạo hàm dv/dt và độ biến thiên dv
+        if formula_text != "0" and "dt" not in formula_text.lower():
+            name = (self.widget.name or "x").strip()
+            reply = QMessageBox.question(
+                self,
+                "Missing dt factor?",
+                f"Formula '{formula_text}' does not include time step 'dt'.\n\n"
+                f"In JPAKMA, Cumulate nodes calculate variation:\n"
+                f"    d{name} = ({formula_text}) * dt\n\n"
+                f"Without '*dt', Euler simulation step is scaled by dt=1.0 and will explode.\n\n"
+                f"Would you like to automatically append '* dt'?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.Yes
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                if any(op in formula_text for op in ["+", "-", "*", "/"]):
+                    formula_text = f"({formula_text})*dt"
+                else:
+                    formula_text = f"{formula_text}*dt"
+                self.edit_formula.setText(formula_text)
 
         self.widget.initial_value = init_val
         self.widget.formula = formula_text
