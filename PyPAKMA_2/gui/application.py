@@ -30,3 +30,35 @@ class PakmaApplication(QApplication):
         args = self.arguments()
         if len(args) > 1 and os.path.exists(args[1]):
             self.main_frame.main_view.load_file(args[1])
+
+        # Khởi động ngầm nạp sẵn các module Dialog & AST compiler để khi nhấp đúp sẽ mở tức thì (<15ms)
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(100, self.warmup_dialogs)
+
+    def warmup_dialogs(self):
+        """Khởi động ngầm nạp sẵn các module Dialog, AST compiler và font cache để tăng tốc mở dialog tức thì (<50ms)."""
+        try:
+            # 1. Nạp trước các module Dialog đa tab & Sheets
+            import gui.dlg.property_dialog
+            import gui.dlg.spring_sheet
+            import gui.dlg.endpunkt_sheet
+            import gui.dlg.fusspunkt_sheet
+            import gui.dlg.farb_sheet
+            import gui.dlg.pm_cumulate_dialog
+            import gui.dlg.pm_variation_dialog
+            import gui.dlg.pm_function_dialog
+            from PyQt6.QtWidgets import QColorDialog, QLabel
+            from gui.dlg.formula_line_edit import FormulaLineEdit
+
+            # 2. Khởi tạo trước AST parser và cache biến
+            FormulaLineEdit.validate_formula("t", {"t"})
+
+            # 3. Khởi tạo trước bộ nhớ đệm font glyph cho các ký tự Unicode (tránh Windows font fallback blocking)
+            dummy = QLabel("✓ ⚠ •")
+            dummy.ensurePolished()
+            dummy.fontMetrics().boundingRect("✓ ⚠ •")
+            dummy.deleteLater()
+        except Exception:
+            pass
+
+

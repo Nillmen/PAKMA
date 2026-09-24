@@ -50,8 +50,8 @@ class PropertyDialog(QDialog):
 
         # 1. Cấu hình cửa sổ
         name = model.name if hasattr(model, "name") and model.name else "Widget"
-        self.setWindowTitle(f"{TITLE_PROPERTIES_OF}{name}")
-        self.setMinimumSize(420, 360)
+        self.setMinimumSize(440, 500)
+        self.resize(450, 530)
         self.setModal(True)
 
         # Nạp stylesheet từ resources/style/dialog.qss nếu app chưa nạp

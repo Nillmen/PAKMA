@@ -76,18 +76,62 @@ QDialog QLineEdit:disabled {
     border-color: #e2e8f0;
 }
 
-/* Hộp chọn QComboBox */
+/* Hộp chọn QComboBox (Khắc phục hoàn toàn lỗi chữ bị cắt phía trên) */
 QDialog QComboBox {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    padding: 4px 8px;
+    padding: 2px 24px 2px 8px;
+    min-height: 26px;
     background-color: #ffffff;
     color: #0f172a;
+    font-size: 12px;
 }
 
 QDialog QComboBox:focus {
     border: 1px solid #2563eb;
 }
+
+QDialog QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 22px;
+    border-left: 1px solid #e2e8f0;
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+    background-color: #f8fafc;
+}
+
+QDialog QComboBox::drop-down:hover {
+    background-color: #e2e8f0;
+}
+
+QDialog QComboBox::down-arrow {
+    image: url("@IMAGES_DIR@/combo_arrow.svg");
+    width: 9px;
+    height: 6px;
+}
+
+QDialog QComboBox QAbstractItemView {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background-color: #ffffff;
+    color: #0f172a;
+    selection-background-color: #2563eb;
+    selection-color: #ffffff;
+    padding: 2px;
+}
+
+/* Ô nhập công thức với trạng thái kiểm tra Live Validation (Không cần re-parse CSS) */
+QLineEdit[status="valid"] {
+    border: 1.5px solid #2ea44f;
+    background-color: #f6fff8;
+}
+
+QLineEdit[status="invalid"] {
+    border: 1.5px solid #cf222e;
+    background-color: #fff8f8;
+}
+
 
 /* Nút bấm trong Hộp thoại */
 QDialog QPushButton {
@@ -355,6 +399,22 @@ QLabel#attachStatusLabel {
     font-size: 11px;
     margin-top: 2px;
     margin-bottom: 2px;
+    color: #656d76;
 }
+
+QLabel#formulaStatusLabel[status="valid"] {
+    color: #1a7f37;
+    font-weight: 500;
+}
+
+QLabel#formulaStatusLabel[status="invalid"] {
+    color: #cf222e;
+    font-weight: 500;
+}
+
+QLabel#formulaStatusLabel[status="neutral"] {
+    color: #656d76;
+}
+
 
 

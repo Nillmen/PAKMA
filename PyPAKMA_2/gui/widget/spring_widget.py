@@ -118,7 +118,7 @@ class SpringWidget(ArrowWidget):
         """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (Start point/Coils, End point, Color)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.spring_sheet import SpringSheet
-        from gui.dlg.fusspunkt_sheet import EndpunktSheet
+        from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)

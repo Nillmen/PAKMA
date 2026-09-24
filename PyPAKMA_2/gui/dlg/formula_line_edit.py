@@ -151,27 +151,40 @@ class FormulaLineEdit(QLineEdit):
         return True, f"✓ Cú pháp hợp lệ (Sử dụng: {used_str})"
 
     def _update_appearance(self, state: str, message: str):
-        """Cập nhật màu sắc viền và nhãn chú thích."""
-        if state == "valid":
-            self.setStyleSheet(
-                "QLineEdit { border: 1.5px solid #2ea44f; background-color: #f6fff8; border-radius: 4px; padding: 4px 8px; }"
-            )
-            if self.status_label:
+        """Cập nhật màu sắc viền và nhãn chú thích thông qua dynamic property của QSS."""
+        self.setProperty("status", state)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+        if self.status_label:
+            self.status_label.setProperty("status", state)
+            self.status_label.style().unpolish(self.status_label)
+            self.status_label.style().polish(self.status_label)
+            if state == "valid":
                 self.status_label.setText(message)
-                self.status_label.setStyleSheet("color: #1a7f37; font-size: 11px; font-weight: 500;")
-        elif state == "invalid":
-            self.setStyleSheet(
-                "QLineEdit { border: 1.5px solid #cf222e; background-color: #fff8f8; border-radius: 4px; padding: 4px 8px; }"
-            )
-            if self.status_label:
+            elif state == "invalid":
                 self.status_label.setText(f"⚠ {message}")
-                self.status_label.setStyleSheet("color: #cf222e; font-size: 11px; font-weight: 500;")
-        else:  # neutral
-            self.setStyleSheet("")
-            if self.status_label:
+            else:  # neutral
                 if self.allowed_variables:
                     avail = ", ".join(sorted(self.allowed_variables))
                     self.status_label.setText(f"Biến đầu vào có thể dùng: {avail}")
-                    self.status_label.setStyleSheet("color: #656d76; font-size: 11px;")
                 else:
                     self.status_label.setText("")
+
+        # Fallback nếu ứng dụng chạy độc lập (unit test) chưa có stylesheet toàn cục
+        from PyQt6.QtWidgets import QApplication
+        app = QApplication.instance()
+        if not app or not app.styleSheet():
+            if state == "valid":
+                self.setStyleSheet("border: 1.5px solid #2ea44f; background-color: #f6fff8; border-radius: 4px; padding: 4px 8px;")
+                if self.status_label:
+                    self.status_label.setStyleSheet("color: #1a7f37; font-size: 11px; font-weight: 500;")
+            elif state == "invalid":
+                self.setStyleSheet("border: 1.5px solid #cf222e; background-color: #fff8f8; border-radius: 4px; padding: 4px 8px;")
+                if self.status_label:
+                    self.status_label.setStyleSheet("color: #cf222e; font-size: 11px; font-weight: 500;")
+            else:
+                self.setStyleSheet("")
+                if self.status_label:
+                    self.status_label.setStyleSheet("color: #656d76; font-size: 11px;")
+

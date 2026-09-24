@@ -30,25 +30,28 @@ class FusspunktSheet(PropertyDialogSheet):
 
         # 1. Khung Gắn vào đối tượng (Attach to Object) - Trực quan không cần gõ code
         box_attach = self.create_sub_panel("Attach to Object (Gắn trực tiếp vào vật thể)")
+        box_attach.setMinimumHeight(150)
         grid_attach = QGridLayout(box_attach)
-        grid_attach.setContentsMargins(12, 14, 12, 12)
+        grid_attach.setContentsMargins(12, 16, 12, 14)
         grid_attach.setHorizontalSpacing(10)
-        grid_attach.setVerticalSpacing(8)
+        grid_attach.setVerticalSpacing(10)
 
         lbl_target = QLabel("Target Object:", box_attach)
         self.combo_target = QComboBox(box_attach)
+        self.combo_target.setMinimumHeight(26)
         grid_attach.addWidget(lbl_target, 0, 0)
         grid_attach.addWidget(self.combo_target, 0, 1)
 
         lbl_anchor = QLabel("Anchor Point:", box_attach)
         self.combo_anchor = QComboBox(box_attach)
+        self.combo_anchor.setMinimumHeight(26)
         self.combo_anchor.addItems(["Center (Tâm)", "Top (Đỉnh)", "Bottom (Đáy)", "Left (Trái)", "Right (Phải)"])
         grid_attach.addWidget(lbl_anchor, 1, 0)
         grid_attach.addWidget(self.combo_anchor, 1, 1)
 
         self.lbl_attach_status = QLabel("Nhập tọa độ thủ công bên dưới", box_attach)
         self.lbl_attach_status.setObjectName("attachStatusLabel")
-        self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px;")
+        self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px; margin-top: 4px;")
         grid_attach.addWidget(self.lbl_attach_status, 2, 0, 1, 2)
 
         self.combo_target.currentIndexChanged.connect(self._on_target_changed)

@@ -78,11 +78,14 @@ def get_icon(filename: str) -> QIcon:
 def load_stylesheet(filename: str = FILE_MAIN_QSS) -> str:
     """
     Nạp nội dung của một file .qss cụ thể từ thư mục resources/style/.
+    Tự động thay thế @IMAGES_DIR@ thành đường dẫn tuyệt đối chuẩn Qt (forward slashes).
     """
     file_path = get_style_path(filename)
     if os.path.exists(file_path):
         with open(file_path, "r", encoding="utf-8") as f:
-            return f.read()
+            content = f.read()
+            img_dir = get_images_dir().replace("\\", "/")
+            return content.replace("@IMAGES_DIR@", img_dir)
     return ""
 
 
@@ -92,13 +95,16 @@ def load_all_stylesheets() -> str:
     """
     styles_dir = get_styles_dir()
     combined_css = []
+    img_dir = get_images_dir().replace("\\", "/")
     if os.path.exists(styles_dir):
         for fname in sorted(os.listdir(styles_dir)):
             if fname.endswith(EXT_QSS):
                 full_path = os.path.join(styles_dir, fname)
                 try:
                     with open(full_path, "r", encoding="utf-8") as f:
-                        combined_css.append(f"/* --- {fname} --- */\n" + f.read())
+                        raw = f.read()
+                        processed = raw.replace("@IMAGES_DIR@", img_dir)
+                        combined_css.append(f"/* --- {fname} --- */\n" + processed)
                 except Exception as e:
                     print(f"Lỗi khi nạp stylesheet {fname}: {e}")
     return "\n\n".join(combined_css)
