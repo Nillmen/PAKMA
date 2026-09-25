@@ -86,7 +86,7 @@ class PMCumulateDialog(BasePropertyDialog):
         # Kiểm tra thông minh: nếu công thức tính biến thiên không chứa 'dt' (trừ số 0)
         # và người dùng có thể nhầm lẫn giữa đạo hàm dv/dt và độ biến thiên dv
         if formula_text != "0" and "dt" not in formula_text.lower():
-            name = (self.widget.name or "x").strip()
+            name = (getattr(self.widget, "display_name", None) or self.widget.name or "x").strip()
             reply = QMessageBox.question(
                 self,
                 "Missing dt factor?",

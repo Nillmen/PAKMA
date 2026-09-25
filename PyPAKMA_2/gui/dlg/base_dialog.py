@@ -136,8 +136,8 @@ class BasePropertyDialog(QDialog):
     def get_input_variables(self) -> list[str]:
         """
         Lấy danh sách tên các biến đầu vào từ các liên kết mũi tên cắm vào Widget này
-        (Ánh xạ từ PMInputWidgetModelsVector.java trong JPAKMA).
-        Ưu tiên display_name của các Node nguồn, đồng thời hỗ trợ cả name nội bộ để tương thích tối đa.
+        (Ánh xạ 1:1 từ PMInputWidgetModelsVector.java trong JPAKMA).
+        Chỉ lấy tên biến vật lý hiển thị (display_name) của các Node nguồn.
         """
         vars_list = []
         for src in self.get_input_sources():
@@ -147,11 +147,6 @@ class BasePropertyDialog(QDialog):
                 vars_list.append(disp)
                 if "Variation" in src_cls or "Cumulate" in src_cls:
                     vars_list.append(f"d{disp}")
-            internal_name = getattr(src, "name", "")
-            if internal_name and internal_name != disp:
-                vars_list.append(internal_name)
-                if "Variation" in src_cls or "Cumulate" in src_cls:
-                    vars_list.append(f"d{internal_name}")
 
         return list(dict.fromkeys(vars_list))
 
