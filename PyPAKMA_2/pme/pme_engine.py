@@ -18,7 +18,8 @@ from util.constants import (
     SIM_STATE_STOPPED, SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING,
     SOLVER_OPT_EULER_LN, SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_RK4_LN,
     SOLVER_OPT_EULER_QN, SOLVER_OPT_EULER_ENHANCED_QN, SOLVER_OPT_RK4_QN,
-    ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT
+    ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT,
+    ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT
 )
 
 
@@ -126,10 +127,17 @@ class PMEEngine(QObject):
         if not has_script:
             return False
 
-        # Nếu autoScript tắt (autoScript == 0 / False), dự án chạy bằng kịch bản PASCL tùy biến (như kanone.pap, gekpendel.pap, mondlandung.pap,...)
+        # Nếu autoScript tắt (autoScript == 0 / False), dự án chạy bằng kịch bản PASCL tùy biến (như kanone.pap, mondlandung.pap,...)
         auto_script = self.doc.settings.get_bool(ATTR_AUTO_SCRIPT, True) if hasattr(self.doc, "settings") and self.doc.settings else True
         if not auto_script:
             return True
+
+        # Nếu có setupScript hoặc updateScript tương tác (như gekpendel.pap với nút bấm Starten / scrollbar)
+        if hasattr(self.doc, "settings") and self.doc.settings:
+            setup_s = str(self.doc.settings.get(ATTR_SETUP_SCRIPT, "") or "").strip()
+            update_s = str(self.doc.settings.get(ATTR_UPDATE_SCRIPT, "") or "").strip()
+            if setup_s or update_s:
+                return True
 
         # Nếu không có widget mô hình ODE nào, bắt buộc chạy theo kịch bản (như sinusbommel.pap, funcplot4.pap,...)
         has_pm_widgets = bool(self.doc.model.widgets) if hasattr(self.doc, "model") and self.doc.model else False

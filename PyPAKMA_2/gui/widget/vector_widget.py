@@ -37,8 +37,10 @@ class VectorWidget(ArrowWidget):
         self.border_color = self.head_color
 
         if hasattr(self, "model") and self.model:
-            self.model.set_color("color", self.line_color)
-            self.model.set_color("bordercolor", self.head_color)
+            if "color" not in self.model.data:
+                self.model.set_color("color", self.line_color)
+            if "bordercolor" not in self.model.data:
+                self.model.set_color("bordercolor", self.head_color)
 
 
 

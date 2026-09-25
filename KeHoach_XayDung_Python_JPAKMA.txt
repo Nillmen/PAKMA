@@ -1540,3 +1540,22 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
     * Mở lại trong một phiên bản ứng dụng sạch hoàn toàn (fresh MainView).
     * Kiểm tra khôi phục 100%: đầy đủ 5 widget mô hình kèm dây nối, 2 widget hoạt cảnh kèm công thức gán biến, giữ nguyên mã màu #d97706, phục hồi kịch bản PASCL.
     * Khởi động PME Engine và chạy mô phỏng Euler 10 bước thời gian, trạng thái chuyển động chính xác mượt mà -> Kết quả: ĐẠT 100% (ALL CHECKS PASSED).
+
+[2026-09-25 11:15] SỬA LỖI MÀU NÒNG SÚNG KANONE.PAP VÀ KHẮC PHỤC TRIỆT ĐỂ LỖI LÒ XO / CON LẮC KÉP GEKPENDEL.PAP KHI BẤM PLAY:
+- Khắc phục lỗi sai màu nòng súng (BarWidget1) trong kanone.pap:
+  + Hiện tượng: Nòng súng đại bác BarWidget1 trong tệp kanone.pap mang mã màu chuẩn -6750208 (đỏ sẫm #990000) nhưng khi mở lên lại hiển thị màu trắng ngà (#f1f5f9).
+  + Nguyên nhân: Trong BarWidget.__init__ (và tương tự ở VectorWidget, SpringWidget), code gọi self.model.set_color("color", self.fill_color) vô điều kiện mà không kiểm tra "color" not in self.model.data. Khi tệp .pap nạp vào, màu đã có sẵn trong model bị ghi đè mất trước khi update_from_model() kịp đọc.
+  + Giải pháp: Bổ sung điều kiện kiểm tra if "color" not in self.model.data: và if "bordercolor" not in self.model.data: cho BarWidget, VectorWidget và SpringWidget, đảm bảo bảo toàn 100% màu sắc cấu hình sẵn từ tệp tài liệu XML/PAP.
+- Khắc phục triệt để lỗi lò xo và quả cầu con lắc bị co rút / nhảy lên thanh xà trần trong gekpendel.pap khi bấm Play:
+  + Hiện tượng: Khi mở gekpendel.pap và bấm nút Play, lò xo SpringWidget1 và hai quả cầu đỏ/xanh (OvalWidget1, OvalWidget2) lập tức bị giật phắt lên sát thanh xà ngang màu xanh trên trần (y ≈ 106 - 115), thanh treo con lắc bị co rút cụt lủn và lò xo bị ép nghẽn.
+  + Nguyên nhân 1 (Trọng tâm): Trong PinWidget.apply_simulation_step(), hàm gọi vô điều kiện self.propagate_pos_to_targets(center). Hàm này lại thực hiện cưỡng bức kéo target.setPos(center) và target.set_endpoints(center, ...) khiến toàn bộ mục tiêu liên kết (con lắc, lò xo) bị kéo tụt về tâm chốt ghim trên trần nhà.
+  + Nguyên nhân 2: Độ lệch tâm quay của PinWidget: Code cũ tính center = self.scenePos() + QPointF(d/2, d/2) làm tâm quay bị lệch đi 13px so với trục thực tế (vì scenePos() của PinWidget vốn đã là tâm chốt ghim (0, 0)).
+  + Nguyên nhân 3: Chế độ chạy: gekpendel.pap có kịch bản setupScript (chờ người dùng kéo thanh trượt chỉnh phi1, phi2 trên bảng Einstellung rồi bấm nút Starten), nhưng _is_script_driven() chỉ kiểm tra autoScript == 0 mà bỏ qua setupScript/updateScript, dẫn tới bỏ lỡ vòng lặp thiết lập ban đầu.
+  + Giải pháp triệt để:
+    * Thay thế hoàn toàn hàm gộp điểm propagate_pos_to_targets bằng translate_targets(dx, dy) chuẩn theo PinWidgetMoveCommand.java (chỉ tịnh tiến đối tượng theo độ dời thực sự của chốt ghim khi chốt bị di chuyển).
+    * Sửa chuẩn xác tâm quay center = self.scenePos() trong PinWidget.set_angle_rad(), đồng thời tính toán đúng tâm quay cho OvalWidget và hai mút của SpringWidget/SimpleArrowWidget.
+    * Cập nhật _is_script_driven() trong PMEEngine nhận diện chính xác các dự án có kịch bản tương tác setupScript / updateScript.
+  + Kết quả kiểm thử (scratch/test_fixes_kanone_gekpendel.py):
+    * kanone.pap: Nòng súng BarWidget1 hiển thị chuẩn xác màu đỏ sẫm #990000.
+    * gekpendel.pap: Khi chạy mô phỏng, hai con lắc dao động mượt mà quanh trục treo, lò xo dãn nở và co ép chân thực giữa hai thanh treo, không còn bất kỳ hiện tượng co rút hay biến dạng nào (ALL TESTS PASSED).
+

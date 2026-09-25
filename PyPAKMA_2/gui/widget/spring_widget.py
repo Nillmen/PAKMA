@@ -41,7 +41,8 @@ class SpringWidget(ArrowWidget):
         if hasattr(self, "model") and self.model:
             if ATTR_SEGMENTS not in self.model.data:
                 self.model.put(ATTR_SEGMENTS, self.num_coils)
-            self.model.set_color("color", self.spring_color)
+            if "color" not in self.model.data:
+                self.model.set_color("color", self.spring_color)
 
 
 

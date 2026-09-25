@@ -4,7 +4,7 @@ Chốt ghim trục quay cơ học (Mechanical Pivot Pin) định vị tâm quay 
 """
 import math
 from typing import Optional
-from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsItem
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush
 
@@ -34,14 +34,21 @@ class PinWidget(Widget):
             self.model.put(ATTR_RIGID_CONNECTION, 1)
             self.model.put(ATTR_ANGLE, 0.0)
 
-    def propagate_pos_to_targets(self, new_center: QPointF):
-        """Lan truyền vị trí tâm chốt ghim tới các đối tượng liên kết (targetName, targetKey)."""
-        if hasattr(self, "_pin_anchors"):
-            self._pin_anchors.clear()
-
-        target_count = int(self.model.get(ATTR_TARGET_COUNT, 0))
-        if target_count <= 0 or not self.scene():
+    def translate_targets(self, dx: float, dy: float):
+        """
+        Dịch chuyển các đối tượng liên kết theo delta (dx, dy) khi chốt ghim di chuyển
+        (Ánh xạ 1:1 từ PinWidgetMoveCommand.java trong Java JPAKMA).
+        """
+        if abs(dx) < 1e-6 and abs(dy) < 1e-6:
             return
+        target_count = int(self.model.get(ATTR_TARGET_COUNT, 0))
+        is_rigid = int(self.model.get(ATTR_RIGID_CONNECTION, 1)) == 1
+        if target_count <= 0 or not self.scene() or not is_rigid:
+            return
+
+        if hasattr(self, "_pin_anchors") and self._pin_anchors:
+            for k, (orig_pt, orig_ang) in list(self._pin_anchors.items()):
+                self._pin_anchors[k] = (QPointF(orig_pt.x() + dx, orig_pt.y() + dy), orig_ang)
 
         items_by_name = {getattr(it, "name", ""): it for it in self.scene().items()}
         for i in range(target_count):
@@ -51,32 +58,49 @@ class PinWidget(Widget):
             if not target:
                 continue
 
-            if t_key == TARGET_CENTER:
-                target.setPos(new_center)
+            if hasattr(target, "p_from") and hasattr(target, "p_to"):
+                cur_from = target.mapToScene(target.p_from)
+                cur_to = target.mapToScene(target.p_to)
+                if t_key == ATTR_FROM or t_key == "from":
+                    new_from = QPointF(cur_from.x() + dx, cur_from.y() + dy)
+                    if hasattr(target, "set_endpoints"):
+                        target.set_endpoints(new_from, cur_to)
+                elif t_key == ATTR_TO or t_key == "to":
+                    new_to = QPointF(cur_to.x() + dx, cur_to.y() + dy)
+                    if hasattr(target, "set_endpoints"):
+                        target.set_endpoints(cur_from, new_to)
+                else:
+                    new_from = QPointF(cur_from.x() + dx, cur_from.y() + dy)
+                    new_to = QPointF(cur_to.x() + dx, cur_to.y() + dy)
+                    if hasattr(target, "set_endpoints"):
+                        target.set_endpoints(new_from, new_to)
+            else:
+                target.setPos(target.x() + dx, target.y() + dy)
+                if hasattr(target, "model") and target.model:
+                    target.model.put(ATTR_X, target.x())
+                    target.model.put(ATTR_Y, target.y())
                 target.update()
-            elif hasattr(target, "p_from") and hasattr(target, "p_to"):
-                if t_key == ATTR_FROM:
-                    old_to_scene = target.scenePos() + target.p_to
-                    if hasattr(target, "set_endpoints"):
-                        target.set_endpoints(new_center, old_to_scene)
-                    else:
-                        target.setPos(new_center)
-                        target.p_to = target.mapFromScene(old_to_scene)
-                        target.update()
-                elif t_key == ATTR_TO:
-                    old_from_scene = target.scenePos() + target.p_from
-                    if hasattr(target, "set_endpoints"):
-                        target.set_endpoints(old_from_scene, new_center)
-                    else:
-                        target.p_to = target.mapFromScene(new_center)
-                        target.update()
 
     def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
-        """Cập nhật vị trí/góc quay chốt ghim và tự động kéo theo các đối tượng liên kết."""
+        """Cập nhật góc quay / vị trí chốt ghim và tịnh tiến các đối tượng liên kết nếu pin di chuyển."""
+        old_pos = self.scenePos()
         super().apply_simulation_step(t, variables)
-        d = PIN_DIAMETER
-        center = self.scenePos() + QPointF(d / 2.0, d / 2.0)
-        self.propagate_pos_to_targets(center)
+        new_pos = self.scenePos()
+        dx = new_pos.x() - old_pos.x()
+        dy = new_pos.y() - old_pos.y()
+        if abs(dx) > 1e-4 or abs(dy) > 1e-4:
+            self.translate_targets(dx, dy)
+
+    def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
+            if not getattr(self, "_in_init", False) and not getattr(self, "_ignore_position_change", False):
+                old_pos = self.pos()
+                new_pos = value
+                dx = new_pos.x() - old_pos.x()
+                dy = new_pos.y() - old_pos.y()
+                if abs(dx) > 1e-4 or abs(dy) > 1e-4:
+                    self.translate_targets(dx, dy)
+        return super().itemChange(change, value)
 
     def set_angle_rad(self, new_angle: float):
         """
@@ -87,8 +111,7 @@ class PinWidget(Widget):
         is_rigid = int(self.model.get(ATTR_RIGID_CONNECTION, 1)) == 1
 
         if target_count > 0 and self.scene() and is_rigid:
-            d = PIN_DIAMETER
-            center = self.scenePos() + QPointF(d / 2.0, d / 2.0)
+            center = self.scenePos()
             items_by_name = {getattr(it, "name", ""): it for it in self.scene().items()}
 
             if not hasattr(self, "_pin_anchors"):
@@ -110,9 +133,6 @@ class PinWidget(Widget):
                             orig_pt = target.mapToScene(target.p_from)
                         else:
                             orig_pt = target.mapToScene(target.p_to)
-                    elif t_key == TARGET_CENTER or t_key == "$center$":
-                        r = target.rect() if hasattr(target, "rect") else target.boundingRect()
-                        orig_pt = target.scenePos() + QPointF(r.width() / 2.0, r.height() / 2.0)
                     else:
                         orig_pt = target.scenePos()
                     self._pin_anchors[anchor_key] = (orig_pt, orig_angle)
@@ -144,17 +164,17 @@ class PinWidget(Widget):
                             target.p_to = local_pt
                         target.update()
                 elif t_key == TARGET_CENTER or t_key == "$center$":
-                    r = target.rect() if hasattr(target, "rect") else target.boundingRect()
-                    target.setPos(nx - r.width() / 2.0, ny - r.height() / 2.0)
+                    target.setPos(new_target_scene)
                     if hasattr(target, "model") and target.model:
-                        target.model.put(ATTR_X, target.x())
-                        target.model.put(ATTR_Y, target.y())
+                        r = target.rect() if hasattr(target, "rect") else target.boundingRect()
+                        target.model.put(ATTR_X, new_target_scene.x() - r.width() / 2.0)
+                        target.model.put(ATTR_Y, new_target_scene.y() - r.height() / 2.0)
                     target.update()
                 else:
                     target.setPos(new_target_scene)
                     if hasattr(target, "model") and target.model:
-                        target.model.put(ATTR_X, target.x())
-                        target.model.put(ATTR_Y, target.y())
+                        target.model.put(ATTR_X, new_target_scene.x())
+                        target.model.put(ATTR_Y, new_target_scene.y())
                     target.update()
 
         self.model.put(ATTR_ANGLE, new_angle)
