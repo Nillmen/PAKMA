@@ -615,6 +615,7 @@ class MainView(QWidget):
             return self.save_file_as()
 
         self.sync_document_from_views()
+        self._auto_generate_script()
         from model.document_writer import DocumentWriter
         compress = self.document.file_path.lower().endswith(".pap")
         success = DocumentWriter.write_to_file(self.document, self.document.file_path, compress=compress)
@@ -653,7 +654,9 @@ class MainView(QWidget):
                 file_path += ".pap"
 
         self.sync_document_from_views()
+        self._auto_generate_script()
         from model.document_writer import DocumentWriter
+
         compress = file_path.lower().endswith(".pap")
         success = DocumentWriter.write_to_file(self.document, file_path, compress=compress)
         if success:
