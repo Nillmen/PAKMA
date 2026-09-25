@@ -145,6 +145,18 @@ class PMScriptGenerator:
             if txt_term:
                 update_lines.append(f"<{name}>.setText({txt_term});")
 
+            # 7. Đồ thị thời gian thực GraphWidget (Ánh xạ GraphWidget.java dòng 405-425)
+            num_curves = int(elem.get("num_curves", 0) or elem.get("numCurves", 0))
+            if num_curves == 0 and ("curve0_termxfunc" in elem or "curve0_termyfunc" in elem or "curve0_term_y" in elem):
+                num_curves = 1
+            if num_curves > 0:
+                setup_lines.append(f"<{name}>.clearGraph();")
+                for ci in range(num_curves):
+                    cx_term = elem.get(f"curve{ci}_termxfunc") or elem.get(f"curve{ci}_term_x") or elem.get(f"curve{ci}:term_x") or "t"
+                    cy_term = elem.get(f"curve{ci}_termyfunc") or elem.get(f"curve{ci}_term_y") or elem.get(f"curve{ci}:term_y")
+                    if cy_term:
+                        update_lines.append(f"<{name}>.addGraphPoint({ci}, {cx_term}, {cy_term});")
+
             # Đóng dấu vết quỹ đạo (Stamping)
             is_stamp = elem.get(ATTR_STAMP, False)
             if isinstance(is_stamp, str):
