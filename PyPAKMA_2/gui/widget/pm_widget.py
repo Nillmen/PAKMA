@@ -65,7 +65,8 @@ class PMWidget(Widget):
 
         # Khởi tạo Smart Draggable Label (Nhãn tên thông minh di động)
         default_offset = self.get_default_label_offset()
-        self.label_item = PMLabelItem(self, text=actual_name, default_offset=default_offset)
+        display_label = self._model.display_name if self._model else actual_name
+        self.label_item = PMLabelItem(self, text=display_label, default_offset=default_offset)
         self.label_pos = default_offset
 
         if self._model:
@@ -77,22 +78,35 @@ class PMWidget(Widget):
             return
         self.model = wm
         self._model = wm
+        if hasattr(self, "label_item") and self.label_item:
+            self.label_item.set_text(wm.display_name)
         if hasattr(wm, "x") and hasattr(wm, "y"):
             self.setPos(float(wm.x), float(wm.y))
         if hasattr(wm, "expression") and wm.expression:
             self.formula = wm.expression
         elif wm.get("formula"):
             self.formula = str(wm.get("formula"))
-        if hasattr(wm, "value") and wm.value is not None:
-            self.value = wm.value
-        elif wm.get("val") is not None:
+        if hasattr(wm, "start") and wm.start is not None:
             try:
-                self.value = float(wm.get("val"))
+                self.initial_value = float(wm.start)
             except (ValueError, TypeError):
                 pass
-        elif wm.get("value") is not None:
+        elif wm.get("start") is not None:
             try:
-                self.value = float(wm.get("value"))
+                self.initial_value = float(wm.get("start"))
+            except (ValueError, TypeError):
+                pass
+
+        # Ưu tiên lấy giá trị từ model data: val, value, hoặc formula
+        raw_val = wm.data.get("val") if hasattr(wm, "data") else None
+        if raw_val is None and hasattr(wm, "data"):
+            raw_val = wm.data.get("value")
+        if raw_val is None and hasattr(wm, "data"):
+            raw_val = wm.data.get("formula")
+
+        if raw_val is not None:
+            try:
+                self.value = float(raw_val)
             except (ValueError, TypeError):
                 pass
 
@@ -119,9 +133,18 @@ class PMWidget(Widget):
         self._name = str(val)
         if hasattr(self, "model") and self.model:
             self.model.name = self._name
-            self.model.put("__NAME__", self._name)
+
+    @property
+    def display_name(self) -> str:
+        if hasattr(self, "model") and self.model:
+            return self.model.display_name
+        return self._name
+
+    def set_display_name(self, name: str):
+        if hasattr(self, "model") and self.model:
+            self.model.put("__NAME__", name)
         if hasattr(self, "label_item") and self.label_item is not None:
-            self.label_item.set_text(self._name)
+            self.label_item.set_text(name)
 
     def set_label_pos(self, pos: QPointF):
         """Thiết lập tọa độ di chuyển nhãn."""

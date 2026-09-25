@@ -27,7 +27,8 @@ class PMCumulateWidget(PMWidget):
     def __init__(self, name: str = f"{PM_PREFIX_ACCUMULATE}1", parent=None):
         super().__init__(name=name, icon_id=Icons.PM_ACCUMULATE,
                          width=PM_CUMULATE_WIDTH, height=PM_CUMULATE_HEIGHT, parent=parent)
-        self.initial_value = DEFAULT_ACCUMULATE_INITIAL
+        if getattr(self, "initial_value", None) is None:
+            self.initial_value = DEFAULT_ACCUMULATE_INITIAL
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         painter.save()

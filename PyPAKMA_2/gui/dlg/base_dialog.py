@@ -74,7 +74,8 @@ class BasePropertyDialog(QDialog):
         # Tiêu đề & Loại đối tượng
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
-        title_lbl = QLabel(f"{LBL_OBJECT} {self.widget.name}")
+        disp_title = getattr(self.widget, "display_name", self.widget.name)
+        title_lbl = QLabel(f"{LBL_OBJECT} {disp_title}")
         title_lbl.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
         type_lbl = QLabel(f"{LBL_TYPE} {self.widget.__class__.__name__}")
         type_lbl.setObjectName("dialogTypeLabel")
@@ -92,7 +93,7 @@ class BasePropertyDialog(QDialog):
         general_layout.setContentsMargins(10, 10, 10, 10)
         general_layout.setSpacing(8)
 
-        self.edit_name = QLineEdit(self.widget.name)
+        self.edit_name = QLineEdit(disp_title)
         general_layout.addRow(LBL_NAME, self.edit_name)
 
         desc_val = getattr(self.widget, "description", "")
@@ -168,10 +169,13 @@ class BasePropertyDialog(QDialog):
             return
 
         # 4. Lưu tên và mô tả chung
-        self.widget.name = new_name
-        if hasattr(self.widget, "model") and self.widget.model:
-            self.widget.model.name = new_name
-            self.widget.model.put("__NAME__", new_name)
+        if hasattr(self.widget, "set_display_name"):
+            self.widget.set_display_name(new_name)
+        else:
+            self.widget.name = new_name
+            if hasattr(self.widget, "model") and self.widget.model:
+                self.widget.model.name = new_name
+                self.widget.model.put("__NAME__", new_name)
         self.widget.description = self.edit_desc.text().strip()
 
         # 5. Cập nhật giao diện Widget trên Canvas

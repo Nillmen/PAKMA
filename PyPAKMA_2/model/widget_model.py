@@ -48,7 +48,7 @@ class WidgetModel:
     def put(self, key: str, value: Any):
         """Thiết lập giá trị thuộc tính theo khóa (tương thích Java Model.put)."""
         self.data[key] = value
-        if key in ("name", "__NAME__"):
+        if key == "name":
             self.name = str(value)
         elif key in ("x", "y", "width", "height", "value"):
             try:

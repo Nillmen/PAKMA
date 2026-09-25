@@ -26,7 +26,8 @@ class PMConstantWidget(PMWidget):
     def __init__(self, name: str = f"{PM_PREFIX_CONSTANT}1", parent=None):
         super().__init__(name=name, icon_id=Icons.PM_CONSTANT,
                          width=PM_CONSTANT_SIZE, height=PM_CONSTANT_SIZE, parent=parent)
-        self.value = DEFAULT_CONSTANT_VALUE
+        if getattr(self, "value", None) is None:
+            self.value = DEFAULT_CONSTANT_VALUE
 
     def get_default_label_offset(self) -> QPointF:
         """Khối tròn hằng số mặc định đặt nhãn ở tâm."""

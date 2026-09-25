@@ -146,7 +146,7 @@ class PMScriptGenerator:
                 update_lines.append(f"<{name}>.setText({txt_term});")
 
             # 7. Đồ thị thời gian thực GraphWidget (Ánh xạ GraphWidget.java dòng 405-425)
-            num_curves = int(elem.get("num_curves", 0) or elem.get("numCurves", 0))
+            num_curves = int(elem.get("numcurves", 0) or elem.get("num_curves", 0) or elem.get("numCurves", 0))
             if num_curves == 0 and ("curve0_termxfunc" in elem or "curve0_termyfunc" in elem or "curve0_term_y" in elem):
                 num_curves = 1
             if num_curves > 0:

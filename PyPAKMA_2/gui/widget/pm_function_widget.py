@@ -27,7 +27,8 @@ class PMFunctionWidget(PMWidget):
     def __init__(self, name: str = f"{PM_PREFIX_FUNCTION}1", parent=None):
         super().__init__(name=name, icon_id=Icons.PM_FUNCTION,
                          width=PM_FUNCTION_WIDTH, height=PM_FUNCTION_HEIGHT, parent=parent)
-        self.formula = DEFAULT_FUNCTION_FORMULA
+        if not getattr(self, "formula", None) or self.formula == "0":
+            self.formula = DEFAULT_FUNCTION_FORMULA
 
     def get_default_label_offset(self) -> QPointF:
         """Khối hàm số mặc định đặt nhãn ở khoang bên trái."""

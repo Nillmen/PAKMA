@@ -459,6 +459,8 @@ class MainView(QWidget):
                     pos = item.pos()
                     r = item.rect()
                     wm.name = item.name
+                    if hasattr(item, "display_name") and item.display_name:
+                        wm.put("__NAME__", item.display_name)
                     wm.put("x", round(pos.x(), 4))
                     wm.put("y", round(pos.y(), 4))
                     wm.put("width", round(r.width(), 4))
