@@ -33,7 +33,8 @@ class BasePropertyDialog(QDialog):
     def __init__(self, widget: Widget, parent=None):
         super().__init__(parent)
         self.widget = widget
-        self.setWindowTitle(f"Properties of {self.widget.name}")
+        disp_title = getattr(self.widget, "display_name", getattr(self.widget, "name", "Widget"))
+        self.setWindowTitle(f"Properties of {disp_title}")
         self.resize(DLG_DEFAULT_WIDTH, DLG_DEFAULT_HEIGHT)
         self.setModal(True)
 
@@ -132,6 +133,28 @@ class BasePropertyDialog(QDialog):
                 sources.append(arrow.source)
         return sources
 
+    def get_input_variables(self) -> list[str]:
+        """
+        Lấy danh sách tên các biến đầu vào từ các liên kết mũi tên cắm vào Widget này
+        (Ánh xạ từ PMInputWidgetModelsVector.java trong JPAKMA).
+        Ưu tiên display_name của các Node nguồn, đồng thời hỗ trợ cả name nội bộ để tương thích tối đa.
+        """
+        vars_list = []
+        for src in self.get_input_sources():
+            disp = getattr(src, "display_name", None) or getattr(src, "name", "")
+            src_cls = src.__class__.__name__
+            if disp:
+                vars_list.append(disp)
+                if "Variation" in src_cls or "Cumulate" in src_cls:
+                    vars_list.append(f"d{disp}")
+            internal_name = getattr(src, "name", "")
+            if internal_name and internal_name != disp:
+                vars_list.append(internal_name)
+                if "Variation" in src_cls or "Cumulate" in src_cls:
+                    vars_list.append(f"d{internal_name}")
+
+        return list(dict.fromkeys(vars_list))
+
     def init_custom_fields(self, layout: QFormLayout):
         """Hook để các lớp con bổ sung các trường nhập liệu cụ thể."""
         pass
@@ -151,11 +174,16 @@ class BasePropertyDialog(QDialog):
             return
 
         # 2. Kiểm tra tên không được trùng với Node khác trong cùng Scene
-        if new_name != self.widget.name and self.widget.scene():
-            existing_names = {
-                item.name for item in self.widget.scene().items()
-                if isinstance(item, Widget) and item != self.widget
-            }
+        curr_disp = getattr(self.widget, "display_name", getattr(self.widget, "name", ""))
+        curr_id = getattr(self.widget, "name", "")
+        if new_name not in (curr_disp, curr_id) and self.widget.scene():
+            existing_names = set()
+            for item in self.widget.scene().items():
+                if isinstance(item, Widget) and item != self.widget:
+                    if hasattr(item, "display_name") and item.display_name:
+                        existing_names.add(item.display_name)
+                    if hasattr(item, "name") and item.name:
+                        existing_names.add(item.name)
             if new_name in existing_names:
                 QMessageBox.warning(
                     self, "Duplicate Name",

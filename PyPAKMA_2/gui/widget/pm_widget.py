@@ -138,9 +138,10 @@ class PMWidget(Widget):
     def display_name(self) -> str:
         if hasattr(self, "model") and self.model:
             return self.model.display_name
-        return self._name
+        return getattr(self, "_display_name", self._name)
 
     def set_display_name(self, name: str):
+        self._display_name = name
         if hasattr(self, "model") and self.model:
             self.model.put("__NAME__", name)
         if hasattr(self, "label_item") and self.label_item is not None:

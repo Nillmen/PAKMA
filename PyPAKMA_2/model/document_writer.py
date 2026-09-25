@@ -123,7 +123,7 @@ class DocumentWriter:
 
         cls._add_tag(lines, "string", "__CLASS__", cls_name)
         cls._add_tag(lines, "string", "__PID__", "PM")
-        cls._add_tag(lines, "string", "__NAME__", wm.name)
+        cls._add_tag(lines, "string", "__NAME__", wm.display_name)
         cls._add_tag(lines, "integer", "x", int(round(wm.x)))
         cls._add_tag(lines, "integer", "y", int(round(wm.y)))
         cls._add_tag(lines, "integer", "width", int(round(wm.width)))

@@ -143,6 +143,21 @@ class Widget(QGraphicsItem):
             self.model.put("color", val)
             self.update()
 
+    @property
+    def display_name(self) -> str:
+        """Tên hiển thị người dùng (Ánh xạ từ Widget.java getDisplayName)."""
+        if hasattr(self, "model") and self.model:
+            return self.model.display_name
+        return getattr(self, "_display_name", getattr(self, "name", ""))
+
+    def set_display_name(self, name: str):
+        """Thiết lập tên hiển thị người dùng (Ánh xạ từ Widget.java setDisplayName)."""
+        self._display_name = name
+        self.name = name
+        if hasattr(self, "model") and self.model:
+            self.model.name = name
+            self.model.put("__NAME__", name)
+
     def setRect(self, r: QRectF, update_pivot: bool = False):
         """Thiết lập kích thước nội dung mới, đồng thời cập nhật các điểm neo và liên kết."""
         self.prepareGeometryChange()

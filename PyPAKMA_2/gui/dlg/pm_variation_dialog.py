@@ -12,17 +12,17 @@ class PMVariationDialog(BasePropertyDialog):
     """Hộp thoại thuộc tính cho Thẻ Biến thiên (PMVariationWidget)."""
 
     def init_custom_fields(self, layout: QFormLayout):
-        name = (self.widget.name or "x").strip()
+        disp_name = (getattr(self.widget, "display_name", None) or self.widget.name or "x").strip()
 
         # 1. Công thức tính toán (Calculation of variation)
         formula_str = getattr(self.widget, "formula", "0")
-        input_sources = self.get_input_sources()
-        input_vars = [src.name for src in input_sources if hasattr(src, "name")]
+        input_vars = self.get_input_variables()
         input_vars.extend(["t", "dt"])
+        input_vars = list(dict.fromkeys(input_vars))
 
         self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars)
         self.edit_formula.setText(formula_str)
-        self.lbl_formula = QLabel(f"Calculation of variation (d{name}):")
+        self.lbl_formula = QLabel(f"Calculation of variation (d{disp_name}):")
         self.lbl_formula_status = QLabel("")
         self.lbl_formula_status.setObjectName("formulaStatusLabel")
         self.edit_formula.set_status_label(self.lbl_formula_status)
@@ -31,10 +31,10 @@ class PMVariationDialog(BasePropertyDialog):
         layout.addRow("", self.lbl_formula_status)
 
         # 2. Tên vi phân (Name of variation: d<name>): read-only, tự động 'd + Name' chuẩn Java
-        var_name_str = f"d{name}"
+        var_name_str = f"d{disp_name}"
         self.edit_var_name = QLineEdit(var_name_str)
         self.edit_var_name.setReadOnly(True)
-        self.lbl_var_name = QLabel(f"Name of variation (d{name}):")
+        self.lbl_var_name = QLabel(f"Name of variation (d{disp_name}):")
         layout.addRow(self.lbl_var_name, self.edit_var_name)
 
         if self.edit_name:
@@ -53,6 +53,10 @@ class PMVariationDialog(BasePropertyDialog):
             self.lbl_formula.setText(f"Calculation of variation (d{name}):")
         if hasattr(self, "lbl_var_name"):
             self.lbl_var_name.setText(f"Name of variation (d{name}):")
+        if hasattr(self, "edit_formula") and isinstance(self.edit_formula, FormulaLineEdit):
+            input_vars = self.get_input_variables()
+            input_vars.extend(["t", "dt"])
+            self.edit_formula.set_allowed_variables(list(dict.fromkeys(input_vars)))
 
     def apply_custom_fields(self) -> bool:
         formula_text = self.edit_formula.text().strip()
