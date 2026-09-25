@@ -31,6 +31,13 @@ class PolygonWidget(Widget):
         self.is_rotatable = True
         self._init_handles()
 
+        if hasattr(self, "model") and self.model:
+            from util.constants import POLYGON_COLOR_FILL, POLYGON_COLOR_BORDER
+            if "color" not in self.model.data:
+                self.model.set_color("color", QColor(POLYGON_COLOR_FILL))
+            if "bordercolor" not in self.model.data:
+                self.model.set_color("bordercolor", QColor(POLYGON_COLOR_BORDER))
+
         # Khởi tạo mặc định đa giác 3 đỉnh (tam giác cân) vừa khít self.rect()
         if not self.model.contains(ATTR_POINTS_COUNT):
             self.model.put(ATTR_POINTS_COUNT, 3)
@@ -186,7 +193,7 @@ class PolygonWidget(Widget):
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))

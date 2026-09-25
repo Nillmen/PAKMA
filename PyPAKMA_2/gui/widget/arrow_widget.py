@@ -18,7 +18,7 @@ from util.constants import (
     SHAPE_PREFIX_ARROW, ARROW_DEFAULT_WIDTH, ARROW_DEFAULT_HEIGHT,
     ARROW_SHAPE_COLOR_FILL, ARROW_SHAPE_COLOR_BORDER, ARROW_SHAPE_BORDER_WIDTH,
     HOTSPOT_FROM, HOTSPOT_TO, ATTR_FROM, ATTR_TO, ATTR_BREADTH,
-    ATTR_X, ATTR_Y
+    ATTR_X, ATTR_Y, ATTR_COLOR, ATTR_BORDER_COLOR
 )
 
 
@@ -65,7 +65,12 @@ class ArrowWidget(Widget):
                 self.model.put(ATTR_X, sp.x())
                 self.model.put(ATTR_Y, sp.y())
                 self.model.put(ATTR_BREADTH, self.breadth)
+            if "color" not in self.model.data:
+                self.model.set_color("color", self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
         self._in_init = False
+
 
         # Bộ điều khiển 2 điểm mút (ArrowWidgetModifier)
         self.arrow_modifier = ArrowWidgetModifier(self)

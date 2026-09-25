@@ -28,6 +28,11 @@ class BarWidget(ArrowWidget):
         self.border_width = BAR_BORDER_WIDTH
         self.breadth = max(20.0, height)
 
+        if hasattr(self, "model") and self.model:
+            self.model.set_color("color", self.fill_color)
+            self.model.set_color("bordercolor", self.border_color)
+
+
     def boundingRect(self) -> QRectF:
         p1 = self.p_from
         p2 = self.p_to

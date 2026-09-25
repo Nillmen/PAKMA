@@ -38,8 +38,15 @@ class RectWidget(Widget):
         self.corner_radius = 0.0
         self._image_pixmap: QPixmap = None
 
+        if hasattr(self, "model") and self.model:
+            if "color" not in self.model.data:
+                self.model.set_color("color", self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+
         self._load_image_from_model()
         self._init_handles()
+
 
     def _load_image_from_model(self):
         """Giải mã ảnh nhúng (hex GIF) hoặc nạp ảnh từ đường dẫn/URL theo chuẩn Java ImageWidget."""
@@ -156,7 +163,7 @@ class RectWidget(Widget):
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))

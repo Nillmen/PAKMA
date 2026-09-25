@@ -36,9 +36,14 @@ class SpringWidget(ArrowWidget):
         self.lead_offset = SPRING_LEAD_OFFSET
         self.breadth = max(24.0, height)
 
+        self.fill_color = self.spring_color
+
         if hasattr(self, "model") and self.model:
             if ATTR_SEGMENTS not in self.model.data:
                 self.model.put(ATTR_SEGMENTS, self.num_coils)
+            self.model.set_color("color", self.spring_color)
+
+
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         """Vẽ đường zigzag / harmonic của lò xo 360 độ từ p_from đến p_to."""

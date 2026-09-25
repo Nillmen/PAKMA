@@ -33,7 +33,14 @@ class VectorWidget(ArrowWidget):
         self.head_color = QColor(VECTOR_COLOR_HEAD)
         self.line_width = VECTOR_LINE_WIDTH
         self.head_size = VECTOR_HEAD_SIZE
-        self.breadth = 16.0
+        self.fill_color = self.line_color
+        self.border_color = self.head_color
+
+        if hasattr(self, "model") and self.model:
+            self.model.set_color("color", self.line_color)
+            self.model.set_color("bordercolor", self.head_color)
+
+
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         """Vẽ vector đường mảnh và đầu nhọn tam giác 360 độ từ p_from đến p_to."""

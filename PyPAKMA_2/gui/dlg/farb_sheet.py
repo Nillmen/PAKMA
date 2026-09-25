@@ -146,10 +146,18 @@ class FarbSheet(PropertyDialogSheet):
         self.preview.set_colors(self.current_fill, self.current_border)
 
     def load_properties(self, model: WidgetModel):
-        # 1. Fill color
+        target_widget = getattr(self.owner, "widget", None) if self.owner else None
+
+        # 1. Fill color / màu vẽ chính
         c = model.get_color(ATTR_COLOR, None)
+        if not c and target_widget:
+            c = getattr(target_widget, "spring_color", None) or \
+                getattr(target_widget, "fill_color", None) or \
+                getattr(target_widget, "line_color", None) or \
+                getattr(target_widget, "color", None)
+
         if c:
-            self.current_fill = c
+            self.current_fill = QColor(c)
         else:
             self.current_fill = QColor(DEFAULT_FILL_COLOR)
 
@@ -162,10 +170,14 @@ class FarbSheet(PropertyDialogSheet):
         self.slider_alpha.setValue(self.current_alpha)
         self.current_fill.setAlpha(self.current_alpha)
 
-        # 3. Border color
+        # 3. Border color / màu viền
         bc = model.get_color(ATTR_BORDER_COLOR, None)
+        if not bc and target_widget:
+            bc = getattr(target_widget, "border_color", None) or \
+                 getattr(target_widget, "head_color", None)
+
         if bc:
-            self.current_border = bc
+            self.current_border = QColor(bc)
         else:
             self.current_border = QColor(DEFAULT_BORDER_COLOR)
 
@@ -177,6 +189,7 @@ class FarbSheet(PropertyDialogSheet):
             self.combo_style.setCurrentText(LINE_STYLE_SOLID)
 
         self._refresh_preview()
+
 
     def save_properties(self, model: WidgetModel):
         # Lưu Color (chuỗi hex hoặc QColor)

@@ -45,7 +45,14 @@ class OvalWidget(Widget):
         self.border_color = QColor(OVAL_COLOR_BORDER)
         self.border_width = OVAL_BORDER_WIDTH
 
+        if hasattr(self, "model") and self.model:
+            if "color" not in self.model.data:
+                self.model.set_color("color", self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+
         self._init_handles()
+
 
     def boundingRect(self) -> QRectF:
         """Khu vực bao quanh trong hệ tọa độ cục bộ (Qt tự tính toán affine transform trên scene)."""
