@@ -135,6 +135,16 @@ class PMScriptGenerator:
                 sy = str(ye_term) if ye_term else str(round(to_y, 2))
                 update_lines.append(f"<{name}>.moveEnd({sx}, {sy});")
 
+            # 5. Giá trị đo cho Đồng hồ Gauges / Thanh trượt (valueterm - Ánh xạ AbstractGauge.java dòng 76-88)
+            val_term = elem.get("valueterm") or elem.get("value_term")
+            if val_term:
+                update_lines.append(f"<{name}>.setValue({val_term});")
+
+            # 6. Văn bản động (text-script / textterm) cho TextWidget
+            txt_term = elem.get("text-script") or elem.get("textterm") or elem.get("text_term")
+            if txt_term:
+                update_lines.append(f"<{name}>.setText({txt_term});")
+
             # Đóng dấu vết quỹ đạo (Stamping)
             is_stamp = elem.get(ATTR_STAMP, False)
             if isinstance(is_stamp, str):

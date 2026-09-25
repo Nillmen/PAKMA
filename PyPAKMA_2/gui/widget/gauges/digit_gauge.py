@@ -36,6 +36,20 @@ class DigitGaugeWidget(AbstractGaugeWidget):
         )
         self._init_handles()
 
+    def create_property_dialog(self, parent=None):
+        if not hasattr(self, "model") or not self.model:
+            return None
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.digit_gauge_dialog_sheet import DigitGaugeDialogSheet
+
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
+        pd.add_sheet(DigitGaugeDialogSheet(pd))
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        return pd
+
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

@@ -43,6 +43,9 @@ class TextWidget(Widget):
         self.content = str(val)
         self.update()
 
+    def set_text(self, val: str):
+        self.text = val
+
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
