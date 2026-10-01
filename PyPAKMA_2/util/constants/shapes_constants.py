@@ -61,6 +61,35 @@ VECTOR_COLOR_HEAD = "#1D4ED8"
 VECTOR_LINE_WIDTH = 2.4
 VECTOR_HEAD_SIZE = 11.0
 
+# Vector & Arrow design attributes (Ánh xạ 1:1 từ VectorWidget.java & ArrowWidget.java)
+ATTR_DESIGN_HEAD = "headdesign"
+ATTR_DESIGN_FOOT = "footdesign"
+ATTR_DESIGN_SHAFT = "shaftdesign"
+ATTR_LINE_WIDTH = "linewidth"
+ATTR_LINE_DASHES = "dashes"
+ATTR_ALL_DASHED = "alldashed"
+ATTR_HEAD_POS = "headpos"
+ATTR_TAIL_POS = "tailpos"
+
+# VectorWidget head/foot design types (0-7)
+ARROW_DESIGN_NONE = 0
+ARROW_DESIGN_ANGLE = 1
+ARROW_DESIGN_BACKANGLE = 2
+ARROW_DESIGN_FLAT = 3
+ARROW_DESIGN_RING = 4
+ARROW_DESIGN_LHOOK = 5
+ARROW_DESIGN_RHOOK = 6
+ARROW_DESIGN_HEUER = 7
+
+# VectorWidget shaft design types
+ARROW_DESIGN_SIMPLE_SHAFT = 0
+ARROW_DESIGN_DOUBLE_SHAFT = 1
+
+# ArrowWidget (Fat block arrow) head design types
+DESIGN_HEAD_DEFAULT = 0
+DESIGN_HEAD_HAT = 1
+
+
 # BarWidget (Solid bar / ruler - bar.gif)
 BAR_DEFAULT_WIDTH = 120.0
 BAR_DEFAULT_HEIGHT = 20.0

@@ -155,6 +155,9 @@ class FarbSheet(PropertyDialogSheet):
                 getattr(target_widget, "fill_color", None) or \
                 getattr(target_widget, "line_color", None) or \
                 getattr(target_widget, "color", None)
+            if not c and hasattr(target_widget, "curves"): # GraphWidget
+                from util.constants import GRAPH_COLOR_BG
+                c = GRAPH_COLOR_BG
 
         if c:
             self.current_fill = QColor(c)
@@ -175,6 +178,9 @@ class FarbSheet(PropertyDialogSheet):
         if not bc and target_widget:
             bc = getattr(target_widget, "border_color", None) or \
                  getattr(target_widget, "head_color", None)
+            if not bc and hasattr(target_widget, "curves"): # GraphWidget
+                from util.constants import GRAPH_COLOR_BORDER
+                bc = GRAPH_COLOR_BORDER
 
         if bc:
             self.current_border = QColor(bc)
@@ -202,5 +208,5 @@ class FarbSheet(PropertyDialogSheet):
             model.put(ATTR_DASHES, "4,4")
         elif self.combo_style.currentText() == LINE_STYLE_DOT:
             model.put(ATTR_DASHES, "2,2")
-        else:
+        elif "headdesign" not in model.data and "footdesign" not in model.data:
             model.remove(ATTR_DASHES)

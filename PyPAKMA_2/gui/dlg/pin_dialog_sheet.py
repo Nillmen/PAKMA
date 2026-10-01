@@ -1,0 +1,249 @@
+"""
+Ánh xạ từ PinDialogSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Tab thuộc tính chuyên biệt cho Chốt ghim trục quay (PinWidget).
+Bao gồm:
+  - Tọa độ tâm chốt ghim (Location: X, Y).
+  - Góc quay (Angle of rotation) và Đơn vị góc (Degrees / Radians).
+  - Tùy chọn Liên kết cứng (Rigid connections).
+  - Danh sách trực quan các đối tượng đang được liên kết (Connected Targets) và nút gỡ liên kết.
+"""
+import math
+from typing import Optional
+from PyQt6.QtWidgets import (
+    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
+    QCheckBox, QRadioButton, QButtonGroup, QGroupBox, QListWidget,
+    QListWidgetItem, QPushButton, QMessageBox
+)
+from PyQt6.QtCore import Qt
+
+from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from model.widget_model import WidgetModel
+from util.constants import (
+    TAB_LOCATION, LBL_LOCATION, LBL_COORD_X, LBL_COORD_Y,
+    TAB_ANGLE, LBL_ANGLE_ROTATION, LBL_SCALE_UNIT, LBL_DEGREES, LBL_RADIANS,
+    ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_ANGLE, ATTR_ANGLE, ATTR_X, ATTR_Y,
+    ATTR_RIGID_CONNECTION, ATTR_TARGET_COUNT, ATTR_TARGET_NAME, ATTR_TARGET_KEY,
+    ATTR_FROM, ATTR_TO
+)
+
+
+class PinDialogSheet(PropertyDialogSheet):
+    """
+    Tab thuộc tính chuẩn cho PinWidget (Ánh xạ 1:1 từ PinDialogSheet.java).
+    """
+    def __init__(self, owner=None, title: str = "Pin", parent=None):
+        super().__init__(owner=owner, title=title, parent=parent)
+
+        self.angle_is_rad = False  # Mặc định hiển thị Độ (Degrees) theo Java JPAKMA
+
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(8, 8, 8, 8)
+        main_layout.setSpacing(10)
+
+        # 1. Khung Vị trí tâm ghim (Location: X, Y)
+        box_loc = self.create_sub_panel(LBL_LOCATION)
+        grid_loc = QGridLayout(box_loc)
+        grid_loc.setContentsMargins(12, 14, 12, 12)
+        grid_loc.setHorizontalSpacing(10)
+        grid_loc.setVerticalSpacing(8)
+
+        lbl_x = QLabel(LBL_COORD_X, box_loc)
+        self.edit_x = QLineEdit(box_loc)
+        self.edit_x.setPlaceholderText("Số hoặc biểu thức (vd: 165, x(t)...)")
+        grid_loc.addWidget(lbl_x, 0, 0)
+        grid_loc.addWidget(self.edit_x, 0, 1)
+
+        lbl_y = QLabel(LBL_COORD_Y, box_loc)
+        self.edit_y = QLineEdit(box_loc)
+        self.edit_y.setPlaceholderText("Số hoặc biểu thức (vd: 97, y(t)...)")
+        grid_loc.addWidget(lbl_y, 1, 0)
+        grid_loc.addWidget(self.edit_y, 1, 1)
+
+        main_layout.addWidget(box_loc)
+
+        # 2. Khung Góc xoay (Angle of rotation) & Đơn vị đo (Scale Unit)
+        box_angle = self.create_sub_panel(TAB_ANGLE)
+        grid_angle = QGridLayout(box_angle)
+        grid_angle.setContentsMargins(12, 14, 12, 12)
+        grid_angle.setHorizontalSpacing(10)
+        grid_angle.setVerticalSpacing(8)
+
+        lbl_rot = QLabel(LBL_ANGLE_ROTATION, box_angle)
+        self.edit_angle = QLineEdit(box_angle)
+        self.edit_angle.setPlaceholderText("Số hoặc biểu thức (vd: 45, phi1, theta(t)...)")
+        grid_angle.addWidget(lbl_rot, 0, 0)
+        grid_angle.addWidget(self.edit_angle, 0, 1)
+
+        # Radio button Degrees / Radians chuẩn PinDialogSheet.java
+        self.group_unit = QButtonGroup(self)
+        self.rb_deg = QRadioButton(LBL_DEGREES, box_angle)
+        self.rb_rad = QRadioButton(LBL_RADIANS, box_angle)
+        self.group_unit.addButton(self.rb_deg)
+        self.group_unit.addButton(self.rb_rad)
+        self.rb_deg.setChecked(True)
+
+        self.rb_deg.toggled.connect(self._on_angle_unit_toggled)
+
+        h_unit = QHBoxLayout()
+        h_unit.addWidget(QLabel("Đơn vị góc:", box_angle))
+        h_unit.addWidget(self.rb_deg)
+        h_unit.addWidget(self.rb_rad)
+        h_unit.addStretch()
+        grid_angle.addLayout(h_unit, 1, 0, 1, 2)
+
+        main_layout.addWidget(box_angle)
+
+        # 3. Checkbox: Liên kết cứng (Rigid connections) chuẩn PinDialogSheet.java
+        self.cb_rigid = QCheckBox("Rigid connections (Liên kết cơ học cứng)", self)
+        self.cb_rigid.setObjectName("pinRigidCheckBox")
+        self.cb_rigid.setChecked(True)
+        main_layout.addWidget(self.cb_rigid)
+
+        # 4. Khung Danh sách đối tượng đang được liên kết (Connected Targets)
+        box_targets = self.create_sub_panel("Connected Objects (Các đối tượng liên kết)")
+        layout_targets = QVBoxLayout(box_targets)
+        layout_targets.setContentsMargins(12, 12, 12, 10)
+        layout_targets.setSpacing(8)
+
+        self.list_targets = QListWidget(box_targets)
+        self.list_targets.setObjectName("pinTargetsList")
+        self.list_targets.setMaximumHeight(100)
+        layout_targets.addWidget(self.list_targets)
+
+        h_btn = QHBoxLayout()
+        self.btn_clear_conns = QPushButton("Gỡ tất cả liên kết (Clear connections)", box_targets)
+        self.btn_clear_conns.setObjectName("btnClearConnections")
+        self.btn_clear_conns.clicked.connect(self._on_clear_connections)
+        h_btn.addStretch()
+        h_btn.addWidget(self.btn_clear_conns)
+        layout_targets.addLayout(h_btn)
+
+        main_layout.addWidget(box_targets)
+        main_layout.addStretch()
+
+    def _on_angle_unit_toggled(self, checked: bool):
+        """Chuyển đổi định dạng hiển thị góc giữa Degrees và Radians."""
+        text = self.edit_angle.text().strip()
+        if not text:
+            return
+        try:
+            val = float(text)
+            if self.rb_deg.isChecked():  # Từ Radian sang Degree
+                deg = math.degrees(val)
+                self.edit_angle.setText(f"{deg:.4f}".rstrip("0").rstrip("."))
+            else:  # Từ Degree sang Radian
+                rad = math.radians(val)
+                self.edit_angle.setText(f"{rad:.4f}".rstrip("0").rstrip("."))
+        except ValueError:
+            pass
+
+    def load_properties(self, model: WidgetModel):
+        # 1. Nạp tọa độ vị trí
+        xterm = model.get_string(ATTR_TERM_X, "")
+        if xterm:
+            self.edit_x.setText(xterm)
+        else:
+            self.edit_x.setText(str(model.get(ATTR_X, 0)))
+
+        yterm = model.get_string(ATTR_TERM_Y, "")
+        if yterm:
+            self.edit_y.setText(yterm)
+        else:
+            self.edit_y.setText(str(model.get(ATTR_Y, 0)))
+
+        # 2. Nạp góc quay
+        angle_term = model.get_string(ATTR_TERM_ANGLE, "")
+        if angle_term:
+            self.edit_angle.setText(angle_term)
+        else:
+            angle_rad = float(model.get(ATTR_ANGLE, 0.0))
+            if self.rb_deg.isChecked():
+                deg = math.degrees(angle_rad)
+                self.edit_angle.setText(f"{deg:.4f}".rstrip("0").rstrip("."))
+            else:
+                self.edit_angle.setText(f"{angle_rad:.4f}".rstrip("0").rstrip("."))
+
+        # 3. Nạp tùy chọn Liên kết cứng (rigidconnection)
+        is_rigid = (int(model.get(ATTR_RIGID_CONNECTION, 1)) == 1)
+        self.cb_rigid.setChecked(is_rigid)
+
+        # 4. Nạp danh sách các đối tượng mục tiêu đang được ghim
+        self.list_targets.clear()
+        target_count = int(model.get(ATTR_TARGET_COUNT, 0))
+        if target_count == 0:
+            self.list_targets.addItem(QListWidgetItem("Chưa có đối tượng nào liên kết với chốt ghim này."))
+            self.btn_clear_conns.setEnabled(False)
+        else:
+            self.btn_clear_conns.setEnabled(True)
+            for i in range(target_count):
+                t_name = str(model.get(f"{ATTR_TARGET_NAME}{i}", ""))
+                t_key = str(model.get(f"{ATTR_TARGET_KEY}{i}", ""))
+                key_desc = "Điểm đuôi (from)" if t_key in ("from", ATTR_FROM) else ("Điểm ngọn (to)" if t_key in ("to", ATTR_TO) else f"Điểm {t_key}")
+                item_text = f"🎯 {t_name} — [{key_desc}]"
+                self.list_targets.addItem(QListWidgetItem(item_text))
+
+    def save_properties(self, model: WidgetModel):
+        # 1. Lưu tọa độ vị trí
+        tx = self.edit_x.text().strip()
+        try:
+            vx = float(tx)
+            model.put(ATTR_X, int(vx) if vx.is_integer() else vx)
+            model.remove(ATTR_TERM_X)
+        except ValueError:
+            if tx:
+                model.put(ATTR_TERM_X, tx)
+            else:
+                model.remove(ATTR_TERM_X)
+
+        ty = self.edit_y.text().strip()
+        try:
+            vy = float(ty)
+            model.put(ATTR_Y, int(vy) if vy.is_integer() else vy)
+            model.remove(ATTR_TERM_Y)
+        except ValueError:
+            if ty:
+                model.put(ATTR_TERM_Y, ty)
+            else:
+                model.remove(ATTR_TERM_Y)
+
+        # 2. Lưu góc quay
+        ta = self.edit_angle.text().strip()
+        try:
+            va = float(ta)
+            rad = math.radians(va) if self.rb_deg.isChecked() else va
+            model.put(ATTR_ANGLE, rad)
+            model.remove(ATTR_TERM_ANGLE)
+            owner_w = getattr(self.owner, "widget", None)
+            if owner_w and hasattr(owner_w, "set_angle_rad"):
+                owner_w.set_angle_rad(rad)
+        except ValueError:
+            if ta:
+                model.put(ATTR_TERM_ANGLE, ta)
+            else:
+                model.remove(ATTR_TERM_ANGLE)
+
+        # 3. Lưu liên kết cứng
+        model.put(ATTR_RIGID_CONNECTION, 1 if self.cb_rigid.isChecked() else 0)
+
+    def _on_clear_connections(self):
+        """Xóa toàn bộ các đối tượng đang liên kết khỏi PinWidget."""
+        res = QMessageBox.question(
+            self,
+            "Gỡ bỏ liên kết",
+            "Bạn có chắc chắn muốn gỡ toàn bộ các đối tượng khỏi chốt ghim này?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        )
+        if res == QMessageBox.StandardButton.Yes:
+            owner_w = getattr(self.owner, "widget", None)
+            if owner_w and hasattr(owner_w, "clear_connections"):
+                owner_w.clear_connections()
+            elif hasattr(self.owner, "model"):
+                m = self.owner.model
+                cnt = int(m.get(ATTR_TARGET_COUNT, 0))
+                for i in range(cnt):
+                    m.remove(f"{ATTR_TARGET_NAME}{i}")
+                    m.remove(f"{ATTR_TARGET_KEY}{i}")
+                m.remove(ATTR_TARGET_COUNT)
+            self.list_targets.clear()
+            self.list_targets.addItem(QListWidgetItem("Đã gỡ bỏ toàn bộ liên kết."))
+            self.btn_clear_conns.setEnabled(False)

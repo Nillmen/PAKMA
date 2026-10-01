@@ -10,7 +10,7 @@ from PyQt6.QtCore import QTimer, pyqtSignal, Qt
 
 
 MATH_FUNCTIONS = {
-    "sin", "cos", "tan", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh",
+    "sin", "cos", "tan", "arcsin", "arccos", "arctan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
     "sqrt", "exp", "log", "ln", "log10", "abs", "round", "floor", "ceil",
     "min", "max", "pow", "rad", "deg"
 }
@@ -26,9 +26,15 @@ class FormulaLineEdit(QLineEdit):
     """
     validation_changed = pyqtSignal(bool, str)  # (is_valid, message)
 
-    def __init__(self, parent: Optional[QWidget] = None, allowed_variables: Optional[List[str]] = None):
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        allowed_variables: Optional[List[str]] = None,
+        model_variables: Optional[List[str]] = None
+    ):
         super().__init__(parent)
         self.allowed_variables: Set[str] = set(allowed_variables or [])
+        self.model_variables: Set[str] = set(model_variables or [])
         self.status_label: Optional[QLabel] = None
         self._debounce_timer = QTimer(self)
         self._debounce_timer.setSingleShot(True)
@@ -40,9 +46,11 @@ class FormulaLineEdit(QLineEdit):
         # Style mặc định
         self._update_appearance("neutral", "")
 
-    def set_allowed_variables(self, variables: List[str]):
+    def set_allowed_variables(self, variables: List[str], model_variables: Optional[List[str]] = None):
         """Cập nhật danh sách các biến hợp lệ được liên kết vào khối."""
         self.allowed_variables = set(variables)
+        if model_variables is not None:
+            self.model_variables = set(model_variables)
         self._run_validation()
 
     def set_status_label(self, label: QLabel):
@@ -61,7 +69,7 @@ class FormulaLineEdit(QLineEdit):
             self.validation_changed.emit(True, "")
             return
 
-        is_valid, msg = self.validate_formula(text, self.allowed_variables)
+        is_valid, msg = self.validate_formula(text, self.allowed_variables, self.model_variables)
         if is_valid:
             self._update_appearance("valid", msg)
         else:
@@ -69,7 +77,12 @@ class FormulaLineEdit(QLineEdit):
         self.validation_changed.emit(is_valid, msg)
 
     @classmethod
-    def validate_formula(cls, expr: str, allowed_vars: Optional[Set[str]] = None) -> tuple[bool, str]:
+    def validate_formula(
+        cls,
+        expr: str,
+        allowed_vars: Optional[Set[str]] = None,
+        model_vars: Optional[Set[str]] = None
+    ) -> tuple[bool, str]:
         """
         Kiểm tra tính hợp lệ của biểu thức toán học và tập biến sử dụng.
         Trả về: (is_valid, message)
@@ -84,7 +97,7 @@ class FormulaLineEdit(QLineEdit):
             for p in parts:
                 if p.lower().startswith("if "):
                     continue
-                v, m = cls.validate_formula(p, allowed_vars)
+                v, m = cls.validate_formula(p, allowed_vars, model_vars)
                 if not v:
                     return v, m
             return True, "✓ Biểu thức và điều kiện hợp lệ"
@@ -125,6 +138,7 @@ class FormulaLineEdit(QLineEdit):
         # 4. Kiểm tra các biến và hàm sử dụng trong biểu thức
         names = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name)]
         unknown_vars = []
+        unconnected_model_vars = []
         recognized_vars = []
 
         for name in names:
@@ -133,18 +147,32 @@ class FormulaLineEdit(QLineEdit):
                 continue
             if name in MATH_FUNCTIONS or name in MATH_CONSTANTS:
                 continue
-            if allowed_vars and len(allowed_vars) > 0:
-                if name in allowed_vars:
-                    recognized_vars.append(name)
-                else:
-                    unknown_vars.append(name)
-            else:
+            if allowed_vars and name in allowed_vars:
                 recognized_vars.append(name)
+            elif model_vars and name in model_vars:
+                unconnected_model_vars.append(name)
+            else:
+                if allowed_vars or model_vars:
+                    unknown_vars.append(name)
+                else:
+                    recognized_vars.append(name)
 
         if unknown_vars:
             unique_unknown = list(dict.fromkeys(unknown_vars))
-            avail_str = ", ".join(sorted(allowed_vars)) if allowed_vars else "chưa có"
-            return False, f"Biến lạ chưa kết nối: '{', '.join(unique_unknown)}' (Biến có sẵn: {avail_str})"
+            allowed_list = sorted(allowed_vars) if allowed_vars else []
+            unconn_list = sorted(set(model_vars or []) - set(allowed_vars or []))
+
+            parts = []
+            if allowed_list:
+                parts.append(f"Có sẵn/Đã nối: {', '.join(allowed_list)}")
+            if unconn_list:
+                parts.append(f"Chưa nối dây: {', '.join(unconn_list)}")
+            avail_str = " | ".join(parts) if parts else "chưa có"
+            return False, f"Biến chưa định nghĩa: '{', '.join(unique_unknown)}' ({avail_str})"
+
+        if unconnected_model_vars:
+            unique_unconn = list(dict.fromkeys(unconnected_model_vars))
+            return False, f"Chưa nối dây: Biến '{', '.join(unique_unconn)}' cần được nối mũi tên vào khối này"
 
         # 5. Cảnh báo thông minh về bước thời gian 'dt' trong biểu thức vi phân nếu cần
         used_str = ", ".join(list(dict.fromkeys(recognized_vars))) if recognized_vars else "hằng số"
@@ -171,20 +199,4 @@ class FormulaLineEdit(QLineEdit):
                 else:
                     self.status_label.setText("")
 
-        # Fallback nếu ứng dụng chạy độc lập (unit test) chưa có stylesheet toàn cục
-        from PyQt6.QtWidgets import QApplication
-        app = QApplication.instance()
-        if not app or not app.styleSheet():
-            if state == "valid":
-                self.setStyleSheet("border: 1.5px solid #2ea44f; background-color: #f6fff8; border-radius: 4px; padding: 4px 8px;")
-                if self.status_label:
-                    self.status_label.setStyleSheet("color: #1a7f37; font-size: 11px; font-weight: 500;")
-            elif state == "invalid":
-                self.setStyleSheet("border: 1.5px solid #cf222e; background-color: #fff8f8; border-radius: 4px; padding: 4px 8px;")
-                if self.status_label:
-                    self.status_label.setStyleSheet("color: #cf222e; font-size: 11px; font-weight: 500;")
-            else:
-                self.setStyleSheet("")
-                if self.status_label:
-                    self.status_label.setStyleSheet("color: #656d76; font-size: 11px;")
 

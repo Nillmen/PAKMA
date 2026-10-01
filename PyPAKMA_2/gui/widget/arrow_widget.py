@@ -18,7 +18,8 @@ from util.constants import (
     SHAPE_PREFIX_ARROW, ARROW_DEFAULT_WIDTH, ARROW_DEFAULT_HEIGHT,
     ARROW_SHAPE_COLOR_FILL, ARROW_SHAPE_COLOR_BORDER, ARROW_SHAPE_BORDER_WIDTH,
     HOTSPOT_FROM, HOTSPOT_TO, ATTR_FROM, ATTR_TO, ATTR_BREADTH,
-    ATTR_X, ATTR_Y, ATTR_COLOR, ATTR_BORDER_COLOR
+    ATTR_X, ATTR_Y, ATTR_COLOR, ATTR_BORDER_COLOR,
+    ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT, DESIGN_HEAD_HAT
 )
 
 
@@ -41,6 +42,7 @@ class ArrowWidget(Widget):
         self.border_color = QColor(ARROW_SHAPE_COLOR_BORDER)
         self.border_width = ARROW_SHAPE_BORDER_WIDTH
         self.breadth = max(24.0, height)
+        self.head_design = DESIGN_HEAD_DEFAULT
 
         # 2 điểm mút cục bộ (Local Coordinates)
         self.p_from = QPointF(0.0, 0.0)
@@ -48,6 +50,7 @@ class ArrowWidget(Widget):
 
         # Khởi tạo dữ liệu from / to trong model nếu chưa có
         if hasattr(self, "model") and self.model:
+            self.head_design = self.model.get_int(ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT)
             pt_from = self.model.get_point(ATTR_FROM, None)
             pt_to = self.model.get_point(ATTR_TO, None)
             if pt_from is not None and pt_to is not None:
@@ -261,24 +264,42 @@ class ArrowWidget(Widget):
         ny = mx
 
         breadth = self.breadth
-        stem_h2 = breadth * 0.22  # Bề dày nửa thân
-        head_h2 = breadth * 0.5   # Bề rộng nửa đầu mũi tên
-        head_len = min(length * 0.4, breadth * 1.3)
 
-        # Điểm cổ nối giữa thân và đầu mũi tên
-        neck_x = p2.x() - mx * head_len
-        neck_y = p2.y() - my * head_len
+        if getattr(self, "head_design", DESIGN_HEAD_DEFAULT) == DESIGN_HEAD_HAT:
+            # Hat Design (Ánh xạ 1:1 từ updatePathHatDesign trong ArrowWidget.java / PAKMA cổ điển)
+            hat_scale = 1.2
+            hat_length = min(14.0, length)
+            neck_x = p2.x() - mx * hat_length
+            neck_y = p2.y() - my * hat_length
+            stem_w = breadth * 0.5
 
-        # Tạo đa giác thân mũi tên khối 7 điểm chuẩn xác 1:1 theo ArrowWidget.java
-        poly = QPolygonF([
-            QPointF(p1.x() + nx * stem_h2, p1.y() + ny * stem_h2),
-            QPointF(neck_x + nx * stem_h2, neck_y + ny * stem_h2),
-            QPointF(neck_x + nx * head_h2, neck_y + ny * head_h2),
-            QPointF(p2.x(), p2.y()),  # Đỉnh nhọn mũi tên
-            QPointF(neck_x - nx * head_h2, neck_y - ny * head_h2),
-            QPointF(neck_x - nx * stem_h2, neck_y - ny * stem_h2),
-            QPointF(p1.x() - nx * stem_h2, p1.y() - ny * stem_h2),
-        ])
+            poly = QPolygonF([
+                QPointF(p1.x() + nx * stem_w, p1.y() + ny * stem_w),
+                QPointF(neck_x + nx * stem_w, neck_y + ny * stem_w),
+                QPointF(neck_x + nx * stem_w * hat_scale, neck_y + ny * stem_w * hat_scale),
+                p2,  # Đỉnh nhọn mũi tên
+                QPointF(neck_x - nx * stem_w * hat_scale, neck_y - ny * stem_w * hat_scale),
+                QPointF(neck_x - nx * stem_w, neck_y - ny * stem_w),
+                QPointF(p1.x() - nx * stem_w, p1.y() - ny * stem_w),
+            ])
+        else:
+            # Default Design (Khối 7 điểm chuẩn xác 1:1 theo ArrowWidget.java)
+            stem_h2 = breadth * 0.22  # Bề dày nửa thân
+            head_h2 = breadth * 0.5   # Bề rộng nửa đầu mũi tên
+            head_len = min(length * 0.4, breadth * 1.3)
+
+            neck_x = p2.x() - mx * head_len
+            neck_y = p2.y() - my * head_len
+
+            poly = QPolygonF([
+                QPointF(p1.x() + nx * stem_h2, p1.y() + ny * stem_h2),
+                QPointF(neck_x + nx * stem_h2, neck_y + ny * stem_h2),
+                QPointF(neck_x + nx * head_h2, neck_y + ny * head_h2),
+                p2,  # Đỉnh nhọn mũi tên
+                QPointF(neck_x - nx * head_h2, neck_y - ny * head_h2),
+                QPointF(neck_x - nx * stem_h2, neck_y - ny * stem_h2),
+                QPointF(p1.x() - nx * stem_h2, p1.y() - ny * stem_h2),
+            ])
 
         painter.setBrush(QBrush(self.fill_color))
         painter.setPen(QPen(self.border_color, self.border_width,
@@ -315,6 +336,8 @@ class ArrowWidget(Widget):
             if b > 0:
                 self.breadth = b
 
+            self.head_design = self.model.get_int(ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT)
+
             c = self.model.get_color("color", None)
             if c:
                 if hasattr(self, "fill_color"):
@@ -333,13 +356,14 @@ class ArrowWidget(Widget):
             self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho ArrowWidget (FusspunktSheet, EndpunktSheet, FarbSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho ArrowWidget (ArrowSheet, EndpunktSheet, FarbSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
-        from gui.dlg.fusspunkt_sheet import FusspunktSheet, EndpunktSheet
+        from gui.dlg.simple_arrow_sheet import ArrowSheet
+        from gui.dlg.fusspunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        pd.add_sheet(FusspunktSheet(pd))
+        pd.add_sheet(ArrowSheet(pd))
         pd.add_sheet(EndpunktSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         return pd

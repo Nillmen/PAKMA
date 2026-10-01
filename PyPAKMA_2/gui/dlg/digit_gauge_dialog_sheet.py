@@ -36,9 +36,21 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
 
         lbl_val = QLabel("Measurement / Term:", box_val)
         self.edit_val = QLineEdit(box_val)
-        self.edit_val.setPlaceholderText("Tên biến hoặc biểu thức (vd: y, v, a*2...)")
+        self.edit_val.setPlaceholderText("Tên biến hoặc biểu thức (vd: x, v, a*2...)")
         grid_val.addWidget(lbl_val, 0, 0)
         grid_val.addWidget(self.edit_val, 0, 1)
+
+        lbl_unit = QLabel("Unit (Đơn vị):", box_val)
+        self.edit_unit = QLineEdit(box_val)
+        self.edit_unit.setPlaceholderText("vd: m, cm, s, m/s (hoặc để trống)...")
+        grid_val.addWidget(lbl_unit, 1, 0)
+        grid_val.addWidget(self.edit_unit, 1, 1)
+
+        lbl_text = QLabel("Label / Title (Nhãn):", box_val)
+        self.edit_text = QLineEdit(box_val)
+        self.edit_text.setPlaceholderText("vd: x, v, Time (hoặc để trống)...")
+        grid_val.addWidget(lbl_text, 2, 0)
+        grid_val.addWidget(self.edit_text, 2, 1)
 
         layout.addWidget(box_val)
 
@@ -73,6 +85,9 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
             val_term = str(model.get(ATTR_VALUE, "0.0"))
         self.edit_val.setText(val_term)
 
+        self.edit_unit.setText(model.get_string("unit", ""))
+        self.edit_text.setText(model.get_string("text", ""))
+
     def save_properties(self, model: WidgetModel):
         try:
             vorkomma = max(1, int(self.edit_pre.text().strip()))
@@ -97,3 +112,14 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
                 pass
         else:
             model.remove(ATTR_TERM_VALUE)
+
+        unit_str = self.edit_unit.text().strip()
+        model.put("unit", unit_str)
+
+        text_str = self.edit_text.text().strip()
+        model.put("text", text_str)
+
+        target_widget = getattr(self.owner, "widget", None) if self.owner else None
+        if target_widget:
+            target_widget.unit = unit_str
+            target_widget.update()

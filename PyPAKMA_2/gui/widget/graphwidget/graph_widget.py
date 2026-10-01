@@ -37,6 +37,7 @@ class GraphWidget(Widget):
         self.is_resizable = True
         self.supports_shear = True
         self._init_handles()
+        self.color = self.model.get_color("color", QColor(GRAPH_COLOR_BG))
 
         self.scales: List[GraphScale] = []
         self.curves: List[GraphCurve] = []

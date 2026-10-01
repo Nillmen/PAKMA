@@ -125,7 +125,7 @@ class GraphenPlotterSheet(PropertyDialogSheet):
 
         self._refresh_lists()
 
-    def apply_properties(self, model):
+    def save_properties(self, model):
         """Lưu toàn bộ danh sách scales và curves vào WidgetModel."""
         model.put(ATTR_NUM_SCALES, len(self.scales))
         for i, scale in enumerate(self.scales):
@@ -134,6 +134,14 @@ class GraphenPlotterSheet(PropertyDialogSheet):
         model.put(ATTR_NUM_CURVES, len(self.curves))
         for j, curve in enumerate(self.curves):
             curve.save_to_model(model, f"{ATTR_CURVE_PREFIX}{j}")
+
+        # Đồng bộ trực tiếp vào Widget nếu có
+        target_widget = getattr(self.owner, "widget", None) if self.owner else None
+        if target_widget and hasattr(target_widget, "sync_from_model"):
+            target_widget.sync_from_model()
+            target_widget.update()
+
+    apply_properties = save_properties
 
     def _refresh_lists(self):
         """Cập nhật lại giao diện danh sách hiển thị."""

@@ -28,6 +28,8 @@ from gui.dlg.button_group_sheet import ButtonGroupSheet
 from gui.dlg.button_dialog_sheet import ButtonDialogSheet
 from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 
+from gui.dlg.simple_arrow_sheet import SimpleArrowSheet, ArrowSheet
+
 __all__ = [
     "BasePropertyDialog", "ColorButton",
     "PMConstantDialog", "PMFunctionDialog", "PMCumulateDialog",
@@ -36,6 +38,7 @@ __all__ = [
     "PropertyDialog", "PropertyDialogSheet",
     "OrtSheet", "WinkelSheet", "FarbSheet", "TextSheet",
     "FusspunktSheet", "EndpunktSheet", "SpringSheet",
+    "SimpleArrowSheet", "ArrowSheet",
     "GraphenPlotterSheet", "SkalenProperties", "GraphenProperties",
     "ProjectOptionsDialog", "ScrollBarDialogSheet", "ButtonGroupSheet",
     "ButtonDialogSheet", "OnChangeScriptSheet"

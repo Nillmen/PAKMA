@@ -126,6 +126,11 @@ class WidgetPanel(QGraphicsScene):
         self.current_tool = tool_id
         if tool_id != Icons.PM_EFFECT_ARROW:
             self._cancel_rubberband()
+            for v in self.views():
+                v.unsetCursor()
+        else:
+            for v in self.views():
+                v.setCursor(Qt.CursorShape.CrossCursor)
 
     def _cancel_rubberband(self):
         """Hủy bỏ trạng thái kéo dây chun tạm thời."""

@@ -14,10 +14,9 @@ class PMFunctionDialog(BasePropertyDialog):
     def init_custom_fields(self, layout: QFormLayout):
         formula_str = getattr(self.widget, "formula", "0")
         input_vars = self.get_input_variables()
-        input_vars.extend(["t", "dt"])
-        input_vars = list(dict.fromkeys(input_vars))
+        model_vars = self.get_model_variables()
 
-        self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars)
+        self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars, model_variables=model_vars)
         self.edit_formula.setText(formula_str)
         self.edit_formula.setPlaceholderText("Công thức hàm số (vd: sin(omega*t), Ur/R...)")
 
@@ -28,7 +27,7 @@ class PMFunctionDialog(BasePropertyDialog):
         layout.addRow(LBL_FORMULA, self.edit_formula)
         layout.addRow("", self.lbl_formula_status)
 
-        is_output = getattr(self.widget, "output_in_animation", False)
+        is_output = getattr(self.widget, "output_in_animation", True)
         self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
@@ -46,5 +45,8 @@ class PMFunctionDialog(BasePropertyDialog):
         if hasattr(self.widget, "model") and self.widget.model:
             self.widget.model.expression = formula_text
             self.widget.model.put("formula", formula_text)
+
+        if hasattr(self.widget, "save_to_model"):
+            self.widget.save_to_model()
 
         return True

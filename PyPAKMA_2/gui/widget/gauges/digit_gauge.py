@@ -29,12 +29,19 @@ class DigitGaugeWidget(AbstractGaugeWidget):
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_DIGITAL}1", parent=None,
                  width: float = DIGIT_DEFAULT_WIDTH, height: float = DIGIT_DEFAULT_HEIGHT):
+        init_unit = self.model.get_string("unit", "") if hasattr(self, "model") and self.model else ""
         super().__init__(
             name=name, parent=parent, width=width, height=height,
             min_val=-999999.0, max_val=999999.0,
-            default_val=DIGIT_DEFAULT_VALUE, unit=DIGIT_DEFAULT_UNIT
+            default_val=DIGIT_DEFAULT_VALUE, unit=init_unit
         )
         self._init_handles()
+
+    def update_from_model(self):
+        super().update_from_model()
+        if hasattr(self, "model") and self.model:
+            self.unit = self.model.get_string("unit", "")
+        self.update()
 
     def create_property_dialog(self, parent=None):
         if not hasattr(self, "model") or not self.model:
@@ -91,7 +98,10 @@ class DigitGaugeWidget(AbstractGaugeWidget):
         # 5. Giá trị số hiển thị LED phát quang màu lục sáng
         painter.setFont(QFont(DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE, QFont.Weight.Bold))
         painter.setPen(QPen(QColor(DIGIT_COLOR_TEXT)))
-        val_str = f"{self.value:7.2f}"
+        dotpos = int(self.model.get("dotpos", 3)) if hasattr(self, "model") and self.model else 3
+        digits = int(self.model.get("digits", 5)) if hasattr(self, "model") and self.model else 5
+        post_dec = max(0, digits - dotpos)
+        val_str = f"{self.value:.{post_dec}f}"
         val_rect = QRectF(inner_rect.left(), inner_rect.top() + 12, inner_rect.width() - 8, inner_rect.height() - 14)
         painter.drawText(val_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, val_str)
 

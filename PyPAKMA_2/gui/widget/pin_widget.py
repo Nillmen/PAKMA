@@ -220,20 +220,17 @@ class PinWidget(Widget):
         painter.restore()
 
     def clear_connections(self):
-        """Xóa tất cả các liên kết dây nối gắn vào chốt pin (Ánh xạ ClearPinConnectionAction.java)."""
-        scene = self.scene()
-        if not scene:
-            return
-        from gui.widget.connection_widget import ConnectionWidget
-        conns_to_remove = []
-        for item in scene.items():
-            if isinstance(item, ConnectionWidget):
-                if getattr(item, "source", None) == self or getattr(item, "target", None) == self:
-                    conns_to_remove.append(item)
-                elif hasattr(item, "from_name") and (item.from_name == self.name or getattr(item, "to_name", None) == self.name):
-                    conns_to_remove.append(item)
-        for conn in conns_to_remove:
-            conn.remove_self()
+        """Xóa tất cả các liên kết của PinWidget (Ánh xạ PinWidgetClearCommand.java)."""
+        if hasattr(self, "model") and self.model:
+            cnt = int(self.model.get(ATTR_TARGET_COUNT, 0))
+            for i in range(cnt):
+                self.model.remove(f"{ATTR_TARGET_NAME}{i}")
+                self.model.remove(f"{ATTR_TARGET_KEY}{i}")
+                self.model.remove(f"targetPoint{i}")
+            self.model.remove(ATTR_TARGET_COUNT)
+        if hasattr(self, "_pin_anchors"):
+            self._pin_anchors.clear()
+        self.update()
 
     def get_context_menu(self):
         """Tạo menu chuột phải cho PinWidget với hành động Clear connections (Ánh xạ PinWidget.java)."""
@@ -243,3 +240,15 @@ class PinWidget(Widget):
         act_clear = menu.addAction(MENU_CLEAR_CONNECTIONS)
         act_clear.triggered.connect(self.clear_connections)
         return menu
+
+    def create_property_dialog(self, parent=None):
+        """Tạo hộp thoại thuộc tính chuẩn cho PinWidget (PinDialogSheet, FarbSheet)."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.pin_dialog_sheet import PinDialogSheet
+        from gui.dlg.farb_sheet import FarbSheet
+
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
+        pd.add_sheet(PinDialogSheet(pd, title=self.name))
+        pd.add_sheet(FarbSheet(pd))
+        return pd
+

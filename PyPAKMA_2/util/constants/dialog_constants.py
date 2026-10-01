@@ -50,6 +50,42 @@ MEASURE_CHANNELS = [
     "Internal Timer (Clock)"
 ]
 
+# Kích thước biểu tượng (Symbol Size) trong PMAbstractDialog
+GRP_SYMBOL_SIZE = "Symbol size"
+LBL_SIZE_SMALL = "Small (40 x 30)"
+LBL_SIZE_MEDIUM = "Medium (60 x 45)"
+LBL_SIZE_LARGE = "Large (80 x 60)"
+
+# Hộp thoại Kế thừa giá trị (PMAdoptDialog)
+LBL_ADOPT_IN = "Input:"
+LBL_ADOPT_OUT = "Output:"
+LBL_ADOPT_TRIGGER_MODE = "Via trigger"
+LBL_ADOPT_COND_MODE = "Condition"
+LBL_ADOPT_CONDITION = "Condition:"
+
+# Hộp thoại Kích hoạt (PMTriggerDialog)
+LBL_TRIGGER_KEY = "Key:"
+LBL_TRIGGER_NUM = "Number:"
+
+# Hộp thoại Điều khiển (PMSteerDialog)
+LBL_CONTROL_MODE = "Control mode"
+LBL_BIT_PATTERN = "Output bit pattern"
+LBL_SWITCH_RELAY = "Switch relay"
+LBL_RELAIS_OPEN_IF = "Set relay open, if:"
+
+# Hộp thoại Điểm ngọn Vector (EndpunktSheet)
+LBL_CARTESIAN_COORDS = "Use cartesian coordinates"
+LBL_POLAR_COORDS = "Use polar coordinates"
+GRP_CARTESIAN_TIP = "Vector tip respective to cartesian coords"
+GRP_POLAR_TIP = "Vector tip respective to polar coords"
+LBL_LENGTH = "Length:"
+LBL_ANGLE_ROT = "Angle of rotation:"
+LBL_DEGREES = "Degrees"
+LBL_RADIANS = "Radians"
+
+# Thanh trượt Scrollbar
+LBL_RANGE_FORMAT = "Number format:"
+
 # Hộp thoại Kiểm tra Tính Nhất quán (PMConsistencyDialog)
 TITLE_CONSISTENCY_FAILED = "Consistency test failed"
 TITLE_CONSISTENCY_HELP = "Consistency Test Help"

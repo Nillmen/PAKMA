@@ -114,6 +114,7 @@ class CodeHistoryLogDialog(QDialog):
 
         self.btn_toggle_raw = QPushButton("Xem Mã thuần (Raw)")
         self.btn_toggle_raw.setObjectName("ToggleRawButton")
+        self.btn_toggle_raw.setAutoDefault(False)
         self.btn_toggle_raw.setCheckable(True)
         self.btn_toggle_raw.toggled.connect(self._on_toggle_raw)
         right_header.addWidget(self.btn_toggle_raw)
@@ -137,11 +138,13 @@ class CodeHistoryLogDialog(QDialog):
 
         self.btn_restore = QPushButton("Khôi phục bản này vào Editor")
         self.btn_restore.setObjectName("HistoryRestoreButton")
+        self.btn_restore.setAutoDefault(False)
         self.btn_restore.clicked.connect(self._restore_selected_snapshot)
         btn_layout.addWidget(self.btn_restore)
 
         self.btn_export = QPushButton("Xuất Nhật ký (.txt)...")
         self.btn_export.setObjectName("HistoryExportButton")
+        self.btn_export.setAutoDefault(False)
         self.btn_export.clicked.connect(self._export_log_file)
         btn_layout.addWidget(self.btn_export)
 
@@ -149,6 +152,7 @@ class CodeHistoryLogDialog(QDialog):
 
         self.btn_close = QPushButton("Đóng")
         self.btn_close.setObjectName("HistoryCloseButton")
+        self.btn_close.setDefault(True)
         self.btn_close.clicked.connect(self.accept)
         btn_layout.addWidget(self.btn_close)
 

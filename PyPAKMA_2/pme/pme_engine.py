@@ -111,13 +111,11 @@ class PMEEngine(QObject):
     # =========================================================================
 
     def run_or_stop(self):
-        """Thực thi hoặc Dừng mô phỏng (Phím tắt F9 / Nút Run)."""
-        if self.is_running():
-            self.stop()
-        elif self.is_paused():
-            self.resume()
+        """Thực thi hoặc Dừng/Reset mô phỏng (Phím tắt F9 / Nút Run)."""
+        if self.is_running() or self.is_paused():
+            self.reset()
         elif self.is_replaying():
-            self.stop()
+            self.reset()
         else:
             self.start_simulation()
 
@@ -225,6 +223,18 @@ class PMEEngine(QObject):
         if self.doc.settings.get_bool(ATTR_STAMP_CLEAR, False):
             self.clear_canvas_stamps()
 
+        # Xóa các đường cong đồ thị của lần chạy trước để vẽ mới từ t0
+        if self.main_view and hasattr(self.main_view, "graph_view"):
+            gv = self.main_view.graph_view
+            panel = getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)
+            if panel:
+                for item in panel.items():
+                    if hasattr(item, "reset_graph"):
+                        item.reset_graph()
+
+        # Đồng bộ trạng thái khởi đầu tại t0 lên canvas trước khi bắt đầu tính toán
+        self.dispatch_simulation_step(self.solver.time, self.solver.state)
+
         # Khởi tạo luồng tính toán nền
         self.thread = PMEThread(self.solver)
         self.thread.step_computed.connect(self._on_step_computed)
@@ -318,6 +328,7 @@ class PMEEngine(QObject):
     def reset(self):
         """Đưa mô hình về thời điểm ban đầu t = t0."""
         self.stop()
+        self.clear_canvas_stamps()
         if self._is_script_driven():
             if self.main_view and hasattr(self.main_view, "graph_view"):
                 self.main_view.graph_view.set_document(self.doc)
@@ -329,6 +340,15 @@ class PMEEngine(QObject):
             self.solver = self._create_solver()
         else:
             self.solver.reset()
+
+        # Xóa các đường cong đồ thị
+        if self.main_view and hasattr(self.main_view, "graph_view"):
+            gv = self.main_view.graph_view
+            panel = getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)
+            if panel:
+                for item in panel.items():
+                    if hasattr(item, "reset_graph"):
+                        item.reset_graph()
 
         # Phát trạng thái khởi đầu tại t0
         self.dispatch_simulation_step(self.solver.time, self.solver.state)

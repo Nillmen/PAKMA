@@ -98,3 +98,13 @@ class Icons:
     DEV_OK = "dev_ok.gif"
     DEV_ERROR = "dev_error.gif"
     LOGO = "jpakma-logo.png"
+
+    # --- Vector & Arrow Designs ---
+    ARROW_DESIGN_NONE = "arrowdesignnone.gif"
+    ARROW_DESIGN_ANGLE = "arrowdesignangle.gif"
+    ARROW_DESIGN_BACKANGLE = "arrowdesignbackangle.gif"
+    ARROW_DESIGN_FLAT = "arrowdesignflat.gif"
+    ARROW_DESIGN_RING = "arrowdesignring.gif"
+    ARROW_DESIGN_LHOOK = "arrowdesignlhook.gif"
+    ARROW_DESIGN_RHOOK = "arrowdesignrhook.gif"
+

@@ -9,7 +9,7 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_TEXT, LBL_TEXT_CONTENT, LBL_SCRIPT_MODE,
-    ATTR_TEXT, ATTR_TEXT_SCRIPT
+    ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM
 )
 
 
@@ -43,7 +43,7 @@ class TextSheet(PropertyDialogSheet):
         layout.addStretch()
 
     def load_properties(self, model: WidgetModel):
-        script_text = model.get_string(ATTR_TEXT_SCRIPT, "")
+        script_text = model.get_string(ATTR_TEXT_SCRIPT, "") or model.get_string(ATTR_TEXT_TERM, "")
         if script_text:
             self.edit_text.setText(script_text)
             self.chk_script.setChecked(True)
@@ -56,9 +56,12 @@ class TextSheet(PropertyDialogSheet):
         val = self.edit_text.text()
         if self.chk_script.isChecked():
             model.put(ATTR_TEXT_SCRIPT, val)
+            model.put(ATTR_TEXT_TERM, val)
             # Giữ thuộc tính text tương thích
             if not model.get(ATTR_TEXT):
                 model.put(ATTR_TEXT, val)
         else:
             model.put(ATTR_TEXT, val)
             model.remove(ATTR_TEXT_SCRIPT)
+            model.remove(ATTR_TEXT_TERM)
+

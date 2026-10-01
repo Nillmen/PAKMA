@@ -1,9 +1,10 @@
 """
 Ánh xạ từ ScrollBarDialogSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
-Tab cấu hình Dải giá trị (Min, Max, Increment) và các Nhãn hiển thị cho ScrollbarWidget.
+Tab cấu hình Dải giá trị (Min, Max, Increment), Định dạng số (Number format / rangeformat)
+và các Nhãn hiển thị cho ScrollbarWidget.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QCheckBox, QGroupBox
+    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QCheckBox, QComboBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
@@ -11,20 +12,23 @@ from util.constants import (
     TAB_SCROLLBAR_RANGE, GRP_SB_RANGE, GRP_SB_LABELS,
     LBL_SB_MIN, LBL_SB_MAX, LBL_SB_INC,
     CHK_SB_MIN_LABEL, CHK_SB_MAX_LABEL, CHK_SB_VALUE_LABEL,
-    LBL_SB_PRE, LBL_SB_POST,
+    LBL_SB_PRE, LBL_SB_POST, LBL_RANGE_FORMAT,
     ATTR_SB_MIN, ATTR_SB_MAX, ATTR_SB_INC,
     ATTR_SB_MIN_LABEL, ATTR_SB_MAX_LABEL, ATTR_SB_VALUE_LABEL,
     ATTR_SB_MIN_LABEL_PRE, ATTR_SB_MIN_LABEL_POST,
     ATTR_SB_MAX_LABEL_PRE, ATTR_SB_MAX_LABEL_POST,
-    ATTR_SB_VALUE_LABEL_PRE, ATTR_SB_VALUE_LABEL_POST
+    ATTR_SB_VALUE_LABEL_PRE, ATTR_SB_VALUE_LABEL_POST,
+    ATTR_SB_RANGE_FORMAT
 )
 
 
 class ScrollBarDialogSheet(PropertyDialogSheet):
     """
     Tab thuộc tính Thanh trượt Scrollbar (Ánh xạ 1:1 từ ScrollBarDialogSheet.java).
-    Quản lý Minimum, Maximum, Increment và 3 nhóm nhãn tiền tố/hậu tố.
+    Quản lý Minimum, Maximum, Increment, Định dạng số (Number format) và 3 nhóm nhãn tiền tố/hậu tố.
     """
+    FORMAT_PRESETS = ["Default", "Custom", "0.##", "0.###E0", "##0.#####E0", "00%", "0.00 s", "0.00 m/s"]
+
     def __init__(self, owner=None, title: str = TAB_SCROLLBAR_RANGE, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
 
@@ -32,7 +36,7 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(12)
 
-        # 1. Khung Dải giá trị (Range: Min, Max, Inc)
+        # 1. Khung Dải giá trị (Range: Min, Max, Inc, Number Format)
         box_range = self.create_sub_panel(GRP_SB_RANGE)
         grid_range = QGridLayout(box_range)
         grid_range.setContentsMargins(12, 16, 12, 12)
@@ -56,6 +60,20 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         self.edit_inc.setPlaceholderText("1.0")
         grid_range.addWidget(lbl_inc, 2, 0)
         grid_range.addWidget(self.edit_inc, 2, 1)
+
+        lbl_fmt = QLabel(LBL_RANGE_FORMAT, box_range)
+        h_fmt = QHBoxLayout()
+        h_fmt.setSpacing(8)
+        self.combo_fmt = QComboBox(box_range)
+        self.combo_fmt.addItems(self.FORMAT_PRESETS)
+        self.edit_fmt = QLineEdit(box_range)
+        self.edit_fmt.setPlaceholderText("Pattern (vd: 0.##)")
+        self.edit_fmt.setEnabled(False)
+        self.combo_fmt.currentIndexChanged.connect(self._on_format_changed)
+        h_fmt.addWidget(self.combo_fmt)
+        h_fmt.addWidget(self.edit_fmt)
+        grid_range.addWidget(lbl_fmt, 3, 0)
+        grid_range.addLayout(h_fmt, 3, 1)
 
         layout.addWidget(box_range)
 
@@ -99,10 +117,36 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         layout.addWidget(box_labels)
         layout.addStretch()
 
+    def _on_format_changed(self, index: int):
+        if index == 0:
+            self.edit_fmt.setText("")
+            self.edit_fmt.setEnabled(False)
+        elif index == 1:
+            self.edit_fmt.setEnabled(True)
+        else:
+            self.edit_fmt.setText(self.combo_fmt.currentText())
+            self.edit_fmt.setEnabled(False)
+
     def load_properties(self, model: WidgetModel):
         self.edit_min.setText(str(model.get_double(ATTR_SB_MIN, 0.0)))
         self.edit_max.setText(str(model.get_double(ATTR_SB_MAX, 100.0)))
         self.edit_inc.setText(str(model.get_double(ATTR_SB_INC, 1.0)))
+
+        fmt = model.get_string(ATTR_SB_RANGE_FORMAT, "")
+        if not fmt:
+            self.combo_fmt.setCurrentIndex(0)
+            self.edit_fmt.setText("")
+            self.edit_fmt.setEnabled(False)
+        else:
+            idx = self.combo_fmt.findText(fmt)
+            if idx > 1:
+                self.combo_fmt.setCurrentIndex(idx)
+                self.edit_fmt.setText(fmt)
+                self.edit_fmt.setEnabled(False)
+            else:
+                self.combo_fmt.setCurrentIndex(1)
+                self.edit_fmt.setText(fmt)
+                self.edit_fmt.setEnabled(True)
 
         self.chk_min.setChecked(model.get_bool(ATTR_SB_MIN_LABEL, False))
         self.chk_max.setChecked(model.get_bool(ATTR_SB_MAX_LABEL, False))
@@ -145,6 +189,12 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         model.put(ATTR_SB_MAX, val_max)
         model.put(ATTR_SB_INC, val_inc)
 
+        fmt_text = self.edit_fmt.text().strip()
+        if self.combo_fmt.currentIndex() == 0 or not fmt_text:
+            model.remove(ATTR_SB_RANGE_FORMAT)
+        else:
+            model.put(ATTR_SB_RANGE_FORMAT, fmt_text)
+
         model.put(ATTR_SB_MIN_LABEL, self.chk_min.isChecked())
         model.put(ATTR_SB_MAX_LABEL, self.chk_max.isChecked())
         model.put(ATTR_SB_VALUE_LABEL, self.chk_val.isChecked())
@@ -155,4 +205,3 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         model.put(ATTR_SB_MAX_LABEL_POST, self.edit_max_post.text())
         model.put(ATTR_SB_VALUE_LABEL_PRE, self.edit_val_pre.text())
         model.put(ATTR_SB_VALUE_LABEL_POST, self.edit_val_post.text())
-

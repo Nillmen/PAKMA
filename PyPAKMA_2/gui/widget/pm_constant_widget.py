@@ -29,6 +29,14 @@ class PMConstantWidget(PMWidget):
         if getattr(self, "value", None) is None:
             self.value = DEFAULT_CONSTANT_VALUE
 
+    def get_preferred_size(self, size_idx: int) -> tuple[float, float]:
+        """Kích thước chuẩn khối hằng số theo symbolSize: 0 -> 24x24, 1 -> 36x36, 2 -> 54x54."""
+        if size_idx == 1:
+            return (36.0, 36.0)
+        elif size_idx == 2:
+            return (54.0, 54.0)
+        return (24.0, 24.0)
+
     def get_default_label_offset(self) -> QPointF:
         """Khối tròn hằng số mặc định đặt nhãn ở tâm."""
         return QPointF(0, 0)

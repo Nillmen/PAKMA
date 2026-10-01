@@ -30,6 +30,14 @@ class PMFunctionWidget(PMWidget):
         if not getattr(self, "formula", None) or self.formula == "0":
             self.formula = DEFAULT_FUNCTION_FORMULA
 
+    def get_preferred_size(self, size_idx: int) -> tuple[float, float]:
+        """Kích thước chuẩn khối hàm theo symbolSize: 0 -> 36x24, 1 -> 54x36, 2 -> 81x54."""
+        if size_idx == 1:
+            return (54.0, 36.0)
+        elif size_idx == 2:
+            return (81.0, 54.0)
+        return (36.0, 24.0)
+
     def get_default_label_offset(self) -> QPointF:
         """Khối hàm số mặc định đặt nhãn ở khoang bên trái."""
         return QPointF(-self._width * 0.1, 0)

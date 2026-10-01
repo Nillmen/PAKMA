@@ -50,8 +50,9 @@ class PropertyDialog(QDialog):
 
         # 1. Cấu hình cửa sổ
         name = model.name if hasattr(model, "name") and model.name else "Widget"
-        self.setMinimumSize(440, 500)
-        self.resize(450, 530)
+        self.setWindowTitle(f"{TITLE_PROPERTIES_OF}{name}")
+        self.setMinimumSize(460, 520)
+        self.resize(480, 580)
         self.setModal(True)
 
         # Nạp stylesheet từ resources/style/dialog.qss nếu app chưa nạp
@@ -118,9 +119,19 @@ class PropertyDialog(QDialog):
         return self.model
 
     def add_sheet(self, sheet: PropertyDialogSheet, location: int = BACK):
-        """Thêm một Tab thuộc tính vào hộp thoại."""
+        """Thêm một Tab thuộc tính vào hộp thoại với khung cuộn tự động chống đè/tràn layout."""
         if sheet in self.sheets:
             return
+
+        from PyQt6.QtWidgets import QScrollArea, QFrame
+
+        scroll = QScrollArea(self.tab_widget)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        sheet.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        scroll.setWidget(sheet)
+        sheet._scroll_wrapper = scroll
 
         icon = sheet.get_icon()
         title = sheet.get_title()
@@ -128,15 +139,15 @@ class PropertyDialog(QDialog):
         if location == self.FRONT:
             self.sheets.insert(0, sheet)
             if icon:
-                self.tab_widget.insertTab(0, sheet, icon, title)
+                self.tab_widget.insertTab(0, scroll, icon, title)
             else:
-                self.tab_widget.insertTab(0, sheet, title)
+                self.tab_widget.insertTab(0, scroll, title)
         else:
             self.sheets.append(sheet)
             if icon:
-                self.tab_widget.addTab(sheet, icon, title)
+                self.tab_widget.addTab(scroll, icon, title)
             else:
-                self.tab_widget.addTab(sheet, title)
+                self.tab_widget.addTab(scroll, title)
 
         # Nạp thuộc tính vào Sheet
         sheet.load_properties(self.model)
@@ -158,17 +169,25 @@ class PropertyDialog(QDialog):
     def _on_tab_changed(self, index: int):
         self._update_input_assistance_state()
 
-    def _update_input_assistance_state(self):
+    def _get_current_sheet(self) -> Optional[PropertyDialogSheet]:
         current = self.tab_widget.currentWidget()
+        if hasattr(current, "widget") and callable(current.widget):
+            current = current.widget()
         if isinstance(current, PropertyDialogSheet):
+            return current
+        return None
+
+    def _update_input_assistance_state(self):
+        current = self._get_current_sheet()
+        if current:
             has_ia = current.get_input_assistance() is not None
             self.btn_input_ass.setEnabled(has_ia)
         else:
             self.btn_input_ass.setEnabled(False)
 
     def _on_input_assistance(self):
-        current = self.tab_widget.currentWidget()
-        if isinstance(current, PropertyDialogSheet):
+        current = self._get_current_sheet()
+        if current:
             ia = current.get_input_assistance()
             if ia:
                 ia.show()

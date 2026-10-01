@@ -27,6 +27,14 @@ class PMVariationWidget(PMWidget):
         super().__init__(name=name, icon_id=Icons.PM_VARIATION,
                          width=PM_VARIATION_WIDTH, height=PM_VARIATION_HEIGHT, parent=parent)
 
+    def get_preferred_size(self, size_idx: int) -> tuple[float, float]:
+        """Kích thước chuẩn khối biến thiên theo symbolSize: 0 -> 63x24, 1 -> 95x36, 2 -> 143x54."""
+        if size_idx == 1:
+            return (95.0, 36.0)
+        elif size_idx == 2:
+            return (143.0, 54.0)
+        return (63.0, 24.0)
+
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

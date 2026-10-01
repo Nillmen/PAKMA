@@ -1,80 +1,186 @@
 """
 Ánh xạ 1:1 từ EndpunktSheet.java trong JPAKMA.
-Tab cấu hình Điểm ngọn / Đích vector (Vector tip / to) cho Vector, Arrow, Lò xo.
+Tab cấu hình Điểm ngọn / Đích vector (Vector tip / to) cho Vector, Arrow, Lò xo, Thanh Bar.
+Hỗ trợ cả Tọa độ Đề-các (Cartesian) và Tọa độ Cực (Polar: lengthterm, angleterm, Deg/Rad),
+kèm tính năng gắn trực tiếp vào vật thể (Attach to Object).
 """
-from PyQt6.QtWidgets import QVBoxLayout, QGridLayout, QLabel, QLineEdit, QComboBox
+import math
+import re
+from PyQt6.QtWidgets import (
+    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
+    QComboBox, QRadioButton, QButtonGroup, QGroupBox
+)
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_VECTOR_TIP, LBL_COORD_X, LBL_COORD_Y,
-    ATTR_END_X_TERM, ATTR_END_Y_TERM, ATTR_TO
+    ATTR_END_X_TERM, ATTR_END_Y_TERM, ATTR_TO, ATTR_FROM,
+    ATTR_IS_POLAR, ATTR_TERM_LENGTH, ATTR_TERM_ANGLE,
+    LBL_CARTESIAN_COORDS, LBL_POLAR_COORDS,
+    GRP_CARTESIAN_TIP, GRP_POLAR_TIP,
+    LBL_LENGTH, LBL_ANGLE_ROT, LBL_DEGREES, LBL_RADIANS
 )
 
 
 class EndpunktSheet(PropertyDialogSheet):
     """
     Tab thuộc tính Điểm ngọn / Đích vector (Ánh xạ 1:1 từ EndpunktSheet.java).
-    Hỗ trợ Dropdown gắn trực tiếp vào vật thể (Attach to Object) và nhập tọa độ thủ công.
+    Hỗ trợ chế độ tọa độ Descartes (Cartesian) và Tọa độ cực (Polar) chuẩn JPAKMA.
     """
     def __init__(self, owner=None, title: str = TAB_VECTOR_TIP, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
 
+        self.angle_is_rad = True  # Mặc định Radian chuẩn Java JPAKMA
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(12)
+        layout.setSpacing(10)
 
-        # 1. Khung Gắn vào đối tượng (Attach to Object) - Trực quan không cần gõ code
-        box_attach = self.create_sub_panel("Attach to Object (Gắn trực tiếp vào vật thể)")
-        box_attach.setMinimumHeight(150)
-        grid_attach = QGridLayout(box_attach)
-        grid_attach.setContentsMargins(12, 16, 12, 14)
-        grid_attach.setHorizontalSpacing(10)
-        grid_attach.setVerticalSpacing(10)
+        # 0. Bộ chọn chế độ Tọa độ (Cartesian vs Polar)
+        h_mode = QHBoxLayout()
+        h_mode.setSpacing(20)
+        self.rb_cartesian = QRadioButton(LBL_CARTESIAN_COORDS, self)
+        self.rb_cartesian.setObjectName("coordModeRadio")
+        self.rb_cartesian.setChecked(True)
 
-        lbl_target = QLabel("Target Object:", box_attach)
-        self.combo_target = QComboBox(box_attach)
+        self.rb_polar = QRadioButton(LBL_POLAR_COORDS, self)
+        self.rb_polar.setObjectName("coordModeRadio")
+
+        self.mode_group = QButtonGroup(self)
+        self.mode_group.addButton(self.rb_cartesian, 0)
+        self.mode_group.addButton(self.rb_polar, 1)
+
+        h_mode.addWidget(self.rb_cartesian)
+        h_mode.addWidget(self.rb_polar)
+        h_mode.addStretch()
+        layout.addLayout(h_mode)
+
+        # 1. Khung Tọa độ Descartes (Cartesian coords)
+        self.box_cartesian = self.create_sub_panel(GRP_CARTESIAN_TIP)
+        self.box_cartesian.setObjectName("cartesianBox")
+        grid_cart = QGridLayout(self.box_cartesian)
+        grid_cart.setContentsMargins(12, 14, 12, 12)
+        grid_cart.setHorizontalSpacing(10)
+        grid_cart.setVerticalSpacing(8)
+
+        # Gắn vào đối tượng (Attach to Object)
+        lbl_target = QLabel("Target Object:", self.box_cartesian)
+        self.combo_target = QComboBox(self.box_cartesian)
         self.combo_target.setMinimumHeight(26)
-        grid_attach.addWidget(lbl_target, 0, 0)
-        grid_attach.addWidget(self.combo_target, 0, 1)
+        grid_cart.addWidget(lbl_target, 0, 0)
+        grid_cart.addWidget(self.combo_target, 0, 1)
 
-        lbl_anchor = QLabel("Anchor Point:", box_attach)
-        self.combo_anchor = QComboBox(box_attach)
+        lbl_anchor = QLabel("Anchor Point:", self.box_cartesian)
+        self.combo_anchor = QComboBox(self.box_cartesian)
         self.combo_anchor.setMinimumHeight(26)
         self.combo_anchor.addItems(["Center (Tâm)", "Top (Đỉnh)", "Bottom (Đáy)", "Left (Trái)", "Right (Phải)"])
-        grid_attach.addWidget(lbl_anchor, 1, 0)
-        grid_attach.addWidget(self.combo_anchor, 1, 1)
+        grid_cart.addWidget(lbl_anchor, 1, 0)
+        grid_cart.addWidget(self.combo_anchor, 1, 1)
 
-        self.lbl_attach_status = QLabel("Nhập tọa độ thủ công bên dưới", box_attach)
+        self.lbl_attach_status = QLabel("Nhập tọa độ thủ công bên dưới", self.box_cartesian)
         self.lbl_attach_status.setObjectName("attachStatusLabel")
-        self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px; margin-top: 4px;")
-        grid_attach.addWidget(self.lbl_attach_status, 2, 0, 1, 2)
+        grid_cart.addWidget(self.lbl_attach_status, 2, 0, 1, 2)
 
+        lbl_x = QLabel(LBL_COORD_X, self.box_cartesian)
+        self.edit_x = QLineEdit(self.box_cartesian)
+        self.edit_x.setPlaceholderText("Số hoặc công thức (vd: 120, x(t)...)")
+        grid_cart.addWidget(lbl_x, 3, 0)
+        grid_cart.addWidget(self.edit_x, 3, 1)
+
+        lbl_y = QLabel(LBL_COORD_Y, self.box_cartesian)
+        self.edit_y = QLineEdit(self.box_cartesian)
+        self.edit_y.setPlaceholderText("Số hoặc công thức (vd: 100, y(t)...)")
+        grid_cart.addWidget(lbl_y, 4, 0)
+        grid_cart.addWidget(self.edit_y, 4, 1)
+
+        layout.addWidget(self.box_cartesian)
+
+        # 2. Khung Tọa độ cực (Polar coords: Length & Angle)
+        self.box_polar = self.create_sub_panel(GRP_POLAR_TIP)
+        self.box_polar.setObjectName("polarBox")
+        grid_pol = QGridLayout(self.box_polar)
+        grid_pol.setContentsMargins(12, 14, 12, 12)
+        grid_pol.setHorizontalSpacing(10)
+        grid_pol.setVerticalSpacing(8)
+
+        lbl_len = QLabel(LBL_LENGTH, self.box_polar)
+        self.edit_length = QLineEdit(self.box_polar)
+        self.edit_length.setPlaceholderText("Độ dài hoặc biểu thức (vd: 100, vwind...)")
+        grid_pol.addWidget(lbl_len, 0, 0)
+        grid_pol.addWidget(self.edit_length, 0, 1)
+
+        lbl_ang = QLabel(LBL_ANGLE_ROT, self.box_polar)
+        self.edit_angle = QLineEdit(self.box_polar)
+        self.edit_angle.setPlaceholderText("Góc xoay hoặc biểu thức (vd: 0, phi...)")
+        grid_pol.addWidget(lbl_ang, 1, 0)
+        grid_pol.addWidget(self.edit_angle, 1, 1)
+
+        # Đơn vị góc (Degrees vs Radians)
+        h_unit = QHBoxLayout()
+        h_unit.setSpacing(15)
+        self.rb_deg = QRadioButton(LBL_DEGREES, self.box_polar)
+        self.rb_rad = QRadioButton(LBL_RADIANS, self.box_polar)
+        self.rb_rad.setChecked(True)
+
+        self.unit_group = QButtonGroup(self)
+        self.unit_group.addButton(self.rb_deg, 0)
+        self.unit_group.addButton(self.rb_rad, 1)
+
+        h_unit.addWidget(self.rb_deg)
+        h_unit.addWidget(self.rb_rad)
+        h_unit.addStretch()
+        grid_pol.addLayout(h_unit, 2, 1)
+
+        layout.addWidget(self.box_polar)
+        layout.addStretch()
+
+        # Kết nối sự kiện
         self.combo_target.currentIndexChanged.connect(self._on_target_changed)
         self.combo_anchor.currentIndexChanged.connect(self._on_anchor_changed)
+        self.rb_cartesian.toggled.connect(self._on_mode_changed)
+        self.rb_deg.toggled.connect(self._on_angle_unit_toggled)
 
-        layout.addWidget(box_attach)
+        self._on_mode_changed()
 
-        # 2. Khung Tọa độ chi tiết (Coordinates / Terms)
-        box_end = self.create_sub_panel(TAB_VECTOR_TIP)
-        grid = QGridLayout(box_end)
-        grid.setContentsMargins(12, 14, 12, 12)
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(8)
+    def _on_mode_changed(self):
+        """Kích hoạt/vô hiệu hóa các ô nhập liệu tùy theo chế độ tọa độ đã chọn."""
+        is_polar = self.rb_polar.isChecked()
+        self.box_cartesian.setEnabled(not is_polar)
+        self.box_polar.setEnabled(is_polar)
 
-        lbl_x = QLabel(LBL_COORD_X, box_end)
-        self.edit_x = QLineEdit(box_end)
-        self.edit_x.setPlaceholderText("Số hoặc công thức (vd: 120, x(t)...)")
-        grid.addWidget(lbl_x, 0, 0)
-        grid.addWidget(self.edit_x, 0, 1)
+    def _on_angle_unit_toggled(self, checked: bool):
+        """Chuyển đổi hiển thị giữa Độ (Degrees) và Radian (Radians)."""
+        to_deg = self.rb_deg.isChecked()
+        if to_deg == (not self.angle_is_rad):
+            return
 
-        lbl_y = QLabel(LBL_COORD_Y, box_end)
-        self.edit_y = QLineEdit(box_end)
-        self.edit_y.setPlaceholderText("Số hoặc công thức (vd: 100, y(t)...)")
-        grid.addWidget(lbl_y, 1, 0)
-        grid.addWidget(self.edit_y, 1, 1)
+        text = self.edit_angle.text().strip()
+        if to_deg:
+            self.angle_is_rad = False
+            self.edit_angle.setText(self._change_string_to_deg(text))
+        else:
+            self.angle_is_rad = True
+            self.edit_angle.setText(self._change_string_to_rad(text))
 
-        layout.addWidget(box_end)
-        layout.addStretch()
+    def _change_string_to_deg(self, s: str) -> str:
+        if not s:
+            return s
+        try:
+            val = float(s)
+            deg = math.degrees(val)
+            return f"{deg:.2f}" if not deg.is_integer() else str(int(deg))
+        except ValueError:
+            return f"({s})*180/pi"
+
+    def _change_string_to_rad(self, s: str) -> str:
+        if not s:
+            return s
+        try:
+            val = float(s)
+            rad = math.radians(val)
+            return f"{rad:.4f}"
+        except ValueError:
+            return f"({s})*pi/180"
 
     def _populate_target_combo(self):
         """Liệt kê danh sách các Widget khác trên Canvas Scene để người dùng chọn gắn vào."""
@@ -122,7 +228,8 @@ class EndpunktSheet(PropertyDialogSheet):
         target_name = self.combo_target.currentData()
         if not target_name:
             self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
-            self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px;")
+            self.lbl_attach_status.setProperty("status", "neutral")
+            self.lbl_attach_status.style().polish(self.lbl_attach_status)
             return
 
         self._apply_anchor_to_edits(target_name)
@@ -157,28 +264,59 @@ class EndpunktSheet(PropertyDialogSheet):
         self.edit_x.setText(f"{prefix}.{method_x}")
         self.edit_y.setText(f"{prefix}.{method_y}")
         self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name} ({self.combo_anchor.currentText()})")
-        self.lbl_attach_status.setStyleSheet("color: #1a7f37; font-size: 11px; font-weight: 500;")
+        self.lbl_attach_status.setProperty("status", "connected")
+        self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
     def load_properties(self, model: WidgetModel):
         self._populate_target_combo()
 
+        # Kiểm tra cờ ispolarused hoặc lengthterm trong model
+        is_polar = (model.get_int(ATTR_IS_POLAR, 0) == 1) or bool(model.get_string(ATTR_TERM_LENGTH, ""))
+
+        pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
+        pt_to = model.get_point(ATTR_TO, (50.0, 0.0))
+
+        dx = pt_to[0] - pt_from[0]
+        dy = pt_to[1] - pt_from[1]
+        length = math.hypot(dx, dy)
+        angle = math.atan2(dy, dx)
+
+        # 1. Nạp dữ liệu Descartes (Cartesian)
         xterm = model.get_string(ATTR_END_X_TERM, "")
         if xterm:
             self.edit_x.setText(xterm)
         else:
-            pt_to = model.get_point(ATTR_TO, (50.0, 0.0))
             self.edit_x.setText(str(pt_to[0]))
 
         yterm = model.get_string(ATTR_END_Y_TERM, "")
         if yterm:
             self.edit_y.setText(yterm)
         else:
-            pt_to = model.get_point(ATTR_TO, (50.0, 0.0))
             self.edit_y.setText(str(pt_to[1]))
+
+        # 2. Nạp dữ liệu Cực (Polar)
+        lterm = model.get_string(ATTR_TERM_LENGTH, "")
+        if lterm:
+            self.edit_length.setText(lterm)
+        else:
+            self.edit_length.setText(f"{length:.2f}" if not length.is_integer() else str(int(length)))
+
+        aterm = model.get_string(ATTR_TERM_ANGLE, "")
+        if aterm:
+            self.edit_angle.setText(aterm)
+        else:
+            p_ang = math.degrees(angle) if not self.angle_is_rad else angle
+            self.edit_angle.setText(f"{p_ang:.2f}" if not p_ang.is_integer() else str(int(p_ang)))
+
+        # Chọn mode
+        if is_polar:
+            self.rb_polar.setChecked(True)
+        else:
+            self.rb_cartesian.setChecked(True)
+        self._on_mode_changed()
 
         # Tự động chọn đối tượng trong dropdown nếu xterm/yterm có chứa <target> hoặc target.x
         matched = False
-        import re
         term_to_check = f"{xterm} {yterm}"
         m = re.search(r"<([\w\s]+)>", term_to_check)
         if not m:
@@ -192,61 +330,152 @@ class EndpunktSheet(PropertyDialogSheet):
                     self.combo_target.setCurrentIndex(idx)
                     self.combo_target.blockSignals(False)
                     self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name}")
-                    self.lbl_attach_status.setStyleSheet("color: #1a7f37; font-size: 11px; font-weight: 500;")
+                    self.lbl_attach_status.setProperty("status", "connected")
+                    self.lbl_attach_status.style().polish(self.lbl_attach_status)
                     matched = True
                     break
 
-        if not matched:
+        # Kiểm tra xem điểm mút này có đang được liên kết cơ học bởi PinWidget nào không
+        pin_linker = None
+        owner = getattr(self, "owner", None)
+        scene = getattr(owner, "scene", None) if owner else None
+        if not scene and owner and hasattr(owner, "widget") and owner.widget:
+            scene = getattr(owner.widget, "scene", lambda: None)()
+        if scene:
+            for it in scene.items():
+                if it.__class__.__name__ == "PinWidget" and hasattr(it, "model") and it.model:
+                    cnt = int(it.model.get("targetCount", 0))
+                    for i in range(cnt):
+                        tn = str(it.model.get(f"targetName{i}", ""))
+                        tk = str(it.model.get(f"targetKey{i}", ""))
+                        if tn == model.name and tk in ("to", ATTR_TO):
+                            pin_linker = getattr(it, "name", "PinWidget")
+                            break
+                    if pin_linker:
+                        break
+        if not pin_linker and owner:
+            doc = getattr(owner, "doc", None)
+            if not doc and hasattr(owner, "widget") and hasattr(owner.widget, "scene"):
+                sc = owner.widget.scene()
+                if hasattr(sc, "doc"):
+                    doc = sc.doc
+            if doc and hasattr(doc, "animation_elements"):
+                for elem in doc.animation_elements:
+                    if "PinWidget" in elem.get("__CLASS__", ""):
+                        cnt = int(elem.get("targetCount", 0))
+                        for i in range(cnt):
+                            tn = str(elem.get(f"targetName{i}", ""))
+                            tk = str(elem.get(f"targetKey{i}", ""))
+                            if tn == model.name and tk in ("to", ATTR_TO):
+                                pin_linker = elem.get("name", "PinWidget")
+                                break
+                        if pin_linker:
+                            break
+
+        if pin_linker:
+            self.lbl_attach_status.setText(f"📌 Đang được liên kết cơ học bởi: {pin_linker}")
+            self.lbl_attach_status.setProperty("status", "connected")
+            self.lbl_attach_status.style().polish(self.lbl_attach_status)
+        elif not matched:
             self.combo_target.setCurrentIndex(0)
             self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
-            self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px;")
+            self.lbl_attach_status.setProperty("status", "neutral")
+            self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
     def save_properties(self, model: WidgetModel):
-        tx = self.edit_x.text().strip()
-        ty = self.edit_y.text().strip()
+        is_polar = self.rb_polar.isChecked()
+        model.set_int(ATTR_IS_POLAR, 1 if is_polar else 0)
 
-        # Tự động suy luận thông minh nếu người dùng nhập <ball>.getX hoặc ball.x và ô kia chỉ ghi "Y" hoặc "getY"
-        import re
-        pattern_target = r"<([\w\s]+)>|\b([a-zA-Z_]\w*)\.(?:get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)"
-        mx = re.search(pattern_target, tx)
-        my = re.search(pattern_target, ty)
-        if mx and not my and ty.lower() in ("y", "gety", "gety()"):
-            t_name = (mx.group(1) or mx.group(2)).strip()
-            prefix = f"<{t_name}>" if (" " in t_name or not t_name.isidentifier()) else t_name
-            ty = f"{prefix}.y"
-            self.edit_y.setText(ty)
-        elif my and not mx and tx.lower() in ("x", "getx", "getx()"):
-            t_name = (my.group(1) or my.group(2)).strip()
-            prefix = f"<{t_name}>" if (" " in t_name or not t_name.isidentifier()) else t_name
-            tx = f"{prefix}.x"
-            self.edit_x.setText(tx)
+        pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
+        pt_to = model.get_point(ATTR_TO, (50.0, 0.0))
 
-        try:
-            val_x = float(tx)
-            is_num_x = True
-        except ValueError:
-            is_num_x = False
+        if is_polar:
+            # 1. Chế độ Tọa độ Cực (Polar)
+            tl = self.edit_length.text().strip()
+            try:
+                xend = float(tl)
+                model.remove(ATTR_TERM_LENGTH)
+            except ValueError:
+                dx = pt_to[0] - pt_from[0]
+                dy = pt_to[1] - pt_from[1]
+                xend = math.hypot(dx, dy)
+                if tl:
+                    model.put(ATTR_TERM_LENGTH, tl)
+                else:
+                    model.remove(ATTR_TERM_LENGTH)
 
-        try:
-            val_y = float(ty)
-            is_num_y = True
-        except ValueError:
-            is_num_y = False
+            ta = self.edit_angle.text().strip()
+            try:
+                yend = float(ta)
+                if not self.angle_is_rad:
+                    yend = math.radians(yend)
+                model.remove(ATTR_TERM_ANGLE)
+            except ValueError:
+                if not self.angle_is_rad and ta:
+                    ta = self._change_string_to_rad(ta)
+                dx = pt_to[0] - pt_from[0]
+                dy = pt_to[1] - pt_from[1]
+                yend = math.atan2(dy, dx)
+                if ta:
+                    model.put(ATTR_TERM_ANGLE, ta)
+                else:
+                    model.remove(ATTR_TERM_ANGLE)
 
-        old_to = model.get_point(ATTR_TO, (50.0, 0.0))
-        resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_to[0], companion=ty)
-        resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_to[1], companion=tx)
-        model.set_point(ATTR_TO, resolved_x, resolved_y)
-
-        if not is_num_x and tx:
-            model.put(ATTR_END_X_TERM, tx)
-        else:
+            # Cập nhật điểm to hình học
+            new_to_x = pt_from[0] + xend * math.cos(yend)
+            new_to_y = pt_from[1] + xend * math.sin(yend)
+            model.set_point(ATTR_TO, new_to_x, new_to_y)
             model.remove(ATTR_END_X_TERM)
-
-        if not is_num_y and ty:
-            model.put(ATTR_END_Y_TERM, ty)
-        else:
             model.remove(ATTR_END_Y_TERM)
+
+        else:
+            # 2. Chế độ Tọa độ Descartes (Cartesian)
+            tx = self.edit_x.text().strip()
+            ty = self.edit_y.text().strip()
+
+            pattern_target = r"<([\w\s]+)>|\b([a-zA-Z_]\w*)\.(?:get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)"
+            mx = re.search(pattern_target, tx)
+            my = re.search(pattern_target, ty)
+            if mx and not my and ty.lower() in ("y", "gety", "gety()"):
+                t_name = (mx.group(1) or mx.group(2)).strip()
+                prefix = f"<{t_name}>" if (" " in t_name or not t_name.isidentifier()) else t_name
+                ty = f"{prefix}.y"
+                self.edit_y.setText(ty)
+            elif my and not mx and tx.lower() in ("x", "getx", "getx()"):
+                t_name = (my.group(1) or my.group(2)).strip()
+                prefix = f"<{t_name}>" if (" " in t_name or not t_name.isidentifier()) else t_name
+                tx = f"{prefix}.x"
+                self.edit_x.setText(tx)
+
+            try:
+                val_x = float(tx)
+                is_num_x = True
+            except ValueError:
+                is_num_x = False
+
+            try:
+                val_y = float(ty)
+                is_num_y = True
+            except ValueError:
+                is_num_y = False
+
+            old_to = model.get_point(ATTR_TO, (50.0, 0.0))
+            resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_to[0], companion=ty)
+            resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_to[1], companion=tx)
+            model.set_point(ATTR_TO, resolved_x, resolved_y)
+
+            if not is_num_x and tx:
+                model.put(ATTR_END_X_TERM, tx)
+            else:
+                model.remove(ATTR_END_X_TERM)
+
+            if not is_num_y and ty:
+                model.put(ATTR_END_Y_TERM, ty)
+            else:
+                model.remove(ATTR_END_Y_TERM)
+
+            model.remove(ATTR_TERM_LENGTH)
+            model.remove(ATTR_TERM_ANGLE)
 
     def _resolve_coord(self, term: str, is_x: bool, model: WidgetModel, fallback: float, companion: str = "") -> float:
         """Giải mã tọa độ thiết kế từ biểu thức tham chiếu đối tượng (vd: <ball>.getX(), ball.x, ball.top...)."""
@@ -257,7 +486,6 @@ class EndpunktSheet(PropertyDialogSheet):
         except ValueError:
             pass
 
-        import re
         m = re.search(r"<([\w\s]+)>", term)
         prop = ""
         if m:

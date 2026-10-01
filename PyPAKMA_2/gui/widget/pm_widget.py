@@ -19,7 +19,12 @@ from util.constants import (
     COLOR_SELECTION_BORDER,
     PM_COLOR_FILL, PM_COLOR_BORDER, PM_BORDER_WIDTH,
     PM_TERMINAL_RADIUS, PM_TERMINAL_COLOR_IN, PM_TERMINAL_COLOR_OUT,
-    PM_GENERIC_SIZE
+    PM_GENERIC_SIZE,
+    ATTR_DESCRIPTION, ATTR_ANIMATION_VISIBLE, ATTR_SYMBOL_SIZE,
+    ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE, ATTR_GUI_ELEMENT,
+    ATTR_ADOPT_IN, ATTR_ADOPT_OUT, ATTR_ADOPT_MODE, ATTR_ADOPT_TRIGGER, ATTR_ADOPT_CONDITION,
+    ATTR_TRIGGER_KEY, ATTR_TRIGGER_NUMBER,
+    ATTR_RELAIS, ATTR_RELAIS_CONDITION, ATTR_WIDTH, ATTR_HEIGHT, ATTR_FORMULA
 )
 
 
@@ -49,6 +54,8 @@ class PMWidget(Widget):
         self.value = 0.0
         self.unit = ""
         self.description = ""
+        self.output_in_animation = True
+        self.symbol_size = 1
 
         # Gán JAVA_CLASS chuẩn vào model để bảo toàn kiểu khối khi lưu file
         java_cls = getattr(self, "JAVA_CLASS", f"de.uniwuerzburg.physik.pakma.gui.widget.{self.__class__.__name__}")
@@ -57,6 +64,8 @@ class PMWidget(Widget):
                 self.model.widget_type = java_cls
             self.model.put("__CLASS__", java_cls)
             self.model.put("__PID__", "PM")
+            if not self.model.contains(ATTR_SYMBOL_SIZE):
+                self.model.put(ATTR_SYMBOL_SIZE, 1)
 
         # Màu sắc và kiểu dáng đồ họa vector chuẩn JPAKMA
         self.fill_color = QColor(PM_COLOR_FILL)
@@ -71,9 +80,34 @@ class PMWidget(Widget):
 
         if self._model:
             self.load_from_model(self._model)
+        else:
+            self.apply_symbol_size(1)
 
-    def load_from_model(self, wm):
-        """Khôi phục vị trí nhãn, giá trị và biểu thức từ WidgetModel."""
+    def get_preferred_size(self, size_idx: int) -> tuple[float, float]:
+        """Kích thước chuẩn cho khối theo symbolSize (0: Small, 1: Medium, 2: Large)."""
+        if size_idx == 1:
+            return (36.0, 36.0)
+        elif size_idx == 2:
+            return (54.0, 54.0)
+        return (24.0, 24.0)
+
+    def apply_symbol_size(self, size_idx: int):
+        """Thay đổi kích thước hình học của khối theo symbolSize."""
+        self.symbol_size = max(0, min(2, size_idx))
+        w, h = self.get_preferred_size(self.symbol_size)
+        self._width = w
+        self._height = h
+        if hasattr(self, "model") and self.model:
+            self.model.put(ATTR_SYMBOL_SIZE, self.symbol_size)
+            self.model.put(ATTR_WIDTH, int(w))
+            self.model.put(ATTR_HEIGHT, int(h))
+        self.prepareGeometryChange()
+        self.update()
+
+    def load_from_model(self, wm=None):
+        """Khôi phục vị trí nhãn, giá trị, biểu thức và toàn bộ thuộc tính PM từ WidgetModel."""
+        if wm is None:
+            wm = getattr(self, "_model", None) or getattr(self, "model", None)
         if not wm:
             return
         self.model = wm
@@ -83,9 +117,9 @@ class PMWidget(Widget):
         if hasattr(wm, "x") and hasattr(wm, "y"):
             self.setPos(float(wm.x), float(wm.y))
         if hasattr(wm, "expression") and wm.expression:
-            self.formula = wm.expression
-        elif wm.get("formula"):
-            self.formula = str(wm.get("formula"))
+            self.formula = str(wm.expression)
+        elif wm.get(ATTR_FORMULA):
+            self.formula = str(wm.get(ATTR_FORMULA))
         if hasattr(wm, "start") and wm.start is not None:
             try:
                 self.initial_value = float(wm.start)
@@ -97,18 +131,113 @@ class PMWidget(Widget):
             except (ValueError, TypeError):
                 pass
 
+        # Nạp mô tả đối tượng (Description)
+        self.description = str(wm.get(ATTR_DESCRIPTION, "") or "")
+
+        # Nạp trạng thái hiển thị hoạt họa (animationVisible, mặc định 1 = True)
+        anim_vis = wm.get(ATTR_ANIMATION_VISIBLE)
+        if anim_vis is not None:
+            try:
+                self.output_in_animation = (int(anim_vis) != 0)
+            except (ValueError, TypeError):
+                self.output_in_animation = True
+        else:
+            self.output_in_animation = True
+
+        # Nạp kích thước biểu tượng (symbolSize: 0, 1, 2)
+        sym_size = wm.get(ATTR_SYMBOL_SIZE)
+        if sym_size is not None:
+            try:
+                self.symbol_size = int(sym_size)
+            except (ValueError, TypeError):
+                self.symbol_size = 1
+            self.apply_symbol_size(self.symbol_size)
+        else:
+            w_val = wm.get("width")
+            h_val = wm.get("height")
+            if w_val is not None and h_val is not None:
+                best_idx = 1
+                min_diff = float("inf")
+                for s_idx in (0, 1, 2):
+                    pw, ph = self.get_preferred_size(s_idx)
+                    diff = abs(float(w_val) - pw) + abs(float(h_val) - ph)
+                    if diff < min_diff:
+                        min_diff = diff
+                        best_idx = s_idx
+                self.symbol_size = best_idx
+            else:
+                self.symbol_size = 1
+            self.apply_symbol_size(self.symbol_size)
+
         # Ưu tiên lấy giá trị từ model data: val, value, hoặc formula
         raw_val = wm.data.get("val") if hasattr(wm, "data") else None
         if raw_val is None and hasattr(wm, "data"):
             raw_val = wm.data.get("value")
         if raw_val is None and hasattr(wm, "data"):
-            raw_val = wm.data.get("formula")
+            raw_val = wm.data.get(ATTR_FORMULA)
 
         if raw_val is not None:
             try:
                 self.value = float(raw_val)
             except (ValueError, TypeError):
                 pass
+
+        # Nạp các thuộc tính riêng của PMAdoptWidget (Kế thừa giá trị)
+        if wm.get(ATTR_ADOPT_IN) is not None:
+            self.adopt_in = str(wm.get(ATTR_ADOPT_IN) or "")
+        if wm.get(ATTR_ADOPT_OUT) is not None:
+            self.adopt_out = str(wm.get(ATTR_ADOPT_OUT) or "")
+        if wm.get(ATTR_ADOPT_MODE) is not None:
+            try:
+                self.adopt_mode = int(wm.get(ATTR_ADOPT_MODE))
+            except (ValueError, TypeError):
+                self.adopt_mode = 0
+        if wm.get(ATTR_ADOPT_TRIGGER) is not None:
+            try:
+                self.adopt_trigger = int(wm.get(ATTR_ADOPT_TRIGGER))
+            except (ValueError, TypeError):
+                self.adopt_trigger = 0
+        if wm.get(ATTR_ADOPT_CONDITION) is not None:
+            self.adopt_condition = str(wm.get(ATTR_ADOPT_CONDITION) or "")
+
+        # Nạp các thuộc tính riêng của PMSteerWidget (Điều khiển)
+        if wm.get(ATTR_RELAIS) is not None:
+            try:
+                self.relais_mode = int(wm.get(ATTR_RELAIS))
+            except (ValueError, TypeError):
+                self.relais_mode = 0
+        elif wm.get("relaisMode") is not None:
+            try:
+                self.relais_mode = int(wm.get("relaisMode"))
+            except (ValueError, TypeError):
+                self.relais_mode = 0
+        if wm.get(ATTR_RELAIS_CONDITION) is not None:
+            self.relais_condition = str(wm.get(ATTR_RELAIS_CONDITION) or "")
+        elif wm.get("relaiscondition") is not None:
+            self.relais_condition = str(wm.get("relaiscondition") or "")
+
+        # Nạp các thuộc tính riêng của PMMeasureWidget (Đo lường)
+        if wm.get(ATTR_MEASURE_CHANNEL) is not None:
+            self.channel = str(wm.get(ATTR_MEASURE_CHANNEL) or "")
+        if wm.get(ATTR_MEASURE_TYPE) is not None:
+            try:
+                self.measure_type = int(wm.get(ATTR_MEASURE_TYPE))
+            except (ValueError, TypeError):
+                self.measure_type = 9
+        if wm.get(ATTR_GUI_ELEMENT) is not None:
+            self.gui_element = str(wm.get(ATTR_GUI_ELEMENT) or "")
+
+        # Nạp các thuộc tính riêng của PMTriggerWidget (Kích hoạt)
+        if wm.get(ATTR_TRIGGER_KEY) is not None:
+            try:
+                self.trigger_key = int(wm.get(ATTR_TRIGGER_KEY))
+            except (ValueError, TypeError):
+                self.trigger_key = 0
+        if wm.get(ATTR_TRIGGER_NUMBER) is not None:
+            try:
+                self.trigger_number = int(wm.get(ATTR_TRIGGER_NUMBER))
+            except (ValueError, TypeError):
+                self.trigger_number = 0
 
         # 1. Kiểm tra nếu có tọa độ di chuyển thông minh chính xác (label_pos)
         label_pos = wm.get("label_pos")
@@ -119,6 +248,49 @@ class PMWidget(Widget):
             self.set_label_pos(QPointF(0, -self._height / 2 - 10))
         elif wm.get("bottomlabel"):
             self.set_label_pos(QPointF(0, self._height / 2 + 10))
+
+    def save_to_model(self, wm=None):
+        """Lưu toàn bộ thuộc tính của PMWidget vào WidgetModel để ghi ra file .pap."""
+        target_wm = wm or getattr(self, "model", None)
+        if not target_wm:
+            return
+        target_wm.put(ATTR_DESCRIPTION, getattr(self, "description", ""))
+        target_wm.put(ATTR_ANIMATION_VISIBLE, 1 if getattr(self, "output_in_animation", True) else 0)
+        target_wm.put(ATTR_SYMBOL_SIZE, getattr(self, "symbol_size", 1))
+        target_wm.put(ATTR_WIDTH, int(self._width))
+        target_wm.put(ATTR_HEIGHT, int(self._height))
+        if hasattr(self, "formula"):
+            target_wm.put(ATTR_FORMULA, str(self.formula))
+
+        # Lưu các thuộc tính riêng nếu có
+        if hasattr(self, "adopt_in"):
+            target_wm.put(ATTR_ADOPT_IN, str(self.adopt_in))
+        if hasattr(self, "adopt_out"):
+            target_wm.put(ATTR_ADOPT_OUT, str(self.adopt_out))
+        if hasattr(self, "adopt_mode"):
+            target_wm.put(ATTR_ADOPT_MODE, int(self.adopt_mode))
+        if hasattr(self, "adopt_trigger"):
+            target_wm.put(ATTR_ADOPT_TRIGGER, int(self.adopt_trigger))
+        if hasattr(self, "adopt_condition"):
+            target_wm.put(ATTR_ADOPT_CONDITION, str(self.adopt_condition))
+
+        if hasattr(self, "relais_mode"):
+            target_wm.put(ATTR_RELAIS, int(self.relais_mode))
+        if hasattr(self, "relais_condition"):
+            target_wm.put(ATTR_RELAIS_CONDITION, str(self.relais_condition))
+            target_wm.put("relaiscondition", str(self.relais_condition))
+
+        if hasattr(self, "channel"):
+            target_wm.put(ATTR_MEASURE_CHANNEL, str(self.channel))
+        if hasattr(self, "measure_type"):
+            target_wm.put(ATTR_MEASURE_TYPE, int(self.measure_type))
+        if hasattr(self, "gui_element"):
+            target_wm.put(ATTR_GUI_ELEMENT, str(self.gui_element))
+
+        if hasattr(self, "trigger_key"):
+            target_wm.put(ATTR_TRIGGER_KEY, int(self.trigger_key))
+        if hasattr(self, "trigger_number"):
+            target_wm.put(ATTR_TRIGGER_NUMBER, int(self.trigger_number))
 
     def get_default_label_offset(self) -> QPointF:
         """Tọa độ mặc định của nhãn tên: bên dưới khối cho các khối có icon."""

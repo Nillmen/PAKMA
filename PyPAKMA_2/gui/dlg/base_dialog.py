@@ -6,15 +6,18 @@ Cung cấp bố cục Header, Form nhập liệu, danh sách liên kết Depende
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
     QLabel, QLineEdit, QPushButton, QDialogButtonBox,
-    QGroupBox, QMessageBox, QWidget
+    QGroupBox, QMessageBox, QWidget, QRadioButton, QButtonGroup
 )
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QFont, QPixmap
+import re
 
 from util.constants import (
     DLG_DEFAULT_WIDTH, DLG_DEFAULT_HEIGHT, DLG_HEADER_ICON_SIZE,
     BTN_OK, BTN_CANCEL, LBL_OBJECT, LBL_TYPE, LBL_NAME, LBL_DESCRIPTION,
-    GRP_GENERAL, GRP_PARAMETERS, FILE_DIALOG_QSS
+    GRP_GENERAL, GRP_PARAMETERS, FILE_DIALOG_QSS,
+    GRP_SYMBOL_SIZE, LBL_SIZE_SMALL, LBL_SIZE_MEDIUM, LBL_SIZE_LARGE,
+    ATTR_DESCRIPTION, ATTR_SYMBOL_SIZE
 )
 from util.resource_manager import load_stylesheet
 from gui.widget.widget import Widget
@@ -114,7 +117,60 @@ class BasePropertyDialog(QDialog):
         self.init_custom_fields(self.custom_layout)
         main_layout.addWidget(self.custom_group)
 
-        # ========== 4. NÚT ĐIỀU KHIỂN (OK / Cancel) ==========
+        # ========== 4. KÍCH THƯỚC BIỂU TƯỢNG (Symbol Size chuẩn PMAbstractDialog) ==========
+        if getattr(self.widget, "IS_PM_WIDGET", False):
+            self.group_size = QGroupBox(GRP_SYMBOL_SIZE)
+            self.group_size.setObjectName("symbolSizeGroup")
+            size_layout = QHBoxLayout(self.group_size)
+            size_layout.setContentsMargins(10, 8, 10, 8)
+            size_layout.setSpacing(16)
+
+            self.bg_size = QButtonGroup(self)
+
+            # Lấy kích thước thực tế cho từng size (Small, Medium, Large) của loại widget cụ thể này
+            if hasattr(self.widget, "get_preferred_size"):
+                s_sz = self.widget.get_preferred_size(0)
+                m_sz = self.widget.get_preferred_size(1)
+                l_sz = self.widget.get_preferred_size(2)
+                lbl_s = f"Small ({int(s_sz[0])} x {int(s_sz[1])})"
+                lbl_m = f"Medium ({int(m_sz[0])} x {int(m_sz[1])})"
+                lbl_l = f"Large ({int(l_sz[0])} x {int(l_sz[1])})"
+            else:
+                lbl_s = LBL_SIZE_SMALL
+                lbl_m = LBL_SIZE_MEDIUM
+                lbl_l = LBL_SIZE_LARGE
+
+            self.rb_small = QRadioButton(lbl_s, self.group_size)
+            self.rb_medium = QRadioButton(lbl_m, self.group_size)
+            self.rb_large = QRadioButton(lbl_l, self.group_size)
+
+            self.bg_size.addButton(self.rb_small, 0)
+            self.bg_size.addButton(self.rb_medium, 1)
+            self.bg_size.addButton(self.rb_large, 2)
+
+            cur_size = getattr(self.widget, "symbol_size", 1)
+            if hasattr(self.widget, "model") and self.widget.model:
+                try:
+                    cur_size = int(self.widget.model.get(ATTR_SYMBOL_SIZE, cur_size))
+                except Exception:
+                    pass
+
+            if cur_size == 0:
+                self.rb_small.setChecked(True)
+            elif cur_size == 2:
+                self.rb_large.setChecked(True)
+            else:
+                self.rb_medium.setChecked(True)
+
+            size_layout.addStretch()
+            size_layout.addWidget(self.rb_small)
+            size_layout.addWidget(self.rb_medium)
+            size_layout.addWidget(self.rb_large)
+            size_layout.addStretch()
+
+            main_layout.addWidget(self.group_size)
+
+        # ========== 5. NÚT ĐIỀU KHIỂN (OK / Cancel) ==========
         btn_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -135,11 +191,15 @@ class BasePropertyDialog(QDialog):
 
     def get_input_variables(self) -> list[str]:
         """
-        Lấy danh sách tên các biến đầu vào từ các liên kết mũi tên cắm vào Widget này
-        (Ánh xạ 1:1 từ PMInputWidgetModelsVector.java trong JPAKMA).
-        Chỉ lấy tên biến vật lý hiển thị (display_name) của các Node nguồn.
+        Lấy danh sách tên các biến đầu vào hợp lệ có thể sử dụng trong biểu thức công thức của Widget này:
+        1. Các Node nguồn có mũi tên kết nối trực tiếp (kèm d{disp} nếu là vi phân/tích lũy).
+        2. Toàn bộ các Hằng số vật lý (PMConstantWidget) trong toàn bộ mô hình (ví dụ l, m, g, D...).
+           Trong PAKMA, hằng số có phạm vi toàn cục (global parameter), luôn có thể tham chiếu tự do.
+        3. Tên của chính đối tượng này (hỗ trợ câu lệnh điều kiện PASCL tự tham chiếu).
+        4. Các biến thời gian ngầm định ("t", "dt").
         """
         vars_list = []
+        # 1. Các nguồn có dây nối trực tiếp
         for src in self.get_input_sources():
             disp = getattr(src, "display_name", None) or getattr(src, "name", "")
             src_cls = src.__class__.__name__
@@ -147,8 +207,67 @@ class BasePropertyDialog(QDialog):
                 vars_list.append(disp)
                 if "Variation" in src_cls or "Cumulate" in src_cls:
                     vars_list.append(f"d{disp}")
+        # 2. Biến thời gian ngầm định
+        vars_list.extend(["t", "dt"])
 
         return list(dict.fromkeys(vars_list))
+
+    def get_model_variables(self) -> list[str]:
+        """Lấy toàn bộ các biến PM khác đang tồn tại trong mô hình và biến kịch bản (dù chưa có mũi tên nối tới)."""
+        model_vars = []
+        scene = getattr(self.widget, "scene", None)
+        if callable(scene):
+            scene = scene()
+        if scene:
+            for it in scene.items():
+                if it == self.widget:
+                    continue
+                if getattr(it, "IS_PM_WIDGET", False):
+                    disp = getattr(it, "display_name", None) or getattr(it, "name", "")
+                    c_name = it.__class__.__name__
+                    if disp:
+                        model_vars.append(disp)
+                        if "Variation" in c_name or "Cumulate" in c_name:
+                            model_vars.append(f"d{disp}")
+
+        # Tra cứu từ document nếu có
+        doc = getattr(self.widget, "doc", None)
+        if not doc and hasattr(self.widget, "model") and self.widget.model:
+            doc = getattr(self.widget.model, "doc", None)
+        if not doc and scene and hasattr(scene, "doc"):
+            doc = getattr(scene, "doc", None)
+
+        if doc:
+            if hasattr(doc, "model") and hasattr(doc.model, "widgets"):
+                for w_name, wm in doc.model.widgets.items():
+                    disp = getattr(wm, "display_name", None) or wm.name or w_name
+                    cname = wm.get("__CLASS__", "")
+                    if disp and disp != getattr(self.widget, "display_name", ""):
+                        model_vars.append(disp)
+                        if "Variation" in cname or "Cumulate" in cname:
+                            model_vars.append(f"d{disp}")
+
+            # Quét các biến được gán trong Script của Animation Elements (ví dụ: onChangeScript, text-script)
+            reserved = {"from", "to", "if", "then", "else", "while", "do", "begin", "end", "var", "function", "procedure", "program"}
+            for anim in getattr(doc, "animation_elements", []):
+                for k, v in anim.items():
+                    if isinstance(v, str) and (":=" in v or "var " in v):
+                        for m in re.finditer(r"\b([a-zA-Z_]\w*)\s*:=", v):
+                            var_name = m.group(1)
+                            if var_name.lower() not in reserved:
+                                model_vars.append(var_name)
+
+            # Quét các biến trong cấu hình Scripts (setup_script, subs_script,...)
+            if hasattr(doc, "settings") and doc.settings:
+                for k in ["setup_script", "update_script", "tidyup_script", "subs_script"]:
+                    v = doc.settings.get(k, "")
+                    if isinstance(v, str) and ":=" in v:
+                        for m in re.finditer(r"\b([a-zA-Z_]\w*)\s*:=", v):
+                            var_name = m.group(1)
+                            if var_name.lower() not in reserved:
+                                model_vars.append(var_name)
+
+        return list(dict.fromkeys(model_vars))
 
     def init_custom_fields(self, layout: QFormLayout):
         """Hook để các lớp con bổ sung các trường nhập liệu cụ thể."""
@@ -200,6 +319,22 @@ class BasePropertyDialog(QDialog):
                 self.widget.model.name = new_name
                 self.widget.model.put("__NAME__", new_name)
         self.widget.description = self.edit_desc.text().strip()
+
+        # Lưu Symbol Size và áp dụng kích thước
+        if getattr(self.widget, "IS_PM_WIDGET", False) and hasattr(self, "bg_size"):
+            chosen_size = self.bg_size.checkedId()
+            if chosen_size < 0:
+                chosen_size = getattr(self.widget, "symbol_size", 1)
+            if hasattr(self.widget, "apply_symbol_size"):
+                self.widget.apply_symbol_size(chosen_size)
+            else:
+                self.widget.symbol_size = chosen_size
+
+        # Đồng bộ lưu vào WidgetModel
+        if hasattr(self.widget, "save_to_model"):
+            self.widget.save_to_model()
+        elif hasattr(self.widget, "model") and self.widget.model:
+            self.widget.model.put(ATTR_DESCRIPTION, self.widget.description)
 
         # 5. Cập nhật giao diện Widget trên Canvas
         self.widget.prepareGeometryChange()

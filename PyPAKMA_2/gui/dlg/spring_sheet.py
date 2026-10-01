@@ -19,6 +19,10 @@ class SpringSheet(FusspunktSheet):
     """
     def __init__(self, owner=None, title: str = TAB_SPRING, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
+        if hasattr(self, "lbl_breadth"):
+            self.lbl_breadth.setVisible(False)
+        if hasattr(self, "edit_breadth_tail"):
+            self.edit_breadth_tail.setVisible(False)
 
         box_more = self.create_sub_panel(LBL_MORE_PROPERTIES)
         grid = QGridLayout(box_more)

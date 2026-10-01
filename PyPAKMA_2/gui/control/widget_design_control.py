@@ -27,21 +27,38 @@ class WidgetDesignControl(ControlStrategy):
             return False
 
         scene_pos = event.scenePos()
-        clicked_widget = self._find_widget_at(scene_pos)
-
-        if clicked_widget is None:
+        found_widgets = self._get_widgets_at(scene_pos)
+        if not found_widgets:
             return False
 
-        # Nếu đối tượng chưa được chọn và không nhấn giữ Ctrl/Shift -> Chọn riêng nó
         modifiers = event.modifiers()
         multi_select = bool(modifiers & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier))
+        is_alt = bool(modifiers & Qt.KeyboardModifier.AltModifier)
 
-        if not clicked_widget.isSelected() and not multi_select:
+        if is_alt and len(found_widgets) > 1:
+            # Nhấn giữ Alt + Click để duyệt xoay vòng (cycle) qua các widget chồng lên nhau
+            selected_idx = -1
+            for idx, w in enumerate(found_widgets):
+                if w.isSelected():
+                    selected_idx = idx
+                    break
+            next_idx = (selected_idx + 1) % len(found_widgets)
+            clicked_widget = found_widgets[next_idx]
             if self.panel:
                 self.panel.clearSelection()
             clicked_widget.setSelected(True)
-        elif multi_select:
-            clicked_widget.setSelected(not clicked_widget.isSelected())
+        else:
+            clicked_widget = self._find_widget_at(scene_pos)
+            if clicked_widget is None:
+                return False
+
+            # Nếu đối tượng chưa được chọn và không nhấn giữ Ctrl/Shift -> Chọn riêng nó
+            if not clicked_widget.isSelected() and not multi_select:
+                if self.panel:
+                    self.panel.clearSelection()
+                clicked_widget.setSelected(True)
+            elif multi_select:
+                clicked_widget.setSelected(not clicked_widget.isSelected())
 
         # Ghi nhận tọa độ ban đầu của toàn bộ các Widget đang được chọn
         self.origin = scene_pos
@@ -119,7 +136,12 @@ class WidgetDesignControl(ControlStrategy):
             clicked_widget.show_inline_editor()
             return True
 
-        # 2. Hoặc mở hộp thoại thuộc tính PropertyDialog
+        # 2. Ưu tiên mở qua open_properties_dialog() (xử lý toàn diện PMWidget DIALOG_CLASS & Animation create_property_dialog)
+        if hasattr(clicked_widget, "open_properties_dialog"):
+            clicked_widget.open_properties_dialog()
+            return True
+
+        # 3. Fallback mở hộp thoại thuộc tính PropertyDialog
         parent_view = None
         if self.panel and self.panel.views():
             parent_view = self.panel.views()[0]
@@ -140,23 +162,30 @@ class WidgetDesignControl(ControlStrategy):
 
         return False
 
-    def _find_widget_at(self, scene_pos: QPointF) -> Widget:
+    def _get_widgets_at(self, scene_pos: QPointF):
+        """Lấy danh sách toàn bộ Widget chứa tọa độ scene_pos theo thứ tự Z-order từ trên xuống."""
         if not self.panel:
-            return None
+            return []
         found_widgets = []
         for item in self.panel.items(scene_pos):
+            if hasattr(self.panel, "marquee_box") and item == getattr(self.panel, "marquee_box", None):
+                continue
             curr = item
             while curr and not isinstance(curr, Widget):
                 curr = curr.parentItem()
             if isinstance(curr, Widget) and curr not in found_widgets:
                 found_widgets.append(curr)
+        return found_widgets
 
+    def _find_widget_at(self, scene_pos: QPointF) -> Widget:
+        found_widgets = self._get_widgets_at(scene_pos)
         if not found_widgets:
             return None
 
-        # Nếu có nhiều Widget chồng lên nhau (như lò xo đè lên quả bóng):
-        # Nếu Widget trên cùng đang được chọn, chuyển chọn sang Widget kế tiếp bên dưới để người dùng có thể chọn đối tượng bị che khuất
-        if len(found_widgets) > 1 and found_widgets[0].isSelected():
-            return found_widgets[1]
+        # Nếu có widget nào dưới chuột đang được chọn, ưu tiên tuyệt đối đối tượng đó.
+        # Ngăn chặn trường hợp đối tượng B nằm đè lên A nhưng không chọn cướp click/double-click của A.
+        for w in found_widgets:
+            if w.isSelected():
+                return w
 
         return found_widgets[0]

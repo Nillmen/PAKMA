@@ -17,10 +17,9 @@ class PMCumulateDialog(BasePropertyDialog):
         # 1. Tính toán độ biến thiên trong bước dt (Calculation of variation: d<name> = ... * dt)
         formula_str = getattr(self.widget, "formula", "0")
         input_vars = self.get_input_variables()
-        input_vars.extend(["t", "dt", disp_name])
-        input_vars = list(dict.fromkeys(input_vars))
+        model_vars = self.get_model_variables()
 
-        self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars)
+        self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars, model_variables=model_vars)
         self.edit_formula.setText(formula_str)
         self.edit_formula.setPlaceholderText(f"vd: a*dt, {disp_name}*dt (độ biến thiên trong bước dt)...")
         self.lbl_formula = QLabel(f"Calculation of variation (d{disp_name}):")
@@ -49,7 +48,7 @@ class PMCumulateDialog(BasePropertyDialog):
             self.edit_name.textChanged.connect(self._on_name_changed)
 
         # 4. Hiển thị trong Animation (Output in animation)
-        is_output = getattr(self.widget, "output_in_animation", False)
+        is_output = getattr(self.widget, "output_in_animation", True)
         self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
@@ -65,8 +64,8 @@ class PMCumulateDialog(BasePropertyDialog):
             self.lbl_var_name.setText(f"Name of variation (d{name}):")
         if hasattr(self, "edit_formula") and isinstance(self.edit_formula, FormulaLineEdit):
             input_vars = self.get_input_variables()
-            input_vars.extend(["t", "dt", name])
-            self.edit_formula.set_allowed_variables(list(dict.fromkeys(input_vars)))
+            model_vars = self.get_model_variables()
+            self.edit_formula.set_allowed_variables(input_vars, model_variables=model_vars)
 
     def apply_custom_fields(self) -> bool:
         init_val_text = self.edit_init_val.text().strip()
@@ -116,5 +115,8 @@ class PMCumulateDialog(BasePropertyDialog):
             self.widget.model.put("formula", formula_text)
             self.widget.model.expression = formula_text
             self.widget.model.put("variation_name", self.edit_var_name.text().strip())
+
+        if hasattr(self.widget, "save_to_model"):
+            self.widget.save_to_model()
 
         return True

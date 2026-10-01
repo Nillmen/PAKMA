@@ -40,15 +40,17 @@ PM_TERMINAL_COLOR_IN = "#EF4444"     # Cổng vào (Input Terminal) màu đỏ
 PM_TERMINAL_COLOR_OUT = "#10B981"    # Cổng ra (Output Terminal) màu xanh lá
 PM_TERMINAL_RADIUS = 3.5             # Bán kính điểm chốt cổng kết nối
 
-# Kích thước chuẩn các khối PM (Size 1)
+# Kích thước chuẩn các khối PM (Size 1 - Medium mặc định)
 PM_CONSTANT_SIZE = 36.0              # Đường kính hình tròn Constant
 PM_FUNCTION_WIDTH = 54.0             # Chiều rộng khối Function
 PM_FUNCTION_HEIGHT = 36.0            # Chiều cao khối Function
-PM_CUMULATE_WIDTH = 68.0             # Chiều rộng khối Tích phân (Cumulate)
-PM_CUMULATE_HEIGHT = 36.0            # Chiều cao khối Tích phân
-PM_VARIATION_WIDTH = 64.0            # Chiều rộng khối Biến thiên
-PM_VARIATION_HEIGHT = 36.0           # Chiều cao khối Biến thiên
-PM_GENERIC_SIZE = 36.0               # Kích thước khối mặc định (Measure, Adopt, Steer, Trigger)
+PM_CUMULATE_WIDTH = 102.0            # Chiều rộng khối Tích phân (Cumulate - Medium)
+PM_CUMULATE_HEIGHT = 54.0            # Chiều cao khối Tích phân (Cumulate - Medium)
+PM_VARIATION_WIDTH = 95.0            # Chiều rộng khối Biến thiên (Variation - Medium)
+PM_VARIATION_HEIGHT = 36.0           # Chiều cao khối Biến thiên (Variation - Medium)
+PM_GENERIC_WIDTH = 36.0              # Chiều rộng khối Generic (Measure, Adopt, Steer, Trigger - Medium)
+PM_GENERIC_HEIGHT = 36.0             # Chiều cao khối Generic (Measure, Adopt, Steer, Trigger - Medium)
+PM_GENERIC_SIZE = 36.0               # Kích thước khối mặc định (36x36 cho Medium)
 
 # Nhãn tên thông minh di động (Smart Draggable Label - PMLabelItem)
 LABEL_FONT_FAMILY = "Segoe UI"
@@ -123,3 +125,15 @@ ATTR_RELAIS = "relais"
 ATTR_RELAIS_CONDITION = "relaisCondition"
 ATTR_MEASURE_TYPE = "measureType"
 ATTR_GUI_ELEMENT = "guiElement"
+ATTR_DESCRIPTION = "description"
+ATTR_ANIMATION_VISIBLE = "animationVisible"
+ATTR_SYMBOL_SIZE = "symbolSize"
+ATTR_MEASURE_CHANNEL = "measleChannel"
+ATTR_VOLTAGE = "voltage"
+ATTR_ADOPT_IN = "adoptIn"
+ATTR_ADOPT_OUT = "adoptOut"
+ATTR_ADOPT_MODE = "adoptMode"
+ATTR_ADOPT_TRIGGER = "adoptTrigger"
+ATTR_ADOPT_CONDITION = "adoptCondition"
+ATTR_TRIGGER_NUMBER = "triggerNumber"
+ATTR_TRIGGER_KEY = "triggerKey"

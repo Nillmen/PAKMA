@@ -106,8 +106,9 @@ class CanvasMouseControl(ControlStrategy):
                 event.accept()
                 return True
             else:
-                # Nhấp ra khoảng trống -> Hủy công cụ nối dây
-                self.cancel_active_tool()
+                # Nhấp ra khoảng trống Canvas: Không hủy công cụ nối dây, bỏ chọn các item
+                # Người dùng có thể nhấn phím Escape, nhấp chuột phải hoặc chọn Pointer để thoát
+                self.panel.clearSelection()
                 event.accept()
                 return True
 
@@ -197,10 +198,8 @@ class CanvasMouseControl(ControlStrategy):
             res = self.rubberband_strategy.mouse_release(event)
             self.rubberband_strategy = None
             self.state = self.STATE_IDLE
-            if self.panel:
-                self.panel.current_tool = Icons.POINTER
-                if hasattr(self.panel, "tool_finished"):
-                    self.panel.tool_finished.emit()
+            # Giữ nguyên công cụ nối dây PM_EFFECT_ARROW để người dùng tiếp tục kéo dây nối các đối tượng khác.
+            # Chỉ thoát chế độ nối dây khi người dùng chủ động chọn công cụ khác, nhấn Escape hoặc nhấp chuột phải.
             event.accept()
             return res
 
@@ -260,21 +259,30 @@ class CanvasMouseControl(ControlStrategy):
 
         if self.panel:
             self.panel.current_tool = Icons.POINTER
+            for v in self.panel.views():
+                v.unsetCursor()
             if hasattr(self.panel, "tool_finished"):
                 self.panel.tool_finished.emit()
 
     def _find_widget_at(self, scene_pos: QPointF) -> Optional[Widget]:
         if not self.panel:
             return None
+        found_widgets = []
         for item in self.panel.items(scene_pos):
             if item == self.marquee_box:
                 continue
             curr = item
             while curr and not isinstance(curr, Widget):
                 curr = curr.parentItem()
-            if isinstance(curr, Widget):
-                return curr
-        return None
+            if isinstance(curr, Widget) and curr not in found_widgets:
+                found_widgets.append(curr)
+
+        # Ưu tiên widget đang được chọn dưới con trỏ chuột
+        for w in found_widgets:
+            if w.isSelected():
+                return w
+
+        return found_widgets[0] if found_widgets else None
 
     def _find_pylon_at(self, scene_pos: QPointF) -> Optional[PylonWidget]:
         if not self.panel:

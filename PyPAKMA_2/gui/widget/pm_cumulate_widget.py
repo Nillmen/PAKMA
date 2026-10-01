@@ -30,6 +30,14 @@ class PMCumulateWidget(PMWidget):
         if getattr(self, "initial_value", None) is None:
             self.initial_value = DEFAULT_ACCUMULATE_INITIAL
 
+    def get_preferred_size(self, size_idx: int) -> tuple[float, float]:
+        """Kích thước chuẩn khối tích phân theo symbolSize: 0 -> 68x36, 1 -> 102x54, 2 -> 153x81."""
+        if size_idx == 1:
+            return (102.0, 54.0)
+        elif size_idx == 2:
+            return (153.0, 81.0)
+        return (68.0, 36.0)
+
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

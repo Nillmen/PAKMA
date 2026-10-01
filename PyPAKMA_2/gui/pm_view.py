@@ -147,6 +147,8 @@ class PMView(QWidget):
 
     def set_document(self, doc):
         """Nạp dữ liệu mô hình vật lý và các đường nối từ Document lên Canvas Tab Model."""
+        self.doc = doc
+        self.canvas_scene.doc = doc
         self.canvas_scene.clear()
         if not doc or not hasattr(doc, "model"):
             return
@@ -176,6 +178,7 @@ class PMView(QWidget):
             cls_name = wm.widget_type.split(".")[-1]
             widget_cls = class_map.get(cls_name, PMFunctionWidget)
             w = widget_cls(wm)
+            w.doc = doc
             self.canvas_scene.addItem(w)
             widget_instances[name] = w
 

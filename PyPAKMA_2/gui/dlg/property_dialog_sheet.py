@@ -5,6 +5,7 @@ Lớp cơ sở trừu tượng cho mọi Tab thuộc tính trong hộp thoại P
 from typing import Optional, TYPE_CHECKING
 from PyQt6.QtWidgets import QWidget, QGroupBox, QLayout, QVBoxLayout
 from PyQt6.QtGui import QIcon
+from PyQt6.QtCore import Qt
 
 from util.constants import ATTR_SCRIPT_SUFFIX
 
@@ -22,6 +23,7 @@ class PropertyDialogSheet(QWidget):
 
     def __init__(self, owner: Optional['PropertyDialog'] = None, title: str = "", icon: Optional[QIcon] = None, parent=None):
         super().__init__(parent or owner)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.owner = owner
         self.title = title
         self.icon = icon

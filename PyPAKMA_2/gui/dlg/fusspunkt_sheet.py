@@ -12,7 +12,7 @@ from util.constants import (
     LBL_COORD_X, LBL_COORD_Y,
     ATTR_START_X_TERM, ATTR_START_Y_TERM,
     ATTR_END_X_TERM, ATTR_END_Y_TERM,
-    ATTR_FROM, ATTR_TO
+    ATTR_FROM, ATTR_TO, ATTR_BREADTH
 )
 
 
@@ -30,11 +30,10 @@ class FusspunktSheet(PropertyDialogSheet):
 
         # 1. Khung Gắn vào đối tượng (Attach to Object) - Trực quan không cần gõ code
         box_attach = self.create_sub_panel("Attach to Object (Gắn trực tiếp vào vật thể)")
-        box_attach.setMinimumHeight(150)
         grid_attach = QGridLayout(box_attach)
-        grid_attach.setContentsMargins(12, 16, 12, 14)
+        grid_attach.setContentsMargins(12, 14, 12, 10)
         grid_attach.setHorizontalSpacing(10)
-        grid_attach.setVerticalSpacing(10)
+        grid_attach.setVerticalSpacing(8)
 
         lbl_target = QLabel("Target Object:", box_attach)
         self.combo_target = QComboBox(box_attach)
@@ -51,7 +50,6 @@ class FusspunktSheet(PropertyDialogSheet):
 
         self.lbl_attach_status = QLabel("Nhập tọa độ thủ công bên dưới", box_attach)
         self.lbl_attach_status.setObjectName("attachStatusLabel")
-        self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px; margin-top: 4px;")
         grid_attach.addWidget(self.lbl_attach_status, 2, 0, 1, 2)
 
         self.combo_target.currentIndexChanged.connect(self._on_target_changed)
@@ -77,6 +75,13 @@ class FusspunktSheet(PropertyDialogSheet):
         self.edit_y.setPlaceholderText("Số hoặc công thức (vd: 100, y0(t)...)")
         grid.addWidget(lbl_y, 1, 0)
         grid.addWidget(self.edit_y, 1, 1)
+
+        self.lbl_breadth = QLabel("Width (Bề rộng):", box_start)
+        self.edit_breadth_tail = QLineEdit(box_start)
+        self.edit_breadth_tail.setPlaceholderText("Bề rộng mũi tên (vd: 23)")
+        self.edit_breadth = self.edit_breadth_tail
+        grid.addWidget(self.lbl_breadth, 2, 0)
+        grid.addWidget(self.edit_breadth_tail, 2, 1)
 
         self.main_layout.addWidget(box_start)
         self.main_layout.addStretch()
@@ -127,7 +132,8 @@ class FusspunktSheet(PropertyDialogSheet):
         target_name = self.combo_target.currentData()
         if not target_name:
             self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
-            self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px;")
+            self.lbl_attach_status.setProperty("status", "neutral")
+            self.lbl_attach_status.style().polish(self.lbl_attach_status)
             return
 
         self._apply_anchor_to_edits(target_name)
@@ -162,7 +168,8 @@ class FusspunktSheet(PropertyDialogSheet):
         self.edit_x.setText(f"{prefix}.{method_x}")
         self.edit_y.setText(f"{prefix}.{method_y}")
         self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name} ({self.combo_anchor.currentText()})")
-        self.lbl_attach_status.setStyleSheet("color: #1a7f37; font-size: 11px; font-weight: 500;")
+        self.lbl_attach_status.setProperty("status", "connected")
+        self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
     def load_properties(self, model: WidgetModel):
         self._populate_target_combo()
@@ -197,14 +204,73 @@ class FusspunktSheet(PropertyDialogSheet):
                     self.combo_target.setCurrentIndex(idx)
                     self.combo_target.blockSignals(False)
                     self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name}")
-                    self.lbl_attach_status.setStyleSheet("color: #1a7f37; font-size: 11px; font-weight: 500;")
+                    self.lbl_attach_status.setProperty("status", "connected")
+                    self.lbl_attach_status.style().polish(self.lbl_attach_status)
                     matched = True
                     break
 
-        if not matched:
+        # Kiểm tra xem điểm mút này có đang được liên kết cơ học bởi PinWidget nào không
+        pin_linker = None
+        owner = getattr(self, "owner", None)
+        scene = getattr(owner, "scene", None) if owner else None
+        if not scene and owner and hasattr(owner, "widget") and owner.widget:
+            scene = getattr(owner.widget, "scene", lambda: None)()
+        if scene:
+            for it in scene.items():
+                if it.__class__.__name__ == "PinWidget" and hasattr(it, "model") and it.model:
+                    cnt = int(it.model.get("targetCount", 0))
+                    for i in range(cnt):
+                        tn = str(it.model.get(f"targetName{i}", ""))
+                        tk = str(it.model.get(f"targetKey{i}", ""))
+                        if tn == model.name and tk in ("from", ATTR_FROM):
+                            pin_linker = getattr(it, "name", "PinWidget")
+                            break
+                    if pin_linker:
+                        break
+        if not pin_linker and owner:
+            doc = getattr(owner, "doc", None)
+            if not doc and hasattr(owner, "widget") and hasattr(owner.widget, "scene"):
+                sc = owner.widget.scene()
+                if hasattr(sc, "doc"):
+                    doc = sc.doc
+            if doc and hasattr(doc, "animation_elements"):
+                for elem in doc.animation_elements:
+                    if "PinWidget" in elem.get("__CLASS__", ""):
+                        cnt = int(elem.get("targetCount", 0))
+                        for i in range(cnt):
+                            tn = str(elem.get(f"targetName{i}", ""))
+                            tk = str(elem.get(f"targetKey{i}", ""))
+                            if tn == model.name and tk in ("from", ATTR_FROM):
+                                pin_linker = elem.get("name", "PinWidget")
+                                break
+                        if pin_linker:
+                            break
+
+        if pin_linker:
+            self.lbl_attach_status.setText(f"📌 Đang được liên kết cơ học bởi: {pin_linker}")
+            self.lbl_attach_status.setProperty("status", "pinned")
+            self.lbl_attach_status.style().polish(self.lbl_attach_status)
+        elif not matched:
             self.combo_target.setCurrentIndex(0)
             self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
-            self.lbl_attach_status.setStyleSheet("color: #656d76; font-size: 11px;")
+            self.lbl_attach_status.setProperty("status", "neutral")
+            self.lbl_attach_status.style().polish(self.lbl_attach_status)
+
+        # Nạp thuộc tính bề rộng (breadth) nếu đối tượng hỗ trợ (Arrow, SimpleArrow)
+        if self.__class__.__name__ == "SpringSheet":
+            if hasattr(self, "lbl_breadth"):
+                self.lbl_breadth.setVisible(False)
+            if hasattr(self, "edit_breadth_tail"):
+                self.edit_breadth_tail.setVisible(False)
+        else:
+            b_val = model.get(ATTR_BREADTH, None)
+            if b_val is not None:
+                self.edit_breadth.setText(str(b_val))
+                self.lbl_breadth.setVisible(True)
+                self.edit_breadth_tail.setVisible(True)
+            else:
+                self.lbl_breadth.setVisible(False)
+                self.edit_breadth_tail.setVisible(False)
 
     def save_properties(self, model: WidgetModel):
         tx = self.edit_x.text().strip()
@@ -254,6 +320,17 @@ class FusspunktSheet(PropertyDialogSheet):
             model.put(ATTR_START_Y_TERM, ty)
         else:
             model.remove(ATTR_START_Y_TERM)
+
+        # Lưu bề rộng (breadth)
+        if hasattr(self, "edit_breadth") and self.edit_breadth.isVisible():
+            tb = self.edit_breadth.text().strip()
+            if tb:
+                try:
+                    b_num = float(tb)
+                    model.put(ATTR_BREADTH, b_num)
+                    model.put("width", int(b_num))
+                except ValueError:
+                    pass
 
     def _resolve_coord(self, term: str, is_x: bool, model: WidgetModel, fallback: float, companion: str = "") -> float:
         """Giải mã tọa độ thiết kế từ biểu thức tham chiếu đối tượng (vd: <ball>.getX(), ball.x, ball.top...)."""
