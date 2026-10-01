@@ -660,6 +660,187 @@ Mục tiêu: Tích hợp trợ lý AI đa phương thức thông minh (Multimoda
   + Dựng thanh Dock/Panel bên cạnh bằng PyQt6 thuần code với nút "Chụp nhanh Canvas" (Quick Snapshot to AI).
   + Người dùng chỉ cần bấm nút, ảnh Canvas sẽ được tự động gửi kèm câu hỏi vào Chatbot để AI phân tích và giải đáp trực quan ngay lập tức.
 
+---
+
+GIAI ĐOẠN 10: ĐÓNG GÓI BỘ CÀI ĐẶT WINDOWS & TỐI ƯU HÓA PHÂN PHỐI (PACKAGING & DISTRIBUTION)
+-----------------------------------------------------------------------------
+Mục tiêu: Đóng gói toàn bộ dự án PyPAKMA_2 thành ứng dụng độc lập (.exe) chạy mượt mà trên mọi máy tính Windows (Windows 10, Windows 11 64-bit) mà không cần cài đặt sẵn Python hay bất kỳ thư viện ngoài nào.
+
+- Bước 10.1: Cấu hình Kịch bản Đóng gói Độc lập qua PyInstaller / Nuitka:
+  + Xây dựng tệp cấu hình chuyên dụng `pypakma.spec` cho PyInstaller:
+    * Chế độ `--onedir` (thư mục phân phối tối ưu tốc độ nạp) và `--onefile` (tệp nén duy nhất tiện lợi).
+    * Thu thập và đính kèm đầy đủ tài nguyên tĩnh: `resources/images/`, `resources/style/*.qss`, `demo-pap/`.
+    * Tự động nhận diện và ẩn cửa sổ dòng lệnh đen (`--windowed` / `--noconsole`).
+    * Nhúng biểu tượng icon ứng dụng chính thức (`pakma.ico`) vào file thực thi.
+  + Đánh giá thử nghiệm trình biên dịch nhị phân C++ Nuitka (`--standalone`, `--plugin-enable=pyqt6`) giúp biên dịch mã nguồn Python sang mã máy trực tiếp, tăng tốc độ tính toán vi phân số và bảo vệ mã nguồn.
+
+- Bước 10.2: Xây dựng Bộ Cài Đặt Chuyên Nghiệp (Inno Setup / NSIS Installer):
+  + Tạo kịch bản cài đặt tự động `setup_pypakma.iss` qua Inno Setup:
+    * Hỗ trợ cài đặt đa ngôn ngữ (Tiếng Việt, Tiếng Anh, Tiếng Đức).
+    * Tự động tạo Shortcut trên Desktop và Start Menu.
+    * Đăng ký liên kết phần mở rộng tệp hệ thống Windows (File Association): Nhấp đúp vào tệp `.pap` hoặc `.pm` sẽ tự động mở bằng `PyPAKMA_2.exe`.
+    * Tích hợp bộ gỡ cài đặt (Uninstaller) sạch sẽ, không để lại rác trong Registry hay AppData.
+
+- Bước 10.3: Kiểm Toán Tương Thích & Tối Ưu Tốc Độ Khởi Động (Cold-Start Benchmark):
+  + Kiểm thử trên môi trường máy ảo Windows 10/11 sạch (Clean Virtual Machine - không có Python).
+  + Tối ưu hóa thời gian khởi động ứng dụng (Cold start time < 1.5s) bằng cơ chế nạp lười (Lazy Import) cho các module nặng như `pyqtgraph` hoặc `sympy`.
+  + Đảm bảo 100% tệp dự án mẫu (`demo-pap/kanone.pap`, `demo-pap/gekpendel.pap`, `demo-pap/wasserstoffatom.pap`...) nạp và chạy hoàn hảo ngay sau khi cài đặt.
+
+=============================================================================
+3. HƯỚNG DẪN THIẾT LẬP MÔ HÌNH, HOẠT HỌA & VẬN HÀNH MÔ PHỎNG (TỪ A ĐẾN Z):
+-----------------------------------------------------------------------------
+
+A. QUY TRÌNH THIẾT LẬP TOÀN DIỆN MỘT BÀI MÔ PHỎNG MỚI (TỪ CON SỐ 0):
+Ví dụ mẫu điển hình: **Dao động điều hòa của vật nặng gắn lò xo** (Harmonic Oscillator):
+Phương trình vi phân: $m \cdot a = -k \cdot x \implies a = -\frac{k}{m} \cdot x$, $v = \int a \cdot dt$, $x = \int v \cdot dt$.
+
+Bước 1: Thiết lập Mô hình Toán học vi phân (Tab Model - `PMView`):
+1. **Đặt các Hằng số (Constants)**:
+   - Trên thanh công cụ dọc bên trái, bấm chọn nút hình tròn có chữ **C** (`Constant`).
+   - Click vào Canvas để tạo khối `c1`. Nhấp đúp chuột vào `c1`:
+     + Đổi tên (Name) thành: `k` (Độ cứng lò xo).
+     + Nhập giá trị (Value): `2.0` (N/m). Bấm OK.
+   - Bấm chọn tiếp **C** (`Constant`), click vào Canvas tạo khối `c2`. Nhấp đúp:
+     + Đổi tên thành: `m` (Khối lượng vật).
+     + Nhập giá trị: `0.5` (kg). Bấm OK.
+2. **Đặt Hàm số tính Gia tốc (Function)**:
+   - Bấm chọn nút hình chữ nhật có chữ **F** (`Function`).
+   - Click vào Canvas tạo khối `f1`. Nhấp đúp:
+     + Đổi tên thành: `a` (Gia tốc).
+     + Nhập công thức (Formula): `- (k / m) * x` (Lưu ý: Bộ kiểm tra cú pháp AST sẽ tự động báo hợp lệ khi đã nối dây biến). Bấm OK.
+3. **Đặt các Biến Tích lũy Vi phân (Cumulate - Integrators $\int$)**:
+   - Bấm chọn nút hình xilanh tích phân có chữ **S** (`Cumulate`).
+   - Click vào Canvas tạo khối biến tích lũy vận tốc. Nhấp đúp:
+     + Đổi tên thành: `v` (Vận tốc).
+     + Ô *Calculation of variation (dv)*: Nhập `a * dt` (⚠️ Quy tắc bắt buộc: Phải nhân với bước thời gian `* dt` theo thuật toán vi phân Euler).
+     + Ô *Start value for v (v₀)*: Nhập `0.0` (Vận tốc ban đầu bằng 0). Bấm OK.
+   - Bấm chọn tiếp nút **S** (`Cumulate`), click vào Canvas tạo khối li độ. Nhấp đúp:
+     + Đổi tên thành: `x` (Li độ / Vị trí).
+     + Ô *Calculation of variation (dx)*: Nhập `v * dt`.
+     + Ô *Start value for x (x₀)*: Nhập `50.0` (Kéo dãn vật lệch khỏi vị trí cân bằng 50px). Bấm OK.
+4. **Nối dây quan hệ phụ thuộc bằng Effect Arrow**:
+   - Bấm chọn công cụ mũi tên dây nối trên Palette bên trái.
+   - Nhấp giữ chuột vào khối nguồn và kéo rê sang khối đích (dây chun đàn hồi sẽ bắt dính):
+     + Kéo từ `k` sang `a` (cung cấp độ cứng lò xo cho gia tốc).
+     + Kéo từ `m` sang `a` (cung cấp khối lượng cho gia tốc).
+     + Kéo từ `a` sang `v` (gia tốc làm biến thiên vận tốc: $dv = a \cdot dt$).
+     + Kéo từ `v` sang `x` (vận tốc làm biến thiên li độ: $dx = v \cdot dt$).
+     + Kéo từ `x` sang `a` (li độ phản hồi ngược lại lực kéo về, khép kín chu trình vi phân).
+   - *Kết quả*: Sơ đồ khối Tab Model hoàn tất, không bị lỗi vòng lặp đại số cấm vì có 2 khối tích phân `v` và `x`.
+
+Bước 2: Thiết lập Hoạt họa, Hiển thị Giá trị Biến & Đồ thị (Tab Animation - `GraphView`):
+Chuyển sang Tab "Animation" (tab đầu tiên trên thanh công cụ):
+1. **Đối tượng Chuyển động (Vật nặng Oval & Lò xo Spring)**:
+   - Trên thanh Palette dọc, mở nhóm "Shapes", bấm chọn hình elip/tròn (**Oval**), click ra Canvas đặt quả cầu.
+   - Nhấp đúp vào quả cầu mở hộp thoại `PropertyDialog`:
+     + Tab `Ort`: Trong ô `y(t)`, nhập công thức: `250 + x` (Trong đó 250 là tọa độ Y vị trí cân bằng trên Canvas; biến $x$ dao động $\pm 50$ sẽ làm quả cầu di chuyển tuần hoàn mượt mà từ $y=200$ xuống $y=300$ rồi quay ngược lại).
+     + Tab `Farb`: Chọn màu nền đỏ cam `#EF4444`, viền đậm 2px. Bấm OK.
+   - Mở nhóm "Shapes", chọn **Spring** (Lò xo), click đặt lò xo treo quả cầu:
+     + Nhấp đúp vào lò xo, tab `Ort` đặt gốc treo tại $(x=200, y=80)$.
+     + Tab `Endpunkt`: Mục `Attach to Object`, chọn `OvalWidget1` (vị trí `Center` hoặc `Top`), lò xo sẽ tự động gắn chặt vào quả cầu và co dãn đàn hồi theo chuyển động.
+2. **Đối tượng Hiển thị Giá trị Biến Xuyên Suốt Thời Gian (DigitGauge - LED Display)**:
+   - Mở nhóm "Gauges", chọn **DigitGauge** (Đồng hồ LED số), click đặt ra Canvas.
+   - Nhấp đúp vào DigitGauge mở hộp thoại:
+     + Tab `Display`:
+       * Ô *Term / Measurement*: Nhập tên biến cần theo dõi: `x` (hoặc `v` nếu muốn theo dõi vận tốc).
+       * Ô *Unit (Đơn vị đo)*: Nhập `cm` (hoặc `m/s` tùy ý, hoặc xóa trống nếu không có đơn vị).
+       * Ô *Label / Title (Nhãn)*: Nhập `Li độ x:` (hoặc `Vận tốc v:`).
+       * Ô *Pre-decimal* và *Post-decimal*: Chọn số chữ số (mặc định 2 chữ số thập phân).
+     + Bấm OK. Khi mô phỏng chạy, đồng hồ LED hiển thị liên tục giá trị biến $x$ đổi chiều dương/âm theo thời gian thực.
+3. **Đồ thị Khoa học 2D Thời Gian Thực (GraphWidget)**:
+   - Mở nhóm "Gauges", chọn **GraphWidget** (Đồ thị), click đặt lên Canvas và co giãn kích thước vừa vặn (khoảng $400 \times 300$).
+   - Nhấp đúp vào GraphWidget mở hộp thoại cấu hình đồ thị:
+     + **Cấu hình Thang đo (Scales)**: Bấm nút "New" bên dưới bảng Scales:
+       * Name: `Scale1`.
+       * Nhãn trục X: `t (s)`, Dải đo X: $X_{min} = 0.0$, $X_{max} = 20.0$, Bước chia: $2.0$.
+       * Nhãn trục Y: `x (cm)`, Dải đo Y: $Y_{min} = -60.0$, $Y_{max} = 60.0$, Bước chia: $20.0$.
+       * Tùy chọn: Tích chọn "Show Grid" để vẽ lưới tọa độ. Bấm OK.
+     + **Cấu hình Đường cong (Curves)**: Bấm nút "New" bên dưới bảng Curves:
+       * Name: `Curve_x`.
+       * Attached Scale: Chọn `Scale1`.
+       * Ô *Function X*: Nhập `t`.
+       * Ô *Function Y*: Nhập `x`.
+       * Tùy chọn: Tích chọn "Show curve", chọn màu nét (xanh dương `#2563EB` hoặc đỏ `#DC2626`), độ dày 2px. Bấm OK ở hộp thoại con.
+     + Bấm nút **OK** ở hộp thoại chính để lưu toàn bộ cấu hình vào WidgetModel.
+
+Bước 3: Vận Hành & Điều Khiển Mô Phỏng:
+- Nhấn nút **Play ▶️ (hoặc phím F9)** trên Toolbar chính:
+  + Động cơ PME khởi chạy luồng vi phân số đa luồng.
+  + Quả cầu Oval lập tức dao động điều hòa lên xuống nhịp nhàng quanh vị trí cân bằng, lò xo co dãn chân thực.
+  + Đồng hồ số DigitGauge LED nhảy số liên tục theo từng milli-giây, phản ánh chính xác giá trị li độ tức thời.
+  + Đồ thị GraphWidget tự động vẽ đường cong hình sin mịn mượt theo thời gian $t$.
+- Nhấn **Space**: Tạm dừng (Pause) / Tiếp tục chạy (Resume).
+- Nhấn **F11**: Tiến đúng 1 bước vi phân $dt$ (Single Step).
+
+-----------------------------------------------------------------------------
+B. CƠ CHẾ NÚT Ô VUÔNG (STOP ⏹️) vs TỰ ĐỘNG DỪNG (FREEZE vs RESET):
+Câu hỏi cốt lõi: "Nút ô vuông khi chạy nếu nhấn thì reset, còn nếu cho nó tự chạy đến khi dừng thì nó có reset?"
+
+1. Khi người dùng chủ động nhấn nút Ô vuông (Stop ⏹️):
+   - **Bản chất**: Đây là thao tác HỦY BỎ & QUAY VỀ TRẠNG THÁI XUẤT PHÁT (Cancel / Rewind).
+   - **Hành vi hệ thống**:
+     + Lập tức dừng và hủy bỏ luồng tính toán `PMEThread`.
+     + **Xóa sạch toàn bộ các đường cong đã vẽ trên `GraphWidget`**.
+     + Đưa biến thời gian $t$ trở về mốc xuất phát ban đầu ($t_0 = 0.0\text{s}$).
+     + Đưa toàn bộ các linh kiện, quả cầu, lò xo, kim đồng hồ về đúng vị trí xuất phát ban đầu ($x_0$).
+     + Chuyển biểu tượng nút trên Toolbar từ hình Ô vuông Stop ⏹️ trở về hình Tam giác Play ▶️.
+
+2. Khi để mô phỏng tự chạy đến khi dừng (Chạm mốc $t_{end} = 20.0\text{s}$ hoặc thỏa điều kiện dừng):
+   - **Bản chất**: Đây là trạng thái HOÀN THÀNH MÔ PHỎNG (Simulation Complete).
+   - **Hành vi hệ thống**:
+     + **TUYỆT ĐỐI KHÔNG TỰ RESET, mà thực hiện ĐÓNG BĂNG KẾT QUẢ (Freeze State)**:
+     + Luồng tính toán tự động kết thúc an toàn.
+     + Biến thời gian dừng lại tại mốc kết thúc ($t = 20.0\text{s}$).
+     + Các vật thể giữ nguyên vị trí ở thời điểm cuối cùng.
+     + **Toàn bộ đường cong trên đồ thị `GraphWidget` được giữ nguyên vẹn 100%** trên màn hình để người dùng, giáo viên và học sinh có thể thảnh thơi quan sát, đo chu kỳ $T$, đọc biên độ dao động $A$, so sánh sai số hoặc in ấn báo cáo.
+     + Biểu tượng nút trên Toolbar tự động chuyển về hình Tam giác Play ▶️.
+
+3. Khi bấm Play ▶️ để chạy lại từ trạng thái đóng băng:
+   - Động cơ `PMEEngine.start_simulation()` tự động nhận diện hệ thống đã ở mốc kết thúc.
+   - Trước khi bắt đầu giải số lượt mới, động cơ tự động:
+     + Xóa sạch các đường cong cũ trên `GraphWidget`.
+     + Phát trạng thái ban đầu $(t_0, \text{state}_0)$ đồng bộ về màn hình (đưa vật thể về $x_0$).
+     + Khởi chạy luồng vi phân mới tinh từ $t = 0.0\text{s}$.
+
+4. Phím tắt toàn cục Reset (`Ctrl + R`):
+   - Khi mô phỏng đã dừng hoặc đóng băng, nếu người dùng muốn dọn sạch đồ thị và đưa thời gian $t \to 0.0\text{s}$ ngay lập tức mà chưa muốn cho chạy: Nhấn tổ hợp phím **`Ctrl + R`**. Toàn bộ hệ thống sẽ được hoàn nguyên về trạng thái xuất phát ban đầu tức thì.
+
+-----------------------------------------------------------------------------
+C. HƯỚNG DẪN CẤU HÌNH 8 KIỂU DÁNG MŨI TÊN VECTOR & ĐẦU/CHÂN ARROW:
+- Trên Tab Animation, chọn công cụ **Vector** (SimpleArrow / VectorWidget):
+  + Nhấp đúp vào Vector/Mũi tên để mở hộp thoại `PropertyDialog`, chọn tab **Arrow**:
+  + **8 Thiết kế đầu mũi tên (Head Design)**:
+    0. Classic Triangle (Tam giác cổ điển chuẩn JPAKMA).
+    1. Sharp Wedge (Mũi tên vát nhọn).
+    2. Stealth Arrow (Mũi tên tàng hình cánh vuốt).
+    3. Round Ball (Đầu chóp tròn / quả cầu).
+    4. Bar Perpendicular (Thanh chặn ngang vuông góc).
+    5. Barb Barbwire (Gai ngạnh ngược).
+    6. Double Arrow (Mũi tên kép lồng nhau).
+    7. Hat Retro (Mũ vát cong cổ điển).
+  + **8 Thiết kế chân mũi tên (Foot Design)**:
+    0. Plain (Chân suông trơn).
+    1. Flat End (Chân phẳng chặn).
+    2. Perpendicular Line (Vạch ngang chặn gốc).
+    3. Diamond Rhombus (Hình quả trám / thoi).
+    4. Round Dot (Chấm tròn gốc vector).
+    5. Cross End (Dấu chữ thập chặn).
+    6. Circle Ring (Vòng tròn rỗng).
+    7. Square (Hình vuông đặc).
+  + Các tùy chọn hình học: Độ dày thân (`Line Width`), độ mở cánh ngọn/chân (`Head/Foot Breadth`), góc mở cánh (`Head Angle`), và tùy chọn thân kép (`Double Shaft`). Bấm OK để lưu trực tiếp vào WidgetModel.
+
+-----------------------------------------------------------------------------
+D. HƯỚNG DẪN TÙY BIẾN ĐỒNG HỒ SỐ (DIGITGAUGE) VÀ ĐỒ THỊ KHOA HỌC (GRAPHWIDGET):
+1. **Đồng hồ số LED (DigitGauge)**:
+   - Nhấp đúp mở `DigitGaugeDialogSheet` (tab Display).
+   - Ô *Term / Measurement*: Nhập tên biến trạng thái mô phỏng (ví dụ `x`, `v`, `a`, `t`).
+   - Ô *Unit (Đơn vị đo)*: Nhập `cm`, `m/s`, `N`, `rad`... hoặc để trống nếu không có đơn vị.
+   - Ô *Label / Title (Nhãn)*: Nhập nhãn hiển thị phía trước giá trị (ví dụ `Li độ x: `, `Vận tốc: `).
+   - Định dạng hiển thị tự động thích ứng với cấu hình `Pre-decimal` và `Post-decimal`.
+2. **Đồ thị Khoa học 2D (GraphWidget)**:
+   - Nhấp đúp mở `GraphenPlotterSheet`. Cấu hình thang đo (Scales: $X_{min}, X_{max}, Y_{min}, Y_{max}$) và cấu hình đường cong (Curves: gắn biến `Function X = t`, `Function Y = x`).
+   - Tự động lưu 100% vào WidgetModel khi bấm OK, nạp chuẩn màu nền `#F8FAFC`, vẽ đường cong tức thì khi chạy Play.
+
 =============================================================================
 LOG LỊCH SỬ THAO TÁC (WORK LOG):
 -----------------------------------------------------------------------------
@@ -1228,81 +1409,6 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
     * Kiểm thử tương tác Canvas test_canvas_interaction.py: 100% PASS.
     * Xuất ảnh chụp thực tế scratch/handles_verified_final.png xác nhận 100% các điểm neo bám chuẩn xác vào đỉnh/đuôi của lò xo, vector mỏng và mũi tên khối.
 
-=============================================
-PROMPT CHUYỂN GIAO CONTEXT (DÀNH CHO CHATBOT AI MỚI)
-
-=============================================================================
-Nếu bạn mở phiên chat mới, hãy copy toàn bộ đoạn dưới đây và gửi cho AI:
-
-[SYSTEM PROMPT - CONTEXT MIGRATION]
-Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại thư mục:
-`D:\tam\stu\reverse\PAKMA\PyPAKMA_2`
-Đây là dự án tái cấu trúc phần mềm mô phỏng vật lý JPAKMA từ Java sang Python.
-
-1. Kiến Trúc & Triết Lý:
-- Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
-- Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages), đối chiếu kiểm chứng với bản gốc Borland Delphi 5.0 (`PAKMA_BorlandDelphi5.0` - 243 files) và tích hợp các sáng kiến sư phạm từ demo giáo viên (`PydemoPAKMA_teacher`):
-  + Hiện trạng tệp: 191 tệp .py (169 tệp code logic + 22 tệp package `__init__.py`) và 3 tệp stylesheet ngoài (`main.qss`, `dialog.qss`, `simulation.qss`), đạt 100% Giai đoạn 1, 2, 3, 4, 5, 6, 6B và 80% Giai đoạn 7 (~98% độ phủ nghiệp vụ lõi).
-
-
-  + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
-  + `MainView.java` -> `gui/main_view.py` (3 Tab chính: Animation, Model, Script và Toolbar 18 nút hoán đổi ngữ cảnh động)
-  + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 4 nhóm, ButtonBar bổ trợ WidgetControlFrame, GroupFrame, ClearCanvas, GraphWidget đa thang/đa curve, Plotter3DWidget xoay chuột 3D kèm phân hệ 8 lớp 3D Engine 1:1 Java và chống ghosting)
-  + `PMView.java` -> `gui/pm_view.py` (Tab Model với 10 công cụ mô hình)
-  + `ScriptView.java` -> `gui/script_view.py` (Tab Script với Splitter, 4 sub-tabs Extensions và Console)
-  + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java: Phân chia 1:1 từng file module riêng biệt (`rect_widget.py`, `oval_widget.py`, `button_widget.py`, `pm_steer_widget.py`, `pm_label_item.py`, `pylon_widget.py`, `connection_widget.py`, `scrollbar_widget.py`, `touchpad_widget.py`, `choice_widget.py`, `option_widget.py`, `edit_widget.py`, `multi_vector_widget.py`, `chain_vector_widget.py`...).
-  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog, PropertyDialog đa tab (OrtSheet, WinkelSheet, FarbSheet, TextSheet, FusspunktSheet, EndpunktSheet, SpringSheet, GraphenPlotterSheet), SkalenProperties, GraphenProperties, ColorButton, ProjectOptionsDialog và CodeHistoryLogDialog chia 1:1 từng file module riêng biệt.
-  + `gui/command/` -> Hệ thống Hoàn tác Undo/Redo: Command, CompoundCommand, CommandProcessor và 13 lớp Command thao tác Canvas (Create, Delete, Move, Resize, Rotate, Color, Text, Connection, Pylon, ZOrder, Property, Paste, ArrowWidgetCommand).
-  + `gui/control/` -> State Machine tương tác chuột: ControlStrategy, CanvasMouseControl, WidgetDesignControl, ConnectionRubberbandStrategy, PylonWidgetControl, WidgetControl, SelectionBox.
-  + `gui/action/` -> Hệ thống 48 Action: Undo, Redo, Cut, Copy, Paste, Duplicate, Delete, SelectAll, ZOrder, Canvas, Widget, RunSimulationAction, PauseSimulationAction, StepSimulationAction, ReplaySimulationAction, ResetSimulationAction.
-  + `pme/` -> Động cơ mô phỏng PME: ModelTopology, PMConnectionVector, PMConnectionTable, PMModelsList, PMWMTime, PMWMTimeVector, ModelParameters, ScriptWriter, ModelScripter, EulerScripter, RungeKuttaScripter, PMScriptGenerator, PMEThread, SimulationTraceBuffer, PMEEngine, và hệ thống bộ giải số trực tiếp `pme/solvers/` (BaseSolver, EulerSolver, RungeKutta4Solver).
-  + `pme/script/` -> Trình thông dịch kịch bản PASCL: `PASCLInterpreter`, `ScriptThread`, `ScriptContext`, `WidgetWrapper` hỗ trợ thực thi kịch bản In-Memory an toàn, vòng lặp định thời `timed(ms)`, điều khiển widget 2 chiều và tích hợp vào `PMEEngine`.
-  + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
-
-2. Tiến độ Master Roadmap 10 Giai đoạn:
-- **Giai đoạn 1 (Bộ khung giao diện UI Skeleton & Shell)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 2 (Canvas & Hệ thống PM Model Widgets Vector 1:1 Java & Modular Files)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm, SettingsModel & 54 Dự Án Mẫu)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 4 (Hoàn thiện toàn diện Tab Animation - Đã hoàn tất cả 7/7 bước 4.1 đến 4.7; Đồ thị 2D đa kênh, Plotter3D xoay chuột, Dynamic Animation Binding)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác Undo/Redo - CommandProcessor, State Machine, 24 Commands, 8 Controls, 30 Actions)**: ĐÃ HOÀN TẤT 100% (34/34 tests pass).
-- **Giai đoạn 6 (Động cơ mô phỏng PME - ModelTopology DAG/Cycles, Scripters, Solvers RK4 sai số < 10^-8, Đa luồng F9/F10/F11, Live Data & Stamping)**: ĐÃ HOÀN TẤT 100% (14/14 tests pass).
-- **Giai đoạn 6B (Toàn diện hóa cơ chế hoạt họa Animation Widgets & Kiểm toán tương thích động lực học 1:1 Java JPAKMA)**: ĐÃ HOÀN TẤT 100% (Multi-term 2-point/polar bindings, Pin propagation, 2-way Interactive Steering, 100% Constants, 100% External QSS).
-- **Giai đoạn 7 (Trình biên dịch & Máy ảo thực thi Script PASCL - In-Memory AST VM, 54/54 demo .pap pass 100%, Console, CodeHistoryLogDialog & Diff Viewer, Tách modular 1-class-per-file)**: ĐÃ HOÀN TẤT 100%.
-- **Giai đoạn 8 (Giao tiếp phần cứng đo lường Measle - Vernier LabPro & Leybold CASSY-S qua CASSYSerial.pdf, Dao động ký Oscilloscope)**: ĐANG TRIỂN KHAI (~50%).
-- **Giai đoạn 9 (Trợ lý AI Đa phương thức Copilot - VLM & SLM 2B - 4B)**: ĐÃ LẬP THIẾT KẾ KỸ THUẬT.
-- **Giai đoạn 10 (Đóng gói Độc lập Windows .exe qua PyInstaller/Nuitka, Kiểm toán Bộ Cài Đặt & Hướng Dẫn Sử Dụng)**: SẮP TRIỂN KHAI.
-
-Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants/` gồm 12 tệp chuyên biệt (paths, icons, token_constants, gui, canvas, widget, arrow, shapes, gauges, dialog, simulation, action); styles tách biệt 100% trong `resources/style/*.qss` (`main.qss`, `dialog.qss`, `simulation.qss` - 0 inline setStyleSheet); Nhánh làm việc hiện tại: `tam_dev`.
-
-=============================================================================
-3. HƯỚNG DẪN KÍCH HOẠT VÀ CƠ CHẾ ĐIỀU KHIỂN HOẠT HỌA KHI NHẤN NÚT PLAY (F9):
------------------------------------------------------------------------------
-1. Thao tác trên giao diện:
-   - Bước 1: Khởi động chương trình bằng lệnh `python main.py`.
-   - Bước 2: Bấm nút "Open" (biểu tượng thư mục mở) trên Toolbar hoặc phím tắt `Ctrl+O` để chọn tệp dự án mẫu trong thư mục `demo-pap/` (ví dụ: `sinusbommel.pap`, `chainvector5.pap`, `kanone.pap`, `gekpendel.pap`).
-   - Bước 3: Chuyển sang Tab "Animation" (Tab đầu tiên có biểu tượng các quả cầu đồ thị).
-   - Bước 4: Nhấn nút "Run" (biểu tượng tam giác Play màu xanh) trên Toolbar hoặc nhấn phím tắt **F9** trên bàn phím.
-
-2. Cơ chế thực thi ngầm của động cơ mô phỏng:
-   - Khi người dùng nhấn Play (F9), phương thức `PMEEngine.start_simulation()` tự động phân loại dự án thành 2 luồng thực thi:
-     * **Luồng 1 - Dự án Kịch bản Hoạt họa Thuần (Script-driven Animation)**:
-       - Áp dụng cho 38/54 tệp dự án (như `sinusbommel.pap`, `chainvector5.pap`, `planeten3d.pap`...).
-       - `PMEEngine` kiểm tra thấy dự án có mã script và không chứa khối PM Node vi phân, kích hoạt trình biên dịch `PASCLInterpreter`.
-       - Kịch bản được phân tích cú pháp thành cây AST In-Memory và chạy trên luồng nền `ScriptThread` với nhịp thời gian thực `timed(ms)`.
-       - Máy ảo gọi trực tiếp các phương thức widget: `moveTo(x, y)`, `resize(w, h)`, `setColor()`, `setValue()`... làm các vật thể di chuyển mượt mà trên `canvas_scene` theo đúng tần số và chu kỳ vật lý.
-     * **Luồng 2 - Dự án Mô hình Vật lý Vi phân ODE (Model-driven ODE Physics)**:
-       - Áp dụng cho 16/54 tệp dự án có khối tích phân S, hàm số F, hằng số C trong Tab Model (như `kanone.pap`, `gekpendel.pap`...).
-       - `PMEEngine` kiểm tra tính nhất quán topo DAG qua `ModelTopology`, khởi tạo bộ giải vi phân số (`EulerSolver` hoặc `RungeKutta4Solver` sai số < 10^-8) trên luồng tính toán `PMEThread`.
-       - Mỗi bước vi phân tính xong, phương thức `dispatch_simulation_step(t, state)` gửi dữ liệu tới toàn bộ các đối tượng trên Canvas.
-       - Các widget gọi phương thức `apply_simulation_step(t, variables)` tự động tính lại các biểu thức động lực học (`xterm`, `yterm`, `lengthterm`, `angleterm`...) và cập nhật vị trí mới trên Canvas. Nếu widget bật cờ `stamp`, các vệt quỹ đạo trajectory sẽ tự động được in dấu lên canvas.
-
-3. Các phím tắt và thao tác điều khiển tương tác:
-   - **F9 (hoặc nút Play/Stop trên Toolbar)**: Bắt đầu chạy mô phỏng / Dừng hẳn mô phỏng. Khi đang chạy, nút chuyển thành biểu tượng Stop màu đỏ.
-   - **Phím Space (hoặc nút Pause trên Toolbar)**: Tạm dừng tính toán (Pause) / Tiếp tục chạy (Resume).
-   - **Phím F11 (Single Step)**: Tiến đúng 1 bước vi phân dt (hữu ích cho giáo viên giải thích từng thời điểm chuyển động).
-   - **Nút Reset**: Đưa thời gian t về 0 và khôi phục toàn bộ các đối tượng về tọa độ xuất phát ban đầu.
-
-
 [2026-09-18 00:40] NHẬT KÝ NÂNG CẤP VÀ HOÀN THIỆN PHÂN HỆ 3D PLOTTER & KHẮC PHỤC TRIỆT ĐỂ LỖI BÓNG MỜ (GHOSTING/TRAILS) KHI KÉO CHUỘT:
 - Triệu chứng lỗi được xử lý: Khi mở các dự án 3D như `welle3d.pap` trong PyPAKMA và kéo di chuyển widget đồ thị 3D trên Canvas, xuất hiện các vệt bóng mờ bẩn kéo dài dọc đường kéo (ghosting streak trails) do drawing tràn ra ngoài `boundingRect()`, đồng thời phần đồ thị 3D trước đó chỉ là khung dây thô sơ chưa đạt chuẩn Java JPAKMA.
 - Nguyên nhân gốc rễ:
@@ -1583,3 +1689,45 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
 - Tạo mới Sheet thuộc tính Chốt ghim (`pin_dialog_sheet.py`):
   + Cung cấp giao diện trực quan cấu hình góc xoay động học, bán kính và chế độ quay đồng bộ của `PinWidget`.
 
+=============================================================================
+PROMPT CHUYỂN GIAO CONTEXT (DÀNH CHO CHATBOT AI MỚI - CONTEXT MIGRATION)
+=============================================================================
+Nếu bạn mở phiên chat mới, hãy copy toàn bộ đoạn dưới đây và gửi cho AI:
+
+[SYSTEM PROMPT - CONTEXT MIGRATION]
+Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại thư mục:
+`D:\tam\stu\reverse\PAKMA\PyPAKMA_2`
+Đây là dự án tái cấu trúc phần mềm mô phỏng vật lý JPAKMA từ Java sang Python.
+
+1. Kiến Trúc & Triết Lý:
+- Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
+- Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages), đối chiếu kiểm chứng với bản gốc Borland Delphi 5.0 (`PAKMA_BorlandDelphi5.0` - 243 files) và tích hợp các sáng kiến sư phạm từ demo giáo viên (`PydemoPAKMA_teacher`):
+  + Hiện trạng tệp: **257 tệp .py** (233 tệp code logic + 24 tệp package `__init__.py`) và **3 tệp stylesheet ngoài** (`main.qss`, `dialog.qss`, `simulation.qss`), đạt 100% Giai đoạn 1 đến 7 (~99.5% độ phủ nghiệp vụ lõi).
+  + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
+  + `MainView.java` -> `gui/main_view.py` (3 Tab chính: Animation, Model, Script và Toolbar 18 nút hoán đổi ngữ cảnh động)
+  + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 4 nhóm, ButtonBar bổ trợ WidgetControlFrame, GroupFrame, ClearCanvas, GraphWidget đa thang/đa curve, Plotter3DWidget xoay chuột 3D kèm phân hệ 8 lớp 3D Engine 1:1 Java và chống ghosting)
+  + `PMView.java` -> `gui/pm_view.py` (Tab Model với 10 công cụ mô hình)
+  + `ScriptView.java` -> `gui/script_view.py` (Tab Script với Splitter, 4 sub-tabs Extensions và Console)
+  + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java: Phân chia 1:1 từng file module riêng biệt (`rect_widget.py`, `oval_widget.py`, `button_widget.py`, `pm_steer_widget.py`, `pm_label_item.py`, `pylon_widget.py`, `connection_widget.py`, `scrollbar_widget.py`, `touchpad_widget.py`, `choice_widget.py`, `option_widget.py`, `edit_widget.py`, `multi_vector_widget.py`, `chain_vector_widget.py`, `vector_widget.py`, `arrow_widget.py` đủ 8 head/8 foot designs, `pin_widget.py`...).
+  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog, PropertyDialog đa tab (16 sheets chuyên biệt: OrtSheet, WinkelSheet, FarbSheet, TextSheet, FusspunktSheet, EndpunktSheet, SpringSheet, SimpleArrowSheet, PinDialogSheet, DigitGaugeDialogSheet, ScaledGaugeDialogSheet, ScrollbarDialogSheet, ButtonDialogSheet, ButtonGroupSheet, OnChangeScriptSheet, GraphenPlotterSheet), SkalenProperties, GraphenProperties, ColorButton, ColorPreviewWidget, ProjectOptionsDialog và CodeHistoryLogDialog chia 1:1 từng file module riêng biệt, 100% QSS chuẩn.
+  + `gui/command/` -> Hệ thống Hoàn tác Undo/Redo: Command, CompoundCommand, CommandProcessor và 13 lớp Command thao tác Canvas (Create, Delete, Move, Resize, Rotate, Color, Text, Connection, Pylon, ZOrder, Property, Paste, ArrowWidgetCommand).
+  + `gui/control/` -> State Machine tương tác chuột: ControlStrategy, CanvasMouseControl, WidgetDesignControl, ConnectionRubberbandStrategy, PylonWidgetControl, WidgetControl, SelectionBox.
+  + `gui/action/` -> Hệ thống 48 Action: Undo, Redo, Cut, Copy, Paste, Duplicate, Delete, SelectAll, ZOrder, Canvas, Widget, RunSimulationAction, PauseSimulationAction, StepSimulationAction, ReplaySimulationAction, ResetSimulationAction (phím tắt toàn cục Ctrl+R, icon reset.gif).
+  + `pme/` -> Động cơ mô phỏng PME: ModelTopology (DAG, Zirkelschluss, Zeitinkonsistenz), Scripters (Euler 6 biến thể, RK4 2 biến thể, PMScriptGenerator), Solvers (Euler, RK4 < 10^-8), PMEThread, PMEEngine (F9 Simulation, F10 Replay, F11 Step, cơ chế Stop reset t0 & Freeze on finish, tự động xóa đường cong cũ khi chạy lại), SimulationTraceBuffer.
+  + `pme/script/` -> Trình thông dịch kịch bản PASCL: `PASCLInterpreter`, `ScriptThread`, `ScriptContext`, `WidgetWrapper` hỗ trợ thực thi kịch bản In-Memory an toàn, vòng lặp định thời `timed(ms)`, điều khiển widget 2 chiều và tích hợp vào `PMEEngine`.
+  + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
+
+2. Tiến độ Master Roadmap 10 Giai đoạn:
+- **Giai đoạn 1 (Bộ khung giao diện UI Skeleton & Shell)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 2 (Canvas & Hệ thống PM Model Widgets Vector 1:1 Java & Modular Files)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 3 (Hệ thống Document, XML Round-trip .pap/.pm, SettingsModel & 54 Dự Án Mẫu)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 4 (Hoàn thiện toàn diện Tab Animation - Đã hoàn tất cả 7/7 bước 4.1 đến 4.7; 16 sheets PropertyDialog, Đồ thị 2D đa kênh, Plotter3D xoay chuột, Dynamic Animation Binding)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 5 (Kiến trúc tương tác chuột & Hệ thống hoàn tác Undo/Redo - CommandProcessor, State Machine, 24 Commands, 8 Controls, 30 Actions)**: ĐÃ HOÀN TẤT 100% (34/34 tests pass).
+- **Giai đoạn 6 (Động cơ mô phỏng PME - ModelTopology DAG/Cycles, Scripters, Solvers RK4 sai số < 10^-8, Đa luồng F9/F10/F11, Live Data & Stamping, Stop reset, Freeze on finish, Ctrl+R)**: ĐÃ HOÀN TẤT 100% (14/14 tests pass).
+- **Giai đoạn 6B (Toàn diện hóa cơ chế hoạt họa Animation Widgets & Kiểm toán tương thích động lực học 1:1 Java JPAKMA)**: ĐÃ HOÀN TẤT 100% (Multi-term 2-point/polar bindings, Pin propagation, 2-way Interactive Steering, 100% Constants, 100% External QSS).
+- **Giai đoạn 7 (Trình biên dịch & Máy ảo thực thi Script PASCL - In-Memory AST VM, 54/54 demo .pap pass 100%, Console, CodeHistoryLogDialog & Diff Viewer, Tách modular 1-class-per-file)**: ĐÃ HOÀN TẤT 100%.
+- **Giai đoạn 8 (Giao tiếp phần cứng đo lường Measle - Vernier LabPro & Leybold CASSY-S qua CASSYSerial.pdf, Dao động ký Oscilloscope)**: ĐANG TRIỂN KHAI (~50%).
+- **Giai đoạn 9 (Trợ lý AI Đa phương thức Copilot - VLM & SLM 2B - 4B)**: ĐÃ LẬP THIẾT KẾ KỸ THUẬT.
+- **Giai đoạn 10 (Đóng gói Độc lập Windows .exe qua PyInstaller/Nuitka, Kiểm toán Bộ Cài Đặt & Hướng Dẫn Sử Dụng)**: SẮP TRIỂN KHAI.
+
+Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants/` gồm 13 tệp chuyên biệt (paths, icons, token_constants, gui, canvas, widget, arrow, shapes, gauges, dialog, simulation, action, __init__); styles tách biệt 100% trong `resources/style/*.qss` (`main.qss`, `dialog.qss`, `simulation.qss` - 0 inline setStyleSheet); Nhánh làm việc hiện tại: `tam_dev`.
