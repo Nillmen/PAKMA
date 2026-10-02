@@ -105,6 +105,7 @@ class SpringWidget(ArrowWidget):
         painter.drawPath(path)
 
         painter.restore()
+        self.paint_tether_line(painter)
 
     def update_from_model(self):
         super().update_from_model()

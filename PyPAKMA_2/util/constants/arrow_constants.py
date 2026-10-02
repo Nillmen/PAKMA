@@ -36,3 +36,14 @@ ARROW_HANDLE_BORDER_WIDTH = 2.0
 COLOR_ARROW_HANDLE_FILL = "#FFFFFF"
 COLOR_ARROW_HANDLE_BORDER = "#1565C0"
 COLOR_ARROW_HANDLE_ACTIVE = "#E53935"
+
+# Chế độ liên kết đính mút đối tượng (Attachment Modes)
+ATTR_ATTACH_MODE_END = "attach_mode_end"
+ATTR_ATTACH_MODE_START = "attach_mode_start"
+ATTACH_MODE_ELASTIC = "elastic"   # Co dãn bám dính trực tiếp
+ATTACH_MODE_TETHER = "tether"     # Giữ nguyên hình dạng & hiện nét đứt chỉ báo
+ATTR_ATTACH_TARGET_END = "attach_target_end"
+ATTR_ATTACH_TARGET_START = "attach_target_start"
+ATTR_ATTACH_ANCHOR_END = "attach_anchor_end"
+ATTR_ATTACH_ANCHOR_START = "attach_anchor_start"
+

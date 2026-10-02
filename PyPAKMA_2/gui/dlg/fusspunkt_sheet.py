@@ -3,7 +3,8 @@
 Tab cấu hình Điểm đuôi/gốc (Vector tail / from) và Điểm ngọn (Vector tip / to) cho Vector, Arrow, Lò xo.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox, QComboBox
+    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox, QComboBox,
+    QRadioButton, QButtonGroup
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
@@ -12,7 +13,9 @@ from util.constants import (
     LBL_COORD_X, LBL_COORD_Y,
     ATTR_START_X_TERM, ATTR_START_Y_TERM,
     ATTR_END_X_TERM, ATTR_END_Y_TERM,
-    ATTR_FROM, ATTR_TO, ATTR_BREADTH
+    ATTR_FROM, ATTR_TO, ATTR_BREADTH,
+    ATTR_ATTACH_MODE_START, ATTACH_MODE_ELASTIC, ATTACH_MODE_TETHER,
+    ATTR_ATTACH_TARGET_START, ATTR_ATTACH_ANCHOR_START
 )
 
 
@@ -48,9 +51,30 @@ class FusspunktSheet(PropertyDialogSheet):
         grid_attach.addWidget(lbl_anchor, 1, 0)
         grid_attach.addWidget(self.combo_anchor, 1, 1)
 
+        lbl_mode = QLabel("Attach Mode:", box_attach)
+        h_attach_mode = QHBoxLayout()
+        h_attach_mode.setSpacing(12)
+        self.rb_mode_elastic = QRadioButton("🔗 Dynamic Stretch", box_attach)
+        self.rb_mode_elastic.setToolTip("Điểm mút co dãn và dính liền theo vị trí neo của vật thể khi di chuyển")
+        self.rb_mode_elastic.setChecked(True)
+
+        self.rb_mode_tether = QRadioButton("📍 Dashed Tether", box_attach)
+        self.rb_mode_tether.setToolTip("Giữ nguyên vị trí độc lập, hiển thị đường nét đứt chỉ báo liên kết tới vật thể")
+
+        self.attach_mode_group = QButtonGroup(self)
+        self.attach_mode_group.addButton(self.rb_mode_elastic, 0)
+        self.attach_mode_group.addButton(self.rb_mode_tether, 1)
+
+        h_attach_mode.addWidget(self.rb_mode_elastic)
+        h_attach_mode.addWidget(self.rb_mode_tether)
+        h_attach_mode.addStretch()
+
+        grid_attach.addWidget(lbl_mode, 2, 0)
+        grid_attach.addLayout(h_attach_mode, 2, 1)
+
         self.lbl_attach_status = QLabel("Nhập tọa độ thủ công bên dưới", box_attach)
         self.lbl_attach_status.setObjectName("attachStatusLabel")
-        grid_attach.addWidget(self.lbl_attach_status, 2, 0, 1, 2)
+        grid_attach.addWidget(self.lbl_attach_status, 3, 0, 1, 2)
 
         self.combo_target.currentIndexChanged.connect(self._on_target_changed)
         self.combo_anchor.currentIndexChanged.connect(self._on_anchor_changed)
@@ -188,6 +212,13 @@ class FusspunktSheet(PropertyDialogSheet):
             pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
             self.edit_y.setText(str(pt_from[1]))
 
+        # Nạp chế độ gắn mút (Attach Mode)
+        attach_mode = model.get_string(ATTR_ATTACH_MODE_START, ATTACH_MODE_ELASTIC)
+        if attach_mode == ATTACH_MODE_TETHER:
+            self.rb_mode_tether.setChecked(True)
+        else:
+            self.rb_mode_elastic.setChecked(True)
+
         # Tự động chọn đối tượng trong dropdown nếu xterm/yterm có chứa <target> hoặc target.x
         matched = False
         import re
@@ -209,12 +240,34 @@ class FusspunktSheet(PropertyDialogSheet):
                     matched = True
                     break
 
+            lower_term = term_to_check.lower()
+            if ".top" in lower_term:
+                self.combo_anchor.blockSignals(True)
+                self.combo_anchor.setCurrentIndex(1)
+                self.combo_anchor.blockSignals(False)
+            elif ".bottom" in lower_term:
+                self.combo_anchor.blockSignals(True)
+                self.combo_anchor.setCurrentIndex(2)
+                self.combo_anchor.blockSignals(False)
+            elif ".left" in lower_term:
+                self.combo_anchor.blockSignals(True)
+                self.combo_anchor.setCurrentIndex(3)
+                self.combo_anchor.blockSignals(False)
+            elif ".right" in lower_term:
+                self.combo_anchor.blockSignals(True)
+                self.combo_anchor.setCurrentIndex(4)
+                self.combo_anchor.blockSignals(False)
+
         # Kiểm tra xem điểm mút này có đang được liên kết cơ học bởi PinWidget nào không
         pin_linker = None
         owner = getattr(self, "owner", None)
         scene = getattr(owner, "scene", None) if owner else None
+        if callable(scene):
+            scene = scene()
         if not scene and owner and hasattr(owner, "widget") and owner.widget:
             scene = getattr(owner.widget, "scene", lambda: None)()
+        if callable(scene):
+            scene = scene()
         if scene:
             for it in scene.items():
                 if it.__class__.__name__ == "PinWidget" and hasattr(it, "model") and it.model:
@@ -306,8 +359,27 @@ class FusspunktSheet(PropertyDialogSheet):
 
         # Lưu số vào from point
         old_from = model.get_point(ATTR_FROM, (0.0, 0.0))
-        resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_from[0], companion=ty)
-        resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_from[1], companion=tx)
+        target_name = self.combo_target.currentData()
+        is_tether = self.rb_mode_tether.isChecked()
+
+        if target_name:
+            mode = ATTACH_MODE_TETHER if is_tether else ATTACH_MODE_ELASTIC
+            model.put(ATTR_ATTACH_MODE_START, mode)
+            model.put(ATTR_ATTACH_TARGET_START, target_name)
+            anchor = self.combo_anchor.currentText().split()[0].lower()
+            model.put(ATTR_ATTACH_ANCHOR_START, anchor)
+        else:
+            model.remove(ATTR_ATTACH_MODE_START)
+            model.remove(ATTR_ATTACH_TARGET_START)
+            model.remove(ATTR_ATTACH_ANCHOR_START)
+
+        if target_name and is_tether:
+            resolved_x = val_x if is_num_x else old_from[0]
+            resolved_y = val_y if is_num_y else old_from[1]
+        else:
+            resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_from[0], companion=ty)
+            resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_from[1], companion=tx)
+
         model.set_point(ATTR_FROM, resolved_x, resolved_y)
 
         # Lưu công thức nếu có

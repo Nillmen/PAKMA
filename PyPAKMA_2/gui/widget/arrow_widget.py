@@ -5,6 +5,7 @@ Quản lý 2 điểm mút (Fusspunkt / from và Endpunkt / to) qua ArrowWidgetMo
 Cho phép xoay 360 độ và co giãn chiều dài tương tác trực tiếp khi kéo điểm ngọn.
 """
 import math
+import re
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsItem
 from PyQt6.QtCore import Qt, QRectF, QPointF
@@ -19,7 +20,10 @@ from util.constants import (
     ARROW_SHAPE_COLOR_FILL, ARROW_SHAPE_COLOR_BORDER, ARROW_SHAPE_BORDER_WIDTH,
     HOTSPOT_FROM, HOTSPOT_TO, ATTR_FROM, ATTR_TO, ATTR_BREADTH,
     ATTR_X, ATTR_Y, ATTR_COLOR, ATTR_BORDER_COLOR,
-    ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT, DESIGN_HEAD_HAT
+    ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT, DESIGN_HEAD_HAT,
+    ATTR_ATTACH_MODE_END, ATTR_ATTACH_MODE_START, ATTACH_MODE_ELASTIC, ATTACH_MODE_TETHER,
+    ATTR_ATTACH_TARGET_END, ATTR_ATTACH_TARGET_START, ATTR_ATTACH_ANCHOR_END, ATTR_ATTACH_ANCHOR_START,
+    ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM
 )
 
 
@@ -91,7 +95,15 @@ class ArrowWidget(Widget):
         min_y = min(p1.y(), p2.y()) - margin
         max_x = max(p1.x(), p2.x()) + margin
         max_y = max(p1.y(), p2.y()) + margin
-        return QRectF(min_x, min_y, max_x - min_x, max_y - min_y)
+        base_rect = QRectF(min_x, min_y, max_x - min_x, max_y - min_y)
+
+        # Mở rộng bounding box nếu có vẽ đường nét đứt tether chỉ báo tới vật thể khác
+        tethers = self.get_tether_scene_points()
+        for spot, sc_pt in tethers.items():
+            loc_pt = self.mapFromScene(sc_pt)
+            base_rect = base_rect.united(QRectF(loc_pt.x() - 10, loc_pt.y() - 10, 20, 20))
+
+        return base_rect
 
     def shape(self) -> QPainterPath:
         """Định nghĩa đường bao tương tác chuột chính xác theo dải thân (tránh chiếm toàn bộ bounding box chữ nhật)."""
@@ -307,6 +319,190 @@ class ArrowWidget(Widget):
         painter.drawPolygon(poly)
 
         painter.restore()
+        self.paint_tether_line(painter)
+
+    def get_attached_target_info(self, spot: str = "to") -> tuple[Optional[str], Optional[str], str]:
+        """
+        Lấy thông tin đối tượng đích được gắn vào mút (spot = 'to' hoặc 'from').
+        Trả về: (target_name, anchor_point, attach_mode)
+        """
+        if not hasattr(self, "model") or not self.model:
+            return None, None, ATTACH_MODE_ELASTIC
+
+        if spot == "to":
+            mode = self.model.get_string(ATTR_ATTACH_MODE_END, ATTACH_MODE_ELASTIC)
+            t_name = self.model.get_string(ATTR_ATTACH_TARGET_END, "")
+            anch = self.model.get_string(ATTR_ATTACH_ANCHOR_END, "")
+            xterm = self.model.get_string(ATTR_END_X_TERM, "")
+            yterm = self.model.get_string(ATTR_END_Y_TERM, "")
+        else:
+            mode = self.model.get_string(ATTR_ATTACH_MODE_START, ATTACH_MODE_ELASTIC)
+            t_name = self.model.get_string(ATTR_ATTACH_TARGET_START, "")
+            anch = self.model.get_string(ATTR_ATTACH_ANCHOR_START, "")
+            xterm = self.model.get_string(ATTR_START_X_TERM, "")
+            yterm = self.model.get_string(ATTR_START_Y_TERM, "")
+
+        if t_name and anch:
+            return t_name, anch, mode
+
+        # Fallback phân tích từ biểu thức xterm / yterm
+        combined = f"{xterm} {yterm}".strip()
+        if not combined:
+            return None, None, mode
+
+        m = re.search(r"<([\w\s]+)>", combined)
+        if m:
+            target_name = m.group(1).strip()
+        else:
+            m = re.search(r"\b([a-zA-Z_]\w*)\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)\b", combined)
+            if m:
+                target_name = m.group(1).strip()
+            else:
+                return None, None, mode
+
+        lower_comb = combined.lower()
+        if ".top" in lower_comb:
+            anchor = "top"
+        elif ".bottom" in lower_comb:
+            anchor = "bottom"
+        elif ".left" in lower_comb:
+            anchor = "left"
+        elif ".right" in lower_comb:
+            anchor = "right"
+        else:
+            anchor = "center"
+
+        return target_name, anchor, mode
+
+    def find_widget_by_name(self, name: str) -> Optional[Widget]:
+        """Tìm Widget trên Scene theo tên (hoặc model name)."""
+        scene = self.scene()
+        if not scene or not name:
+            return None
+        target_clean = name.strip().lower()
+        for it in scene.items():
+            if isinstance(it, Widget):
+                if getattr(it, "_is_handle", False) or getattr(it, "_is_modifier", False):
+                    continue
+                w_name = getattr(it, "name", "").strip().lower()
+                m_name = it.model.name.strip().lower() if hasattr(it, "model") and it.model and hasattr(it.model, "name") else ""
+                if w_name == target_clean or m_name == target_clean:
+                    return it
+        return None
+
+    @staticmethod
+    def calc_anchor_scene_pos(target_widget: Widget, anchor: str = "center") -> QPointF:
+        """Tính tọa độ Scene của điểm neo (center, top, bottom, left, right) trên target_widget."""
+        if hasattr(target_widget, "rect") and hasattr(target_widget, "mapToScene"):
+            r = target_widget.rect()
+            cx = r.center().x()
+            cy = r.center().y()
+            anch = (anchor or "center").strip().lower()
+            if anch == "top":
+                local_pt = QPointF(cx, r.top())
+            elif anch == "bottom":
+                local_pt = QPointF(cx, r.bottom())
+            elif anch == "left":
+                local_pt = QPointF(r.left(), cy)
+            elif anch == "right":
+                local_pt = QPointF(r.right(), cy)
+            else:  # center
+                local_pt = QPointF(cx, cy)
+            return target_widget.mapToScene(local_pt)
+        elif hasattr(target_widget, "scenePos"):
+            return target_widget.scenePos()
+        return QPointF(0.0, 0.0)
+
+    def get_tether_scene_points(self) -> dict[str, QPointF]:
+        """Trả về tọa độ Scene của điểm neo của các vật thể được kết nối ở chế độ ATTACH_MODE_TETHER."""
+        res = {}
+        scene = self.scene()
+        if not scene or not hasattr(self, "model") or not self.model:
+            return res
+
+        for spot in ("from", "to"):
+            target_name, anchor, mode = self.get_attached_target_info(spot)
+            if mode == ATTACH_MODE_TETHER and target_name:
+                tw = self.find_widget_by_name(target_name)
+                if tw and tw.scene() == scene:
+                    res[spot] = self.calc_anchor_scene_pos(tw, anchor or "center")
+        return res
+
+    def paint_tether_line(self, painter: QPainter):
+        """Vẽ đường nét đứt chỉ báo liên kết (Tether line) khi ở chế độ ATTACH_MODE_TETHER."""
+        tethers = self.get_tether_scene_points()
+        if not tethers:
+            return
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        tether_pen = QPen(QColor(0, 150, 255, 200), 1.6, Qt.PenStyle.DashLine, Qt.PenCapStyle.RoundCap)
+        tether_pen.setDashPattern([4, 4])
+        painter.setPen(tether_pen)
+
+        for spot, scene_pt in tethers.items():
+            p_anchor = self.mapFromScene(scene_pt)
+            p_end = self.p_to if spot == "to" else self.p_from
+
+            # Vẽ đường gióng nét đứt
+            painter.drawLine(p_end, p_anchor)
+
+            # Vẽ điểm chốt chỉ báo liên kết ở đầu đối tượng đích
+            painter.setBrush(QBrush(QColor(0, 150, 255, 180)))
+            painter.setPen(QPen(QColor(255, 255, 255, 220), 1.2))
+            painter.drawEllipse(p_anchor, 3.5, 3.5)
+
+            # Vẽ điểm chốt ở đầu mút
+            painter.setBrush(QBrush(QColor(255, 255, 255, 220)))
+            painter.setPen(QPen(QColor(0, 150, 255, 220), 1.2))
+            painter.drawEllipse(p_end, 2.5, 2.5)
+
+        painter.restore()
+
+    @classmethod
+    def sync_attached_endpoints(cls, target_widget: Widget):
+        """Đồng bộ thời gian thực các đối tượng lò xo/vector/mũi tên gắn mút vào target_widget."""
+        scene = target_widget.scene()
+        if not scene:
+            return
+        target_name = getattr(target_widget, "name", "").strip().lower()
+        if not target_name:
+            return
+
+        for item in scene.items():
+            if isinstance(item, ArrowWidget) and item != target_widget:
+                if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+                    continue
+                # Kiểm tra cả 2 mút: 'to' (ngọn) và 'from' (gốc)
+                t_to, anch_to, mode_to = item.get_attached_target_info("to")
+                t_from, anch_from, mode_from = item.get_attached_target_info("from")
+
+                need_update = False
+                cur_from = item.mapToScene(item.p_from)
+                cur_to = item.mapToScene(item.p_to)
+
+                new_from = cur_from
+                new_to = cur_to
+
+                if t_to and t_to.lower() == target_name:
+                    if mode_to == ATTACH_MODE_ELASTIC:
+                        new_to = item.calc_anchor_scene_pos(target_widget, anch_to)
+                        need_update = True
+                    elif mode_to == ATTACH_MODE_TETHER:
+                        item.prepareGeometryChange()
+                        item.update()
+
+                if t_from and t_from.lower() == target_name:
+                    if mode_from == ATTACH_MODE_ELASTIC:
+                        new_from = item.calc_anchor_scene_pos(target_widget, anch_from)
+                        need_update = True
+                    elif mode_from == ATTACH_MODE_TETHER:
+                        item.prepareGeometryChange()
+                        item.update()
+
+                if need_update:
+                    item.set_endpoints(new_from, new_to)
 
     def update_from_model(self):
         """Cập nhật tọa độ và kích thước từ model sau khi lưu PropertyDialog."""

@@ -18,7 +18,9 @@ from util.constants import (
     ATTR_IS_POLAR, ATTR_TERM_LENGTH, ATTR_TERM_ANGLE,
     LBL_CARTESIAN_COORDS, LBL_POLAR_COORDS,
     GRP_CARTESIAN_TIP, GRP_POLAR_TIP,
-    LBL_LENGTH, LBL_ANGLE_ROT, LBL_DEGREES, LBL_RADIANS
+    LBL_LENGTH, LBL_ANGLE_ROT, LBL_DEGREES, LBL_RADIANS,
+    ATTR_ATTACH_MODE_END, ATTACH_MODE_ELASTIC, ATTACH_MODE_TETHER,
+    ATTR_ATTACH_TARGET_END, ATTR_ATTACH_ANCHOR_END
 )
 
 
@@ -77,21 +79,42 @@ class EndpunktSheet(PropertyDialogSheet):
         grid_cart.addWidget(lbl_anchor, 1, 0)
         grid_cart.addWidget(self.combo_anchor, 1, 1)
 
+        lbl_mode = QLabel("Attach Mode:", self.box_cartesian)
+        h_attach_mode = QHBoxLayout()
+        h_attach_mode.setSpacing(12)
+        self.rb_mode_elastic = QRadioButton("🔗 Dynamic Stretch", self.box_cartesian)
+        self.rb_mode_elastic.setToolTip("Điểm mút co dãn và dính liền theo vị trí neo của vật thể khi di chuyển")
+        self.rb_mode_elastic.setChecked(True)
+
+        self.rb_mode_tether = QRadioButton("📍 Dashed Tether", self.box_cartesian)
+        self.rb_mode_tether.setToolTip("Giữ nguyên vị trí độc lập, hiển thị đường nét đứt chỉ báo liên kết tới vật thể")
+
+        self.attach_mode_group = QButtonGroup(self)
+        self.attach_mode_group.addButton(self.rb_mode_elastic, 0)
+        self.attach_mode_group.addButton(self.rb_mode_tether, 1)
+
+        h_attach_mode.addWidget(self.rb_mode_elastic)
+        h_attach_mode.addWidget(self.rb_mode_tether)
+        h_attach_mode.addStretch()
+
+        grid_cart.addWidget(lbl_mode, 2, 0)
+        grid_cart.addLayout(h_attach_mode, 2, 1)
+
         self.lbl_attach_status = QLabel("Nhập tọa độ thủ công bên dưới", self.box_cartesian)
         self.lbl_attach_status.setObjectName("attachStatusLabel")
-        grid_cart.addWidget(self.lbl_attach_status, 2, 0, 1, 2)
+        grid_cart.addWidget(self.lbl_attach_status, 3, 0, 1, 2)
 
         lbl_x = QLabel(LBL_COORD_X, self.box_cartesian)
         self.edit_x = QLineEdit(self.box_cartesian)
         self.edit_x.setPlaceholderText("Số hoặc công thức (vd: 120, x(t)...)")
-        grid_cart.addWidget(lbl_x, 3, 0)
-        grid_cart.addWidget(self.edit_x, 3, 1)
+        grid_cart.addWidget(lbl_x, 4, 0)
+        grid_cart.addWidget(self.edit_x, 4, 1)
 
         lbl_y = QLabel(LBL_COORD_Y, self.box_cartesian)
         self.edit_y = QLineEdit(self.box_cartesian)
         self.edit_y.setPlaceholderText("Số hoặc công thức (vd: 100, y(t)...)")
-        grid_cart.addWidget(lbl_y, 4, 0)
-        grid_cart.addWidget(self.edit_y, 4, 1)
+        grid_cart.addWidget(lbl_y, 5, 0)
+        grid_cart.addWidget(self.edit_y, 5, 1)
 
         layout.addWidget(self.box_cartesian)
 
@@ -315,6 +338,13 @@ class EndpunktSheet(PropertyDialogSheet):
             self.rb_cartesian.setChecked(True)
         self._on_mode_changed()
 
+        # Nạp chế độ gắn mút (Attach Mode)
+        attach_mode = model.get_string(ATTR_ATTACH_MODE_END, ATTACH_MODE_ELASTIC)
+        if attach_mode == ATTACH_MODE_TETHER:
+            self.rb_mode_tether.setChecked(True)
+        else:
+            self.rb_mode_elastic.setChecked(True)
+
         # Tự động chọn đối tượng trong dropdown nếu xterm/yterm có chứa <target> hoặc target.x
         matched = False
         term_to_check = f"{xterm} {yterm}"
@@ -335,12 +365,34 @@ class EndpunktSheet(PropertyDialogSheet):
                     matched = True
                     break
 
+            lower_term = term_to_check.lower()
+            if ".top" in lower_term:
+                self.combo_anchor.blockSignals(True)
+                self.combo_anchor.setCurrentIndex(1)
+                self.combo_anchor.blockSignals(False)
+            elif ".bottom" in lower_term:
+                self.combo_anchor.blockSignals(True)
+                self.combo_anchor.setCurrentIndex(2)
+                self.combo_anchor.blockSignals(False)
+            elif ".left" in lower_term:
+                self.combo_anchor.blockSignals(True)
+                self.combo_anchor.setCurrentIndex(3)
+                self.combo_anchor.blockSignals(False)
+            elif ".right" in lower_term:
+                self.combo_anchor.blockSignals(True)
+                self.combo_anchor.setCurrentIndex(4)
+                self.combo_anchor.blockSignals(False)
+
         # Kiểm tra xem điểm mút này có đang được liên kết cơ học bởi PinWidget nào không
         pin_linker = None
         owner = getattr(self, "owner", None)
         scene = getattr(owner, "scene", None) if owner else None
+        if callable(scene):
+            scene = scene()
         if not scene and owner and hasattr(owner, "widget") and owner.widget:
             scene = getattr(owner.widget, "scene", lambda: None)()
+        if callable(scene):
+            scene = scene()
         if scene:
             for it in scene.items():
                 if it.__class__.__name__ == "PinWidget" and hasattr(it, "model") and it.model:
@@ -460,8 +512,28 @@ class EndpunktSheet(PropertyDialogSheet):
                 is_num_y = False
 
             old_to = model.get_point(ATTR_TO, (50.0, 0.0))
-            resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_to[0], companion=ty)
-            resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_to[1], companion=tx)
+            target_name = self.combo_target.currentData()
+            is_tether = self.rb_mode_tether.isChecked()
+
+            if target_name:
+                mode = ATTACH_MODE_TETHER if is_tether else ATTACH_MODE_ELASTIC
+                model.put(ATTR_ATTACH_MODE_END, mode)
+                model.put(ATTR_ATTACH_TARGET_END, target_name)
+                anchor = self.combo_anchor.currentText().split()[0].lower()
+                model.put(ATTR_ATTACH_ANCHOR_END, anchor)
+            else:
+                model.remove(ATTR_ATTACH_MODE_END)
+                model.remove(ATTR_ATTACH_TARGET_END)
+                model.remove(ATTR_ATTACH_ANCHOR_END)
+
+            if target_name and is_tether:
+                # Ở chế độ Tether: Giữ nguyên tọa độ điểm ngọn hiện tại, không co dãn biến dạng lò xo
+                resolved_x = val_x if is_num_x else old_to[0]
+                resolved_y = val_y if is_num_y else old_to[1]
+            else:
+                resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_to[0], companion=ty)
+                resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_to[1], companion=tx)
+
             model.set_point(ATTR_TO, resolved_x, resolved_y)
 
             if not is_num_x and tx:

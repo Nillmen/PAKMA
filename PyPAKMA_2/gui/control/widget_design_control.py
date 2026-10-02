@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt, QPointF
 from gui.control.control_strategy import ControlStrategy
 from gui.command.move_widget_cmd import MoveWidgetCommand
 from gui.widget.widget import Widget
+from gui.widget.arrow_widget import ArrowWidget
 
 
 class WidgetDesignControl(ControlStrategy):
@@ -86,6 +87,7 @@ class WidgetDesignControl(ControlStrategy):
                             arrow.update_path()
                     if getattr(item, "_rotate_modifier", None):
                         item._rotate_modifier.update_from_widget()
+                    ArrowWidget.sync_attached_endpoints(item)
         return False
 
     def mouse_release(self, event: QGraphicsSceneMouseEvent) -> bool:

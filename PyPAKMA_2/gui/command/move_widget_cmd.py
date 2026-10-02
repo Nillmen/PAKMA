@@ -61,6 +61,10 @@ class MoveWidgetCommand(Command):
             if getattr(widget, "_rotate_modifier", None):
                 widget._rotate_modifier.update_from_widget()
 
+            # Cập nhật các mũi tên, lò xo, vector liên kết đính mút
+            from gui.widget.arrow_widget import ArrowWidget
+            ArrowWidget.sync_attached_endpoints(widget)
+
         if self.moves:
             sample_w = next(iter(self.moves.keys()))
             if sample_w.scene():
