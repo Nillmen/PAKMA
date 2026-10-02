@@ -242,12 +242,42 @@ ATTR_CURVE_DOT_SIZE = "dotsize"
 ATTR_CURVE_TERM_X = "termxfunc"
 ATTR_CURVE_TERM_Y = "termyfunc"
 
-DOT_SHAPE_CIRCLE = 0
-DOT_SHAPE_SQUARE = 1
-DOT_SHAPE_CROSS = 2
-DOT_SHAPE_PLUS = 3
-DOT_SHAPE_STAR = 4
-DOT_SHAPE_NAMES = ["Circle", "Square", "Cross", "Plus", "Star"]
+# Danh sách kiểu điểm (Point Shape) chuẩn 1:1 theo CurvePainter.java của JPAKMA
+SHAPE_CIRCLE_FILLED = 0
+SHAPE_CIRCLE_OUTLINED = 1
+SHAPE_SQUARE_FILLED = 2
+SHAPE_SQUARE_OUTLINED = 3
+SHAPE_TRIANGLE_FILLED = 4
+SHAPE_TRIANGLE_OUTLINED = 5
+SHAPE_X_CROSS = 6
+SHAPE_PLUS_CROSS = 7
+SHAPE_RHOMBUS_FILLED = 8
+SHAPE_RHOMBUS_OUTLINED = 9
+SHAPE_DOT = 10
+SHAPE_NO_DOT = 11
+SHAPE_STAR = 12
+
+DOT_SHAPE_NAMES = [
+    "Filled circle",
+    "Circle",
+    "Filled square",
+    "Square",
+    "Filled triangle",
+    "Triangle",
+    "X cross",
+    "+ cross",
+    "Filled diamond",
+    "Diamond",
+    "Dot",
+    "No dot",
+    "Star"
+]
+
+DOT_SHAPE_CIRCLE = SHAPE_CIRCLE_FILLED
+DOT_SHAPE_SQUARE = SHAPE_SQUARE_FILLED
+DOT_SHAPE_CROSS = SHAPE_X_CROSS
+DOT_SHAPE_PLUS = SHAPE_PLUS_CROSS
+DOT_SHAPE_STAR = SHAPE_STAR
 
 PLOTTER3D_DEFAULT_WIDTH = 220.0
 PLOTTER3D_DEFAULT_HEIGHT = 180.0

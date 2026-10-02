@@ -7,7 +7,7 @@ import math
 from typing import Optional, List, Dict, Any, Tuple
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath, QPolygonF
 
 from gui.widget.widget import Widget
 from gui.widget.graphwidget.graph_scale import GraphScale
@@ -306,27 +306,12 @@ class GraphWidget(Widget):
 
                 # Vẽ các điểm dấu (Marker dots)
                 d_color = QColor(curve.dot_color)
-                painter.setBrush(QBrush(d_color))
-                painter.setPen(QPen(d_color.darker(120), 1.0))
                 sz = curve.dot_size
 
                 for px, py in pts:
                     s_pt = scale.to_screen(px, py, plot_rect)
-                    if not plot_rect.contains(s_pt):
-                        continue
-
-                    if curve.dot_shape == DOT_SHAPE_CIRCLE:
-                        painter.drawEllipse(s_pt, sz, sz)
-                    elif curve.dot_shape == DOT_SHAPE_SQUARE:
-                        painter.drawRect(QRectF(s_pt.x() - sz, s_pt.y() - sz, sz * 2, sz * 2))
-                    elif curve.dot_shape == DOT_SHAPE_CROSS:
-                        painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y() - sz), QPointF(s_pt.x() + sz, s_pt.y() + sz))
-                        painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y() + sz), QPointF(s_pt.x() + sz, s_pt.y() - sz))
-                    elif curve.dot_shape == DOT_SHAPE_PLUS:
-                        painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y()), QPointF(s_pt.x() + sz, s_pt.y()))
-                        painter.drawLine(QPointF(s_pt.x(), s_pt.y() - sz), QPointF(s_pt.x(), s_pt.y() + sz))
-                    else:  # Star or fallback
-                        painter.drawEllipse(s_pt, sz, sz)
+                    if plot_rect.contains(s_pt):
+                        self._draw_marker(painter, curve.dot_shape, s_pt, sz, d_color)
         else:
             # Ở chế độ thiết kế (design-mode), vẽ preview đường cong minh họa
             # để người dùng thấy trực quan ngay màu nét, độ dày, kiểu điểm khi cấu hình thuộc tính
@@ -357,25 +342,12 @@ class GraphWidget(Widget):
                         painter.drawPath(prev_path)
 
                     sz = curve.dot_size
-                    painter.setBrush(QBrush(d_color))
-                    painter.setPen(QPen(d_color.darker(120), 1.0))
                     for m_idx in [0, 6, 12, 18, 24]:
                         if m_idx < len(prev_pts):
                             m_x, m_y = prev_pts[m_idx]
                             s_pt = scale.to_screen(m_x, m_y, plot_rect)
                             if plot_rect.contains(s_pt):
-                                if curve.dot_shape == DOT_SHAPE_CIRCLE:
-                                    painter.drawEllipse(s_pt, sz, sz)
-                                elif curve.dot_shape == DOT_SHAPE_SQUARE:
-                                    painter.drawRect(QRectF(s_pt.x() - sz, s_pt.y() - sz, sz * 2, sz * 2))
-                                elif curve.dot_shape == DOT_SHAPE_CROSS:
-                                    painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y() - sz), QPointF(s_pt.x() + sz, s_pt.y() + sz))
-                                    painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y() + sz), QPointF(s_pt.x() + sz, s_pt.y() - sz))
-                                elif curve.dot_shape == DOT_SHAPE_PLUS:
-                                    painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y()), QPointF(s_pt.x() + sz, s_pt.y()))
-                                    painter.drawLine(QPointF(s_pt.x(), s_pt.y() - sz), QPointF(s_pt.x(), s_pt.y() + sz))
-                                else:
-                                    painter.drawEllipse(s_pt, sz, sz)
+                                self._draw_marker(painter, curve.dot_shape, s_pt, sz, d_color)
         painter.restore()
 
         # 8. Nhãn tiêu đề tên đường cong / legend nhỏ gọn ở góc trên
@@ -390,6 +362,74 @@ class GraphWidget(Widget):
             legend_x += max(50.0, len(fn_title) * 6.5 + 8)
 
         painter.restore()
+
+    def _draw_marker(self, painter: QPainter, shape: int, pt: QPointF, sz: float, color: QColor):
+        """Vẽ điểm dữ liệu chuẩn 1:1 theo CurvePainter.java của JPAKMA."""
+        px, py = pt.x(), pt.y()
+        c = color if isinstance(color, QColor) else QColor(color)
+
+        if shape == 0:  # SHAPE_CIRCLE_FILLED ("Filled circle")
+            painter.setBrush(QBrush(c))
+            painter.setPen(QPen(c.darker(120), 1.0))
+            painter.drawEllipse(pt, sz, sz)
+        elif shape == 1:  # SHAPE_CIRCLE_OUTLINED ("Circle")
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(c, 1.5))
+            painter.drawEllipse(pt, sz, sz)
+        elif shape == 2:  # SHAPE_SQUARE_FILLED ("Filled square")
+            painter.setBrush(QBrush(c))
+            painter.setPen(QPen(c.darker(120), 1.0))
+            painter.drawRect(QRectF(px - sz, py - sz, sz * 2, sz * 2))
+        elif shape == 3:  # SHAPE_SQUARE_OUTLINED ("Square")
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(c, 1.5))
+            painter.drawRect(QRectF(px - sz, py - sz, sz * 2, sz * 2))
+        elif shape == 4:  # SHAPE_TRIANGLE_FILLED ("Filled triangle")
+            poly = QPolygonF([QPointF(px, py - sz), QPointF(px - sz, py + sz), QPointF(px + sz, py + sz)])
+            painter.setBrush(QBrush(c))
+            painter.setPen(QPen(c.darker(120), 1.0))
+            painter.drawPolygon(poly)
+        elif shape == 5:  # SHAPE_TRIANGLE_OUTLINED ("Triangle")
+            poly = QPolygonF([QPointF(px, py - sz), QPointF(px - sz, py + sz), QPointF(px + sz, py + sz)])
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(c, 1.5))
+            painter.drawPolygon(poly)
+        elif shape == 6:  # SHAPE_X_CROSS ("X cross")
+            painter.setPen(QPen(c, 1.5))
+            painter.drawLine(QPointF(px - sz, py - sz), QPointF(px + sz, py + sz))
+            painter.drawLine(QPointF(px - sz, py + sz), QPointF(px + sz, py - sz))
+        elif shape == 7:  # SHAPE_PLUS_CROSS ("+ cross")
+            painter.setPen(QPen(c, 1.5))
+            painter.drawLine(QPointF(px - sz, py), QPointF(px + sz, py))
+            painter.drawLine(QPointF(px, py - sz), QPointF(px, py + sz))
+        elif shape == 8:  # SHAPE_RHOMBUS_FILLED ("Filled diamond")
+            poly = QPolygonF([QPointF(px, py - sz), QPointF(px + sz, py), QPointF(px, py + sz), QPointF(px - sz, py)])
+            painter.setBrush(QBrush(c))
+            painter.setPen(QPen(c.darker(120), 1.0))
+            painter.drawPolygon(poly)
+        elif shape == 9:  # SHAPE_RHOMBUS_OUTLINED ("Diamond")
+            poly = QPolygonF([QPointF(px, py - sz), QPointF(px + sz, py), QPointF(px, py + sz), QPointF(px - sz, py)])
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(c, 1.5))
+            painter.drawPolygon(poly)
+        elif shape == 10:  # SHAPE_DOT ("Dot")
+            painter.setBrush(QBrush(c))
+            painter.setPen(QPen(c, 1.0))
+            painter.drawEllipse(pt, 1.5, 1.5)
+        elif shape == 11:  # SHAPE_NO_DOT ("No dot")
+            pass
+        elif shape == 12:  # SHAPE_STAR ("Star")
+            painter.setPen(QPen(c, 1.5))
+            painter.drawLine(QPointF(px - sz, py), QPointF(px + sz, py))
+            painter.drawLine(QPointF(px, py - sz), QPointF(px, py + sz))
+            d = sz * 0.7071
+            painter.drawLine(QPointF(px - d, py - d), QPointF(px + d, py + d))
+            painter.drawLine(QPointF(px - d, py + d), QPointF(px + d, py - d))
+        else:
+            # Fallback
+            painter.setBrush(QBrush(c))
+            painter.setPen(QPen(c.darker(120), 1.0))
+            painter.drawEllipse(pt, sz, sz)
 
     def reset_graph(self):
         """Xóa sạch các điểm dữ liệu của tất cả đường cong trên đồ thị (Ánh xạ ClearGraphWidgetAction.java)."""
