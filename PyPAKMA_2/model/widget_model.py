@@ -204,6 +204,10 @@ class WidgetModel:
         self.data.pop(key, None)
         self.properties.pop(key, None)
 
+    def keys(self):
+        """Trả về danh sách các khóa thuộc tính."""
+        return list(self.data.keys())
+
     def __contains__(self, key: str) -> bool:
         return key in self.data or hasattr(self, key) or key in self.properties
 

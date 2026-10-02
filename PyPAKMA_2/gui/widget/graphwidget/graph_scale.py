@@ -90,9 +90,8 @@ class GraphScale:
         self.y_step = float(model.get(f"{prefix}_{ATTR_SCALE_YSTEP}", self.y_step))
 
         self.pos_x_axis = int(model.get(f"{prefix}_{ATTR_SCALE_POS_X_AXIS}", self.pos_x_axis))
-        self.pos_y_axis = int(model.get(f"{prefix}_{ATTR_SCALE_POS_Y_AXIS}", self.pos_y_axis))
-        self.label_x = str(model.get(f"{prefix}_{ATTR_SCALE_LABEL_X}", self.label_x))
-        self.label_y = str(model.get(f"{prefix}_{ATTR_SCALE_LABEL_Y}", self.label_y))
+        self.label_x = str(model.get(f"{prefix}_textxachse", model.get(f"{prefix}_{ATTR_SCALE_LABEL_X}", self.label_x)))
+        self.label_y = str(model.get(f"{prefix}_textyachse", model.get(f"{prefix}_{ATTR_SCALE_LABEL_Y}", self.label_y)))
 
         self.schrift_x = int(model.get(f"{prefix}_{ATTR_SCALE_SCHRIFT_X}", self.schrift_x))
         self.schrift_y = int(model.get(f"{prefix}_{ATTR_SCALE_SCHRIFT_Y}", self.schrift_y))
@@ -153,18 +152,20 @@ class GraphScale:
 
         model.put(f"{prefix}_{ATTR_SCALE_POS_X_AXIS}", self.pos_x_axis)
         model.put(f"{prefix}_{ATTR_SCALE_POS_Y_AXIS}", self.pos_y_axis)
+        model.put(f"{prefix}_coloraxis", self.axes_color)
+        model.put(f"{prefix}_{ATTR_SCALE_AXES_COLOR}", self.axes_color)
+        model.put(f"{prefix}_colorgrid", self.grid_color)
+        model.put(f"{prefix}_{ATTR_SCALE_GRID_COLOR}", self.grid_color)
+        model.put(f"{prefix}_colortext", self.text_color)
+        model.put(f"{prefix}_{ATTR_SCALE_TEXT_COLOR}", self.text_color)
+
+        model.put(f"{prefix}_textxachse", self.label_x)
         model.put(f"{prefix}_{ATTR_SCALE_LABEL_X}", self.label_x)
+        model.put(f"{prefix}_textyachse", self.label_y)
         model.put(f"{prefix}_{ATTR_SCALE_LABEL_Y}", self.label_y)
 
-        model.put(f"{prefix}_{ATTR_SCALE_SCHRIFT_X}", self.schrift_x)
-        model.put(f"{prefix}_{ATTR_SCALE_SCHRIFT_Y}", self.schrift_y)
-
-        model.put(f"{prefix}_{ATTR_SCALE_GRID_X}", self.grid_x)
-        model.put(f"{prefix}_{ATTR_SCALE_GRID_Y}", self.grid_y)
-        model.put(f"{prefix}_{ATTR_SCALE_GENTLE_GRID}", 1 if self.gentle_grid else 0)
         model.put(f"{prefix}_gridon", 1 if self.show_grid else 0)
+        model.put(f"{prefix}_gentlegridon", 1 if self.gentle_grid else 0)
+        model.put(f"{prefix}_{ATTR_SCALE_GENTLE_GRID}", 1 if self.gentle_grid else 0)
+        model.put(f"{prefix}_automarginon", 1 if self.auto_scale else 0)
         model.put(f"{prefix}_{ATTR_SCALE_AUTOSCALING}", 1 if self.auto_scale else 0)
-
-        model.put(f"{prefix}_{ATTR_SCALE_AXES_COLOR}", self.axes_color)
-        model.put(f"{prefix}_{ATTR_SCALE_GRID_COLOR}", self.grid_color)
-        model.put(f"{prefix}_{ATTR_SCALE_TEXT_COLOR}", self.text_color)

@@ -179,6 +179,20 @@ class GraphWidget(Widget):
         bc = self.model.get_color("border_color", None)
         if bc:
             self.border_color = bc
+        # Đồng bộ opacity (độ mờ) từ ATTR_ALPHA nếu có
+        from util.constants import ATTR_ALPHA, ATTR_LINE_WIDTH
+        a = self.model.get(ATTR_ALPHA, None)
+        if a is not None:
+            try:
+                self.setOpacity(max(0.0, min(1.0, float(a) / 255.0)))
+            except (ValueError, TypeError):
+                pass
+        bw = self.model.get(ATTR_LINE_WIDTH, None)
+        if bw is not None:
+            try:
+                self.border_width = float(bw)
+            except (ValueError, TypeError):
+                pass
         self.sync_from_model()
         self.update()
 
@@ -200,7 +214,9 @@ class GraphWidget(Widget):
         painter.setBrush(QBrush(bg_col))
         border_col = getattr(self, "border_color", None) or QColor(GRAPH_COLOR_BORDER)
         border_w = getattr(self, "border_width", 1.2)
-        painter.setPen(QPen(border_col, border_w))
+        dash_idx = int(self.model.get("dashes", 0))
+        pen_style = Qt.PenStyle.DashLine if dash_idx == 1 else (Qt.PenStyle.DotLine if dash_idx == 2 else Qt.PenStyle.SolidLine)
+        painter.setPen(QPen(border_col, border_w, pen_style))
         painter.drawRoundedRect(r, 6.0, 6.0)
 
         # 2. Khung viền chọn khi đối tượng được chọn
@@ -226,14 +242,33 @@ class GraphWidget(Widget):
         font_axis = QFont("Segoe UI", 7)
         painter.setFont(font_axis)
 
-        grid_pen = QPen(QColor(primary_scale.grid_color), 1.0, Qt.PenStyle.DotLine)
+        # Kiểm tra gentle_grid (lưới mờ thanh mảnh)
+        grid_col = QColor(primary_scale.grid_color)
+        if primary_scale.gentle_grid:
+            grid_col.setAlpha(80)
+            grid_pen = QPen(grid_col, 0.8, Qt.PenStyle.DotLine)
+        else:
+            grid_pen = QPen(grid_col, 1.0, Qt.PenStyle.DotLine)
+
         text_pen = QPen(QColor(primary_scale.text_color))
 
-        num_divs = 4
+        # Tính toán bước chia lưới (Step) thích ứng
+        dx_span = primary_scale.x_max - primary_scale.x_min
+        if primary_scale.x_step > 0.0 and 1 <= dx_span / primary_scale.x_step <= 50:
+            num_divs_x = max(1, int(round(dx_span / primary_scale.x_step)))
+        else:
+            num_divs_x = 4
+
+        dy_span = primary_scale.y_max - primary_scale.y_min
+        if primary_scale.y_step > 0.0 and 1 <= dy_span / primary_scale.y_step <= 50:
+            num_divs_y = max(1, int(round(dy_span / primary_scale.y_step)))
+        else:
+            num_divs_y = 4
+
         # Các đường lưới dọc & nhãn trục X
-        for i in range(num_divs + 1):
-            val_x = primary_scale.x_min + i * (primary_scale.x_max - primary_scale.x_min) / num_divs
-            sx = plot_rect.left() + i * plot_rect.width() / num_divs
+        for i in range(num_divs_x + 1):
+            val_x = primary_scale.x_min + i * dx_span / num_divs_x
+            sx = plot_rect.left() + i * plot_rect.width() / num_divs_x
 
             if primary_scale.show_grid:
                 painter.setPen(grid_pen)
@@ -248,9 +283,9 @@ class GraphWidget(Widget):
                              Qt.AlignmentFlag.AlignCenter, f"{val_x:.1f}".rstrip('0').rstrip('.'))
 
         # Các đường lưới ngang & nhãn trục Y
-        for i in range(num_divs + 1):
-            val_y = primary_scale.y_min + i * (primary_scale.y_max - primary_scale.y_min) / num_divs
-            sy = plot_rect.bottom() - i * plot_rect.height() / num_divs
+        for i in range(num_divs_y + 1):
+            val_y = primary_scale.y_min + i * dy_span / num_divs_y
+            sy = plot_rect.bottom() - i * plot_rect.height() / num_divs_y
 
             if primary_scale.show_grid:
                 painter.setPen(grid_pen)
@@ -264,6 +299,21 @@ class GraphWidget(Widget):
             painter.drawText(QRectF(plot_rect.left() - 32, sy - 7, 28, 14),
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                              f"{val_y:.1f}".rstrip('0').rstrip('.'))
+
+        # Nhãn tên trục tọa độ (Axis Labels: label_x & label_y)
+        font_label = QFont("Segoe UI", 7, QFont.Weight.Bold)
+        painter.setFont(font_label)
+        painter.setPen(text_pen)
+
+        if primary_scale.label_y:
+            painter.drawText(QRectF(plot_rect.left() - 34, plot_rect.top() - 14, 34, 14),
+                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                             primary_scale.label_y)
+
+        if primary_scale.label_x:
+            painter.drawText(QRectF(plot_rect.right() - 40, plot_rect.bottom() + 12, 40, 14),
+                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                             primary_scale.label_x)
 
         # 6. Vẽ trục tọa độ chính (Axes) nếu đường 0 nằm trong dải
         axis_pen = QPen(QColor(primary_scale.axes_color), 1.2)

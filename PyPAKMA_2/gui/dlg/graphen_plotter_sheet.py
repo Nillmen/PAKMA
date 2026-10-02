@@ -127,6 +127,18 @@ class GraphenPlotterSheet(PropertyDialogSheet):
 
     def save_properties(self, model):
         """Lưu toàn bộ danh sách scales và curves vào WidgetModel."""
+        old_num_scales = int(model.get(ATTR_NUM_SCALES, 0))
+        for k in range(len(self.scales), old_num_scales + 5):
+            for key in list(model.keys() if hasattr(model, "keys") else []):
+                if key.startswith(f"{ATTR_SCALE_PREFIX}{k}_"):
+                    model.remove(key)
+
+        old_num_curves = int(model.get(ATTR_NUM_CURVES, 0))
+        for k in range(len(self.curves), old_num_curves + 5):
+            for key in list(model.keys() if hasattr(model, "keys") else []):
+                if key.startswith(f"{ATTR_CURVE_PREFIX}{k}_"):
+                    model.remove(key)
+
         model.put(ATTR_NUM_SCALES, len(self.scales))
         for i, scale in enumerate(self.scales):
             scale.save_to_model(model, f"{ATTR_SCALE_PREFIX}{i}")
