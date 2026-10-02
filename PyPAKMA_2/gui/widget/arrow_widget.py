@@ -245,10 +245,67 @@ class ArrowWidget(Widget):
                 return super().itemChange(change, value)
             if hasattr(self, "model") and self.model:
                 new_pos = value
-                dx = self.p_to.x() - self.p_from.x()
-                dy = self.p_to.y() - self.p_from.y()
-                self.model.set_point(ATTR_FROM, new_pos.x(), new_pos.y())
-                self.model.set_point(ATTR_TO, new_pos.x() + dx, new_pos.y() + dy)
+
+                # Kiểm tra xem các đầu mút có đang được gắn vào đối tượng nào không
+                t_to, anch_to, mode_to = self.get_attached_target_info("to")
+                t_from, anch_from, mode_from = self.get_attached_target_info("from")
+
+                tw_to = self.find_widget_by_name(t_to) if t_to else None
+                tw_from = self.find_widget_by_name(t_from) if t_from else None
+
+                pinned_to = self.calc_anchor_scene_pos(tw_to, anch_to) if (tw_to and mode_to == ATTACH_MODE_ELASTIC) else None
+                pinned_from = self.calc_anchor_scene_pos(tw_from, anch_from) if (tw_from and mode_from == ATTACH_MODE_ELASTIC) else None
+
+                if pinned_to is not None and pinned_from is not None:
+                    # Cả 2 đầu đều bị khóa cố định vào 2 vật thể: Không cho phép dịch chuyển vị trí rời khỏi
+                    self.prepareGeometryChange()
+                    self.p_from = QPointF(0.0, 0.0)
+                    self.p_to = QPointF(pinned_to.x() - pinned_from.x(), pinned_to.y() - pinned_from.y())
+                    self.model.set_point(ATTR_FROM, pinned_from.x(), pinned_from.y())
+                    self.model.set_point(ATTR_TO, pinned_to.x(), pinned_to.y())
+                    if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+                        self.arrow_modifier.update_positions(self.p_from, self.p_to)
+                    self.update()
+                    return pinned_from
+
+                elif pinned_to is not None:
+                    # Đầu ngọn (to) gắn chặt vào vật thể (ví dụ đỉnh ball):
+                    # Khi người dùng kéo rê thân lò xo, đầu from di chuyển theo chuột, còn đầu to giữ nguyên ở đỉnh ball!
+                    self.prepareGeometryChange()
+                    scene_from = new_pos
+                    self.p_from = QPointF(0.0, 0.0)
+                    self.p_to = QPointF(pinned_to.x() - scene_from.x(), pinned_to.y() - scene_from.y())
+                    self.model.set_point(ATTR_FROM, scene_from.x(), scene_from.y())
+                    self.model.set_point(ATTR_TO, pinned_to.x(), pinned_to.y())
+                    self.model.put(ATTR_X, scene_from.x())
+                    self.model.put(ATTR_Y, scene_from.y())
+                    if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+                        self.arrow_modifier.update_positions(self.p_from, self.p_to)
+                    self.update()
+                    return scene_from
+
+                elif pinned_from is not None:
+                    # Đầu gốc (from) gắn chặt vào vật thể (ví dụ tường/trần):
+                    # Không dịch chuyển gốc khỏi vật thể; delta chuột tác động làm xoay/co dãn điểm ngọn
+                    self.prepareGeometryChange()
+                    delta = QPointF(new_pos.x() - self.pos().x(), new_pos.y() - self.pos().y())
+                    self.p_to = QPointF(self.p_to.x() + delta.x(), self.p_to.y() + delta.y())
+                    self.model.set_point(ATTR_FROM, pinned_from.x(), pinned_from.y())
+                    self.model.set_point(ATTR_TO, pinned_from.x() + self.p_to.x(), pinned_from.y() + self.p_to.y())
+                    if hasattr(self, "arrow_modifier") and self.arrow_modifier:
+                        self.arrow_modifier.update_positions(self.p_from, self.p_to)
+                    self.update()
+                    return pinned_from
+
+                else:
+                    # Không có đầu nào bị khóa elastic: tịnh tiến tự do cả 2 đầu
+                    dx = self.p_to.x() - self.p_from.x()
+                    dy = self.p_to.y() - self.p_from.y()
+                    self.model.set_point(ATTR_FROM, new_pos.x(), new_pos.y())
+                    self.model.set_point(ATTR_TO, new_pos.x() + dx, new_pos.y() + dy)
+                    if mode_to == ATTACH_MODE_TETHER or mode_from == ATTACH_MODE_TETHER:
+                        self.prepareGeometryChange()
+                        self.update()
         return super().itemChange(change, value)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):

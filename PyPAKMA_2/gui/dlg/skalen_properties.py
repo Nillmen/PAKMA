@@ -125,14 +125,19 @@ class SkalenProperties(QDialog):
         """Lưu các giá trị vào scale."""
         self.scale.name = self.txt_name.text().strip() or self.scale.name
         try:
-            self.scale.x_min = float(self.txt_x_min.text())
-            self.scale.x_max = float(self.txt_x_max.text())
-            self.scale.x_step = float(self.txt_x_step.text())
-            self.scale.y_min = float(self.txt_y_min.text())
-            self.scale.y_max = float(self.txt_y_max.text())
-            self.scale.y_step = float(self.txt_y_step.text())
+            self.scale.x_min = float(self.txt_x_min.text().replace(",", "."))
+            self.scale.x_max = float(self.txt_x_max.text().replace(",", "."))
+            self.scale.x_step = abs(float(self.txt_x_step.text().replace(",", ".")))
+            self.scale.y_min = float(self.txt_y_min.text().replace(",", "."))
+            self.scale.y_max = float(self.txt_y_max.text().replace(",", "."))
+            self.scale.y_step = abs(float(self.txt_y_step.text().replace(",", ".")))
         except ValueError:
             pass
+
+        if self.scale.x_min >= self.scale.x_max:
+            self.scale.x_max = self.scale.x_min + 1.0
+        if self.scale.y_min >= self.scale.y_max:
+            self.scale.y_max = self.scale.y_min + 1.0
 
         self.scale.label_x = self.txt_label_x.text().strip()
         self.scale.label_y = self.txt_label_y.text().strip()

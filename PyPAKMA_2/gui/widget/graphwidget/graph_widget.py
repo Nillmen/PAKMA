@@ -91,6 +91,11 @@ class GraphWidget(Widget):
             curve.load_from_model(self.model, prefix)
             self.curves.append(curve)
 
+        if not self.scales:
+            self.scales.append(GraphScale("scale1"))
+        if not self.curves:
+            self.curves.append(GraphCurve("curve1", attached_scale=0))
+
     def sync_to_model(self):
         """Lưu toàn bộ scales và curves vào WidgetModel."""
         self.model.put(ATTR_NUM_SCALES, len(self.scales))
@@ -159,7 +164,7 @@ class GraphWidget(Widget):
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(GraphenPlotterSheet(pd))
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
@@ -168,6 +173,12 @@ class GraphWidget(Widget):
     def update_from_model(self):
         """Được gọi sau khi đóng PropertyDialog với OK."""
         super().update_from_model()
+        c = self.model.get_color("color", None)
+        if c:
+            self.color = c
+        bc = self.model.get_color("border_color", None)
+        if bc:
+            self.border_color = bc
         self.sync_from_model()
         self.update()
 
@@ -187,7 +198,9 @@ class GraphWidget(Widget):
         # 1. Khung nền Card bên ngoài
         bg_col = self.color if self.color else QColor(GRAPH_COLOR_BG)
         painter.setBrush(QBrush(bg_col))
-        painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.2))
+        border_col = getattr(self, "border_color", None) or QColor(GRAPH_COLOR_BORDER)
+        border_w = getattr(self, "border_width", 1.2)
+        painter.setPen(QPen(border_col, border_w))
         painter.drawRoundedRect(r, 6.0, 6.0)
 
         # 2. Khung viền chọn khi đối tượng được chọn
@@ -266,9 +279,9 @@ class GraphWidget(Widget):
         # 7. Vẽ các đường cong dữ liệu (Curves)
         has_real_data = any(len(c.points) > 0 for c in self.curves)
 
+        painter.save()
+        painter.setClipRect(plot_rect)
         if has_real_data:
-            painter.save()
-            painter.setClipRect(plot_rect)
             # Vẽ dữ liệu thực từ các curves
             for curve in self.curves:
                 scale = self.get_scale(curve.attached_scale)
@@ -314,15 +327,67 @@ class GraphWidget(Widget):
                         painter.drawLine(QPointF(s_pt.x(), s_pt.y() - sz), QPointF(s_pt.x(), s_pt.y() + sz))
                     else:  # Star or fallback
                         painter.drawEllipse(s_pt, sz, sz)
-            painter.restore()
+        else:
+            # Ở chế độ thiết kế (design-mode), vẽ preview đường cong minh họa
+            # để người dùng thấy trực quan ngay màu nét, độ dày, kiểu điểm khi cấu hình thuộc tính
+            for c_idx, curve in enumerate(self.curves):
+                scale = self.get_scale(curve.attached_scale) or primary_scale
+                c_color = QColor(curve.line_color)
+                d_color = QColor(curve.dot_color)
 
-        # 8. Nhãn tiêu đề tên đường cong nhỏ gọn ở góc trên
+                x_span = scale.x_max - scale.x_min
+                y_span = scale.y_max - scale.y_min
+                if x_span > 0 and y_span > 0:
+                    num_steps = 24
+                    prev_pts = []
+                    phase = c_idx * 0.8
+                    for s in range(num_steps + 1):
+                        frac = s / num_steps
+                        px = scale.x_min + frac * x_span
+                        py = scale.y_min + y_span * (0.35 + 0.35 * math.sin(frac * math.pi * 1.5 + phase))
+                        prev_pts.append((px, py))
+
+                    if curve.lines_on and len(prev_pts) >= 2:
+                        painter.setBrush(Qt.BrushStyle.NoBrush)
+                        painter.setPen(QPen(c_color, curve.line_width, Qt.PenStyle.DashLine, Qt.PenCapStyle.RoundCap))
+                        prev_path = QPainterPath()
+                        prev_path.moveTo(scale.to_screen(prev_pts[0][0], prev_pts[0][1], plot_rect))
+                        for px, py in prev_pts[1:]:
+                            prev_path.lineTo(scale.to_screen(px, py, plot_rect))
+                        painter.drawPath(prev_path)
+
+                    sz = curve.dot_size
+                    painter.setBrush(QBrush(d_color))
+                    painter.setPen(QPen(d_color.darker(120), 1.0))
+                    for m_idx in [0, 6, 12, 18, 24]:
+                        if m_idx < len(prev_pts):
+                            m_x, m_y = prev_pts[m_idx]
+                            s_pt = scale.to_screen(m_x, m_y, plot_rect)
+                            if plot_rect.contains(s_pt):
+                                if curve.dot_shape == DOT_SHAPE_CIRCLE:
+                                    painter.drawEllipse(s_pt, sz, sz)
+                                elif curve.dot_shape == DOT_SHAPE_SQUARE:
+                                    painter.drawRect(QRectF(s_pt.x() - sz, s_pt.y() - sz, sz * 2, sz * 2))
+                                elif curve.dot_shape == DOT_SHAPE_CROSS:
+                                    painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y() - sz), QPointF(s_pt.x() + sz, s_pt.y() + sz))
+                                    painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y() + sz), QPointF(s_pt.x() + sz, s_pt.y() - sz))
+                                elif curve.dot_shape == DOT_SHAPE_PLUS:
+                                    painter.drawLine(QPointF(s_pt.x() - sz, s_pt.y()), QPointF(s_pt.x() + sz, s_pt.y()))
+                                    painter.drawLine(QPointF(s_pt.x(), s_pt.y() - sz), QPointF(s_pt.x(), s_pt.y() + sz))
+                                else:
+                                    painter.drawEllipse(s_pt, sz, sz)
+        painter.restore()
+
+        # 8. Nhãn tiêu đề tên đường cong / legend nhỏ gọn ở góc trên
         painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
-        title_color = QColor(self.curves[0].line_color) if self.curves else QColor(GRAPH_COLOR_CURVE_DEFAULT)
-        painter.setPen(QPen(title_color))
-        curve_title = self.curves[0].name if self.curves else "f(x)"
-        painter.drawText(plot_rect.adjusted(6, 4, -6, 0),
-                         Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, curve_title)
+        legend_x = plot_rect.left() + 6
+        for c in self.curves:
+            c_color = QColor(c.line_color)
+            painter.setPen(QPen(c_color))
+            fn_title = f"{c.name}: {c.term_y_func}" if c.term_y_func else c.name
+            painter.drawText(QRectF(legend_x, plot_rect.top() + 4, 140, 14),
+                             Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, fn_title)
+            legend_x += max(50.0, len(fn_title) * 6.5 + 8)
 
         painter.restore()
 

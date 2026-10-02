@@ -140,7 +140,7 @@ class Plotter3DWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.graphen_plotter_sheet import GraphenPlotterSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
         sheet = GraphenPlotterSheet(pd)
         pd.add_sheet(sheet, PropertyDialog.FRONT)
         return pd

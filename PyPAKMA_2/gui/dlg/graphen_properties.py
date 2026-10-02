@@ -88,7 +88,8 @@ class GraphenProperties(QDialog):
         layout_line.addRow("", self.chk_lines)
         layout_line.addRow(LBL_LINE_WIDTH + ":", self.txt_line_width)
         layout_line.addRow(LBL_COLOR_COLON, line_col_row)
-        layout.addWidget(grp_line)
+        self.chk_lines.toggled.connect(self._on_lines_toggled)
+        self._on_lines_toggled(self.curve.lines_on)
 
         # 4. Nhóm định dạng Điểm dữ liệu (Dots / Markers)
         grp_dot = QGroupBox(GRP_DOT_APPEARANCE, self)
@@ -125,6 +126,10 @@ class GraphenProperties(QDialog):
 
         layout.addLayout(btn_bar)
 
+    def _on_lines_toggled(self, checked: bool):
+        self.txt_line_width.setEnabled(checked)
+        self.btn_line_color.setEnabled(checked)
+
     def _on_ok(self):
         """Lưu thuộc tính vào curve."""
         self.curve.name = self.txt_name.text().strip() or self.curve.name
@@ -134,7 +139,7 @@ class GraphenProperties(QDialog):
         self.curve.lines_on = self.chk_lines.isChecked()
 
         try:
-            self.curve.line_width = float(self.txt_line_width.text())
+            self.curve.line_width = max(0.5, float(self.txt_line_width.text().replace(",", ".")))
         except ValueError:
             pass
 
@@ -142,7 +147,7 @@ class GraphenProperties(QDialog):
         self.curve.dot_shape = self.cmb_dot_shape.currentIndex()
 
         try:
-            self.curve.dot_size = float(self.txt_dot_size.text())
+            self.curve.dot_size = max(0.5, float(self.txt_dot_size.text().replace(",", ".")))
         except ValueError:
             pass
 

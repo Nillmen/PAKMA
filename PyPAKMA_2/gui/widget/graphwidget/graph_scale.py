@@ -100,6 +100,9 @@ class GraphScale:
         self.grid_x = float(model.get(f"{prefix}_{ATTR_SCALE_GRID_X}", self.grid_x))
         self.grid_y = float(model.get(f"{prefix}_{ATTR_SCALE_GRID_Y}", self.grid_y))
         self.gentle_grid = bool(int(model.get(f"{prefix}_{ATTR_SCALE_GENTLE_GRID}", 1 if self.gentle_grid else 0)))
+        grid_val = model.get(f"{prefix}_gridon", None)
+        if grid_val is not None:
+            self.show_grid = bool(int(grid_val))
         auto_val = model.get(f"{prefix}_{ATTR_SCALE_AUTOSCALING}", None)
         if auto_val is None:
             auto_val = model.get(f"{prefix}_automarginon", 1 if self.auto_scale else 0)
@@ -159,6 +162,7 @@ class GraphScale:
         model.put(f"{prefix}_{ATTR_SCALE_GRID_X}", self.grid_x)
         model.put(f"{prefix}_{ATTR_SCALE_GRID_Y}", self.grid_y)
         model.put(f"{prefix}_{ATTR_SCALE_GENTLE_GRID}", 1 if self.gentle_grid else 0)
+        model.put(f"{prefix}_gridon", 1 if self.show_grid else 0)
         model.put(f"{prefix}_{ATTR_SCALE_AUTOSCALING}", 1 if self.auto_scale else 0)
 
         model.put(f"{prefix}_{ATTR_SCALE_AXES_COLOR}", self.axes_color)

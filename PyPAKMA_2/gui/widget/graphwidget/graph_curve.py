@@ -62,14 +62,14 @@ class GraphCurve:
         self.lines_on = bool(int(model.get(f"{prefix}_{ATTR_CURVE_LINES_ON}", 1 if self.lines_on else 0)))
         l_col = model.get_color(f"{prefix}_linescolor", None) or model.get_color(f"{prefix}_{ATTR_CURVE_LINE_COLOR}", None)
         if l_col:
-            self.line_color = l_col.name()
-        self.line_width = float(model.get(f"{prefix}_{ATTR_CURVE_LINE_WIDTH}", self.line_width))
+            self.line_color = l_col.name() if hasattr(l_col, "name") else str(l_col)
+        self.line_width = float(model.get(f"{prefix}_lineswidth", model.get(f"{prefix}_{ATTR_CURVE_LINE_WIDTH}", self.line_width)))
 
-        self.dot_shape = int(model.get(f"{prefix}_{ATTR_CURVE_DOT_SHAPE}", self.dot_shape))
+        self.dot_shape = int(model.get(f"{prefix}_pointshape", model.get(f"{prefix}_{ATTR_CURVE_DOT_SHAPE}", self.dot_shape)))
         d_col = model.get_color(f"{prefix}_pointcolor", None) or model.get_color(f"{prefix}_{ATTR_CURVE_DOT_COLOR}", None)
         if d_col:
-            self.dot_color = d_col.name()
-        self.dot_size = float(model.get(f"{prefix}_{ATTR_CURVE_DOT_SIZE}", self.dot_size))
+            self.dot_color = d_col.name() if hasattr(d_col, "name") else str(d_col)
+        self.dot_size = float(model.get(f"{prefix}_pointsize", model.get(f"{prefix}_{ATTR_CURVE_DOT_SIZE}", self.dot_size)))
 
         self.term_x_func = str(model.get(f"{prefix}_{ATTR_CURVE_TERM_X}", self.term_x_func))
         self.term_y_func = str(model.get(f"{prefix}_{ATTR_CURVE_TERM_Y}", self.term_y_func))
@@ -79,11 +79,17 @@ class GraphCurve:
         model.put(f"{prefix}_{ATTR_CURVE_ANAME}", self.name)
         model.put(f"{prefix}_{ATTR_CURVE_ATTACHED_SCALE}", self.attached_scale)
         model.put(f"{prefix}_{ATTR_CURVE_LINES_ON}", 1 if self.lines_on else 0)
+        # Lưu cả linescolor (chuẩn XML JPAKMA) và ATTR_CURVE_LINE_COLOR
+        model.put(f"{prefix}_linescolor", self.line_color)
         model.put(f"{prefix}_{ATTR_CURVE_LINE_COLOR}", self.line_color)
+        model.put(f"{prefix}_lineswidth", self.line_width)
         model.put(f"{prefix}_{ATTR_CURVE_LINE_WIDTH}", self.line_width)
 
+        model.put(f"{prefix}_pointshape", self.dot_shape)
         model.put(f"{prefix}_{ATTR_CURVE_DOT_SHAPE}", self.dot_shape)
+        model.put(f"{prefix}_pointcolor", self.dot_color)
         model.put(f"{prefix}_{ATTR_CURVE_DOT_COLOR}", self.dot_color)
+        model.put(f"{prefix}_pointsize", self.dot_size)
         model.put(f"{prefix}_{ATTR_CURVE_DOT_SIZE}", self.dot_size)
 
         model.put(f"{prefix}_{ATTR_CURVE_TERM_X}", self.term_x_func)

@@ -156,6 +156,19 @@ class GraphenPlotterSheet(PropertyDialogSheet):
             scale_name = self.scales[c.attached_scale].name if 0 <= c.attached_scale < len(self.scales) else "None"
             self.list_graph.addItem(f"{c.name}  (Scale: {scale_name}, f: {c.term_y_func})")
 
+        # Tự động chọn dòng đầu tiên nếu có để kích hoạt ngay nút Edit/Delete
+        if len(self.scales) > 0:
+            cur_s = self.list_scale.currentRow()
+            if cur_s < 0 or cur_s >= len(self.scales):
+                cur_s = 0
+            self.list_scale.setCurrentRow(cur_s)
+
+        if len(self.curves) > 0:
+            cur_c = self.list_graph.currentRow()
+            if cur_c < 0 or cur_c >= len(self.curves):
+                cur_c = 0
+            self.list_graph.setCurrentRow(cur_c)
+
         self.btn_edit_scale.setEnabled(self.list_scale.currentRow() >= 0)
         self.btn_del_scale.setEnabled(self.list_scale.currentRow() >= 0 and len(self.scales) > 1)
         self.btn_edit_curve.setEnabled(self.list_graph.currentRow() >= 0)
