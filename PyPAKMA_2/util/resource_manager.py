@@ -24,7 +24,12 @@ __all__ = [
 ]
 
 # ========== 1. QUẢN LÝ ĐƯỜNG DẪN (PATH RESOLUTION) ==========
-_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import sys
+if getattr(sys, "frozen", False):
+    _PROJECT_ROOT = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+else:
+    _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 _RESOURCES_DIR = os.path.join(_PROJECT_ROOT, DIR_RESOURCES)
 _IMAGES_DIR = os.path.join(_RESOURCES_DIR, DIR_IMAGES)
 _STYLES_DIR = os.path.join(_RESOURCES_DIR, DIR_STYLE)
