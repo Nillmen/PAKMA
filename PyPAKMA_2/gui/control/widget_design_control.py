@@ -58,8 +58,7 @@ class WidgetDesignControl(ControlStrategy):
                 if self.panel:
                     self.panel.clearSelection()
                 clicked_widget.setSelected(True)
-            elif multi_select:
-                clicked_widget.setSelected(not clicked_widget.isSelected())
+            # Khi multi_select=True, Qt QGraphicsItem sẽ tự động đảo trạng thái vùng chọn chuẩn xác trên mouseReleaseEvent
 
         # Ghi nhận tọa độ ban đầu của toàn bộ các Widget đang được chọn
         self.origin = scene_pos

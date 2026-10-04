@@ -145,24 +145,47 @@ class WidgetView(QGraphicsView):
 
         # 3. Chuột trái
         if event.button() == Qt.MouseButton.LeftButton:
-            # Nếu giữ Shift -> Quét chọn nhiều đối tượng
-            if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
-                self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
-                super().mousePressEvent(event)
+            item = self.itemAt(event.pos())
+            is_shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            is_ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+
+            # Trường hợp 3a: Nhấp vào vùng trống
+            if item is None:
+                if is_shift:
+                    # Giữ Shift trên vùng trống -> Kéo hộp quét chọn vùng (RubberBand)
+                    self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+                    super().mousePressEvent(event)
+                    return
+                else:
+                    # Nhấp vào vùng trống không giữ Shift/Ctrl -> Tự động bỏ chọn các đối tượng đang chọn
+                    if not is_ctrl and self.scene():
+                        self.scene().clearSelection()
+
+                    # Nhấp vào vùng trống -> Kéo rê góc nhìn (Pan Camera)
+                    self._is_panning = True
+                    self._pan_start = event.pos()
+                    self.setCursor(Qt.CursorShape.ClosedHandCursor)
+                    event.accept()
+                    return
+
+            # Trường hợp 3b: Nhấp trúng Widget/Item
+            if is_shift and not is_ctrl:
+                # Đồng bộ phím Shift để Qt QGraphicsScene nhận diện tương đương Ctrl (Multi-selection)
+                synthetic_event = QMouseEvent(
+                    event.type(),
+                    event.position(),
+                    event.scenePosition(),
+                    event.globalPosition(),
+                    event.button(),
+                    event.buttons(),
+                    event.modifiers() | Qt.KeyboardModifier.ControlModifier,
+                    event.pointingDevice()
+                )
+                super().mousePressEvent(synthetic_event)
                 return
 
-            item = self.itemAt(event.pos())
-            if item is None:
-                # Nhấp vào vùng trống -> Kéo rê góc nhìn (Pan Camera)
-                self._is_panning = True
-                self._pan_start = event.pos()
-                self.setCursor(Qt.CursorShape.ClosedHandCursor)
-                event.accept()
-                return
-            else:
-                # Nhấp trúng Widget -> Di chuyển đối tượng
-                super().mousePressEvent(event)
-                return
+            super().mousePressEvent(event)
+            return
 
         super().mousePressEvent(event)
 
@@ -192,6 +215,20 @@ class WidgetView(QGraphicsView):
 
         if self.dragMode() == QGraphicsView.DragMode.RubberBandDrag:
             self.setDragMode(QGraphicsView.DragMode.NoDrag)
+
+        if (event.modifiers() & Qt.KeyboardModifier.ShiftModifier) and not (event.modifiers() & Qt.KeyboardModifier.ControlModifier):
+            synthetic_event = QMouseEvent(
+                event.type(),
+                event.position(),
+                event.scenePosition(),
+                event.globalPosition(),
+                event.button(),
+                event.buttons(),
+                event.modifiers() | Qt.KeyboardModifier.ControlModifier,
+                event.pointingDevice()
+            )
+            super().mouseReleaseEvent(synthetic_event)
+            return
 
         super().mouseReleaseEvent(event)
 

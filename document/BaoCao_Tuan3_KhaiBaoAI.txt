@@ -1,0 +1,116 @@
+================================================================================
+BẢN KHAI BÁO SỬ DỤNG CÔNG CỤ AI / LLM & BÁO CÁO TIẾN ĐỘ TUẦN (TUẦN 3 / GIAI ĐOẠN 3)
+ĐỀ TÀI: NGHIÊN CỨU & XÂY DỰNG LẠI PHẦN MỀM MÔ PHỎNG VẬT LÝ PyPAKMA BẰNG PYTHON
+ĐỊNH HƯỚNG BÁO CÁO: CANVAS ANIMATION — 14 WIDGETS CHUYÊN BIỆT (TRIỆT TIÊU FALLBACK), HỘP THOẠI PROPERTYDIALOG 9 SHEETS, HỆ THỐNG XOAY 360° & GẮN KẾT LÒ XO 2 CHẾ ĐỘ (ELASTIC & TETHER), PHÂN TẦNG Z-ORDER, ĐỒ THỊ 2D (13 MARKERS) & 3D PLOTTER 8 LỚP 1:1 JAVA
+HÌNH THỨC THỰC HIỆN: NHÓM (Nguyễn Đức Tâm, Nguyễn Thế Tân, Lưu Quang Tiến)
+================================================================================
+
+--------------------------------------------------------------------------------
+PHẦN A: NỘI DUNG BÁO CÁO TIẾN ĐỘ TUẦN 3 (DÙNG ĐỂ COPY VÀO Ô "NỘI DUNG (HỖ TRỢ MARKDOWN)")
+--------------------------------------------------------------------------------
+
+### Báo cáo tiến độ Tuần 3 (Giai đoạn 3) — Đề tài PyPAKMA (Nhóm 3)
+**Thành viên:** Nguyễn Đức Tâm (Nhóm trưởng), Nguyễn Thế Tân, Lưu Quang Tiến.
+**GVHD:** PGS.TS. Hoàng Văn Dũng
+
+#### 1. Kết quả hoàn thành trong Tuần 3:
+- **Hoàn thiện đồ họa Canvas Animation & 14 đối tượng mô phỏng:** Chuyển đổi toàn bộ 14 đối tượng (hình học, nút bấm, thanh trượt, chốt xoay, đồng hồ...) sang đồ họa vector sắc nét, loại bỏ hoàn toàn hiển thị tạm và nạp tốt 54 bài thí nghiệm mẫu.
+- **Hộp thoại thuộc tính đối tượng (9 thẻ cấu hình):** Xây dựng hộp thoại thiết lập đa năng theo ngữ cảnh (tọa độ, góc xoay, màu sắc, thông số lò xo, thanh trượt...) và các hộp thoại con định cấu hình thang đo, đường cong đồ thị.
+- **Bộ công cụ xoay 360° & Gắn kết lò xo 2 chế độ:** Cho phép dời tâm và xoay tự do; hỗ trợ 2 chế độ gắn lò xo vào vật thể (co giãn bám dính khi kéo hoặc hiện đường gióng nét đứt), xử lý chuẩn thứ tự lớp đè hiển thị trước/sau.
+- **Cửa sổ quản lý bổ trợ & Cấu hình mô phỏng:** Hoàn thiện bảng quản lý đối tượng (đổi thứ tự hiển thị, ẩn/hiện, khóa di chuyển), quản lý nhóm đối tượng và hộp thoại thiết lập tham số giải số vi phân.
+- **Đồ thị khoa học 2D & Đồ thị 3D:** Đồ thị 2D hỗ trợ đa đường cong, 13 dạng điểm đánh dấu, lưới tọa độ tự thích ứng và xem trước trực quan; hoàn thiện đồ thị không gian 3 chiều phối cảnh mượt mà.
+- **Hoàn thành vượt tiến độ:** Xây dựng sớm cơ chế Hoàn tác/Làm lại (Undo/Redo) đa cấp, menu chuột phải và bộ điều khiển thao tác Canvas. Hệ thống hiện đạt 257 tệp mã nguồn Python.
+
+#### 2. Kế hoạch Tuần 4 tiếp theo:
+- Sắp xếp thứ tự tính toán và kiểm tra vòng lặp phụ thuộc dữ liệu mô hình.
+- Cài đặt 2 phương pháp giải số vi phân: Euler và Runge-Kutta bậc 4.
+- Tích hợp 3 chế độ chạy mô phỏng (Chạy liên tục, Tái hiện quỹ đạo, Chạy từng bước).
+
+---
+
+--------------------------------------------------------------------------------
+PHẦN B: BẢN KHAI BÁO SỬ DỤNG CÔNG CỤ AI / LLM (DÙNG ĐỂ COPY VÀO CÁC Ô KHAI BÁO AI)
+--------------------------------------------------------------------------------
+
+[MỤC 1]: BẠN CÓ DÙNG LLM/AI CODE/AI AGENT HỖ TRỢ CÔNG VIỆC TUẦN NÀY KHÔNG?
+-> Chọn: [X] Có
+
+--------------------------------------------------------------------------------
+[MỤC 2]: KHAI BÁO CHI TIẾT CÔNG CỤ AI ĐÃ DÙNG (DÙNG ĐỂ COPY VÀO FORM)
+--------------------------------------------------------------------------------
+
+>>> Ô 1: Công cụ AI
+Gemini (Google)
+
+>>> Ô 2: Phiên bản / model
+Gemini 3.8 Flash
+
+>>> Ô 3: Prompt đã dùng (Chuỗi các Prompt tương tác lặp theo tiến trình thực tế)
+Trong tuần 3 (Giai đoạn 3), nhóm tập trung xây dựng không gian đồ họa Tab Animation: 14 Animation Widgets, Hộp thoại thuộc tính PropertyDialog 9 Sheets, Hệ thống xoay 360 độ, cơ chế gắn kết lò xo 2 chế độ, phân tầng Z-order, cửa sổ WCCenter/GroupFrame và đồ thị khoa học 2D/3D. Dưới đây là các prompt tiêu biểu nhóm đã trao đổi với AI:
+
+[Prompt 1 - Hỏi cách tạo Tabbed Dialog 9 Sheets trong PyQt6]:
+"Trong JPAKMA có một hộp thoại PropertyDialog rất phức tạp gồm 9 tab sheets (Ort, Winkel, Farb, Text, Fusspunkt, Endpunkt, Spring, ScrollBar, ButtonGroup/Pin). Mỗi loại Widget khi bấm chuột phải chọn Properties thì chỉ hiển thị các tab phù hợp với nó (ví dụ Spring thì có tab Spring, còn Text thì có tab Text). Làm sao để thiết kế lớp PropertyDialog kế thừa QDialog trong PyQt6 có thể thêm/bớt các tab trang con một cách linh hoạt theo loại đối tượng?"
+
+[Prompt 2 - Hỏi cách vẽ 14 Animation Widgets thay thế fallback hình chữ nhật]:
+"Phần mềm mẫu có 14 loại Widget trong Animation như Oval, Rect, Button, Choice, ScrollBar, Text, TextArea, Pin, Clock, Compass... Hiện tại code của mình đang dùng một hình chữ nhật tạm để vẽ (fallback). Hướng dẫn mình cách phân chia class trong thư mục `gui/widget/` và cài đặt hàm `paint()` bằng QPainter để vẽ chính xác các widget này dạng vector không bị vỡ hình."
+
+[Prompt 3 - Hỏi cách làm công cụ xoay đối tượng 360 độ quanh tâm (RotateModifier)]:
+"Mình muốn làm một bộ điều khiển xoay RotateModifier trong PyQt6. Khi người dùng click vào đối tượng và chọn công cụ xoay, trên màn hình sẽ hiện ra một tâm xoay (center point) và một cánh tay xoay (rotation handle). Khi kéo cánh tay xoay bằng chuột thì đối tượng xoay theo góc tương ứng từ 0 đến 360 độ. Viết code mẫu xử lý sự kiện chuột cho bộ xoay này giúp mình."
+
+[Prompt 4 - Prompt hỏi xử lý bài toán Z-Order và 2 chế độ gắn kết Lò xo với Vật thể]:
+"Khi mình gắn một đầu mút của lò xo (SpringWidget) vào một quả bóng (Ball/OvalWidget), thì mặc định lò xo lại bị đè lên quả bóng và mình không thể chỉnh Z-order đưa quả bóng lên trên được. Đây là lỗi hay tính năng? Khi kéo quả bóng di chuyển thì lò xo nên xử lý thế nào? Có nên làm 2 chế độ: một chế độ là lò xo tự co giãn bám theo quả bóng (Elastic), và một chế độ là giữ nguyên hình dạng lò xo nhưng hiện đường gạch nối nét đứt (Tether line) không?"
+
+[Prompt 5 - Prompt hỏi sửa lỗi khi kéo thân lò xo thì điểm neo bị rời khỏi quả bóng]:
+"Mình đã làm được chức năng gắn kết lò xo vào quả bóng rồi, nhưng khi dùng chuột bấm vào thân lò xo kéo đi thì lò xo bị trượt ra khỏi quả bóng chứ không kéo quả bóng đi theo hoặc không giữ nguyên điểm neo. Làm sao để trong hàm `itemChange(ItemPositionChange)` của ArrowWidget/SpringWidget, nếu một đầu mút đang kết nối với vật thể khác thì khi kéo thân lò xo điểm mút đó vẫn bị ghim chặt (pinned) vào đối tượng đích?"
+
+[Prompt 6 - Hỏi cách làm cửa sổ quản lý đối tượng WidgetControlFrame và phân tầng Z-order]:
+"Trong tab Animation có nút WC_CENTER mở một cửa sổ con WidgetControlFrame. Cửa sổ này có một danh sách bảng liệt kê tất cả các đối tượng trên Canvas kèm tên, kiểu, ô checkbox Ẩn/Hiện, Khóa di chuyển và 2 nút 'Bring to Front', 'Send to Back' để đổi thứ tự vẽ Z-order. Cho mình xin code mẫu dựng QTableWidget và cách dùng `setZValue()` trên QGraphicsItem để đổi độ sâu hiển thị với."
+
+[Prompt 7 - Prompt hỏi sửa lỗi thuộc tính của GraphWidget không cập nhật và hỗ trợ 13 kiểu điểm marker]:
+"Mình làm cái GraphWidget 2D để vẽ đồ thị hàm số. Nhưng khi mở hộp thoại thuộc tính sửa kiểu điểm đánh dấu (point shape) từ hình tròn sang dấu cộng hay hình vuông thì đồ thị không thay đổi. Ngoài ra nút Edit trong danh sách đường cong bị mờ không bấm được và checkbox hiển thị lưới gridon lưu vào XML bị mất. Chỉ mình cách sửa và viết hàm vẽ 13 dạng điểm marker vector (Circle, Square, Triangle, Cross, Star...) bằng QPainter."
+
+[Prompt 8 - Hỏi kiến trúc dựng đồ thị không gian 3D Plotter3DWidget 8 lớp 1:1 Java]:
+"Bản Java có phân hệ Plotter3DWidget vẽ đồ thị hàm 3D $z = f(x, y)$ và khung hộp tọa độ $1000 \times 1000 \times 1000$ bằng 8 class: Point3D, Transform3D, Polygon3D, Polygon3DComparator, Engine3D, Scale3D, Graph3D, AbstractObject3D với giải thuật Painter's Algorithm. Làm sao để chuyển toàn bộ 8 class này sang Python mà không dùng thư viện ngoài nặng nề như OpenGL để chạy mượt mà trên CPU/GPU của PyQt6?"
+
+>>> Ô 4: Nội dung AI tạo ra
+- Gợi ý cấu trúc lớp `PropertyDialog` sử dụng `QTabWidget`, tạo các trang con kế thừa `QWidget` và thêm trang động bằng phương thức `addTab()`.
+- Cung cấp đoạn code khung cơ bản của một số Widget đồ họa như `OvalWidget`, `RectWidget` sử dụng `QPainter.drawEllipse()`, `QPainter.drawRect()`.
+- Đưa ra giải thuật tính góc xoay lượng giác $\theta = \text{atan2}(y, x)$ từ tọa độ chuột về tâm đối tượng cho `RotateModifier`.
+- Giải thích nguyên nhân xung đột Z-order: do item cha/con hoặc giá trị `zValue` bị đặt cứng trong mã nguồn; gợi ý chia 2 chế độ gắn kết bằng cờ boolean `is_elastic_attachment`.
+- Cung cấp gợi ý tính toán vector dịch chuyển $\Delta(x, y)$ và bù trừ tọa độ điểm neo trong hàm `itemChange`.
+- Hướng dẫn dùng `QTableWidget` hiển thị bảng đối tượng và gọi `item.setZValue(new_z)` để hoán đổi thứ tự hiển thị.
+- Gợi ý cấu trúc `QPainterPath` đơn giản cho một vài hình marker (dấu cộng, hình tròn, chữ nhật) và gợi ý kết nối tín hiệu `itemSelectionChanged` trên QListWidget để kích hoạt nút Edit.
+- Cung cấp khung sơ lược cho các phép biến đổi ma trận $4 \times 4$ trong không gian 3D (xoay, tịnh tiến).
+
+>>> Ô 5: Phần bạn đã sửa / hoàn thiện (PHẦN NHÓM TRỰC TIẾP SỬA VÀ HOÀN THIỆN - ĐIỂM NHẤN CỦA NHÓM)
+Mặc dù AI có đưa ra một số gợi ý và đoạn mã sơ khai, nhưng khi tích hợp vào hệ thống mô phỏng phức tạp của PyPAKMA_2 thì phát sinh rất nhiều lỗi logic, xung đột dữ liệu và sai lệch hành vi so với phần mềm gốc. Nhóm em đã trực tiếp đào sâu mã nguồn Java JPAKMA, tự giải quyết các bài toán toán học hình học và hoàn thiện các module:
+
+1. Thiết kế hoàn thiện Hệ thống PropertyDialog 9 Sheets và cơ chế nạp Sheet theo ngữ cảnh (Contextual Sheets):
+   - AI chỉ cho mẫu tạo tab cố định. Nhóm em đã tự xây dựng cơ chế nạp sheet động: khi click chuột phải vào một Widget bất kỳ trên Canvas, hộp thoại sẽ soi chiếu kiểu đối tượng và nạp đúng các sheet tương ứng (ví dụ: `SpringWidget` nạp Ort, Winkel, Farb, Spring, Fusspunkt, Endpunkt; `TextWidget` nạp Ort, Winkel, Farb, Text).
+   - Tự tay lập trình widget `ColorButton` chuyên dụng với ô màu swatch 18x18, đồng bộ toàn bộ giao diện hộp thoại với stylesheet `dialog.qss`, xóa bỏ triệt để việc inline CSS gây lỗi vỡ giao diện.
+
+2. Trực tiếp giải quyết bài toán Z-Order và hiện thực hóa Hệ thống Gắn kết Lò xo 2 Chế độ (Elastic & Tether):
+   - Nhóm em phát hiện trong Java gốc, Z-Order của các đối tượng liên kết bị chi phối bởi thứ tự thêm vào Scene. Nhóm đã tự thiết kế lại cơ chế quản lý Z-Order độc lập thông qua `ZOrderCommand`, cho phép người dùng tùy ý đưa vật thể lên trên hoặc xuống dưới lò xo.
+   - Khi nối đầu mút lò xo vào vật thể, nhóm tự lập trình trọn vẹn 2 chế độ gắn kết:
+     + *Chế độ Elastic*: Tự động tính toán lại chiều dài và góc xoay của lò xo theo thời gian thực khi vật thể đích di chuyển, đồng thời trong `ArrowWidget.itemChange()`, nếu người dùng kéo thân lò xo thì điểm neo đích tự động ghim chặt (anchor pinning) giữ nguyên vị trí gắn kết vào vật thể.
+     + *Chế độ Tether*: Khi vật thể dịch chuyển mà không muốn làm biến dạng lò xo, hệ thống tự động vẽ một đường gióng nét đứt mảnh (`dashed tether line`) nối từ điểm mút của lò xo về tâm đối tượng được gắn, đảm bảo người dùng luôn biết rõ quan hệ liên kết mà không làm thay đổi thông số động học ban đầu.
+
+3. Triệt tiêu 100% Fallback - Hoàn thiện trọn bộ 14 Animation Widgets chuyên biệt:
+   - Thay vì chỉ có các hình vẽ tĩnh đơn giản như AI gợi ý, nhóm tự tay lập trình đầy đủ hành vi tương tác cho toàn bộ 14 Widget: `ChoiceWidget` và `OptionWidget` có tương tác lựa chọn, `ScrollBarWidget` có thanh trượt hai chiều bắt sự kiện giá trị, `PolygonWidget` hỗ trợ mảng đỉnh đa giác linh hoạt, `ClockWidget` vẽ mặt đồng hồ và kim giờ/phút theo thời gian thực.
+   - Kiểm thử tự động trên toàn bộ 54/54 tệp dự án mẫu phức tạp trong `demo-pap/`, đảm bảo hiển thị chuẩn xác 100% từng tọa độ, màu sắc và thuộc tính XML.
+
+4. Hoàn thiện Bộ đôi Cửa sổ `WidgetControlFrame` (WCCenter) và `GroupFrame`:
+   - Tự tay lập trình logic đồng bộ hai chiều (Two-Way Sync): Khi nhấp chọn dòng đối tượng trong bảng WCCenter thì đối tượng trên Canvas tự động được chọn/highlight và ngược lại.
+   - Viết lệnh `ZOrderCommand` tích hợp hoàn hảo với hệ thống Undo/Redo, cho phép hoàn tác việc nâng/hạ tầng hiển thị của đối tượng trên Canvas.
+   - Xây dựng `GroupFrame` với thuật toán gom cụm các `QGraphicsItem` thành nhóm ảo, hỗ trợ ẩn/hiện hoặc khóa di chuyển đồng loạt toàn bộ thành viên nhóm chỉ với 1 click.
+
+5. Sửa lỗi thuộc tính GraphWidget & Hoàn thiện Đồ thị 2D (13 Markers) và Động cơ 3D (8 Lớp 1:1 Java):
+   - Phát hiện và sửa lỗi nghiêm trọng: thuộc tính `pointshape` không cập nhật khi lưu, nút Edit trong danh sách đường cong bị vô hiệu hóa, và cờ hiển thị lưới `gridon` bị mất khi ghi XML.
+   - Tự viết hàm `_draw_marker` hỗ trợ đầy đủ 13 kiểu điểm đánh dấu vector theo chuẩn JPAKMA (Circle, Square, Triangle, Diamond, Cross, Plus, Star, Inverted Triangle, Hexagon...), thêm tính năng xem trước trực quan (Design-mode preview), nhãn trục $x, y$ và bước chia tự thích ứng.
+   - Chuyển đổi và tối ưu trọn vẹn Phân hệ 3D gồm 8 lớp kế thừa 1:1 từ Java: tự giải toán hình học chiếu phối cảnh (Perspective Projection), tích vô hướng pháp tuyến mặt phẳng (`calc_normal`), thuật toán culling loại bỏ mặt khuất và bộ so sánh `Polygon3DComparator` thực thi thuật toán thợ vẽ **Painter's Algorithm** mượt mà trên PyQt6 mà không làm giật lag hay bóng ma (zero ghosting).
+
+================================================================================
+GỢI Ý KHI BẢO VỆ / TRAO ĐỔI VỚI GIẢNG VIÊN (GVHD):
+- Trọng tâm câu trả lời của nhóm:
+  "Thưa thầy/cô, trong tuần 3 (giai đoạn 3), nhóm em đã hoàn thành 100% không gian làm việc Tab Animation và các công cụ đồ họa nâng cao. Bọn em có sử dụng Gemini để xin cấu trúc tạo Tabbed Dialog và gợi ý các phép chiếu hình học 3D. Tuy nhiên, code AI đưa ra rất sơ khai và phát sinh nhiều lỗi logic phức tạp: thuộc tính đồ thị không đồng bộ, lò xo bị đè chết lên vật thể gây mất thẩm mỹ, và khi kéo lò xo thì điểm neo bị trượt khỏi vật thể kết nối. Nhóm em đã phải tự nghiên cứu sâu mã nguồn Java JPAKMA, tự thiết kế lại giải thuật quản lý Z-Order thông qua Undo/Redo Command, xây dựng cơ chế gắn kết lò xo 2 chế độ (Elastic co giãn bám dính và Tether đường gióng nét đứt), sửa lỗi đồng bộ 13 dạng điểm marker của GraphWidget, và tái hiện thành công Động cơ 3D Plotter gồm 8 lớp 1:1 Java sử dụng Painter's Algorithm. Toàn bộ 14 Animation Widgets đã được hoàn thiện vector sắc nét, triệt tiêu 100% fallback và vượt qua kiểm thử nạp 54/54 tệp dự án mẫu gốc. Quy mô mã nguồn của nhóm hiện đã đạt 257 tệp Python với 24 packages chuẩn Clean Architecture ạ."
+================================================================================

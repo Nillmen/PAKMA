@@ -88,6 +88,8 @@ class WidgetPanel(QGraphicsScene):
     """
     tool_finished = pyqtSignal()
     widget_created = pyqtSignal(object)
+    widget_removed = pyqtSignal(object)
+    widget_added = pyqtSignal(object)
 
     def __init__(self, parent=None, width=MODEL_CANVAS_WIDTH, height=MODEL_CANVAS_HEIGHT):
         super().__init__(parent)

@@ -32,5 +32,7 @@ class CreateWidgetCommand(Command):
         self.widget.setSelected(False)
         if self.widget in self.panel.items():
             self.panel.removeItem(self.widget)
+        if hasattr(self.panel, "widget_removed"):
+            self.panel.widget_removed.emit(self.widget)
         self.panel.update()
         return True

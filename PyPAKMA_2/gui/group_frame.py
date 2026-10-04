@@ -38,7 +38,19 @@ class GroupFrame(QWidget):
         self.setWindowTitle(self.FRAME_TITLE)
         self.resize(GROUP_DEFAULT_WIDTH, GROUP_DEFAULT_HEIGHT)
         self.init_ui()
-        self._load_existing_groups_from_scene()
+        self.refresh_table()
+
+        # Lắng nghe các sự kiện thay đổi đối tượng trên Canvas để cập nhật bảng thời gian thực
+        if self.panel:
+            if hasattr(self.panel, "widget_removed"):
+                self.panel.widget_removed.connect(self._on_scene_widgets_changed)
+            if hasattr(self.panel, "widget_added"):
+                self.panel.widget_added.connect(self._on_scene_widgets_changed)
+            if hasattr(self.panel, "widget_created"):
+                self.panel.widget_created.connect(self._on_scene_widgets_changed)
+
+    def _on_scene_widgets_changed(self, *args):
+        """Tự động làm mới bảng khi có widget được thêm/xóa/phục hồi trên Canvas."""
         self.refresh_table()
 
     def init_ui(self):
@@ -83,21 +95,25 @@ class GroupFrame(QWidget):
 
         layout.addLayout(btn_layout)
 
-    def _load_existing_groups_from_scene(self):
-        """Quét và gom nhóm các widget có thuộc tính 'group' trong model."""
+    def _sync_groups_with_scene(self):
+        """Quét và đồng bộ danh sách nhóm từ các Widget thực tế đang tồn tại trên Canvas."""
         if not self.panel:
             return
-        for item in self.panel.items():
-            if isinstance(item, Widget):
-                g_name = item.model.get("group")
-                if g_name and str(g_name).strip():
-                    g_name = str(g_name).strip()
-                    if g_name not in self._groups:
-                        self._groups[g_name] = set()
-                    self._groups[g_name].add(item.name)
+        active_widgets = {item.name: item for item in self.panel.items() if isinstance(item, Widget)}
+        scene_groups: Dict[str, Set[str]] = {}
+        for w_name, w in active_widgets.items():
+            g_name = w.model.get("group")
+            if g_name and str(g_name).strip():
+                g_name = str(g_name).strip()
+                if g_name not in scene_groups:
+                    scene_groups[g_name] = set()
+                scene_groups[g_name].add(w_name)
+
+        self._groups = scene_groups
 
     def refresh_table(self):
-        """Làm mới danh sách các nhóm trong bảng."""
+        """Làm mới danh sách các nhóm trong bảng sau khi đồng bộ với Scene."""
+        self._sync_groups_with_scene()
         self.table.setRowCount(0)
         for row, (g_name, members) in enumerate(sorted(self._groups.items())):
             self.table.insertRow(row)

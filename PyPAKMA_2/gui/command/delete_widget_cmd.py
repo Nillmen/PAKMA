@@ -68,6 +68,8 @@ class DeleteWidgetCommand(Command):
                     item.exit_rotate_mode()
                 if item in self.panel.items():
                     self.panel.removeItem(item)
+                if hasattr(self.panel, "widget_removed"):
+                    self.panel.widget_removed.emit(item)
 
         self.panel.clearSelection()
         self.panel.update()
@@ -79,6 +81,8 @@ class DeleteWidgetCommand(Command):
             if isinstance(item, Widget):
                 if item not in self.panel.items():
                     self.panel.addItem(item)
+                if hasattr(self.panel, "widget_added"):
+                    self.panel.widget_added.emit(item)
 
         # 2. Khôi phục lại các mũi tên liên kết
         for arrow in self.associated_arrows:

@@ -46,6 +46,12 @@ class WidgetControlFrame(QWidget):
         # Kết nối sự kiện thay đổi lựa chọn trên Scene
         if self.panel:
             self.panel.selectionChanged.connect(self._on_scene_selection_changed)
+            if hasattr(self.panel, "widget_removed"):
+                self.panel.widget_removed.connect(lambda _: self.refresh_table())
+            if hasattr(self.panel, "widget_added"):
+                self.panel.widget_added.connect(lambda _: self.refresh_table())
+            if hasattr(self.panel, "widget_created"):
+                self.panel.widget_created.connect(lambda _: self.refresh_table())
 
     def init_ui(self):
         layout = QVBoxLayout(self)
