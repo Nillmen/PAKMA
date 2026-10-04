@@ -1735,3 +1735,27 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
 - Đã phát triển hoàn chỉnh 2 Chế độ kết nối đính mút đối tượng (Attachment Modes) trong EndpunktSheet & FusspunktSheet:
   + Chế độ 1: 🔗 Dynamic Stretch (Co dãn dính liền): Điểm mút tự động bắt dính chính xác vào các điểm neo (Top, Bottom, Left, Right, Center) của vật thể đích (ví dụ mút lò xo bắt vào đỉnh của quả bóng thay vì xuyên qua tâm); khi kéo rê vật thể đích, lò xo/vector tự động co dãn bám dính theo thời gian thực.
   + Chế độ 2: 📍 Dashed Tether (Nét đứt chỉ báo liên kết): Giữ nguyên hình dạng và tọa độ điểm mút độc lập của lò xo/vector, tự động vẽ đường nét đứt chỉ báo phát sáng kết nối trực tiếp tới điểm neo của vật thể đích theo thời gian thực khi di chuyển.
+
+3. Cập Nhật Mới Nhất (Tiến Độ Tuần 3, Hoàn Thiện Tương Tác Canvas & Nhóm Đối Tượng):
+- **Bảng Tiến Trình Chi Tiết 92 Chức Năng & Báo Cáo Khai Báo AI Tuần 3**:
+  + Hoàn thiện bảng theo dõi 92 chức năng (`document/TienTrinh_ChucNang_PyPAKMA.xlsx`) với đầy đủ 7 cột: STT, Phân hệ, Tên chức năng, Mô tả chi tiết hành vi hệ thống, **Vị trí tương đối trên giao diện**, Trạng thái (Đã test, Đã làm nhưng chưa test, Chưa làm) và Minh chứng kiểm thử.
+  + Tích hợp cột *Vị trí tương đối trên giao diện* mô tả chuẩn xác vị trí các đối tượng tham gia từng chức năng (Menu Bar, Toolbar chính, Canvas Model, Canvas Animation, ButtonBar phụ, PropertyDialog popup, v.v.).
+  + Cập nhật tiến độ Tuần 3 trong `document/KeHoach_TienDo_PyPAKMA_Nhom3.xlsx` và lập báo cáo khai báo AI tuần 3 (`document/BaoCao_Tuan3_KhaiBaoAI.txt`).
+  + Đưa tệp build gốc Java JPAKMA standalone executable (`JPAKMA/target/jpakma-1.0-SNAPSHOT-shaded.jar` - 7.67 MB) vào kho lưu trữ để kiểm chứng đối sánh 1:1, mở ngoại lệ un-ignore trong `.gitignore`.
+
+- **Hoàn Thiện Tương Tác Chuột & Vùng Chọn Trên Workspace (WidgetView & WidgetDesignControl)**:
+  + **Tự động bỏ chọn khi click khoảng trống Workspace**: Giải quyết triệt để lỗi không tự bỏ chọn đối tượng khi click vào vùng trống Canvas ở cả Tab Model và Tab Animation (`WidgetView.mousePressEvent`). Đồng thời bảo toàn khả năng kéo rê góc nhìn (*Pan Camera*) mượt mà khi người dùng nhấn giữ chuột và di chuyển.
+  + **Đa chọn linh hoạt bằng cả `Shift` và `Ctrl`**: Đồng bộ hóa cờ đa chọn `ControlModifier` ở tầng `QGraphicsScene`, cho phép người dùng click thêm/bớt nhiều đối tượng vào vùng chọn bằng cả `Shift + Click` hoặc `Ctrl + Click` một cách tự nhiên.
+  + **Quét chọn vùng (RubberBand Drag)**: Giữ `Shift` kéo rê chuột trên khoảng trống Workspace để vẽ khung chữ nhật quét chọn hàng loạt đối tượng.
+  + **Kéo di chuyển đồng bộ cả cụm (Multi-Drag)**: Khi nhiều đối tượng đang được chọn, kéo rê bất kỳ đối tượng nào sẽ dịch chuyển đồng bộ toàn bộ các đối tượng còn lại mà không làm sai lệch vị trí tương đối.
+
+- **Đồng Bộ Hóa Thời Gian Thực Cửa Sổ Quản Lý Nhóm (`GroupFrame`) & `WidgetControlFrame` (WCCenter)**:
+  + Bổ sung hệ thống tín hiệu sự kiện thời gian thực `widget_removed` và `widget_added` trong `WidgetPanel`.
+  + Tích hợp phương thức `_sync_groups_with_scene()` trong `GroupFrame`: Tự động đối chiếu danh sách nhóm với các đối tượng thực tế đang tồn tại trên Canvas.
+  + **Tự động trừ số lượng khi xóa đối tượng**: Khi xóa bất kỳ đối tượng nào trong nhóm (bằng phím `Delete`, nút `Trash`, hoặc lệnh `Cut`), số lượng thành viên (`Members`) trên bảng `Group List` lập tức tự động giảm theo thời gian thực (ví dụ từ 3 xuống 2).
+  + **Tự động giải tán nhóm rỗng**: Khi toàn bộ thành viên trong nhóm bị xóa khỏi Canvas, nhóm sẽ tự động biến mất khỏi bảng hiển thị.
+  + **Tương thích hoàn hảo 100% với Undo (`Ctrl+Z`) và Redo (`Ctrl+Y`)**:
+    * Khi bấm **Undo (`Ctrl+Z`)**: Đối tượng được khôi phục vào Canvas kèm thuộc tính `group`, số lượng thành viên và nhóm tự động phục hồi nguyên vẹn.
+    * Khi bấm **Redo (`Ctrl+Y`)**: Lệnh xóa được thực thi lại, số lượng thành viên hoặc nhóm tự động giảm/biến mất chuẩn xác qua mọi chu kỳ hoàn tác.
+  + **Đồng bộ `WidgetControlFrame`**: Cửa sổ quản lý Z-order và thuộc tính WCCenter cũng tự động làm mới danh sách hàng ngay khi có đối tượng bị xóa hoặc thêm mới.
+
