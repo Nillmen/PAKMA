@@ -1,0 +1,17 @@
+# PyPAKMA Dependencies
+
+# Core UI & Graphics Framework
+PyQt6>=6.6.0
+pyqtgraph>=0.13.3
+
+# Scientific Computation & Data Buffers
+numpy>=1.26.0
+
+# Hardware & Serial Sensor Communication (Vernier LabPro)
+pyserial>=3.5
+
+# Image & Resource Assets Processing
+Pillow>=10.0.0
+
+# Build & Packaging (Standalone Windows Executable)
+pyinstaller>=6.0.0
