@@ -11,5 +11,3 @@ pyserial>=3.5
 # Image & Resource Assets Processing
 Pillow>=10.0.0
 
-# Build & Packaging (Standalone Windows Executable)
-pyinstaller>=6.0.0
