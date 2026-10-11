@@ -3,9 +3,10 @@
 Tab cấu hình Nội dung chữ và Chế độ kịch bản động (Script mode: text-script).
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QCheckBox, QGroupBox
+    QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QGroupBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_TEXT, LBL_TEXT_CONTENT, LBL_SCRIPT_MODE,
@@ -33,15 +34,23 @@ class TextSheet(PropertyDialogSheet):
         lbl = QLabel(tr('dialog.text_content', LBL_TEXT_CONTENT), box_text)
         v_box.addWidget(lbl)
 
-        self.edit_text = QLineEdit(box_text)
+        self.edit_text = FormulaLineEdit(box_text, scope="animation")
         self.edit_text.setPlaceholderText(tr('dialog.ph_text', "Enter text or expression..."))
         v_box.addWidget(self.edit_text)
 
         self.chk_script = QCheckBox(tr('dialog.script_mode', LBL_SCRIPT_MODE), box_text)
         v_box.addWidget(self.chk_script)
 
+        # Bật/tắt kiểm tra công thức theo chế độ Script:
+        # tắt = text thô (không validate), bật = biểu thức (validate + @ + Save Guard)
+        self.edit_text.set_validation_enabled(self.chk_script.isChecked())
+        self.chk_script.toggled.connect(self.edit_text.set_validation_enabled)
+
         layout.addWidget(box_text)
         layout.addStretch()
+
+        # Đăng ký ô nhập để bật Input Assistant (khớp PropertyDialogSheetIA.java)
+        self.register_input_target(self.edit_text)
 
     def load_properties(self, model: WidgetModel):
         script_text = model.get_string(ATTR_TEXT_SCRIPT, "") or model.get_string(ATTR_TEXT_TERM, "")
@@ -52,6 +61,11 @@ class TextSheet(PropertyDialogSheet):
             normal_text = model.get_string(ATTR_TEXT, "")
             self.edit_text.setText(normal_text)
             self.chk_script.setChecked(False)
+
+        # Cập nhật danh sách biến hợp lệ (state validate đã tự sync qua toggled)
+        exported_vars = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        self.edit_text.set_allowed_variables(exported_vars, model_variables=all_vars)
 
     def save_properties(self, model: WidgetModel):
         val = self.edit_text.text()

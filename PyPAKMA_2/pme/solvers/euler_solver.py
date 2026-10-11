@@ -61,15 +61,17 @@ class EulerSolver(BaseSolver):
                 self.state[wm.display_name] = new_val
                 self.state[wm.name] = new_val
 
-        # 3. Đánh giá lại Functions và Variations sau khi các biến Cumulate đã cập nhật
-        self.eval_functions_and_variations(self.state)
-
-        # 4. Đánh giá các bộ điều khiển Trigger và Adopt
-        self.eval_triggers_and_adopts(self.state)
-
-        # 5. Tăng biến thời gian
+        # 3. Tăng biến thời gian TRƯỚC khi đánh giá lại các hàm số, để cặp
+        #    (thời gian, trạng thái) trả về luôn ĐỒNG NHẤT. Trước đây hàm được
+        #    tính theo t cũ nhưng lại trả về t mới, khiến hoạt họa bị trễ đúng
+        #    một bước dt (vd: x = 5*t hiện 99.95 tại t = 20). Thứ tự này khớp
+        #    với vòng "tinh -> xuat -> tang t" của script JPAKMA goc.
         self.time += self.dt
         self.state[var_t] = self.time
+
+        # 4. Đánh giá lại Functions/Variations và Trigger/Adopt tại thời điểm mới
+        self.eval_functions_and_variations(self.state)
+        self.eval_triggers_and_adopts(self.state)
         self.step_count += 1
 
         return self.time, dict(self.state)

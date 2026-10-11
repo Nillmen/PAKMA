@@ -137,6 +137,12 @@ class ClipboardManager:
             if "angle" in item_data and hasattr(w, "set_angle"):
                 w.set_angle(item_data["angle"])
 
+            # 7. Đồng bộ ngược thuộc tính từ model vào widget để hiển thị đúng
+            #    giá trị đã sao chép (text, màu, kích thước, điểm mút...). Nếu bỏ
+            #    bước này, model đã copy đủ nhưng widget vẫn giữ giá trị mặc định.
+            if hasattr(w, "update_from_model"):
+                w.update_from_model()
+
             created_widgets.append(w)
 
         if not created_widgets:

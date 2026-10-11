@@ -106,7 +106,6 @@ class WidgetPanel(QGraphicsScene):
         self.current_tool = Icons.POINTER
         self._arrow_source: Optional[Widget] = None
         self._rubberband: Optional[ConnectionRubberBandWidget] = None
-        self._name_counters = {}
 
         # Bộ xử lý hoàn tác Undo/Redo độc lập cho Tab này (Per-View CommandProcessor)
         self.command_processor = CommandProcessor()
@@ -164,14 +163,18 @@ class WidgetPanel(QGraphicsScene):
         self.update()
 
     def generate_name(self, prefix: str) -> str:
-        """Sinh tên tự động tăng và đảm bảo duy nhất trong Scene."""
-        idx = self._name_counters.get(prefix, 1)
+        """Sinh tên duy nhất: lấy số đầu tiên (từ 1) chưa bị trùng trong Scene.
+
+        Ánh xạ 1:1 Document.getDefaultName() trong JPAKMA: luôn tái sử dụng
+        số còn trống, nên sau khi đổi tên hoặc xóa đối tượng, số đó được
+        cấp phát lại cho đối tượng mới (khớp hành vi bản gốc).
+        """
         existing_names = {
             item.name for item in self.items() if isinstance(item, Widget)
         }
+        idx = 1
         while f"{prefix}{idx}" in existing_names:
             idx += 1
-        self._name_counters[prefix] = idx + 1
         return f"{prefix}{idx}"
 
     def drawBackground(self, painter: QPainter, rect: QRectF):
@@ -289,7 +292,6 @@ class WidgetPanel(QGraphicsScene):
             else:
                 self.removeItem(item)
 
-        self._name_counters.clear()
         self.update()
 
     def clear_stamped_canvas(self) -> int:

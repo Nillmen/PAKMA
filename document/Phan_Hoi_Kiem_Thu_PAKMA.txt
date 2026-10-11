@@ -1,0 +1,142 @@
+======================================================================
+PHẢN HỒI KẾT QUẢ KIỂM THỬ PAKMA (bản Python - PyPAKMA_2)
+======================================================================
+Cảm ơn bạn đã dành thời gian test và ghi chú rất chi tiết! Mình đã đối
+chiếu TỪNG lỗi với bản gốc JPAKMA (Java) - vì dự án Python này được
+convert 1:1 từ bản Java - nên chuẩn đúng/sai lấy bản JPAKMA làm mốc.
+
+Kết quả phân loại thành 5 nhóm:
+  [ĐÃ SỬA]           : sửa xong trong đợt này
+  [SẼ SỬA]           : đúng là thiếu sót so với bản gốc, đang làm tiếp
+  [ĐÚNG BẢN GỐC]     : bản JPAKMA cũng vậy -> không phải lỗi
+  [CẦN CẤU HÌNH]     : tính năng có sẵn, chỉ chưa bật/đặt đúng cách
+  [GHI CHÚ THÊM]      : đề xuất mở rộng ngoài phạm vi bản gốc
+
+----------------------------------------------------------------------
+NHÓM 1 - ĐÃ SỬA TRONG ĐỢT NÀY
+----------------------------------------------------------------------
+
+* Lỗi #5 (Đặt tên tự động không reset): ĐÃ SỬA
+  - Bản gốc JPAKMA cấp tên bằng cách lấy "số đầu tiên còn trống"
+    (hàm Document.getDefaultName). Ví dụ: đang có text1 -> tạo mới
+    là text2; nhưng nếu bạn đổi tên text1 thành "ball" hoặc xóa nó,
+    đối tượng mới sẽ được đặt lại là text1.
+  - Bản Python trước đây dùng một bộ đếm tăng dần không bao giờ lấy
+    lại số đã bỏ, nên mới sinh text2, text3... mãi. Giờ đã viết lại
+    cho đúng y như bản Java. (Kiểm chứng: text1 -> text2 -> xóa ->
+    tạo lại ra text1.)
+
+* Lỗi #4 (Paste không hiện giá trị đã copy): ĐÃ SỬA
+  - Nguyên nhân: khi dán, chương trình chép đủ dữ liệu vào model
+    nhưng quên "nạp ngược" từ model vào đối tượng để vẽ, nên phần
+    nhìn vẫn là giá trị mặc định (Text: default) dù Properties đã có
+    đủ. Đã thêm bước đồng bộ model -> widget sau khi dán.
+  - Về cách đặt tên bản sao kiểu "name (1)": phần này mình sẽ cân
+    nhắc chỉnh tiếp cho đẹp hơn (hiện tại dùng theo quy tắc đánh số
+    ở mục #5).
+
+* Lỗi #7 (Thời gian/kết quả Euler lệch mất 1 bước dt): ĐÃ SỬA
+  - Đúng như bạn quan sát: với x = 5*t, dt = 0.01, chạy tới t = 20
+    lại hiện x = 99.95 (thay vì 100).
+  - Nguyên nhân gốc: bộ giải Euler tính hàm theo thời điểm CŨ nhưng
+    lại trả về thời điểm MỚI (đã cộng dt), khiến hoạt họa bị trễ đúng
+    một bước. Đã sửa thứ tự để (thời gian, giá trị) luôn khớp nhau.
+  - Kiểm chứng: sau khi sửa, tại t = 20 cho ra x = 100.0, và bắt đầu
+    đúng từ t = 0 (x = 0). Chỉ ảnh hưởng Euler/Euler cải tiến, khớp
+    nhận xét của bạn.
+
+* Cải tiến thêm CA (Nút Input Assistant bị xám ở nhiều đối tượng): ĐÃ SỬA
+  - Khi đối chiếu JPAKMA gốc, mình phát hiện bản Python chỉ bật nút
+    "Input assistance" cho vài thẻ (Position, Angle...), còn thẻ gốc
+    ngon vector, mui ten, lo xo, text, va script su kien thi bi xam.
+  - Ban goc dung lop PropertyDialogSheetIA nen MOI the loai nay deu
+    bat duoc tro ly nhap lieu. Da dang ky lai cac o nhap o nhung the
+    tren de nut sang len, dung hanh vi Java (rieng the Mau van tac vi
+    ban goc cung khong phai sheet IA).
+  - O script nhieu dong (QPlainTextEdit) cung da chen duoc so/ham/bien.
+
+* Cai tien them CB (Text che do Script khong kiem tra cong thuc): ĐÃ SỬA
+  - Doi tuong Text/TextArea van ban la chu thuong, nhung khi tich
+    "Script mode" thi noi dung tro thanh bieu thuc (text-script, duoc
+    tinh nhu cong thuc). truoc day no khong bao loi cua phap nao ca.
+  - Da lam check theo CHE DO: tat Script = chu thuong (khong bao loi,
+    khong chan Save); bat Script = kiem trai bieu thuc thoi gian thuc
+    (vi do do khi sai, go @f/@v de lay ham/bien nhanh), dung nut khi
+    luu neu cong thuc loi. Nhan dien ca loi chuoi chua dong dau nhay.
+  - Cung bo sung cac ham format/str/int/float vao danh sach hop le de
+    khong bao oan cho chuoi kieu "V = "+format(v,"%.2f").
+
+----------------------------------------------------------------------
+NHÓM 2 - ĐÚNG THEO BẢN GỐC (không phải lỗi)
+----------------------------------------------------------------------
+
+* Lỗi #1 (Nút Save chỉ như Save As): ĐÚNG BẢN GỐC
+  - Trong JPAKMA gốc, bấm Save cũng LUÔN mở hộp thoại chọn tệp
+    (nếu tệp đã tồn tại sẽ hỏi "ghi đè không?"). Không có kiểu "Save
+    im lặng" đè lên file cũ. Bản Python giữ đúng hành vi này.
+  - Tuy nhiên mình thấy góp ý của bạn rất hợp lý về trải nghiệm, nên
+    có thể cân nhắc THÊM một tùy chọn Ctrl+S lưu nhanh vào file hiện
+    tại (đây là mở rộng ngoài bản gốc, nếu làm sẽ ghi chú rõ).
+
+* Lỗi #3 (Text không có cỡ chữ): ĐÚNG BẢN GỐC
+  - JPAKMA gốc cố định cỡ chữ (font size = 50) và không có ô chỉnh
+    trong hộp thoại thuộc tính. Bản Python làm giống vậy.
+  - Thêm ô chọn cỡ chữ là tính năng mở rộng ngoài bản gốc -> để
+    chung với nhóm đề xuất.
+
+----------------------------------------------------------------------
+NHÓM 3 - CẦN CẤU HÌNH (tính năng đã có sẵn)
+----------------------------------------------------------------------
+
+* Lỗi #8 (Rơi tự do không dừng, "xuyên đất"): ĐÃ CÓ CƠ CHẾ, CẦN BẬT
+  - Bản Python (giống JPAKMA) có cơ chế "dừng khi chạm ngưỡng" nhưng
+    phải tự đặt trong Project Options > mục Break Condition (Điều
+    kiện ngắt), ví dụ nhập:  y < 0
+    rồi chọn chế độ ngắt theo điều kiện. Khi đó mô phỏng sẽ dừng ngay
+    khi y < 0.
+  - Mình đã kiểm tra: bộ đánh giá điều kiện CÓ hỗ trợ toán tử so sánh
+    (<, >, <=, >=, ==), nên cách dùng trên hợp lệ.
+  - Nếu bạn đã đặt rồi mà vẫn xuyên đất, báo lại mình để xem có lỗi ở
+    khâu áp dụng điều kiện không nhé.
+
+----------------------------------------------------------------------
+NHÓM 4 - SẼ SỬA TIẾP (thiếu sót so với bản gốc)
+----------------------------------------------------------------------
+
+* Lỗi #2 (Thoát bằng nút X không hỏi Save/Discard/Cancel): SẼ SỬA
+  - JPAKMA gốc CÓ hỏi (kiểm tra tài liệu đã sửa chưa rồi mới cho
+    thoát). Bản Python hiện chưa làm -> đây là thiếu sót thật, cần bổ
+    sung cờ "đã sửa đổi" + hộp thoại hỏi khi đóng cửa sổ.
+
+----------------------------------------------------------------------
+NHÓM 5 - GHI CHÚ / CẦN KHẢO SÁT THÊM
+----------------------------------------------------------------------
+
+* Lỗi #6 (Chưa set được tọa độ vector): ĐANG XEM XÉT
+  - Bản gốc chủ yếu định vị vector bằng kéo thả; mình sẽ kiểm tra kỹ
+    xem JPAKMA có cho nhập tọa độ số trực tiếp không rồi trả lời sau.
+
+* Đề xuất #9 (Text gán {a} trong Script mode): GHI NHẬN
+  - Bản gốc không có cú pháp nội tuyến {biến}; muốn gắn giá trị động
+    thì dùng ô Script (textterm) theo kiểu PASCL. Hỗ trợ {a} sẽ là
+    tính năng mở rộng.
+
+* Đề xuất #10 (Format text nhập nhiều dòng): GHI NHẬN
+  - Bản gốc dùng ô 1 dòng. Đổi thành ô nhiều dòng là cải tiến hợp lý,
+    sẽ cân nhắc.
+
+----------------------------------------------------------------------
+TÓM LẠI
+----------------------------------------------------------------------
+Đã sửa: #5, #4, #7 (đã kiểm chứng tự động).
+Cải tiến thêm: CA (bật lại Input Assistant cho vector/mũi tên/lò xo/
+text/script theo đúng Java) + CB (Text kiểm tra công thức theo chế độ
+Script, kèm gõ @f/@v và chặn lưu khi công thức sai).
+Sẽ sửa: #2.
+Đúng bản gốc: #1, #3.
+Cần cấu hình: #8 (đặt Break Condition = y < 0 trong Project Options).
+Đang khảo sát / ghi nhận: #6, #9, #10.
+
+Cảm ơn bạn lần nữa, nhờ test kỹ mà phát hiện ra mấy chỗ lệch với bản
+gốc! Có gì phản hồi thêm cứ nhắn mình.
+======================================================================

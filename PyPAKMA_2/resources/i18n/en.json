@@ -25,6 +25,7 @@
     "err_syntax": "Syntax error: {msg}",
     "err_syntax_incomplete": "Incomplete expression or unclosed parenthesis",
     "err_syntax_invalid": "Invalid syntax (check +, -, *, / operators or punctuation)",
+    "err_unterminated_string": "Unterminated string literal (missing closing quote)",
     "err_undefined_var": "Undefined variable: '{vars}'",
     "err_unconnected_var": "Not connected: Variable '{vars}' must have an incoming arrow in Model tab",
     "err_unexported_var": "Not exported: Variable '{vars}' does not have 'Output in animation' enabled in Model tab",

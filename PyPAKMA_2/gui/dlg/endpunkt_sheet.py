@@ -174,6 +174,12 @@ class EndpunktSheet(PropertyDialogSheet):
 
         self._on_mode_changed()
 
+        # Đăng ký ô nhập để bật Input Assistant (khớp PropertyDialogSheetIA.java)
+        self.register_input_target(self.edit_x)
+        self.register_input_target(self.edit_y)
+        self.register_input_target(self.edit_length)
+        self.register_input_target(self.edit_angle)
+
     def _on_mode_changed(self):
         """Kích hoạt/vô hiệu hóa các ô nhập liệu tùy theo chế độ tọa độ đã chọn."""
         is_polar = self.rb_polar.isChecked()

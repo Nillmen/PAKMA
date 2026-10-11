@@ -35,8 +35,8 @@ class PropertyDialogSheet(QWidget):
         self.title = title
         self.icon = icon
 
-        self.input_targets: List[QLineEdit] = []
-        self.active_input_target: Optional[QLineEdit] = None
+        self.input_targets: List[QWidget] = []
+        self.active_input_target: Optional[QWidget] = None
         self._ia_dialog: Optional[InputAssistanceDialog] = None
 
     def get_owner(self) -> Optional['PropertyDialog']:
@@ -48,8 +48,12 @@ class PropertyDialogSheet(QWidget):
     def get_icon(self) -> Optional[QIcon]:
         return self.icon
 
-    def register_input_target(self, line_edit: QLineEdit):
-        """Đăng ký một ô nhập liệu công thức/số để theo dõi focus và kiểm tra lỗi."""
+    def register_input_target(self, line_edit: QWidget):
+        """Đăng ký một ô nhập liệu công thức/số để theo dõi focus và kiểm tra lỗi.
+
+        Chấp nhận cả QLineEdit lẫn QPlainTextEdit (ô script nhiều dòng),
+        khớp PropertyDialogSheetIA.java vốn theo dõi mọi JTextComponent.
+        """
         if line_edit not in self.input_targets:
             self.input_targets.append(line_edit)
             line_edit.installEventFilter(self)

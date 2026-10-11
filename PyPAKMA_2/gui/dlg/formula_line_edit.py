@@ -23,7 +23,11 @@ from util.i18n import tr
 MATH_FUNCTIONS = {
     "sin", "cos", "tan", "arcsin", "arccos", "arctan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
     "sqrt", "exp", "log", "ln", "log10", "abs", "round", "floor", "ceil",
-    "min", "max", "pow", "rad", "deg"
+    "min", "max", "pow", "rad", "deg",
+    # Ham dinh dang/chuyen kieu duoc runtime eval_math_term ho tro (dung trong
+    # text-script dang chuoi, vd: "V = "+format(v,"%.2f")). Them de validator
+    # khong bao oan (undefined var) cho cac bieu thuc text-hop le.
+    "format", "str", "int", "float",
 }
 
 MATH_CONSTANTS = {
@@ -52,6 +56,7 @@ class FormulaLineEdit(QLineEdit):
         self.status_label: Optional[QLabel] = None
         self._is_valid: bool = True
         self._last_error_message: str = ""
+        self._validation_enabled: bool = True
 
         # Debounce timer để kiểm tra sau khi ngừng gõ
         self._debounce_timer = QTimer(self)
@@ -85,8 +90,26 @@ class FormulaLineEdit(QLineEdit):
         self.status_label = label
         self._run_validation()
 
+    def set_validation_enabled(self, enabled: bool):
+        """Bật/tắt kiểm tra công thức theo chế độ (vd: Script mode bật/tắt).
+
+        Khi tắt, nội dung được coi là text thô nên LUÔN hợp lệ (không viền đỏ,
+        không chặn Save Guard). Dùng cho các ô đổi bản chất theo toggle như
+        TextSheet: tắt = chữ thường, bật = biểu thức.
+        """
+        self._validation_enabled = enabled
+        if not enabled:
+            self._is_valid = True
+            self._last_error_message = ""
+            self._update_appearance("neutral", "")
+            self.validation_changed.emit(True, "")
+        else:
+            self._run_validation()
+
     def is_valid(self) -> bool:
         """Kiểm tra xem biểu thức hiện tại có hợp lệ không (dùng cho Save Guard)."""
+        if not self._validation_enabled:
+            return True
         text = self.text().strip()
         if not text:
             # Nếu scope là animation thì cho phép rỗng hoặc số mặc định
@@ -102,6 +125,12 @@ class FormulaLineEdit(QLineEdit):
         self._debounce_timer.start()
 
     def _run_validation(self):
+        if not self._validation_enabled:
+            self._is_valid = True
+            self._last_error_message = ""
+            self._update_appearance("neutral", "")
+            self.validation_changed.emit(True, "")
+            return
         text = self.text().strip()
         if not text:
             if self.scope == "animation":
@@ -111,7 +140,7 @@ class FormulaLineEdit(QLineEdit):
                 self.validation_changed.emit(True, "")
             else:
                 self._is_valid = False
-                self._last_error_message = "Biểu thức không được để trống"
+                self._last_error_message = tr("formula.err_empty", "Expression cannot be empty")
                 self._update_appearance("neutral", "")
                 self.validation_changed.emit(False, self._last_error_message)
             return
@@ -187,11 +216,17 @@ class FormulaLineEdit(QLineEdit):
         try:
             tree = ast.parse(norm_expr, mode="eval")
         except SyntaxError as e:
-            msg = e.msg or "Lỗi cú pháp toán học"
-            if "unexpected EOF" in msg.lower() or "was never closed" in msg.lower():
-                msg = tr("formula.err_syntax_incomplete")
-            elif "invalid syntax" in msg.lower():
-                msg = tr("formula.err_syntax_invalid")
+            low = (e.msg or "").lower()
+            # Chuỗi ký tự chưa đóng dấu nháy (vd: "abc) - bắt qua AST để tránh
+            # đếm nháy thủ công gây nhận oan cho chuỗi có dấu apostrophe.
+            if "unterminated" in low or "eol while scanning" in low:
+                return False, tr("formula.err_unterminated_string",
+                                 "Unterminated string literal (missing closing quote)")
+            msg = e.msg or tr("formula.err_syntax_incomplete", "Incomplete expression")
+            if "unexpected eof" in low or "was never closed" in low:
+                msg = tr("formula.err_syntax_incomplete", "Incomplete expression")
+            elif "invalid syntax" in low:
+                msg = tr("formula.err_syntax_invalid", "Invalid syntax")
             return False, tr("formula.err_syntax", msg=msg)
         except Exception as e:
             return False, tr("formula.err_syntax", msg=str(e))

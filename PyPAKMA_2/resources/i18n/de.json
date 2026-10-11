@@ -25,6 +25,7 @@
     "err_syntax": "Syntaxfehler: {msg}",
     "err_syntax_incomplete": "Unvollständiger Ausdruck oder fehlende Klammer",
     "err_syntax_invalid": "Ungültige Syntax (Operatoren +, -, *, / oder Satzzeichen prüfen)",
+    "err_unterminated_string": "Nicht abgeschlossenes String-Literal (fehlendes schließendes Anführungszeichen)",
     "err_undefined_var": "Undefinierte Variable: '{vars}'",
     "err_unconnected_var": "Nicht verbunden: Variable '{vars}' benötigt Pfeilverbindung im Model-Tab",
     "err_unexported_var": "Nicht exportiert: Variable '{vars}' hat 'In Animation ausgeben' nicht aktiviert",

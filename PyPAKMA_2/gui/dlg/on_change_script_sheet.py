@@ -40,6 +40,10 @@ class OnChangeScriptSheet(PropertyDialogSheet):
 
         layout.addWidget(box)
 
+        # Đăng ký ô script để bật Input Assistant (khớp OnChangeScriptSheet.java
+        # trong JPAKMA gốc - vốn kế thừa PropertyDialogSheetIA)
+        self.register_input_target(self.edit_script)
+
     def load_properties(self, model: WidgetModel):
         script_val = model.get_string(ATTR_ONCHANGE_SCRIPT, "")
         self.edit_script.setPlainText(script_val)

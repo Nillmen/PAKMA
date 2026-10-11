@@ -25,6 +25,7 @@
     "err_syntax": "Cú pháp lỗi: {msg}",
     "err_syntax_incomplete": "Biểu thức chưa hoàn chỉnh hoặc thiếu dấu đóng ngoặc",
     "err_syntax_invalid": "Cú pháp không hợp lệ (kiểm tra toán tử +, -, *, / hoặc vị trí dấu)",
+    "err_unterminated_string": "Chuỗi chưa đóng dấu nháy (thiếu dấu nháy đóng)",
     "err_undefined_var": "Biến chưa định nghĩa: '{vars}'",
     "err_unconnected_var": "Chưa nối dây: Biến '{vars}' cần được nối mũi tên vào khối này bên thẻ Model",
     "err_unexported_var": "Chưa xuất sang Animation: Biến '{vars}' chưa được bật 'Output in animation' bên thẻ Model",

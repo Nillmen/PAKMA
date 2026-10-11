@@ -119,6 +119,11 @@ class FusspunktSheet(PropertyDialogSheet):
         self.main_layout.addWidget(box_start)
         self.main_layout.addStretch()
 
+        # Đăng ký ô nhập để bật Input Assistant (khớp PropertyDialogSheetIA.java)
+        self.register_input_target(self.edit_x)
+        self.register_input_target(self.edit_y)
+        self.register_input_target(self.edit_breadth_tail)
+
     def _populate_target_combo(self):
         """Liệt kê danh sách các Widget khác trên Canvas Scene để người dùng chọn gắn vào."""
         self.combo_target.blockSignals(True)

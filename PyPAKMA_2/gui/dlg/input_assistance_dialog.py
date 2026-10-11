@@ -145,12 +145,40 @@ class InputAssistanceDialog(QDialog):
             self.list_inputs.addItem(item)
 
     def insert_text(self, text: str):
-        """Chèn chuỗi ký tự vào ô văn bản đang active tại vị trí con trỏ."""
-        if not self.target_line_edit or not hasattr(self.target_line_edit, "text"):
+        """Chèn chuỗi ký tự vào ô văn bản đang active tại vị trí con trỏ.
+
+        Hỗ trợ cả QLineEdit (thông thường) lẫn QPlainTextEdit (ô script
+        nhiều dòng - khớp TextAreaSheet.java trong JPAKMA gốc).
+        """
+        if not self.target_line_edit or not (
+                hasattr(self.target_line_edit, "text")
+                or hasattr(self.target_line_edit, "toPlainText")
+        ):
             self.text_inserted.emit(text)
             return
 
         le = self.target_line_edit
+
+        # Nhanh riêng cho QPlainTextEdit (khong co cursorPosition/setText)
+        if not hasattr(le, "cursorPosition"):
+            cursor = le.textCursor()
+            cursor.removeSelectedText()
+            current_text = le.toPlainText()
+            pos = cursor.position()
+            closing_offset = 0
+            insert_val = text
+            if text.endswith("(") and not current_text[pos:].startswith(")"):
+                insert_val = text + ")"
+                closing_offset = 1
+            cursor.insertText(insert_val)
+            if closing_offset:
+                c2 = le.textCursor()
+                c2.setPosition(pos + len(text))
+                le.setTextCursor(c2)
+            le.setFocus()
+            self.text_inserted.emit(text)
+            return
+
         current_text = le.text()
         sel_start = le.selectionStart() if le.hasSelectedText() else le.cursorPosition()
         sel_len = len(le.selectedText()) if le.hasSelectedText() else 0
