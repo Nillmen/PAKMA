@@ -5,6 +5,7 @@ Xóa chốt Pylon khỏi đường nối ConnectionWidget.
 from PyQt6.QtCore import QPointF
 from gui.command.command import Command
 from util.constants import CMD_REMOVE_PYLON
+from util.i18n import tr
 from gui.widget.connection_widget import ConnectionWidget
 from gui.widget.pylon_widget import PylonWidget
 
@@ -15,7 +16,7 @@ class RemovePylonCommand(Command):
     Hỗ trợ Undo (khôi phục lại chốt vào đúng vị trí và thứ tự cũ).
     """
     def __init__(self, connection: ConnectionWidget, pylon: PylonWidget):
-        super().__init__(description=CMD_REMOVE_PYLON)
+        super().__init__(description=tr('cmd.remove_pylon', CMD_REMOVE_PYLON))
         self.connection = connection
         self.pylon = pylon
         self.scene_pos = pylon.scenePos()

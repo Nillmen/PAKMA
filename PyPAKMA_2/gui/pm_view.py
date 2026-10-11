@@ -14,6 +14,7 @@ from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE,
                             PALETTE_SCROLL_MAX_WIDTH,
                             MODEL_CANVAS_WIDTH, MODEL_CANVAS_HEIGHT)
 from util.resource_manager import Icons, get_icon
+from util.i18n import tr, bind_tip, bind_text
 from gui.widget import WidgetPanel, WidgetView
 
 
@@ -50,13 +51,15 @@ class PMView(QWidget):
         self.btnbar.setMovable(False)
         btnbar = self.btnbar
 
-        act_trash = btnbar.addAction(get_icon(Icons.TRASH), "Delete All")
-        act_trash.setToolTip("Delete all objects on this panel")
+        act_trash = btnbar.addAction(get_icon(Icons.TRASH), tr("ui.btn_delete_all", "Delete All"))
+        bind_text(act_trash, "ui.btn_delete_all", "Delete All")
+        bind_tip(act_trash, "ui.btn_delete_all_tip", "Delete all objects on this panel")
         act_trash.triggered.connect(self.canvas_scene.delete_all)
         self.design_buttons.append(act_trash)
 
-        act_grid = btnbar.addAction(get_icon(Icons.GRID), "Toggle Grid")
-        act_grid.setToolTip("Toggle grid")
+        act_grid = btnbar.addAction(get_icon(Icons.GRID), tr("ui.btn_grid", "Toggle Grid"))
+        bind_text(act_grid, "ui.btn_grid", "Toggle Grid")
+        bind_tip(act_grid, "ui.btn_grid_tip", "Toggle grid")
         act_grid.setCheckable(True)
         act_grid.setChecked(True)
         act_grid.toggled.connect(self.canvas_scene.toggle_grid)
@@ -80,8 +83,9 @@ class PMView(QWidget):
         self.tool_group.setExclusive(True)
 
         # Pointer
-        self.pointer_act = toolbar.addAction(get_icon(Icons.POINTER), "Pointer")
-        self.pointer_act.setToolTip("Selection tool")
+        self.pointer_act = toolbar.addAction(get_icon(Icons.POINTER), tr("ui.tool_pointer", "Pointer"))
+        bind_text(self.pointer_act, "ui.tool_pointer", "Pointer")
+        bind_tip(self.pointer_act, "ui.tip_selection", "Selection tool")
         self.pointer_act.setCheckable(True)
         self.pointer_act.setChecked(True)
         self.tool_group.addAction(self.pointer_act)
@@ -89,8 +93,9 @@ class PMView(QWidget):
         self.pointer_act.triggered.connect(lambda: self.canvas_scene.set_tool(Icons.POINTER))
 
         # Effect Arrow
-        arrow_act = toolbar.addAction(get_icon(Icons.PM_EFFECT_ARROW), "Effect Arrow")
-        arrow_act.setToolTip("Effect Arrow")
+        arrow_act = toolbar.addAction(get_icon(Icons.PM_EFFECT_ARROW), tr("ui.tool_pm_effect", "Effect Arrow"))
+        bind_text(arrow_act, "ui.tool_pm_effect", "Effect Arrow")
+        bind_tip(arrow_act, "ui.tool_pm_effect", "Effect Arrow")
         arrow_act.setCheckable(True)
         self.tool_group.addAction(arrow_act)
         self.tool_actions[Icons.PM_EFFECT_ARROW] = arrow_act
@@ -100,18 +105,19 @@ class PMView(QWidget):
 
         # Tất cả PM Widget tools (Ánh xạ từ dòng 63-101 của PMView.java)
         pm_items = [
-            (Icons.PM_CONSTANT,    "Constant Widget"),
-            (Icons.PM_FUNCTION,    "Function Widget"),
-            (Icons.PM_ACCUMULATE,  "Cumulate Widget"),
-            (Icons.PM_VARIATION,   "Variation Widget"),
-            (Icons.PM_MEASURE,     "Measure Widget"),
-            (Icons.PM_ADOPT,       "Adopt Widget"),
-            (Icons.PM_STEER,       "Steer Widget"),
-            (Icons.PM_TRIGGER,     "Trigger Widget"),
+            (Icons.PM_CONSTANT,    "ui.tool_pm_constant",  "Constant Widget"),
+            (Icons.PM_FUNCTION,    "ui.tool_pm_function",  "Function Widget"),
+            (Icons.PM_ACCUMULATE,  "ui.tool_pm_cumulate",  "Cumulate Widget"),
+            (Icons.PM_VARIATION,   "ui.tool_pm_variation", "Variation Widget"),
+            (Icons.PM_MEASURE,     "ui.tool_pm_measure",   "Measure Widget"),
+            (Icons.PM_ADOPT,       "ui.tool_pm_adopt",     "Adopt Widget"),
+            (Icons.PM_STEER,       "ui.tool_pm_steer",     "Steer Widget"),
+            (Icons.PM_TRIGGER,     "ui.tool_pm_trigger",   "Trigger Widget"),
         ]
-        for icon_id, tip in pm_items:
-            act = toolbar.addAction(get_icon(icon_id), tip)
-            act.setToolTip(tip)
+        for icon_id, key, tip_default in pm_items:
+            act = toolbar.addAction(get_icon(icon_id), tr(key, tip_default))
+            bind_text(act, key, tip_default)
+            bind_tip(act, key, tip_default)
             act.setCheckable(True)
             self.tool_group.addAction(act)
             self.tool_actions[icon_id] = act
@@ -145,8 +151,11 @@ class PMView(QWidget):
         self.pointer_act.setChecked(True)
         self.canvas_scene.set_tool(Icons.POINTER)
 
-    def set_document(self, doc):
-        """Nạp dữ liệu mô hình vật lý và các đường nối từ Document lên Canvas Tab Model."""
+    def set_document(self, doc, progress=None):
+        """Nạp dữ liệu mô hình vật lý và các đường nối từ Document lên Canvas Tab Model.
+
+        progress (LoadProgress, tuy chon): bao cao tien do + kiem tra Huy khi dung widget.
+        """
         self.doc = doc
         self.canvas_scene.doc = doc
         self.canvas_scene.clear()
@@ -175,6 +184,8 @@ class PMView(QWidget):
         widget_instances = {}
         # 1. Dựng các khối Node PM
         for name, wm in doc.model.widgets.items():
+            if progress is not None and progress.tick():
+                break
             cls_name = wm.widget_type.split(".")[-1]
             widget_cls = class_map.get(cls_name, PMFunctionWidget)
             w = widget_cls(wm)
@@ -184,6 +195,8 @@ class PMView(QWidget):
 
         # 2. Dựng các đường liên kết mũi tên ConnectionWidget
         for conn_data in getattr(doc, "connections_data", []):
+            if progress is not None and progress.tick():
+                break
             from_str = conn_data.get("from", "")
             to_str = conn_data.get("to", "")
             src_name = from_str.split("@")[0] if "@" in from_str else from_str

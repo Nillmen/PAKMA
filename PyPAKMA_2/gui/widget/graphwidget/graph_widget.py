@@ -526,8 +526,9 @@ class GraphWidget(Widget):
     def get_context_menu(self):
         """Tạo menu chuột phải cho GraphWidget với hành động Reset (Ánh xạ GraphWidget.java)."""
         from util.constants import MENU_RESET_GRAPH
+        from util.i18n import tr
         menu = super().get_context_menu()
         menu.addSeparator()
-        act_reset = menu.addAction(MENU_RESET_GRAPH)
+        act_reset = menu.addAction(tr("menu.reset", MENU_RESET_GRAPH))
         act_reset.triggered.connect(self.reset_graph)
         return menu

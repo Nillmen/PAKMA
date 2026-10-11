@@ -23,6 +23,7 @@ from util.constants import (
     BTN_OK, BTN_CANCEL, FILE_DIALOG_QSS
 )
 from util.resource_manager import load_stylesheet
+from util.i18n import tr
 
 
 class GraphenProperties(QDialog):
@@ -34,7 +35,7 @@ class GraphenProperties(QDialog):
         super().__init__(parent)
         self.curve = curve
         self.scale_names = scale_names
-        self.setWindowTitle(TITLE_GRAPH_PROPERTIES)
+        self.setWindowTitle(tr('dialog.title_graph_properties', TITLE_GRAPH_PROPERTIES))
         self.setMinimumWidth(380)
         self.setModal(True)
 
@@ -57,72 +58,87 @@ class GraphenProperties(QDialog):
             if 0 <= self.curve.attached_scale < len(scale_names):
                 self.cmb_scale.setCurrentIndex(self.curve.attached_scale)
         else:
-            self.cmb_scale.addItem(DEFAULT_SCALE_NAME)
+            self.cmb_scale.addItem(tr('dialog.default_scale_name', DEFAULT_SCALE_NAME))
 
-        form_top.addRow(LBL_NAME_GRAPH + ":", self.txt_name)
-        form_top.addRow(LBL_ATTACHED_SCALE + ":", self.cmb_scale)
+        form_top.addRow(tr('dialog.lbl_name_graph', LBL_NAME_GRAPH) + ":", self.txt_name)
+        form_top.addRow(tr('dialog.lbl_attached_scale', LBL_ATTACHED_SCALE) + ":", self.cmb_scale)
         layout.addLayout(form_top)
 
         # 2. Nhóm hàm số động học (Functions)
         from gui.dlg.formula_line_edit import FormulaLineEdit
-        grp_func = QGroupBox(GRP_FUNCTIONS_VARIABLES, self)
+        grp_func = QGroupBox(tr('dialog.grp_functions_variables', GRP_FUNCTIONS_VARIABLES), self)
         layout_func = QFormLayout(grp_func)
         self.txt_term_x = FormulaLineEdit(self, scope="animation")
         self.txt_term_x.setText(self.curve.term_x_func)
         self.txt_term_y = FormulaLineEdit(self, scope="animation")
         self.txt_term_y.setText(self.curve.term_y_func)
-        layout_func.addRow(LBL_FUNCTION_X + ":", self.txt_term_x)
-        layout_func.addRow(LBL_FUNCTION_Y + ":", self.txt_term_y)
+        layout_func.addRow(tr('dialog.lbl_function_x', LBL_FUNCTION_X) + ":", self.txt_term_x)
+        layout_func.addRow(tr('dialog.lbl_function_y', LBL_FUNCTION_Y) + ":", self.txt_term_y)
         layout.addWidget(grp_func)
 
         # 3. Nhóm định dạng Đường vẽ (Lines)
-        grp_line = QGroupBox(GRP_LINE_APPEARANCE, self)
+        grp_line = QGroupBox(tr('dialog.grp_line_appearance', GRP_LINE_APPEARANCE), self)
         layout_line = QFormLayout(grp_line)
-        self.chk_lines = QCheckBox(LBL_SHOW_LINES, self)
+        self.chk_lines = QCheckBox(tr('dialog.lbl_show_lines', LBL_SHOW_LINES), self)
         self.chk_lines.setChecked(self.curve.lines_on)
         self.txt_line_width = QLineEdit(str(self.curve.line_width), self)
 
-        self.btn_line_color = ColorButton(self.curve.line_color, LBL_LINE_COLOR, DLG_CHOOSE_LINE_COLOR, self)
+        self.btn_line_color = ColorButton(self.curve.line_color, tr('dialog.lbl_line_color', LBL_LINE_COLOR), tr('dialog.dlg_choose_line_color', DLG_CHOOSE_LINE_COLOR), self)
 
         line_col_row = QHBoxLayout()
         line_col_row.addWidget(self.btn_line_color)
         line_col_row.addStretch()
 
         layout_line.addRow("", self.chk_lines)
-        layout_line.addRow(LBL_LINE_WIDTH + ":", self.txt_line_width)
-        layout_line.addRow(LBL_COLOR_COLON, line_col_row)
+        layout_line.addRow(tr('dialog.lbl_line_width', LBL_LINE_WIDTH) + ":", self.txt_line_width)
+        layout_line.addRow(tr('dialog.lbl_color_colon', LBL_COLOR_COLON), line_col_row)
         self.chk_lines.toggled.connect(self._on_lines_toggled)
         self._on_lines_toggled(self.curve.lines_on)
 
         # 4. Nhóm định dạng Điểm dữ liệu (Dots / Markers)
-        grp_dot = QGroupBox(GRP_DOT_APPEARANCE, self)
+        grp_dot = QGroupBox(tr('dialog.grp_dot_appearance', GRP_DOT_APPEARANCE), self)
         layout_dot = QFormLayout(grp_dot)
         self.cmb_dot_shape = QComboBox(self)
-        self.cmb_dot_shape.addItems(DOT_SHAPE_NAMES)
+        _dot_shape_labels = [
+            tr('dialog.dshape_filled_circle', "Filled circle"),
+            tr('dialog.dshape_circle', "Circle"),
+            tr('dialog.dshape_filled_square', "Filled square"),
+            tr('dialog.dshape_square', "Square"),
+            tr('dialog.dshape_filled_triangle', "Filled triangle"),
+            tr('dialog.dshape_triangle', "Triangle"),
+            tr('dialog.dshape_x_cross', "X cross"),
+            tr('dialog.dshape_plus_cross', "+ cross"),
+            tr('dialog.dshape_filled_diamond', "Filled diamond"),
+            tr('dialog.dshape_diamond', "Diamond"),
+            tr('dialog.dshape_dot', "Dot"),
+            tr('dialog.dshape_no_dot', "No dot"),
+            tr('dialog.dshape_star', "Star"),
+        ]
+        self.cmb_dot_shape.addItems(_dot_shape_labels)
         if 0 <= self.curve.dot_shape < len(DOT_SHAPE_NAMES):
             self.cmb_dot_shape.setCurrentIndex(self.curve.dot_shape)
 
         self.txt_dot_size = QLineEdit(str(self.curve.dot_size), self)
-        self.btn_dot_color = ColorButton(self.curve.dot_color, LBL_DOT_COLOR, DLG_CHOOSE_DOT_COLOR, self)
+        self.btn_dot_color = ColorButton(self.curve.dot_color, tr('dialog.lbl_dot_color', LBL_DOT_COLOR), tr('dialog.dlg_choose_dot_color', DLG_CHOOSE_DOT_COLOR), self)
 
         dot_col_row = QHBoxLayout()
         dot_col_row.addWidget(self.btn_dot_color)
         dot_col_row.addStretch()
 
-        layout_dot.addRow(LBL_DOT_SHAPE + ":", self.cmb_dot_shape)
-        layout_dot.addRow(LBL_DOT_SIZE + ":", self.txt_dot_size)
-        layout_dot.addRow(LBL_COLOR_COLON, dot_col_row)
+        layout_dot.addRow(tr('dialog.lbl_dot_shape', LBL_DOT_SHAPE) + ":", self.cmb_dot_shape)
+        layout_dot.addRow(tr('dialog.lbl_dot_size', LBL_DOT_SIZE) + ":", self.txt_dot_size)
+        layout_dot.addRow(tr('dialog.lbl_color_colon', LBL_COLOR_COLON), dot_col_row)
         layout.addWidget(grp_dot)
 
         # 5. Nút Ok / Cancel
         btn_bar = QHBoxLayout()
         btn_bar.addStretch()
 
-        self.btn_cancel = QPushButton(BTN_CANCEL, self)
+        self.btn_cancel = QPushButton(tr('dialog.btn_cancel', BTN_CANCEL), self)
         self.btn_cancel.clicked.connect(self.reject)
         btn_bar.addWidget(self.btn_cancel)
 
-        self.btn_ok = QPushButton(BTN_OK, self)
+        self.btn_ok = QPushButton(tr('dialog.btn_ok', BTN_OK), self)
         self.btn_ok.setDefault(True)
         self.btn_ok.clicked.connect(self._on_ok)
         btn_bar.addWidget(self.btn_ok)
@@ -137,11 +153,15 @@ class GraphenProperties(QDialog):
         """Lưu thuộc tính vào curve."""
         from PyQt6.QtWidgets import QMessageBox
         if not self.txt_term_x.is_valid():
-            QMessageBox.warning(self, "Invalid Formula", f"Biểu thức X không hợp lệ:\n{self.txt_term_x.get_error_message()}")
+            QMessageBox.warning(self, tr('dialog.invalid_formula_title', "Invalid Formula"),
+                                tr('dialog.invalid_formula_body', "The {axis} expression is invalid:\n{err}",
+                                   axis='X', err=self.txt_term_x.get_error_message()))
             self.txt_term_x.setFocus()
             return
         if not self.txt_term_y.is_valid():
-            QMessageBox.warning(self, "Invalid Formula", f"Biểu thức Y không hợp lệ:\n{self.txt_term_y.get_error_message()}")
+            QMessageBox.warning(self, tr('dialog.invalid_formula_title', "Invalid Formula"),
+                                tr('dialog.invalid_formula_body', "The {axis} expression is invalid:\n{err}",
+                                   axis='Y', err=self.txt_term_y.get_error_message()))
             self.txt_term_y.setFocus()
             return
 

@@ -4,6 +4,7 @@ Lệnh thay đổi màu sắc Widget trên Canvas (Ánh xạ từ ColorWidgetCom
 from PyQt6.QtGui import QColor
 from gui.command.command import Command
 from util.constants import CMD_COLOR_WIDGET, ATTR_COLOR, ATTR_FILL_COLOR
+from util.i18n import tr
 
 
 class ColorWidgetCommand(Command):
@@ -12,7 +13,7 @@ class ColorWidgetCommand(Command):
     Hỗ trợ hoàn tác (Undo) đưa về màu cũ và làm lại (Redo).
     """
     def __init__(self, widget, old_color, new_color, attr_name: str = None):
-        desc = f"{CMD_COLOR_WIDGET}: {getattr(widget, 'name', widget.__class__.__name__)}"
+        desc = f"{tr('cmd.change_color', CMD_COLOR_WIDGET)}: {getattr(widget, 'name', widget.__class__.__name__)}"
         super().__init__(description=desc)
         self.widget = widget
         self.attr_name = attr_name or ATTR_COLOR

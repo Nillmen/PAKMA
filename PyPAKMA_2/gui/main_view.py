@@ -1,6 +1,6 @@
 import os
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QToolBar, QFileDialog)
-from PyQt6.QtCore import QSize
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QToolBar, QFileDialog, QApplication)
+from PyQt6.QtCore import QSize, Qt
 
 from gui.graph_view import GraphView
 from gui.pm_view import PMView
@@ -22,6 +22,7 @@ from util.constants import (
     ATTR_AUTO_SCRIPT
 )
 from util.resource_manager import Icons, get_icon
+from util.i18n import tr, I18nManager
 
 
 class MainView(QWidget):
@@ -44,6 +45,9 @@ class MainView(QWidget):
         self.compile_button = None
         self.snapshot_action = None
         self.design_buttons = []  # dsgnButtons trong Java
+        # Danh sach chuoi giao dien (Action/nhan tab) gan voi khoa i18n de hot-switch khong khoi dong lai.
+        self._translatable_actions = []  # list[(action, text_key, text_default, tip_key, tip_default)]
+        self._translatable_tabs = []     # list[(index, text_key, text_default, tip_key, tip_default)]
         
         # Khởi tạo PMEEngine và các Action mô phỏng vật lý (Phase 6 - PME)
         self.pme_engine = PMEEngine.get_instance(self.document)
@@ -97,6 +101,8 @@ class MainView(QWidget):
                                 get_icon(Icons.TAB_ANIMATION),
                                 "Animation")
         self.tabbed_pane.setTabToolTip(0, "Graphical representation")
+        self._translatable_tabs.append(
+            (0, "ui.tab_animation", "Animation", "ui.tab_animation_tip", "Graphical representation"))
 
         # Tab 1: Model (PMView)
         self.pm_view = PMView(self)
@@ -105,6 +111,8 @@ class MainView(QWidget):
                                 get_icon(Icons.TAB_MODEL),
                                 "Model")
         self.tabbed_pane.setTabToolTip(1, "Physical model")
+        self._translatable_tabs.append(
+            (1, "ui.tab_model", "Model", "ui.tab_model_tip", "Physical model"))
 
         # Tab 2: Script (ScriptView)
         self.script_view = ScriptView(self)
@@ -113,6 +121,8 @@ class MainView(QWidget):
                                 get_icon(Icons.TAB_SCRIPT),
                                 "Script")
         self.tabbed_pane.setTabToolTip(2, "PASCL script")
+        self._translatable_tabs.append(
+            (2, "ui.tab_script", "Script", "ui.tab_script_tip", "PASCL script"))
 
         # Mặc định chọn Tab Animation
         self.tabbed_pane.setCurrentIndex(0)
@@ -121,6 +131,28 @@ class MainView(QWidget):
         self.tabbed_pane.currentChanged.connect(self.on_tab_changed)
         # Khởi tạo trạng thái ban đầu và kết nối Undo/Redo cho Tab 0
         self.on_tab_changed(0)
+
+        # Dang ky nhan ban vao I18nManager de toan bo chuoi chrome duoc dich lai
+        # truc tiep khi nguoi dung doi ngon ngu (KHONG can khoi dong lai ung dung).
+        I18nManager.get_instance().register_retranslate_target(self)
+
+    def retranslate_ui(self):
+        """Dich lai toan bo chuoi giao dien cua MainView (toolbar + nhan tab) theo ngon ngu hien hanh.
+
+        Duoc I18nManager goi luc khoi dong va moi khi language_changed duoc phat.
+        """
+        for action, text_key, text_default, tip_key, tip_default in self._translatable_actions:
+            try:
+                action.setText(tr(text_key, text_default))
+                if tip_key:
+                    action.setToolTip(tr(tip_key, tip_default or ""))
+            except (RuntimeError, Exception):
+                pass  # Action co the bi huy ben duoi (C++ object deleted)
+        if hasattr(self, "tabbed_pane"):
+            for index, text_key, text_default, tip_key, tip_default in self._translatable_tabs:
+                self.tabbed_pane.setTabText(index, tr(text_key, text_default))
+                if tip_key:
+                    self.tabbed_pane.setTabToolTip(index, tr(tip_key, tip_default or ""))
 
     def create_button_bar(self):
         """
@@ -132,106 +164,137 @@ class MainView(QWidget):
         toolbar.setIconSize(QSize(MAIN_TOOLBAR_ICON_SIZE, MAIN_TOOLBAR_ICON_SIZE))
         toolbar.setMovable(False)
 
+        def reg(action, text_key, text_default, tip_key=None, tip_default=None):
+            """Ghi nhat chuoi cua Action gan voi khoa i18n de hot-switch ve sau."""
+            self._translatable_actions.append(
+                (action, text_key, text_default, tip_key, tip_default))
+            return action
+
         # --- exit ---
-        act = toolbar.addAction(get_icon(Icons.EXIT), "Exit")
-        act.setToolTip("Closes this application")
+        act = toolbar.addAction(get_icon(Icons.EXIT), tr("ui.exit", "Exit"))
+        act.setToolTip(tr("ui.exit_tip", "Closes this application"))
+        reg(act, "ui.exit", "Exit", "ui.exit_tip", "Closes this application")
         act.triggered.connect(self.exit_application)
         toolbar.addSeparator()
 
         # --- locked (Mode toggle) ---
-        self.mode_action = toolbar.addAction(get_icon(Icons.LOCKED), "Toggle Mode")
-        self.mode_action.setToolTip("Toggle presentation/design mode")
+        self.mode_action = toolbar.addAction(get_icon(Icons.LOCKED), tr("ui.toggle_mode", "Toggle Mode"))
+        self.mode_action.setToolTip(tr("ui.toggle_mode_tip", "Toggle presentation/design mode"))
+        reg(self.mode_action, "ui.toggle_mode", "Toggle Mode",
+            "ui.toggle_mode_tip", "Toggle presentation/design mode")
         self.mode_action.triggered.connect(self.toggle_mode)
         self.design_buttons.append(self.mode_action)
         toolbar.addSeparator()
 
         # --- new ---
-        act = toolbar.addAction(get_icon(Icons.NEW), "New")
-        act.setToolTip("Create new project")
+        act = toolbar.addAction(get_icon(Icons.NEW), tr("ui.new", "New"))
+        act.setToolTip(tr("ui.new_tip", "Create new project"))
+        reg(act, "ui.new", "New", "ui.new_tip", "Create new project")
         act.triggered.connect(self.new_project)
         self.design_buttons.append(act)
 
         # --- load ---
-        act = toolbar.addAction(get_icon(Icons.LOAD), "Open")
-        act.setToolTip("Open existing project")
+        act = toolbar.addAction(get_icon(Icons.LOAD), tr("ui.open", "Open"))
+        act.setToolTip(tr("ui.open_tip", "Open existing project"))
+        reg(act, "ui.open", "Open", "ui.open_tip", "Open existing project")
         act.triggered.connect(self.open_file_dialog)
 
         # --- save ---
-        act = toolbar.addAction(get_icon(Icons.SAVE), "Save")
-        act.setToolTip("Save project as .pap or .xml [Ctrl+S]")
+        act = toolbar.addAction(get_icon(Icons.SAVE), tr("ui.save", "Save"))
+        act.setToolTip(tr("ui.save_tip", "Save project as .pap or .xml [Ctrl+S]"))
         act.setShortcut("Ctrl+S")
+        reg(act, "ui.save", "Save", "ui.save_tip", "Save project as .pap or .xml [Ctrl+S]")
         act.triggered.connect(self.save_file_as)
         self.design_buttons.append(act)
         toolbar.addSeparator()
 
         # --- Compile (Chỉ hiện ở tab Script) ---
         self.compile_button = toolbar.addAction(
-            get_icon(Icons.COMPILE), "Compile")
-        self.compile_button.setToolTip("Compile PASCL Script [F8]")
+            get_icon(Icons.COMPILE), tr("ui.compile", "Compile"))
+        self.compile_button.setToolTip(tr("ui.compile_tip", "Compile PASCL Script [F8]"))
+        reg(self.compile_button, "ui.compile", "Compile",
+            "ui.compile_tip", "Compile PASCL Script [F8]")
         self.compile_button.triggered.connect(self.compile_script)
         self.design_buttons.append(self.compile_button)
 
         # --- prjoptions ---
-        act = toolbar.addAction(get_icon(Icons.PRJ_OPTIONS), "Project Options")
-        act.setToolTip("Change project options")
+        act = toolbar.addAction(get_icon(Icons.PRJ_OPTIONS), tr("ui.project_options", "Project Options"))
+        act.setToolTip(tr("ui.project_options_tip", "Change project options"))
+        reg(act, "ui.project_options", "Project Options",
+            "ui.project_options_tip", "Change project options")
         act.triggered.connect(self.open_project_options)
         self.design_buttons.append(act)
 
         # --- measlesetup ---
-        act = toolbar.addAction(get_icon(Icons.MEASLE_SETUP), "Measle Setup")
-        act.setToolTip("Setup measurement sources")
+        act = toolbar.addAction(get_icon(Icons.MEASLE_SETUP), tr("ui.measle_setup", "Measle Setup"))
+        act.setToolTip(tr("ui.measle_setup_tip", "Setup measurement sources"))
+        reg(act, "ui.measle_setup", "Measle Setup",
+            "ui.measle_setup_tip", "Setup measurement sources")
 
         # --- eventlog ---
-        act = toolbar.addAction(get_icon(Icons.EVENT_LOG), "Event Log")
-        act.setToolTip("Open script history & event log")
+        act = toolbar.addAction(get_icon(Icons.EVENT_LOG), tr("ui.event_log", "Event Log"))
+        act.setToolTip(tr("ui.event_log_tip", "Open script history & event log"))
+        reg(act, "ui.event_log", "Event Log", "ui.event_log_tip", "Open script history & event log")
         act.triggered.connect(self.open_history_log)
         self.design_buttons.append(act)
 
         # --- snapshot ---
         self.snapshot_action = toolbar.addAction(
-            get_icon(Icons.SNAPSHOT), "Snapshot")
-        self.snapshot_action.setToolTip("Take a SVG snapshot of the visible panel")
+            get_icon(Icons.SNAPSHOT), tr("ui.snapshot", "Snapshot"))
+        self.snapshot_action.setToolTip(
+            tr("ui.snapshot_tip", "Take a SVG snapshot of the visible panel"))
+        reg(self.snapshot_action, "ui.snapshot", "Snapshot",
+            "ui.snapshot_tip", "Take a SVG snapshot of the visible panel")
 
         # --- Font (Chỉ hiện ở tab Script) ---
         self.font_button = toolbar.addAction(
-            get_icon(Icons.FONT), "Font")
-        self.font_button.setToolTip("Choose display font")
+            get_icon(Icons.FONT), tr("ui.font", "Font"))
+        self.font_button.setToolTip(tr("ui.font_tip", "Choose display font"))
+        reg(self.font_button, "ui.font", "Font", "ui.font_tip", "Choose display font")
         self.design_buttons.append(self.font_button)
         toolbar.addSeparator()
 
         # --- run ---
         self.run_button = self.run_action
         toolbar.addAction(self.run_action)
+        # run_action tu quan ly nhan/tooltip theo trang thai (Run/Stop) nen KHONG reg() o day.
 
         # --- pause ---
         self.pause_button = self.pause_action
         toolbar.addAction(self.pause_action)
+        # pause_action tu quan ly tooltip theo trang thai (Pause/Resume) nen KHONG reg() o day.
         toolbar.addSeparator()
 
         # --- Copy ---
         toolbar.addAction(self.copy_action)
+        reg(self.copy_action, "ui.copy", "Copy", None, None)
         self.design_buttons.append(self.copy_action)
 
         # --- Cut ---
         toolbar.addAction(self.cut_action)
+        reg(self.cut_action, "ui.cut", "Cut", None, None)
         self.design_buttons.append(self.cut_action)
 
         # --- Paste ---
         toolbar.addAction(self.paste_action)
+        reg(self.paste_action, "ui.paste", "Paste", None, None)
         self.design_buttons.append(self.paste_action)
 
         # --- Undo ---
         toolbar.addAction(self.undo_action)
+        reg(self.undo_action, "ui.undo", "Undo", None, None)
         self.design_buttons.append(self.undo_action)
 
         # --- Redo ---
         toolbar.addAction(self.redo_action)
+        reg(self.redo_action, "ui.redo", "Redo", None, None)
         self.design_buttons.append(self.redo_action)
         toolbar.addSeparator()
 
         # --- Help ---
-        act = toolbar.addAction(get_icon(Icons.HELP), "Help")
-        act.setToolTip("Show help")
+        act = toolbar.addAction(get_icon(Icons.HELP), tr("ui.help", "Help"))
+        act.setToolTip(tr("ui.help_tip", "Show help"))
+        reg(act, "ui.help", "Help", "ui.help_tip", "Show help")
 
         return toolbar
 
@@ -351,15 +414,19 @@ class MainView(QWidget):
         if hasattr(self, "graph_view") and self.graph_view:
             self.graph_view.set_model_in_animation(settings.model_in_animation)
 
-    def set_document(self, doc: Document):
-        """Thiết lập tài liệu Document hiện tại và đồng bộ sang tất cả các Tab và PME Engine."""
+    def set_document(self, doc: Document, progress=None):
+        """Thiết lập tài liệu Document hiện tại và đồng bộ sang tất cả các Tab và PME Engine.
+
+        progress (LoadProgress, tuy chon): bao cao tien do + kiem tra Huy khi dung widget.
+        Neu user da bam Huy, bo qua viec dung widget (scene da duoc clear ben trong set_document).
+        """
         self.document = doc
         if hasattr(self, "pme_engine") and self.pme_engine:
             self.pme_engine.set_document(doc)
         if hasattr(self, "graph_view") and self.graph_view:
-            self.graph_view.set_document(doc)
+            self.graph_view.set_document(doc, progress=progress)
         if hasattr(self, "pm_view") and self.pm_view:
-            self.pm_view.set_document(doc)
+            self.pm_view.set_document(doc, progress=progress)
         if hasattr(self, "script_view") and self.script_view:
             self.script_view.set_document(doc)
         self.is_presentation_mode = False
@@ -393,11 +460,45 @@ class MainView(QWidget):
         if not os.path.exists(file_path):
             return
         from model.document_reader import DocumentReader
-        doc = DocumentReader.read_from_file(file_path)
-        self.set_document(doc)
+        from util.load_progress import LoadProgress
+        from util.constants import (
+            LOAD_PROGRESS_THRESHOLD, LOAD_PROGRESS_LABEL,
+            LOAD_PROGRESS_CANCEL_TEXT, LOAD_PROGRESS_TITLE)
+
+        parent_frame = self.window()
+
+        # Buoc 1: Giai nap + parse XML/GZIP (rat nhanh, thuong < 100ms).
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            doc = DocumentReader.read_from_file(file_path)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        # Buoc 2: Dung hang loat widget tren GUI thread - co the keo dai voi du an lon.
+        total = (
+            len(getattr(doc, "animation_elements", []) or [])
+            + len(getattr(getattr(doc, "model", None), "widgets", {}) or {})
+            + len(getattr(doc, "connections_data", []) or [])
+        )
+        progress = LoadProgress(
+            parent=parent_frame, label=tr('ui.loading', LOAD_PROGRESS_LABEL),
+            total=total, threshold=LOAD_PROGRESS_THRESHOLD,
+            cancel_text=tr('common.cancel', LOAD_PROGRESS_CANCEL_TEXT),
+            title=tr('ui.loading_title', LOAD_PROGRESS_TITLE))
+        try:
+            self.set_document(doc, progress=progress)
+        finally:
+            progress.finish()
+
+        # User bam Huy: tra ve trang thai trong va bao len status bar.
+        if progress.canceled:
+            self.set_document(Document())
+            if parent_frame and hasattr(parent_frame, "statusBar"):
+                parent_frame.statusBar().showMessage(tr('ui.load_canceled', "Loading canceled"), 3000)
+            return
+
         base_name = os.path.basename(file_path)
         title = doc.title if doc.title else base_name
-        parent_frame = self.window()
         if parent_frame and hasattr(parent_frame, "set_title"):
             parent_frame.set_title(title)
 
@@ -406,7 +507,7 @@ class MainView(QWidget):
         demo_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            "Open PAKMA Project",
+            tr('ui.open_project', "Open PAKMA Project"),
             demo_dir if os.path.exists(demo_dir) else "",
             FILE_DIALOG_FILTER_PROJECTS
         )
@@ -641,7 +742,7 @@ class MainView(QWidget):
 
         file_path, selected_filter = QFileDialog.getSaveFileName(
             self,
-            "Save PAKMA Project",
+            tr('ui.save_project', "Save PAKMA Project"),
             default_path,
             FILE_DIALOG_FILTER_SAVE
         )

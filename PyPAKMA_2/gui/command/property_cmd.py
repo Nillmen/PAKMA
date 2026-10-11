@@ -4,6 +4,7 @@ Lệnh thay đổi thuộc tính Widget tổng quát (Ánh xạ từ ChangePrope
 from typing import Dict, Any
 from gui.command.command import Command
 from util.constants import CMD_CHANGE_PROPERTY
+from util.i18n import tr
 
 
 class ChangePropertyCommand(Command):
@@ -12,7 +13,7 @@ class ChangePropertyCommand(Command):
     (thường được gọi khi người dùng nhấn OK/Apply trong PropertyDialog).
     """
     def __init__(self, widget, old_properties: Dict[str, Any], new_properties: Dict[str, Any]):
-        desc = f"{CMD_CHANGE_PROPERTY}: {getattr(widget, 'name', widget.__class__.__name__)}"
+        desc = f"{tr('cmd.change_properties', CMD_CHANGE_PROPERTY)}: {getattr(widget, 'name', widget.__class__.__name__)}"
         super().__init__(description=desc)
         self.widget = widget
         self.old_properties = dict(old_properties)

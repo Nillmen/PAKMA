@@ -17,6 +17,7 @@ from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE, PALETTE_BTN_
                             ATTR_NAME, ATTR_CLASS, ATTR_CLASS_NAME,
                             ATTR_ZORDER, ATTR_HIDDEN)
 from util.resource_manager import Icons, get_icon
+from util.i18n import tr, bind_tip, bind_text
 from gui.widget import WidgetPanel, WidgetView
 
 
@@ -113,30 +114,35 @@ class GraphView(QWidget):
         self.btnbar.setMovable(False)
         btnbar = self.btnbar
 
-        act_trash = btnbar.addAction(get_icon(Icons.TRASH), "Delete All")
-        act_trash.setToolTip("Delete all objects on this panel")
+        act_trash = btnbar.addAction(get_icon(Icons.TRASH), tr("ui.btn_delete_all", "Delete All"))
+        bind_text(act_trash, "ui.btn_delete_all", "Delete All")
+        bind_tip(act_trash, "ui.btn_delete_all_tip", "Delete all objects on this panel")
         act_trash.triggered.connect(self.canvas_scene.delete_all)
         self.design_buttons.append(act_trash)
 
-        act_grid = btnbar.addAction(get_icon(Icons.GRID), "Toggle Grid")
-        act_grid.setToolTip("Toggle grid")
+        act_grid = btnbar.addAction(get_icon(Icons.GRID), tr("ui.btn_grid", "Toggle Grid"))
+        bind_text(act_grid, "ui.btn_grid", "Toggle Grid")
+        bind_tip(act_grid, "ui.btn_grid_tip", "Toggle grid")
         act_grid.setCheckable(True)
         act_grid.setChecked(True)
         act_grid.toggled.connect(self.canvas_scene.toggle_grid)
         self.design_buttons.append(act_grid)
 
-        act_wc = btnbar.addAction(get_icon(Icons.WC_CENTER), "Widget Control Center")
-        act_wc.setToolTip("Launch object control center")
+        act_wc = btnbar.addAction(get_icon(Icons.WC_CENTER), tr("ui.btn_wc", "Widget Control Center"))
+        bind_text(act_wc, "ui.btn_wc", "Widget Control Center")
+        bind_tip(act_wc, "ui.btn_wc_tip", "Launch object control center")
         act_wc.triggered.connect(self.open_widget_control_center)
         self.design_buttons.append(act_wc)
 
-        act_groups = btnbar.addAction(get_icon(Icons.GROUPS), "Groups")
-        act_groups.setToolTip("Edit groups")
+        act_groups = btnbar.addAction(get_icon(Icons.GROUPS), tr("ui.btn_groups", "Groups"))
+        bind_text(act_groups, "ui.btn_groups", "Groups")
+        bind_tip(act_groups, "ui.btn_groups_tip", "Edit groups")
         act_groups.triggered.connect(self.open_group_frame)
         self.design_buttons.append(act_groups)
 
-        act_clear = btnbar.addAction(get_icon(Icons.CLEAR_CANVAS), "Clear Canvas")
-        act_clear.setToolTip("Clear canvas from stamped objects")
+        act_clear = btnbar.addAction(get_icon(Icons.CLEAR_CANVAS), tr("ui.btn_clear", "Clear Canvas"))
+        bind_text(act_clear, "ui.btn_clear", "Clear Canvas")
+        bind_tip(act_clear, "ui.btn_clear_tip", "Clear canvas from stamped objects")
         act_clear.triggered.connect(self.clear_canvas_trails)
 
         main_layout.addWidget(btnbar)
@@ -163,7 +169,7 @@ class GraphView(QWidget):
         self.pointer_btn.setObjectName("PaletteToolButton")
         self.pointer_btn.setIcon(get_icon(Icons.POINTER))
         self.pointer_btn.setIconSize(QSize(PALETTE_ICON_SIZE, PALETTE_ICON_SIZE))
-        self.pointer_btn.setToolTip("Selection tool")
+        bind_tip(self.pointer_btn, "ui.tip_selection", "Selection tool")
         self.pointer_btn.setCheckable(True)
         self.pointer_btn.setChecked(True)
         self.pointer_btn.setFixedSize(PALETTE_BTN_SIZE, PALETTE_BTN_SIZE)
@@ -173,52 +179,52 @@ class GraphView(QWidget):
 
         # --- Nhóm 1: Input Controls (mở sẵn) ---
         group1 = CollapsibleGroup(collapsed=False)
-        self._add_tool(group1, Icons.INPUT_BUTTON, "Button")
-        self._add_tool(group1, Icons.INPUT_CHOICE, "Radiobuttons")
-        self._add_tool(group1, Icons.INPUT_OPTION, "Checkboxes")
-        self._add_tool(group1, Icons.INPUT_SCROLLBAR, "Scrollbar")
-        self._add_tool(group1, Icons.INPUT_TOUCHPAD, "2D Input")
-        self._add_tool(group1, Icons.INPUT_EDITFIELD, "Input field")
+        self._add_tool(group1, Icons.INPUT_BUTTON, "ui.tool_button", "Button")
+        self._add_tool(group1, Icons.INPUT_CHOICE, "ui.tool_choice", "Radiobuttons")
+        self._add_tool(group1, Icons.INPUT_OPTION, "ui.tool_option", "Checkboxes")
+        self._add_tool(group1, Icons.INPUT_SCROLLBAR, "ui.tool_scrollbar", "Scrollbar")
+        self._add_tool(group1, Icons.INPUT_TOUCHPAD, "ui.tool_touchpad", "2D Input")
+        self._add_tool(group1, Icons.INPUT_EDITFIELD, "ui.tool_edit", "Input field")
         palette_layout.addWidget(group1)
 
         # --- Nhóm 2: Shapes & Drawing (mở sẵn) ---
         group2 = CollapsibleGroup(collapsed=False)
-        self._add_tool(group2, Icons.SHAPE_RECT, "Rectangle")
-        self._add_tool(group2, Icons.SHAPE_OVAL, "Oval")
-        self._add_tool(group2, Icons.SHAPE_LABEL_RECT, "Rectangle with labels")
-        self._add_tool(group2, Icons.SHAPE_BAR, "Bar")
-        self._add_tool(group2, Icons.SHAPE_SPRING, "Spring")
-        self._add_tool(group2, Icons.SHAPE_ARROW, "Arrow")
-        self._add_tool(group2, Icons.SHAPE_VECTOR, "Vector")
-        self._add_tool(group2, Icons.SHAPE_CHAIN_VECTOR, "Chain vector")
-        self._add_tool(group2, Icons.SHAPE_MULTI_VECTOR, "Multi vector")
-        self._add_tool(group2, Icons.SHAPE_POLYGON, "Polygon")
-        self._add_tool(group2, Icons.SHAPE_TEXT, "Text")
-        self._add_tool(group2, Icons.SHAPE_TEXTAREA, "Formatted text")
+        self._add_tool(group2, Icons.SHAPE_RECT, "ui.tool_rect", "Rectangle")
+        self._add_tool(group2, Icons.SHAPE_OVAL, "ui.tool_oval", "Oval")
+        self._add_tool(group2, Icons.SHAPE_LABEL_RECT, "ui.tool_labelrect", "Rectangle with labels")
+        self._add_tool(group2, Icons.SHAPE_BAR, "ui.tool_bar", "Bar")
+        self._add_tool(group2, Icons.SHAPE_SPRING, "ui.tool_spring", "Spring")
+        self._add_tool(group2, Icons.SHAPE_ARROW, "ui.tool_arrow", "Arrow")
+        self._add_tool(group2, Icons.SHAPE_VECTOR, "ui.tool_vector", "Vector")
+        self._add_tool(group2, Icons.SHAPE_CHAIN_VECTOR, "ui.tool_chainvector", "Chain vector")
+        self._add_tool(group2, Icons.SHAPE_MULTI_VECTOR, "ui.tool_multivector", "Multi vector")
+        self._add_tool(group2, Icons.SHAPE_POLYGON, "ui.tool_polygon", "Polygon")
+        self._add_tool(group2, Icons.SHAPE_TEXT, "ui.tool_text", "Text")
+        self._add_tool(group2, Icons.SHAPE_TEXTAREA, "ui.tool_textarea", "Formatted text")
         palette_layout.addWidget(group2)
 
         # --- Nhóm 3: Gauges & Measurement (đóng sẵn) ---
         group3 = CollapsibleGroup(collapsed=True)
-        self._add_tool(group3, Icons.GAUGE_PIN, "Pin widget")
-        self._add_tool(group3, Icons.GAUGE_GRAPH, "Graph")
-        self._add_tool(group3, Icons.GAUGE_ANALOG, "Analog gauge")
-        self._add_tool(group3, Icons.GAUGE_LINEAR, "Linear gauge")
-        self._add_tool(group3, Icons.GAUGE_DIGITAL, "Digital gauge")
-        self._add_tool(group3, Icons.GAUGE_THERMOMETER, "Thermometer")
-        self._add_tool(group3, Icons.GAUGE_MOUSE, "Mouse measurement")
-        self._add_tool(group3, Icons.GAUGE_COORDINATE, "Coordinates")
-        self._add_tool(group3, Icons.GAUGE_PLOTTER3D, "3D Graph")
-        self._add_tool(group3, Icons.GAUGE_IMAGE_MATRIX, "Image matrix")
+        self._add_tool(group3, Icons.GAUGE_PIN, "ui.tool_pin", "Pin widget")
+        self._add_tool(group3, Icons.GAUGE_GRAPH, "ui.tool_graph", "Graph")
+        self._add_tool(group3, Icons.GAUGE_ANALOG, "ui.tool_analog", "Analog gauge")
+        self._add_tool(group3, Icons.GAUGE_LINEAR, "ui.tool_linear", "Linear gauge")
+        self._add_tool(group3, Icons.GAUGE_DIGITAL, "ui.tool_digit", "Digital gauge")
+        self._add_tool(group3, Icons.GAUGE_THERMOMETER, "ui.tool_thermometer", "Thermometer")
+        self._add_tool(group3, Icons.GAUGE_MOUSE, "ui.tool_mouse", "Mouse measurement")
+        self._add_tool(group3, Icons.GAUGE_COORDINATE, "ui.tool_coord", "Coordinates")
+        self._add_tool(group3, Icons.GAUGE_PLOTTER3D, "ui.tool_plotter3d", "3D Graph")
+        self._add_tool(group3, Icons.GAUGE_IMAGE_MATRIX, "ui.tool_image", "Image matrix")
         palette_layout.addWidget(group3)
 
         # --- Nhóm 4: PM Widgets in Animation (khớp 1:1 GraphView.java dòng 251-276) ---
         self.group_pm = CollapsibleGroup(collapsed=True)
-        self._add_tool(self.group_pm, Icons.PM_EFFECT_ARROW, "Effect Arrow")
-        self._add_tool(self.group_pm, Icons.PM_CONSTANT, "Constant Widget")
-        self._add_tool(self.group_pm, Icons.PM_FUNCTION, "Function Widget")
-        self._add_tool(self.group_pm, Icons.PM_ACCUMULATE, "Cumulate Widget")
-        self._add_tool(self.group_pm, Icons.PM_VARIATION, "Variation Widget")
-        self._add_tool(self.group_pm, Icons.PM_MEASURE, "Measure Widget")
+        self._add_tool(self.group_pm, Icons.PM_EFFECT_ARROW, "ui.tool_pm_effect", "Effect Arrow")
+        self._add_tool(self.group_pm, Icons.PM_CONSTANT, "ui.tool_pm_constant", "Constant Widget")
+        self._add_tool(self.group_pm, Icons.PM_FUNCTION, "ui.tool_pm_function", "Function Widget")
+        self._add_tool(self.group_pm, Icons.PM_ACCUMULATE, "ui.tool_pm_cumulate", "Cumulate Widget")
+        self._add_tool(self.group_pm, Icons.PM_VARIATION, "ui.tool_pm_variation", "Variation Widget")
+        self._add_tool(self.group_pm, Icons.PM_MEASURE, "ui.tool_pm_measure", "Measure Widget")
         palette_layout.addWidget(self.group_pm)
         # Ẩn theo mặc định trừ khi modelInAnimation được bật trong SettingsModel
         self.group_pm.setVisible(False)
@@ -251,9 +257,13 @@ class GraphView(QWidget):
         self.palette_scroll.setVisible(not mode)
         self.canvas_scene.set_design_mode(not mode)
 
-    def _add_tool(self, group: CollapsibleGroup, icon_id: str, tooltip: str) -> QToolButton:
-        """Thêm công cụ vào nhóm, đưa vào nhóm nút độc quyền và gán sự kiện kích hoạt."""
-        btn = group.add_tool(icon_id, tooltip)
+    def _add_tool(self, group: CollapsibleGroup, icon_id: str, key: str, tooltip_default: str) -> QToolButton:
+        """Thêm công cụ vào nhóm, đưa vào nhóm nút độc quyền và gán sự kiện kích hoạt.
+
+        Tooltip duoc rang buoc i18n (bind_tip) de tu dong dich lai khi hot-switch.
+        """
+        btn = group.add_tool(icon_id, tr(key, tooltip_default))
+        bind_tip(btn, key, tooltip_default)
         self.tool_button_group.addButton(btn)
         btn.clicked.connect(lambda checked, tid=icon_id: self.canvas_scene.set_tool(tid))
         return btn
@@ -303,8 +313,11 @@ class GraphView(QWidget):
         """Kiểm tra trạng thái hiển thị của nhóm PM Widgets trên Tab Animation."""
         return not self.group_pm.isHidden()
 
-    def set_document(self, doc):
-        """Gắn kết Document với GraphView, nạp các Widget Hoạt họa và đồng bộ cấu hình SettingsModel."""
+    def set_document(self, doc, progress=None):
+        """Gắn kết Document với GraphView, nạp các Widget Hoạt họa và đồng bộ cấu hình SettingsModel.
+
+        progress (LoadProgress, tuy chon): bao cao tien do + kiem tra Huy khi dung widget.
+        """
         self.document = doc
         self.canvas_scene.document = doc
         self.canvas_scene.clear()
@@ -362,6 +375,8 @@ class GraphView(QWidget):
 
         self.animation_widgets = []
         for anim in getattr(doc, "animation_elements", []):
+            if progress is not None and progress.tick():
+                break
             raw_cls = anim.get(ATTR_CLASS) or anim.get(ATTR_CLASS_NAME) or ""
             cls_name = raw_cls.split(".")[-1] if raw_cls else ""
             w_cls = java_to_py.get(cls_name)

@@ -25,6 +25,7 @@ from util.constants import (
     ATTR_RIGID_CONNECTION, ATTR_TARGET_COUNT, ATTR_TARGET_NAME, ATTR_TARGET_KEY,
     ATTR_FROM, ATTR_TO
 )
+from util.i18n import tr
 
 
 class PinDialogSheet(PropertyDialogSheet):
@@ -41,43 +42,43 @@ class PinDialogSheet(PropertyDialogSheet):
         main_layout.setSpacing(10)
 
         # 1. Khung Vị trí tâm ghim (Location: X, Y)
-        box_loc = self.create_sub_panel(LBL_LOCATION)
+        box_loc = self.create_sub_panel(tr('dialog.location', LBL_LOCATION))
         grid_loc = QGridLayout(box_loc)
         grid_loc.setContentsMargins(12, 14, 12, 12)
         grid_loc.setHorizontalSpacing(10)
         grid_loc.setVerticalSpacing(8)
 
-        lbl_x = QLabel(LBL_COORD_X, box_loc)
+        lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), box_loc)
         self.edit_x = QLineEdit(box_loc)
-        self.edit_x.setPlaceholderText("Số hoặc biểu thức (vd: 165, x(t)...)")
+        self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="165, x(t)..."))
         grid_loc.addWidget(lbl_x, 0, 0)
         grid_loc.addWidget(self.edit_x, 0, 1)
 
-        lbl_y = QLabel(LBL_COORD_Y, box_loc)
+        lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), box_loc)
         self.edit_y = QLineEdit(box_loc)
-        self.edit_y.setPlaceholderText("Số hoặc biểu thức (vd: 97, y(t)...)")
+        self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="97, y(t)..."))
         grid_loc.addWidget(lbl_y, 1, 0)
         grid_loc.addWidget(self.edit_y, 1, 1)
 
         main_layout.addWidget(box_loc)
 
         # 2. Khung Góc xoay (Angle of rotation) & Đơn vị đo (Scale Unit)
-        box_angle = self.create_sub_panel(TAB_ANGLE)
+        box_angle = self.create_sub_panel(tr('dialog.grp_angle', TAB_ANGLE))
         grid_angle = QGridLayout(box_angle)
         grid_angle.setContentsMargins(12, 14, 12, 12)
         grid_angle.setHorizontalSpacing(10)
         grid_angle.setVerticalSpacing(8)
 
-        lbl_rot = QLabel(LBL_ANGLE_ROTATION, box_angle)
+        lbl_rot = QLabel(tr('dialog.lbl_angle_rotation', LBL_ANGLE_ROTATION), box_angle)
         self.edit_angle = QLineEdit(box_angle)
-        self.edit_angle.setPlaceholderText("Số hoặc biểu thức (vd: 45, phi1, theta(t)...)")
+        self.edit_angle.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="45, phi1, theta(t)..."))
         grid_angle.addWidget(lbl_rot, 0, 0)
         grid_angle.addWidget(self.edit_angle, 0, 1)
 
         # Radio button Degrees / Radians chuẩn PinDialogSheet.java
         self.group_unit = QButtonGroup(self)
-        self.rb_deg = QRadioButton(LBL_DEGREES, box_angle)
-        self.rb_rad = QRadioButton(LBL_RADIANS, box_angle)
+        self.rb_deg = QRadioButton(tr('dialog.degrees', LBL_DEGREES), box_angle)
+        self.rb_rad = QRadioButton(tr('dialog.radians', LBL_RADIANS), box_angle)
         self.group_unit.addButton(self.rb_deg)
         self.group_unit.addButton(self.rb_rad)
         self.rb_deg.setChecked(True)
@@ -85,7 +86,7 @@ class PinDialogSheet(PropertyDialogSheet):
         self.rb_deg.toggled.connect(self._on_angle_unit_toggled)
 
         h_unit = QHBoxLayout()
-        h_unit.addWidget(QLabel("Đơn vị góc:", box_angle))
+        h_unit.addWidget(QLabel(tr('dialog.angle_unit_label', "Angle unit:"), box_angle))
         h_unit.addWidget(self.rb_deg)
         h_unit.addWidget(self.rb_rad)
         h_unit.addStretch()
@@ -94,13 +95,13 @@ class PinDialogSheet(PropertyDialogSheet):
         main_layout.addWidget(box_angle)
 
         # 3. Checkbox: Liên kết cứng (Rigid connections) chuẩn PinDialogSheet.java
-        self.cb_rigid = QCheckBox("Rigid connections (Liên kết cơ học cứng)", self)
+        self.cb_rigid = QCheckBox(tr('dialog.rigid_connections', "Rigid connections"), self)
         self.cb_rigid.setObjectName("pinRigidCheckBox")
         self.cb_rigid.setChecked(True)
         main_layout.addWidget(self.cb_rigid)
 
         # 4. Khung Danh sách đối tượng đang được liên kết (Connected Targets)
-        box_targets = self.create_sub_panel("Connected Objects (Các đối tượng liên kết)")
+        box_targets = self.create_sub_panel(tr('dialog.grp_connected_objects', "Connected Objects"))
         layout_targets = QVBoxLayout(box_targets)
         layout_targets.setContentsMargins(12, 12, 12, 10)
         layout_targets.setSpacing(8)
@@ -111,7 +112,7 @@ class PinDialogSheet(PropertyDialogSheet):
         layout_targets.addWidget(self.list_targets)
 
         h_btn = QHBoxLayout()
-        self.btn_clear_conns = QPushButton("Gỡ tất cả liên kết (Clear connections)", box_targets)
+        self.btn_clear_conns = QPushButton(tr('dialog.btn_clear_all_connections', "Clear all connections"), box_targets)
         self.btn_clear_conns.setObjectName("btnClearConnections")
         self.btn_clear_conns.clicked.connect(self._on_clear_connections)
         h_btn.addStretch()
@@ -171,14 +172,19 @@ class PinDialogSheet(PropertyDialogSheet):
         self.list_targets.clear()
         target_count = int(model.get(ATTR_TARGET_COUNT, 0))
         if target_count == 0:
-            self.list_targets.addItem(QListWidgetItem("Chưa có đối tượng nào liên kết với chốt ghim này."))
+            self.list_targets.addItem(QListWidgetItem(tr('dialog.pin_no_targets', "No objects are connected to this pin yet.")))
             self.btn_clear_conns.setEnabled(False)
         else:
             self.btn_clear_conns.setEnabled(True)
             for i in range(target_count):
                 t_name = str(model.get(f"{ATTR_TARGET_NAME}{i}", ""))
                 t_key = str(model.get(f"{ATTR_TARGET_KEY}{i}", ""))
-                key_desc = "Điểm đuôi (from)" if t_key in ("from", ATTR_FROM) else ("Điểm ngọn (to)" if t_key in ("to", ATTR_TO) else f"Điểm {t_key}")
+                if t_key in ("from", ATTR_FROM):
+                    key_desc = tr('dialog.pin_desc_from', "Tail point (from)")
+                elif t_key in ("to", ATTR_TO):
+                    key_desc = tr('dialog.pin_desc_to', "Tip point (to)")
+                else:
+                    key_desc = tr('dialog.pin_desc_point', "Point {key}", key=t_key)
                 item_text = f"🎯 {t_name} — [{key_desc}]"
                 self.list_targets.addItem(QListWidgetItem(item_text))
 
@@ -229,8 +235,8 @@ class PinDialogSheet(PropertyDialogSheet):
         """Xóa toàn bộ các đối tượng đang liên kết khỏi PinWidget."""
         res = QMessageBox.question(
             self,
-            "Gỡ bỏ liên kết",
-            "Bạn có chắc chắn muốn gỡ toàn bộ các đối tượng khỏi chốt ghim này?",
+            tr('dialog.clear_confirm_title', "Remove connections"),
+            tr('dialog.clear_confirm_msg', "Are you sure you want to remove all objects from this pin?"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if res == QMessageBox.StandardButton.Yes:
@@ -245,5 +251,5 @@ class PinDialogSheet(PropertyDialogSheet):
                     m.remove(f"{ATTR_TARGET_KEY}{i}")
                 m.remove(ATTR_TARGET_COUNT)
             self.list_targets.clear()
-            self.list_targets.addItem(QListWidgetItem("Đã gỡ bỏ toàn bộ liên kết."))
+            self.list_targets.addItem(QListWidgetItem(tr('dialog.pin_cleared', "All connections have been removed.")))
             self.btn_clear_conns.setEnabled(False)

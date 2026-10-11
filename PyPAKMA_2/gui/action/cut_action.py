@@ -9,6 +9,7 @@ from gui.action.clipboard_manager import ClipboardManager
 from gui.command.delete_widget_cmd import DeleteWidgetCommand
 from gui.widget.widget import Widget
 from util.constants import ACTION_CUT, SHORTCUT_CUT, Icons
+from util.i18n import tr, I18nManager
 
 
 class CutAction(ActionStrategy):
@@ -21,7 +22,10 @@ class CutAction(ActionStrategy):
             shortcut=SHORTCUT_CUT,
             panel_provider=panel_provider
         )
-        self.setToolTip(f"{ACTION_CUT} ({SHORTCUT_CUT})")
+        self.setToolTip(f"{tr('ui.cut', ACTION_CUT)} ({SHORTCUT_CUT})")
+        # Ngon ngu doi -> hint (tooltip) tinh lai bang tr() ngay.
+        I18nManager.get_instance().language_changed.connect(
+            lambda *_: self.setToolTip(f"{tr('ui.cut', ACTION_CUT)} ({SHORTCUT_CUT})"))
 
     def execute(self):
         panel = self.get_panel()

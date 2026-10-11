@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QVBoxLayout, QLabel, QPlainTextEdit
 from PyQt6.QtGui import QFont
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
+from util.i18n import tr
 
 ATTR_ONCHANGE_SCRIPT = "script"
 
@@ -29,12 +30,12 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         vbox.setContentsMargins(10, 14, 10, 10)
         vbox.setSpacing(6)
 
-        lbl = QLabel("Mã kịch bản (PASCL script) thực thi khi có sự kiện:", box)
+        lbl = QLabel(tr('dialog.script_evt_hint', "PASCL script code executed when an event occurs:"), box)
         vbox.addWidget(lbl)
 
         self.edit_script = QPlainTextEdit(box)
         self.edit_script.setFont(QFont("Consolas", 10))
-        self.edit_script.setPlaceholderText("// Nhập mã kịch bản PASCL tại đây...\n// Ví dụ:\n// x := 10;\n// StartAnimation;")
+        self.edit_script.setPlaceholderText(tr('dialog.script_evt_placeholder', "// Enter PASCL script code here...\n// Example:\n// x := 10;\n// StartAnimation;"))
         vbox.addWidget(self.edit_script)
 
         layout.addWidget(box)

@@ -13,6 +13,7 @@ from util.constants import (
     LBL_ADOPT_TRIGGER_MODE, LBL_ADOPT_COND_MODE, LBL_ADOPT_CONDITION
 )
 from gui.dlg.base_dialog import BasePropertyDialog
+from util.i18n import tr
 
 
 class PMAdoptDialog(BasePropertyDialog):
@@ -47,11 +48,11 @@ class PMAdoptDialog(BasePropertyDialog):
         io_layout.setContentsMargins(0, 0, 0, 0)
         io_layout.setSpacing(12)
 
-        lbl_in = QLabel(f"{LBL_ADOPT_IN}")
+        lbl_in = QLabel(tr('dialog.adopt_in', LBL_ADOPT_IN))
         self.val_in = QLabel(in_name)
         self.val_in.setObjectName("adoptNodeBadge")
 
-        lbl_out = QLabel(f"{LBL_ADOPT_OUT}")
+        lbl_out = QLabel(tr('dialog.adopt_out', LBL_ADOPT_OUT))
         self.val_out = QLabel(out_name)
         self.val_out.setObjectName("adoptNodeBadge")
 
@@ -62,18 +63,18 @@ class PMAdoptDialog(BasePropertyDialog):
         io_layout.addWidget(self.val_out)
         io_layout.addStretch()
 
-        layout.addRow("Connections:", io_widget)
+        layout.addRow(tr('dialog.adopt_connections', "Connections:"), io_widget)
 
         # 2. Khung Chế độ kích hoạt / điều kiện (Trigger / Condition Mode)
-        mode_group_box = QGroupBox("Adoption Mode")
+        mode_group_box = QGroupBox(tr('dialog.adopt_mode', "Adoption Mode"))
         mode_layout = QVBoxLayout(mode_group_box)
         mode_layout.setContentsMargins(10, 10, 10, 10)
         mode_layout.setSpacing(8)
 
         # Nhóm radio chế độ chính (Trigger vs Condition)
         self.bg_mode = QButtonGroup(self)
-        self.rb_trigger = QRadioButton(LBL_ADOPT_TRIGGER_MODE, mode_group_box)
-        self.rb_condition = QRadioButton(LBL_ADOPT_COND_MODE, mode_group_box)
+        self.rb_trigger = QRadioButton(tr('dialog.adopt_trigger_mode', LBL_ADOPT_TRIGGER_MODE), mode_group_box)
+        self.rb_condition = QRadioButton(tr('dialog.adopt_cond_mode', LBL_ADOPT_COND_MODE), mode_group_box)
         self.bg_mode.addButton(self.rb_trigger, 0)
         self.bg_mode.addButton(self.rb_condition, 1)
 
@@ -104,9 +105,9 @@ class PMAdoptDialog(BasePropertyDialog):
         cond_layout.setContentsMargins(20, 0, 0, 0)
         cond_layout.setSpacing(8)
 
-        lbl_cond_title = QLabel(LBL_ADOPT_CONDITION, cond_row)
+        lbl_cond_title = QLabel(tr('dialog.adopt_condition', LBL_ADOPT_CONDITION), cond_row)
         self.edit_condition = QLineEdit(cond_row)
-        self.edit_condition.setPlaceholderText("Biểu thức logic (vd: t < 8, x > 10)...")
+        self.edit_condition.setPlaceholderText(tr('dialog.adopt_ph_condition', "Logic expression (e.g. t < 8, x > 10)..."))
         cond_layout.addWidget(lbl_cond_title)
         cond_layout.addWidget(self.edit_condition)
         mode_layout.addWidget(cond_row)
@@ -115,7 +116,7 @@ class PMAdoptDialog(BasePropertyDialog):
 
         # 3. Xuất trong Animation
         is_output = getattr(self.widget, "output_in_animation", True)
-        self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
+        self.cb_output = QCheckBox(tr('dialog.adopt_out_anim', LBL_OUTPUT_ANIMATION))
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
 

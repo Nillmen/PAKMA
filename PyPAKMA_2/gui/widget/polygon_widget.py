@@ -160,9 +160,10 @@ class PolygonWidget(Widget):
     def get_context_menu(self):
         """Tạo menu chuột phải cho PolygonWidget với hành động Edit path (Ánh xạ PolygonWidget.java)."""
         from util.constants import MENU_EDIT_PATH
+        from util.i18n import tr
         menu = super().get_context_menu()
         menu.addSeparator()
-        act_edit_path = menu.addAction(MENU_EDIT_PATH)
+        act_edit_path = menu.addAction(tr("menu.edit_path", MENU_EDIT_PATH))
         act_edit_path.triggered.connect(self._edit_path_dialog)
         return menu
 

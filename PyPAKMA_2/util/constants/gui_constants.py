@@ -9,6 +9,15 @@ DEFAULT_WINDOW_HEIGHT = 768
 MIN_WINDOW_WIDTH = 640
 MIN_WINDOW_HEIGHT = 480
 
+# --- Nạp dự án (.pap/.xml): ngưỡng phản hồi tiến độ ---
+# Số đối tượng (anim widgets + PM nodes + connections) vượt mức này mới hiện
+# hộp thoại tiến độ có nút Cancel; dưới mức này chỉ dùng con trỏ chờ để tránh
+# hộp thoại "nháy" khó chịu với các tệp nhỏ vốn parse chỉ mất vài ms.
+LOAD_PROGRESS_THRESHOLD = 150
+LOAD_PROGRESS_LABEL = "Loading project..."
+LOAD_PROGRESS_CANCEL_TEXT = "Cancel"
+LOAD_PROGRESS_TITLE = "Loading"
+
 # --- Kích thước icon & nút toolbar ---
 MAIN_TOOLBAR_ICON_SIZE = 24       # Kích thước icon thanh công cụ chính trên cùng
 BUTTONBAR_ICON_SIZE = 20          # Kích thước icon thanh nút ngang (btnbar) trong Animation & Model
@@ -44,11 +53,11 @@ WCC_BTN_SEND_BACK = "▼ Send Back"
 WCC_BTN_TOGGLE_VIS = "Visible"
 WCC_BTN_TOGGLE_LOCK = "Lock"
 WCC_BTN_PROPS = "Props"
-WCC_TIP_BRING_FRONT = "Đưa đối tượng lên lớp trên cùng (Bring to Front)"
-WCC_TIP_SEND_BACK = "Đưa đối tượng xuống lớp dưới cùng (Send to Back)"
-WCC_TIP_TOGGLE_VIS = "Bật / tắt hiển thị đối tượng đang chọn"
-WCC_TIP_TOGGLE_LOCK = "Khóa / mở khóa di chuyển đối tượng đang chọn"
-WCC_TIP_PROPS = "Mở hộp thoại thuộc tính của đối tượng đang chọn"
+WCC_TIP_BRING_FRONT = "Bring the selected object to the front"
+WCC_TIP_SEND_BACK = "Send the selected object to the back"
+WCC_TIP_TOGGLE_VIS = "Toggle visibility of the selected object"
+WCC_TIP_TOGGLE_LOCK = "Lock / unlock moving the selected object"
+WCC_TIP_PROPS = "Open the property dialog of the selected object"
 
 # --- GroupFrame (Group List) ---
 GROUP_FRAME_TITLE = "Group List"
@@ -61,6 +70,6 @@ GROUP_DEFAULT_PREFIX = "Group "
 GROUP_BTN_ADD = "+ Add Group"
 GROUP_BTN_REMOVE = "- Ungroup"
 GROUP_BTN_SELECT_MEMBERS = "Select Members"
-GROUP_TIP_ADD = "Tạo nhóm mới từ các đối tượng đang được chọn trên Canvas"
-GROUP_TIP_REMOVE = "Xóa nhóm đang chọn (không xóa đối tượng)"
-GROUP_TIP_SELECT_MEMBERS = "Chọn đồng loạt tất cả đối tượng trong nhóm này trên Canvas"
+GROUP_TIP_ADD = "Create a new group from the selected objects on the Canvas"
+GROUP_TIP_REMOVE = "Delete the selected group (without deleting objects)"
+GROUP_TIP_SELECT_MEMBERS = "Select all objects in this group on the Canvas"

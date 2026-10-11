@@ -12,6 +12,7 @@ from model.widget_model import WidgetModel
 from util.constants import (
     ATTR_TERM_VALUE, ATTR_VALUE
 )
+from util.i18n import tr
 
 ATTR_MIN = "min"
 ATTR_MAX = "max"
@@ -33,21 +34,21 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         layout.setSpacing(12)
 
         # 1. Khung Biến đo lường / Công thức
-        box_val = self.create_sub_panel("Measurement (Giá trị đo)")
+        box_val = self.create_sub_panel(tr('dialog.gauge_grp_measurement', "Measurement"))
         grid_val = QGridLayout(box_val)
         grid_val.setContentsMargins(12, 16, 12, 12)
         grid_val.setHorizontalSpacing(10)
         grid_val.setVerticalSpacing(8)
 
-        lbl_val = QLabel("Measurement / Term:", box_val)
+        lbl_val = QLabel(tr('dialog.gauge_lbl_measurement_term', "Measurement / Term:"), box_val)
         self.edit_val = FormulaLineEdit(box_val, scope="animation")
-        self.edit_val.setPlaceholderText("Tên biến hoặc biểu thức (vd: y, v, a...)")
+        self.edit_val.setPlaceholderText(tr('dialog.gauge_ph_var', "Variable or expression (e.g. x, v, a...)"))
         grid_val.addWidget(lbl_val, 0, 0)
         grid_val.addWidget(self.edit_val, 0, 1)
 
-        lbl_txt = QLabel("Label / Unit:", box_val)
+        lbl_txt = QLabel(tr('dialog.gauge_lbl_label_unit', "Label / Unit:"), box_val)
         self.edit_txt = QLineEdit(box_val)
-        self.edit_txt.setPlaceholderText("Nhãn hoặc đơn vị (vd: cm, m/s...)")
+        self.edit_txt.setPlaceholderText(tr('dialog.gauge_ph_label_unit', "Label or unit (e.g. cm, m/s...)"))
         grid_val.addWidget(lbl_txt, 1, 0)
         grid_val.addWidget(self.edit_txt, 1, 1)
 
@@ -57,23 +58,23 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         self.register_input_target(self.edit_val)
 
         # 2. Khung Thang đo Min/Max và Vạch chia
-        box_scale = self.create_sub_panel("Scale Limits (Giới hạn thang đo)")
+        box_scale = self.create_sub_panel(tr('dialog.gauge_grp_scale_limits', "Scale Limits"))
         grid_scale = QGridLayout(box_scale)
         grid_scale.setContentsMargins(12, 16, 12, 12)
         grid_scale.setHorizontalSpacing(10)
         grid_scale.setVerticalSpacing(8)
 
-        lbl_min = QLabel("Minimum:", box_scale)
+        lbl_min = QLabel(tr('dialog.sb_min', "Minimum:"), box_scale)
         self.edit_min = QLineEdit("-100.0", box_scale)
         grid_scale.addWidget(lbl_min, 0, 0)
         grid_scale.addWidget(self.edit_min, 0, 1)
 
-        lbl_max = QLabel("Maximum:", box_scale)
+        lbl_max = QLabel(tr('dialog.sb_max', "Maximum:"), box_scale)
         self.edit_max = QLineEdit("100.0", box_scale)
         grid_scale.addWidget(lbl_max, 1, 0)
         grid_scale.addWidget(self.edit_max, 1, 1)
 
-        lbl_step = QLabel("Graduation / Step:", box_scale)
+        lbl_step = QLabel(tr('dialog.gauge_lbl_step', "Graduation / Step:"), box_scale)
         self.edit_step = QLineEdit("10.0", box_scale)
         grid_scale.addWidget(lbl_step, 2, 0)
         grid_scale.addWidget(self.edit_step, 2, 1)

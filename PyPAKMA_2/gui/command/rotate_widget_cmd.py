@@ -4,6 +4,7 @@ Lệnh xoay Widget trên Canvas (Ánh xạ từ RotateTransformWidgetCommand.jav
 from PyQt6.QtCore import QPointF
 from gui.command.command import Command
 from util.constants import CMD_ROTATE_WIDGET, ATTR_ANGLE, ATTR_ROTATE_POINT
+from util.i18n import tr
 
 
 class RotateWidgetCommand(Command):
@@ -12,7 +13,7 @@ class RotateWidgetCommand(Command):
     Hỗ trợ hoàn tác (Undo) và làm lại (Redo).
     """
     def __init__(self, widget, old_angle: float, new_angle: float, old_center=None, new_center=None):
-        desc = f"{CMD_ROTATE_WIDGET}: {getattr(widget, 'name', widget.__class__.__name__)}"
+        desc = f"{tr('cmd.rotate_widget', CMD_ROTATE_WIDGET)}: {getattr(widget, 'name', widget.__class__.__name__)}"
         super().__init__(description=desc)
         self.widget = widget
         self.old_angle = float(old_angle)

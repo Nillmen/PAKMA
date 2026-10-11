@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
+from util.i18n import tr
 from util.constants import (
     TAB_VECTOR_TIP, LBL_COORD_X, LBL_COORD_Y,
     ATTR_END_X_TERM, ATTR_END_Y_TERM, ATTR_TO, ATTR_FROM,
@@ -41,11 +42,11 @@ class EndpunktSheet(PropertyDialogSheet):
         # 0. Bộ chọn chế độ Tọa độ (Cartesian vs Polar)
         h_mode = QHBoxLayout()
         h_mode.setSpacing(20)
-        self.rb_cartesian = QRadioButton(LBL_CARTESIAN_COORDS, self)
+        self.rb_cartesian = QRadioButton(tr('dialog.cartesian_coords', LBL_CARTESIAN_COORDS), self)
         self.rb_cartesian.setObjectName("coordModeRadio")
         self.rb_cartesian.setChecked(True)
 
-        self.rb_polar = QRadioButton(LBL_POLAR_COORDS, self)
+        self.rb_polar = QRadioButton(tr('dialog.polar_coords', LBL_POLAR_COORDS), self)
         self.rb_polar.setObjectName("coordModeRadio")
 
         self.mode_group = QButtonGroup(self)
@@ -58,7 +59,7 @@ class EndpunktSheet(PropertyDialogSheet):
         layout.addLayout(h_mode)
 
         # 1. Khung Tọa độ Descartes (Cartesian coords)
-        self.box_cartesian = self.create_sub_panel(GRP_CARTESIAN_TIP)
+        self.box_cartesian = self.create_sub_panel(tr('dialog.grp_cartesian_tip', GRP_CARTESIAN_TIP))
         self.box_cartesian.setObjectName("cartesianBox")
         grid_cart = QGridLayout(self.box_cartesian)
         grid_cart.setContentsMargins(12, 14, 12, 12)
@@ -66,28 +67,36 @@ class EndpunktSheet(PropertyDialogSheet):
         grid_cart.setVerticalSpacing(8)
 
         # Gắn vào đối tượng (Attach to Object)
-        lbl_target = QLabel("Target Object:", self.box_cartesian)
+        lbl_target = QLabel(tr("sheets.target_object", "Target Object"), self.box_cartesian)
         self.combo_target = QComboBox(self.box_cartesian)
         self.combo_target.setMinimumHeight(26)
         grid_cart.addWidget(lbl_target, 0, 0)
         grid_cart.addWidget(self.combo_target, 0, 1)
 
-        lbl_anchor = QLabel("Anchor Point:", self.box_cartesian)
+        lbl_anchor = QLabel(tr("sheets.anchor_point", "Anchor Point"), self.box_cartesian)
         self.combo_anchor = QComboBox(self.box_cartesian)
         self.combo_anchor.setMinimumHeight(26)
-        self.combo_anchor.addItems(["Center (Tâm)", "Top (Đỉnh)", "Bottom (Đáy)", "Left (Trái)", "Right (Phải)"])
+        # Phan tach hien thi (tr()) va gia tri (data) de logic doc neo khong phu thuoc chuoi dich.
+        for anchor_val, anchor_key, anchor_default in [
+            ("center", "sheets.anchor_center", "Center"),
+            ("top", "sheets.anchor_top", "Top"),
+            ("bottom", "sheets.anchor_bottom", "Bottom"),
+            ("left", "sheets.anchor_left", "Left"),
+            ("right", "sheets.anchor_right", "Right"),
+        ]:
+            self.combo_anchor.addItem(tr(anchor_key, anchor_default), anchor_val)
         grid_cart.addWidget(lbl_anchor, 1, 0)
         grid_cart.addWidget(self.combo_anchor, 1, 1)
 
-        lbl_mode = QLabel("Attach Mode:", self.box_cartesian)
+        lbl_mode = QLabel(tr("sheets.attach_mode", "Attach Mode"), self.box_cartesian)
         h_attach_mode = QHBoxLayout()
         h_attach_mode.setSpacing(12)
-        self.rb_mode_elastic = QRadioButton("🔗 Dynamic Stretch", self.box_cartesian)
-        self.rb_mode_elastic.setToolTip("Điểm mút co dãn và dính liền theo vị trí neo của vật thể khi di chuyển")
+        self.rb_mode_elastic = QRadioButton("🔗 " + tr("sheets.rb_dynamic_stretch", "Dynamic Stretch"), self.box_cartesian)
+        self.rb_mode_elastic.setToolTip(tr("sheets.rb_elastic_tip", "Tip stretches and stays attached to the object's anchor as it moves"))
         self.rb_mode_elastic.setChecked(True)
 
-        self.rb_mode_tether = QRadioButton("📍 Dashed Tether", self.box_cartesian)
-        self.rb_mode_tether.setToolTip("Giữ nguyên vị trí độc lập, hiển thị đường nét đứt chỉ báo liên kết tới vật thể")
+        self.rb_mode_tether = QRadioButton("📍 " + tr("sheets.rb_dashed_tether", "Dashed Tether"), self.box_cartesian)
+        self.rb_mode_tether.setToolTip(tr("sheets.rb_tether_tip", "Keeps an independent position and shows a dashed tether line to the object"))
 
         self.attach_mode_group = QButtonGroup(self)
         self.attach_mode_group.addButton(self.rb_mode_elastic, 0)
@@ -100,49 +109,49 @@ class EndpunktSheet(PropertyDialogSheet):
         grid_cart.addWidget(lbl_mode, 2, 0)
         grid_cart.addLayout(h_attach_mode, 2, 1)
 
-        self.lbl_attach_status = QLabel("Nhập tọa độ thủ công bên dưới", self.box_cartesian)
+        self.lbl_attach_status = QLabel(tr("sheets.status_manual", "Enter coordinates manually below"), self.box_cartesian)
         self.lbl_attach_status.setObjectName("attachStatusLabel")
         grid_cart.addWidget(self.lbl_attach_status, 3, 0, 1, 2)
 
-        lbl_x = QLabel(LBL_COORD_X, self.box_cartesian)
+        lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), self.box_cartesian)
         self.edit_x = QLineEdit(self.box_cartesian)
-        self.edit_x.setPlaceholderText("Số hoặc công thức (vd: 120, x(t)...)")
+        self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="120, x(t)..."))
         grid_cart.addWidget(lbl_x, 4, 0)
         grid_cart.addWidget(self.edit_x, 4, 1)
 
-        lbl_y = QLabel(LBL_COORD_Y, self.box_cartesian)
+        lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), self.box_cartesian)
         self.edit_y = QLineEdit(self.box_cartesian)
-        self.edit_y.setPlaceholderText("Số hoặc công thức (vd: 100, y(t)...)")
+        self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="100, y(t)..."))
         grid_cart.addWidget(lbl_y, 5, 0)
         grid_cart.addWidget(self.edit_y, 5, 1)
 
         layout.addWidget(self.box_cartesian)
 
         # 2. Khung Tọa độ cực (Polar coords: Length & Angle)
-        self.box_polar = self.create_sub_panel(GRP_POLAR_TIP)
+        self.box_polar = self.create_sub_panel(tr('dialog.grp_polar_tip', GRP_POLAR_TIP))
         self.box_polar.setObjectName("polarBox")
         grid_pol = QGridLayout(self.box_polar)
         grid_pol.setContentsMargins(12, 14, 12, 12)
         grid_pol.setHorizontalSpacing(10)
         grid_pol.setVerticalSpacing(8)
 
-        lbl_len = QLabel(LBL_LENGTH, self.box_polar)
+        lbl_len = QLabel(tr('dialog.lbl_length', LBL_LENGTH), self.box_polar)
         self.edit_length = QLineEdit(self.box_polar)
-        self.edit_length.setPlaceholderText("Độ dài hoặc biểu thức (vd: 100, vwind...)")
+        self.edit_length.setPlaceholderText(tr("sheets.ph_length", "Length or expression (e.g. 100, vwind...)"))
         grid_pol.addWidget(lbl_len, 0, 0)
         grid_pol.addWidget(self.edit_length, 0, 1)
 
-        lbl_ang = QLabel(LBL_ANGLE_ROT, self.box_polar)
+        lbl_ang = QLabel(tr('dialog.lbl_angle_rot', LBL_ANGLE_ROT), self.box_polar)
         self.edit_angle = QLineEdit(self.box_polar)
-        self.edit_angle.setPlaceholderText("Góc xoay hoặc biểu thức (vd: 0, phi...)")
+        self.edit_angle.setPlaceholderText(tr("sheets.ph_angle", "Rotation angle or expression (e.g. 0, phi...)"))
         grid_pol.addWidget(lbl_ang, 1, 0)
         grid_pol.addWidget(self.edit_angle, 1, 1)
 
         # Đơn vị góc (Degrees vs Radians)
         h_unit = QHBoxLayout()
         h_unit.setSpacing(15)
-        self.rb_deg = QRadioButton(LBL_DEGREES, self.box_polar)
-        self.rb_rad = QRadioButton(LBL_RADIANS, self.box_polar)
+        self.rb_deg = QRadioButton(tr('dialog.degrees', LBL_DEGREES), self.box_polar)
+        self.rb_rad = QRadioButton(tr('dialog.radians', LBL_RADIANS), self.box_polar)
         self.rb_rad.setChecked(True)
 
         self.unit_group = QButtonGroup(self)
@@ -209,7 +218,7 @@ class EndpunktSheet(PropertyDialogSheet):
         """Liệt kê danh sách các Widget khác trên Canvas Scene để người dùng chọn gắn vào."""
         self.combo_target.blockSignals(True)
         self.combo_target.clear()
-        self.combo_target.addItem("-- None (Manual Coordinates) --", None)
+        self.combo_target.addItem(tr("sheets.target_none", "-- None (Manual Coordinates) --"), None)
 
         scene = None
         owner = getattr(self, "owner", None)
@@ -250,7 +259,7 @@ class EndpunktSheet(PropertyDialogSheet):
     def _on_target_changed(self, index: int):
         target_name = self.combo_target.currentData()
         if not target_name:
-            self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
+            self.lbl_attach_status.setText(tr("sheets.status_manual", "Enter coordinates manually below"))
             self.lbl_attach_status.setProperty("status", "neutral")
             self.lbl_attach_status.style().polish(self.lbl_attach_status)
             return
@@ -263,7 +272,7 @@ class EndpunktSheet(PropertyDialogSheet):
             self._apply_anchor_to_edits(target_name)
 
     def _apply_anchor_to_edits(self, target_name: str):
-        anchor = self.combo_anchor.currentText().split()[0].lower()
+        anchor = self.combo_anchor.currentData()
         prefix = f"<{target_name}>" if (" " in target_name or not target_name.isidentifier()) else target_name
         if anchor == "center":
             method_x = "x"
@@ -286,7 +295,7 @@ class EndpunktSheet(PropertyDialogSheet):
 
         self.edit_x.setText(f"{prefix}.{method_x}")
         self.edit_y.setText(f"{prefix}.{method_y}")
-        self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name} ({self.combo_anchor.currentText()})")
+        self.lbl_attach_status.setText(tr("sheets.status_connected", "✓ Attached to {target} ({anchor})", target=target_name, anchor=self.combo_anchor.currentText()))
         self.lbl_attach_status.setProperty("status", "connected")
         self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
@@ -359,7 +368,7 @@ class EndpunktSheet(PropertyDialogSheet):
                     self.combo_target.blockSignals(True)
                     self.combo_target.setCurrentIndex(idx)
                     self.combo_target.blockSignals(False)
-                    self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name}")
+                    self.lbl_attach_status.setText(tr("sheets.status_connected_simple", "✓ Attached to {target}", target=target_name))
                     self.lbl_attach_status.setProperty("status", "connected")
                     self.lbl_attach_status.style().polish(self.lbl_attach_status)
                     matched = True
@@ -425,12 +434,12 @@ class EndpunktSheet(PropertyDialogSheet):
                             break
 
         if pin_linker:
-            self.lbl_attach_status.setText(f"📌 Đang được liên kết cơ học bởi: {pin_linker}")
+            self.lbl_attach_status.setText(tr("sheets.status_pinned", "📌 Mechanically linked by: {pin}", pin=pin_linker))
             self.lbl_attach_status.setProperty("status", "connected")
             self.lbl_attach_status.style().polish(self.lbl_attach_status)
         elif not matched:
             self.combo_target.setCurrentIndex(0)
-            self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
+            self.lbl_attach_status.setText(tr("sheets.status_manual", "Enter coordinates manually below"))
             self.lbl_attach_status.setProperty("status", "neutral")
             self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
@@ -519,7 +528,7 @@ class EndpunktSheet(PropertyDialogSheet):
                 mode = ATTACH_MODE_TETHER if is_tether else ATTACH_MODE_ELASTIC
                 model.put(ATTR_ATTACH_MODE_END, mode)
                 model.put(ATTR_ATTACH_TARGET_END, target_name)
-                anchor = self.combo_anchor.currentText().split()[0].lower()
+                anchor = self.combo_anchor.currentData()
                 model.put(ATTR_ATTACH_ANCHOR_END, anchor)
             else:
                 model.remove(ATTR_ATTACH_MODE_END)

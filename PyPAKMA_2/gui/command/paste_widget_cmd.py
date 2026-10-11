@@ -4,6 +4,7 @@ Lệnh dán tập hợp các Widget từ Clipboard lên Canvas (Ánh xạ từ P
 from typing import Sequence, Optional
 from gui.command.command import Command
 from util.constants import CMD_PASTE
+from util.i18n import tr
 from gui.widget.widget import Widget
 from gui.widget.connection_widget import ConnectionWidget
 
@@ -14,7 +15,7 @@ class PasteWidgetCommand(Command):
     Hỗ trợ Undo (xóa bỏ toàn bộ cụm vừa dán) và Redo (đưa lại lên Canvas).
     """
     def __init__(self, panel, widgets: Sequence[Widget], connections: Optional[Sequence[ConnectionWidget]] = None):
-        super().__init__(description=CMD_PASTE)
+        super().__init__(description=tr('cmd.paste_widgets', CMD_PASTE))
         self.panel = panel
         self.widgets = list(widgets)
         self.connections = list(connections) if connections else []

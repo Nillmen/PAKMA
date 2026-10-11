@@ -6,6 +6,7 @@ cơ chế Fallback 3 tầng an toàn tuyệt đối và hỗ trợ Hot-switch th
 from typing import Any, Dict, Optional
 import os
 import json
+import weakref
 from PyQt6.QtCore import QObject, pyqtSignal, QSettings
 
 
@@ -22,21 +23,28 @@ class I18nManager(QObject):
         "de": "Deutsch (JPAKMA)"
     }
 
-    def __init__(self, default_lang: str = "vi"):
+    def __init__(self, default_lang: str = "en"):
         super().__init__()
         self.fallback_lang: str = "en"
         self._catalogs: Dict[str, Dict[str, Any]] = {}
+        # Danh sach muc tieu can dich lai khi doi ngon ngu (weakref de tu don khi bi huy).
+        self._retranslate_targets: list = []
+        # Cac "r rang" chuoi don le: (weakref(widget), kind, key, default).
+        self._bindings: list = []
         self._load_catalogs()
 
-        # Đọc cấu hình đã lưu từ QSettings nếu có
+        # Mặc định khởi động là English. Xóa mọi lựa chọn ngôn ngữ cũ còn sót
+        # trong QSettings để default luôn có hiệu lực ngay khi mở app (người dùng
+        # vẫn đổi được ngôn ngữ trong phiên làm việc qua Project Options).
         settings = QSettings("PAKMA", "PyPAKMA_2")
-        saved_lang = settings.value("language", default_lang, type=str)
-        if saved_lang in self._catalogs:
-            self.current_lang: str = saved_lang
-        elif default_lang in self._catalogs:
-            self.current_lang = default_lang
+        settings.remove("language")
+        if default_lang in self._catalogs:
+            self.current_lang: str = default_lang
         else:
             self.current_lang = "en"
+
+        # Tu dong dich lai toan bo UI da dang ky khi ngon ngu thay doi (khong can khoi dong lai).
+        self.language_changed.connect(self._apply_retranslate_all)
 
     @classmethod
     def get_instance(cls) -> "I18nManager":
@@ -84,11 +92,81 @@ class I18nManager(QObject):
         return True
 
     def get_available_languages(self) -> Dict[str, str]:
-        """Trả về danh mục các ngôn ngữ hỗ trợ: {'vi': 'Tiếng Việt', ...}."""
+        """Tra ve danh muc cac ngon ng ho tro: {'vi': 'Tiếng Việt', ...}.
+
+        Ten hien thi duoc doc tu khoa 'language_name' ben trong chinh file JSON cua tung
+        ngon ngu, nen viec them mot ngon ngu moi chi can tha them 1 file va.json (khong
+        sua code). Neu file khong co 'language_name' thi fallback theo LANGUAGE_NAMES.
+        """
         res = {}
         for code in self._catalogs.keys():
-            res[code] = self.LANGUAGE_NAMES.get(code, code.upper())
+            catalog = self._catalogs.get(code) or {}
+            display = catalog.get("language_name") or self.LANGUAGE_NAMES.get(code, code.upper())
+            res[code] = display
         return res
+
+    # ------------------------------------------------------------------
+    # Co che Hot-Switch (dich lai UI truc tiep, khong khoi dong lai app)
+    # ------------------------------------------------------------------
+    def register_retranslate_target(self, obj) -> None:
+        """Dang ky mot object (co ham retranslate_ui()) de tu dong dich lai khi doi ngon ngu.
+
+        Goi ngay retranslate_ui() lan dau de giao dien khoi dong dung ngon ngu dang chon.
+        D dung weakref: object bi huy se tu dong ngung duoc goi, khong gay roi bo nho.
+        """
+        if obj is None or not hasattr(obj, "retranslate_ui"):
+            return
+        for r in self._retranslate_targets:
+            if r() is obj:
+                return  # da dang ky
+        ref = weakref.ref(obj, lambda _r: self._prune_targets())
+        self._retranslate_targets.append(ref)
+        obj.retranslate_ui()  # ap dung ngon ngu hien tai ngay lan dau
+
+    def _prune_targets(self) -> None:
+        self._retranslate_targets = [r for r in self._retranslate_targets if r() is not None]
+        self._bindings = [b for b in self._bindings if b[0]() is not None]
+
+    def bind_text(self, widget, key: str, default: str, kind: str = "tooltip") -> None:
+        """Rang buoc mot chuoi cua widget/action voi khoa i18n va tu dong doi khi hot-switch.
+
+        Ap dung ngay tr() hien tai va moi lan language_changed (khong can khoi dong lai).
+        kind: "tooltip" (setToolTip) hoac "text" (setText - dung cho QAction/QLabel/QPushButton...).
+        Day la cach ngan nhat de code tuong lai them chuoi dau vao i18n ma khong can
+        viet retranslate_ui() thu cong.
+        """
+        if widget is None:
+            return
+        ref = weakref.ref(widget, lambda _r: self._prune_targets())
+        self._bindings.append((ref, kind, key, default))
+        self._apply_binding(ref(), kind, key, default)
+
+    @staticmethod
+    def _apply_binding(widget, kind: str, key: str, default: str) -> None:
+        if widget is None:
+            return
+        text = I18nManager.get_instance().translate(key, default=default)
+        try:
+            if kind == "text":
+                widget.setText(text)
+            else:
+                widget.setToolTip(text)
+        except RuntimeError:
+            pass  # C++ object da bi huy
+
+    def _apply_retranslate_all(self, *_args) -> None:
+        """Duoc goi khi language_changed: chay retranslate_ui() muc tieu + cap nhat moi binding."""
+        self._prune_targets()
+        for ref, kind, key, default in list(self._bindings):
+            self._apply_binding(ref(), kind, key, default)
+        for ref in list(self._retranslate_targets):
+            obj = ref()
+            if obj is None:
+                continue
+            try:
+                obj.retranslate_ui()
+            except Exception as e:  # khong de 1 widget loi lam gay chop toan bo
+                print(f"[i18n] Lỗi retranslate_ui cua {type(obj).__name__}: {e}")
 
     def _lookup(self, lang: str, key_path: str) -> Optional[Any]:
         """Tra cứu một key dạng phân cấp 'formula.err_undefined_var' trong từ điển."""
@@ -135,3 +213,13 @@ def tr(key: str, default: Optional[str] = None, **kwargs) -> str:
       tr("common.ok")
     """
     return I18nManager.get_instance().translate(key, default=default, **kwargs)
+
+
+def bind_text(widget, key: str, default: str) -> None:
+    """Rang buoc setText cua widget/action voi khoa i18n + tu dong doi khi hot-switch."""
+    I18nManager.get_instance().bind_text(widget, key, default, kind="text")
+
+
+def bind_tip(widget, key: str, default: str) -> None:
+    """Rang buoc setToolTip cua widget/action voi khoa i18n + tu dong doi khi hot-switch."""
+    I18nManager.get_instance().bind_text(widget, key, default, kind="tooltip")

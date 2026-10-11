@@ -5,6 +5,7 @@ Lệnh thay đổi 2 điểm mút (from, to) của ArrowWidget, VectorWidget, Sp
 from PyQt6.QtCore import QPointF
 from gui.command.command import Command
 from util.constants import CMD_CHANGE_ENDPOINTS, ATTR_FROM, ATTR_TO, ATTR_X, ATTR_Y
+from util.i18n import tr
 
 
 class ArrowWidgetCommand(Command):
@@ -13,7 +14,7 @@ class ArrowWidgetCommand(Command):
     Hỗ trợ hoàn tác (Undo) và làm lại (Redo) chuẩn xác 1:1 theo ArrowWidgetCommand.java.
     """
     def __init__(self, widget, old_from: QPointF, old_to: QPointF, new_from: QPointF, new_to: QPointF):
-        desc = f"{CMD_CHANGE_ENDPOINTS}: {getattr(widget, 'name', widget.__class__.__name__)}"
+        desc = f"{tr('cmd.change_endpoints', CMD_CHANGE_ENDPOINTS)}: {getattr(widget, 'name', widget.__class__.__name__)}"
         super().__init__(description=desc)
         self.widget = widget
         self.old_from = QPointF(old_from)

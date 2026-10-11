@@ -10,6 +10,15 @@ from util.constants import (
     CMD_ZORDER, ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK,
     ACTION_BRING_FORWARD, ACTION_SEND_BACKWARD, ATTR_ZORDER
 )
+from util.i18n import tr
+
+# Ánh xạ mode (định danh) -> (i18n key, fallback English) chỉ cho phần hiển thị desc Undo/Redo.
+_ZORDER_MODE_LABELS = {
+    ACTION_BRING_TO_FRONT: ("action.bring_to_front", "Bring to Front"),
+    ACTION_SEND_TO_BACK: ("action.send_to_back", "Send to Back"),
+    ACTION_BRING_FORWARD: ("action.bring_forward", "Bring Forward"),
+    ACTION_SEND_BACKWARD: ("action.send_backward", "Send Backward"),
+}
 
 
 class ZOrderCommand(Command):
@@ -19,7 +28,9 @@ class ZOrderCommand(Command):
     Đồng bộ trực tiếp thuộc tính zorder vào WidgetModel để bảo toàn khi lưu/nạp file .pap.
     """
     def __init__(self, panel, items: Sequence[QGraphicsItem], mode: str = ACTION_BRING_TO_FRONT, custom_new_z: Optional[dict] = None):
-        super().__init__(description=f"{CMD_ZORDER}: {mode}")
+        _mode_key, _mode_default = _ZORDER_MODE_LABELS.get(mode, (None, mode))
+        _mode_label = tr(_mode_key, _mode_default) if _mode_key else mode
+        super().__init__(description=f"{tr('cmd.change_zorder', CMD_ZORDER)}: {_mode_label}")
         self.panel = panel
         self.items = list(items)
         self.mode = mode

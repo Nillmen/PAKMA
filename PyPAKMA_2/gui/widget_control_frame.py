@@ -24,6 +24,7 @@ from util.constants import (
     WCC_TIP_PROPS
 )
 from util.resource_manager import get_icon
+from util.i18n import tr, I18nManager
 
 
 class WidgetControlFrame(QWidget):
@@ -42,6 +43,8 @@ class WidgetControlFrame(QWidget):
         self.resize(WCC_DEFAULT_WIDTH, WCC_DEFAULT_HEIGHT)
         self.init_ui()
         self.refresh_table()
+        # Dang ky hot-switch: nhan cua so / tieu de cot / nut / tooltip doi theo ngon ngu.
+        I18nManager.get_instance().register_retranslate_target(self)
 
         # Kết nối sự kiện thay đổi lựa chọn trên Scene
         if self.panel:
@@ -109,6 +112,27 @@ class WidgetControlFrame(QWidget):
         btn_layout.addWidget(self.btn_props)
 
         layout.addLayout(btn_layout)
+
+    def retranslate_ui(self):
+        """Dich lai nhan de / tieu de cot / nut / tooltip cua WidgetControlFrame theo ngon ngu hien hanh."""
+        self.setWindowTitle(tr('ui.wcc_title', self.FRAME_TITLE))
+        self.table.setHorizontalHeaderLabels([
+            tr('ui.wcc_col_object', WCC_COLUMNS[0]),
+            tr('ui.wcc_col_class', WCC_COLUMNS[1]),
+            tr('ui.wcc_col_visible', WCC_COLUMNS[2]),
+            tr('ui.wcc_col_locked', WCC_COLUMNS[3]),
+            tr('ui.wcc_col_zorder', WCC_COLUMNS[4]),
+        ])
+        self.btn_front.setText(tr('ui.wcc_btn_front', WCC_BTN_BRING_FRONT))
+        self.btn_front.setToolTip(tr('ui.wcc_tip_front', WCC_TIP_BRING_FRONT))
+        self.btn_back.setText(tr('ui.wcc_btn_back', WCC_BTN_SEND_BACK))
+        self.btn_back.setToolTip(tr('ui.wcc_tip_back', WCC_TIP_SEND_BACK))
+        self.btn_toggle_vis.setText(tr('ui.wcc_btn_vis', WCC_BTN_TOGGLE_VIS))
+        self.btn_toggle_vis.setToolTip(tr('ui.wcc_tip_vis', WCC_TIP_TOGGLE_VIS))
+        self.btn_toggle_lock.setText(tr('ui.wcc_btn_lock', WCC_BTN_TOGGLE_LOCK))
+        self.btn_toggle_lock.setToolTip(tr('ui.wcc_tip_lock', WCC_TIP_TOGGLE_LOCK))
+        self.btn_props.setText(tr('ui.wcc_btn_props', WCC_BTN_PROPS))
+        self.btn_props.setToolTip(tr('ui.wcc_tip_props', WCC_TIP_PROPS))
 
     def _get_canvas_widgets(self) -> List[Widget]:
         """Lấy danh sách tất cả các Widget đang có trên Canvas."""

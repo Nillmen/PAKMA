@@ -6,6 +6,7 @@ from typing import Optional
 from PyQt6.QtCore import QPointF
 from gui.command.command import Command
 from util.constants import CMD_INSERT_PYLON
+from util.i18n import tr
 from gui.widget.connection_widget import ConnectionWidget
 from gui.widget.pylon_widget import PylonWidget
 
@@ -16,7 +17,7 @@ class InsertPylonCommand(Command):
     Hỗ trợ Undo (gỡ bỏ chốt) và Redo (chèn lại đúng vị trí và chỉ số cũ).
     """
     def __init__(self, connection: ConnectionWidget, scene_pos: QPointF):
-        super().__init__(description=CMD_INSERT_PYLON)
+        super().__init__(description=tr('cmd.insert_pylon', CMD_INSERT_PYLON))
         self.connection = connection
         self.scene_pos = scene_pos
         self.pylon: Optional[PylonWidget] = None

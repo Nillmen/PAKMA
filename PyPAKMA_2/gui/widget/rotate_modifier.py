@@ -362,9 +362,10 @@ class RotateModifier(QGraphicsItem):
 
         from PyQt6.QtWidgets import QMenu
         from util.constants import MENU_DELETE, MENU_EXIT_ROTATE
+        from util.i18n import tr
         menu = QMenu()
-        act_exit = menu.addAction(MENU_EXIT_ROTATE)
-        act_del = menu.addAction(MENU_DELETE)
+        act_exit = menu.addAction(tr("menu.exit_rotate", MENU_EXIT_ROTATE))
+        act_del = menu.addAction(tr("action.delete", MENU_DELETE))
         chosen = menu.exec(event.screenPos())
         if chosen == act_exit:
             self.widget.exit_rotate_mode()

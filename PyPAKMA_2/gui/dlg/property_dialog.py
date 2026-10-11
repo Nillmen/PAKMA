@@ -51,7 +51,7 @@ class PropertyDialog(QDialog):
 
         # 1. Cấu hình cửa sổ
         name = model.name if hasattr(model, "name") and model.name else "Widget"
-        self.setWindowTitle(f"{TITLE_PROPERTIES_OF}{name}")
+        self.setWindowTitle(f"{tr('dialog.properties_of', TITLE_PROPERTIES_OF)}{name}")
         self.setMinimumSize(460, 520)
         self.resize(480, 580)
         self.setModal(True)
@@ -75,12 +75,12 @@ class PropertyDialog(QDialog):
         name_bar = QHBoxLayout()
         name_bar.setContentsMargins(2, 0, 2, 2)
         name_bar.setSpacing(8)
-        lbl_name = QLabel("Name:", self)
+        lbl_name = QLabel(tr("dialog.lbl_name", "Name:"), self)
         lbl_name.setObjectName("lblObjectName")
         self.edit_name = QLineEdit(self)
         self.edit_name.setObjectName("editWidgetName")
         self.edit_name.setText(name)
-        self.edit_name.setPlaceholderText("Object name...")
+        self.edit_name.setPlaceholderText(tr("dialog.ph_object_name", "Object name..."))
         name_bar.addWidget(lbl_name)
         name_bar.addWidget(self.edit_name)
         main_layout.addLayout(name_bar)
@@ -95,7 +95,7 @@ class PropertyDialog(QDialog):
         btn_bar = QHBoxLayout()
         btn_bar.setSpacing(8)
 
-        self.btn_input_ass = QPushButton(BTN_INPUT_ASSISTANCE, self)
+        self.btn_input_ass = QPushButton(tr('dialog.input_assistance', BTN_INPUT_ASSISTANCE), self)
         self.btn_input_ass.setObjectName("btnInputAss")
         self.btn_input_ass.setEnabled(False)
         self.btn_input_ass.clicked.connect(self._on_input_assistance)
@@ -103,12 +103,12 @@ class PropertyDialog(QDialog):
 
         btn_bar.addStretch()
 
-        self.btn_cancel = QPushButton(BTN_CANCEL, self)
+        self.btn_cancel = QPushButton(tr('dialog.btn_cancel', BTN_CANCEL), self)
         self.btn_cancel.setObjectName("btnCancel")
         self.btn_cancel.clicked.connect(self.reject)
         btn_bar.addWidget(self.btn_cancel)
 
-        self.btn_ok = QPushButton(BTN_OK, self)
+        self.btn_ok = QPushButton(tr('dialog.btn_ok', BTN_OK), self)
         self.btn_ok.setObjectName("btnOk")
         self.btn_ok.setDefault(True)
         self.btn_ok.clicked.connect(self._on_ok)
@@ -219,7 +219,7 @@ class PropertyDialog(QDialog):
 
         new_name = self.edit_name.text().strip()
         if not new_name:
-            QMessageBox.warning(self, "Invalid Name", "Object name cannot be empty.")
+            QMessageBox.warning(self, tr("dialog.invalid_name_title", "Invalid Name"), tr("dialog.invalid_name_msg", "Object name cannot be empty."))
             self.edit_name.setFocus()
             return
 
@@ -230,8 +230,10 @@ class PropertyDialog(QDialog):
                 existing = doc.model.get_widget(new_name)
                 if existing is not None and existing != self.model:
                     QMessageBox.warning(
-                        self, "Duplicate Name",
-                        f"An object named '{new_name}' already exists in this model.\nPlease choose a different name."
+                        self, tr("dialog.duplicate_name_title", "Duplicate Name"),
+                        tr("dialog.duplicate_name_msg",
+                           "An object named '{name}' already exists in this model.\nPlease choose a different name.",
+                           name=new_name)
                     )
                     self.edit_name.setFocus()
                     return
@@ -249,7 +251,7 @@ class PropertyDialog(QDialog):
                 self.widget.name = new_name
             if self.parent() and hasattr(self.parent(), "name"):
                 self.parent().name = new_name
-            self.setWindowTitle(f"{TITLE_PROPERTIES_OF}{new_name}")
+            self.setWindowTitle(f"{tr('dialog.properties_of', TITLE_PROPERTIES_OF)}{new_name}")
 
         doc = getattr(self.model, "doc", None)
         if doc and hasattr(doc, "transaction"):

@@ -10,8 +10,10 @@ from PyQt6.QtGui import QPen, QColor, QPainter
 
 from util.constants import (
     PYLON_SIZE, PYLON_COLOR_FILL, PYLON_COLOR_BORDER,
-    PYLON_COLOR_SELECTED, PYLON_COLOR_HOVER
+    PYLON_COLOR_SELECTED, PYLON_COLOR_HOVER,
+    MENU_Z_ORDER, ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK, ACTION_DELETE
 )
+from util.i18n import tr
 
 if TYPE_CHECKING:
     from gui.widget.connection_widget import ConnectionWidget
@@ -77,15 +79,15 @@ class PylonWidget(QGraphicsItem):
 
     def contextMenuEvent(self, event):
         menu = QMenu()
-        remove_action = menu.addAction("Remove pylon (Xóa chốt)")
+        remove_action = menu.addAction(tr("menu.remove_pylon", "Remove pylon"))
         menu.addSeparator()
-        sub_z = menu.addMenu("Z-Order")
-        act_front = sub_z.addAction("Bring to Front")
+        sub_z = menu.addMenu(tr("menu.z_order", MENU_Z_ORDER))
+        act_front = sub_z.addAction(tr("action.bring_to_front", ACTION_BRING_TO_FRONT))
         act_front.triggered.connect(self.move_to_front)
-        act_back = sub_z.addAction("Send to Back")
+        act_back = sub_z.addAction(tr("action.send_to_back", ACTION_SEND_TO_BACK))
         act_back.triggered.connect(self.move_to_back)
         menu.addSeparator()
-        act_del = menu.addAction("Delete")
+        act_del = menu.addAction(tr("action.delete", ACTION_DELETE))
 
         action = menu.exec(event.screenPos())
         if (action == remove_action or action == act_del) and self.connection:

@@ -235,9 +235,10 @@ class PinWidget(Widget):
     def get_context_menu(self):
         """Tạo menu chuột phải cho PinWidget với hành động Clear connections (Ánh xạ PinWidget.java)."""
         from util.constants import MENU_CLEAR_CONNECTIONS
+        from util.i18n import tr
         menu = super().get_context_menu()
         menu.addSeparator()
-        act_clear = menu.addAction(MENU_CLEAR_CONNECTIONS)
+        act_clear = menu.addAction(tr("menu.clear_connections", MENU_CLEAR_CONNECTIONS))
         act_clear.triggered.connect(self.clear_connections)
         return menu
 

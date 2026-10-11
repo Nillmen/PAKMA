@@ -329,7 +329,8 @@ class TouchpadWidget(Widget):
         """Tạo menu chuột phải cho TouchpadWidget với checkbox Draw grid (Ánh xạ TouchpadWidget.java)."""
         menu = super().get_context_menu()
         menu.addSeparator()
-        act_grid = menu.addAction(MENU_DRAW_GRID)
+        from util.i18n import tr
+        act_grid = menu.addAction(tr("menu.draw_grid", MENU_DRAW_GRID))
         act_grid.setCheckable(True)
         act_grid.setChecked(bool(self.model.get(ATTR_GRID, False)))
         act_grid.toggled.connect(self._toggle_grid)

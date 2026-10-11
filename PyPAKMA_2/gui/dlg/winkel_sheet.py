@@ -17,6 +17,7 @@ from util.constants import (
     ATTR_TERM_ANGLE, ATTR_TERM_SHEAR_ANGLE, ATTR_SHEAR_ANGLE,
     ATTR_ANGLE
 )
+from util.i18n import tr
 
 
 class WinkelSheet(PropertyDialogSheet):
@@ -33,21 +34,21 @@ class WinkelSheet(PropertyDialogSheet):
         layout.setSpacing(12)
 
         # 1. Khung Nhập góc
-        box_angle = self.create_sub_panel(TAB_ANGLE)
+        box_angle = self.create_sub_panel(tr('dialog.grp_angle', TAB_ANGLE))
         grid = QGridLayout(box_angle)
         grid.setContentsMargins(12, 16, 12, 12)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
 
-        lbl_rot = QLabel(LBL_ANGLE_ROTATION, box_angle)
+        lbl_rot = QLabel(tr('dialog.lbl_angle_rotation', LBL_ANGLE_ROTATION), box_angle)
         self.edit_angle = FormulaLineEdit(box_angle, scope="animation")
-        self.edit_angle.setPlaceholderText("Số hoặc công thức (vd: 45, theta(t)...)")
+        self.edit_angle.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="45, theta(t)..."))
         grid.addWidget(lbl_rot, 0, 0)
         grid.addWidget(self.edit_angle, 0, 1)
 
-        lbl_shear = QLabel(LBL_ANGLE_SHEAR, box_angle)
+        lbl_shear = QLabel(tr('dialog.lbl_angle_shear', LBL_ANGLE_SHEAR), box_angle)
         self.edit_shear = FormulaLineEdit(box_angle, scope="animation")
-        self.edit_shear.setPlaceholderText("Số hoặc công thức...")
+        self.edit_shear.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="0, shear(t)..."))
         grid.addWidget(lbl_shear, 1, 0)
         grid.addWidget(self.edit_shear, 1, 1)
 
@@ -58,15 +59,15 @@ class WinkelSheet(PropertyDialogSheet):
         self.register_input_target(self.edit_shear)
 
         # 2. Khung Đơn vị đo (Scale Unit: Degrees vs Radians)
-        box_unit = self.create_sub_panel(LBL_SCALE_UNIT)
+        box_unit = self.create_sub_panel(tr('dialog.grp_scale_unit', LBL_SCALE_UNIT))
         h_unit = QHBoxLayout(box_unit)
         h_unit.setContentsMargins(12, 16, 12, 12)
         h_unit.setSpacing(20)
 
         self.unit_group = QButtonGroup(self)
-        self.rad_deg = QRadioButton(LBL_DEGREES, box_unit)
+        self.rad_deg = QRadioButton(tr('dialog.degrees', LBL_DEGREES), box_unit)
         self.rad_deg.setChecked(True)
-        self.rad_rad = QRadioButton(LBL_RADIANS, box_unit)
+        self.rad_rad = QRadioButton(tr('dialog.radians', LBL_RADIANS), box_unit)
 
         self.unit_group.addButton(self.rad_deg, 0)
         self.unit_group.addButton(self.rad_rad, 1)

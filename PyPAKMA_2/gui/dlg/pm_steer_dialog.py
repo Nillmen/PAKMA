@@ -11,6 +11,7 @@ from util.constants import (
     LBL_SWITCH_RELAY, LBL_RELAIS_OPEN_IF
 )
 from gui.dlg.base_dialog import BasePropertyDialog
+from util.i18n import tr
 
 
 class PMSteerDialog(BasePropertyDialog):
@@ -18,14 +19,14 @@ class PMSteerDialog(BasePropertyDialog):
 
     def init_custom_fields(self, layout: QFormLayout):
         # 1. Khung chế độ điều khiển (Control Mode)
-        box_mode = QGroupBox(LBL_CONTROL_MODE)
+        box_mode = QGroupBox(tr('dialog.lbl_control_mode', LBL_CONTROL_MODE))
         vbox_mode = QVBoxLayout(box_mode)
         vbox_mode.setContentsMargins(10, 10, 10, 10)
         vbox_mode.setSpacing(6)
 
         self.mode_group = QButtonGroup(self)
-        self.rb_bit = QRadioButton(LBL_BIT_PATTERN, box_mode)
-        self.rb_relay = QRadioButton(LBL_SWITCH_RELAY, box_mode)
+        self.rb_bit = QRadioButton(tr('dialog.lbl_bit_pattern', LBL_BIT_PATTERN), box_mode)
+        self.rb_relay = QRadioButton(tr('dialog.lbl_switch_relay', LBL_SWITCH_RELAY), box_mode)
         self.mode_group.addButton(self.rb_bit, 0)
         self.mode_group.addButton(self.rb_relay, 1)
 
@@ -33,12 +34,12 @@ class PMSteerDialog(BasePropertyDialog):
         vbox_mode.addWidget(self.rb_relay)
 
         # Điều kiện mở rơ-le (Relay condition)
-        lbl_cond = QLabel(LBL_RELAIS_OPEN_IF, box_mode)
+        lbl_cond = QLabel(tr('dialog.lbl_relais_open_if', LBL_RELAIS_OPEN_IF), box_mode)
         vbox_mode.addWidget(lbl_cond)
 
         cond_str = getattr(self.widget, "relais_condition", "")
         self.edit_relais = QLineEdit(cond_str, box_mode)
-        self.edit_relais.setPlaceholderText("Điều kiện logic (vd: t > 5)...")
+        self.edit_relais.setPlaceholderText(tr('dialog.ph_relay_condition', "Logic condition (e.g. t > 5)..."))
         vbox_mode.addWidget(self.edit_relais)
 
         # Khởi tạo trạng thái radio
@@ -56,7 +57,7 @@ class PMSteerDialog(BasePropertyDialog):
 
         # 2. Xuất trong Animation (Output in animation)
         is_output = getattr(self.widget, "output_in_animation", True)
-        self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
+        self.cb_output = QCheckBox(tr('dialog.lbl_output_animation', LBL_OUTPUT_ANIMATION))
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
 

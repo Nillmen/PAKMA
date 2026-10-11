@@ -12,6 +12,7 @@ from model.widget_model import WidgetModel
 from util.constants import (
     ATTR_TERM_VALUE, ATTR_VALUE
 )
+from util.i18n import tr
 
 ATTR_DOTPOS = "dotpos"
 ATTR_DIGIT = "digits"
@@ -29,27 +30,27 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         layout.setSpacing(12)
 
         # 1. Khung Biến đo lường / Công thức
-        box_val = self.create_sub_panel("Measurement (Giá trị đo)")
+        box_val = self.create_sub_panel(tr('dialog.gauge_grp_measurement', "Measurement"))
         grid_val = QGridLayout(box_val)
         grid_val.setContentsMargins(12, 16, 12, 12)
         grid_val.setHorizontalSpacing(10)
         grid_val.setVerticalSpacing(8)
 
-        lbl_val = QLabel("Measurement / Term:", box_val)
+        lbl_val = QLabel(tr('dialog.gauge_lbl_measurement_term', "Measurement / Term:"), box_val)
         self.edit_val = FormulaLineEdit(box_val, scope="animation")
-        self.edit_val.setPlaceholderText("Tên biến hoặc biểu thức (vd: x, v, a*2...)")
+        self.edit_val.setPlaceholderText(tr('dialog.gauge_ph_var', "Variable or expression (e.g. x, v, a...)"))
         grid_val.addWidget(lbl_val, 0, 0)
         grid_val.addWidget(self.edit_val, 0, 1)
 
-        lbl_unit = QLabel("Unit (Đơn vị):", box_val)
+        lbl_unit = QLabel(tr('dialog.lbl_unit', "Unit:"), box_val)
         self.edit_unit = QLineEdit(box_val)
-        self.edit_unit.setPlaceholderText("vd: m, cm, s, m/s (hoặc để trống)...")
+        self.edit_unit.setPlaceholderText(tr('dialog.gauge_ph_unit', "e.g. m, cm, s, m/s (or leave empty)..."))
         grid_val.addWidget(lbl_unit, 1, 0)
         grid_val.addWidget(self.edit_unit, 1, 1)
 
-        lbl_text = QLabel("Label / Title (Nhãn):", box_val)
+        lbl_text = QLabel(tr('dialog.gauge_lbl_label_title', "Label / Title:"), box_val)
         self.edit_text = QLineEdit(box_val)
-        self.edit_text.setPlaceholderText("vd: x, v, Time (hoặc để trống)...")
+        self.edit_text.setPlaceholderText(tr('dialog.gauge_ph_label', "e.g. x, v, Time (or leave empty)..."))
         grid_val.addWidget(lbl_text, 2, 0)
         grid_val.addWidget(self.edit_text, 2, 1)
 
@@ -59,18 +60,18 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         self.register_input_target(self.edit_val)
 
         # 2. Khung Số chữ số hiển thị
-        box_fmt = self.create_sub_panel("Format (Định dạng chữ số)")
+        box_fmt = self.create_sub_panel(tr('dialog.gauge_grp_format', "Digit Format"))
         grid_fmt = QGridLayout(box_fmt)
         grid_fmt.setContentsMargins(12, 16, 12, 12)
         grid_fmt.setHorizontalSpacing(10)
         grid_fmt.setVerticalSpacing(8)
 
-        lbl_pre = QLabel("Pre-decimal places:", box_fmt)
+        lbl_pre = QLabel(tr('dialog.gauge_pre_decimal', "Pre-decimal places:"), box_fmt)
         self.edit_pre = QLineEdit("3", box_fmt)
         grid_fmt.addWidget(lbl_pre, 0, 0)
         grid_fmt.addWidget(self.edit_pre, 0, 1)
 
-        lbl_post = QLabel("Post-decimal places:", box_fmt)
+        lbl_post = QLabel(tr('dialog.gauge_post_decimal', "Post-decimal places:"), box_fmt)
         self.edit_post = QLineEdit("2", box_fmt)
         grid_fmt.addWidget(lbl_post, 1, 0)
         grid_fmt.addWidget(self.edit_post, 1, 1)

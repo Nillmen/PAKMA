@@ -20,6 +20,7 @@ from util.constants import (
     GROUP_BTN_ADD, GROUP_BTN_REMOVE, GROUP_BTN_SELECT_MEMBERS,
     GROUP_TIP_ADD, GROUP_TIP_REMOVE, GROUP_TIP_SELECT_MEMBERS
 )
+from util.i18n import tr, I18nManager
 
 
 class GroupFrame(QWidget):
@@ -39,6 +40,8 @@ class GroupFrame(QWidget):
         self.resize(GROUP_DEFAULT_WIDTH, GROUP_DEFAULT_HEIGHT)
         self.init_ui()
         self.refresh_table()
+        # Dang ky hot-switch: nhan cua so / tieu de cot / nut / tooltip doi theo ngon ngu.
+        I18nManager.get_instance().register_retranslate_target(self)
 
         # Lắng nghe các sự kiện thay đổi đối tượng trên Canvas để cập nhật bảng thời gian thực
         if self.panel:
@@ -94,6 +97,22 @@ class GroupFrame(QWidget):
         btn_layout.addWidget(self.btn_select_all)
 
         layout.addLayout(btn_layout)
+
+    def retranslate_ui(self):
+        """Dich lai nhan de / tieu de cot / nut / tooltip cua GroupFrame theo ngon ngu hien hanh."""
+        self.setWindowTitle(tr('ui.grp_title', self.FRAME_TITLE))
+        self.table.setHorizontalHeaderLabels([
+            tr('ui.grp_col_name', GROUP_COLUMNS[0]),
+            tr('ui.grp_col_items', GROUP_COLUMNS[1]),
+            tr('ui.grp_col_visible', GROUP_COLUMNS[2]),
+            tr('ui.grp_col_locked', GROUP_COLUMNS[3]),
+        ])
+        self.btn_add.setText(tr('ui.grp_btn_add', GROUP_BTN_ADD))
+        self.btn_add.setToolTip(tr('ui.grp_tip_add', GROUP_TIP_ADD))
+        self.btn_remove.setText(tr('ui.grp_btn_remove', GROUP_BTN_REMOVE))
+        self.btn_remove.setToolTip(tr('ui.grp_tip_remove', GROUP_TIP_REMOVE))
+        self.btn_select_all.setText(tr('ui.grp_btn_select', GROUP_BTN_SELECT_MEMBERS))
+        self.btn_select_all.setToolTip(tr('ui.grp_tip_select', GROUP_TIP_SELECT_MEMBERS))
 
     def _sync_groups_with_scene(self):
         """Quét và đồng bộ danh sách nhóm từ các Widget thực tế đang tồn tại trên Canvas."""
@@ -194,11 +213,13 @@ class GroupFrame(QWidget):
             return
         selected_widgets = [item for item in self.panel.selectedItems() if isinstance(item, Widget)]
         if not selected_widgets:
-            QMessageBox.information(self, "Group Info", "Vui lòng chọn ít nhất 1 đối tượng trên Canvas để tạo nhóm.")
+            QMessageBox.information(self, tr('dialog.grp_info_title', "Group Info"),
+                                    tr('dialog.grp_info_body', "Please select at least 1 object on the Canvas to create a group."))
             return
-
+        
         default_name = f"{GROUP_DEFAULT_PREFIX}{self._group_counter}"
-        name, ok = QInputDialog.getText(self, "New Group", "Nhập tên nhóm mới:", text=default_name)
+        name, ok = QInputDialog.getText(self, tr('dialog.grp_new_title', "New Group"),
+                                        tr('dialog.grp_new_label', "Enter new group name:"), text=default_name)
         if ok and name.strip():
             name = name.strip()
             self._groups[name] = set()

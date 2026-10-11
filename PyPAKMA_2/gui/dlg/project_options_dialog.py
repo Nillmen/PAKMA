@@ -34,6 +34,7 @@ from util.constants import (
 )
 from util.resource_manager import get_icon, load_stylesheet
 from model.settings_model import SettingsModel
+from util.i18n import I18nManager, tr
 
 
 class ProjectOptionsDialog(QDialog):
@@ -48,7 +49,7 @@ class ProjectOptionsDialog(QDialog):
         self.settings_model = settings_model
         self.on_saved_callback = on_saved
 
-        self.setWindowTitle(PROJECT_OPTIONS_TITLE)
+        self.setWindowTitle(tr('projopt.title', PROJECT_OPTIONS_TITLE))
         self.setModal(True)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
         self.setMinimumWidth(PROJECT_OPTIONS_MIN_WIDTH)
@@ -73,10 +74,10 @@ class ProjectOptionsDialog(QDialog):
         self.tab_widget = QTabWidget(self)
 
         tab_general = self._create_general_tab()
-        self.tab_widget.addTab(tab_general, get_icon(Icons.PRJ_OPTIONS), PROJECT_OPTIONS_TAB_GENERAL)
+        self.tab_widget.addTab(tab_general, get_icon(Icons.PRJ_OPTIONS), tr('projopt.tab_general', PROJECT_OPTIONS_TAB_GENERAL))
 
         tab_calc = self._create_calculation_tab()
-        self.tab_widget.addTab(tab_calc, get_icon(Icons.TAB_MODEL), PROJECT_OPTIONS_TAB_CALC)
+        self.tab_widget.addTab(tab_calc, get_icon(Icons.TAB_MODEL), tr('projopt.tab_calc', PROJECT_OPTIONS_TAB_CALC))
 
         main_layout.addWidget(self.tab_widget)
 
@@ -84,16 +85,16 @@ class ProjectOptionsDialog(QDialog):
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
 
-        self.btn_help = QPushButton("Help")
+        self.btn_help = QPushButton(tr('projopt.btn_help', "Help"))
         self.btn_help.setObjectName("btnHelp")
         self.btn_help.clicked.connect(self._show_help)
         btn_layout.addWidget(self.btn_help)
 
-        self.btn_cancel = QPushButton("Cancel")
+        self.btn_cancel = QPushButton(tr('dialog.btn_cancel', "Cancel"))
         self.btn_cancel.clicked.connect(self.reject)
         btn_layout.addWidget(self.btn_cancel)
 
-        self.btn_ok = QPushButton("OK")
+        self.btn_ok = QPushButton(tr('dialog.btn_ok', "OK"))
         self.btn_ok.setObjectName("btnOk")
         self.btn_ok.setDefault(True)
         self.btn_ok.clicked.connect(self.save_and_accept)
@@ -109,62 +110,64 @@ class ProjectOptionsDialog(QDialog):
         layout.setSpacing(10)
 
         # Group 1: Loading
-        grp_loading = QGroupBox(GRP_LOADING)
+        grp_loading = QGroupBox(tr('projopt.grp_loading', GRP_LOADING))
         box_loading = QVBoxLayout(grp_loading)
-        self.cb_run_immediately = QCheckBox(LBL_RUN_IMMEDIATELY)
-        self.cb_remember_size = QCheckBox(LBL_REMEMBER_SIZE)
+        self.cb_run_immediately = QCheckBox(tr('projopt.run_immediately', LBL_RUN_IMMEDIATELY))
+        self.cb_remember_size = QCheckBox(tr('projopt.remember_size', LBL_REMEMBER_SIZE))
         box_loading.addWidget(self.cb_run_immediately)
         box_loading.addWidget(self.cb_remember_size)
         layout.addWidget(grp_loading, 0, 0)
 
         # Group 2: Script
-        grp_script = QGroupBox(GRP_SCRIPT)
+        grp_script = QGroupBox(tr('projopt.grp_script', GRP_SCRIPT))
         box_script = QVBoxLayout(grp_script)
-        self.cb_auto_script = QCheckBox(LBL_AUTO_SCRIPT)
+        self.cb_auto_script = QCheckBox(tr('projopt.auto_script', LBL_AUTO_SCRIPT))
         box_script.addWidget(self.cb_auto_script)
 
         row_loop = QHBoxLayout()
-        row_loop.addWidget(QLabel(LBL_LOOPED_EXECUTION))
+        row_loop.addWidget(QLabel(tr('projopt.looped_execution', LBL_LOOPED_EXECUTION)))
         self.combo_loop_mode = QComboBox()
-        self.combo_loop_mode.addItems([LOOP_MODE_SINGLE, LOOP_MODE_ENDLESS])
+        self.combo_loop_mode.addItems([tr('projopt.loop_single', LOOP_MODE_SINGLE), tr('projopt.loop_endless', LOOP_MODE_ENDLESS)])
         row_loop.addWidget(self.combo_loop_mode)
         box_script.addLayout(row_loop)
         layout.addWidget(grp_script, 0, 1)
 
         # Group 3: Stamping
-        grp_stamp = QGroupBox(GRP_STAMPING)
+        grp_stamp = QGroupBox(tr('projopt.grp_stamping', GRP_STAMPING))
         box_stamp = QVBoxLayout(grp_stamp)
         row_step = QHBoxLayout()
-        row_step.addWidget(QLabel(LBL_EVERY))
+        row_step.addWidget(QLabel(tr('projopt.every', LBL_EVERY)))
         self.txt_stamp_step = QLineEdit("0")
         self.txt_stamp_step.setFixedWidth(50)
         row_step.addWidget(self.txt_stamp_step)
-        row_step.addWidget(QLabel(LBL_STEPS))
+        row_step.addWidget(QLabel(tr('projopt.steps', LBL_STEPS)))
         row_step.addStretch()
         box_stamp.addLayout(row_step)
 
-        self.cb_stamp_clear = QCheckBox(LBL_STAMP_CLEAR)
+        self.cb_stamp_clear = QCheckBox(tr('projopt.stamp_clear', LBL_STAMP_CLEAR))
         box_stamp.addWidget(self.cb_stamp_clear)
         layout.addWidget(grp_stamp, 1, 0)
 
         # Group 4: Modeling (Trọng tâm: Model in animation panel)
-        grp_model = QGroupBox(GRP_MODELING)
+        grp_model = QGroupBox(tr('projopt.grp_modeling', GRP_MODELING))
         box_model = QVBoxLayout(grp_model)
-        self.cb_model_in_animation = QCheckBox(LBL_MODEL_IN_ANIMATION)
-        self.cb_model_in_animation.setToolTip(TIP_MODEL_IN_ANIMATION)
+        self.cb_model_in_animation = QCheckBox(tr('projopt.model_in_animation', LBL_MODEL_IN_ANIMATION))
+        self.cb_model_in_animation.setToolTip(tr('projopt.tip_model_in_animation', TIP_MODEL_IN_ANIMATION))
         box_model.addWidget(self.cb_model_in_animation)
         layout.addWidget(grp_model, 1, 1)
 
         # Group 5: UI Language (Hệ thống Đa ngôn ngữ i18n)
-        from util.i18n import I18nManager, tr
         grp_lang = QGroupBox(tr("settings.language", default="UI Language"))
         box_lang = QHBoxLayout(grp_lang)
         self.combo_language = QComboBox()
-        self.combo_language.addItem("🇻🇳 " + tr("settings.lang_vi", default="Tiếng Việt"), "vi")
-        self.combo_language.addItem("🇬🇧 " + tr("settings.lang_en", default="English"), "en")
-        self.combo_language.addItem("🇩🇪 " + tr("settings.lang_de", default="Deutsch (JPAKMA)"), "de")
+        # Danhsach ngon ngu duoc lay TU DONG tu cac file JSON trong resources/i18n.
+        # Them ngon ngu moi = tha 1 file <ma>.json (co khoa "language_name"), khong can sua code.
+        mgr = I18nManager.get_instance()
+        flag_map = {"vi": "\U0001F1FB\U0001F1F3 ", "en": "\U0001F1EC\U0001F1E7 ", "de": "\U0001F1E9\U0001F1EA "}
+        for code, display in mgr.get_available_languages().items():
+            self.combo_language.addItem(flag_map.get(code, "") + display, code)
 
-        cur_lang = I18nManager.get_instance().get_language()
+        cur_lang = mgr.get_language()
         for idx in range(self.combo_language.count()):
             if self.combo_language.itemData(idx) == cur_lang:
                 self.combo_language.setCurrentIndex(idx)
@@ -183,12 +186,12 @@ class ProjectOptionsDialog(QDialog):
         layout.setSpacing(10)
 
         # Group 1: Integration method (ODE Solver)
-        grp_solver = QGroupBox(GRP_SOLVER_METHOD)
+        grp_solver = QGroupBox(tr('projopt.grp_solver_method', GRP_SOLVER_METHOD))
         box_solver = QVBoxLayout(grp_solver)
         self.btn_group_solver = QButtonGroup(self)
-        self.rb_euler = QRadioButton(SOLVER_EULER)
-        self.rb_euler_enh = QRadioButton(SOLVER_EULER_ENHANCED)
-        self.rb_runge_kutta = QRadioButton(SOLVER_RUNGE_KUTTA)
+        self.rb_euler = QRadioButton(tr('projopt.solver_euler', SOLVER_EULER))
+        self.rb_euler_enh = QRadioButton(tr('projopt.solver_euler_enhanced', SOLVER_EULER_ENHANCED))
+        self.rb_runge_kutta = QRadioButton(tr('projopt.solver_runge_kutta', SOLVER_RUNGE_KUTTA))
         self.btn_group_solver.addButton(self.rb_euler, 0)
         self.btn_group_solver.addButton(self.rb_euler_enh, 1)
         self.btn_group_solver.addButton(self.rb_runge_kutta, 2)
@@ -198,31 +201,31 @@ class ProjectOptionsDialog(QDialog):
         layout.addWidget(grp_solver, 0, 0)
 
         # Group 2: Time settings (t0, dt, tEnd, SpeedUp)
-        grp_time = QGroupBox(GRP_TIME_SETTINGS)
+        grp_time = QGroupBox(tr('projopt.grp_time_settings', GRP_TIME_SETTINGS))
         grid_time = QGridLayout(grp_time)
-        grid_time.addWidget(QLabel(LBL_START_TIME), 0, 0)
+        grid_time.addWidget(QLabel(tr('projopt.start_time', LBL_START_TIME)), 0, 0)
         self.txt_start_time = QLineEdit("0.0")
         grid_time.addWidget(self.txt_start_time, 0, 1)
 
-        grid_time.addWidget(QLabel(LBL_TIME_STEP), 1, 0)
+        grid_time.addWidget(QLabel(tr('projopt.time_step', LBL_TIME_STEP)), 1, 0)
         self.txt_time_step = QLineEdit("0.01")
         grid_time.addWidget(self.txt_time_step, 1, 1)
 
-        grid_time.addWidget(QLabel(LBL_END_TIME), 2, 0)
+        grid_time.addWidget(QLabel(tr('projopt.end_time', LBL_END_TIME)), 2, 0)
         self.txt_end_time = QLineEdit("10.0")
         grid_time.addWidget(self.txt_end_time, 2, 1)
 
-        grid_time.addWidget(QLabel(LBL_TIME_SPEED_UP), 3, 0)
+        grid_time.addWidget(QLabel(tr('projopt.time_speed_up', LBL_TIME_SPEED_UP)), 3, 0)
         self.txt_speed_up = QLineEdit("1.0")
         grid_time.addWidget(self.txt_speed_up, 3, 1)
         layout.addWidget(grp_time, 0, 1)
 
         # Group 3: Break condition
-        grp_break = QGroupBox(GRP_BREAK_CONDITION)
+        grp_break = QGroupBox(tr('projopt.grp_break_condition', GRP_BREAK_CONDITION))
         box_break = QVBoxLayout(grp_break)
         self.btn_group_break = QButtonGroup(self)
-        self.rb_break_end = QRadioButton(LBL_BREAK_END)
-        self.rb_break_cond = QRadioButton(LBL_BREAK_COND)
+        self.rb_break_end = QRadioButton(tr('projopt.break_end', LBL_BREAK_END))
+        self.rb_break_cond = QRadioButton(tr('projopt.break_cond', LBL_BREAK_COND))
         self.btn_group_break.addButton(self.rb_break_end, 0)
         self.btn_group_break.addButton(self.rb_break_cond, 1)
         box_break.addWidget(self.rb_break_end)
@@ -235,10 +238,10 @@ class ProjectOptionsDialog(QDialog):
         layout.addWidget(grp_break, 1, 0)
 
         # Group 4: Implicit variable
-        grp_var = QGroupBox(GRP_IMPLICIT_VAR)
+        grp_var = QGroupBox(tr('projopt.grp_implicit_var', GRP_IMPLICIT_VAR))
         box_var = QVBoxLayout(grp_var)
         row_var = QHBoxLayout()
-        row_var.addWidget(QLabel(LBL_TIME_VAR))
+        row_var.addWidget(QLabel(tr('projopt.time_var', LBL_TIME_VAR)))
         self.txt_implicit_var = QLineEdit("t")
         self.txt_implicit_var.setFixedWidth(50)
         row_var.addWidget(self.txt_implicit_var)
@@ -337,14 +340,15 @@ class ProjectOptionsDialog(QDialog):
     def _show_help(self):
         """Hiển thị trợ giúp về các thông số cấu hình dự án."""
         QMessageBox.information(
-            self, "Project Options Help",
-            "Project Options Configuration:\n\n"
-            "- General Tab:\n"
-            "  + Auto Script: Generates simulation equations automatically from model nodes.\n"
-            "  + Model in animation panel: Shows PM Model Nodes directly on Tab Animation.\n"
-            "  + Stamping: Leave visual trail of moving shapes every N simulation steps.\n\n"
-            "- Calculation Tab:\n"
-            "  + Integration Method: Euler vs 4th-order Runge-Kutta (RK4) numerical ODE solver.\n"
-            "  + Time Settings: Start time (t0), step increment (dt), and final time (tEnd).\n"
-            "  + Implicit Variable: Independent time coordinate name (default 't')."
+            self, tr('projopt.help_title', "Project Options Help"),
+            tr('projopt.help_body',
+               "Project Options Configuration:\n\n"
+               "- General Tab:\n"
+               "  + Auto Script: Generates simulation equations automatically from model nodes.\n"
+               "  + Model in animation panel: Shows PM Model Nodes directly on Tab Animation.\n"
+               "  + Stamping: Leave visual trail of moving shapes every N simulation steps.\n\n"
+               "- Calculation Tab:\n"
+               "  + Integration Method: Euler vs 4th-order Runge-Kutta (RK4) numerical ODE solver.\n"
+               "  + Time Settings: Start time (t0), step increment (dt), and final time (tEnd).\n"
+               "  + Implicit Variable: Independent time coordinate name (default 't').")
         )

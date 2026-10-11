@@ -4,6 +4,7 @@ Hộp thoại thuộc tính cho Thẻ Hằng số (PMConstantWidget).
 """
 from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox
 from util.constants import LBL_VALUE, LBL_OUTPUT_ANIMATION, ATTR_FORMULA
+from util.i18n import tr
 from gui.dlg.base_dialog import BasePropertyDialog
 
 
@@ -17,17 +18,17 @@ class PMConstantDialog(BasePropertyDialog):
             formula_str = str(getattr(self.widget, "value", 1.0))
 
         self.edit_val = QLineEdit(formula_str)
-        layout.addRow(LBL_VALUE, self.edit_val)
+        layout.addRow(tr('dialog.lbl_value', LBL_VALUE), self.edit_val)
 
         is_output = getattr(self.widget, "output_in_animation", True)
-        self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
+        self.cb_output = QCheckBox(tr('dialog.output_animation', LBL_OUTPUT_ANIMATION))
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
 
     def apply_custom_fields(self) -> bool:
         val_text = self.edit_val.text().strip()
         if not val_text:
-            QMessageBox.warning(self, "Invalid Value", "Please enter a value for constant.")
+            QMessageBox.warning(self, tr('dialog.invalid_value_title', "Invalid Value"), tr('dialog.invalid_value_msg', "Please enter a value for constant."))
             self.edit_val.setFocus()
             return False
 

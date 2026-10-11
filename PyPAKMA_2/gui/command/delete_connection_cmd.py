@@ -5,6 +5,7 @@ Xóa một đường liên kết ConnectionWidget khỏi Canvas.
 from PyQt6.QtCore import QPointF
 from gui.command.command import Command
 from util.constants import CMD_DELETE_CONNECTION
+from util.i18n import tr
 from gui.widget.connection_widget import ConnectionWidget
 
 
@@ -16,7 +17,7 @@ class DeleteConnectionCommand(Command):
     def __init__(self, panel, connection: ConnectionWidget):
         source_name = getattr(connection.source, "name", "src")
         dest_name = getattr(connection.dest, "name", "dst")
-        desc = f"{CMD_DELETE_CONNECTION}: {source_name} -> {dest_name}"
+        desc = f"{tr('cmd.delete_connection', CMD_DELETE_CONNECTION)}: {source_name} -> {dest_name}"
         super().__init__(description=desc)
         self.panel = panel
         self.connection = connection

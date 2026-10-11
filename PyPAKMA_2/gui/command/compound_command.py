@@ -5,17 +5,18 @@ Gộp nhiều lệnh con thành một lệnh nguyên tử duy nhất phục vụ
 from typing import Any, List
 from gui.command.command import Command
 from util.constants import CMD_COMPOUND
+from util.i18n import tr
 
 
 class CompoundCommand(Command):
     """
     Gộp nhiều lệnh con thành một lệnh nguyên tử duy nhất (Ánh xạ từ CompoundCommand.java).
     """
-    def __init__(self, commands: Any = None, description: str = CMD_COMPOUND):
+    def __init__(self, commands: Any = None, description: str = None):
         if isinstance(commands, str):
             description = commands
             commands = None
-        super().__init__(description=description)
+        super().__init__(description=description or tr('cmd.compound_action', CMD_COMPOUND))
         self.commands: List[Command] = list(commands) if commands else []
 
     def add(self, cmd: Command):

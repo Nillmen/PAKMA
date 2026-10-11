@@ -4,6 +4,7 @@ Hộp thoại thuộc tính cho Thẻ Hàm số (PMFunctionWidget).
 """
 from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox, QLabel
 from util.constants import LBL_FORMULA, LBL_OUTPUT_ANIMATION
+from util.i18n import tr
 from gui.dlg.base_dialog import BasePropertyDialog
 from gui.dlg.formula_line_edit import FormulaLineEdit
 
@@ -18,24 +19,24 @@ class PMFunctionDialog(BasePropertyDialog):
 
         self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars, model_variables=model_vars, scope="model")
         self.edit_formula.setText(formula_str)
-        self.edit_formula.setPlaceholderText("Công thức hàm số (vd: sin(omega*t), Ur/R...)")
+        self.edit_formula.setPlaceholderText(tr('dialog.ph_func_formula', "Function formula (e.g. sin(omega*t), Ur/R...)"))
 
         self.lbl_formula_status = QLabel("")
         self.lbl_formula_status.setObjectName("formulaStatusLabel")
         self.edit_formula.set_status_label(self.lbl_formula_status)
 
-        layout.addRow(LBL_FORMULA, self.edit_formula)
+        layout.addRow(tr('dialog.lbl_formula', LBL_FORMULA), self.edit_formula)
         layout.addRow("", self.lbl_formula_status)
 
         is_output = getattr(self.widget, "output_in_animation", True)
-        self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
+        self.cb_output = QCheckBox(tr('dialog.output_animation', LBL_OUTPUT_ANIMATION))
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
 
     def apply_custom_fields(self) -> bool:
         formula_text = self.edit_formula.text().strip()
         if not formula_text:
-            QMessageBox.warning(self, "Invalid Formula", "Function formula expression cannot be empty.")
+            QMessageBox.warning(self, tr('dialog.invalid_formula_title', "Invalid Formula"), tr('dialog.invalid_formula_msg', "Function formula expression cannot be empty."))
             self.edit_formula.setFocus()
             return False
 

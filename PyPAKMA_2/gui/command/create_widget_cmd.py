@@ -3,6 +3,7 @@ Lệnh tạo Widget mới trên Canvas (Ánh xạ từ CreateWidgetCommand.java)
 """
 from gui.command.command import Command
 from util.constants import CMD_CREATE_WIDGET
+from util.i18n import tr
 
 
 class CreateWidgetCommand(Command):
@@ -11,7 +12,7 @@ class CreateWidgetCommand(Command):
     Hỗ trợ Undo (gỡ khỏi Scene) và Redo (đưa lại vào Scene).
     """
     def __init__(self, panel, widget):
-        desc = f"{CMD_CREATE_WIDGET}: {getattr(widget, 'name', widget.__class__.__name__)}"
+        desc = f"{tr('cmd.create_widget', CMD_CREATE_WIDGET)}: {getattr(widget, 'name', widget.__class__.__name__)}"
         super().__init__(description=desc)
         self.panel = panel
         self.widget = widget

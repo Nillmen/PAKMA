@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
+from util.i18n import tr
 from util.constants import (
     TAB_VECTOR_TAIL, TAB_VECTOR_TIP,
     LBL_COORD_X, LBL_COORD_Y,
@@ -32,34 +33,42 @@ class FusspunktSheet(PropertyDialogSheet):
         self.main_layout.setSpacing(12)
 
         # 1. Khung Gắn vào đối tượng (Attach to Object) - Trực quan không cần gõ code
-        box_attach = self.create_sub_panel("Attach to Object (Gắn trực tiếp vào vật thể)")
+        box_attach = self.create_sub_panel(tr("sheets.attach_box", "Attach to Object"))
         grid_attach = QGridLayout(box_attach)
         grid_attach.setContentsMargins(12, 14, 12, 10)
         grid_attach.setHorizontalSpacing(10)
         grid_attach.setVerticalSpacing(8)
 
-        lbl_target = QLabel("Target Object:", box_attach)
+        lbl_target = QLabel(tr("sheets.target_object", "Target Object"), box_attach)
         self.combo_target = QComboBox(box_attach)
         self.combo_target.setMinimumHeight(26)
         grid_attach.addWidget(lbl_target, 0, 0)
         grid_attach.addWidget(self.combo_target, 0, 1)
 
-        lbl_anchor = QLabel("Anchor Point:", box_attach)
+        lbl_anchor = QLabel(tr("sheets.anchor_point", "Anchor Point"), box_attach)
         self.combo_anchor = QComboBox(box_attach)
         self.combo_anchor.setMinimumHeight(26)
-        self.combo_anchor.addItems(["Center (Tâm)", "Top (Đỉnh)", "Bottom (Đáy)", "Left (Trái)", "Right (Phải)"])
+        # Phan tach hien thi (tr()) va gia tri (data) de logic doc neo khong phu thuoc chuoi dich.
+        for anchor_val, anchor_key, anchor_default in [
+            ("center", "sheets.anchor_center", "Center"),
+            ("top", "sheets.anchor_top", "Top"),
+            ("bottom", "sheets.anchor_bottom", "Bottom"),
+            ("left", "sheets.anchor_left", "Left"),
+            ("right", "sheets.anchor_right", "Right"),
+        ]:
+            self.combo_anchor.addItem(tr(anchor_key, anchor_default), anchor_val)
         grid_attach.addWidget(lbl_anchor, 1, 0)
         grid_attach.addWidget(self.combo_anchor, 1, 1)
 
-        lbl_mode = QLabel("Attach Mode:", box_attach)
+        lbl_mode = QLabel(tr("sheets.attach_mode", "Attach Mode"), box_attach)
         h_attach_mode = QHBoxLayout()
         h_attach_mode.setSpacing(12)
-        self.rb_mode_elastic = QRadioButton("🔗 Dynamic Stretch", box_attach)
-        self.rb_mode_elastic.setToolTip("Điểm mút co dãn và dính liền theo vị trí neo của vật thể khi di chuyển")
+        self.rb_mode_elastic = QRadioButton("🔗 " + tr("sheets.rb_dynamic_stretch", "Dynamic Stretch"), box_attach)
+        self.rb_mode_elastic.setToolTip(tr("sheets.rb_elastic_tip", "Tip stretches and stays attached to the object's anchor as it moves"))
         self.rb_mode_elastic.setChecked(True)
 
-        self.rb_mode_tether = QRadioButton("📍 Dashed Tether", box_attach)
-        self.rb_mode_tether.setToolTip("Giữ nguyên vị trí độc lập, hiển thị đường nét đứt chỉ báo liên kết tới vật thể")
+        self.rb_mode_tether = QRadioButton("📍 " + tr("sheets.rb_dashed_tether", "Dashed Tether"), box_attach)
+        self.rb_mode_tether.setToolTip(tr("sheets.rb_tether_tip", "Keeps an independent position and shows a dashed tether line to the object"))
 
         self.attach_mode_group = QButtonGroup(self)
         self.attach_mode_group.addButton(self.rb_mode_elastic, 0)
@@ -72,7 +81,7 @@ class FusspunktSheet(PropertyDialogSheet):
         grid_attach.addWidget(lbl_mode, 2, 0)
         grid_attach.addLayout(h_attach_mode, 2, 1)
 
-        self.lbl_attach_status = QLabel("Nhập tọa độ thủ công bên dưới", box_attach)
+        self.lbl_attach_status = QLabel(tr("sheets.status_manual", "Enter coordinates manually below"), box_attach)
         self.lbl_attach_status.setObjectName("attachStatusLabel")
         grid_attach.addWidget(self.lbl_attach_status, 3, 0, 1, 2)
 
@@ -82,27 +91,27 @@ class FusspunktSheet(PropertyDialogSheet):
         self.main_layout.addWidget(box_attach)
 
         # 2. Khung Tọa độ chi tiết (Coordinates / Terms)
-        box_start = self.create_sub_panel(TAB_VECTOR_TAIL)
+        box_start = self.create_sub_panel(tr('dialog.vector_tail', TAB_VECTOR_TAIL))
         grid = QGridLayout(box_start)
         grid.setContentsMargins(12, 14, 12, 12)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
 
-        lbl_x = QLabel(LBL_COORD_X, box_start)
+        lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), box_start)
         self.edit_x = QLineEdit(box_start)
-        self.edit_x.setPlaceholderText("Số hoặc công thức (vd: 50, x0(t)...)")
+        self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="50, x0(t)..."))
         grid.addWidget(lbl_x, 0, 0)
         grid.addWidget(self.edit_x, 0, 1)
 
-        lbl_y = QLabel(LBL_COORD_Y, box_start)
+        lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), box_start)
         self.edit_y = QLineEdit(box_start)
-        self.edit_y.setPlaceholderText("Số hoặc công thức (vd: 100, y0(t)...)")
+        self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="100, y0(t)..."))
         grid.addWidget(lbl_y, 1, 0)
         grid.addWidget(self.edit_y, 1, 1)
 
-        self.lbl_breadth = QLabel("Width (Bề rộng):", box_start)
+        self.lbl_breadth = QLabel(tr("sheets.width", "Width"), box_start)
         self.edit_breadth_tail = QLineEdit(box_start)
-        self.edit_breadth_tail.setPlaceholderText("Bề rộng mũi tên (vd: 23)")
+        self.edit_breadth_tail.setPlaceholderText(tr("sheets.ph_width_tail", "Arrow width (e.g. 23)"))
         self.edit_breadth = self.edit_breadth_tail
         grid.addWidget(self.lbl_breadth, 2, 0)
         grid.addWidget(self.edit_breadth_tail, 2, 1)
@@ -114,7 +123,7 @@ class FusspunktSheet(PropertyDialogSheet):
         """Liệt kê danh sách các Widget khác trên Canvas Scene để người dùng chọn gắn vào."""
         self.combo_target.blockSignals(True)
         self.combo_target.clear()
-        self.combo_target.addItem("-- None (Manual Coordinates) --", None)
+        self.combo_target.addItem(tr("sheets.target_none", "-- None (Manual Coordinates) --"), None)
 
         scene = None
         owner = getattr(self, "owner", None)
@@ -155,7 +164,7 @@ class FusspunktSheet(PropertyDialogSheet):
     def _on_target_changed(self, index: int):
         target_name = self.combo_target.currentData()
         if not target_name:
-            self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
+            self.lbl_attach_status.setText(tr("sheets.status_manual", "Enter coordinates manually below"))
             self.lbl_attach_status.setProperty("status", "neutral")
             self.lbl_attach_status.style().polish(self.lbl_attach_status)
             return
@@ -168,7 +177,7 @@ class FusspunktSheet(PropertyDialogSheet):
             self._apply_anchor_to_edits(target_name)
 
     def _apply_anchor_to_edits(self, target_name: str):
-        anchor = self.combo_anchor.currentText().split()[0].lower()
+        anchor = self.combo_anchor.currentData()
         prefix = f"<{target_name}>" if (" " in target_name or not target_name.isidentifier()) else target_name
         if anchor == "center":
             method_x = "x"
@@ -191,7 +200,7 @@ class FusspunktSheet(PropertyDialogSheet):
 
         self.edit_x.setText(f"{prefix}.{method_x}")
         self.edit_y.setText(f"{prefix}.{method_y}")
-        self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name} ({self.combo_anchor.currentText()})")
+        self.lbl_attach_status.setText(tr("sheets.status_connected", "✓ Attached to {target} ({anchor})", target=target_name, anchor=self.combo_anchor.currentText()))
         self.lbl_attach_status.setProperty("status", "connected")
         self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
@@ -234,7 +243,7 @@ class FusspunktSheet(PropertyDialogSheet):
                     self.combo_target.blockSignals(True)
                     self.combo_target.setCurrentIndex(idx)
                     self.combo_target.blockSignals(False)
-                    self.lbl_attach_status.setText(f"✓ Đã gắn vào {target_name}")
+                    self.lbl_attach_status.setText(tr("sheets.status_connected_simple", "✓ Attached to {target}", target=target_name))
                     self.lbl_attach_status.setProperty("status", "connected")
                     self.lbl_attach_status.style().polish(self.lbl_attach_status)
                     matched = True
@@ -300,12 +309,12 @@ class FusspunktSheet(PropertyDialogSheet):
                             break
 
         if pin_linker:
-            self.lbl_attach_status.setText(f"📌 Đang được liên kết cơ học bởi: {pin_linker}")
+            self.lbl_attach_status.setText(tr("sheets.status_pinned", "📌 Mechanically linked by: {pin}", pin=pin_linker))
             self.lbl_attach_status.setProperty("status", "pinned")
             self.lbl_attach_status.style().polish(self.lbl_attach_status)
         elif not matched:
             self.combo_target.setCurrentIndex(0)
-            self.lbl_attach_status.setText("Nhập tọa độ thủ công bên dưới")
+            self.lbl_attach_status.setText(tr("sheets.status_manual", "Enter coordinates manually below"))
             self.lbl_attach_status.setProperty("status", "neutral")
             self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
@@ -366,7 +375,7 @@ class FusspunktSheet(PropertyDialogSheet):
             mode = ATTACH_MODE_TETHER if is_tether else ATTACH_MODE_ELASTIC
             model.put(ATTR_ATTACH_MODE_START, mode)
             model.put(ATTR_ATTACH_TARGET_START, target_name)
-            anchor = self.combo_anchor.currentText().split()[0].lower()
+            anchor = self.combo_anchor.currentData()
             model.put(ATTR_ATTACH_ANCHOR_START, anchor)
         else:
             model.remove(ATTR_ATTACH_MODE_START)

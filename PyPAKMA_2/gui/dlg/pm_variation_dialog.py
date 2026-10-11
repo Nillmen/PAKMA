@@ -5,6 +5,7 @@ Hộp thoại thuộc tính cho Thẻ Biến thiên (PMVariationWidget).
 from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QLabel
 from util.constants import LBL_OUTPUT_ANIMATION
 from gui.dlg.base_dialog import BasePropertyDialog
+from util.i18n import tr
 from gui.dlg.formula_line_edit import FormulaLineEdit
 
 
@@ -21,7 +22,7 @@ class PMVariationDialog(BasePropertyDialog):
 
         self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars, model_variables=model_vars)
         self.edit_formula.setText(formula_str)
-        self.lbl_formula = QLabel(f"Calculation of variation (d{disp_name}):")
+        self.lbl_formula = QLabel(tr('dialog.lbl_calc_variation', "Calculation of variation (d{name}):", name=disp_name))
         self.lbl_formula_status = QLabel("")
         self.lbl_formula_status.setObjectName("formulaStatusLabel")
         self.edit_formula.set_status_label(self.lbl_formula_status)
@@ -33,7 +34,7 @@ class PMVariationDialog(BasePropertyDialog):
         var_name_str = f"d{disp_name}"
         self.edit_var_name = QLineEdit(var_name_str)
         self.edit_var_name.setReadOnly(True)
-        self.lbl_var_name = QLabel(f"Name of variation (d{disp_name}):")
+        self.lbl_var_name = QLabel(tr('dialog.lbl_name_variation', "Name of variation (d{name}):", name=disp_name))
         layout.addRow(self.lbl_var_name, self.edit_var_name)
 
         if self.edit_name:
@@ -41,7 +42,7 @@ class PMVariationDialog(BasePropertyDialog):
 
         # 3. Xuất trong Animation (Output in animation)
         is_output = getattr(self.widget, "output_in_animation", True)
-        self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
+        self.cb_output = QCheckBox(tr('dialog.lbl_output_animation', LBL_OUTPUT_ANIMATION))
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
 
@@ -49,9 +50,9 @@ class PMVariationDialog(BasePropertyDialog):
         name = new_name.strip() or "x"
         self.edit_var_name.setText(f"d{name}")
         if hasattr(self, "lbl_formula"):
-            self.lbl_formula.setText(f"Calculation of variation (d{name}):")
+            self.lbl_formula.setText(tr('dialog.lbl_calc_variation', "Calculation of variation (d{name}):", name=name))
         if hasattr(self, "lbl_var_name"):
-            self.lbl_var_name.setText(f"Name of variation (d{name}):")
+            self.lbl_var_name.setText(tr('dialog.lbl_name_variation', "Name of variation (d{name}):", name=name))
         if hasattr(self, "edit_formula") and isinstance(self.edit_formula, FormulaLineEdit):
             input_vars = self.get_input_variables()
             model_vars = self.get_model_variables()

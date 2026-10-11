@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import ATTR_TEXT
+from util.i18n import tr
 
 TAB_PROPERTIES = "Properties"
 ATTR_ICON = "iconfile"
@@ -35,19 +36,19 @@ class ButtonDialogSheet(PropertyDialogSheet):
         grid.setVerticalSpacing(10)
 
         # 1. Nhãn nút (Label)
-        lbl_text = QLabel("Label:", box_prop)
+        lbl_text = QLabel(tr('dialog.btn_lbl_label', "Label:"), box_prop)
         self.edit_text = QLineEdit(box_prop)
-        self.edit_text.setPlaceholderText("Tên hoặc nhãn nút...")
+        self.edit_text.setPlaceholderText(tr('dialog.ph_button_label', "Button name or label..."))
         grid.addWidget(lbl_text, 0, 0)
         grid.addWidget(self.edit_text, 0, 1)
 
         # 2. Biểu tượng (Icon file)
-        self.btn_choose_icon = QPushButton("Choose icon...", box_prop)
+        self.btn_choose_icon = QPushButton(tr('dialog.btn_choose_icon', "Choose icon..."), box_prop)
         self.btn_choose_icon.clicked.connect(self._on_choose_icon)
         grid.addWidget(self.btn_choose_icon, 1, 0)
 
         self.edit_icon = QLineEdit(box_prop)
-        self.edit_icon.setPlaceholderText("Đường dẫn ảnh biểu tượng (tùy chọn)...")
+        self.edit_icon.setPlaceholderText(tr('dialog.ph_icon_path', "Icon image path (optional)..."))
         grid.addWidget(self.edit_icon, 1, 1)
 
         layout.addWidget(box_prop)
@@ -56,7 +57,7 @@ class ButtonDialogSheet(PropertyDialogSheet):
     def _on_choose_icon(self):
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            "Choose icon file",
+            tr('dialog.choose_icon_file', "Choose icon file"),
             "",
             "Image Files (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All Files (*)"
         )

@@ -9,11 +9,8 @@ from PyQt6.QtWidgets import (
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
-from util.constants import (
-    TAB_BUTTON_GROUP, GRP_BG_ITEMS, GRP_BG_EDIT,
-    BTN_BG_CREATE, BTN_BG_REMOVE, BTN_BG_UP, BTN_BG_DOWN,
-    LBL_BG_ITEM_TEXT, ATTR_BUTTON
-)
+from util.constants import TAB_BUTTON_GROUP, ATTR_BUTTON
+from util.i18n import tr
 
 
 class ButtonGroupSheet(PropertyDialogSheet):
@@ -29,7 +26,7 @@ class ButtonGroupSheet(PropertyDialogSheet):
         layout.setSpacing(12)
 
         # 1. Khung Danh sách tùy chọn (Options List)
-        box_list = self.create_sub_panel(GRP_BG_ITEMS)
+        box_list = self.create_sub_panel(tr('dialog.bg_grp_items', "Options List"))
         h_box = QHBoxLayout(box_list)
         h_box.setContentsMargins(12, 16, 12, 12)
         h_box.setSpacing(10)
@@ -42,19 +39,19 @@ class ButtonGroupSheet(PropertyDialogSheet):
         btn_layout = QVBoxLayout()
         btn_layout.setSpacing(6)
 
-        self.btn_add = QPushButton(BTN_BG_CREATE, box_list)
+        self.btn_add = QPushButton(tr('dialog.bg_btn_add', "+ Add item"), box_list)
         self.btn_add.clicked.connect(self._on_add_item)
         btn_layout.addWidget(self.btn_add)
 
-        self.btn_remove = QPushButton(BTN_BG_REMOVE, box_list)
+        self.btn_remove = QPushButton(tr('dialog.bg_btn_remove', "- Remove item"), box_list)
         self.btn_remove.clicked.connect(self._on_remove_item)
         btn_layout.addWidget(self.btn_remove)
 
-        self.btn_up = QPushButton(BTN_BG_UP, box_list)
+        self.btn_up = QPushButton(tr('dialog.bg_btn_up', "\u25b2 Up"), box_list)
         self.btn_up.clicked.connect(self._on_move_up)
         btn_layout.addWidget(self.btn_up)
 
-        self.btn_down = QPushButton(BTN_BG_DOWN, box_list)
+        self.btn_down = QPushButton(tr('dialog.bg_btn_down', "\u25bc Down"), box_list)
         self.btn_down.clicked.connect(self._on_move_down)
         btn_layout.addWidget(self.btn_down)
 
@@ -64,12 +61,12 @@ class ButtonGroupSheet(PropertyDialogSheet):
         layout.addWidget(box_list)
 
         # 2. Khung Chỉnh sửa nội dung mục đang chọn
-        box_edit = self.create_sub_panel(GRP_BG_EDIT)
+        box_edit = self.create_sub_panel(tr('dialog.bg_grp_edit', "Selected Option Content"))
         v_edit = QVBoxLayout(box_edit)
         v_edit.setContentsMargins(12, 16, 12, 12)
         v_edit.setSpacing(8)
 
-        v_edit.addWidget(QLabel(LBL_BG_ITEM_TEXT, box_edit))
+        v_edit.addWidget(QLabel(tr('dialog.bg_lbl_item_text', "Option label:"), box_edit))
         self.edit_text = QLineEdit(box_edit)
         self.edit_text.textChanged.connect(self._on_text_edited)
         v_edit.addWidget(self.edit_text)

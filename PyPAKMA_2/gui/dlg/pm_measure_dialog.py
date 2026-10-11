@@ -11,6 +11,7 @@ from util.constants import (
     LBL_UNIT, LBL_OUTPUT_ANIMATION, MEASURE_CHANNELS,
     ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE, ATTR_GUI_ELEMENT
 )
+from util.i18n import tr
 from gui.dlg.base_dialog import BasePropertyDialog
 
 
@@ -22,7 +23,7 @@ class PMMeasureDialog(BasePropertyDialog):
 
     def init_custom_fields(self, layout: QFormLayout):
         # 1. Khung Nguồn đầu vào (Input Source: GUI Element vs Sensor Channel)
-        box_source = QGroupBox("Measurement Source")
+        box_source = QGroupBox(tr('dialog.measure_source', "Measurement Source"))
         vbox_source = QVBoxLayout(box_source)
         vbox_source.setContentsMargins(10, 10, 10, 10)
         vbox_source.setSpacing(8)
@@ -30,7 +31,7 @@ class PMMeasureDialog(BasePropertyDialog):
         self.bg_source = QButtonGroup(self)
 
         # Chế độ 1: Phần tử GUI (Scrollbar / Button) - measureType = 6
-        self.rb_gui = QRadioButton("Scrollbar / Button", box_source)
+        self.rb_gui = QRadioButton(tr('dialog.radio_gui_element', "Scrollbar / Button"), box_source)
         self.combo_gui = QComboBox(box_source)
         self._populate_gui_elements()
         self.bg_source.addButton(self.rb_gui, 6)
@@ -42,7 +43,7 @@ class PMMeasureDialog(BasePropertyDialog):
         vbox_source.addLayout(gui_row)
 
         # Chế độ 2: Kênh cảm biến (Hardware Channel) - measureType = 9
-        self.rb_channel = QRadioButton("Sensor Channel", box_source)
+        self.rb_channel = QRadioButton(tr('dialog.radio_sensor_channel', "Sensor Channel"), box_source)
         self.combo_channel = QComboBox(box_source)
         self.combo_channel.setEditable(True)  # Cho phép nhập tùy chỉnh nếu phần cứng có tên kênh riêng
         for ch in MEASURE_CHANNELS:
@@ -61,11 +62,11 @@ class PMMeasureDialog(BasePropertyDialog):
         unit_str = getattr(self.widget, "unit", "V")
         self.edit_unit = QLineEdit(unit_str)
         self.edit_unit.setPlaceholderText("V, A, m, s...")
-        layout.addRow(LBL_UNIT, self.edit_unit)
+        layout.addRow(tr('dialog.lbl_unit', LBL_UNIT), self.edit_unit)
 
         # 3. Xuất trong Animation (Output in animation)
         is_output = getattr(self.widget, "output_in_animation", True)
-        self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
+        self.cb_output = QCheckBox(tr('dialog.output_animation', LBL_OUTPUT_ANIMATION))
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
 
@@ -111,7 +112,7 @@ class PMMeasureDialog(BasePropertyDialog):
                         self.combo_gui.addItem(w_name)
                         found_any = True
         if not found_any:
-            self.combo_gui.addItem("None (No scrollbar/button on canvas)")
+            self.combo_gui.addItem(tr('dialog.none_on_canvas', "None (No scrollbar/button on canvas)"))
 
     def _update_source_controls(self):
         is_gui = self.rb_gui.isChecked()

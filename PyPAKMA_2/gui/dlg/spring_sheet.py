@@ -11,6 +11,7 @@ from util.constants import (
     TAB_SPRING, LBL_MORE_PROPERTIES, LBL_COIL_WIDTH, LBL_SEGMENTS,
     ATTR_BREADTH, ATTR_SEGMENTS, SPRING_DEFAULT_COILS
 )
+from util.i18n import tr
 
 
 class SpringSheet(FusspunktSheet):
@@ -24,21 +25,21 @@ class SpringSheet(FusspunktSheet):
         if hasattr(self, "edit_breadth_tail"):
             self.edit_breadth_tail.setVisible(False)
 
-        box_more = self.create_sub_panel(LBL_MORE_PROPERTIES)
+        box_more = self.create_sub_panel(tr('dialog.lbl_more_properties', LBL_MORE_PROPERTIES))
         grid = QGridLayout(box_more)
         grid.setContentsMargins(12, 16, 12, 12)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
 
-        lbl_b = QLabel(LBL_COIL_WIDTH, box_more)
+        lbl_b = QLabel(tr('dialog.lbl_coil_width', LBL_COIL_WIDTH), box_more)
         self.edit_breadth = QLineEdit(box_more)
-        self.edit_breadth.setPlaceholderText("Bề rộng lò xo (vd: 20)")
+        self.edit_breadth.setPlaceholderText(tr('dialog.ph_coil_width', "Coil width (e.g. 20)"))
         grid.addWidget(lbl_b, 0, 0)
         grid.addWidget(self.edit_breadth, 0, 1)
 
-        lbl_s = QLabel(LBL_SEGMENTS, box_more)
+        lbl_s = QLabel(tr('dialog.lbl_segments', LBL_SEGMENTS), box_more)
         self.edit_segments = QLineEdit(box_more)
-        self.edit_segments.setPlaceholderText("Số vòng cuộn (vd: 12)")
+        self.edit_segments.setPlaceholderText(tr('dialog.ph_segments', "Number of coils (e.g. 12)"))
         grid.addWidget(lbl_s, 1, 0)
         grid.addWidget(self.edit_segments, 1, 1)
 

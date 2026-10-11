@@ -11,6 +11,7 @@ from util.constants import (
     ATTR_TRIGGER_KEY, ATTR_TRIGGER_NUMBER
 )
 from gui.dlg.base_dialog import BasePropertyDialog
+from util.i18n import tr
 
 
 class PMTriggerDialog(BasePropertyDialog):
@@ -31,7 +32,7 @@ class PMTriggerDialog(BasePropertyDialog):
         else:
             self.combo_key.setCurrentIndex(0)
 
-        layout.addRow(LBL_TRIGGER_KEY, self.combo_key)
+        layout.addRow(tr('dialog.lbl_trigger_key', LBL_TRIGGER_KEY), self.combo_key)
 
         # 2. Chọn số hiệu kênh kích hoạt (Trigger Number: 1, 2, 3, 4)
         num_widget = QWidget()
@@ -55,11 +56,11 @@ class PMTriggerDialog(BasePropertyDialog):
         else:
             self.radios_num[0].setChecked(True)
 
-        layout.addRow(LBL_TRIGGER_NUM, num_widget)
+        layout.addRow(tr('dialog.lbl_trigger_num', LBL_TRIGGER_NUM), num_widget)
 
         # 3. Xuất trong Animation (Output in animation)
         is_output = getattr(self.widget, "output_in_animation", True)
-        self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
+        self.cb_output = QCheckBox(tr('dialog.lbl_output_animation', LBL_OUTPUT_ANIMATION))
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
 

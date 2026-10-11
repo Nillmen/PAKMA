@@ -11,6 +11,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor
 
 from util.resource_manager import get_image_path
+from util.i18n import tr
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
     WIDGET_LABEL_HEIGHT, WIDGET_MIN_WIDTH,
@@ -984,7 +985,7 @@ class Widget(QGraphicsItem):
 
         # 1. Properties... (Ánh xạ appendPropertyMenuEntry() từ Widget.java)
         if hasattr(self, "open_properties_dialog"):
-            act_props = menu.addAction(MENU_PROPERTIES)
+            act_props = menu.addAction(tr("menu.properties", MENU_PROPERTIES))
             act_props.triggered.connect(lambda: self.open_properties_dialog())
             menu.addSeparator()
 
@@ -994,31 +995,31 @@ class Widget(QGraphicsItem):
             menu.addSeparator()
 
         # 3. Menu con Copy&Paste (Ánh xạ Submenu 'Copy&Paste' từ Widget.java)
-        sub_cp = menu.addMenu(MENU_COPY_PASTE)
-        act_copy = sub_cp.addAction(f"{ACTION_COPY}\t{SHORTCUT_COPY}")
+        sub_cp = menu.addMenu(tr("menu.copy_paste", MENU_COPY_PASTE))
+        act_copy = sub_cp.addAction(f"{tr('action.copy', ACTION_COPY)}\t{SHORTCUT_COPY}")
         act_copy.triggered.connect(self.copy_self)
 
-        act_cut = sub_cp.addAction(f"{ACTION_CUT}\t{SHORTCUT_CUT}")
+        act_cut = sub_cp.addAction(f"{tr('action.cut', ACTION_CUT)}\t{SHORTCUT_CUT}")
         act_cut.triggered.connect(self.cut_self)
 
-        act_dup = sub_cp.addAction(f"{ACTION_DUPLICATE}\t{SHORTCUT_DUPLICATE}")
+        act_dup = sub_cp.addAction(f"{tr('action.duplicate', ACTION_DUPLICATE)}\t{SHORTCUT_DUPLICATE}")
         act_dup.triggered.connect(self.duplicate_self)
 
-        act_del = sub_cp.addAction(f"{ACTION_DELETE}\t{SHORTCUT_DELETE}")
+        act_del = sub_cp.addAction(f"{tr('action.delete', ACTION_DELETE)}\t{SHORTCUT_DELETE}")
         act_del.triggered.connect(self.delete_self)
 
         # 4. Menu con Z-Order (Ánh xạ Submenu 'Z-Order' từ Widget.java)
-        sub_z = menu.addMenu(MENU_Z_ORDER)
-        act_front = sub_z.addAction(ACTION_BRING_TO_FRONT)
+        sub_z = menu.addMenu(tr("menu.z_order", MENU_Z_ORDER))
+        act_front = sub_z.addAction(tr("action.bring_to_front", ACTION_BRING_TO_FRONT))
         act_front.triggered.connect(self.move_to_front)
 
-        act_back = sub_z.addAction(ACTION_SEND_TO_BACK)
+        act_back = sub_z.addAction(tr("action.send_to_back", ACTION_SEND_TO_BACK))
         act_back.triggered.connect(self.move_to_back)
 
         # 5. Checkbox 'Stamp it' (Ánh xạ AnimWidgetBase.java)
         if self.supports_stamping():
             menu.addSeparator()
-            act_stamp = menu.addAction(MENU_STAMP_IT)
+            act_stamp = menu.addAction(tr("menu.stamp_it", MENU_STAMP_IT))
             act_stamp.setCheckable(True)
             act_stamp.setChecked(bool(self.model.get(ATTR_STAMP, False)))
             act_stamp.toggled.connect(self.set_stamp)
@@ -1027,15 +1028,15 @@ class Widget(QGraphicsItem):
         if getattr(self, "is_rotatable", False):
             menu.addSeparator()
             if getattr(self, "_rotate_modifier", None) is not None:
-                act_rot = menu.addAction(MENU_EXIT_ROTATE)
+                act_rot = menu.addAction(tr("menu.exit_rotate", MENU_EXIT_ROTATE))
                 act_rot.triggered.connect(self.exit_rotate_mode)
             else:
-                act_rot = menu.addAction(MENU_ROTATE)
+                act_rot = menu.addAction(tr("menu.rotate", MENU_ROTATE))
                 act_rot.triggered.connect(self.enter_rotate_mode)
 
         # 7. Kéo xiên (Shear) cho các đối tượng BorderWidget (Rect, Oval, Image, Text, Plotter3D, Graph)
         if getattr(self, "supports_shear", False):
-            act_shear = menu.addAction(MENU_SHEAR)
+            act_shear = menu.addAction(tr("menu.shear", MENU_SHEAR))
             act_shear.triggered.connect(self.open_shear_dialog)
 
         return menu
@@ -1121,25 +1122,25 @@ class Widget(QGraphicsItem):
 
     def _append_label_submenu(self, menu: QMenu):
         """Thêm menu con Labels... để chỉnh sửa nhãn 4 phía (Ánh xạ LabeledWidget.java)."""
-        sub_labels = menu.addMenu(ACTION_LABELS)
-        act_top = sub_labels.addAction("Top label...")
-        act_top.triggered.connect(lambda: self._edit_label_dialog(ATTR_TOP_LABEL, "Top label"))
+        sub_labels = menu.addMenu(tr("menu.labels", ACTION_LABELS))
+        act_top = sub_labels.addAction(tr("menu.top_label", "Top label..."))
+        act_top.triggered.connect(lambda: self._edit_label_dialog(ATTR_TOP_LABEL, tr("menu.top_label_title", "Top label")))
 
-        act_bot = sub_labels.addAction("Bottom label...")
-        act_bot.triggered.connect(lambda: self._edit_label_dialog(ATTR_BOTTOM_LABEL, "Bottom label"))
+        act_bot = sub_labels.addAction(tr("menu.bottom_label", "Bottom label..."))
+        act_bot.triggered.connect(lambda: self._edit_label_dialog(ATTR_BOTTOM_LABEL, tr("menu.bottom_label_title", "Bottom label")))
 
-        act_left = sub_labels.addAction("Left label...")
-        act_left.triggered.connect(lambda: self._edit_label_dialog(ATTR_LEFT_LABEL, "Left label"))
+        act_left = sub_labels.addAction(tr("menu.left_label", "Left label..."))
+        act_left.triggered.connect(lambda: self._edit_label_dialog(ATTR_LEFT_LABEL, tr("menu.left_label_title", "Left label")))
 
-        act_right = sub_labels.addAction("Right label...")
-        act_right.triggered.connect(lambda: self._edit_label_dialog(ATTR_RIGHT_LABEL, "Right label"))
+        act_right = sub_labels.addAction(tr("menu.right_label", "Right label..."))
+        act_right.triggered.connect(lambda: self._edit_label_dialog(ATTR_RIGHT_LABEL, tr("menu.right_label_title", "Right label")))
 
     def _edit_label_dialog(self, attr_name: str, label_title: str):
         """Hộp thoại chỉnh sửa nhãn văn bản (Ánh xạ EditWidgetLabelAction.java)."""
         from PyQt6.QtWidgets import QInputDialog
         cur_val = str(self.model.get(attr_name, "") or "")
         parent_view = self.scene().views()[0] if (self.scene() and self.scene().views()) else None
-        text, ok = QInputDialog.getText(parent_view, f"Edit {label_title}", "Please enter a label text:", text=cur_val)
+        text, ok = QInputDialog.getText(parent_view, tr("menu.edit_label_title", "Edit {t}", t=label_title), tr("menu.edit_label_prompt", "Please enter a label text:"), text=cur_val)
         if ok:
             self.model.put(attr_name, text)
             self.update()

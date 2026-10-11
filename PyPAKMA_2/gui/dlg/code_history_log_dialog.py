@@ -20,6 +20,7 @@ from PyQt6.QtGui import QFont, QColor
 
 from util.constants import Icons, Colors, Fonts, DiffColors
 from util.resource_manager import get_icon
+from util.i18n import tr
 
 
 class CodeHistoryLogDialog(QDialog):
@@ -33,7 +34,7 @@ class CodeHistoryLogDialog(QDialog):
         self.current_code = current_code or ""
         self.on_restore = on_restore
 
-        self.setWindowTitle("Script Version History & Compilation Log")
+        self.setWindowTitle(tr('history.window_title', "Script Version History & Compilation Log"))
         self.resize(920, 600)
         self.setMinimumSize(750, 480)
 
@@ -69,9 +70,9 @@ class CodeHistoryLogDialog(QDialog):
 
         title_vbox = QVBoxLayout()
         title_vbox.setSpacing(2)
-        lbl_title = QLabel("Lịch sử Phiên bản & Nhật ký Biên dịch PASCL")
+        lbl_title = QLabel(tr('history.heading', "PASCL Version History & Compilation Log"))
         lbl_title.setFont(QFont(Fonts.UI_FAMILY, Fonts.TITLE_SIZE, QFont.Weight.Bold))
-        lbl_subtitle = QLabel("So sánh thay đổi (Diff) giữa các phiên bản đã biên dịch và khôi phục mã nguồn khi cần.")
+        lbl_subtitle = QLabel(tr('history.subtitle', "Compare changes (Diff) between compiled versions and restore source code when needed."))
         lbl_subtitle.setObjectName("HistorySubtitle")
         title_vbox.addWidget(lbl_title)
         title_vbox.addWidget(lbl_subtitle)
@@ -89,7 +90,7 @@ class CodeHistoryLogDialog(QDialog):
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.setSpacing(6)
 
-        lbl_timeline = QLabel("Các mốc thời gian (Snapshots):")
+        lbl_timeline = QLabel(tr('history.timeline_label', "Snapshots:"))
         lbl_timeline.setFont(QFont(Fonts.UI_FAMILY, Fonts.DEFAULT_UI_SIZE, QFont.Weight.DemiBold))
         left_layout.addWidget(lbl_timeline)
 
@@ -107,12 +108,12 @@ class CodeHistoryLogDialog(QDialog):
         right_layout.setSpacing(6)
 
         right_header = QHBoxLayout()
-        self.lbl_view_title = QLabel("So sánh với mã nguồn hiện tại trong Editor (Diff):")
+        self.lbl_view_title = QLabel(tr('history.diff_vs_editor', "Diff against current Editor code:"))
         self.lbl_view_title.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
         right_header.addWidget(self.lbl_view_title)
         right_header.addStretch()
 
-        self.btn_toggle_raw = QPushButton("Xem Mã thuần (Raw)")
+        self.btn_toggle_raw = QPushButton(tr('history.btn_raw', "View Raw Code"))
         self.btn_toggle_raw.setObjectName("ToggleRawButton")
         self.btn_toggle_raw.setAutoDefault(False)
         self.btn_toggle_raw.setCheckable(True)
@@ -136,13 +137,13 @@ class CodeHistoryLogDialog(QDialog):
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
 
-        self.btn_restore = QPushButton("Khôi phục bản này vào Editor")
+        self.btn_restore = QPushButton(tr('history.btn_restore', "Restore this version into Editor"))
         self.btn_restore.setObjectName("HistoryRestoreButton")
         self.btn_restore.setAutoDefault(False)
         self.btn_restore.clicked.connect(self._restore_selected_snapshot)
         btn_layout.addWidget(self.btn_restore)
 
-        self.btn_export = QPushButton("Xuất Nhật ký (.txt)...")
+        self.btn_export = QPushButton(tr('history.btn_export', "Export Log (.txt)..."))
         self.btn_export.setObjectName("HistoryExportButton")
         self.btn_export.setAutoDefault(False)
         self.btn_export.clicked.connect(self._export_log_file)
@@ -150,7 +151,7 @@ class CodeHistoryLogDialog(QDialog):
 
         btn_layout.addStretch()
 
-        self.btn_close = QPushButton("Đóng")
+        self.btn_close = QPushButton(tr('history.btn_close', "Close"))
         self.btn_close.setObjectName("HistoryCloseButton")
         self.btn_close.setDefault(True)
         self.btn_close.clicked.connect(self.accept)
@@ -161,7 +162,7 @@ class CodeHistoryLogDialog(QDialog):
     def _populate_snapshots(self):
         self.list_snapshots.clear()
         if not self.snapshots:
-            item = QListWidgetItem("(Chưa có phiên bản nào được lưu)")
+            item = QListWidgetItem(tr('history.no_snapshots', "(No versions have been saved yet)"))
             item.setFlags(Qt.ItemFlag.NoItemFlags)
             self.list_snapshots.addItem(item)
             self.btn_restore.setEnabled(False)
@@ -206,12 +207,12 @@ class CodeHistoryLogDialog(QDialog):
             return
         code = self.snapshots[row].get("code", "")
         if is_raw:
-            self.btn_toggle_raw.setText("Xem So sánh (Diff)")
-            self.lbl_view_title.setText("Nội dung mã nguồn của Snapshot được chọn:")
+            self.btn_toggle_raw.setText(tr('history.btn_diff', "View Diff"))
+            self.lbl_view_title.setText(tr('history.raw_view_label', "Source code of the selected snapshot:"))
             self._display_raw_code(code)
         else:
-            self.btn_toggle_raw.setText("Xem Mã thuần (Raw)")
-            self.lbl_view_title.setText("So sánh với mã nguồn hiện tại trong Editor (Diff):")
+            self.btn_toggle_raw.setText(tr('history.btn_raw', "View Raw Code"))
+            self.lbl_view_title.setText(tr('history.diff_vs_editor', "Diff against current Editor code:"))
             self._display_diff(code, self.current_code)
 
     def _display_raw_code(self, code: str):
@@ -229,7 +230,13 @@ class CodeHistoryLogDialog(QDialog):
         ))
 
         if not diff:
-            self.text_diff.setHtml("<p style='color: #2da44e; font-size: 12px;'><b>Hoàn toàn trùng khớp:</b> Mã nguồn trong snapshot này giống hệt với mã nguồn hiện tại trong Editor.</p>")
+            self.text_diff.setHtml(
+                "<p style='color: #2da44e; font-size: 12px;'><b>"
+                + tr('history.identical_bold', "Fully identical:")
+                + "</b> "
+                + tr('history.identical_msg', "The source code in this snapshot is identical to the current Editor code.")
+                + "</p>"
+            )
             return
 
         html_lines = []
@@ -262,9 +269,10 @@ class CodeHistoryLogDialog(QDialog):
 
         reply = QMessageBox.question(
             self,
-            "Xác nhận Khôi phục Mã nguồn",
-            f"Bạn có chắc chắn muốn nạp lại mã nguồn từ phiên bản [{ts}] vào cửa sổ soạn thảo ScriptView?\n"
-            "Mọi chỉnh sửa chưa lưu hiện tại sẽ được thay thế bằng bản này.",
+            tr('history.restore_confirm_title', "Confirm Source Restore"),
+            tr('history.restore_confirm_msg',
+               "Are you sure you want to load the source code from version [{ts}] into the ScriptView editor?\nAll current unsaved edits will be replaced by this version.",
+               ts=ts),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
         )
@@ -276,7 +284,7 @@ class CodeHistoryLogDialog(QDialog):
     def _export_log_file(self):
         file_path, _ = QFileDialog.getSaveFileName(
             self,
-            "Xuất Lịch sử Kịch bản ra tệp văn bản",
+            tr('history.export_title', "Export Script History to a text file"),
             f"script_history_log_{int(time.time())}.txt",
             "Text Files (*.txt);;All Files (*.*)"
         )
@@ -298,6 +306,6 @@ class CodeHistoryLogDialog(QDialog):
                     f.write(s.get("code", "") + "\n")
                     f.write("-" * 70 + "\n\n")
 
-            QMessageBox.information(self, "Xuất thành công", f"Đã lưu nhật ký thành công vào:\n{file_path}")
+            QMessageBox.information(self, tr('history.export_done_title', "Export successful"), tr('history.export_done_msg', "Log successfully saved to:\n{path}", path=file_path))
         except Exception as e:
-            QMessageBox.critical(self, "Lỗi xuất tệp", f"Không thể ghi tệp:\n{e}")
+            QMessageBox.critical(self, tr('history.export_error_title', "Export error"), tr('history.export_error_msg', "Could not write the file:\n{err}", err=e))

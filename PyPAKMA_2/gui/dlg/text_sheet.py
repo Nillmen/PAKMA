@@ -11,6 +11,7 @@ from util.constants import (
     TAB_TEXT, LBL_TEXT_CONTENT, LBL_SCRIPT_MODE,
     ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM
 )
+from util.i18n import tr
 
 
 class TextSheet(PropertyDialogSheet):
@@ -24,19 +25,19 @@ class TextSheet(PropertyDialogSheet):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(12)
 
-        box_text = self.create_sub_panel(TAB_TEXT)
+        box_text = self.create_sub_panel(tr('dialog.grp_text', TAB_TEXT))
         v_box = QVBoxLayout(box_text)
         v_box.setContentsMargins(12, 16, 12, 12)
         v_box.setSpacing(10)
 
-        lbl = QLabel(LBL_TEXT_CONTENT, box_text)
+        lbl = QLabel(tr('dialog.text_content', LBL_TEXT_CONTENT), box_text)
         v_box.addWidget(lbl)
 
         self.edit_text = QLineEdit(box_text)
-        self.edit_text.setPlaceholderText("Nhập văn bản hoặc biểu thức...")
+        self.edit_text.setPlaceholderText(tr('dialog.ph_text', "Enter text or expression..."))
         v_box.addWidget(self.edit_text)
 
-        self.chk_script = QCheckBox(LBL_SCRIPT_MODE, box_text)
+        self.chk_script = QCheckBox(tr('dialog.script_mode', LBL_SCRIPT_MODE), box_text)
         v_box.addWidget(self.chk_script)
 
         layout.addWidget(box_text)

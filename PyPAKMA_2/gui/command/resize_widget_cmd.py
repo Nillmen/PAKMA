@@ -4,6 +4,7 @@ Lệnh thay đổi kích thước Widget trên Canvas (Ánh xạ từ ResizeWidg
 from PyQt6.QtCore import QRectF
 from gui.command.command import Command
 from util.constants import CMD_RESIZE_WIDGET, ATTR_WIDTH, ATTR_HEIGHT
+from util.i18n import tr
 
 
 class ResizeWidgetCommand(Command):
@@ -13,7 +14,7 @@ class ResizeWidgetCommand(Command):
     """
     def __init__(self, widget, old_rect: QRectF = None, new_rect: QRectF = None,
                  old_bounds: QRectF = None, new_bounds: QRectF = None):
-        desc = f"{CMD_RESIZE_WIDGET}: {getattr(widget, 'name', widget.__class__.__name__)}"
+        desc = f"{tr('cmd.resize_widget', CMD_RESIZE_WIDGET)}: {getattr(widget, 'name', widget.__class__.__name__)}"
         super().__init__(description=desc)
         self.widget = widget
         actual_old = old_rect if old_rect is not None else old_bounds

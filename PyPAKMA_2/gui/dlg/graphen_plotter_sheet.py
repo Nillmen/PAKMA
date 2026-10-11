@@ -20,6 +20,7 @@ from util.constants import (
     ATTR_NUM_SCALES, ATTR_NUM_CURVES, ATTR_SCALE_PREFIX, ATTR_CURVE_PREFIX,
     BTN_NEW_ELLIPSIS, BTN_EDIT_ELLIPSIS, BTN_DELETE, MSG_CANNOT_DELETE_SCALE
 )
+from util.i18n import tr
 
 
 class GraphenPlotterSheet(PropertyDialogSheet):
@@ -37,7 +38,7 @@ class GraphenPlotterSheet(PropertyDialogSheet):
         layout.setSpacing(12)
 
         # 1. Panel bên trái: Quản lý Thang đo (Scales)
-        grp_scale = QGroupBox(LBL_SCALE_BOX, self)
+        grp_scale = QGroupBox(tr('dialog.grp_scale', LBL_SCALE_BOX), self)
         layout_scale = QVBoxLayout(grp_scale)
 
         self.list_scale = QListWidget(self)
@@ -46,12 +47,12 @@ class GraphenPlotterSheet(PropertyDialogSheet):
         layout_scale.addWidget(self.list_scale)
 
         btn_scale_layout = QHBoxLayout()
-        self.btn_new_scale = QPushButton(BTN_NEW_ELLIPSIS, self)
+        self.btn_new_scale = QPushButton(tr('dialog.btn_new_ellipsis', BTN_NEW_ELLIPSIS), self)
         self.btn_new_scale.clicked.connect(self._on_new_scale)
-        self.btn_edit_scale = QPushButton(BTN_EDIT_ELLIPSIS, self)
+        self.btn_edit_scale = QPushButton(tr('dialog.btn_edit_ellipsis', BTN_EDIT_ELLIPSIS), self)
         self.btn_edit_scale.setEnabled(False)
         self.btn_edit_scale.clicked.connect(self._on_edit_scale)
-        self.btn_del_scale = QPushButton(BTN_DELETE, self)
+        self.btn_del_scale = QPushButton(tr('action.delete', BTN_DELETE), self)
         self.btn_del_scale.setEnabled(False)
         self.btn_del_scale.clicked.connect(self._on_del_scale)
 
@@ -63,7 +64,7 @@ class GraphenPlotterSheet(PropertyDialogSheet):
         layout.addWidget(grp_scale)
 
         # 2. Panel bên phải: Quản lý Đường cong (Curves)
-        grp_graph = QGroupBox(LBL_GRAPH_BOX, self)
+        grp_graph = QGroupBox(tr('dialog.grp_graph', LBL_GRAPH_BOX), self)
         layout_graph = QVBoxLayout(grp_graph)
 
         self.list_graph = QListWidget(self)
@@ -72,12 +73,12 @@ class GraphenPlotterSheet(PropertyDialogSheet):
         layout_graph.addWidget(self.list_graph)
 
         btn_graph_layout = QHBoxLayout()
-        self.btn_new_curve = QPushButton(BTN_NEW_ELLIPSIS, self)
+        self.btn_new_curve = QPushButton(tr('dialog.btn_new_ellipsis', BTN_NEW_ELLIPSIS), self)
         self.btn_new_curve.clicked.connect(self._on_new_curve)
-        self.btn_edit_curve = QPushButton(BTN_EDIT_ELLIPSIS, self)
+        self.btn_edit_curve = QPushButton(tr('dialog.btn_edit_ellipsis', BTN_EDIT_ELLIPSIS), self)
         self.btn_edit_curve.setEnabled(False)
         self.btn_edit_curve.clicked.connect(self._on_edit_curve)
-        self.btn_del_curve = QPushButton(BTN_DELETE, self)
+        self.btn_del_curve = QPushButton(tr('action.delete', BTN_DELETE), self)
         self.btn_del_curve.setEnabled(False)
         self.btn_del_curve.clicked.connect(self._on_del_curve)
 
@@ -218,9 +219,10 @@ class GraphenPlotterSheet(PropertyDialogSheet):
             attached = [c.name for c in self.curves if c.attached_scale == row]
             if attached:
                 QMessageBox.warning(
-                    self, MSG_CANNOT_DELETE_SCALE,
-                    f"Scale '{self.scales[row].name}' is attached to curve(s): {', '.join(attached)}.\n"
-                    "Please reassign or delete these curves first."
+                    self, tr('dialog.cannot_delete_scale_title', MSG_CANNOT_DELETE_SCALE),
+                    tr('dialog.cannot_delete_scale_body',
+                       "Scale '{name}' is attached to curve(s): {curves}.\nPlease reassign or delete these curves first.",
+                       name=self.scales[row].name, curves=', '.join(attached))
                 )
                 return
 

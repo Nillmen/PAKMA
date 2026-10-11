@@ -10,6 +10,7 @@ from PyQt6.QtGui import QIcon
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
 from model.widget_model import WidgetModel
 from util.resource_manager import get_icon
+from util.i18n import tr
 from util.constants import (
     Icons,
     TAB_VECTOR_TAIL,
@@ -23,23 +24,25 @@ from util.constants import (
 )
 
 
+# (gia_tri, khoa_i18n, mac_dinh_en, icon): chuoi duoc tr() giai khi doi thoai hien ra,
+# nen ngon ngu thay doi se duoc ap dung lan ke tiep mo bang thuoc tinh.
 VECTOR_DESIGN_ITEMS = [
-    (ARROW_DESIGN_NONE, "None (Không có)", Icons.ARROW_DESIGN_NONE),
-    (ARROW_DESIGN_ANGLE, "Arrowhead (Mũi nhọn chuẩn)", Icons.ARROW_DESIGN_ANGLE),
-    (ARROW_DESIGN_BACKANGLE, "Arrowtail (Mũi vát ngạnh ngược)", Icons.ARROW_DESIGN_BACKANGLE),
-    (ARROW_DESIGN_FLAT, "Flat (Vạch chắn phẳng)", Icons.ARROW_DESIGN_FLAT),
-    (ARROW_DESIGN_RING, "Ring (Khuyên tròn rỗng)", Icons.ARROW_DESIGN_RING),
-    (ARROW_DESIGN_LHOOK, "Left Hook (Móc câu trái)", Icons.ARROW_DESIGN_LHOOK),
-    (ARROW_DESIGN_RHOOK, "Right Hook (Móc câu phải)", Icons.ARROW_DESIGN_RHOOK),
-    (ARROW_DESIGN_HEUER, "Heuer (Kiểu Heuer)", Icons.ARROW_DESIGN_ANGLE),
+    (ARROW_DESIGN_NONE, "sheets.head_none", "None", Icons.ARROW_DESIGN_NONE),
+    (ARROW_DESIGN_ANGLE, "sheets.head_angle", "Arrowhead", Icons.ARROW_DESIGN_ANGLE),
+    (ARROW_DESIGN_BACKANGLE, "sheets.head_backangle", "Arrowtail", Icons.ARROW_DESIGN_BACKANGLE),
+    (ARROW_DESIGN_FLAT, "sheets.head_flat", "Flat", Icons.ARROW_DESIGN_FLAT),
+    (ARROW_DESIGN_RING, "sheets.head_ring", "Ring", Icons.ARROW_DESIGN_RING),
+    (ARROW_DESIGN_LHOOK, "sheets.head_lhook", "Left Hook", Icons.ARROW_DESIGN_LHOOK),
+    (ARROW_DESIGN_RHOOK, "sheets.head_rhook", "Right Hook", Icons.ARROW_DESIGN_RHOOK),
+    (ARROW_DESIGN_HEUER, "sheets.head_heuer", "Heuer", Icons.ARROW_DESIGN_ANGLE),
 ]
 
 DASH_PRESETS = [
-    ("", "Solid (Nét liền)"),
-    ("5 5", "Dashed (Nét đứt 5 5)"),
-    ("10 5", "Long Dash (Nét đứt dài 10 5)"),
-    ("10 3 3 3", "Dash Dot (Gạch chấm 10 3 3 3)"),
-    ("2 4", "Dotted (Chấm bi 2 4)"),
+    ("", "sheets.dash_solid", "Solid"),
+    ("5 5", "sheets.dash_5_5", "Dashed 5 5"),
+    ("10 5", "sheets.dash_long", "Long Dash 10 5"),
+    ("10 3 3 3", "sheets.dash_dot", "Dash Dot 10 3 3 3"),
+    ("2 4", "sheets.dash_dotted", "Dotted 2 4"),
 ]
 
 
@@ -55,64 +58,64 @@ class SimpleArrowSheet(FusspunktSheet):
         if hasattr(self, "edit_breadth_tail"):
             self.edit_breadth_tail.setVisible(False)
 
-        box_design = self.create_sub_panel("Vector Design (Kiểu dáng & Nét vẽ Vector)")
+        box_design = self.create_sub_panel(tr("sheets.vector_design", "Vector Design"))
         grid = QGridLayout(box_design)
         grid.setContentsMargins(12, 14, 12, 12)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
 
         # 1. Đuôi vector (Vector Tail / Foot)
-        lbl_foot = QLabel("Vector Tail (Đuôi vector):", box_design)
+        lbl_foot = QLabel(tr("sheets.vector_tail", "Vector Tail"), box_design)
         self.combo_foot = QComboBox(box_design)
         self.combo_foot.setMinimumHeight(26)
-        for val, text, icon_name in VECTOR_DESIGN_ITEMS:
-            self.combo_foot.addItem(get_icon(icon_name), text, val)
+        for val, key, default, icon_name in VECTOR_DESIGN_ITEMS:
+            self.combo_foot.addItem(get_icon(icon_name), tr(key, default), val)
         grid.addWidget(lbl_foot, 0, 0)
         grid.addWidget(self.combo_foot, 0, 1)
 
         # 2. Đầu vector (Vector Tip / Head)
-        lbl_head = QLabel("Vector Tip (Đầu mũi tên):", box_design)
+        lbl_head = QLabel(tr("sheets.vector_tip", "Vector Tip"), box_design)
         self.combo_head = QComboBox(box_design)
         self.combo_head.setMinimumHeight(26)
-        for val, text, icon_name in VECTOR_DESIGN_ITEMS:
-            self.combo_head.addItem(get_icon(icon_name), text, val)
+        for val, key, default, icon_name in VECTOR_DESIGN_ITEMS:
+            self.combo_head.addItem(get_icon(icon_name), tr(key, default), val)
         grid.addWidget(lbl_head, 1, 0)
         grid.addWidget(self.combo_head, 1, 1)
 
         # 3. Thân vector (Shaft Design: đơn / kép)
-        lbl_shaft = QLabel("Shaft Style (Thân vector):", box_design)
+        lbl_shaft = QLabel(tr("sheets.shaft_style", "Shaft Style"), box_design)
         self.combo_shaft = QComboBox(box_design)
         self.combo_shaft.setMinimumHeight(26)
-        self.combo_shaft.addItem("Single Line (Thân đơn 1 nét)", ARROW_DESIGN_SIMPLE_SHAFT)
-        self.combo_shaft.addItem("Double Line (Thân kép 2 nét song song)", ARROW_DESIGN_DOUBLE_SHAFT)
+        self.combo_shaft.addItem(tr("sheets.shaft_single", "Single Line"), ARROW_DESIGN_SIMPLE_SHAFT)
+        self.combo_shaft.addItem(tr("sheets.shaft_double", "Double Line"), ARROW_DESIGN_DOUBLE_SHAFT)
         grid.addWidget(lbl_shaft, 2, 0)
         grid.addWidget(self.combo_shaft, 2, 1)
 
         # 4. Kích thước đầu mũi tên (Breadth)
-        lbl_breadth = QLabel("Head Size (Bề rộng đầu mũi):", box_design)
+        lbl_breadth = QLabel(tr("sheets.head_size", "Head Size"), box_design)
         self.edit_breadth = QLineEdit(box_design)
-        self.edit_breadth.setPlaceholderText("Kích cỡ đầu mũi (vd: 20)")
+        self.edit_breadth.setPlaceholderText(tr("sheets.ph_head_size", "Head size (e.g. 20)"))
         grid.addWidget(lbl_breadth, 3, 0)
         grid.addWidget(self.edit_breadth, 3, 1)
 
         # 5. Độ dày nét vẽ (Line width)
-        lbl_width = QLabel("Line Width (Độ dày nét):", box_design)
+        lbl_width = QLabel(tr("sheets.line_width", "Line Width"), box_design)
         self.edit_linewidth = QLineEdit(box_design)
-        self.edit_linewidth.setPlaceholderText("Độ dày đường vẽ (vd: 2.5)")
+        self.edit_linewidth.setPlaceholderText(tr("sheets.ph_line_width", "Line width (e.g. 2.5)"))
         grid.addWidget(lbl_width, 4, 0)
         grid.addWidget(self.edit_linewidth, 4, 1)
 
         # 6. Kiểu nét đứt (Dashes)
-        lbl_dashes = QLabel("Dash Style (Kiểu nét vẽ):", box_design)
+        lbl_dashes = QLabel(tr("sheets.dash_style", "Dash Style"), box_design)
         self.combo_dashes = QComboBox(box_design)
         self.combo_dashes.setMinimumHeight(26)
-        for pat, label in DASH_PRESETS:
-            self.combo_dashes.addItem(label, pat)
+        for pat, key, default in DASH_PRESETS:
+            self.combo_dashes.addItem(tr(key, default), pat)
         grid.addWidget(lbl_dashes, 5, 0)
         grid.addWidget(self.combo_dashes, 5, 1)
 
         # 7. Áp dụng nét đứt cho cả đầu và đuôi
-        self.check_all_dashed = QCheckBox("Dashed Head & Foot (Áp dụng nét đứt cho cả đầu/đuôi)", box_design)
+        self.check_all_dashed = QCheckBox(tr("sheets.all_dashed", "Dashed Head & Foot"), box_design)
         grid.addWidget(self.check_all_dashed, 6, 0, 1, 2)
 
         # Chèn box_design vào trước khoảng kéo dãn (stretch) của layout
@@ -206,25 +209,25 @@ class ArrowSheet(FusspunktSheet):
         if hasattr(self, "edit_breadth_tail"):
             self.edit_breadth_tail.setVisible(False)
 
-        box_design = self.create_sub_panel("Arrow Design (Kiểu dáng Mũi tên khối)")
+        box_design = self.create_sub_panel(tr("sheets.arrow_design", "Arrow Design"))
         grid = QGridLayout(box_design)
         grid.setContentsMargins(12, 14, 12, 12)
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
 
         # 1. Kiểu đầu mũi tên
-        lbl_head = QLabel("Head Style (Kiểu đầu mũi):", box_design)
+        lbl_head = QLabel(tr("sheets.head_style", "Head Style"), box_design)
         self.combo_head = QComboBox(box_design)
         self.combo_head.setMinimumHeight(26)
-        self.combo_head.addItem("Standard Block Arrow (Khối chuẩn)", DESIGN_HEAD_DEFAULT)
-        self.combo_head.addItem("Retro Hat Arrow (Kiểu nón PAKMA cổ điển)", DESIGN_HEAD_HAT)
+        self.combo_head.addItem(tr("sheets.block_standard", "Standard Block Arrow"), DESIGN_HEAD_DEFAULT)
+        self.combo_head.addItem(tr("sheets.block_hat", "Retro Hat Arrow"), DESIGN_HEAD_HAT)
         grid.addWidget(lbl_head, 0, 0)
         grid.addWidget(self.combo_head, 0, 1)
 
         # 2. Bề rộng mũi tên (Breadth)
-        lbl_breadth = QLabel("Arrow Width (Bề rộng mũi tên):", box_design)
+        lbl_breadth = QLabel(tr("sheets.arrow_width", "Arrow Width"), box_design)
         self.edit_breadth = QLineEdit(box_design)
-        self.edit_breadth.setPlaceholderText("Bề rộng thân mũi tên (vd: 36)")
+        self.edit_breadth.setPlaceholderText(tr("sheets.ph_arrow_width", "Arrow width (e.g. 36)"))
         grid.addWidget(lbl_breadth, 1, 0)
         grid.addWidget(self.edit_breadth, 1, 1)
 

@@ -4,6 +4,7 @@ Lệnh di chuyển Widget trên Canvas (Ánh xạ từ MoveWidgetCommand.java).
 from PyQt6.QtCore import QPointF
 from gui.command.command import Command
 from util.constants import CMD_MOVE_WIDGET, ATTR_X, ATTR_Y, ATTR_ROTATE_POINT
+from util.i18n import tr
 
 
 class MoveWidgetCommand(Command):
@@ -32,7 +33,7 @@ class MoveWidgetCommand(Command):
             self.moves = {}
             names = "Items"
 
-        desc = f"{CMD_MOVE_WIDGET}: {names}"
+        desc = f"{tr('cmd.move_widget', CMD_MOVE_WIDGET)}: {names}"
         super().__init__(description=desc)
 
     def _apply_positions(self, is_undo: bool = False) -> bool:

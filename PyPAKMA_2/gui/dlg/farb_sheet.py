@@ -23,6 +23,7 @@ from util.constants import (
 
 
 from gui.dlg.color_preview_widget import ColorPreviewWidget
+from util.i18n import tr
 
 __all__ = ["FarbSheet", "ColorPreviewWidget"]
 
@@ -45,7 +46,7 @@ class FarbSheet(PropertyDialogSheet):
         layout.setSpacing(12)
 
         # 1. Khung Màu nền (Fill Color)
-        box_fill = self.create_sub_panel(LBL_FILL_COLOR)
+        box_fill = self.create_sub_panel(tr('dialog.lbl_fill_color', LBL_FILL_COLOR))
         v_fill = QVBoxLayout(box_fill)
         v_fill.setContentsMargins(12, 14, 12, 10)
         v_fill.setSpacing(8)
@@ -67,7 +68,7 @@ class FarbSheet(PropertyDialogSheet):
 
         # Nút chọn màu tùy ý và Xem trước
         h_custom = QHBoxLayout()
-        self.btn_custom_fill = QPushButton(BTN_CUSTOM_COLOR, box_fill)
+        self.btn_custom_fill = QPushButton(tr('dialog.btn_custom_color', BTN_CUSTOM_COLOR), box_fill)
         self.btn_custom_fill.clicked.connect(self._choose_custom_fill)
         h_custom.addWidget(self.btn_custom_fill)
 
@@ -78,7 +79,7 @@ class FarbSheet(PropertyDialogSheet):
         layout.addWidget(box_fill)
 
         # 2. Khung Độ trong suốt (Opacity / Alpha)
-        box_alpha = self.create_sub_panel(LBL_OPACITY)
+        box_alpha = self.create_sub_panel(tr('dialog.lbl_opacity', LBL_OPACITY))
         h_alpha = QHBoxLayout(box_alpha)
         h_alpha.setContentsMargins(12, 14, 12, 10)
         h_alpha.setSpacing(10)
@@ -96,16 +97,16 @@ class FarbSheet(PropertyDialogSheet):
         layout.addWidget(box_alpha)
 
         # 3. Khung Viền & Nét vẽ (Border & Line Style)
-        box_border = self.create_sub_panel(LBL_BORDER_COLOR)
+        box_border = self.create_sub_panel(tr('dialog.lbl_border_color', LBL_BORDER_COLOR))
         h_border = QHBoxLayout(box_border)
         h_border.setContentsMargins(12, 14, 12, 10)
         h_border.setSpacing(10)
 
-        self.btn_border_color = QPushButton(BTN_CHOOSE_BORDER_COLOR, box_border)
+        self.btn_border_color = QPushButton(tr('dialog.btn_choose_border_color', BTN_CHOOSE_BORDER_COLOR), box_border)
         self.btn_border_color.clicked.connect(self._choose_border_color)
         h_border.addWidget(self.btn_border_color)
 
-        lbl_style = QLabel(LBL_LINE_STYLE, box_border)
+        lbl_style = QLabel(tr('dialog.lbl_line_style', LBL_LINE_STYLE), box_border)
         h_border.addWidget(lbl_style)
 
         self.combo_style = QComboBox(box_border)
@@ -123,14 +124,14 @@ class FarbSheet(PropertyDialogSheet):
         self._refresh_preview()
 
     def _choose_custom_fill(self):
-        col = QColorDialog.getColor(self.current_fill, self, DLG_TITLE_CHOOSE_FILL_COLOR)
+        col = QColorDialog.getColor(self.current_fill, self, tr('dialog.dlg_choose_fill_color', DLG_TITLE_CHOOSE_FILL_COLOR))
         if col.isValid():
             self.current_fill = col
             self.current_fill.setAlpha(self.current_alpha)
             self._refresh_preview()
 
     def _choose_border_color(self):
-        col = QColorDialog.getColor(self.current_border, self, DLG_TITLE_CHOOSE_BORDER_COLOR)
+        col = QColorDialog.getColor(self.current_border, self, tr('dialog.dlg_choose_border_color', DLG_TITLE_CHOOSE_BORDER_COLOR))
         if col.isValid():
             self.current_border = col
             self._refresh_preview()

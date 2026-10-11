@@ -5,6 +5,7 @@ Tạo mới một ConnectionWidget liên kết giữa 2 Widget trên Tab Model.
 from typing import Optional
 from gui.command.command import Command
 from util.constants import CMD_CREATE_CONNECTION
+from util.i18n import tr
 from gui.widget.connection_widget import ConnectionWidget
 
 
@@ -14,7 +15,7 @@ class CreateConnectionCommand(Command):
     Hỗ trợ Undo (gỡ liên kết khỏi 2 node và Scene) và Redo (kết nối lại).
     """
     def __init__(self, panel, source_widget, dest_widget, connection: Optional[ConnectionWidget] = None):
-        desc = f"{CMD_CREATE_CONNECTION}: {getattr(source_widget, 'name', 'src')} -> {getattr(dest_widget, 'name', 'dst')}"
+        desc = f"{tr('cmd.create_connection', CMD_CREATE_CONNECTION)}: {getattr(source_widget, 'name', 'src')} -> {getattr(dest_widget, 'name', 'dst')}"
         super().__init__(description=desc)
         self.panel = panel
         self.source = source_widget

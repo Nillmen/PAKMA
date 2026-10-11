@@ -15,6 +15,7 @@ from util.constants import (
     ARROW_WIDTH_NORMAL, ARROW_WIDTH_SELECTED,
     ATTR_VIA_COUNT, VIA_PREFIX, ATTR_FROM, ATTR_TO, TERM_SEP
 )
+from util.i18n import tr
 
 
 class ConnectionWidget(QGraphicsPathItem):
@@ -212,16 +213,16 @@ class ConnectionWidget(QGraphicsPathItem):
     def contextMenuEvent(self, event):
         """Menu chuột phải trên đường nối (Ánh xạ ConnectionLineWidget.java)."""
         menu = QMenu()
-        color_action = menu.addAction("Change color...")
-        insert_action = menu.addAction("Insert pylon (Chèn chốt gập)")
+        color_action = menu.addAction(tr("menu.change_color", "Change color..."))
+        insert_action = menu.addAction(tr("menu.insert_pylon", "Insert pylon"))
         menu.addSeparator()
-        remove_action = menu.addAction("Remove connection (Xóa liên kết)")
+        remove_action = menu.addAction(tr("menu.remove_connection", "Remove connection"))
 
         action = menu.exec(event.screenPos())
         if action == color_action:
             from PyQt6.QtWidgets import QColorDialog
             cur_col = self.pen_normal.color()
-            col = QColorDialog.getColor(cur_col, None, "Select Connection Color")
+            col = QColorDialog.getColor(cur_col, None, tr("dialog.color_select_title", "Select Connection Color"))
             if col.isValid():
                 self.pen_normal.setColor(col)
                 self.model.put("color", col.name())

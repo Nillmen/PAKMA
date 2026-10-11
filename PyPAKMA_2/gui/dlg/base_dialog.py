@@ -38,7 +38,7 @@ class BasePropertyDialog(QDialog):
         super().__init__(parent)
         self.widget = widget
         disp_title = getattr(self.widget, "display_name", getattr(self.widget, "name", "Widget"))
-        self.setWindowTitle(f"Properties of {disp_title}")
+        self.setWindowTitle(f"{tr('dialog.properties_of', 'Properties of ')}{disp_title}")
         self.resize(DLG_DEFAULT_WIDTH, DLG_DEFAULT_HEIGHT)
         self.setModal(True)
 
@@ -80,9 +80,9 @@ class BasePropertyDialog(QDialog):
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
         disp_title = getattr(self.widget, "display_name", self.widget.name)
-        title_lbl = QLabel(f"{LBL_OBJECT} {disp_title}")
+        title_lbl = QLabel(f"{tr('dialog.lbl_object', LBL_OBJECT)} {disp_title}")
         title_lbl.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
-        type_lbl = QLabel(f"{LBL_TYPE} {self.widget.__class__.__name__}")
+        type_lbl = QLabel(f"{tr('dialog.lbl_type', LBL_TYPE)} {self.widget.__class__.__name__}")
         type_lbl.setObjectName("dialogTypeLabel")
         title_box.addWidget(title_lbl)
         title_box.addWidget(type_lbl)
@@ -92,23 +92,23 @@ class BasePropertyDialog(QDialog):
         main_layout.addLayout(header_layout)
 
         # ========== 2. FORM THUỘC TÍNH CƠ BẢN ==========
-        general_group = QGroupBox(GRP_GENERAL)
+        general_group = QGroupBox(tr('dialog.grp_general', GRP_GENERAL))
         general_layout = QFormLayout(general_group)
         general_layout.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         general_layout.setContentsMargins(10, 10, 10, 10)
         general_layout.setSpacing(8)
 
         self.edit_name = QLineEdit(disp_title)
-        general_layout.addRow(LBL_NAME, self.edit_name)
+        general_layout.addRow(tr('dialog.lbl_name', LBL_NAME), self.edit_name)
 
         desc_val = getattr(self.widget, "description", "")
         self.edit_desc = QLineEdit(desc_val)
-        general_layout.addRow(LBL_DESCRIPTION, self.edit_desc)
+        general_layout.addRow(tr('dialog.lbl_desc', LBL_DESCRIPTION), self.edit_desc)
 
         main_layout.addWidget(general_group)
 
         # ========== 3. FORM THUỘC TÍNH RIÊNG (Custom Fields) ==========
-        self.custom_group = QGroupBox(GRP_PARAMETERS)
+        self.custom_group = QGroupBox(tr('dialog.grp_parameters', GRP_PARAMETERS))
         self.custom_layout = QFormLayout(self.custom_group)
         self.custom_layout.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         self.custom_layout.setContentsMargins(10, 10, 10, 10)
@@ -120,7 +120,7 @@ class BasePropertyDialog(QDialog):
 
         # ========== 4. KÍCH THƯỚC BIỂU TƯỢNG (Symbol Size chuẩn PMAbstractDialog) ==========
         if getattr(self.widget, "IS_PM_WIDGET", False):
-            self.group_size = QGroupBox(GRP_SYMBOL_SIZE)
+            self.group_size = QGroupBox(tr('dialog.grp_symbol_size', GRP_SYMBOL_SIZE))
             self.group_size.setObjectName("symbolSizeGroup")
             size_layout = QHBoxLayout(self.group_size)
             size_layout.setContentsMargins(10, 8, 10, 8)
@@ -133,13 +133,13 @@ class BasePropertyDialog(QDialog):
                 s_sz = self.widget.get_preferred_size(0)
                 m_sz = self.widget.get_preferred_size(1)
                 l_sz = self.widget.get_preferred_size(2)
-                lbl_s = f"Small ({int(s_sz[0])} x {int(s_sz[1])})"
-                lbl_m = f"Medium ({int(m_sz[0])} x {int(m_sz[1])})"
-                lbl_l = f"Large ({int(l_sz[0])} x {int(l_sz[1])})"
+                lbl_s = f"{tr('dialog.size_word_small', 'Small')} ({int(s_sz[0])} x {int(s_sz[1])})"
+                lbl_m = f"{tr('dialog.size_word_medium', 'Medium')} ({int(m_sz[0])} x {int(m_sz[1])})"
+                lbl_l = f"{tr('dialog.size_word_large', 'Large')} ({int(l_sz[0])} x {int(l_sz[1])})"
             else:
-                lbl_s = LBL_SIZE_SMALL
-                lbl_m = LBL_SIZE_MEDIUM
-                lbl_l = LBL_SIZE_LARGE
+                lbl_s = tr('dialog.size_small', LBL_SIZE_SMALL)
+                lbl_m = tr('dialog.size_medium', LBL_SIZE_MEDIUM)
+                lbl_l = tr('dialog.size_large', LBL_SIZE_LARGE)
 
             self.rb_small = QRadioButton(lbl_s, self.group_size)
             self.rb_medium = QRadioButton(lbl_m, self.group_size)
@@ -175,10 +175,10 @@ class BasePropertyDialog(QDialog):
         btn_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
-        btn_box.button(QDialogButtonBox.StandardButton.Ok).setText(BTN_OK)
-        btn_box.button(QDialogButtonBox.StandardButton.Cancel).setText(BTN_CANCEL)
+        btn_box.button(QDialogButtonBox.StandardButton.Ok).setText(tr('dialog.btn_ok', BTN_OK))
+        btn_box.button(QDialogButtonBox.StandardButton.Cancel).setText(tr('dialog.btn_cancel', BTN_CANCEL))
 
-        self.btn_input_ass = btn_box.addButton("Input assistance", QDialogButtonBox.ButtonRole.ActionRole)
+        self.btn_input_ass = btn_box.addButton(tr('dialog.input_assistance', "Input assistance"), QDialogButtonBox.ButtonRole.ActionRole)
         self.btn_input_ass.clicked.connect(self._on_input_assistance)
 
         btn_box.accepted.connect(self.on_accept)
@@ -192,7 +192,7 @@ class BasePropertyDialog(QDialog):
             from gui.dlg.input_assistance_dialog import InputAssistanceDialog
             self._ia_dialog = InputAssistanceDialog(self)
         input_vars = self.get_input_variables()
-        self._ia_dialog.set_variables(input_vars, group_title="Model Inputs (Connected)")
+        self._ia_dialog.set_variables(input_vars, group_title=tr('dialog.model_inputs_connected', "Model Inputs (Connected)"))
         target = getattr(self, "edit_formula", None)
         self._ia_dialog.set_target(target)
         self._ia_dialog.show()
@@ -301,7 +301,7 @@ class BasePropertyDialog(QDialog):
 
         # 1. Kiểm tra tên không được rỗng
         if not new_name:
-            QMessageBox.warning(self, "Invalid Name", "Object name cannot be empty.")
+            QMessageBox.warning(self, tr("dialog.invalid_name_title", "Invalid Name"), tr("dialog.invalid_name_msg", "Object name cannot be empty."))
             self.edit_name.setFocus()
             return
 
@@ -318,8 +318,10 @@ class BasePropertyDialog(QDialog):
                         existing_names.add(item.name)
             if new_name in existing_names:
                 QMessageBox.warning(
-                    self, "Duplicate Name",
-                    f"An object named '{new_name}' already exists in this model.\nPlease choose a different name."
+                    self, tr("dialog.duplicate_name_title", "Duplicate Name"),
+                    tr("dialog.duplicate_name_msg",
+                       "An object named '{name}' already exists in this model.\nPlease choose a different name.",
+                       name=new_name)
                 )
                 self.edit_name.setFocus()
                 return

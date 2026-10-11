@@ -5,6 +5,7 @@ Xóa toàn bộ các vết in quỹ đạo chuyển động mô phỏng (Stamps)
 from typing import Optional, Callable
 from PyQt6.QtCore import QObject
 from gui.action.action_strategy import ActionStrategy
+from util.i18n import bind_text, bind_tip
 from util.constants import ACTION_CLEAR_CANVAS, Icons
 
 
@@ -17,7 +18,8 @@ class ClearCanvasAction(ActionStrategy):
             icon_name=Icons.CLEAR_CANVAS,
             panel_provider=panel_provider
         )
-        self.setToolTip(ACTION_CLEAR_CANVAS)
+        bind_text(self, "ui.btn_clear", ACTION_CLEAR_CANVAS)
+        bind_tip(self, "ui.btn_clear_tip", ACTION_CLEAR_CANVAS)
 
     def execute(self):
         panel = self.get_panel()

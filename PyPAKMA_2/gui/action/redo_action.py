@@ -8,6 +8,7 @@ from PyQt6.QtCore import QObject
 from gui.action.action_strategy import ActionStrategy
 from gui.command.command_processor import CommandProcessor
 from util.constants import ACTION_REDO, SHORTCUT_REDO, Icons
+from util.i18n import tr, I18nManager
 
 
 class RedoAction(ActionStrategy):
@@ -25,7 +26,9 @@ class RedoAction(ActionStrategy):
         )
         self.current_processor: Optional[CommandProcessor] = None
         self.setEnabled(False)
-        self.setToolTip(f"{ACTION_REDO} ({SHORTCUT_REDO})")
+        self.setToolTip(f"{tr('ui.redo', ACTION_REDO)} ({SHORTCUT_REDO})")
+        # Ngon ngu doi -> tooltip (hint) tinh lai bang tr() ngay, khong can khoi dong lai.
+        I18nManager.get_instance().language_changed.connect(lambda *_: self._update_tooltip())
 
     def attach_processor(self, processor: Optional[CommandProcessor]):
         """Kết nối tới CommandProcessor của Tab đang hoạt động."""
@@ -48,7 +51,7 @@ class RedoAction(ActionStrategy):
             self._update_tooltip()
         else:
             self.setEnabled(False)
-            self.setToolTip(f"{ACTION_REDO} ({SHORTCUT_REDO})")
+            self.setToolTip(f"{tr('ui.redo', ACTION_REDO)} ({SHORTCUT_REDO})")
 
     def _on_can_redo_changed(self, can_redo: bool):
         self.setEnabled(can_redo)
@@ -62,9 +65,9 @@ class RedoAction(ActionStrategy):
     def _update_tooltip(self):
         if self.current_processor and self.current_processor.can_redo():
             desc = self.current_processor.get_redo_description()
-            self.setToolTip(f"{ACTION_REDO} {desc} ({SHORTCUT_REDO})")
+            self.setToolTip(f"{tr('ui.redo', ACTION_REDO)} {desc} ({SHORTCUT_REDO})")
         else:
-            self.setToolTip(f"{ACTION_REDO} ({SHORTCUT_REDO})")
+            self.setToolTip(f"{tr('ui.redo', ACTION_REDO)} ({SHORTCUT_REDO})")
 
     def execute(self):
         processor = self.current_processor or self.get_command_processor()

@@ -19,8 +19,10 @@ from PyQt6.QtGui import (
 from util.constants import (
     LABEL_FONT_FAMILY, LABEL_FONT_SIZE, LABEL_COLOR_TEXT,
     LABEL_COLOR_BG, LABEL_COLOR_BORDER, LABEL_COLOR_SELECTED,
-    LABEL_TETHER_COLOR, COLOR_PM_LABEL_BG, COLOR_PM_LABEL_BORDER
+    LABEL_TETHER_COLOR, COLOR_PM_LABEL_BG, COLOR_PM_LABEL_BORDER,
+    MENU_PROPERTIES
 )
+from util.i18n import tr
 
 if TYPE_CHECKING:
     from gui.widget.pm_widget import PMWidget
@@ -174,9 +176,9 @@ class PMLabelItem(QGraphicsItem):
     def contextMenuEvent(self, event):
         """Menu ngữ cảnh trên nhãn: Đặt lại vị trí gốc hoặc mở Properties."""
         menu = QMenu()
-        act_reset = menu.addAction("Reset label position (Đặt lại vị trí gốc)")
+        act_reset = menu.addAction(tr("menu.reset_label_position", "Reset label position"))
         menu.addSeparator()
-        act_props = menu.addAction("Properties...")
+        act_props = menu.addAction(tr("menu.properties", MENU_PROPERTIES))
         action = menu.exec(event.screenPos())
         if action == act_reset and self.parent_widget:
             self.setPos(self.parent_widget.get_default_label_offset())

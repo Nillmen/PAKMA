@@ -10,6 +10,7 @@ from gui.command.command_processor import CommandProcessor
 from util.constants import (
     ACTION_UNDO, ACTION_REDO, SHORTCUT_UNDO, SHORTCUT_REDO, Icons
 )
+from util.i18n import tr, I18nManager
 
 
 class UndoAction(ActionStrategy):
@@ -27,7 +28,9 @@ class UndoAction(ActionStrategy):
         )
         self.current_processor: Optional[CommandProcessor] = None
         self.setEnabled(False)
-        self.setToolTip(f"{ACTION_UNDO} ({SHORTCUT_UNDO})")
+        self.setToolTip(f"{tr('ui.undo', ACTION_UNDO)} ({SHORTCUT_UNDO})")
+        # Ngon ngu doi -> tooltip (hint) tinh lai bang tr() ngay, khong can khoi dong lai.
+        I18nManager.get_instance().language_changed.connect(lambda *_: self._update_tooltip())
 
     def attach_processor(self, processor: Optional[CommandProcessor]):
         """Kết nối tới CommandProcessor của Tab đang hoạt động."""
@@ -50,7 +53,7 @@ class UndoAction(ActionStrategy):
             self._update_tooltip()
         else:
             self.setEnabled(False)
-            self.setToolTip(f"{ACTION_UNDO} ({SHORTCUT_UNDO})")
+            self.setToolTip(f"{tr('ui.undo', ACTION_UNDO)} ({SHORTCUT_UNDO})")
 
     def _on_can_undo_changed(self, can_undo: bool):
         self.setEnabled(can_undo)
@@ -64,9 +67,9 @@ class UndoAction(ActionStrategy):
     def _update_tooltip(self):
         if self.current_processor and self.current_processor.can_undo():
             desc = self.current_processor.get_undo_description()
-            self.setToolTip(f"{ACTION_UNDO} {desc} ({SHORTCUT_UNDO})")
+            self.setToolTip(f"{tr('ui.undo', ACTION_UNDO)} {desc} ({SHORTCUT_UNDO})")
         else:
-            self.setToolTip(f"{ACTION_UNDO} ({SHORTCUT_UNDO})")
+            self.setToolTip(f"{tr('ui.undo', ACTION_UNDO)} ({SHORTCUT_UNDO})")
 
     def execute(self):
         processor = self.current_processor or self.get_command_processor()

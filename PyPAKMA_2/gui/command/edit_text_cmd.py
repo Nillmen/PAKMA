@@ -4,6 +4,7 @@ Thay đổi giá trị văn bản / số học của EditWidget hoặc TextWidge
 """
 from gui.command.command import Command
 from util.constants import CMD_EDIT_TEXT, ATTR_VALUE
+from util.i18n import tr
 
 
 class EditTextWidgetCommand(Command):
@@ -12,7 +13,7 @@ class EditTextWidgetCommand(Command):
     Hỗ trợ Undo / Redo.
     """
     def __init__(self, widget, old_text: str, new_text: str, attr_name: str = ATTR_VALUE):
-        desc = f"{CMD_EDIT_TEXT}: {getattr(widget, 'name', widget.__class__.__name__)}"
+        desc = f"{tr('cmd.edit_text', CMD_EDIT_TEXT)}: {getattr(widget, 'name', widget.__class__.__name__)}"
         super().__init__(description=desc)
         self.widget = widget
         self.attr_name = attr_name

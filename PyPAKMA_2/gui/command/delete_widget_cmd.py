@@ -3,6 +3,7 @@ Lệnh xóa Widget trên Canvas có bảo toàn và phục hồi liên kết n�
 """
 from gui.command.command import Command
 from util.constants import CMD_DELETE_WIDGET
+from util.i18n import tr
 from gui.widget.widget import Widget
 from gui.widget.connection import ConnectionWidget, PylonWidget
 
@@ -23,7 +24,7 @@ class DeleteWidgetCommand(Command):
         desc_target = ", ".join(names[:3])
         if len(names) > 3:
             desc_target += f" (+{len(names)-3})"
-        desc = f"{CMD_DELETE_WIDGET}: {desc_target or 'Items'}"
+        desc = f"{tr('cmd.delete_widget', CMD_DELETE_WIDGET)}: {desc_target or 'Items'}"
         super().__init__(description=desc)
 
         # Lưu lại danh sách các mũi tên liên quan bị ảnh hưởng

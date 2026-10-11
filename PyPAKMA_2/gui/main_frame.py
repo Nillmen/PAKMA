@@ -1,6 +1,7 @@
 from PyQt6.QtWidgets import QMainWindow
 from PyQt6.QtCore import Qt
 from gui.main_view import MainView
+from util.i18n import tr, I18nManager
 from util.constants import (APP_TITLE, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT,
                             MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
 
@@ -22,10 +23,26 @@ class MainFrame(QMainWindow):
         self.setCentralWidget(self.main_view)
 
         # Status Bar
-        self.statusBar().showMessage("Ready")
+        self.status_ready = True  # chi khi chua co thong bao khac moi ghi "Ready"
+        self.statusBar().showMessage(tr("ui.status_ready", "Ready"))
 
         # Center window
         self.center_window()
+
+        # Dang ky hot-switch ngon ngu cho khung cua so chinh.
+        I18nManager.get_instance().register_retranslate_target(self)
+
+    def retranslate_ui(self):
+        """Dich lai tieu de + trang thai cua khung cua so chinh khi ngon ngu thay doi."""
+        # Giu nguyen ten du an (neu co) khi doi ngon ngu.
+        current = self.windowTitle()
+        if current and " - " in current:
+            title = current.split(" - ", 1)[1]
+            self.set_title(title)
+        else:
+            self.setWindowTitle(APP_TITLE)
+        if getattr(self, "status_ready", False):
+            self.statusBar().showMessage(tr("ui.status_ready", "Ready"))
 
     def center_window(self):
         """Ánh xạ từ WindowUtilities.centerWindow()"""

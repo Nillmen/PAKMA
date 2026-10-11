@@ -5,6 +5,7 @@ Hộp thoại thuộc tính cho Thẻ Tích phân / Tích lũy (PMCumulateWidget
 from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox, QLabel
 from util.constants import LBL_OUTPUT_ANIMATION
 from gui.dlg.base_dialog import BasePropertyDialog
+from util.i18n import tr
 from gui.dlg.formula_line_edit import FormulaLineEdit
 
 
@@ -21,8 +22,8 @@ class PMCumulateDialog(BasePropertyDialog):
 
         self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars, model_variables=model_vars)
         self.edit_formula.setText(formula_str)
-        self.edit_formula.setPlaceholderText(f"vd: a*dt, {disp_name}*dt (độ biến thiên trong bước dt)...")
-        self.lbl_formula = QLabel(f"Calculation of variation (d{disp_name}):")
+        self.edit_formula.setPlaceholderText(tr('dialog.ph_formula_cumulate', "e.g. a*dt, {name}*dt (change in each dt step)...", name=disp_name))
+        self.lbl_formula = QLabel(tr('dialog.lbl_calc_variation', "Calculation of variation (d{name}):", name=disp_name))
         self.lbl_formula_status = QLabel("")
         self.lbl_formula_status.setObjectName("formulaStatusLabel")
         self.edit_formula.set_status_label(self.lbl_formula_status)
@@ -33,14 +34,14 @@ class PMCumulateDialog(BasePropertyDialog):
         # 2. Giá trị ban đầu (Start value for <name>)
         init_val_str = str(getattr(self.widget, "initial_value", 0.0))
         self.edit_init_val = QLineEdit(init_val_str)
-        self.lbl_init_val = QLabel(f"Start value for {disp_name}:")
+        self.lbl_init_val = QLabel(tr('dialog.lbl_start_value', "Start value for {name}:", name=disp_name))
         layout.addRow(self.lbl_init_val, self.edit_init_val)
 
         # 3. Tên biến vi phân (Name of variation: d<name>): Tự động gắn 'd + Name' và KHÓA read-only chuẩn Java
         var_name_str = f"d{disp_name}"
         self.edit_var_name = QLineEdit(var_name_str)
         self.edit_var_name.setReadOnly(True)
-        self.lbl_var_name = QLabel(f"Name of variation (d{disp_name}):")
+        self.lbl_var_name = QLabel(tr('dialog.lbl_name_variation', "Name of variation (d{name}):", name=disp_name))
         layout.addRow(self.lbl_var_name, self.edit_var_name)
 
         # Tự động cập nhật các nhãn d<name> khi người dùng đổi tên ở ô Name
@@ -49,7 +50,7 @@ class PMCumulateDialog(BasePropertyDialog):
 
         # 4. Hiển thị trong Animation (Output in animation)
         is_output = getattr(self.widget, "output_in_animation", True)
-        self.cb_output = QCheckBox(LBL_OUTPUT_ANIMATION)
+        self.cb_output = QCheckBox(tr('dialog.lbl_output_animation', LBL_OUTPUT_ANIMATION))
         self.cb_output.setChecked(is_output)
         layout.addRow("", self.cb_output)
 
@@ -57,11 +58,11 @@ class PMCumulateDialog(BasePropertyDialog):
         name = new_name.strip() or "x"
         self.edit_var_name.setText(f"d{name}")
         if hasattr(self, "lbl_formula"):
-            self.lbl_formula.setText(f"Calculation of variation (d{name}):")
+            self.lbl_formula.setText(tr('dialog.lbl_calc_variation', "Calculation of variation (d{name}):", name=name))
         if hasattr(self, "lbl_init_val"):
-            self.lbl_init_val.setText(f"Start value for {name}:")
+            self.lbl_init_val.setText(tr('dialog.lbl_start_value', "Start value for {name}:", name=name))
         if hasattr(self, "lbl_var_name"):
-            self.lbl_var_name.setText(f"Name of variation (d{name}):")
+            self.lbl_var_name.setText(tr('dialog.lbl_name_variation', "Name of variation (d{name}):", name=name))
         if hasattr(self, "edit_formula") and isinstance(self.edit_formula, FormulaLineEdit):
             input_vars = self.get_input_variables()
             model_vars = self.get_model_variables()
@@ -72,13 +73,13 @@ class PMCumulateDialog(BasePropertyDialog):
         try:
             init_val = float(init_val_text)
         except ValueError:
-            QMessageBox.warning(self, "Invalid Value", "Initial value must be a valid numeric value.")
+            QMessageBox.warning(self, tr('dialog.invalid_value_title', "Invalid Value"), tr('dialog.invalid_init_value_body', "Initial value must be a valid numeric value."))
             self.edit_init_val.setFocus()
             return False
 
         formula_text = self.edit_formula.text().strip()
         if not formula_text:
-            QMessageBox.warning(self, "Invalid Formula", "Rate of change formula cannot be empty.")
+            QMessageBox.warning(self, tr('dialog.invalid_formula_title', "Invalid Formula"), tr('dialog.empty_rate_formula_body', "Rate of change formula cannot be empty."))
             self.edit_formula.setFocus()
             return False
 
@@ -88,12 +89,14 @@ class PMCumulateDialog(BasePropertyDialog):
             name = (getattr(self.widget, "display_name", None) or self.widget.name or "x").strip()
             reply = QMessageBox.question(
                 self,
-                "Missing dt factor?",
-                f"Formula '{formula_text}' does not include time step 'dt'.\n\n"
-                f"In JPAKMA, Cumulate nodes calculate variation:\n"
-                f"    d{name} = ({formula_text}) * dt\n\n"
-                f"Without '*dt', Euler simulation step is scaled by dt=1.0 and will explode.\n\n"
-                f"Would you like to automatically append '* dt'?",
+                tr('dialog.missing_dt_title', "Missing dt factor?"),
+                tr('dialog.missing_dt_body',
+                    "Formula '{formula}' does not include time step 'dt'.\n\n"
+                    "In JPAKMA, Cumulate nodes calculate variation:\n"
+                    "    d{name} = ({formula}) * dt\n\n"
+                    "Without '*dt', Euler simulation step is scaled by dt=1.0 and will explode.\n\n"
+                    "Would you like to automatically append '* dt'?",
+                    formula=formula_text, name=name),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.Yes
             )

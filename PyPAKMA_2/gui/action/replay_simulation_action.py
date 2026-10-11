@@ -3,6 +3,7 @@ Action tái hiện chuyển động từ bộ đệm lưu vết trong PME (Phím
 """
 from PyQt6.QtGui import QAction, QKeySequence
 from pme.pme_engine import PMEEngine
+from util.i18n import bind_text, bind_tip
 from util.constants import ACTION_SIM_REPLAY, TOOLTIP_SIM_REPLAY, SHORTCUT_SIM_REPLAY
 
 
@@ -11,7 +12,8 @@ class ReplaySimulationAction(QAction):
     def __init__(self, engine: PMEEngine, parent=None):
         super().__init__(ACTION_SIM_REPLAY, parent)
         self.engine = engine
-        self.setToolTip(TOOLTIP_SIM_REPLAY)
+        bind_text(self, "ui.replay", ACTION_SIM_REPLAY)
+        bind_tip(self, "ui.replay_tip", TOOLTIP_SIM_REPLAY)
         self.setShortcut(QKeySequence(SHORTCUT_SIM_REPLAY))
         self.triggered.connect(self._on_triggered)
 

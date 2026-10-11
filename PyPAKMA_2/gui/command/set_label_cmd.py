@@ -8,6 +8,7 @@ from util.constants import (
     CMD_SET_LABEL,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL
 )
+from util.i18n import tr
 
 
 class SetWidgetLabelCommand(Command):
@@ -47,7 +48,7 @@ class SetWidgetLabelCommand(Command):
             self.new_label = str(new_label)
 
         pos_str = str(self.pos_key).capitalize()
-        desc = f"{CMD_SET_LABEL} ({pos_str}): {getattr(widget, 'name', widget.__class__.__name__)}"
+        desc = f"{tr('cmd.set_label', CMD_SET_LABEL)} ({pos_str}): {getattr(widget, 'name', widget.__class__.__name__)}"
         super().__init__(description=desc)
         self.widget = widget
 
