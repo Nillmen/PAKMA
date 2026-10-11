@@ -145,12 +145,18 @@ class PropertyDialogSheet(QWidget):
 
     def validate_all_inputs(self) -> Tuple[bool, Optional[QWidget], str]:
         """
-        Kiểm tra tính hợp lệ của toàn bộ ô nhập công thức trên sheet này.
+        Kiểm tra tính hợp lệ của toàn bộ ô nhập trên sheet này.
+        Duck-type: mọi widget cung cấp `is_valid()` + `get_error_message()`
+        (FormulaLineEdit, NumberLineEdit, NameLineEdit, ...) đều được tôn trọng.
         Trả về: (is_valid, invalid_widget, error_message)
         """
         for target in self.input_targets:
-            if isinstance(target, FormulaLineEdit):
-                if not target.is_valid():
+            if hasattr(target, "is_valid") and hasattr(target, "get_error_message"):
+                try:
+                    ok = bool(target.is_valid())
+                except Exception:
+                    continue
+                if not ok:
                     return False, target, target.get_error_message()
         return True, None, ""
 

@@ -326,14 +326,22 @@ class BasePropertyDialog(QDialog):
                 self.edit_name.setFocus()
                 return
 
-        # 3. Save Guard: Kiểm tra tính hợp lệ của edit_formula nếu có
-        if hasattr(self, "edit_formula") and hasattr(self.edit_formula, "is_valid"):
-            if not self.edit_formula.is_valid():
+        # 3. Save Guard: kiểm tra tính hợp lệ của MỌI trường tự khai báo
+        #    is_valid() + get_error_message() (FormulaLineEdit, NumberLineEdit,
+        #    NameLineEdit, ...). Duck-type để mở rộng cho các validator tương lai.
+        for child in self.findChildren(QWidget):
+            if not (hasattr(child, "is_valid") and hasattr(child, "get_error_message")):
+                continue
+            try:
+                ok = bool(child.is_valid())
+            except Exception:
+                continue
+            if not ok:
                 QMessageBox.warning(
                     self, tr("dialog.save_guard_title"),
-                    f"{tr('dialog.save_guard_msg')}\n\n{self.edit_formula.get_error_message()}"
+                    f"{tr('dialog.save_guard_msg')}\n\n{child.get_error_message()}"
                 )
-                self.edit_formula.setFocus()
+                child.setFocus()
                 return
 
         # Đóng Input Assistant nếu đang mở

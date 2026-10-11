@@ -198,18 +198,25 @@ class FormulaLineEdit(QLineEdit):
         elif close_parens > open_parens:
             return False, tr("formula.err_extra_close_paren", count=close_parens - open_parens)
 
-        open_brackets = clean_expr.count("<")
-        close_brackets = clean_expr.count(">")
-        if open_brackets != close_brackets:
-            return False, tr("formula.err_brackets")
+        # (Bỏ kiểm tra cân bằng `<` vs `>` vì `<` và `>` còn là toán tử so sánh
+        #  trong biểu thức điều kiện `x < 0`, `t >= 5`, ... . Widget-ref `<obj>`
+        #  sai cú pháp sẽ bị AST bắt ở bước 3.)
 
         # Kiểm tra toán tử liên tiếp không hợp lệ
         if re.search(r"\+\+|\-\-|\/\/|[\+\-\*\/][\*\/]", clean_expr):
             return False, tr("formula.err_operators")
 
         # 2. Chuẩn hóa biểu thức
+        #    a) Dạng `<obj>` hoặc `<obj>.prop` / `<obj>.method()`
         norm_expr = re.sub(r"<([\w\s]+)>(?:\.\w+(?:\(\))?)?", r"__WIDGET__", clean_expr)
-        norm_expr = re.sub(r"\b([a-zA-Z_]\w*)\.(x|y|w|h|width|height|pos|center|top|bottom|left|right)(?:\(\))?\b", r"__WIDGET__", norm_expr)
+        #    b) Dạng thô `obj.attr` / `obj.method()`. Scope animation cho
+        #       phép gọi bất kỳ property/method nào trên widget (ball.x,
+        #       ball.getX(), ball.getCenter(), ...) → normalize rộng. Scope
+        #       model giữ danh sách khóa để không ăn nhầm chuỗi có dấu chấm.
+        if scope == "animation":
+            norm_expr = re.sub(r"\b([a-zA-Z_]\w*)\.[A-Za-z_]\w*(?:\(\))?", r"__WIDGET__", norm_expr)
+        else:
+            norm_expr = re.sub(r"\b([a-zA-Z_]\w*)\.(x|y|w|h|width|height|pos|center|top|bottom|left|right)(?:\(\))?\b", r"__WIDGET__", norm_expr)
         norm_expr = norm_expr.replace("^", "**")
 
         # 3. Phân tích cú pháp AST
