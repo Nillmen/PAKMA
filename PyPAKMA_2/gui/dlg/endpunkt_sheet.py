@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
     QComboBox, QRadioButton, QButtonGroup, QGroupBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.i18n import tr
 from util.constants import (
@@ -114,13 +115,13 @@ class EndpunktSheet(PropertyDialogSheet):
         grid_cart.addWidget(self.lbl_attach_status, 3, 0, 1, 2)
 
         lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), self.box_cartesian)
-        self.edit_x = QLineEdit(self.box_cartesian)
+        self.edit_x = FormulaLineEdit(self.box_cartesian, scope="animation")
         self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="120, x(t)..."))
         grid_cart.addWidget(lbl_x, 4, 0)
         grid_cart.addWidget(self.edit_x, 4, 1)
 
         lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), self.box_cartesian)
-        self.edit_y = QLineEdit(self.box_cartesian)
+        self.edit_y = FormulaLineEdit(self.box_cartesian, scope="animation")
         self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="100, y(t)..."))
         grid_cart.addWidget(lbl_y, 5, 0)
         grid_cart.addWidget(self.edit_y, 5, 1)
@@ -136,13 +137,13 @@ class EndpunktSheet(PropertyDialogSheet):
         grid_pol.setVerticalSpacing(8)
 
         lbl_len = QLabel(tr('dialog.lbl_length', LBL_LENGTH), self.box_polar)
-        self.edit_length = QLineEdit(self.box_polar)
+        self.edit_length = FormulaLineEdit(self.box_polar, scope="animation")
         self.edit_length.setPlaceholderText(tr("sheets.ph_length", "Length or expression (e.g. 100, vwind...)"))
         grid_pol.addWidget(lbl_len, 0, 0)
         grid_pol.addWidget(self.edit_length, 0, 1)
 
         lbl_ang = QLabel(tr('dialog.lbl_angle_rot', LBL_ANGLE_ROT), self.box_polar)
-        self.edit_angle = QLineEdit(self.box_polar)
+        self.edit_angle = FormulaLineEdit(self.box_polar, scope="animation")
         self.edit_angle.setPlaceholderText(tr("sheets.ph_angle", "Rotation angle or expression (e.g. 0, phi...)"))
         grid_pol.addWidget(lbl_ang, 1, 0)
         grid_pol.addWidget(self.edit_angle, 1, 1)
@@ -306,6 +307,11 @@ class EndpunktSheet(PropertyDialogSheet):
         self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
     def load_properties(self, model: WidgetModel):
+        # Pha lại danh sách biến gợi ý theo scope animation (exported + model vars).
+        exported_vars = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        for _edit in (self.edit_x, self.edit_y, self.edit_length, self.edit_angle):
+            _edit.set_allowed_variables(exported_vars, model_variables=all_vars)
         self._populate_target_combo()
 
         # Kiểm tra cờ ispolarused hoặc lengthterm trong model

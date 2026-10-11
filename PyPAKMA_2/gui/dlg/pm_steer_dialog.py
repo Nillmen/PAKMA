@@ -11,6 +11,7 @@ from util.constants import (
     LBL_SWITCH_RELAY, LBL_RELAIS_OPEN_IF
 )
 from gui.dlg.base_dialog import BasePropertyDialog
+from gui.dlg.formula_line_edit import FormulaLineEdit
 from util.i18n import tr
 
 
@@ -38,7 +39,17 @@ class PMSteerDialog(BasePropertyDialog):
         vbox_mode.addWidget(lbl_cond)
 
         cond_str = getattr(self.widget, "relais_condition", "")
-        self.edit_relais = QLineEdit(cond_str, box_mode)
+        # edit_relais: FormulaLineEdit scope="animation" (rong duoc phep, Bit
+        # pattern mode khong dung dieu kien; Relay mode nguoi dung nhap logic).
+        _input_vars = self.get_input_variables()
+        _model_vars = self.get_model_variables()
+        self.edit_relais = FormulaLineEdit(
+            box_mode,
+            allowed_variables=_input_vars,
+            model_variables=_model_vars,
+            scope="animation",
+        )
+        self.edit_relais.setText(cond_str)
         self.edit_relais.setPlaceholderText(tr('dialog.ph_relay_condition', "Logic condition (e.g. t > 5)..."))
         vbox_mode.addWidget(self.edit_relais)
 

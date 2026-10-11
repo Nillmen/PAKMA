@@ -33,7 +33,13 @@ class PMCumulateDialog(BasePropertyDialog):
 
         # 2. Giá trị ban đầu (Start value for <name>)
         init_val_str = str(getattr(self.widget, "initial_value", 0.0))
-        self.edit_init_val = QLineEdit(init_val_str)
+        self.edit_init_val = FormulaLineEdit(
+            self,
+            allowed_variables=input_vars,
+            model_variables=model_vars,
+            scope="model",
+        )
+        self.edit_init_val.setText(init_val_str)
         self.lbl_init_val = QLabel(tr('dialog.lbl_start_value', "Start value for {name}:", name=disp_name))
         layout.addRow(self.lbl_init_val, self.edit_init_val)
 
@@ -67,6 +73,8 @@ class PMCumulateDialog(BasePropertyDialog):
             input_vars = self.get_input_variables()
             model_vars = self.get_model_variables()
             self.edit_formula.set_allowed_variables(input_vars, model_variables=model_vars)
+        if hasattr(self, "edit_init_val") and isinstance(self.edit_init_val, FormulaLineEdit):
+            self.edit_init_val.set_allowed_variables(input_vars, model_variables=model_vars)
 
     def apply_custom_fields(self) -> bool:
         init_val_text = self.edit_init_val.text().strip()

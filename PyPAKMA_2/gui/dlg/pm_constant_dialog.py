@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QMessageBox
 from util.constants import LBL_VALUE, LBL_OUTPUT_ANIMATION, ATTR_FORMULA
 from util.i18n import tr
 from gui.dlg.base_dialog import BasePropertyDialog
+from gui.dlg.formula_line_edit import FormulaLineEdit
 
 
 class PMConstantDialog(BasePropertyDialog):
@@ -17,7 +18,17 @@ class PMConstantDialog(BasePropertyDialog):
         if not formula_str or formula_str == "0":
             formula_str = str(getattr(self.widget, "value", 1.0))
 
-        self.edit_val = QLineEdit(formula_str)
+        # edit_val giờ là FormulaLineEdit (scope model) → hỗ trợ live check + `@`
+        # gợi ý biến nối vào + PMConstant toàn cục + t/dt. Số tĩnh vẫn hop le.
+        input_vars = self.get_input_variables()
+        model_vars = self.get_model_variables()
+        self.edit_val = FormulaLineEdit(
+            self,
+            allowed_variables=input_vars,
+            model_variables=model_vars,
+            scope="model",
+        )
+        self.edit_val.setText(formula_str)
         layout.addRow(tr('dialog.lbl_value', LBL_VALUE), self.edit_val)
 
         is_output = getattr(self.widget, "output_in_animation", True)

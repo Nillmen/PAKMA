@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_LOCATION, LBL_LOCATION, LBL_COORD_X, LBL_COORD_Y,
@@ -49,13 +50,13 @@ class PinDialogSheet(PropertyDialogSheet):
         grid_loc.setVerticalSpacing(8)
 
         lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), box_loc)
-        self.edit_x = QLineEdit(box_loc)
+        self.edit_x = FormulaLineEdit(box_loc, scope="animation")
         self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="165, x(t)..."))
         grid_loc.addWidget(lbl_x, 0, 0)
         grid_loc.addWidget(self.edit_x, 0, 1)
 
         lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), box_loc)
-        self.edit_y = QLineEdit(box_loc)
+        self.edit_y = FormulaLineEdit(box_loc, scope="animation")
         self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="97, y(t)..."))
         grid_loc.addWidget(lbl_y, 1, 0)
         grid_loc.addWidget(self.edit_y, 1, 1)
@@ -70,7 +71,7 @@ class PinDialogSheet(PropertyDialogSheet):
         grid_angle.setVerticalSpacing(8)
 
         lbl_rot = QLabel(tr('dialog.lbl_angle_rotation', LBL_ANGLE_ROTATION), box_angle)
-        self.edit_angle = QLineEdit(box_angle)
+        self.edit_angle = FormulaLineEdit(box_angle, scope="animation")
         self.edit_angle.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="45, phi1, theta(t)..."))
         grid_angle.addWidget(lbl_rot, 0, 0)
         grid_angle.addWidget(self.edit_angle, 0, 1)
@@ -139,6 +140,11 @@ class PinDialogSheet(PropertyDialogSheet):
             pass
 
     def load_properties(self, model: WidgetModel):
+        # Pha lại danh sách biến gợi ý theo scope animation (exported + model vars).
+        exported_vars = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        for _edit in (self.edit_x, self.edit_y, self.edit_angle):
+            _edit.set_allowed_variables(exported_vars, model_variables=all_vars)
         # 1. Nạp tọa độ vị trí
         xterm = model.get_string(ATTR_TERM_X, "")
         if xterm:

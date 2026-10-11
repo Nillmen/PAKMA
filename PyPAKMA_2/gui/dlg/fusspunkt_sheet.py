@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
     QRadioButton, QButtonGroup
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.i18n import tr
 from util.constants import (
@@ -98,19 +99,19 @@ class FusspunktSheet(PropertyDialogSheet):
         grid.setVerticalSpacing(8)
 
         lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), box_start)
-        self.edit_x = QLineEdit(box_start)
+        self.edit_x = FormulaLineEdit(box_start, scope="animation")
         self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="50, x0(t)..."))
         grid.addWidget(lbl_x, 0, 0)
         grid.addWidget(self.edit_x, 0, 1)
 
         lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), box_start)
-        self.edit_y = QLineEdit(box_start)
+        self.edit_y = FormulaLineEdit(box_start, scope="animation")
         self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="100, y0(t)..."))
         grid.addWidget(lbl_y, 1, 0)
         grid.addWidget(self.edit_y, 1, 1)
 
         self.lbl_breadth = QLabel(tr("sheets.width", "Width"), box_start)
-        self.edit_breadth_tail = QLineEdit(box_start)
+        self.edit_breadth_tail = FormulaLineEdit(box_start, scope="animation")
         self.edit_breadth_tail.setPlaceholderText(tr("sheets.ph_width_tail", "Arrow width (e.g. 23)"))
         self.edit_breadth = self.edit_breadth_tail
         grid.addWidget(self.lbl_breadth, 2, 0)
@@ -210,6 +211,11 @@ class FusspunktSheet(PropertyDialogSheet):
         self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
     def load_properties(self, model: WidgetModel):
+        # Pha lại danh sách biến gợi ý theo scope animation (exported + model vars).
+        exported_vars = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        for _edit in (self.edit_x, self.edit_y, self.edit_breadth_tail):
+            _edit.set_allowed_variables(exported_vars, model_variables=all_vars)
         self._populate_target_combo()
 
         xterm = model.get_string(ATTR_START_X_TERM, "")

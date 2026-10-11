@@ -13,6 +13,7 @@ from util.constants import (
     LBL_ADOPT_TRIGGER_MODE, LBL_ADOPT_COND_MODE, LBL_ADOPT_CONDITION
 )
 from gui.dlg.base_dialog import BasePropertyDialog
+from gui.dlg.formula_line_edit import FormulaLineEdit
 from util.i18n import tr
 
 
@@ -106,7 +107,17 @@ class PMAdoptDialog(BasePropertyDialog):
         cond_layout.setSpacing(8)
 
         lbl_cond_title = QLabel(tr('dialog.adopt_condition', LBL_ADOPT_CONDITION), cond_row)
-        self.edit_condition = QLineEdit(cond_row)
+        # edit_condition: FormulaLineEdit scope="animation" → cho phép RONG (mode
+        # Trigger khong can dieu kien) va van check cu phuc + goi y `@` khi mode
+        # Condition duoc chon.
+        _input_vars = self.get_input_variables()
+        _model_vars = self.get_model_variables()
+        self.edit_condition = FormulaLineEdit(
+            cond_row,
+            allowed_variables=_input_vars,
+            model_variables=_model_vars,
+            scope="animation",
+        )
         self.edit_condition.setPlaceholderText(tr('dialog.adopt_ph_condition', "Logic expression (e.g. t < 8, x > 10)..."))
         cond_layout.addWidget(lbl_cond_title)
         cond_layout.addWidget(self.edit_condition)
