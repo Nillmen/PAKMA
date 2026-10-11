@@ -96,10 +96,9 @@ class CanvasMouseControl(ControlStrategy):
             else:
                 cmd.execute(None)
 
-            # Tự động trả công cụ về Pointer sau khi tạo
-            self.panel.current_tool = Icons.POINTER
-            if hasattr(self.panel, "tool_finished"):
-                self.panel.tool_finished.emit()
+            # Giữ nguyên công cụ hiện tại để cho phép người dùng tạo liên tiếp nhiều đối tượng cùng loại (như Constant, Function,...).
+            # Chỉ thoát chế độ tạo đối tượng khi người dùng chọn Pointer (mũi tên trên cùng),
+            # nhấp chuột phải trên Canvas, hoặc bấm phím Escape.
             event.accept()
             return True
 

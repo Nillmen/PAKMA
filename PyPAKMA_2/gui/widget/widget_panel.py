@@ -126,11 +126,13 @@ class WidgetPanel(QGraphicsScene):
     def set_tool(self, tool_id: str):
         """Thiết lập công cụ vẽ đang được chọn."""
         self.current_tool = tool_id
-        if tool_id != Icons.PM_EFFECT_ARROW:
+        if tool_id == Icons.POINTER:
             self._cancel_rubberband()
             for v in self.views():
                 v.unsetCursor()
         else:
+            if tool_id != Icons.PM_EFFECT_ARROW:
+                self._cancel_rubberband()
             for v in self.views():
                 v.setCursor(Qt.CursorShape.CrossCursor)
 

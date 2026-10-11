@@ -1,4 +1,4 @@
-﻿KẾ HOẠCH VÀ QUY TẮC DỰNG LẠI DỰ ÁN JPAKMA BẰNG PYTHON (PYTHON MIGRATION PLAN)
+KẾ HOẠCH VÀ QUY TẮC DỰNG LẠI DỰ ÁN JPAKMA BẰNG PYTHON (PYTHON MIGRATION PLAN)
 =============================================================================
 ⚠️ CẢNH BÁO: TUYỆT ĐỐI KHÔNG XÓA FILE NÀY ⚠️
 File này đóng vai trò là "bộ não" của toàn bộ tiến trình, lưu trữ định hướng kiến trúc, lộ trình phát triển và lịch sử cập nhật.
@@ -1845,4 +1845,14 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + **Chuẩn hóa thông báo & hộp thoại**: Toàn bộ thông báo lỗi trong `FormulaLineEdit`, Save Guard (`PropertyDialog`, `BasePropertyDialog`), bảng điều khiển `InputAssistanceDialog` và `OrtSheet` được chuyển hóa 100% qua hàm `tr()`.
   + **Giao diện chuyển đổi ngôn ngữ nóng (Language Switcher)**: Dropdown chọn ngôn ngữ trên Tab General của `ProjectOptionsDialog`, tự động cập nhật ngôn ngữ tức thời khi bấm OK.
   + **Kiểm thử tự động**: 6/6 bài test vượt qua 100% (`scratch/test_i18n_system.py`).
+
+- **Tối Ưu Trải Nghiệm Đặt Đối Tượng Liên Tiếp (Persistent Tool Mode)**:
+  + Giữ nguyên công cụ đang chọn (ví dụ: `Constant`, `Function`, `Cumulate`,... trên Tab Model và các Shapes/Gauges trên Tab Animation) sau khi đặt đối tượng, không bị tự động trả về `Pointer` (mũi tên chọn) như trước.
+  + Cho phép người dùng nhấp chuột liên tiếp trên Canvas để tạo hàng loạt đối tượng cùng loại một cách nhanh chóng, mượt mà và tiện lợi.
+  + Tự động hiển thị con trỏ chữ thập (`CrossCursor`) khi bất kỳ công cụ tạo đối tượng hoặc nối dây nào đang hoạt động, mang lại phản hồi thị giác trực quan rõ ràng.
+  + Người dùng có thể dễ dàng thoát khỏi chế độ tạo đối tượng bằng 3 cách tự nhiên:
+    * Nhấp vào công cụ `Pointer` (mũi tên trên cùng) trên thanh Palette.
+    * Nhấp chuột phải vào bất kỳ đâu trên Canvas.
+    * Nhấn phím `Escape` trên bàn phím.
+  + Toàn bộ test suite kiểm thử đơn vị (`scratch/test_consecutive_widget_creation.py` và `scratch/test_phase5_step2_controls.py`) vượt qua 100%.
 

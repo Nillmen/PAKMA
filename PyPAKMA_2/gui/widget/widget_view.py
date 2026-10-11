@@ -209,7 +209,11 @@ class WidgetView(QGraphicsView):
         """Kết thúc kéo rê hoặc kết thúc hộp quét chọn."""
         if self._is_panning:
             self._is_panning = False
-            self.unsetCursor()
+            curr_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
+            if curr_tool != Icons.POINTER:
+                self.setCursor(Qt.CursorShape.CrossCursor)
+            else:
+                self.unsetCursor()
             event.accept()
             return
 
