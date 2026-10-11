@@ -1,12 +1,23 @@
 """
 FormulaLineEdit: Ô nhập công thức với cơ chế kiểm tra cú pháp và tên biến thời gian thực (Live Validation).
-Tự động đổi viền xanh lá khi đúng cú pháp và viền đỏ/cam kèm giải thích chi tiết khi sai.
+Hỗ trợ:
+  1. Phân tách ngữ cảnh: Tab Model (Scope='model') vs Tab Animation (Scope='animation').
+  2. Tự động kiểm tra cú pháp toán học, cặp ngoặc, hàm và tên biến.
+  3. Gợi ý thông minh Inline Quick-Trigger:
+     - @f: Gợi ý các hàm toán học.
+     - @v: Gợi ý các biến mô hình tương ứng theo ngữ cảnh.
+     - @ : Gợi ý tổng hợp cả hàm và biến.
+  4. Cung cấp API is_valid() cho cơ chế Save Guard.
 """
 import ast
 import re
-from typing import List, Optional, Set
-from PyQt6.QtWidgets import QLineEdit, QLabel, QWidget, QVBoxLayout, QHBoxLayout
-from PyQt6.QtCore import QTimer, pyqtSignal, Qt
+from typing import List, Optional, Set, Tuple
+from PyQt6.QtWidgets import QLineEdit, QLabel, QWidget
+from PyQt6.QtCore import QTimer, pyqtSignal, Qt, QPoint
+from PyQt6.QtGui import QKeyEvent
+
+from gui.dlg.formula_completer_popup import FormulaCompleterPopup
+from util.i18n import tr
 
 
 MATH_FUNCTIONS = {
@@ -22,7 +33,8 @@ MATH_CONSTANTS = {
 
 class FormulaLineEdit(QLineEdit):
     """
-    Ô nhập liệu công thức toán học có phản hồi trạng thái hợp lệ/lỗi thời gian thực (Live Formula Validator).
+    Ô nhập liệu công thức toán học có phản hồi trạng thái hợp lệ/lỗi thời gian thực (Live Formula Validator)
+    và gợi ý nhanh bằng Trigger @f, @v, @.
     """
     validation_changed = pyqtSignal(bool, str)  # (is_valid, message)
 
@@ -30,21 +42,36 @@ class FormulaLineEdit(QLineEdit):
         self,
         parent: Optional[QWidget] = None,
         allowed_variables: Optional[List[str]] = None,
-        model_variables: Optional[List[str]] = None
+        model_variables: Optional[List[str]] = None,
+        scope: str = "model"
     ):
         super().__init__(parent)
+        self.scope: str = scope  # "model" hoặc "animation"
         self.allowed_variables: Set[str] = set(allowed_variables or [])
         self.model_variables: Set[str] = set(model_variables or [])
         self.status_label: Optional[QLabel] = None
+        self._is_valid: bool = True
+        self._last_error_message: str = ""
+
+        # Debounce timer để kiểm tra sau khi ngừng gõ
         self._debounce_timer = QTimer(self)
         self._debounce_timer.setSingleShot(True)
-        self._debounce_timer.setInterval(250)  # Chờ 250ms sau khi ngừng gõ để kiểm tra
+        self._debounce_timer.setInterval(200)
         self._debounce_timer.timeout.connect(self._run_validation)
 
         self.textChanged.connect(self._on_text_changed)
 
+        # Completer popup
+        self._completer = FormulaCompleterPopup(self)
+        self._completer.item_selected.connect(self._on_completer_selected)
+
         # Style mặc định
         self._update_appearance("neutral", "")
+
+    def set_scope(self, scope: str):
+        """Thiết lập ngữ cảnh kiểm tra ('model' hoặc 'animation')."""
+        self.scope = scope
+        self._run_validation()
 
     def set_allowed_variables(self, variables: List[str], model_variables: Optional[List[str]] = None):
         """Cập nhật danh sách các biến hợp lệ được liên kết vào khối."""
@@ -58,18 +85,41 @@ class FormulaLineEdit(QLineEdit):
         self.status_label = label
         self._run_validation()
 
+    def is_valid(self) -> bool:
+        """Kiểm tra xem biểu thức hiện tại có hợp lệ không (dùng cho Save Guard)."""
+        text = self.text().strip()
+        if not text:
+            # Nếu scope là animation thì cho phép rỗng hoặc số mặc định
+            return True if self.scope == "animation" else False
+        valid, _ = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
+        return valid
+
+    def get_error_message(self) -> str:
+        """Trả về thông báo lỗi gần nhất."""
+        return self._last_error_message
+
     def _on_text_changed(self, text: str):
-        # Đang gõ dở -> reset timer
         self._debounce_timer.start()
 
     def _run_validation(self):
         text = self.text().strip()
         if not text:
-            self._update_appearance("neutral", "")
-            self.validation_changed.emit(True, "")
+            if self.scope == "animation":
+                self._is_valid = True
+                self._last_error_message = ""
+                self._update_appearance("neutral", "")
+                self.validation_changed.emit(True, "")
+            else:
+                self._is_valid = False
+                self._last_error_message = "Biểu thức không được để trống"
+                self._update_appearance("neutral", "")
+                self.validation_changed.emit(False, self._last_error_message)
             return
 
-        is_valid, msg = self.validate_formula(text, self.allowed_variables, self.model_variables)
+        is_valid, msg = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
+        self._is_valid = is_valid
+        self._last_error_message = msg if not is_valid else ""
+
         if is_valid:
             self._update_appearance("valid", msg)
         else:
@@ -81,15 +131,24 @@ class FormulaLineEdit(QLineEdit):
         cls,
         expr: str,
         allowed_vars: Optional[Set[str]] = None,
-        model_vars: Optional[Set[str]] = None
+        model_vars: Optional[Set[str]] = None,
+        scope: str = "model"
     ) -> tuple[bool, str]:
         """
-        Kiểm tra tính hợp lệ của biểu thức toán học và tập biến sử dụng.
+        Kiểm tra tính hợp lệ của biểu thức toán học theo Scope.
         Trả về: (is_valid, message)
         """
         clean_expr = expr.strip()
         if not clean_expr:
-            return True, ""
+            return (True, "") if scope == "animation" else (False, tr("formula.err_empty"))
+
+        # 0. Nếu trong Scope Animation: Cho phép số tĩnh thuần túy (e.g. 100, -25.5, 0)
+        if scope == "animation":
+            try:
+                float(clean_expr)
+                return True, tr("formula.valid_static")
+            except ValueError:
+                pass  # Không phải số tĩnh thuần túy -> Tiếp tục kiểm tra biểu thức công thức
 
         # Hỗ trợ gán câu lệnh điều kiện PASCL kiểu: "expr; if cond then var:=val"
         if ";" in clean_expr:
@@ -97,92 +156,105 @@ class FormulaLineEdit(QLineEdit):
             for p in parts:
                 if p.lower().startswith("if "):
                     continue
-                v, m = cls.validate_formula(p, allowed_vars, model_vars)
+                v, m = cls.validate_formula(p, allowed_vars, model_vars, scope)
                 if not v:
                     return v, m
-            return True, "✓ Biểu thức và điều kiện hợp lệ"
+            return True, tr("formula.valid_cond")
 
         # 1. Kiểm tra cặp ngoặc cơ bản
         open_parens = clean_expr.count("(")
         close_parens = clean_expr.count(")")
         if open_parens > close_parens:
-            return False, f"Thiếu {open_parens - close_parens} dấu đóng ngoặc ')'"
+            return False, tr("formula.err_missing_close_paren", count=open_parens - close_parens)
         elif close_parens > open_parens:
-            return False, f"Thừa {close_parens - open_parens} dấu đóng ngoặc ')'"
+            return False, tr("formula.err_extra_close_paren", count=close_parens - open_parens)
 
         open_brackets = clean_expr.count("<")
         close_brackets = clean_expr.count(">")
         if open_brackets != close_brackets:
-            return False, "Dấu tham chiếu đối tượng '<...>' chưa hoàn chỉnh"
+            return False, tr("formula.err_brackets")
 
-        # 2. Xử lý tạm thời các tham chiếu widget dạng <ball>.getX hoặc ball.x thành biến định danh hợp lệ
+        # Kiểm tra toán tử liên tiếp không hợp lệ
+        if re.search(r"\+\+|\-\-|\/\/|[\+\-\*\/][\*\/]", clean_expr):
+            return False, tr("formula.err_operators")
+
+        # 2. Chuẩn hóa biểu thức
         norm_expr = re.sub(r"<([\w\s]+)>(?:\.\w+(?:\(\))?)?", r"__WIDGET__", clean_expr)
         norm_expr = re.sub(r"\b([a-zA-Z_]\w*)\.(x|y|w|h|width|height|pos|center|top|bottom|left|right)(?:\(\))?\b", r"__WIDGET__", norm_expr)
-
-        # Thay thế toán tử lũy thừa ^ thành ** để Python AST hiểu được
         norm_expr = norm_expr.replace("^", "**")
 
-        # 3. Phân tích cú pháp trừu tượng AST
+        # 3. Phân tích cú pháp AST
         try:
             tree = ast.parse(norm_expr, mode="eval")
         except SyntaxError as e:
             msg = e.msg or "Lỗi cú pháp toán học"
             if "unexpected EOF" in msg.lower() or "was never closed" in msg.lower():
-                msg = "Biểu thức chưa hoàn chỉnh hoặc thiếu dấu đóng ngoặc"
+                msg = tr("formula.err_syntax_incomplete")
             elif "invalid syntax" in msg.lower():
-                msg = "Cú pháp không hợp lệ (kiểm tra toán tử +, -, *, / hoặc vị trí dấu)"
-            return False, f"Cú pháp lỗi: {msg}"
+                msg = tr("formula.err_syntax_invalid")
+            return False, tr("formula.err_syntax", msg=msg)
         except Exception as e:
-            return False, f"Lỗi: {e}"
+            return False, tr("formula.err_syntax", msg=str(e))
 
-        # 4. Kiểm tra các biến và hàm sử dụng trong biểu thức
+        # 4. Kiểm tra các biến và hàm sử dụng
         names = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name)]
         unknown_vars = []
         unconnected_model_vars = []
+        unexported_model_vars = []
         recognized_vars = []
 
         for name in names:
             if name == "__WIDGET__":
-                recognized_vars.append("Đối tượng liên kết")
+                recognized_vars.append(tr("formula.linked_object"))
                 continue
             if name in MATH_FUNCTIONS or name in MATH_CONSTANTS:
                 continue
-            if allowed_vars and name in allowed_vars:
+
+            # Kiểm tra biến trong danh sách biến hợp lệ
+            if allowed_vars is not None and name in allowed_vars:
                 recognized_vars.append(name)
-            elif model_vars and name in model_vars:
-                unconnected_model_vars.append(name)
-            else:
-                if allowed_vars or model_vars:
-                    unknown_vars.append(name)
+            elif model_vars is not None and name in model_vars:
+                if scope == "animation":
+                    unexported_model_vars.append(name)
                 else:
-                    recognized_vars.append(name)
+                    unconnected_model_vars.append(name)
+            else:
+                # Bất kỳ tên định danh nào không nằm trong tập biến được phép hoặc mô hình
+                # đều là biến chưa định nghĩa!
+                unknown_vars.append(name)
 
         if unknown_vars:
             unique_unknown = list(dict.fromkeys(unknown_vars))
-            allowed_list = sorted(allowed_vars) if allowed_vars else []
-            unconn_list = sorted(set(model_vars or []) - set(allowed_vars or []))
-
-            parts = []
-            if allowed_list:
-                parts.append(f"Có sẵn/Đã nối: {', '.join(allowed_list)}")
-            if unconn_list:
-                parts.append(f"Chưa nối dây: {', '.join(unconn_list)}")
-            avail_str = " | ".join(parts) if parts else "chưa có"
-            return False, f"Biến chưa định nghĩa: '{', '.join(unique_unknown)}' ({avail_str})"
+            return False, tr("formula.err_undefined_var", vars=', '.join(unique_unknown))
 
         if unconnected_model_vars:
             unique_unconn = list(dict.fromkeys(unconnected_model_vars))
-            return False, f"Chưa nối dây: Biến '{', '.join(unique_unconn)}' cần được nối mũi tên vào khối này"
+            return False, tr("formula.err_unconnected_var", vars=', '.join(unique_unconn))
 
-        # 5. Cảnh báo thông minh về bước thời gian 'dt' trong biểu thức vi phân nếu cần
-        used_str = ", ".join(list(dict.fromkeys(recognized_vars))) if recognized_vars else "hằng số"
-        return True, f"✓ Cú pháp hợp lệ (Sử dụng: {used_str})"
+        if unexported_model_vars:
+            unique_unexp = list(dict.fromkeys(unexported_model_vars))
+            return False, tr("formula.err_unexported_var", vars=', '.join(unique_unexp))
+
+        used_str = ", ".join(list(dict.fromkeys(recognized_vars))) if recognized_vars else tr("formula.constant")
+        return True, tr("formula.valid_expr", vars=used_str)
 
     def _update_appearance(self, state: str, message: str):
-        """Cập nhật màu sắc viền và nhãn chú thích thông qua dynamic property của QSS."""
-        self.setProperty("status", state)
+        """Cập nhật màu sắc viền và nhãn chú thích.
+
+        Style được quản lý tập trung trong resources/style/dialog.qss
+        thông qua dynamic property 'formulaState' (valid/invalid/neutral).
+        """
+        # Thiết lập dynamic property và buộc Qt re-polish để áp dụng selector QSS mới
+        self.setProperty("formulaState", state)
         self.style().unpolish(self)
         self.style().polish(self)
+
+        if state == "valid":
+            self.setToolTip(message)
+        elif state == "invalid":
+            self.setToolTip(f"⚠ {message}")
+        else:  # neutral
+            self.setToolTip("")
 
         if self.status_label:
             self.status_label.setProperty("status", state)
@@ -192,11 +264,95 @@ class FormulaLineEdit(QLineEdit):
                 self.status_label.setText(message)
             elif state == "invalid":
                 self.status_label.setText(f"⚠ {message}")
-            else:  # neutral
-                if self.allowed_variables:
-                    avail = ", ".join(sorted(self.allowed_variables))
-                    self.status_label.setText(f"Biến đầu vào có thể dùng: {avail}")
-                else:
-                    self.status_label.setText("")
+            else:
+                self.status_label.setText("")
 
+    # ========== BỘ XỬ LÝ QUICK-TRIGGER (@f, @v, @) ==========
 
+    def keyPressEvent(self, event: QKeyEvent):
+        if self._completer.isVisible():
+            if event.key() == Qt.Key.Key_Up:
+                self._completer.select_previous()
+                return
+            elif event.key() == Qt.Key.Key_Down:
+                self._completer.select_next()
+                return
+            elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Tab):
+                if self._completer.select_current():
+                    return
+            elif event.key() == Qt.Key.Key_Escape:
+                self._completer.hide()
+                return
+
+        super().keyPressEvent(event)
+        self._check_and_trigger_completer()
+
+    def _check_and_trigger_completer(self):
+        """Kiểm tra xem con trỏ có đang đứng sau trigger @, @f hoặc @v hay không."""
+        text_before_cursor = self.text()[:self.cursorPosition()]
+
+        # Khớp các mẫu: @f..., @v..., hoặc @...
+        match = re.search(r"@([fvFV])?([a-zA-Z0-9_]*)$", text_before_cursor)
+        if not match:
+            if self._completer.isVisible():
+                self._completer.hide()
+            return
+
+        trigger_mode = match.group(1).lower() if match.group(1) else ""
+        query = match.group(2) if match.group(2) else ""
+
+        items = []
+
+        # 1. Nếu mode là 'f' hoặc '' (tổng hợp): Thêm hàm số
+        if trigger_mode in ("f", ""):
+            for fn in sorted(MATH_FUNCTIONS):
+                items.append(("fn", "#8B5CF6", fn, tr("completer.badge_fn", name=fn), True))
+
+        # 2. Nếu mode là 'v' hoặc '' (tổng hợp): Thêm biến
+        if trigger_mode in ("v", ""):
+            # Thêm hằng số toán học
+            for const in sorted(MATH_CONSTANTS):
+                items.append(("const", "#F59E0B", const, tr("completer.badge_const"), False))
+
+            # Thêm các biến hợp lệ
+            scope_desc = tr("completer.scope_model") if self.scope == "model" else tr("completer.scope_anim")
+            for var_name in sorted(self.allowed_variables):
+                items.append(("var", "#10B981", var_name, scope_desc, False))
+
+        if not items:
+            self._completer.hide()
+            return
+
+        self._completer.set_items(items)
+
+        # Tính toán vị trí hiển thị popup ngay dưới con trỏ soạn thảo
+        cursor_rect = self.cursorRect()
+        global_pos = self.mapToGlobal(cursor_rect.bottomLeft()) + QPoint(0, 4)
+        self._completer.filter_and_show(query, global_pos)
+
+    def _on_completer_selected(self, text: str, is_function: bool):
+        """Khi người dùng chọn một mục trong popup completer."""
+        cur_pos = self.cursorPosition()
+        text_before_cursor = self.text()[:cur_pos]
+        text_after_cursor = self.text()[cur_pos:]
+
+        # Tìm và xóa chuỗi trigger @... trước con trỏ
+        match = re.search(r"@([fvFV])?([a-zA-Z0-9_]*)$", text_before_cursor)
+        if match:
+            prefix = text_before_cursor[:match.start()]
+        else:
+            prefix = text_before_cursor
+
+        closing_offset = 0
+        if is_function:
+            insert_str = f"{text}()"
+            closing_offset = 1  # Đặt con trỏ vào giữa ()
+        else:
+            insert_str = text
+
+        new_text = prefix + insert_str + text_after_cursor
+        new_cursor_pos = len(prefix + insert_str) - closing_offset
+
+        self.setText(new_text)
+        self.setCursorPosition(new_cursor_pos)
+        self._run_validation()

@@ -21,6 +21,7 @@ from util.constants import (
 )
 from util.resource_manager import load_stylesheet
 from gui.widget.widget import Widget
+from util.i18n import tr
 
 
 class BasePropertyDialog(QDialog):
@@ -170,16 +171,33 @@ class BasePropertyDialog(QDialog):
 
             main_layout.addWidget(self.group_size)
 
-        # ========== 5. NÚT ĐIỀU KHIỂN (OK / Cancel) ==========
+        # ========== 5. NÚT ĐIỀU KHIỂN (OK / Cancel / Input assistance) ==========
         btn_box = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         btn_box.button(QDialogButtonBox.StandardButton.Ok).setText(BTN_OK)
         btn_box.button(QDialogButtonBox.StandardButton.Cancel).setText(BTN_CANCEL)
+
+        self.btn_input_ass = btn_box.addButton("Input assistance", QDialogButtonBox.ButtonRole.ActionRole)
+        self.btn_input_ass.clicked.connect(self._on_input_assistance)
+
         btn_box.accepted.connect(self.on_accept)
         btn_box.rejected.connect(self.reject)
 
         main_layout.addWidget(btn_box)
+
+    def _on_input_assistance(self):
+        """Mở cửa sổ Input Assistant với danh sách biến của khối này."""
+        if not hasattr(self, "_ia_dialog") or self._ia_dialog is None:
+            from gui.dlg.input_assistance_dialog import InputAssistanceDialog
+            self._ia_dialog = InputAssistanceDialog(self)
+        input_vars = self.get_input_variables()
+        self._ia_dialog.set_variables(input_vars, group_title="Model Inputs (Connected)")
+        target = getattr(self, "edit_formula", None)
+        self._ia_dialog.set_target(target)
+        self._ia_dialog.show()
+        self._ia_dialog.raise_()
+        self._ia_dialog.activateWindow()
 
     def get_input_sources(self):
         """Lấy danh sách các Widget đang nối mũi tên ConnectionWidget vào Widget này."""
@@ -306,7 +324,21 @@ class BasePropertyDialog(QDialog):
                 self.edit_name.setFocus()
                 return
 
-        # 3. Áp dụng thuộc tính riêng từ lớp con
+        # 3. Save Guard: Kiểm tra tính hợp lệ của edit_formula nếu có
+        if hasattr(self, "edit_formula") and hasattr(self.edit_formula, "is_valid"):
+            if not self.edit_formula.is_valid():
+                QMessageBox.warning(
+                    self, tr("dialog.save_guard_title"),
+                    f"{tr('dialog.save_guard_msg')}\n\n{self.edit_formula.get_error_message()}"
+                )
+                self.edit_formula.setFocus()
+                return
+
+        # Đóng Input Assistant nếu đang mở
+        if hasattr(self, "_ia_dialog") and self._ia_dialog and self._ia_dialog.isVisible():
+            self._ia_dialog.close()
+
+        # 4. Áp dụng thuộc tính riêng từ lớp con
         if not self.apply_custom_fields():
             return
 

@@ -158,6 +158,78 @@ QLineEdit[status="invalid"] {
     color: #0f172a;
 }
 
+/* Ô nhập công thức FormulaLineEdit (thiết lập bằng dynamic property "formulaState") */
+FormulaLineEdit {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 2px 6px;
+    background-color: #ffffff;
+}
+
+FormulaLineEdit[formulaState="valid"] {
+    border: 1.5px solid #10B981;
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+
+FormulaLineEdit[formulaState="invalid"] {
+    border: 1.5px solid #EF4444;
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+
+/* ====================================================================
+ * FormulaCompleterPopup Styles (Menu IntelliSense gợi ý @f, @v, @)
+ * ==================================================================== */
+
+QFrame#formulaCompleterPopup {
+    background-color: #1E293B;
+    border: 1px solid #3B82F6;
+    border-radius: 6px;
+}
+
+QFrame#formulaCompleterPopup QListWidget {
+    background: transparent;
+    border: none;
+    color: #F8FAFC;
+    outline: none;
+}
+
+QFrame#formulaCompleterPopup QListWidget::item {
+    border-radius: 4px;
+    padding: 2px;
+}
+
+QFrame#formulaCompleterPopup QListWidget::item:selected {
+    background-color: #2563EB;
+}
+
+QFrame#formulaCompleterPopup QListWidget::item:hover {
+    background-color: #334155;
+}
+
+/* Huy hiệu [fn] / [var] / [const] trong mục gợi ý */
+QLabel#completerBadge {
+    color: #FFFFFF;
+    font-weight: bold;
+    font-size: 10px;
+    border-radius: 3px;
+    padding: 1px 4px;
+}
+
+/* Tên hàm/biến trong mục gợi ý */
+QLabel#completerText {
+    color: #E2E8F0;
+    font-size: 12px;
+}
+
+/* Mô tả ngắn trong mục gợi ý */
+QLabel#completerDesc {
+    color: #94A3B8;
+    font-size: 10px;
+    font-style: italic;
+}
+
 
 /* Nút bấm trong Hộp thoại */
 QDialog QPushButton {

@@ -15,7 +15,8 @@ from gui.dlg.ort_sheet import OrtSheet
 from gui.dlg.winkel_sheet import WinkelSheet
 from gui.dlg.farb_sheet import FarbSheet
 from gui.dlg.text_sheet import TextSheet
-from gui.dlg.fusspunkt_sheet import FusspunktSheet, EndpunktSheet
+from gui.dlg.fusspunkt_sheet import FusspunktSheet
+from gui.dlg.endpunkt_sheet import EndpunktSheet
 from gui.dlg.spring_sheet import SpringSheet
 from gui.dlg.graphen_plotter_sheet import GraphenPlotterSheet
 from gui.dlg.skalen_properties import SkalenProperties

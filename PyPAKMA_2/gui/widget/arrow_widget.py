@@ -612,7 +612,7 @@ class ArrowWidget(Widget):
         """Tạo hộp thoại thuộc tính đa tab cho ArrowWidget (ArrowSheet, EndpunktSheet, FarbSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import ArrowSheet
-        from gui.dlg.fusspunkt_sheet import EndpunktSheet
+        from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)

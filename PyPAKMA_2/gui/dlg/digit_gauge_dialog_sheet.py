@@ -6,6 +6,7 @@ Cho phép gán biến đo lường (valueterm) và số chữ số hiển thị 
 from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
 )
+from gui.dlg.formula_line_edit import FormulaLineEdit
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -35,7 +36,7 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         grid_val.setVerticalSpacing(8)
 
         lbl_val = QLabel("Measurement / Term:", box_val)
-        self.edit_val = QLineEdit(box_val)
+        self.edit_val = FormulaLineEdit(box_val, scope="animation")
         self.edit_val.setPlaceholderText("Tên biến hoặc biểu thức (vd: x, v, a*2...)")
         grid_val.addWidget(lbl_val, 0, 0)
         grid_val.addWidget(self.edit_val, 0, 1)
@@ -53,6 +54,9 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         grid_val.addWidget(self.edit_text, 2, 1)
 
         layout.addWidget(box_val)
+
+        # Đăng ký input target
+        self.register_input_target(self.edit_val)
 
         # 2. Khung Số chữ số hiển thị
         box_fmt = self.create_sub_panel("Format (Định dạng chữ số)")
@@ -75,6 +79,10 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         layout.addStretch()
 
     def load_properties(self, model: WidgetModel):
+        self.edit_val.set_allowed_variables(
+            self.get_exported_variables(),
+            model_variables=self.get_all_model_variables()
+        )
         dotpos = model.get_int(ATTR_DOTPOS, 3)
         digits = model.get_int(ATTR_DIGIT, 5)
         self.edit_pre.setText(str(dotpos))

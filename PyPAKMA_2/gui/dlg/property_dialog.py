@@ -15,6 +15,7 @@ from util.constants import (
     TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL,
     PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK
 )
+from util.i18n import tr
 
 
 class PropertyDialog(QDialog):
@@ -191,9 +192,31 @@ class PropertyDialog(QDialog):
             ia = current.get_input_assistance()
             if ia:
                 ia.show()
+                ia.raise_()
+                ia.activateWindow()
 
     def _on_ok(self):
         """Lưu tên đối tượng và toàn bộ thuộc tính trên các Tab vào WidgetModel."""
+        # 0. Chốt chặn Save Guard: Kiểm tra toàn bộ ô nhập công thức trên các Sheet
+        for idx, sheet in enumerate(self.sheets):
+            if hasattr(sheet, "validate_all_inputs"):
+                valid, invalid_widget, err_msg = sheet.validate_all_inputs()
+                if not valid:
+                    self.tab_widget.setCurrentIndex(idx)
+                    sheet_name = sheet.get_title() if hasattr(sheet, "get_title") else f"Tab {idx+1}"
+                    QMessageBox.warning(
+                        self, tr("dialog.save_guard_title"),
+                        f"{tr('dialog.save_guard_msg')}\n\nTab: '{sheet_name}'\n{err_msg}"
+                    )
+                    if invalid_widget:
+                        invalid_widget.setFocus()
+                    return
+
+        # Đóng cửa sổ Input Assistant nếu đang mở
+        for sheet in self.sheets:
+            if hasattr(sheet, "_ia_dialog") and sheet._ia_dialog and sheet._ia_dialog.isVisible():
+                sheet._ia_dialog.close()
+
         new_name = self.edit_name.text().strip()
         if not new_name:
             QMessageBox.warning(self, "Invalid Name", "Object name cannot be empty.")

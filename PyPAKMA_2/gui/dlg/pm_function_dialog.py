@@ -16,7 +16,7 @@ class PMFunctionDialog(BasePropertyDialog):
         input_vars = self.get_input_variables()
         model_vars = self.get_model_variables()
 
-        self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars, model_variables=model_vars)
+        self.edit_formula = FormulaLineEdit(self, allowed_variables=input_vars, model_variables=model_vars, scope="model")
         self.edit_formula.setText(formula_str)
         self.edit_formula.setPlaceholderText("Công thức hàm số (vd: sin(omega*t), Ur/R...)")
 

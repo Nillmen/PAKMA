@@ -5,6 +5,7 @@
 DIR_RESOURCES = "resources"
 DIR_IMAGES = "images"
 DIR_STYLE = "style"
+DIR_I18N = "i18n"
 
 # Tên các file stylesheet QSS
 FILE_MAIN_QSS = "main.qss"

@@ -1,0 +1,71 @@
+{
+  "common": {
+    "ok": "OK",
+    "cancel": "Cancel",
+    "apply": "Apply",
+    "help": "Help",
+    "close": "Close",
+    "save": "Save",
+    "delete": "Delete",
+    "ready": "Ready",
+    "error": "Error",
+    "warning": "Warning",
+    "info": "Information"
+  },
+  "formula": {
+    "valid_static": "✓ Valid static numerical value",
+    "valid_expr": "✓ Valid syntax (Using: {vars})",
+    "valid_cond": "✓ Valid expression and condition",
+    "err_empty": "Expression cannot be empty",
+    "err_missing_close_paren": "Missing {count} closing parenthesis ')'",
+    "err_extra_close_paren": "Unexpected {count} closing parenthesis ')'",
+    "err_brackets": "Incomplete object reference brackets '<...>'",
+    "err_operators": "Consecutive invalid operators (e.g. ++, --, //, +*)",
+    "err_syntax": "Syntax error: {msg}",
+    "err_syntax_incomplete": "Incomplete expression or unclosed parenthesis",
+    "err_syntax_invalid": "Invalid syntax (check +, -, *, / operators or punctuation)",
+    "err_undefined_var": "Undefined variable: '{vars}'",
+    "err_unconnected_var": "Not connected: Variable '{vars}' must have an incoming arrow in Model tab",
+    "err_unexported_var": "Not exported: Variable '{vars}' does not have 'Output in animation' enabled in Model tab",
+    "linked_object": "Linked object",
+    "constant": "constant",
+    "placeholder_num_or_formula": "Number or formula (e.g. {example})"
+  },
+  "dialog": {
+    "save_guard_title": "Invalid Input Data",
+    "save_guard_msg": "Please resolve all fields marked with red error borders before saving.",
+    "input_assistant_title": "Input Assistant",
+    "tab_number_pad": "Number pad",
+    "tab_functions": "Functions",
+    "tab_animation_outputs": "Animation Outputs",
+    "tab_connected_inputs": "Connected Inputs",
+    "btn_insert": "Insert",
+    "properties_title": "Properties of {name}"
+  },
+  "sheets": {
+    "location": "Location",
+    "size": "Size",
+    "angle": "Angle",
+    "color": "Color",
+    "vector_tail": "Vector Tail",
+    "vector_tip": "Vector Tip",
+    "cartesian_coords": "Cartesian Coordinates (X, Y)",
+    "polar_coords": "Polar Coordinates (R, φ)",
+    "width": "Width",
+    "height": "Height",
+    "fill_color": "Fill color",
+    "border_color": "Border color"
+  },
+  "completer": {
+    "badge_fn": "Function {name}()",
+    "badge_const": "Constant",
+    "scope_model": "Connected wire variable",
+    "scope_anim": "Animation Output variable"
+  },
+  "settings": {
+    "language": "UI Language",
+    "lang_vi": "Tiếng Việt",
+    "lang_en": "English",
+    "lang_de": "Deutsch (JPAKMA Original)"
+  }
+}

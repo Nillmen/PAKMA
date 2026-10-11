@@ -306,6 +306,7 @@ class GraphView(QWidget):
     def set_document(self, doc):
         """Gắn kết Document với GraphView, nạp các Widget Hoạt họa và đồng bộ cấu hình SettingsModel."""
         self.document = doc
+        self.canvas_scene.document = doc
         self.canvas_scene.clear()
         if not doc:
             return
@@ -366,9 +367,11 @@ class GraphView(QWidget):
             w_cls = java_to_py.get(cls_name)
             if w_cls:
                 wm = WidgetModel(name=anim.get(ATTR_NAME, ""))
+                wm.doc = doc
                 for k, v in anim.items():
                     wm.put(k, v)
                 w = w_cls(wm)
+                w.doc = doc
                 w._anim_dict = anim
                 w.update_from_model()
                 z = wm.get_int(ATTR_ZORDER, None)

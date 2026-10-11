@@ -17,6 +17,10 @@ from util.constants import (
 )
 
 
+from gui.dlg.formula_line_edit import FormulaLineEdit
+from util.i18n import tr
+
+
 class OrtSheet(PropertyDialogSheet):
     """
     Tab thuộc tính Vị trí & Kích thước (Ánh xạ 1:1 từ OrtSheet.java).
@@ -36,14 +40,14 @@ class OrtSheet(PropertyDialogSheet):
         grid_loc.setVerticalSpacing(8)
 
         lbl_x = QLabel(LBL_COORD_X, box_loc)
-        self.edit_x = QLineEdit(box_loc)
-        self.edit_x.setPlaceholderText("Số hoặc công thức (vd: 100, x(t)...)")
+        self.edit_x = FormulaLineEdit(box_loc, scope="animation")
+        self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="100, x(t)..."))
         grid_loc.addWidget(lbl_x, 0, 0)
         grid_loc.addWidget(self.edit_x, 0, 1)
 
         lbl_y = QLabel(LBL_COORD_Y, box_loc)
-        self.edit_y = QLineEdit(box_loc)
-        self.edit_y.setPlaceholderText("Số hoặc công thức (vd: 150, y(t)...)")
+        self.edit_y = FormulaLineEdit(box_loc, scope="animation")
+        self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="150, y(t)..."))
         grid_loc.addWidget(lbl_y, 1, 0)
         grid_loc.addWidget(self.edit_y, 1, 1)
 
@@ -57,21 +61,32 @@ class OrtSheet(PropertyDialogSheet):
         grid_dim.setVerticalSpacing(8)
 
         lbl_w = QLabel(LBL_WIDTH, box_dim)
-        self.edit_w = QLineEdit(box_dim)
-        self.edit_w.setPlaceholderText("Số hoặc công thức (vd: 60, w(t)...)")
+        self.edit_w = FormulaLineEdit(box_dim, scope="animation")
+        self.edit_w.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="60, w(t)..."))
         grid_dim.addWidget(lbl_w, 0, 0)
         grid_dim.addWidget(self.edit_w, 0, 1)
 
         lbl_h = QLabel(LBL_HEIGHT, box_dim)
-        self.edit_h = QLineEdit(box_dim)
-        self.edit_h.setPlaceholderText("Số hoặc công thức (vd: 40, h(t)...)")
+        self.edit_h = FormulaLineEdit(box_dim, scope="animation")
+        self.edit_h.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="40, h(t)..."))
         grid_dim.addWidget(lbl_h, 1, 0)
         grid_dim.addWidget(self.edit_h, 1, 1)
 
         layout.addWidget(box_dim)
         layout.addStretch()
 
+        # Đăng ký các ô nhập liệu vào PropertyDialogSheet để hỗ trợ Input Assistant & Save Guard
+        self.register_input_target(self.edit_x)
+        self.register_input_target(self.edit_y)
+        self.register_input_target(self.edit_w)
+        self.register_input_target(self.edit_h)
+
     def load_properties(self, model: WidgetModel):
+        exported_vars = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        for edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):
+            edit.set_allowed_variables(exported_vars, model_variables=all_vars)
+
         # 1. Nạp Tọa độ X
         xterm = model.get_string(ATTR_TERM_X, "")
         if xterm:

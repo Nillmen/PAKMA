@@ -1,4 +1,4 @@
-KẾ HOẠCH VÀ QUY TẮC DỰNG LẠI DỰ ÁN JPAKMA BẰNG PYTHON (PYTHON MIGRATION PLAN)
+﻿KẾ HOẠCH VÀ QUY TẮC DỰNG LẠI DỰ ÁN JPAKMA BẰNG PYTHON (PYTHON MIGRATION PLAN)
 =============================================================================
 ⚠️ CẢNH BÁO: TUYỆT ĐỐI KHÔNG XÓA FILE NÀY ⚠️
 File này đóng vai trò là "bộ não" của toàn bộ tiến trình, lưu trữ định hướng kiến trúc, lộ trình phát triển và lịch sử cập nhật.
@@ -1689,6 +1689,76 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
 - Tạo mới Sheet thuộc tính Chốt ghim (`pin_dialog_sheet.py`):
   + Cung cấp giao diện trực quan cấu hình góc xoay động học, bán kính và chế độ quay đồng bộ của `PinWidget`.
 
+[2026-10-06 23:00] TÍNH NĂNG TRỢ LÝ NHẬP LIỆU (INPUT ASSISTANT), QUICK-TRIGGER (@f, @v, @), BỘ KIỂM TRA CÔNG THỨC THỜI GIAN THỰC (LIVE VALIDATION) THEO PHẠM VI (SCOPE) VÀ BẢO VỆ LƯU TRỮ (SAVE GUARD):
+- Xây dựng Hộp thoại Trợ lý nhập liệu 1:1 Java (`gui/dlg/input_assistance_dialog.py` <-> `InputAssistanceDialog.java`):
+  + Tái hiện trung thực bố cục 3 panel chuẩn Java JPAKMA:
+    * Bàn phím số (Number pad): 0-9, dấu chấm (.), các toán tử (+, -, *, /) và cặp dấu ngoặc đơn ((, )).
+    * Bảng Hàm toán học (Functions): Danh mục 21 hàm (sin, cos, tan, arcsin, arccos, arctan, sqrt, exp, ln, log, abs, sgn, sqr, int, frac, sinh, cosh, tanh, min, max, mod). Hỗ trợ chèn thông minh: tự động sinh cặp ngoặc () và định vị con trỏ vào giữa dấu ngoặc.
+    * Bảng Biến ngữ cảnh (Context-aware Inputs / Animation Outputs): Tự động thích ứng theo ngữ cảnh (Model Scope hiển thị danh sách biến nối dây đầu vào; Animation Scope hiển thị danh sách biến từ Model có `output_in_animation = True`).
+  + Cơ chế theo dõi ô nhập liệu mục tiêu (`active_input_target`): Tự động bắt sự kiện FocusIn trong `PropertyDialogSheet`, gắn kết mục tiêu gõ phím tức thời khi người dùng chuyển đổi giữa các ô X, Y, Width, Height...
+  + Kích hoạt nút bấm `Input assistance` trên `PropertyDialog` và `BasePropertyDialog` (chỉ sáng lên khi Sheet hiện tại có trường công thức/số).
+- Menu gợi ý thông minh trực tiếp tại con trỏ nhập liệu (`gui/dlg/formula_completer_popup.py`):
+  + Hỗ trợ các trigger phím tắt:
+    * `@f`: Lọc và gợi ý nhanh danh sách các hàm toán học kèm nhãn huy hiệu tím `[fn]`.
+    * `@v`: Lọc và gợi ý nhanh danh sách biến hợp lệ và hằng số kèm nhãn huy hiệu cam `[const]` / xanh lá `[var]`.
+    * `@`: Menu tổng hợp cả hàm và biến.
+  + Điều hướng phím mũi tên Lên/Xuống, chọn nhanh bằng phím `Enter` / `Tab`, đóng bằng `Escape`.
+- Nâng cấp Bộ kiểm tra biểu thức toán học thời gian thực (`gui/dlg/formula_line_edit.py`):
+  + Phân tách rõ ràng 2 phạm vi kiểm tra: `scope="model"` (yêu cầu biến phải có dây nối vào khối) và `scope="animation"` (yêu cầu biến phải được bật xuất khẩu sang hoạt họa).
+  + Cho phép số tĩnh thuần túy (e.g. `100`, `-55.0`) trong Animation Scope mà không báo lỗi biến.
+  + Bắt lỗi toán tử liên tiếp không hợp lệ (`++`, `--`, `//`, `+*`...).
+  + Khắc phục triệt để lỗi đánh giá tập hợp rỗng (`bool(set()) == False`):
+    * Hiện tượng: Trong hộp thoại thuộc tính hoạt cảnh (như `Location` của `oval1`), khi nhập `-220.0 + x` dù chưa có biến `x`, ô vẫn viền xanh hợp lệ.
+    * Nguyên nhân: Khi chưa có biến nào xuất sang hoạt họa (`allowed_vars = set()`), biểu thức kiểm tra `if allowed_vars or model_vars:` bị `False`, khiến Python rơi vào nhánh `else: recognized_vars.append(name)`, vô tình nhận diện mọi tên lạ là biến hợp lệ.
+    * Giải pháp: Sửa triệt để logic phân loại biến trong `validate_formula()`. Mọi tên định danh không thuộc hàm toán học, hằng số hoặc tập biến cho phép đều lập tức bị đưa vào `unknown_vars`. Ô nhập lập tức chuyển viền đỏ và hiển thị cảnh báo `⚠ Biến chưa định nghĩa: 'x'`.
+- Hệ thống Bảo vệ Lưu trữ (Save Guard):
+  + Trong `PropertyDialogSheet`: Đăng ký toàn bộ các ô nhập liệu mục tiêu (`input_targets`) và kiểm tra toàn diện qua `validate_all_inputs()`.
+  + Trong `PropertyDialog` & `BasePropertyDialog`: Chặn sự kiện bấm `OK` nếu còn bất kỳ ô nhập nào có viền đỏ báo lỗi, hiển thị hộp thoại cảnh báo và tự động trỏ focus vào ô lỗi để người dùng sửa chữa.
+  + Tìm kiếm `Document` thông minh và đa tầng (`owner.model.doc`, `owner.widget.doc`, `scene.document`, `QApplication.topLevelWidgets()` fallback) đảm bảo luôn đọc được danh sách biến từ Model.
+  + Cập nhật `canvas_mouse_control.py` tự động gán tham chiếu `doc` cho `widget` và `widget.model` ngay khi vẽ mới lên Canvas.
+  + Cập nhật toàn bộ các sheet: `OrtSheet`, `WinkelSheet`, `ScaledGaugeDialogSheet`, `DigitGaugeDialogSheet`, `GraphenProperties`, `PMFunctionDialog`.
+- Kiểm thử tự động (`scratch/test_input_assistance_and_validation.py`): Đạt 100% 7/7 bài test (Kiểm tra số tĩnh, thiếu ngoặc, toán tử sai, biến chưa nối dây, biến chưa export, biến hợp lệ, biến chưa định nghĩa x khi allowed_vars rỗng, InputAssistanceDialog chèn hàm/biến, Save Guard).
+
+[2026-10-11 07:05] THIẾT KẾ & TRIỂN KHAI HỆ THỐNG ĐA NGÔN NGỮ ĐỘNG (i18n) VỚI TỪ ĐIỂN JSON, BỘ ĐIỀU PHỐI I18NMANAGER VÀ GIAO DIỆN CHUYỂN ĐỔI NGÔN NGỮ (LANGUAGE SWITCHER):
+- Xây dựng Động cơ lõi đa ngôn ngữ (`util/i18n.py` - `I18nManager` & hàm toàn cục `tr()`):
+  + Tải trước từ điển vào bộ nhớ RAM đạt tốc độ tra cứu tức thì O(1).
+  + Cơ chế Fallback 3 tầng an toàn tuyệt đối (Never Crash): current_lang -> fallback_lang ('en') -> default -> key.
+  + Hỗ trợ format tham số an toàn (Safe Interpolation) với kwargs `{vars}`, `{count}`, `{name}`.
+  + Hỗ trợ Hot-switch (đổi ngôn ngữ tức thời không cần khởi động lại ứng dụng) qua Qt Signal `language_changed`.
+  + Ghi nhớ lựa chọn ngôn ngữ người dùng qua `QSettings("PAKMA", "PyPAKMA_2")`.
+- Xây dựng 3 tệp từ điển ngôn ngữ chuẩn JSON (`resources/i18n/`):
+  + `vi.json` (Tiếng Việt)
+  + `en.json` (English)
+  + `de.json` (Deutsch - 1:1 từ điển `deutsch.spr` nguyên bản JPAKMA của ĐH Würzburg).
+- Chuẩn hóa phân hệ Hộp thoại thuộc tính & Kiểm tra cú pháp (Live Validation):
+  + Thay thế toàn bộ chuỗi hardcode tiếng Việt trong `FormulaLineEdit.validate_formula()` bằng `tr("formula.xxx")`.
+  + Thay thế nhãn badge completer và mô tả scope trong `FormulaCompleterPopup` bằng `tr()`.
+  + Chuyển đổi thông báo Save Guard trong `PropertyDialog` và `BasePropertyDialog` sang `tr("dialog.save_guard_xxx")`.
+  + Chuyển đổi nhãn bàn phím số, hàm số, biến đầu vào và nút bấm trong `InputAssistanceDialog` sang `tr()`.
+  + Chuyển đổi văn bản gợi ý (placeholder) trong `OrtSheet` sang `tr()`.
+- Tích hợp Dropdown chuyển đổi ngôn ngữ trong `ProjectOptionsDialog`:
+  + Bổ sung Group "UI Language" trên Tab General với 3 tùy chọn: 🇻🇳 Tiếng Việt, 🇬🇧 English, 🇩🇪 Deutsch.
+  + Tự động đồng bộ và áp dụng ngôn ngữ khi người dùng bấm OK.
+- Dọn dẹp tàn dư code re-export và __all__ thừa thãi:
+  + Xóa bỏ lệnh import `EndpunktSheet` và `__all__` ở đáy file `fusspunkt_sheet.py`.
+  + Chuẩn hóa import `from gui.dlg.endpunkt_sheet import EndpunktSheet` trong `vector_widget.py`, `arrow_widget.py` và `gui/dlg/__init__.py`.
+- Kiểm thử tự động (`scratch/test_i18n_system.py`): Đạt 100% 6/6 bài test (Tra cứu VI, EN, DE, format tham số, fallback an toàn, hot-switch Qt Signal).
+[2026-10-13 21:30] TRIỆT TIÊU 100% INLINE CSS CÒN SÓT LẠI VÀ KHAI SINH KẾ HOẠCH GIAI ĐOẠN 11 (HOÀN THIỆN ĐA NGÔN NGỮ TOÀN DIỆN - FULL i18n COVERAGE):
+- Dọn dẹp 2 file cuối cùng còn inline `setStyleSheet("...")` trong codebase:
+  + `gui/dlg/formula_completer_popup.py`: Xóa toàn bộ 4 khối inline QSS (popup frame, QListWidget, badge, text, desc); chuyển sang objectName selectors (`QFrame#formulaCompleterPopup`, `QLabel#completerBadge`, `#completerText`, `#completerDesc`) trong `resources/style/dialog.qss`. Màu nền badge là dữ liệu động runtime -> chuyển sang `QPalette.setColor()` (logic màu, không phải stylesheet). Bổ sung bộ nạp dự phòng `load_stylesheet(FILE_DIALOG_QSS)` chuẩn pattern các dialog khác.
+  + `gui/dlg/formula_line_edit.py`: Xóa 3 chuỗi inline CSS viền xanh/đỏ trong `_update_appearance()`; chuyển sang dynamic property `formulaState` (valid/invalid/neutral) + `style().unpolish()/polish()`, style điều khiển 100% bởi selectors `FormulaLineEdit[formulaState=...]` trong `dialog.qss`.
+  + Kết quả: 0 inline `setStyleSheet("...")` còn sót trong toàn bộ `gui/`, `model/`, `pme/`, `measle/`. Các `setStyleSheet(dlg_css)` còn lại đều là bộ nạp từ file QSS ngoài (đúng chuẩn kiến trúc).
+
+- KHAI SINH GIAI ĐOẠN 11 - KẾ HOẠCH HOÀN THIỆN ĐA NGÔN NGỮ TOÀN DIỆN (FULL i18n COVERAGE & LANGUAGE SETTINGS):
+  + Bối cảnh đánh giá hiện trạng: Hạ tầng i18n (`util/i18n.py` - I18nManager Singleton, 3-tier fallback, hot-switch signal `language_changed`, QSettings persistence, Language Switcher trong ProjectOptionsDialog) ĐÃ HOÀN CHỈNH 100%. Tuy nhiên độ phủ `tr()` mới chỉ ~8 file; khoảng 203 hằng số UI (`LBL_*`, `BTN_*`, `MSG_*`, `DLG_*`, `GRP_*`...) trong `util/constants/` vẫn hardcode tiếng Việt; nhiều chuỗi inline còn rải rác trong `gui/` (nhiều nhất: `widget/widget.py` ~45 chỗ, `simple_arrow_sheet.py`, `graph_widget.py`, `endpunkt_sheet.py`...).
+  + Nguyên tắc xuyên suốt: KHÔNG phá vỡ API hiện có (giữ nguyên tên biến constants), làm từng lớp nhỏ, app chạy ổn sau mỗi giai đoạn, tuyệt đối không big-bang refactor.
+  + **Bước 11.1 - Chuẩn hóa `util/constants/` thành Key Registry**: Chuyển toàn bộ ~203 hằng số UI (nhóm `LBL_/BTN_/MSG_/DLG_/GRP_/TAB_/ACTION_`) từ chuỗi hardcode tiếng Việt sang khóa i18n (ví dụ `BTN_OK = "common.ok"`), tại chỗ dùng đổi thành `tr(BTN_OK)`; đổ toàn bộ giá trị gốc vào `resources/i18n/vi.json` (nguồn gốc) rồi dịch bổ sung `en.json` / `de.json`. Các hằng số kỹ thuật (XML attrs, tên file, đường dẫn) giữ nguyên không dịch.
+  + **Bước 11.2 - Quét triệt để inline strings trong `gui/` theo thứ tự ưu tiên ngưới dùng nhìn thấy**: (1) `main_view.py`/`main_frame.py` (menu, toolbar, tiêu đề cửa sổ); (2) `gui/dlg/*_sheet.py` & dialogs chưa có `tr()` (SimpleArrowSheet, EndpunktSheet, FusspunktSheet, CodeHistoryLogDialog...); (3) `gui/widget/*` (tooltip, QMessageBox, status text). Bỏ qua comment/docstring tiếng Việt (không ảnh hưởng ngưới dùng cuối).
+  + **Bước 11.3 - Công cụ Audit tự động**: Viết `scratch/audit_i18n.py` dùng AST quét mọi string literal chứa ký tự tiếng Việt trong các call `QLabel/setText/QMessageBox/setWindowTitle/setToolTip...`, xuất checklist CSV đảm bảo không sót; chạy lại như linter trước mỗi lần build (cấm chuỗi tiếng Việt literal mới trong `gui/`).
+  + **Bước 11.4 - Quyết định chiến lược Hot-switch**: Phương án A (khuyến nghị giai đoạn đầu): đổi ngôn ngữ -> yêu cầu khởi động lại app (chi phí 0, trải nghiệm chấp nhận được). Phương án B (hoàn thiện sau): xây dựng `I18nMixin` base class tự connect `language_changed` -> `retranslateUi()`, di chuyển toàn bộ `setText/QLabel(...)` ra khỏi `__init__` vào `retranslateUi()` ở từng view (chi phí cao, đụng gần như mọi view).
+  + **Bước 11.5 - Quy trình dịch thuật bền vững**: Viết `scratch/check_i18n_sync.py` so khóa đồng bộ giữa `vi.json` <-> `en.json` <-> `de.json` (báo key thiếu/thừa); mở rộng quy ước key phân cấp (`menu.*`, `widget.*`, `msg.*`); chuẩn hóa quy tắc review cấm hardcode UI string mới.
+  + Trạng thái: ĐÃ LÊN KẾ HOẠCH CHI TIẾT, CHỜ TRIỂN KHAI BƯỚC 11.1.
+
 =============================================================================
 PROMPT CHUYỂN GIAO CONTEXT (DÀNH CHO CHATBOT AI MỚI - CONTEXT MIGRATION)
 =============================================================================
@@ -1702,19 +1772,20 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 1. Kiến Trúc & Triết Lý:
 - Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
 - Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages), đối chiếu kiểm chứng với bản gốc Borland Delphi 5.0 (`PAKMA_BorlandDelphi5.0` - 243 files) và tích hợp các sáng kiến sư phạm từ demo giáo viên (`PydemoPAKMA_teacher`):
-  + Hiện trạng tệp: **257 tệp .py** (233 tệp code logic + 24 tệp package `__init__.py`) và **3 tệp stylesheet ngoài** (`main.qss`, `dialog.qss`, `simulation.qss`), đạt 100% Giai đoạn 1 đến 7 (~99.5% độ phủ nghiệp vụ lõi).
+  + Hiện trạng tệp: **260 tệp .py** (236 tệp code logic + 24 tệp package `__init__.py`) và **3 tệp stylesheet ngoài** (`main.qss`, `dialog.qss`, `simulation.qss`) cùng **3 tệp từ điển ngôn ngữ i18n JSON** (`vi.json`, `en.json`, `de.json`), đạt 100% Giai đoạn 1 đến 7 (~99.5% độ phủ nghiệp vụ lõi).
   + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
   + `MainView.java` -> `gui/main_view.py` (3 Tab chính: Animation, Model, Script và Toolbar 18 nút hoán đổi ngữ cảnh động)
   + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 4 nhóm, ButtonBar bổ trợ WidgetControlFrame, GroupFrame, ClearCanvas, GraphWidget đa thang/đa curve, Plotter3DWidget xoay chuột 3D kèm phân hệ 8 lớp 3D Engine 1:1 Java và chống ghosting)
   + `PMView.java` -> `gui/pm_view.py` (Tab Model với 10 công cụ mô hình)
   + `ScriptView.java` -> `gui/script_view.py` (Tab Script với Splitter, 4 sub-tabs Extensions và Console)
   + `gui/widget/` -> Hệ thống đồ họa Canvas khớp 1:1 với `gui/widget/` của Java: Phân chia 1:1 từng file module riêng biệt (`rect_widget.py`, `oval_widget.py`, `button_widget.py`, `pm_steer_widget.py`, `pm_label_item.py`, `pylon_widget.py`, `connection_widget.py`, `scrollbar_widget.py`, `touchpad_widget.py`, `choice_widget.py`, `option_widget.py`, `edit_widget.py`, `multi_vector_widget.py`, `chain_vector_widget.py`, `vector_widget.py`, `arrow_widget.py` đủ 8 head/8 foot designs, `pin_widget.py`...).
-  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog, PropertyDialog đa tab (16 sheets chuyên biệt: OrtSheet, WinkelSheet, FarbSheet, TextSheet, FusspunktSheet, EndpunktSheet, SpringSheet, SimpleArrowSheet, PinDialogSheet, DigitGaugeDialogSheet, ScaledGaugeDialogSheet, ScrollbarDialogSheet, ButtonDialogSheet, ButtonGroupSheet, OnChangeScriptSheet, GraphenPlotterSheet), SkalenProperties, GraphenProperties, ColorButton, ColorPreviewWidget, ProjectOptionsDialog và CodeHistoryLogDialog chia 1:1 từng file module riêng biệt, 100% QSS chuẩn.
+  + `gui/dlg/` -> Hệ thống hộp thoại thuộc tính BasePropertyDialog, 8 PMDialog cho từng loại Node, PMConsistencyDialog, PropertyDialog đa tab (16 sheets chuyên biệt: OrtSheet, WinkelSheet, FarbSheet, TextSheet, FusspunktSheet, EndpunktSheet, SpringSheet, SimpleArrowSheet, PinDialogSheet, DigitGaugeDialogSheet, ScaledGaugeDialogSheet, ScrollbarDialogSheet, ButtonDialogSheet, ButtonGroupSheet, OnChangeScriptSheet, GraphenPlotterSheet), InputAssistanceDialog (3 panels 1:1 Java), FormulaCompleterPopup (@f, @v, @), FormulaLineEdit (Live Validation & Scope separation), SkalenProperties, GraphenProperties, ColorButton, ColorPreviewWidget, ProjectOptionsDialog và CodeHistoryLogDialog chia 1:1 từng file module riêng biệt, 100% QSS chuẩn.
   + `gui/command/` -> Hệ thống Hoàn tác Undo/Redo: Command, CompoundCommand, CommandProcessor và 13 lớp Command thao tác Canvas (Create, Delete, Move, Resize, Rotate, Color, Text, Connection, Pylon, ZOrder, Property, Paste, ArrowWidgetCommand).
   + `gui/control/` -> State Machine tương tác chuột: ControlStrategy, CanvasMouseControl, WidgetDesignControl, ConnectionRubberbandStrategy, PylonWidgetControl, WidgetControl, SelectionBox.
   + `gui/action/` -> Hệ thống 48 Action: Undo, Redo, Cut, Copy, Paste, Duplicate, Delete, SelectAll, ZOrder, Canvas, Widget, RunSimulationAction, PauseSimulationAction, StepSimulationAction, ReplaySimulationAction, ResetSimulationAction (phím tắt toàn cục Ctrl+R, icon reset.gif).
   + `pme/` -> Động cơ mô phỏng PME: ModelTopology (DAG, Zirkelschluss, Zeitinkonsistenz), Scripters (Euler 6 biến thể, RK4 2 biến thể, PMScriptGenerator), Solvers (Euler, RK4 < 10^-8), PMEThread, PMEEngine (F9 Simulation, F10 Replay, F11 Step, cơ chế Stop reset t0 & Freeze on finish, tự động xóa đường cong cũ khi chạy lại), SimulationTraceBuffer.
   + `pme/script/` -> Trình thông dịch kịch bản PASCL: `PASCLInterpreter`, `ScriptThread`, `ScriptContext`, `WidgetWrapper` hỗ trợ thực thi kịch bản In-Memory an toàn, vòng lặp định thời `timed(ms)`, điều khiển widget 2 chiều và tích hợp vào `PMEEngine`.
+  + `util/i18n.py` -> Động cơ Đa ngôn ngữ: `I18nManager` (Singleton, O(1) in-memory, 3-tier fallback, hot-switch `language_changed` signal, safe interpolation, QSettings persistence).
   + Toàn bộ hình ảnh nằm ở: `PyPAKMA_2/resources/images/`.
 
 2. Tiến độ Master Roadmap 10 Giai đoạn:
@@ -1729,6 +1800,7 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 - **Giai đoạn 8 (Giao tiếp phần cứng đo lường Measle - Vernier LabPro & Leybold CASSY-S qua CASSYSerial.pdf, Dao động ký Oscilloscope)**: ĐANG TRIỂN KHAI (~50%).
 - **Giai đoạn 9 (Trợ lý AI Đa phương thức Copilot - VLM & SLM 2B - 4B)**: ĐÃ LẬP THIẾT KẾ KỸ THUẬT.
 - **Giai đoạn 10 (Đóng gói Độc lập Windows .exe qua PyInstaller/Nuitka, Kiểm toán Bộ Cài Đặt & Hướng Dẫn Sử Dụng)**: SẮP TRIỂN KHAI.
+- **Giai đoạn 11 (Hoàn thiện Đa ngôn ngữ Toàn diện - Full i18n Coverage & Language Settings)**: ĐÃ LÊN KẾ HOẠCH CHI TIẾT 5 bước (11.1 Constants -> Key Registry + đổ vi.json/en.json/de.json; 11.2 Quét inline strings gui/ theo ưu tiên; 11.3 Script audit_i18n.py AST linter; 11.4 Chiến lược Hot-switch vs Restart; 11.5 Script check_i18n_sync.py đồng bộ 3 từ điển). Hạ tầng i18n (I18nManager, 3-tier fallback, hot-switch signal, QSettings, Language Switcher) đã hoàn chỉnh 100%; độ phủ tr() hiện ~8 file, còn ~203 hằng số UI trong util/constants/ cần chuyển.
 
 Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants/` gồm 13 tệp chuyên biệt (paths, icons, token_constants, gui, canvas, widget, arrow, shapes, gauges, dialog, simulation, action, __init__); styles tách biệt 100% trong `resources/style/*.qss` (`main.qss`, `dialog.qss`, `simulation.qss` - 0 inline setStyleSheet); Nhánh làm việc hiện tại: `tam_dev`.
 - Đã giải quyết triệt để lỗi Z-Order trên Canvas (ZOrderCommand): Chuẩn hóa thứ tự xếp lớp giữa Swing (rank 0 ở trên cùng) và Qt QGraphicsItem (zValue cao hơn ở trên), lọc độc quyền top-level Widget (loại trừ các ResizeHandle con có zValue=100), lưu đồng bộ vào model `ATTR_ZORDER` và hỗ trợ Bring to Front / Send to Back bền vững khi Undo/Redo.
@@ -1736,7 +1808,7 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + Chế độ 1: 🔗 Dynamic Stretch (Co dãn dính liền): Điểm mút tự động bắt dính chính xác vào các điểm neo (Top, Bottom, Left, Right, Center) của vật thể đích (ví dụ mút lò xo bắt vào đỉnh của quả bóng thay vì xuyên qua tâm); khi kéo rê vật thể đích, lò xo/vector tự động co dãn bám dính theo thời gian thực.
   + Chế độ 2: 📍 Dashed Tether (Nét đứt chỉ báo liên kết): Giữ nguyên hình dạng và tọa độ điểm mút độc lập của lò xo/vector, tự động vẽ đường nét đứt chỉ báo phát sáng kết nối trực tiếp tới điểm neo của vật thể đích theo thời gian thực khi di chuyển.
 
-3. Cập Nhật Mới Nhất (Tiến Độ Tuần 3, Hoàn Thiện Tương Tác Canvas & Nhóm Đối Tượng):
+3. Cập Nhật Mới Nhất (Tiến Độ Tuần 3 - Tuần 4, Hoàn Thiện Tương Tác Canvas, Nhóm Đối Tượng, Trợ Lý Nhập Liệu & Hệ Thống Đa Ngôn Ngữ i18n):
 - **Bảng Tiến Trình Chi Tiết 92 Chức Năng & Báo Cáo Khai Báo AI Tuần 3**:
   + Hoàn thiện bảng theo dõi 92 chức năng (`document/TienTrinh_ChucNang_PyPAKMA.xlsx`) với đầy đủ 7 cột: STT, Phân hệ, Tên chức năng, Mô tả chi tiết hành vi hệ thống, **Vị trí tương đối trên giao diện**, Trạng thái (Đã test, Đã làm nhưng chưa test, Chưa làm) và Minh chứng kiểm thử.
   + Tích hợp cột *Vị trí tương đối trên giao diện* mô tả chuẩn xác vị trí các đối tượng tham gia từng chức năng (Menu Bar, Toolbar chính, Canvas Model, Canvas Animation, ButtonBar phụ, PropertyDialog popup, v.v.).
@@ -1758,4 +1830,19 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
     * Khi bấm **Undo (`Ctrl+Z`)**: Đối tượng được khôi phục vào Canvas kèm thuộc tính `group`, số lượng thành viên và nhóm tự động phục hồi nguyên vẹn.
     * Khi bấm **Redo (`Ctrl+Y`)**: Lệnh xóa được thực thi lại, số lượng thành viên hoặc nhóm tự động giảm/biến mất chuẩn xác qua mọi chu kỳ hoàn tác.
   + **Đồng bộ `WidgetControlFrame`**: Cửa sổ quản lý Z-order và thuộc tính WCCenter cũng tự động làm mới danh sách hàng ngay khi có đối tượng bị xóa hoặc thêm mới.
+
+- **Hệ Thống Trợ Lý Nhập Liệu (Input Assistant), Quick-Trigger (@f, @v, @) & Live Formula Validation (Save Guard)**:
+  + **Hộp thoại Trợ lý nhập liệu 1:1 Java (`InputAssistanceDialog.java`)**: 3 panels (Bàn phím số 0-9 & toán tử; Bảng 21 hàm toán học; Cột biến ngữ cảnh thích ứng theo Model Scope / Animation Scope). Tự động theo dõi ô nhập liệu đang focus (`active_input_target`) và kích hoạt nút `Input assistance` trên PropertyDialog.
+  + **Popup gợi ý tức thì (`FormulaCompleterPopup`)**: Nhập `@f` gợi ý nhanh hàm, `@v` gợi ý nhanh biến & hằng số, `@` gợi ý tổng hợp; điều hướng phím Up/Down, Enter/Tab chèn trực tiếp.
+  + **Bộ kiểm tra cú pháp thời gian thực & Phân tách Scope (`FormulaLineEdit`)**: Phân tách rõ ràng Model Scope vs Animation Scope; cho phép số tĩnh; bắt lỗi toán tử liên tiếp (`++`, `--`, `//`, `+*`); cảnh báo phân cấp chuẩn xác (thiếu ngoặc, cú pháp sai, biến chưa nối dây, biến chưa xuất sang Animation).
+  + **Khắc phục triệt để lỗi đánh giá tập hợp rỗng (`bool(set()) == False`)**: Ngăn chặn tình trạng biến chưa định nghĩa (như `x`) bị nhận nhầm thành hợp lệ khi danh sách biến rỗng. Bất kỳ biến chưa định nghĩa nào đều lập tức đổi viền đỏ và hiển thị `⚠ Biến chưa định nghĩa: 'x'`.
+  + **Hệ thống Bảo vệ Lưu trữ (Save Guard)**: Chặn bấm `OK` khi có trường công thức lỗi, hiển thị cảnh báo và tự động trỏ focus vào ô lỗi.
+  + **Đồng bộ hóa Document tự động**: Gán `doc` vào `widget` và `widget.model` ngay khi vẽ trên Canvas (`canvas_mouse_control.py`). Toàn bộ test suite 7 bài kiểm thử vượt qua 100% (`scratch/test_input_assistance_and_validation.py`).
+
+- **Hệ Thống Đa Ngôn Ngữ Động (Dynamic i18n System - VI, EN, DE)**:
+  + **Động cơ lõi `I18nManager` (`util/i18n.py`)**: Tra cứu O(1) in-memory, 3 tầng fallback (current_lang -> 'en' -> default/key), format `{vars}`, lưu cấu hình người dùng `QSettings`.
+  + **Tài nguyên từ điển chuẩn hóa (`resources/i18n/`)**: `vi.json` (Tiếng Việt), `en.json` (English), `de.json` (Deutsch - 1:1 `deutsch.spr` gốc JPAKMA).
+  + **Chuẩn hóa thông báo & hộp thoại**: Toàn bộ thông báo lỗi trong `FormulaLineEdit`, Save Guard (`PropertyDialog`, `BasePropertyDialog`), bảng điều khiển `InputAssistanceDialog` và `OrtSheet` được chuyển hóa 100% qua hàm `tr()`.
+  + **Giao diện chuyển đổi ngôn ngữ nóng (Language Switcher)**: Dropdown chọn ngôn ngữ trên Tab General của `ProjectOptionsDialog`, tự động cập nhật ngôn ngữ tức thời khi bấm OK.
+  + **Kiểm thử tự động**: 6/6 bài test vượt qua 100% (`scratch/test_i18n_system.py`).
 

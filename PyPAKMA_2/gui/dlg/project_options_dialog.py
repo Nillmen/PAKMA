@@ -155,6 +155,24 @@ class ProjectOptionsDialog(QDialog):
         box_model.addWidget(self.cb_model_in_animation)
         layout.addWidget(grp_model, 1, 1)
 
+        # Group 5: UI Language (Hệ thống Đa ngôn ngữ i18n)
+        from util.i18n import I18nManager, tr
+        grp_lang = QGroupBox(tr("settings.language", default="UI Language"))
+        box_lang = QHBoxLayout(grp_lang)
+        self.combo_language = QComboBox()
+        self.combo_language.addItem("🇻🇳 " + tr("settings.lang_vi", default="Tiếng Việt"), "vi")
+        self.combo_language.addItem("🇬🇧 " + tr("settings.lang_en", default="English"), "en")
+        self.combo_language.addItem("🇩🇪 " + tr("settings.lang_de", default="Deutsch (JPAKMA)"), "de")
+
+        cur_lang = I18nManager.get_instance().get_language()
+        for idx in range(self.combo_language.count()):
+            if self.combo_language.itemData(idx) == cur_lang:
+                self.combo_language.setCurrentIndex(idx)
+                break
+        box_lang.addWidget(self.combo_language)
+        box_lang.addStretch()
+        layout.addWidget(grp_lang, 2, 0, 1, 2)
+
         return widget
 
     def _create_calculation_tab(self) -> QWidget:
@@ -300,6 +318,13 @@ class ProjectOptionsDialog(QDialog):
 
     def save_and_accept(self):
         """Xử lý khi người dùng nhấn OK."""
+        # 1. Áp dụng ngôn ngữ giao diện nếu có thay đổi
+        if hasattr(self, "combo_language"):
+            chosen_lang = self.combo_language.currentData()
+            if chosen_lang:
+                from util.i18n import I18nManager
+                I18nManager.get_instance().set_language(chosen_lang)
+
         if self.settings_model:
             self.save_to_model(self.settings_model)
             self.settings_saved.emit(self.settings_model)

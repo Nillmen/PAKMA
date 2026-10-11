@@ -1,13 +1,20 @@
 """
 Ánh xạ từ PropertyDialogSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
 Lớp cơ sở trừu tượng cho mọi Tab thuộc tính trong hộp thoại PropertyDialog đa tab.
+Tích hợp:
+  - Quản lý danh sách ô nhập công thức (input_targets).
+  - Tự động theo dõi ô nhập đang có Focus để kết nối với InputAssistanceDialog.
+  - Cung cấp API validate_all_inputs() hỗ trợ chốt chặn Save Guard.
 """
-from typing import Optional, TYPE_CHECKING
-from PyQt6.QtWidgets import QWidget, QGroupBox, QLayout, QVBoxLayout
+from typing import Optional, List, Tuple, TYPE_CHECKING
+from PyQt6.QtWidgets import QWidget, QGroupBox, QLayout, QLineEdit
 from PyQt6.QtGui import QIcon
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QEvent
 
-from util.constants import ATTR_SCRIPT_SUFFIX
+from util.constants import ATTR_SCRIPT_SUFFIX, ATTR_ANIMATION_VISIBLE
+from gui.dlg.input_assistance_dialog import InputAssistanceDialog
+from gui.dlg.formula_line_edit import FormulaLineEdit
+from util.i18n import tr
 
 if TYPE_CHECKING:
     from gui.dlg.property_dialog import PropertyDialog
@@ -17,7 +24,7 @@ if TYPE_CHECKING:
 class PropertyDialogSheet(QWidget):
     """
     Lớp cơ sở trừu tượng cho các Tab thuộc tính (Property Sheets).
-    Ánh xạ 1:1 từ PropertyDialogSheet.java.
+    Ánh xạ 1:1 từ PropertyDialogSheet.java & PropertyDialogSheetIA.java.
     """
     SCRIPT_SUFFIX = ATTR_SCRIPT_SUFFIX
 
@@ -28,6 +35,10 @@ class PropertyDialogSheet(QWidget):
         self.title = title
         self.icon = icon
 
+        self.input_targets: List[QLineEdit] = []
+        self.active_input_target: Optional[QLineEdit] = None
+        self._ia_dialog: Optional[InputAssistanceDialog] = None
+
     def get_owner(self) -> Optional['PropertyDialog']:
         return self.owner
 
@@ -37,6 +48,22 @@ class PropertyDialogSheet(QWidget):
     def get_icon(self) -> Optional[QIcon]:
         return self.icon
 
+    def register_input_target(self, line_edit: QLineEdit):
+        """Đăng ký một ô nhập liệu công thức/số để theo dõi focus và kiểm tra lỗi."""
+        if line_edit not in self.input_targets:
+            self.input_targets.append(line_edit)
+            line_edit.installEventFilter(self)
+            if self.active_input_target is None:
+                self.active_input_target = line_edit
+
+    def eventFilter(self, watched, event):
+        """Bắt sự kiện FocusIn để cập nhật ô văn bản mục tiêu hiện tại cho Input Assistant."""
+        if event.type() == QEvent.Type.FocusIn and watched in self.input_targets:
+            self.active_input_target = watched
+            if self._ia_dialog and self._ia_dialog.isVisible():
+                self._ia_dialog.set_target(watched)
+        return super().eventFilter(watched, event)
+
     def sheet_enter(self) -> bool:
         """Được gọi khi người dùng chuyển sang Tab này."""
         return True
@@ -45,9 +72,83 @@ class PropertyDialogSheet(QWidget):
         """Được gọi khi người dùng rời khỏi Tab này."""
         return True
 
+    def get_document(self):
+        """Tìm đối tượng Document của phiên làm việc hiện tại qua model, widget hoặc MainView."""
+        doc = getattr(self.owner.model, "doc", None) if self.owner and self.owner.model else None
+        if not doc and hasattr(self, "model") and hasattr(self.model, "doc"):
+            doc = self.model.doc
+        if not doc and self.owner and hasattr(self.owner, "widget") and self.owner.widget:
+            w = self.owner.widget
+            doc = getattr(w, "doc", None)
+            if not doc and hasattr(w, "scene") and callable(w.scene):
+                scene = w.scene()
+                if scene:
+                    doc = getattr(scene, "document", None)
+
+        if not doc:
+            from PyQt6.QtWidgets import QApplication
+            for top in QApplication.topLevelWidgets():
+                if hasattr(top, "main_view") and hasattr(top.main_view, "document"):
+                    return top.main_view.document
+                if hasattr(top, "document"):
+                    return top.document
+        return doc
+
+    def get_exported_variables(self) -> List[str]:
+        """Lấy danh sách các biến từ Model có output_in_animation = True."""
+        vars_list = []
+        doc = self.get_document()
+        if doc and hasattr(doc, "model") and doc.model:
+            for name, wm in doc.model.widgets.items():
+                pid = str(wm.get("__PID__", "")).upper()
+                cls_name = str(wm.get("__CLASS__", ""))
+                if pid == "PM" or "PM" in cls_name or getattr(wm, "IS_PM_WIDGET", False):
+                    anim_vis = wm.get(ATTR_ANIMATION_VISIBLE, 1)
+                    try:
+                        if int(anim_vis) != 0:
+                            vars_list.append(name)
+                    except (ValueError, TypeError):
+                        vars_list.append(name)
+        return sorted(vars_list)
+
+    def get_all_model_variables(self) -> List[str]:
+        """Lấy toàn bộ danh sách biến trong Model."""
+        vars_list = []
+        doc = self.get_document()
+        if doc and hasattr(doc, "model") and doc.model:
+            for name, wm in doc.model.widgets.items():
+                pid = str(wm.get("__PID__", "")).upper()
+                cls_name = str(wm.get("__CLASS__", ""))
+                if pid == "PM" or "PM" in cls_name or getattr(wm, "IS_PM_WIDGET", False):
+                    vars_list.append(name)
+        return sorted(vars_list)
+
     def get_input_assistance(self) -> Optional[QWidget]:
         """Trả về cửa sổ trợ giúp nhập liệu toán học / cú pháp nếu có."""
-        return None
+        if not self.input_targets:
+            return None
+
+        if self._ia_dialog is None:
+            self._ia_dialog = InputAssistanceDialog(self.window())
+
+        # Cập nhật danh sách biến cho Input Assistant
+        exported_vars = self.get_exported_variables()
+        self._ia_dialog.set_variables(exported_vars, group_title=tr("dialog.tab_animation_outputs"))
+
+        target = self.active_input_target or (self.input_targets[0] if self.input_targets else None)
+        self._ia_dialog.set_target(target)
+        return self._ia_dialog
+
+    def validate_all_inputs(self) -> Tuple[bool, Optional[QWidget], str]:
+        """
+        Kiểm tra tính hợp lệ của toàn bộ ô nhập công thức trên sheet này.
+        Trả về: (is_valid, invalid_widget, error_message)
+        """
+        for target in self.input_targets:
+            if isinstance(target, FormulaLineEdit):
+                if not target.is_valid():
+                    return False, target, target.get_error_message()
+        return True, None, ""
 
     def load_properties(self, model: 'WidgetModel'):
         """Đọc và nạp các giá trị thuộc tính từ WidgetModel vào giao diện."""

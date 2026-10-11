@@ -1,0 +1,71 @@
+{
+  "common": {
+    "ok": "OK",
+    "cancel": "Abbrechen",
+    "apply": "Anwenden",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "save": "Speichern",
+    "delete": "Löschen",
+    "ready": "Bereit",
+    "error": "Fehler",
+    "warning": "Warnung",
+    "info": "Information"
+  },
+  "formula": {
+    "valid_static": "✓ Gültiger statischer Zahlenwert",
+    "valid_expr": "✓ Gültige Syntax (Verwendet: {vars})",
+    "valid_cond": "✓ Gültiger Ausdruck und Bedingung",
+    "err_empty": "Ausdruck darf nicht leer sein",
+    "err_missing_close_paren": "Fehlende {count} schließende Klammer ')'",
+    "err_extra_close_paren": "Überflüssige {count} schließende Klammer ')'",
+    "err_brackets": "Objekt-Referenzklammer '<...>' unvollständig",
+    "err_operators": "Ungültige aufeinanderfolgende Operatoren (z.B. ++, --, //, +*)",
+    "err_syntax": "Syntaxfehler: {msg}",
+    "err_syntax_incomplete": "Unvollständiger Ausdruck oder fehlende Klammer",
+    "err_syntax_invalid": "Ungültige Syntax (Operatoren +, -, *, / oder Satzzeichen prüfen)",
+    "err_undefined_var": "Undefinierte Variable: '{vars}'",
+    "err_unconnected_var": "Nicht verbunden: Variable '{vars}' benötigt Pfeilverbindung im Model-Tab",
+    "err_unexported_var": "Nicht exportiert: Variable '{vars}' hat 'In Animation ausgeben' nicht aktiviert",
+    "linked_object": "Verknüpftes Objekt",
+    "constant": "Konstante",
+    "placeholder_num_or_formula": "Zahl oder Formel (z.B. {example})"
+  },
+  "dialog": {
+    "save_guard_title": "Ungültige Eingabe",
+    "save_guard_msg": "Bitte beheben Sie alle rot markierten Fehler vor dem Speichern.",
+    "input_assistant_title": "Eingabeassistent",
+    "tab_number_pad": "Ziffernblock",
+    "tab_functions": "Funktionen",
+    "tab_animation_outputs": "Animationsausgaben",
+    "tab_connected_inputs": "Verbundene Eingaben",
+    "btn_insert": "Einfügen",
+    "properties_title": "Eigenschaften von {name}"
+  },
+  "sheets": {
+    "location": "Ort",
+    "size": "Größe",
+    "angle": "Winkel",
+    "color": "Farbe",
+    "vector_tail": "Fußpunkt",
+    "vector_tip": "Endpunkt",
+    "cartesian_coords": "Kartesische Koordinaten (X, Y)",
+    "polar_coords": "Polarkoordinaten (R, φ)",
+    "width": "Breite",
+    "height": "Höhe",
+    "fill_color": "Füllfarbe",
+    "border_color": "Randfarbe"
+  },
+  "completer": {
+    "badge_fn": "Funktion {name}()",
+    "badge_const": "Konstante",
+    "scope_model": "Verbundene Modellvariable",
+    "scope_anim": "Animations-Ausgabevariable"
+  },
+  "settings": {
+    "language": "Sprache",
+    "lang_vi": "Tiếng Việt",
+    "lang_en": "English",
+    "lang_de": "Deutsch (JPAKMA Original)"
+  }
+}

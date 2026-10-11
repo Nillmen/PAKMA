@@ -225,7 +225,7 @@ class VectorWidget(ArrowWidget):
         """Tạo hộp thoại thuộc tính đa tab cho VectorWidget (SimpleArrowSheet, EndpunktSheet, FarbSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import SimpleArrowSheet
-        from gui.dlg.fusspunkt_sheet import EndpunktSheet
+        from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)

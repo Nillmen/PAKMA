@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QRadioButton, QButtonGroup, QGroupBox
 )
+from gui.dlg.formula_line_edit import FormulaLineEdit
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -39,18 +40,22 @@ class WinkelSheet(PropertyDialogSheet):
         grid.setVerticalSpacing(8)
 
         lbl_rot = QLabel(LBL_ANGLE_ROTATION, box_angle)
-        self.edit_angle = QLineEdit(box_angle)
+        self.edit_angle = FormulaLineEdit(box_angle, scope="animation")
         self.edit_angle.setPlaceholderText("Số hoặc công thức (vd: 45, theta(t)...)")
         grid.addWidget(lbl_rot, 0, 0)
         grid.addWidget(self.edit_angle, 0, 1)
 
         lbl_shear = QLabel(LBL_ANGLE_SHEAR, box_angle)
-        self.edit_shear = QLineEdit(box_angle)
+        self.edit_shear = FormulaLineEdit(box_angle, scope="animation")
         self.edit_shear.setPlaceholderText("Số hoặc công thức...")
         grid.addWidget(lbl_shear, 1, 0)
         grid.addWidget(self.edit_shear, 1, 1)
 
         layout.addWidget(box_angle)
+
+        # Đăng ký input targets
+        self.register_input_target(self.edit_angle)
+        self.register_input_target(self.edit_shear)
 
         # 2. Khung Đơn vị đo (Scale Unit: Degrees vs Radians)
         box_unit = self.create_sub_panel(LBL_SCALE_UNIT)
@@ -99,6 +104,11 @@ class WinkelSheet(PropertyDialogSheet):
         self.angle_is_rad = not to_deg
 
     def load_properties(self, model: WidgetModel):
+        exported_vars = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        self.edit_angle.set_allowed_variables(exported_vars, model_variables=all_vars)
+        self.edit_shear.set_allowed_variables(exported_vars, model_variables=all_vars)
+
         angleterm = model.get_string(ATTR_TERM_ANGLE, "")
         if angleterm:
             self.edit_angle.setText(angleterm)

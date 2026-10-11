@@ -1,0 +1,71 @@
+{
+  "common": {
+    "ok": "Đồng ý",
+    "cancel": "Hủy bỏ",
+    "apply": "Áp dụng",
+    "help": "Trợ giúp",
+    "close": "Đóng",
+    "save": "Lưu",
+    "delete": "Xóa",
+    "ready": "Sẵn sàng",
+    "error": "Lỗi",
+    "warning": "Cảnh báo",
+    "info": "Thông tin"
+  },
+  "formula": {
+    "valid_static": "✓ Giá trị số tĩnh hợp lệ",
+    "valid_expr": "✓ Cú pháp hợp lệ (Sử dụng: {vars})",
+    "valid_cond": "✓ Biểu thức và điều kiện hợp lệ",
+    "err_empty": "Biểu thức không được để trống",
+    "err_missing_close_paren": "Thiếu {count} dấu đóng ngoặc ')'",
+    "err_extra_close_paren": "Thừa {count} dấu đóng ngoặc ')'",
+    "err_brackets": "Dấu tham chiếu đối tượng '<...>' chưa hoàn chỉnh",
+    "err_operators": "Toán tử viết liền nhau không hợp lệ (ví dụ ++, --, //, +*)",
+    "err_syntax": "Cú pháp lỗi: {msg}",
+    "err_syntax_incomplete": "Biểu thức chưa hoàn chỉnh hoặc thiếu dấu đóng ngoặc",
+    "err_syntax_invalid": "Cú pháp không hợp lệ (kiểm tra toán tử +, -, *, / hoặc vị trí dấu)",
+    "err_undefined_var": "Biến chưa định nghĩa: '{vars}'",
+    "err_unconnected_var": "Chưa nối dây: Biến '{vars}' cần được nối mũi tên vào khối này bên thẻ Model",
+    "err_unexported_var": "Chưa xuất sang Animation: Biến '{vars}' chưa được bật 'Output in animation' bên thẻ Model",
+    "linked_object": "Đối tượng liên kết",
+    "constant": "hằng số",
+    "placeholder_num_or_formula": "Số hoặc công thức (vd: {example})"
+  },
+  "dialog": {
+    "save_guard_title": "Dữ liệu chưa hợp lệ",
+    "save_guard_msg": "Vui lòng kiểm tra và sửa lại các trường công thức/giá trị đang báo lỗi đỏ trước khi lưu.",
+    "input_assistant_title": "Trợ lý nhập liệu",
+    "tab_number_pad": "Bàn phím số",
+    "tab_functions": "Hàm số",
+    "tab_animation_outputs": "Biến xuất Hoạt họa",
+    "tab_connected_inputs": "Biến đầu vào liên kết",
+    "btn_insert": "Chèn",
+    "properties_title": "Thuộc tính của {name}"
+  },
+  "sheets": {
+    "location": "Vị trí",
+    "size": "Kích thước",
+    "angle": "Góc quay",
+    "color": "Màu sắc",
+    "vector_tail": "Điểm gốc",
+    "vector_tip": "Điểm ngọn",
+    "cartesian_coords": "Tọa độ Đề-các (X, Y)",
+    "polar_coords": "Tọa độ Cực (R, φ)",
+    "width": "Chiều rộng",
+    "height": "Chiều cao",
+    "fill_color": "Màu tô",
+    "border_color": "Màu viền"
+  },
+  "completer": {
+    "badge_fn": "Hàm {name}()",
+    "badge_const": "Hằng số",
+    "scope_model": "Biến liên kết dây",
+    "scope_anim": "Biến Output Animation"
+  },
+  "settings": {
+    "language": "Ngôn ngữ giao diện",
+    "lang_vi": "Tiếng Việt",
+    "lang_en": "English",
+    "lang_de": "Deutsch (Chuẩn JPAKMA)"
+  }
+}

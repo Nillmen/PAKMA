@@ -82,6 +82,12 @@ class CanvasMouseControl(ControlStrategy):
             widget = widget_cls(name=name)
             widget.setPos(scene_pos)
 
+            doc = getattr(self.panel, "document", None)
+            if doc:
+                widget.doc = doc
+                if hasattr(widget, "model") and widget.model:
+                    widget.model.doc = doc
+
             # Thực thi tạo widget qua CreateWidgetCommand để hỗ trợ Undo
             cmd = CreateWidgetCommand(self.panel, widget)
             processor = self.get_command_processor()

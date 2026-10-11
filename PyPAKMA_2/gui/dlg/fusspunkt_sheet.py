@@ -1,6 +1,6 @@
 """
-Ánh xạ từ FusspunktSheet.java và EndpunktSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
-Tab cấu hình Điểm đuôi/gốc (Vector tail / from) và Điểm ngọn (Vector tip / to) cho Vector, Arrow, Lò xo.
+Ánh xạ 1:1 từ FusspunktSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Tab cấu hình Điểm đuôi/gốc (Vector tail / from) cho Vector, Arrow, Lò xo.
 """
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox, QComboBox,
@@ -572,8 +572,3 @@ class FusspunktSheet(PropertyDialogSheet):
                     return float(pt_from[0] if is_x else pt_from[1])
 
         return fallback
-
-
-from gui.dlg.endpunkt_sheet import EndpunktSheet
-
-__all__ = ["FusspunktSheet", "EndpunktSheet"]

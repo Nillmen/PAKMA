@@ -64,10 +64,13 @@ class GraphenProperties(QDialog):
         layout.addLayout(form_top)
 
         # 2. Nhóm hàm số động học (Functions)
+        from gui.dlg.formula_line_edit import FormulaLineEdit
         grp_func = QGroupBox(GRP_FUNCTIONS_VARIABLES, self)
         layout_func = QFormLayout(grp_func)
-        self.txt_term_x = QLineEdit(self.curve.term_x_func, self)
-        self.txt_term_y = QLineEdit(self.curve.term_y_func, self)
+        self.txt_term_x = FormulaLineEdit(self, scope="animation")
+        self.txt_term_x.setText(self.curve.term_x_func)
+        self.txt_term_y = FormulaLineEdit(self, scope="animation")
+        self.txt_term_y.setText(self.curve.term_y_func)
         layout_func.addRow(LBL_FUNCTION_X + ":", self.txt_term_x)
         layout_func.addRow(LBL_FUNCTION_Y + ":", self.txt_term_y)
         layout.addWidget(grp_func)
@@ -132,6 +135,16 @@ class GraphenProperties(QDialog):
 
     def _on_ok(self):
         """Lưu thuộc tính vào curve."""
+        from PyQt6.QtWidgets import QMessageBox
+        if not self.txt_term_x.is_valid():
+            QMessageBox.warning(self, "Invalid Formula", f"Biểu thức X không hợp lệ:\n{self.txt_term_x.get_error_message()}")
+            self.txt_term_x.setFocus()
+            return
+        if not self.txt_term_y.is_valid():
+            QMessageBox.warning(self, "Invalid Formula", f"Biểu thức Y không hợp lệ:\n{self.txt_term_y.get_error_message()}")
+            self.txt_term_y.setFocus()
+            return
+
         self.curve.name = self.txt_name.text().strip() or self.curve.name
         self.curve.attached_scale = max(0, self.cmb_scale.currentIndex())
         self.curve.term_x_func = self.txt_term_x.text().strip()

@@ -6,6 +6,7 @@ Cho phép gán biến đo lường (valueterm), thang chia min/max, bước chia
 from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
 )
+from gui.dlg.formula_line_edit import FormulaLineEdit
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -39,7 +40,7 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         grid_val.setVerticalSpacing(8)
 
         lbl_val = QLabel("Measurement / Term:", box_val)
-        self.edit_val = QLineEdit(box_val)
+        self.edit_val = FormulaLineEdit(box_val, scope="animation")
         self.edit_val.setPlaceholderText("Tên biến hoặc biểu thức (vd: y, v, a...)")
         grid_val.addWidget(lbl_val, 0, 0)
         grid_val.addWidget(self.edit_val, 0, 1)
@@ -51,6 +52,9 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         grid_val.addWidget(self.edit_txt, 1, 1)
 
         layout.addWidget(box_val)
+
+        # Đăng ký input target
+        self.register_input_target(self.edit_val)
 
         # 2. Khung Thang đo Min/Max và Vạch chia
         box_scale = self.create_sub_panel("Scale Limits (Giới hạn thang đo)")
@@ -78,6 +82,10 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         layout.addStretch()
 
     def load_properties(self, model: WidgetModel):
+        self.edit_val.set_allowed_variables(
+            self.get_exported_variables(),
+            model_variables=self.get_all_model_variables()
+        )
         self.edit_min.setText(str(model.get(ATTR_MIN, "-100.0")))
         self.edit_max.setText(str(model.get(ATTR_MAX, "100.0")))
         self.edit_step.setText(str(model.get(ATTR_TICKSTEP, "10.0")))
