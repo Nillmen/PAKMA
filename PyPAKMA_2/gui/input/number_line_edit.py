@@ -17,7 +17,8 @@ Kem 3 helper dung chung:
 import re
 from typing import Optional, Tuple
 
-from PyQt6.QtWidgets import QLineEdit, QWidget, QMessageBox
+from PyQt6.QtWidgets import QLineEdit, QWidget, QMessageBox, QLabel
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtGui import QDoubleValidator, QIntValidator
 
 from util.i18n import tr
@@ -25,6 +26,8 @@ from util.i18n import tr
 
 class NumberLineEdit(QLineEdit):
     """O nhap so (float | int) + live border (valid/invalid)."""
+
+    validation_changed = pyqtSignal(bool, str, str)  # (is_valid, message, severity)
 
     def __init__(
         self,
@@ -46,6 +49,7 @@ class NumberLineEdit(QLineEdit):
         self.max_value = max_value
         self.allow_negative = allow_negative
         self.allow_empty = allow_empty
+        self.status_label: Optional[QLabel] = None
         self._is_valid: bool = True
         self._last_error_message: str = ""
 
@@ -71,6 +75,18 @@ class NumberLineEdit(QLineEdit):
 
     def get_error_message(self) -> str:
         return self._last_error_message
+
+    def get_warning_message(self) -> str:
+        """O so khong co muc warn → luon rong (giu dong nhat contract)."""
+        return ""
+
+    def severity(self) -> str:
+        return "ok" if self._is_valid else "block"
+
+    def set_status_label(self, label: QLabel):
+        """Gan nhan thong bao ben duoi o (dong nhat voi FormulaLineEdit)."""
+        self.status_label = label
+        self._run_validation()
 
     # ---------- Internal ----------
     def _run_validation(self):
@@ -117,29 +133,25 @@ class NumberLineEdit(QLineEdit):
         self.style().unpolish(self)
         self.style().polish(self)
         self.setToolTip("" if ok else f"⚠ {msg}")
+        self.validation_changed.emit(ok, self._last_error_message, "ok" if ok else "block")
 
 
 # ---------- Save Guard helpers (dung cho QDialog khong phai BasePropertyDialog) ----------
 
 def run_save_guard(dialog: QWidget) -> bool:
-    """Duyet moi child co `is_valid()` + `get_error_message()` (FormulaLineEdit,
-    NumberLineEdit, NameLineEdit, ...) va bao loi o true loi dau tien.
+    """Duyet moi child co `is_valid()` + `get_error_message()` va bao TAT CA
+    loi block (danh sach danh so + ten field), khong chi loi dau tien.
     Tra ve False → caller khong duoc phep Save."""
-    for child in dialog.findChildren(QWidget):
-        if not (hasattr(child, "is_valid") and hasattr(child, "get_error_message")):
-            continue
-        try:
-            ok = bool(child.is_valid())
-        except Exception:
-            continue
-        if not ok:
-            QMessageBox.warning(
-                dialog,
-                tr("dialog.save_guard_title"),
-                f"{tr('dialog.save_guard_msg')}\n\n{child.get_error_message()}",
-            )
-            child.setFocus()
-            return False
+    from gui.input.status_feedback import collect_validation_errors, format_error_summary
+    errors = collect_validation_errors(dialog)
+    if errors:
+        QMessageBox.warning(
+            dialog,
+            tr("dialog.save_guard_title"),
+            format_error_summary(errors),
+        )
+        errors[0][0].setFocus()
+        return False
     return True
 
 

@@ -70,6 +70,12 @@ class ProjectOptionsDialog(QDialog):
         if self.settings_model:
             self.load_from_model(self.settings_model)
 
+    def showEvent(self, event):
+        """Lan dau hien thi: gan nhan status duoi moi o validate (idempotent)."""
+        super().showEvent(event)
+        from gui.input.status_feedback import install_validation_feedback
+        install_validation_feedback(self)
+
     def init_ui(self):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(12, 12, 12, 12)
@@ -367,24 +373,27 @@ class ProjectOptionsDialog(QDialog):
 
     def save_and_accept(self):
         """Xử lý khi người dùng nhấn OK."""
-        # Save Guard + chĩo: time_step > 0, start_time < end_time.
+        # Save Guard + chĩo: time_step > 0, start_time < end_time (gom hết lỗi).
         if not run_save_guard(self):
             return
+        problems = []
+        first_wid = None
         ok, msg = check_positive(self.txt_time_step)
         if not ok:
-            QMessageBox.warning(self, tr("dialog.save_guard_title"), msg)
-            self.txt_time_step.setFocus()
-            return
+            problems.append(msg)
+            first_wid = self.txt_time_step
         ok, msg = check_min_lt_max(self.txt_start_time, self.txt_end_time)
         if not ok:
+            problems.append(tr("numeric.err_end_le_start",
+                "End must be greater than start (got {end} <= {start})",
+                end=float(self.txt_end_time.text() or 0),
+                start=float(self.txt_start_time.text() or 0)))
+            first_wid = first_wid or self.txt_end_time
+        if problems:
             QMessageBox.warning(
-                self, tr("dialog.save_guard_title"),
-                tr("numeric.err_end_le_start",
-                   "End must be greater than start (got {end} <= {start})",
-                   end=float(self.txt_end_time.text() or 0),
-                   start=float(self.txt_start_time.text() or 0)),
-            )
-            self.txt_end_time.setFocus()
+                self, tr("dialog.save_guard_title"), "\n".join(problems))
+            if first_wid:
+                first_wid.setFocus()
             return
 
         # 1. Áp dụng ngôn ngữ giao diện nếu có thay đổi

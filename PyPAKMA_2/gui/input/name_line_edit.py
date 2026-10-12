@@ -17,13 +17,16 @@ Cung contract `is_valid()` / `get_error_message()` / dynamic property
 import keyword
 from typing import Callable, Optional
 
-from PyQt6.QtWidgets import QLineEdit, QWidget
+from PyQt6.QtWidgets import QLineEdit, QWidget, QLabel
+from PyQt6.QtCore import pyqtSignal
 
 from util.i18n import tr
 
 
 class NameLineEdit(QLineEdit):
     """O nhap ten dinh danh / nhan voi live check + Save Guard."""
+
+    validation_changed = pyqtSignal(bool, str, str)  # (is_valid, message, severity)
 
     def __init__(
         self,
@@ -46,6 +49,7 @@ class NameLineEdit(QLineEdit):
         # "current_value" la ten goc khi mo dialog – dung de tranh bao
         # trung/chan khi nguoi dung chua sua gi.
         self.current_value = current_value if current_value is not None else text
+        self.status_label: Optional[QLabel] = None
         self._is_valid: bool = True
         self._last_error_message: str = ""
 
@@ -70,6 +74,18 @@ class NameLineEdit(QLineEdit):
 
     def get_error_message(self) -> str:
         return self._last_error_message
+
+    def get_warning_message(self) -> str:
+        """O ten khong co muc warn → luon rong (giu dong nhat contract)."""
+        return ""
+
+    def severity(self) -> str:
+        return "ok" if self._is_valid else "block"
+
+    def set_status_label(self, label: QLabel):
+        """Gan nhan thong bao ben duoi o (dong nhat voi FormulaLineEdit)."""
+        self.status_label = label
+        self._run_validation()
 
     # ---------- Internal ----------
     def _run_validation(self):
@@ -138,3 +154,4 @@ class NameLineEdit(QLineEdit):
         self.style().unpolish(self)
         self.style().polish(self)
         self.setToolTip("" if ok else f"⚠ {msg}")
+        self.validation_changed.emit(ok, self._last_error_message, "ok" if ok else "block")

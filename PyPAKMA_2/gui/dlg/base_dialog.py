@@ -56,6 +56,12 @@ class BasePropertyDialog(QDialog):
 
         self.init_ui()
 
+    def showEvent(self, event):
+        """Lan dau tien hien thi: gan nhan status duoi moi o validate (idempotent)."""
+        super().showEvent(event)
+        from gui.input.status_feedback import install_validation_feedback
+        install_validation_feedback(self)
+
     def init_ui(self):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(14, 14, 14, 14)
@@ -335,20 +341,18 @@ class BasePropertyDialog(QDialog):
         # Save Guard: kiem tra tinh hop le cua MOI truong tu khai bao
         # (is_valid + get_error_message – FormulaLineEdit, NumberLineEdit,
         # NameLineEdit, ...). Duck-type de mo rong cho validator tuong lai.
-        for child in self.findChildren(QWidget):
-            if not (hasattr(child, "is_valid") and hasattr(child, "get_error_message")):
-                continue
-            try:
-                ok = bool(child.is_valid())
-            except Exception:
-                continue
-            if not ok:
-                QMessageBox.warning(
-                    self, tr("dialog.save_guard_title"),
-                    f"{tr('dialog.save_guard_msg')}\n\n{child.get_error_message()}"
-                )
-                child.setFocus()
-                return
+        # Save Guard: gom TAT CA loi block (khong chi loi dau tien) va bao
+        # mot lan kem ten tung field. Duck-type van bo qua widget khong co
+        # is_valid/get_error_message.
+        from gui.input.status_feedback import collect_validation_errors, format_error_summary
+        errors = collect_validation_errors(self)
+        if errors:
+            QMessageBox.warning(
+                self, tr("dialog.save_guard_title"),
+                format_error_summary(errors)
+            )
+            errors[0][0].setFocus()
+            return
 
         # Đóng Input Assistant nếu đang mở
         if hasattr(self, "_ia_dialog") and self._ia_dialog and self._ia_dialog.isVisible():

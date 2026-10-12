@@ -29,6 +29,9 @@
     "err_undefined_var": "Biến chưa định nghĩa: '{vars}'",
     "err_unconnected_var": "Chưa nối dây: Biến '{vars}' cần được nối mũi tên vào khối này bên thẻ Model",
     "err_unexported_var": "Chưa xuất sang Animation: Biến '{vars}' chưa được bật 'Output in animation' bên thẻ Model",
+        "warn_undefined_var": "Biến '{vars}' chưa tồn tại — sẽ hoạt động khi bạn tạo biến này",
+        "warn_unconnected_var": "Biến '{vars}' chưa được nối vào khối này — nối mũi tên đến khối trên thẻ Model",
+        "warn_unexported_var": "Biến '{vars}' chưa được hiện sang thẻ Animation — bật 'Output in animation' cho biến đó",
     "linked_object": "Đối tượng liên kết",
     "constant": "hằng số",
     "placeholder_num_or_formula": "Số hoặc công thức (vd: {example})"

@@ -178,6 +178,14 @@ FormulaLineEdit[formulaState="invalid"] {
     padding: 2px 6px;
 }
 
+/* Trang thai WARNING (chan LUU): cong thuc dung cu phap, chi thieu bien/
+   ket noi bo sung duoc NGOAI hop thoai → vien vang, khong chan OK. */
+FormulaLineEdit[formulaState="warning"] {
+    border: 1.5px solid #F59E0B;
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+
 /* O nhap so NumberLineEdit (Nhom B) + o nhap ten NameLineEdit (Nhom C).
    Dung chung dynamic property "formulaState" va mau border voi
    FormulaLineEdit de Save Guard nhat quan ve mat UX. */
@@ -198,6 +206,13 @@ NameLineEdit[formulaState="valid"] {
 NumberLineEdit[formulaState="invalid"],
 NameLineEdit[formulaState="invalid"] {
     border: 1.5px solid #EF4444;
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+
+NumberLineEdit[formulaState="warning"],
+NameLineEdit[formulaState="warning"] {
+    border: 1.5px solid #F59E0B;
     border-radius: 4px;
     padding: 2px 6px;
 }
@@ -706,6 +721,11 @@ QLabel#formulaStatusLabel[status="valid"] {
 
 QLabel#formulaStatusLabel[status="invalid"] {
     color: #cf222e;
+    font-weight: 500;
+}
+
+QLabel#formulaStatusLabel[status="warning"] {
+    color: #B45309;
     font-weight: 500;
 }
 

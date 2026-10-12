@@ -34,13 +34,24 @@ MATH_CONSTANTS = {
     "pi", "PI", "Pi", "e", "E", "dt", "t"
 }
 
+# Muc do nghiem trong cua ket qua kiem tra cong thuc (Phase 11):
+#   - BLOCK: loi cu phap / du lieu bat kha thi -> vien do, chan nut OK.
+#   - WARN : cong thuc dung cu phap, chi thieu bien/ket noi co the bo
+#            sung NGOAI hop thoai (noi mui ten, bat output animation,
+#            tao bien sau) -> vien vang, VAN cho luu (parity JPAKMA:
+#            hop thoai goc khong bao gio chan OK).
+#   - OK   : hop le hoan toan.
+SEVERITY_OK = "ok"
+SEVERITY_WARN = "warn"
+SEVERITY_BLOCK = "block"
+
 
 class FormulaLineEdit(QLineEdit):
     """
     Ô nhập liệu công thức toán học có phản hồi trạng thái hợp lệ/lỗi thời gian thực (Live Formula Validator)
     và gợi ý nhanh bằng Trigger @f, @v, @.
     """
-    validation_changed = pyqtSignal(bool, str)  # (is_valid, message)
+    validation_changed = pyqtSignal(bool, str, str)  # (is_valid, message, severity)
 
     def __init__(
         self,
@@ -56,6 +67,9 @@ class FormulaLineEdit(QLineEdit):
         self.status_label: Optional[QLabel] = None
         self._is_valid: bool = True
         self._last_error_message: str = ""
+        self._last_warning_message: str = ""
+        self._severity: str = SEVERITY_OK
+        self._evaluated_text: Optional[str] = None
         self._validation_enabled: bool = True
 
         # Debounce timer để kiểm tra sau khi ngừng gõ
@@ -101,59 +115,91 @@ class FormulaLineEdit(QLineEdit):
         if not enabled:
             self._is_valid = True
             self._last_error_message = ""
+            self._last_warning_message = ""
+            self._severity = SEVERITY_OK
             self._update_appearance("neutral", "")
-            self.validation_changed.emit(True, "")
+            self.validation_changed.emit(True, "", SEVERITY_OK)
         else:
             self._run_validation()
 
     def is_valid(self) -> bool:
-        """Kiểm tra xem biểu thức hiện tại có hợp lệ không (dùng cho Save Guard)."""
+        """Kiểm tra xem biểu thức hiện tại có được phép lưu không (dùng cho Save
+        Guard). WARN (thiếu biến/kết nối sửa được ngoài dialog) vẫn trả True."""
         if not self._validation_enabled:
             return True
         text = self.text().strip()
         if not text:
             # Nếu scope là animation thì cho phép rỗng hoặc số mặc định
             return True if self.scope == "animation" else False
-        valid, _ = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
+        valid, _, _ = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
         return valid
 
     def get_error_message(self) -> str:
-        """Trả về thông báo lỗi gần nhất."""
+        """Trả về thông báo lỗi CHẶN (block) gần nhất (rỗng nếu chỉ warn/valid)."""
+        self._ensure_evaluated()
         return self._last_error_message
+
+    def get_warning_message(self) -> str:
+        """Trả về thông báo cảnh báo (warn) gần nhất (rỗng nếu không có)."""
+        self._ensure_evaluated()
+        return self._last_warning_message
+
+    def severity(self) -> str:
+        """Trả về mức độ nghiêm trọng hiện tại: ok | warn | block."""
+        self._ensure_evaluated()
+        return self._severity
+
+    def _ensure_evaluated(self):
+        """Debounce khien trang thai dem (error/warn/severity) tre hon van ban
+        neu user bam OK ngay sau khi go. Goi dong bo _run_validation khi
+        text doi tu lan danh gia gan nhat → getters luon trung thuc."""
+        if self._validation_enabled and self.text().strip() != self._evaluated_text:
+            self._run_validation()
 
     def _on_text_changed(self, text: str):
         self._debounce_timer.start()
 
     def _run_validation(self):
+        self._evaluated_text = self.text().strip()
         if not self._validation_enabled:
             self._is_valid = True
             self._last_error_message = ""
+            self._last_warning_message = ""
+            self._severity = SEVERITY_OK
             self._update_appearance("neutral", "")
-            self.validation_changed.emit(True, "")
+            self.validation_changed.emit(True, "", SEVERITY_OK)
             return
         text = self.text().strip()
         if not text:
             if self.scope == "animation":
                 self._is_valid = True
                 self._last_error_message = ""
+                self._last_warning_message = ""
+                self._severity = SEVERITY_OK
                 self._update_appearance("neutral", "")
-                self.validation_changed.emit(True, "")
+                self.validation_changed.emit(True, "", SEVERITY_OK)
             else:
                 self._is_valid = False
                 self._last_error_message = tr("formula.err_empty", "Expression cannot be empty")
+                self._last_warning_message = ""
+                self._severity = SEVERITY_BLOCK
                 self._update_appearance("neutral", "")
-                self.validation_changed.emit(False, self._last_error_message)
+                self.validation_changed.emit(False, self._last_error_message, SEVERITY_BLOCK)
             return
 
-        is_valid, msg = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
-        self._is_valid = is_valid
-        self._last_error_message = msg if not is_valid else ""
+        ok, msg, severity = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
+        self._is_valid = ok
+        self._severity = severity
+        self._last_error_message = msg if severity == SEVERITY_BLOCK else ""
+        self._last_warning_message = msg if severity == SEVERITY_WARN else ""
 
-        if is_valid:
-            self._update_appearance("valid", msg)
-        else:
+        if severity == SEVERITY_BLOCK:
             self._update_appearance("invalid", msg)
-        self.validation_changed.emit(is_valid, msg)
+        elif severity == SEVERITY_WARN:
+            self._update_appearance("warning", msg)
+        else:
+            self._update_appearance("valid", msg)
+        self.validation_changed.emit(ok, msg, severity)
 
     @classmethod
     def validate_formula(
@@ -162,41 +208,47 @@ class FormulaLineEdit(QLineEdit):
         allowed_vars: Optional[Set[str]] = None,
         model_vars: Optional[Set[str]] = None,
         scope: str = "model"
-    ) -> tuple[bool, str]:
+    ) -> tuple[bool, str, str]:
         """
-        Kiểm tra tính hợp lệ của biểu thức toán học theo Scope.
-        Trả về: (is_valid, message)
+        Kiem tra tinh hop le cua bieu thuc toan hoc theo Scope.
+        Tra ve: (ok, message, severity) voi ok = (severity != BLOCK).
+        severity ∈ {SEVERITY_OK, SEVERITY_WARN, SEVERITY_BLOCK}.
         """
         clean_expr = expr.strip()
         if not clean_expr:
-            return (True, "") if scope == "animation" else (False, tr("formula.err_empty"))
+            return (True, "", SEVERITY_OK) if scope == "animation" else (False, tr("formula.err_empty"), SEVERITY_BLOCK)
 
         # 0. Nếu trong Scope Animation: Cho phép số tĩnh thuần túy (e.g. 100, -25.5, 0)
         if scope == "animation":
             try:
                 float(clean_expr)
-                return True, tr("formula.valid_static")
+                return True, tr("formula.valid_static"), SEVERITY_OK
             except ValueError:
                 pass  # Không phải số tĩnh thuần túy -> Tiếp tục kiểm tra biểu thức công thức
 
         # Hỗ trợ gán câu lệnh điều kiện PASCL kiểu: "expr; if cond then var:=val"
         if ";" in clean_expr:
             parts = [p.strip() for p in clean_expr.split(";") if p.strip()]
+            warn_msg = ""
             for p in parts:
                 if p.lower().startswith("if "):
                     continue
-                v, m = cls.validate_formula(p, allowed_vars, model_vars, scope)
-                if not v:
-                    return v, m
-            return True, tr("formula.valid_cond")
+                _v, m, sev = cls.validate_formula(p, allowed_vars, model_vars, scope)
+                if sev == SEVERITY_BLOCK:
+                    return False, m, SEVERITY_BLOCK
+                if sev == SEVERITY_WARN and not warn_msg:
+                    warn_msg = m
+            if warn_msg:
+                return True, warn_msg, SEVERITY_WARN
+            return True, tr("formula.valid_cond"), SEVERITY_OK
 
         # 1. Kiểm tra cặp ngoặc cơ bản
         open_parens = clean_expr.count("(")
         close_parens = clean_expr.count(")")
         if open_parens > close_parens:
-            return False, tr("formula.err_missing_close_paren", count=open_parens - close_parens)
+            return False, tr("formula.err_missing_close_paren", count=open_parens - close_parens), SEVERITY_BLOCK
         elif close_parens > open_parens:
-            return False, tr("formula.err_extra_close_paren", count=close_parens - open_parens)
+            return False, tr("formula.err_extra_close_paren", count=close_parens - open_parens), SEVERITY_BLOCK
 
         # (Bỏ kiểm tra cân bằng `<` vs `>` vì `<` và `>` còn là toán tử so sánh
         #  trong biểu thức điều kiện `x < 0`, `t >= 5`, ... . Widget-ref `<obj>`
@@ -204,7 +256,7 @@ class FormulaLineEdit(QLineEdit):
 
         # Kiểm tra toán tử liên tiếp không hợp lệ
         if re.search(r"\+\+|\-\-|\/\/|[\+\-\*\/][\*\/]", clean_expr):
-            return False, tr("formula.err_operators")
+            return False, tr("formula.err_operators"), SEVERITY_BLOCK
 
         # 2. Chuẩn hóa biểu thức
         #    a) Dạng `<obj>` hoặc `<obj>.prop` / `<obj>.method()`
@@ -228,15 +280,15 @@ class FormulaLineEdit(QLineEdit):
             # đếm nháy thủ công gây nhận oan cho chuỗi có dấu apostrophe.
             if "unterminated" in low or "eol while scanning" in low:
                 return False, tr("formula.err_unterminated_string",
-                                 "Unterminated string literal (missing closing quote)")
+                                 "Unterminated string literal (missing closing quote)"), SEVERITY_BLOCK
             msg = e.msg or tr("formula.err_syntax_incomplete", "Incomplete expression")
             if "unexpected eof" in low or "was never closed" in low:
                 msg = tr("formula.err_syntax_incomplete", "Incomplete expression")
             elif "invalid syntax" in low:
                 msg = tr("formula.err_syntax_invalid", "Invalid syntax")
-            return False, tr("formula.err_syntax", msg=msg)
+            return False, tr("formula.err_syntax", msg=msg), SEVERITY_BLOCK
         except Exception as e:
-            return False, tr("formula.err_syntax", msg=str(e))
+            return False, tr("formula.err_syntax", msg=str(e)), SEVERITY_BLOCK
 
         # 4. Kiểm tra các biến và hàm sử dụng
         names = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name)]
@@ -265,26 +317,29 @@ class FormulaLineEdit(QLineEdit):
                 # đều là biến chưa định nghĩa!
                 unknown_vars.append(name)
 
+        # Ba truong hop bien/tham chieu chua du dung: cu phap DUNG, chi thieu
+        # ket noi co the bo sung NGOAI hop thoai → WARN (vien vang, van cho
+        # luu — parity JPAKMA, runtime tri hon cho den khi bien xuat hien).
         if unknown_vars:
             unique_unknown = list(dict.fromkeys(unknown_vars))
-            return False, tr("formula.err_undefined_var", vars=', '.join(unique_unknown))
+            return True, tr("formula.warn_undefined_var", vars=', '.join(unique_unknown)), SEVERITY_WARN
 
         if unconnected_model_vars:
             unique_unconn = list(dict.fromkeys(unconnected_model_vars))
-            return False, tr("formula.err_unconnected_var", vars=', '.join(unique_unconn))
+            return True, tr("formula.warn_unconnected_var", vars=', '.join(unique_unconn)), SEVERITY_WARN
 
         if unexported_model_vars:
             unique_unexp = list(dict.fromkeys(unexported_model_vars))
-            return False, tr("formula.err_unexported_var", vars=', '.join(unique_unexp))
+            return True, tr("formula.warn_unexported_var", vars=', '.join(unique_unexp)), SEVERITY_WARN
 
         used_str = ", ".join(list(dict.fromkeys(recognized_vars))) if recognized_vars else tr("formula.constant")
-        return True, tr("formula.valid_expr", vars=used_str)
+        return True, tr("formula.valid_expr", vars=used_str), SEVERITY_OK
 
     def _update_appearance(self, state: str, message: str):
         """Cập nhật màu sắc viền và nhãn chú thích.
 
         Style được quản lý tập trung trong resources/style/dialog.qss
-        thông qua dynamic property 'formulaState' (valid/invalid/neutral).
+        thông qua dynamic property 'formulaState' (valid/warning/invalid/neutral).
         """
         # Thiết lập dynamic property và buộc Qt re-polish để áp dụng selector QSS mới
         self.setProperty("formulaState", state)
@@ -293,7 +348,7 @@ class FormulaLineEdit(QLineEdit):
 
         if state == "valid":
             self.setToolTip(message)
-        elif state == "invalid":
+        elif state in ("invalid", "warning"):
             self.setToolTip(f"⚠ {message}")
         else:  # neutral
             self.setToolTip("")
@@ -304,7 +359,7 @@ class FormulaLineEdit(QLineEdit):
             self.status_label.style().polish(self.status_label)
             if state == "valid":
                 self.status_label.setText(message)
-            elif state == "invalid":
+            elif state in ("invalid", "warning"):
                 self.status_label.setText(f"⚠ {message}")
             else:
                 self.status_label.setText("")

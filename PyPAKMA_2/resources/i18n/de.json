@@ -29,6 +29,9 @@
     "err_undefined_var": "Undefinierte Variable: '{vars}'",
     "err_unconnected_var": "Nicht verbunden: Variable '{vars}' benötigt Pfeilverbindung im Model-Tab",
     "err_unexported_var": "Nicht exportiert: Variable '{vars}' hat 'In Animation ausgeben' nicht aktiviert",
+        "warn_undefined_var": "Variable '{vars}' ist noch nicht definiert — sie funktioniert, sobald sie erstellt wird",
+        "warn_unconnected_var": "Variable '{vars}' ist mit diesem Block noch nicht verbunden — Pfeil im Model-Tab ziehen",
+        "warn_unexported_var": "Variable '{vars}' wird nicht im Animations-Tab angezeigt — 'In Animation ausgeben' aktivieren",
     "linked_object": "Verknüpftes Objekt",
     "constant": "Konstante",
     "placeholder_num_or_formula": "Zahl oder Formel (z.B. {example})"

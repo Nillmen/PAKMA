@@ -157,6 +157,12 @@ class GraphenProperties(QDialog):
         self.txt_line_width.setEnabled(checked)
         self.btn_line_color.setEnabled(checked)
 
+    def showEvent(self, event):
+        """Lan dau hien thi: gan nhan status duoi moi o validate (idempotent)."""
+        super().showEvent(event)
+        from gui.input.status_feedback import install_validation_feedback
+        install_validation_feedback(self)
+
     def _on_ok(self):
         """Lưu thuộc tính vào curve."""
         from PyQt6.QtWidgets import QMessageBox

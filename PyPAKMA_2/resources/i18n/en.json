@@ -29,6 +29,9 @@
     "err_undefined_var": "Undefined variable: '{vars}'",
     "err_unconnected_var": "Not connected: Variable '{vars}' must have an incoming arrow in Model tab",
     "err_unexported_var": "Not exported: Variable '{vars}' does not have 'Output in animation' enabled in Model tab",
+        "warn_undefined_var": "Variable '{vars}' isn't defined yet — it will work once you create it",
+        "warn_unconnected_var": "Variable '{vars}' isn't connected to this block yet — draw an incoming arrow in the Model tab",
+        "warn_unexported_var": "Variable '{vars}' isn't shown in the animation tab — enable 'Output in animation' on it",
     "linked_object": "Linked object",
     "constant": "constant",
     "placeholder_num_or_formula": "Number or formula (e.g. {example})"

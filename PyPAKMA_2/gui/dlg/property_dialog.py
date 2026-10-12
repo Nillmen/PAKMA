@@ -209,40 +209,62 @@ class PropertyDialog(QDialog):
                 ia.raise_()
                 ia.activateWindow()
 
+    def showEvent(self, event):
+        """Lan dau hien thi: gan nhan status duoi moi o validate cua cac Sheet."""
+        super().showEvent(event)
+        from gui.input.status_feedback import install_validation_feedback
+        install_validation_feedback(self)
+
     def _on_ok(self):
         """Lưu tên đối tượng và toàn bộ thuộc tính trên các Tab vào WidgetModel.
 
         Name (trong/trim/trùng) va field khac deu tu bao qua hop dong
         `is_valid()` → chi can Save Guard duoi day la du che chan."""
-        # 0. Chốt chặn Save Guard: Kiểm tra toàn bộ ô nhập công thức trên các Sheet
+        # 0. Chot chan Save Guard: GOM TAT CA loi block cua MOI sheet (kem ten
+        # tab) + o ten cap dialog, hien mot hop thoai danh sach danh so.
+        from gui.input.status_feedback import collect_validation_errors, field_display_label
+        all_errors = []  # (widget, label, message, tab_name)
+        first_bad_idx = None
         for idx, sheet in enumerate(self.sheets):
-            if hasattr(sheet, "validate_all_inputs"):
-                valid, invalid_widget, err_msg = sheet.validate_all_inputs()
-                if not valid:
-                    self.tab_widget.setCurrentIndex(idx)
-                    sheet_name = sheet.get_title() if hasattr(sheet, "get_title") else f"Tab {idx+1}"
-                    QMessageBox.warning(
-                        self, tr("dialog.save_guard_title"),
-                        f"{tr('dialog.save_guard_msg')}\n\nTab: '{sheet_name}'\n{err_msg}"
-                    )
-                    if invalid_widget:
-                        invalid_widget.setFocus()
-                    return
+            if not hasattr(sheet, "validate_all_inputs"):
+                continue
+            tab_name = sheet.get_title() if hasattr(sheet, "get_title") else f"Tab {idx+1}"
+            errs = collect_validation_errors(sheet)
+            if not errs:
+                # Van can goi check cross-field cua sheet (min<max, step>0...)
+                valid, wid, msg = sheet.validate_all_inputs()
+                if not valid and wid is not None:
+                    errs = [(wid, field_display_label(wid), msg)]
+            if errs and first_bad_idx is None:
+                first_bad_idx = idx
+            for (wid, label, msg) in errs:
+                all_errors.append((wid, label, msg, tab_name))
+
+        # edit_name o cap dialog (khong thuoc sheet nao) → kiem tra them.
+        if hasattr(self.edit_name, "is_valid") and not self.edit_name.is_valid():
+            all_errors.append(
+                (self.edit_name, field_display_label(self.edit_name),
+                 self.edit_name.get_error_message(), None)
+            )
+
+        if all_errors:
+            if first_bad_idx is not None:
+                self.tab_widget.setCurrentIndex(first_bad_idx)
+            lines = []
+            for i, (wid, label, msg, tab) in enumerate(all_errors, start=1):
+                where = f"[{tab}] " if tab else ""
+                lines.append(f"{i}. {where}{label}: {msg}")
+            QMessageBox.warning(
+                self, tr("dialog.save_guard_title"),
+                f"{tr('dialog.save_guard_msg')}\n\n" + "\n".join(lines)
+            )
+            all_errors[0][0].setFocus()
+            return
 
         # Đóng cửa sổ Input Assistant nếu đang mở
         for sheet in self.sheets:
             if hasattr(sheet, "_ia_dialog") and sheet._ia_dialog and sheet._ia_dialog.isVisible():
                 sheet._ia_dialog.close()
-
-        # Check truc tiep edit_name (NameLineEdit o cap dialog, khong nam
-        # trong sheet nao → loop ben tren bo sot).
-        if hasattr(self.edit_name, "is_valid") and not self.edit_name.is_valid():
-            QMessageBox.warning(
-                self, tr("dialog.save_guard_title"),
-                f"{tr('dialog.save_guard_msg')}\n\n{self.edit_name.get_error_message()}"
-            )
-            self.edit_name.setFocus()
-            return
 
         new_name = self.edit_name.text().strip()
         old_name = self.model.name if hasattr(self.model, "name") else ""

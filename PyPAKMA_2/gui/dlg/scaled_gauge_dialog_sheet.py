@@ -139,10 +139,16 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         ok, wid, msg = super().validate_all_inputs()
         if not ok:
             return ok, wid, msg
-        ok, msg = check_min_lt_max(self.edit_min, self.edit_max)
-        if not ok:
-            return False, self.edit_min, msg
-        ok, msg = check_positive(self.edit_step)
-        if not ok:
-            return False, self.edit_step, msg
+        problems = []
+        first_wid = None
+        ok_c, msg_c = check_min_lt_max(self.edit_min, self.edit_max)
+        if not ok_c:
+            problems.append(msg_c)
+            first_wid = self.edit_min
+        ok_c, msg_c = check_positive(self.edit_step)
+        if not ok_c:
+            problems.append(msg_c)
+            first_wid = first_wid or self.edit_step
+        if problems:
+            return False, first_wid, "\n".join(problems)
         return True, None, ""

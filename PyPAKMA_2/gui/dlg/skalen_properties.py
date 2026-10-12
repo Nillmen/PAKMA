@@ -131,25 +131,39 @@ class SkalenProperties(QDialog):
 
         layout.addLayout(btn_bar)
 
+    def showEvent(self, event):
+        """Lan dau hien thi: gan nhan status duoi moi o validate (idempotent)."""
+        super().showEvent(event)
+        from gui.input.status_feedback import install_validation_feedback
+        install_validation_feedback(self)
+
     def _on_ok(self):
         """Lưu các giá trị vào scale."""
         from PyQt6.QtWidgets import QMessageBox
         # Save Guard duck-type + cross-field (min < max, step > 0) cho 2 trục.
         if not run_save_guard(self):
             return
+        problems = []
+        first_wid = None
         for _a, _b, _axis in ((self.txt_x_min, self.txt_x_max, "X"),
                               (self.txt_y_min, self.txt_y_max, "Y")):
             ok, msg = check_min_lt_max(_a, _b)
             if not ok:
-                QMessageBox.warning(self, tr("dialog.save_guard_title"), msg)
-                _a.setFocus()
-                return
+                problems.append(f"[{_axis}] {msg}")
+                first_wid = first_wid or _a
         for _s, _axis in ((self.txt_x_step, "X"), (self.txt_y_step, "Y")):
             ok, msg = check_positive(_s)
             if not ok:
-                QMessageBox.warning(self, tr("dialog.save_guard_title"), msg)
-                _s.setFocus()
-                return
+                problems.append(f"[{_axis}] {msg}")
+                first_wid = first_wid or _s
+        if problems:
+            QMessageBox.warning(
+                self, tr("dialog.save_guard_title"),
+                "\n".join(problems)
+            )
+            if first_wid:
+                first_wid.setFocus()
+            return
 
         self.scale.name = self.txt_name.text().strip() or self.scale.name
         try:
