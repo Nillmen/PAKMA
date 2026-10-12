@@ -366,6 +366,16 @@ class FormulaLineEdit(QLineEdit):
 
     # ========== BỘ XỬ LÝ QUICK-TRIGGER (@f, @v, @) ==========
 
+    def focusOutEvent(self, event):
+        """An popup goi y khi o nhap mat focus.
+
+        Popup dung co che grab cua Qt.Popup (nay da bo de khong cup focus),
+        nen phai tu dong dong khi nguoi dung click ra ngoai.
+        """
+        if self._completer.isVisible():
+            self._completer.hide()
+        super().focusOutEvent(event)
+
     def keyPressEvent(self, event: QKeyEvent):
         if self._completer.isVisible():
             if event.key() == Qt.Key.Key_Up:

@@ -57,7 +57,17 @@ class FormulaCompleterPopup(QFrame):
     item_selected = pyqtSignal(str, bool)  # (selected_text, is_function)
 
     def __init__(self, parent: Optional[QWidget] = None):
-        super().__init__(parent, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
+        # Khong dung Qt.Popup: Popup grab toan bo ban phim/chuot, cup focus cua
+        # o nhap lieu -> mat con tro nhap nham khi popup hien ra. Dung Tool
+        # khong nhan focus de line edit giu nguyen focus + con tro nhap nham;
+        # dieu huong Up/Down/Enter/Esc van di qua keyPressEvent cua line edit.
+        super().__init__(
+            parent,
+            Qt.WindowType.Tool
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.WindowDoesNotAcceptFocus,
+        )
         self.setObjectName("formulaCompleterPopup")
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
 
@@ -83,6 +93,8 @@ class FormulaCompleterPopup(QFrame):
         layout.setSpacing(0)
 
         self.list_widget = QListWidget(self)
+        # Khong duoc hut focus ve list khi click chon (giu focus cho line edit).
+        self.list_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.list_widget.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list_widget.itemActivated.connect(self._on_item_activated)

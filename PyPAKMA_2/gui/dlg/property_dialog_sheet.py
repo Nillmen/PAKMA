@@ -108,6 +108,17 @@ class PropertyDialogSheet(QWidget):
                     return top.document
         return doc
 
+    def _model_var_label(self, name: str, wm) -> str:
+        """Tra ve TEN DUNG TRONG CONG THUC cua mot node Model.
+
+        Khi doi ten PM widget, `set_display_name` chi cap nhat `__NAME__`
+        (display_name) ma KHONG doi `_name` (khoa dict cua doc.model.widgets).
+        Cong thuc animation phai tham chieu display_name (dung boi solver va
+        Java getDisplayName()), nen bo sung display_name, khong phai khoa cu.
+        """
+        disp = getattr(wm, "display_name", "") or wm.get("__NAME__") or name
+        return str(disp)
+
     def get_exported_variables(self) -> List[str]:
         """Lấy danh sách các biến từ Model có output_in_animation = True."""
         vars_list = []
@@ -120,9 +131,9 @@ class PropertyDialogSheet(QWidget):
                     anim_vis = wm.get(ATTR_ANIMATION_VISIBLE, 1)
                     try:
                         if int(anim_vis) != 0:
-                            vars_list.append(name)
+                            vars_list.append(self._model_var_label(name, wm))
                     except (ValueError, TypeError):
-                        vars_list.append(name)
+                        vars_list.append(self._model_var_label(name, wm))
         return sorted(vars_list)
 
     def get_all_model_variables(self) -> List[str]:
@@ -134,7 +145,7 @@ class PropertyDialogSheet(QWidget):
                 pid = str(wm.get("__PID__", "")).upper()
                 cls_name = str(wm.get("__CLASS__", ""))
                 if pid == "PM" or "PM" in cls_name or getattr(wm, "IS_PM_WIDGET", False):
-                    vars_list.append(name)
+                    vars_list.append(self._model_var_label(name, wm))
         return sorted(vars_list)
 
     def get_input_assistance(self) -> Optional[QWidget]:
