@@ -883,6 +883,13 @@ class Widget(QGraphicsItem):
                 self.update_from_model()
                 if hasattr(self.model, "name") and self.model.name:
                     self.name = self.model.name
+                # Sau khi luu Location/Size cua doi tuong, dong bo cac loi xo/vector/
+                # mui ten dang gan mut theo che do Dynamic Stretch (ATTACH_MODE_ELASTIC)
+                # de chung gian theo vat the dich - giong luc keo tha (widget_design_control)
+                # hoac di chuyen (MoveWidgetCommand). Truoc day thieu buoc nay nen sau
+                # OK doi Location thi vat the dich di chuyen nhung loi xo khong gian theo.
+                from gui.widget.arrow_widget import ArrowWidget
+                ArrowWidget.sync_attached_endpoints(self)
                 if self.scene():
                     self.scene().update()
             return
