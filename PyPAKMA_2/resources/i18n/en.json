@@ -44,6 +44,14 @@
     "err_step_le_zero": "Step must be > 0 (got {val})",
     "err_end_le_start": "End must be greater than start (got {end} <= {start})"
   },
+  "name": {
+    "err_empty": "Name is required",
+    "err_invalid_identifier": "Name must be a valid identifier (letters/digits/underscore, starting with a letter or underscore, no spaces or operators)",
+    "err_reserved": "'{name}' is a reserved keyword",
+    "err_too_long": "Name must be at most {max} characters (got {got})",
+    "err_duplicate": "An object named '{name}' already exists",
+    "err_control_char": "Name cannot contain control characters"
+  },
   "dialog": {
     "save_guard_title": "Invalid Input Data",
     "save_guard_msg": "Please resolve all fields marked with red error borders before saving.",

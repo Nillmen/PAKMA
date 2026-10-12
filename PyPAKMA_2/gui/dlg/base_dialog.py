@@ -21,6 +21,7 @@ from util.constants import (
 )
 from util.resource_manager import load_stylesheet
 from gui.widget.widget import Widget
+from gui.dlg.name_line_edit import NameLineEdit
 from util.i18n import tr
 
 
@@ -98,7 +99,15 @@ class BasePropertyDialog(QDialog):
         general_layout.setContentsMargins(10, 10, 10, 10)
         general_layout.setSpacing(8)
 
-        self.edit_name = QLineEdit(disp_title)
+        # edit_name dung NameLineEdit (Nhom C – dinh danh) voi callback
+        # chong trung ten trong scene. Live check + bao ton backward-compat
+        # (ten goc du "xa lop" van cho qua cho den khi nguoi dung sua).
+        self.edit_name = NameLineEdit(
+            self, disp_title,
+            kind="identifier",
+            current_value=disp_title,
+            uniqueness_provider=self._scene_name_taken,
+        )
         general_layout.addRow(tr('dialog.lbl_name', LBL_NAME), self.edit_name)
 
         desc_val = getattr(self.widget, "description", "")
@@ -287,6 +296,25 @@ class BasePropertyDialog(QDialog):
 
         return list(dict.fromkeys(model_vars))
 
+    def _scene_name_taken(self, name: str) -> bool:
+        """NameLineEdit uniqueness_provider: tra True neu `name` da bi don
+        boi Widget khac trong cung scene (bo qua chinh widget dang sua).
+
+        Anh xa 1:1 voi logic kiem tra trung ten o `PMViewDialog` JPAKMA."""
+        scene = self.widget.scene() if self.widget else None
+        if not scene:
+            return False
+        for item in scene.items():
+            if not isinstance(item, Widget) or item is self.widget:
+                continue
+            disp = getattr(item, "display_name", None)
+            if disp and disp == name:
+                return True
+            n = getattr(item, "name", None)
+            if n and n == name:
+                return True
+        return False
+
     def init_custom_fields(self, layout: QFormLayout):
         """Hook để các lớp con bổ sung các trường nhập liệu cụ thể."""
         pass
@@ -296,39 +324,17 @@ class BasePropertyDialog(QDialog):
         return True
 
     def on_accept(self):
-        """Xử lý xác thực dữ liệu và áp dụng thay đổi vào Widget."""
+        """Xử lý xác thực dữ liệu và áp dụng thay đổi vào Widget.
+
+        Name (trong/trim/trùng) + cac field khac deu dug NameLineEdit /
+        FormulaLineEdit / NumberLineEdit tu bao qua hop dong `is_valid()`,
+        nen chi can Save Guard (findChildren) duoi day la du che chan.
+        """
         new_name = self.edit_name.text().strip()
 
-        # 1. Kiểm tra tên không được rỗng
-        if not new_name:
-            QMessageBox.warning(self, tr("dialog.invalid_name_title", "Invalid Name"), tr("dialog.invalid_name_msg", "Object name cannot be empty."))
-            self.edit_name.setFocus()
-            return
-
-        # 2. Kiểm tra tên không được trùng với Node khác trong cùng Scene
-        curr_disp = getattr(self.widget, "display_name", getattr(self.widget, "name", ""))
-        curr_id = getattr(self.widget, "name", "")
-        if new_name not in (curr_disp, curr_id) and self.widget.scene():
-            existing_names = set()
-            for item in self.widget.scene().items():
-                if isinstance(item, Widget) and item != self.widget:
-                    if hasattr(item, "display_name") and item.display_name:
-                        existing_names.add(item.display_name)
-                    if hasattr(item, "name") and item.name:
-                        existing_names.add(item.name)
-            if new_name in existing_names:
-                QMessageBox.warning(
-                    self, tr("dialog.duplicate_name_title", "Duplicate Name"),
-                    tr("dialog.duplicate_name_msg",
-                       "An object named '{name}' already exists in this model.\nPlease choose a different name.",
-                       name=new_name)
-                )
-                self.edit_name.setFocus()
-                return
-
-        # 3. Save Guard: kiểm tra tính hợp lệ của MỌI trường tự khai báo
-        #    is_valid() + get_error_message() (FormulaLineEdit, NumberLineEdit,
-        #    NameLineEdit, ...). Duck-type để mở rộng cho các validator tương lai.
+        # Save Guard: kiem tra tinh hop le cua MOI truong tu khai bao
+        # (is_valid + get_error_message – FormulaLineEdit, NumberLineEdit,
+        # NameLineEdit, ...). Duck-type de mo rong cho validator tuong lai.
         for child in self.findChildren(QWidget):
             if not (hasattr(child, "is_valid") and hasattr(child, "get_error_message")):
                 continue

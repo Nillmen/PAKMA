@@ -44,6 +44,14 @@
     "err_step_le_zero": "Bước phải > 0 (nhận {val})",
     "err_end_le_start": "End phải lớn hơn Start (nhận {end} <= {start})"
   },
+  "name": {
+    "err_empty": "Phải nhập tên",
+    "err_invalid_identifier": "Tên phải là định danh hợp lệ (chữ/số/gạch dưới, bắt đầu bằng chữ hoặc gạch dưới, không có khoảng trắng hay toán tử)",
+    "err_reserved": "'{name}' là từ khóa dành riêng",
+    "err_too_long": "Tên tối đa {max} ký tự (nhận {got})",
+    "err_duplicate": "Đối tượng tên '{name}' đã tồn tại",
+    "err_control_char": "Tên không được chứa ký tự điều khiển"
+  },
   "dialog": {
     "save_guard_title": "Dữ liệu chưa hợp lệ",
     "save_guard_msg": "Vui lòng kiểm tra và sửa lại các trường công thức/giá trị đang báo lỗi đỏ trước khi lưu.",

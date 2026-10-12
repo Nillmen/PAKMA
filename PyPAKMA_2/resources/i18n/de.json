@@ -44,6 +44,14 @@
     "err_step_le_zero": "Schrittweite muss > 0 sein ({val})",
     "err_end_le_start": "Ende muss größer als Start sein ({end} <= {start})"
   },
+  "name": {
+    "err_empty": "Name erforderlich",
+    "err_invalid_identifier": "Name muss ein gültiger Bezeichner sein (Buchstaben/Ziffern/Unterstrich, beginnt mit Buchstabe oder Unterstrich, ohne Leerzeichen oder Operatoren)",
+    "err_reserved": "'{name}' ist ein reserviertes Schlüsselwort",
+    "err_too_long": "Name darf höchstens {max} Zeichen sein (erhalten {got})",
+    "err_duplicate": "Ein Objekt namens '{name}' existiert bereits",
+    "err_control_char": "Name darf keine Steuerzeichen enthalten"
+  },
   "dialog": {
     "save_guard_title": "Ungültige Eingabe",
     "save_guard_msg": "Bitte beheben Sie alle rot markierten Fehler vor dem Speichern.",

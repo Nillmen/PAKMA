@@ -14,6 +14,7 @@ from gui.dlg.color_button import ColorButton
 from gui.dlg.number_line_edit import (
     NumberLineEdit, run_save_guard, check_min_lt_max, check_positive,
 )
+from gui.dlg.name_line_edit import NameLineEdit
 from util.constants import (
     TITLE_SCALE_PROPERTIES, LBL_NAME_SCALE,
     GRP_X_AXIS, GRP_Y_AXIS, GRP_OPTIONS_COLORS,
@@ -52,7 +53,12 @@ class SkalenProperties(QDialog):
 
         # 1. Tên thang đo
         form_top = QFormLayout()
-        self.txt_name = QLineEdit(self.scale.name, self)
+        self.txt_name = NameLineEdit(
+            self, self.scale.name,
+            kind="label",
+            allow_empty=True,   # giong behavior cu: rong → giu ten cu
+            current_value=self.scale.name,
+        )
         form_top.addRow(tr('dialog.lbl_name_scale', LBL_NAME_SCALE) + ":", self.txt_name)
         layout.addLayout(form_top)
 

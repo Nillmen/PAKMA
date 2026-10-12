@@ -11,6 +11,7 @@ from PyQt6.QtCore import Qt
 
 from model.widget_model import WidgetModel
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.name_line_edit import NameLineEdit
 from util.constants import (
     TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL,
     PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK
@@ -77,9 +78,13 @@ class PropertyDialog(QDialog):
         name_bar.setSpacing(8)
         lbl_name = QLabel(tr("dialog.lbl_name", "Name:"), self)
         lbl_name.setObjectName("lblObjectName")
-        self.edit_name = QLineEdit(self)
+        self.edit_name = NameLineEdit(
+            self, name,
+            kind="identifier",
+            current_value=name,
+            uniqueness_provider=self._doc_name_taken,
+        )
         self.edit_name.setObjectName("editWidgetName")
-        self.edit_name.setText(name)
         self.edit_name.setPlaceholderText(tr("dialog.ph_object_name", "Object name..."))
         name_bar.addWidget(lbl_name)
         name_bar.addWidget(self.edit_name)
@@ -118,6 +123,15 @@ class PropertyDialog(QDialog):
 
     def get_model(self) -> WidgetModel:
         return self.model
+
+    def _doc_name_taken(self, name: str) -> bool:
+        """NameLineEdit uniqueness_provider: tra True neu `name` da ton tai
+        trong doc.model (bo qua chinh model dang sua)."""
+        doc = getattr(self.model, "doc", None)
+        if not (doc and hasattr(doc, "model") and doc.model):
+            return False
+        existing = doc.model.get_widget(name)
+        return existing is not None and existing != self.model
 
     def add_sheet(self, sheet: PropertyDialogSheet, location: int = BACK):
         """Thêm một Tab thuộc tính vào hộp thoại với khung cuộn tự động chống đè/tràn layout."""
@@ -196,7 +210,10 @@ class PropertyDialog(QDialog):
                 ia.activateWindow()
 
     def _on_ok(self):
-        """Lưu tên đối tượng và toàn bộ thuộc tính trên các Tab vào WidgetModel."""
+        """Lưu tên đối tượng và toàn bộ thuộc tính trên các Tab vào WidgetModel.
+
+        Name (trong/trim/trùng) va field khac deu tu bao qua hop dong
+        `is_valid()` → chi can Save Guard duoi day la du che chan."""
         # 0. Chốt chặn Save Guard: Kiểm tra toàn bộ ô nhập công thức trên các Sheet
         for idx, sheet in enumerate(self.sheets):
             if hasattr(sheet, "validate_all_inputs"):
@@ -217,27 +234,21 @@ class PropertyDialog(QDialog):
             if hasattr(sheet, "_ia_dialog") and sheet._ia_dialog and sheet._ia_dialog.isVisible():
                 sheet._ia_dialog.close()
 
-        new_name = self.edit_name.text().strip()
-        if not new_name:
-            QMessageBox.warning(self, tr("dialog.invalid_name_title", "Invalid Name"), tr("dialog.invalid_name_msg", "Object name cannot be empty."))
+        # Check truc tiep edit_name (NameLineEdit o cap dialog, khong nam
+        # trong sheet nao → loop ben tren bo sot).
+        if hasattr(self.edit_name, "is_valid") and not self.edit_name.is_valid():
+            QMessageBox.warning(
+                self, tr("dialog.save_guard_title"),
+                f"{tr('dialog.save_guard_msg')}\n\n{self.edit_name.get_error_message()}"
+            )
             self.edit_name.setFocus()
             return
 
+        new_name = self.edit_name.text().strip()
         old_name = self.model.name if hasattr(self.model, "name") else ""
-        if new_name != old_name:
-            doc = getattr(self.model, "doc", None)
-            if doc and hasattr(doc, "model") and doc.model:
-                existing = doc.model.get_widget(new_name)
-                if existing is not None and existing != self.model:
-                    QMessageBox.warning(
-                        self, tr("dialog.duplicate_name_title", "Duplicate Name"),
-                        tr("dialog.duplicate_name_msg",
-                           "An object named '{name}' already exists in this model.\nPlease choose a different name.",
-                           name=new_name)
-                    )
-                    self.edit_name.setFocus()
-                    return
+        doc = getattr(self.model, "doc", None)
 
+        if new_name != old_name:
             if doc and hasattr(doc, "rename_widget"):
                 doc.rename_widget(old_name, new_name)
             elif doc and hasattr(doc, "model") and hasattr(doc.model, "rename_widget"):
@@ -253,7 +264,6 @@ class PropertyDialog(QDialog):
                 self.parent().name = new_name
             self.setWindowTitle(f"{tr('dialog.properties_of', TITLE_PROPERTIES_OF)}{new_name}")
 
-        doc = getattr(self.model, "doc", None)
         if doc and hasattr(doc, "transaction"):
             with doc.transaction():
                 self.save_properties()

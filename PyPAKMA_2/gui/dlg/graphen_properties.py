@@ -13,6 +13,7 @@ from PyQt6.QtCore import Qt
 from gui.widget.graphwidget.graph_curve import GraphCurve
 from gui.dlg.color_button import ColorButton
 from gui.dlg.number_line_edit import NumberLineEdit
+from gui.dlg.name_line_edit import NameLineEdit
 from util.constants import (
     TITLE_GRAPH_PROPERTIES, LBL_NAME_GRAPH, LBL_ATTACHED_SCALE,
     GRP_FUNCTIONS_VARIABLES, LBL_FUNCTION_X, LBL_FUNCTION_Y,
@@ -52,7 +53,12 @@ class GraphenProperties(QDialog):
 
         # 1. Tên và thang đo gắn kèm
         form_top = QFormLayout()
-        self.txt_name = QLineEdit(self.curve.name, self)
+        self.txt_name = NameLineEdit(
+            self, self.curve.name,
+            kind="label",
+            allow_empty=True,   # giong behavior cu: rong → giu ten cu (`.strip() or self.curve.name`)
+            current_value=self.curve.name,
+        )
         self.cmb_scale = QComboBox(self)
         if scale_names:
             self.cmb_scale.addItems(scale_names)
