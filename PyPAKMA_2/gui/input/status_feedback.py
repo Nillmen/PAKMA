@@ -23,8 +23,10 @@ widget khong can biet ve layout; install chi la cau noi widget <-> label.
 """
 from typing import List, Optional, Tuple
 
+from PyQt6.QtCore import QEvent, QObject, QTimer
 from PyQt6.QtWidgets import (
     QWidget, QLabel, QLineEdit, QLayout, QFormLayout, QGridLayout, QVBoxLayout,
+    QSizePolicy,
 )
 
 from util.i18n import tr
@@ -45,6 +47,8 @@ def create_status_label(parent: Optional[QWidget] = None) -> QLabel:
     label.setObjectName("formulaStatusLabel")
     label.setProperty("status", "neutral")
     label.setWordWrap(True)
+    # Bao dam layout khong nen chieu cao duoi muc text can (tranh cut off).
+    label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
     label.setTextInteractionFlags(
         label.textInteractionFlags()
     )
@@ -58,28 +62,64 @@ def create_status_label(parent: Optional[QWidget] = None) -> QLabel:
 _SEVERITY_TO_QSS = {"ok": "valid", "warn": "warning", "block": "invalid"}
 
 
+class _EnabledChangeFilter(QObject):
+    """EventFilter: an/hidden label khi field bi disable/enable (vd polar box)."""
+
+    def __init__(self, label: QLabel, field: QWidget):
+        super().__init__(field)
+        self._label = label
+        self._field = field
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.EnabledChange:
+            self._label.setVisible(self._field.isEnabled())
+        return super().eventFilter(obj, event)
+
+
 def _render_status(label: QLabel, is_valid: bool, message: str, severity: str):
     """Cap nhat text + mau nhan theo severity.
 
     - 'block' : chu do '⚠ ...'.
     - 'warn'  : chu vang '⚠ ...' (van cho phep luu).
-    - 'ok'    : FormulaLineEdit hien thong bao '✓ ...'; Number/Name an (chong
-                ran) → dieu khien qua `field._show_ok_message`.
+    - 'ok'    : hien thong bao '✓ ...' (đieu khien qua `field._show_ok_message`).
     - khac    : an nhan.
     """
+    fld = getattr(label, "_field", None)
+    # An label khi field disabled (vd polar box trong EndpunktSheet).
+    if fld is not None and not fld.isEnabled():
+        label.setVisible(False)
+        return
+    label.setVisible(True)
+
     qss = _SEVERITY_TO_QSS.get(severity, "neutral")
     label.setProperty("status", qss)
     label.style().unpolish(label)
     label.style().polish(label)
 
     if severity in ("block", "warn"):
-        label.setText(f"⚠ {message}" if message else "")
+        label.setText(f"\u26a0 {message}" if message else "")
     elif severity == "ok":
-        fld = getattr(label, "_field", None)
         show_ok = bool(getattr(fld, "_show_ok_message", False)) if fld is not None else False
         label.setText(message if (show_ok and message) else "")
     else:  # neutral
         label.setText("")
+    # Defer height fix until layout assigns actual width (wordWrap needs it).
+    QTimer.singleShot(0, lambda _l=label: _fix_label_height(_l))
+
+
+def _fix_label_height(label: QLabel):
+    """Recalculate minimum height after layout assigns width.
+
+    QLabel with wordWrap has minimumSizeHint = 1 line (ignores wrapping).
+    This forces the layout to allocate the REAL multi-line height."""
+    if not label or not label.text():
+        label.setMinimumHeight(0)
+        return
+    w = label.width()
+    if w > 0:
+        h = label.heightForWidth(w)
+        if h > 0:
+            label.setMinimumHeight(h)
 
 
 def _field_severity(field: QWidget) -> str:
@@ -105,21 +145,30 @@ def _containing_layout(field: QWidget) -> Optional[QLayout]:
 
 
 def _shift_grid_rows_down(layout: QGridLayout, from_row: int):
-    """Qt khong co QGridLayout.insertRow → tu don TOAN BO item co row bat
-    dau >= `from_row` xuong mot hang, de cho trong chen nhan status."""
-    entries = []
+    """Qt khong co QGridLayout.insertRow → tu don TOAN BO item (widget +
+    sub-layout) co row bat dau >= `from_row` xuong mot hang, de cho trong
+    chen nhan status."""
+    entries = []  # (row, col, rowspan, colspan, widget_or_none, layout_or_none)
     for i in range(layout.count()):
         it = layout.itemAt(i)
-        w = it.widget() if it is not None else None
-        if w is None:
+        if it is None:
             continue
         r, c, rs, cs = layout.getItemPosition(i)
         if r >= from_row:
-            entries.append((r, c, rs, cs, w))
-    for _r, _c, _rs, _cs, w in entries:
-        layout.removeWidget(w)
-    for r, c, rs, cs, w in entries:
-        layout.addWidget(w, r + 1, c, rs, cs)
+            w = it.widget()
+            sub = it.layout()
+            if w is not None or sub is not None:
+                entries.append((r, c, rs, cs, w, sub))
+    for _r, _c, _rs, _cs, w, sub in entries:
+        if w is not None:
+            layout.removeWidget(w)
+        elif sub is not None:
+            layout.removeItem(sub)
+    for r, c, rs, cs, w, sub in entries:
+        if w is not None:
+            layout.addWidget(w, r + 1, c, rs, cs)
+        elif sub is not None:
+            layout.addLayout(sub, r + 1, c, rs, cs)
 
 
 def _insert_label_below(field: QWidget, label: QLabel) -> bool:
@@ -199,17 +248,24 @@ def install_validation_feedback(root: QWidget) -> int:
             label.setParent(None)
             label.deleteLater()
             continue
-        # FormulaLineEdit: hien thong bao "✓ ..." khi hop le (number/name: khong).
-        if type(field).__name__ == "FormulaLineEdit":
-            field._show_ok_message = True
+        # Hien thong bao '✓ ...' khi hop le cho MOI loai field.
+        field._show_ok_message = True
         # KHONG gan field.status_label (tranhh ghi dup qua
         # _update_appearance cua chinh no); chi dựa vao signal → _render_status.
         field._feedback_installed = True
         field.validation_changed.connect(
             lambda ok, msg, sev, _lbl=label: _render_status(_lbl, ok, msg, sev)
         )
-        # Dong bo lan dau theo trang thai hien tai.
-        _render_status(label, _safe_valid(field), _current_message(field), _field_severity(field))
+        # An label khi field bi disable (vd polar box trong EndpunktSheet).
+        fld_filter = _EnabledChangeFilter(label, field)
+        field.installEventFilter(fld_filter)
+        # Trigger re-validation de emit signal → label duoc cap nhat dung
+        # message (fix timing: validation chay trong __init__ TRUOC khi
+        # signal duoc connect, nen label gan dau se trong).
+        if hasattr(field, '_run_validation'):
+            field._run_validation()
+        else:
+            _render_status(label, _safe_valid(field), _current_message(field), _field_severity(field))
         installed += 1
     return installed
 

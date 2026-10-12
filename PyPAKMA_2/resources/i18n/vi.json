@@ -37,6 +37,7 @@
     "placeholder_num_or_formula": "Số hoặc công thức (vd: {example})"
   },
   "numeric": {
+    "valid": "\u2713 Giá trị số hợp lệ",
     "err_empty": "Bắt buộc nhập giá trị",
     "err_not_number": "Phải là một con số",
     "err_integer_only": "Phải là số nguyên",
@@ -48,6 +49,7 @@
     "err_end_le_start": "End phải lớn hơn Start (nhận {end} <= {start})"
   },
   "name": {
+    "valid": "\u2713 Tên hợp lệ",
     "err_empty": "Phải nhập tên",
     "err_invalid_identifier": "Tên phải là định danh hợp lệ (chữ/số/gạch dưới, bắt đầu bằng chữ hoặc gạch dưới, không có khoảng trắng hay toán tử)",
     "err_reserved": "'{name}' là từ khóa dành riêng",

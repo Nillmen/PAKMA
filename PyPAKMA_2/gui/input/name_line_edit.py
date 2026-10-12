@@ -150,8 +150,9 @@ class NameLineEdit(QLineEdit):
     def _report(self, ok: bool, msg: str):
         self._is_valid = ok
         self._last_error_message = "" if ok else msg
+        ok_msg = tr("name.valid", "\u2713 Valid name") if ok else ""
         self.setProperty("formulaState", "valid" if ok else "invalid")
         self.style().unpolish(self)
         self.style().polish(self)
-        self.setToolTip("" if ok else f"⚠ {msg}")
-        self.validation_changed.emit(ok, self._last_error_message, "ok" if ok else "block")
+        self.setToolTip("" if ok else f"\u26a0 {msg}")
+        self.validation_changed.emit(ok, ok_msg if ok else msg, "ok" if ok else "block")

@@ -37,6 +37,7 @@
     "placeholder_num_or_formula": "Number or formula (e.g. {example})"
   },
   "numeric": {
+    "valid": "\u2713 Valid numerical value",
     "err_empty": "Value is required",
     "err_not_number": "Must be a number",
     "err_integer_only": "Must be a whole number",
@@ -48,6 +49,7 @@
     "err_end_le_start": "End must be greater than start (got {end} <= {start})"
   },
   "name": {
+    "valid": "\u2713 Valid name",
     "err_empty": "Name is required",
     "err_invalid_identifier": "Name must be a valid identifier (letters/digits/underscore, starting with a letter or underscore, no spaces or operators)",
     "err_reserved": "'{name}' is a reserved keyword",

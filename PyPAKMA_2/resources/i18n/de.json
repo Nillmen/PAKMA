@@ -37,6 +37,7 @@
     "placeholder_num_or_formula": "Zahl oder Formel (z.B. {example})"
   },
   "numeric": {
+    "valid": "\u2713 Gültiger Zahlenwert",
     "err_empty": "Wert erforderlich",
     "err_not_number": "Muss eine Zahl sein",
     "err_integer_only": "Muss eine Ganzzahl sein",
@@ -48,6 +49,7 @@
     "err_end_le_start": "Ende muss größer als Start sein ({end} <= {start})"
   },
   "name": {
+    "valid": "\u2713 Gültiger Name",
     "err_empty": "Name erforderlich",
     "err_invalid_identifier": "Name muss ein gültiger Bezeichner sein (Buchstaben/Ziffern/Unterstrich, beginnt mit Buchstabe oder Unterstrich, ohne Leerzeichen oder Operatoren)",
     "err_reserved": "'{name}' ist ein reserviertes Schlüsselwort",
