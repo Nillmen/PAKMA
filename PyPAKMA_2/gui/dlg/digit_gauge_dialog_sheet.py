@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
 )
 from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.dlg.number_line_edit import NumberLineEdit
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -67,17 +68,21 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         grid_fmt.setVerticalSpacing(8)
 
         lbl_pre = QLabel(tr('dialog.gauge_pre_decimal', "Pre-decimal places:"), box_fmt)
-        self.edit_pre = QLineEdit("3", box_fmt)
+        self.edit_pre = NumberLineEdit(box_fmt, "3", kind="int", min_value=0, max_value=15, allow_negative=False)
         grid_fmt.addWidget(lbl_pre, 0, 0)
         grid_fmt.addWidget(self.edit_pre, 0, 1)
 
         lbl_post = QLabel(tr('dialog.gauge_post_decimal', "Post-decimal places:"), box_fmt)
-        self.edit_post = QLineEdit("2", box_fmt)
+        self.edit_post = NumberLineEdit(box_fmt, "2", kind="int", min_value=0, max_value=15, allow_negative=False)
         grid_fmt.addWidget(lbl_post, 1, 0)
         grid_fmt.addWidget(self.edit_post, 1, 1)
 
         layout.addWidget(box_fmt)
         layout.addStretch()
+
+        # Đăng ký 2 ô decimal-place (int 0..15) vào Save Guard.
+        self.register_validation_target(self.edit_pre)
+        self.register_validation_target(self.edit_post)
 
     def load_properties(self, model: WidgetModel):
         self.edit_val.set_allowed_variables(

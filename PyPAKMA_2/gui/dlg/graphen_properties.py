@@ -12,6 +12,7 @@ from PyQt6.QtCore import Qt
 
 from gui.widget.graphwidget.graph_curve import GraphCurve
 from gui.dlg.color_button import ColorButton
+from gui.dlg.number_line_edit import NumberLineEdit
 from util.constants import (
     TITLE_GRAPH_PROPERTIES, LBL_NAME_GRAPH, LBL_ATTACHED_SCALE,
     GRP_FUNCTIONS_VARIABLES, LBL_FUNCTION_X, LBL_FUNCTION_Y,
@@ -81,7 +82,7 @@ class GraphenProperties(QDialog):
         layout_line = QFormLayout(grp_line)
         self.chk_lines = QCheckBox(tr('dialog.lbl_show_lines', LBL_SHOW_LINES), self)
         self.chk_lines.setChecked(self.curve.lines_on)
-        self.txt_line_width = QLineEdit(str(self.curve.line_width), self)
+        self.txt_line_width = NumberLineEdit(self, str(self.curve.line_width), kind="float", min_value=0.0)
 
         self.btn_line_color = ColorButton(self.curve.line_color, tr('dialog.lbl_line_color', LBL_LINE_COLOR), tr('dialog.dlg_choose_line_color', DLG_CHOOSE_LINE_COLOR), self)
 
@@ -118,7 +119,7 @@ class GraphenProperties(QDialog):
         if 0 <= self.curve.dot_shape < len(DOT_SHAPE_NAMES):
             self.cmb_dot_shape.setCurrentIndex(self.curve.dot_shape)
 
-        self.txt_dot_size = QLineEdit(str(self.curve.dot_size), self)
+        self.txt_dot_size = NumberLineEdit(self, str(self.curve.dot_size), kind="float", min_value=0.0)
         self.btn_dot_color = ColorButton(self.curve.dot_color, tr('dialog.lbl_dot_color', LBL_DOT_COLOR), tr('dialog.dlg_choose_dot_color', DLG_CHOOSE_DOT_COLOR), self)
 
         dot_col_row = QHBoxLayout()
@@ -152,17 +153,11 @@ class GraphenProperties(QDialog):
     def _on_ok(self):
         """Lưu thuộc tính vào curve."""
         from PyQt6.QtWidgets import QMessageBox
-        if not self.txt_term_x.is_valid():
-            QMessageBox.warning(self, tr('dialog.invalid_formula_title', "Invalid Formula"),
-                                tr('dialog.invalid_formula_body', "The {axis} expression is invalid:\n{err}",
-                                   axis='X', err=self.txt_term_x.get_error_message()))
-            self.txt_term_x.setFocus()
-            return
-        if not self.txt_term_y.is_valid():
-            QMessageBox.warning(self, tr('dialog.invalid_formula_title', "Invalid Formula"),
-                                tr('dialog.invalid_formula_body', "The {axis} expression is invalid:\n{err}",
-                                   axis='Y', err=self.txt_term_y.get_error_message()))
-            self.txt_term_y.setFocus()
+        # Save Guard duck-type: kiem tra moi child co is_valid()
+        # (txt_term_x/y FormulaLineEdit da o Phase 2, txt_line_width/
+        # txt_dot_size NumberLineEdit moi o Phase 3).
+        from gui.dlg.number_line_edit import run_save_guard
+        if not run_save_guard(self):
             return
 
         self.curve.name = self.txt_name.text().strip() or self.curve.name

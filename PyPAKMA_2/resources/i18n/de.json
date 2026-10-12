@@ -33,6 +33,17 @@
     "constant": "Konstante",
     "placeholder_num_or_formula": "Zahl oder Formel (z.B. {example})"
   },
+  "numeric": {
+    "err_empty": "Wert erforderlich",
+    "err_not_number": "Muss eine Zahl sein",
+    "err_integer_only": "Muss eine Ganzzahl sein",
+    "err_negative_not_allowed": "Negativer Wert nicht erlaubt",
+    "err_below_min": "Wert muss >= {min} sein",
+    "err_above_max": "Wert muss <= {max} sein",
+    "err_min_ge_max": "Minimum muss kleiner als Maximum sein ({min} >= {max})",
+    "err_step_le_zero": "Schrittweite muss > 0 sein ({val})",
+    "err_end_le_start": "Ende muss größer als Start sein ({end} <= {start})"
+  },
   "dialog": {
     "save_guard_title": "Ungültige Eingabe",
     "save_guard_msg": "Bitte beheben Sie alle rot markierten Fehler vor dem Speichern.",

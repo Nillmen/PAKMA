@@ -33,6 +33,17 @@
     "constant": "constant",
     "placeholder_num_or_formula": "Number or formula (e.g. {example})"
   },
+  "numeric": {
+    "err_empty": "Value is required",
+    "err_not_number": "Must be a number",
+    "err_integer_only": "Must be a whole number",
+    "err_negative_not_allowed": "Negative value not allowed",
+    "err_below_min": "Value must be >= {min}",
+    "err_above_max": "Value must be <= {max}",
+    "err_min_ge_max": "Minimum must be less than maximum (got {min} >= {max})",
+    "err_step_le_zero": "Step must be > 0 (got {val})",
+    "err_end_le_start": "End must be greater than start (got {end} <= {start})"
+  },
   "dialog": {
     "save_guard_title": "Invalid Input Data",
     "save_guard_msg": "Please resolve all fields marked with red error borders before saving.",

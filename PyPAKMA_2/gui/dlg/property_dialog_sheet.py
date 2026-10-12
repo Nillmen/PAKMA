@@ -36,6 +36,9 @@ class PropertyDialogSheet(QWidget):
         self.icon = icon
 
         self.input_targets: List[QWidget] = []
+        # Widgets chi tham gia Save Guard (is_valid), KHONG bat Input Assistant.
+        # Dung cho NumberLineEdit (o so thuan - Nhom B) va cac validator sau nay.
+        self.validation_targets: List[QWidget] = []
         self.active_input_target: Optional[QWidget] = None
         self._ia_dialog: Optional[InputAssistanceDialog] = None
 
@@ -59,6 +62,13 @@ class PropertyDialogSheet(QWidget):
             line_edit.installEventFilter(self)
             if self.active_input_target is None:
                 self.active_input_target = line_edit
+
+    def register_validation_target(self, widget: QWidget):
+        """Đăng ký widget chỉ thảm gia Save Guard (kiểm `is_valid()`)
+        mà không bật Input Assistant. Dùng cho NumberLineEdit và các
+        validator định danh/tên sau này."""
+        if widget not in self.validation_targets:
+            self.validation_targets.append(widget)
 
     def eventFilter(self, watched, event):
         """Bắt sự kiện FocusIn để cập nhật ô văn bản mục tiêu hiện tại cho Input Assistant."""
@@ -148,9 +158,11 @@ class PropertyDialogSheet(QWidget):
         Kiểm tra tính hợp lệ của toàn bộ ô nhập trên sheet này.
         Duck-type: mọi widget cung cấp `is_valid()` + `get_error_message()`
         (FormulaLineEdit, NumberLineEdit, NameLineEdit, ...) đều được tôn trọng.
+        Lưu ý: cả `input_targets` (ô công thức + IA) lẫn `validation_targets`
+        (ô số/thủt – chỉ Save Guard) đều được duyệt.
         Trả về: (is_valid, invalid_widget, error_message)
         """
-        for target in self.input_targets:
+        for target in list(self.input_targets) + list(self.validation_targets):
             if hasattr(target, "is_valid") and hasattr(target, "get_error_message"):
                 try:
                     ok = bool(target.is_valid())

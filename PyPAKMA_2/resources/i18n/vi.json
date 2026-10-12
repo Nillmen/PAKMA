@@ -33,6 +33,17 @@
     "constant": "hằng số",
     "placeholder_num_or_formula": "Số hoặc công thức (vd: {example})"
   },
+  "numeric": {
+    "err_empty": "Bắt buộc nhập giá trị",
+    "err_not_number": "Phải là một con số",
+    "err_integer_only": "Phải là số nguyên",
+    "err_negative_not_allowed": "Không cho phép giá trị âm",
+    "err_below_min": "Giá trị phải >= {min}",
+    "err_above_max": "Giá trị phải <= {max}",
+    "err_min_ge_max": "Min phải nhỏ hơn Max (nhận {min} >= {max})",
+    "err_step_le_zero": "Bước phải > 0 (nhận {val})",
+    "err_end_le_start": "End phải lớn hơn Start (nhận {end} <= {start})"
+  },
   "dialog": {
     "save_guard_title": "Dữ liệu chưa hợp lệ",
     "save_guard_msg": "Vui lòng kiểm tra và sửa lại các trường công thức/giá trị đang báo lỗi đỏ trước khi lưu.",

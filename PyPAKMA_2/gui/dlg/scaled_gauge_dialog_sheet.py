@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
 )
 from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.dlg.number_line_edit import NumberLineEdit, check_min_lt_max, check_positive
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -65,22 +66,27 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         grid_scale.setVerticalSpacing(8)
 
         lbl_min = QLabel(tr('dialog.sb_min', "Minimum:"), box_scale)
-        self.edit_min = QLineEdit("-100.0", box_scale)
+        self.edit_min = NumberLineEdit(box_scale, "-100.0", kind="float")
         grid_scale.addWidget(lbl_min, 0, 0)
         grid_scale.addWidget(self.edit_min, 0, 1)
 
         lbl_max = QLabel(tr('dialog.sb_max', "Maximum:"), box_scale)
-        self.edit_max = QLineEdit("100.0", box_scale)
+        self.edit_max = NumberLineEdit(box_scale, "100.0", kind="float")
         grid_scale.addWidget(lbl_max, 1, 0)
         grid_scale.addWidget(self.edit_max, 1, 1)
 
         lbl_step = QLabel(tr('dialog.gauge_lbl_step', "Graduation / Step:"), box_scale)
-        self.edit_step = QLineEdit("10.0", box_scale)
+        self.edit_step = NumberLineEdit(box_scale, "10.0", kind="float")
         grid_scale.addWidget(lbl_step, 2, 0)
         grid_scale.addWidget(self.edit_step, 2, 1)
 
         layout.addWidget(box_scale)
         layout.addStretch()
+
+        # Đăng ký 3 ô số vào Save Guard (không bật Input Assistant - đây là ô số thuần).
+        self.register_validation_target(self.edit_min)
+        self.register_validation_target(self.edit_max)
+        self.register_validation_target(self.edit_step)
 
     def load_properties(self, model: WidgetModel):
         self.edit_val.set_allowed_variables(
@@ -125,3 +131,18 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
                 pass
         else:
             model.remove(ATTR_TERM_VALUE)
+
+    def validate_all_inputs(self):
+        """Save Guard + kiêm tra chĩo (min < max, step > 0).
+        Trả về (is_valid, invalid_widget, error_message) theo contract.
+        """
+        ok, wid, msg = super().validate_all_inputs()
+        if not ok:
+            return ok, wid, msg
+        ok, msg = check_min_lt_max(self.edit_min, self.edit_max)
+        if not ok:
+            return False, self.edit_min, msg
+        ok, msg = check_positive(self.edit_step)
+        if not ok:
+            return False, self.edit_step, msg
+        return True, None, ""

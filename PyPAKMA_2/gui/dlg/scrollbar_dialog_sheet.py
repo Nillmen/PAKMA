@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QCheckBox, QComboBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.number_line_edit import NumberLineEdit, check_min_lt_max, check_positive
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_SCROLLBAR_RANGE,
@@ -42,19 +43,19 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         grid_range.setVerticalSpacing(8)
 
         lbl_min = QLabel(tr('dialog.sb_min', "Minimum:"), box_range)
-        self.edit_min = QLineEdit(box_range)
+        self.edit_min = NumberLineEdit(box_range, "", kind="float", allow_empty=True)
         self.edit_min.setPlaceholderText("0.0")
         grid_range.addWidget(lbl_min, 0, 0)
         grid_range.addWidget(self.edit_min, 0, 1)
 
         lbl_max = QLabel(tr('dialog.sb_max', "Maximum:"), box_range)
-        self.edit_max = QLineEdit(box_range)
+        self.edit_max = NumberLineEdit(box_range, "", kind="float", allow_empty=True)
         self.edit_max.setPlaceholderText("100.0")
         grid_range.addWidget(lbl_max, 1, 0)
         grid_range.addWidget(self.edit_max, 1, 1)
 
         lbl_inc = QLabel(tr('dialog.sb_inc', "Increment:"), box_range)
-        self.edit_inc = QLineEdit(box_range)
+        self.edit_inc = NumberLineEdit(box_range, "", kind="float", allow_empty=True)
         self.edit_inc.setPlaceholderText("1.0")
         grid_range.addWidget(lbl_inc, 2, 0)
         grid_range.addWidget(self.edit_inc, 2, 1)
@@ -114,6 +115,11 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
 
         layout.addWidget(box_labels)
         layout.addStretch()
+
+        # Đăng ký 3 ô số vào Save Guard (không bật IA - đây là ô số thuần).
+        self.register_validation_target(self.edit_min)
+        self.register_validation_target(self.edit_max)
+        self.register_validation_target(self.edit_inc)
 
     def _on_format_changed(self, index: int):
         if index == 0:
@@ -203,3 +209,16 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         model.put(ATTR_SB_MAX_LABEL_POST, self.edit_max_post.text())
         model.put(ATTR_SB_VALUE_LABEL_PRE, self.edit_val_pre.text())
         model.put(ATTR_SB_VALUE_LABEL_POST, self.edit_val_post.text())
+
+    def validate_all_inputs(self):
+        """Save Guard + kiêm tra chĩo (min < max, inc > 0)."""
+        ok, wid, msg = super().validate_all_inputs()
+        if not ok:
+            return ok, wid, msg
+        ok, msg = check_min_lt_max(self.edit_min, self.edit_max)
+        if not ok:
+            return False, self.edit_min, msg
+        ok, msg = check_positive(self.edit_inc)
+        if not ok:
+            return False, self.edit_inc, msg
+        return True, None, ""

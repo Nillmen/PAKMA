@@ -33,6 +33,9 @@ from util.constants import (
     GRP_IMPLICIT_VAR, LBL_TIME_VAR
 )
 from util.resource_manager import get_icon, load_stylesheet
+from gui.dlg.number_line_edit import (
+    NumberLineEdit, run_save_guard, check_min_lt_max, check_positive,
+)
 from model.settings_model import SettingsModel
 from util.i18n import I18nManager, tr
 
@@ -137,7 +140,7 @@ class ProjectOptionsDialog(QDialog):
         box_stamp = QVBoxLayout(grp_stamp)
         row_step = QHBoxLayout()
         row_step.addWidget(QLabel(tr('projopt.every', LBL_EVERY)))
-        self.txt_stamp_step = QLineEdit("0")
+        self.txt_stamp_step = NumberLineEdit(None, "0", kind="int", min_value=0, allow_negative=False, allow_empty=True)
         self.txt_stamp_step.setFixedWidth(50)
         row_step.addWidget(self.txt_stamp_step)
         row_step.addWidget(QLabel(tr('projopt.steps', LBL_STEPS)))
@@ -204,19 +207,19 @@ class ProjectOptionsDialog(QDialog):
         grp_time = QGroupBox(tr('projopt.grp_time_settings', GRP_TIME_SETTINGS))
         grid_time = QGridLayout(grp_time)
         grid_time.addWidget(QLabel(tr('projopt.start_time', LBL_START_TIME)), 0, 0)
-        self.txt_start_time = QLineEdit("0.0")
+        self.txt_start_time = NumberLineEdit(None, "0.0", kind="float", allow_empty=True)
         grid_time.addWidget(self.txt_start_time, 0, 1)
 
         grid_time.addWidget(QLabel(tr('projopt.time_step', LBL_TIME_STEP)), 1, 0)
-        self.txt_time_step = QLineEdit("0.01")
+        self.txt_time_step = NumberLineEdit(None, "0.01", kind="float", allow_empty=True)
         grid_time.addWidget(self.txt_time_step, 1, 1)
 
         grid_time.addWidget(QLabel(tr('projopt.end_time', LBL_END_TIME)), 2, 0)
-        self.txt_end_time = QLineEdit("10.0")
+        self.txt_end_time = NumberLineEdit(None, "10.0", kind="float", allow_empty=True)
         grid_time.addWidget(self.txt_end_time, 2, 1)
 
         grid_time.addWidget(QLabel(tr('projopt.time_speed_up', LBL_TIME_SPEED_UP)), 3, 0)
-        self.txt_speed_up = QLineEdit("1.0")
+        self.txt_speed_up = NumberLineEdit(None, "1.0", kind="float", allow_empty=True)
         grid_time.addWidget(self.txt_speed_up, 3, 1)
         layout.addWidget(grp_time, 0, 1)
 
@@ -321,6 +324,26 @@ class ProjectOptionsDialog(QDialog):
 
     def save_and_accept(self):
         """Xử lý khi người dùng nhấn OK."""
+        # Save Guard + chĩo: time_step > 0, start_time < end_time.
+        if not run_save_guard(self):
+            return
+        ok, msg = check_positive(self.txt_time_step)
+        if not ok:
+            QMessageBox.warning(self, tr("dialog.save_guard_title"), msg)
+            self.txt_time_step.setFocus()
+            return
+        ok, msg = check_min_lt_max(self.txt_start_time, self.txt_end_time)
+        if not ok:
+            QMessageBox.warning(
+                self, tr("dialog.save_guard_title"),
+                tr("numeric.err_end_le_start",
+                   "End must be greater than start (got {end} <= {start})",
+                   end=float(self.txt_end_time.text() or 0),
+                   start=float(self.txt_start_time.text() or 0)),
+            )
+            self.txt_end_time.setFocus()
+            return
+
         # 1. Áp dụng ngôn ngữ giao diện nếu có thay đổi
         if hasattr(self, "combo_language"):
             chosen_lang = self.combo_language.currentData()

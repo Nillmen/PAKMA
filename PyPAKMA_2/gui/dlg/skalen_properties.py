@@ -11,6 +11,9 @@ from PyQt6.QtCore import Qt
 
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.dlg.color_button import ColorButton
+from gui.dlg.number_line_edit import (
+    NumberLineEdit, run_save_guard, check_min_lt_max, check_positive,
+)
 from util.constants import (
     TITLE_SCALE_PROPERTIES, LBL_NAME_SCALE,
     GRP_X_AXIS, GRP_Y_AXIS, GRP_OPTIONS_COLORS,
@@ -56,9 +59,9 @@ class SkalenProperties(QDialog):
         # 2. Nhóm giới hạn Trục X
         grp_x = QGroupBox(tr('dialog.grp_x_axis', GRP_X_AXIS), self)
         layout_x = QFormLayout(grp_x)
-        self.txt_x_min = QLineEdit(str(self.scale.x_min), self)
-        self.txt_x_max = QLineEdit(str(self.scale.x_max), self)
-        self.txt_x_step = QLineEdit(str(self.scale.x_step), self)
+        self.txt_x_min = NumberLineEdit(self, str(self.scale.x_min), kind="float")
+        self.txt_x_max = NumberLineEdit(self, str(self.scale.x_max), kind="float")
+        self.txt_x_step = NumberLineEdit(self, str(self.scale.x_step), kind="float")
         self.txt_label_x = QLineEdit(self.scale.label_x, self)
 
         layout_x.addRow(tr('dialog.lbl_x_min', LBL_X_MIN) + ":", self.txt_x_min)
@@ -70,9 +73,9 @@ class SkalenProperties(QDialog):
         # 3. Nhóm giới hạn Trục Y
         grp_y = QGroupBox(tr('dialog.grp_y_axis', GRP_Y_AXIS), self)
         layout_y = QFormLayout(grp_y)
-        self.txt_y_min = QLineEdit(str(self.scale.y_min), self)
-        self.txt_y_max = QLineEdit(str(self.scale.y_max), self)
-        self.txt_y_step = QLineEdit(str(self.scale.y_step), self)
+        self.txt_y_min = NumberLineEdit(self, str(self.scale.y_min), kind="float")
+        self.txt_y_max = NumberLineEdit(self, str(self.scale.y_max), kind="float")
+        self.txt_y_step = NumberLineEdit(self, str(self.scale.y_step), kind="float")
         self.txt_label_y = QLineEdit(self.scale.label_y, self)
 
         layout_y.addRow(tr('dialog.lbl_y_min', LBL_Y_MIN) + ":", self.txt_y_min)
@@ -124,6 +127,24 @@ class SkalenProperties(QDialog):
 
     def _on_ok(self):
         """Lưu các giá trị vào scale."""
+        from PyQt6.QtWidgets import QMessageBox
+        # Save Guard duck-type + cross-field (min < max, step > 0) cho 2 trục.
+        if not run_save_guard(self):
+            return
+        for _a, _b, _axis in ((self.txt_x_min, self.txt_x_max, "X"),
+                              (self.txt_y_min, self.txt_y_max, "Y")):
+            ok, msg = check_min_lt_max(_a, _b)
+            if not ok:
+                QMessageBox.warning(self, tr("dialog.save_guard_title"), msg)
+                _a.setFocus()
+                return
+        for _s, _axis in ((self.txt_x_step, "X"), (self.txt_y_step, "Y")):
+            ok, msg = check_positive(_s)
+            if not ok:
+                QMessageBox.warning(self, tr("dialog.save_guard_title"), msg)
+                _s.setFocus()
+                return
+
         self.scale.name = self.txt_name.text().strip() or self.scale.name
         try:
             self.scale.x_min = float(self.txt_x_min.text().replace(",", "."))
