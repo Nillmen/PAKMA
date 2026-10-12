@@ -343,6 +343,13 @@ class MainView(QWidget):
         # Ánh xạ từ RunScriptAction.createScript() + CompileAction.createScript() trong Java
         if index == 2:
             self._auto_generate_script()
+        elif index == 0 and getattr(self, "document", None) is not None:
+            # Khi chuyển sang Tab Animation (index=0): nap lai Model moi nhat vao Document.
+            # sync_document_from_views von chi chay luc Save hoac sinh Script, nen neu
+            # khong sync o day, cac node PM vua tao/xoa o Tab Model chua vao
+            # doc.model.widgets -> scope kiem tra bien animation
+            # (get_exported_variables/get_all_model_variables) bao nham "chua dinh nghia".
+            self.sync_document_from_views()
 
         self.update_buttons()
 
