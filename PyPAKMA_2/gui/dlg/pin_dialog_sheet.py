@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_LOCATION, LBL_LOCATION, LBL_COORD_X, LBL_COORD_Y,

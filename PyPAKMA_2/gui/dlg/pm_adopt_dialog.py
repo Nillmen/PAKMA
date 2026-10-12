@@ -13,7 +13,7 @@ from util.constants import (
     LBL_ADOPT_TRIGGER_MODE, LBL_ADOPT_COND_MODE, LBL_ADOPT_CONDITION
 )
 from gui.dlg.base_dialog import BasePropertyDialog
-from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit
 from util.i18n import tr
 
 

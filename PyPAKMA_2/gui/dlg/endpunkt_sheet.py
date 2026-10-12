@@ -11,8 +11,8 @@ from PyQt6.QtWidgets import (
     QComboBox, QRadioButton, QButtonGroup, QGroupBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.dlg.formula_line_edit import FormulaLineEdit
-from gui.dlg.number_line_edit import is_pure_number
+from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
 from util.i18n import tr
 from util.constants import (

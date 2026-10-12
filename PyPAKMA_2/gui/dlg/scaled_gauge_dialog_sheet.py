@@ -6,8 +6,8 @@ Cho phép gán biến đo lường (valueterm), thang chia min/max, bước chia
 from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
 )
-from gui.dlg.formula_line_edit import FormulaLineEdit
-from gui.dlg.number_line_edit import NumberLineEdit, check_min_lt_max, check_positive
+from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.number_line_edit import NumberLineEdit, check_min_lt_max, check_positive
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (

@@ -11,10 +11,10 @@ from PyQt6.QtCore import Qt
 
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.dlg.color_button import ColorButton
-from gui.dlg.number_line_edit import (
+from gui.input.number_line_edit import (
     NumberLineEdit, run_save_guard, check_min_lt_max, check_positive,
 )
-from gui.dlg.name_line_edit import NameLineEdit
+from gui.input.name_line_edit import NameLineEdit
 from util.constants import (
     TITLE_SCALE_PROPERTIES, LBL_NAME_SCALE,
     GRP_X_AXIS, GRP_Y_AXIS, GRP_OPTIONS_COLORS,

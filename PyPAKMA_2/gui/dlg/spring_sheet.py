@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (
     QGridLayout, QLabel
 )
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
-from gui.dlg.number_line_edit import NumberLineEdit
+from gui.input.number_line_edit import NumberLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_SPRING, LBL_MORE_PROPERTIES, LBL_COIL_WIDTH, LBL_SEGMENTS,

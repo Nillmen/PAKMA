@@ -11,7 +11,7 @@ from util.constants import (
     LBL_SWITCH_RELAY, LBL_RELAIS_OPEN_IF
 )
 from gui.dlg.base_dialog import BasePropertyDialog
-from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit
 from util.i18n import tr
 
 

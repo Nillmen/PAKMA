@@ -12,8 +12,8 @@ from PyQt6.QtCore import Qt
 
 from gui.widget.graphwidget.graph_curve import GraphCurve
 from gui.dlg.color_button import ColorButton
-from gui.dlg.number_line_edit import NumberLineEdit
-from gui.dlg.name_line_edit import NameLineEdit
+from gui.input.number_line_edit import NumberLineEdit
+from gui.input.name_line_edit import NameLineEdit
 from util.constants import (
     TITLE_GRAPH_PROPERTIES, LBL_NAME_GRAPH, LBL_ATTACHED_SCALE,
     GRP_FUNCTIONS_VARIABLES, LBL_FUNCTION_X, LBL_FUNCTION_Y,
@@ -72,7 +72,7 @@ class GraphenProperties(QDialog):
         layout.addLayout(form_top)
 
         # 2. Nhóm hàm số động học (Functions)
-        from gui.dlg.formula_line_edit import FormulaLineEdit
+        from gui.input.formula_line_edit import FormulaLineEdit
         grp_func = QGroupBox(tr('dialog.grp_functions_variables', GRP_FUNCTIONS_VARIABLES), self)
         layout_func = QFormLayout(grp_func)
         self.txt_term_x = FormulaLineEdit(self, scope="animation")
@@ -162,7 +162,7 @@ class GraphenProperties(QDialog):
         # Save Guard duck-type: kiem tra moi child co is_valid()
         # (txt_term_x/y FormulaLineEdit da o Phase 2, txt_line_width/
         # txt_dot_size NumberLineEdit moi o Phase 3).
-        from gui.dlg.number_line_edit import run_save_guard
+        from gui.input.number_line_edit import run_save_guard
         if not run_save_guard(self):
             return
 

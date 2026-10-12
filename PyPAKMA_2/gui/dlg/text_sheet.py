@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QGroupBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_TEXT, LBL_TEXT_CONTENT, LBL_SCRIPT_MODE,

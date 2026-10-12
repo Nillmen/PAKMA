@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import QLineEdit, QLabel, QWidget
 from PyQt6.QtCore import QTimer, pyqtSignal, Qt, QPoint
 from PyQt6.QtGui import QKeyEvent
 
-from gui.dlg.formula_completer_popup import FormulaCompleterPopup
+from gui.input.formula_completer_popup import FormulaCompleterPopup
 from util.i18n import tr
 
 

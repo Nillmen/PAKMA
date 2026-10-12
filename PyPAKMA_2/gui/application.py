@@ -48,7 +48,7 @@ class PakmaApplication(QApplication):
             import gui.dlg.pm_variation_dialog
             import gui.dlg.pm_function_dialog
             from PyQt6.QtWidgets import QColorDialog, QLabel
-            from gui.dlg.formula_line_edit import FormulaLineEdit
+            from gui.input.formula_line_edit import FormulaLineEdit
 
             # 2. Khởi tạo trước AST parser và cache biến
             FormulaLineEdit.validate_formula("t", {"t"})

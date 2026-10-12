@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QFormLayout, QLineEdit, QCheckBox, QLabel
 from util.constants import LBL_OUTPUT_ANIMATION
 from gui.dlg.base_dialog import BasePropertyDialog
 from util.i18n import tr
-from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit
 
 
 class PMVariationDialog(BasePropertyDialog):

@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QIcon
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
-from gui.dlg.number_line_edit import NumberLineEdit
+from gui.input.number_line_edit import NumberLineEdit
 from model.widget_model import WidgetModel
 from util.resource_manager import get_icon
 from util.i18n import tr

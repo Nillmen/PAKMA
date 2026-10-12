@@ -21,7 +21,7 @@ from util.constants import (
 )
 from util.resource_manager import load_stylesheet
 from gui.widget.widget import Widget
-from gui.dlg.name_line_edit import NameLineEdit
+from gui.input.name_line_edit import NameLineEdit
 from util.i18n import tr
 
 

@@ -11,7 +11,7 @@ from PyQt6.QtCore import Qt
 
 from model.widget_model import WidgetModel
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.dlg.name_line_edit import NameLineEdit
+from gui.input.name_line_edit import NameLineEdit
 from util.constants import (
     TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL,
     PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK

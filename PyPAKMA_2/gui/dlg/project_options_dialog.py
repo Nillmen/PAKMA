@@ -33,11 +33,11 @@ from util.constants import (
     GRP_IMPLICIT_VAR, LBL_TIME_VAR
 )
 from util.resource_manager import get_icon, load_stylesheet
-from gui.dlg.number_line_edit import (
+from gui.input.number_line_edit import (
     NumberLineEdit, run_save_guard, check_min_lt_max, check_positive,
 )
-from gui.dlg.formula_line_edit import FormulaLineEdit
-from gui.dlg.name_line_edit import NameLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.name_line_edit import NameLineEdit
 from model.settings_model import SettingsModel
 from util.i18n import I18nManager, tr
 

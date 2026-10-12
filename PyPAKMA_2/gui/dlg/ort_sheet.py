@@ -17,7 +17,7 @@ from util.constants import (
 )
 
 
-from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit
 from util.i18n import tr
 
 

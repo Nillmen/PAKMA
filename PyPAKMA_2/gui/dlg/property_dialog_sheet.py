@@ -13,7 +13,7 @@ from PyQt6.QtCore import Qt, QEvent
 
 from util.constants import ATTR_SCRIPT_SUFFIX, ATTR_ANIMATION_VISIBLE
 from gui.dlg.input_assistance_dialog import InputAssistanceDialog
-from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit
 from util.i18n import tr
 
 if TYPE_CHECKING:

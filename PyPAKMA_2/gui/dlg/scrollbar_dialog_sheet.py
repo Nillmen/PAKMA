@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QCheckBox, QComboBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.dlg.number_line_edit import NumberLineEdit, check_min_lt_max, check_positive
+from gui.input.number_line_edit import NumberLineEdit, check_min_lt_max, check_positive
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_SCROLLBAR_RANGE,
