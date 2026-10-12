@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.dlg.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
 from util.i18n import tr
 from util.constants import (
@@ -218,18 +219,20 @@ class FusspunktSheet(PropertyDialogSheet):
             _edit.set_allowed_variables(exported_vars, model_variables=all_vars)
         self._populate_target_combo()
 
+        # Điểm FROM luôn được kéo thả trên canvas đồng bộ (set_endpoints/itemChange):
+        # term chỉ là số literal (legacy .pap) KHÔNG được tin bằng điểm hiện hành,
+        # ưu tiên điểm để tránh tọa độ giật ngược khi OK. Term công thức thật giữ nguyên.
+        pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
         xterm = model.get_string(ATTR_START_X_TERM, "")
-        if xterm:
+        if xterm and not is_pure_number(xterm):
             self.edit_x.setText(xterm)
         else:
-            pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
             self.edit_x.setText(str(pt_from[0]))
 
         yterm = model.get_string(ATTR_START_Y_TERM, "")
-        if yterm:
+        if yterm and not is_pure_number(yterm):
             self.edit_y.setText(yterm)
         else:
-            pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
             self.edit_y.setText(str(pt_from[1]))
 
         # Nạp chế độ gắn mút (Attach Mode)
@@ -329,8 +332,12 @@ class FusspunktSheet(PropertyDialogSheet):
             self.lbl_attach_status.setProperty("status", "neutral")
             self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
-        # Nạp thuộc tính bề rộng (breadth) nếu đối tượng hỗ trợ (Arrow, SimpleArrow)
-        if self.__class__.__name__ == "SpringSheet":
+        # Nạp thuộc tính bề rộng (breadth) nếu đối tượng hỗ trợ (Arrow, SimpleArrow).
+        # Sheet con định nghĩa ô breadth riêng (rebind self.edit_breadth sang
+        # Arrow Width / Coil width / Head Size) thì KHÔNG hiện-điền ô Width của
+        # Vector tail, tránh trùng lặp hai ô cùng ánh xạ ATTR_BREADTH.
+        has_own_breadth = getattr(self, "edit_breadth", None) is not getattr(self, "edit_breadth_tail", None)
+        if has_own_breadth:
             if hasattr(self, "lbl_breadth"):
                 self.lbl_breadth.setVisible(False)
             if hasattr(self, "edit_breadth_tail"):

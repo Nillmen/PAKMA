@@ -173,3 +173,13 @@ def check_positive(field: QLineEdit) -> Tuple[bool, str]:
             val=v,
         )
     return True, ""
+
+
+def is_pure_number(text: str) -> bool:
+    """Check if a string is a pure number (accepts comma as decimal point). Used to distinguish
+    numeric literals from live formulas when reading legacy .pap files."""
+    try:
+        float(text.strip().replace(",", "."))
+        return True
+    except (ValueError, AttributeError):
+        return False

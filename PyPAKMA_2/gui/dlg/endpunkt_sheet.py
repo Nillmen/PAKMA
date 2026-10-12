@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.dlg.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
 from util.i18n import tr
 from util.constants import (
@@ -326,27 +327,30 @@ class EndpunktSheet(PropertyDialogSheet):
         angle = math.atan2(dy, dx)
 
         # 1. Nạp dữ liệu Descartes (Cartesian)
+        # TO point luôn được kéo thả trên canvas đồng bộ → term chỉ là số literal
+        # (legacy .pap) không tin bằng điểm hiện hành, tránh kích thước giật ngược.
         xterm = model.get_string(ATTR_END_X_TERM, "")
-        if xterm:
+        if xterm and not is_pure_number(xterm):
             self.edit_x.setText(xterm)
         else:
             self.edit_x.setText(str(pt_to[0]))
 
         yterm = model.get_string(ATTR_END_Y_TERM, "")
-        if yterm:
+        if yterm and not is_pure_number(yterm):
             self.edit_y.setText(yterm)
         else:
             self.edit_y.setText(str(pt_to[1]))
 
-        # 2. Nạp dữ liệu Cực (Polar)
+        # 2. Nạp dữ liệu Cực (Polar) — cùng nguyên tắc: số literal thì suy ra
+        # từ điểm TO/FROM hiện hành (đã kéo thả), chỉ term công thức thật mới giữ.
         lterm = model.get_string(ATTR_TERM_LENGTH, "")
-        if lterm:
+        if lterm and not is_pure_number(lterm):
             self.edit_length.setText(lterm)
         else:
             self.edit_length.setText(f"{length:.2f}" if not length.is_integer() else str(int(length)))
 
         aterm = model.get_string(ATTR_TERM_ANGLE, "")
-        if aterm:
+        if aterm and not is_pure_number(aterm):
             self.edit_angle.setText(aterm)
         else:
             p_ang = math.degrees(angle) if not self.angle_is_rad else angle

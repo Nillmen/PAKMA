@@ -4,10 +4,11 @@ Tab cấu hình hình dáng mũi tên, vector: Đầu (Head), Đuôi (Foot), Th�
 Độ dày nét (Line width) và Nét đứt (Dashes).
 """
 from PyQt6.QtWidgets import (
-    QGridLayout, QLabel, QLineEdit, QComboBox, QCheckBox
+    QGridLayout, QLabel, QComboBox, QCheckBox
 )
 from PyQt6.QtGui import QIcon
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
+from gui.dlg.number_line_edit import NumberLineEdit
 from model.widget_model import WidgetModel
 from util.resource_manager import get_icon
 from util.i18n import tr
@@ -93,15 +94,17 @@ class SimpleArrowSheet(FusspunktSheet):
 
         # 4. Kích thước đầu mũi tên (Breadth)
         lbl_breadth = QLabel(tr("sheets.head_size", "Head Size"), box_design)
-        self.edit_breadth = QLineEdit(box_design)
+        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True)
         self.edit_breadth.setPlaceholderText(tr("sheets.ph_head_size", "Head size (e.g. 20)"))
+        self.register_validation_target(self.edit_breadth)
         grid.addWidget(lbl_breadth, 3, 0)
         grid.addWidget(self.edit_breadth, 3, 1)
 
         # 5. Độ dày nét vẽ (Line width)
         lbl_width = QLabel(tr("sheets.line_width", "Line Width"), box_design)
-        self.edit_linewidth = QLineEdit(box_design)
+        self.edit_linewidth = NumberLineEdit(box_design, kind="float", allow_empty=True)
         self.edit_linewidth.setPlaceholderText(tr("sheets.ph_line_width", "Line width (e.g. 2.5)"))
+        self.register_validation_target(self.edit_linewidth)
         grid.addWidget(lbl_width, 4, 0)
         grid.addWidget(self.edit_linewidth, 4, 1)
 
@@ -226,8 +229,9 @@ class ArrowSheet(FusspunktSheet):
 
         # 2. Bề rộng mũi tên (Breadth)
         lbl_breadth = QLabel(tr("sheets.arrow_width", "Arrow Width"), box_design)
-        self.edit_breadth = QLineEdit(box_design)
+        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True)
         self.edit_breadth.setPlaceholderText(tr("sheets.ph_arrow_width", "Arrow width (e.g. 36)"))
+        self.register_validation_target(self.edit_breadth)
         grid.addWidget(lbl_breadth, 1, 0)
         grid.addWidget(self.edit_breadth, 1, 1)
 

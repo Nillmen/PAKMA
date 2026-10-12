@@ -3,9 +3,10 @@
 Tab cấu hình Lò xo: Điểm gốc (Vector tail), Bề rộng lò xo (Coil width) và Số vòng cuộn (Segments).
 """
 from PyQt6.QtWidgets import (
-    QGridLayout, QLabel, QLineEdit
+    QGridLayout, QLabel
 )
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
+from gui.dlg.number_line_edit import NumberLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_SPRING, LBL_MORE_PROPERTIES, LBL_COIL_WIDTH, LBL_SEGMENTS,
@@ -32,14 +33,16 @@ class SpringSheet(FusspunktSheet):
         grid.setVerticalSpacing(8)
 
         lbl_b = QLabel(tr('dialog.lbl_coil_width', LBL_COIL_WIDTH), box_more)
-        self.edit_breadth = QLineEdit(box_more)
+        self.edit_breadth = NumberLineEdit(box_more, kind="float", allow_empty=True)
         self.edit_breadth.setPlaceholderText(tr('dialog.ph_coil_width', "Coil width (e.g. 20)"))
+        self.register_validation_target(self.edit_breadth)
         grid.addWidget(lbl_b, 0, 0)
         grid.addWidget(self.edit_breadth, 0, 1)
 
         lbl_s = QLabel(tr('dialog.lbl_segments', LBL_SEGMENTS), box_more)
-        self.edit_segments = QLineEdit(box_more)
+        self.edit_segments = NumberLineEdit(box_more, kind="int", allow_empty=True)
         self.edit_segments.setPlaceholderText(tr('dialog.ph_segments', "Number of coils (e.g. 12)"))
+        self.register_validation_target(self.edit_segments)
         grid.addWidget(lbl_s, 1, 0)
         grid.addWidget(self.edit_segments, 1, 1)
 
