@@ -178,6 +178,30 @@ FormulaLineEdit[formulaState="invalid"] {
     padding: 2px 6px;
 }
 
+/* O nhap so NumberLineEdit (Nhom B) + o nhap ten NameLineEdit (Nhom C).
+   Dung chung dynamic property "formulaState" va mau border voi
+   FormulaLineEdit de Save Guard nhat quan ve mat UX. */
+NumberLineEdit, NameLineEdit {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 2px 6px;
+    background-color: #ffffff;
+}
+
+NumberLineEdit[formulaState="valid"],
+NameLineEdit[formulaState="valid"] {
+    border: 1.5px solid #10B981;
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+
+NumberLineEdit[formulaState="invalid"],
+NameLineEdit[formulaState="invalid"] {
+    border: 1.5px solid #EF4444;
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+
 /* ====================================================================
  * FormulaCompleterPopup Styles (Menu IntelliSense gợi ý @f, @v, @)
  * ==================================================================== */
