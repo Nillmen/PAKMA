@@ -81,50 +81,92 @@ class OrtSheet(PropertyDialogSheet):
         self.register_input_target(self.edit_w)
         self.register_input_target(self.edit_h)
 
+    @staticmethod
+    def _fmt(v: float) -> str:
+        """Format so: bo du thua so 0 / dau . (100.0 -> '100', 2.5 -> '2.5')."""
+        s = f"{float(v):.6f}".rstrip("0").rstrip(".")
+        return s if s not in ("", "-") else "0"
+
     def load_properties(self, model: WidgetModel):
         exported_vars = self.get_exported_variables()
         all_vars = self.get_all_model_variables()
         for edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):
             edit.set_allowed_variables(exported_vars, model_variables=all_vars)
 
-        # 1. Nạp Tọa độ X
+        # Model luu ATTR_X/Y = goc TREN-TRAI (dung dinh dang .pap cua Java), dong co
+        # update_from_model quy tam = x + w/2. Nhung theo OrtSheet.java (JPAKMA), o
+        # Location HIEN VA LAP THEO TAM (center): getCenterFromModel = (x + w/2,
+        # y + h/2), save dung getMoveCenterCommand + getResizeCommand nen DOI CHIEU
+        # DIEN RA QUANH TAM (giu tam co dinh). Ban porttruong day hien top-left ->
+        # khi doi Width/Height thi tam DI DONG (hinh 'nhay vi tri'). Sua: hien TAM.
+        w0 = float(model.get(ATTR_WIDTH, 50))
+        h0 = float(model.get(ATTR_HEIGHT, 50))
+
+        # 1. Nạp Tọa độ X (CENTER = top-left + w/2)
         xterm = model.get_string(ATTR_TERM_X, "")
         if xterm:
             self.edit_x.setText(xterm)
         else:
-            val_x = model.get(ATTR_X, 0)
-            self.edit_x.setText(str(val_x))
+            self.edit_x.setText(self._fmt(float(model.get(ATTR_X, 0)) + w0 / 2.0))
 
-        # 2. Nạp Tọa độ Y
+        # 2. Nạp Tọa độ Y (CENTER = top-left + h/2)
         yterm = model.get_string(ATTR_TERM_Y, "")
         if yterm:
             self.edit_y.setText(yterm)
         else:
-            val_y = model.get(ATTR_Y, 0)
-            self.edit_y.setText(str(val_y))
+            self.edit_y.setText(self._fmt(float(model.get(ATTR_Y, 0)) + h0 / 2.0))
 
         # 3. Nạp Chiều rộng Width
         wterm = model.get_string(ATTR_TERM_WIDTH, "")
         if wterm:
             self.edit_w.setText(wterm)
         else:
-            val_w = model.get(ATTR_WIDTH, 50)
-            self.edit_w.setText(str(val_w))
+            self.edit_w.setText(self._fmt(w0))
 
         # 4. Nạp Chiều cao Height
         hterm = model.get_string(ATTR_TERM_HEIGHT, "")
         if hterm:
             self.edit_h.setText(hterm)
         else:
-            val_h = model.get(ATTR_HEIGHT, 50)
-            self.edit_h.setText(str(val_h))
+            self.edit_h.setText(self._fmt(h0))
 
     def save_properties(self, model: WidgetModel):
-        # Lưu X
+        # XU LY Width/Height TRUOC de co kich thuoc dang dung cho quy doi TAM ->
+        # top-left, va de DOI CHIEU GIU CO DINH TAM (parity getResizeCommand):
+        # khi chi thay doi chieu rong/cao ma tam (o X/Y) khong doi -> goc top-left
+        # tu dong tinh lai = center - moi_size/2 nen tam standing yen.
+        tw = self.edit_w.text().strip()
+        try:
+            w_val = float(tw)
+            model.put(ATTR_WIDTH, int(w_val) if w_val.is_integer() else w_val)
+            model.remove(ATTR_TERM_WIDTH)
+            w_used = w_val
+        except ValueError:
+            if tw:
+                model.put(ATTR_TERM_WIDTH, tw)
+            else:
+                model.remove(ATTR_TERM_WIDTH)
+            w_used = float(model.get(ATTR_WIDTH, 50))
+
+        th = self.edit_h.text().strip()
+        try:
+            h_val = float(th)
+            model.put(ATTR_HEIGHT, int(h_val) if h_val.is_integer() else h_val)
+            model.remove(ATTR_TERM_HEIGHT)
+            h_used = h_val
+        except ValueError:
+            if th:
+                model.put(ATTR_TERM_HEIGHT, th)
+            else:
+                model.remove(ATTR_TERM_HEIGHT)
+            h_used = float(model.get(ATTR_HEIGHT, 50))
+
+        # Luu X: nguoi dung nhap TAM -> luu goc tren-trai = cx - w/2 (Attr_X van top-left)
         tx = self.edit_x.text().strip()
         try:
-            val = float(tx)
-            model.put(ATTR_X, int(val) if val.is_integer() else val)
+            cx = float(tx)
+            tl_x = cx - w_used / 2.0
+            model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
             model.remove(ATTR_TERM_X)
         except ValueError:
             if tx:
@@ -132,38 +174,15 @@ class OrtSheet(PropertyDialogSheet):
             else:
                 model.remove(ATTR_TERM_X)
 
-        # Lưu Y
+        # Luu Y: tu tu, center -> top-left = cy - h/2
         ty = self.edit_y.text().strip()
         try:
-            val = float(ty)
-            model.put(ATTR_Y, int(val) if val.is_integer() else val)
+            cy = float(ty)
+            tl_y = cy - h_used / 2.0
+            model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
             model.remove(ATTR_TERM_Y)
         except ValueError:
             if ty:
                 model.put(ATTR_TERM_Y, ty)
             else:
                 model.remove(ATTR_TERM_Y)
-
-        # Lưu Width
-        tw = self.edit_w.text().strip()
-        try:
-            val = float(tw)
-            model.put(ATTR_WIDTH, int(val) if val.is_integer() else val)
-            model.remove(ATTR_TERM_WIDTH)
-        except ValueError:
-            if tw:
-                model.put(ATTR_TERM_WIDTH, tw)
-            else:
-                model.remove(ATTR_TERM_WIDTH)
-
-        # Lưu Height
-        th = self.edit_h.text().strip()
-        try:
-            val = float(th)
-            model.put(ATTR_HEIGHT, int(val) if val.is_integer() else val)
-            model.remove(ATTR_TERM_HEIGHT)
-        except ValueError:
-            if th:
-                model.put(ATTR_TERM_HEIGHT, th)
-            else:
-                model.remove(ATTR_TERM_HEIGHT)
