@@ -36,6 +36,8 @@ from util.resource_manager import get_icon, load_stylesheet
 from gui.dlg.number_line_edit import (
     NumberLineEdit, run_save_guard, check_min_lt_max, check_positive,
 )
+from gui.dlg.formula_line_edit import FormulaLineEdit
+from gui.dlg.name_line_edit import NameLineEdit
 from model.settings_model import SettingsModel
 from util.i18n import I18nManager, tr
 
@@ -235,7 +237,14 @@ class ProjectOptionsDialog(QDialog):
 
         row_cond = QHBoxLayout()
         row_cond.addWidget(self.rb_break_cond)
-        self.txt_break_cond = QLineEdit()
+        # break_cond = bieu thuc/điều kiện toan cuc (tham chieu bien PM nao
+        # cung duoc, khong phuc thu vao ket noi mui ten). Dung
+        # FormulaLineEdit scope="model" + mode-aware: chi check khi
+        # rb_break_cond duoc chon, nguoc lai coi nhu text trong (khong chan
+        # Save Guard).
+        self.txt_break_cond = FormulaLineEdit(self, scope="model")
+        self.txt_break_cond.set_validation_enabled(self.rb_break_cond.isChecked())
+        self.rb_break_cond.toggled.connect(self.txt_break_cond.set_validation_enabled)
         row_cond.addWidget(self.txt_break_cond)
         box_break.addLayout(row_cond)
         layout.addWidget(grp_break, 1, 0)
@@ -245,8 +254,10 @@ class ProjectOptionsDialog(QDialog):
         box_var = QVBoxLayout(grp_var)
         row_var = QHBoxLayout()
         row_var.addWidget(QLabel(tr('projopt.time_var', LBL_TIME_VAR)))
-        self.txt_implicit_var = QLineEdit("t")
-        self.txt_implicit_var.setFixedWidth(50)
+        # Ten bien thoi gian la mot dinh danh (se xuat hien trong cong thuc
+        # PASCL, vd `t` hoac `time`) → NameLineEdit kind="identifier".
+        self.txt_implicit_var = NameLineEdit(self, "t", kind="identifier", current_value="t")
+        self.txt_implicit_var.setFixedWidth(80)
         row_var.addWidget(self.txt_implicit_var)
         row_var.addStretch()
         box_var.addLayout(row_var)
@@ -294,6 +305,38 @@ class ProjectOptionsDialog(QDialog):
 
         self.txt_break_cond.setText(str(model.get(ATTR_BREAK_CONDITION, "")))
         self.txt_implicit_var.setText(str(model.get(ATTR_IMPLICIT_VARIABLE, "t")))
+
+        # Cap nhat bien toan cuc cho break_cond: toan bo display_name +
+        # `d{name}` Variation/Cumulate + PMConstant + `t`/`dt` + ten bien
+        # an- (implicit_var). Dung `allowed == model` de validator khong bao
+        # "not connected" (trường hợp này là scope toan cuc, khong co ket noi).
+        self._refresh_break_condition_variables()
+
+    def _refresh_break_condition_variables(self):
+        """Gom toan bo bien toan cuc co the xuat hien trong break_cond."""
+        vars_list = ["t", "dt"]
+        # Ten bien an- (vd. nguoi dung doi `t` → `time`) cung hop le.
+        implicit = self.txt_implicit_var.text().strip() if hasattr(self, "txt_implicit_var") else ""
+        if implicit and implicit not in vars_list:
+            vars_list.append(implicit)
+
+        doc = getattr(self.settings_model, "doc", None) if self.settings_model else None
+        model_root = getattr(doc, "model", None) if doc else None
+        widgets = getattr(model_root, "widgets", None) if model_root else None
+        if widgets:
+            for w_name, wm in widgets.items():
+                disp = getattr(wm, "display_name", None) or (wm.name if hasattr(wm, "name") else w_name)
+                cname = wm.get("__CLASS__", "") if hasattr(wm, "get") else ""
+                if disp and disp not in vars_list:
+                    vars_list.append(disp)
+                if ("Variation" in cname) or ("Cumulate" in cname):
+                    dname = f"d{disp}"
+                    if dname not in vars_list:
+                        vars_list.append(dname)
+
+        # Cap nhat vao FormulaLineEdit (allowed == model → khong bao
+        # "not connected", chi bao "undefined" neu sai ten).
+        self.txt_break_cond.set_allowed_variables(vars_list, model_variables=vars_list)
 
     def save_to_model(self, model: SettingsModel):
         """Lưu các giá trị từ giao diện vào SettingsModel."""
