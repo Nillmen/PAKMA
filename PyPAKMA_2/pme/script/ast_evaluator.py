@@ -41,6 +41,13 @@ class ASTEvaluator:
 
         self.timestep_ms: float = 20.0  # Mặc định 20ms = 50 FPS
 
+        # Bảng đăng ký sự kiện model (Ánh xạ ModelEventTable.java): id(widget) -> entry
+        self.model_handlers: Dict[int, Dict[str, Any]] = {}
+        # Bảng sự kiện kịch bản onEvent (Ánh xạ EventTable.java): ten_su_kien -> node handler
+        self.event_handlers: Dict[str, ASTNode] = {}
+        self._in_event_dispatch: bool = False
+        self._bypass_stop: bool = False
+
         self._setup_builtins()
         self._hoist_subroutines(self.program)
 
@@ -81,11 +88,13 @@ class ASTEvaluator:
             "debug": print,
             "debugln": print,
             "time": lambda: time.time(),
-            "wait": lambda ms: self.ctx.sleep(ms),
             "setTimestep": self._fn_set_timestep,
             "yield": lambda: self.ctx.sleep(1),
-            "onEvent": lambda *args: None,
+            # onEvent/onChange là builtins lazy: được máy ảo xử lý đặc biệt
+            # trong _eval_func_call/_eval_method_call (không đánh giá đối số sớm),
+            # nên không cần đăng ký lambda tại đây (Ánh xạ OnEventFunctionNode.java).
             "eval": lambda s: None,
+            "wait": self._fn_wait,
             "pop": self._fn_pop,
             "push": self._fn_push,
             "defined": lambda x: x is not None,
@@ -107,6 +116,14 @@ class ASTEvaluator:
 
     def _fn_set_timestep(self, ms: float):
         self.timestep_ms = max(1.0, float(ms))
+
+    def _fn_wait(self, ms: Any):
+        """Hàm wait() tích hợp: ngủ trên luồng kịch bản rồi phân phối sự kiện model."""
+        try:
+            self.ctx.sleep(float(ms))
+        except (TypeError, ValueError):
+            return
+        self._dispatch_model_events()
 
     def _fn_pop(self, obj: Any) -> Any:
         if isinstance(obj, DynamicArray):
@@ -180,19 +197,17 @@ class ASTEvaluator:
                 scope[name] = value
                 return
 
-        # Nếu đang trong hàm con sub nhưng biến chưa có trong scope:
-        # Nếu đã có ở globals thì cập nhật globals, ngược lại tạo mới ở local scope
-        if self.scope_stack:
-            if name in self.globals:
-                self.globals[name] = value
-            else:
-                self.scope_stack[-1][name] = value
-            return
-
-        # Mặc định: Gán vào toàn cục
+        # Biến chưa tồn tại ở đâu cả: tạo mới ở phạm vi TOÀN CỤC.
+        # Ánh xạ VarTable.createVar() trong JPAKMA: mọi biến gán trong sub đều
+        # là biến toàn cục (flat var table); biến cục bộ CHỈ sinh ra từ khai
+        # báo 'local' (declare_local=True) hoặc tham số sub. Nhờ đó trạng thái
+        # tích lũy như drehw/ScrollbarWidget2Value trong emotor.pap mới sống
+        # sót giữa các lần gọi sub (nếu tạo ở scope_stack sẽ bị hủy khi return).
         self.globals[name] = value
 
     def _should_stop(self) -> bool:
+        if self._bypass_stop:
+            return False
         if self.ctx is None:
             return True
         try:
@@ -208,6 +223,118 @@ class ASTEvaluator:
                 self.ctx.sleep(ms)
         except (RuntimeError, Exception):
             pass
+        self._dispatch_model_events()
+
+    # =========================================================================
+    # SỰ KIỆN MODEL onChange / SỰ KIỆN KỊCH BẢN onEvent (Ánh xạ Script.java)
+    # =========================================================================
+
+    def _normalize_handler_node(self, handler_node: ASTNode) -> ASTNode:
+        """Chấp nhận cả hai dạng đăng ký: onChange( subName() ) và onChange( subName )."""
+        if isinstance(handler_node, VarNode):
+            return FuncCallNode(name=handler_node.name, args=[], line=handler_node.line, col=handler_node.col)
+        return handler_node
+
+    @staticmethod
+    def _is_nil_handler(handler_node: Any) -> bool:
+        """Nhận diện đối số handler rỗng (nil) - ánh xạ ScriptNode.NULL phía Java."""
+        if handler_node is None:
+            return True
+        if isinstance(handler_node, ConstantNode) and handler_node.value in (None, "nil", "NIL"):
+            return True
+        if isinstance(handler_node, VarNode) and str(handler_node.name).lower() == "nil":
+            return True
+        return False
+
+    def _register_model_handler(self, wrapper: WidgetWrapper, args: List[ASTNode]):
+        """Ánh xạ Script.addModelEventHandler(): lưu node handler (lazy) theo widget."""
+        key = id(wrapper._widget)
+        handler_node = args[0] if args else None
+        if self._is_nil_handler(handler_node):
+            self.model_handlers.pop(key, None)
+            return
+        poll_keys = ("value", "value0", "value1")
+        self.model_handlers[key] = {
+            "wrapper": wrapper,
+            "node": self._normalize_handler_node(handler_node),
+            "last": {k: wrapper.getAttr(k, None) for k in poll_keys},
+        }
+
+    def _eval_handler_node(self, handler_node: ASTNode) -> Any:
+        """Thực thi một node handler đã lưu (giống ScriptNode.eval() phía Java)."""
+        if isinstance(handler_node, FuncCallNode):
+            return self._eval_func_call(handler_node)
+        return self._eval_expr(handler_node)
+
+    def _dispatch_model_events(self):
+        """Ánh xạ Script.dispatchModelEvents(): kiểm tra value widget đổi khác
+        kể từ lần polls trước (user kéo scrollbar/bấm option/chọn choice trên GUI)
+        rồi gọi thủ tục handler đã đăng ký bằng onChange."""
+        if not self.model_handlers or self._in_event_dispatch:
+            return
+        self._in_event_dispatch = True
+        try:
+            for key in list(self.model_handlers.keys()):
+                entry = self.model_handlers.get(key)
+                if entry is None:
+                    continue
+                wrapper = entry["wrapper"]
+                changed = False
+                for poll_key, prev in entry["last"].items():
+                    try:
+                        curr = wrapper.getAttr(poll_key, None)
+                    except Exception:
+                        curr = None
+                    if curr != prev:
+                        entry["last"][poll_key] = curr
+                        changed = True
+                if changed:
+                    try:
+                        self._eval_handler_node(entry["node"])
+                    except (ReturnSignal, BreakSignal, ContinueSignal):
+                        pass
+                    except Exception:
+                        pass
+        finally:
+            self._in_event_dispatch = False
+
+    def _register_script_event(self, node: FuncCallNode) -> Any:
+        """Ánh xạ OnEventFunctionNode.eval(): onEvent("exit"|"pause"|"resume", handler()).
+        Đối số handler KHÔNG được đánh giá sớm mà được lưu lại để fire đúng thời điểm."""
+        if not node.args:
+            return None
+        event_name = str(self._eval_expr(node.args[0])).strip().lower()
+        if not event_name or event_name == "none":
+            return None
+        handler_node = node.args[1] if len(node.args) > 1 else None
+        if self._is_nil_handler(handler_node):
+            self.event_handlers.pop(event_name, None)
+        else:
+            self.event_handlers[event_name] = self._normalize_handler_node(handler_node)
+        return None
+
+    def fire_event(self, event_name: str) -> bool:
+        """Ánh xạ Script.evalEventHandler(): chạy handler sự kiện với cờ dừng
+        được tạm xóa (chuẩn JPAKMA: tidyup vẫn chạy dù script đang bị stop)."""
+        handler_node = self.event_handlers.get(str(event_name).strip().lower())
+        if handler_node is None:
+            return False
+        saved_bypass = self._bypass_stop
+        saved_stop = self.ctx._stopped if self.ctx is not None else False
+        try:
+            if self.ctx is not None:
+                self.ctx._stopped = False
+            self._bypass_stop = True
+            self._in_event_dispatch = True
+            self._eval_handler_node(handler_node)
+        except (ReturnSignal, BreakSignal, ContinueSignal, Exception):
+            pass
+        finally:
+            self._in_event_dispatch = False
+            self._bypass_stop = saved_bypass
+            if self.ctx is not None:
+                self.ctx._stopped = saved_stop
+        return True
 
     # =========================================================================
     # VÒNG LẶP CHÍNH THỰC THI CHƯƠNG TRÌNH
@@ -436,7 +563,7 @@ class ASTEvaluator:
         # 14. timed statement
         if isinstance(stmt, TimedNode):
             delay = self._eval_expr(stmt.delay_expr) if stmt.delay_expr else self.timestep_ms
-            self.ctx.sleep(delay)
+            self._sleep(delay)
             self._exec_statement(stmt.body)
             return
 
@@ -632,6 +759,12 @@ class ASTEvaluator:
 
     def _eval_func_call(self, node: FuncCallNode) -> Any:
         func_name = node.name.lower()
+
+        # 0. onEvent(): ánh xạ OnEventFunctionNode.java - đối số handler phải lazy,
+        # xử lý TRƯỚC khi đánh giá sớm danh sách đối số.
+        if func_name == "onevent":
+            return self._register_script_event(node)
+
         args = [self._eval_expr(a) for a in node.args]
 
         # 1. Kiểm tra hàm con người dùng định nghĩa (Subroutine)
@@ -673,13 +806,22 @@ class ASTEvaluator:
         return 0
 
     def _eval_method_call(self, node: MethodCallNode) -> Any:
+        m_name = node.method_name
+
+        # 0. onChange(): ánh xạ OnChangeFunctionNode.java - node handler được lưu
+        # lazy (không gọi ngay lúc đăng ký), xử lý TRƯỚC khi đánh giá sớm đối số.
+        if m_name == "onChange":
+            target = self._eval_expr(node.target)
+            if isinstance(target, WidgetWrapper):
+                self._register_model_handler(target, node.args)
+                return None
+            return 0
+
         target = self._eval_expr(node.target)
         args = [self._eval_expr(a) for a in node.args]
 
         if target is None:
             return 0
-
-        m_name = node.method_name
         # Tìm phương thức trên đối tượng (WidgetWrapper hoặc WidgetGroupWrapper)
         if hasattr(target, m_name):
             method = getattr(target, m_name)

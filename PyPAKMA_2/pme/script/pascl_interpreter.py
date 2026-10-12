@@ -112,6 +112,14 @@ class PASCLInterpreter(QObject):
         return self._is_paused
 
     def _on_finished(self):
+        # Ánh xạ PASCLInterpreter.java case RUNTIME_STOP_EVENT:
+        # script.evalEventHandler(Script.EXIT_EVENT) trước khi dọn dẹp.
+        try:
+            evaluator = getattr(self.thread, "evaluator", None) if self.thread else None
+            if evaluator is not None:
+                evaluator.fire_event("exit")
+        except Exception:
+            pass
         if self.context:
             self.context._flush_dirty_widgets()
             if hasattr(self.context, "_flush_timer") and self.context._flush_timer.isActive():
