@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QColor, QFont, QIcon
+from PyQt6 import sip
 
 from gui.widget.widget import Widget
 from gui.widget.widget_panel import WidgetPanel
@@ -48,6 +49,10 @@ class WidgetControlFrame(QWidget):
 
         # Kết nối sự kiện thay đổi lựa chọn trên Scene
         if self.panel:
+            # Scene là QGraphicsScene C++-khong-parent bi destroy khi dong window/tab;
+            # selectionChanged luc teardown co the bay vao slot khi object da chet
+            # -> tranh RuntimeError bang cach unset self.panel ngay khi scene chet.
+            self.panel.destroyed.connect(self._on_panel_destroyed)
             self.panel.selectionChanged.connect(self._on_scene_selection_changed)
             if hasattr(self.panel, "widget_removed"):
                 self.panel.widget_removed.connect(lambda _: self.refresh_table())
@@ -55,6 +60,19 @@ class WidgetControlFrame(QWidget):
                 self.panel.widget_added.connect(lambda _: self.refresh_table())
             if hasattr(self.panel, "widget_created"):
                 self.panel.widget_created.connect(lambda _: self.refresh_table())
+
+    def _on_panel_destroyed(self, _qobj=None):
+        """WidgetPanel (C++) da bi destroy -> vo hieu hoa moi slot lien quan canvas."""
+        self.panel = None
+
+    def _ui_alive(self) -> bool:
+        """Kiem tra ca frame (table) lan scene van con song phia C++ (teardown an toan)."""
+        if self.panel is not None and sip.isdeleted(self.panel):
+            return False
+        table = getattr(self, "table", None)
+        if table is None or sip.isdeleted(table):
+            return False
+        return True
 
     def init_ui(self):
         layout = QVBoxLayout(self)
@@ -136,14 +154,20 @@ class WidgetControlFrame(QWidget):
 
     def _get_canvas_widgets(self) -> List[Widget]:
         """Lấy danh sách tất cả các Widget đang có trên Canvas."""
-        if not self.panel:
+        if not self.panel or sip.isdeleted(self.panel):
             return []
-        items = [item for item in self.panel.items() if isinstance(item, Widget)]
+        try:
+            items = [item for item in self.panel.items() if isinstance(item, Widget)]
+        except RuntimeError:
+            self.panel = None
+            return []
         items.sort(key=lambda w: w.name)
         return items
 
     def refresh_table(self):
         """Làm mới toàn bộ dữ liệu bảng theo trạng thái hiện tại của Canvas."""
+        if not self._ui_alive():
+            return
         target_w = self._get_selected_widget()
         self._syncing_selection = True
         self.table.setRowCount(0)
@@ -199,33 +223,47 @@ class WidgetControlFrame(QWidget):
 
     def _get_selected_widget(self) -> Optional[Widget]:
         """Lấy đối tượng Widget tương ứng với dòng đang chọn trong bảng hoặc đang chọn trên Canvas."""
-        row = self.table.currentRow()
-        if row >= 0:
-            item = self.table.item(row, 0)
-            if item:
-                return item.data(Qt.ItemDataRole.UserRole)
-        if self.panel:
-            sel = self.panel.selectedItems()
-            if sel and isinstance(sel[0], Widget):
-                return sel[0]
+        try:
+            row = self.table.currentRow()
+            if row >= 0:
+                item = self.table.item(row, 0)
+                if item:
+                    return item.data(Qt.ItemDataRole.UserRole)
+            if self.panel:
+                sel = self.panel.selectedItems()
+                if sel and isinstance(sel[0], Widget):
+                    return sel[0]
+        except RuntimeError:
+            # C++ object (table/scene) vua bi destroy giua chung dong lenh
+            return None
         return None
 
     def _on_table_selection_changed(self):
         """Khi người dùng nhấp chọn một dòng trên bảng -> Đồng bộ chọn trên Canvas."""
-        if self._syncing_selection or not self.panel:
+        if self._syncing_selection or not self.panel or not self._ui_alive():
             return
         widget = self._get_selected_widget()
         if widget:
             self._syncing_selection = True
-            self.panel.clearSelection()
-            widget.setSelected(True)
-            self._syncing_selection = False
+            try:
+                self.panel.clearSelection()
+                widget.setSelected(True)
+            except RuntimeError:
+                pass
+            finally:
+                self._syncing_selection = False
 
     def _on_scene_selection_changed(self):
-        """Khi vùng chọn trên Canvas thay đổi -> Đồng bộ dòng tương ứng trên bảng."""
-        if self._syncing_selection or not self.panel:
+        """Khi vùng chọn trên Canvas thay đổi -> Đồng bộ dòng tương ứng trên bảng.
+        Slot nay co the bi scene kich hoat ngay trong luc no dang bi destroy
+        (dong window/tab) -> phai check _ui_alive va chet im RuntimeError."""
+        if self._syncing_selection or not self.panel or not self._ui_alive():
             return
-        selected = self.panel.selectedItems()
+        try:
+            selected = self.panel.selectedItems()
+        except RuntimeError:
+            self.panel = None
+            return
         if selected and isinstance(selected[0], Widget):
             target_w = selected[0]
             for row in range(self.table.rowCount()):

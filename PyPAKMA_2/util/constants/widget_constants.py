@@ -28,8 +28,11 @@ PM_PREFIX_STEER = "st"
 PM_PREFIX_TRIGGER = "tr"
 
 # Giá trị thuộc tính mặc định của các Widget mô hình
+# FORMULA mặc định là "0" (số) theo đúng PMWidget.initializeModel() trong
+# PMWidget.java — không dùng biến mẫu "x" vì "x" chưa khai báo sẽ bị
+# validator báo đỏ ngay khi mở hộp thoại và chặn nút OK.
 DEFAULT_CONSTANT_VALUE = 1.0
-DEFAULT_FUNCTION_FORMULA = "x"
+DEFAULT_FUNCTION_FORMULA = "0"
 DEFAULT_ACCUMULATE_INITIAL = 0.0
 
 # Định dạng đồ họa vector cho khối Node mô hình (PM Widgets Authentic Vector - JPAKMA)

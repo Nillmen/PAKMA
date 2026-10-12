@@ -101,6 +101,7 @@ class GraphenProperties(QDialog):
         layout_line.addRow(tr('dialog.lbl_color_colon', LBL_COLOR_COLON), line_col_row)
         self.chk_lines.toggled.connect(self._on_lines_toggled)
         self._on_lines_toggled(self.curve.lines_on)
+        layout.addWidget(grp_line)
 
         # 4. Nhóm định dạng Điểm dữ liệu (Dots / Markers)
         grp_dot = QGroupBox(tr('dialog.grp_dot_appearance', GRP_DOT_APPEARANCE), self)

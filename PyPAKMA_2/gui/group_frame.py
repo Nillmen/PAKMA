@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
+from PyQt6 import sip
 
 from gui.widget.widget import Widget
 from gui.widget.widget_panel import WidgetPanel
@@ -45,6 +46,9 @@ class GroupFrame(QWidget):
 
         # Lắng nghe các sự kiện thay đổi đối tượng trên Canvas để cập nhật bảng thời gian thực
         if self.panel:
+            # Guard teardown: scene C++ có thể bị destroy khi đóng window/tab
+            # trong khi frame còn sống -> unset panel ngay khi scene chết.
+            self.panel.destroyed.connect(self._on_panel_destroyed)
             if hasattr(self.panel, "widget_removed"):
                 self.panel.widget_removed.connect(self._on_scene_widgets_changed)
             if hasattr(self.panel, "widget_added"):
@@ -52,8 +56,19 @@ class GroupFrame(QWidget):
             if hasattr(self.panel, "widget_created"):
                 self.panel.widget_created.connect(self._on_scene_widgets_changed)
 
+    def _on_panel_destroyed(self, _qobj=None):
+        """WidgetPanel (C++) da bi destroy -> vo hieu hoa moi slot lien quan canvas."""
+        self.panel = None
+
+    def _panel_alive(self) -> bool:
+        """Kiem tra scene van con song phia C++ (tranh RuntimeError luc teardown)."""
+        return self.panel is not None and not sip.isdeleted(self.panel)
+
     def _on_scene_widgets_changed(self, *args):
         """Tự động làm mới bảng khi có widget được thêm/xóa/phục hồi trên Canvas."""
+        table = getattr(self, "table", None)
+        if table is None or sip.isdeleted(table):
+            return
         self.refresh_table()
 
     def init_ui(self):
@@ -116,9 +131,13 @@ class GroupFrame(QWidget):
 
     def _sync_groups_with_scene(self):
         """Quét và đồng bộ danh sách nhóm từ các Widget thực tế đang tồn tại trên Canvas."""
-        if not self.panel:
+        if not self._panel_alive():
             return
-        active_widgets = {item.name: item for item in self.panel.items() if isinstance(item, Widget)}
+        try:
+            active_widgets = {item.name: item for item in self.panel.items() if isinstance(item, Widget)}
+        except RuntimeError:
+            self.panel = None
+            return
         scene_groups: Dict[str, Set[str]] = {}
         for w_name, w in active_widgets.items():
             g_name = w.model.get("group")
@@ -166,7 +185,7 @@ class GroupFrame(QWidget):
 
     def _get_widgets_by_names(self, names: Set[str]) -> List[Widget]:
         """Tìm các đối tượng Widget trên Canvas khớp danh sách tên."""
-        if not self.panel:
+        if not self._panel_alive():
             return []
         found = []
         for item in self.panel.items():
@@ -200,18 +219,25 @@ class GroupFrame(QWidget):
 
     def _select_group_members(self):
         g_name = self._get_selected_group_name()
-        if g_name and g_name in self._groups and self.panel:
+        if g_name and g_name in self._groups and self._panel_alive():
             members = self._groups[g_name]
-            self.panel.clearSelection()
-            for item in self.panel.items():
-                if isinstance(item, Widget) and item.name in members:
-                    item.setSelected(True)
+            try:
+                self.panel.clearSelection()
+                for item in self.panel.items():
+                    if isinstance(item, Widget) and item.name in members:
+                        item.setSelected(True)
+            except RuntimeError:
+                self.panel = None
 
     def _create_group_from_selection(self):
         """Tạo nhóm mới từ các đối tượng đang được chọn trên Canvas."""
-        if not self.panel:
+        if not self._panel_alive():
             return
-        selected_widgets = [item for item in self.panel.selectedItems() if isinstance(item, Widget)]
+        try:
+            selected_widgets = [item for item in self.panel.selectedItems() if isinstance(item, Widget)]
+        except RuntimeError:
+            self.panel = None
+            return
         if not selected_widgets:
             QMessageBox.information(self, tr('dialog.grp_info_title', "Group Info"),
                                     tr('dialog.grp_info_body', "Please select at least 1 object on the Canvas to create a group."))

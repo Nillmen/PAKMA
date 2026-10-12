@@ -36,9 +36,13 @@ class GraphCurve:
         self.dot_color: str = GRAPH_DEFAULT_CURVE_COLOR
         self.dot_size: float = 3.5
 
-        # Biểu thức tính toán động học thời gian thực
-        self.term_x_func: str = "t"
-        self.term_y_func: str = "y"
+        # Bieu thuc tinh toan dong hoc thoi gian thuc
+        # Mac dinh RONG theo dung JPAKMA (GraphenProperties.java: attribute
+        # termxfunc/termyfunc chi ton tai khi nguoi dung nhap vao).
+        # Tung port tu choi dien mau "t"/"y" -> "y" la bien khong ton tai
+        # nen bao do ngay lan dau mo hop thoai va chan nut OK.
+        self.term_x_func: str = ""
+        self.term_y_func: str = ""
 
         # Dữ liệu điểm số học [(x0, y0), (x1, y1), ...]
         self.points: List[Tuple[float, float]] = []
