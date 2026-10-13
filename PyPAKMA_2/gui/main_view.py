@@ -19,7 +19,9 @@ from pme.pms_script_generator import PMScriptGenerator
 from model.document import Document
 from util.constants import (
     MAIN_TOOLBAR_ICON_SIZE, FILE_DIALOG_FILTER_PROJECTS, FILE_DIALOG_FILTER_SAVE,
-    ATTR_AUTO_SCRIPT
+    ATTR_AUTO_SCRIPT,
+    SAVE_PROGRESS_THRESHOLD, SAVE_PROGRESS_LABEL,
+    SAVE_PROGRESS_CANCEL_TEXT, SAVE_PROGRESS_TITLE
 )
 from util.resource_manager import Icons, get_icon
 from util.i18n import tr, I18nManager
@@ -424,7 +426,7 @@ class MainView(QWidget):
     def set_document(self, doc: Document, progress=None):
         """Thiết lập tài liệu Document hiện tại và đồng bộ sang tất cả các Tab và PME Engine.
 
-        progress (LoadProgress, tuy chon): bao cao tien do + kiem tra Huy khi dung widget.
+        progress (TaskProgress, tuy chon): bao cao tien do + kiem tra Huy khi dung widget.
         Neu user da bam Huy, bo qua viec dung widget (scene da duoc clear ben trong set_document).
         """
         self.document = doc
@@ -467,7 +469,7 @@ class MainView(QWidget):
         if not os.path.exists(file_path):
             return
         from model.document_reader import DocumentReader
-        from util.load_progress import LoadProgress
+        from util.task_progress import TaskProgress
         from util.constants import (
             LOAD_PROGRESS_THRESHOLD, LOAD_PROGRESS_LABEL,
             LOAD_PROGRESS_CANCEL_TEXT, LOAD_PROGRESS_TITLE)
@@ -487,7 +489,7 @@ class MainView(QWidget):
             + len(getattr(getattr(doc, "model", None), "widgets", {}) or {})
             + len(getattr(doc, "connections_data", []) or [])
         )
-        progress = LoadProgress(
+        progress = TaskProgress(
             parent=parent_frame, label=tr('ui.loading', LOAD_PROGRESS_LABEL),
             total=total, threshold=LOAD_PROGRESS_THRESHOLD,
             cancel_text=tr('common.cancel', LOAD_PROGRESS_CANCEL_TEXT),
@@ -727,12 +729,36 @@ class MainView(QWidget):
         self.sync_document_from_views()
         self._auto_generate_script()
         from model.document_writer import DocumentWriter
+        from util.task_progress import TaskProgress
+        from util.i18n import tr
+
         compress = self.document.file_path.lower().endswith(".pap")
-        success = DocumentWriter.write_to_file(self.document, self.document.file_path, compress=compress)
+        total = (
+            len(getattr(self.document.model, "widgets", {}) or {})
+            + len(getattr(self.document, "connections_data", []) or [])
+            + len(getattr(self.document, "animation_elements", []) or [])
+        )
+        parent_frame = self.window()
+        progress = TaskProgress(
+            parent=parent_frame, label=tr('ui.saving', SAVE_PROGRESS_LABEL),
+            total=total, threshold=SAVE_PROGRESS_THRESHOLD,
+            cancel_text=tr('common.cancel', SAVE_PROGRESS_CANCEL_TEXT),
+            title=tr('ui.saving_title', SAVE_PROGRESS_TITLE))
+        try:
+            success = DocumentWriter.write_to_file(
+                self.document, self.document.file_path, compress=compress, progress=progress)
+        finally:
+            progress.finish()
+
+        if progress.canceled:
+            if parent_frame and hasattr(parent_frame, "statusBar"):
+                parent_frame.statusBar().showMessage(
+                    tr('ui.save_canceled', "Saving canceled"), 3000)
+            return False
+
         if success:
             base_name = os.path.basename(self.document.file_path)
             title = self.document.title if self.document.title else base_name
-            parent_frame = self.window()
             if parent_frame and hasattr(parent_frame, "set_title"):
                 parent_frame.set_title(title)
             if parent_frame and hasattr(parent_frame, "statusBar"):
@@ -766,14 +792,36 @@ class MainView(QWidget):
         self.sync_document_from_views()
         self._auto_generate_script()
         from model.document_writer import DocumentWriter
+        from util.task_progress import TaskProgress
 
         compress = file_path.lower().endswith(".pap")
-        success = DocumentWriter.write_to_file(self.document, file_path, compress=compress)
+        total = (
+            len(getattr(self.document.model, "widgets", {}) or {})
+            + len(getattr(self.document, "connections_data", []) or [])
+            + len(getattr(self.document, "animation_elements", []) or [])
+        )
+        parent_frame = self.window()
+        progress = TaskProgress(
+            parent=parent_frame, label=tr('ui.saving', SAVE_PROGRESS_LABEL),
+            total=total, threshold=SAVE_PROGRESS_THRESHOLD,
+            cancel_text=tr('common.cancel', SAVE_PROGRESS_CANCEL_TEXT),
+            title=tr('ui.saving_title', SAVE_PROGRESS_TITLE))
+        try:
+            success = DocumentWriter.write_to_file(
+                self.document, file_path, compress=compress, progress=progress)
+        finally:
+            progress.finish()
+
+        if progress.canceled:
+            if parent_frame and hasattr(parent_frame, "statusBar"):
+                parent_frame.statusBar().showMessage(
+                    tr('ui.save_canceled', "Saving canceled"), 3000)
+            return False
+
         if success:
             self.document.file_path = file_path
             base_name = os.path.basename(file_path)
             title = self.document.title if self.document.title else base_name
-            parent_frame = self.window()
             if parent_frame and hasattr(parent_frame, "set_title"):
                 parent_frame.set_title(title)
             if parent_frame and hasattr(parent_frame, "statusBar"):

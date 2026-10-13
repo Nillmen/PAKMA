@@ -18,6 +18,12 @@ LOAD_PROGRESS_LABEL = "Loading project..."
 LOAD_PROGRESS_CANCEL_TEXT = "Cancel"
 LOAD_PROGRESS_TITLE = "Loading"
 
+# --- Xuất dự án (.pap/.xml): ngưỡng phản hồi tiến độ ---
+SAVE_PROGRESS_THRESHOLD = 100
+SAVE_PROGRESS_LABEL = "Saving project..."
+SAVE_PROGRESS_CANCEL_TEXT = "Cancel"
+SAVE_PROGRESS_TITLE = "Saving"
+
 # --- Kích thước icon & nút toolbar ---
 MAIN_TOOLBAR_ICON_SIZE = 24       # Kích thước icon thanh công cụ chính trên cùng
 BUTTONBAR_ICON_SIZE = 20          # Kích thước icon thanh nút ngang (btnbar) trong Animation & Model

@@ -1,11 +1,12 @@
 """
 Ánh xạ từ OvalWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
-Khối hình bầu dục / quả cầu tròn đồ họa tùy biến màu sắc và co giãn 8 chiều.
+Khối hình bầu dục / quả cầu tròn đồ họa tùy biến màu sắc, ảnh nhúng và co giãn 8 chiều.
 """
+import os
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap
 
 from gui.widget.widget import Widget
 from util.dash_utils import parse_dash_pattern
@@ -15,7 +16,8 @@ from util.constants import (
     SHAPE_PREFIX_OVAL, OVAL_DEFAULT_WIDTH, OVAL_DEFAULT_HEIGHT,
     OVAL_COLOR_FILL, OVAL_COLOR_BORDER, OVAL_BORDER_WIDTH,
     ATTR_START_ANGLE, ATTR_ARC_ANGLE, ATTR_BORDER_START_ANGLE, ATTR_BORDER_ARC_ANGLE,
-    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES
+    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_IMAGE_DATA, ATTR_IMAGE_URL
 )
 
 
@@ -44,6 +46,7 @@ class OvalWidget(Widget):
         self.fill_color = QColor(OVAL_COLOR_FILL)
         self.border_color = QColor(OVAL_COLOR_BORDER)
         self.border_width = OVAL_BORDER_WIDTH
+        self._image_pixmap: QPixmap = None
 
         if hasattr(self, "model") and self.model:
             if "color" not in self.model.data:
@@ -51,8 +54,46 @@ class OvalWidget(Widget):
             if ATTR_BORDER_COLOR not in self.model.data:
                 self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
 
+        self._load_image_from_model()
         self._init_handles()
 
+    def _load_image_from_model(self):
+        """Giải mã ảnh nhúng (hex) hoặc nạp ảnh từ đường dẫn/URL (chuẩn ImageWidget.java)."""
+        if not hasattr(self, "model") or not self.model:
+            return
+
+        embedded_hex = self.model.get_string(ATTR_IMAGE_DATA, "")
+        if embedded_hex:
+            try:
+                data = bytes.fromhex(embedded_hex)
+                pm = QPixmap()
+                if pm.loadFromData(data):
+                    self._image_pixmap = pm
+                    return
+            except Exception:
+                pass
+
+        img_path = self.model.get_string(ATTR_IMAGE_URL, "")
+        if img_path:
+            from util.resource_manager import get_image_path
+            base = os.path.basename(img_path)
+            res_path = get_image_path(base)
+            if os.path.exists(res_path):
+                self._image_pixmap = QPixmap(res_path)
+            elif os.path.exists(img_path):
+                self._image_pixmap = QPixmap(img_path)
+
+
+    def update_from_model(self):
+        """Cập nhật lại hình học, ảnh nhúng, viền và màu sắc từ model."""
+        super().update_from_model()
+        self._load_image_from_model()
+        if hasattr(self, "model") and self.model:
+            b_val = self.model.get_int(ATTR_BORDER, 0)
+            self.border_width = float(b_val)
+            bc = self.model.get_color(ATTR_BORDER_COLOR, None)
+            if bc:
+                self.border_color = bc
 
     def boundingRect(self) -> QRectF:
         """Khu vực bao quanh trong hệ tọa độ cục bộ (Qt tự tính toán affine transform trên scene)."""
@@ -65,55 +106,73 @@ class OvalWidget(Widget):
 
         r = self.rect()
 
-        # 1. Kiểm tra xem có cấu hình hình quạt / cung tròn (Arc/Pie) hay không
-        aa = int(self.model.get(self.ATTR_ARCANGLE, -1)) if hasattr(self, "model") and self.model else -1
-        sa = int(self.model.get(self.ATTR_STARTANGLE, 0)) if hasattr(self, "model") and self.model else 0
-
+        # Trích xuất thuộc tính viền (dùng chung)
         border_w = float(self.model.get_int(ATTR_BORDER, int(self.border_width))) if hasattr(self, "model") and self.model else self.border_width
         b_col = self.border_color
         if hasattr(self, "model") and self.model:
             bc = self.model.get_color(ATTR_BORDER_COLOR, None)
             if bc:
                 b_col = bc
-
-        # Thiết lập bút vẽ viền (hỗ trợ nét đứt dashes)
         dashes_str = self.model.get_string(ATTR_DASHES, "") if hasattr(self, "model") and self.model else ""
         dash_pattern = parse_dash_pattern(dashes_str) if dashes_str else []
 
-        if border_w > 0:
+        aa = int(self.model.get(self.ATTR_ARCANGLE, -1)) if hasattr(self, "model") and self.model else -1
+        sa = int(self.model.get(self.ATTR_STARTANGLE, 0)) if hasattr(self, "model") and self.model else 0
+
+        # 1. Nền: ảnh HOẶC màu tô + hình dạng
+        if self._image_pixmap and not self._image_pixmap.isNull():
+            if self.color and self.color.alpha() < 255:
+                painter.setOpacity(self.color.alpha() / 255.0)
+            painter.setClipRect(r)
+            painter.drawPixmap(r.toRect(), self._image_pixmap)
+            painter.setOpacity(1.0)
+        else:
+            if border_w > 0:
+                pen = QPen(b_col, border_w)
+                if dash_pattern:
+                    pen.setDashPattern(dash_pattern)
+                painter.setPen(pen)
+            else:
+                painter.setPen(Qt.PenStyle.NoPen)
+            fill_col = self.color if self.color else self.fill_color
+            painter.setBrush(QBrush(fill_col))
+
+            if aa >= 0:
+                painter.drawPie(r, int(sa * 16), int(aa * 16))
+                if border_w > 0:
+                    baa = int(self.model.get(self.ATTR_BORDERARCANGLE, aa))
+                    bsa = int(self.model.get(self.ATTR_BORDERSTARTANGLE, sa))
+                    b2 = border_w / 2.0
+                    r_arc = r.adjusted(b2, b2, -b2, -b2)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.drawArc(r_arc, int(bsa * 16), int(baa * 16))
+            else:
+                painter.drawEllipse(r)
+                if border_w > 0:
+                    b2 = border_w / 2.0
+                    r_b = r.adjusted(b2, b2, -b2, -b2)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.drawEllipse(r_b)
+
+        # 2. Viền stroke — LUÔN vẽ đè lên ảnh (match Java BorderWidget.paintWidget)
+        if self._image_pixmap and not self._image_pixmap.isNull() and border_w > 0:
             pen = QPen(b_col, border_w)
             if dash_pattern:
                 pen.setDashPattern(dash_pattern)
             painter.setPen(pen)
-        else:
-            painter.setPen(Qt.PenStyle.NoPen)
-
-        fill_col = self.color if self.color else self.fill_color
-        painter.setBrush(QBrush(fill_col))
-
-        if aa >= 0:
-            # Vẽ hình quạt tròn (Pie slice) theo góc độ Java (sa, aa tính bằng độ)
-            # Qt drawPie nhận góc theo 1/16 độ
-            painter.drawPie(r, int(sa * 16), int(aa * 16))
-
-            # Vẽ viền cung riêng biệt nếu có cấu hình
-            if border_w > 0:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            if aa >= 0:
                 baa = int(self.model.get(self.ATTR_BORDERARCANGLE, aa))
                 bsa = int(self.model.get(self.ATTR_BORDERSTARTANGLE, sa))
                 b2 = border_w / 2.0
                 r_arc = r.adjusted(b2, b2, -b2, -b2)
-                painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawArc(r_arc, int(bsa * 16), int(baa * 16))
-        else:
-            # Vẽ toàn bộ hình bầu dục
-            painter.drawEllipse(r)
-            if border_w > 0:
+            else:
                 b2 = border_w / 2.0
                 r_b = r.adjusted(b2, b2, -b2, -b2)
-                painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawEllipse(r_b)
 
-        # 2. Khung viền đứt đoạn khi được chọn
+        # 3. Khung viền đứt đoạn khi được chọn
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
             sel_fill = QColor(COLOR_SELECTION_FILL)
@@ -124,14 +183,16 @@ class OvalWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (OrtSheet, WinkelSheet, FarbSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (OrtSheet, WinkelSheet, FarbSheet, Image)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(ImageDialogSheet(pd))
         return pd

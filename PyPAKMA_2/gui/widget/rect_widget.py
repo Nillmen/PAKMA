@@ -96,28 +96,43 @@ class RectWidget(Widget):
 
         r = self.rect()
 
-        # 1. Nếu có ảnh nhúng (Embedded GIF/Image), vẽ ảnh phủ kín khung vừa khít (Chuẩn RectWidget.java)
+        # Trích xuất thuộc tính viền (dùng chung cho cả 2 nhánh)
+        border_w = float(self.model.get_int("border", int(self.border_width))) if hasattr(self, "model") and self.model else self.border_width
+        b_col = self.border_color
+        if hasattr(self, "model") and self.model:
+            bc = self.model.get_color("bordercolor", None)
+            if bc:
+                b_col = bc
+        from util.dash_utils import parse_dash_pattern
+        dashes_str = self.model.get_string("dashes", "") if hasattr(self, "model") and self.model else ""
+        dash_pattern = parse_dash_pattern(dashes_str) if dashes_str else []
+
+        # Kiểm tra polygon (sheared rect p00..p03)
+        has_poly = False
+        poly = None
+        if hasattr(self, "model") and self.model and self.model.contains("p00") and self.model.contains("p01"):
+            p0 = self.model.get_point("p00", None)
+            p1 = self.model.get_point("p01", None)
+            p2 = self.model.get_point("p02", None)
+            p3 = self.model.get_point("p03", None)
+            if p0 and p1 and p2 and p3:
+                poly = QPolygonF([
+                    self.mapFromScene(QPointF(float(p0[0]), float(p0[1]))),
+                    self.mapFromScene(QPointF(float(p1[0]), float(p1[1]))),
+                    self.mapFromScene(QPointF(float(p2[0]), float(p2[1]))),
+                    self.mapFromScene(QPointF(float(p3[0]), float(p3[1])))
+                ])
+                has_poly = True
+
+        # 1. Nền: ảnh HOẶC màu tô
         if self._image_pixmap and not self._image_pixmap.isNull():
-            # Áp dụng độ trong suốt alpha nếu model có chỉ định
             if self.color and self.color.alpha() < 255:
                 painter.setOpacity(self.color.alpha() / 255.0)
             painter.drawPixmap(r.toRect(), self._image_pixmap)
+            painter.setOpacity(1.0)
         else:
-            # 2. Thiết lập màu tô và viền (hỗ trợ nét đứt dashes)
             fill_col = self.color if self.color else self.fill_color
             painter.setBrush(QBrush(fill_col))
-
-            border_w = float(self.model.get_int("border", int(self.border_width))) if hasattr(self, "model") and self.model else self.border_width
-            b_col = self.border_color
-            if hasattr(self, "model") and self.model:
-                bc = self.model.get_color("bordercolor", None)
-                if bc:
-                    b_col = bc
-
-            from util.dash_utils import parse_dash_pattern
-            dashes_str = self.model.get_string("dashes", "") if hasattr(self, "model") and self.model else ""
-            dash_pattern = parse_dash_pattern(dashes_str) if dashes_str else []
-
             if border_w > 0:
                 pen = QPen(b_col, border_w)
                 if dash_pattern:
@@ -125,25 +140,21 @@ class RectWidget(Widget):
                 painter.setPen(pen)
             else:
                 painter.setPen(Qt.PenStyle.NoPen)
+            if has_poly:
+                painter.drawPolygon(poly)
+            else:
+                painter.drawRect(r)
 
-            # Kiểm tra xem có 4 đỉnh đa giác p00..p03 không (BorderWidget.java)
-            has_poly = False
-            if hasattr(self, "model") and self.model and self.model.contains("p00") and self.model.contains("p01"):
-                p0 = self.model.get_point("p00", None)
-                p1 = self.model.get_point("p01", None)
-                p2 = self.model.get_point("p02", None)
-                p3 = self.model.get_point("p03", None)
-                if p0 and p1 and p2 and p3:
-                    poly = QPolygonF([
-                        self.mapFromScene(QPointF(float(p0[0]), float(p0[1]))),
-                        self.mapFromScene(QPointF(float(p1[0]), float(p1[1]))),
-                        self.mapFromScene(QPointF(float(p2[0]), float(p2[1]))),
-                        self.mapFromScene(QPointF(float(p3[0]), float(p3[1])))
-                    ])
-                    painter.drawPolygon(poly)
-                    has_poly = True
-
-            if not has_poly:
+        # 2. Viền (border stroke) — LUÔN vẽ đè lên nền (match Java BorderWidget.paintWidget)
+        if self._image_pixmap and not self._image_pixmap.isNull() and border_w > 0:
+            pen = QPen(b_col, border_w)
+            if dash_pattern:
+                pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            if has_poly:
+                painter.drawPolygon(poly)
+            else:
                 painter.drawRect(r)
 
         # 3. Khung viền đứt đoạn khi được chọn
@@ -157,14 +168,16 @@ class RectWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho RectWidget (OrtSheet, WinkelSheet, FarbSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho RectWidget (OrtSheet, WinkelSheet, FarbSheet, Image)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(ImageDialogSheet(pd))
         return pd

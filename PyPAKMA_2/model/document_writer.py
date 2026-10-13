@@ -15,15 +15,20 @@ class DocumentWriter:
     Sinh cây XML tuân thủ 100% tài liệu định nghĩa loại dữ liệu (DTD) pakma.dtd của Java JPAKMA.
     """
     @classmethod
-    def write_to_file(cls, doc: Document, file_path: str, compress: bool = None) -> bool:
+    def write_to_file(cls, doc: Document, file_path: str, compress: bool = None, progress=None) -> bool:
         """
         Xuất Document thành tệp dự án.
         Nếu file_path có đuôi .pap hoặc compress=True thì sẽ nén bằng GZIP theo chuẩn gốc JPAKMA.
+        progress: tùy chọn LoadProgress/SaveProgress object để báo tiến độ.
         """
         if compress is None:
             compress = file_path.lower().endswith(".pap")
 
-        xml_string = cls.generate_xml(doc)
+        xml_string = cls.generate_xml(doc, progress=progress)
+
+        # User bấm Cancel trong lúc sinh XML → hủy lưu
+        if progress and getattr(progress, 'canceled', False):
+            return False
 
         try:
             if compress:
@@ -46,7 +51,7 @@ class DocumentWriter:
         return cls.generate_xml(doc)
 
     @classmethod
-    def generate_xml(cls, doc: Document) -> str:
+    def generate_xml(cls, doc: Document, progress=None) -> str:
         """Sinh chuỗi XML hoàn chỉnh theo chuẩn pakma-project."""
         date_str = doc.date or datetime.now().strftime("%d.%m.%Y")
         creator = doc.creator or "PyPAKMA 2"
@@ -88,16 +93,22 @@ class DocumentWriter:
         # 2. Xuất các Node vật lý (Model widgets)
         for name, wm in doc.model.widgets.items():
             lines.extend(cls._format_widget_assoc(wm))
+            if progress and progress.tick():
+                return ""
 
         # 3. Xuất các đường liên kết mũi tên (ConnectionWidget) kèm chốt via#
         for idx, conn_data in enumerate(doc.connections_data):
             conn_name = conn_data.get("name") or f"ConnectionWidget{idx + 1}"
             lines.extend(cls._format_connection_assoc(conn_name, conn_data))
+            if progress and progress.tick():
+                return ""
 
         # 4. Xuất các đối tượng Hoạt họa Animation (nếu có)
         for anim in doc.animation_elements:
             anim_name = anim.get("name", "AnimWidget")
             lines.extend(cls._format_generic_assoc(anim_name, anim))
+            if progress and progress.tick():
+                return ""
 
         # Kết thúc assoc gốc
         lines.append("    </items>")

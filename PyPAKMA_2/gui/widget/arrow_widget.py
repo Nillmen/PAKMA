@@ -84,6 +84,7 @@ class ArrowWidget(Widget):
         self.arrow_modifier.update_positions(self.p_from, self.p_to)
 
     def boundingRect(self) -> QRectF:
+        self._resolve_dynamic_endpoints()
         p1 = self.p_from
         p2 = self.p_to
         if math.isnan(p1.x()) or math.isnan(p1.y()):
@@ -218,6 +219,59 @@ class ArrowWidget(Widget):
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self.update()
 
+    def _resolve_dynamic_endpoints(self):
+        """Recompute endpoint local coords from current target scene position.
+        Matches Java ArrowWidget.getStartPoint()/getEndPoint() which always
+        dynamically resolve elastic attachments at paint time."""
+        if getattr(self, '_in_init', True) or getattr(self, '_resolving', False):
+            return
+        self._resolving = True
+        try:
+            self._do_resolve_endpoints()
+        finally:
+            self._resolving = False
+
+    def _do_resolve_endpoints(self):
+        if not hasattr(self, 'model') or not self.model:
+            return
+        # Resolve END (tip) endpoint
+        t_name, t_anchor, t_mode = self.get_attached_target_info("to")
+        if t_name and t_mode == ATTACH_MODE_ELASTIC:
+            target = self.find_widget_by_name(t_name)
+            if target:
+                scene_pt = self.calc_anchor_scene_pos(target, t_anchor)
+                local_pt = self.mapFromScene(scene_pt)
+                if (abs(self.p_to.x() - local_pt.x()) > 0.5 or
+                        abs(self.p_to.y() - local_pt.y()) > 0.5):
+                    self.prepareGeometryChange()
+                    self.p_to = local_pt
+        # Resolve START (tail) endpoint
+        s_name, s_anchor, s_mode = self.get_attached_target_info("from")
+        if s_name and s_mode == ATTACH_MODE_ELASTIC:
+            target = self.find_widget_by_name(s_name)
+            if target:
+                scene_pt = self.calc_anchor_scene_pos(target, s_anchor)
+                local_pt = self.mapFromScene(scene_pt)
+                if (abs(self.p_from.x() - local_pt.x()) > 0.5 or
+                        abs(self.p_from.y() - local_pt.y()) > 0.5):
+                    self.prepareGeometryChange()
+                    self.p_from = local_pt
+                    # Also update item position to match new local origin
+                    new_scene_origin = self.mapToScene(local_pt)
+                    if not self._in_init:
+                        self.setPos(new_scene_origin)
+                        # Recalculate p_to relative to new origin
+                        if t_name and t_mode != ATTACH_MODE_ELASTIC:
+                            # Non-elastic tip: preserve absolute scene position
+                            old_tip_scene = self.mapToScene(QPointF(
+                                self.p_to.x(), self.p_to.y()))
+                            self.p_to = QPointF(
+                                old_tip_scene.x() - new_scene_origin.x(),
+                                old_tip_scene.y() - new_scene_origin.y())
+                    if hasattr(self, 'arrow_modifier') and self.arrow_modifier:
+                        self.arrow_modifier.update_positions(
+                            self.p_from, self.p_to)
+
     def set_polar(self, length: float, angle_rad: float):
         """Đặt điểm ngọn theo độ dài và góc xoay radian."""
         dx = length * math.cos(angle_rad)
@@ -310,6 +364,7 @@ class ArrowWidget(Widget):
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         """Vẽ mũi tên khối đa giác 360 độ từ p_from đến p_to."""
+        self._resolve_dynamic_endpoints()
         p1 = self.p_from
         p2 = self.p_to
         if math.isnan(p1.x()) or math.isnan(p1.y()) or math.isnan(p2.x()) or math.isnan(p2.y()):

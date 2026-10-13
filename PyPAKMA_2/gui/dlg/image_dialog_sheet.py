@@ -1,0 +1,170 @@
+"""
+Ánh xạ từ ImageDialogSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Tab cấu hình Ảnh (Image) cho Animation Widget: Chọn file, Nhúng (Embed), Co giãn (Scale to fit), Preview.
+"""
+import os
+from pathlib import Path
+from PyQt6.QtWidgets import (
+    QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QCheckBox, QFileDialog, QGraphicsView, QGraphicsScene
+)
+from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtGui import QPixmap, QPainter
+
+from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from model.widget_model import WidgetModel
+from util.constants import ATTR_IMAGE_DATA, ATTR_IMAGE_URL
+from util.i18n import tr
+
+TAB_IMAGE = "Image"
+
+
+class _ImagePreview(QGraphicsView):
+    """Vùng xem trước ảnh (preview) đơn giản, cuộn/phóng tự do."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._scene = QGraphicsScene(self)
+        self.setScene(self._scene)
+        self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setMinimumSize(150, 100)
+        self.setBackgroundBrush(Qt.GlobalColor.lightGray)
+
+    def preview(self, path_or_pixmap):
+        self._scene.clear()
+        pm = None
+        if isinstance(path_or_pixmap, QPixmap):
+            pm = path_or_pixmap
+        elif isinstance(path_or_pixmap, str) and path_or_pixmap:
+            pm = QPixmap(path_or_pixmap)
+        if pm and not pm.isNull():
+            self._scene.addPixmap(pm)
+            self.fitInView(self._scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+
+
+class ImageDialogSheet(PropertyDialogSheet):
+    """
+    Tab Image (Ánh xạ 1:1 từ ImageDialogSheet.java).
+    Cho phép chọn file ảnh, nhúng (embedded hex) hoặc tham chiếu URL,
+    bật/tắt Scale to fit, và xem trước ảnh.
+    """
+
+    def __init__(self, owner=None, title: str = TAB_IMAGE, parent=None):
+        super().__init__(owner=owner, title=title, parent=parent)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(8)
+
+        # --- Hàng nút bấm ---
+        btn_row = QHBoxLayout()
+        self.btn_load = QPushButton(tr('dialog.load_image', "Load image..."), self)
+        self.btn_load.clicked.connect(self._on_load_image)
+        btn_row.addWidget(self.btn_load)
+
+        self.btn_remove = QPushButton(tr('dialog.remove_image', "Remove image"), self)
+        self.btn_remove.clicked.connect(self._on_remove_image)
+        btn_row.addWidget(self.btn_remove)
+        layout.addLayout(btn_row)
+
+        # --- Checkbox ---
+        self.cb_scale = QCheckBox(tr('dialog.scale_to_fit', "Scale to fit"), self)
+        self.cb_scale.setChecked(True)
+        layout.addWidget(self.cb_scale)
+
+        self.cb_embed = QCheckBox(tr('dialog.embed_image', "Embed image"), self)
+        layout.addWidget(self.cb_embed)
+
+        # --- Vùng preview ---
+        self.preview = _ImagePreview(self)
+        layout.addWidget(self.preview, 1)
+
+        # State
+        self._selected_path: str = ""
+        self._orig_embed: bool = False
+        self._orig_url: str = ""
+
+    # ------------------------------------------------------------------
+    # Slots
+    # ------------------------------------------------------------------
+    def _on_load_image(self):
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            tr('dialog.choose_image_file', "Choose image file"),
+            "",
+            tr('dialog.image_filter', "Image Files (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All Files (*)")
+        )
+        if file_path:
+            self._selected_path = file_path
+            pm = QPixmap(file_path)
+            self.preview.preview(pm if not pm.isNull() else None)
+
+    def _on_remove_image(self):
+        self._selected_path = ""
+        self.preview.preview(None)
+
+    # ------------------------------------------------------------------
+    # PropertyDialogSheet interface
+    # ------------------------------------------------------------------
+    def load_properties(self, model: WidgetModel):
+        """Nạp trạng thái hiện tại từ model vào dialog."""
+        self._orig_embed = bool(model.get_string(ATTR_IMAGE_DATA, ""))
+        self._orig_url = model.get_string(ATTR_IMAGE_URL, "")
+        self._selected_path = ""
+
+        self.cb_scale.setChecked(model.get("scale", True) in (True, 1, "true", "1"))
+        self.cb_embed.setChecked(self._orig_embed)
+
+        # Hiện preview: ưu tiên embedded → decode hex; nếu không → URL
+        if self._orig_embed:
+            hex_data = model.get_string(ATTR_IMAGE_DATA, "")
+            try:
+                raw = bytes.fromhex(hex_data)
+                pm = QPixmap()
+                if pm.loadFromData(raw):
+                    self.preview.preview(pm)
+                    return
+            except Exception:
+                pass
+
+        if self._orig_url:
+            pm = QPixmap(self._orig_url)
+            if not pm.isNull():
+                self.preview.preview(pm)
+
+    def save_properties(self, model: WidgetModel):
+        """Lưu trạng thái dialog vào model (mirror ImageWidgetCommand.java)."""
+        embed = self.cb_embed.isChecked()
+        path = self._selected_path
+
+        # Determine whether user changed image or embed status
+        changed = (path and path != self._orig_url) or (embed != self._orig_embed)
+
+        if changed or path:
+            effective_path = path if path else self._orig_url
+
+            # Always store URL reference
+            if effective_path:
+                model.put(ATTR_IMAGE_URL, effective_path)
+            else:
+                model.remove(ATTR_IMAGE_URL)
+
+            # Embed or not
+            if embed and effective_path:
+                try:
+                    raw = Path(effective_path).read_bytes()
+                    # UPPERCASE hex → tương thích SimpleBinDecoder.java của JPAKMA
+                    model.put(ATTR_IMAGE_DATA, raw.hex().upper())
+                except (OSError, IOError):
+                    # File không đọc được → bỏ embed, giữ URL
+                    model.remove(ATTR_IMAGE_DATA)
+            elif not embed:
+                model.remove(ATTR_IMAGE_DATA)
+
+        # If no image at all (removed)
+        if self.btn_remove.clicked and not path and not self._orig_url and not embed:
+            model.remove(ATTR_IMAGE_URL)
+            model.remove(ATTR_IMAGE_DATA)
+
+        # Scale flag
+        model.put("scale", 1 if self.cb_scale.isChecked() else 0)
