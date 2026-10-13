@@ -3,7 +3,7 @@
 Hộp thoại cấu hình chi tiết cho một Đường cong đồ thị (GraphCurve): Thang đo gắn kèm, hàm số x/y, kiểu nét, kiểu điểm.
 Tuân thủ 100% việc quản lý hằng số trong constants.py và định kiểu trong dialog.qss.
 """
-from typing import List
+from typing import List, Optional
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QGroupBox,
     QLabel, QLineEdit, QCheckBox, QComboBox, QPushButton, QApplication
@@ -33,7 +33,16 @@ class GraphenProperties(QDialog):
     Hộp thoại cấu hình thuộc tính Đường cong (GraphCurve).
     """
 
-    def __init__(self, curve: GraphCurve, scale_names: List[str], parent=None):
+    def __init__(
+        self,
+        curve: GraphCurve,
+        scale_names: List[str],
+        parent=None,
+        exported_vars: Optional[List[str]] = None,
+        model_vars: Optional[List[str]] = None,
+        scene=None,
+        excluded_widget=None,
+    ):
         super().__init__(parent)
         self.curve = curve
         self.scale_names = scale_names
@@ -79,6 +88,23 @@ class GraphenProperties(QDialog):
         self.txt_term_x.setText(self.curve.term_x_func)
         self.txt_term_y = FormulaLineEdit(self, scope="animation")
         self.txt_term_y.setText(self.curve.term_y_func)
+        # Nạp bien model (phi1, phi2, ...) va bien exported (Output in Animation) de
+        # animation-scope validator khong bao "not declared" cho cac bien da ton tai.
+        if exported_vars or model_vars:
+            for _edit in (self.txt_term_x, self.txt_term_y):
+                _edit.set_allowed_variables(
+                    list(exported_vars or []),
+                    model_variables=list(model_vars or []),
+                )
+        # Truyen scene cho @o autocomplete + loai chinh widget dang sua
+        if scene is not None:
+            for _edit in (self.txt_term_x, self.txt_term_y):
+                try:
+                    _edit.set_scene(scene)
+                    if excluded_widget is not None:
+                        _edit.set_excluded_widget(excluded_widget)
+                except AttributeError:
+                    pass
         layout_func.addRow(tr('dialog.lbl_function_x', LBL_FUNCTION_X) + ":", self.txt_term_x)
         layout_func.addRow(tr('dialog.lbl_function_y', LBL_FUNCTION_Y) + ":", self.txt_term_y)
         layout.addWidget(grp_func)

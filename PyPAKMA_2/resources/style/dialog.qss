@@ -797,5 +797,12 @@ QRadioButton#triggerNumRadio {
     font-weight: 600;
 }
 
+/* Input Assistant: khoi Objects (Animation scope, @o autocomplete) */
+QGroupBox#iaObjectsBox {
+    margin-top: 8px;
+    padding: 6px;
+    min-width: 120px;
+}
+
 
 

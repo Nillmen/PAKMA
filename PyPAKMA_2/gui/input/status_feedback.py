@@ -26,7 +26,7 @@ from typing import List, Optional, Tuple
 from PyQt6.QtCore import QEvent, QObject, QTimer
 from PyQt6.QtWidgets import (
     QWidget, QLabel, QLineEdit, QLayout, QFormLayout, QGridLayout, QVBoxLayout,
-    QSizePolicy,
+    QHBoxLayout, QSizePolicy,
 )
 
 from util.i18n import tr
@@ -174,8 +174,9 @@ def _shift_grid_rows_down(layout: QGridLayout, from_row: int):
 def _insert_label_below(field: QWidget, label: QLabel) -> bool:
     """Chen `label` xuong ngay ben duoi `field` trong layout chua no.
 
-    Tra ve True neu chen duoc, False neu layout khong ho tro (vd QHBoxLayout)
-    → caller se phong do tooltip + summary OK.
+    Tra ve True neu chen duoc, False neu layout khong ho tro.
+    Ho tro ca truong hop field nam trong sub-layout long trong parent layout
+    (vd: NameLineEdit trong QHBoxLayout 'name_bar' long trong QVBoxLayout chinh).
     """
     layout = _containing_layout(field)
     if layout is None:
@@ -200,12 +201,71 @@ def _insert_label_below(field: QWidget, label: QLabel) -> bool:
 
     if isinstance(layout, QVBoxLayout):
         idx = layout.indexOf(field)
-        if idx < 0:
-            return False
-        layout.insertWidget(idx + 1, label)
-        return True
+        if idx >= 0:
+            layout.insertWidget(idx + 1, label)
+            return True
+        # Field co the nam trong sub-layout long trong QVBoxLayout nay
+        sub_idx = _find_sublayout_index(layout, field)
+        if sub_idx is not None:
+            layout.insertWidget(sub_idx + 1, label)
+            return True
+        return False
+
+    # Truong hop field nam trong QHBoxLayout: tim layout cha cua no
+    if isinstance(layout, QHBoxLayout):
+        sub_idx = _find_sublayout_index_in_parent(layout, field)
+        if sub_idx is not None:
+            parent_lay = layout.parentWidget().layout() if layout.parentWidget() else None
+            if isinstance(parent_lay, QVBoxLayout):
+                parent_lay.insertWidget(sub_idx + 1, label)
+                return True
+            if isinstance(parent_lay, QGridLayout):
+                # Insert below the row containing the sub-layout
+                item = None
+                for i in range(parent_lay.count()):
+                    if parent_lay.itemAt(i) is layout:
+                        item = parent_lay.itemAt(i)
+                        break
+                if item:
+                    r, c, rs, cs = parent_lay.getItemPosition(parent_lay.indexOf(item))
+                    _shift_grid_rows_down(parent_lay, r + rs)
+                    label.setContentsMargins(0, 0, 0, 0)
+                    parent_lay.addWidget(label, r + rs, c, 1, max(cs, 2))
+                    return True
+        return False
 
     return False
+
+
+def _find_sublayout_index(layout: QVBoxLayout, field: QWidget):
+    """Tim index cua sub-layout trong `layout` ma chua `field`."""
+    for i in range(layout.count()):
+        item = layout.itemAt(i)
+        if item is None:
+            continue
+        sub = item.layout()
+        if sub is not None:
+            # Kiem tra field co trong sub-layout nay khong
+            for j in range(sub.count()):
+                si = sub.itemAt(j)
+                if si is not None and si.widget() is field:
+                    return i
+    return None
+
+
+def _find_sublayout_index_in_parent(hbox: QHBoxLayout, field: QWidget):
+    """Khi field nam trong `hbox`, tra ve index cua chinh `hbox` trong layout cha."""
+    pw = hbox.parentWidget()
+    if pw is None:
+        return None
+    parent_lay = pw.layout()
+    if parent_lay is None:
+        return None
+    for i in range(parent_lay.count()):
+        item = parent_lay.itemAt(i)
+        if item is not None and item.layout() is hbox:
+            return i
+    return None
 
 
 def _form_row_of(layout: QFormLayout, field: QWidget) -> Optional[int]:

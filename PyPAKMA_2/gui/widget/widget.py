@@ -57,6 +57,12 @@ class Widget(QGraphicsItem):
     PADDING = WIDGET_PADDING
     LABEL_HEIGHT = WIDGET_LABEL_HEIGHT
 
+    # Marker class ( Ánh xạ DesignTool.java ): DesignTool widget (Coordinate,
+    # Pin, ...) chi co nghia dung khi thiet ke scene -> tu dong AN khi user bam
+    # Play (design_mode=False) va hien lai khi quay ve Design. Widget binh
+    # thuong khong co hanh vi nay.
+    IS_DESIGN_TOOL: bool = False
+
     def __init__(self, name: Any = "", icon_id: str = None, parent=None,
                  width: float = None, height: float = None, model=None):
         super().__init__(parent)
@@ -496,17 +502,17 @@ class Widget(QGraphicsItem):
             finally:
                 self._ignore_position_change = False
 
-            # 2. Cập nhật màu sắc nếu có thuộc tính fill_color / line_color / head_color
+            # 2. Cap nhat mau sac neu co thuoc tinh fill_color
+            # LUU Y: trc day phan nay broadcast model['color'] cho ca line_color /
+            # head_color / spring_color -> gay ra loi "mo Properties ROI, bam OK,
+            # mau cua Vector/Spring bi doi" (vi cach set cung gia tri cho nhieu
+            # attr mau doc lap). Cac subclass co mau rieng (VectorWidget,
+            # SpringWidget, ...) tu dong cap nhat attr cua minh trong
+            # update_from_model cua lop do.
             c = self.model.get_color(ATTR_COLOR, None)
             if c:
                 if hasattr(self, "fill_color"):
                     self.fill_color = c
-                if hasattr(self, "spring_color"):
-                    self.spring_color = c
-                if hasattr(self, "line_color"):
-                    self.line_color = c
-                if hasattr(self, "head_color"):
-                    self.head_color = c
                 if hasattr(self, "color"):
                     try:
                         self.color = c
@@ -1161,3 +1167,8 @@ class Widget(QGraphicsItem):
         if not design:
             self.setSelected(False)
             self._update_handles_visibility()
+        # JPAKMA parity (Widget.java line 152-157): Widget DesignTool tu dong
+        # an/ hien theo design mode. User chi thay no khi soan thao, bam Play
+        # thi Bien mat (dung cho CoordinateWidget + PinWidget).
+        if self.IS_DESIGN_TOOL:
+            self.setVisible(bool(design))

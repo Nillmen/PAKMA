@@ -47,3 +47,16 @@ ATTR_ATTACH_TARGET_START = "attach_target_start"
 ATTR_ATTACH_ANCHOR_END = "attach_anchor_end"
 ATTR_ATTACH_ANCHOR_START = "attach_anchor_start"
 
+# --- 10 properties tọa độ tham chiếu đối tượng (Object Reference @o) ---
+OBJECT_PROPERTIES = (
+    "centerx", "centery", "leftx", "lefty", "rightx",
+    "righty", "topx", "topy", "bottomx", "bottomy",
+)
+
+# Map ten property → anchor value (backward compat + moi)
+ANCHOR_TO_PROPERTY = {
+    "center": "centerx", "x": "centerx", "y": "centery",
+    "top": "topy", "bottom": "bottomy",
+    "left": "leftx", "right": "rightx",
+}
+

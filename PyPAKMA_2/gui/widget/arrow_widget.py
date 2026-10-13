@@ -23,7 +23,8 @@ from util.constants import (
     ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT, DESIGN_HEAD_HAT,
     ATTR_ATTACH_MODE_END, ATTR_ATTACH_MODE_START, ATTACH_MODE_ELASTIC, ATTACH_MODE_TETHER,
     ATTR_ATTACH_TARGET_END, ATTR_ATTACH_TARGET_START, ATTR_ATTACH_ANCHOR_END, ATTR_ATTACH_ANCHOR_START,
-    ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM
+    ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
+    ANCHOR_TO_PROPERTY, OBJECT_PROPERTIES,
 )
 
 
@@ -72,10 +73,13 @@ class ArrowWidget(Widget):
                 self.model.put(ATTR_X, sp.x())
                 self.model.put(ATTR_Y, sp.y())
                 self.model.put(ATTR_BREADTH, self.breadth)
-            if "color" not in self.model.data:
-                self.model.set_color("color", self.fill_color)
-            if ATTR_BORDER_COLOR not in self.model.data:
-                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            # KHONG tu dong seed model['color'] / model['border_color'] o day nua.
+            # Ly do: cac subclass (SpringWidget, VectorWidget) dat mau rieng SAU
+            # super().__init__(). Neu parent da seed model.color = ARROW default
+            # thi check 'if color not in model' cua subclass se TRUE -> subclass
+            # giu nguyen gia tri dung cua no. Nhung neu parent seed truoc thi
+            # subclass bo qua, model.color van la ARROW default -> Sai mau.
+            # Cach an toan: de subclass tu seed, parent khong seed.
         self._in_init = False
 
 
@@ -466,21 +470,25 @@ class ArrowWidget(Widget):
         if m:
             target_name = m.group(1).strip()
         else:
-            m = re.search(r"\b([a-zA-Z_]\w*)\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)\b", combined)
+            m = re.search(r"\b([a-zA-Z_]\w*)\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right|centerx|centery|leftx|lefty|rightx|righty|topx|topy|bottomx|bottomy)\b", combined)
             if m:
                 target_name = m.group(1).strip()
             else:
                 return None, None, mode
 
         lower_comb = combined.lower()
-        if ".top" in lower_comb:
-            anchor = "top"
-        elif ".bottom" in lower_comb:
-            anchor = "bottom"
-        elif ".left" in lower_comb:
-            anchor = "left"
-        elif ".right" in lower_comb:
-            anchor = "right"
+        if ".topy" in lower_comb or ".top" in lower_comb:
+            anchor = "topy"
+        elif ".bottomy" in lower_comb or ".bottom" in lower_comb:
+            anchor = "bottomy"
+        elif ".leftx" in lower_comb or ".left" in lower_comb:
+            anchor = "leftx"
+        elif ".rightx" in lower_comb or ".right" in lower_comb:
+            anchor = "rightx"
+        elif ".centery" in lower_comb:
+            anchor = "centery"
+        elif ".centerx" in lower_comb:
+            anchor = "centerx"
         else:
             anchor = "center"
 
@@ -504,22 +512,37 @@ class ArrowWidget(Widget):
 
     @staticmethod
     def calc_anchor_scene_pos(target_widget: Widget, anchor: str = "center") -> QPointF:
-        """Tính tọa độ Scene của điểm neo (center, top, bottom, left, right) trên target_widget."""
+        """Tọa Scene cua diem neo tren target (ho tro 10 property + backward compat)."""
         if hasattr(target_widget, "rect") and hasattr(target_widget, "mapToScene"):
             r = target_widget.rect()
             cx = r.center().x()
             cy = r.center().y()
+            # Resolve backward-compat alias: "top"→"topy", "x"→"centerx", etc.
             anch = (anchor or "center").strip().lower()
-            if anch == "top":
-                local_pt = QPointF(cx, r.top())
-            elif anch == "bottom":
-                local_pt = QPointF(cx, r.bottom())
-            elif anch == "left":
-                local_pt = QPointF(r.left(), cy)
-            elif anch == "right":
-                local_pt = QPointF(r.right(), cy)
-            else:  # center
+            prop = ANCHOR_TO_PROPERTY.get(anch, anch)
+            # Map property name → local coordinate
+            if prop == "centerx":
                 local_pt = QPointF(cx, cy)
+            elif prop == "centery":
+                local_pt = QPointF(cx, cy)
+            elif prop == "leftx":
+                local_pt = QPointF(r.left(), cy)
+            elif prop == "lefty":
+                local_pt = QPointF(r.left(), cy)
+            elif prop == "rightx":
+                local_pt = QPointF(r.right(), cy)
+            elif prop == "righty":
+                local_pt = QPointF(r.right(), cy)
+            elif prop == "topx":
+                local_pt = QPointF(cx, r.top())
+            elif prop == "topy":
+                local_pt = QPointF(cx, r.top())
+            elif prop == "bottomx":
+                local_pt = QPointF(cx, r.bottom())
+            elif prop == "bottomy":
+                local_pt = QPointF(cx, r.bottom())
+            else:
+                local_pt = QPointF(cx, cy)  # fallback center
             return target_widget.mapToScene(local_pt)
         elif hasattr(target_widget, "scenePos"):
             return target_widget.scenePos()
@@ -648,14 +671,12 @@ class ArrowWidget(Widget):
 
             c = self.model.get_color("color", None)
             if c:
+                # ArrowWidget ve bang fill_color + border_color (than mui ten khoi).
+                # KHONG broadcast sang line_color / head_color / spring_color -
+                # VectorWidget va SpringWidget co mau rieng va tu cap nhat
+                # trong update_from_model cua lop do (tranh loi "OK -> doi mau").
                 if hasattr(self, "fill_color"):
                     self.fill_color = c
-                if hasattr(self, "line_color"):
-                    self.line_color = c
-                if hasattr(self, "head_color"):
-                    self.head_color = c
-                if hasattr(self, "spring_color"):
-                    self.spring_color = c
 
             bc = self.model.get_color("bordercolor", None)
             if bc and hasattr(self, "border_color"):

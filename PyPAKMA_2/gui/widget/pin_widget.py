@@ -21,8 +21,11 @@ class PinWidget(Widget):
     """
     Chốt ghim trục quay cơ học (Ánh xạ từ PinWidget.java / pinpoint.gif).
     Đường kính cố định 18px, đĩa tròn vàng kim, tâm đen và kim chỉ góc quay phi.
+    DesignTool (JPAKMA PinWidget.java line 27): chi hien khi soan thao,
+    tu dong AN khi bam Play.
     """
     PREFIX = GAUGE_PREFIX_PIN
+    IS_DESIGN_TOOL = True
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_PIN}1", parent=None,
                  width: float = PIN_DIAMETER, height: float = PIN_DIAMETER):

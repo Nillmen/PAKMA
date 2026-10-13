@@ -5,16 +5,15 @@ Khối hình chữ nhật đồ họa tùy biến màu sắc, hỗ trợ ảnh n
 import os
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QPolygonF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QPolygonF
 
 from gui.widget.widget import Widget
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     SHAPE_PREFIX_RECT, RECT_DEFAULT_WIDTH, RECT_DEFAULT_HEIGHT,
     RECT_COLOR_FILL, RECT_COLOR_BORDER, RECT_BORDER_WIDTH, RECT_CORNER_RADIUS,
     ATTR_IMAGE_DATA, ATTR_IMAGE_URL, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_COLOR,
-    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
+    ATTR_CLASS, RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
 )
 
 
@@ -34,15 +33,16 @@ class RectWidget(Widget):
         # Thuộc tính thẩm mỹ
         self.fill_color = QColor(RECT_COLOR_FILL)
         self.border_color = QColor(RECT_COLOR_BORDER)
-        self.border_width = 0.0
-        self.corner_radius = 0.0
+        self.border_width = RECT_BORDER_WIDTH
+        self.corner_radius = RECT_CORNER_RADIUS
         self._image_pixmap: QPixmap = None
 
-        if hasattr(self, "model") and self.model:
-            if "color" not in self.model.data:
-                self.model.set_color("color", self.fill_color)
-            if ATTR_BORDER_COLOR not in self.model.data:
-                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+        # Seed gia tri mac dinh vao model CHI cho widget MOI (keo tu toolbar).
+        # Widget nap tu file (model da co __CLASS__) giu nguyen du lieu file.
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            self.model.set_color(ATTR_COLOR, self.fill_color)
+            self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            self.model.put(ATTR_BORDER, self.border_width)
 
         self._load_image_from_model()
         self._init_handles()
@@ -79,9 +79,13 @@ class RectWidget(Widget):
         super().update_from_model()
         self._load_image_from_model()
         if hasattr(self, "model") and self.model:
-            b_val = self.model.get_int(ATTR_BORDER, 0)
-            self.border_width = float(b_val)
-            bc = self.model.get_color(ATTR_BORDER_COLOR, None)
+            # Doc border tu model; file khong co key -> 0 (giong JPAKMA default).
+            if self.model.contains(ATTR_BORDER):
+                self.border_width = float(self.model.get_double(ATTR_BORDER, 0.0))
+            else:
+                self.border_width = 0.0
+            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
+                  or self.model.get_color("bordercolor", None))
             if bc:
                 self.border_color = bc
 
@@ -96,11 +100,14 @@ class RectWidget(Widget):
 
         r = self.rect()
 
-        # Trích xuất thuộc tính viền (dùng chung cho cả 2 nhánh)
-        border_w = float(self.model.get_int("border", int(self.border_width))) if hasattr(self, "model") and self.model else self.border_width
+        # Trích xuất thuộc tính viền (model là source of truth)
+        border_w = 0.0
         b_col = self.border_color
         if hasattr(self, "model") and self.model:
-            bc = self.model.get_color("bordercolor", None)
+            if self.model.contains(ATTR_BORDER):
+                border_w = float(self.model.get_double(ATTR_BORDER, 0.0))
+            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
+                  or self.model.get_color("bordercolor", None))
             if bc:
                 b_col = bc
         from util.dash_utils import parse_dash_pattern
@@ -124,7 +131,11 @@ class RectWidget(Widget):
                 ])
                 has_poly = True
 
-        # 1. Nền: ảnh HOẶC màu tô
+        # 1. Nền: ảnh HOẶC màu tô + viền
+        # JPAKMA RectWidget.java: paintComponent chi ve fill+border khi
+        # getImage()==null. Khi co image, ImageWidget.paintImage ve anh,
+        # super.paintWidget -> paintComponent bi bo qua (if image==null fail).
+        # -> Khong ve border khi co image (giong JPAKMA).
         if self._image_pixmap and not self._image_pixmap.isNull():
             if self.color and self.color.alpha() < 255:
                 painter.setOpacity(self.color.alpha() / 255.0)
@@ -140,18 +151,6 @@ class RectWidget(Widget):
                 painter.setPen(pen)
             else:
                 painter.setPen(Qt.PenStyle.NoPen)
-            if has_poly:
-                painter.drawPolygon(poly)
-            else:
-                painter.drawRect(r)
-
-        # 2. Viền (border stroke) — LUÔN vẽ đè lên nền (match Java BorderWidget.paintWidget)
-        if self._image_pixmap and not self._image_pixmap.isNull() and border_w > 0:
-            pen = QPen(b_col, border_w)
-            if dash_pattern:
-                pen.setDashPattern(dash_pattern)
-            painter.setPen(pen)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
             if has_poly:
                 painter.drawPolygon(poly)
             else:

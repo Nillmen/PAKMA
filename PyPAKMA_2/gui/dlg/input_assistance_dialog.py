@@ -5,6 +5,7 @@ Cung cấp:
   1. Number Pad: Bàn phím số và toán tử cơ bản.
   2. Functions: Danh sách các hàm số và hằng số toán học.
   3. Inputs: Danh sách các biến đầu vào từ mô hình vật lý tương ứng với ngữ cảnh (Model vs Animation).
+  4. Objects (Animation scope only): Danh sách đối tượng trên Scene để chèn <Name>.property.
 """
 from typing import List, Optional, Set
 from PyQt6.QtWidgets import (
@@ -15,6 +16,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont, QIcon
 from util.i18n import tr
+from util.constants import OBJECT_PROPERTIES
 
 
 class IAButton(QPushButton):
@@ -128,7 +130,28 @@ class InputAssistanceDialog(QDialog):
 
         main_layout.addWidget(self.box_inputs)
 
-        self.setFixedSize(480, 260)
+        # 4. KHỐI DOI TUONG SCENE (Objects) - chi hien khi Animation scope co doi tuong
+        self.box_objects = QGroupBox(tr("dialog.tab_objects", "Objects"), self)
+        self.box_objects.setObjectName("iaObjectsBox")
+        layout_objects = QVBoxLayout(self.box_objects)
+        layout_objects.setContentsMargins(8, 12, 8, 8)
+        layout_objects.setSpacing(6)
+
+        self.list_objects = QListWidget(self.box_objects)
+        self.list_objects.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.list_objects.itemDoubleClicked.connect(self._on_object_double_clicked)
+        layout_objects.addWidget(self.list_objects)
+
+        btn_insert_obj = QPushButton(tr("dialog.btn_insert"), self.box_objects)
+        btn_insert_obj.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        btn_insert_obj.clicked.connect(self._on_object_insert_clicked)
+        layout_objects.addWidget(btn_insert_obj)
+
+        main_layout.addWidget(self.box_objects)
+        # Mac dinh an, chi hien khi set_scene_objects([..]) duoc goi voi list khong rong
+        self.box_objects.setVisible(False)
+
+        self.setFixedSize(600, 260)
 
     def set_target(self, line_edit: Optional[QWidget]):
         """Gán ô nhập văn bản mục tiêu hiện tại."""
@@ -143,6 +166,31 @@ class InputAssistanceDialog(QDialog):
             item = QListWidgetItem(var_name)
             item.setData(Qt.ItemDataRole.UserRole, var_name)
             self.list_inputs.addItem(item)
+
+    def set_scene_objects(self, objects):
+        """Section 7.1: Populate danh sách đối tượng scene (name, class_short_name).
+        An box khi danh sach rong (Model scope)."""
+        self.list_objects.clear()
+        if not objects:
+            self.box_objects.setVisible(False)
+            return
+        for name, cls_short in objects:
+            label = f"{name} ({cls_short})" if cls_short else name
+            item = QListWidgetItem(label)
+            # User role luu <Name> de insert
+            item.setData(Qt.ItemDataRole.UserRole, f"<{name}>.")
+            self.list_objects.addItem(item)
+        self.box_objects.setVisible(True)
+
+    def _on_object_double_clicked(self, item: QListWidgetItem):
+        val = item.data(Qt.ItemDataRole.UserRole) or item.text()
+        self.insert_text(val)
+
+    def _on_object_insert_clicked(self):
+        item = self.list_objects.currentItem()
+        if item:
+            val = item.data(Qt.ItemDataRole.UserRole) or item.text()
+            self.insert_text(val)
 
     def insert_text(self, text: str):
         """Chèn chuỗi ký tự vào ô văn bản đang active tại vị trí con trỏ.

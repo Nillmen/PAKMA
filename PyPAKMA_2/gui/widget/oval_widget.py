@@ -16,8 +16,8 @@ from util.constants import (
     SHAPE_PREFIX_OVAL, OVAL_DEFAULT_WIDTH, OVAL_DEFAULT_HEIGHT,
     OVAL_COLOR_FILL, OVAL_COLOR_BORDER, OVAL_BORDER_WIDTH,
     ATTR_START_ANGLE, ATTR_ARC_ANGLE, ATTR_BORDER_START_ANGLE, ATTR_BORDER_ARC_ANGLE,
-    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES,
-    ATTR_IMAGE_DATA, ATTR_IMAGE_URL
+    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR,
+    ATTR_IMAGE_DATA, ATTR_IMAGE_URL, ATTR_CLASS
 )
 
 
@@ -48,11 +48,12 @@ class OvalWidget(Widget):
         self.border_width = OVAL_BORDER_WIDTH
         self._image_pixmap: QPixmap = None
 
-        if hasattr(self, "model") and self.model:
-            if "color" not in self.model.data:
-                self.model.set_color("color", self.fill_color)
-            if ATTR_BORDER_COLOR not in self.model.data:
-                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+        # Seed gia tri mac dinh vao model CHI cho widget MOI (keo tu toolbar).
+        # Widget nap tu file (model da co __CLASS__) giu nguyen du lieu file.
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            self.model.set_color(ATTR_COLOR, self.fill_color)
+            self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            self.model.put(ATTR_BORDER, self.border_width)
 
         self._load_image_from_model()
         self._init_handles()
@@ -89,9 +90,12 @@ class OvalWidget(Widget):
         super().update_from_model()
         self._load_image_from_model()
         if hasattr(self, "model") and self.model:
-            b_val = self.model.get_int(ATTR_BORDER, 0)
-            self.border_width = float(b_val)
-            bc = self.model.get_color(ATTR_BORDER_COLOR, None)
+            if self.model.contains(ATTR_BORDER):
+                self.border_width = float(self.model.get_double(ATTR_BORDER, 0.0))
+            else:
+                self.border_width = 0.0
+            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
+                  or self.model.get_color("bordercolor", None))
             if bc:
                 self.border_color = bc
 
@@ -106,11 +110,14 @@ class OvalWidget(Widget):
 
         r = self.rect()
 
-        # Trích xuất thuộc tính viền (dùng chung)
-        border_w = float(self.model.get_int(ATTR_BORDER, int(self.border_width))) if hasattr(self, "model") and self.model else self.border_width
+        # Trích xuất thuộc tính viền (model là source of truth)
+        border_w = 0.0
         b_col = self.border_color
         if hasattr(self, "model") and self.model:
-            bc = self.model.get_color(ATTR_BORDER_COLOR, None)
+            if self.model.contains(ATTR_BORDER):
+                border_w = float(self.model.get_double(ATTR_BORDER, 0.0))
+            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
+                  or self.model.get_color("bordercolor", None))
             if bc:
                 b_col = bc
         dashes_str = self.model.get_string(ATTR_DASHES, "") if hasattr(self, "model") and self.model else ""
@@ -119,7 +126,10 @@ class OvalWidget(Widget):
         aa = int(self.model.get(self.ATTR_ARCANGLE, -1)) if hasattr(self, "model") and self.model else -1
         sa = int(self.model.get(self.ATTR_STARTANGLE, 0)) if hasattr(self, "model") and self.model else 0
 
-        # 1. Nền: ảnh HOẶC màu tô + hình dạng
+        # 1. Nền: ảnh HOẶC màu tô + viền
+        # JPAKMA OvalWidget.java: paintComponent chi ve fill+border khi
+        # getImage()==null. Khi co image, ImageWidget.paintImage ve anh
+        # (clip oval), border bi bo qua -> Khong ve border khi co image.
         if self._image_pixmap and not self._image_pixmap.isNull():
             if self.color and self.color.alpha() < 255:
                 painter.setOpacity(self.color.alpha() / 255.0)
@@ -153,24 +163,6 @@ class OvalWidget(Widget):
                     r_b = r.adjusted(b2, b2, -b2, -b2)
                     painter.setBrush(Qt.BrushStyle.NoBrush)
                     painter.drawEllipse(r_b)
-
-        # 2. Viền stroke — LUÔN vẽ đè lên ảnh (match Java BorderWidget.paintWidget)
-        if self._image_pixmap and not self._image_pixmap.isNull() and border_w > 0:
-            pen = QPen(b_col, border_w)
-            if dash_pattern:
-                pen.setDashPattern(dash_pattern)
-            painter.setPen(pen)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            if aa >= 0:
-                baa = int(self.model.get(self.ATTR_BORDERARCANGLE, aa))
-                bsa = int(self.model.get(self.ATTR_BORDERSTARTANGLE, sa))
-                b2 = border_w / 2.0
-                r_arc = r.adjusted(b2, b2, -b2, -b2)
-                painter.drawArc(r_arc, int(bsa * 16), int(baa * 16))
-            else:
-                b2 = border_w / 2.0
-                r_b = r.adjusted(b2, b2, -b2, -b2)
-                painter.drawEllipse(r_b)
 
         # 3. Khung viền đứt đoạn khi được chọn
         if self.isSelected():

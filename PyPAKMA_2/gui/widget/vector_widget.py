@@ -38,6 +38,11 @@ class VectorWidget(ArrowWidget):
 
         self.line_color = QColor(VECTOR_COLOR_LINE)
         self.head_color = QColor(VECTOR_COLOR_HEAD)
+        # Dong bo fill_color / border_color (thuoc ke ArrowWidget) voi line/head
+        # de base Widget.update_from_model set fill_color = model['color'] (line)
+        # khong gay ra drift khi mo Properties ROI + OK khong sua.
+        self.fill_color = QColor(self.line_color)
+        self.border_color = QColor(self.head_color)
         self.line_width = VECTOR_LINE_WIDTH
         self.breadth = 20.0
         self.head_design = ARROW_DESIGN_ANGLE
@@ -74,6 +79,17 @@ class VectorWidget(ArrowWidget):
         """Cập nhật tọa độ, kích thước và kiểu dáng vector sau khi lưu PropertyDialog."""
         super().update_from_model()
         self._load_vector_attrs_from_model()
+        # Vector co 2 mau rieng biet (line_color + head_color). Base class
+        # Widget/ArrowWidget chi sync fill_color va border_color; 2 attr nay
+        # phai duoc cap nhat o day de phan anh mau user chon trong FarbSheet.
+        if hasattr(self, "model") and self.model:
+            c = self.model.get_color("color", None)
+            if c:
+                self.line_color = QColor(c)
+            hc = (self.model.get_color("bordercolor", None)
+                  or self.model.get_color(ATTR_BORDER_COLOR, None))
+            if hc:
+                self.head_color = QColor(hc)
         self.update()
 
     def _apply_dash_pattern(self, pen: QPen, dash_str: Optional[str]):

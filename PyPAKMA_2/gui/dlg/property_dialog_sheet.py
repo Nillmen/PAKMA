@@ -11,7 +11,9 @@ from PyQt6.QtWidgets import QWidget, QGroupBox, QLayout, QLineEdit
 from PyQt6.QtGui import QIcon
 from PyQt6.QtCore import Qt, QEvent
 
-from util.constants import ATTR_SCRIPT_SUFFIX, ATTR_ANIMATION_VISIBLE
+from util.constants import (
+    ATTR_SCRIPT_SUFFIX, ATTR_ANIMATION_VISIBLE, ANIMATION_SHEET_CLASSES,
+)
 from gui.dlg.input_assistance_dialog import InputAssistanceDialog
 from gui.input.formula_line_edit import FormulaLineEdit
 from util.i18n import tr
@@ -148,6 +150,53 @@ class PropertyDialogSheet(QWidget):
                     vars_list.append(self._model_var_label(name, wm))
         return sorted(vars_list)
 
+    def get_scene_object_list(self):
+        """Section 7.2: Liệt kê (widget_name, class_short_name) cho Animation scope.
+        Return [] khi sheet thuộc Model scope (PM*) hoặc khong co scene."""
+        cls_name = self.__class__.__name__
+        if cls_name not in ANIMATION_SHEET_CLASSES:
+            return []
+        scene = self._resolve_scene_for_owner()
+        if scene is None:
+            return []
+        from gui.widget.widget import Widget
+        out = []
+        owner_widget = getattr(self.owner, "widget", None) if self.owner else None
+        for it in scene.items():
+            if not isinstance(it, Widget):
+                continue
+            if getattr(it, "_is_handle", False) or getattr(it, "_is_modifier", False):
+                continue
+            wname = getattr(it, "name", "") or ""
+            if not wname.strip():
+                continue
+            c_short = it.__class__.__name__.replace("Widget", "")
+            # Loai chinh no (khong cho trena chinh no)
+            if owner_widget is not None and it is owner_widget:
+                continue
+            out.append((wname, c_short))
+        return out
+
+    def _resolve_scene_for_owner(self):
+        """Resolve QGraphicsScene tu owner (widget → scene → canvas)."""
+        owner = self.owner
+        if not owner:
+            return None
+        scene = getattr(owner, "scene", None)
+        if callable(scene):
+            scene = scene()
+        if not scene and getattr(owner, "widget", None):
+            sc_attr = getattr(owner.widget, "scene", None)
+            if callable(sc_attr):
+                scene = sc_attr()
+        if not scene and hasattr(owner, "parent") and callable(getattr(owner, "parent", None)) and owner.parent():
+            p = owner.parent()
+            if hasattr(p, "scene") and callable(p.scene):
+                scene = p.scene()
+            elif hasattr(p, "canvas_scene"):
+                scene = p.canvas_scene
+        return scene
+
     def get_input_assistance(self) -> Optional[QWidget]:
         """Trả về cửa sổ trợ giúp nhập liệu toán học / cú pháp nếu có."""
         if not self.input_targets:
@@ -159,6 +208,13 @@ class PropertyDialogSheet(QWidget):
         # Cập nhật danh sách biến cho Input Assistant
         exported_vars = self.get_exported_variables()
         self._ia_dialog.set_variables(exported_vars, group_title=tr("dialog.tab_animation_outputs"))
+
+        # Section 7.2: Inject Scene Objects cho Animation scope
+        try:
+            scene_objs = self.get_scene_object_list()
+        except Exception:
+            scene_objs = []
+        self._ia_dialog.set_scene_objects(scene_objs)
 
         target = self.active_input_target or (self.input_targets[0] if self.input_targets else None)
         self._ia_dialog.set_target(target)

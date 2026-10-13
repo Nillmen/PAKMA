@@ -234,11 +234,28 @@ class GraphenPlotterSheet(PropertyDialogSheet):
 
             self._refresh_lists()
 
+    def _resolve_scene_for_curve_dialog(self):
+        """Lay QGraphicsScene cua owner widget (de @o autocomplete hoat dong)."""
+        owner = getattr(self, "owner", None)
+        tgt = getattr(owner, "widget", None) if owner is not None else None
+        if tgt is None:
+            return None, None
+        try:
+            return tgt.scene(), tgt
+        except Exception:
+            return None, tgt
+
     def _on_new_curve(self):
         new_name = f"curve{len(self.curves) + 1}"
         new_curve = GraphCurve(new_name, attached_scale=0)
         scale_names = [s.name for s in self.scales]
-        dlg = GraphenProperties(new_curve, scale_names, parent=self)
+        scene, owner_widget = self._resolve_scene_for_curve_dialog()
+        dlg = GraphenProperties(
+            new_curve, scale_names, parent=self,
+            exported_vars=self.get_exported_variables(),
+            model_vars=self.get_all_model_variables(),
+            scene=scene, excluded_widget=owner_widget,
+        )
         if dlg.exec():
             self.curves.append(new_curve)
             self._refresh_lists()
@@ -248,7 +265,13 @@ class GraphenPlotterSheet(PropertyDialogSheet):
         row = self.list_graph.currentRow()
         if 0 <= row < len(self.curves):
             scale_names = [s.name for s in self.scales]
-            dlg = GraphenProperties(self.curves[row], scale_names, parent=self)
+            scene, owner_widget = self._resolve_scene_for_curve_dialog()
+            dlg = GraphenProperties(
+                self.curves[row], scale_names, parent=self,
+                exported_vars=self.get_exported_variables(),
+                model_vars=self.get_all_model_variables(),
+                scene=scene, excluded_widget=owner_widget,
+            )
             if dlg.exec():
                 self._refresh_lists()
                 self.list_graph.setCurrentRow(row)

@@ -21,8 +21,11 @@ from util.constants import (
 class CoordinateWidget(Widget):
     """
     Hệ trục tọa độ Descartes Oxy trên Canvas (Ánh xạ từ CoordinateWidget.java / coordinate.gif).
+    DesignTool (JPAKMA CoordinateWidget.java line 24): chi hien khi soan thao,
+    tu dong AN khi bam Play.
     """
     PREFIX = GAUGE_PREFIX_COORD
+    IS_DESIGN_TOOL = True
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_COORD}1", parent=None,
                  width: float = COORD_DEFAULT_WIDTH, height: float = COORD_DEFAULT_HEIGHT):

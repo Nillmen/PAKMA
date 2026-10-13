@@ -14,7 +14,7 @@ from model.widget_model import WidgetModel
 from util.constants import (
     TAB_COLOR, LBL_FILL_COLOR, LBL_BORDER_COLOR, LBL_OPACITY,
     LBL_LINE_STYLE, LINE_STYLE_SOLID, LINE_STYLE_DASH, LINE_STYLE_DOT,
-    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA, ATTR_DASHES,
+    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA, ATTR_DASHES, ATTR_BORDER,
     SWATCH_PALETTE_COLORS, DEFAULT_FILL_COLOR, DEFAULT_BORDER_COLOR,
     COLOR_TEXT_WHITE, COLOR_TEXT_BLACK, COLOR_CHECKER_LIGHT, COLOR_CHECKER_DARK,
     BTN_CUSTOM_COLOR, BTN_CHOOSE_BORDER_COLOR,
@@ -40,6 +40,19 @@ class FarbSheet(PropertyDialogSheet):
         self.current_fill = QColor(DEFAULT_FILL_COLOR)
         self.current_border = QColor(DEFAULT_BORDER_COLOR)
         self.current_alpha = 255
+
+        # Trang thai goc nap tu model - dung de phat hien user co thuc su thay doi
+        # hay khong khi save_properties (tranh round-trip loi: model['alpha'] bi
+        # ghi 255 du truoc do khong ton tai; model['dashes']=2,2 bi doi thanh 4,4).
+        self._loaded_alpha = None       # None == model chua tung co alpha
+        self._loaded_dashes = ""        # string goc cua ATTR_DASHES
+        self._loaded_style = LINE_STYLE_SOLID
+        self._loaded_fill = None        # QColor goc cua ATTR_COLOR (None == chua co)
+        self._loaded_border = None      # QColor goc cua ATTR_BORDER_COLOR
+        # Gia tri color hien thi trong dialog khi load (co the tu model hoac tu
+        # getattr fallback cua widget). save so sanh voi no de biet user doi khong.
+        self._initial_fill = None       # QColor
+        self._initial_border = None     # QColor
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -150,11 +163,12 @@ class FarbSheet(PropertyDialogSheet):
         target_widget = getattr(self.owner, "widget", None) if self.owner else None
 
         # 1. Fill color / màu vẽ chính
+        raw_c = model.get(ATTR_COLOR, None)   # key co ton tai trong model khong?
         c = model.get_color(ATTR_COLOR, None)
         if not c and target_widget:
             c = getattr(target_widget, "spring_color", None) or \
-                getattr(target_widget, "fill_color", None) or \
                 getattr(target_widget, "line_color", None) or \
+                getattr(target_widget, "fill_color", None) or \
                 getattr(target_widget, "color", None)
             if not c and hasattr(target_widget, "curves"): # GraphWidget
                 from util.constants import GRAPH_COLOR_BG
@@ -164,21 +178,32 @@ class FarbSheet(PropertyDialogSheet):
             self.current_fill = QColor(c)
         else:
             self.current_fill = QColor(DEFAULT_FILL_COLOR)
+        # _loaded_fill chi la QColor neu MODEL CO key 'color'. Neu khong -> None.
+        # save_properties dua vao do quyet dinh co ghi model['color'] hay khong.
+        self._loaded_fill = QColor(c) if raw_c is not None else None
+        # _initial_fill = gia tri dialog dang hien thi (bat ke nguon goc).
+        self._initial_fill = QColor(self.current_fill)
 
         # 2. Alpha
+        raw_alpha = model.get(ATTR_ALPHA, None)
         a = model.get_int(ATTR_ALPHA, -1)
         if a >= 0:
             self.current_alpha = a
+            self._loaded_alpha = a
         else:
             self.current_alpha = self.current_fill.alpha()
+            self._loaded_alpha = None if raw_alpha is None else a
         self.slider_alpha.setValue(self.current_alpha)
         self.current_fill.setAlpha(self.current_alpha)
 
         # 3. Border color / màu viền
-        bc = model.get_color(ATTR_BORDER_COLOR, None)
+        # Doc ca 2 key: 'border_color' (Chuang PyPAKMA) hoac 'bordercolor' (nht
+        # truyen thong JPAKMA). VectorWidget va loaded .pap dung 'bordercolor'.
+        raw_bc = model.get(ATTR_BORDER_COLOR, None) or model.get("bordercolor", None)
+        bc = model.get_color(ATTR_BORDER_COLOR, None) or model.get_color("bordercolor", None)
         if not bc and target_widget:
-            bc = getattr(target_widget, "border_color", None) or \
-                 getattr(target_widget, "head_color", None)
+            bc = getattr(target_widget, "head_color", None) or \
+                 getattr(target_widget, "border_color", None)
             if not bc and hasattr(target_widget, "curves"): # GraphWidget
                 from util.constants import GRAPH_COLOR_BORDER
                 bc = GRAPH_COLOR_BORDER
@@ -187,27 +212,65 @@ class FarbSheet(PropertyDialogSheet):
             self.current_border = QColor(bc)
         else:
             self.current_border = QColor(DEFAULT_BORDER_COLOR)
+        # _loaded_border chi la QColor neu MODEL CO key. Neu khong -> None.
+        self._loaded_border = QColor(bc) if raw_bc is not None else None
+        # _initial_border = gia tri dialog dang hien thi.
+        self._initial_border = QColor(self.current_border)
 
-        # 4. Dashes
+        # 4. Dashes - phan biet DOT ("2,2") va DASH ("4,4") theo pattern goc
         dashes = model.get_string(ATTR_DASHES, "")
+        self._loaded_dashes = dashes
         if dashes:
-            self.combo_style.setCurrentText(LINE_STYLE_DASH)
+            try:
+                first = float(str(dashes).split(',')[0].strip())
+                if first <= 2.5:
+                    self._loaded_style = LINE_STYLE_DOT
+                else:
+                    self._loaded_style = LINE_STYLE_DASH
+            except (ValueError, IndexError):
+                self._loaded_style = LINE_STYLE_DASH
+            self.combo_style.setCurrentText(self._loaded_style)
         else:
+            self._loaded_style = LINE_STYLE_SOLID
             self.combo_style.setCurrentText(LINE_STYLE_SOLID)
 
         self._refresh_preview()
 
 
     def save_properties(self, model: WidgetModel):
-        # Lưu Color (chuỗi hex hoặc QColor)
-        model.set_color(ATTR_COLOR, self.current_fill)
-        model.set_color(ATTR_BORDER_COLOR, self.current_border)
-        model.put(ATTR_ALPHA, self.current_alpha)
+        # Mau sac: chi ghi neu (a) model DA TUNG co key (idempotent), hoac
+        # (b) user THAY DOI gia tri trong dialog so voi gia tri ban dau.
+        # Dieu nay tranh viec mo Properties ROI roi OK gay them key 'color' /
+        # 'border_color' vao model cua widget fresh workspace.
+        fill_changed = (self._initial_fill is None
+                        or self.current_fill != self._initial_fill)
+        if self._loaded_fill is not None or fill_changed:
+            model.set_color(ATTR_COLOR, self.current_fill)
+        border_changed = (self._initial_border is None
+                          or self.current_border != self._initial_border)
+        if self._loaded_border is not None or border_changed:
+            model.set_color(ATTR_BORDER_COLOR, self.current_border)
+            # Ghi ca key 'bordercolor' (khong dau) de tuong thich JPAKMA.
+            # VectorWidget doc 'bordercolor' trong update_from_model de lay head_color.
+            model.set_color("bordercolor", self.current_border)
+            # Khi user chon mau vien ma border width = 0 -> khong ai thay vien.
+            # Dat width = 1 de vien hien ra (match ky vong UI).
+            if border_changed and model.get_int(ATTR_BORDER, 0) == 0:
+                model.put(ATTR_BORDER, 1)
 
-        # Lưu kiểu nét
-        if self.combo_style.currentText() == LINE_STYLE_DASH:
+        # Alpha: chi ghi neu user THAY DOI slider, hoac model DA TUNG co alpha.
+        # Dieu nay tranh viec model['alpha'] bi them 255 sau khi OK ma khong sua gi.
+        if self._loaded_alpha is not None or self.current_alpha != 255:
+            model.put(ATTR_ALPHA, self.current_alpha)
+
+        # Kieu net: neu user khong doi combo_style -> GI NGUYEN pattern goc
+        # (giup giu ven "2,2" cua DOT, "4,4" cua DASH, hoac chuoi phuc tap khac).
+        current_style = self.combo_style.currentText()
+        if current_style == self._loaded_style:
+            pass  # khong dong model['dashes']
+        elif current_style == LINE_STYLE_DASH:
             model.put(ATTR_DASHES, "4,4")
-        elif self.combo_style.currentText() == LINE_STYLE_DOT:
+        elif current_style == LINE_STYLE_DOT:
             model.put(ATTR_DASHES, "2,2")
-        elif "headdesign" not in model.data and "footdesign" not in model.data:
+        else:  # LINE_STYLE_SOLID
             model.remove(ATTR_DASHES)

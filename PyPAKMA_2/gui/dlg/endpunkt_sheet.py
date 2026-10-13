@@ -2,7 +2,7 @@
 Ánh xạ 1:1 từ EndpunktSheet.java trong JPAKMA.
 Tab cấu hình Điểm ngọn / Đích vector (Vector tip / to) cho Vector, Arrow, Lò xo, Thanh Bar.
 Hỗ trợ cả Tọa độ Đề-các (Cartesian) và Tọa độ Cực (Polar: lengthterm, angleterm, Deg/Rad),
-kèm tính năng gắn trực tiếp vào vật thể (Attach to Object).
+kèm tính năng gắn điểm mút vào tọa độ đối tượng khác qua @o autocomplete.
 """
 import math
 import re
@@ -68,28 +68,7 @@ class EndpunktSheet(PropertyDialogSheet):
         grid_cart.setHorizontalSpacing(10)
         grid_cart.setVerticalSpacing(8)
 
-        # Gắn vào đối tượng (Attach to Object)
-        lbl_target = QLabel(tr("sheets.target_object", "Target Object"), self.box_cartesian)
-        self.combo_target = QComboBox(self.box_cartesian)
-        self.combo_target.setMinimumHeight(26)
-        grid_cart.addWidget(lbl_target, 0, 0)
-        grid_cart.addWidget(self.combo_target, 0, 1)
-
-        lbl_anchor = QLabel(tr("sheets.anchor_point", "Anchor Point"), self.box_cartesian)
-        self.combo_anchor = QComboBox(self.box_cartesian)
-        self.combo_anchor.setMinimumHeight(26)
-        # Phan tach hien thi (tr()) va gia tri (data) de logic doc neo khong phu thuoc chuoi dich.
-        for anchor_val, anchor_key, anchor_default in [
-            ("center", "sheets.anchor_center", "Center"),
-            ("top", "sheets.anchor_top", "Top"),
-            ("bottom", "sheets.anchor_bottom", "Bottom"),
-            ("left", "sheets.anchor_left", "Left"),
-            ("right", "sheets.anchor_right", "Right"),
-        ]:
-            self.combo_anchor.addItem(tr(anchor_key, anchor_default), anchor_val)
-        grid_cart.addWidget(lbl_anchor, 1, 0)
-        grid_cart.addWidget(self.combo_anchor, 1, 1)
-
+        # Che do gan mut (Attach Mode): elastic vs tether (giu lai, van can cho behavior)
         lbl_mode = QLabel(tr("sheets.attach_mode", "Attach Mode"), self.box_cartesian)
         h_attach_mode = QHBoxLayout()
         h_attach_mode.setSpacing(12)
@@ -108,24 +87,24 @@ class EndpunktSheet(PropertyDialogSheet):
         h_attach_mode.addWidget(self.rb_mode_tether)
         h_attach_mode.addStretch()
 
-        grid_cart.addWidget(lbl_mode, 2, 0)
-        grid_cart.addLayout(h_attach_mode, 2, 1)
+        grid_cart.addWidget(lbl_mode, 0, 0)
+        grid_cart.addLayout(h_attach_mode, 0, 1)
 
-        self.lbl_attach_status = QLabel(tr("sheets.status_manual", "Enter coordinates manually below"), self.box_cartesian)
+        self.lbl_attach_status = QLabel(tr("sheets.status_manual", "Enter coordinates or use @o in formula below"), self.box_cartesian)
         self.lbl_attach_status.setObjectName("attachStatusLabel")
-        grid_cart.addWidget(self.lbl_attach_status, 3, 0, 1, 2)
+        grid_cart.addWidget(self.lbl_attach_status, 1, 0, 1, 2)
 
         lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), self.box_cartesian)
         self.edit_x = FormulaLineEdit(self.box_cartesian, scope="animation")
-        self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="120, x(t)..."))
-        grid_cart.addWidget(lbl_x, 4, 0)
-        grid_cart.addWidget(self.edit_x, 4, 1)
+        self.edit_x.setPlaceholderText(tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Ball>.centerx + 30"))
+        grid_cart.addWidget(lbl_x, 2, 0)
+        grid_cart.addWidget(self.edit_x, 2, 1)
 
         lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), self.box_cartesian)
         self.edit_y = FormulaLineEdit(self.box_cartesian, scope="animation")
-        self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", "Number or formula (e.g. {example})", example="100, y(t)..."))
-        grid_cart.addWidget(lbl_y, 5, 0)
-        grid_cart.addWidget(self.edit_y, 5, 1)
+        self.edit_y.setPlaceholderText(tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Ball>.top"))
+        grid_cart.addWidget(lbl_y, 3, 0)
+        grid_cart.addWidget(self.edit_y, 3, 1)
 
         layout.addWidget(self.box_cartesian)
 
@@ -168,9 +147,7 @@ class EndpunktSheet(PropertyDialogSheet):
         layout.addWidget(self.box_polar)
         layout.addStretch()
 
-        # Kết nối sự kiện
-        self.combo_target.currentIndexChanged.connect(self._on_target_changed)
-        self.combo_anchor.currentIndexChanged.connect(self._on_anchor_changed)
+        # Ket noi su kien
         self.rb_cartesian.toggled.connect(self._on_mode_changed)
         self.rb_deg.toggled.connect(self._on_angle_unit_toggled)
 
@@ -222,89 +199,48 @@ class EndpunktSheet(PropertyDialogSheet):
         except ValueError:
             return f"({s})*pi/180"
 
-    def _populate_target_combo(self):
-        """Liệt kê danh sách các Widget khác trên Canvas Scene để người dùng chọn gắn vào."""
-        self.combo_target.blockSignals(True)
-        self.combo_target.clear()
-        self.combo_target.addItem(tr("sheets.target_none", "-- None (Manual Coordinates) --"), None)
-
-        scene = None
+    def _get_scene_from_owner(self):
+        """Resolve QGraphicsScene tu owner (dong nhat voi logic _populate_target_combo cu)."""
         owner = getattr(self, "owner", None)
-        if owner:
-            scene = getattr(owner, "scene", None)
+        if not owner:
+            return None
+        scene = getattr(owner, "scene", None)
+        if callable(scene):
+            scene = scene()
+        if not scene and hasattr(owner, "widget") and getattr(owner, "widget", None):
+            scene = getattr(owner.widget, "scene", None)
             if callable(scene):
                 scene = scene()
-            if not scene and hasattr(owner, "widget") and owner.widget:
-                scene = getattr(owner.widget, "scene", lambda: None)
-                if callable(scene):
-                    scene = scene()
-            if not scene and hasattr(owner, "parent") and owner.parent():
-                p = owner.parent()
-                if hasattr(p, "scene") and callable(p.scene):
-                    scene = p.scene()
-                elif hasattr(p, "canvas_scene"):
-                    scene = p.canvas_scene
+        if not scene and hasattr(owner, "parent") and owner.parent():
+            p = owner.parent()
+            if hasattr(p, "scene") and callable(p.scene):
+                scene = p.scene()
+            elif hasattr(p, "canvas_scene"):
+                scene = p.canvas_scene
+        return scene
 
-        curr_widget = getattr(owner, "widget", None) if owner else None
-        if curr_widget is None and owner and hasattr(owner, "model"):
-            curr_widget = getattr(owner, "parent", None)
-
-        if scene:
-            from gui.widget.widget import Widget
-            for it in scene.items():
-                if isinstance(it, Widget) and it != curr_widget:
-                    if getattr(it, "_is_handle", False) or getattr(it, "_is_modifier", False):
-                        continue
-                    if it.__class__.__name__ in ("ResizeHandle", "RotateModifier", "ArrowWidgetModifier"):
-                        continue
-                    w_name = getattr(it, "name", "")
-                    c_name = it.__class__.__name__.replace("Widget", "")
-                    label_text = f"🎯 {w_name} ({c_name})" if w_name else f"🎯 {c_name}"
-                    self.combo_target.addItem(label_text, w_name)
-
-        self.combo_target.blockSignals(False)
-
-    def _on_target_changed(self, index: int):
-        target_name = self.combo_target.currentData()
-        if not target_name:
-            self.lbl_attach_status.setText(tr("sheets.status_manual", "Enter coordinates manually below"))
-            self.lbl_attach_status.setProperty("status", "neutral")
-            self.lbl_attach_status.style().polish(self.lbl_attach_status)
-            return
-
-        self._apply_anchor_to_edits(target_name)
-
-    def _on_anchor_changed(self, index: int):
-        target_name = self.combo_target.currentData()
-        if target_name:
-            self._apply_anchor_to_edits(target_name)
-
-    def _apply_anchor_to_edits(self, target_name: str):
-        anchor = self.combo_anchor.currentData()
-        prefix = f"<{target_name}>" if (" " in target_name or not target_name.isidentifier()) else target_name
-        if anchor == "center":
-            method_x = "x"
-            method_y = "y"
-        elif anchor == "top":
-            method_x = "x"
-            method_y = "top"
-        elif anchor == "bottom":
-            method_x = "x"
-            method_y = "bottom"
-        elif anchor == "left":
-            method_x = "left"
-            method_y = "y"
-        elif anchor == "right":
-            method_x = "right"
-            method_y = "y"
+    def _refresh_attach_status_from_formula(self):
+        """Phat <Name>.prop tu edit_x/edit_y va cap nhat nhan trang thai."""
+        combined = f"{self.edit_x.text()} {self.edit_y.text()}"
+        m = re.search(r"<([\w\s]+)>", combined)
+        if not m:
+            m = re.search(
+                r"\b([a-zA-Z_]\w*)\.(?:get[a-zA-Z0-9_]*|[xywh]|width|height|pos|"
+                r"center|centerx|centery|top|topx|topy|bottom|bottomx|bottomy|"
+                r"left|leftx|lefty|right|rightx|righty)\b",
+                combined,
+            )
+        if m:
+            target_name = m.group(1).strip()
+            self.lbl_attach_status.setText(
+                tr("sheets.status_connected_simple", "\u2713 Connected to {target}", target=target_name)
+            )
+            self.lbl_attach_status.setProperty("status", "connected")
         else:
-            method_x = "x"
-            method_y = "y"
-
-        self.edit_x.setText(f"{prefix}.{method_x}")
-        self.edit_y.setText(f"{prefix}.{method_y}")
-        self.lbl_attach_status.setText(tr("sheets.status_connected", "✓ Attached to {target} ({anchor})", target=target_name, anchor=self.combo_anchor.currentText()))
-        self.lbl_attach_status.setProperty("status", "connected")
+            self.lbl_attach_status.setText(
+                tr("sheets.status_manual", "Enter coordinates or use @o in formula below")
+            )
+            self.lbl_attach_status.setProperty("status", "neutral")
         self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
     def load_properties(self, model: WidgetModel):
@@ -313,7 +249,17 @@ class EndpunktSheet(PropertyDialogSheet):
         all_vars = self.get_all_model_variables()
         for _edit in (self.edit_x, self.edit_y, self.edit_length, self.edit_angle):
             _edit.set_allowed_variables(exported_vars, model_variables=all_vars)
-        self._populate_target_combo()
+        # Truyen scene reference cho @o autocomplete (Section 3.2)
+        _scene = self._get_scene_from_owner()
+        _owner_widget = getattr(getattr(self, "owner", None), "widget", None)
+        if _scene is not None:
+            for _edit in (self.edit_x, self.edit_y, self.edit_length, self.edit_angle):
+                try:
+                    _edit.set_scene(_scene)
+                    if _owner_widget is not None:
+                        _edit.set_excluded_widget(_owner_widget)
+                except AttributeError:
+                    pass
 
         # Kiểm tra cờ ispolarused hoặc lengthterm trong model
         is_polar = (model.get_int(ATTR_IS_POLAR, 0) == 1) or bool(model.get_string(ATTR_TERM_LENGTH, ""))
@@ -370,44 +316,8 @@ class EndpunktSheet(PropertyDialogSheet):
         else:
             self.rb_mode_elastic.setChecked(True)
 
-        # Tự động chọn đối tượng trong dropdown nếu xterm/yterm có chứa <target> hoặc target.x
-        matched = False
-        term_to_check = f"{xterm} {yterm}"
-        m = re.search(r"<([\w\s]+)>", term_to_check)
-        if not m:
-            m = re.search(r"\b([a-zA-Z_]\w*)\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)\b", term_to_check)
-        if m:
-            target_name = m.group(1).strip()
-            for idx in range(1, self.combo_target.count()):
-                item_data = str(self.combo_target.itemData(idx) or "")
-                if item_data.lower() == target_name.lower():
-                    self.combo_target.blockSignals(True)
-                    self.combo_target.setCurrentIndex(idx)
-                    self.combo_target.blockSignals(False)
-                    self.lbl_attach_status.setText(tr("sheets.status_connected_simple", "✓ Attached to {target}", target=target_name))
-                    self.lbl_attach_status.setProperty("status", "connected")
-                    self.lbl_attach_status.style().polish(self.lbl_attach_status)
-                    matched = True
-                    break
-
-            lower_term = term_to_check.lower()
-            if ".top" in lower_term:
-                self.combo_anchor.blockSignals(True)
-                self.combo_anchor.setCurrentIndex(1)
-                self.combo_anchor.blockSignals(False)
-            elif ".bottom" in lower_term:
-                self.combo_anchor.blockSignals(True)
-                self.combo_anchor.setCurrentIndex(2)
-                self.combo_anchor.blockSignals(False)
-            elif ".left" in lower_term:
-                self.combo_anchor.blockSignals(True)
-                self.combo_anchor.setCurrentIndex(3)
-                self.combo_anchor.blockSignals(False)
-            elif ".right" in lower_term:
-                self.combo_anchor.blockSignals(True)
-                self.combo_anchor.setCurrentIndex(4)
-                self.combo_anchor.blockSignals(False)
-
+        # Cap nhat nhan attach status tu formula (Section 3.2)
+        self._refresh_attach_status_from_formula()
         # Kiểm tra xem điểm mút này có đang được liên kết cơ học bởi PinWidget nào không
         pin_linker = None
         owner = getattr(self, "owner", None)
@@ -452,11 +362,6 @@ class EndpunktSheet(PropertyDialogSheet):
         if pin_linker:
             self.lbl_attach_status.setText(tr("sheets.status_pinned", "📌 Mechanically linked by: {pin}", pin=pin_linker))
             self.lbl_attach_status.setProperty("status", "connected")
-            self.lbl_attach_status.style().polish(self.lbl_attach_status)
-        elif not matched:
-            self.combo_target.setCurrentIndex(0)
-            self.lbl_attach_status.setText(tr("sheets.status_manual", "Enter coordinates manually below"))
-            self.lbl_attach_status.setProperty("status", "neutral")
             self.lbl_attach_status.style().polish(self.lbl_attach_status)
 
     def save_properties(self, model: WidgetModel):
@@ -537,14 +442,30 @@ class EndpunktSheet(PropertyDialogSheet):
                 is_num_y = False
 
             old_to = model.get_point(ATTR_TO, (50.0, 0.0))
-            target_name = self.combo_target.currentData()
+            # Section 3.3: Derive target/anchor tu formula regex (cache cho _resolve_dynamic_endpoints)
+            _prop_alt = (
+                r"get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|"
+                r"centerx|centery|top|topx|topy|bottom|bottomx|bottomy|"
+                r"left|leftx|lefty|right|rightx|righty"
+            )
+            _combined = f"{tx} {ty}"
+            _mt = re.search(r"<([\w\s]+)>", _combined)
+            if not _mt:
+                _mt = re.search(
+                    rf"\b([a-zA-Z_]\w*)\.(?:{_prop_alt})\b", _combined
+                )
+            target_name = _mt.group(1).strip() if _mt else None
+            _ma = re.search(rf"\.(?:{_prop_alt})\b", _combined)
+            _anchor_raw = _ma.group(0).lstrip(".").lower() if _ma else "center"
+            # Normalize anchor aliases -> property name (backward compat)
+            from util.constants import ANCHOR_TO_PROPERTY as _A2P
+            anchor = _A2P.get(_anchor_raw, _anchor_raw)
             is_tether = self.rb_mode_tether.isChecked()
 
             if target_name:
                 mode = ATTACH_MODE_TETHER if is_tether else ATTACH_MODE_ELASTIC
                 model.put(ATTR_ATTACH_MODE_END, mode)
                 model.put(ATTR_ATTACH_TARGET_END, target_name)
-                anchor = self.combo_anchor.currentData()
                 model.put(ATTR_ATTACH_ANCHOR_END, anchor)
             else:
                 model.remove(ATTR_ATTACH_MODE_END)

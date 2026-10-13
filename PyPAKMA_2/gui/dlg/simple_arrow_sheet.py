@@ -54,6 +54,13 @@ class SimpleArrowSheet(FusspunktSheet):
     """
     def __init__(self, owner=None, title: str = "Vector Properties", parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
+        # Tracking gia tri goc cua model de khong them key khi user khong sua.
+        self._loaded_foot = None
+        self._loaded_head = None
+        self._loaded_shaft = None
+        self._loaded_breadth = None
+        self._loaded_linewidth = None
+        self._loaded_all_dashed = None
         if hasattr(self, "lbl_breadth"):
             self.lbl_breadth.setVisible(False)
         if hasattr(self, "edit_breadth_tail"):
@@ -126,6 +133,13 @@ class SimpleArrowSheet(FusspunktSheet):
 
     def load_properties(self, model: WidgetModel):
         super().load_properties(model)
+        # Ghi nhan cac gia tri goc (None = model chua co key)
+        self._loaded_foot = model.get(ATTR_DESIGN_FOOT, None)
+        self._loaded_head = model.get(ATTR_DESIGN_HEAD, None)
+        self._loaded_shaft = model.get(ATTR_DESIGN_SHAFT, None)
+        self._loaded_breadth = model.get(ATTR_BREADTH, None)
+        self._loaded_linewidth = model.get(ATTR_LINE_WIDTH, None)
+        self._loaded_all_dashed = model.get(ATTR_ALL_DASHED, None)
         # Đuôi vector
         f_val = model.get_int(ATTR_DESIGN_FOOT, ARROW_DESIGN_FLAT)
         idx_foot = self.combo_foot.findData(f_val)
@@ -166,27 +180,37 @@ class SimpleArrowSheet(FusspunktSheet):
 
     def save_properties(self, model: WidgetModel):
         super().save_properties(model)
+        # Chi ghi neu model DA CO key hoac user THAY DOI gia tri - tranh them
+        # key model['headdesign']=1 / model['footdesign']=3 khi mo Properties ROI.
         foot_val = self.combo_foot.currentData()
-        if foot_val is not None:
+        if foot_val is not None and (
+            self._loaded_foot is not None or int(foot_val) != ARROW_DESIGN_FLAT
+        ):
             model.put(ATTR_DESIGN_FOOT, int(foot_val))
 
         head_val = self.combo_head.currentData()
-        if head_val is not None:
+        if head_val is not None and (
+            self._loaded_head is not None or int(head_val) != ARROW_DESIGN_ANGLE
+        ):
             model.put(ATTR_DESIGN_HEAD, int(head_val))
 
         shaft_val = self.combo_shaft.currentData()
-        if shaft_val is not None:
+        if shaft_val is not None and (
+            self._loaded_shaft is not None or int(shaft_val) != ARROW_DESIGN_SIMPLE_SHAFT
+        ):
             model.put(ATTR_DESIGN_SHAFT, int(shaft_val))
 
         try:
             b = float(self.edit_breadth.text().strip())
-            model.put(ATTR_BREADTH, b)
+            if self._loaded_breadth is not None or b != 20.0:
+                model.put(ATTR_BREADTH, b)
         except ValueError:
             pass
 
         try:
             w = float(self.edit_linewidth.text().strip())
-            model.put(ATTR_LINE_WIDTH, w)
+            if self._loaded_linewidth is not None or w != 2.4:
+                model.put(ATTR_LINE_WIDTH, w)
         except ValueError:
             pass
 
@@ -197,7 +221,9 @@ class SimpleArrowSheet(FusspunktSheet):
             if ATTR_LINE_DASHES in model.data:
                 del model.data[ATTR_LINE_DASHES]
 
-        model.put(ATTR_ALL_DASHED, 1 if self.check_all_dashed.isChecked() else 0)
+        all_dashed_val = 1 if self.check_all_dashed.isChecked() else 0
+        if self._loaded_all_dashed is not None or all_dashed_val != 0:
+            model.put(ATTR_ALL_DASHED, all_dashed_val)
 
 
 class ArrowSheet(FusspunktSheet):
@@ -207,6 +233,9 @@ class ArrowSheet(FusspunktSheet):
     """
     def __init__(self, owner=None, title: str = "Arrow Properties", parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
+        # Tracking gia tri goc cua model (xem SimpleArrowSheet)
+        self._loaded_head = None
+        self._loaded_breadth = None
         if hasattr(self, "lbl_breadth"):
             self.lbl_breadth.setVisible(False)
         if hasattr(self, "edit_breadth_tail"):
@@ -239,6 +268,8 @@ class ArrowSheet(FusspunktSheet):
 
     def load_properties(self, model: WidgetModel):
         super().load_properties(model)
+        self._loaded_head = model.get(ATTR_DESIGN_HEAD, None)
+        self._loaded_breadth = model.get(ATTR_BREADTH, None)
         h_val = model.get_int(ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT)
         idx_head = self.combo_head.findData(h_val)
         if idx_head >= 0:
@@ -250,11 +281,14 @@ class ArrowSheet(FusspunktSheet):
     def save_properties(self, model: WidgetModel):
         super().save_properties(model)
         h_val = self.combo_head.currentData()
-        if h_val is not None:
+        if h_val is not None and (
+            self._loaded_head is not None or int(h_val) != DESIGN_HEAD_DEFAULT
+        ):
             model.put(ATTR_DESIGN_HEAD, int(h_val))
 
         try:
             b = float(self.edit_breadth.text().strip())
-            model.put(ATTR_BREADTH, b)
+            if self._loaded_breadth is not None or b != 36.0:
+                model.put(ATTR_BREADTH, b)
         except ValueError:
             pass

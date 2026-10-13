@@ -3,7 +3,6 @@
 Đồ thị 2D thời gian thực hiển thị dữ liệu mô phỏng vật lý và tín hiệu từ cảm biến phần cứng (graph.gif).
 Hỗ trợ đa thang đo (Multi-Scale), đa đường cong (Multi-Curve), lưới tọa độ thích ứng và gán biến thời gian thực.
 """
-import math
 from typing import Optional, List, Dict, Any, Tuple
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
@@ -57,9 +56,22 @@ class GraphWidget(Widget):
             self.curves[0].save_to_model(self.model, f"{ATTR_CURVE_PREFIX}0")
 
     def sync_from_model(self):
-        """Nạp danh sách scales và curves từ WidgetModel."""
+        """Nạp danh sách scales và curves từ WidgetModel.
+
+        Don thoi ap opacity tu ATTR_ALPHA de do thi hien dung do mo ngay khi
+        constructor chay (nap .pap) - khong can phai mo PropertyDialog + OK.
+        """
         self.scales.clear()
         self.curves.clear()
+
+        # Ap opacity cua toan bo widget theo model.alpha (JPAKMA luu 0..255).
+        from util.constants import ATTR_ALPHA
+        a = self.model.get(ATTR_ALPHA, None)
+        if a is not None:
+            try:
+                self.setOpacity(max(0.0, min(1.0, float(a) / 255.0)))
+            except (ValueError, TypeError):
+                pass
 
         # 1. Nạp Scales
         num_scales = int(self.model.get(ATTR_NUM_SCALES, 0))
@@ -327,77 +339,39 @@ class GraphWidget(Widget):
             painter.drawLine(QPointF(plot_rect.left(), zero_y), QPointF(plot_rect.right(), zero_y))
 
         # 7. Vẽ các đường cong dữ liệu (Curves)
-        has_real_data = any(len(c.points) > 0 for c in self.curves)
-
+        # CHỈ vẽ khi có điểm dữ liệu THỰC (curve.points không rỗng). trước đây design-mode
+        # preview vẽ sine wave minh họa → gây hiểu nhầm đồ thị "đã có sẵn 2 đường" sau khi nạp .pap.
         painter.save()
         painter.setClipRect(plot_rect)
-        if has_real_data:
-            # Vẽ dữ liệu thực từ các curves
-            for curve in self.curves:
-                scale = self.get_scale(curve.attached_scale)
-                if not scale:
-                    scale = primary_scale
+        for curve in self.curves:
+            scale = self.get_scale(curve.attached_scale)
+            if not scale:
+                scale = primary_scale
 
-                pts = curve.points
-                if not pts:
-                    continue
+            pts = curve.points
+            if not pts:
+                continue
 
-                c_color = QColor(curve.line_color)
+            c_color = QColor(curve.line_color)
 
-                # Vẽ đoạn thẳng nối các điểm nếu lines_on được bật
-                if curve.lines_on and len(pts) >= 2:
-                    painter.setBrush(Qt.BrushStyle.NoBrush)
-                    painter.setPen(QPen(c_color, curve.line_width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-                    curve_path = QPainterPath()
-                    curve_path.moveTo(scale.to_screen(pts[0][0], pts[0][1], plot_rect))
-                    for px, py in pts[1:]:
-                        curve_path.lineTo(scale.to_screen(px, py, plot_rect))
-                    painter.drawPath(curve_path)
+            # Vẽ đoạn thẳng nối các điểm nếu lines_on được bật
+            if curve.lines_on and len(pts) >= 2:
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(c_color, curve.line_width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                curve_path = QPainterPath()
+                curve_path.moveTo(scale.to_screen(pts[0][0], pts[0][1], plot_rect))
+                for px, py in pts[1:]:
+                    curve_path.lineTo(scale.to_screen(px, py, plot_rect))
+                painter.drawPath(curve_path)
 
-                # Vẽ các điểm dấu (Marker dots)
-                d_color = QColor(curve.dot_color)
-                sz = curve.dot_size
+            # Vẽ các điểm dấu (Marker dots)
+            d_color = QColor(curve.dot_color)
+            sz = curve.dot_size
 
-                for px, py in pts:
-                    s_pt = scale.to_screen(px, py, plot_rect)
-                    if plot_rect.contains(s_pt):
-                        self._draw_marker(painter, curve.dot_shape, s_pt, sz, d_color)
-        else:
-            # Ở chế độ thiết kế (design-mode), vẽ preview đường cong minh họa
-            # để người dùng thấy trực quan ngay màu nét, độ dày, kiểu điểm khi cấu hình thuộc tính
-            for c_idx, curve in enumerate(self.curves):
-                scale = self.get_scale(curve.attached_scale) or primary_scale
-                c_color = QColor(curve.line_color)
-                d_color = QColor(curve.dot_color)
-
-                x_span = scale.x_max - scale.x_min
-                y_span = scale.y_max - scale.y_min
-                if x_span > 0 and y_span > 0:
-                    num_steps = 24
-                    prev_pts = []
-                    phase = c_idx * 0.8
-                    for s in range(num_steps + 1):
-                        frac = s / num_steps
-                        px = scale.x_min + frac * x_span
-                        py = scale.y_min + y_span * (0.35 + 0.35 * math.sin(frac * math.pi * 1.5 + phase))
-                        prev_pts.append((px, py))
-
-                    if curve.lines_on and len(prev_pts) >= 2:
-                        painter.setBrush(Qt.BrushStyle.NoBrush)
-                        painter.setPen(QPen(c_color, curve.line_width, Qt.PenStyle.DashLine, Qt.PenCapStyle.RoundCap))
-                        prev_path = QPainterPath()
-                        prev_path.moveTo(scale.to_screen(prev_pts[0][0], prev_pts[0][1], plot_rect))
-                        for px, py in prev_pts[1:]:
-                            prev_path.lineTo(scale.to_screen(px, py, plot_rect))
-                        painter.drawPath(prev_path)
-
-                    sz = curve.dot_size
-                    for m_idx in [0, 6, 12, 18, 24]:
-                        if m_idx < len(prev_pts):
-                            m_x, m_y = prev_pts[m_idx]
-                            s_pt = scale.to_screen(m_x, m_y, plot_rect)
-                            if plot_rect.contains(s_pt):
-                                self._draw_marker(painter, curve.dot_shape, s_pt, sz, d_color)
+            for px, py in pts:
+                s_pt = scale.to_screen(px, py, plot_rect)
+                if plot_rect.contains(s_pt):
+                    self._draw_marker(painter, curve.dot_shape, s_pt, sz, d_color)
         painter.restore()
 
         # 8. Nhãn tiêu đề tên đường cong / legend nhỏ gọn ở góc trên

@@ -259,3 +259,29 @@ COLOR_CHECKER_LIGHT = "#F0F0F0"
 COLOR_CHECKER_DARK = "#C8C8C8"
 COLOR_TEXT_WHITE = "#FFFFFF"
 COLOR_TEXT_BLACK = "#000000"
+
+# --- Formula Completer (FormulaLineEdit @f/@v/@o popup) ---
+COMPLETER_BADGE_COLORS = {
+    "fn":    "#8B5CF6",   # tam — ham so
+    "const": "#F59E0B",   # vang — hang so
+    "var":   "#10B981",   # luc — bien
+    "obj":   "#3B82F6",   # xanh duong — doi tuong scene
+}
+
+MATH_FUNCTIONS = {
+    "sin", "cos", "tan", "arcsin", "arccos", "arctan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
+    "sqrt", "exp", "log", "ln", "log10", "abs", "round", "floor", "ceil",
+    "min", "max", "pow", "rad", "deg",
+    "format", "str", "int", "float",
+}
+
+MATH_CONSTANTS = {
+    "pi", "PI", "Pi", "e", "E", "dt", "t"
+}
+
+# --- Animation sheet classes (hien box Objects trong Input Assistant) ---
+ANIMATION_SHEET_CLASSES = (
+    "EndpunktSheet", "FusspunktSheet", "OrtSheet",
+    "WinkelSheet", "PinDialogSheet", "TextSheet",
+    "ScaledGaugeDialogSheet", "GraphenProperties",
+)
