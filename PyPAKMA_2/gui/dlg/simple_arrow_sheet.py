@@ -231,7 +231,13 @@ class ArrowSheet(FusspunktSheet):
     Tab cấu hình hình dáng cho ArrowWidget (mũi tên khối bản to).
     Ánh xạ 1:1 từ ArrowSheet.java trong JPAKMA.
     """
-    def __init__(self, owner=None, title: str = "Arrow Properties", parent=None):
+    def __init__(self, owner=None, title: str = None, parent=None, term: str = "Arrow"):
+        # term="Bar": bar là hình chữ NHẬT khong dau mui ten -> an 'Head Style'
+        # va doi ngu 'Arrow' -> 'Bar' (ArrowWidget ke thura dung lai sheet nay).
+        self._is_bar = term == "Bar"
+        if title is None:
+            title = (tr("sheets.bar_properties", "Bar Properties") if self._is_bar
+                     else tr("sheets.arrow_properties", "Arrow Properties"))
         super().__init__(owner=owner, title=title, parent=parent)
         # Tracking gia tri goc cua model (xem SimpleArrowSheet)
         self._loaded_head = None
@@ -241,7 +247,9 @@ class ArrowSheet(FusspunktSheet):
         if hasattr(self, "edit_breadth_tail"):
             self.edit_breadth_tail.setVisible(False)
 
-        box_design = self.create_sub_panel(tr("sheets.arrow_design", "Arrow Design"))
+        box_design = self.create_sub_panel(
+            tr("sheets.bar_design", "Bar") if self._is_bar
+            else tr("sheets.arrow_design", "Arrow Design"))
         grid = QGridLayout(box_design)
         grid.setContentsMargins(12, 14, 12, 12)
         grid.setHorizontalSpacing(10)
@@ -253,13 +261,20 @@ class ArrowSheet(FusspunktSheet):
         self.combo_head.setMinimumHeight(26)
         self.combo_head.addItem(tr("sheets.block_standard", "Standard Block Arrow"), DESIGN_HEAD_DEFAULT)
         self.combo_head.addItem(tr("sheets.block_hat", "Retro Hat Arrow"), DESIGN_HEAD_HAT)
+        if self._is_bar:
+            lbl_head.setVisible(False)
+            self.combo_head.setVisible(False)
         grid.addWidget(lbl_head, 0, 0)
         grid.addWidget(self.combo_head, 0, 1)
 
-        # 2. Bề rộng mũi tên (Breadth)
-        lbl_breadth = QLabel(tr("sheets.arrow_width", "Arrow Width"), box_design)
+        # 2. Bề rộng mũi tên / thanh (Breadth)
+        lbl_breadth = QLabel(
+            tr("sheets.bar_width", "Bar Width") if self._is_bar
+            else tr("sheets.arrow_width", "Arrow Width"), box_design)
         self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True)
-        self.edit_breadth.setPlaceholderText(tr("sheets.ph_arrow_width", "Arrow width (e.g. 36)"))
+        self.edit_breadth.setPlaceholderText(
+            tr("sheets.ph_bar_width", "Bar width (e.g. 36)") if self._is_bar
+            else tr("sheets.ph_arrow_width", "Arrow width (e.g. 36)"))
         self.register_validation_target(self.edit_breadth)
         grid.addWidget(lbl_breadth, 1, 0)
         grid.addWidget(self.edit_breadth, 1, 1)

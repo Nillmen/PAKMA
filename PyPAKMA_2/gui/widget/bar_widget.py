@@ -34,6 +34,24 @@ class BarWidget(ArrowWidget):
             if "bordercolor" not in self.model.data:
                 self.model.set_color("bordercolor", self.border_color)
 
+    def create_property_dialog(self, parent=None):
+        """Bar ve hinh chu nhat thuan (khong dau mui ten) -> khong dung nguyên
+        dialog cua Arrow: truyen term='Bar' de ArrowSheet doi ngu 'Arrow'->'Bar'
+        va an combo 'Head Style' (vo nghia voi bar)."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.simple_arrow_sheet import ArrowSheet
+        from gui.dlg.endpunkt_sheet import EndpunktSheet
+        from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
+        pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
+        # Thu tu nguoc de ArrowSheet(Bar) nam dau tien (FRONT chen vao vi tri 0).
+        pd.add_sheet(EndpunktSheet(pd), PropertyDialog.FRONT)
+        pd.add_sheet(ArrowSheet(pd, term="Bar"), PropertyDialog.FRONT)
+        return pd
+
 
     def boundingRect(self) -> QRectF:
         p1 = self.p_from

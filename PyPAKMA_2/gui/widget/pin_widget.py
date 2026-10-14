@@ -260,10 +260,11 @@ class PinWidget(Widget):
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
-        # JPAKMA ImageWidget.java: ImageDialog gan FRONT (ke thua tu AnimWidgetBase).
-        pd.add_sheet(ImageDialogSheet(pd), PropertyDialog.FRONT)
+        # ImageDialog (anh ghet len pin) dat sau Vi tri/Goc/Mau theo muc do thuong dung.
+        pd.add_sheet(ImageDialogSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA PinWidget.java: addSheet(new PinDialogSheet(pd, ...), FRONT).
-        pd.add_sheet(PinDialogSheet(pd, title=self.name), PropertyDialog.FRONT)
+        # Title co dinh "Pin" (nhat quan voi cac sheet khac, dich duoc qua i18n).
+        pd.add_sheet(PinDialogSheet(pd), PropertyDialog.FRONT)
         return pd
 

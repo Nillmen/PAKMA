@@ -401,7 +401,12 @@
     "status_pinned": "📌 Mechanically linked by: {pin}",
     "ph_width_tail": "Arrow width (e.g. 23)",
     "ph_length": "Length or expression (e.g. 100, vwind...)",
-    "ph_angle": "Rotation angle or expression (e.g. 0, phi...)"
+    "ph_angle": "Rotation angle or expression (e.g. 0, phi...)",
+    "arrow_properties": "Arrow Properties",
+    "bar_properties": "Bar Properties",
+    "bar_design": "Bar",
+    "bar_width": "Bar Width",
+    "ph_bar_width": "Bar width (e.g. 36)"
   },
   "completer": {
     "badge_fn": "Function {name}()",

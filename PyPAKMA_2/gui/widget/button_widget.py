@@ -135,7 +135,7 @@ class ButtonWidget(Widget):
                 pass
 
     def create_property_dialog(self, parent=None):
-        """Hộp thoại thuộc tính cho ButtonWidget (ButtonDialogSheet, OnChangeScriptSheet, OrtSheet, FarbSheet)."""
+        """Hộp thoại thuộc tính cho ButtonWidget (ButtonDialogSheet, OrtSheet, FarbSheet, OnChangeScriptSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.button_dialog_sheet import ButtonDialogSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
@@ -144,8 +144,9 @@ class ButtonWidget(Widget):
 
         pd = PropertyDialog(self.model, parent=parent)
         pd.add_sheet(ButtonDialogSheet(pd))
-        pd.add_sheet(OnChangeScriptSheet(pd))
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        # JPAKMA InteractiveWidgetBase: tab Event script luon them cuoi (BACK).
+        pd.add_sheet(OnChangeScriptSheet(pd))
         return pd
 

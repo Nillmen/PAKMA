@@ -401,7 +401,12 @@
     "status_pinned": "📌 Đang được liên kết cơ học bởi: {pin}",
     "ph_width_tail": "Bề rộng mũi tên (vd: 23)",
     "ph_length": "Độ dài hoặc biểu thức (vd: 100, vwind...)",
-    "ph_angle": "Góc xoay hoặc biểu thức (vd: 0, phi...)"
+    "ph_angle": "Góc xoay hoặc biểu thức (vd: 0, phi...)",
+    "arrow_properties": "Thuộc tính mũi tên",
+    "bar_properties": "Thuộc tính thanh",
+    "bar_design": "Thanh",
+    "bar_width": "Bề rộng thanh",
+    "ph_bar_width": "Bề rộng thanh (vd 36)"
   },
   "completer": {
     "badge_fn": "Hàm {name}()",

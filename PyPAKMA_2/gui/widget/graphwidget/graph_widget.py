@@ -183,9 +183,9 @@ class GraphWidget(Widget):
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
-        # JPAKMA ImageWidget.java: ImageDialog gan FRONT (ke thua tu ImageWidget).
-        pd.add_sheet(ImageDialogSheet(pd), PropertyDialog.FRONT)
-        # JPAKMA GraphWidget.java: GraphenPlotter gan FRONT, chen truoc Image.
+        # ImageDialog (anh nen trang tri) dat cuoi, sau Vi tri/Goc/Mau.
+        pd.add_sheet(ImageDialogSheet(pd))
+        # The "Graph" la thuoc tinh CHINH cua do thi -> FRONT de len dau.
         pd.add_sheet(GraphenPlotterSheet(pd), PropertyDialog.FRONT)
         return pd
 

@@ -144,10 +144,11 @@ class ChoiceWidget(Widget):
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 
         pd = PropertyDialog(self.model, parent=parent)
-        pd.add_sheet(OnChangeScriptSheet(pd))
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         # JPAKMA ChoiceWidget.java: ButtonGroup dialog gan FRONT.
         pd.add_sheet(ButtonGroupSheet(pd), PropertyDialog.FRONT)
+        # JPAKMA InteractiveWidgetBase: tab Event script luon them cuoi (BACK).
+        pd.add_sheet(OnChangeScriptSheet(pd))
         return pd
 

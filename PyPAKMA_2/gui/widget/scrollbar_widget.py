@@ -409,7 +409,7 @@ class ScrollbarWidget(Widget):
             pass
 
     def create_property_dialog(self, parent=None):
-        """Hộp thoại thuộc tính cho ScrollbarWidget (ScrollBarDialogSheet, OnChangeScriptSheet, OrtSheet, FarbSheet)."""
+        """Hộp thoại thuộc tính cho ScrollbarWidget (ScrollBarDialogSheet, OrtSheet, FarbSheet, OnChangeScriptSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.scrollbar_dialog_sheet import ScrollBarDialogSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
@@ -417,9 +417,10 @@ class ScrollbarWidget(Widget):
         from gui.dlg.farb_sheet import FarbSheet
 
         pd = PropertyDialog(self.model, parent=parent)
-        pd.add_sheet(OnChangeScriptSheet(pd))
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         # JPAKMA ScrollBarWidget.java: addSheet(new ScrollBarDialogSheet(...), FRONT).
         pd.add_sheet(ScrollBarDialogSheet(pd), PropertyDialog.FRONT)
+        # JPAKMA InteractiveWidgetBase: tab Event script luon them cuoi (BACK).
+        pd.add_sheet(OnChangeScriptSheet(pd))
         return pd

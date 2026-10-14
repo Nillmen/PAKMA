@@ -187,6 +187,7 @@ class OvalWidget(Widget):
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
-        # JPAKMA ImageWidget.java: ImageDialog gan FRONT (Oval ke thua ImageWidget).
-        pd.add_sheet(ImageDialogSheet(pd), PropertyDialog.FRONT)
+        # Anh xa ImageDialog cua JPAKMA dat CUOI: voi hinh ellipse, anh chi la
+        # hoa tiet trang tri -> kem quan trong hon vi tri/goc/mau.
+        pd.add_sheet(ImageDialogSheet(pd))
         return pd

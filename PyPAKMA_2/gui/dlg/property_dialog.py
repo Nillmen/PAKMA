@@ -157,6 +157,10 @@ class PropertyDialog(QDialog):
                 self.tab_widget.insertTab(0, scroll, icon, title)
             else:
                 self.tab_widget.insertTab(0, scroll, title)
+            # Qt giu vung sang theo WIDGET khi chen tab o vi tri 0, khong theo
+            # chi so: neu khong ep ve  thi hop thoai mo ra se dung o tab thu 2
+            # (tab cu), trai y "tab dau tien = tab hien khi mo".
+            self.tab_widget.setCurrentIndex(0)
         else:
             self.sheets.append(sheet)
             if icon:

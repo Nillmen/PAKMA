@@ -401,7 +401,12 @@
     "status_pinned": "📌 Mechanisch verbunden durch: {pin}",
     "ph_width_tail": "Pfeilbreite (z.B. 23)",
     "ph_length": "Länge oder Ausdruck (z.B. 100, vwind...)",
-    "ph_angle": "Drehwinkel oder Ausdruck (z.B. 0, phi...)"
+    "ph_angle": "Drehwinkel oder Ausdruck (z.B. 0, phi...)",
+    "arrow_properties": "Pfeileigenschaften",
+    "bar_properties": "Balkeneigenschaften",
+    "bar_design": "Balken",
+    "bar_width": "Balkenbreite",
+    "ph_bar_width": "Balkenbreite (z. B. 36)"
   },
   "completer": {
     "badge_fn": "Funktion {name}()",
