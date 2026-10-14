@@ -156,8 +156,8 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 | 22 | pakma/util/xml                   | 3         | util/xml/               | 1 (0 code)       | Xử lý cấu trúc dữ liệu XML Reader/Writer/Consumer            | ĐÃ HOÀN TẤT 100% (ElementTree)|
 | 23 | module-info.java                 | 1         | .                       | 0 (0 code)       | Cấu hình Java Module System hiện đại (pom.xml/module-info)   | ĐÃ HOÀN TẤT 100%             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
-|    | TỔNG CỘNG                        | 452 files | 22 packages             | 250 .py + 3 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~99.0% tổng thể dự án         |                             |
-|    |                                  |           |                         | (226 code files) | (GĐ 1-7 XONG 100% - 54/54 demo .pap pass 100%)              |                             |
+|    | TỔNG CỘNG                        | 452 files | 22 packages             | 273 .py + 3 .qss | Tỷ lệ hoàn thành cốt lõi: Đạt ~99.0% tổng thể dự án         |                             |
+|    |                                  |           |                         | (248 code files) | (GĐ 1-7 XONG 100% - 54/54 demo .pap pass 100%)              |                             |
 +----+----------------------------------+-----------+-------------------------+------------------+-------------------------------------------------------------+-----------------------------+
 
 
@@ -172,8 +172,8 @@ Mục tiêu: Đánh giá chi tiết 100% cấu trúc của dự án Java JPAKMA 
 
 3. PHÂN TÍCH VÀ ĐỐI CHIẾU TỶ LỆ TỆP (FILE COUNT & CODE PARITY ANALYSIS):
 - Tổng số tệp Java gốc: 452 tệp (.java) phân bố trên 23 packages.
-- Tổng số tệp PyPAKMA_2 hiện tại: 250 tệp .py (gồm 226 tệp mã nguồn logic chuyên biệt + 24 tệp package __init__.py) và 3 tệp stylesheet ngoài (.qss: main.qss, dialog.qss, simulation.qss).
-- Phân tích nguyên nhân chênh lệch số lượng tệp (226 file Python code vs 452 file Java):
+- Tổng số tệp PyPAKMA_2 hiện tại: 273 tệp .py (gồm 248 tệp mã nguồn logic chuyên biệt + 25 tệp package __init__.py), 3 tệp stylesheet ngoài (.qss: main.qss, dialog.qss, simulation.qss) và 3 tệp từ điển i18n (.json: en.json, vi.json, de.json).
+- Phân tích nguyên nhân chênh lệch số lượng tệp (248 file Python code vs 452 file Java):
   1. Thư viện Chuẩn Python thay thế 18 tệp Java: Các package `util/convert` (14 file), `util/io` (1 file), `util/xml` (3 file) trong Java phải tự viết lại thuật toán Base64, Hex, giải nén và XML DOM Parser. Trong Python, các module tích hợp sẵn `gzip`, `xml.etree.ElementTree`, `base64`, `struct`, `io` có sẵn trong ngôn ngữ với hiệu năng C tối ưu, không cần tái tạo 18 file con.
   2. Triệt tiêu tầng Interface/Adapter rườm rà của Java: Java thuần đòi hỏi mỗi Listener hay Event phải có 1 file interface riêng (`DocumentAccessEventListener.java`, `ModelAccessEventListener.java`, `NotificationEvent.java`, `NotificationQueue.java`...). Python sử dụng First-Class Functions, Closures và Observer Pattern tinh gọn, gói trọn vẹn trong `NotificationCenter` và `Document`.
   3. Mô hình Thuộc tính Hợp nhất (Unified Property-Bag): Java JPAKMA dùng chung `WidgetModel` cho cả 8 PM Node và các Animation Widget mà không cần chia thành 8 class con `ConstantModel.java`, `FunctionModel.java`...
@@ -1773,6 +1773,15 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
 - ÉP MẶC ĐỊNH NGÔN NGỮ KHỞI ĐỘNG = ENGLISH (`util/i18n.py`): `I18nManager.__init__` xóa khóa `language` cũ trong `QSettings` ngay khi mở app để default `en` luôn có hiệu lực (người dùng vẫn đổi ngôn ngữ trong phiên làm việc qua Project Options).
 - Kiểm chứng tự động: `compileall gui/` 0 lỗi; quét tiếng Việt trong `gui/` (display-setter không bọc `tr()`) = RỖNG; `test_i18n_system.py` 6/6 PASS; PARITY đủ 12 namespace; khởi động `MainView` headless OK, hot-switch de/vi/en giữ nguyên trạng thái mô phỏng.
 
+[2026-10-14 07:30] DOI XUONG HOC START/END CUA ARROWWIDGET + QUYET DIEM 'BONG MA' (GHOST) KHI XOA + HINT TEN DIEM MUT DA NGON NGU + KIEM NGHEM i18n (PHASE 19, commit a86e530):
+- Nguyen nhan goc: nhanh xu ly diem START (from) trong `_do_resolve_endpoints()` khong doi xung voi diem END (to) - goi `setPos()` ngay luc paint tai-entry vo `itemChange` vo han gay bung no toa do NaN/Inf -> boundingRect vo ly -> object roi khoi `scene.items()` (ung dung tuong da xoa, tai su dung ten 'Spring1') nhung van de lai 'bong ma' pixel khong xoa duoc tren view. Nhanh END an toan vi khong goi setPos.
+- Fix 1 (`gui/widget/arrow_widget.py`): viet lai nhanh START thanh guong doi xung cua END - tinh tien pos() toi neo moi, giu mui (tip) bat dong qua `mapFromScene(tip_scene)`, bao toan bat bien `p_from=(0,0)`, che setPos bang co `_ignore_position_change`; them chan NaN/Inf o `set_endpoints()` va chan isinf trong `paint()`.
+- Fix 2 (`gui/widget/widget_panel.py::delete_all()`): tach 'cleanup' (exit_rotate_mode, remove_self ConnectionWidget/connected_arrows trong try/except) khoi 'removal' (removeItem LUON chay, khong bi exception chan); ket thuc flush viewport dong bo khong phu thuoc geometry (resetCachedContent + update + repaint) -> khong rem bong ma.
+- Fix 3 (`gui/widget/arrow_widget_modifier.py`): ArrowHandle bo sung hover hint (QToolTip.showText) hien ten diem mut (Fusspunkt/Start hay Endpunkt/End) + dang gan vao dau (target.anchor) + che do; toan bo chuoi di qua `tr()` -> hint dung ca 3 ngon ngu (tinh luc hover nen hot-switch khong can khoi dong lai).
+- Fix 4 (Kiem nghiem i18n): script `scratch/audit_i18n_catalogs.py` + `audit_i18n_code_usage.py` phat hien 53 key goi qua `tr('key', CONST_ANH)` nhung KHONG co trong ca 3 tu dien (nhom `dialog.*` cua ChainVector/MultiVector/Image/Coordinate/Axis + `ui.saving`/`saving_title`/`save_canceled` + `file.valid`/`err_not_found`) -> im lang roi ve tieng Anh khi dung vi/de. Da them 53 key + 2 namespace MOI `file` (2 key) va `handle` (4 key: point_from/point_to/attached/free) vao du 3 file en/vi/de, thuat ngu nhat quan va tai dung `sheets.rb_dynamic_stretch`/`rb_dashed_tether`.
+- SOT LAI SO LIEU HIEN TRANG (do truc tiep): PyPAKMA_2 bay gio co **273 tep .py (248 code logic + 25 `__init__.py`)** + **3 .qss** + **3 .json i18n**. Bo tu dien 3 ngon ngu dat PARITY **666 keys / 16 namespace**: common=11, formula=23, numeric=10, name=7, dialog=277, sheets=62, completer=4, settings=4, ui=152, menu=27, action=8, cmd=18, history=21, projopt=35, file=2, handle=4 (cong `language_name` goc). 100% key `tr()` trong code deu co trong tu dien, placeholder {var} khop 3 ngon ngu.
+- Kiem chung: `scratch/test_start_end_symmetry.py` (keo than lo xo START vs END -> ket qua giong het, non-finite=False, delete_all -> items=0); 2 script audit i18n PASS; GetProblems 2 file sua khong loi. Da commit `a86e530` va push `origin/tam_dev`.
+
 =============================================================================
 PROMPT CHUYỂN GIAO CONTEXT (DÀNH CHO CHATBOT AI MỚI - CONTEXT MIGRATION)
 =============================================================================
@@ -1786,7 +1795,7 @@ Bạn là kỹ sư phần mềm chính phụ trách dự án "PyPAKMA_2" tại t
 1. Kiến Trúc & Triết Lý:
 - Dùng PyQt6 với kiến trúc **Pure Python Code UI (100% Code thuần, KHÔNG dùng bất kỳ file .ui nào)**.
 - Ánh xạ 1:1 từ mã nguồn Java Swing gốc (`D:\tam\stu\reverse\PAKMA\JPAKMA` - 452 files across 23 packages), đối chiếu kiểm chứng với bản gốc Borland Delphi 5.0 (`PAKMA_BorlandDelphi5.0` - 243 files) và tích hợp các sáng kiến sư phạm từ demo giáo viên (`PydemoPAKMA_teacher`):
-  + Hiện trạng tệp: **260 tệp .py** (236 tệp code logic + 24 tệp package `__init__.py`) và **3 tệp stylesheet ngoài** (`main.qss`, `dialog.qss`, `simulation.qss`) cùng **3 tệp từ điển ngôn ngữ i18n JSON** (`vi.json`, `en.json`, `de.json`), đạt 100% Giai đoạn 1 đến 7 (~99.5% độ phủ nghiệp vụ lõi).
+  + Hiện trạng tệp: **273 tệp .py** (248 tệp code logic + 25 tệp package `__init__.py`) và **3 tệp stylesheet ngoài** (`main.qss`, `dialog.qss`, `simulation.qss`) cùng **3 tệp từ điển ngôn ngữ i18n JSON** (`vi.json`, `en.json`, `de.json` - PARITY 666 keys / 16 namespace), đạt 100% Giai đoạn 1 đến 7 (~99.5% độ phủ nghiệp vụ lõi).
   + `MainFrame.java` -> `gui/main_frame.py` (Shell cửa sổ chính)
   + `MainView.java` -> `gui/main_view.py` (3 Tab chính: Animation, Model, Script và Toolbar 18 nút hoán đổi ngữ cảnh động)
   + `GraphView.java` -> `gui/graph_view.py` (Tab Animation với nút thu gọn CollapsibleGroup 4 nhóm, ButtonBar bổ trợ WidgetControlFrame, GroupFrame, ClearCanvas, GraphWidget đa thang/đa curve, Plotter3DWidget xoay chuột 3D kèm phân hệ 8 lớp 3D Engine 1:1 Java và chống ghosting)
