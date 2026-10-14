@@ -329,3 +329,15 @@ PLOTTER3D_ORBIT_BTN_BORDER_ACTIVE = "#38BDF8"
 PLOTTER3D_ORBIT_BTN_BG_INACTIVE = "#F1F5F9"
 PLOTTER3D_ORBIT_BTN_TEXT_INACTIVE = "#475569"
 PLOTTER3D_ORBIT_BTN_BORDER_INACTIVE = "#CBD5E1"
+
+# --- DigitGaugeDialogSheet: khoa thuoc tinh luu trong model ---
+ATTR_DOTPOS = "dotpos"
+ATTR_DIGIT = "digits"
+
+# --- ScaledGaugeDialogSheet: khoa thang dong ho (min/max khac gom
+# ATTR_SB_MIN/MAX cua Scrollbar du cung gia tri chuoi) ---
+ATTR_MIN = "min"
+ATTR_MAX = "max"
+ATTR_TICKSTEP = "tickstep"
+ATTR_TICKRATIO = "tickratio"
+ATTR_GAUGE_TEXT = "text"

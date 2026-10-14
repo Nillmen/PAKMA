@@ -11,16 +11,10 @@ from gui.input.number_line_edit import NumberLineEdit, check_min_lt_max, check_p
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
-    ATTR_TERM_VALUE, ATTR_VALUE
+    ATTR_TERM_VALUE, ATTR_VALUE,
+    ATTR_MIN, ATTR_MAX, ATTR_TICKSTEP, ATTR_TICKRATIO, ATTR_GAUGE_TEXT,
 )
 from util.i18n import tr
-
-ATTR_MIN = "min"
-ATTR_MAX = "max"
-
-ATTR_TICKSTEP = "tickstep"
-ATTR_TICKRATIO = "tickratio"
-ATTR_GAUGE_TEXT = "text"
 
 
 class ScaledGaugeDialogSheet(PropertyDialogSheet):

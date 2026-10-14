@@ -11,12 +11,9 @@ from gui.input.number_line_edit import NumberLineEdit
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
-    ATTR_TERM_VALUE, ATTR_VALUE
+    ATTR_TERM_VALUE, ATTR_VALUE, ATTR_DOTPOS, ATTR_DIGIT
 )
 from util.i18n import tr
-
-ATTR_DOTPOS = "dotpos"
-ATTR_DIGIT = "digits"
 
 
 class DigitGaugeDialogSheet(PropertyDialogSheet):

@@ -8,11 +8,8 @@ from PyQt6.QtWidgets import (
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
-from util.constants import ATTR_TEXT
+from util.constants import ATTR_TEXT, TAB_PROPERTIES, ATTR_ICON
 from util.i18n import tr
-
-TAB_PROPERTIES = "Properties"
-ATTR_ICON = "iconfile"
 
 
 class ButtonDialogSheet(PropertyDialogSheet):

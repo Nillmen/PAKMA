@@ -8,9 +8,7 @@ from PyQt6.QtGui import QFont
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.i18n import tr
-from util.constants import TAB_EVENT_SCRIPT
-
-ATTR_ONCHANGE_SCRIPT = "script"
+from util.constants import TAB_EVENT_SCRIPT, ATTR_ONCHANGE_SCRIPT
 
 
 class OnChangeScriptSheet(PropertyDialogSheet):

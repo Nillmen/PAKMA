@@ -343,3 +343,10 @@ ANIMATION_SHEET_CLASSES = (
     "WinkelSheet", "PinDialogSheet", "TextSheet",
     "ScaledGaugeDialogSheet", "GraphenProperties",
 )
+
+# --- ButtonDialogSheet: tieu de tab (English fallback cho tr()) + khoa icon ---
+TAB_PROPERTIES = "Properties"
+ATTR_ICON = "iconfile"
+
+# --- OnChangeScriptSheet: khoa luu kich ban su kien trong model ---
+ATTR_ONCHANGE_SCRIPT = "script"
