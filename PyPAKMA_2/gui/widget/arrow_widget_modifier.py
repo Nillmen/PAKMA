@@ -9,7 +9,9 @@ Bộ điều khiển 2 điểm mút dành cho Vector, Arrow và Spring:
 """
 import math
 from typing import Optional
-from PyQt6.QtWidgets import QGraphicsItem, QGraphicsEllipseItem, QStyleOptionGraphicsItem, QWidget
+from PyQt6.QtWidgets import (
+    QGraphicsItem, QGraphicsEllipseItem, QStyleOptionGraphicsItem, QWidget, QToolTip
+)
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QCursor
 
@@ -17,8 +19,9 @@ from util.constants import (
     HOTSPOT_NONE, HOTSPOT_FROM, HOTSPOT_TO,
     ARROW_HANDLE_SIZE, ARROW_HANDLE_BORDER_WIDTH,
     COLOR_ARROW_HANDLE_FILL, COLOR_ARROW_HANDLE_BORDER, COLOR_ARROW_HANDLE_ACTIVE,
-    ATTR_FROM, ATTR_TO
+    ATTR_FROM, ATTR_TO, ATTACH_MODE_ELASTIC
 )
+from util.i18n import tr
 
 
 class ArrowHandle(QGraphicsEllipseItem):
@@ -41,16 +44,58 @@ class ArrowHandle(QGraphicsEllipseItem):
 
         self._is_hovered = False
 
+    def _hint_text(self) -> str:
+        """Mo ta diem mut nay: ten + trang thai gan (target.anchor / che do).
+
+        Toan bo chuoi hien thi qua tr() => tu dong dung ngon ngu en/vi/de
+        dang chon (hint tinh luc hover nen hot-switch khong can bind)."""
+        spot = "from" if self.spot_type == HOTSPOT_FROM else "to"
+        if spot == "from":
+            label = tr("handle.point_from", "Start point (Fusspunkt)")
+        else:
+            label = tr("handle.point_to", "End point (Endpunkt)")
+        target = anchor = mode = None
+        try:
+            if hasattr(self.widget, "get_attached_target_info"):
+                target, anchor, mode = self.widget.get_attached_target_info(spot)
+        except Exception:
+            target = anchor = mode = None
+        if target:
+            che_do = (tr("sheets.rb_dynamic_stretch", "Dynamic Stretch")
+                      if mode == ATTACH_MODE_ELASTIC
+                      else tr("sheets.rb_dashed_tether", "Dashed Tether"))
+            status = tr("handle.attached", "Attached to: {target}.{anchor} [{mode}]",
+                        target=target, anchor=anchor or "center", mode=che_do)
+        else:
+            status = tr("handle.free", "Free (not attached to any object yet)")
+        return f"{label}\n{status}"
+
     def hoverEnterEvent(self, event):
         self._is_hovered = True
         self.setPen(QPen(QColor(COLOR_ARROW_HANDLE_ACTIVE), ARROW_HANDLE_BORDER_WIDTH + 0.5))
         self.setBrush(QBrush(QColor(COLOR_ARROW_HANDLE_ACTIVE)))
+        try:
+            QToolTip.showText(event.screenPos(), self._hint_text())
+        except Exception:
+            pass
         super().hoverEnterEvent(event)
+
+    def hoverMoveEvent(self, event):
+        # Cap nhat vi tri + noi dung hint khi con tro di chuyen tren diem mut.
+        try:
+            QToolTip.showText(event.screenPos(), self._hint_text())
+        except Exception:
+            pass
+        super().hoverMoveEvent(event)
 
     def hoverLeaveEvent(self, event):
         self._is_hovered = False
         self.setPen(QPen(QColor(COLOR_ARROW_HANDLE_BORDER), ARROW_HANDLE_BORDER_WIDTH))
         self.setBrush(QBrush(QColor(COLOR_ARROW_HANDLE_FILL)))
+        try:
+            QToolTip.hideText()
+        except Exception:
+            pass
         super().hoverLeaveEvent(event)
 
     def mousePressEvent(self, event):

@@ -171,6 +171,23 @@ def _shift_grid_rows_down(layout: QGridLayout, from_row: int):
             layout.addLayout(sub, r + 1, c, rs, cs)
 
 
+def _row_has_feedback_label(layout: QGridLayout, row: int) -> bool:
+    """True neu `row` da chua mot nhan feedback (QLabel co thuoc tinh `_field`)
+    do chinh co che nay chen vao. Dung de NHIEU field cung nam tren mot hang
+    (vd x1 & y1) tai dung mot hang feedback chung, thay vi chen moi field mot
+    hang -> bi lech (stagger) thang doc."""
+    for i in range(layout.count()):
+        it = layout.itemAt(i)
+        if it is None:
+            continue
+        w = it.widget()
+        if w is not None and getattr(w, "_field", None) is not None:
+            r, _c, _rs, _cs = layout.getItemPosition(i)
+            if r == row:
+                return True
+    return False
+
+
 def _insert_label_below(field: QWidget, label: QLabel) -> bool:
     """Chen `label` xuong ngay ben duoi `field` trong layout chua no.
 
@@ -194,9 +211,13 @@ def _insert_label_below(field: QWidget, label: QLabel) -> bool:
         if item is None:
             return False
         r, c, rs, cs = layout.getItemPosition(layout.indexOf(item))
-        _shift_grid_rows_down(layout, r + rs)  # do row duoc cho field duoi xuong 1
+        target = r + rs
+        # Chi doi hang khi chua co hang feedback -> nhieu field cung hang se
+        # dung chung mot hang nhan, giu thang doi xung (khong bi lech).
+        if not _row_has_feedback_label(layout, target):
+            _shift_grid_rows_down(layout, target)  # do row duoc cho field duoi xuong 1
         label.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(label, r + rs, c, 1, max(cs, 2))
+        layout.addWidget(label, target, c, 1, max(cs, 2))
         return True
 
     if isinstance(layout, QVBoxLayout):

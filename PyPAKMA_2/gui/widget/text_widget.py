@@ -89,16 +89,20 @@ class TextWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho TextWidget (OrtSheet, TextSheet, FarbSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho TextWidget (Ort, Winkel, Text, Farb).
+        Khop JPAKMA: TextWidget extends BorderWidget => khong co Image, khong co CoordinateSystem."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.text_sheet import TextSheet
         from gui.dlg.farb_sheet import FarbSheet
 
         pd = PropertyDialog(self.model, parent=parent)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(TextSheet(pd))
+        pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        # JPAKMA TextWidget.java: addSheet(new TextSheet(pd, LT("Text")), PropertyDialog.FRONT)
+        pd.add_sheet(TextSheet(pd), PropertyDialog.FRONT)
         return pd
 
     def update_from_model(self):

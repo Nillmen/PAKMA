@@ -100,15 +100,10 @@ class ArrowWidget(Widget):
         min_y = min(p1.y(), p2.y()) - margin
         max_x = max(p1.x(), p2.x()) + margin
         max_y = max(p1.y(), p2.y()) + margin
-        base_rect = QRectF(min_x, min_y, max_x - min_x, max_y - min_y)
-
-        # Mở rộng bounding box nếu có vẽ đường nét đứt tether chỉ báo tới vật thể khác
-        tethers = self.get_tether_scene_points()
-        for spot, sc_pt in tethers.items():
-            loc_pt = self.mapFromScene(sc_pt)
-            base_rect = base_rect.united(QRectF(loc_pt.x() - 10, loc_pt.y() - 10, 20, 20))
-
-        return base_rect
+        return QRectF(min_x, min_y, max_x - min_x, max_y - min_y)
+        # (Duong net dut tether KHONG nam trong boundingRect nua - render o cap Scene
+        #  trong WidgetPanel.drawForeground de khong gay ghost trail khi keo nhanh
+        #  va khong lam phat shape click-testing cua than object.)
 
     def shape(self) -> QPainterPath:
         """Định nghĩa đường bao tương tác chuột chính xác theo dải thân (tránh chiếm toàn bộ bounding box chữ nhật)."""
@@ -207,7 +202,17 @@ class ArrowWidget(Widget):
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
 
     def set_endpoints(self, scene_from: QPointF, scene_to: QPointF):
-        """Cập nhật tọa độ 2 điểm mút (Gốc & Ngọn) từ Scene Coordinates."""
+        """Cập nhật tọa độ 2 điểm mút (Gốc & Ngọn) từ Scene Coordinates.
+
+        CHAN gia tri non-finite (NaN/Inf): day la net chan cuoi cung de khong
+        bao gio commit hinh hoc vo ly -> sinh boundingRect NaN -> object thoat
+        khoi scene.items() (app tuong da xoa) nhung van con in 'bong ma' tren
+        view. Nho do, loi ghost dien ra du la Oval hay Rect (khong ph thuoc
+        loai doi tuong duoc dinh).
+        """
+        if not (math.isfinite(scene_from.x()) and math.isfinite(scene_from.y())
+                and math.isfinite(scene_to.x()) and math.isfinite(scene_to.y())):
+            return
         self._in_init = True
         self.setPos(scene_from)
         self._in_init = False
@@ -245,33 +250,38 @@ class ArrowWidget(Widget):
             if target:
                 scene_pt = self.calc_anchor_scene_pos(target, t_anchor)
                 local_pt = self.mapFromScene(scene_pt)
+                if not (math.isfinite(local_pt.x()) and math.isfinite(local_pt.y())):
+                    return
                 if (abs(self.p_to.x() - local_pt.x()) > 0.5 or
                         abs(self.p_to.y() - local_pt.y()) > 0.5):
                     self.prepareGeometryChange()
                     self.p_to = local_pt
-        # Resolve START (tail) endpoint
+        # Resolve START (tail) endpoint — XU LY DOI XUOI voi END.
+        # Bat bien (invariant) cua ArrowWidget: p_from LUON = (0,0) va pos()
+        # = vi tri Scene cua diem from. Khi from bi neo elastic va dich the di
+        # chuyen, ta TINH TIEN pos() toi neo MOI va GIU mui (tip) tai vi tri
+        # Scene hien tai (quy p_to ve toa do local cua origin moi). Nho khong
+        # bac thang p_from khoi (0,0) va co chan _ignore_position_change, resolve
+        # khong con tai-enter itemChange gay bung toa do nua.
         s_name, s_anchor, s_mode = self.get_attached_target_info("from")
         if s_name and s_mode == ATTACH_MODE_ELASTIC:
             target = self.find_widget_by_name(s_name)
             if target:
                 scene_pt = self.calc_anchor_scene_pos(target, s_anchor)
-                local_pt = self.mapFromScene(scene_pt)
-                if (abs(self.p_from.x() - local_pt.x()) > 0.5 or
-                        abs(self.p_from.y() - local_pt.y()) > 0.5):
+                if not (math.isfinite(scene_pt.x()) and math.isfinite(scene_pt.y())):
+                    return
+                if (abs(self.pos().x() - scene_pt.x()) > 0.5 or
+                        abs(self.pos().y() - scene_pt.y()) > 0.5):
+                    # Vi tri Scene hien tai cua mui (from + p_to, p_from = 0/0).
+                    tip_scene = self.mapToScene(
+                        QPointF(self.p_from.x() + self.p_to.x(),
+                                self.p_from.y() + self.p_to.y()))
                     self.prepareGeometryChange()
-                    self.p_from = local_pt
-                    # Also update item position to match new local origin
-                    new_scene_origin = self.mapToScene(local_pt)
-                    if not self._in_init:
-                        self.setPos(new_scene_origin)
-                        # Recalculate p_to relative to new origin
-                        if t_name and t_mode != ATTACH_MODE_ELASTIC:
-                            # Non-elastic tip: preserve absolute scene position
-                            old_tip_scene = self.mapToScene(QPointF(
-                                self.p_to.x(), self.p_to.y()))
-                            self.p_to = QPointF(
-                                old_tip_scene.x() - new_scene_origin.x(),
-                                old_tip_scene.y() - new_scene_origin.y())
+                    self._ignore_position_change = True
+                    self.setPos(scene_pt)
+                    self._ignore_position_change = False
+                    self.p_from = QPointF(0.0, 0.0)
+                    self.p_to = self.mapFromScene(tip_scene)
                     if hasattr(self, 'arrow_modifier') and self.arrow_modifier:
                         self.arrow_modifier.update_positions(
                             self.p_from, self.p_to)
@@ -344,10 +354,20 @@ class ArrowWidget(Widget):
 
                 elif pinned_from is not None:
                     # Đầu gốc (from) gắn chặt vào vật thể (ví dụ tường/trần):
-                    # Không dịch chuyển gốc khỏi vật thể; delta chuột tác động làm xoay/co dãn điểm ngọn
+                    # Gốc luôn neo tại vật thể; điểm ngọn theo ĐỘ LỆCH TÍCH LŨY
+                    # của thao tác kéo tính từ lúc bấm chuột (tính tuyệt đối theo
+                    # baseline), KHÔNG cộng dồn delta mỗi frame. Lỗi cũ: p_to +=
+                    # delta liên tục trong khi self.pos() bị ghim -> delta là tổng
+                    # lệch -> p_to bùng nổ, lò xo giãn thành đường thẳng cực nhanh
+                    # và sinh tọa độ vượt ngưỡng khiên không xóa được nữa.
                     self.prepareGeometryChange()
-                    delta = QPointF(new_pos.x() - self.pos().x(), new_pos.y() - self.pos().y())
-                    self.p_to = QPointF(self.p_to.x() + delta.x(), self.p_to.y() + delta.y())
+                    base = getattr(self, "_pin_from_drag_baseline", None)
+                    if base is None:
+                        base = (QPointF(self.pos()), QPointF(self.p_to))
+                        self._pin_from_drag_baseline = base
+                    base_pos, base_p_to = base
+                    delta = QPointF(new_pos.x() - base_pos.x(), new_pos.y() - base_pos.y())
+                    self.p_to = QPointF(base_p_to.x() + delta.x(), base_p_to.y() + delta.y())
                     self.model.set_point(ATTR_FROM, pinned_from.x(), pinned_from.y())
                     self.model.set_point(ATTR_TO, pinned_from.x() + self.p_to.x(), pinned_from.y() + self.p_to.y())
                     if hasattr(self, "arrow_modifier") and self.arrow_modifier:
@@ -362,8 +382,10 @@ class ArrowWidget(Widget):
                     self.model.set_point(ATTR_FROM, new_pos.x(), new_pos.y())
                     self.model.set_point(ATTR_TO, new_pos.x() + dx, new_pos.y() + dy)
                     if mode_to == ATTACH_MODE_TETHER or mode_from == ATTACH_MODE_TETHER:
-                        self.prepareGeometryChange()
-                        self.update()
+                        # tether render o scene-level: pha scene.update() de ve lai
+                        # duong net dut (va xoa vet cu) moi frame di chuyen
+                        if self.scene():
+                            self.scene().update()
         return super().itemChange(change, value)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
@@ -371,7 +393,8 @@ class ArrowWidget(Widget):
         self._resolve_dynamic_endpoints()
         p1 = self.p_from
         p2 = self.p_to
-        if math.isnan(p1.x()) or math.isnan(p1.y()) or math.isnan(p2.x()) or math.isnan(p2.y()):
+        if (math.isnan(p1.x()) or math.isnan(p1.y()) or math.isnan(p2.x()) or math.isnan(p2.y())
+                or math.isinf(p1.x()) or math.isinf(p1.y()) or math.isinf(p2.x()) or math.isinf(p2.y())):
             return
 
         painter.save()
@@ -435,7 +458,7 @@ class ArrowWidget(Widget):
         painter.drawPolygon(poly)
 
         painter.restore()
-        self.paint_tether_line(painter)
+        # Tether line render o scene-level (WidgetPanel.drawForeground)
 
     def get_attached_target_info(self, spot: str = "to") -> tuple[Optional[str], Optional[str], str]:
         """
@@ -564,7 +587,9 @@ class ArrowWidget(Widget):
         return res
 
     def paint_tether_line(self, painter: QPainter):
-        """Vẽ đường nét đứt chỉ báo liên kết (Tether line) khi ở chế độ ATTACH_MODE_TETHER."""
+        """Vẽ đường nét đứt chỉ báo liên kết (Tether line) khi ở chế độ ATTACH_MODE_TETHER.
+        Duoc goi tu Scene-level (WidgetPanel.drawForeground) voi painter dang o
+        HE TOA DO SCENE (khong phai toa do local cua item)."""
         tethers = self.get_tether_scene_points()
         if not tethers:
             return
@@ -577,8 +602,8 @@ class ArrowWidget(Widget):
         painter.setPen(tether_pen)
 
         for spot, scene_pt in tethers.items():
-            p_anchor = self.mapFromScene(scene_pt)
-            p_end = self.p_to if spot == "to" else self.p_from
+            p_anchor = scene_pt  # Scene coordinates: giu nguyen toa do scene
+            p_end = self.mapToScene(self.p_to if spot == "to" else self.p_from)
 
             # Vẽ đường gióng nét đứt
             painter.drawLine(p_end, p_anchor)
@@ -625,16 +650,20 @@ class ArrowWidget(Widget):
                         new_to = item.calc_anchor_scene_pos(target_widget, anch_to)
                         need_update = True
                     elif mode_to == ATTACH_MODE_TETHER:
-                        item.prepareGeometryChange()
+                        # Chi can repaint (tether render o scene-level, khong ping
+                        # vao boundingRect nen khong can prepareGeometryChange)
                         item.update()
+                        if item.scene():
+                            item.scene().update()
 
                 if t_from and t_from.lower() == target_name:
                     if mode_from == ATTACH_MODE_ELASTIC:
                         new_from = item.calc_anchor_scene_pos(target_widget, anch_from)
                         need_update = True
                     elif mode_from == ATTACH_MODE_TETHER:
-                        item.prepareGeometryChange()
                         item.update()
+                        if item.scene():
+                            item.scene().update()
 
                 if need_update:
                     item.set_endpoints(new_from, new_to)
@@ -685,14 +714,18 @@ class ArrowWidget(Widget):
             self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho ArrowWidget (ArrowSheet, EndpunktSheet, FarbSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho ArrowWidget (ArrowSheet, EndpunktSheet, FarbSheet, CoordinateSystemSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import ArrowSheet
         from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        pd.add_sheet(ArrowSheet(pd))
-        pd.add_sheet(EndpunktSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
+        # JPAKMA ArrowWidget.java: Fusspunkt + Endpunkt deu gan FRONT.
+        # Thu tu them nguoc de Endpunkt nam sau Arrow trong tabs.
+        pd.add_sheet(EndpunktSheet(pd), PropertyDialog.FRONT)
+        pd.add_sheet(ArrowSheet(pd), PropertyDialog.FRONT)
         return pd

@@ -105,7 +105,7 @@ class SpringWidget(ArrowWidget):
         painter.drawPath(path)
 
         painter.restore()
-        self.paint_tether_line(painter)
+        # Tether line render o scene-level (WidgetPanel.drawForeground)
 
     def update_from_model(self):
         super().update_from_model()
@@ -122,14 +122,17 @@ class SpringWidget(ArrowWidget):
             self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (Start point/Coils, End point, Color)."""
+        """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (Start point/Coils, End point, Color, Coordinate system)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.spring_sheet import SpringSheet
         from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        pd.add_sheet(SpringSheet(pd, title="Start point / Coils"))
-        pd.add_sheet(EndpunktSheet(pd, title="End point"))
         pd.add_sheet(FarbSheet(pd, title="Color"))
+        pd.add_sheet(CoordinateSystemSheet(pd))
+        # JPAKMA SpringWidget.java: Spring + Endpunkt deu gan FRONT.
+        pd.add_sheet(EndpunktSheet(pd, title="End point"), PropertyDialog.FRONT)
+        pd.add_sheet(SpringSheet(pd, title="Start point / Coils"), PropertyDialog.FRONT)
         return pd

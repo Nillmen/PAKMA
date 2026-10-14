@@ -258,3 +258,20 @@ class ChainVectorWidget(Widget):
                 self.model.put("x", new_pos.x())
                 self.model.put("y", new_pos.y())
         return super().itemChange(change, value)
+
+    def create_property_dialog(self, parent=None):
+        """Hộp thoại thuộc tính cho ChainVectorWidget.
+        Anh xa 1:1 JPAKMA ChainVectorWidget.java createPropertyDialog():
+        [General (FRONT), Vectors (MultiVectorElementsSheet), Coordinate system]."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.chain_vector_prop_sheet import ChainVectorPropSheet
+        from gui.dlg.multi_vector_elements_sheet import MultiVectorElementsSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
+        # Thu tu them: Vectors + Coordinate (BACK noi duoi), General (FRONT chen dau)
+        # -> thu tu tab hoan chinh [General, Vectors, Coordinate system].
+        pd.add_sheet(MultiVectorElementsSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
+        pd.add_sheet(ChainVectorPropSheet(pd), PropertyDialog.FRONT)
+        return pd

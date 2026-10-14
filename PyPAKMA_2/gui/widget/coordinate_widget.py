@@ -176,3 +176,16 @@ class CoordinateWidget(Widget):
         sdx = abs(float(dx) * xscreen / xrange) if xrange != 0 else abs(float(dx))
         sdy = abs(float(dy) * yscreen / yrange) if yrange != 0 else abs(float(dy))
         return sdx, sdy
+
+    def create_property_dialog(self, parent=None):
+        """Hộp thoại thuộc tính cho CoordinateWidget (Axes, Farb).
+        Khop JPAKMA: CoordinateWidget extends Widget truc tiep => chi co Farb + CoordinateWidgetSheet."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_widget_sheet import CoordinateWidgetSheet
+
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
+        pd.add_sheet(FarbSheet(pd))
+        # JPAKMA CoordinateWidget.java: addSheet(new CoordinateWidgetSheet(pd, LT("Axes")), FRONT)
+        pd.add_sheet(CoordinateWidgetSheet(pd), PropertyDialog.FRONT)
+        return pd

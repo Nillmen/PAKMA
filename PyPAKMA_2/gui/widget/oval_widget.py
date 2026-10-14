@@ -175,7 +175,8 @@ class OvalWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (OrtSheet, WinkelSheet, FarbSheet, Image)."""
+        """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (Ort, Winkel, Farb, Image).
+        Khop JPAKMA: OvalWidget extends ImageWidget (KHONG phai AnimWidgetBase) => khong co CoordinateSystem."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
@@ -186,5 +187,6 @@ class OvalWidget(Widget):
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
-        pd.add_sheet(ImageDialogSheet(pd))
+        # JPAKMA ImageWidget.java: ImageDialog gan FRONT (Oval ke thua ImageWidget).
+        pd.add_sheet(ImageDialogSheet(pd), PropertyDialog.FRONT)
         return pd

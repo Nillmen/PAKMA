@@ -201,12 +201,14 @@ class EditWidget(Widget):
 
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho EditWidget (OrtSheet, FarbSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho EditWidget (OnChangeScriptSheet, OrtSheet, FarbSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 
         pd = PropertyDialog(self.model, parent=parent)
+        pd.add_sheet(OnChangeScriptSheet(pd))
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         return pd

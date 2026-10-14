@@ -8,6 +8,7 @@ from PyQt6.QtGui import QFont
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.i18n import tr
+from util.constants import TAB_EVENT_SCRIPT
 
 ATTR_ONCHANGE_SCRIPT = "script"
 
@@ -18,7 +19,7 @@ class OnChangeScriptSheet(PropertyDialogSheet):
     Quản lý mã kịch bản PASCL được kích hoạt khi trạng thái/giá trị widget thay đổi.
     """
 
-    def __init__(self, owner=None, title: str = "Event script", parent=None):
+    def __init__(self, owner=None, title: str = TAB_EVENT_SCRIPT, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
 
         layout = QVBoxLayout(self)

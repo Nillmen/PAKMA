@@ -13,9 +13,10 @@ from util.constants import Icons, ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP_FA
 class WidgetView(QGraphicsView):
     """
     Khung nhìn đồ họa (Camera Viewport) hỗ trợ:
-      - Kéo rê khung nhìn khi kéo chuột trên vùng trống (hoặc chuột giữa).
+      - Kéo rê khung nhìn (Pan) bằng chuột giữa.
       - Di chuyển đối tượng khi nhấp trực tiếp vào Widget.
-      - Giữ phím Shift + Kéo chuột để quét hộp chọn nhiều đối tượng (Rubberband).
+      - Kéo chuột trái trên vùng trống để quét hộp chọn nhiều đối tượng (Marquee).
+      - Giữ Ctrl/Shift + kéo trên vùng trống để chọn cộng thêm (multi-select).
       - Lăn chuột (Mouse Wheel) để phóng to / thu nhỏ mượt mà theo vị trí con trỏ.
       - Phím tắt Ctrl + 0 để đưa mức Zoom về 100% chuẩn ban đầu.
     """
@@ -122,9 +123,9 @@ class WidgetView(QGraphicsView):
     def mousePressEvent(self, event: QMouseEvent):
         """
         Xử lý thông minh giữa:
-          1. Kéo góc nhìn (Pan) khi nhấp vào vùng trống.
-          2. Di chuyển Widget khi nhấp trúng đối tượng.
-          3. Quét chọn nhiều đối tượng (Rubberband) khi giữ Shift.
+          1. Quét chọn nhiều đối tượng (Marquee) khi kéo chuột trái trên vùng trống.
+          2. Kéo góc nhìn (Pan) khi giữ chuột giữa.
+          3. Di chuyển Widget khi nhấp trúng đối tượng.
           4. Thực thi công cụ khi Toolbar đang chọn tool khác Pointer.
         """
         current_scene = self.scene()
@@ -149,24 +150,12 @@ class WidgetView(QGraphicsView):
             is_shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
             is_ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
 
-            # Trường hợp 3a: Nhấp vào vùng trống
+            # Trường hợp 3a: Nhấp vào vùng trống -> CHUYỂN TIẾP cho Scene để
+            # CanvasMouseControl vẽ hộp chọn vùng (Marquee Selection Box) 1:1 JPAKMA.
+            # (Kéo pan góc nhìn nay dành riêng cho chuột giữa - xem nhánh 2.)
             if item is None:
-                if is_shift:
-                    # Giữ Shift trên vùng trống -> Kéo hộp quét chọn vùng (RubberBand)
-                    self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
-                    super().mousePressEvent(event)
-                    return
-                else:
-                    # Nhấp vào vùng trống không giữ Shift/Ctrl -> Tự động bỏ chọn các đối tượng đang chọn
-                    if not is_ctrl and self.scene():
-                        self.scene().clearSelection()
-
-                    # Nhấp vào vùng trống -> Kéo rê góc nhìn (Pan Camera)
-                    self._is_panning = True
-                    self._pan_start = event.pos()
-                    self.setCursor(Qt.CursorShape.ClosedHandCursor)
-                    event.accept()
-                    return
+                super().mousePressEvent(event)
+                return
 
             # Trường hợp 3b: Nhấp trúng Widget/Item
             if is_shift and not is_ctrl:

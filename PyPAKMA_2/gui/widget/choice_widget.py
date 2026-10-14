@@ -136,15 +136,18 @@ class ChoiceWidget(Widget):
         super().mousePressEvent(event)
 
     def create_property_dialog(self, parent=None):
-        """Hộp thoại thuộc tính cho ChoiceWidget (ButtonGroupSheet, OrtSheet, FarbSheet)."""
+        """Hộp thoại thuộc tính cho ChoiceWidget (ButtonGroupSheet, OnChangeScriptSheet, OrtSheet, FarbSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.button_group_sheet import ButtonGroupSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 
         pd = PropertyDialog(self.model, parent=parent)
-        pd.add_sheet(ButtonGroupSheet(pd))
+        pd.add_sheet(OnChangeScriptSheet(pd))
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        # JPAKMA ChoiceWidget.java: ButtonGroup dialog gan FRONT.
+        pd.add_sheet(ButtonGroupSheet(pd), PropertyDialog.FRONT)
         return pd
 

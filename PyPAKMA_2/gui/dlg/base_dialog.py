@@ -6,7 +6,8 @@ Cung cấp bố cục Header, Form nhập liệu, danh sách liên kết Depende
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
     QLabel, QLineEdit, QPushButton, QDialogButtonBox,
-    QGroupBox, QMessageBox, QWidget, QRadioButton, QButtonGroup
+    QGroupBox, QMessageBox, QWidget, QRadioButton, QButtonGroup,
+    QScrollArea, QFrame
 )
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QFont, QPixmap
@@ -98,6 +99,24 @@ class BasePropertyDialog(QDialog):
 
         main_layout.addLayout(header_layout)
 
+        # ===== Vung form cuoc duoc (giu header + nut OK/Cancel co dinh) =====
+        # Khi nhieu tham so (vd PM Measure/Steer/Trigger) vuot chieu cao,
+        # chi vung nay cuoc doc; header va btn_box khong bi day ra khoi view.
+        form_container = QWidget()
+        form_container.setObjectName("pmFormContainer")
+        form_layout = QVBoxLayout(form_container)
+        form_layout.setContentsMargins(0, 0, 0, 0)
+        form_layout.setSpacing(12)
+
+        form_scroll = QScrollArea(self)
+        form_scroll.setObjectName("pmFormScrollArea")
+        form_scroll.setWidgetResizable(True)
+        form_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        form_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        form_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        form_scroll.setWidget(form_container)
+        self._form_scroll = form_scroll
+
         # ========== 2. FORM THUỘC TÍNH CƠ BẢN ==========
         general_group = QGroupBox(tr('dialog.grp_general', GRP_GENERAL))
         general_layout = QFormLayout(general_group)
@@ -120,7 +139,7 @@ class BasePropertyDialog(QDialog):
         self.edit_desc = QLineEdit(desc_val)
         general_layout.addRow(tr('dialog.lbl_desc', LBL_DESCRIPTION), self.edit_desc)
 
-        main_layout.addWidget(general_group)
+        form_layout.addWidget(general_group)
 
         # ========== 3. FORM THUỘC TÍNH RIÊNG (Custom Fields) ==========
         self.custom_group = QGroupBox(tr('dialog.grp_parameters', GRP_PARAMETERS))
@@ -131,7 +150,7 @@ class BasePropertyDialog(QDialog):
 
         # Cho phép các lớp con gắn các trường riêng
         self.init_custom_fields(self.custom_layout)
-        main_layout.addWidget(self.custom_group)
+        form_layout.addWidget(self.custom_group)
 
         # ========== 4. KÍCH THƯỚC BIỂU TƯỢNG (Symbol Size chuẩn PMAbstractDialog) ==========
         if getattr(self.widget, "IS_PM_WIDGET", False):
@@ -184,7 +203,12 @@ class BasePropertyDialog(QDialog):
             size_layout.addWidget(self.rb_large)
             size_layout.addStretch()
 
-            main_layout.addWidget(self.group_size)
+            form_layout.addWidget(self.group_size)
+
+        form_layout.addStretch()
+
+        # Gắn vung form cuoc vao layout chinh (chiem phan lan)
+        main_layout.addWidget(form_scroll, 1)
 
         # ========== 5. NÚT ĐIỀU KHIỂN (OK / Cancel / Input assistance) ==========
         btn_box = QDialogButtonBox(

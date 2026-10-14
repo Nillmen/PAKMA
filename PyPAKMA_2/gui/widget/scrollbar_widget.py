@@ -417,8 +417,9 @@ class ScrollbarWidget(Widget):
         from gui.dlg.farb_sheet import FarbSheet
 
         pd = PropertyDialog(self.model, parent=parent)
-        pd.add_sheet(ScrollBarDialogSheet(pd))
         pd.add_sheet(OnChangeScriptSheet(pd))
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        # JPAKMA ScrollBarWidget.java: addSheet(new ScrollBarDialogSheet(...), FRONT).
+        pd.add_sheet(ScrollBarDialogSheet(pd), PropertyDialog.FRONT)
         return pd

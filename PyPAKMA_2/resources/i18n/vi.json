@@ -29,9 +29,9 @@
     "err_undefined_var": "Biến chưa định nghĩa: '{vars}'",
     "err_unconnected_var": "Chưa nối dây: Biến '{vars}' cần được nối mũi tên vào khối này bên thẻ Model",
     "err_unexported_var": "Chưa xuất sang Animation: Biến '{vars}' chưa được bật 'Output in animation' bên thẻ Model",
-        "warn_undefined_var": "Biến '{vars}' chưa tồn tại — sẽ hoạt động khi bạn tạo biến này",
-        "warn_unconnected_var": "Biến '{vars}' chưa được nối vào khối này — nối mũi tên đến khối trên thẻ Model",
-        "warn_unexported_var": "Biến '{vars}' chưa được hiện sang thẻ Animation — bật 'Output in animation' cho biến đó",
+    "warn_undefined_var": "Biến '{vars}' chưa tồn tại — sẽ hoạt động khi bạn tạo biến này",
+    "warn_unconnected_var": "Biến '{vars}' chưa được nối vào khối này — nối mũi tên đến khối trên thẻ Model",
+    "warn_unexported_var": "Biến '{vars}' chưa được hiện sang thẻ Animation — bật 'Output in animation' cho biến đó",
     "warn_object_not_found": "Đối tượng '{name}' không tồn tại trên scene",
     "placeholder_at_object": "Số, công thức, hoặc @o (vd: {example})",
     "linked_object": "Đối tượng liên kết",
@@ -39,7 +39,7 @@
     "placeholder_num_or_formula": "Số hoặc công thức (vd: {example})"
   },
   "numeric": {
-    "valid": "\u2713 Giá trị số hợp lệ",
+    "valid": "✓ Giá trị số hợp lệ",
     "err_empty": "Bắt buộc nhập giá trị",
     "err_not_number": "Phải là một con số",
     "err_integer_only": "Phải là số nguyên",
@@ -51,7 +51,7 @@
     "err_end_le_start": "End phải lớn hơn Start (nhận {end} <= {start})"
   },
   "name": {
-    "valid": "\u2713 Tên hợp lệ",
+    "valid": "✓ Tên hợp lệ",
     "err_empty": "Phải nhập tên",
     "err_invalid_identifier": "Tên phải là định danh hợp lệ (chữ/số/gạch dưới, bắt đầu bằng chữ hoặc gạch dưới, không có khoảng trắng hay toán tử)",
     "err_reserved": "'{name}' là từ khóa dành riêng",
@@ -288,7 +288,55 @@
     "invalid_init_value_body": "Giá trị ban đầu phải là một giá trị số hợp lệ.",
     "empty_rate_formula_body": "Công thức tốc độ biến thiên không được trống.",
     "missing_dt_title": "Thiếu thừa số dt?",
-    "missing_dt_body": "Công thức '{formula}' không chứa bước thời gian 'dt'.\n\nTrong JPAKMA, nút Tích lũy tính độ biến thiên:\n    d{name} = ({formula}) * dt\n\nKhông có '*dt', bước mô phỏi Euler bị scale với dt=1.0 và sẽ bùng nổ.\n\nBạn có muốn tự động thêm '* dt' không?"
+    "missing_dt_body": "Công thức '{formula}' không chứa bước thời gian 'dt'.\n\nTrong JPAKMA, nút Tích lũy tính độ biến thiên:\n    d{name} = ({formula}) * dt\n\nKhông có '*dt', bước mô phỏi Euler bị scale với dt=1.0 và sẽ bùng nổ.\n\nBạn có muốn tự động thêm '* dt' không?",
+    "axis_downward": "Xuống dưới",
+    "axis_to_left": "Sang trái",
+    "axis_to_right": "Sang phải",
+    "axis_upward": "Lên trên",
+    "btn_open": "Mở",
+    "btn_reset_vectors": "Đặt lại tất cả về mặc định",
+    "choose_ibe": "Chọn tệp tài nguyên ma trận ảnh",
+    "choose_image_file": "Chọn tệp ảnh",
+    "coordsys_hint": "Hệ tọa độ dùng để xác định vị trí của đối tượng này:",
+    "embed_image": "Nhúng ảnh",
+    "grp_attached_coordsys": "Hệ tọa độ được gắn",
+    "grp_axes": "Các trục",
+    "grp_cv_options": "Tùy chọn",
+    "grp_cv_position": "Vị trí",
+    "grp_cv_setup": "Thiết lập vector",
+    "grp_image_matrix": "Tệp tài nguyên ma trận ảnh",
+    "grp_mv_base_line": "Đường cơ sở",
+    "grp_mv_options": "Tùy chọn",
+    "grp_mv_setup": "Thiết lập vector",
+    "ibe_filter": "Tệp tài nguyên ma trận ảnh (*.ibe *.IBE);;Tất cả tệp (*)",
+    "image_filter": "Tệp ảnh (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;Tất cả tệp (*)",
+    "lbl_angle": "Góc",
+    "lbl_base_x1": "x1",
+    "lbl_base_x2": "x2",
+    "lbl_base_y1": "y1",
+    "lbl_base_y2": "y2",
+    "lbl_centered": "Vector căn giữa",
+    "lbl_col_angle_y": "Góc/y",
+    "lbl_col_color": "Màu sắc",
+    "lbl_col_length_x": "Dài/x",
+    "lbl_col_polar": "Cực",
+    "lbl_col_relative": "Tương đối",
+    "lbl_col_vector": "Vectơ",
+    "lbl_count": "Số lượng",
+    "lbl_file": "Tệp",
+    "lbl_footline": "Đường chân",
+    "lbl_headline": "Đường đầu",
+    "lbl_pointed_arrows": "Mũi tên nhọn",
+    "lbl_relative": "Góc tương đối",
+    "lbl_sum_vector": "Vector tổng",
+    "lbl_weight": "Trọng số",
+    "lbl_x_axis": "trục x",
+    "lbl_x_range": "khoảng x",
+    "lbl_y_axis": "trục y",
+    "lbl_y_range": "khoảng y",
+    "load_image": "Nạp ảnh...",
+    "remove_image": "Xóa ảnh",
+    "scale_to_fit": "Co giãn theo khung"
   },
   "sheets": {
     "location": "Vị trí",
@@ -515,7 +563,10 @@
     "loading_title": "Đang nạp",
     "load_canceled": "Đã hủy nạp tệp",
     "open_project": "Mở dự án PAKMA",
-    "save_project": "Lưu dự án PAKMA"
+    "save_project": "Lưu dự án PAKMA",
+    "save_canceled": "Đã hủy lưu",
+    "saving": "Đang lưu dự án...",
+    "saving_title": "Đang lưu"
   },
   "menu": {
     "properties": "Thuộc tính...",
@@ -635,5 +686,15 @@
     "btn_help": "Trợ giúp",
     "help_title": "Trợ giúp Tùy chọn dự án",
     "help_body": "Cấu hình Tùy chọn Dự án:\n\n- Tab Tổng quát:\n  + Kịch bản tự động: Tự sinh phương trình mô phỏng từ các node của mô hình.\n  + Model trong bảng animation: Hiển thị trực tiếp các node PM Model trên Tab Animation.\n  + Vệt quỹ đạo: Để lại vệt hình ảnh của các hình chuyển động sau mỗi N bước mô phỏng.\n\n- Tab Tính toán:\n  + Phương pháp tích phân: Bộ giải ODE số Euler so với Runge-Kutta cấp 4 (RK4).\n  + Cài đặt thời gian: Thời gian bắt đầu (t0), bước nhảy (dt) và thời gian kết thúc (tEnde).\n  + Biến ẩn: Tên tọa độ thời gian độc lập (mặc định 't')."
+  },
+  "file": {
+    "err_not_found": "Không tìm thấy tệp: {path}",
+    "valid": "✓ Đường dẫn hợp lệ"
+  },
+  "handle": {
+    "point_from": "Điểm đầu (Fusspunkt / Start)",
+    "point_to": "Điểm cuối (Endpunkt / End)",
+    "attached": "Đang gắn: {target}.{anchor} [{mode}]",
+    "free": "Tự do (chưa gắn vào vật thể nào)"
   }
 }

@@ -62,7 +62,11 @@ class MultiVectorWidget(Widget):
             self.model.put(ATTR_WEIGHT, 1)
             self.model.put(ATTR_STYLE, MULTI_VECTOR_STYLE_ARROW)
 
+        # Co cham trang thai khoi tao: update_from_model KHONG duoc fold pos()
+        # (con ng (0,0)) va tranh phan ung vong khi setPos ben duoi.
+        self._in_init = True
         self.update_from_model()
+        self._in_init = False
 
     def update_from_model(self):
         """
@@ -77,6 +81,22 @@ class MultiVectorWidget(Widget):
             return
 
         self.prepareGeometryChange()
+
+        # Kiet toan tinh nhat quan "pos() luan = (0,0), x1..y2 la toa do Scene tuyet doi":
+        # Moi offset vi tri tam thoi nam trong pos() (do tha khi khoi tao hoac
+        # MoveWidgetCommand thiet lap) dugc cong vao x1..y2 roi reset pos ve 0.
+        #tru day ep setPos(0,0) lam mat offset -> widget NHAY ve goc khi keo gian
+        #endpoint. Fold o day giu nguyen vi tri, khong con nhay.
+        if not getattr(self, "_in_init", False):
+            cur = self.pos()
+            if abs(cur.x()) > 1e-9 or abs(cur.y()) > 1e-9:
+                self.model.put(ATTR_FROM_X, float(self.model.get(ATTR_FROM_X, 0.0)) + cur.x())
+                self.model.put(ATTR_FROM_Y, float(self.model.get(ATTR_FROM_Y, 0.0)) + cur.y())
+                self.model.put(ATTR_TO_X, float(self.model.get(ATTR_TO_X, 100.0)) + cur.x())
+                self.model.put(ATTR_TO_Y, float(self.model.get(ATTR_TO_Y, 0.0)) + cur.y())
+                self._in_init = True
+                self.setPos(0.0, 0.0)
+                self._in_init = False
 
         x1 = float(self.model.get(ATTR_FROM_X, 0.0))
         y1 = float(self.model.get(ATTR_FROM_Y, 0.0))
@@ -194,8 +214,11 @@ class MultiVectorWidget(Widget):
         if z is not None:
             self.setZValue(-float(z))
 
-        # MultiVectorWidget nằm trực tiếp trên Canvas ở tọa độ (0, 0)
+        # Nhat quan hoa vi tri: x1..y2 da tuyet doi nen pos phai ve (0,0).
+        # Guard _in_init tranh itemChange phan ung vong khi pos duoc reset.
+        self._in_init = True
         self.setPos(0.0, 0.0)
+        self._in_init = False
 
         # Khung bao quanh động kèm lề an toàn cho nét vẽ và đầu mũi tên
         margin = max(float(weight) * 6.0, 14.0)
@@ -369,3 +392,20 @@ class MultiVectorWidget(Widget):
             self.update_from_model()
 
         super().mouseReleaseEvent(event)
+
+    def create_property_dialog(self, parent=None):
+        """Hộp thoại thuộc tính cho MultiVectorWidget.
+        Anh xa 1:1 JPAKMA MultiVectorWidget.java createPropertyDialog():
+        [General (FRONT), Vectors (MultiVectorElementsSheet), Coordinate system]."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.multi_vector_prop_sheet import MultiVectorPropSheet
+        from gui.dlg.multi_vector_elements_sheet import MultiVectorElementsSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
+        # Thu tu them: Vectors + Coordinate (BACK noi duoi), General (FRONT chen dau)
+        # -> thu tu tab hoan chinh [General, Vectors, Coordinate system].
+        pd.add_sheet(MultiVectorElementsSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
+        pd.add_sheet(MultiVectorPropSheet(pd), PropertyDialog.FRONT)
+        return pd

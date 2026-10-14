@@ -340,3 +340,17 @@ class TouchpadWidget(Widget):
         """Bật / tắt vẽ lưới tọa độ trên Touchpad."""
         self.model.put(ATTR_GRID, checked)
         self.update()
+
+    def create_property_dialog(self, parent=None):
+        """Hộp thoại thuộc tính cho TouchpadWidget (OnChangeScriptSheet, OrtSheet, FarbSheet).
+        Khớp JPAKMA: TouchpadWidget ke thừa InteractiveWidgetBase nên tab Event script bat buoc."""
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
+
+        pd = PropertyDialog(self.model, parent=parent)
+        pd.add_sheet(OnChangeScriptSheet(pd))
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        return pd

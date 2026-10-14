@@ -246,13 +246,24 @@ class PinWidget(Widget):
         return menu
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính chuẩn cho PinWidget (PinDialogSheet, FarbSheet)."""
+        """Tạo hộp thoại thuộc tính chuẩn cho PinWidget (PinDialog, Ort, Winkel, Farb, Image, CoordinateSystem).
+        Khop JPAKMA: PinWidget extends AnimWidgetBase => day du chuoi ImageWidget + CoordinateSystem."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.pin_dialog_sheet import PinDialogSheet
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.image_dialog_sheet import ImageDialogSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        pd.add_sheet(PinDialogSheet(pd, title=self.name))
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        # JPAKMA ImageWidget.java: ImageDialog gan FRONT (ke thua tu AnimWidgetBase).
+        pd.add_sheet(ImageDialogSheet(pd), PropertyDialog.FRONT)
+        pd.add_sheet(CoordinateSystemSheet(pd))
+        # JPAKMA PinWidget.java: addSheet(new PinDialogSheet(pd, ...), FRONT).
+        pd.add_sheet(PinDialogSheet(pd, title=self.name), PropertyDialog.FRONT)
         return pd
 

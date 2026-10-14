@@ -1,0 +1,80 @@
+"""
+Anh xa tu MultiImageSheet (nested trong MultiImageWidget.java).
+Ke thua ImageDialogSheet, bo sung them nhom "Image matrix resource file"
+cho phep chon file .ibe (zip archive chua chuoi sprite).
+"""
+from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog
+from gui.dlg.image_dialog_sheet import ImageDialogSheet
+from gui.input.file_line_edit import FileLineEdit
+from model.widget_model import WidgetModel
+from util.constants import (
+    GRP_IMAGE_MATRIX_RESOURCE, LBL_FILE, BTN_OPEN, FILE_FILTER_IBE,
+    ATTR_ZIP_URL,
+)
+from util.i18n import tr
+
+
+class MultiImageSheet(ImageDialogSheet):
+    """Tab Image cho MultiImageWidget: them ZIP archive URL (file .ibe)."""
+
+    def __init__(self, owner=None, title: str = "Image", parent=None):
+        super().__init__(owner=owner, title=title, parent=parent)
+
+        # Bo tri nhom "Image matrix resource file" o duoi cung cua layout chinh
+        box = self.create_sub_panel(
+            tr('dialog.grp_image_matrix', GRP_IMAGE_MATRIX_RESOURCE)
+        )
+        grid = QGridLayout(box)
+        grid.setContentsMargins(12, 16, 12, 12)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(6)
+
+        self.tf_zip_url = FileLineEdit(box)
+        self.tf_zip_url.setMinimumHeight(24)
+        self.btn_open = QPushButton(
+            tr('dialog.btn_open', BTN_OPEN), box
+        )
+        self.btn_open.setMinimumHeight(24)
+        self.btn_open.clicked.connect(self._on_open_zip)
+
+        row_btn = QHBoxLayout()
+        row_btn.setContentsMargins(0, 0, 0, 0)
+        row_btn.setSpacing(6)
+        row_btn.addWidget(self.btn_open)
+        row_btn.addStretch()
+
+        grid.addWidget(QLabel("URL:"), 0, 0)
+        grid.addWidget(self.tf_zip_url, 0, 1)
+        grid.addWidget(QLabel(tr('dialog.lbl_file', LBL_FILE) + ":"), 1, 0)
+        grid.addLayout(row_btn, 1, 1)
+
+        # Them vao layout cua ImageDialogSheet (layout da ton tai)
+        self.layout().addWidget(box)
+
+        # FileLineEdit chi tham gia Save Guard (is_valid), khong bat Input Assistant.
+        self.register_validation_target(self.tf_zip_url)
+
+    # ------------------------------------------------------------------
+    def _on_open_zip(self):
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            tr('dialog.choose_ibe', "Choose image matrix resource file"),
+            "",
+            tr('dialog.ibe_filter', FILE_FILTER_IBE),
+        )
+        if file_path:
+            self.tf_zip_url.setText(file_path)
+
+    # ------------------------------------------------------------------
+    def load_properties(self, model: WidgetModel):
+        super().load_properties(model)
+        url = model.get_string(ATTR_ZIP_URL, "")
+        self.tf_zip_url.setText(url or "")
+
+    def save_properties(self, model: WidgetModel):
+        super().save_properties(model)
+        url = self.tf_zip_url.text().strip()
+        if url:
+            model.put(ATTR_ZIP_URL, url)
+        else:
+            model.remove(ATTR_ZIP_URL)

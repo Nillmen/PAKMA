@@ -106,6 +106,8 @@ ATTR_XRANGE = "xrange"
 ATTR_YRANGE = "yrange"
 ATTR_XDIRECTION = "xdirection"
 ATTR_YDIRECTION = "ydirection"
+ATTR_XACTIVE = "xactive"
+ATTR_YACTIVE = "yactive"
 
 # MouseMeasureWidget
 MOUSE_MEASURE_DEFAULT_SIZE = 32.0

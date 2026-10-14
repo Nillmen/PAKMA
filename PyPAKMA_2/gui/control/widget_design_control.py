@@ -68,6 +68,13 @@ class WidgetDesignControl(ControlStrategy):
                 if isinstance(item, Widget):
                     self.start_positions[item] = item.scenePos()
 
+        # Chot baseline tinh do lech tuy doi cho ArrowWidget co dau goc (from)
+        # bi neo elastic, de itemChange khong cong don delta gay bung no hinh hoc
+        for item_widget in self.start_positions:
+            if isinstance(item_widget, ArrowWidget):
+                item_widget._pin_from_drag_baseline = (
+                    QPointF(item_widget.pos()), QPointF(item_widget.p_to))
+
         self.is_dragging = True
         return False  # Để Qt tiếp tục xử lý kéo thả mặc định của QGraphicsItem
 
@@ -117,6 +124,12 @@ class WidgetDesignControl(ControlStrategy):
                 processor.execute(cmd)
             else:
                 cmd.execute(None)
+
+        # Xoa baseline keo than cua cac ArrowWidget da keo (can lam TRUOC khi
+        # clear start_positions de con duyet duoc danh sach widget lien quan)
+        for widget in list(self.start_positions.keys()):
+            if isinstance(widget, ArrowWidget):
+                widget._pin_from_drag_baseline = None
 
         self.start_positions.clear()
         self.origin = None

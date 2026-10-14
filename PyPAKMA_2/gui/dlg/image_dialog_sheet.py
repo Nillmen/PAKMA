@@ -13,10 +13,8 @@ from PyQt6.QtGui import QPixmap, QPainter
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
-from util.constants import ATTR_IMAGE_DATA, ATTR_IMAGE_URL
+from util.constants import ATTR_IMAGE_DATA, ATTR_IMAGE_URL, TAB_IMAGE
 from util.i18n import tr
-
-TAB_IMAGE = "Image"
 
 
 class _ImagePreview(QGraphicsView):

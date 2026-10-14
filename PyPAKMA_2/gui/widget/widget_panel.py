@@ -233,6 +233,27 @@ class WidgetPanel(QGraphicsScene):
 
         painter.restore()
 
+    def drawForeground(self, painter: QPainter, rect: QRectF):
+        """Render duong net dut tether cap Scene (khong nam trong paint cua item).
+
+        Ly do: khi item tu ve tether + boundingRect phong to theo diem neo, moi lan
+        keo nhanh bi Qt thieu buoc invalidation vung cot -> sot "ghost" net dut va
+        shape click-testing bi phat (khong chon/xoa duoc object). Scene-level
+        drawForeground duoc ve lai toan bo vung moi lan refresh nen khong bao gio
+        de lai vet cu.
+        """
+        super().drawForeground(painter, rect)
+        for item in self.items():
+            if isinstance(item, ArrowWidget) and not getattr(item, "_is_handle", False) \
+                    and not getattr(item, "_is_modifier", False):
+                try:
+                    if item.get_tether_scene_points():
+                        item.paint_tether_line(painter)
+                except Exception:
+                    # Item đang bị gỡ khỏi scene (C++ đã destroy) -> bỏ qua, không
+                    # làm hỏng cả lần vẽ foreground.
+                    continue
+
     def mousePressEvent(self, event):
         """Xử lý sự kiện nhấn chuột thông qua State Machine CanvasMouseControl."""
         if self.mouse_control and self.mouse_control.mouse_press(event):
@@ -277,22 +298,86 @@ class WidgetPanel(QGraphicsScene):
             cmd.execute(None)
 
     def delete_all(self):
-        """Xóa toàn bộ đối tượng trên Canvas và đặt lại bộ đếm tên."""
+        """Xóa toàn bộ đối tượng trên Canvas, đồng bộ UI và bảo đảm vùng vẽ
+        được cập nhật lại hoàn toàn (tránh đối tượng 'ma' còn sót trên màn hình)."""
         self._cancel_rubberband()
+        # Gom vùng bao của mọi item TRƯỚC khi xóa để sau đó ép repaint đúng vùng
+        # (kể cả khi item nằm ngoài sceneRect hoặc để lại vệt pixel cũ).
+        dirty = QRectF()
         for item in list(self.items()):
-            if isinstance(item, Widget):
-                if hasattr(item, "exit_rotate_mode"):
-                    item.exit_rotate_mode()
-            if isinstance(item, ConnectionWidget):
-                item.remove_self()
-            elif isinstance(item, Widget):
-                for arrow in list(item.connected_arrows):
-                    arrow.remove_self()
+            try:
+                sb = item.sceneBoundingRect()
+                if sb.isValid() and not sb.isEmpty():
+                    dirty = dirty.united(sb) if not dirty.isNull() else QRectF(sb)
+            except Exception:
+                pass
+
+            # --- BƯỚC PHỤ: dọn kết nối / rotation. Những bước này KHÔNG được
+            #     phép chặn việc gỡ item khỏi scene (xem lý giải bên dưới).
+            try:
+                if isinstance(item, Widget):
+                    if hasattr(item, "exit_rotate_mode"):
+                        item.exit_rotate_mode()
+                    if isinstance(item, ConnectionWidget):
+                        item.remove_self()
+                    else:
+                        for arrow in list(getattr(item, "connected_arrows", []) or []):
+                            try:
+                                arrow.remove_self()
+                            except Exception:
+                                pass
+                        try:
+                            item.connected_arrows.clear()
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+
+            # --- BƯỚC QUYẾT ĐỊNH: buộc item ra khỏi scene, bất kể bước phụ ở
+            #     trên có ném exception. Trước đây removeItem() nằm CÙNG một
+            #     khối try với dọn mũi tên kết nối: khi một ConnectionWidget
+            #     trong connected_arrows đã bị destroy ở tầng C++ (thường xảy ra
+            #     sau khi nối dây Physical Model / chạy mô phỏng),
+            #     arrow.remove_self() ném lỗi -> except -> continue -> bỏ qua
+            #     luôn removeItem, khiến đối tượng (vd. spring) VẪN CÒN trên
+            #     canvas mà không báo lỗi (người dùng tưởng đã xóa nhưng chưa).
+            try:
                 self.removeItem(item)
-            else:
-                self.removeItem(item)
+            except Exception:
+                pass
+
+            # --- Đồng bộ UI đang theo dõi scene (Widget Control Center,
+            #     GroupFrame...). delete_all trước đây BỎ SÓT bước emit này (khác
+            #     với DeleteWidgetCommand của phím Delete) khiến table vẫn giữ
+            #     tham chiếu đối tượng đã xóa.
+            if isinstance(item, Widget) and hasattr(self, "widget_removed"):
+                try:
+                    self.widget_removed.emit(item)
+                except Exception:
+                    pass
 
         self.update()
+        if not dirty.isNull():
+            self.update(dirty)
+        # ÉP từng view lập lại TOÀN BỘ viewport một cách ĐỘC LẬP với hình học
+        # của item (không dựa vào dirty-rect của item — vốn có thể là NaN/Inf sau
+        # lỗi "giãn thành đường thẳng", khiên scene.update() theo vùng bị bỏ qua).
+        # Đây là cách duy nhất cạo sạch "bóng ma" (ghost): đối tượng ĐÃ bị gỡ
+        # khỏi scene.items() (nên app tưởng đã xóa, tên cũng được cấp phát lại)
+        # nhưng vẫn còn in đốm pixel trên backing store của view.
+        for v in self.views():
+            try:
+                # Xóa mọi cache nền/bit-mapped để ve lại từ drawBackground goc.
+                v.resetCachedContent()
+            except Exception:
+                pass
+            try:
+                v.viewport().update()
+                # repaint() dong bo: ve lai ngap toan viewport (drawBackground
+                # lat ngap toàn bộ vùng nhìn thấy -> chon moi vet pixel cu).
+                v.viewport().repaint()
+            except Exception:
+                pass
 
     def clear_stamped_canvas(self) -> int:
         """

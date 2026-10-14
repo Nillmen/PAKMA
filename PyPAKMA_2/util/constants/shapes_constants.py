@@ -147,6 +147,13 @@ ATTR_STYLE = "style"
 MULTI_VECTOR_STYLE_PLAIN = 0
 MULTI_VECTOR_STYLE_ARROW = 1
 MULTI_VECTOR_STYLE_BALL = 2
+ATTR_POS_X = "posx"
+ATTR_POS_Y = "posy"
+PREFIX_LENGTH = "length"
+PREFIX_ANGLE = "angle"
+PREFIX_COLOR = "color"
+PREFIX_RELATIVE = "relative"
+ATTR_ZIP_URL = "archive"
 
 # TextAreaWidget
 TEXTAREA_DEFAULT_WIDTH = 140.0
@@ -177,6 +184,7 @@ ATTR_TERM_Y_END = "yendterm"
 ATTR_TERM_LENGTH = "lengthterm"
 ATTR_TERM_VALUE = "valueterm"
 ATTR_COORDSYS = "coordsys"
+ATTR_COORDSYS_IDX = "coordsysidx"
 ATTR_IS_POLAR = "ispolarused"
 TARGET_CENTER = "$center$"
 ATTR_BREADTH = "breadth"

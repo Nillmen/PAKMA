@@ -188,7 +188,8 @@ class PolygonWidget(Widget):
             self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho PolygonWidget (OrtSheet, WinkelSheet, FarbSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho PolygonWidget (Ort, Winkel, Farb).
+        Khop JPAKMA: PolygonWidget extends TransformWidgetBase => khong co Image, khong co CoordinateSystem."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet

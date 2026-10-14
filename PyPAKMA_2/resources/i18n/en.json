@@ -29,9 +29,9 @@
     "err_undefined_var": "Undefined variable: '{vars}'",
     "err_unconnected_var": "Not connected: Variable '{vars}' must have an incoming arrow in Model tab",
     "err_unexported_var": "Not exported: Variable '{vars}' does not have 'Output in animation' enabled in Model tab",
-        "warn_undefined_var": "Variable '{vars}' isn't defined yet — it will work once you create it",
-        "warn_unconnected_var": "Variable '{vars}' isn't connected to this block yet — draw an incoming arrow in the Model tab",
-        "warn_unexported_var": "Variable '{vars}' isn't shown in the animation tab — enable 'Output in animation' on it",
+    "warn_undefined_var": "Variable '{vars}' isn't defined yet — it will work once you create it",
+    "warn_unconnected_var": "Variable '{vars}' isn't connected to this block yet — draw an incoming arrow in the Model tab",
+    "warn_unexported_var": "Variable '{vars}' isn't shown in the animation tab — enable 'Output in animation' on it",
     "warn_object_not_found": "Object '{name}' not found in scene",
     "placeholder_at_object": "Number, formula, or @o (e.g. {example})",
     "linked_object": "Linked object",
@@ -39,7 +39,7 @@
     "placeholder_num_or_formula": "Number or formula (e.g. {example})"
   },
   "numeric": {
-    "valid": "\u2713 Valid numerical value",
+    "valid": "✓ Valid numerical value",
     "err_empty": "Value is required",
     "err_not_number": "Must be a number",
     "err_integer_only": "Must be a whole number",
@@ -51,7 +51,7 @@
     "err_end_le_start": "End must be greater than start (got {end} <= {start})"
   },
   "name": {
-    "valid": "\u2713 Valid name",
+    "valid": "✓ Valid name",
     "err_empty": "Name is required",
     "err_invalid_identifier": "Name must be a valid identifier (letters/digits/underscore, starting with a letter or underscore, no spaces or operators)",
     "err_reserved": "'{name}' is a reserved keyword",
@@ -288,7 +288,55 @@
     "invalid_init_value_body": "Initial value must be a valid numeric value.",
     "empty_rate_formula_body": "Rate of change formula cannot be empty.",
     "missing_dt_title": "Missing dt factor?",
-    "missing_dt_body": "Formula '{formula}' does not include time step 'dt'.\n\nIn JPAKMA, Cumulate nodes calculate variation:\n    d{name} = ({formula}) * dt\n\nWithout '*dt', Euler simulation step is scaled by dt=1.0 and will explode.\n\nWould you like to automatically append '* dt'?"
+    "missing_dt_body": "Formula '{formula}' does not include time step 'dt'.\n\nIn JPAKMA, Cumulate nodes calculate variation:\n    d{name} = ({formula}) * dt\n\nWithout '*dt', Euler simulation step is scaled by dt=1.0 and will explode.\n\nWould you like to automatically append '* dt'?",
+    "axis_downward": "Downward",
+    "axis_to_left": "To the left",
+    "axis_to_right": "To the right",
+    "axis_upward": "Upward",
+    "btn_open": "Open",
+    "btn_reset_vectors": "Reset all values to default",
+    "choose_ibe": "Choose image matrix resource file",
+    "choose_image_file": "Choose image file",
+    "coordsys_hint": "Coordinate system used to interpret this widget's position:",
+    "embed_image": "Embed image",
+    "grp_attached_coordsys": "Attached coordinate system",
+    "grp_axes": "Axes",
+    "grp_cv_options": "Options",
+    "grp_cv_position": "Position",
+    "grp_cv_setup": "Vectors setup",
+    "grp_image_matrix": "Image matrix resource file",
+    "grp_mv_base_line": "Base line",
+    "grp_mv_options": "Options",
+    "grp_mv_setup": "Vectors setup",
+    "ibe_filter": "Image matrix resource file (*.ibe *.IBE);;All Files (*)",
+    "image_filter": "Image Files (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All Files (*)",
+    "lbl_angle": "Angle",
+    "lbl_base_x1": "x1",
+    "lbl_base_x2": "x2",
+    "lbl_base_y1": "y1",
+    "lbl_base_y2": "y2",
+    "lbl_centered": "Centered vectors",
+    "lbl_col_angle_y": "Angle/y",
+    "lbl_col_color": "Color",
+    "lbl_col_length_x": "Length/x",
+    "lbl_col_polar": "Polar",
+    "lbl_col_relative": "Relative",
+    "lbl_col_vector": "Vector",
+    "lbl_count": "Count",
+    "lbl_file": "File",
+    "lbl_footline": "Footline",
+    "lbl_headline": "Headline",
+    "lbl_pointed_arrows": "Pointed arrows",
+    "lbl_relative": "Relative angles",
+    "lbl_sum_vector": "Sum vector",
+    "lbl_weight": "Weight",
+    "lbl_x_axis": "x axis",
+    "lbl_x_range": "x range",
+    "lbl_y_axis": "y axis",
+    "lbl_y_range": "y range",
+    "load_image": "Load image...",
+    "remove_image": "Remove image",
+    "scale_to_fit": "Scale to fit"
   },
   "sheets": {
     "location": "Location",
@@ -515,7 +563,10 @@
     "loading_title": "Loading",
     "load_canceled": "Loading canceled",
     "open_project": "Open PAKMA Project",
-    "save_project": "Save PAKMA Project"
+    "save_project": "Save PAKMA Project",
+    "save_canceled": "Saving canceled",
+    "saving": "Saving project...",
+    "saving_title": "Saving"
   },
   "menu": {
     "properties": "Properties...",
@@ -635,5 +686,15 @@
     "btn_help": "Help",
     "help_title": "Project Options Help",
     "help_body": "Project Options Configuration:\n\n- General Tab:\n  + Auto Script: Generates simulation equations automatically from model nodes.\n  + Model in animation panel: Shows PM Model Nodes directly on Tab Animation.\n  + Stamping: Leave visual trail of moving shapes every N simulation steps.\n\n- Calculation Tab:\n  + Integration Method: Euler vs 4th-order Runge-Kutta (RK4) numerical ODE solver.\n  + Time Settings: Start time (t0), step increment (dt), and final time (tEnde).\n  + Implicit Variable: Independent time coordinate name (default 't')."
+  },
+  "file": {
+    "err_not_found": "File not found: {path}",
+    "valid": "✓ Valid file path"
+  },
+  "handle": {
+    "point_from": "Start point (Fusspunkt)",
+    "point_to": "End point (Endpunkt)",
+    "attached": "Attached to: {target}.{anchor} [{mode}]",
+    "free": "Free (not attached to any object yet)"
   }
 }
