@@ -1,9 +1,10 @@
 """
-FormulaCompleterPopup: Menu IntelliSense nổi mini tự động gợi ý Hàm số và Biến mô hình.
-Hỗ trợ kích hoạt tức thì khi gõ Trigger:
-  - @f: Gợi ý các hàm toán học (Functions).
-  - @v: Gợi ý các biến mô hình tương ứng theo ngữ cảnh (Variables).
-  - @ : Gợi ý tổng hợp (All-in-one).
+FormulaCompleterPopup: Menu IntelliSense nổi mini tu dong goi y nhom khi go @.
+Ho tro kich hoat tuc thi khi go Trigger:
+  - @ : Menu chon nhom (Bien / Ham / Doi tuong - tuy scope).
+  - @v: Bien mo hinh tuong ung theo ngu canh (Variables).
+  - @f: Cac ham toan hoc (Functions).
+  - @o: Doi tuong tren scene (chi scope animation).
 """
 from typing import List, Optional, Tuple
 from PyQt6.QtWidgets import (

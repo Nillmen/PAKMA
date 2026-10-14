@@ -36,7 +36,8 @@
     "placeholder_at_object": "Number, formula, or @o (e.g. {example})",
     "linked_object": "Linked object",
     "constant": "constant",
-    "placeholder_num_or_formula": "Number or formula (e.g. {example})"
+    "placeholder_num_or_formula": "Number or formula (e.g. {example})",
+    "warn_bare_object": "Object '{name}' has no .property — its center ({name}.centerx / .centery) will be used"
   },
   "numeric": {
     "valid": "✓ Valid numerical value",
@@ -406,7 +407,10 @@
     "badge_fn": "Function {name}()",
     "badge_const": "Constant",
     "scope_model": "Connected wire variable",
-    "scope_anim": "Animation Output variable"
+    "scope_anim": "Animation Output variable",
+    "cat_variables": "Access variables",
+    "cat_functions": "Access functions",
+    "cat_objects": "Access scene objects"
   },
   "settings": {
     "language": "UI Language",

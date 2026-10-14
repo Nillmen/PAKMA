@@ -36,7 +36,8 @@
     "placeholder_at_object": "Số, công thức, hoặc @o (vd: {example})",
     "linked_object": "Đối tượng liên kết",
     "constant": "hằng số",
-    "placeholder_num_or_formula": "Số hoặc công thức (vd: {example})"
+    "placeholder_num_or_formula": "Số hoặc công thức (vd: {example})",
+    "warn_bare_object": "Chưa chỉ định .property cho '{name}' — sẽ dùng tâm của nó ({name}.centerx / .centery)"
   },
   "numeric": {
     "valid": "✓ Giá trị số hợp lệ",
@@ -406,7 +407,10 @@
     "badge_fn": "Hàm {name}()",
     "badge_const": "Hằng số",
     "scope_model": "Biến liên kết dây",
-    "scope_anim": "Biến Output Animation"
+    "scope_anim": "Biến Output Animation",
+    "cat_variables": "Truy cập biến số",
+    "cat_functions": "Truy cập hàm số",
+    "cat_objects": "Truy cập đối tượng trên canvas"
   },
   "settings": {
     "language": "Ngôn ngữ giao diện",

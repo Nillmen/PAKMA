@@ -36,7 +36,8 @@
     "placeholder_at_object": "Zahl, Formel oder @o (z.B. {example})",
     "linked_object": "Verknüpftes Objekt",
     "constant": "Konstante",
-    "placeholder_num_or_formula": "Zahl oder Formel (z.B. {example})"
+    "placeholder_num_or_formula": "Zahl oder Formel (z.B. {example})",
+    "warn_bare_object": "Objekt '{name}' fehlt .property — seine Mitte wird verwendet ({name}.centerx / .centery)"
   },
   "numeric": {
     "valid": "✓ Gültiger Zahlenwert",
@@ -406,7 +407,10 @@
     "badge_fn": "Funktion {name}()",
     "badge_const": "Konstante",
     "scope_model": "Verbundene Modellvariable",
-    "scope_anim": "Animations-Ausgabevariable"
+    "scope_anim": "Animations-Ausgabevariable",
+    "cat_variables": "Variablen aufrufen",
+    "cat_functions": "Funktionen aufrufen",
+    "cat_objects": "Objekte aufrufen"
   },
   "settings": {
     "language": "Sprache",

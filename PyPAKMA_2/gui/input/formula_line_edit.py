@@ -3,10 +3,10 @@ FormulaLineEdit: Ô nhập công thức với cơ chế kiểm tra cú pháp và
 Hỗ trợ:
   1. Phân tách ngữ cảnh: Tab Model (Scope='model') vs Tab Animation (Scope='animation').
   2. Tự động kiểm tra cú pháp toán học, cặp ngoặc, hàm và tên biến.
-  3. Gợi ý thông minh Inline Quick-Trigger:
-     - @f: Gợi ý các hàm toán học.
-     - @v: Gợi ý các biến mô hình tương ứng theo ngữ cảnh.
-     - @ : Gợi ý tổng hợp cả hàm và biến.
+  3. Goi y thong minh Inline Quick-Trigger:
+     - @ : Hien MENU CHON NHOM (bien / ham / doi tuong - khong liet ke doan bo).
+     - @v: Bien; @f: Ham so; @o: Doi tuong scene (chi scope animation).
+     - Gao tiep ky tu trong nhom -> tim kiem kieu 'chua' (contains) truc tiep.
   4. Cung cấp API is_valid() cho cơ chế Save Guard.
 """
 import ast
@@ -42,7 +42,7 @@ SEVERITY_BLOCK = "block"
 class FormulaLineEdit(QLineEdit):
     """
     Ô nhập liệu công thức toán học có phản hồi trạng thái hợp lệ/lỗi thời gian thực (Live Formula Validator)
-    và gợi ý nhanh bằng Trigger @f, @v, @.
+    va goi y nhanh bang Trigger @ (menu nhom), @f, @v, @o.
     """
     validation_changed = pyqtSignal(bool, str, str)  # (is_valid, message, severity)
 
@@ -93,6 +93,32 @@ class FormulaLineEdit(QLineEdit):
     def set_scene(self, scene):
         """Giữ reference toi QGraphicsScene cho @o object autocomplete (animation scope)."""
         self._scene_ref = scene
+
+    def _get_scene(self):
+        """Tra ve scene: duoc nap qua set_scene hoac tu resolve doc theo chuoi cha.
+
+        Can bo cho cac sheet chua noi set_scene (Ort/Winkel/Gauge/Text/MultiVector...):
+        PropertyDialog da lu san `.scene` (va `.widget` dang bi edit)."""
+        if self._scene_ref is not None:
+            return self._scene_ref
+        w = self.parentWidget()
+        while w is not None:
+            cand = getattr(w, "scene", None)
+            if callable(cand):
+                try:
+                    cand = cand()
+                except Exception:
+                    cand = None
+            if cand is not None and hasattr(cand, "items"):
+                self._scene_ref = cand
+                # Tu loai chinh widget dang duoc sua neu chua duoc set explicit
+                if self._excluded_widget is None:
+                    ow = getattr(w, "widget", None)
+                    if ow is not None and hasattr(ow, "name"):
+                        self._excluded_widget = ow
+                return cand
+            w = w.parentWidget()
+        return None
 
     def set_excluded_widget(self, widget):
         """Loai widget nay khoi danh sach @o (khong cho doi chieu chinh no)."""
@@ -196,12 +222,13 @@ class FormulaLineEdit(QLineEdit):
         ok, msg, severity = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
 
         # Section 6: Kiem tra ten doi tuong <Name> co ton tai tren scene khong (WARN)
-        if ok and severity == SEVERITY_OK and self.scope == "animation" and self._scene_ref:
+        scene = self._get_scene() if self.scope == "animation" else None
+        if ok and severity == SEVERITY_OK and scene:
             obj_refs = re.findall(r"<([\w\s]+)>", text)
             if obj_refs:
                 scene_names = set()
                 from gui.widget.widget import Widget
-                for it in self._scene_ref.items():
+                for it in scene.items():
                     if isinstance(it, Widget) and getattr(it, "name", ""):
                         scene_names.add(it.name.strip().lower())
                 for ref in obj_refs:
@@ -210,6 +237,17 @@ class FormulaLineEdit(QLineEdit):
                                  "Object '{name}' not found in scene", name=ref.strip())
                         severity = SEVERITY_WARN
                         break
+
+        # Section 6b: <Name> thieu .property -> runtime lang le dung TAM object.
+        # Canh bao de nguoi dung biet ro gia tri nao se duoc lay (khong con 'valid' mo ho).
+        if ok and severity == SEVERITY_OK:
+            bare_refs = re.findall(r"<([\w\s]+)>(?!\s*\.)", text)
+            if bare_refs:
+                ref = bare_refs[0].strip()
+                msg = tr("formula.warn_bare_object",
+                         "Object '{name}' has no .property — its center ({name}.centerx / .centery) will be used",
+                         name=ref)
+                severity = SEVERITY_WARN
 
         self._is_valid = ok
         self._severity = severity
@@ -418,38 +456,53 @@ class FormulaLineEdit(QLineEdit):
         self._check_and_trigger_completer()
 
     def _check_and_trigger_completer(self):
-        """Kiem tra con tro dung sau trigger @f, @v, @o hoac @ hay khong.
+        """Kiem tra con tro dung sau trigger @f, @v, @o hoac @ don (menu nhom) hay khong.
         Cung ho tro coord sub-popup khi user da go `<Ball>.` (khong can @)."""
         text_before_cursor = self.text()[:self.cursorPosition()]
 
-        # Khop cac mau: @f..., @v..., @o..., hoac @...
-        match = re.search(r"@([fvFoO])?([a-zA-Z0-9_]*)$", text_before_cursor)
+        # Khop cac mau: @f..., @v..., @o..., hoac @... (chu hoa F/V/O cung duoc)
+        match = re.search(r"@([fFvVoO])?([a-zA-Z0-9_]*)$", text_before_cursor)
 
-        # Coord sub-popup: user go `.` ngay sau <ObjectName> -> hien 10 property
-        obj_coord_match = re.search(r"<([\w\s]+)>", text_before_cursor)
-        is_coord_context = (
-            obj_coord_match is not None
-            and text_before_cursor.endswith(".")
-            and not text_before_cursor.endswith("..")
-        )
+        # Coord sub-popup: user go `.` (tiep theo co the go chu de tim) sau <ObjectName>
+        # -> hien 10 property, lọc live kieu 'chua' (contains) theo query.
+        coord_trigger = re.search(r"<([\w\s]+)>\.([a-zA-Z0-9_]*)$", text_before_cursor)
 
-        if not match and not is_coord_context:
+        if not match and not coord_trigger:
             if self._completer.isVisible():
                 self._completer.hide()
             return
 
         trigger_mode = match.group(1).lower() if (match and match.group(1)) else ""
         query = match.group(2) if (match and match.group(2)) else ""
+        if coord_trigger and not query:
+            query = coord_trigger.group(2)
 
         items = []
 
-        # 1. Nếu mode là 'f' hoặc '' (tổng hợp): Thêm hàm số
-        if match and trigger_mode in ("f", ""):
+        # 0. Gõ @ đơn (chưa có ký tự sau) -> hiện MENU CHON NHOM, khong liet ke doan bo.
+        #    Gõ tiếp v/f/o (hoac click chon 1 dong) se vao thang nhom do; giao tiep
+        #    van tim kieu 'chua' (contains) nhu cu. Model = 2 nhom, Animation = 3 nhom.
+        if match and trigger_mode == "" and query == "":
+            items.append(("@v", COMPLETER_BADGE_COLORS["var"], "@v",
+                          tr("completer.cat_variables", "Access variables"), False))
+            items.append(("@f", COMPLETER_BADGE_COLORS["fn"], "@f",
+                          tr("completer.cat_functions", "Access functions"), False))
+            if self.scope == "animation" and self._get_scene():
+                items.append(("@o", COMPLETER_BADGE_COLORS["obj"], "@o",
+                              tr("completer.cat_objects", "Access scene objects"), False))
+            self._completer.set_items(items)
+            cursor_rect = self.cursorRect()
+            global_pos = self.mapToGlobal(cursor_rect.bottomLeft()) + QPoint(0, 4)
+            self._completer.filter_and_show("", global_pos)
+            return
+
+        # 1. Nếu mode là 'f': Chỉ hàm số
+        if match and trigger_mode == "f":
             for fn in sorted(MATH_FUNCTIONS):
                 items.append(("fn", COMPLETER_BADGE_COLORS["fn"], fn, tr("completer.badge_fn", name=fn), True))
 
-        # 2. Nếu mode là 'v' hoặc '' (tổng hợp): Thêm biến
-        if match and trigger_mode in ("v", ""):
+        # 2. Nếu mode là 'v': Chỉ hằng số + biến theo ngữ cảnh
+        if match and trigger_mode == "v":
             # Thêm hằng số toán học
             for const in sorted(MATH_CONSTANTS):
                 items.append(("const", COMPLETER_BADGE_COLORS["const"], const, tr("completer.badge_const"), False))
@@ -459,10 +512,11 @@ class FormulaLineEdit(QLineEdit):
             for var_name in sorted(self.allowed_variables):
                 items.append(("var", COMPLETER_BADGE_COLORS["var"], var_name, scope_desc, False))
 
-        # 3. Nếu mode là 'o' hoặc '' (animation scope): Thêm đối tượng scene
-        if match and trigger_mode in ("o", "") and self._scene_ref and self.scope == "animation":
+        # 3. Nếu mode là 'o' (chi scope animation): Chỉ đối tượng scene
+        scene = self._get_scene()
+        if match and trigger_mode == "o" and scene and self.scope == "animation":
             from gui.widget.widget import Widget
-            for w in self._scene_ref.items():
+            for w in scene.items():
                 if isinstance(w, Widget) and getattr(w, "name", ""):
                     if getattr(w, "_is_handle", False) or getattr(w, "_is_modifier", False):
                         continue
@@ -473,9 +527,9 @@ class FormulaLineEdit(QLineEdit):
                     items.append(("obj", COMPLETER_BADGE_COLORS["obj"],
                                   f"<{w.name}>", cls_name, False))
 
-        # 4. Coord sub-popup (chi khi go `<Name>.`, khong trung voi @-trigger)
-        if is_coord_context:
-            obj_name = obj_coord_match.group(1).strip()
+        # 4. Coord sub-popup (sau `<Name>.`, go tiep chu -> tim contains trong 10 property)
+        if coord_trigger:
+            obj_name = coord_trigger.group(1).strip()
             for prop in OBJECT_PROPERTIES:
                 items.append(("coord", COMPLETER_BADGE_COLORS["obj"], prop,
                               f"<{obj_name}>.{prop}", False))
@@ -497,13 +551,13 @@ class FormulaLineEdit(QLineEdit):
         text_before_cursor = self.text()[:cur_pos]
         text_after_cursor = self.text()[cur_pos:]
 
-        # Tim va xoa chuoing trigger @... truoc con tro (bao gom o)
-        match = re.search(r"@([fvFoO])?([a-zA-Z0-9_]*)$", text_before_cursor)
+        # Tim va xoa chuoing trigger @... truoc con tro (bao gom o, ca chu hoa)
+        match = re.search(r"@([fFvVoO])?([a-zA-Z0-9_]*)$", text_before_cursor)
         if match:
             prefix = text_before_cursor[:match.start()]
         else:
-            # Coord sub-selection: user đã gõ <Ball>. → thay prefix bang <Ball>.
-            coord_match = re.search(r"(<([\w\s]+)>\.)$", text_before_cursor)
+            # Coord sub-selection: user đa go <Ball>. (+ chu tim kiem) → thay bang <Ball>.<prop>
+            coord_match = re.search(r"(<([\w\s]+)>\.)([a-zA-Z0-9_]*)$", text_before_cursor)
             if coord_match:
                 prefix = text_before_cursor[:coord_match.start()]
                 obj_part = coord_match.group(1)  # "<Ball>."
@@ -515,6 +569,16 @@ class FormulaLineEdit(QLineEdit):
                 return
             else:
                 prefix = text_before_cursor
+
+        # Chon tu MENU NHOM ("@v"/"@f"/"@o"): giu nguyen trigger va mo lai nhom do.
+        if text.startswith("@"):
+            new_text = prefix + text + text_after_cursor
+            self.setText(new_text)
+            self.setCursorPosition(len(prefix + text))
+            self._run_validation()
+            # Tu dong mo danh sach cua nhom vua chon (section 1/2/3 ben tren)
+            QTimer.singleShot(50, self._check_and_trigger_completer)
+            return
 
         # Object selection: <Ball> → insert "<Ball>." roi hien coord popup
         if text.startswith("<") and text.endswith(">"):
