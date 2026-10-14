@@ -3,9 +3,10 @@ Anh xa tu CoordinateWidgetSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
 Tab cau hinh Axes cho CoordinateWidget: x range, y range, huong x/y axis.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QGridLayout, QLabel, QLineEdit, QComboBox
+    QVBoxLayout, QGridLayout, QLabel, QComboBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.input.number_line_edit import NumberLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_AXES,
@@ -39,9 +40,11 @@ class CoordinateWidgetSheet(PropertyDialogSheet):
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
 
-        self.edit_xrange = QLineEdit(box)
+        # So hoc thuan: NumberLineEdit + contract is_valid() -> Save Guard chan
+        # luoi 'im lang' (truoc day QLineEdit + except ValueError: = 1.0).
+        self.edit_xrange = NumberLineEdit(box, kind="float", allow_negative=False)
         self.edit_xrange.setMinimumHeight(26)
-        self.edit_yrange = QLineEdit(box)
+        self.edit_yrange = NumberLineEdit(box, kind="float", allow_negative=False)
         self.edit_yrange.setMinimumHeight(26)
 
         self.cb_xaxis = QComboBox(box)

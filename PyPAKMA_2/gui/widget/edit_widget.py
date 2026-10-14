@@ -11,30 +11,66 @@ from PyQt6.QtWidgets import (
     QStyleOptionGraphicsItem, QWidget, QLineEdit, QMenu, QGraphicsItem
 )
 from PyQt6.QtCore import Qt, QRectF, QRect
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QDoubleValidator
 
 from gui.widget.widget import Widget
+from util.i18n import tr
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_EDIT, EDIT_DEFAULT_WIDTH, EDIT_DEFAULT_HEIGHT,
     EDIT_COLOR_BG, EDIT_COLOR_BORDER, EDIT_COLOR_TEXT,
     MENU_PROPERTIES, MENU_DELETE,
-    ATTR_VALUE
+    ATTR_VALUE, ERR_NUMERIC_NOT_NUMBER
 )
 
 
+def _to_number(text: str) -> Optional[float]:
+    """Parse gia tri so hoc cho o nhap canvas (chap nhan dau phay kieu VI).
+    Tra ve None neu phi so/rong -> caller chan commit."""
+    t = (text or "").strip().replace(",", ".")
+    if not t:
+        return None
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
 class InlineEditor(QLineEdit):
-    """Ô nhập văn bản trực tiếp nổi trên Viewport của Canvas khi người dùng chỉnh sửa."""
+    """Ô nhập văn bản trực tiếp nổi trên Viewport của Canvas khi người dùng chỉnh sửa.
+    Edit field la bien SO cua animation -> chan nhap lieu phi so tu goc
+    (QDoubleValidator) + Enter bi block se bao do, giu mo cho user sua."""
     def __init__(self, target_widget: "EditWidget", parent=None):
         super().__init__(parent)
         self.target_widget = target_widget
         self._committed = False
+        v = QDoubleValidator(-(1e30), 1e30, 15, self)
+        v.setNotation(QDoubleValidator.Notation.StandardNotation)
+        self.setValidator(v)
+        self.textChanged.connect(self._clear_invalid_mark)
+
+    def _clear_invalid_mark(self):
+        if self.property("editorState") == "invalid":
+            self.setProperty("editorState", "")
+            self.style().unpolish(self)
+            self.style().polish(self)
+            self.setToolTip("")
+
+    def _mark_invalid(self):
+        self.setProperty("editorState", "invalid")
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.setToolTip("\u26a0 " + tr("numeric.err_not_number", ERR_NUMERIC_NOT_NUMBER))
 
     def focusOutEvent(self, event):
         if not self._committed:
             self._committed = True
-            self.target_widget.commit_inline_editing(self.text())
+            if _to_number(self.text()) is not None:
+                self.target_widget.commit_inline_editing(self.text())
+            else:
+                # Phi so khi mat focus: revert (KHONG luu rac vao model/engine)
+                self.target_widget.cancel_inline_editing()
         super().focusOutEvent(event)
 
     def keyPressEvent(self, event):
@@ -44,9 +80,12 @@ class InlineEditor(QLineEdit):
             event.accept()
             return
         elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            if not self._committed:
-                self._committed = True
-                self.target_widget.commit_inline_editing(self.text())
+            if _to_number(self.text()) is not None:
+                if not self._committed:
+                    self._committed = True
+                    self.target_widget.commit_inline_editing(self.text())
+            else:
+                self._mark_invalid()  # chan OK, o van mo de user sua tiep
             event.accept()
             return
         super().keyPressEvent(event)
@@ -127,27 +166,30 @@ class EditWidget(Widget):
         self.update()
 
     def commit_inline_editing(self, text: Optional[str] = None):
-        """Lưu giá trị từ inline editor vào model và đóng editor."""
+        """Lưu giá trị số từ inline editor vào model + engine; phi so -> revert.
+        Khong bao gio ghi chuoi rac vao ATTR_VALUE hay solver.state."""
         if self._active_editor:
             if text is None:
                 text = self._active_editor.text()
-            self.model.put(ATTR_VALUE, text)
+            num = _to_number(text)
             ed = self._active_editor
             self._active_editor = None
             ed.hide()
             ed.deleteLater()
+            if num is None:
+                self.update()
+                return False
+            self.model.put(ATTR_VALUE, repr(num))
             self.update()
             try:
                 from pme.pme_engine import PMEEngine
                 engine = PMEEngine.get_instance()
                 if engine:
-                    try:
-                        num_val = float(text)
-                        engine.update_variable(self.name, num_val)
-                    except ValueError:
-                        engine.update_variable(self.name, text)
+                    engine.update_variable(self.name, num)
             except Exception:
                 pass
+            return True
+        return False
 
     def cancel_inline_editing(self):
         """Hủy chỉnh sửa mà không lưu giá trị."""

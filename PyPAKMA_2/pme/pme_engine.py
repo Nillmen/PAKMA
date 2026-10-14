@@ -377,13 +377,16 @@ class PMEEngine(QObject):
             self.trace_replay_progress.emit(index, self.trace_buffer.size())
 
     def update_variable(self, var_name: str, val: float):
-        """Cập nhật giá trị biến số tức thời vào solver từ tương tác người dùng (Scrollbar, Touchpad, EditWidget)."""
+        """Cập nhật giá trị biến số tức thời vào solver từ tương tác người dùng (Scrollbar, Touchpad, EditWidget).
+        Chan gia tri phi so: solver.state chi nhan SO (chuoi rac se lam NaN/crash
+        buoc tich phan tiep theo) -> ignore im lang la du, UI da bao do tu goc."""
+        try:
+            num = float(val)
+        except (TypeError, ValueError):
+            return
         if not hasattr(self, "user_overrides"):
             self.user_overrides = {}
-        try:
-            self.user_overrides[var_name] = float(val)
-        except Exception:
-            self.user_overrides[var_name] = val
+        self.user_overrides[var_name] = num
 
         if self.solver and hasattr(self.solver, "state"):
             self.solver.state[var_name] = self.user_overrides[var_name]

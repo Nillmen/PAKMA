@@ -111,6 +111,12 @@ QLineEdit#canvasInlineEditor {
     font-size: 11px;
 }
 
+/* Gia tri phi so khi nhan Enter: bao do, giu mo de user sua */
+QLineEdit#canvasInlineEditor[editorState="invalid"] {
+    border: 2px solid #dc2626;
+    color: #b91c1c;
+}
+
 /* ====================================================================
  * Script View Console Bar & Quick Actions
  * ==================================================================== */

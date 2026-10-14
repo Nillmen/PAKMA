@@ -344,6 +344,10 @@ ANIMATION_SHEET_CLASSES = (
     "ScaledGaugeDialogSheet", "GraphenProperties",
 )
 
+# --- Fallback thong bao validate dung >= 2 noi (NumberLineEdit + InlineEditor
+#     canvas cua EditWidget). Key i18n: numeric.err_not_number. ---
+ERR_NUMERIC_NOT_NUMBER = "Must be a number"
+
 # --- ButtonDialogSheet: tieu de tab (English fallback cho tr()) + khoa icon ---
 TAB_PROPERTIES = "Properties"
 ATTR_ICON = "iconfile"

@@ -63,7 +63,12 @@ _SEVERITY_TO_QSS = {"ok": "valid", "warn": "warning", "block": "invalid"}
 
 
 class _EnabledChangeFilter(QObject):
-    """EventFilter: an/hidden label khi field bi disable/enable (vd polar box)."""
+    """EventFilter: an/hidden label khi field bi disable/enable (vd polar box).
+
+    Khi RE-enable, phai chay lai _run_validation(): lan render dau tien luc
+    install bi _render_status chan (field dang disabled) nen label van rong;
+    chi setVisible(True) khong thi user thay o hop le khong co thong bao.
+    """
 
     def __init__(self, label: QLabel, field: QWidget):
         super().__init__(field)
@@ -73,6 +78,14 @@ class _EnabledChangeFilter(QObject):
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.EnabledChange:
             self._label.setVisible(self._field.isEnabled())
+            if self._field.isEnabled():
+                runner = getattr(self._field, "_run_validation", None)
+                if callable(runner):
+                    runner()  # emit validation_changed -> _render_status bo text
+                else:
+                    _render_status(self._label, _safe_valid(self._field),
+                                   _current_message(self._field),
+                                   _field_severity(self._field))
         return super().eventFilter(obj, event)
 
 

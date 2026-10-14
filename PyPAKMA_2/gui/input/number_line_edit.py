@@ -22,6 +22,7 @@ from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtGui import QDoubleValidator, QIntValidator
 
 from util.i18n import tr
+from util.constants import ERR_NUMERIC_NOT_NUMBER
 
 
 class NumberLineEdit(QLineEdit):
@@ -102,12 +103,12 @@ class NumberLineEdit(QLineEdit):
             try:
                 v: float = int(text)
             except ValueError:
-                return self._report(False, tr("numeric.err_not_number", "Must be a number"))
+                return self._report(False, tr("numeric.err_not_number", ERR_NUMERIC_NOT_NUMBER))
         else:
             try:
                 v = float(text)
             except ValueError:
-                return self._report(False, tr("numeric.err_not_number", "Must be a number"))
+                return self._report(False, tr("numeric.err_not_number", ERR_NUMERIC_NOT_NUMBER))
 
         if not self.allow_negative and v < 0:
             return self._report(
