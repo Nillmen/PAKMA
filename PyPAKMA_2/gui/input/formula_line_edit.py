@@ -19,7 +19,7 @@ from PyQt6.QtGui import QKeyEvent
 from gui.input.formula_completer_popup import FormulaCompleterPopup
 from util.i18n import tr
 from util.constants import (
-    MATH_FUNCTIONS, MATH_CONSTANTS, COMPLETER_BADGE_COLORS,
+    MATH_FUNCTIONS, MATH_CONSTANTS, TIME_VARIABLES, COMPLETER_BADGE_COLORS,
     OBJECT_PROPERTIES, ANCHOR_TO_PROPERTY,
 )
 
@@ -362,7 +362,7 @@ class FormulaLineEdit(QLineEdit):
             if name == "__WIDGET__":
                 recognized_vars.append(tr("formula.linked_object"))
                 continue
-            if name in MATH_FUNCTIONS or name in MATH_CONSTANTS:
+            if name in MATH_FUNCTIONS or name in MATH_CONSTANTS or name in TIME_VARIABLES:
                 continue
 
             # Kiểm tra biến trong danh sách biến hợp lệ
@@ -501,16 +501,32 @@ class FormulaLineEdit(QLineEdit):
             for fn in sorted(MATH_FUNCTIONS):
                 items.append(("fn", COMPLETER_BADGE_COLORS["fn"], fn, tr("completer.badge_fn", name=fn), True))
 
-        # 2. Nếu mode là 'v': Chỉ hằng số + biến theo ngữ cảnh
+        # 2. Neu mode la 'v': uu tien BIEN (lien ket/scene) len truoc, roi hang
+        #    so toan hoc. 't'/'dt' la bien thoi gian -> badge 'var' (khong ph
+        #    'const') va chi xuat hien DUNG MOT LAN (chong trung lap voi danh
+        #    sach bien da co san cua get_input_variables).
         if match and trigger_mode == "v":
-            # Thêm hằng số toán học
-            for const in sorted(MATH_CONSTANTS):
-                items.append(("const", COMPLETER_BADGE_COLORS["const"], const, tr("completer.badge_const"), False))
-
-            # Thêm các biến hợp lệ
             scope_desc = tr("completer.scope_model") if self.scope == "model" else tr("completer.scope_anim")
+            seen: Set[str] = set()
+
+            # 2a. Cac bien hop le theo ngu canh (lien ket day / output animation).
             for var_name in sorted(self.allowed_variables):
                 items.append(("var", COMPLETER_BADGE_COLORS["var"], var_name, scope_desc, False))
+                seen.add(var_name.lower())
+
+            # 2b. Bien thoi gian ngam dinh (t, dt): bo sung neu chua co trong 2a.
+            for tv in sorted(TIME_VARIABLES):
+                if tv.lower() in seen:
+                    continue
+                items.append(("var", COMPLETER_BADGE_COLORS["var"], tv,
+                              tr("completer.badge_time", "Time"), False))
+                seen.add(tv.lower())
+
+            # 2c. Hang so toan hoc: bo qua ten da nam trong nhom bien.
+            for const in sorted(MATH_CONSTANTS):
+                if const.lower() in seen:
+                    continue
+                items.append(("const", COMPLETER_BADGE_COLORS["const"], const, tr("completer.badge_const"), False))
 
         # 3. Nếu mode là 'o' (chi scope animation): Chỉ đối tượng scene
         scene = self._get_scene()

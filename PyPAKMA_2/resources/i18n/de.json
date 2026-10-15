@@ -411,6 +411,7 @@
   "completer": {
     "badge_fn": "Funktion {name}()",
     "badge_const": "Konstante",
+    "badge_time": "Zeitvariable",
     "scope_model": "Verbundene Modellvariable",
     "scope_anim": "Animations-Ausgabevariable",
     "cat_variables": "Variablen aufrufen",

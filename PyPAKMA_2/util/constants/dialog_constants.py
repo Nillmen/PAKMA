@@ -333,9 +333,16 @@ MATH_FUNCTIONS = {
     "format", "str", "int", "float",
 }
 
+# Chi dung 1 dang chu hoa/thuong duoc chap nhan trong cong thuc (parity
+# ast_evaluator._setup_builtins: PI/pi, E/e). KHONG gom t/dt - do la BIEN
+# thoi gian cua dong co mo phong (xem TIME_VARIABLES), khong phai hang so.
 MATH_CONSTANTS = {
-    "pi", "PI", "Pi", "e", "E", "dt", "t"
+    "pi", "PI", "Pi", "e", "E"
 }
+
+# Bien thoi gian ngam dinh ma bo gia tu cap (ctx['t'], ctx['dt']). Duoc de xuat
+# duoi badge 'var' (khong phai 'const') va van duoc validate chap nhan tu do.
+TIME_VARIABLES = {"t", "dt"}
 
 # --- Animation sheet classes (hien box Objects trong Input Assistant) ---
 ANIMATION_SHEET_CLASSES = (

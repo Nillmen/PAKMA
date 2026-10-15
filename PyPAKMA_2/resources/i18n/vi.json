@@ -411,6 +411,7 @@
   "completer": {
     "badge_fn": "Hàm {name}()",
     "badge_const": "Hằng số",
+    "badge_time": "Biến thời gian",
     "scope_model": "Biến liên kết dây",
     "scope_anim": "Biến Output Animation",
     "cat_variables": "Truy cập biến số",

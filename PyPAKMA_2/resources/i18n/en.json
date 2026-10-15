@@ -411,6 +411,7 @@
   "completer": {
     "badge_fn": "Function {name}()",
     "badge_const": "Constant",
+    "badge_time": "Time variable",
     "scope_model": "Connected wire variable",
     "scope_anim": "Animation Output variable",
     "cat_variables": "Access variables",
