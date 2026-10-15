@@ -9,6 +9,33 @@ DEFAULT_WINDOW_HEIGHT = 768
 MIN_WINDOW_WIDTH = 640
 MIN_WINDOW_HEIGHT = 480
 
+# --- Kieu giao dien (style) & font mac dinh toan cuc ---
+# Ep kieu 'Fusion' (style thuan Qt, doc lap OS/theme/Windows accent) de giao
+# dien render giong nhau tung pixel tren moi may (Windows 10/11, dark/light,
+# khac PyQt6 version) - dung tinh than JPAKMA/Swing (cung render moi OS).
+APP_QT_STYLE = "Fusion"
+# Font mac dinh cho widget chua duoc QSS dinh danh rieng (vd nut trong dialog).
+APP_FONT_FAMILY = "Segoe UI"
+APP_FONT_SIZE = 9
+
+# --- Bang mau palette SANG co dinh (bat chu dark/light-mode cua OS) ---
+# Dung thay cho style().standardPalette() vi tren Windows dark-mode, Fusion co
+# the tra ve palette TOI -> toolbar/menu 'toi thui'. Hard-code mau sang giup
+# giao dien dong nhat tuyet doi moi may.
+PALETTE_WINDOW = "#f0f0f0"          # Nen cua so / toolbar / vung sau tab
+PALETTE_WINDOW_TEXT = "#000000"
+PALETTE_BASE = "#ffffff"            # Nen o nhap / danh sach
+PALETTE_TEXT = "#000000"
+PALETTE_BUTTON = "#f0f0f0"          # Nen nut / tieu de
+PALETTE_BUTTON_TEXT = "#000000"
+PALETTE_HIGHLIGHT = "#3d7fd0"       # Mau chong lang (chon)
+PALETTE_HIGHLIGHTED_TEXT = "#ffffff"
+PALETTE_TOOLTIP_BASE = "#ffffdc"
+PALETTE_TOOLTIP_TEXT = "#000000"
+PALETTE_PLACEHOLDER_TEXT = "#808080"
+PALETTE_DISABLED_TEXT = "#a0a0a0"
+PALETTE_DISABLED_HIGHLIGHT = "#c0c0c0"
+
 # --- Nạp dự án (.pap/.xml): ngưỡng phản hồi tiến độ ---
 # Số đối tượng (anim widgets + PM nodes + connections) vượt mức này mới hiện
 # hộp thoại tiến độ có nút Cancel; dưới mức này chỉ dùng con trỏ chờ để tránh

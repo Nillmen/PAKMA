@@ -4,13 +4,17 @@ Chứa 100% LOGIC xử lý tài nguyên (I/O, cache, resolution, loader).
 Toàn bộ tên file, thư mục và danh mục Icons được nạp từ util.constants.
 """
 import os
-from PyQt6.QtGui import QIcon
+from PyQt6.QtGui import QIcon, QPalette, QColor
 from PyQt6.QtWidgets import QApplication
 
 from util.constants import (
     DIR_RESOURCES, DIR_IMAGES, DIR_STYLE,
     FILE_MAIN_QSS, EXT_QSS,
-    Icons
+    Icons,
+    PALETTE_WINDOW, PALETTE_WINDOW_TEXT, PALETTE_BASE, PALETTE_TEXT,
+    PALETTE_BUTTON, PALETTE_BUTTON_TEXT, PALETTE_HIGHLIGHT, PALETTE_HIGHLIGHTED_TEXT,
+    PALETTE_TOOLTIP_BASE, PALETTE_TOOLTIP_TEXT, PALETTE_PLACEHOLDER_TEXT,
+    PALETTE_DISABLED_TEXT, PALETTE_DISABLED_HIGHLIGHT,
 )
 
 # Re-export Icons để các module tiện sử dụng
@@ -20,6 +24,7 @@ __all__ = [
     "get_image_path", "get_style_path",
     "get_icon",
     "load_stylesheet", "load_all_stylesheets", "apply_app_stylesheet",
+    "apply_light_palette",
     "validate_all_assets",
 ]
 
@@ -128,6 +133,46 @@ def apply_app_stylesheet(app: QApplication, filename: str = None):
 
     if css:
         app.setStyleSheet(css)
+
+
+def apply_light_palette(app: QApplication):
+    """
+    Ep mot palette SANG co dinh (hard-code mau) cho toan ung dung.
+
+    Ly do: Fusion tren Qt 6.5+ co the doc theo dark-mode cua Windows va tra ve
+    palette TOI (style().standardPalette() cung co the toi), khien toolbar/menu
+    bi 'toi thui'. Dung bang mau sang co dinh giup giao dien dong nhat tuyet doi
+    tren moi may, bat chu theme OS. Cac widget da duoc QSS dinh danh rieng van
+    giu mau cua QSS (QSS co uu tien cao hon palette).
+    """
+    pal = QPalette()
+
+    def set_group(group, window, base, button, text, btn_text, highlight, hl_text):
+        pal.setColor(group, QPalette.ColorRole.Window, QColor(window))
+        pal.setColor(group, QPalette.ColorRole.WindowText, QColor(text))
+        pal.setColor(group, QPalette.ColorRole.Base, QColor(base))
+        pal.setColor(group, QPalette.ColorRole.Text, QColor(text))
+        pal.setColor(group, QPalette.ColorRole.Button, QColor(button))
+        pal.setColor(group, QPalette.ColorRole.ButtonText, QColor(btn_text))
+        pal.setColor(group, QPalette.ColorRole.Highlight, QColor(highlight))
+        pal.setColor(group, QPalette.ColorRole.HighlightedText, QColor(hl_text))
+
+    Active = QPalette.ColorGroup.Active
+    Inactive = QPalette.ColorGroup.Inactive
+    Disabled = QPalette.ColorGroup.Disabled
+
+    set_group(Active, PALETTE_WINDOW, PALETTE_BASE, PALETTE_BUTTON,
+              PALETTE_WINDOW_TEXT, PALETTE_BUTTON_TEXT, PALETTE_HIGHLIGHT, PALETTE_HIGHLIGHTED_TEXT)
+    set_group(Inactive, PALETTE_WINDOW, PALETTE_BASE, PALETTE_BUTTON,
+              PALETTE_WINDOW_TEXT, PALETTE_BUTTON_TEXT, PALETTE_HIGHLIGHT, PALETTE_HIGHLIGHTED_TEXT)
+    set_group(Disabled, PALETTE_WINDOW, PALETTE_BASE, PALETTE_BUTTON,
+              PALETTE_DISABLED_TEXT, PALETTE_DISABLED_TEXT, PALETTE_DISABLED_HIGHLIGHT, PALETTE_HIGHLIGHTED_TEXT)
+
+    pal.setColor(QPalette.ColorRole.ToolTipBase, QColor(PALETTE_TOOLTIP_BASE))
+    pal.setColor(QPalette.ColorRole.ToolTipText, QColor(PALETTE_TOOLTIP_TEXT))
+    pal.setColor(QPalette.ColorRole.PlaceholderText, QColor(PALETTE_PLACEHOLDER_TEXT))
+
+    app.setPalette(pal)
 
 
 # ========== 4. KIỂM THỬ TÀI NGUYÊN (VALIDATION) ==========

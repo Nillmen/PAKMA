@@ -408,9 +408,40 @@ QDialog QRadioButton, QDialog QCheckBox {
     spacing: 6px;
 }
 
-QDialog QRadioButton::indicator, QDialog QCheckBox::indicator {
+/* Checkbox & Radio trong Dialog: Fusion ve vien indicator qua nhat (~#b0b0b0)
+   nen 'lan' vao nen trang (o check 'Scale to fit'/'Embed image' kho nhin).
+   Ve lai chi dinh: vien ro + nen trang, :checked to nen accent + dau tick trang
+   (SVG qua token @IMAGES_DIR@) -> de thay va dong nhat moi may. */
+QDialog QCheckBox::indicator, QDialog QRadioButton::indicator {
     width: 16px;
     height: 16px;
+    border: 1px solid #64748b;
+    background-color: #ffffff;
+}
+
+QDialog QCheckBox::indicator {
+    border-radius: 3px;
+}
+
+QDialog QRadioButton::indicator {
+    border-radius: 8px;
+}
+
+QDialog QCheckBox::indicator:hover, QDialog QRadioButton::indicator:hover {
+    border: 1px solid #3d7fd0;
+}
+
+QDialog QCheckBox::indicator:checked, QDialog QRadioButton::indicator:checked {
+    background-color: #3d7fd0;
+    border: 1px solid #3d7fd0;
+}
+
+QDialog QCheckBox::indicator:checked {
+    image: url("@IMAGES_DIR@/checkbox_checked.svg");
+}
+
+QDialog QRadioButton::indicator:checked {
+    image: url("@IMAGES_DIR@/radio_checked.svg");
 }
 
 QCheckBox#pinRigidCheckBox {

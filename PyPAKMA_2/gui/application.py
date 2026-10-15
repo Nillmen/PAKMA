@@ -4,8 +4,10 @@ Khởi tạo ứng dụng QApplication, nạp stylesheet và hiển thị MainFr
 """
 import os
 from PyQt6.QtWidgets import QApplication
+from PyQt6.QtGui import QFont
 from gui.main_frame import MainFrame
-from util.resource_manager import apply_app_stylesheet
+from util.resource_manager import apply_app_stylesheet, apply_light_palette
+from util.constants import APP_QT_STYLE, APP_FONT_FAMILY, APP_FONT_SIZE
 
 
 class PakmaApplication(QApplication):
@@ -19,6 +21,15 @@ class PakmaApplication(QApplication):
         self.setup()
 
     def setup(self):
+        # Ep kieu Fusion + khoa font mac dinh TRUOC khi tao widget de giao dien
+        # render dong nhat moi may (khong phu thuoc native style Windows accent/DPI).
+        self.setStyle(APP_QT_STYLE)
+        # Fusion tren Qt 6.5+ doc theo palette dark-mode cua Windows -> toolbar/menu
+        # 'toi thui' (nhung vung QSS khong ph). Ep palette SANG co dinh (hard-code,
+        # bat chu theme OS) de dong nhat moi may - an tohon standardPalette().
+        apply_light_palette(self)
+        self.setFont(QFont(APP_FONT_FAMILY, APP_FONT_SIZE))
+
         # Áp dụng stylesheet tập trung từ Unified Resource Manager
         apply_app_stylesheet(self)
         
