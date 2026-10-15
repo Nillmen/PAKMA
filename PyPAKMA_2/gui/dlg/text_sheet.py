@@ -69,14 +69,15 @@ class TextSheet(PropertyDialogSheet):
 
     def save_properties(self, model: WidgetModel):
         val = self.edit_text.text()
+        # JPAKMA TextSheet.saveProperties: LUON dong bo ATTR_TEXT = noi dung o
+        # (thong qua EditTextWidgetCommand) bat ke che do, roi moi bat/tat Script.
+        # Ban port cu them guard `if not model.get(ATTR_TEXT)` nen khi o Script
+        # mode va xoa het chu, ATTR_TEXT van giu text cu -> canvas khong xoa.
+        model.put(ATTR_TEXT, val)
         if self.chk_script.isChecked():
             model.put(ATTR_TEXT_SCRIPT, val)
             model.put(ATTR_TEXT_TERM, val)
-            # Giữ thuộc tính text tương thích
-            if not model.get(ATTR_TEXT):
-                model.put(ATTR_TEXT, val)
         else:
-            model.put(ATTR_TEXT, val)
             model.remove(ATTR_TEXT_SCRIPT)
             model.remove(ATTR_TEXT_TERM)
 

@@ -136,17 +136,17 @@ class PMView(QWidget):
         self.canvas_scene.tool_finished.connect(self._on_tool_finished)
 
         # Bọc toolbar dọc trong ScrollArea
-        scroll = QScrollArea()
-        scroll.setObjectName("PaletteScrollArea")
-        scroll.setWidget(toolbar)
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.palette_scroll = QScrollArea()
+        self.palette_scroll.setObjectName("PaletteScrollArea")
+        self.palette_scroll.setWidget(toolbar)
+        self.palette_scroll.setWidgetResizable(True)
+        self.palette_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         # Ep rung chieu rong nhu palette Animation (setFixedWidth 38) de 2 tab
         # doc thang hang nhau; truoc do chi dat maxWidth(42) -> thua padding,
         # day rong hon Animation va icon trong 'lo' hon.
-        scroll.setFixedWidth(PALETTE_SCROLL_WIDTH)
+        self.palette_scroll.setFixedWidth(PALETTE_SCROLL_WIDTH)
 
-        content_layout.addWidget(scroll)
+        content_layout.addWidget(self.palette_scroll)
 
         # --- Canvas Viewport ---
         content_layout.addWidget(self.canvas_view, 1)
@@ -238,5 +238,8 @@ class PMView(QWidget):
     def set_presentation_mode(self, mode: bool):
         """Chuyển đổi giữa chế độ Thiết kế (Design Mode) và Trình chiếu / Tương tác (Presentation Mode)."""
         self.btnbar.setVisible(not mode)
-        self.left_toolbar.setVisible(not mode)
+        # An TOAN BO ScrollArea (nhu Animation an palette_scroll), khong chi an
+        # left_toolbar -> neu an toolbar thi ScrollArea nen xam van con trong
+        # thanh doc trang khong khi khoa (Presentation mode).
+        self.palette_scroll.setVisible(not mode)
         self.canvas_scene.set_design_mode(not mode)
