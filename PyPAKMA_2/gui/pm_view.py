@@ -6,12 +6,12 @@ Bao gồm:
   - Canvas phải: Không gian đồ họa WidgetPanel và WidgetView với Pan/Zoom/Select.
 """
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
-                              QToolBar, QScrollArea)
+                              QToolBar, QScrollArea, QToolButton)
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QActionGroup
 
 from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE,
-                            PALETTE_SCROLL_MAX_WIDTH,
+                            PALETTE_BTN_SIZE, PALETTE_SCROLL_WIDTH,
                             MODEL_CANVAS_WIDTH, MODEL_CANVAS_HEIGHT)
 from util.resource_manager import Icons, get_icon
 from util.i18n import tr, bind_tip, bind_text
@@ -74,6 +74,7 @@ class PMView(QWidget):
 
         # --- Toolbar dọc bên trái (Palette Model Tools) ---
         self.left_toolbar = QToolBar("Model Tools")
+        self.left_toolbar.setObjectName("ModelPaletteToolBar")
         self.left_toolbar.setOrientation(Qt.Orientation.Vertical)
         self.left_toolbar.setIconSize(QSize(PALETTE_ICON_SIZE, PALETTE_ICON_SIZE))
         self.left_toolbar.setMovable(False)
@@ -124,6 +125,13 @@ class PMView(QWidget):
             # Kết nối sự kiện khi chọn công cụ trên Palette
             act.triggered.connect(self._make_tool_trigger(icon_id))
 
+        # Ep moi nut tool dung bang 30x30 nhu palette Animation (QToolBar tu
+        # sinh kieu ~29x29 theo padding cua style -> lech 1px, khong thang hang).
+        for a in toolbar.actions():
+            w = toolbar.widgetForAction(a)
+            if isinstance(w, QToolButton):
+                w.setFixedSize(PALETTE_BTN_SIZE, PALETTE_BTN_SIZE)
+
         # Khi hoàn thành tạo Widget hoặc Arrow -> Tự động quay về công cụ Pointer
         self.canvas_scene.tool_finished.connect(self._on_tool_finished)
 
@@ -133,7 +141,10 @@ class PMView(QWidget):
         scroll.setWidget(toolbar)
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setMaximumWidth(PALETTE_SCROLL_MAX_WIDTH)
+        # Ep rung chieu rong nhu palette Animation (setFixedWidth 38) de 2 tab
+        # doc thang hang nhau; truoc do chi dat maxWidth(42) -> thua padding,
+        # day rong hon Animation va icon trong 'lo' hon.
+        scroll.setFixedWidth(PALETTE_SCROLL_WIDTH)
 
         content_layout.addWidget(scroll)
 
