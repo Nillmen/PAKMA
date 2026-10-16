@@ -5,8 +5,8 @@ Crash logger độc lập (CHỈ dùng stdlib) cho PyPAKMA.
 Đặt ở top-level (không trong `util`) để `main.py` import nó TRUOC TIEN, cài
 xong logger mới tới lượt import PyQt6/gui - nhờ vậy bắt được cả crash ngay lúc
 đang nạp PyQt6. Build windowed / double-click hay làm mất dấu lỗi; module này
-ghi mọi thất bại vào file `pakma_crash.log` dat CANH file exe/script (fallback
-ve Home neu thu muc app chi doc), gom 3 loai:
+ghi mọi thất bại vào file `logs/pakma_crash.log` (thu muc `logs/` tu tao ben
+canh file exe/script, fallback ve `~/PyPAKMA/logs/` neu khong ghi duoc), gom 3 loai:
   (1) exception Python chua xu ly  -> sys.excepthook
   (2) crash NATIVE (SEGV/access violation, loai "tat im lang") -> faulthandler
   (3) loi ngay luc khoi dong/run   -> try/except bao quanh ham entry
@@ -21,19 +21,27 @@ import traceback
 import faulthandler
 
 LOG_NAME = "pakma_crash.log"
+LOG_DIR_NAME = "logs"
 
 
-def _log_dir() -> str:
-    """Thu muc dat log: canh file exe khi dong goi, nguoc lai canh source."""
+def _app_dir() -> str:
+    """Thu muc goc: canh file exe khi dong goi, nguoc lai canh source."""
     if getattr(sys, "frozen", False):
         return os.path.dirname(sys.executable)
     return os.path.dirname(os.path.abspath(__file__))
 
 
 def _candidate_log_paths():
-    yield os.path.join(_log_dir(), LOG_NAME)
-    # Fallback khi thu muc app chi doc (Program Files): ve Home nguoi dung.
-    yield os.path.join(os.path.expanduser("~"), LOG_NAME)
+    # Log khong roi lung tung canh source/exe: chuyen vao thu muc `logs/` rieng,
+    # tu tao thu muc. Fallback ve `~/PyPAKMA/logs/` neu thu muc app chi doc
+    # (vi du Program Files) hoac khong tao duoc thu muc.
+    for base in (_app_dir(), os.path.join(os.path.expanduser("~"), "PyPAKMA")):
+        cand = os.path.join(base, LOG_DIR_NAME, LOG_NAME)
+        try:
+            os.makedirs(os.path.dirname(cand), exist_ok=True)
+        except OSError:
+            continue
+        yield cand
 
 
 class CrashLog:
