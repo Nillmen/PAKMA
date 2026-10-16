@@ -504,12 +504,39 @@ class GraphWidget(Widget):
         pt = scale.to_screen(float(px), float(py), plot_rect)
         return self.x() + pt.x(), self.y() + pt.y()
 
+    def create_scale(self):
+        """Them thang do moi cho do thi nay (guong GraphCreateScaleAction.java)."""
+        return self.add_scale()
+
+    def create_curve_interactive(self):
+        """Hoi so thang do roi them duong cong (guong GraphCreateCurveAction.java)."""
+        from PyQt6.QtWidgets import QInputDialog
+        from util.constants import ACTION_GRAPH_CREATE_CURVE
+        from util.i18n import tr
+        parent = None
+        scene = self.scene()
+        if scene and scene.views():
+            parent = scene.views()[0]
+        number, ok = QInputDialog.getInt(
+            parent, tr("action.graph_create_curve", ACTION_GRAPH_CREATE_CURVE),
+            tr("action.graph_curve_scale_prompt", "Scale number the curve shall belong to:"),
+            1, 1, 999, 1)
+        if not ok:
+            return None
+        scale_index = max(0, min(number - 1, max(0, len(self.scales) - 1)))
+        return self.add_curve(attached_scale=scale_index)
+
     def get_context_menu(self):
-        """Tạo menu chuột phải cho GraphWidget với hành động Reset (Ánh xạ GraphWidget.java)."""
-        from util.constants import MENU_RESET_GRAPH
+        """Menu chuột phải GraphWidget: Reset + Create curve... + Create scale."""
+        from util.constants import (
+            MENU_RESET_GRAPH, MENU_CREATE_CURVE, MENU_CREATE_SCALE)
         from util.i18n import tr
         menu = super().get_context_menu()
         menu.addSeparator()
         act_reset = menu.addAction(tr("menu.reset", MENU_RESET_GRAPH))
         act_reset.triggered.connect(self.reset_graph)
+        act_curve = menu.addAction(tr("menu.create_curve", MENU_CREATE_CURVE))
+        act_curve.triggered.connect(self.create_curve_interactive)
+        act_scale = menu.addAction(tr("menu.create_scale", MENU_CREATE_SCALE))
+        act_scale.triggered.connect(self.create_scale)
         return menu

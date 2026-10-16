@@ -576,7 +576,10 @@
     "save_project": "Lưu dự án PAKMA",
     "save_canceled": "Đã hủy lưu",
     "saving": "Đang lưu dự án...",
-    "saving_title": "Đang lưu"
+    "saving_title": "Đang lưu",
+    "snapshot_error": "Không lưu được ảnh chụp",
+    "snapshot_no_panel": "Không có panel hiển thị để chụp.",
+    "snapshot_saved": "Đã lưu ảnh chụp tới"
   },
   "menu": {
     "properties": "Thuộc tính...",
@@ -605,7 +608,12 @@
     "change_color": "Đổi màu...",
     "reset_label_position": "Đặt lại vị trí gốc",
     "edit_path": "Sửa đường dẫn...",
-    "draw_grid": "Vẽ lưới"
+    "draw_grid": "Vẽ lưới",
+    "change_image": "Đổi ảnh...",
+    "create_curve": "Tạo đường cong...",
+    "create_scale": "Tạo thang đo",
+    "inspector": "Trình xem đối tượng",
+    "remove_image": "Xóa ảnh"
   },
   "action": {
     "copy": "Sao chép",
@@ -615,7 +623,11 @@
     "bring_to_front": "Lên trên cùng",
     "send_to_back": "Xuống dưới cùng",
     "bring_forward": "Đưa lên một lớp",
-    "send_backward": "Đưa xuống một lớp"
+    "send_backward": "Đưa xuống một lớp",
+    "change_image": "Đổi ảnh...",
+    "graph_create_curve": "Tạo đường cong...",
+    "graph_curve_scale_prompt": "Số thang đo mà đường cong sẽ thuộc về:",
+    "inspector": "Trình xem đối tượng"
   },
   "cmd": {
     "create_widget": "Tạo Widget",
@@ -635,7 +647,8 @@
     "change_zorder": "Đổi thứ tự Z",
     "change_properties": "Thay đổi thuộc tính",
     "paste_widgets": "Dán Widget",
-    "compound_action": "Hành động gộp"
+    "compound_action": "Hành động gộp",
+    "set_image": "Đổi ảnh"
   },
   "history": {
     "window_title": "Lịch sử Phiên bản Kịch bản & Nhật ký Biên dịch",
@@ -706,5 +719,50 @@
     "point_to": "Điểm cuối (Endpunkt / End)",
     "attached": "Đang gắn: {target}.{anchor} [{mode}]",
     "free": "Tự do (chưa gắn vào vật thể nào)"
+  },
+  "measle": {
+    "backend_group": "Thiết bị đo",
+    "backend_labpro": "Vernier LabPro (nối tiếp)",
+    "backend_synthetic": "Tín hiệu tổng hợp (không cần phần cứng)",
+    "btn_connect": "Kết nối",
+    "btn_start": "Bắt đầu",
+    "btn_stop": "Dừng",
+    "channels_group": "Kênh",
+    "err_start": "Không thể bắt đầu đo trên thiết bị này.",
+    "lbl_backend": "Thiết bị:",
+    "lbl_display_channel": "Kênh hiển thị:",
+    "lbl_interval": "Chu kỳ lấy mẫu (ms):",
+    "lbl_port": "Cổng / Baud:",
+    "lbl_time_span": "Khoảng thời gian (s):",
+    "mode_current": "Cường độ dòng điện",
+    "mode_voltage": "Hiệu điện thế",
+    "osc_time": "Thời gian (s)",
+    "osc_voltage": "Giá trị",
+    "scope_group": "Dao động ký",
+    "setup_title": "Cài đặt đo lường",
+    "status_labpro": "Đã kết nối LabPro.",
+    "status_synthetic": "Đang chạy trên tín hiệu tổng hợp (không cần phần cứng).",
+    "warn_no_channel": "Hãy bật ít nhất một kênh trước.",
+    "wave_const": "Hằng số",
+    "wave_noise": "Nhiễu",
+    "wave_ramp": "Dốc tuyến tính",
+    "wave_sine": "Hình sin",
+    "wave_step": "Bậc thang"
+  },
+  "help": {
+    "about": "Giới thiệu",
+    "about_text": "PyPAKMA - bản cổng Python/Qt của JPAKMA (môi trường mô phỏng vật lý tương tác của ĐH Würzburg).",
+    "about_title": "Giới thiệu PyPAKMA",
+    "intro": "<h2>PyPAKMA</h2><p>PyPAKMA là bản cổng Python/Qt của môi trường mô phỏng vật lý JPAKMA: xây dựng mô hình bằng hình ảnh, gắn công thức/đạo hàm và chạy mô phỏng.</p>",
+    "steps": "<h3>Các bước cơ bản</h3><ol><li><b>Mới / Mở</b>: tạo dự án mới hoặc mở tệp <code>.pap</code>/<code>.xml</code>.</li><li><b>Mô hình</b>: thêm widget (mũi tên, đại lượng, đồ thị...) vào canvas và khai báo thuộc tính qua hộp thoại Thuộc tính.</li><li><b>Tùy chọn dự án</b>: đặt bước thời gian (dt) và tùy chọn mô hình.</li><li><b>Cài đặt đo lường</b>: chọn nguồn đo (Tín hiệu tổng hợp không cần phần cứng, hoặc LabPro) và xem dao động ký.</li><li><b>Biên dịch / Chạy</b>: biên dịch kịch bản PASCL (F8) rồi chạy/tạm dừng mô phỏng.</li><li><b>Ảnh chụp</b>: xuất panel hiển thị ra tệp SVG (hoặc PNG).</li><li><b>Lưu</b>: lưu dự án dưới dạng <code>.pap</code> (XML nén gz) hoặc <code>.xml</code>.</li></ol>",
+    "tips": "<h3>Mẹo</h3><ul><li>Nháy đúp widget để mở hộp thoại thuộc tính của nó.</li><li>Tab Script là nơi duy nhất hiển thị nút <b>Biên dịch</b> và <b>Font</b>.</li><li>Nhấn <b>Ctrl+S</b> để lưu nhanh.</li></ul>",
+    "title": "Trợ giúp"
+  },
+  "inspector": {
+    "col_class": "Lớp",
+    "col_name": "Tên",
+    "col_pos": "Vị trí",
+    "count": "Đối tượng",
+    "refresh": "Làm mới"
   }
 }

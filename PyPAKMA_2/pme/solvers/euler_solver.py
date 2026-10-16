@@ -9,9 +9,9 @@ class EulerSolver(BaseSolver):
     """
     Bộ giải số Euler trực tiếp (Forward Euler Method & Enhanced Euler).
     """
-    def __init__(self, doc, topology=None, enhanced: bool = False):
+    def __init__(self, doc, topology=None, enhanced: bool = False, provider=None):
         self.enhanced = enhanced
-        super().__init__(doc, topology)
+        super().__init__(doc, topology, provider=provider)
 
     def step(self) -> tuple[float, dict[str, float]]:
         """
@@ -20,7 +20,12 @@ class EulerSolver(BaseSolver):
         """
         var_t = self.params.integrator
 
-        # 1. Đánh giá trạng thái tại thời điểm hiện tại (Functions & Variations)
+        # 0. Doc mau do luong moi cho buoc nay (tien provider 1 mau). Cac
+        #    sub-step (predictor/corrector) dung lai mau giu nguyen qua ban
+        #    copy state -> zero-order hold dung nhip vi phan.
+        self.eval_measures(self.state, advance=True)
+
+        # 1. Danh gia trang thai tai thoi diem hien tai (Functions & Variations)
         self.eval_functions_and_variations(self.state)
 
         # 2. Tính toán đạo hàm của các biến tích lũy d(Cumulate)

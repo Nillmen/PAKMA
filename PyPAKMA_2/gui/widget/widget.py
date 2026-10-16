@@ -20,6 +20,7 @@ from util.constants import (
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, COLOR_HANDLE_FILL, COLOR_HANDLE_BORDER, HANDLE_BORDER_WIDTH,
     SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT, MENU_PROPERTIES, MENU_DELETE, MENU_ROTATE,
     MENU_COPY_PASTE, MENU_Z_ORDER, MENU_STAMP_IT, MENU_SHEAR,
+    MENU_INSPECTOR,
     ACTION_CUT, ACTION_COPY, ACTION_DUPLICATE, ACTION_DELETE,
     ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK, ACTION_LABELS,
     ATTR_STAMP, TAB_ANGLE,
@@ -1052,7 +1053,22 @@ class Widget(QGraphicsItem):
             act_shear = menu.addAction(tr("menu.shear", MENU_SHEAR))
             act_shear.triggered.connect(self.open_shear_dialog)
 
+        # 8. Inspector doi tuong (anh xa InspectorAction.java - dat len menu de de tiep can)
+        menu.addSeparator()
+        act_inspector = menu.addAction(tr("menu.inspector", MENU_INSPECTOR))
+        act_inspector.triggered.connect(self.open_inspector)
+
         return menu
+
+    def open_inspector(self):
+        """Mo cua so inspector cho toan bo canvas (anh xa InspectorAction.java)."""
+        from gui.action.inspector_action import InspectorAction
+        scene = self.scene()
+        if scene is None:
+            return
+        action = InspectorAction(panel_provider=lambda: scene)
+        action.execute()
+        action.deleteLater()
 
     def contextMenuEvent(self, event):
         """Menu ngữ cảnh khi nhấp chuột phải vào Widget (Ánh xạ getContextMenu() từ Java)."""

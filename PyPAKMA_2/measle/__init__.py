@@ -1,16 +1,28 @@
 """
-Package `measle` (Ánh xạ 1:1 từ `de.uniwuerzburg.physik.pakma.measle`).
-Hệ thống đo lường, kết nối thiết bị cảm biến phần cứng ngoài và lưu trữ dữ liệu thời gian thực:
-- MeasurementBuffer: Bộ đệm lưu trữ chuỗi thời gian số liệu đo.
-- MeasleManager: Quản lý các kênh đo và phiên đo lường.
-- MeasleControlCenter: Trung tâm điều phối thiết bị ngoại vi.
+Package `measle` (Anh xa 1:1 tu `de.uniwuerzburg.physik.pakma.measle`).
+He thong do luong, ket noi thiet bi cam bien phan cung ngoai va luu tru
+du lieu thoi gian thuc:
+- MeasurementBuffer / DataBucket: Bo dem ring da kenh luu chuoi thoi gian.
+- MeasleManager: Quan ly thiet bi + kenh + phien do (mac dinh Synthetic).
+- NoopMeasleProvider: Nha cung cap 0.0 cho bo giai so khi khong co do luong.
+- MeasleControlCenter: Trung tam dieu phoi thiet bi ngoai vi.
 """
-from measle.buffer import MeasurementBuffer
-from measle.measle_manager import MeasleManager
+from measle.buffer import MeasurementBuffer, DataBucket
+from measle.measle_manager import (
+    MeasleManager, NoopMeasleProvider,
+    get_shared_measle_manager, reset_shared_measle_manager,
+    BACKEND_SYNTHETIC, BACKEND_LABPRO,
+)
 from measle.measle_control_center import MeasleControlCenter
 
 __all__ = [
     "MeasurementBuffer",
+    "DataBucket",
     "MeasleManager",
+    "NoopMeasleProvider",
+    "get_shared_measle_manager",
+    "reset_shared_measle_manager",
+    "BACKEND_SYNTHETIC",
+    "BACKEND_LABPRO",
     "MeasleControlCenter",
 ]

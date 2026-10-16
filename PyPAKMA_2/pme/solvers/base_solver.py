@@ -9,18 +9,24 @@ from model.widget_model import WidgetModel
 from pme.model_parameters import ModelParameters
 from pme.model_topology import ModelTopology
 from util.math_util import eval_math_term
-from util.constants import ATTR_FORMULA, ATTR_START, ATTR_CONDITION, ATTR_TRIGGER_CONDITION
+from util.constants import ATTR_FORMULA, ATTR_START, ATTR_CONDITION, ATTR_TRIGGER_CONDITION, ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE
+from measle.measle_manager import NoopMeasleProvider
 
 
 class BaseSolver:
     """
     Bộ giải số học cơ sở cho hệ phương trình vi phân mô hình vật lý.
     """
-    def __init__(self, doc: Document, topology: Optional[ModelTopology] = None):
+    def __init__(self, doc: Document, topology: Optional[ModelTopology] = None,
+                 provider=None):
         self.doc: Document = doc
         self.settings: WidgetModel = doc.settings
         self.params: ModelParameters = ModelParameters(self.settings)
         self.topology: ModelTopology = topology or ModelTopology(doc)
+
+        # Nhà cung cấp giá trị kênh đo (measure). Mặc định Noop -> trả 0.0,
+        # nên mọi tài liệu không có PM Measure chạy y hệt như trước.
+        self.provider = provider or NoopMeasleProvider()
 
         self.time: float = self.params.t0
         self.dt: float = self.params.dt
@@ -63,8 +69,50 @@ class BaseSolver:
             self.state[wm.display_name] = val
             self.state[wm.name] = val
 
-        # 4. Đánh giá Functions và Variations ban đầu
+        # 4. Giá trị đo lường (Measures) từ thiết bị / provider
+        self.eval_measures(self.state)
+
+        # 5. Đánh giá Functions và Variations ban đầu
         self.eval_functions_and_variations(self.state)
+
+    def eval_measures(self, state_dict: dict[str, float], advance: bool = True):
+        """Doc gia tri cac kenh do (PM Measure, measureType=9) tu provider.
+
+        Widget Measure loai cam bien phan cung (measureType==9) mang mot ten
+        kenh (ATTR_MEASURE_CHANNEL). Gia tri kenh duoc provider cap (vd
+        MeasleManager/SyntheticDevice) roi ghi vao state_dict duoi ca ten hien
+        thi lan ten dinh danh, de Function/Variable tham chieu duoc.
+        provider mac dinh la Noop -> tra 0.0 (khong anh huong mo hinh khong
+        co do luong).
+
+        advance=True: tien thiet bi mot mau (goi provider.poll()) de lay gia
+        tri moi cho buoc giai hien tai. Chi goi advance=True MOT lan moi buoc
+        (dau step) de giu dong ho mau dung nhip vi phan; cac sub-step dung
+        advance=False doc lai mau da tien.
+        """
+        measures = getattr(self.topology, "list_of_measures", None)
+        if measures is None or not getattr(measures, "models", None):
+            return
+        if advance:
+            poll = getattr(self.provider, "poll", None)
+            if callable(poll):
+                try:
+                    poll()
+                except Exception:
+                    pass
+        for wm in measures.models:
+            # 9 = kênh cảm biến; 6 = phần tử GUI (khong lay tu thiet bi do).
+            if wm.get_int(ATTR_MEASURE_TYPE, 9) != 9:
+                continue
+            channel = str(wm.get(ATTR_MEASURE_CHANNEL, "") or "")
+            if not channel:
+                continue
+            try:
+                val = float(self.provider.get_channel_value(channel))
+            except Exception:
+                val = 0.0
+            state_dict[wm.display_name] = val
+            state_dict[wm.name] = val
 
     def eval_functions_and_variations(self, state_dict: dict[str, float]):
         """

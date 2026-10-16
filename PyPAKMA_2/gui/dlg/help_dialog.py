@@ -1,0 +1,101 @@
+"""
+Anh xa tu cua so tro giup JPAKMA (help/ + Action "Help").
+
+Hop thoai tro giup nhe: huong dan su dung ngan + thong tin ve (About). Toan bo
+chuoi qua tr() de i18n (en/vi/de). Cong nguyen `help/` cua JPAKMA de trong,
+khong bat buoc o phase nay.
+"""
+from PyQt6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QTextBrowser, QPushButton,
+    QDialogButtonBox, QApplication,
+)
+from PyQt6.QtCore import Qt
+
+from util.i18n import tr
+from util.resource_manager import load_stylesheet
+from util.constants import FILE_DIALOG_QSS
+
+
+APP_VERSION = "PyPAKMA 2.0"
+
+
+def _help_html() -> str:
+    """Noi dung tro giup (guong huong dan su dung co ban cua JPAKMA)."""
+    intro = tr(
+        "help.intro",
+        "<h2>PyPAKMA</h2>"
+        "<p>PyPAKMA is the Python/Qt port of the JPAKMA physics sandbox: "
+        "build a pictorial model, attach formulas/differentiation and run "
+        "the simulation.</p>")
+    steps = tr(
+        "help.steps",
+        "<h3>Basic steps</h3>"
+        "<ol>"
+        "<li><b>New / Open</b>: create a new project or open a <code>.pap</code>/<code>.xml</code> file.</li>"
+        "<li><b>Model</b>: add widgets (arrows, quantities, graphs...) to the canvas and "
+        "declare their properties via the Properties dialog.</li>"
+        "<li><b>Project Options</b>: set the time step (dt) and model options.</li>"
+        "<li><b>Measle Setup</b>: choose a measurement source (Synthetic needs no hardware, "
+        "or LabPro) and view the oscilloscope.</li>"
+        "<li><b>Compile / Run</b>: compile the PASCL script (F8) then run/pause the simulation.</li>"
+        "<li><b>Snapshot</b>: export the visible panel to an SVG (or PNG) file.</li>"
+        "<li><b>Save</b>: save the project as <code>.pap</code> (gzipped XML) or <code>.xml</code>.</li>"
+        "</ol>")
+    tips = tr(
+        "help.tips",
+        "<h3>Tips</h3>"
+        "<ul>"
+        "<li>Double-click a widget to open its property dialog.</li>"
+        "<li>The Script tab is the only place the <b>Compile</b> and <b>Font</b> buttons appear.</li>"
+        "<li>Press <b>Ctrl+S</b> to save quickly.</li>"
+        "</ul>")
+    return intro + steps + tips
+
+
+class HelpDialog(QDialog):
+    """Cua so tro giup ve PyPAKMA (anh xa ho tro JPAKMA)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("help.title", "Help"))
+        self.setModal(True)
+        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
+
+        app = QApplication.instance()
+        if app and not app.styleSheet():
+            css = load_stylesheet(FILE_DIALOG_QSS)
+            if css:
+                self.setStyleSheet(css)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(10)
+
+        self.browser = QTextBrowser(self)
+        self.browser.setOpenExternalLinks(False)
+        self.browser.setHtml(_help_html())
+        root.addWidget(self.browser, 1)
+
+        row = QHBoxLayout()
+        self.btn_about = QPushButton(tr("help.about", "About"), self)
+        self.btn_about.clicked.connect(self._show_about)
+        row.addWidget(self.btn_about)
+        row.addStretch()
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.close)
+        buttons.accepted.connect(self.close)
+        row.addWidget(buttons)
+        root.addLayout(row)
+
+        self.resize(560, 480)
+
+    def _show_about(self):
+        from PyQt6.QtWidgets import QMessageBox
+        QMessageBox.about(
+            self,
+            tr("help.about_title", "About PyPAKMA"),
+            f"<b>{APP_VERSION}</b><br>" + tr(
+                "help.about_text",
+                "PyPAKMA - the Python/Qt port of JPAKMA (the interactive physics"
+                " sandbox of Univ. Wuerzburg)."))

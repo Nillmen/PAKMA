@@ -6,6 +6,7 @@ from gui.graph_view import GraphView
 from gui.pm_view import PMView
 from gui.script_view import ScriptView
 from gui.dlg.project_options_dialog import ProjectOptionsDialog
+from gui.dlg.measle_setup_dialog import MeasleSetupDialog
 from gui.action import (
     UndoAction, RedoAction, CutAction, CopyAction, PasteAction,
     DuplicateAction, DeleteAction, SelectAllAction
@@ -232,6 +233,7 @@ class MainView(QWidget):
         act.setToolTip(tr("ui.measle_setup_tip", "Setup measurement sources"))
         reg(act, "ui.measle_setup", "Measle Setup",
             "ui.measle_setup_tip", "Setup measurement sources")
+        act.triggered.connect(self.open_measle_setup)
 
         # --- eventlog ---
         act = toolbar.addAction(get_icon(Icons.EVENT_LOG), tr("ui.event_log", "Event Log"))
@@ -247,12 +249,14 @@ class MainView(QWidget):
             tr("ui.snapshot_tip", "Take a SVG snapshot of the visible panel"))
         reg(self.snapshot_action, "ui.snapshot", "Snapshot",
             "ui.snapshot_tip", "Take a SVG snapshot of the visible panel")
+        self.snapshot_action.triggered.connect(self.take_snapshot)
 
         # --- Font (Chỉ hiện ở tab Script) ---
         self.font_button = toolbar.addAction(
             get_icon(Icons.FONT), tr("ui.font", "Font"))
         self.font_button.setToolTip(tr("ui.font_tip", "Choose display font"))
         reg(self.font_button, "ui.font", "Font", "ui.font_tip", "Choose display font")
+        self.font_button.triggered.connect(self.choose_font)
         self.design_buttons.append(self.font_button)
         toolbar.addSeparator()
 
@@ -297,6 +301,7 @@ class MainView(QWidget):
         act = toolbar.addAction(get_icon(Icons.HELP), tr("ui.help", "Help"))
         act.setToolTip(tr("ui.help_tip", "Show help"))
         reg(act, "ui.help", "Help", "ui.help_tip", "Show help")
+        act.triggered.connect(self.open_help)
 
         return toolbar
 
@@ -407,6 +412,128 @@ class MainView(QWidget):
             self.document = Document()
         dlg = ProjectOptionsDialog(self.document.settings, self, on_saved=self._on_project_options_saved)
         dlg.exec()
+
+    def open_measle_setup(self):
+        """Mở hộp thoại cấu hình thiết bị đo (Measle Setup - nút measlesetup.gif).
+
+        Dung MeasleManager singleton dung chung voi bo giai so, va truyen
+        document hien hanh de cau hinh backend/kenh duoc luu round-trip .pap.
+        """
+        from measle.measle_manager import get_shared_measle_manager
+        if not hasattr(self, "document") or self.document is None:
+            self.document = Document()
+        dlg = MeasleSetupDialog(
+            manager=get_shared_measle_manager(), doc=self.document, parent=self)
+        dlg.exec()
+
+    def take_snapshot(self):
+        """Chup anh panel dang hien ra file SVG (fallback PNG).
+
+        Anh xa SnapshotAction.java (dùng Batik SVGGraphics2D + filter
+        'SVG file (*.svg)'). O day dung QSvgGenerator cua PyQt6.QtSvg; neu
+        khong co QtSvg thi fallback render scene ra QImage PNG (mo phong co
+        che isAvailable() bat/tat nut cua Java).
+        """
+        from PyQt6.QtWidgets import QMessageBox
+        panel = self.get_current_panel()  # WidgetPanel (la QGraphicsScene)
+        if panel is None:
+            QMessageBox.information(
+                self, tr("ui.snapshot", "Snapshot"),
+                tr("ui.snapshot_no_panel", "No visible panel to capture."))
+            return
+
+        path, sel = QFileDialog.getSaveFileName(
+            self, tr("ui.snapshot", "Snapshot"), "snapshot.svg",
+            "SVG file (*.svg);;PNG file (*.png)")
+        if not path:
+            return
+        ok, msg = self.export_scene_to_file(panel, path)
+        if ok:
+            QMessageBox.information(
+                self, tr("ui.snapshot", "Snapshot"),
+                tr("ui.snapshot_saved", "Snapshot saved to") + f"\n{msg}")
+        else:
+            QMessageBox.warning(
+                self, tr("ui.snapshot", "Snapshot"),
+                tr("ui.snapshot_error", "Could not save snapshot") + f": {msg}")
+
+    @staticmethod
+    def export_scene_to_file(scene, path):
+        """Render scene (QGraphicsScene) ra file SVG, fallback PNG.
+
+        Tra ve (True, duong_dan_thuc_te) hoac (False, thong_bao_loi). Tam
+        sua/extension va thu SVG truoc, neu QtSvg khong san sang thi fallback
+        PNG (mo phong SnapshotAction.isAvailable() cua Java). Tac ra thanh
+        ham de test headless khong can QFileDialog.
+        """
+        from PyQt6.QtCore import QRectF
+        rect = scene.sceneRect()
+        if rect.width() <= 0 or rect.height() <= 0:
+            rect = QRectF(0, 0, 640, 480)
+        want_svg = not path.lower().endswith(".png")
+        if want_svg and not path.lower().endswith(".svg"):
+            path = path + ".svg"
+        try:
+            if want_svg:
+                from PyQt6.QtSvg import QSvgGenerator
+                from PyQt6.QtGui import QPainter
+                gen = QSvgGenerator()
+                gen.setFileName(path)
+                gen.setSize(rect.size().toSize())
+                gen.setViewBox(rect)
+                painter = QPainter(gen)
+                scene.render(painter, rect)
+                painter.end()
+            else:
+                from PyQt6.QtGui import QImage, QPainter
+                img = QImage(int(rect.width()), int(rect.height()),
+                             QImage.Format.Format_ARGB32_Premultiplied)
+                img.fill(Qt.GlobalColor.transparent)
+                painter = QPainter(img)
+                scene.render(painter, rect)
+                painter.end()
+                if not img.save(path):
+                    return False, "image.save failed"
+        except Exception as e:
+            # Fallback SVG -> PNG neu QtSvg khong san sang.
+            if want_svg:
+                png_path = os.path.splitext(path)[0] + ".png"
+                try:
+                    from PyQt6.QtGui import QImage, QPainter
+                    img = QImage(int(rect.width()), int(rect.height()),
+                                 QImage.Format.Format_ARGB32_Premultiplied)
+                    img.fill(Qt.GlobalColor.transparent)
+                    painter = QPainter(img)
+                    scene.render(painter, rect)
+                    painter.end()
+                    if img.save(png_path):
+                        return True, png_path
+                except Exception as e2:
+                    return False, f"{e} / {e2}"
+            return False, str(e)
+        return True, path
+
+    def open_help(self):
+        """Mo hop tho tro giup ve ung dung (nut help.gif)."""
+        from gui.dlg.help_dialog import HelpDialog
+        dlg = HelpDialog(self)
+        dlg.exec()
+
+    def choose_font(self):
+        """Chon font hien thi cho editor cua ScriptView dang mo.
+
+        Anh xa fontAction.java (chi khat khi tab Script dang chon - da duoc
+        update_buttons() chi hien o tab Script).
+        """
+        from PyQt6.QtWidgets import QFontDialog
+        if not (hasattr(self, "script_view") and self.script_view):
+            return
+        editor = self.script_view.text_pane
+        current = editor.font()
+        font, ok = QFontDialog.getFont(current, self,
+                                       tr("ui.font", "Font"))
+        if ok:
+            editor.setFont(font)
 
     def compile_script(self):
         """Kích hoạt biên dịch kịch bản trong ScriptView."""

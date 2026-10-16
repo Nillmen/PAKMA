@@ -18,7 +18,22 @@ from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE, PALETTE_BTN_
                             ATTR_ZORDER, ATTR_HIDDEN)
 from util.resource_manager import Icons, get_icon
 from util.i18n import tr, bind_tip, bind_text
-from gui.widget import WidgetPanel, WidgetView
+from gui.widget import (
+    WidgetPanel, WidgetView, ANIMATION_WIDGET_MAP,
+    VectorWidget, TextAreaWidget, ImageWidget,
+)
+
+# Map NAP doi tuong Animation tu file: ten class (ngan) -> lop Widget.
+# Sinh tu ANIMATION_WIDGET_MAP (NGUON DUY NHAT cua chieu TAO) nen moi widget
+# them vao palette tu dong nap duoc - khong bao gio bi lang round-trip nua.
+# Cong them cac alias ten class Java ma file .pap co the chua ma khong nam
+# tren palette (SimpleArrowWidget/TextViewWidget/ImageWidget).
+JAVA_CLASS_TO_WIDGET = {cls.__name__: cls for cls in ANIMATION_WIDGET_MAP.values()}
+JAVA_CLASS_TO_WIDGET.update({
+    "SimpleArrowWidget": VectorWidget,
+    "TextViewWidget": TextAreaWidget,
+    "ImageWidget": ImageWidget,
+})
 
 
 class CollapsibleGroup(QWidget):
@@ -328,58 +343,15 @@ class GraphView(QWidget):
             self.set_model_in_animation(doc.settings.model_in_animation)
 
         from model.widget_model import WidgetModel
-        from gui.widget.shapes import (
-            RectWidget, OvalWidget, SpringWidget, ArrowWidget,
-            VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget,
-            ChoiceWidget, OptionWidget, TouchpadWidget, EditWidget,
-            LabeledWidget, PolygonWidget, ChainVectorWidget, MultiVectorWidget,
-            TextAreaWidget, PinWidget, CoordinateWidget, MouseMeasureWidget
-        )
-        from gui.widget.gauges import (
-            AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget, LinearGaugeWidget
-        )
-        from gui.widget.graphwidget import GraphWidget
-        from gui.widget.plotter3d import Plotter3DWidget
-
-        java_to_py = {
-            "RectWidget": RectWidget,
-            "OvalWidget": OvalWidget,
-            "TextWidget": TextWidget,
-            "ButtonWidget": ButtonWidget,
-            "BarWidget": BarWidget,
-            "SimpleArrowWidget": VectorWidget,
-            "VectorWidget": VectorWidget,
-            "ArrowWidget": ArrowWidget,
-            "ScrollbarWidget": ScrollbarWidget,
-            "TouchpadWidget": TouchpadWidget,
-            "CoordinateWidget": CoordinateWidget,
-            "SpringWidget": SpringWidget,
-            "PinWidget": PinWidget,
-            "LabeledWidget": LabeledWidget,
-            "GraphWidget": GraphWidget,
-            "ChoiceWidget": ChoiceWidget,
-            "OptionWidget": OptionWidget,
-            "EditWidget": EditWidget,
-            "PolygonWidget": PolygonWidget,
-            "ChainVectorWidget": ChainVectorWidget,
-            "MultiVectorWidget": MultiVectorWidget,
-            "TextAreaWidget": TextAreaWidget,
-            "TextViewWidget": TextAreaWidget,
-            "MouseMeasureWidget": MouseMeasureWidget,
-            "Plotter3DWidget": Plotter3DWidget,
-            "AnalogGaugeWidget": AnalogGaugeWidget,
-            "LinearGaugeWidget": LinearGaugeWidget,
-            "DigitGaugeWidget": DigitGaugeWidget,
-            "ThermometerWidget": ThermometerWidget,
-        }
 
         self.animation_widgets = []
+        unmapped = []
         for anim in getattr(doc, "animation_elements", []):
             if progress is not None and progress.tick():
                 break
             raw_cls = anim.get(ATTR_CLASS) or anim.get(ATTR_CLASS_NAME) or ""
             cls_name = raw_cls.split(".")[-1] if raw_cls else ""
-            w_cls = java_to_py.get(cls_name)
+            w_cls = JAVA_CLASS_TO_WIDGET.get(cls_name)
             if w_cls:
                 wm = WidgetModel(name=anim.get(ATTR_NAME, ""))
                 wm.doc = doc
@@ -396,6 +368,14 @@ class GraphView(QWidget):
                     w.setVisible(wm.get_int(ATTR_HIDDEN, 0) == 0)
                 self.canvas_scene.addItem(w)
                 self.animation_widgets.append(w)
+            elif cls_name:
+                # Khong co lop Widget cho ten class nay -> doi tuong bi bo qua.
+                # Canh bao (khong im lang nhu truoc) theo guong JPAKMA EventLog.
+                unmapped.append(cls_name)
+
+        if unmapped:
+            print("[Animation] Bo qua doi tuong khong co lop Widget tuong thich: "
+                  + ", ".join(sorted(set(unmapped))))
 
         self.canvas_scene.set_design_mode(True)
         self.canvas_view.center_on_content()

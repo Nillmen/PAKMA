@@ -576,7 +576,10 @@
     "save_project": "Save PAKMA Project",
     "save_canceled": "Saving canceled",
     "saving": "Saving project...",
-    "saving_title": "Saving"
+    "saving_title": "Saving",
+    "snapshot_error": "Could not save snapshot",
+    "snapshot_no_panel": "No visible panel to capture.",
+    "snapshot_saved": "Snapshot saved to"
   },
   "menu": {
     "properties": "Properties...",
@@ -605,7 +608,12 @@
     "change_color": "Change color...",
     "reset_label_position": "Reset label position",
     "edit_path": "Edit path...",
-    "draw_grid": "Draw grid"
+    "draw_grid": "Draw grid",
+    "change_image": "Change image...",
+    "create_curve": "Create curve...",
+    "create_scale": "Create scale",
+    "inspector": "Inspector",
+    "remove_image": "Remove image"
   },
   "action": {
     "copy": "Copy",
@@ -615,7 +623,11 @@
     "bring_to_front": "Bring to Front",
     "send_to_back": "Send to Back",
     "bring_forward": "Bring Forward",
-    "send_backward": "Send Backward"
+    "send_backward": "Send Backward",
+    "change_image": "Change Image...",
+    "graph_create_curve": "Create Curve...",
+    "graph_curve_scale_prompt": "Scale number the curve shall belong to:",
+    "inspector": "Inspector"
   },
   "cmd": {
     "create_widget": "Create Widget",
@@ -635,7 +647,8 @@
     "change_zorder": "Change Z-Order",
     "change_properties": "Change Properties",
     "paste_widgets": "Paste Widgets",
-    "compound_action": "Compound Action"
+    "compound_action": "Compound Action",
+    "set_image": "Change Image"
   },
   "history": {
     "window_title": "Script Version History & Compilation Log",
@@ -706,5 +719,50 @@
     "point_to": "End point (Endpunkt)",
     "attached": "Attached to: {target}.{anchor} [{mode}]",
     "free": "Free (not attached to any object yet)"
+  },
+  "measle": {
+    "backend_group": "Measurement device",
+    "backend_labpro": "Vernier LabPro (serial)",
+    "backend_synthetic": "Synthetic (no hardware)",
+    "btn_connect": "Connect",
+    "btn_start": "Start",
+    "btn_stop": "Stop",
+    "channels_group": "Channels",
+    "err_start": "Could not start measurement on this device.",
+    "lbl_backend": "Device:",
+    "lbl_display_channel": "Display channel:",
+    "lbl_interval": "Sample interval (ms):",
+    "lbl_port": "Port / Baud:",
+    "lbl_time_span": "Time span (s):",
+    "mode_current": "Current",
+    "mode_voltage": "Voltage",
+    "osc_time": "Time (s)",
+    "osc_voltage": "Value",
+    "scope_group": "Oscilloscope",
+    "setup_title": "Measle Setup",
+    "status_labpro": "LabPro connected.",
+    "status_synthetic": "Running on synthetic signals (no hardware needed).",
+    "warn_no_channel": "Enable at least one channel first.",
+    "wave_const": "Constant",
+    "wave_noise": "Noise",
+    "wave_ramp": "Ramp",
+    "wave_sine": "Sine",
+    "wave_step": "Step"
+  },
+  "help": {
+    "about": "About",
+    "about_text": "PyPAKMA - the Python/Qt port of JPAKMA (the interactive physics sandbox of Univ. Wuerzburg).",
+    "about_title": "About PyPAKMA",
+    "intro": "<h2>PyPAKMA</h2><p>PyPAKMA is the Python/Qt port of the JPAKMA physics sandbox: build a pictorial model, attach formulas/differentiation and run the simulation.</p>",
+    "steps": "<h3>Basic steps</h3><ol><li><b>New / Open</b>: create a new project or open a <code>.pap</code>/<code>.xml</code> file.</li><li><b>Model</b>: add widgets (arrows, quantities, graphs...) to the canvas and declare their properties via the Properties dialog.</li><li><b>Project Options</b>: set the time step (dt) and model options.</li><li><b>Measle Setup</b>: choose a measurement source (Synthetic needs no hardware, or LabPro) and view the oscilloscope.</li><li><b>Compile / Run</b>: compile the PASCL script (F8) then run/pause the simulation.</li><li><b>Snapshot</b>: export the visible panel to an SVG (or PNG) file.</li><li><b>Save</b>: save the project as <code>.pap</code> (gzipped XML) or <code>.xml</code>.</li></ol>",
+    "tips": "<h3>Tips</h3><ul><li>Double-click a widget to open its property dialog.</li><li>The Script tab is the only place the <b>Compile</b> and <b>Font</b> buttons appear.</li><li>Press <b>Ctrl+S</b> to save quickly.</li></ul>",
+    "title": "Help"
+  },
+  "inspector": {
+    "col_class": "Class",
+    "col_name": "Name",
+    "col_pos": "Position",
+    "count": "Objects",
+    "refresh": "Refresh"
   }
 }

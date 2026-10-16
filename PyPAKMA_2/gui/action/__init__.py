@@ -23,6 +23,10 @@ from gui.action.canvas_actions import GridAction, ClearCanvasAction
 from gui.action.widget_actions import (
     ChangeColorAction, RotateWidgetAction, EditWidgetLabelAction, EditTextWidgetAction
 )
+from gui.action.image_actions import ChangeImageAction, RemoveImageAction
+from gui.action.shear_widget_action import ShearWidgetAction
+from gui.action.graph_create_actions import GraphCreateCurveAction, GraphCreateScaleAction
+from gui.action.inspector_action import InspectorAction
 
 __all__ = [
     "ActionStrategy",
@@ -45,4 +49,10 @@ __all__ = [
     "RotateWidgetAction",
     "EditWidgetLabelAction",
     "EditTextWidgetAction",
+    "ChangeImageAction",
+    "RemoveImageAction",
+    "ShearWidgetAction",
+    "GraphCreateCurveAction",
+    "GraphCreateScaleAction",
+    "InspectorAction",
 ]

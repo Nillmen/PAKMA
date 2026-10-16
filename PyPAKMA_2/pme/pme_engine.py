@@ -19,7 +19,8 @@ from util.constants import (
     SOLVER_OPT_EULER_LN, SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_RK4_LN,
     SOLVER_OPT_EULER_QN, SOLVER_OPT_EULER_ENHANCED_QN, SOLVER_OPT_RK4_QN,
     ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT,
-    ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT
+    ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT,
+    ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE
 )
 
 
@@ -58,6 +59,8 @@ class PMEEngine(QObject):
         self.replay_index: int = 0
         self.main_view = None
         self.script_interpreter = None
+        # Nha cung cap gia tri kenh do (chi tao khi mo hinh co PM Measure).
+        self.measle_manager = None
 
     def set_document(self, doc: Document):
         """Chuyển giao tài liệu mô hình làm việc mới."""
@@ -69,6 +72,7 @@ class PMEEngine(QObject):
         self.doc = doc
         self.topology = None
         self.solver = None
+        self.measle_manager = None
         self.trace_buffer.clear()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
@@ -89,18 +93,65 @@ class PMEEngine(QObject):
     def is_replaying(self) -> bool:
         return self.state == SIM_STATE_REPLAYING
 
+    def _collect_measure_channels(self) -> list:
+        """Tổng hợp tên kênh đo (measureType==9) được các PM Measure tham chiếu."""
+        channels: list[str] = []
+        measures = getattr(self.topology, "list_of_measures", None)
+        if measures is None:
+            return channels
+        for wm in measures.models:
+            if wm.get_int(ATTR_MEASURE_TYPE, 9) != 9:
+                continue
+            ch = str(wm.get(ATTR_MEASURE_CHANNEL, "") or "")
+            if ch and ch not in channels:
+                channels.append(ch)
+        return channels
+
+    def _build_measle_provider(self):
+        """Tạo MeasleManager (mặc định = SyntheticDevice) và định nghĩa các kênh
+        đo của mô hình. Trả None nếu không kênh nào -> solver dùng Noop
+        (không đo lường), bảo toàn hành vi cũ."""
+        channels = self._collect_measure_channels()
+        if not channels:
+            self.measle_manager = None
+            return None
+        from measle.measle_manager import get_shared_measle_manager
+        # Dung chung singleton voi dialog Measle Setup (Phase 32) de Oscilloscope
+        # va bo giai so xem/cung cap DUNG MOT thiet bi do luong.
+        mgr = self.measle_manager or get_shared_measle_manager()
+        mgr.define_measurement(channels)
+        self.measle_manager = mgr
+        return mgr
+
+    def _start_measle(self):
+        """Khởi động phiên đo theo nhịp vi phân của bộ giải."""
+        if self.measle_manager is None or self.solver is None:
+            return
+        dt_ms = max(1.0, float(self.solver.dt) * 1000.0)
+        self.measle_manager.start_measurement(dt_ms)
+
+    def _stop_measle(self):
+        if self.measle_manager is not None:
+            try:
+                self.measle_manager.stop_measurement()
+            except Exception:
+                pass
+
     def _create_solver(self) -> BaseSolver:
         """Khởi tạo bộ giải số tương ứng với tùy chọn cấu hình."""
         self.topology = ModelTopology(self.doc)
         opt = self.doc.settings.get_int("coreProgramOption", 0)
 
+        # Chèn provider đo lường (nếu mô hình có PM Measure) vào bộ giải.
+        provider = self._build_measle_provider()
+
         # Ánh xạ tùy chọn phương pháp giải số
         if opt in (SOLVER_OPT_RK4_LN, SOLVER_OPT_RK4_QN):
-            solver = RungeKutta4Solver(self.doc, self.topology)
+            solver = RungeKutta4Solver(self.doc, self.topology, provider=provider)
         elif opt in (SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_EULER_ENHANCED_QN):
-            solver = EulerSolver(self.doc, self.topology, enhanced=True)
+            solver = EulerSolver(self.doc, self.topology, enhanced=True, provider=provider)
         else:
-            solver = EulerSolver(self.doc, self.topology, enhanced=False)
+            solver = EulerSolver(self.doc, self.topology, enhanced=False, provider=provider)
 
         if hasattr(self, "user_overrides") and solver and hasattr(solver, "state"):
             solver.state.update(self.user_overrides)
@@ -217,6 +268,7 @@ class PMEEngine(QObject):
             return
 
         self.solver = self._create_solver()
+        self._start_measle()
         self.trace_buffer.clear()
 
         # Dọn sạch vết Stamping nếu có cấu hình stampClear
@@ -288,6 +340,7 @@ class PMEEngine(QObject):
             if not self.topology.check_consistency(show_dialog=True):
                 return
             self.solver = self._create_solver()
+            self._start_measle()
             self.trace_buffer.clear()
 
             self.thread = PMEThread(self.solver)
@@ -322,6 +375,7 @@ class PMEEngine(QObject):
                 pass
             self.thread.stop_simulation()
             self.thread.wait(500)
+        self._stop_measle()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
 
@@ -412,6 +466,7 @@ class PMEEngine(QObject):
 
     def _on_simulation_finished(self):
         """Xử lý khi mô phỏng hoàn tất."""
+        self._stop_measle()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
         self.simulation_finished.emit()

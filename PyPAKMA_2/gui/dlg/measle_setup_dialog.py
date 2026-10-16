@@ -1,0 +1,361 @@
+"""
+Anh xa tu MeasleControlCenter.java (vong dieu khien thiet bi do luong).
+Hop thoai "Measle Setup": chon backend (Synthetic / LabPro + cong noi tiep),
+bat/tat kenh va chon dang song (synthetic) hoac mode (LabPro), nhung
+Oscilloscope xem song truc tiep, nut Start/Stop phien do.
+
+Toan bo chay duoc KHONG can phan cung: backend LabPro that bai thi
+MeasleManager tu fallback Synthetic (dat trung P30). Cau hinh duoc luu vao
+doc.settings (measle*) de round-trip .pap o muc toi thieu (P32.5).
+"""
+from PyQt6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QFormLayout,
+    QLabel, QLineEdit, QComboBox, QCheckBox, QPushButton, QSpinBox,
+    QGroupBox, QDialogButtonBox, QMessageBox,
+)
+from PyQt6.QtCore import Qt
+
+from util.i18n import tr
+from util.resource_manager import load_stylesheet
+from util.constants import FILE_DIALOG_QSS
+from measle.measle_manager import (
+    get_shared_measle_manager, BACKEND_SYNTHETIC, BACKEND_LABPRO,
+)
+from measle.dev.device_base import CHANNEL_OFF
+from measle.dev.synthetic_dev import (
+    WAVE_SINE, WAVE_RAMP, WAVE_STEP, WAVE_NOISE, WAVE_CONST, TIME_CHANNEL as SYN_TIME,
+)
+from measle.dev.labpro_dev import (
+    MODE_OFF, MODE_VOLTAGE, MODE_CURRENT, TIME_CHANNEL as LAB_TIME,
+)
+from measle.util.oscilloscope import Oscilloscope
+
+# Cac khoa luu trong doc.settings (round-trip .pap toi thieu).
+SET_BACKEND = "measleBackend"
+SET_PORT = "measlePort"
+SET_BAUD = "measleBaudrate"
+SET_INTERVAL = "measleIntervalMs"
+SET_CHANNELS = "measleChannels"
+SET_WAVEFORMS = "measleWaveforms"
+
+_BAUDRATES = ["9600", "19200", "38400", "57600", "115200"]
+
+
+class MeasleSetupDialog(QDialog):
+    """Trung tam dieu khien thiet bi do (anh xa MeasleControlCenter.java)."""
+
+    def __init__(self, manager=None, doc=None, parent=None):
+        super().__init__(parent)
+        self.manager = manager or get_shared_measle_manager()
+        self.doc = doc
+        self._rows = []  # list[(checkbox, combo, channel_name)]
+
+        self.setWindowTitle(tr("measle.setup_title", "Measle Setup"))
+        self.setModal(True)
+        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
+        app = QApplication_instance()
+        if app and not app.styleSheet():
+            css = load_stylesheet(FILE_DIALOG_QSS)
+            if css:
+                self.setStyleSheet(css)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(10)
+
+        root.addWidget(self._build_backend_group())
+        root.addWidget(self._build_channels_group())
+        root.addWidget(self._build_scope_group(), 1)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.close)
+        buttons.accepted.connect(self.close)
+        root.addWidget(buttons)
+
+        self._load_from_settings()
+        self._rebuild_channel_rows()
+        self.resize(560, 520)
+
+    # ------------------------------------------------------------------
+    # Cac nhung (group) giao dien
+    # ------------------------------------------------------------------
+    def _build_backend_group(self) -> QGroupBox:
+        box = QGroupBox(tr("measle.backend_group", "Measurement device"))
+        form = QFormLayout(box)
+        form.setContentsMargins(10, 8, 10, 8)
+        form.setSpacing(6)
+
+        self.combo_backend = QComboBox()
+        self.combo_backend.addItem(tr("measle.backend_synthetic", "Synthetic (no hardware)"), BACKEND_SYNTHETIC)
+        self.combo_backend.addItem(tr("measle.backend_labpro", "Vernier LabPro (serial)"), BACKEND_LABPRO)
+        self.combo_backend.currentIndexChanged.connect(self._on_backend_changed)
+        form.addRow(tr("measle.lbl_backend", "Device:"), self.combo_backend)
+
+        self.edit_port = QLineEdit("COM1")
+        self.edit_port.setEnabled(False)
+        row = QHBoxLayout()
+        row.addWidget(self.edit_port)
+        self.combo_baud = QComboBox()
+        self.combo_baud.addItems(_BAUDRATES)
+        self.combo_baud.setEnabled(False)
+        row.addWidget(self.combo_baud)
+        self.btn_connect = QPushButton(tr("measle.btn_connect", "Connect"))
+        self.btn_connect.clicked.connect(self._apply_backend)
+        row.addWidget(self.btn_connect)
+        form.addRow(tr("measle.lbl_port", "Port / Baud:"), row)
+
+        self.lbl_status = QLabel("")
+        form.addRow("", self.lbl_status)
+        return box
+
+    def _build_channels_group(self) -> QGroupBox:
+        box = QGroupBox(tr("measle.channels_group", "Channels"))
+        vbox = QVBoxLayout(box)
+        vbox.setContentsMargins(10, 8, 10, 8)
+        vbox.setSpacing(4)
+        self.channels_grid = QGridLayout()
+        self.channels_grid.setHorizontalSpacing(10)
+        self.channels_grid.setVerticalSpacing(4)
+        vbox.addLayout(self.channels_grid)
+
+        ctl = QHBoxLayout()
+        ctl.addWidget(QLabel(tr("measle.lbl_interval", "Sample interval (ms):")))
+        self.spin_interval = QSpinBox()
+        self.spin_interval.setRange(10, 5000)
+        self.spin_interval.setSingleStep(10)
+        self.spin_interval.setValue(100)
+        ctl.addWidget(self.spin_interval)
+        ctl.addStretch()
+        self.btn_start = QPushButton(tr("measle.btn_start", "Start"))
+        self.btn_start.clicked.connect(self._toggle_measurement)
+        ctl.addWidget(self.btn_start)
+        vbox.addLayout(ctl)
+        return box
+
+    def _build_scope_group(self) -> QGroupBox:
+        box = QGroupBox(tr("measle.scope_group", "Oscilloscope"))
+        vbox = QVBoxLayout(box)
+        vbox.setContentsMargins(10, 8, 10, 8)
+        vbox.setSpacing(6)
+
+        # Tao Oscilloscope TRUOC de cac dieu o ben duoi ket noi duoc slot.
+        self.oscilloscope = Oscilloscope(time_span=10.0)
+
+        top = QHBoxLayout()
+        top.addWidget(QLabel(tr("measle.lbl_display_channel", "Display channel:")))
+        self.combo_display = QComboBox()
+        top.addWidget(self.combo_display, 1)
+        top.addWidget(QLabel(tr("measle.lbl_time_span", "Time span (s):")))
+        self.spin_span = QSpinBox()
+        self.spin_span.setRange(1, 300)
+        self.spin_span.setValue(10)
+        self.spin_span.valueChanged.connect(self.oscilloscope.set_time_span)
+        top.addWidget(self.spin_span)
+        vbox.addLayout(top)
+
+        vbox.addWidget(self.oscilloscope, 1)
+        return box
+
+    # ------------------------------------------------------------------
+    # Hanh vi
+    # ------------------------------------------------------------------
+    def _backend_key(self) -> str:
+        return self.combo_backend.currentData() or BACKEND_SYNTHETIC
+
+    def _on_backend_changed(self):
+        is_labpro = self._backend_key() == BACKEND_LABPRO
+        self.edit_port.setEnabled(is_labpro)
+        self.combo_baud.setEnabled(is_labpro)
+        self.btn_connect.setEnabled(is_labpro)
+        self._rebuild_channel_rows()
+
+    def _apply_backend(self):
+        """Chon backend; LabPro khong mo duoc cong -> tu fallback Synthetic."""
+        used = self.manager.set_backend(
+            self._backend_key(), port=self.edit_port.text().strip() or "COM1",
+            baudrate=int(self.combo_baud.currentText()))
+        if used == BACKEND_LABPRO:
+            self.lbl_status.setText(tr("measle.status_labpro", "LabPro connected."))
+        else:
+            self.lbl_status.setText(tr(
+                "measle.status_synthetic",
+                "Running on synthetic signals (no hardware needed)."))
+        self._rebuild_channel_rows()
+
+    def _device_channels(self) -> list:
+        """Ten kenh thuc (bo <off> va kenh time)."""
+        skip = {CHANNEL_OFF, SYN_TIME, LAB_TIME}
+        return [c for c in self.manager.device.get_all_channel_names() if c not in skip]
+
+    def _rebuild_channel_rows(self):
+        """Ve lai bang kenh theo thiet bi hien tai (dang song/mode)."""
+        # Tat do khi dang chay vi cau truc kenh doi.
+        self.oscilloscope.stop()
+        for row, (cb, combo, _name) in enumerate(self._rows):
+            self.channels_grid.removeWidget(cb)
+            self.channels_grid.removeWidget(combo)
+            cb.deleteLater()
+            combo.deleteLater()
+        self._rows = []
+
+        is_synthetic = self.manager.backend_name() != BACKEND_LABPRO
+        channels = self._device_channels()
+        for i, name in enumerate(channels):
+            cb = QCheckBox(name)
+            cb.setChecked(True)
+            combo = QComboBox()
+            if is_synthetic:
+                for kind, label in (
+                    (WAVE_SINE, tr("measle.wave_sine", "Sine")),
+                    (WAVE_RAMP, tr("measle.wave_ramp", "Ramp")),
+                    (WAVE_STEP, tr("measle.wave_step", "Step")),
+                    (WAVE_NOISE, tr("measle.wave_noise", "Noise")),
+                    (WAVE_CONST, tr("measle.wave_const", "Constant")),
+                ):
+                    combo.addItem(label, kind)
+                spec = self.manager.device.get_spec(name) if hasattr(self.manager.device, "get_spec") else None
+                if spec is not None:
+                    idx = combo.findData(spec.kind)
+                    if idx >= 0:
+                        combo.setCurrentIndex(idx)
+                    cb.setChecked(spec.enabled)
+            else:
+                for mode, label in (
+                    (MODE_VOLTAGE, tr("measle.mode_voltage", "Voltage")),
+                    (MODE_CURRENT, tr("measle.mode_current", "Current")),
+                ):
+                    combo.addItem(label, mode)
+            self.channels_grid.addWidget(cb, i, 0)
+            self.channels_grid.addWidget(combo, i, 1)
+            self._rows.append((cb, combo, name))
+
+        # Combo hien thi Oscilloscope cung cap theo kenh thiet bi.
+        prev = self.combo_display.currentText()
+        self.combo_display.clear()
+        self.combo_display.addItems(channels)
+        if prev in channels:
+            self.combo_display.setCurrentText(prev)
+
+    def _apply_channels(self) -> list:
+        """Day cau hinh kenh/xuoi song xuống thiet bi; tra danh sach kenh bat."""
+        enabled = []
+        is_synthetic = self.manager.backend_name() != BACKEND_LABPRO
+        for cb, combo, name in self._rows:
+            if is_synthetic:
+                self.manager.device.set_waveform(name, combo.currentData(),
+                                                 enabled=cb.isChecked())
+            else:
+                idx = _labpro_channel_index(name)
+                if idx >= 0:
+                    self.manager.activate_channel_on_device(idx + 1,
+                        combo.currentData() if cb.isChecked() else MODE_OFF)
+            if cb.isChecked():
+                enabled.append(name)
+        if enabled:
+            self.manager.define_measurement(enabled)
+        return enabled
+
+    def _toggle_measurement(self):
+        if self.oscilloscope.is_running():
+            self._stop_measurement()
+        else:
+            self._start_measurement()
+
+    def _start_measurement(self):
+        enabled = self._apply_channels()
+        if not enabled:
+            QMessageBox.information(self, tr("measle.setup_title", "Measle Setup"),
+                                    tr("measle.warn_no_channel",
+                                       "Enable at least one channel first."))
+            return
+        dt_ms = float(self.spin_interval.value())
+        if not self.manager.start_measurement(dt_ms):
+            QMessageBox.warning(self, tr("measle.setup_title", "Measle Setup"),
+                                tr("measle.err_start",
+                                   "Could not start measurement on this device."))
+            return
+        self.oscilloscope.attach(self.manager, self.combo_display.currentText())
+        self.oscilloscope.start(dt_ms)
+        self.btn_start.setText(tr("measle.btn_stop", "Stop"))
+        self._persist_settings(enabled)
+
+    def _stop_measurement(self):
+        self.oscilloscope.stop()
+        self.manager.stop_measurement()
+        self.btn_start.setText(tr("measle.btn_start", "Start"))
+
+    # ------------------------------------------------------------------
+    # Luoi / nap cau hinh vao doc.settings (round-trip .pap toi thieu)
+    # ------------------------------------------------------------------
+    def _persist_settings(self, enabled_channels):
+        if self.doc is None or not getattr(self.doc, "settings", None):
+            return
+        s = self.doc.settings
+        s.put(SET_BACKEND, self.manager.backend_name())
+        s.put(SET_PORT, self.edit_port.text().strip())
+        s.put(SET_BAUD, int(self.combo_baud.currentText()))
+        s.put(SET_INTERVAL, int(self.spin_interval.value()))
+        s.put(SET_CHANNELS, ",".join(enabled_channels))
+        waves = []
+        if self.manager.backend_name() != BACKEND_LABPRO:
+            for cb, combo, name in self._rows:
+                if cb.isChecked():
+                    waves.append(f"{name}={combo.currentData()}")
+        s.put(SET_WAVEFORMS, ",".join(waves))
+        if hasattr(self.doc, "mark_dirty"):
+            self.doc.mark_dirty()
+
+    def _load_from_settings(self):
+        s = getattr(self.doc, "settings", None) if self.doc else None
+        if s is None:
+            return
+        backend = str(s.get(SET_BACKEND, "") or "")
+        if backend:
+            idx = self.combo_backend.findData(
+                BACKEND_LABPRO if backend == BACKEND_LABPRO else BACKEND_SYNTHETIC)
+            if idx >= 0:
+                self.combo_backend.setCurrentIndex(idx)
+        port = str(s.get(SET_PORT, "") or "")
+        if port:
+            self.edit_port.setText(port)
+        baud = str(s.get(SET_BAUD, "") or "")
+        if baud in _BAUDRATES:
+            self.combo_baud.setCurrentText(baud)
+        interval = s.get_int(SET_INTERVAL, 0)
+        if 10 <= interval <= 5000:
+            self.spin_interval.setValue(interval)
+        # Kenh + dang song da luu (ung dung khi mo lai file .pap).
+        saved_channels = [c for c in str(s.get(SET_CHANNELS, "") or "").split(",") if c]
+        saved_waves = {}
+        for pair in str(s.get(SET_WAVEFORMS, "") or "").split(","):
+            if "=" in pair:
+                name, kind = pair.split("=", 1)
+                saved_waves[name.strip()] = kind.strip()
+        if saved_channels and self.manager.backend_name() != BACKEND_LABPRO:
+            dev = self.manager.device
+            for cb, combo, name in self._rows:
+                on = name in saved_channels
+                cb.setChecked(on)
+                kind = saved_waves.get(name)
+                if kind:
+                    idx = combo.findData(kind)
+                    if idx >= 0:
+                        combo.setCurrentIndex(idx)
+                if hasattr(dev, "set_waveform"):
+                    dev.set_waveform(name, combo.currentData(), enabled=on)
+
+    def closeEvent(self, event):
+        """Dong cua so: dung dong ho quet (thiet bi giu trang thai)."""
+        self.oscilloscope.stop()
+        super().closeEvent(event)
+
+
+def _labpro_channel_index(name: str) -> int:
+    """'LabPro:Channel#3' -> 2 (0-based), khong hop le -> -1."""
+    from measle.dev.labpro_dev import channel_index_from_name
+    return channel_index_from_name(name)
+
+
+def QApplication_instance():
+    from PyQt6.QtWidgets import QApplication
+    return QApplication.instance()

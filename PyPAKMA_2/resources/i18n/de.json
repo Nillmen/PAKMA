@@ -576,7 +576,10 @@
     "save_project": "PAKMA-Projekt speichern",
     "save_canceled": "Speichern abgebrochen",
     "saving": "Projekt wird gespeichert...",
-    "saving_title": "Speichern"
+    "saving_title": "Speichern",
+    "snapshot_error": "Momentaufnahme konnte nicht gespeichert werden",
+    "snapshot_no_panel": "Kein sichtbares Panel zum Aufnehmen.",
+    "snapshot_saved": "Momentaufnahme gespeichert nach"
   },
   "menu": {
     "properties": "Eigenschaften...",
@@ -605,7 +608,12 @@
     "change_color": "Farbe ändern...",
     "reset_label_position": "Position zurücksetzen",
     "edit_path": "Pfad bearbeiten...",
-    "draw_grid": "Raster zeichnen"
+    "draw_grid": "Raster zeichnen",
+    "change_image": "Bild ändern…",
+    "create_curve": "Kurve erzeugen…",
+    "create_scale": "Skala erzeugen",
+    "inspector": "Inspektor",
+    "remove_image": "Bild entfernen"
   },
   "action": {
     "copy": "Kopieren",
@@ -615,7 +623,11 @@
     "bring_to_front": "Nach vorne",
     "send_to_back": "Nach hinten",
     "bring_forward": "Eine Ebene nach vorne",
-    "send_backward": "Eine Ebene nach hinten"
+    "send_backward": "Eine Ebene nach hinten",
+    "change_image": "Bild ändern…",
+    "graph_create_curve": "Kurve erzeugen…",
+    "graph_curve_scale_prompt": "Skalennummer, zu der die Kurve gehören soll:",
+    "inspector": "Inspektor"
   },
   "cmd": {
     "create_widget": "Widget erstellen",
@@ -635,7 +647,8 @@
     "change_zorder": "Z-Reihenfolge ändern",
     "change_properties": "Eigenschaften ändern",
     "paste_widgets": "Widgets einfügen",
-    "compound_action": "Zusammengesetzte Aktion"
+    "compound_action": "Zusammengesetzte Aktion",
+    "set_image": "Bild ändern"
   },
   "history": {
     "window_title": "Skriptversionsverlauf & Kompilierungsprotokoll",
@@ -706,5 +719,50 @@
     "point_to": "Endpunkt",
     "attached": "Angemacht an: {target}.{anchor} [{mode}]",
     "free": "Frei (bisher an kein Objekt angehängt)"
+  },
+  "measle": {
+    "backend_group": "Messgerät",
+    "backend_labpro": "Vernier LabPro (seriell)",
+    "backend_synthetic": "Synthetisch (ohne Hardware)",
+    "btn_connect": "Verbinden",
+    "btn_start": "Start",
+    "btn_stop": "Stopp",
+    "channels_group": "Kanäle",
+    "err_start": "Messung konnte auf diesem Gerät nicht gestartet werden.",
+    "lbl_backend": "Gerät:",
+    "lbl_display_channel": "Anzeigekanal:",
+    "lbl_interval": "Abtastintervall (ms):",
+    "lbl_port": "Port / Baud:",
+    "lbl_time_span": "Zeitspanne (s):",
+    "mode_current": "Strom",
+    "mode_voltage": "Spannung",
+    "osc_time": "Zeit (s)",
+    "osc_voltage": "Wert",
+    "scope_group": "Oszilloskop",
+    "setup_title": "Messgeräte-Einstellungen",
+    "status_labpro": "LabPro verbunden.",
+    "status_synthetic": "Läuft mit synthetischen Signalen (keine Hardware erforderlich).",
+    "warn_no_channel": "Bitte zuerst mindestens einen Kanal aktivieren.",
+    "wave_const": "Konstant",
+    "wave_noise": "Rauschen",
+    "wave_ramp": "Rampe",
+    "wave_sine": "Sinus",
+    "wave_step": "Stufe"
+  },
+  "help": {
+    "about": "Über",
+    "about_text": "PyPAKMA – die Python/Qt-Umsetzung von JPAKMA (der interaktiven Physik-Sandbox der Uni Würzburg).",
+    "about_title": "Über PyPAKMA",
+    "intro": "<h2>PyPAKMA</h2><p>PyPAKMA ist die Python/Qt-Umsetzung der JPAKMA-Physik-Sandbox: Erstellen Sie ein grafisches Modell, fügen Sie Formeln/Ableitungen hinzu und führen Sie die Simulation aus.</p>",
+    "steps": "<h3>Grundschritte</h3><ol><li><b>Neu / Öffnen</b>: neues Projekt anlegen oder eine <code>.pap</code>/<code>.xml</code>-Datei öffnen.</li><li><b>Modell</b>: Widgets (Pfeile, Größen, Graphen…) auf die Zeichenfläche hinzufügen und ihre Eigenschaften im Eigenschaftsdialog festlegen.</li><li><b>Projektoptionen</b>: Zeitschritt (dt) und Modelloptionen einstellen.</li><li><b>Messgeräte-Einstellungen</b>: Messquelle wählen (Synthetisch ohne Hardware, oder LabPro) und Oszilloskop ansehen.</li><li><b>Kompilieren / Ausführen</b>: PASCL-Skript kompilieren (F8) und Simulation starten/pausieren.</li><li><b>Momentaufnahme</b>: sichtbares Panel als SVG- (oder PNG-)Datei exportieren.</li><li><b>Speichern</b>: Projekt als <code>.pap</code> (gezipptes XML) oder <code>.xml</code> speichern.</li></ol>",
+    "tips": "<h3>Tipps</h3><ul><li>Doppelklicken Sie auf ein Widget, um seinen Eigenschaftsdialog zu öffnen.</li><li>Nur im Reiter „Script“ erscheinen die Schaltflächen <b>Kompilieren</b> und <b>Schriftart</b>.</li><li>Drücken Sie <b>Strg+S</b>, um schnell zu speichern.</li></ul>",
+    "title": "Hilfe"
+  },
+  "inspector": {
+    "col_class": "Klasse",
+    "col_name": "Name",
+    "col_pos": "Position",
+    "count": "Objekte",
+    "refresh": "Aktualisieren"
   }
 }

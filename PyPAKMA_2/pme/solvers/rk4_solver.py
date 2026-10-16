@@ -26,7 +26,11 @@ class RungeKutta4Solver(BaseSolver):
 
         cum_models = self.topology.list_of_cumulates.models
 
-        # --- Giai đoạn 1 (k1) ---
+        # 0. Doc mau do luong moi cho buoc nay (tien provider 1 mau). Cac
+        #    giai doan k2/k3/k4 dung lai mau giu nguyen qua ban copy y0_state.
+        self.eval_measures(y0_state, advance=True)
+
+        # --- Giai doan 1 (k1) ---
         self.eval_functions_and_variations(y0_state)
         k1 = self.eval_cumulate_derivatives(y0_state)
 

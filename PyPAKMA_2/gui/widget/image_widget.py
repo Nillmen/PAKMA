@@ -48,6 +48,16 @@ class ImageWidget(Widget):
             self.model.put(ATTR_IMAGE_DATA, base64_data)
             self.update()
 
+    def clear_image(self):
+        """Gỡ ảnh khỏi widget (Trả về dummy pattern). Ánh xa ImageWidgetCommand(m, null)."""
+        self._pixmap = None
+        for key in (ATTR_IMAGE_URL, ATTR_IMAGE_DATA):
+            if self.model.contains(key):
+                self.model.remove(key)
+        self.update()
+        if self.scene():
+            self.scene().update()
+
     def _draw_dummy_pattern(self, painter: QPainter, r: QRectF):
         """Vẽ mẫu kiểm tra mặc định (Khung viền đỏ và dấu gạch chéo X màu đỏ) chuẩn Java JPAKMA."""
         painter.setBrush(QBrush(QColor(IMAGE_COLOR_DUMMY_BG)))
@@ -104,6 +114,52 @@ class ImageWidget(Widget):
         # JPAKMA ImageWidget.java: addSheet(new ImageDialogSheet(pd, LT("Image")), FRONT)
         pd.add_sheet(ImageDialogSheet(pd), PropertyDialog.FRONT)
         return pd
+
+    # ------------------------------------------------------------------
+    # Menu ngus canh (Change/Remove image - anh xa Change/RemoveImageAction.java)
+    # ------------------------------------------------------------------
+    def run_image_command(self, path):
+        """Ap/gio anh len chinh widget nay qua ImageWidgetCommand (Undo duoc)."""
+        from gui.command.image_widget_cmd import ImageWidgetCommand
+        cmd = ImageWidgetCommand(self, path)
+        scene = self.scene()
+        processor = getattr(scene, "command_processor", None) if scene else None
+        if processor:
+            processor.execute(cmd)
+        else:
+            cmd.execute(None)
+        return cmd
+
+    def change_image(self):
+        """Chon file anh va ap len widget (guong ChangeImageAction.java)."""
+        from PyQt6.QtWidgets import QFileDialog
+        from gui.action.image_actions import IMAGE_FILE_FILTER
+        from util.constants import ACTION_CHANGE_IMAGE
+        from util.i18n import tr
+        parent = None
+        scene = self.scene()
+        if scene and scene.views():
+            parent = scene.views()[0]
+        path, _ = QFileDialog.getOpenFileName(
+            parent, tr("action.change_image", ACTION_CHANGE_IMAGE), "", IMAGE_FILE_FILTER)
+        if path:
+            self.run_image_command(path)
+
+    def remove_image(self):
+        """Go anh khoi widget (guong RemoveImageAction.java)."""
+        self.run_image_command(None)
+
+    def get_context_menu(self):
+        """Menu ngus canh ImageWidget: them Change image... / Remove image."""
+        from util.constants import MENU_CHANGE_IMAGE, MENU_REMOVE_IMAGE
+        from util.i18n import tr
+        menu = super().get_context_menu()
+        menu.addSeparator()
+        act_change = menu.addAction(tr("menu.change_image", MENU_CHANGE_IMAGE))
+        act_change.triggered.connect(self.change_image)
+        act_remove = menu.addAction(tr("menu.remove_image", MENU_REMOVE_IMAGE))
+        act_remove.triggered.connect(self.remove_image)
+        return menu
 
 
 class MultiImageWidget(ImageWidget):

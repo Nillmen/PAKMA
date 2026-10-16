@@ -46,8 +46,7 @@ class PMMeasureDialog(BasePropertyDialog):
         self.rb_channel = QRadioButton(tr('dialog.radio_sensor_channel', "Sensor Channel"), box_source)
         self.combo_channel = QComboBox(box_source)
         self.combo_channel.setEditable(True)  # Cho phép nhập tùy chỉnh nếu phần cứng có tên kênh riêng
-        for ch in MEASURE_CHANNELS:
-            self.combo_channel.addItem(ch)
+        self._populate_channels()
         self.bg_source.addButton(self.rb_channel, 9)
 
         vbox_source.addWidget(self.rb_channel)
@@ -97,6 +96,25 @@ class PMMeasureDialog(BasePropertyDialog):
 
         self.rb_gui.toggled.connect(self._update_source_controls)
         self._update_source_controls()
+
+    def _populate_channels(self):
+        """Nap ten kenh cam bien dong tu MeasleManager (backend hien hanh).
+
+        thay cho hang so MEASURE_CHANNELS tinh: lay danh sach kenh that cua
+        thiet bi (Synthetic/LabPro) via get_all_channel_names(). Fallback sang
+        MEASURE_CHANNELS neu khong lay duoc manager.
+        """
+        self.combo_channel.clear()
+        names = None
+        try:
+            from measle.measle_manager import get_shared_measle_manager
+            names = get_shared_measle_manager().get_all_channel_names()
+        except Exception:
+            names = None
+        if not names:
+            names = list(MEASURE_CHANNELS)
+        for ch in names:
+            self.combo_channel.addItem(ch)
 
     def _populate_gui_elements(self):
         """Liệt kê các phần tử Scrollbar và Button trên Scene."""
