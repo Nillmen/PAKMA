@@ -1841,6 +1841,14 @@ LOG LỊCH SỬ THAO TÁC (WORK LOG):
 - Kiem chung (headless, khong doan): scratch/verify_text_script_clear.py ALL PASS (kich ban cu the: 'a + +' -> Script -> xoa -> content='' ; hoi quy bieu thuc 'a+b' giu nguyen, tat Script xoa script giu literal, TextArea cung khoi ket); verify_lock_hides_palette.py ALL PASS (khoa: ca 2 tab palette_scroll.isHidden()=True, mo khoa hien lai; truoc fix Model van con); py_compile sach; render doi chieu palette 2 tab bang Fusion qua scratch/render_palettes_compare.py.
 
 
+[2026-10-16 09:30] THEM CRASH LOGGER DE CHUAN DOAN LOI MAY BAN WIN11 (PHASE 28):
+- Boi canh: PyPAKMA chay tu source tren may Win11 cua ban bi tat im lang ngay luc bat, khong phai lan nao. Build windowed + warmup nuot exception nen khong con traceback -> phai them logger de lay bang chung.
+- Them toplevel PyPAKMA_2/crash_log.py (CHI stdlib): install_crash_log() cai (1) sys.excepthook bat moi exception Python chua xu ly (ca lot tu slot Qt), (2) faulthandler.enable(all_threads) bat crash NATIVE (SEGV/access violation = loai tat im lang), (3) run_guarded(entry) try/except quanh app.exec() bat loi khoi dong. Moi lan chay ghi header (thoi gian, ban Python, PyQt6/Qt version, platform, argv, cwd) + dau '[exit] clean'; co START ma khong co exit = lan do crash. Log ghi vao pakma_crash.log CANH file exe/script (khong vao _MEIPASS tam vi bi xoa), fallback ve Home neu thu muc chi doc.
+- Lam gon main.py con ~20 dong: 'from crash_log import run_guarded'; main() import PakmaApplication KIEU LAZY de logger bat TRUOC khi nap PyQt6 (bat duoc ca crash luc import). Dat crash_log o top-level (KHONG phai util/) vi util/__init__ import resource_manager keo theo PyQt6 -> se nap Qt truoc khi logger bat, mat kha nang chan crash import-time.
+- Chung minh: py_compile sach main.py + crash_log.py; 'import main' OK (co run_guarded); scratch/verify_crash_logger.py ALL PASS (A header + exception Python, B access-violation native ghi duoc log, C file log ton tai). PyInstaller tu nap crash_log (import truc tiep trong main) nen KHONG can sua spec.
+- Luu y: exe da build TRUOC do CHUA co logger; de chan crash tren may ban qua duong exe can build lai (logger ghi pakma_crash.log canh PyPAKMA.exe). Phep thu phan biet: exe khong crash + source crash = loi moi truong source (venv sach + pip install -r requirements.txt); exe van crash = AV/SmartScreen hoac bug native.
+
+
 =============================================================================
 PROMPT CHUYỂN GIAO CONTEXT (DÀNH CHO CHATBOT AI MỚI - CONTEXT MIGRATION)
 =============================================================================
