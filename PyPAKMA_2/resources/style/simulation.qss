@@ -6,7 +6,7 @@
 
 /* Trạng thái phát (Running Indicator) */
 QLabel#simStatusRunning {
-    color: #10B981;
+    color: #16a34a;
     font-weight: bold;
     font-size: 11px;
 }
@@ -18,7 +18,7 @@ QLabel#simStatusPaused {
 }
 
 QLabel#simStatusStopped {
-    color: #6B7280;
+    color: #64748b;
     font-weight: bold;
     font-size: 11px;
 }
@@ -26,7 +26,7 @@ QLabel#simStatusStopped {
 /* Thanh trượt tua lại dòng thời gian Replay (Time Scrubber Slider) */
 QSlider#replayScrubber::groove:horizontal {
     height: 6px;
-    background: #E5E7EB;
+    background: #e2e8f0;
     border-radius: 3px;
 }
 
@@ -54,8 +54,8 @@ QSlider#replayScrubber::handle:horizontal:hover {
 
 /* Khung điều khiển mô phỏng nổi (Simulation Bar Panel) */
 QFrame#simControlPanel {
-    background-color: #F9FAFB;
-    border: 1px solid #D1D5DB;
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
     border-radius: 6px;
     padding: 4px;
 }
@@ -63,24 +63,24 @@ QFrame#simControlPanel {
 /* Nút bấm trong bảng điều khiển mô phỏng */
 QPushButton.simControlBtn {
     background-color: #FFFFFF;
-    border: 1px solid #D1D5DB;
+    border: 1px solid #cbd5e1;
     border-radius: 4px;
     padding: 4px 8px;
     font-size: 11px;
-    color: #374151;
+    color: #334155;
 }
 
 QPushButton.simControlBtn:hover {
-    background-color: #F3F4F6;
-    border-color: #9CA3AF;
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
 }
 
 QPushButton.simControlBtn:pressed {
-    background-color: #E5E7EB;
+    background-color: #e2e8f0;
 }
 
 QPushButton.simControlBtn:disabled {
-    color: #9CA3AF;
-    background-color: #F9FAFB;
-    border-color: #E5E7EB;
+    color: #94a3b8;
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
 }

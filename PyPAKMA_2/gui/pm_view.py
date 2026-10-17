@@ -6,12 +6,12 @@ Bao gồm:
   - Canvas phải: Không gian đồ họa WidgetPanel và WidgetView với Pan/Zoom/Select.
 """
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
-                              QToolBar, QScrollArea, QToolButton)
+                              QToolBar, QScrollArea, QToolButton,
+                              QFrame, QButtonGroup)
 from PyQt6.QtCore import Qt, QSize
-from PyQt6.QtGui import QActionGroup
 
 from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE,
-                            PALETTE_BTN_SIZE, PALETTE_SCROLL_WIDTH,
+                            PALETTE_BTN_SIZE, PALETTE_SCROLL_WIDTH, PALETTE_WIDTH,
                             MODEL_CANVAS_WIDTH, MODEL_CANVAS_HEIGHT)
 from util.resource_manager import Icons, get_icon
 from util.i18n import tr, bind_tip, bind_text
@@ -28,7 +28,6 @@ class PMView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.design_buttons = []
-        self.tool_actions = {}
         self.init_ui()
 
     @property
@@ -72,39 +71,41 @@ class PMView(QWidget):
         content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(0)
 
-        # --- Toolbar dọc bên trái (Palette Model Tools) ---
-        self.left_toolbar = QToolBar("Model Tools")
-        self.left_toolbar.setObjectName("ModelPaletteToolBar")
-        self.left_toolbar.setOrientation(Qt.Orientation.Vertical)
-        self.left_toolbar.setIconSize(QSize(PALETTE_ICON_SIZE, PALETTE_ICON_SIZE))
-        self.left_toolbar.setMovable(False)
-        toolbar = self.left_toolbar
+        # --- Palette dọc bên trái (Tab Model) ---
+        # Dung QWidget + QVBoxLayout gom cac QToolButton (GIONG HET GraphView) thay
+        # vi QToolBar. Ly do: QToolBar nam trong ScrollArea co setWidgetResizable(True)
+        # bi ep ve bang chieu cao viewport va tu gop phan thua vao nut mo rong '>',
+        # nen no khong bao gio tran ra -> khong cuoc duoc. QWidget giu chieu cao toi
+        # thieu -> tran khi nhieu nut -> ScrollArea cuoc duoc, dong nhat voi Animation.
+        palette_widget = QWidget()
+        palette_widget.setFixedWidth(PALETTE_WIDTH)
+        palette_layout = QVBoxLayout(palette_widget)
+        palette_layout.setContentsMargins(2, 2, 2, 2)
+        palette_layout.setSpacing(2)
+        palette_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
 
-        self.tool_group = QActionGroup(self)
-        self.tool_group.setExclusive(True)
+        # Nhom nut doc quyen (chi 1 tool duoc chon luc) - giong tool_button_group Animation
+        self.tool_button_group = QButtonGroup(self)
+        self.tool_button_group.setExclusive(True)
 
-        # Pointer
-        self.pointer_act = toolbar.addAction(get_icon(Icons.POINTER), tr("ui.tool_pointer", "Pointer"))
-        bind_text(self.pointer_act, "ui.tool_pointer", "Pointer")
-        bind_tip(self.pointer_act, "ui.tip_selection", "Selection tool")
-        self.pointer_act.setCheckable(True)
-        self.pointer_act.setChecked(True)
-        self.tool_group.addAction(self.pointer_act)
-        self.tool_actions[Icons.POINTER] = self.pointer_act
-        self.pointer_act.triggered.connect(lambda: self.canvas_scene.set_tool(Icons.POINTER))
+        # Pointer (luon hien, khong thu nhom nao)
+        self.pointer_btn = self._add_palette_tool(
+            palette_layout, Icons.POINTER, "ui.tip_selection", "Selection tool", checked=True)
+        self.pointer_btn.clicked.connect(lambda: self.canvas_scene.set_tool(Icons.POINTER))
 
         # Effect Arrow
-        arrow_act = toolbar.addAction(get_icon(Icons.PM_EFFECT_ARROW), tr("ui.tool_pm_effect", "Effect Arrow"))
-        bind_text(arrow_act, "ui.tool_pm_effect", "Effect Arrow")
-        bind_tip(arrow_act, "ui.tool_pm_effect", "Effect Arrow")
-        arrow_act.setCheckable(True)
-        self.tool_group.addAction(arrow_act)
-        self.tool_actions[Icons.PM_EFFECT_ARROW] = arrow_act
-        arrow_act.triggered.connect(lambda: self.canvas_scene.set_tool(Icons.PM_EFFECT_ARROW))
+        arrow_btn = self._add_palette_tool(
+            palette_layout, Icons.PM_EFFECT_ARROW, "ui.tool_pm_effect", "Effect Arrow")
+        arrow_btn.clicked.connect(lambda: self.canvas_scene.set_tool(Icons.PM_EFFECT_ARROW))
 
-        toolbar.addSeparator()
+        # Ngan cach giu Effect Arrow va 8 khoi PM (giu nhu addSeparator cua toolbar cu)
+        sep = QFrame()
+        sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setFrameShadow(QFrame.Shadow.Sunken)
+        sep.setFixedWidth(PALETTE_BTN_SIZE)
+        palette_layout.addWidget(sep, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        # Tất cả PM Widget tools (Ánh xạ từ dòng 63-101 của PMView.java)
+        # 8 khoi PM Widget (anh xa tu dong 63-101 cua PMView.java)
         pm_items = [
             (Icons.PM_CONSTANT,    "ui.tool_pm_constant",  "Constant Widget"),
             (Icons.PM_FUNCTION,    "ui.tool_pm_function",  "Function Widget"),
@@ -116,34 +117,19 @@ class PMView(QWidget):
             (Icons.PM_TRIGGER,     "ui.tool_pm_trigger",   "Trigger Widget"),
         ]
         for icon_id, key, tip_default in pm_items:
-            act = toolbar.addAction(get_icon(icon_id), tr(key, tip_default))
-            bind_text(act, key, tip_default)
-            bind_tip(act, key, tip_default)
-            act.setCheckable(True)
-            self.tool_group.addAction(act)
-            self.tool_actions[icon_id] = act
-            # Kết nối sự kiện khi chọn công cụ trên Palette
-            act.triggered.connect(self._make_tool_trigger(icon_id))
-
-        # Ep moi nut tool dung bang 30x30 nhu palette Animation (QToolBar tu
-        # sinh kieu ~29x29 theo padding cua style -> lech 1px, khong thang hang).
-        for a in toolbar.actions():
-            w = toolbar.widgetForAction(a)
-            if isinstance(w, QToolButton):
-                w.setFixedSize(PALETTE_BTN_SIZE, PALETTE_BTN_SIZE)
+            btn = self._add_palette_tool(palette_layout, icon_id, key, tip_default)
+            btn.clicked.connect(lambda checked, tid=icon_id: self.canvas_scene.set_tool(tid))
 
         # Khi hoàn thành tạo Widget hoặc Arrow -> Tự động quay về công cụ Pointer
         self.canvas_scene.tool_finished.connect(self._on_tool_finished)
 
-        # Bọc toolbar dọc trong ScrollArea
+        # Bọc palette dọc trong ScrollArea (objectName giong Animation de dung chung QSS)
         self.palette_scroll = QScrollArea()
         self.palette_scroll.setObjectName("PaletteScrollArea")
-        self.palette_scroll.setWidget(toolbar)
+        self.palette_scroll.setWidget(palette_widget)
         self.palette_scroll.setWidgetResizable(True)
         self.palette_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        # Ep rung chieu rong nhu palette Animation (setFixedWidth 38) de 2 tab
-        # doc thang hang nhau; truoc do chi dat maxWidth(42) -> thua padding,
-        # day rong hon Animation va icon trong 'lo' hon.
+        self.palette_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.palette_scroll.setFixedWidth(PALETTE_SCROLL_WIDTH)
 
         content_layout.addWidget(self.palette_scroll)
@@ -153,13 +139,25 @@ class PMView(QWidget):
 
         main_layout.addLayout(content_layout, 1)
 
-    def _make_tool_trigger(self, tool_id: str):
-        """Tạo hàm closure gắn mã công cụ tương ứng."""
-        return lambda checked=True: self.canvas_scene.set_tool(tool_id)
+    def _add_palette_tool(self, layout, icon_id, key, tip_default, checked=False):
+        """Tạo một nút QToolButton icon-only trên palette Model, giống hệt GraphView:
+        objectName PaletteToolButton (dùng chung hover/checked QSS với Animation),
+        checkable, nằm trong QButtonGroup độc quyền, tooltip ràng buộc i18n (bind_tip)."""
+        btn = QToolButton()
+        btn.setObjectName("PaletteToolButton")
+        btn.setIcon(get_icon(icon_id))
+        btn.setIconSize(QSize(PALETTE_ICON_SIZE, PALETTE_ICON_SIZE))
+        btn.setCheckable(True)
+        btn.setChecked(checked)
+        btn.setFixedSize(PALETTE_BTN_SIZE, PALETTE_BTN_SIZE)
+        bind_tip(btn, key, tip_default)
+        self.tool_button_group.addButton(btn)
+        layout.addWidget(btn, 0, Qt.AlignmentFlag.AlignHCenter)
+        return btn
 
     def _on_tool_finished(self):
         """Tự động chuyển về công cụ Pointer khi đặt xong Node/Arrow."""
-        self.pointer_act.setChecked(True)
+        self.pointer_btn.setChecked(True)
         self.canvas_scene.set_tool(Icons.POINTER)
 
     def set_document(self, doc, progress=None):
@@ -238,8 +236,8 @@ class PMView(QWidget):
     def set_presentation_mode(self, mode: bool):
         """Chuyển đổi giữa chế độ Thiết kế (Design Mode) và Trình chiếu / Tương tác (Presentation Mode)."""
         self.btnbar.setVisible(not mode)
-        # An TOAN BO ScrollArea (nhu Animation an palette_scroll), khong chi an
-        # left_toolbar -> neu an toolbar thi ScrollArea nen xam van con trong
+        # An TOAN BO ScrollArea (nhu Animation an palette_scroll) -> an luon nen
+        # xam cua palette; neu chi an phan ben trong thi khung ScrollArea van con
         # thanh doc trang khong khi khoa (Presentation mode).
         self.palette_scroll.setVisible(not mode)
         self.canvas_scene.set_design_mode(not mode)

@@ -22,19 +22,19 @@ APP_FONT_SIZE = 9
 # Dung thay cho style().standardPalette() vi tren Windows dark-mode, Fusion co
 # the tra ve palette TOI -> toolbar/menu 'toi thui'. Hard-code mau sang giup
 # giao dien dong nhat tuyet doi moi may.
-PALETTE_WINDOW = "#f0f0f0"          # Nen cua so / toolbar / vung sau tab
-PALETTE_WINDOW_TEXT = "#000000"
+PALETTE_WINDOW = "#f1f5f9"          # Nen cua so / toolbar / vung sau tab
+PALETTE_WINDOW_TEXT = "#0f172a"
 PALETTE_BASE = "#ffffff"            # Nen o nhap / danh sach
-PALETTE_TEXT = "#000000"
-PALETTE_BUTTON = "#f0f0f0"          # Nen nut / tieu de
-PALETTE_BUTTON_TEXT = "#000000"
-PALETTE_HIGHLIGHT = "#3d7fd0"       # Mau chong lang (chon)
+PALETTE_TEXT = "#0f172a"
+PALETTE_BUTTON = "#f1f5f9"          # Nen nut / tieu de
+PALETTE_BUTTON_TEXT = "#0f172a"
+PALETTE_HIGHLIGHT = "#2563eb"       # Mau chong lang (chon)
 PALETTE_HIGHLIGHTED_TEXT = "#ffffff"
-PALETTE_TOOLTIP_BASE = "#ffffdc"
-PALETTE_TOOLTIP_TEXT = "#000000"
-PALETTE_PLACEHOLDER_TEXT = "#808080"
-PALETTE_DISABLED_TEXT = "#a0a0a0"
-PALETTE_DISABLED_HIGHLIGHT = "#c0c0c0"
+PALETTE_TOOLTIP_BASE = "#fffbeb"
+PALETTE_TOOLTIP_TEXT = "#0f172a"
+PALETTE_PLACEHOLDER_TEXT = "#64748b"
+PALETTE_DISABLED_TEXT = "#94a3b8"
+PALETTE_DISABLED_HIGHLIGHT = "#cbd5e1"
 
 # --- Nạp dự án (.pap/.xml): ngưỡng phản hồi tiến độ ---
 # Số đối tượng (anim widgets + PM nodes + connections) vượt mức này mới hiện

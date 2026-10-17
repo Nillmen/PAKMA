@@ -5,19 +5,19 @@
 
 /* Nút thu gọn / mở rộng nhóm trên Palette (CollapseButton) */
 QToolButton#CollapseButton {
-    border: 1px solid #aaa;
-    background: #ddd;
+    border: 1px solid #94a3b8;
+    background: #e2e8f0;
     border-radius: 2px;
 }
 
 QToolButton#CollapseButton:checked {
-    background: #ccc;
+    background: #cbd5e1;
 }
 
 /* Khung cuộn Palette bên trái (ẩn thanh cuộn dọc để chống giật) */
 QScrollArea#PaletteScrollArea {
     border: none;
-    background: #eee;
+    background: #f1f5f9;
 }
 
 QScrollArea#PaletteScrollArea QScrollBar:vertical {
@@ -25,36 +25,35 @@ QScrollArea#PaletteScrollArea QScrollBar:vertical {
     height: 0px;
 }
 
-/* Nut cong cu tren Palette doc. Palette Animation dung QToolButton co
-   objectName=PaletteToolButton; palette Model dung QToolBar.addAction nen Qt tu
-   sinh QToolButton KHONG co objectName do -> them selector QToolBar#... de 2 ben
-   hover/checked giong het nhau (neu khong, Model roi ve hover mac dinh Fusion sam hon). */
-QToolButton#PaletteToolButton, QToolBar#ModelPaletteToolBar QToolButton {
+/* Nut cong cu tren Palette doc. CA HAI palette (Animation + Model) deu dung
+   QToolButton co objectName=PaletteToolButton (Model da chuyen tu QToolBar sang
+   QWidget+QVBoxLayout o Phase truoc), nen chi can MOT selector chung cho 2 ben. */
+QToolButton#PaletteToolButton {
     border: 1px solid transparent;
     border-radius: 2px;
 }
 
-QToolButton#PaletteToolButton:hover, QToolBar#ModelPaletteToolBar QToolButton:hover {
-    border: 1px solid #99c;
-    background-color: #e8e8f8;
+QToolButton#PaletteToolButton:hover {
+    border: 1px solid #93c5fd;
+    background-color: #dbeafe;
 }
 
-QToolButton#PaletteToolButton:checked, QToolBar#ModelPaletteToolBar QToolButton:checked {
-    border: 1px solid #3366cc;
-    background-color: #cce0ff;
+QToolButton#PaletteToolButton:checked {
+    border: 1px solid #2563eb;
+    background-color: #bfdbfe;
 }
 
 /* Màn hình hiển thị kết quả Console / MessageList */
 QPlainTextEdit#ConsoleOutput {
-    background-color: #f5f5f5;
-    color: #333333;
-    border: 1px solid #ddd;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
 }
 
 /* Trình soạn thảo Script */
 QPlainTextEdit#ScriptEditor {
     background-color: #ffffff;
-    color: #000000;
+    color: #0f172a;
 }
 
 /* ====================================================================
@@ -67,7 +66,7 @@ QTableWidget#controlTable {
     gridline-color: #e2e8f0;
     font-family: "Segoe UI", Arial, sans-serif;
     font-size: 11px;
-    selection-background-color: #e0e7ff;
+    selection-background-color: #dbeafe;
     selection-color: #1e293b;
 }
 
@@ -125,67 +124,67 @@ QLineEdit#canvasInlineEditor[editorState="invalid"] {
  * ==================================================================== */
 
 QFrame#ConsoleBar {
-    background-color: #f0f2f5;
-    border-top: 1px solid #d0d7de;
-    border-bottom: 1px solid #d0d7de;
+    background-color: #f1f5f9;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
 }
 
 QPushButton#CompileButton {
-    background-color: #2ea44f;
+    background-color: #16a34a;
     color: #ffffff;
     font-weight: bold;
     padding: 3px 10px;
     border-radius: 3px;
-    border: 1px solid #2c974b;
+    border: 1px solid #15803d;
 }
 
 QPushButton#CompileButton:hover {
-    background-color: #2c974b;
+    background-color: #15803d;
     color: #ffffff;
 }
 
 QPushButton#CompileButton:pressed {
-    background-color: #238636;
+    background-color: #15803d;
     color: #ffffff;
-    border-color: #1e7e34;
+    border-color: #166534;
 }
 
 QPushButton#HistoryButton {
     padding: 3px 10px;
-    border: 1px solid #d0d7de;
+    border: 1px solid #cbd5e1;
     border-radius: 3px;
     background-color: #ffffff;
-    color: #24292f;
+    color: #0f172a;
 }
 
 QPushButton#HistoryButton:hover {
-    background-color: #f3f4f6;
-    color: #24292f;
-    border-color: #8c959f;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    border-color: #94a3b8;
 }
 
 QPushButton#HistoryButton:pressed {
-    background-color: #ebecf0;
-    color: #24292f;
+    background-color: #e2e8f0;
+    color: #0f172a;
 }
 
 QPushButton#ClearConsoleButton {
     padding: 3px 8px;
-    border: 1px solid #d0d7de;
+    border: 1px solid #cbd5e1;
     border-radius: 3px;
     background-color: #ffffff;
-    color: #24292f;
+    color: #0f172a;
 }
 
 QPushButton#ClearConsoleButton:hover {
-    background-color: #f3f4f6;
-    color: #24292f;
-    border-color: #8c959f;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    border-color: #94a3b8;
 }
 
 QPushButton#ClearConsoleButton:pressed {
-    background-color: #ebecf0;
-    color: #24292f;
+    background-color: #e2e8f0;
+    color: #0f172a;
 }
 
 /* ====================================================================
