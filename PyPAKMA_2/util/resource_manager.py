@@ -12,6 +12,7 @@ from util.constants import (
     FILE_MAIN_QSS, EXT_QSS,
     Icons,
     PALETTE_WINDOW, PALETTE_WINDOW_TEXT, PALETTE_BASE, PALETTE_TEXT,
+    PALETTE_ALTERNATE_BASE,
     PALETTE_BUTTON, PALETTE_BUTTON_TEXT, PALETTE_HIGHLIGHT, PALETTE_HIGHLIGHTED_TEXT,
     PALETTE_TOOLTIP_BASE, PALETTE_TOOLTIP_TEXT, PALETTE_PLACEHOLDER_TEXT,
     PALETTE_DISABLED_TEXT, PALETTE_DISABLED_HIGHLIGHT,
@@ -171,6 +172,12 @@ def apply_light_palette(app: QApplication):
     pal.setColor(QPalette.ColorRole.ToolTipBase, QColor(PALETTE_TOOLTIP_BASE))
     pal.setColor(QPalette.ColorRole.ToolTipText, QColor(PALETTE_TOOLTIP_TEXT))
     pal.setColor(QPalette.ColorRole.PlaceholderText, QColor(PALETTE_PLACEHOLDER_TEXT))
+
+    # QPalette() o tren chụp lại palette mac dinh cua style (Fusion doc theo
+    # dark-mode Windows -> AlternateBase TOI). Nen dong chan le cua QTableWidget
+    # (setAlternatingRowColors) dung role nay -> phai ep SANG tuong minh de
+    # tat dinh moi may, khong bi dong toi khi Windows bat dark-mode.
+    pal.setColor(QPalette.ColorRole.AlternateBase, QColor(PALETTE_ALTERNATE_BASE))
 
     app.setPalette(pal)
 

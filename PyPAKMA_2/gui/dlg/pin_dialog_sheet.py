@@ -190,7 +190,9 @@ class PinDialogSheet(PropertyDialogSheet):
                 elif t_key in ("to", ATTR_TO):
                     key_desc = tr('dialog.pin_desc_to', "Tip point (to)")
                 else:
-                    key_desc = tr('dialog.pin_desc_point', "Point {key}", key=t_key)
+                    # KHONG truyen key= vao tr(): ten nay dung voi tham so dau
+                    # `key` cua tr() -> TypeError. Lay template roi format thu cong.
+                    key_desc = tr('dialog.pin_desc_point', "Point {key}").format(key=t_key)
                 item_text = f"🎯 {t_name} — [{key_desc}]"
                 self.list_targets.addItem(QListWidgetItem(item_text))
 

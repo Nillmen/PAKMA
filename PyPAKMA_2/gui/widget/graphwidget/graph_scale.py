@@ -90,6 +90,7 @@ class GraphScale:
         self.y_step = float(model.get(f"{prefix}_{ATTR_SCALE_YSTEP}", self.y_step))
 
         self.pos_x_axis = int(model.get(f"{prefix}_{ATTR_SCALE_POS_X_AXIS}", self.pos_x_axis))
+        self.pos_y_axis = int(model.get(f"{prefix}_{ATTR_SCALE_POS_Y_AXIS}", self.pos_y_axis))
         self.label_x = str(model.get(f"{prefix}_textxachse", model.get(f"{prefix}_{ATTR_SCALE_LABEL_X}", self.label_x)))
         self.label_y = str(model.get(f"{prefix}_textyachse", model.get(f"{prefix}_{ATTR_SCALE_LABEL_Y}", self.label_y)))
 

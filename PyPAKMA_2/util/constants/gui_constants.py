@@ -25,6 +25,7 @@ APP_FONT_SIZE = 9
 PALETTE_WINDOW = "#f1f5f9"          # Nen cua so / toolbar / vung sau tab
 PALETTE_WINDOW_TEXT = "#0f172a"
 PALETTE_BASE = "#ffffff"            # Nen o nhap / danh sach
+PALETTE_ALTERNATE_BASE = "#f8fafc"  # Nen dong chan le (QTableWidget alternating)
 PALETTE_TEXT = "#0f172a"
 PALETTE_BUTTON = "#f1f5f9"          # Nen nut / tieu de
 PALETTE_BUTTON_TEXT = "#0f172a"
