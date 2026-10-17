@@ -240,4 +240,5 @@ class PMView(QWidget):
         # xam cua palette; neu chi an phan ben trong thi khung ScrollArea van con
         # thanh doc trang khong khi khoa (Presentation mode).
         self.palette_scroll.setVisible(not mode)
+        self.canvas_view.set_zoom_bar_visible(not mode)
         self.canvas_scene.set_design_mode(not mode)

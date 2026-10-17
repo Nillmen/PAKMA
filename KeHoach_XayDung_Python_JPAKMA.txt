@@ -2094,7 +2094,7 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + **Kiem chung**: scratch/verify_at_var_priority.py 10/10 PASS (var truoc const, t/dt 1 lan badge var, khong giao var/const, `x0*t+dt` -> OK); hoi quy verify_at_category_menu 38/38, test_input_assistance_and_validation 100%, audit_i18n_catalogs PARITY 676 sach; py_compile 2 file sua exit 0.
 
 
-# HE THONG DO LUONG (MEASLE) + PARITY TOOLBAR/MENU ACTION (ke hoach 1fb76705) — Phase 30..37
+# HE THONG DO LUONG (MEASLE) + PARITY TOOLBAR/MENU ACTION (ke hoach 1fb76705) — Phase 30..38
 
 - **Phase 30 — Nen tang do luong (`measle/`) (ke hoach 1fb76705)**:
   + **Trieu thieu**: PyPAKMA_2 thieu moi tang cua phan he Measle (`labpro_dev.connect()` tra False, `Oscilloscope` rong, `MeasleManager` 29 dong). Chien luoc: pipeline do luong mac dinh backend = SyntheticDevice de dev/test KHONG can phan cung; driver LabPro pyserial that nam sau cung interface, tu fallback synthetic khi khong mo duoc cong.
@@ -2144,3 +2144,55 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + **Bug that 2 — PinWidget crash hop thoai** (`gui/dlg/pin_dialog_sheet.py:193`): `load_properties` goi `tr('dialog.pin_desc_point', "Point {key}", key=t_key)` — kwarg `key` VA TRUNG voi tham so dau `key` cua `tr()` -> `TypeError: got multiple values for argument 'key'` -> toan bo hop thoai Pin khi nap bi lot. Fix: `tr('dialog.pin_desc_point', "Point {key}").format(key=t_key)` (lay template roi format thu cong, khong doi catalog en/vi/de).
   + **Diff con lai = VO HAI (da doi chieu Java)**: (a) `to`/`angle` tro hinh hoc <1px (max 0.94px / 0.046 do) do widget tu tam tinh lai diem dau/cuoi tu vi tri+goc+dai; (b) MultiVector `style` 2->1 = parity `MultiVectorPropSheet.java` getBoolean(ATTR_STYLE); (c) curve `linewidth`->`lineswidth` = sync khoa chinh tac `GraphCurve.java`; (d) `text`/script = parity thiet ke. PM: 163 widget `mismatches=0`/`errors=0` (formula×163, start×24, measureType×18, measleChannel×16, guiElement×13, adopt×5, symbolSize/animationVisible/color 163 deu giu nguyen gia tri file); cac key `added` (value/val/init_val/variation_name) la alias save bo sung co chu dich.
   + **Kiem chung**: `audit_pm_load.py` 163 widget 0 mismatch; `audit_dialog_load.py` GraphWidget diffkeys 3->2 (posyachse het), PinWidget err lot->0 (du 6 sheet), tong mismatch 119->91 (tat ca vo hai); `compileall gui util` exit 0; `test_main_startup.py` exit 0.
+
+- **Phase 38 — Thanh dieu khien Zoom noi (floating) goc duoi-trai Canvas (dung chung Animation & Model)**:
+  + **Van de**: Canvas chi co zoom bang con lan + Ctrl+0; KHONG co thanh truot % zoom cung KHONG co nut "fit" o goc. Cac ham nen (`zoom_in/out/reset_zoom/center_on_content`, signal `zoom_changed`) da co san trong `WidgetView` nhung thieu UI dieu khien.
+  + **Vi tri dat**: thanh Zoom duoc `WidgetView` tu tao (ca Animation va Model deu dung chung `WidgetView`) -> mot lan lam, hai tab deu co. Floating (de len goc duoi-trai viewport), an khi sang Presentation Mode (ca 2 tab: `graph_view.py` + `pm_view.py` goi `canvas_view.set_zoom_bar_visible(not mode)`).
+  + **Layout cuoi**: `[−] [==== thanh truot % ====] [o nhap %] [+] [Vừa khung] [100%]`.
+  + **Constants** (`util/constants/canvas_constants.py`): them `ZOOM_BAR_*` (OBJECT_NAME, MARGIN=8, SLIDER_WIDTH=130, BTN_SIZE=22, PERCENT_MIN/MAX tu ZOOM_MIN/MAX) ngay canh `ZOOM_*`; tu re-export qua `util.constants`.
+  + **Logic** (`gui/widget/widget_view.py`): `set_zoom_level(zoom)` (zoom tuyet doi, AnchorViewCenter), `fit_view()` (vừa khung via fitInView + center), co che dieu khien noi `add_floating_control/_reposition_floating`; `reset_zoom` va nut 100% KHONG can giua nua (chi ve dung %).
+  + **Widget moi** (`gui/widget/zoom_control_bar.py`): `QFrame#ZoomControlBar` + `QSlider` + 2 nut `QPushButton#ZoomStepButton` (−/+) + `QSpinBox#ZoomPercentEdit` (setRange(20,500)+setSuffix("%"), NoButtons) + nut Fit/100%; ket noi 2 chieu slider<->spin<->`zoom_changed`.
+  + **QSS** (`resources/style/main.qss`): block `#ZoomControlBar` (nen mo rgba + bo goc) + `QPushButton#ZoomStepButton` (padding:0, font-size 14, text can giua) + `QSpinBox#ZoomPercentEdit` (focus xanh).
+  + **i18n** (`resources/i18n/en|vi|de.json`): them `ui.zoom_out/zoom_in/zoom_fit/zoom_fit_tip/zoom_reset/zoom_reset_tip/zoom_percent_edit_tip` (du 3 ngon ngu, parity).
+  + **Fix 1 (khuat luc khoi dong / nhay vi tri khi bam 100%)**: thanh la con cua viewport nhung chi duoc dinh vi trong `resizeEvent` cua VIEW; khi cua so chua maximized luc khoi dong hoac `reset_zoom`/`fit_view`/wheel lam scrollbar bat-tat -> viewport co gian TAM THOI, dinh vi tuc thoi an phai chieu cao trung gian (do ra y=212 thay vi 513) va ket o do. Fix: `installEventFilter` tren CHINH `viewport()` bat `QEvent.Type.Resize`, va HOAN dinh vi bang `QTimer.singleShot(0, _reposition_floating)` de doc kich thuoc CUOI CUNG da on dinh (+ them `QTimer.singleShot(0, _reposition_floating)` sau lan layout dau).
+  + **Fix 2 (−/+ lech + 100% khong fit + nhap %)**: `QToolButton` can text khong on dinh trong o vuong -> doi sang `QPushButton` (can giua 2 truc, padding:0); nut 100% doi `reset_zoom()` -> `set_zoom_level(1.0)` (giu nguyen tam nhin); nhan % -> `QSpinBox` nhap duoc tu chan ky tu/ep [20..500] (phien PyQt6 nay KHONG co `QLineEdit.setSuffix`; `QIntValidator` nam o `QtGui` khong phai `QtCore`).
+  + **Fix 3 (thanh troi khi pan + doi cach pan)**: `QGraphicsView.scrollContentsBy` goi `viewport()->scroll()` nen LE LUON widget con cua viewport -> thanh troi dung bang delta cuon. Fix: `setParent(self)` (con cua VIEW, view khong bi scroll) + toa do tinh qua `viewport().mapTo(view,(0,0))`. Pan: pan cu chi dung chuot giua ma wheel da chim cho zoom -> khong keo duoc tren laptop. Thiet ke lai: keo CHUOT TRAI tren vung TRONG = PAN (mac dinh, khong can phim), Shift/Ctrl+keo = chon vung (marquee), click don khong keo = bo chon; Space+keo van pan; cac nut −/+/Fit/100% dat `NoFocus` de Space/Ctrl+0 khong bi nuot.
+  + **Kiem chung**: `scratch/test_zoom_bar.py` TAT CA PASS (logi zoom 2 chieu, nhap % clamp 500, 100% giu nguyen tam nhin, bar CO DINH goc khi cuon/pan, pan mac dinh dich scrollbar, an khi presentation, i18n du 3 ngon ngu); `compileall gui util` exit 0; `test_main_startup.py` exit 0.
+
+
+# KE HOACH MO RONG (CHUA CODE) — Tro ly keo-tha thong minh (Smart Placement Assistant)
+
+> Trang thai: MOI KE HOACH, CHUA TRIEN KHAI. Tinh nang OPEN-EXTENSION (JPAKMA goc KHONG co) -> bat buoc OPT-IN, MAC DINH TAT, khong doi hanh vi cu. Tuong lai gom cac chuc nang mo rong nhu nay vao MOT bieu tuong icon Settings moi (nho cua user, chua lam bay gio).
+
+- **Muc tieu**: can/duong keo tha + gay + duong noi dep kieu Canva/PowerPoint: (A) snap theo canh/tam/khoang cach khi DI CHUYEN + guide line tam; (B) phan bo deu / deu co (distribute & equalize); (C) GOI Y KICH THUOC khi RESIZE (khop vi tri dep cua doi tuong); (D) tu BE day noi GAP KHUC truc giao (orthogonal routing, tranh de len khoi).
+
+- **Bat bien can ton trong**:
+  + Model `x/y` neo o GOC TREN-TRAI; moi dich chuyen/resize phai di qua duong da dong bo (`itemChange` ghi `posx/posy/x/y`, `MoveWidgetCommand`, commit resize o `end_resizing`). KHONG poke `WidgetModel` truc tiep (ne kieu bug `pos_y_axis`).
+  + Guide line & goi y chi la LOI PHU TAM (transient overlay): khong serialize, khong vao scene-save, loai khi xuat render/screenshot va khi hit-testing chon.
+  + Giu `ArrowWidget._pin_from_drag_baseline` + tranh `setPos` lap (bai hoc "re-entrant setPos ghost", "elastic drag cumulative delta").
+  + KHONG doi schema `.pap`: routing tu dong phai tuong thich nguoc `from`/`to`/`via#i`/`via#count` (mo duoc bang JPAKMA).
+
+- **Kien truc module moi (thuan geometry, tach Qt de test duoc)**:
+  + `gui/geometry/snap_engine.py`: INPUT = rect dang thao tac + danh sach rect tham chieu (loc theo lan can trong tolerance); OUTPUT = `delta` can (edge/center/equal-spacing) + `size_suggestions` (bang W/H doi tuong khac / khop khe trong / gi ti le) + tap guide-line. Nguon hinh hoc: `boundingRect()`/`scenePos()`/`get_boundary_point()`.
+  + `gui/geometry/alignment_guides.py`: `QGraphicsItem` overlay ve net dut guide + badge khoang cach; z cao, khong selectable, khong vao export.
+  + `gui/geometry/routing.py` (Giai doan D): sinh waypoint truc giao / tranh de len.
+
+- **Diem tich hop (file goi)**:
+  + `gui/control/widget_design_control.py`: cache hinh hoc tham chieu o `mouse_press`; o `mouse_move` hoi `snap_engine` roi dieu chinh vi tri cuoi; `mouse_release` giu nguyen luong `MoveWidgetCommand` (vi tri DA snapped) -> Undo + model dong bo mien phi.
+  + `gui/widget/widget.py` + `gui/widget/resize_handle.py`: trong luong `start_resizing/update_resizing`, hoi `snap_engine.suggest_size` de neo/snap kich thuoc + hien badge.
+  + `gui/widget/connection_widget.py::update_position`: khi bat VA chua co pylon thu cong, chen waypoint tu dong tu `routing.py`; user van be tay qua `PylonWidget`.
+  + `util/constants` (`gui_constants`/`dialog_constants`): hang so `SNAP_TOLERANCE_PX` (~6px scene), mau guide, `ATTR_*` cho khoa cai dat.
+  + Settings + toolbar: khoa toggle trong Settings model (pattern nhu `model_in_animation`), nap o `gui/main_view.py`; nut tren `gui/graph_view.py`/`gui/pm_view.py`.
+  + i18n `lang/en|vi|de.json`: key `ui.snap_*`, `dialog.snap_*` (parity en==vi==de qua `scratch/audit_i18n.py`).
+  + `help/` docs: muc "Can keo tha thong minh" (dong thoi moi corpus RAG cho AI sau nay).
+
+- **Lich theo giai doan (moi phase verify headless `QT_QPA_PLATFORM=offscreen` + test rieng, xong roi sang phase sau)**:
+  + **Phase A — Snap + can khi DI CHUYEN (nen tang)**: `snap_engine` cho MOVE (snap canh trai/phai/giua, dinh/day/giua, phat hien khoang cach deu) + ve guide + badge; toggle Settings/toolbar (MAC DINH TAT) + phim Alt tam bo qua snap. Test: unit-test thuan `snap_engine`; smoke overlay headless; drag test mo rong tu `scratch/`; chay lai `audit_dialog_load.py`+`audit_pm_load.py` chung minh writeback van thuy text (0 regression).
+  + **Phase B — Phan bo deu / deu co (distribute & equalize)**: lenh chon >=3 (can trai/giua/phai/…, gian khoang ngang-doc deu, lam W/H bang nhau); boc trong `CommandProcessor` (Undo/Redo); menu chuong phai + action + i18n. Test: toa do sau distribute; undo/redo ve dung trang thai cu.
+  + **Phase C — Goi y KICH THUOC khi RESIZE**: keo `ResizeHandle` -> `suggest_size` de xuat bang W/H doi tuong khac / khop khe trong / gi ti le (giu Shift); neo handle khi vao tolerance; badge W x H. Test: resize khop kich thuoc hang dom; ti le giu khi AspectLock.
+  + **Phase D — Tu be day noi GAP KHUC (routing)**: truc giao L/Z noi 2 terminal, tranh de len khoi khac; chi ap khi bat VA chua co pylon thu cong (chua override tay); nang cap sau A* tren luoi coarse; waypoint tu sinh = mac dinh VIEW, chi ghi `via#` khi user pin/luu. Test: round-trip `.pap` co/khong chot; khong doi byte khi tat routing.
+  + **Phase E — Cai dat, i18n, docs, dong goi**: luu khoa bat/tat vao Document settings; icon toolbar; du 3 catalog parity; help docs; chay lai PyInstaller/`make_summit.py` neu can ban .exe. Test hoi quy tong: `compileall gui util` exit 0; `test_main_startup.py` exit 0; `audit_i18n.py` PASS; 2 harness round-trip 0 regression.
+
+- **Thu tu uu tien**: A -> B -> C ( keo tha/resize, gia tri dung hang ngay cao, it rui ro) truoc; D (routing) sau cung vi phuc tap nhat va dong hinh hoc day noi nhay cam.
+
+- **Gia dinh**: opt-in mac dinh TAT; guide khong bao gio vao file; `SNAP_TOLERANCE_PX` chinh duoc trong Settings; Alt = tam bo qua snap.

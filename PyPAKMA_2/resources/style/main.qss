@@ -220,4 +220,68 @@ QPushButton:disabled {
     border-color: #e2e8f0;
 }
 
+/* ====================================================================
+ * Thanh dieu khien Zoom noi goc duoi-trai Canvas (ZoomControlBar)
+ * Dung chung cho Tab Animation va Tab Model (WidgetView tao ra).
+ * ==================================================================== */
+QFrame#ZoomControlBar {
+    background-color: rgba(241, 245, 249, 0.92);
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+QPushButton#ZoomStepButton {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background-color: #ffffff;
+    color: #0f172a;
+    font-weight: bold;
+    font-size: 14px;
+    padding: 0px;
+    margin: 0px;
+}
+
+QPushButton#ZoomStepButton:hover {
+    background-color: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+QPushButton#ZoomStepButton:pressed {
+    background-color: #cbd5e1;
+}
+
+QSpinBox#ZoomPercentEdit {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background-color: #ffffff;
+    color: #0f172a;
+    font-size: 11px;
+    padding: 1px 2px;
+}
+
+QSpinBox#ZoomPercentEdit:focus {
+    border: 1px solid #2563eb;
+}
+
+QPushButton#ZoomFitButton,
+QPushButton#ZoomResetButton {
+    padding: 2px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background-color: #ffffff;
+    color: #0f172a;
+    font-size: 11px;
+}
+
+QPushButton#ZoomFitButton:hover,
+QPushButton#ZoomResetButton:hover {
+    background-color: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+QPushButton#ZoomFitButton:pressed,
+QPushButton#ZoomResetButton:pressed {
+    background-color: #cbd5e1;
+}
+
 

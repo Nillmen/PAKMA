@@ -4,10 +4,10 @@
 và vùng chọn nhiều đối tượng (Rubberband Selection).
 """
 from PyQt6.QtWidgets import QGraphicsView
-from PyQt6.QtCore import Qt, QPoint, pyqtSignal
+from PyQt6.QtCore import Qt, QPoint, pyqtSignal, QEvent, QTimer
 from PyQt6.QtGui import QPainter, QWheelEvent, QKeyEvent, QMouseEvent
 
-from util.constants import Icons, ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP_FACTOR
+from util.constants import Icons, ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP_FACTOR, ZOOM_BAR_MARGIN
 
 
 class WidgetView(QGraphicsView):
@@ -31,6 +31,8 @@ class WidgetView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
+        # Nhan su kien ban phim (Space de pan, Ctrl+0 de reset zoom) khi click vao canvas.
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
@@ -38,6 +40,24 @@ class WidgetView(QGraphicsView):
         self._zoom_level = ZOOM_DEFAULT
         self._is_panning = False
         self._pan_start = QPoint()
+        self._space_held = False  # giu Space + keo chuot trai = pan workspace
+        # Phan biet CLICK (bo chon) vs DRAG (pan) khi keo tren vung trong:
+        self._pan_origin = QPoint()
+        self._pan_moved = False
+        self._pan_should_deselect = False
+
+        # Danh sách điều khiển nổi (vd ZoomControlBar) luôn ghim vào viewport.
+        self._floating_controls = []
+
+        # Thanh dieu khien Zoom noi o goc duoi-trai. Khoi tao tre (lazy import)
+        # de tranh vong tron o luc package gui.widget dang duoc nap.
+        from gui.widget.zoom_control_bar import ZoomControlBar
+        self.zoom_bar = ZoomControlBar(self)
+        self.add_floating_control(self.zoom_bar, ZOOM_BAR_MARGIN)
+        # Lắng nghe Resize của CHÍNH viewport (không phải view) để định vị lại
+        # thanh nổi mỗi khi viewport đổi kích thước do cửa sổ layout lần đầu hoặc
+        # do scrollbar ẩn/hiện (vd khi bam nut 100% -> reset_zoom).
+        self.viewport().installEventFilter(self)
 
     @property
     def zoom_level(self) -> float:
@@ -111,6 +131,107 @@ class WidgetView(QGraphicsView):
         self.resetTransform()
         self.zoom_changed.emit(self._zoom_level)
         self.center_on_content()
+        self._schedule_reposition()
+
+    def set_zoom_level(self, zoom: float):
+        """Phong to/thu nho den MUC zoom tuyet doi (khong theo nấc), giem tam khung nhin.
+
+        Du dung cho nut [-] [+] va thanh truot: tam khung nhin du giu co
+        (AnchorViewCenter) de khong bi nhay goc khi keo thanh truot lien tuc.
+        """
+        zoom = max(ZOOM_MIN, min(ZOOM_MAX, float(zoom)))
+        if self._zoom_level <= 0:
+            return
+        factor = zoom / self._zoom_level
+        if abs(factor - 1.0) < 1e-6:
+            self.zoom_changed.emit(self._zoom_level)
+            return
+        old_anchor = self.transformationAnchor()
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.scale(factor, factor)
+        self.setTransformationAnchor(old_anchor)
+        self._zoom_level = zoom
+        self.zoom_changed.emit(zoom)
+        self._schedule_reposition()
+
+    def fit_view(self):
+        """Fit: tu dong chon muc zoom de CA SO DO nam trong khung nhin va can giua no."""
+        import math
+        scene = self.scene()
+        if not scene:
+            return
+        rect = scene.itemsBoundingRect()
+        if (rect.isEmpty() or rect.width() <= 0 or rect.height() <= 0
+                or math.isnan(rect.width()) or math.isnan(rect.height())):
+            self.reset_zoom()
+            return
+        vp = self.viewport()
+        avail_w = max(10, vp.width() - 2 * ZOOM_BAR_MARGIN)
+        avail_h = max(10, vp.height() - 2 * ZOOM_BAR_MARGIN)
+        fit = min(avail_w / rect.width(), avail_h / rect.height())
+        self.set_zoom_level(fit)
+        self.centerOn(rect.center())
+        self._schedule_reposition()
+
+    # ------------------------------------------------------------------
+    # Dieu khien noi (floating) tren viewport - ZoomControlBar
+    # ------------------------------------------------------------------
+    def add_floating_control(self, widget, margin: int = ZOOM_BAR_MARGIN):
+        """Ghim một widget điều khiển nổi vào goc duoi-trai cua Canvas.
+
+        PHAI la con cua chinh view (QGraphicsView), KHONG phai viewport: khi cuon/
+        pan, QGraphicsView gọi viewport()->scroll() làm lê luôn các widget con của
+        viewport -> thanh nổi se bi trôi theo sơ đô. View thì khong bi scroll nên
+        con cua nó co dinh.
+        """
+        widget.setParent(self)
+        self._floating_controls.append((widget, margin))
+        widget.show()
+        widget.raise_()
+        self._reposition_floating()
+
+    def _reposition_floating(self):
+        """Dat lại vị trí các điều khiển nổi theo goc duoi-trai cua viewport (toạ độ view)."""
+        vp = self.viewport()
+        origin = vp.mapTo(self, QPoint(0, 0))
+        vx, vy = origin.x(), origin.y()
+        vw, vh = vp.width(), vp.height()
+        for widget, margin in self._floating_controls:
+            widget.adjustSize()
+            x = vx + margin
+            y = vy + vh - widget.height() - margin
+            widget.move(x, y)
+
+    def _schedule_reposition(self):
+        """Hoãn định vị tới vòng lặp sự kiện kế tiếp.
+
+        Cac thao doi zoom/transform (set_zoom_level, fit_view, reset_zoom, wheel)
+        co the khien viewport co gian TAM THOI khi scrollbar bat/tat. Dinh vi truc
+        tiep se an phai kich thuoc trung gian va ket o vi tri sai; hoãn 0ms giup
+        doc kich thuoc CUOI CUNG da on dinh (sau khi moi dao dong ket thuc).
+        """
+        QTimer.singleShot(0, self._reposition_floating)
+
+    def set_zoom_bar_visible(self, visible: bool):
+        """An/hiện thanh Zoom (ẩn khi sang Presentation Mode)."""
+        bar = getattr(self, "zoom_bar", None)
+        if bar is not None:
+            bar.setVisible(visible)
+            if visible:
+                bar.raise_()
+                self._reposition_floating()
+
+    def resizeEvent(self, event):
+        """Giữ các điều khiển nổi bám đúng goc khi canvas bi thay doi kich thuoc."""
+        super().resizeEvent(event)
+        self._schedule_reposition()
+
+    def eventFilter(self, obj, event):
+        """Dinh lại vị trí điều khiển nổi khi viewport Resize (kể cả khi scrollbar
+        ẩn/hiện làm viewport đổi chiều cao mà view không phát resizeEvent)."""
+        if obj is self.viewport() and event.type() == QEvent.Type.Resize:
+            self._schedule_reposition()
+        return super().eventFilter(obj, event)
 
     def showEvent(self, event):
         """Khi hiển thị View lần đầu, tự động căn giữa vào nội dung sau khi layout hoàn tất."""
@@ -119,6 +240,10 @@ class WidgetView(QGraphicsView):
             self._init_centered = True
             from PyQt6.QtCore import QTimer
             QTimer.singleShot(0, self.center_on_content)
+            # Dam bao thanh noi nam dung goc sau khi layout dau tien hoan tat
+            # (tru hop cua so chua maximized luc khoi dong)-> viewport Resize
+            # co the chay truoc khi co kich thuoc that).
+            QTimer.singleShot(0, self._reposition_floating)
 
     def mousePressEvent(self, event: QMouseEvent):
         """
@@ -131,6 +256,18 @@ class WidgetView(QGraphicsView):
         current_scene = self.scene()
         active_tool = getattr(current_scene, "current_tool", Icons.POINTER)
 
+        # 0. Giu Space + keo chuot trai = PAN workspace (bat ke dang chon tool nao),
+        #    khong anh huong hop chon vung (marquee) khi khong giu Space.
+        if event.button() == Qt.MouseButton.LeftButton and self._space_held:
+            self._is_panning = True
+            self._pan_moved = False
+            self._pan_should_deselect = False
+            self._pan_start = event.pos()
+            self._pan_origin = QPoint(event.pos())
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
+
         # 1. Nếu đang chọn công cụ vẽ (không phải Pointer) -> chuyển thẳng cho Scene xử lý
         if active_tool != Icons.POINTER:
             super().mousePressEvent(event)
@@ -139,7 +276,10 @@ class WidgetView(QGraphicsView):
         # 2. Chuột giữa luôn dùng để kéo khung nhìn
         if event.button() == Qt.MouseButton.MiddleButton:
             self._is_panning = True
+            self._pan_moved = False
+            self._pan_should_deselect = False
             self._pan_start = event.pos()
+            self._pan_origin = QPoint(event.pos())
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
             return
@@ -150,11 +290,22 @@ class WidgetView(QGraphicsView):
             is_shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
             is_ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
 
-            # Trường hợp 3a: Nhấp vào vùng trống -> CHUYỂN TIẾP cho Scene để
-            # CanvasMouseControl vẽ hộp chọn vùng (Marquee Selection Box) 1:1 JPAKMA.
-            # (Kéo pan góc nhìn nay dành riêng cho chuột giữa - xem nhánh 2.)
+            # 3a: Nhấp/kéo trên vung TRONG cua Canvas:
+            #   - Giu Shift/Ctrl -> chuyen tiep cho Scene de ve HOP CHON VUNG
+            #     (Marquee Selection Box), cong tru them doi tuong.
+            #   - Khong giu phim -> PAN workspace (thao tac dung nhieu hon).
+            #     Neu chi CLICK khong keo (khong di chuyen) se bo chon o release.
             if item is None:
-                super().mousePressEvent(event)
+                if is_shift or is_ctrl:
+                    super().mousePressEvent(event)
+                    return
+                self._is_panning = True
+                self._pan_moved = False
+                self._pan_should_deselect = True
+                self._pan_start = event.pos()
+                self._pan_origin = QPoint(event.pos())
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+                event.accept()
                 return
 
             # Trường hợp 3b: Nhấp trúng Widget/Item
@@ -181,6 +332,9 @@ class WidgetView(QGraphicsView):
     def mouseMoveEvent(self, event: QMouseEvent):
         """Thực hiện kéo góc nhìn khi cờ _is_panning đang bật."""
         if self._is_panning:
+            # Nguong 3px phan biet click vs drag (de release quyet dinh bo chon).
+            if (event.pos() - self._pan_origin).manhattanLength() > 3:
+                self._pan_moved = True
             delta = event.pos() - self._pan_start
             self._pan_start = event.pos()
             self.horizontalScrollBar().setValue(
@@ -198,11 +352,23 @@ class WidgetView(QGraphicsView):
         """Kết thúc kéo rê hoặc kết thúc hộp quét chọn."""
         if self._is_panning:
             self._is_panning = False
-            curr_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
-            if curr_tool != Icons.POINTER:
-                self.setCursor(Qt.CursorShape.CrossCursor)
+            # CLICK don (khong keo) tren vung trong -> bo chon toan bo (giua
+            # nguyen hanh vi nhu khi click o che do marquee cu).
+            if self._pan_should_deselect and not self._pan_moved:
+                scene = self.scene()
+                if scene is not None:
+                    scene.clearSelection()
+            self._pan_should_deselect = False
+            self._pan_moved = False
+            if self._space_held:
+                # Van giu Space -> tra ve bieu tuong ban tay san sang pan tiep.
+                self.setCursor(Qt.CursorShape.OpenHandCursor)
             else:
-                self.unsetCursor()
+                curr_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
+                if curr_tool != Icons.POINTER:
+                    self.setCursor(Qt.CursorShape.CrossCursor)
+                else:
+                    self.unsetCursor()
             event.accept()
             return
 
@@ -239,14 +405,38 @@ class WidgetView(QGraphicsView):
             self._zoom_level = new_zoom
             self.scale(factor, factor)
             self.zoom_changed.emit(self._zoom_level)
+            self._schedule_reposition()
 
         event.accept()
 
     def keyPressEvent(self, event: QKeyEvent):
-        """Phím tắt Ctrl + 0 để reset zoom về 100%."""
+        """Phim tat: Ctrl+0 reset zoom ve 100%; giu Space = che do pan (ban tay)."""
         if (event.modifiers() & Qt.KeyboardModifier.ControlModifier) and event.key() == Qt.Key.Key_0:
             self.reset_zoom()
             event.accept()
             return
 
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            if not self._space_held:
+                self._space_held = True
+                if not self._is_panning:
+                    self.setCursor(Qt.CursorShape.OpenHandCursor)
+            event.accept()
+            return
+
         super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event: QKeyEvent):
+        """Tha Space -> tat che do pan, khoi phuc con tro theo tool hien tai."""
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._space_held = False
+            if not self._is_panning:
+                curr_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
+                if curr_tool != Icons.POINTER:
+                    self.setCursor(Qt.CursorShape.CrossCursor)
+                else:
+                    self.unsetCursor()
+            event.accept()
+            return
+
+        super().keyReleaseEvent(event)

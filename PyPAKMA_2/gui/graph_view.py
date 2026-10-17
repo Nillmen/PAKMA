@@ -270,6 +270,7 @@ class GraphView(QWidget):
         """Chuyển đổi giữa chế độ Thiết kế (Design Mode) và Trình chiếu / Tương tác (Presentation Mode)."""
         self.btnbar.setVisible(not mode)
         self.palette_scroll.setVisible(not mode)
+        self.canvas_view.set_zoom_bar_visible(not mode)
         self.canvas_scene.set_design_mode(not mode)
 
     def _add_tool(self, group: CollapsibleGroup, icon_id: str, key: str, tooltip_default: str) -> QToolButton:
