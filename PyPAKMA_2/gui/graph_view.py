@@ -41,7 +41,7 @@ class CollapsibleGroup(QWidget):
     Ánh xạ từ ToolBar.CollapseButton (ToolBar.java dòng 163-239).
     Nhấn nút mũi tên => Ẩn/Hiện toàn bộ nhóm nút phía dưới.
     """
-    def __init__(self, collapsed=False, parent=None):
+    def __init__(self, collapsed=False, parent=None, title_key: str = "", title_default: str = ""):
         super().__init__(parent)
         self._collapsed = collapsed
         self._items = []
@@ -59,6 +59,9 @@ class CollapsibleGroup(QWidget):
         self.toggle_btn.setIconSize(QSize(COLLAPSE_ICON_WIDTH, COLLAPSE_ICON_HEIGHT))
         self.toggle_btn.setFixedWidth(PALETTE_WIDTH)
         self.toggle_btn.setFixedHeight(COLLAPSE_BTN_HEIGHT)
+        # Hint ten nhom khi roi vao mui ten thu/mo (i18n, tu dong doi khi hot-switch)
+        if title_key:
+            bind_tip(self.toggle_btn, title_key, title_default)
         self._update_icon()
         self.toggle_btn.toggled.connect(self._on_toggle)
         layout.addWidget(self.toggle_btn, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -193,7 +196,7 @@ class GraphView(QWidget):
         palette_layout.addWidget(self.pointer_btn, 0, Qt.AlignmentFlag.AlignHCenter)
 
         # --- Nhóm 1: Input Controls (mở sẵn) ---
-        group1 = CollapsibleGroup(collapsed=False)
+        group1 = CollapsibleGroup(collapsed=False, title_key="ui.group_input", title_default="Input controls")
         self._add_tool(group1, Icons.INPUT_BUTTON, "ui.tool_button", "Button")
         self._add_tool(group1, Icons.INPUT_CHOICE, "ui.tool_choice", "Radiobuttons")
         self._add_tool(group1, Icons.INPUT_OPTION, "ui.tool_option", "Checkboxes")
@@ -203,7 +206,7 @@ class GraphView(QWidget):
         palette_layout.addWidget(group1)
 
         # --- Nhóm 2: Shapes & Drawing (mở sẵn) ---
-        group2 = CollapsibleGroup(collapsed=False)
+        group2 = CollapsibleGroup(collapsed=False, title_key="ui.group_shapes", title_default="Shapes & drawing")
         self._add_tool(group2, Icons.SHAPE_RECT, "ui.tool_rect", "Rectangle")
         self._add_tool(group2, Icons.SHAPE_OVAL, "ui.tool_oval", "Oval")
         self._add_tool(group2, Icons.SHAPE_LABEL_RECT, "ui.tool_labelrect", "Rectangle with labels")
@@ -219,7 +222,7 @@ class GraphView(QWidget):
         palette_layout.addWidget(group2)
 
         # --- Nhóm 3: Gauges & Measurement (đóng sẵn) ---
-        group3 = CollapsibleGroup(collapsed=True)
+        group3 = CollapsibleGroup(collapsed=True, title_key="ui.group_gauges", title_default="Gauges & measurement")
         self._add_tool(group3, Icons.GAUGE_PIN, "ui.tool_pin", "Pin widget")
         self._add_tool(group3, Icons.GAUGE_GRAPH, "ui.tool_graph", "Graph")
         self._add_tool(group3, Icons.GAUGE_ANALOG, "ui.tool_analog", "Analog gauge")
@@ -233,7 +236,7 @@ class GraphView(QWidget):
         palette_layout.addWidget(group3)
 
         # --- Nhóm 4: PM Widgets in Animation (khớp 1:1 GraphView.java dòng 251-276) ---
-        self.group_pm = CollapsibleGroup(collapsed=True)
+        self.group_pm = CollapsibleGroup(collapsed=True, title_key="ui.group_pm", title_default="Model widgets")
         self._add_tool(self.group_pm, Icons.PM_EFFECT_ARROW, "ui.tool_pm_effect", "Effect Arrow")
         self._add_tool(self.group_pm, Icons.PM_CONSTANT, "ui.tool_pm_constant", "Constant Widget")
         self._add_tool(self.group_pm, Icons.PM_FUNCTION, "ui.tool_pm_function", "Function Widget")

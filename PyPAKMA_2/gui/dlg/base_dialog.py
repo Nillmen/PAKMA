@@ -5,7 +5,7 @@ Cung cấp bố cục Header, Form nhập liệu, danh sách liên kết Depende
 """
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
-    QLabel, QLineEdit, QPushButton, QDialogButtonBox,
+    QLabel, QLineEdit, QPushButton,
     QGroupBox, QMessageBox, QWidget, QRadioButton, QButtonGroup,
     QScrollArea, QFrame
 )
@@ -101,7 +101,7 @@ class BasePropertyDialog(QDialog):
 
         # ===== Vung form cuoc duoc (giu header + nut OK/Cancel co dinh) =====
         # Khi nhieu tham so (vd PM Measure/Steer/Trigger) vuot chieu cao,
-        # chi vung nay cuoc doc; header va btn_box khong bi day ra khoi view.
+        # chi vung nay cuoc doc; header va hang nut khong bi day ra khoi view.
         form_container = QWidget()
         form_container.setObjectName("pmFormContainer")
         form_layout = QVBoxLayout(form_container)
@@ -210,20 +210,31 @@ class BasePropertyDialog(QDialog):
         # Gắn vung form cuoc vao layout chinh (chiem phan lan)
         main_layout.addWidget(form_scroll, 1)
 
-        # ========== 5. NÚT ĐIỀU KHIỂN (OK / Cancel / Input assistance) ==========
-        btn_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        btn_box.button(QDialogButtonBox.StandardButton.Ok).setText(tr('dialog.btn_ok', BTN_OK))
-        btn_box.button(QDialogButtonBox.StandardButton.Cancel).setText(tr('dialog.btn_cancel', BTN_CANCEL))
+        # ========== 5. NÚT ĐIỀU KHIỂN (Input assistance ... Cancel / Ok) ==========
+        # Bo tri GIONG HET PropertyDialog (Animation): [Input assistance] <stretch> [Cancel] [Ok],
+        # dung QHBoxLayout tuong minh thay cho QDialogButtonBox de nhi tuong bat guong.
+        btn_bar = QHBoxLayout()
+        btn_bar.setSpacing(8)
 
-        self.btn_input_ass = btn_box.addButton(tr('dialog.input_assistance', "Input assistance"), QDialogButtonBox.ButtonRole.ActionRole)
+        self.btn_input_ass = QPushButton(tr('dialog.input_assistance', "Input assistance"), self)
+        self.btn_input_ass.setObjectName("btnInputAss")
         self.btn_input_ass.clicked.connect(self._on_input_assistance)
+        btn_bar.addWidget(self.btn_input_ass)
 
-        btn_box.accepted.connect(self.on_accept)
-        btn_box.rejected.connect(self.reject)
+        btn_bar.addStretch()
 
-        main_layout.addWidget(btn_box)
+        self.btn_cancel = QPushButton(tr('dialog.btn_cancel', BTN_CANCEL), self)
+        self.btn_cancel.setObjectName("btnCancel")
+        self.btn_cancel.clicked.connect(self.reject)
+        btn_bar.addWidget(self.btn_cancel)
+
+        self.btn_ok = QPushButton(tr('dialog.btn_ok', BTN_OK), self)
+        self.btn_ok.setObjectName("btnOk")
+        self.btn_ok.setDefault(True)
+        self.btn_ok.clicked.connect(self.on_accept)
+        btn_bar.addWidget(self.btn_ok)
+
+        main_layout.addLayout(btn_bar)
 
     def _on_input_assistance(self):
         """Mở cửa sổ Input Assistant với danh sách biến của khối này."""

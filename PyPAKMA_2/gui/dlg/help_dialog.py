@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 
-from util.i18n import tr
+from util.i18n import tr, I18nManager
 from util.resource_manager import load_stylesheet
 from util.constants import FILE_DIALOG_QSS
 
@@ -49,7 +49,37 @@ def _help_html() -> str:
         "<li>The Script tab is the only place the <b>Compile</b> and <b>Font</b> buttons appear.</li>"
         "<li>Press <b>Ctrl+S</b> to save quickly.</li>"
         "</ul>")
-    return intro + steps + tips
+    shortcuts = tr(
+        "help.shortcuts",
+        "<h3>Keyboard shortcuts</h3>"
+        "<p><b>Menus &amp; commands</b></p>"
+        "<table cellpadding=\"2\" cellspacing=\"0\">"
+        "<tr><td><code>Ctrl+S</code></td><td>Save</td></tr>"
+        "<tr><td><code>Ctrl+Z</code></td><td>Undo</td></tr>"
+        "<tr><td><code>Ctrl+Y</code> / <code>Ctrl+Shift+Z</code></td><td>Redo</td></tr>"
+        "<tr><td><code>Ctrl+X</code></td><td>Cut</td></tr>"
+        "<tr><td><code>Ctrl+C</code></td><td>Copy</td></tr>"
+        "<tr><td><code>Ctrl+V</code></td><td>Paste</td></tr>"
+        "<tr><td><code>Ctrl+D</code></td><td>Duplicate</td></tr>"
+        "<tr><td><code>Ctrl+A</code></td><td>Select all</td></tr>"
+        "<tr><td><code>Ctrl+G</code></td><td>Toggle grid</td></tr>"
+        "<tr><td><code>Delete</code></td><td>Delete selection</td></tr>"
+        "<tr><td><code>F8</code></td><td>Compile script</td></tr>"
+        "<tr><td><code>F9</code></td><td>Run simulation</td></tr>"
+        "<tr><td><code>F10</code></td><td>Replay</td></tr>"
+        "<tr><td><code>F11</code></td><td>Step</td></tr>"
+        "<tr><td><code>Space</code></td><td>Pause / resume simulation</td></tr>"
+        "</table>"
+        "<p><b>Canvas</b></p>"
+        "<table cellpadding=\"2\" cellspacing=\"0\">"
+        "<tr><td><code>Mouse wheel</code></td><td>Zoom in / out</td></tr>"
+        "<tr><td><code>Ctrl+0</code></td><td>Reset zoom to 100%</td></tr>"
+        "<tr><td><code>Drag on empty area</code></td><td>Pan the workspace</td></tr>"
+        "<tr><td><code>Middle-drag</code></td><td>Pan the workspace</td></tr>"
+        "<tr><td><code>Shift/Ctrl + drag</code></td><td>Rubber-band select</td></tr>"
+        "<tr><td><code>Double-click</code></td><td>Open widget properties</td></tr>"
+        "</table>")
+    return intro + steps + tips + shortcuts
 
 
 class HelpDialog(QDialog):
@@ -57,7 +87,6 @@ class HelpDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(tr("help.title", "Help"))
         self.setModal(True)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
 
@@ -73,22 +102,34 @@ class HelpDialog(QDialog):
 
         self.browser = QTextBrowser(self)
         self.browser.setOpenExternalLinks(False)
-        self.browser.setHtml(_help_html())
         root.addWidget(self.browser, 1)
 
         row = QHBoxLayout()
-        self.btn_about = QPushButton(tr("help.about", "About"), self)
+        self.btn_about = QPushButton(self)
         self.btn_about.clicked.connect(self._show_about)
         row.addWidget(self.btn_about)
         row.addStretch()
 
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, self)
+        self._btn_close = buttons.button(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.close)
         buttons.accepted.connect(self.close)
         row.addWidget(buttons)
         root.addLayout(row)
 
         self.resize(560, 480)
+
+        # Dich toan bo theo ngon ngu hien tai VA tu cap nhat khi hot-switch
+        # (register_retranslate_target goi retranslate_ui() ngay lan dau).
+        I18nManager.get_instance().register_retranslate_target(self)
+
+    def retranslate_ui(self):
+        """Ap dung lai tieu de + noi dung HTML + nhan nut theo ngon ngu hien tai."""
+        self.setWindowTitle(tr("help.title", "Help"))
+        self.browser.setHtml(_help_html())
+        self.btn_about.setText(tr("help.about", "About"))
+        if getattr(self, "_btn_close", None) is not None:
+            self._btn_close.setText(tr("common.close", "Close"))
 
     def _show_about(self):
         from PyQt6.QtWidgets import QMessageBox

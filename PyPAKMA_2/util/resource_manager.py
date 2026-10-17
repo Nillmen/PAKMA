@@ -4,7 +4,8 @@ Chứa 100% LOGIC xử lý tài nguyên (I/O, cache, resolution, loader).
 Toàn bộ tên file, thư mục và danh mục Icons được nạp từ util.constants.
 """
 import os
-from PyQt6.QtGui import QIcon, QPalette, QColor
+from PyQt6.QtGui import QIcon, QPalette, QColor, QPixmap, QImage
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
 
 from util.constants import (
@@ -74,14 +75,52 @@ def get_style_path(filename: str = FILE_MAIN_QSS) -> str:
 # ========== 2. QUẢN LÝ HÌNH ẢNH & BỘ NHỚ ĐỆM (IMAGE CACHE) ==========
 _ICON_CACHE = {}
 
+# Muc do "mo" cua icon o trang thai DISABLED (0.0 = trong suot, 1.0 = nguyen ven).
+# Fusion tu nhien chi lam nhe mau icon khi disable -> rat kho phan biet nut bam
+# duoc / khong bam duoc. Ta sinh ban Disabled RIENG (xam nhat + opacity thap) de
+# trang thai disable nhin RO HAN, dong nhat cho moi icon (toolbar/palette/dialog).
+DISABLED_ICON_OPACITY = 0.40
+
+
+def _build_disabled_variant(src_path: str):
+    """Tao QPixmap trang thai Disabled (xam nhat + giam opacity) tu anh goc.
+
+    Tra ve None neu anh goc khong doc duoc. Chi goi MOT lan luc nap icon (ket qua
+    duoc cache trong QIcon), khong anh huong hieu nang ve sau.
+    """
+    base = QPixmap(src_path)
+    if base.isNull():
+        return None
+    img = base.toImage().convertToFormat(QImage.Format.Format_ARGB32)
+    w, h = img.width(), img.height()
+    out = QImage(w, h, QImage.Format.Format_ARGB32)
+    out.fill(Qt.GlobalColor.transparent)
+    for y in range(h):
+        for x in range(w):
+            c = img.pixelColor(x, y)
+            a = c.alpha()
+            if a == 0:
+                continue
+            # Chuyen sang xam (luminance) roi giam opacity -> ro rang hon Fusion.
+            g = (c.red() * 299 + c.green() * 587 + c.blue() * 114) // 1000
+            na = int(a * DISABLED_ICON_OPACITY)
+            out.setPixelColor(x, y, QColor(g, g, g, na))
+    return QPixmap.fromImage(out)
+
 
 def get_icon(filename: str) -> QIcon:
     """
-    Lấy đối tượng QIcon từ bộ nhớ đệm cache hoặc nạp mới từ đĩa.
+    Lay doi tuong QIcon tu bo nho dem cache hoac nap moi tu dia.
+    Kiem theo ban Disabled tu sinh (mo ro hon mac dinh) de trang thai khong bam
+    duoc phan biet de dang voi trang thai binh thuong.
     """
     if filename not in _ICON_CACHE:
         full_path = get_image_path(filename)
-        _ICON_CACHE[filename] = QIcon(full_path)
+        icon = QIcon(full_path)
+        disabled = _build_disabled_variant(full_path)
+        if disabled is not None:
+            icon.addPixmap(disabled, QIcon.Mode.Disabled)
+        _ICON_CACHE[filename] = icon
     return _ICON_CACHE[filename]
 
 

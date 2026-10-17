@@ -132,6 +132,9 @@ class MainView(QWidget):
 
         # Bắt sự kiện chuyển Tab (Giống TabListener trong Java)
         self.tabbed_pane.currentChanged.connect(self.on_tab_changed)
+        # Noi signal selection (canvas) / trang thai soan thao (Script) de cac nut
+        # Copy/Cut/Paste... cap nhat truc tiep, khong giu trang thai cu.
+        self._wire_toolbar_state()
         # Khởi tạo trạng thái ban đầu và kết nối Undo/Redo cho Tab 0
         self.on_tab_changed(0)
 
@@ -314,13 +317,111 @@ class MainView(QWidget):
     def update_buttons(self):
         """
         Ánh xạ từ MainView.java -> updateButtons() (dòng 186-202).
-        fontButton và compileButton chỉ hiển thị khi currentView là ScriptView.
+        - fontButton/compileButton: chi hien o tab Script.
+        - snapshotButton: chi hien khi canvas hien tai la WidgetPanel (Animation/Model).
+        - Copy/Cut/Paste (+ Undo/Redo o tab Script): bat/tut theo dung rule View.java:
+            * Canvas: Copy/Cut = co widget dang chon; Paste = clipboard noi bo co du lieu.
+            * Script: uy quyen cho chinh QPlainTextEdit dang active (selection/clipboard/undo).
+        Undo/Redo o tab Animation/Model do UndoAction/RedoAction tu quan ly qua
+        CommandProcessor (attach trong on_tab_changed), nen khong dong o day.
         """
+        from gui.widget.widget import Widget
+        from gui.action.clipboard_manager import ClipboardManager
+
         is_script = isinstance(self.current_view, ScriptView)
+
+        # --- font / compile: chi o tab Script ---
         if self.font_button:
             self.font_button.setVisible(is_script)
         if self.compile_button:
             self.compile_button.setVisible(is_script)
+
+        # --- snapshot: an khi o tab Script (canvas khong phai WidgetPanel) ---
+        if self.snapshot_action is not None:
+            self.snapshot_action.setVisible(not is_script)
+
+        # --- Copy / Cut / Paste (+ Undo/Redo cho Script) ---
+        if is_script:
+            ed = self._current_script_editor()
+            if ed is not None:
+                has_sel = ed.textCursor().hasSelection()
+                ro = ed.isReadOnly()
+                clip_text = bool(QApplication.clipboard().text())
+                doc = ed.document()
+                if self.copy_action:
+                    self.copy_action.setEnabled(has_sel)
+                if self.cut_action:
+                    self.cut_action.setEnabled(has_sel and not ro)
+                if self.paste_action:
+                    self.paste_action.setEnabled((not ro) and clip_text)
+                if self.undo_action:
+                    self.undo_action.setEnabled(doc.isUndoAvailable())
+                if self.redo_action:
+                    self.redo_action.setEnabled(doc.isRedoAvailable())
+                return
+
+        panel = self.get_current_panel()
+        has_sel = False
+        if panel is not None:
+            try:
+                has_sel = any(isinstance(it, Widget) for it in panel.selectedItems())
+            except RuntimeError:
+                has_sel = False
+        if self.copy_action:
+            self.copy_action.setEnabled(has_sel)
+        if self.cut_action:
+            self.cut_action.setEnabled(has_sel)
+        if self.paste_action:
+            self.paste_action.setEnabled(ClipboardManager.get_instance().has_data())
+
+    def _current_script_editor(self):
+        """QPlainTextEdit dang hien hanh tren tab Script (gom ca 4 sub-tab Extensions)."""
+        from PyQt6.QtWidgets import QPlainTextEdit
+        sv = getattr(self, "script_view", None)
+        if sv is None:
+            return None
+        outer = getattr(sv, "script_tab_pane", None)
+        if outer is None:
+            return None
+        cur = outer.currentWidget()
+        ext = getattr(sv, "extensions_tabs", None)
+        if ext is not None and cur is ext:
+            cur = ext.currentWidget()
+        if isinstance(cur, QPlainTextEdit):
+            return cur
+        return None
+
+    def _wire_toolbar_state(self):
+        """Noi signal de update_buttons chay lai khi selection (canvas) hoac trang
+        thai soan thao (Script) doi, giup nut khong bi o trang thai cu.
+
+        Java chi refresh khi doi tab; minh noi them selection/editor (superset) de
+        trang thai disable luon chinh xac theo thoi gian thuc.
+        """
+        for v in (self.graph_view, self.pm_view):
+            p = getattr(v, "panel", None)
+            if p is not None and hasattr(p, "selectionChanged"):
+                p.selectionChanged.connect(self.update_buttons)
+
+        sv = getattr(self, "script_view", None)
+        if sv is None:
+            return
+        for name in ("text_pane", "txt_setup", "txt_update", "txt_tidyup", "txt_subroutines"):
+            ed = getattr(sv, name, None)
+            if ed is None:
+                continue
+            ed.copyAvailable.connect(lambda _b: self.update_buttons())
+            ed.undoAvailable.connect(lambda _b: self.update_buttons())
+            ed.redoAvailable.connect(lambda _b: self.update_buttons())
+        for tabs in (getattr(sv, "script_tab_pane", None), getattr(sv, "extensions_tabs", None)):
+            if tabs is not None:
+                tabs.currentChanged.connect(lambda _i: self.update_buttons())
+
+        # Copy khong doi selection -> can refresh sau khi action chay de Paste bat ngay.
+        for act in (self.copy_action, self.cut_action, self.paste_action,
+                    getattr(self, "duplicate_action", None), getattr(self, "delete_action", None)):
+            if act is not None:
+                act.triggered.connect(lambda *_: self.update_buttons())
 
     def on_tab_changed(self, index):
         """

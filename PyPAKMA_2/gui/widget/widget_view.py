@@ -40,7 +40,6 @@ class WidgetView(QGraphicsView):
         self._zoom_level = ZOOM_DEFAULT
         self._is_panning = False
         self._pan_start = QPoint()
-        self._space_held = False  # giu Space + keo chuot trai = pan workspace
         # Phan biet CLICK (bo chon) vs DRAG (pan) khi keo tren vung trong:
         self._pan_origin = QPoint()
         self._pan_moved = False
@@ -256,18 +255,6 @@ class WidgetView(QGraphicsView):
         current_scene = self.scene()
         active_tool = getattr(current_scene, "current_tool", Icons.POINTER)
 
-        # 0. Giu Space + keo chuot trai = PAN workspace (bat ke dang chon tool nao),
-        #    khong anh huong hop chon vung (marquee) khi khong giu Space.
-        if event.button() == Qt.MouseButton.LeftButton and self._space_held:
-            self._is_panning = True
-            self._pan_moved = False
-            self._pan_should_deselect = False
-            self._pan_start = event.pos()
-            self._pan_origin = QPoint(event.pos())
-            self.setCursor(Qt.CursorShape.ClosedHandCursor)
-            event.accept()
-            return
-
         # 1. Nếu đang chọn công cụ vẽ (không phải Pointer) -> chuyển thẳng cho Scene xử lý
         if active_tool != Icons.POINTER:
             super().mousePressEvent(event)
@@ -360,15 +347,11 @@ class WidgetView(QGraphicsView):
                     scene.clearSelection()
             self._pan_should_deselect = False
             self._pan_moved = False
-            if self._space_held:
-                # Van giu Space -> tra ve bieu tuong ban tay san sang pan tiep.
-                self.setCursor(Qt.CursorShape.OpenHandCursor)
+            curr_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
+            if curr_tool != Icons.POINTER:
+                self.setCursor(Qt.CursorShape.CrossCursor)
             else:
-                curr_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
-                if curr_tool != Icons.POINTER:
-                    self.setCursor(Qt.CursorShape.CrossCursor)
-                else:
-                    self.unsetCursor()
+                self.unsetCursor()
             event.accept()
             return
 
@@ -410,33 +393,10 @@ class WidgetView(QGraphicsView):
         event.accept()
 
     def keyPressEvent(self, event: QKeyEvent):
-        """Phim tat: Ctrl+0 reset zoom ve 100%; giu Space = che do pan (ban tay)."""
+        """Phim tat: Ctrl+0 reset zoom ve 100%. (Pan = keo chuot trai/mac dinh; khong dung Space nua.)"""
         if (event.modifiers() & Qt.KeyboardModifier.ControlModifier) and event.key() == Qt.Key.Key_0:
             self.reset_zoom()
             event.accept()
             return
 
-        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
-            if not self._space_held:
-                self._space_held = True
-                if not self._is_panning:
-                    self.setCursor(Qt.CursorShape.OpenHandCursor)
-            event.accept()
-            return
-
         super().keyPressEvent(event)
-
-    def keyReleaseEvent(self, event: QKeyEvent):
-        """Tha Space -> tat che do pan, khoi phuc con tro theo tool hien tai."""
-        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
-            self._space_held = False
-            if not self._is_panning:
-                curr_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
-                if curr_tool != Icons.POINTER:
-                    self.setCursor(Qt.CursorShape.CrossCursor)
-                else:
-                    self.unsetCursor()
-            event.accept()
-            return
-
-        super().keyReleaseEvent(event)
