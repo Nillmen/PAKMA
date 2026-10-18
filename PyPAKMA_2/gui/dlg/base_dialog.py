@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
     QGroupBox, QMessageBox, QWidget, QRadioButton, QButtonGroup,
     QScrollArea, QFrame
 )
-from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtCore import Qt, QSize, QEvent, QTimer
 from PyQt6.QtGui import QFont, QPixmap
 import re
 
@@ -62,6 +62,28 @@ class BasePropertyDialog(QDialog):
         # khong lan chieu rong cua form_container len sizeHint cua dialog,
         # nen no dinh o DLG_DEFAULT_WIDTH va chen ep noi dung dai (hang radio
         # Symbol size, label dai...). Tu do va phong rong dialog theo noi dung.
+        self._autofit_width_to_content()
+        # Noi dung co the thay doi SAU khi mo (hot-switch ngon ngu, hien/an
+        # field dong theo combo/radio, nhan validation dai...) -> do lai chieu
+        # rong moi lan layout cua form bien thien. QScrollArea khong lan
+        # chieu rong cua widget con, nen khong co cach nao khac ngoai tu bat
+        # LayoutRequest cua chinh form_container.
+        self._width_fit_pending = False
+        if getattr(self, "_form_container", None) is not None:
+            self._form_container.installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        if (obj is getattr(self, "_form_container", None)
+                and event.type() == QEvent.Type.LayoutRequest
+                and not self._width_fit_pending):
+            # Debounce: nhieu LayoutRequest lien tiep trong 1 lan bien thien
+            # layout -> chi do dung 1 lan o cuoi vong su kien.
+            self._width_fit_pending = True
+            QTimer.singleShot(0, self._refit_width_to_content)
+        return super().eventFilter(obj, event)
+
+    def _refit_width_to_content(self):
+        self._width_fit_pending = False
         self._autofit_width_to_content()
 
     def _autofit_width_to_content(self):

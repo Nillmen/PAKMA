@@ -413,6 +413,21 @@ class EndpunktSheet(PropertyDialogSheet):
 
     def _resolve_coord(self, term: str, is_x: bool, model: WidgetModel, fallback: float, companion: str = "") -> float:
         """Giải mã tọa độ thiết kế từ biểu thức tham chiếu đối tượng (vd: <ball>.getX(), ball.x, ball.top...)."""
+        # UU TIEN resolver runtime (_eval_bound_term) — nguon that duy nhat ma
+        # live-preview va simulation dang dung: hieu day du 10 token neo TACH
+        # (rightx/righty/leftx/...), offset va phep toan. Phia duoi chi bat
+        # duoc token gop legacy (left/right/top/bottom) nen 'rightx' roi nhanh
+        # ve TAM doi tuong (bug: bam OK keo mút ve center du preview dung).
+        widget = getattr(getattr(self, "owner", None), "widget", None)
+        if widget is not None and hasattr(widget, "_eval_bound_term"):
+            try:
+                v = widget._eval_bound_term(term, {}, is_x=is_x)
+                if v is not None:
+                    fv = float(v)
+                    if math.isfinite(fv):
+                        return fv
+            except (TypeError, ValueError):
+                pass
         if not term:
             return fallback
         try:
