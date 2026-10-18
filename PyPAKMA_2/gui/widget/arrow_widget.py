@@ -648,6 +648,15 @@ class ArrowWidget(Widget):
             if isinstance(item, ArrowWidget) and item != target_widget:
                 if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
                     continue
+                # Arrow NAY dang duoc keo TRUC TIEP (nam trong selection cua lan
+                # keo nhom) -> no PHAI di RIGID (giu nguyen goc + chieu dai) cung
+                # delta voi ca nhom, KHONG duoc tai-neo theo term. Neu khong,
+                # keo (spring + rect) ma bo qua oval: sync(rect) keo mut end theo
+                # rect nhung giu mut start o oval -> spring BI GIAN + DOI GOC sai
+                # (user mong muon chi DOI VI TRI). Keo rieng rect (spring khong
+                # duoc chon) van re-anchor binh thuong -> spring deo theo rect.
+                if getattr(item, "_body_drag_suspend_pin", False):
+                    continue
                 # Cac mut duoc dinh vi HOAN TOAN bang cong thuc (term): chi
                 # deo theo doi tuong dich ma chinh term tro den.
                 t_to, _ = item.get_attached_target_info("to")
