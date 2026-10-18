@@ -59,6 +59,8 @@ class PMEEngine(QObject):
         self.replay_index: int = 0
         self.main_view = None
         self.script_interpreter = None
+        # Snapshot model.data cua moi Widget luc bam Play (de tra ve thiet ke).
+        self._design_snapshot: dict = {}
         # Nha cung cap gia tri kenh do (chi tao khi mo hinh co PM Measure).
         self.measle_manager = None
 
@@ -237,6 +239,11 @@ class PMEEngine(QObject):
         """Bắt đầu chạy mô phỏng vi phân liên tục hoặc kịch bản hoạt họa (Chế độ F9)."""
         self.stop()
 
+        # Chup snapshot thiet KE TRUOC khi chay (moi ghi de cua animation xuong
+        # model duoc thuc hien sau nay) -> STOP/Reset/ket-thuc tra ve dung
+        # trang thai thiet ke truoc bam Play (ap2 JPAKMA).
+        self._snapshot_design_geometry()
+
         # Tự động sinh kịch bản PASCL từ model trước khi chạy
         # Ánh xạ từ RunScriptAction.runScript() dòng 52-53: createScript(doc)
         self._auto_create_script()
@@ -380,12 +387,14 @@ class PMEEngine(QObject):
         self.state_changed.emit(self.state)
 
     def reset(self):
-        """Đưa mô hình về thời điểm ban đầu t = t0."""
+        """Dung/Reset: dua solver ve t0 va (ap2 JPAKMA) hoi phuc widget ve
+        TRANG THAI THIET KE truoc khi chay animation (khong dung o t0/frame cuoi)."""
         self.stop()
         self.clear_canvas_stamps()
         if self._is_script_driven():
             if self.main_view and hasattr(self.main_view, "graph_view"):
                 self.main_view.graph_view.set_document(self.doc)
+            self._restore_design_geometry()
             self.state = SIM_STATE_STOPPED
             self.state_changed.emit(self.state)
             return
@@ -404,8 +413,10 @@ class PMEEngine(QObject):
                     if hasattr(item, "reset_graph"):
                         item.reset_graph()
 
-        # Phát trạng thái khởi đầu tại t0
+        # Phat trang thai khoi dau tai t0 (cap gia tri solver/Model tab), sau do
+        # hoi phuc HINH HOC widget ve thiet ke (ap2 JPAKMA setDesignMode->update).
         self.dispatch_simulation_step(self.solver.time, self.solver.state)
+        self._restore_design_geometry()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
 
@@ -465,8 +476,10 @@ class PMEEngine(QObject):
         self.dispatch_simulation_step(t, state)
 
     def _on_simulation_finished(self):
-        """Xử lý khi mô phỏng hoàn tất."""
+        """Xu ly khi mo phong hoan tat: hoi phuc widget ve thiet ke (ap2 JPAKMA
+        RUNTIME_STOP), khong de object dung lai o frame cuoi cua animation."""
         self._stop_measle()
+        self._restore_design_geometry()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
         self.simulation_finished.emit()
@@ -474,6 +487,65 @@ class PMEEngine(QObject):
     def _on_simulation_stopped(self):
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
+
+    def _get_animation_panel(self):
+        if not (self.main_view and hasattr(self.main_view, "graph_view")):
+            return None
+        gv = self.main_view.graph_view
+        return (getattr(gv, "panel", None)
+                or getattr(gv, "canvas_scene", None)
+                or getattr(gv, "widget_panel", None))
+
+    def _snapshot_design_geometry(self):
+        """Chup FULL model.data cua moi Widget animation LUC VUA BAM PLAY, truoc
+        moi ghi de cua animation.
+
+        Ap2 JPAKMA: model THIET KE khong bi animation lam nhiem. Port nay ghi
+        xuong'y' (itemChange ItemPositionChange) va ATTR_FROM/TO/X/Y
+        (set_endpoints commit_model=True) khi chay, nen model sau animation =
+        frame cuoi -> phai luu snapshot de phuc hoi chinh xac trang thai
+        TRUOC chay."""
+        self._design_snapshot = {}
+        panel = self._get_animation_panel()
+        if not panel:
+            return
+        from gui.widget.widget import Widget
+        for item in panel.items():
+            if isinstance(item, Widget) and getattr(item, "model", None):
+                try:
+                    self._design_snapshot[id(item)] = dict(item.model.data)
+                except Exception:
+                    pass
+
+    def _restore_design_geometry(self):
+        """Ap2 JPAKMA (RUNTIME_STOP -> setDesignMode -> update(model)): khi
+        STOP/Reset hoac animation KET THUC TU NHIEN, phuc hoi model.data tu
+        snapshot luc bam Play roi update_from_model -> widget ve DUNG TRANG
+        THAI THIET KE truoc chay (khong phai frame t0, khong dung lai frame
+        cuoi). Chi pham Animation panel; KHONG dong graph curve / stamp trail
+        (giu nguyen 100% sau khi dung theo thong le PAKMA)."""
+        panel = self._get_animation_panel()
+        if not panel:
+            return
+        snap = getattr(self, "_design_snapshot", None) or {}
+        from gui.widget.widget import Widget
+        for item in panel.items():
+            if not (isinstance(item, Widget) and getattr(item, "model", None)):
+                continue
+            saved = snap.get(id(item))
+            if saved is not None:
+                try:
+                    item.model.data.clear()
+                    item.model.data.update(saved)
+                except Exception:
+                    pass
+            if hasattr(item, "update_from_model"):
+                try:
+                    item.update_from_model()
+                except Exception:
+                    pass
+        if hasattr(panel, "update"):
+            panel.update()
 
     @staticmethod
     def _has_object_ref_terms(item) -> bool:
