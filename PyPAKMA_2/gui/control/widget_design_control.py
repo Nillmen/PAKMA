@@ -3,6 +3,7 @@
 Chiến lược điều khiển tương tác di chuyển, chọn và mở hộp thoại thuộc tính cho Widget trên Canvas.
 """
 from typing import Dict
+import re
 from PyQt6.QtWidgets import QGraphicsSceneMouseEvent, QMessageBox
 from PyQt6.QtCore import Qt, QPointF
 from gui.control.control_strategy import ControlStrategy
@@ -14,6 +15,10 @@ from util.constants import (
     ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
 )
 from util.i18n import tr
+
+# Ten doi tuong scene duoc tham chieu trong term: <Ten>.prop ( cung dinh dang
+# ma arrow_widget/formula_line_edit dung de trich ten vat duoc tro toi).
+_ANCHOR_REF_RE = re.compile(r"<([\w\s]+)>")
 
 
 class WidgetDesignControl(ControlStrategy):
@@ -139,17 +144,31 @@ class WidgetDesignControl(ControlStrategy):
 
         if moves:
             # Part E (tap trung, gop ca selection nhieu doi tuong): doi chieu
-            # ket qua cong thuc DETERMINED cua MOI widget bi dich voi vi tri moi.
-            # Neu khac -> 1 hop thoai gop liet ke moi vat bi anh huong.
-            #   Cancel  -> khoi phuc toan bo ve vi tri cu (term nguyen ven).
-            #   Accept  -> chay lenh dich + xoa term cua toan bo vat bi anh huong.
-            affected = []
+            # ket qua cong thuc cua MOI widget bi dich. Co HAI loai bao ve, hien
+            # LAN LUOT (uu tien DETERMINED truoc vi no pha huy cong thuc that,
+            # nang hon chuyen dong nhat animation):
+            #   1) DETERMINED   -> "Formula will be removed" (mat lien ket).
+            #   2) UNDETERMINED -> canh bao dong nhat TRANG THAI DAU animation.
+            # Cancel BAT KY hop thoai nao -> khoi phuc TOAN BO ve vi tri cu (mot
+            # lan keo ghi de dong thoi moi term vi tri nen khong the chap nhan
+            # bo phan). Accept ca hai -> chay lenh dich + xoa moi term anh huong.
+            affected_det = []
+            affected_undet = []
             for widget in moves:
-                terms = self._determined_move_terms(widget)
-                if terms:
-                    affected.append((widget, terms))
+                det, undet = self._move_affected_terms(widget, moves)
+                if det:
+                    affected_det.append((widget, det))
+                if undet:
+                    affected_undet.append((widget, undet))
 
-            if affected and not self._ask_formula_overwrite_multi(affected):
+            proceed = True
+            if affected_det and not self._ask_formula_overwrite_multi(
+                    affected_det, kind="determined"):
+                proceed = False
+            if proceed and affected_undet and not self._ask_formula_overwrite_multi(
+                    affected_undet, kind="undetermined"):
+                proceed = False
+            if not proceed:
                 self._restore_moves(moves)
                 self._end_drag_cleanup()
                 return False
@@ -165,8 +184,11 @@ class WidgetDesignControl(ControlStrategy):
             else:
                 cmd.execute(None)
 
-            # Accept: xoa CHI cac term DETERMINED bi anh huong (giu gia tri moi).
-            for widget, terms in affected:
+            # Accept: chi XOA cac term DETERMINED (dong vang lien ket). Term
+            # UNDETERMINED duoc GIU LAI: phep keo chi la tam thoi, cong thuc van
+            # con -> luc chay animation vat nhay ve gia tri cong thuc (chi anh
+            # huong trai nghiem, nen chi can bao, KHONG pha cong thuc).
+            for widget, terms in affected_det:
                 model = getattr(widget, "model", None)
                 if not model:
                     continue
@@ -220,12 +242,22 @@ class WidgetDesignControl(ControlStrategy):
         if scene is not None:
             scene.update()
 
-    def _determined_move_terms(self, widget: Widget):
-        """Danh sach (attr, term) cua cac term DINH VI bi anh huong boi thao tac
-        DI CHUYEN ma dang la cong thuc DETERMINED (giai ra so huu han luc thiet ke)."""
+    def _determined_move_terms(self, widget: Widget, moves: Dict[Widget, tuple]):
+        """(Tu khoa cho test/legacy) Chi tra ve danh sach term DETERMINED."""
+        return self._move_affected_terms(widget, moves)[0]
+
+    def _move_affected_terms(self, widget: Widget, moves: Dict[Widget, tuple]):
+        """Tra ve (determined, undetermined): hai danh sach (attr, term) cua cac
+        term DINH VI bi thao tac DI CHUYEN ghi de, chia theo trang thai phan loai
+        luc thiet ke:
+          - determined   : DETERMINED (giai ra so huu han) -> xoa mat lien ket.
+          - undetermined : UNDETERMINED (can chay mo phong) -> anh huong trang
+            thai dau animation.
+        Bo qua term duoc BAO TOAN boi rigid-group (moi vat no tro den cung dich
+        mot delta) vi hinh hoc tuong doi khong doi -> term van dung sau khi tha."""
         model = getattr(widget, "model", None)
         if not model:
-            return []
+            return [], []
         if hasattr(widget, "p_from") and hasattr(widget, "p_to"):
             attrs = [ATTR_START_X_TERM, ATTR_START_Y_TERM,
                      ATTR_END_X_TERM, ATTR_END_Y_TERM]
@@ -235,7 +267,8 @@ class WidgetDesignControl(ControlStrategy):
         from gui.input.formula_state_classifier import (
             classify_formula, FormulaState,
         )
-        out = []
+        determined = []
+        undetermined = []
         for attr in attrs:
             try:
                 term = model.get_string(attr, "")
@@ -248,12 +281,55 @@ class WidgetDesignControl(ControlStrategy):
                     term, doc=doc, scene=widget.scene(), widget=widget)
             except Exception:
                 st = None
+            if st not in (FormulaState.DETERMINED, FormulaState.UNDETERMINED):
+                continue
+            # KEO NHOM RIGID: neu MOI doi tuong term tro den cung nam trong lan
+            # keo va dich CUNG mot delta, thi vi tri tuong doi khong doi -> term
+            # (du DETERMINED hay UNDETERMINED) giai lai dung sau khi tha (mut van
+            # bam dinh vat duoc tro, chi doi vi tri) -> KHONG mat gi -> bo qua.
+            if self._term_preserved_by_rigid_group(term, widget, moves):
+                continue
             if st == FormulaState.DETERMINED:
-                out.append((attr, term))
-        return out
+                determined.append((attr, term))
+            else:
+                undetermined.append((attr, term))
+        return determined, undetermined
 
-    def _ask_formula_overwrite_multi(self, affected) -> bool:
+    def _term_preserved_by_rigid_group(self, term: str, widget: Widget,
+                                       moves: Dict[Widget, tuple]) -> bool:
+        """True neu term chi tham chieu nhung doi tuong cung dich CUNG delta voi
+        widget (bao toan hinh hoc tuong doi). Term khong tro doi tuong scene nao
+        (khong <...>) tra ve False (khong thuoc truong hop rigid-group)."""
+        refs = _ANCHOR_REF_RE.findall(term or "")
+        if not refs:
+            return False
+        own = moves.get(widget)
+        if own is None:
+            return False
+        own_dx = own[1].x() - own[0].x()
+        own_dy = own[1].y() - own[0].y()
+        widget_name = (getattr(widget, "name", "") or "").strip().lower()
+        # Bang ten -> delta cua cac vat thuc su dich trong lan keo nay.
+        moved_by_name = {}
+        for w, (op, np) in moves.items():
+            nm = (getattr(w, "name", "") or "").strip().lower()
+            if nm:
+                moved_by_name[nm] = (np.x() - op.x(), np.y() - op.y())
+        for ref in refs:
+            rn = ref.strip().lower()
+            if rn == widget_name:
+                continue  # tu tham chieu -> luon bam theo chinh no -> bao toan
+            delta = moved_by_name.get(rn)
+            if delta is None:
+                return False  # vat duoc tro den KHONG dich -> term mat neo
+            if abs(delta[0] - own_dx) > 1.5 or abs(delta[1] - own_dy) > 1.5:
+                return False  # dich khong cung delta -> co gian/doi hinh
+        return True
+
+    def _ask_formula_overwrite_multi(self, affected, kind: str = "determined") -> bool:
         """1 hop thoai gop cho moi doi tuong bi anh huong trong lan keo.
+        kind='determined'   -> bao 'Formula will be removed' (mat lien ket).
+        kind='undetermined' -> bao dong nhat TRANG THAI DAU animation.
         Tra ve True = dong y xoa cong thuc & giu thay doi; False = Cancel."""
         parent = None
         try:
@@ -271,21 +347,36 @@ class WidgetDesignControl(ControlStrategy):
             lines.append(f"  \u2022 {name} ({term_names})")
         objects = "\n".join(lines)
         box = QMessageBox(parent)
-        box.setWindowTitle(
-            tr("widget.formula_overwrite_title", "Formula will be removed"))
-        box.setText(tr(
-            "widget.formula_overwrite_multi_text",
-            "Your operation may destroy the determined formula of the selected "
-            "objects. Their position is defined by a formula that resolves to a "
-            "fixed value; moving them will delete those formulas and keep the "
-            "current value on the workspace:\n{objects}\n\n"
-            "Are you sure you want to complete this operation?",
-            objects=objects,
-        ))
+        if kind == "undetermined":
+            box.setWindowTitle(tr(
+                "formula.undetermined_title",
+                "The animation may look different"))
+            box.setText(tr(
+                "formula.undetermined_multi_text",
+                "The objects below are positioned by formulas that only resolve "
+                "while the animation runs. You can move them now, but the "
+                "formulas stay — so when the animation runs, they'll jump back "
+                "to the positions the formulas set:\n{objects}\n\n"
+                "Continue anyway?",
+                objects=objects,
+            ))
+        else:
+            box.setWindowTitle(
+                tr("formula.overwrite_title", "Formula will be removed"))
+            box.setText(tr(
+                "formula.overwrite_multi_text",
+                "The objects below get their position from a formula. Moving them "
+                "replaces those formulas with fixed values, so they'll stop "
+                "following the objects they were linked to:\n{objects}\n\n"
+                "Do you want to continue?",
+                objects=objects,
+            ))
         box.setIcon(QMessageBox.Icon.Warning)
-        keep = box.addButton(
-            tr("widget.formula_keep_change", "Clear formula & keep change"),
-            QMessageBox.ButtonRole.AcceptRole)
+        if kind == "undetermined":
+            accept_label = tr("formula.undetermined_continue", "Continue")
+        else:
+            accept_label = tr("formula.keep_change", "Replace the formula")
+        keep = box.addButton(accept_label, QMessageBox.ButtonRole.AcceptRole)
         cancel = box.addButton(
             tr("common.cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(cancel)

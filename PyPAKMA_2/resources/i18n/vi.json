@@ -37,7 +37,15 @@
     "linked_object": "Đối tượng liên kết",
     "constant": "hằng số",
     "placeholder_num_or_formula": "Số hoặc công thức (vd: {example})",
-    "warn_bare_object": "Chưa chỉ định .property cho '{name}' — sẽ dùng tâm của nó ({name}.centerx / .centery)"
+    "warn_bare_object": "Chưa chỉ định .property cho '{name}' — sẽ dùng tâm của nó ({name}.centerx / .centery)",
+    "overwrite_title": "Công thức sẽ bị xóa",
+    "overwrite_text": "Vị trí hoặc kích thước của {obj} đang được xác định bằng công thức ({terms}). Thao tác này sẽ thay công thức đó bằng giá trị bạn vừa đặt, nên nó sẽ không còn tự cập nhật nữa. Bạn có muốn tiếp tục?",
+    "overwrite_multi_text": "Các đối tượng dưới đây có vị trí được xác định bằng công thức. Di chuyển chúng sẽ thay các công thức đó bằng giá trị cố định, khiến chúng không còn bám theo đối tượng được liên kết:\n{objects}\n\nBạn có muốn tiếp tục?",
+    "keep_change": "Thay công thức",
+    "undetermined_title": "Animation có thể khác với những gì bạn thấy",
+    "undetermined_text": "{obj} được đặt vị trí bằng một công thức chỉ có giá trị khi chạy animation ({terms}). Bạn vẫn di chuyển được ngay bây giờ, nhưng công thức vẫn được giữ — nên khi animation bắt đầu, đối tượng sẽ nhảy về đúng vị trí mà công thức quy định. Bạn có muốn tiếp tục?",
+    "undetermined_multi_text": "Các đối tượng dưới đây được đặt vị trí bằng công thức chỉ xác định khi chạy animation. Bạn có thể di chuyển chúng ngay bây giờ, nhưng công thức vẫn còn — nên khi chạy animation, chúng sẽ nhảy về vị trí do công thức quy định:\n{objects}\n\nVẫn tiếp tục chứ?",
+    "undetermined_continue": "Tiếp tục"
   },
   "numeric": {
     "valid": "✓ Giá trị số hợp lệ",

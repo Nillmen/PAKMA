@@ -37,7 +37,15 @@
     "linked_object": "Linked object",
     "constant": "constant",
     "placeholder_num_or_formula": "Number or formula (e.g. {example})",
-    "warn_bare_object": "Object '{name}' has no .property — its center ({name}.centerx / .centery) will be used"
+    "warn_bare_object": "Object '{name}' has no .property — its center ({name}.centerx / .centery) will be used",
+    "overwrite_title": "Formula will be removed",
+    "overwrite_text": "{obj}'s position or size is set by a formula ({terms}). This action replaces that formula with the value you just set, so it will no longer update on its own. Continue?",
+    "overwrite_multi_text": "The objects below get their position from a formula. Moving them replaces those formulas with fixed values, so they'll stop following the objects they were linked to:\n{objects}\n\nDo you want to continue?",
+    "keep_change": "Replace the formula",
+    "undetermined_title": "The animation may look different",
+    "undetermined_text": "{obj} is positioned by a formula that only gets its value while the animation runs ({terms}). You can move it now, but the formula stays — so when the animation starts, the object jumps back to where the formula places it. Continue?",
+    "undetermined_multi_text": "The objects below are positioned by formulas that only resolve while the animation runs. You can move them now, but the formulas stay — so when the animation runs, they'll jump back to the positions the formulas set:\n{objects}\n\nContinue anyway?",
+    "undetermined_continue": "Continue"
   },
   "numeric": {
     "valid": "✓ Valid numerical value",

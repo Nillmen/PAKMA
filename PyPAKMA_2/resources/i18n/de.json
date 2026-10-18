@@ -37,7 +37,15 @@
     "linked_object": "Verknüpftes Objekt",
     "constant": "Konstante",
     "placeholder_num_or_formula": "Zahl oder Formel (z.B. {example})",
-    "warn_bare_object": "Objekt '{name}' fehlt .property — seine Mitte wird verwendet ({name}.centerx / .centery)"
+    "warn_bare_object": "Objekt '{name}' fehlt .property — seine Mitte wird verwendet ({name}.centerx / .centery)",
+    "overwrite_title": "Formel wird entfernt",
+    "overwrite_text": "Die Position oder Größe von {obj} wird durch eine Formel bestimmt ({terms}). Diese Aktion ersetzt die Formel durch den gerade gesetzten Wert; sie aktualisiert sich dann nicht mehr automatisch. Fortfahren?",
+    "overwrite_multi_text": "Die folgenden Objekte beziehen ihre Position aus einer Formel. Beim Verschieben werden diese Formeln durch feste Werte ersetzt, sodass sie nicht mehr dem verknüpften Objekt folgen:\n{objects}\n\nMöchten Sie fortfahren?",
+    "keep_change": "Formel ersetzen",
+    "undetermined_title": "Die Animation kann anders aussehen",
+    "undetermined_text": "{obj} wird durch eine Formel positioniert, die nur während der Animation einen Wert hat ({terms}). Sie können es jetzt verschieben, aber die Formel bleibt — sobald die Animation startet, springt das Objekt zurück an die Stelle, die die Formel vorgibt. Fortfahren?",
+    "undetermined_multi_text": "Die folgenden Objekte werden durch Formeln positioniert, die sich erst während der Animation ergeben. Sie können sie jetzt verschieben, doch die Formeln bleiben — zur Laufzeit der Animation springen sie an die von der Formel vorgegebene Position zurück:\n{objects}\n\nTrotzdem fortfahren?",
+    "undetermined_continue": "Fortfahren"
   },
   "numeric": {
     "valid": "✓ Gültiger Zahlenwert",

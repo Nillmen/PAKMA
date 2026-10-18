@@ -364,10 +364,11 @@ class Widget(QGraphicsItem):
     # Cancel -> khoi phuc nguyen trang; Accept -> xoa term lien quan.
     # -----------------------------------------------------------------
     def _begin_formula_guard(self, affected_terms, snapshot, changed, restore):
-        """Goi luc BAT DAU thao tac truc tiep. Chi lap ke hoac bao ve khi mot
-        trong affected_terms dang la cong thuc DETERMINED (phan loai de quy
-        theo closure). changed: callable -> bool (hinh thuc su doi). restore:
-        callable khoi phuc hinh hoc. Khong co term DETERMINED -> khong lam gi.
+        """Goi luc BAT DAU thao tac truc tiep. Lap ke hoac bao ve khi mot trong
+        affected_terms dang la cong thuc DETERMINED (pha huy lien ket) HOAC
+        UNDETERMINED (dinh nghia trang thai dau animation). changed: callable ->
+        bool (hinh thuc su doi). restore: callable khoi phuc hinh hoc. Khong co
+        term nao bi anh huong -> khong lam gi.
         """
         self._formula_guard = None
         model = getattr(self, "model", None)
@@ -379,6 +380,7 @@ class Widget(QGraphicsItem):
                 classify_formula, FormulaState,
             )
             determined = []
+            undetermined = []
             for attr in affected_terms:
                 try:
                     term = model.get_string(attr, "")
@@ -389,12 +391,15 @@ class Widget(QGraphicsItem):
                 st, _val = classify_formula(term, doc=doc, scene=self.scene(), widget=self)
                 if st == FormulaState.DETERMINED:
                     determined.append((attr, term))
+                elif st == FormulaState.UNDETERMINED:
+                    undetermined.append((attr, term))
         except Exception:
             return
-        if not determined:
+        if not determined and not undetermined:
             return
         self._formula_guard = {
             "terms": determined,
+            "undetermined": undetermined,
             "snapshot": snapshot,
             "changed": changed,
             "restore": restore,
@@ -402,8 +407,10 @@ class Widget(QGraphicsItem):
 
     def _finish_formula_guard(self):
         """Goi luc THA chuot. Tra ve 'accepted'/'cancelled'/'noop'/None.
-        Accept -> model.remove CHI cac term lien quan (giu gia tri tinh moi).
-        Cancel -> restore() khoi phuc hinh hoc (term van nguyen ven)."""
+        Hoi LAN LUOT 2 hop thoai (uu tien DETERMINED truoc vi no pha huy cong
+        thuc that, nang hon chuyen dong nhat animation). Cancel BAT KY hop thoai
+        nao -> restore() toan bo (term nguyen ven). Accept ca hai -> model.remove
+        CHI cac term lien quan (giu gia tri tinh moi)."""
         guard = getattr(self, "_formula_guard", None)
         if not guard:
             return None
@@ -414,30 +421,41 @@ class Widget(QGraphicsItem):
             did_change = True
         if not did_change:
             return "noop"
-        terms = guard["terms"]
-        term_names = ", ".join(t for (_a, t) in terms)
+        det = guard["terms"]
+        undet = guard.get("undetermined", [])
         obj = getattr(self, "name", "") or (
             self.model.display_name if getattr(self, "model", None) else "")
-        accept = self._ask_formula_overwrite(obj, term_names)
-        if accept:
-            for attr, _term in terms:
-                try:
-                    self.model.remove(attr)
-                except Exception:
-                    pass
+        proceed = True
+        if det:
+            det_names = ", ".join(t for (_a, t) in det)
+            if not self._ask_formula_overwrite(obj, det_names, kind="determined"):
+                proceed = False
+        if proceed and undet:
+            undet_names = ", ".join(t for (_a, t) in undet)
+            if not self._ask_formula_overwrite(obj, undet_names, kind="undetermined"):
+                proceed = False
+        if not proceed:
+            try:
+                guard["restore"]()
+            except Exception:
+                pass
             if self.scene():
                 self.scene().update()
-            return "accepted"
-        try:
-            guard["restore"]()
-        except Exception:
-            pass
+            return "cancelled"
+        for attr, _term in det:
+            try:
+                self.model.remove(attr)
+            except Exception:
+                pass
         if self.scene():
             self.scene().update()
-        return "cancelled"
+        return "accepted"
 
-    def _ask_formula_overwrite(self, obj: str, term_names: str) -> bool:
-        """Hoi hop thoai xac nhan huy cong thuc luc tha chuot."""
+    def _ask_formula_overwrite(self, obj: str, term_names: str,
+                               kind: str = "determined") -> bool:
+        """Hoi hop thoai xac nhan huy cong thuc luc tha chuot.
+        kind='determined'   -> 'Formula will be removed'.
+        kind='undetermined' -> canh bao trang thai dau animation."""
         from PyQt6.QtWidgets import QMessageBox
         parent = None
         sc = self.scene()
@@ -448,21 +466,35 @@ class Widget(QGraphicsItem):
                     parent = views[0]
             except Exception:
                 parent = None
-        title = tr("widget.formula_overwrite_title", "Formula will be removed")
-        text = tr(
-            "widget.formula_overwrite_text",
-            "{obj} defines its position/size by a determined formula ({terms}). "
-            "Direct manipulation will delete the formula and keep the current "
-            "value on the workspace. Continue?",
-            obj=obj, terms=term_names,
-        )
+        if kind == "undetermined":
+            title = tr("formula.undetermined_title",
+                       "The animation may look different")
+            text = tr(
+                "formula.undetermined_text",
+                "{obj} is positioned by a formula that only gets its value while "
+                "the animation runs ({terms}). You can move it now, but the "
+                "formula stays — so when the animation starts, the object jumps "
+                "back to where the formula places it. Continue?",
+                obj=obj, terms=term_names,
+            )
+        else:
+            title = tr("formula.overwrite_title", "Formula will be removed")
+            text = tr(
+                "formula.overwrite_text",
+                "{obj}'s position or size is set by a formula ({terms}). This "
+                "action replaces that formula with the value you just set, so it "
+                "will no longer update on its own. Continue?",
+                obj=obj, terms=term_names,
+            )
         box = QMessageBox(parent)
         box.setWindowTitle(title)
         box.setText(text)
         box.setIcon(QMessageBox.Icon.Warning)
-        keep = box.addButton(
-            tr("widget.formula_keep_change", "Clear formula & keep change"),
-            QMessageBox.ButtonRole.AcceptRole)
+        if kind == "undetermined":
+            accept_label = tr("formula.undetermined_continue", "Continue")
+        else:
+            accept_label = tr("formula.keep_change", "Replace the formula")
+        keep = box.addButton(accept_label, QMessageBox.ButtonRole.AcceptRole)
         cancel = box.addButton(tr("common.cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(cancel)
         box.exec()
