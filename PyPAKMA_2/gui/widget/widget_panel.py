@@ -233,27 +233,6 @@ class WidgetPanel(QGraphicsScene):
 
         painter.restore()
 
-    def drawForeground(self, painter: QPainter, rect: QRectF):
-        """Render duong net dut tether cap Scene (khong nam trong paint cua item).
-
-        Ly do: khi item tu ve tether + boundingRect phong to theo diem neo, moi lan
-        keo nhanh bi Qt thieu buoc invalidation vung cot -> sot "ghost" net dut va
-        shape click-testing bi phat (khong chon/xoa duoc object). Scene-level
-        drawForeground duoc ve lai toan bo vung moi lan refresh nen khong bao gio
-        de lai vet cu.
-        """
-        super().drawForeground(painter, rect)
-        for item in self.items():
-            if isinstance(item, ArrowWidget) and not getattr(item, "_is_handle", False) \
-                    and not getattr(item, "_is_modifier", False):
-                try:
-                    if item.get_tether_scene_points():
-                        item.paint_tether_line(painter)
-                except Exception:
-                    # Item đang bị gỡ khỏi scene (C++ đã destroy) -> bỏ qua, không
-                    # làm hỏng cả lần vẽ foreground.
-                    continue
-
     def mousePressEvent(self, event):
         """Xử lý sự kiện nhấn chuột thông qua State Machine CanvasMouseControl."""
         if self.mouse_control and self.mouse_control.mouse_press(event):

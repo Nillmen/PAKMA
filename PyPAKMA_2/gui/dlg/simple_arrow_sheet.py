@@ -12,6 +12,7 @@ from gui.input.number_line_edit import NumberLineEdit
 from model.widget_model import WidgetModel
 from util.resource_manager import get_icon
 from util.i18n import tr
+from util.math_util import format_number
 from util.constants import (
     Icons,
     TAB_VECTOR_TAIL,
@@ -160,11 +161,11 @@ class SimpleArrowSheet(FusspunktSheet):
 
         # Kích thước đầu mũi tên
         b_val = model.get_double(ATTR_BREADTH, 20.0)
-        self.edit_breadth.setText(str(b_val))
+        self.edit_breadth.setText(format_number(b_val))
 
         # Độ dày nét
         w_val = model.get_double(ATTR_LINE_WIDTH, 2.4)
-        self.edit_linewidth.setText(str(w_val))
+        self.edit_linewidth.setText(format_number(w_val))
 
         # Nét đứt
         dash_str = str(model.get(ATTR_LINE_DASHES, "") or "").strip()
@@ -291,7 +292,7 @@ class ArrowSheet(FusspunktSheet):
             self.combo_head.setCurrentIndex(idx_head)
 
         b_val = model.get_double(ATTR_BREADTH, 36.0)
-        self.edit_breadth.setText(str(b_val))
+        self.edit_breadth.setText(format_number(b_val))
 
     def save_properties(self, model: WidgetModel):
         super().save_properties(model)

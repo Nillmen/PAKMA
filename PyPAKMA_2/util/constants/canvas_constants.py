@@ -33,3 +33,12 @@ ZOOM_BAR_SLIDER_WIDTH = 130                    # Chiều dài thanh trượt ph�
 ZOOM_BAR_BTN_SIZE = 22                         # Kích thước vuông của nút [-] và [+]
 ZOOM_BAR_PERCENT_MIN = int(ZOOM_MIN * 100)     # Giới dưới thanh trượt (20%)
 ZOOM_BAR_PERCENT_MAX = int(ZOOM_MAX * 100)     # Giới trên thanh trượt (500%)
+
+# --- Hint trục Oxy ghim goc tren-trai viewport (AxisHintOverlay) ---
+AXIS_HINT_OBJECT_NAME = "AxisHintOverlay"      # objectName de dinh danh overlay
+AXIS_HINT_LEN = 56                             # Do dai 2 truc x/y BANG NHAU (px)
+AXIS_HINT_PAD = 18                             # Padding quanh glyph (de label O/x/y khong de nhau)
+AXIS_HINT_FONT_PT = 10                         # Cỡ chu nhan O / x / y (nghieng)
+AXIS_HINT_DOT_R = 2.6                          # Ban kinh cham tron danh dau goc O
+AXIS_HINT_RGB_ORIGIN = (71, 85, 105)            # slate-600: mau gan goc O (mo trong suot)
+AXIS_HINT_RGB_TIP = (148, 163, 184)             # slate-400: mau gan dinh mui ten (cang ra dinh cang mo)

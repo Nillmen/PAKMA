@@ -56,6 +56,44 @@ class BasePropertyDialog(QDialog):
         self.edit_desc = None
 
         self.init_ui()
+        # JPAKMA parity: AbstractDialog.java (Windows) dua dialog theo
+        # preferred-size cua noi dung (pack + setResizable(false)) -> chieu
+        # ngang LUON vua khop. QScrollArea voi horizontal scrollbar AlwaysOff
+        # khong lan chieu rong cua form_container len sizeHint cua dialog,
+        # nen no dinh o DLG_DEFAULT_WIDTH va chen ep noi dung dai (hang radio
+        # Symbol size, label dai...). Tu do va phong rong dialog theo noi dung.
+        self._autofit_width_to_content()
+
+    def _autofit_width_to_content(self):
+        """Nong chieu ngang dialog vừa khop noi dung form (toi thieu van la
+        DLG_DEFAULT_WIDTH, chan 90% man hinh de khong bao gio vo ly)."""
+        needed = 0
+        lay = self.layout()
+        m = lay.contentsMargins() if lay is not None else None
+        chrome_w = (m.left() + m.right()) if m is not None else 28
+        container = getattr(self, "_form_container", None)
+        if container is not None:
+            try:
+                from PyQt6.QtWidgets import QStyle
+                sb_w = self.style().pixelMetric(
+                    QStyle.PixelMetric.PM_ScrollBarExtent)
+                needed = max(container.sizeHint().width(),
+                             container.minimumSizeHint().width()) \
+                    + chrome_w + sb_w + 4
+            except Exception:
+                needed = 0
+        if lay is not None:
+            needed = max(needed, lay.sizeHint().width() + chrome_w)
+        if needed <= 0:
+            return
+        from PyQt6.QtWidgets import QApplication
+        screen_w = 1920
+        app = QApplication.instance()
+        if app is not None and app.primaryScreen() is not None:
+            screen_w = app.primaryScreen().availableGeometry().width()
+        needed = min(needed, int(screen_w * 0.9))
+        if needed > self.width():
+            self.resize(needed, self.height())
 
     def showEvent(self, event):
         """Lan dau tien hien thi: gan nhan status duoi moi o validate (idempotent)."""
@@ -107,6 +145,7 @@ class BasePropertyDialog(QDialog):
         form_layout = QVBoxLayout(form_container)
         form_layout.setContentsMargins(0, 0, 0, 0)
         form_layout.setSpacing(12)
+        self._form_container = form_container
 
         form_scroll = QScrollArea(self)
         form_scroll.setObjectName("pmFormScrollArea")

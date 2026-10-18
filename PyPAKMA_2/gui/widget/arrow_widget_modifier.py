@@ -19,7 +19,7 @@ from util.constants import (
     HOTSPOT_NONE, HOTSPOT_FROM, HOTSPOT_TO,
     ARROW_HANDLE_SIZE, ARROW_HANDLE_BORDER_WIDTH,
     COLOR_ARROW_HANDLE_FILL, COLOR_ARROW_HANDLE_BORDER, COLOR_ARROW_HANDLE_ACTIVE,
-    ATTR_FROM, ATTR_TO, ATTACH_MODE_ELASTIC
+    ATTR_FROM, ATTR_TO
 )
 from util.i18n import tr
 
@@ -45,7 +45,7 @@ class ArrowHandle(QGraphicsEllipseItem):
         self._is_hovered = False
 
     def _hint_text(self) -> str:
-        """Mo ta diem mut nay: ten + trang thai gan (target.anchor / che do).
+        """Mo ta diem mut nay: ten + trang thai link theo cong thuc (target.anchor).
 
         Toan bo chuoi hien thi qua tr() => tu dong dung ngon ngu en/vi/de
         dang chon (hint tinh luc hover nen hot-switch khong can bind)."""
@@ -54,20 +54,17 @@ class ArrowHandle(QGraphicsEllipseItem):
             label = tr("handle.point_from", "Start point (Fusspunkt)")
         else:
             label = tr("handle.point_to", "End point (Endpunkt)")
-        target = anchor = mode = None
+        target = anchor = None
         try:
             if hasattr(self.widget, "get_attached_target_info"):
-                target, anchor, mode = self.widget.get_attached_target_info(spot)
+                target, anchor = self.widget.get_attached_target_info(spot)
         except Exception:
-            target = anchor = mode = None
+            target = anchor = None
         if target:
-            che_do = (tr("sheets.rb_dynamic_stretch", "Dynamic Stretch")
-                      if mode == ATTACH_MODE_ELASTIC
-                      else tr("sheets.rb_dashed_tether", "Dashed Tether"))
-            status = tr("handle.attached", "Attached to: {target}.{anchor} [{mode}]",
-                        target=target, anchor=anchor or "center", mode=che_do)
+            status = tr("handle.linked", "Linked by formula: {target}.{anchor}",
+                        target=target, anchor=anchor or "center")
         else:
-            status = tr("handle.free", "Free (not attached to any object yet)")
+            status = tr("handle.free", "Free (defined by coordinates)")
         return f"{label}\n{status}"
 
     def hoverEnterEvent(self, event):

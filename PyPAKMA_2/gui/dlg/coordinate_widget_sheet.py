@@ -80,7 +80,10 @@ class CoordinateWidgetSheet(PropertyDialogSheet):
         self.edit_xrange.setText(str(model.get_double(ATTR_XRANGE, 25.0)))
         self.edit_yrange.setText(str(model.get_double(ATTR_YRANGE, 25.0)))
         self.cb_xaxis.setCurrentIndex(int(model.get_int(ATTR_XDIRECTION, 1)))
-        self.cb_yaxis.setCurrentIndex(int(model.get_int(ATTR_YDIRECTION, 1)))
+        # Fallback 0 = Upward: khop JPAKMA (initializeModel dat VALUE_YDIRECTION_UP=0
+        # va update() cua java cũng doc mac dinh 0). Trước đây để 1 (Downward) -> file
+        # cũ thiếu attribute sẽ hiển thị và lưu sai hướng mặc định của trục y.
+        self.cb_yaxis.setCurrentIndex(int(model.get_int(ATTR_YDIRECTION, 0)))
 
     def save_properties(self, model: WidgetModel):
         try:

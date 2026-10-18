@@ -907,7 +907,11 @@ class MainView(QWidget):
 
                 # 2. Widget hình khối / bảng điều khiển / cảm biến chuẩn (Rect, Oval, Button, Gauges...)
                 else:
-                    top_left = item.mapToScene(item.rect().topLeft())
+                    # (x, y) = goc tren-trai KHONG XOAY = pos (tam) + _rect.topLeft().
+                    # Dung pos() chu khong mapToScene() de khong bi anh huong cua bien
+                    # dang xoay (giong itemChange trong Widget), giu on dinh vi tri khi
+                    # luu/mo lai cac khoi da Nghieng.
+                    top_left = item.pos() + item.rect().topLeft()
                     w = item.rect().width()
                     h = item.rect().height()
 

@@ -105,7 +105,6 @@ class SpringWidget(ArrowWidget):
         painter.drawPath(path)
 
         painter.restore()
-        # Tether line render o scene-level (WidgetPanel.drawForeground)
 
     def update_from_model(self):
         super().update_from_model()

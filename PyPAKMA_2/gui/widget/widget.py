@@ -34,7 +34,8 @@ from util.constants import (
     ATTR_IS_POLAR, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT, ATTR_TERM_SHEAR_ANGLE,
     SHORTCUT_CUT, SHORTCUT_COPY, SHORTCUT_PASTE, SHORTCUT_DUPLICATE, SHORTCUT_DELETE,
-    MENU_EXIT_ROTATE
+    MENU_EXIT_ROTATE,
+    BLOCK_ANCHORS, ENDPOINT_ANCHORS
 )
 
 
@@ -135,6 +136,43 @@ class Widget(QGraphicsItem):
     def rect(self) -> QRectF:
         """Trả về hình chữ nhật kích thước nội dung của Widget."""
         return self._rect
+
+    def anchor_names(self) -> tuple:
+        """Bộ tên neo hợp lệ cho loại widget này (mặc định = 10 neo trực nhật vật khối)."""
+        return BLOCK_ANCHORS
+
+    def get_anchor_scene_pos(self, anchor: str) -> Optional[QPointF]:
+        """Tọa độ Scene của điểm neo trực nhật (rotation-safe qua mapToScene).
+
+        Trả None nếu token không thuộc bộ neo của loại này (caller fallback).
+        Đây là chỗ duy nhất định nghĩa neo trực nhật cho vật khối.
+        """
+        r = self.rect()
+        cx = r.center().x()
+        cy = r.center().y()
+        prop = (anchor or "center").strip().lower()
+        if prop in ("centerx", "centery", "center", "x", "y"):
+            local_pt = QPointF(cx, cy)
+        elif prop == "leftx":
+            local_pt = QPointF(r.left(), cy)
+        elif prop == "lefty":
+            local_pt = QPointF(r.left(), cy)
+        elif prop == "rightx":
+            local_pt = QPointF(r.right(), cy)
+        elif prop == "righty":
+            local_pt = QPointF(r.right(), cy)
+        elif prop == "topx":
+            local_pt = QPointF(cx, r.top())
+        elif prop == "topy":
+            local_pt = QPointF(cx, r.top())
+        elif prop == "bottomx":
+            local_pt = QPointF(cx, r.bottom())
+        elif prop == "bottomy":
+            local_pt = QPointF(cx, r.bottom())
+        else:
+            # Token không thuộc neo trực nhật của loại này -> để caller fallback.
+            return None
+        return self.mapToScene(local_pt)
 
     @property
     def color(self) -> Optional[QColor]:
@@ -250,6 +288,18 @@ class Widget(QGraphicsItem):
         self._active_handle_pos = handle_pos
         self._drag_start_rect = QRectF(self._rect)
         self._drag_start_pos = scene_pos
+        # Part E: snapshot width/height term + hinh hoc de bao ve khi tha chuot.
+        start_rect = QRectF(self._rect)
+        start_pos = QPointF(self.pos())
+        self._begin_formula_guard(
+            [ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT],
+            snapshot=start_rect,
+            changed=lambda: (
+                abs(self._rect.width() - start_rect.width()) > 0.5
+                or abs(self._rect.height() - start_rect.height()) > 0.5
+            ),
+            restore=lambda: (self.setRect(start_rect), self.setPos(start_pos)),
+        )
 
     def continue_resizing(self, handle_pos: int, scene_pos: QPointF):
         """Tính toán biến thiên chuột và áp dụng kích thước mới với ràng buộc tối thiểu."""
@@ -302,10 +352,135 @@ class Widget(QGraphicsItem):
 
     def end_resizing(self):
         """Kết thúc thao tác kéo thả co giãn."""
+        self._finish_formula_guard()
         self._active_handle_pos = None
         self._drag_start_rect = None
         self._drag_start_pos = None
         self.update_transform_origin()
+
+    # -----------------------------------------------------------------
+    # Part E: Bao ve cong thuc XAC DINH khoi thao tac truc tiep
+    # (move / resize / rotate / keo diem muc). Hoi luc THA chuot;
+    # Cancel -> khoi phuc nguyen trang; Accept -> xoa term lien quan.
+    # -----------------------------------------------------------------
+    def _begin_formula_guard(self, affected_terms, snapshot, changed, restore):
+        """Goi luc BAT DAU thao tac truc tiep. Chi lap ke hoac bao ve khi mot
+        trong affected_terms dang la cong thuc DETERMINED (phan loai de quy
+        theo closure). changed: callable -> bool (hinh thuc su doi). restore:
+        callable khoi phuc hinh hoc. Khong co term DETERMINED -> khong lam gi.
+        """
+        self._formula_guard = None
+        model = getattr(self, "model", None)
+        if not model:
+            return
+        try:
+            doc = getattr(model, "doc", None)
+            from gui.input.formula_state_classifier import (
+                classify_formula, FormulaState,
+            )
+            determined = []
+            for attr in affected_terms:
+                try:
+                    term = model.get_string(attr, "")
+                except Exception:
+                    term = model.get(attr, "")
+                if not term or not isinstance(term, str):
+                    continue
+                st, _val = classify_formula(term, doc=doc, scene=self.scene(), widget=self)
+                if st == FormulaState.DETERMINED:
+                    determined.append((attr, term))
+        except Exception:
+            return
+        if not determined:
+            return
+        self._formula_guard = {
+            "terms": determined,
+            "snapshot": snapshot,
+            "changed": changed,
+            "restore": restore,
+        }
+
+    def _finish_formula_guard(self):
+        """Goi luc THA chuot. Tra ve 'accepted'/'cancelled'/'noop'/None.
+        Accept -> model.remove CHI cac term lien quan (giu gia tri tinh moi).
+        Cancel -> restore() khoi phuc hinh hoc (term van nguyen ven)."""
+        guard = getattr(self, "_formula_guard", None)
+        if not guard:
+            return None
+        self._formula_guard = None
+        try:
+            did_change = bool(guard["changed"]())
+        except Exception:
+            did_change = True
+        if not did_change:
+            return "noop"
+        terms = guard["terms"]
+        term_names = ", ".join(t for (_a, t) in terms)
+        obj = getattr(self, "name", "") or (
+            self.model.display_name if getattr(self, "model", None) else "")
+        accept = self._ask_formula_overwrite(obj, term_names)
+        if accept:
+            for attr, _term in terms:
+                try:
+                    self.model.remove(attr)
+                except Exception:
+                    pass
+            if self.scene():
+                self.scene().update()
+            return "accepted"
+        try:
+            guard["restore"]()
+        except Exception:
+            pass
+        if self.scene():
+            self.scene().update()
+        return "cancelled"
+
+    def _ask_formula_overwrite(self, obj: str, term_names: str) -> bool:
+        """Hoi hop thoai xac nhan huy cong thuc luc tha chuot."""
+        from PyQt6.QtWidgets import QMessageBox
+        parent = None
+        sc = self.scene()
+        if sc is not None:
+            try:
+                views = sc.views()
+                if views:
+                    parent = views[0]
+            except Exception:
+                parent = None
+        title = tr("widget.formula_overwrite_title", "Formula will be removed")
+        text = tr(
+            "widget.formula_overwrite_text",
+            "{obj} defines its position/size by a determined formula ({terms}). "
+            "Direct manipulation will delete the formula and keep the current "
+            "value on the workspace. Continue?",
+            obj=obj, terms=term_names,
+        )
+        box = QMessageBox(parent)
+        box.setWindowTitle(title)
+        box.setText(text)
+        box.setIcon(QMessageBox.Icon.Warning)
+        keep = box.addButton(
+            tr("widget.formula_keep_change", "Clear formula & keep change"),
+            QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton(tr("common.cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel)
+        box.exec()
+        return box.clickedButton() is keep
+
+    def mousePressEvent(self, event):
+        """Bat dau keo di chuyen widget khoi.
+
+        Bao ve cong thuc DETERMINED khi DI CHUYEN nay duoc xu ly TAP TRUNG tai
+        WidgetDesignControl (gop ca selection nhieu doi tuong -> 1 hop thoai),
+        nen khong con guard o day. Resize/rotate van giu guard rieng."""
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        """Tha chuot sau keo di chuyen. Guard move da chuyen ve control tap trung;
+        _finish_formula_guard o day chi con tac dung cho resize (idempotent)."""
+        super().mouseReleaseEvent(event)
+        self._finish_formula_guard()
 
     @property
     def pixmap(self) -> QPixmap:
@@ -386,9 +561,18 @@ class Widget(QGraphicsItem):
             dy = new_pos.y() - old_pos.y()
 
             # 1. Cập nhật x, y và dời RotatePoint theo AlternMoveTransformCommand của Java JPAKMA
-            if hasattr(self, "model") and self.model:
+            #    _preview_no_model_write: khi dang live-preview (chi de NHIN), DI
+            #    chuyen item tren canvas nhung KHONG ghi ngươc vao model -> model
+            #    luon giu gia tri COMMIT (cu) cho den khi bam OK.
+            if hasattr(self, "model") and self.model and not getattr(self, "_preview_no_model_write", False):
                 if not (hasattr(self, "p_from") and hasattr(self, "p_to")):
-                    top_left = self.mapToScene(self._rect.topLeft()) + (new_pos - old_pos)
+                    # (x, y) = goc tren-trai KHONG XOAY cua widget. _rect duoc dinh
+                    # tam o goc (0,0) nen pos() chinh la TAM tren Scene; top-left =
+                    # pos + _rect.topLeft(). KHONG dung mapToScene() vi no ap them
+                    # bien dang xoay -> khi widget nghieng se luu goc xoay sai lech,
+                    # khop voi OrtSheet tai tao vi tri theo `tam = x + w/2` (khong
+                    # xoay) va gay nhay vi tri luc keo roi mo lai Properties.
+                    top_left = new_pos + self._rect.topLeft()
                     self.model.put("x", top_left.x())
                     self.model.put("y", top_left.y())
                 if not getattr(self, "_ignore_rotate_point_shift", False):
@@ -591,8 +775,15 @@ class Widget(QGraphicsItem):
         from util.math_util import eval_math_term
 
         # Hỗ trợ cả <Tên Đối Tượng>.method() lẫn đối_tượng.prop / <đối_tượng>
-        pattern = r"(?:<([\w\s]+)>|(?:\b([a-zA-Z_]\w*)))\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right)(?:\(\))?|<([\w\s]+)>"
+        # (liệt kê đủ token neo để khớp với từ điển gợi ý của popup @).
+        pattern = r"(?:<([\w\s]+)>|(?:\b([a-zA-Z_]\w*)))\.(get[a-zA-Z0-9_]*|centerx|centery|leftx|lefty|rightx|righty|topx|topy|bottomx|bottomy|startx|starty|endx|endy|middlex|middley|width|height|pos|center|top|bottom|left|right|[xywh])(?:\(\))?|<([\w\s]+)>"
+        _anchor_tokens = set(BLOCK_ANCHORS) | set(ENDPOINT_ANCHORS)
+        # Danh dau tham chieu <vat> NGOAC DAI da bi xoa: KHONG duoc im lang tra 0
+        # (gay nhay ve goc va ghi de toa do = 0 khi mo Properties / chay
+        # simulation). Neu co thi cuoi ham tra ve None = "khong xac dinh".
+        missing_ref = False
         def _replace_widget_ref(match):
+            nonlocal missing_ref
             target_name = (match.group(1) or match.group(2) or match.group(4) or "").strip()
             prop_name = (match.group(3) or "").lower()
             is_bracketed = bool(match.group(1) or match.group(4))
@@ -629,7 +820,18 @@ class Widget(QGraphicsItem):
                 # Nếu không tìm thấy target và không có ngoặc nhọn, giữ nguyên từ khóa để tránh can thiệp biến thường
                 if not is_bracketed:
                     return match.group(0)
+                # <vat> ngoac dai da bi xoa -> danh dau de ham tra None (khong xac
+                # dinh) thay vi bam so 0 gay nhay ve goc / mat vi tri hien tai.
+                missing_ref = True
                 return "0.0"
+
+            # Token neo theo loại (centerx/centery/.../startx/starty/endx/endy/middlex/middley):
+            # dùng resolver nhất quán của chính vật đích (get_anchor_scene_pos) -> trả đúng
+            # thành phần x hoặc y của điểm neo (rotation-safe), khớp với gợi ý popup @.
+            if prop_name in _anchor_tokens and hasattr(target_item, "get_anchor_scene_pos"):
+                anchor_pt = target_item.get_anchor_scene_pos(prop_name)
+                if anchor_pt is not None:
+                    return str(anchor_pt.x() if prop_name.endswith("x") else anchor_pt.y())
 
             # Tìm tọa độ tâm và kích thước
             if hasattr(target_item, "rect") and hasattr(target_item, "mapToScene"):
@@ -669,6 +871,8 @@ class Widget(QGraphicsItem):
                 return str(res_y)
 
         replaced_expr = re.sub(pattern, _replace_widget_ref, term_str)
+        if missing_ref:
+            return None
         return eval_math_term(replaced_expr, ctx)
 
     def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
@@ -868,6 +1072,181 @@ class Widget(QGraphicsItem):
 
         self.update()
 
+    def apply_design_location_preview(self):
+        """Xem trước vị trí ngay khi bấm OK (thiết kế), KHÔNG cần Play.
+
+        Chỉ áp dụng khi Location (xterm/yterm, hoặc term 2 điểm mút) là biểu thức
+        HỢP LỆ và giải ra số hữu hạn. Biểu thức không phân giải được (tham biến
+        chưa chạy mô phỏng, tham chiếu lỗi...) -> BỎ QUA, giữ nguyên vị trí tĩnh.
+        Điều này khớp yêu cầu: 'chỉ chạy khi biểu thức được công nhận đúng'.
+        """
+        import math
+        if not (hasattr(self, "model") and self.model):
+            return
+        ctx = {}
+
+        def _resolve(term, is_x):
+            if not term:
+                return None
+            val = self._eval_bound_term(str(term), ctx, is_x=is_x)
+            try:
+                f = float(val)
+            except (TypeError, ValueError):
+                return None
+            return f if math.isfinite(f) else None
+
+        # 1. Widget 2 điểm mút (Arrow/Vector/Spring/Bar...): term start/end
+        if hasattr(self, "p_from") and hasattr(self, "p_to"):
+            nx1 = _resolve(self.model.get(ATTR_TERM_X_START), True)
+            ny1 = _resolve(self.model.get(ATTR_TERM_Y_START), False)
+            nx2 = _resolve(self.model.get(ATTR_TERM_X_END), True)
+            ny2 = _resolve(self.model.get(ATTR_TERM_Y_END), False)
+            if None in (nx1, ny1, nx2, ny2):
+                return
+            cur_p1 = self.scenePos() + self.p_from
+            cur_p2 = self.scenePos() + self.p_to
+            if hasattr(self, "set_endpoints"):
+                self.set_endpoints(
+                    QPointF(nx1 if nx1 is not None else cur_p1.x(),
+                            ny1 if ny1 is not None else cur_p1.y()),
+                    QPointF(nx2 if nx2 is not None else cur_p2.x(),
+                            ny2 if ny2 is not None else cur_p2.y()),
+                )
+            return
+
+        # 2. Widget khối: xterm/yterm (giá trị = tâm, giống apply_simulation_step)
+        nx = _resolve(self.model.get(ATTR_TERM_X), True)
+        ny = _resolve(self.model.get(ATTR_TERM_Y), False)
+        if nx is None and ny is None:
+            return
+        self.setPos(self.x() if nx is None else nx,
+                    self.y() if ny is None else ny)
+
+    @classmethod
+    def refresh_formula_dependents(cls, moved_widget: "Widget"):
+        """Sống-cập nhật các widget KHỐI có xterm/yterm là công thức TRỰC TIẾP
+        tham chiếu tới moved_widget, ngay khi moved_widget vừa bị kéo/di chuyển.
+
+        Bo khuyet: sync_attached_endpoints (ArrowWidget) chi re-resolve widget 2
+        diem mut (from/to); widget khoi dinh vi bang xterm/yterm (gia tri = TAM)
+        khong duoc cap nhat luc keo -> phai mo Properties moi chay
+        apply_design_location_preview. Ham nay bu dung do: goi truc tiep preview
+        cho MỖI widget mà term cua no tro den moved_widget (khong phat tan).
+        """
+        import re
+        scene = moved_widget.scene()
+        if not scene:
+            return
+        names = set()
+        for nm in (getattr(moved_widget, "name", ""),
+                   getattr(getattr(moved_widget, "model", None), "name", "")):
+            nm = (nm or "").strip()
+            if nm:
+                names.add(nm.lower())
+        if not names:
+            return
+        for item in scene.items():
+            if item is moved_widget or not isinstance(item, Widget):
+                continue
+            if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+                continue
+            if hasattr(item, "p_from") and hasattr(item, "p_to"):
+                continue  # widget 2 diem mut -> sync_attached_endpoints phu
+            if not (hasattr(item, "model") and item.model):
+                continue
+            xterm = item.model.get_string(ATTR_TERM_X, "") or ""
+            yterm = item.model.get_string(ATTR_TERM_Y, "") or ""
+            combined = f"{xterm} {yterm}"
+            for n in names:
+                if re.search(rf"<\s*{re.escape(n)}\s*>|\b{re.escape(n)}\.", combined, re.IGNORECASE):
+                    item.apply_design_location_preview()
+                    break
+
+    def preview_location_from_text(self, x_term: str, y_term: str):
+        """Xem trước SỐNG khi đang gõ trong OrtSheet (chưa bấm OK, chưa lưu model).
+
+        Dời ngay trên Canvas bất kỳ trục nào mà văn bản ô nhập đang giải ra số
+        HỮU HẠN (số tĩnh hoặc <đối_tượng>.<neo> hợp lệ). Trục chưa phân giải được
+        (gõ dở, tham chiếu lỗi...) -> GIỮ nguyên vị trí hiện tại. Chỉ áp dụng cho
+        widget khối (OrtSheet); widget 2 điểm mút dùng sheet riêng -> bỏ qua.
+        """
+        import math
+        if not (hasattr(self, "model") and self.model):
+            return
+        if hasattr(self, "p_from") and hasattr(self, "p_to"):
+            return  # OrtSheet chỉ dành cho widget khối
+
+        def _resolve(term, is_x):
+            term = (term or "").strip()
+            if not term:
+                return None
+            try:
+                v = float(self._eval_bound_term(term, {}, is_x=is_x))
+            except (TypeError, ValueError):
+                return None
+            return v if math.isfinite(v) else None
+
+        nx = _resolve(x_term, True)
+        ny = _resolve(y_term, False)
+        if nx is None and ny is None:
+            return
+        # Live-preview: chi di chuyen item de NHIN, khong ghi model (giu gia tri cu).
+        self._preview_no_model_write = True
+        try:
+            self.setPos(self.x() if nx is None else nx,
+                        self.y() if ny is None else ny)
+        finally:
+            self._preview_no_model_write = False
+        if self.scene():
+            self.scene().update()
+
+    def preview_endpoint_point_from_text(self, which: str, x_term: str, y_term: str):
+        """Xem trước SỐNG một điểm mút ('from' = đuôi/gốc, 'to' = ngọn/đích) của
+        widget 2 điểm (Arrow/Vector/Spring/Bar) khi đang gõ ở Fusspunkt/EndpunktSheet.
+
+        Dời điểm đó tới vị trí mà văn bản ô nhập đang giải ra (số tĩnh hoặc
+        <đối_tượng>.<neo>), giữ nguyên điểm còn lại. Chỉ dời khi CẢ HAI trục của
+        điểm đó phân giải ra số HỮU HẠN (tránh ngọn lệnh một trục). Bỏ qua với
+        widget khối (không có p_from/p_to).
+        """
+        import math
+        if not (hasattr(self, "model") and self.model):
+            return
+        if not (hasattr(self, "p_from") and hasattr(self, "p_to")):
+            return  # preview_location_from_text phụ trách widget khối
+        if not hasattr(self, "set_endpoints"):
+            return
+
+        def _resolve(term, is_x):
+            term = (term or "").strip()
+            if not term:
+                return None
+            try:
+                v = float(self._eval_bound_term(term, {}, is_x=is_x))
+            except (TypeError, ValueError):
+                return None
+            return v if math.isfinite(v) else None
+
+        nx = _resolve(x_term, True)
+        ny = _resolve(y_term, False)
+        if nx is None or ny is None:
+            return
+        cur_p1 = self.scenePos() + self.p_from
+        cur_p2 = self.scenePos() + self.p_to
+        if which == "from":
+            p1, p2 = QPointF(nx, ny), QPointF(cur_p2.x(), cur_p2.y())
+        else:
+            p1, p2 = QPointF(cur_p1.x(), cur_p1.y()), QPointF(nx, ny)
+        # Live-preview: di chuyen item de NHIN nhung commit_model=False + chan
+        # _preview_no_model_write -> model giu nguyen diem from/to CU (chua phien dich).
+        self._preview_no_model_write = True
+        try:
+            self.set_endpoints(p1, p2, commit_model=False)
+        finally:
+            self._preview_no_model_write = False
+        if self.scene():
+            self.scene().update()
+
     def open_properties_dialog(self, initial_tab: Optional[str] = None):
         """Mở hộp thoại thuộc tính chuyên biệt cho Widget."""
         parent_view = None
@@ -882,6 +1261,10 @@ class Widget(QGraphicsItem):
             return
 
         # 2. Hoặc mở qua create_property_dialog() (PropertyDialog đa tab cho Animation Widgets)
+        # Chụp model + vị trí TRƯỚC khi dựng hộp thoại: live preview (OrtSheet/Fusspunkt/
+        # Endpunkt) có thể dời widget và ghi ngược vào model ngay lúc gõ/mở -> Cancel
+        # phải khôi phục nguyên trạng (cả hình học trên Canvas lẫn dữ liệu model).
+        _model_snapshot = dict(self.model.data) if (hasattr(self, "model") and self.model) else None
         pd = self.create_property_dialog(parent=parent_view)
         if pd:
             if initial_tab and hasattr(pd, "select_tab_by_title"):
@@ -890,13 +1273,25 @@ class Widget(QGraphicsItem):
                 self.update_from_model()
                 if hasattr(self.model, "name") and self.model.name:
                     self.name = self.model.name
+                # Xem trước thiết kế: nếu Location là biểu thức HỢP LỆ thì dời
+                # widget tới ngay khi OK (chỉ khi phân giải ra số hữu hạn).
+                self.apply_design_location_preview()
                 # Sau khi luu Location/Size cua doi tuong, dong bo cac loi xo/vector/
-                # mui ten dang gan mut theo che do Dynamic Stretch (ATTACH_MODE_ELASTIC)
+                # mui ten co diem mut duoc dinh vi bang CONG THUC tro den vat the dich
                 # de chung gian theo vat the dich - giong luc keo tha (widget_design_control)
                 # hoac di chuyen (MoveWidgetCommand). Truoc day thieu buoc nay nen sau
                 # OK doi Location thi vat the dich di chuyen nhung loi xo khong gian theo.
                 from gui.widget.arrow_widget import ArrowWidget
                 ArrowWidget.sync_attached_endpoints(self)
+                if self.scene():
+                    self.scene().update()
+            else:
+                # Live preview có thể đã dời widget + ghi ngược model (set_endpoints /
+                # itemChange) nhưng người dùng bấm Cancel -> khôi phục model + hình học.
+                if _model_snapshot is not None and hasattr(self, "model") and self.model:
+                    self.model.data.clear()
+                    self.model.data.update(_model_snapshot)
+                self.update_from_model()
                 if self.scene():
                     self.scene().update()
             return

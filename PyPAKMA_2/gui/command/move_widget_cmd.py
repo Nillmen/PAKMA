@@ -3,7 +3,7 @@ Lệnh di chuyển Widget trên Canvas (Ánh xạ từ MoveWidgetCommand.java).
 """
 from PyQt6.QtCore import QPointF
 from gui.command.command import Command
-from util.constants import CMD_MOVE_WIDGET, ATTR_X, ATTR_Y, ATTR_ROTATE_POINT
+from util.constants import CMD_MOVE_WIDGET, ATTR_X, ATTR_Y
 from util.i18n import tr
 
 
@@ -44,10 +44,21 @@ class MoveWidgetCommand(Command):
             dy = target_pos.y() - prev_pos.y()
             widget.setPos(target_pos)
 
-            # Cập nhật vào Model
+            # Dong bo vao Model theo DUNG quy uoc toa do cua tung loai widget
+            # (giong het Widget.itemChange): widget khoi (Rect/Oval/...) luu
+            # goc tren-trai KHONG XOAY (x = pos + rect.topLeft() = pos - w/2);
+            # widget 2 diem muc (Arrow/Vector/Spring/Bar) luu diem FROM (= pos).
+            # TRUOC day ep `x = int(round(pos))` (TAM + lam tron) -> khi mo
+            # Properties, OrtSheet cong them w/2,h/2 vao gia tri dang luu thanh
+            # ra TAM moi -> vat THE NHAY cheo xuong ben phai (va bi "lam tron").
             if hasattr(widget, "model") and widget.model:
-                widget.model.put(ATTR_X, int(round(target_pos.x())))
-                widget.model.put(ATTR_Y, int(round(target_pos.y())))
+                if hasattr(widget, "p_from") and hasattr(widget, "p_to"):
+                    mx, my = target_pos.x(), target_pos.y()
+                else:
+                    r_tl = widget.rect().topLeft()
+                    mx, my = target_pos.x() + r_tl.x(), target_pos.y() + r_tl.y()
+                widget.model.put(ATTR_X, mx)
+                widget.model.put(ATTR_Y, my)
                 widget.model.put("Pos", (target_pos.x(), target_pos.y()))
 
             # Cập nhật đường nối liên quan

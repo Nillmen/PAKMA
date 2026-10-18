@@ -13,6 +13,7 @@ from util.constants import (
     ATTR_BREADTH, ATTR_SEGMENTS, SPRING_DEFAULT_COILS
 )
 from util.i18n import tr
+from util.math_util import format_number
 
 
 class SpringSheet(FusspunktSheet):
@@ -52,7 +53,7 @@ class SpringSheet(FusspunktSheet):
     def load_properties(self, model: WidgetModel):
         super().load_properties(model)
         b = model.get_double(ATTR_BREADTH, 20.0)
-        self.edit_breadth.setText(str(b))
+        self.edit_breadth.setText(format_number(b))
 
         s = model.get_int(ATTR_SEGMENTS, SPRING_DEFAULT_COILS)
         self.edit_segments.setText(str(s))

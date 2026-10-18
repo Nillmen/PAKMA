@@ -68,6 +68,26 @@ def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Any:
         return None
 
 
+def format_number(value: Any, precision: int = 6) -> str:
+    """
+    Dinh dang so gon ghe cho o nhap lieu / nhan ket qua.
+
+    - So nguyen -> khong co phan thap phan: 117.0 -> '117', -77.0 -> '-77'.
+    - So thuc -> bo so 0 va dau '.' thua: 40.5 -> '40.5', 2.5 -> '2.5'.
+    - Gia tri khong phai so (cong thuc, chuoi...) -> tra nguyen van str(value)
+      de khong pha binh phap cua nguoi dung.
+
+    Dung chung cho OrtSheet va cac sheet diem muc (Fusspunkt/Endpunkt/Spring)
+    de giao dien hien so nhat quan (khong con lech '117' vs '117.0').
+    """
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    s = f"{f:.{precision}f}".rstrip("0").rstrip(".")
+    return s if s not in ("", "-") else "0"
+
+
 def eval_point_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Optional[Tuple[float, float]]:
     """
     Đánh giá biểu thức điểm tọa độ dạng '(x, y)' hoặc 'x, y'.

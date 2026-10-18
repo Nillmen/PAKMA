@@ -36,6 +36,61 @@ JAVA_CLASS_TO_WIDGET.update({
 })
 
 
+# Anchor value -> (x_token, y_token) dung de sinh term tu du lieu attach cu.
+_ANCHOR_PAIR = {
+    "startx": ("startx", "starty"), "starty": ("startx", "starty"),
+    "endx": ("endx", "endy"), "endy": ("endx", "endy"),
+    "middlex": ("middlex", "middley"), "middley": ("middlex", "middley"),
+    "center": ("centerx", "centery"), "centerx": ("centerx", "centery"),
+    "centery": ("centerx", "centery"),
+    "left": ("leftx", "lefty"), "leftx": ("leftx", "lefty"), "lefty": ("leftx", "lefty"),
+    "right": ("rightx", "righty"), "rightx": ("rightx", "righty"), "righty": ("rightx", "righty"),
+    "top": ("topx", "topy"), "topx": ("topx", "topy"), "topy": ("topx", "topy"),
+    "bottom": ("bottomx", "bottomy"), "bottomx": ("bottomx", "bottomy"),
+    "bottomy": ("bottomx", "bottomy"),
+}
+
+
+def _synthesize_endpoint_terms(wm):
+    """Tuong thich nguoc (Phan C): file .pap cu deo neo diem mut qua
+    ATTR_ATTACH_TARGET/ANCHOR_* (che do elastic) ma CHUA co term. Sinh term
+    xstartterm/ystartterm (goc) va xendterm/yendterm (ngon) tu du lieu attach cu
+    de CONG THUC tro thanh nguon dinh vi duy nhat. Che do tether cu -> giu
+    nguyen vi tri tinh (khong sinh link). Van giu nguyen ATTR_ATTACH_* trong
+    model de round-trip khong mat du lieu."""
+    from util.constants import (
+        ATTR_ATTACH_MODE_START, ATTR_ATTACH_MODE_END, ATTACH_MODE_TETHER,
+        ATTR_ATTACH_TARGET_START, ATTR_ATTACH_TARGET_END,
+        ATTR_ATTACH_ANCHOR_START, ATTR_ATTACH_ANCHOR_END,
+        ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
+    )
+
+    def _pair(anchor):
+        return _ANCHOR_PAIR.get((anchor or "center").strip().lower(),
+                                ("centerx", "centery"))
+
+    def _bracket(name):
+        name = (name or "").strip()
+        return f"<{name}>" if name else None
+
+    for term_x, term_y, t_attr, a_attr, m_attr in (
+        (ATTR_START_X_TERM, ATTR_START_Y_TERM,
+         ATTR_ATTACH_TARGET_START, ATTR_ATTACH_ANCHOR_START, ATTR_ATTACH_MODE_START),
+        (ATTR_END_X_TERM, ATTR_END_Y_TERM,
+         ATTR_ATTACH_TARGET_END, ATTR_ATTACH_ANCHOR_END, ATTR_ATTACH_MODE_END),
+    ):
+        if wm.get_string(term_x, "") or wm.get_string(term_y, ""):
+            continue  # Da co term do nguoi dung nhap -> khong ghi de
+        if wm.get_string(m_attr, "") == ATTACH_MODE_TETHER:
+            continue  # Tether cu: giu vi tri tinh, khong sinh link
+        target = _bracket(wm.get_string(t_attr, ""))
+        if not target:
+            continue
+        x_tok, y_tok = _pair(wm.get_string(a_attr, ""))
+        wm.put(term_x, f"{target}.{x_tok}")
+        wm.put(term_y, f"{target}.{y_tok}")
+
+
 class CollapsibleGroup(QWidget):
     """
     Ánh xạ từ ToolBar.CollapseButton (ToolBar.java dòng 163-239).
@@ -273,7 +328,9 @@ class GraphView(QWidget):
         """Chuyển đổi giữa chế độ Thiết kế (Design Mode) và Trình chiếu / Tương tác (Presentation Mode)."""
         self.btnbar.setVisible(not mode)
         self.palette_scroll.setVisible(not mode)
-        self.canvas_view.set_zoom_bar_visible(not mode)
+        # Zoom bar KHONG bi an khi khoa workspace (Presentation Mode):
+        # o mode nay workspace van zoom duoc (cuon chuot) nen thanh dieu
+        # khien zoom phai luon nhin thay duoc - an no la khong nhat quan.
         self.canvas_scene.set_design_mode(not mode)
 
     def _add_tool(self, group: CollapsibleGroup, icon_id: str, key: str, tooltip_default: str) -> QToolButton:
@@ -362,6 +419,10 @@ class GraphView(QWidget):
                 for k, v in anim.items():
                     wm.put(k, v)
                 w = w_cls(wm)
+                # Tuong thich nguoc: sinh term tu du lieu attach cu cho widget
+                # 2 diem mut (Arrow/Vector/Spring/Bar) chua co term.
+                if hasattr(w, "p_from"):
+                    _synthesize_endpoint_terms(wm)
                 w.doc = doc
                 w._anim_dict = anim
                 w.update_from_model()

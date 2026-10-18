@@ -235,7 +235,6 @@ class VectorWidget(ArrowWidget):
         self._draw_design_shape(painter, self.head_design, p_tip, ux, uy, nx, ny, is_tip=True)
 
         painter.restore()
-        # Tether line render o scene-level (WidgetPanel.drawForeground)
 
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho VectorWidget (SimpleArrowSheet, EndpunktSheet, FarbSheet, CoordinateSystemSheet)."""

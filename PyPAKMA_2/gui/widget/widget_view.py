@@ -53,6 +53,12 @@ class WidgetView(QGraphicsView):
         from gui.widget.zoom_control_bar import ZoomControlBar
         self.zoom_bar = ZoomControlBar(self)
         self.add_floating_control(self.zoom_bar, ZOOM_BAR_MARGIN)
+        # Hint truc Oxy o goc tren-trai: cho biet chieu he toa do cua
+        # workspace (goc O tren-trai, x sang phai, y xuong duoi).
+        from gui.widget.axis_hint_overlay import AxisHintOverlay
+        self.axis_hint = AxisHintOverlay(self)
+        self.add_floating_control(self.axis_hint, ZOOM_BAR_MARGIN,
+                                  corner="top-left")
         # Lắng nghe Resize của CHÍNH viewport (không phải view) để định vị lại
         # thanh nổi mỗi khi viewport đổi kích thước do cửa sổ layout lần đầu hoặc
         # do scrollbar ẩn/hiện (vd khi bam nut 100% -> reset_zoom).
@@ -175,8 +181,12 @@ class WidgetView(QGraphicsView):
     # ------------------------------------------------------------------
     # Dieu khien noi (floating) tren viewport - ZoomControlBar
     # ------------------------------------------------------------------
-    def add_floating_control(self, widget, margin: int = ZOOM_BAR_MARGIN):
-        """Ghim một widget điều khiển nổi vào goc duoi-trai cua Canvas.
+    def add_floating_control(self, widget, margin: int = ZOOM_BAR_MARGIN,
+                             corner: str = "bottom-left"):
+        """Ghim một widget điều khiển nổi vào một goc cua Canvas viewport.
+
+        corner: "bottom-left" (mac dinh, nhu ZoomControlBar) hoac "top-left"
+        (nhu AxisHintOverlay).
 
         PHAI la con cua chinh view (QGraphicsView), KHONG phai viewport: khi cuon/
         pan, QGraphicsView gọi viewport()->scroll() làm lê luôn các widget con của
@@ -184,21 +194,24 @@ class WidgetView(QGraphicsView):
         con cua nó co dinh.
         """
         widget.setParent(self)
-        self._floating_controls.append((widget, margin))
+        self._floating_controls.append((widget, margin, corner))
         widget.show()
         widget.raise_()
         self._reposition_floating()
 
     def _reposition_floating(self):
-        """Dat lại vị trí các điều khiển nổi theo goc duoi-trai cua viewport (toạ độ view)."""
+        """Dat lại vị trí các điều khiển nổi theo goc cua viewport (toạ độ view)."""
         vp = self.viewport()
         origin = vp.mapTo(self, QPoint(0, 0))
         vx, vy = origin.x(), origin.y()
         vw, vh = vp.width(), vp.height()
-        for widget, margin in self._floating_controls:
+        for widget, margin, corner in self._floating_controls:
             widget.adjustSize()
             x = vx + margin
-            y = vy + vh - widget.height() - margin
+            if corner == "top-left":
+                y = vy + margin
+            else:
+                y = vy + vh - widget.height() - margin
             widget.move(x, y)
 
     def _schedule_reposition(self):

@@ -7,14 +7,15 @@ kèm tính năng gắn điểm mút vào tọa độ đối tượng khác qua @
 import math
 import re
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
-    QComboBox, QRadioButton, QButtonGroup, QGroupBox
+    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
+    QRadioButton, QButtonGroup
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
 from util.i18n import tr
+from util.math_util import format_number
 from util.constants import (
     TAB_VECTOR_TIP, LBL_COORD_X, LBL_COORD_Y,
     ATTR_END_X_TERM, ATTR_END_Y_TERM, ATTR_TO, ATTR_FROM,
@@ -22,8 +23,6 @@ from util.constants import (
     LBL_CARTESIAN_COORDS, LBL_POLAR_COORDS,
     GRP_CARTESIAN_TIP, GRP_POLAR_TIP,
     LBL_LENGTH, LBL_ANGLE_ROT, LBL_DEGREES, LBL_RADIANS,
-    ATTR_ATTACH_MODE_END, ATTACH_MODE_ELASTIC, ATTACH_MODE_TETHER,
-    ATTR_ATTACH_TARGET_END, ATTR_ATTACH_ANCHOR_END
 )
 
 
@@ -68,43 +67,23 @@ class EndpunktSheet(PropertyDialogSheet):
         grid_cart.setHorizontalSpacing(10)
         grid_cart.setVerticalSpacing(8)
 
-        # Che do gan mut (Attach Mode): elastic vs tether (giu lai, van can cho behavior)
-        lbl_mode = QLabel(tr("sheets.attach_mode", "Attach Mode"), self.box_cartesian)
-        h_attach_mode = QHBoxLayout()
-        h_attach_mode.setSpacing(12)
-        self.rb_mode_elastic = QRadioButton("🔗 " + tr("sheets.rb_dynamic_stretch", "Dynamic Stretch"), self.box_cartesian)
-        self.rb_mode_elastic.setToolTip(tr("sheets.rb_elastic_tip", "Tip stretches and stays attached to the object's anchor as it moves"))
-        self.rb_mode_elastic.setChecked(True)
-
-        self.rb_mode_tether = QRadioButton("📍 " + tr("sheets.rb_dashed_tether", "Dashed Tether"), self.box_cartesian)
-        self.rb_mode_tether.setToolTip(tr("sheets.rb_tether_tip", "Keeps an independent position and shows a dashed tether line to the object"))
-
-        self.attach_mode_group = QButtonGroup(self)
-        self.attach_mode_group.addButton(self.rb_mode_elastic, 0)
-        self.attach_mode_group.addButton(self.rb_mode_tether, 1)
-
-        h_attach_mode.addWidget(self.rb_mode_elastic)
-        h_attach_mode.addWidget(self.rb_mode_tether)
-        h_attach_mode.addStretch()
-
-        grid_cart.addWidget(lbl_mode, 0, 0)
-        grid_cart.addLayout(h_attach_mode, 0, 1)
-
-        self.lbl_attach_status = QLabel(tr("sheets.status_manual", "Enter coordinates or use @o in formula below"), self.box_cartesian)
-        self.lbl_attach_status.setObjectName("attachStatusLabel")
-        grid_cart.addWidget(self.lbl_attach_status, 1, 0, 1, 2)
-
         lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), self.box_cartesian)
         self.edit_x = FormulaLineEdit(self.box_cartesian, scope="animation")
         self.edit_x.setPlaceholderText(tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Ball>.centerx + 30"))
-        grid_cart.addWidget(lbl_x, 2, 0)
-        grid_cart.addWidget(self.edit_x, 2, 1)
+        self.res_x = QLabel("", self.box_cartesian)
+        self.res_x.setObjectName("formulaResultLabel")
+        grid_cart.addWidget(lbl_x, 0, 0)
+        grid_cart.addWidget(self.edit_x, 0, 1)
+        grid_cart.addWidget(self.res_x, 0, 2)
 
         lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), self.box_cartesian)
         self.edit_y = FormulaLineEdit(self.box_cartesian, scope="animation")
         self.edit_y.setPlaceholderText(tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Ball>.top"))
-        grid_cart.addWidget(lbl_y, 3, 0)
-        grid_cart.addWidget(self.edit_y, 3, 1)
+        grid_cart.addWidget(lbl_y, 1, 0)
+        grid_cart.addWidget(self.edit_y, 1, 1)
+        self.res_y = QLabel("", self.box_cartesian)
+        self.res_y.setObjectName("formulaResultLabel")
+        grid_cart.addWidget(self.res_y, 1, 2)
 
         layout.addWidget(self.box_cartesian)
 
@@ -119,14 +98,20 @@ class EndpunktSheet(PropertyDialogSheet):
         lbl_len = QLabel(tr('dialog.lbl_length', LBL_LENGTH), self.box_polar)
         self.edit_length = FormulaLineEdit(self.box_polar, scope="animation")
         self.edit_length.setPlaceholderText(tr("sheets.ph_length", "Length or expression (e.g. 100, vwind...)"))
+        self.res_len = QLabel("", self.box_polar)
+        self.res_len.setObjectName("formulaResultLabel")
         grid_pol.addWidget(lbl_len, 0, 0)
         grid_pol.addWidget(self.edit_length, 0, 1)
+        grid_pol.addWidget(self.res_len, 0, 2)
 
         lbl_ang = QLabel(tr('dialog.lbl_angle_rot', LBL_ANGLE_ROT), self.box_polar)
         self.edit_angle = FormulaLineEdit(self.box_polar, scope="animation")
         self.edit_angle.setPlaceholderText(tr("sheets.ph_angle", "Rotation angle or expression (e.g. 0, phi...)"))
+        self.res_ang = QLabel("", self.box_polar)
+        self.res_ang.setObjectName("formulaResultLabel")
         grid_pol.addWidget(lbl_ang, 1, 0)
         grid_pol.addWidget(self.edit_angle, 1, 1)
+        grid_pol.addWidget(self.res_ang, 1, 2)
 
         # Đơn vị góc (Degrees vs Radians)
         h_unit = QHBoxLayout()
@@ -158,6 +143,27 @@ class EndpunktSheet(PropertyDialogSheet):
         self.register_input_target(self.edit_y)
         self.register_input_target(self.edit_length)
         self.register_input_target(self.edit_angle)
+
+        # Xem trước SỐNG: khi ô tọa độ ngọn/đích (chế độ Đề-các) được validate hợp
+        # lệ, dời ngay điểm 'to' của widget trên Canvas (không cần bấm OK).
+        self.edit_x.validation_changed.connect(self._live_preview_end)
+        self.edit_y.validation_changed.connect(self._live_preview_end)
+
+        # Nhan ket qua 3 trang thai (Part D) ben canh moi o cong thuc.
+        self.edit_x.set_result_label(self.res_x)
+        self.edit_y.set_result_label(self.res_y)
+        self.edit_length.set_result_label(self.res_len)
+        self.edit_angle.set_result_label(self.res_ang)
+
+    def _live_preview_end(self, *args):
+        """Goi preview dời điểm 'to' trên widget chủ từ văn bản đang gõ (chỉ Cartesian)."""
+        if getattr(self, "rb_polar", None) is not None and self.rb_polar.isChecked():
+            return  # chế độ Cực dùng length/angle -> không dời theo X/Y ở đây
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner else None
+        if widget is None or not hasattr(widget, "preview_endpoint_point_from_text"):
+            return
+        widget.preview_endpoint_point_from_text("to", self.edit_x.text(), self.edit_y.text())
 
     def _on_mode_changed(self):
         """Kích hoạt/vô hiệu hóa các ô nhập liệu tùy theo chế độ tọa độ đã chọn."""
@@ -219,30 +225,6 @@ class EndpunktSheet(PropertyDialogSheet):
                 scene = p.canvas_scene
         return scene
 
-    def _refresh_attach_status_from_formula(self):
-        """Phat <Name>.prop tu edit_x/edit_y va cap nhat nhan trang thai."""
-        combined = f"{self.edit_x.text()} {self.edit_y.text()}"
-        m = re.search(r"<([\w\s]+)>", combined)
-        if not m:
-            m = re.search(
-                r"\b([a-zA-Z_]\w*)\.(?:get[a-zA-Z0-9_]*|[xywh]|width|height|pos|"
-                r"center|centerx|centery|top|topx|topy|bottom|bottomx|bottomy|"
-                r"left|leftx|lefty|right|rightx|righty)\b",
-                combined,
-            )
-        if m:
-            target_name = m.group(1).strip()
-            self.lbl_attach_status.setText(
-                tr("sheets.status_connected_simple", "\u2713 Connected to {target}", target=target_name)
-            )
-            self.lbl_attach_status.setProperty("status", "connected")
-        else:
-            self.lbl_attach_status.setText(
-                tr("sheets.status_manual", "Enter coordinates or use @o in formula below")
-            )
-            self.lbl_attach_status.setProperty("status", "neutral")
-        self.lbl_attach_status.style().polish(self.lbl_attach_status)
-
     def load_properties(self, model: WidgetModel):
         # Pha lại danh sách biến gợi ý theo scope animation (exported + model vars).
         exported_vars = self.get_exported_variables()
@@ -252,6 +234,7 @@ class EndpunktSheet(PropertyDialogSheet):
         # Truyen scene reference cho @o autocomplete (Section 3.2)
         _scene = self._get_scene_from_owner()
         _owner_widget = getattr(getattr(self, "owner", None), "widget", None)
+        _doc = self.get_document()
         if _scene is not None:
             for _edit in (self.edit_x, self.edit_y, self.edit_length, self.edit_angle):
                 try:
@@ -260,6 +243,9 @@ class EndpunktSheet(PropertyDialogSheet):
                         _edit.set_excluded_widget(_owner_widget)
                 except AttributeError:
                     pass
+        # Bo doc + widget chu cho bo phan loai 3 trang thai (Part D).
+        for _edit in (self.edit_x, self.edit_y, self.edit_length, self.edit_angle):
+            _edit.set_formula_context(doc=_doc, widget=_owner_widget)
 
         # Kiểm tra cờ ispolarused hoặc lengthterm trong model
         is_polar = (model.get_int(ATTR_IS_POLAR, 0) == 1) or bool(model.get_string(ATTR_TERM_LENGTH, ""))
@@ -272,6 +258,14 @@ class EndpunktSheet(PropertyDialogSheet):
         length = math.hypot(dx, dy)
         angle = math.atan2(dy, dx)
 
+        # Gia tri HIEN TAI tren workspace (diem TO + chieu dai/goc cuc), dung
+        # lam phuong an hien thi khi term UNDETERMINED (tham chieu vat da xoa).
+        self.edit_x.set_current_value(pt_to[0])
+        self.edit_y.set_current_value(pt_to[1])
+        self.edit_length.set_current_value(length)
+        self.edit_angle.set_current_value(
+            angle if self.angle_is_rad else math.degrees(angle))
+
         # 1. Nạp dữ liệu Descartes (Cartesian)
         # TO point luôn được kéo thả trên canvas đồng bộ → term chỉ là số literal
         # (legacy .pap) không tin bằng điểm hiện hành, tránh kích thước giật ngược.
@@ -279,13 +273,13 @@ class EndpunktSheet(PropertyDialogSheet):
         if xterm and not is_pure_number(xterm):
             self.edit_x.setText(xterm)
         else:
-            self.edit_x.setText(str(pt_to[0]))
+            self.edit_x.setText(format_number(pt_to[0]))
 
         yterm = model.get_string(ATTR_END_Y_TERM, "")
         if yterm and not is_pure_number(yterm):
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(str(pt_to[1]))
+            self.edit_y.setText(format_number(pt_to[1]))
 
         # 2. Nạp dữ liệu Cực (Polar) — cùng nguyên tắc: số literal thì suy ra
         # từ điểm TO/FROM hiện hành (đã kéo thả), chỉ term công thức thật mới giữ.
@@ -302,6 +296,11 @@ class EndpunktSheet(PropertyDialogSheet):
             p_ang = math.degrees(angle) if not self.angle_is_rad else angle
             self.edit_angle.setText(f"{p_ang:.2f}" if not p_ang.is_integer() else str(int(p_ang)))
 
+        # Ep moi tham chieu <chinh-no>.<token> (symbolic vong tron) trong 4 o
+        # ve HANG SO hien tai, de khong sup doi tuong luc preview/sim.
+        for _edit in (self.edit_x, self.edit_y, self.edit_length, self.edit_angle):
+            _edit.normalize_self_refs()
+
         # Chọn mode
         if is_polar:
             self.rb_polar.setChecked(True)
@@ -309,62 +308,12 @@ class EndpunktSheet(PropertyDialogSheet):
             self.rb_cartesian.setChecked(True)
         self._on_mode_changed()
 
-        # Nạp chế độ gắn mút (Attach Mode)
-        attach_mode = model.get_string(ATTR_ATTACH_MODE_END, ATTACH_MODE_ELASTIC)
-        if attach_mode == ATTACH_MODE_TETHER:
-            self.rb_mode_tether.setChecked(True)
-        else:
-            self.rb_mode_elastic.setChecked(True)
-
-        # Cap nhat nhan attach status tu formula (Section 3.2)
-        self._refresh_attach_status_from_formula()
-        # Kiểm tra xem điểm mút này có đang được liên kết cơ học bởi PinWidget nào không
-        pin_linker = None
-        owner = getattr(self, "owner", None)
-        scene = getattr(owner, "scene", None) if owner else None
-        if callable(scene):
-            scene = scene()
-        if not scene and owner and hasattr(owner, "widget") and owner.widget:
-            scene = getattr(owner.widget, "scene", lambda: None)()
-        if callable(scene):
-            scene = scene()
-        if scene:
-            for it in scene.items():
-                if it.__class__.__name__ == "PinWidget" and hasattr(it, "model") and it.model:
-                    cnt = int(it.model.get("targetCount", 0))
-                    for i in range(cnt):
-                        tn = str(it.model.get(f"targetName{i}", ""))
-                        tk = str(it.model.get(f"targetKey{i}", ""))
-                        if tn == model.name and tk in ("to", ATTR_TO):
-                            pin_linker = getattr(it, "name", "PinWidget")
-                            break
-                    if pin_linker:
-                        break
-        if not pin_linker and owner:
-            doc = getattr(owner, "doc", None)
-            if not doc and hasattr(owner, "widget") and hasattr(owner.widget, "scene"):
-                sc = owner.widget.scene()
-                if hasattr(sc, "doc"):
-                    doc = sc.doc
-            if doc and hasattr(doc, "animation_elements"):
-                for elem in doc.animation_elements:
-                    if "PinWidget" in elem.get("__CLASS__", ""):
-                        cnt = int(elem.get("targetCount", 0))
-                        for i in range(cnt):
-                            tn = str(elem.get(f"targetName{i}", ""))
-                            tk = str(elem.get(f"targetKey{i}", ""))
-                            if tn == model.name and tk in ("to", ATTR_TO):
-                                pin_linker = elem.get("name", "PinWidget")
-                                break
-                        if pin_linker:
-                            break
-
-        if pin_linker:
-            self.lbl_attach_status.setText(tr("sheets.status_pinned", "📌 Mechanically linked by: {pin}", pin=pin_linker))
-            self.lbl_attach_status.setProperty("status", "connected")
-            self.lbl_attach_status.style().polish(self.lbl_attach_status)
-
     def save_properties(self, model: WidgetModel):
+        # Chan term TU-THAM-CHIEU symbolic ('<spring1>.length' trong End point
+        # cua spring1) truoc khi luu: vong tron runtime -> term khong giai duoc
+        # gay xep hinh khi keo/preview. Convert ve HANG SO tai thoi diem OK.
+        for _edit in (self.edit_x, self.edit_y, self.edit_length, self.edit_angle):
+            _edit.normalize_self_refs()
         is_polar = self.rb_polar.isChecked()
         model.set_int(ATTR_IS_POLAR, 1 if is_polar else 0)
 
@@ -442,43 +391,10 @@ class EndpunktSheet(PropertyDialogSheet):
                 is_num_y = False
 
             old_to = model.get_point(ATTR_TO, (50.0, 0.0))
-            # Section 3.3: Derive target/anchor tu formula regex (cache cho _resolve_dynamic_endpoints)
-            _prop_alt = (
-                r"get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|"
-                r"centerx|centery|top|topx|topy|bottom|bottomx|bottomy|"
-                r"left|leftx|lefty|right|rightx|righty"
-            )
-            _combined = f"{tx} {ty}"
-            _mt = re.search(r"<([\w\s]+)>", _combined)
-            if not _mt:
-                _mt = re.search(
-                    rf"\b([a-zA-Z_]\w*)\.(?:{_prop_alt})\b", _combined
-                )
-            target_name = _mt.group(1).strip() if _mt else None
-            _ma = re.search(rf"\.(?:{_prop_alt})\b", _combined)
-            _anchor_raw = _ma.group(0).lstrip(".").lower() if _ma else "center"
-            # Normalize anchor aliases -> property name (backward compat)
-            from util.constants import ANCHOR_TO_PROPERTY as _A2P
-            anchor = _A2P.get(_anchor_raw, _anchor_raw)
-            is_tether = self.rb_mode_tether.isChecked()
-
-            if target_name:
-                mode = ATTACH_MODE_TETHER if is_tether else ATTACH_MODE_ELASTIC
-                model.put(ATTR_ATTACH_MODE_END, mode)
-                model.put(ATTR_ATTACH_TARGET_END, target_name)
-                model.put(ATTR_ATTACH_ANCHOR_END, anchor)
-            else:
-                model.remove(ATTR_ATTACH_MODE_END)
-                model.remove(ATTR_ATTACH_TARGET_END)
-                model.remove(ATTR_ATTACH_ANCHOR_END)
-
-            if target_name and is_tether:
-                # Ở chế độ Tether: Giữ nguyên tọa độ điểm ngọn hiện tại, không co dãn biến dạng lò xo
-                resolved_x = val_x if is_num_x else old_to[0]
-                resolved_y = val_y if is_num_y else old_to[1]
-            else:
-                resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_to[0], companion=ty)
-                resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_to[1], companion=tx)
+            # Cong thuc la nguon duy nhat: luon giai diem ngon theo term
+            # (khong con che do attach tether/elastic).
+            resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_to[0], companion=ty)
+            resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_to[1], companion=tx)
 
             model.set_point(ATTR_TO, resolved_x, resolved_y)
 

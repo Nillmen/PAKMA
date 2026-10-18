@@ -67,14 +67,28 @@ class CoordinateWidget(Widget):
         axis_col = self.color if self.color else QColor(COORD_COLOR_AXIS)
         painter.setPen(QPen(axis_col, 1.8))
 
-        # 2. Trục hoành Ox (Ngang)
+        # Huong truc theo quy uoc JPAKMA CoordinateWidget.java:
+        # xdirection: 1=RIGHT (duong sang phai), 0=LEFT; ydirection: 0=UP, 1=DOWN.
+        # Mui ten + nhan ± phai doi cho (getLeftArrow/getRightArrow,
+        # getInvertXPos/getInvertYPos) de khop chieu am->duong that cua to_screen().
+        xdirection = int(self.model.get(ATTR_XDIRECTION, 1))
+        ydirection = int(self.model.get(ATTR_YDIRECTION, 0))
+
+        # 2. Truc hoành Ox (Ngang)
         painter.drawLine(QPointF(r.left() + pad, cy), QPointF(r.right() - pad, cy))
-        # Mũi tên đầu trục Ox (bên phải)
-        arrow_x = QPolygonF([
-            QPointF(r.right() - pad, cy),
-            QPointF(r.right() - pad - 6.0, cy - 3.5),
-            QPointF(r.right() - pad - 6.0, cy + 3.5)
-        ])
+        # Mũi tên đầu trục Ox hướng về phía dương (LEFT: đầu trái; RIGHT: đầu phải)
+        if xdirection == 0:  # VALUE_XDIRECTION_LEFT
+            arrow_x = QPolygonF([
+                QPointF(r.left() + pad, cy),
+                QPointF(r.left() + pad + 6.0, cy - 3.5),
+                QPointF(r.left() + pad + 6.0, cy + 3.5)
+            ])
+        else:
+            arrow_x = QPolygonF([
+                QPointF(r.right() - pad, cy),
+                QPointF(r.right() - pad - 6.0, cy - 3.5),
+                QPointF(r.right() - pad - 6.0, cy + 3.5)
+            ])
         painter.setBrush(QBrush(axis_col))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawPolygon(arrow_x)
@@ -82,12 +96,19 @@ class CoordinateWidget(Widget):
         # 3. Trục tung Oy (Dọc)
         painter.setPen(QPen(axis_col, 1.8))
         painter.drawLine(QPointF(cx, r.bottom() - pad), QPointF(cx, r.top() + pad))
-        # Mũi tên đầu trục Oy (trên đỉnh)
-        arrow_y = QPolygonF([
-            QPointF(cx, r.top() + pad),
-            QPointF(cx - 3.5, r.top() + pad + 6.0),
-            QPointF(cx + 3.5, r.top() + pad + 6.0)
-        ])
+        # Mũi tên đầu trục Oy hướng về phía dương (UP: đỉnh; DOWN: đáy)
+        if ydirection == 1:  # VALUE_YDIRECTION_DOWN
+            arrow_y = QPolygonF([
+                QPointF(cx, r.bottom() - pad),
+                QPointF(cx - 3.5, r.bottom() - pad - 6.0),
+                QPointF(cx + 3.5, r.bottom() - pad - 6.0)
+            ])
+        else:
+            arrow_y = QPolygonF([
+                QPointF(cx, r.top() + pad),
+                QPointF(cx - 3.5, r.top() + pad + 6.0),
+                QPointF(cx + 3.5, r.top() + pad + 6.0)
+            ])
         painter.setBrush(QBrush(axis_col))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawPolygon(arrow_y)
@@ -115,19 +136,35 @@ class CoordinateWidget(Widget):
         x_range = float(self.model.get(ATTR_XRANGE, 25.0))
         y_range = float(self.model.get(ATTR_YRANGE, 25.0))
 
-        # Nhãn Ox
-        painter.drawText(QRectF(x_max_pos - 15, cy + 4, 30, 10), Qt.AlignmentFlag.AlignCenter, f"{x_range:.1f}")
-        painter.drawText(QRectF(x_min_pos - 15, cy + 4, 30, 10), Qt.AlignmentFlag.AlignCenter, f"{-x_range:.1f}")
+        # Nhan Ox: +x_range dat o PHIA DUONG cua truc x (parity paintXAxisLabel.java:
+        # xdir==LEFT thi hoan doi vi tri min/max).
+        rect_plus_x = QRectF(x_max_pos - 15, cy + 4, 30, 10)
+        rect_minus_x = QRectF(x_min_pos - 15, cy + 4, 30, 10)
+        if xdirection == 0:  # LEFT: duong o ben trai
+            rect_plus_x, rect_minus_x = rect_minus_x, rect_plus_x
+        painter.drawText(rect_plus_x, Qt.AlignmentFlag.AlignCenter, f"{x_range:.1f}")
+        painter.drawText(rect_minus_x, Qt.AlignmentFlag.AlignCenter, f"{-x_range:.1f}")
 
-        # Nhãn Oy
-        painter.drawText(QRectF(cx + 4, y_max_pos - 5, 30, 10), Qt.AlignmentFlag.AlignLeft, f"{y_range:.1f}")
-        painter.drawText(QRectF(cx + 4, y_min_pos - 5, 30, 10), Qt.AlignmentFlag.AlignLeft, f"{-y_range:.1f}")
+        # Nhan Oy: +y_range dat o PHIA DUONG cua truc y (parity paintYAxisLabel.java:
+        # ydir==DOWN thi hoan doi vi tri min/max).
+        rect_plus_y = QRectF(cx + 4, y_max_pos - 5, 30, 10)
+        rect_minus_y = QRectF(cx + 4, y_min_pos - 5, 30, 10)
+        if ydirection == 1:  # DOWN: duong o phia duoi
+            rect_plus_y, rect_minus_y = rect_minus_y, rect_plus_y
+        painter.drawText(rect_plus_y, Qt.AlignmentFlag.AlignLeft, f"{y_range:.1f}")
+        painter.drawText(rect_minus_y, Qt.AlignmentFlag.AlignLeft, f"{-y_range:.1f}")
 
-        # Tên trục "x", "y"
+        # Tên trục "x", "y" đặt near đầu dương (cùng phía với mũi tên)
         painter.setFont(QFont(SHAPE_FONT_FAMILY, 8, QFont.Weight.Bold))
         painter.setPen(QPen(Qt.GlobalColor.black))
-        painter.drawText(QRectF(r.right() - pad - 12, cy - 14, 12, 12), Qt.AlignmentFlag.AlignCenter, "x")
-        painter.drawText(QRectF(cx + 5, r.top() + pad, 12, 12), Qt.AlignmentFlag.AlignCenter, "y")
+        if xdirection == 0:
+            painter.drawText(QRectF(r.left() + pad, cy - 14, 12, 12), Qt.AlignmentFlag.AlignCenter, "x")
+        else:
+            painter.drawText(QRectF(r.right() - pad - 12, cy - 14, 12, 12), Qt.AlignmentFlag.AlignCenter, "x")
+        if ydirection == 1:
+            painter.drawText(QRectF(cx + 5, r.bottom() - pad - 12, 12, 12), Qt.AlignmentFlag.AlignCenter, "y")
+        else:
+            painter.drawText(QRectF(cx + 5, r.top() + pad, 12, 12), Qt.AlignmentFlag.AlignCenter, "y")
 
         painter.restore()
 

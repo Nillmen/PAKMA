@@ -21,6 +21,7 @@ from util.i18n import tr
 from util.constants import (
     MATH_FUNCTIONS, MATH_CONSTANTS, TIME_VARIABLES, COMPLETER_BADGE_COLORS,
     OBJECT_PROPERTIES, ANCHOR_TO_PROPERTY,
+    catalog_for_widget, REF_GROUP_LABELS, REF_GROUP_ORDER,
 )
 
 
@@ -64,6 +65,21 @@ class FormulaLineEdit(QLineEdit):
         self._severity: str = SEVERITY_OK
         self._evaluated_text: Optional[str] = None
         self._validation_enabled: bool = True
+
+        # Phan loai 3 trang thai luc thiet ke (Part D):
+        #   - Nhan ket qua nho ben canh o cong thuc (hien gia tri DETERMINED /
+        #     bao 'chua xac dinh' UNDETERMINED).
+        #   - doc va widget chu duoc resolve doc theo chuoi cha (hoac set truc tiep).
+        self._result_label: Optional[QLabel] = None
+        self._doc = None
+        self._owner_widget = None
+        self._design_state: Optional[str] = None
+        # Gia tri HIEN TAI cua field tren workspace (so that), dung lam phuong
+        # an hien thi khi cong thuc UNDETERMINED (khong phase ra so luc thiet ke).
+        self._current_value: Optional[float] = None
+        # O van bang Script/Text dat False: gia tri phase ra duoc (ke ca chuoi)
+        # van la DETERMINED (Part F - script-mode text parity).
+        self._expect_number: bool = True
 
         # Debounce timer để kiểm tra sau khi ngừng gõ
         self._debounce_timer = QTimer(self)
@@ -136,6 +152,208 @@ class FormulaLineEdit(QLineEdit):
         self.status_label = label
         self._run_validation()
 
+    def set_result_label(self, label: QLabel):
+        """Gan nhan ket qua nho (Part D): hien gia tri so DETERMINED hoac bao
+        'chua xac dinh' khi UNDETERMINED. Duoc cap nhat moi lan validate."""
+        self._result_label = label
+        self._run_validation()
+
+    def set_current_value(self, value):
+        """Dat GIA TRI HIEN TAI cua field tren workspace (so that).
+
+        Duoc cac sheet goi khi nap Properties de, khi cong thuc UNDETERMINED
+        (tham chieu vat da xoa / can chay mo phong), nhan ket qua hien con số
+        nay (mau canh bao) thay vi chi bao 'Not determined'. Truyen None de an."""
+        try:
+            self._current_value = float(value) if value is not None else None
+        except (TypeError, ValueError):
+            self._current_value = None
+        if self.text().strip():
+            self._run_validation()
+
+    def set_formula_context(self, doc=None, widget=None):
+        """Truyen truc tiep Document + widget chu (phuc vu phan loai thiet ke).
+        Neu khong set, FormulaLineEdit tu resolve doc theo chuoi cha."""
+        if doc is not None:
+            self._doc = doc
+        if widget is not None:
+            self._owner_widget = widget
+        self._run_validation()
+
+    def set_number_expected(self, expect_number: bool):
+        """Dat cach phan loai gia tri: True = chi so huu han la DETERMINED (o vi
+        tri/kich thuoc/goc); False = moi gia tri phase ra duoc (so/bool/chuoi)
+        deu la DETERMINED (o van bang Script/Text - Part F)."""
+        self._expect_number = bool(expect_number)
+        self._run_validation()
+
+    def design_state(self) -> Optional[str]:
+        """Tra ve trang thai thiet ke gan nhat: determined/undetermined/invalid."""
+        self._ensure_evaluated()
+        return self._design_state
+
+    def _get_document(self):
+        """Resolve Document: duoc set truc tiep hoac di nguoc chuoi cha den
+        sheet co phuong thuc get_document() (PropertyDialogSheet)."""
+        if self._doc is not None:
+            return self._doc
+        w = self.parentWidget()
+        while w is not None:
+            gd = getattr(w, "get_document", None)
+            if callable(gd):
+                try:
+                    d = gd()
+                except Exception:
+                    d = None
+                if d is not None:
+                    self._doc = d
+                    return d
+            w = w.parentWidget()
+        return None
+
+    def _get_owner_widget(self):
+        """Resolve widget dang duoc sua (co _eval_bound_term) de giai neo scene."""
+        if self._owner_widget is not None:
+            return self._owner_widget
+        w = self.parentWidget()
+        while w is not None:
+            ow = getattr(w, "widget", None)
+            if ow is not None and hasattr(ow, "_eval_bound_term"):
+                self._owner_widget = ow
+                return ow
+            w = w.parentWidget()
+        return None
+
+    def _self_snapshot_value(self, obj_name: str, token: str):
+        """Neu obj_name la CHINH widget dang duoc sua (self), tra ve gia tri SO
+        hien tai cua <self>.<token> (hang so tai thoi diem chen) nham tranh tu
+        tham chieu gay deadlock. Khong phai self / khong giai ra so -> None.
+
+        Dung chinh _eval_bound_term cua widget (nguon that duy nhat) nen so chen
+        vao bang dung gia tri ma bieu thuc symbolic se giai ra luc do."""
+        owner = self._get_owner_widget()
+        if owner is None or not hasattr(owner, "_eval_bound_term"):
+            return None
+        names = set()
+        n = getattr(owner, "name", "")
+        if n:
+            names.add(str(n).strip().lower())
+        m = getattr(owner, "model", None)
+        if m is not None and getattr(m, "name", ""):
+            names.add(str(m.name).strip().lower())
+        if obj_name.strip().lower() not in names:
+            return None
+        import math
+        is_x = not (token or "").lower().endswith("y")
+        # 1. Anchor / hinh hoc (centerx.., x, y, width, height): dung
+        #    _eval_bound_term (nguon that duy nhat cua widget).
+        try:
+            val = owner._eval_bound_term(f"<{obj_name}>.{token}", {}, is_x=is_x)
+            f = float(val)
+            if math.isfinite(f):
+                return f
+        except Exception:
+            pass
+        # 2. Scalar (length/angle/breadth/radius/value/...) -> tu model + hinh hoc.
+        return self._self_scalar_value(owner, token)
+
+    def _self_scalar_value(self, owner, token: str):
+        """Gia tri HIEN TAI (hang so) cua cac token vo huong cua widget self ma
+        _eval_bound_term khong giai duoc. Khong xac dinh duoc -> None."""
+        import math
+        from util.constants import ATTR_FROM, ATTR_TO, ATTR_BREADTH, ATTR_ANGLE
+
+        def _num(x):
+            try:
+                f = float(x)
+            except (TypeError, ValueError):
+                return None
+            return f if math.isfinite(f) else None
+
+        t = (token or "").strip().lower()
+        model = getattr(owner, "model", None)
+
+        # Widget 2 diem mut (Arrow/Vector/Spring/Bar): length + angle tu doan from->to
+        # ( cung cong thuc endpunkt_sheet dung de hien o Length/Angle).
+        if hasattr(owner, "p_from") and hasattr(owner, "p_to"):
+            pf = pt = None
+            if model is not None:
+                try:
+                    pf = model.get_point(ATTR_FROM, None)
+                    pt = model.get_point(ATTR_TO, None)
+                except Exception:
+                    pf = pt = None
+            if pf is None or pt is None:
+                s_f = owner.mapToScene(owner.p_from)
+                s_t = owner.mapToScene(owner.p_to)
+                pf = (s_f.x(), s_f.y())
+                pt = (s_t.x(), s_t.y())
+            dx = float(pt[0]) - float(pf[0])
+            dy = float(pt[1]) - float(pf[1])
+            if t == "length":
+                # 0 la gia tri HOP LE (spring co the ghep 2 diem trung nhau luc
+                # preview). KHONG dung `if ln else None` vi se nham lan "bang 0"
+                # voi "khong giai duoc" -> roi xuong chen symbolic gay deadlock.
+                return math.hypot(dx, dy)
+            if t == "angle":
+                return math.atan2(dy, dx)
+
+        # breadth (be rong mui ten / lo xo)
+        if t == "breadth" and model is not None:
+            v = _num(model.get(ATTR_BREADTH, None))
+            if v is not None:
+                return v
+        # radius (oval / ball): nua chieu ngang bounding rect
+        if t == "radius" and hasattr(owner, "rect"):
+            try:
+                return float(owner.rect().width()) / 2.0
+            except Exception:
+                pass
+        # angle cua vat khoi: doc tu model (radian)
+        if t == "angle" and model is not None:
+            v = _num(model.get(ATTR_ANGLE, None))
+            if v is not None:
+                return v
+        # Gia tri vo huong khac (value/min/max/count/xrange/yrange/startAngle/
+        # arcAngle...): thu doc thang theo ten token tu model.
+        if model is not None:
+            for key in (token, t):
+                try:
+                    v = _num(model.get(key, None))
+                except Exception:
+                    v = None
+                if v is not None:
+                    return v
+        return None
+
+    def normalize_self_refs(self):
+        """Doi MOI tham chieu <chinh-no>.<token> con sot lai trong o thanh HANG
+        SO (gia tri hien tai), ke ca text da ton tai tu truoc (luu boi ban code cu
+        / file cu). Tham chieu den doi tuong KHAC giu nguyen symbolic (lien ket
+        song). <self>.<token> symbolic LUON khong an toan (tu tham chieu vong
+        tron: length/angle cua chinh no ph thuoc chinh vi tri dang dinh nghia,
+        gay sup doi doi tuong luc preview/sim) -> ep ve so moi khi mo sheet."""
+        owner = self._get_owner_widget()
+        if owner is None:
+            return
+        text = self.text()
+        if not text or "<" not in text:
+            return
+        from util.math_util import format_number
+
+        def _repl(m):
+            obj_name = (m.group(1) or "").strip()
+            token = m.group(2)
+            val = self._self_snapshot_value(obj_name, token)
+            if val is None:
+                return m.group(0)  # khong phai self / khong giai ra so -> giu nguyen
+            return format_number(val)
+
+        new_text = re.sub(r"<\s*([^<>]+?)\s*>\.([a-zA-Z0-9_]+)", _repl, text)
+        if new_text != text:
+            self.setText(new_text)
+            self._run_validation()
+
     def set_validation_enabled(self, enabled: bool):
         """Bật/tắt kiểm tra công thức theo chế độ (vd: Script mode bật/tắt).
 
@@ -151,6 +369,7 @@ class FormulaLineEdit(QLineEdit):
             self._severity = SEVERITY_OK
             self._update_appearance("neutral", "")
             self.validation_changed.emit(True, "", SEVERITY_OK)
+            self._clear_result_label()
         else:
             self._run_validation()
 
@@ -200,6 +419,7 @@ class FormulaLineEdit(QLineEdit):
             self._severity = SEVERITY_OK
             self._update_appearance("neutral", "")
             self.validation_changed.emit(True, "", SEVERITY_OK)
+            self._clear_result_label()
             return
         text = self.text().strip()
         if not text:
@@ -210,6 +430,7 @@ class FormulaLineEdit(QLineEdit):
                 self._severity = SEVERITY_OK
                 self._update_appearance("neutral", "")
                 self.validation_changed.emit(True, "", SEVERITY_OK)
+                self._clear_result_label()
             else:
                 self._is_valid = False
                 self._last_error_message = tr("formula.err_empty", "Expression cannot be empty")
@@ -217,6 +438,7 @@ class FormulaLineEdit(QLineEdit):
                 self._severity = SEVERITY_BLOCK
                 self._update_appearance("neutral", "")
                 self.validation_changed.emit(False, self._last_error_message, SEVERITY_BLOCK)
+                self._clear_result_label()
             return
 
         ok, msg, severity = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
@@ -261,6 +483,80 @@ class FormulaLineEdit(QLineEdit):
         else:
             self._update_appearance("valid", msg)
         self.validation_changed.emit(ok, msg, severity)
+        self._update_result_label(text, severity)
+
+    def _clear_result_label(self):
+        """An nhan ket qua va reset trang thai thiet ke."""
+        self._design_state = None
+        if self._result_label is not None:
+            self._result_label.setText("")
+            if self._result_label.property("state") not in (None, ""):
+                self._result_label.setProperty("state", "")
+                self._result_label.style().polish(self._result_label)
+
+    def _set_result_text(self, text: str, state: str):
+        """Cap nhat nhan ket qua + mau qua dynamic property 'state' (do QSS qui dinh)."""
+        lbl = self._result_label
+        if lbl is None:
+            return
+        lbl.setText(text)
+        if lbl.property("state") != state:
+            lbl.setProperty("state", state)
+            lbl.style().polish(lbl)
+
+    def _update_result_label(self, text: str, severity: str):
+        """Phan loai 3 trang thai luc thiet ke va cap nhat nhan ket qua (Part D).
+
+        Chi chay cho scope animation (o dinh vi tri/kich thuoc/coc). Chuyen:
+          - INVALID   : severity BLOCK (sai cu phap) -> nhan trang (status label
+                        da do len loi).
+          - DETERMINED: cong thuc giai ra so huu han -> nhan '= <gia tri>'.
+          - UNDETERMINED: cu phap dung nhung can chay mo phong -> bao chua xac dinh.
+        """
+        if self._result_label is None:
+            return
+        if self.scope != "animation":
+            self._clear_result_label()
+            return
+        if severity == SEVERITY_BLOCK:
+            self._design_state = "invalid"
+            self._result_label.setText("")
+            return
+        from gui.input.formula_state_classifier import (
+            classify_formula, FormulaState,
+        )
+        state, value = classify_formula(
+            text,
+            doc=self._get_document(),
+            scene=self._get_scene(),
+            widget=self._get_owner_widget(),
+            expect_number=self._expect_number,
+        )
+        self._design_state = state
+        if state == FormulaState.DETERMINED:
+            if self._expect_number:
+                shown = f"{value:.6g}"
+            else:
+                shown = str(value)
+            self._set_result_text(
+                tr("formula.result_value", "= {value}", value=shown), "determined"
+            )
+        elif state == FormulaState.UNDETERMINED:
+            if self._expect_number and self._current_value is not None:
+                # Cong thuc chua giai duoc luc thiet ke (tham chieu vat da xoa /
+                # can chay mo phong) -> hien GIA TRI HIEN TAI tren workspace,
+                # mau canh bao (phân biệt với xanh = đã tính thật).
+                self._set_result_text(
+                    tr("formula.result_value", "= {value}",
+                       value=f"{self._current_value:.6g}"), "current"
+                )
+            else:
+                self._set_result_text(
+                    tr("formula.result_undetermined",
+                       "Not determined (needs simulation)"), "current"
+                )
+        else:  # INVALID
+            self._set_result_text("", "invalid")
 
     @classmethod
     def validate_formula(
@@ -536,19 +832,51 @@ class FormulaLineEdit(QLineEdit):
                 if isinstance(w, Widget) and getattr(w, "name", ""):
                     if getattr(w, "_is_handle", False) or getattr(w, "_is_modifier", False):
                         continue
-                    # Loai chinh widget dang duoc sua (khong cho <self>.centerx)
-                    if self._excluded_widget is not None and w is self._excluded_widget:
-                        continue
                     cls_name = w.__class__.__name__.replace("Widget", "")
+                    is_self = (self._excluded_widget is not None
+                               and w is self._excluded_widget)
+                    if is_self:
+                        # Cho phep tham chieu CHINH no, nhung gia tri chen vao se
+                        # la HANG SO (toa do/kich thuoc hien tai) de tranh tu
+                        # tham chieu gay deadlock (xem _self_snapshot_value).
+                        cls_name = tr("completer.self_hint",
+                                      "this object \u2192 fixed value")
                     items.append(("obj", COMPLETER_BADGE_COLORS["obj"],
                                   f"<{w.name}>", cls_name, False))
 
-        # 4. Coord sub-popup (sau `<Name>.`, go tiep chu -> tim contains trong 10 property)
+        # 4. Coord sub-popup (sau `<Name>.`): liet ke thuoc tinh SO theo LOAI doi tuong.
+        #    Tim widget trong scene -> phan loai -> REF_CATALOG[loai] (anchor/geom/size/...
+        #    theo nhom). Khong tim duoc widget/loai -> fallback dung BLOCK_ANCHORS nhu cu.
         if coord_trigger:
             obj_name = coord_trigger.group(1).strip()
-            for prop in OBJECT_PROPERTIES:
-                items.append(("coord", COMPLETER_BADGE_COLORS["obj"], prop,
-                              f"<{obj_name}>.{prop}", False))
+            target_w = None
+            if scene:
+                from gui.widget.widget import Widget as _WidgetCls
+                name_clean = obj_name.strip().lower()
+                for w in scene.items():
+                    if isinstance(w, _WidgetCls) and getattr(w, "name", ""):
+                        if getattr(w, "_is_handle", False) or getattr(w, "_is_modifier", False):
+                            continue
+                        w_name = getattr(w, "name", "").strip().lower()
+                        m_name = (w.model.name.strip().lower()
+                                  if hasattr(w, "model") and w.model and hasattr(w.model, "name") else "")
+                        if w_name == name_clean or m_name == name_clean:
+                            target_w = w
+                            break
+            catalog = catalog_for_widget(target_w)  # target_w=None -> fallback 'unknown'
+            # Sap xep theo nhom (anchor/geom/size/state/special) de user thay tach bach.
+            ordered = []
+            for grp in REF_GROUP_ORDER:
+                ordered.extend([(tok, g) for (tok, g) in catalog if g == grp])
+            ordered.extend([(tok, g) for (tok, g) in catalog if g not in REF_GROUP_ORDER])
+            seen_tok: Set[str] = set()
+            for tok, grp in ordered:
+                if tok in seen_tok:
+                    continue
+                seen_tok.add(tok)
+                badge = REF_GROUP_LABELS.get(grp, grp)
+                items.append((badge, COMPLETER_BADGE_COLORS["obj"], tok,
+                              f"<{obj_name}>.{tok}", False))
 
         if not items:
             self._completer.hide()
@@ -577,6 +905,19 @@ class FormulaLineEdit(QLineEdit):
             if coord_match:
                 prefix = text_before_cursor[:coord_match.start()]
                 obj_part = coord_match.group(1)  # "<Ball>."
+                obj_name = (coord_match.group(2) or "").strip()
+                # Neu doi tuong la CHINH widget dang sua -> chen HANG SO hien tai
+                # (giai <self>.<prop> ra so) thay vi <self>.<prop>, tranh tu
+                # tham chieu deadlock. Khong giai duoc so -> giu symbolic.
+                const_val = self._self_snapshot_value(obj_name, text)
+                if const_val is not None:
+                    from util.math_util import format_number
+                    num_str = format_number(const_val)
+                    new_text = prefix + num_str + text_after_cursor
+                    self.setText(new_text)
+                    self.setCursorPosition(len(prefix + num_str))
+                    self._run_validation()
+                    return
                 # Insert property name sau <Ball>.
                 new_text = prefix + obj_part + text + text_after_cursor
                 self.setText(new_text)

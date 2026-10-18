@@ -475,6 +475,37 @@ class PMEEngine(QObject):
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
 
+    @staticmethod
+    def _has_object_ref_terms(item) -> bool:
+        """Item co bat ky term nao (xterm/yterm/lengthterm/xstartterm/...) chua
+        tham chieu doi tuong dang '<Ten>.token' -> phu thuoc HINH cua vat khac."""
+        model = getattr(item, "model", None)
+        if not model:
+            return False
+        try:
+            data = getattr(model, "data", {})
+            for key, val in dict(data).items():
+                if isinstance(key, str) and "term" in key.lower() \
+                        and isinstance(val, str) and "<" in val:
+                    return True
+        except Exception:
+            pass
+        return False
+
+    @staticmethod
+    def _geometry_key(item):
+        """Chan doan hinh hoc (pos + diem mut neu la ArrowWidget) de phat hien
+        thay doi giua 2 lan apply_simulation_step."""
+        try:
+            p = item.pos()
+            key = [round(p.x(), 3), round(p.y(), 3)]
+            if hasattr(item, "p_to"):
+                pt = item.mapToScene(item.p_to)
+                key += [round(pt.x(), 3), round(pt.y(), 3)]
+            return tuple(key)
+        except Exception:
+            return None
+
     def dispatch_simulation_step(self, t: float, state: dict[str, float]):
         """
         Phát tán dữ liệu thời gian t và từ điển biến số tới các thành phần giao diện:
@@ -505,6 +536,29 @@ class PMEEngine(QObject):
                             if stamp_step <= 1 or (step_idx % stamp_step == 1):
                                 if hasattr(item, "stamp_current_state"):
                                     item.stamp_current_state()
+
+                # === Pass bu dependency (boi canh thu tu Z-order) ===
+                # Term chua tham chieu doi tuong ('<block1>.centery') duoc
+                # _eval_bound_term giai tu HINH thuc te cua vat duoc tro den.
+                # panel.items() tra theo Z-order (khong phai thu tu phu thuoc):
+                # neu spring duoc xu ly TRUOC block, no doc vi tri CU cua block
+                # -> luc chay lech 1 buoc (kho mat), con luc RESET (chi 1 lan
+                # dispatch tai t0) spring o lai vi tri cuoi cua block luc dang
+                # chay -> lo xo gian dai xuyen qua khoi va khong tu ve. Danh
+                # gia LAI cac vat co term tham chieu cho den khi hinh hoc on
+                # dinh (toi da 3 vong de xuoi chuoi phu thuoc dai).
+                referrers = [it for it in panel.items()
+                             if hasattr(it, "apply_simulation_step")
+                             and self._has_object_ref_terms(it)]
+                for _ in range(3):
+                    changed = False
+                    for item in referrers:
+                        before = self._geometry_key(item)
+                        item.apply_simulation_step(t, state)
+                        if self._geometry_key(item) != before:
+                            changed = True
+                    if not changed:
+                        break
 
         # 2. Cập nhật Tab Mô hình (Model Tab - PMView)
         if self.main_view and hasattr(self.main_view, "pm_view"):

@@ -736,9 +736,8 @@ QPushButton#HistoryCloseButton:pressed {
     border-color: #64748b;
 }
 
-/* Nhãn hiển thị trạng thái cú pháp công thức (Live Formula Validation) và Gắn đối tượng */
-QLabel#formulaStatusLabel,
-QLabel#attachStatusLabel {
+/* Nhãn hiển thị trạng thái cú pháp công thức (Live Formula Validation) */
+QLabel#formulaStatusLabel {
     font-size: 11px;
     margin-top: 2px;
     margin-bottom: 2px;
@@ -791,24 +790,18 @@ QRadioButton#coordModeRadio {
     margin-bottom: 2px;
 }
 
-QLabel#attachStatusLabel {
-    color: #64748b;
-    font-size: 11px;
-    margin-top: 4px;
-}
-
-QLabel#attachStatusLabel[status="connected"] {
+/* Nhan ket qua 3 trang thai ben canh o cong thuc (Part D). */
+QLabel#formulaResultLabel {
     color: #16a34a;
+    font-size: 11px;
     font-weight: 500;
+    padding-left: 4px;
 }
 
-QLabel#attachStatusLabel[status="pinned"] {
-    color: #2563eb;
-    font-weight: 500;
-}
-
-QLabel#attachStatusLabel[status="neutral"] {
-    color: #64748b;
+/* Cong thuc UNDETERMINED: nhan hien GIA TRI HIEN TAI tren workspace (mau
+   canh bao ho phach), phan biet voi ket qua DA tinh that su (xang la o tren). */
+QLabel#formulaResultLabel[state="current"] {
+    color: #b45309;
 }
 
 /* Hộp thoại Kế thừa giá trị Adopt & Kích hoạt Trigger */

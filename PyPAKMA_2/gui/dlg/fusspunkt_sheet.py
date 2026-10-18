@@ -3,22 +3,19 @@
 Tab cấu hình Điểm đuôi/gốc (Vector tail / from) cho Vector, Arrow, Lò xo.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
-    QRadioButton, QButtonGroup
+    QVBoxLayout, QGridLayout, QLabel
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
 from util.i18n import tr
+from util.math_util import format_number
 from util.constants import (
-    TAB_VECTOR_TAIL, TAB_VECTOR_TIP,
+    TAB_VECTOR_TAIL,
     LBL_COORD_X, LBL_COORD_Y,
     ATTR_START_X_TERM, ATTR_START_Y_TERM,
-    ATTR_END_X_TERM, ATTR_END_Y_TERM,
-    ATTR_FROM, ATTR_TO, ATTR_BREADTH,
-    ATTR_ATTACH_MODE_START, ATTACH_MODE_ELASTIC, ATTACH_MODE_TETHER,
-    ATTR_ATTACH_TARGET_START, ATTR_ATTACH_ANCHOR_START
+    ATTR_FROM, ATTR_TO, ATTR_BREADTH
 )
 
 
@@ -34,41 +31,7 @@ class FusspunktSheet(PropertyDialogSheet):
         self.main_layout.setContentsMargins(8, 8, 8, 8)
         self.main_layout.setSpacing(12)
 
-        # 1. Khung Gắn điểm (Attach Point) - truc quan qua @o autocomplete
-        box_attach = self.create_sub_panel(tr("sheets.attach_box", "Attach Point"))
-        grid_attach = QGridLayout(box_attach)
-        grid_attach.setContentsMargins(12, 14, 12, 10)
-        grid_attach.setHorizontalSpacing(10)
-        grid_attach.setVerticalSpacing(8)
-
-        lbl_mode = QLabel(tr("sheets.attach_mode", "Attach Mode"), box_attach)
-        h_attach_mode = QHBoxLayout()
-        h_attach_mode.setSpacing(12)
-        self.rb_mode_elastic = QRadioButton("🔗 " + tr("sheets.rb_dynamic_stretch", "Dynamic Stretch"), box_attach)
-        self.rb_mode_elastic.setToolTip(tr("sheets.rb_elastic_tip", "Tip stretches and stays attached to the object's anchor as it moves"))
-        self.rb_mode_elastic.setChecked(True)
-
-        self.rb_mode_tether = QRadioButton("📍 " + tr("sheets.rb_dashed_tether", "Dashed Tether"), box_attach)
-        self.rb_mode_tether.setToolTip(tr("sheets.rb_tether_tip", "Keeps an independent position and shows a dashed tether line to the object"))
-
-        self.attach_mode_group = QButtonGroup(self)
-        self.attach_mode_group.addButton(self.rb_mode_elastic, 0)
-        self.attach_mode_group.addButton(self.rb_mode_tether, 1)
-
-        h_attach_mode.addWidget(self.rb_mode_elastic)
-        h_attach_mode.addWidget(self.rb_mode_tether)
-        h_attach_mode.addStretch()
-
-        grid_attach.addWidget(lbl_mode, 0, 0)
-        grid_attach.addLayout(h_attach_mode, 0, 1)
-
-        self.lbl_attach_status = QLabel(tr("sheets.status_manual", "Enter coordinates or use @o in formula below"), box_attach)
-        self.lbl_attach_status.setObjectName("attachStatusLabel")
-        grid_attach.addWidget(self.lbl_attach_status, 1, 0, 1, 2)
-
-        self.main_layout.addWidget(box_attach)
-
-        # 2. Khung Tọa độ chi tiết (Coordinates / Terms)
+        # 1. Khung Tọa độ chi tiết (Coordinates / Terms).
         box_start = self.create_sub_panel(tr('dialog.vector_tail', TAB_VECTOR_TAIL))
         grid = QGridLayout(box_start)
         grid.setContentsMargins(12, 14, 12, 12)
@@ -78,14 +41,20 @@ class FusspunktSheet(PropertyDialogSheet):
         lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), box_start)
         self.edit_x = FormulaLineEdit(box_start, scope="animation")
         self.edit_x.setPlaceholderText(tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Ball>.centerx + 30"))
+        self.res_x = QLabel("", box_start)
+        self.res_x.setObjectName("formulaResultLabel")
         grid.addWidget(lbl_x, 0, 0)
         grid.addWidget(self.edit_x, 0, 1)
+        grid.addWidget(self.res_x, 0, 2)
 
         lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), box_start)
         self.edit_y = FormulaLineEdit(box_start, scope="animation")
         self.edit_y.setPlaceholderText(tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Ball>.top"))
+        self.res_y = QLabel("", box_start)
+        self.res_y.setObjectName("formulaResultLabel")
         grid.addWidget(lbl_y, 1, 0)
         grid.addWidget(self.edit_y, 1, 1)
+        grid.addWidget(self.res_y, 1, 2)
 
         self.lbl_breadth = QLabel(tr("sheets.width", "Width"), box_start)
         self.edit_breadth_tail = FormulaLineEdit(box_start, scope="animation")
@@ -101,6 +70,23 @@ class FusspunktSheet(PropertyDialogSheet):
         self.register_input_target(self.edit_x)
         self.register_input_target(self.edit_y)
         self.register_input_target(self.edit_breadth_tail)
+
+        # Xem trước SỐNG: khi ô tọa độ đuôi/gốc được validate hợp lệ, dời ngay
+        # điểm 'from' của widget trên Canvas theo biểu thức (không cần bấm OK).
+        self.edit_x.validation_changed.connect(self._live_preview_start)
+        self.edit_y.validation_changed.connect(self._live_preview_start)
+
+        # Nhan ket qua 3 trang thai (Part D) ben canh o cong thuc toa do diem muc.
+        self.edit_x.set_result_label(self.res_x)
+        self.edit_y.set_result_label(self.res_y)
+
+    def _live_preview_start(self, *args):
+        """Goi preview dời điểm 'from' trên widget chủ từ văn bản đang gõ (chưa lưu)."""
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner else None
+        if widget is None or not hasattr(widget, "preview_endpoint_point_from_text"):
+            return
+        widget.preview_endpoint_point_from_text("from", self.edit_x.text(), self.edit_y.text())
 
     def _get_scene_from_owner(self):
         """Resolve QGraphicsScene tu owner (dong nhat voi _populate_target_combo cu)."""
@@ -122,31 +108,6 @@ class FusspunktSheet(PropertyDialogSheet):
                 scene = p.canvas_scene
         return scene
 
-    def _refresh_attach_status_from_formula(self):
-        """Phat <Name>.prop tu edit_x/edit_y va cap nhat nhan trang thai."""
-        import re
-        combined = f"{self.edit_x.text()} {self.edit_y.text()}"
-        m = re.search(r"<([\w\s]+)>", combined)
-        if not m:
-            m = re.search(
-                r"\b([a-zA-Z_]\w*)\.(?:get[a-zA-Z0-9_]*|[xywh]|width|height|pos|"
-                r"center|centerx|centery|top|topx|topy|bottom|bottomx|bottomy|"
-                r"left|leftx|lefty|right|rightx|righty)\b",
-                combined,
-            )
-        if m:
-            target_name = m.group(1).strip()
-            self.lbl_attach_status.setText(
-                tr("sheets.status_connected_simple", "\u2713 Connected to {target}", target=target_name)
-            )
-            self.lbl_attach_status.setProperty("status", "connected")
-        else:
-            self.lbl_attach_status.setText(
-                tr("sheets.status_manual", "Enter coordinates or use @o in formula below")
-            )
-            self.lbl_attach_status.setProperty("status", "neutral")
-        self.lbl_attach_status.style().polish(self.lbl_attach_status)
-
     def load_properties(self, model: WidgetModel):
         # Pha lại danh sách biến gợi ý theo scope animation (exported + model vars).
         exported_vars = self.get_exported_variables()
@@ -156,6 +117,7 @@ class FusspunktSheet(PropertyDialogSheet):
         # Truyen scene reference cho @o autocomplete (Section 4)
         _scene = self._get_scene_from_owner()
         _owner_widget = getattr(getattr(self, "owner", None), "widget", None)
+        _doc = self.get_document()
         if _scene is not None:
             for _edit in (self.edit_x, self.edit_y, self.edit_breadth_tail):
                 try:
@@ -164,78 +126,35 @@ class FusspunktSheet(PropertyDialogSheet):
                         _edit.set_excluded_widget(_owner_widget)
                 except AttributeError:
                     pass
+        # Bo doc + widget chu cho bo phan loai 3 trang thai (Part D).
+        for _edit in (self.edit_x, self.edit_y):
+            _edit.set_formula_context(doc=_doc, widget=_owner_widget)
 
         # Điểm FROM luôn được kéo thả trên canvas đồng bộ (set_endpoints/itemChange):
         # term chỉ là số literal (legacy .pap) KHÔNG được tin bằng điểm hiện hành,
         # ưu tiên điểm để tránh tọa độ giật ngược khi OK. Term công thức thật giữ nguyên.
         pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
+        # Gia tri HIEN TAI tren workspace cua diem 'from' (kha dung khi term
+        # UNDETERMINED - vd tham chieu vat da bi xoa).
+        self.edit_x.set_current_value(pt_from[0])
+        self.edit_y.set_current_value(pt_from[1])
         xterm = model.get_string(ATTR_START_X_TERM, "")
         if xterm and not is_pure_number(xterm):
             self.edit_x.setText(xterm)
         else:
-            self.edit_x.setText(str(pt_from[0]))
+            self.edit_x.setText(format_number(pt_from[0]))
 
         yterm = model.get_string(ATTR_START_Y_TERM, "")
         if yterm and not is_pure_number(yterm):
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(str(pt_from[1]))
+            self.edit_y.setText(format_number(pt_from[1]))
 
-        # Nạp chế độ gắn mút (Attach Mode)
-        attach_mode = model.get_string(ATTR_ATTACH_MODE_START, ATTACH_MODE_ELASTIC)
-        if attach_mode == ATTACH_MODE_TETHER:
-            self.rb_mode_tether.setChecked(True)
-        else:
-            self.rb_mode_elastic.setChecked(True)
-
-        # Cap nhat nhan attach status tu formula
-        self._refresh_attach_status_from_formula()
-
-        # Kiểm tra xem điểm mút này có đang được liên kết cơ học bởi PinWidget nào không
-        pin_linker = None
-        owner = getattr(self, "owner", None)
-        scene = getattr(owner, "scene", None) if owner else None
-        if callable(scene):
-            scene = scene()
-        if not scene and owner and hasattr(owner, "widget") and owner.widget:
-            scene = getattr(owner.widget, "scene", lambda: None)()
-        if callable(scene):
-            scene = scene()
-        if scene:
-            for it in scene.items():
-                if it.__class__.__name__ == "PinWidget" and hasattr(it, "model") and it.model:
-                    cnt = int(it.model.get("targetCount", 0))
-                    for i in range(cnt):
-                        tn = str(it.model.get(f"targetName{i}", ""))
-                        tk = str(it.model.get(f"targetKey{i}", ""))
-                        if tn == model.name and tk in ("from", ATTR_FROM):
-                            pin_linker = getattr(it, "name", "PinWidget")
-                            break
-                    if pin_linker:
-                        break
-        if not pin_linker and owner:
-            doc = getattr(owner, "doc", None)
-            if not doc and hasattr(owner, "widget") and hasattr(owner.widget, "scene"):
-                sc = owner.widget.scene()
-                if hasattr(sc, "doc"):
-                    doc = sc.doc
-            if doc and hasattr(doc, "animation_elements"):
-                for elem in doc.animation_elements:
-                    if "PinWidget" in elem.get("__CLASS__", ""):
-                        cnt = int(elem.get("targetCount", 0))
-                        for i in range(cnt):
-                            tn = str(elem.get(f"targetName{i}", ""))
-                            tk = str(elem.get(f"targetKey{i}", ""))
-                            if tn == model.name and tk in ("from", ATTR_FROM):
-                                pin_linker = elem.get("name", "PinWidget")
-                                break
-                        if pin_linker:
-                            break
-
-        if pin_linker:
-            self.lbl_attach_status.setText(tr("sheets.status_pinned", "📌 Mechanically linked by: {pin}", pin=pin_linker))
-            self.lbl_attach_status.setProperty("status", "pinned")
-            self.lbl_attach_status.style().polish(self.lbl_attach_status)
+        # Ep moi tham chieu <chinh-no>.<token> (symbolic vong tron, vd
+        # <spring1>.length trong diem start cua chinh no) ve HANG SO hien tai
+        # de khong sup doi tuong luc preview/sim. Doi tuong khac giu symbolic.
+        self.edit_x.normalize_self_refs()
+        self.edit_y.normalize_self_refs()
 
         # Nạp thuộc tính bề rộng (breadth) nếu đối tượng hỗ trợ (Arrow, SimpleArrow).
         # Sheet con định nghĩa ô breadth riêng (rebind self.edit_breadth sang
@@ -250,7 +169,7 @@ class FusspunktSheet(PropertyDialogSheet):
         else:
             b_val = model.get(ATTR_BREADTH, None)
             if b_val is not None:
-                self.edit_breadth.setText(str(b_val))
+                self.edit_breadth.setText(format_number(b_val))
                 self.lbl_breadth.setVisible(True)
                 self.edit_breadth_tail.setVisible(True)
             else:
@@ -258,6 +177,12 @@ class FusspunktSheet(PropertyDialogSheet):
                 self.edit_breadth_tail.setVisible(False)
 
     def save_properties(self, model: WidgetModel):
+        # Chan term TU-THAM-CHIEU symbolic ('<spring1>.length' trong Start point
+        # cua spring1) truoc khi luu: tu tham chieu la vong tron luc runtime
+        # (length lai tinh tu chinh diem dang dinh nghia) -> term khong giai
+        # duoc gay xep hinh khi keo/preview. Convert ve HANG SO tại thời điểm OK.
+        for _edit in (self.edit_x, self.edit_y):
+            _edit.normalize_self_refs()
         tx = self.edit_x.text().strip()
         ty = self.edit_y.text().strip()
 
@@ -289,44 +214,11 @@ class FusspunktSheet(PropertyDialogSheet):
         except ValueError:
             is_num_y = False
 
-        # Lưu số vào from point
+        # Cong thuc la nguon duy nhat: luon giai diem goc theo term
+        # (khong con che do attach tether/elastic).
         old_from = model.get_point(ATTR_FROM, (0.0, 0.0))
-        # Section 4: Derive target/anchor tu formula regex (cache cho _resolve_dynamic_endpoints)
-        import re as _re
-        _prop_alt = (
-            r"get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|"
-            r"centerx|centery|top|topx|topy|bottom|bottomx|bottomy|"
-            r"left|leftx|lefty|right|rightx|righty"
-        )
-        _combined = f"{tx} {ty}"
-        _mt = _re.search(r"<([\w\s]+)>", _combined)
-        if not _mt:
-            _mt = _re.search(
-                rf"\b([a-zA-Z_]\w*)\.(?:{_prop_alt})\b", _combined
-            )
-        target_name = _mt.group(1).strip() if _mt else None
-        _ma = _re.search(rf"\.(?:{_prop_alt})\b", _combined)
-        _anchor_raw = _ma.group(0).lstrip(".").lower() if _ma else "center"
-        from util.constants import ANCHOR_TO_PROPERTY as _A2P
-        anchor = _A2P.get(_anchor_raw, _anchor_raw)
-        is_tether = self.rb_mode_tether.isChecked()
-
-        if target_name:
-            mode = ATTACH_MODE_TETHER if is_tether else ATTACH_MODE_ELASTIC
-            model.put(ATTR_ATTACH_MODE_START, mode)
-            model.put(ATTR_ATTACH_TARGET_START, target_name)
-            model.put(ATTR_ATTACH_ANCHOR_START, anchor)
-        else:
-            model.remove(ATTR_ATTACH_MODE_START)
-            model.remove(ATTR_ATTACH_TARGET_START)
-            model.remove(ATTR_ATTACH_ANCHOR_START)
-
-        if target_name and is_tether:
-            resolved_x = val_x if is_num_x else old_from[0]
-            resolved_y = val_y if is_num_y else old_from[1]
-        else:
-            resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_from[0], companion=ty)
-            resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_from[1], companion=tx)
+        resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_from[0], companion=ty)
+        resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_from[1], companion=tx)
 
         model.set_point(ATTR_FROM, resolved_x, resolved_y)
 

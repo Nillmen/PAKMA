@@ -27,6 +27,7 @@ from util.constants import (
     ATTR_FROM, ATTR_TO
 )
 from util.i18n import tr
+from util.math_util import format_number
 
 
 class PinDialogSheet(PropertyDialogSheet):
@@ -150,13 +151,13 @@ class PinDialogSheet(PropertyDialogSheet):
         if xterm:
             self.edit_x.setText(xterm)
         else:
-            self.edit_x.setText(str(model.get(ATTR_X, 0)))
+            self.edit_x.setText(format_number(model.get(ATTR_X, 0)))
 
         yterm = model.get_string(ATTR_TERM_Y, "")
         if yterm:
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(str(model.get(ATTR_Y, 0)))
+            self.edit_y.setText(format_number(model.get(ATTR_Y, 0)))
 
         # 2. Nạp góc quay
         angle_term = model.get_string(ATTR_TERM_ANGLE, "")

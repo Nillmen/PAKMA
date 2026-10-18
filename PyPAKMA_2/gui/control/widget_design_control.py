@@ -3,12 +3,17 @@
 Chiến lược điều khiển tương tác di chuyển, chọn và mở hộp thoại thuộc tính cho Widget trên Canvas.
 """
 from typing import Dict
-from PyQt6.QtWidgets import QGraphicsSceneMouseEvent
+from PyQt6.QtWidgets import QGraphicsSceneMouseEvent, QMessageBox
 from PyQt6.QtCore import Qt, QPointF
 from gui.control.control_strategy import ControlStrategy
 from gui.command.move_widget_cmd import MoveWidgetCommand
 from gui.widget.widget import Widget
 from gui.widget.arrow_widget import ArrowWidget
+from util.constants import (
+    ATTR_TERM_X, ATTR_TERM_Y,
+    ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
+)
+from util.i18n import tr
 
 
 class WidgetDesignControl(ControlStrategy):
@@ -21,6 +26,10 @@ class WidgetDesignControl(ControlStrategy):
         super().__init__(panel)
         self.origin: QPointF = None
         self.start_positions: Dict[Widget, QPointF] = {}
+        # Snapshot TOAN BO model.data luc bam chuot: keo than widget 2 diem mut
+        # goi itemChange -> ghi ATTR_FROM/TO/X/Y theo tung frame. Cancel chi
+        # setPos(old) KHONG hoi duoc hinh dang (p_to/model van collapsed).
+        self._move_model_snapshots: Dict[Widget, dict] = {}
         self.is_dragging = False
 
     def mouse_press(self, event: QGraphicsSceneMouseEvent) -> bool:
@@ -70,10 +79,21 @@ class WidgetDesignControl(ControlStrategy):
 
         # Chot baseline tinh do lech tuy doi cho ArrowWidget co dau goc (from)
         # bi neo elastic, de itemChange khong cong don delta gay bung no hinh hoc
+        self._move_model_snapshots = {}
         for item_widget in self.start_positions:
             if isinstance(item_widget, ArrowWidget):
                 item_widget._pin_from_drag_baseline = (
                     QPointF(item_widget.pos()), QPointF(item_widget.p_to))
+                # Tam thoi ngat pin dinh vi theo TERM trong itemChange luc keo
+                # than, de spring/vector cong thuc van gian/dich duoc va be le
+                # hop thoai vang (Part E) khi tha chuot.
+                item_widget._body_drag_suspend_pin = True
+            model = getattr(item_widget, "model", None)
+            if model is not None:
+                try:
+                    self._move_model_snapshots[item_widget] = dict(model.data)
+                except Exception:
+                    pass
 
         self.is_dragging = True
         return False  # Để Qt tiếp tục xử lý kéo thả mặc định của QGraphicsItem
@@ -94,6 +114,10 @@ class WidgetDesignControl(ControlStrategy):
                     if getattr(item, "_rotate_modifier", None):
                         item._rotate_modifier.update_from_widget()
                     ArrowWidget.sync_attached_endpoints(item)
+                    # Widget khoi (Rect/Oval/...) dinh vi bang xterm/yterm tro den
+                    # vat vua keo -> cung phan boi song trong luc keo (truoc day chi
+                    # cap nhat khi mo Properties).
+                    Widget.refresh_formula_dependents(item)
         return False
 
     def mouse_release(self, event: QGraphicsSceneMouseEvent) -> bool:
@@ -104,7 +128,7 @@ class WidgetDesignControl(ControlStrategy):
         if not self.start_positions:
             return False
 
-        # Phát hiện những Widget thực sự bị dịch chuyển vị trí
+        # Phat hien nhung Widget thuc su bi dich chuyen vi tri
         moves = {}
         for widget, old_pos in self.start_positions.items():
             new_pos = widget.scenePos()
@@ -113,27 +137,160 @@ class WidgetDesignControl(ControlStrategy):
             if abs(dx) >= 1.0 or abs(dy) >= 1.0:
                 moves[widget] = (old_pos, new_pos)
 
-        # Nếu có di chuyển -> đẩy MoveWidgetCommand vào CommandProcessor
         if moves:
+            # Part E (tap trung, gop ca selection nhieu doi tuong): doi chieu
+            # ket qua cong thuc DETERMINED cua MOI widget bi dich voi vi tri moi.
+            # Neu khac -> 1 hop thoai gop liet ke moi vat bi anh huong.
+            #   Cancel  -> khoi phuc toan bo ve vi tri cu (term nguyen ven).
+            #   Accept  -> chay lenh dich + xoa term cua toan bo vat bi anh huong.
+            affected = []
+            for widget in moves:
+                terms = self._determined_move_terms(widget)
+                if terms:
+                    affected.append((widget, terms))
+
+            if affected and not self._ask_formula_overwrite_multi(affected):
+                self._restore_moves(moves)
+                self._end_drag_cleanup()
+                return False
+
             processor = self.get_command_processor()
             cmd = MoveWidgetCommand(moves)
             if processor:
-                # Trả widget về old_pos tạm thời để do_it() của Command áp dụng đồng bộ lên model
+                # Tra widget ve old_pos tam thoi de do_it() cua Command ap dung
+                # dong bo len model
                 for widget, (old_pos, _) in moves.items():
                     widget.setPos(old_pos)
                 processor.execute(cmd)
             else:
                 cmd.execute(None)
 
-        # Xoa baseline keo than cua cac ArrowWidget da keo (can lam TRUOC khi
-        # clear start_positions de con duyet duoc danh sach widget lien quan)
+            # Accept: xoa CHI cac term DETERMINED bi anh huong (giu gia tri moi).
+            for widget, terms in affected:
+                model = getattr(widget, "model", None)
+                if not model:
+                    continue
+                for attr, _term in terms:
+                    try:
+                        model.remove(attr)
+                    except Exception:
+                        pass
+
+            # Dinh vi cuoi cung: dam bao widget khoi phu thuoc cung nam dung o
+            # vi tri moi (phong khi khong co mouse_move lien tuc).
+            for widget in list(moves.keys()):
+                Widget.refresh_formula_dependents(widget)
+
+        self._end_drag_cleanup()
+        return False
+
+    def _end_drag_cleanup(self):
+        """Xoa baseline keo than cua cac ArrowWidget va reset trang thai keo."""
         for widget in list(self.start_positions.keys()):
             if isinstance(widget, ArrowWidget):
                 widget._pin_from_drag_baseline = None
-
+                widget._body_drag_suspend_pin = False
+        self._move_model_snapshots.clear()
         self.start_positions.clear()
         self.origin = None
-        return False
+
+    def _restore_moves(self, moves: Dict[Widget, tuple]):
+        """Cancel: tra toan bo widget ve vi tri + HINH DANG cu.
+        setPos(old) khong du: keo than da ghi de from/to/p_to trong model tung
+        frame (va term pin co the giai ve lai diem trung tam gay xep hinh).
+        Do vay khoi phuc FULL model.data tu snapshot luc bam chuot roi
+        update_from_model() de widget 2 diem mut lan widget khoi ve dung hinh
+        dang ban dau."""
+        scene = None
+        for widget, (old_pos, _new_pos) in moves.items():
+            widget.setPos(old_pos)
+        for widget, snap in self._move_model_snapshots.items():
+            model = getattr(widget, "model", None)
+            if model is not None:
+                try:
+                    model.data.clear()
+                    model.data.update(snap)
+                    widget.update_from_model()
+                except Exception:
+                    pass
+            ArrowWidget.sync_attached_endpoints(widget)
+            Widget.refresh_formula_dependents(widget)
+            if scene is None:
+                scene = widget.scene()
+        if scene is not None:
+            scene.update()
+
+    def _determined_move_terms(self, widget: Widget):
+        """Danh sach (attr, term) cua cac term DINH VI bi anh huong boi thao tac
+        DI CHUYEN ma dang la cong thuc DETERMINED (giai ra so huu han luc thiet ke)."""
+        model = getattr(widget, "model", None)
+        if not model:
+            return []
+        if hasattr(widget, "p_from") and hasattr(widget, "p_to"):
+            attrs = [ATTR_START_X_TERM, ATTR_START_Y_TERM,
+                     ATTR_END_X_TERM, ATTR_END_Y_TERM]
+        else:
+            attrs = [ATTR_TERM_X, ATTR_TERM_Y]
+        doc = getattr(model, "doc", None)
+        from gui.input.formula_state_classifier import (
+            classify_formula, FormulaState,
+        )
+        out = []
+        for attr in attrs:
+            try:
+                term = model.get_string(attr, "")
+            except Exception:
+                term = ""
+            if not term or not isinstance(term, str):
+                continue
+            try:
+                st, _val = classify_formula(
+                    term, doc=doc, scene=widget.scene(), widget=widget)
+            except Exception:
+                st = None
+            if st == FormulaState.DETERMINED:
+                out.append((attr, term))
+        return out
+
+    def _ask_formula_overwrite_multi(self, affected) -> bool:
+        """1 hop thoai gop cho moi doi tuong bi anh huong trong lan keo.
+        Tra ve True = dong y xoa cong thuc & giu thay doi; False = Cancel."""
+        parent = None
+        try:
+            views = self.panel.views() if self.panel else None
+            if views:
+                parent = views[0]
+        except Exception:
+            parent = None
+        lines = []
+        for widget, terms in affected:
+            name = getattr(widget, "name", "") or (
+                widget.model.display_name
+                if getattr(widget, "model", None) else "")
+            term_names = ", ".join(t for (_a, t) in terms)
+            lines.append(f"  \u2022 {name} ({term_names})")
+        objects = "\n".join(lines)
+        box = QMessageBox(parent)
+        box.setWindowTitle(
+            tr("widget.formula_overwrite_title", "Formula will be removed"))
+        box.setText(tr(
+            "widget.formula_overwrite_multi_text",
+            "Your operation may destroy the determined formula of the selected "
+            "objects. Their position is defined by a formula that resolves to a "
+            "fixed value; moving them will delete those formulas and keep the "
+            "current value on the workspace:\n{objects}\n\n"
+            "Are you sure you want to complete this operation?",
+            objects=objects,
+        ))
+        box.setIcon(QMessageBox.Icon.Warning)
+        keep = box.addButton(
+            tr("widget.formula_keep_change", "Clear formula & keep change"),
+            QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton(
+            tr("common.cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel)
+        box.exec()
+        return box.clickedButton() is keep
 
     def mouse_double_click(self, event: QGraphicsSceneMouseEvent) -> bool:
         """Nhấp đúp chuột để mở hộp thoại thuộc tính hoặc bộ soạn thảo trực tiếp."""

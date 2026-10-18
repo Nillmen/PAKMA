@@ -53,6 +53,13 @@ OBJECT_PROPERTIES = (
     "righty", "topx", "topy", "bottomx", "bottomy",
 )
 
+# Bộ neo trực nhật cho vật khối (Rect/Oval/Image/...): giữ nguyên 10 mục trên.
+BLOCK_ANCHORS = OBJECT_PROPERTIES
+# Bộ neo cho vật 2 điểm mút (Arrow/Vector/FatArrow/Spring/Bar):
+# tọa độ LUÔN tách thành phần x/y riêng (không có token điểm gộp).
+# middle == tâm vật 2 mút, cũng tách middlex/middley.
+ENDPOINT_ANCHORS = ("startx", "starty", "endx", "endy", "middlex", "middley")
+
 # Map ten property → anchor value (backward compat + moi)
 ANCHOR_TO_PROPERTY = {
     "center": "centerx", "x": "centerx", "y": "centery",

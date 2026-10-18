@@ -19,7 +19,7 @@ from util.constants import (
     ROTATE_ARM_DEFAULT_RADIUS, ROTATE_ARM_WIDTH,
     COLOR_ROTATE_ARM, COLOR_ROTATE_CENTER_FILL, COLOR_ROTATE_CENTER_BORDER, COLOR_ROTATE_CENTER_DOT,
     COLOR_ROTATE_HAND_FILL, COLOR_ROTATE_HAND_BORDER, COLOR_ROTATE_ACTIVE,
-    ATTR_ANGLE, ATTR_ROTATE_POINT
+    ATTR_ANGLE, ATTR_ROTATE_POINT, ATTR_TERM_ANGLE
 )
 
 
@@ -291,6 +291,17 @@ class RotateModifier(QGraphicsItem):
             self._dragging_spot = self.get_hotspot(scene_pos)
             if self._dragging_spot == HOTSPOT_HAND:
                 self._orig_angle = self.angle
+                # Part E: bao ve angleterm DETERMINED khoi thao tac xoay.
+                w = self.widget
+                if w is not None and hasattr(w, "_begin_formula_guard") and hasattr(w, "get_angle"):
+                    start_angle = w.get_angle()
+                    w._begin_formula_guard(
+                        [ATTR_TERM_ANGLE],
+                        snapshot=start_angle,
+                        changed=lambda: abs(w.get_angle() - start_angle) > 1e-4,
+                        restore=lambda: (w.set_angle_rad(start_angle)
+                                         if hasattr(w, "set_angle_rad") else None),
+                    )
                 event.accept()
                 self.update()
                 return
@@ -322,6 +333,15 @@ class RotateModifier(QGraphicsItem):
             self.update()
 
             if spot == HOTSPOT_HAND and hasattr(self, "_orig_angle"):
+                # Part E: hoi bao ve angleterm luc tha chuot. Cancel -> khophuc
+                # goc cu va dong bo self.angle de khong push undo command.
+                if hasattr(self.widget, "_finish_formula_guard"):
+                    result = self.widget._finish_formula_guard()
+                    if result == "cancelled":
+                        self.angle = self._orig_angle
+                        self.update()
+                        event.accept()
+                        return
                 if abs(self.angle - self._orig_angle) > 1e-4:
                     from gui.command.rotate_widget_cmd import RotateWidgetCommand
                     processor = None

@@ -36,7 +36,17 @@ class TextSheet(PropertyDialogSheet):
 
         self.edit_text = FormulaLineEdit(box_text, scope="animation")
         self.edit_text.setPlaceholderText(tr('dialog.ph_text', "Enter text or expression..."))
-        v_box.addWidget(self.edit_text)
+        # Van bang Script/Text: bat ky gia tri phase ra duoc (so/bool/chuoi) deu
+        # coi la DETERMINED -> dung chung bo phan loai 3 trang thai voi o vi tri.
+        self.edit_text.set_number_expected(False)
+        self.res_text = QLabel("", box_text)
+        self.res_text.setObjectName("formulaResultLabel")
+        row_text = QHBoxLayout()
+        row_text.setContentsMargins(0, 0, 0, 0)
+        row_text.setSpacing(8)
+        row_text.addWidget(self.edit_text, 1)
+        row_text.addWidget(self.res_text, 0)
+        v_box.addLayout(row_text)
 
         self.chk_script = QCheckBox(tr('dialog.script_mode', LBL_SCRIPT_MODE), box_text)
         v_box.addWidget(self.chk_script)
@@ -45,6 +55,9 @@ class TextSheet(PropertyDialogSheet):
         # tắt = text thô (không validate), bật = biểu thức (validate + @ + Save Guard)
         self.edit_text.set_validation_enabled(self.chk_script.isChecked())
         self.chk_script.toggled.connect(self.edit_text.set_validation_enabled)
+
+        # Nhan ket qua 3 trang thai (Part F) ben canh o van bang Script.
+        self.edit_text.set_result_label(self.res_text)
 
         layout.addWidget(box_text)
         layout.addStretch()
@@ -66,6 +79,13 @@ class TextSheet(PropertyDialogSheet):
         exported_vars = self.get_exported_variables()
         all_vars = self.get_all_model_variables()
         self.edit_text.set_allowed_variables(exported_vars, model_variables=all_vars)
+
+        # Bo doc + widget chu cho bo phan loai 3 trang thai (Part F):
+        # trang thai chi can thiet khi Script mode bat (validation enabled).
+        _owner_widget = getattr(getattr(self, "owner", None), "widget", None)
+        self.edit_text.set_formula_context(
+            doc=self.get_document(), widget=_owner_widget
+        )
 
     def save_properties(self, model: WidgetModel):
         val = self.edit_text.text()

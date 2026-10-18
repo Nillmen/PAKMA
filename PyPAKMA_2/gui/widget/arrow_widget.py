@@ -21,10 +21,9 @@ from util.constants import (
     HOTSPOT_FROM, HOTSPOT_TO, ATTR_FROM, ATTR_TO, ATTR_BREADTH,
     ATTR_X, ATTR_Y, ATTR_COLOR, ATTR_BORDER_COLOR,
     ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT, DESIGN_HEAD_HAT,
-    ATTR_ATTACH_MODE_END, ATTR_ATTACH_MODE_START, ATTACH_MODE_ELASTIC, ATTACH_MODE_TETHER,
     ATTR_ATTACH_TARGET_END, ATTR_ATTACH_TARGET_START, ATTR_ATTACH_ANCHOR_END, ATTR_ATTACH_ANCHOR_START,
     ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
-    ANCHOR_TO_PROPERTY, OBJECT_PROPERTIES,
+    ANCHOR_TO_PROPERTY, OBJECT_PROPERTIES, ENDPOINT_ANCHORS,
 )
 
 
@@ -88,7 +87,6 @@ class ArrowWidget(Widget):
         self.arrow_modifier.update_positions(self.p_from, self.p_to)
 
     def boundingRect(self) -> QRectF:
-        self._resolve_dynamic_endpoints()
         p1 = self.p_from
         p2 = self.p_to
         if math.isnan(p1.x()) or math.isnan(p1.y()):
@@ -101,9 +99,6 @@ class ArrowWidget(Widget):
         max_x = max(p1.x(), p2.x()) + margin
         max_y = max(p1.y(), p2.y()) + margin
         return QRectF(min_x, min_y, max_x - min_x, max_y - min_y)
-        # (Duong net dut tether KHONG nam trong boundingRect nua - render o cap Scene
-        #  trong WidgetPanel.drawForeground de khong gay ghost trail khi keo nhanh
-        #  va khong lam phat shape click-testing cua than object.)
 
     def shape(self) -> QPainterPath:
         """Định nghĩa đường bao tương tác chuột chính xác theo dải thân (tránh chiếm toàn bộ bounding box chữ nhật)."""
@@ -131,6 +126,22 @@ class ArrowWidget(Widget):
             self._drag_fixed_tip_scene = self.mapToScene(self.p_to)
         elif spot_type == HOTSPOT_TO:
             self._drag_fixed_tail_scene = self.mapToScene(self.p_from)
+        # Part E: bao ve term cua diem muc bi keo (from -> start terms,
+        # to -> end terms). restore = dat lai 2 diem muc ban dau.
+        spot_terms = ([ATTR_START_X_TERM, ATTR_START_Y_TERM]
+                      if spot_type == HOTSPOT_FROM
+                      else [ATTR_END_X_TERM, ATTR_END_Y_TERM])
+        sf = QPointF(self._drag_start_from)
+        st = QPointF(self._drag_start_to)
+        self._begin_formula_guard(
+            spot_terms,
+            snapshot=(sf, st),
+            changed=lambda: (
+                (self.mapToScene(self.p_from) - sf).manhattanLength() > 0.5
+                or (self.mapToScene(self.p_to) - st).manhattanLength() > 0.5
+            ),
+            restore=lambda: self.set_endpoints(sf, st),
+        )
 
     def continue_dragging_endpoint(self, spot_type: int, scene_pos: QPointF):
         """Kéo rê điểm mút -> Vừa xoay 360 độ vừa thay đổi chiều dài theo thời gian thực."""
@@ -152,6 +163,10 @@ class ArrowWidget(Widget):
         self._is_dragging_endpoint = False
         self._drag_fixed_tip_scene = None
         self._drag_fixed_tail_scene = None
+
+        # Part E: hoi bao ve cong thuc TRUOC khi day undo command. Neu Cancel,
+        # restore() dua diem muc ve cu -> cur == old -> khong push undo.
+        self._finish_formula_guard()
 
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
@@ -201,8 +216,12 @@ class ArrowWidget(Widget):
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
 
-    def set_endpoints(self, scene_from: QPointF, scene_to: QPointF):
+    def set_endpoints(self, scene_from: QPointF, scene_to: QPointF, commit_model: bool = True):
         """Cập nhật tọa độ 2 điểm mút (Gốc & Ngọn) từ Scene Coordinates.
+
+        commit_model=False: chi di chuyen HINH (item tren canvas) phuc vu live
+        preview, KHONG ghi ngươc vao model -> model giu nguyen gia tri COMMIT
+        (cu) cho toi khi bam OK (xem preview_endpoint_point_from_text).
 
         CHAN gia tri non-finite (NaN/Inf): day la net chan cuoi cung de khong
         bao gio commit hinh hoc vo ly -> sinh boundingRect NaN -> object thoat
@@ -219,7 +238,7 @@ class ArrowWidget(Widget):
         self.prepareGeometryChange()
         self.p_from = QPointF(0.0, 0.0)
         self.p_to = QPointF(scene_to.x() - scene_from.x(), scene_to.y() - scene_from.y())
-        if hasattr(self, "model") and self.model:
+        if commit_model and hasattr(self, "model") and self.model:
             self.model.set_point(ATTR_FROM, scene_from.x(), scene_from.y())
             self.model.set_point(ATTR_TO, scene_to.x(), scene_to.y())
             self.model.put(ATTR_X, scene_from.x())
@@ -227,64 +246,6 @@ class ArrowWidget(Widget):
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self.update()
-
-    def _resolve_dynamic_endpoints(self):
-        """Recompute endpoint local coords from current target scene position.
-        Matches Java ArrowWidget.getStartPoint()/getEndPoint() which always
-        dynamically resolve elastic attachments at paint time."""
-        if getattr(self, '_in_init', True) or getattr(self, '_resolving', False):
-            return
-        self._resolving = True
-        try:
-            self._do_resolve_endpoints()
-        finally:
-            self._resolving = False
-
-    def _do_resolve_endpoints(self):
-        if not hasattr(self, 'model') or not self.model:
-            return
-        # Resolve END (tip) endpoint
-        t_name, t_anchor, t_mode = self.get_attached_target_info("to")
-        if t_name and t_mode == ATTACH_MODE_ELASTIC:
-            target = self.find_widget_by_name(t_name)
-            if target:
-                scene_pt = self.calc_anchor_scene_pos(target, t_anchor)
-                local_pt = self.mapFromScene(scene_pt)
-                if not (math.isfinite(local_pt.x()) and math.isfinite(local_pt.y())):
-                    return
-                if (abs(self.p_to.x() - local_pt.x()) > 0.5 or
-                        abs(self.p_to.y() - local_pt.y()) > 0.5):
-                    self.prepareGeometryChange()
-                    self.p_to = local_pt
-        # Resolve START (tail) endpoint — XU LY DOI XUOI voi END.
-        # Bat bien (invariant) cua ArrowWidget: p_from LUON = (0,0) va pos()
-        # = vi tri Scene cua diem from. Khi from bi neo elastic va dich the di
-        # chuyen, ta TINH TIEN pos() toi neo MOI va GIU mui (tip) tai vi tri
-        # Scene hien tai (quy p_to ve toa do local cua origin moi). Nho khong
-        # bac thang p_from khoi (0,0) va co chan _ignore_position_change, resolve
-        # khong con tai-enter itemChange gay bung toa do nua.
-        s_name, s_anchor, s_mode = self.get_attached_target_info("from")
-        if s_name and s_mode == ATTACH_MODE_ELASTIC:
-            target = self.find_widget_by_name(s_name)
-            if target:
-                scene_pt = self.calc_anchor_scene_pos(target, s_anchor)
-                if not (math.isfinite(scene_pt.x()) and math.isfinite(scene_pt.y())):
-                    return
-                if (abs(self.pos().x() - scene_pt.x()) > 0.5 or
-                        abs(self.pos().y() - scene_pt.y()) > 0.5):
-                    # Vi tri Scene hien tai cua mui (from + p_to, p_from = 0/0).
-                    tip_scene = self.mapToScene(
-                        QPointF(self.p_from.x() + self.p_to.x(),
-                                self.p_from.y() + self.p_to.y()))
-                    self.prepareGeometryChange()
-                    self._ignore_position_change = True
-                    self.setPos(scene_pt)
-                    self._ignore_position_change = False
-                    self.p_from = QPointF(0.0, 0.0)
-                    self.p_to = self.mapFromScene(tip_scene)
-                    if hasattr(self, 'arrow_modifier') and self.arrow_modifier:
-                        self.arrow_modifier.update_positions(
-                            self.p_from, self.p_to)
 
     def set_polar(self, length: float, angle_rad: float):
         """Đặt điểm ngọn theo độ dài và góc xoay radian."""
@@ -303,6 +264,14 @@ class ArrowWidget(Widget):
         else:
             self.set_to_point(self.p_from.x() + length, self.p_from.y())
 
+    def mousePressEvent(self, event):
+        """Keo THAN widget 2 diem mut = tinh tien ca from lan to.
+
+        Bao ve cong thuc DETERMINED khi DI CHUYEN nay duoc xu ly TAP TRUNG tai
+        WidgetDesignControl (gop ca selection nhieu doi tuong -> 1 hop thoai).
+        Keo DIEM MUT van giu guard rieng qua start_dragging_endpoint."""
+        super().mousePressEvent(event)
+
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
             self.arrow_modifier.set_visible(bool(value))
@@ -315,14 +284,44 @@ class ArrowWidget(Widget):
                 new_pos = value
 
                 # Kiểm tra xem các đầu mút có đang được gắn vào đối tượng nào không
-                t_to, anch_to, mode_to = self.get_attached_target_info("to")
-                t_from, anch_from, mode_from = self.get_attached_target_info("from")
+                t_to, anch_to = self.get_attached_target_info("to")
+                t_from, anch_from = self.get_attached_target_info("from")
 
                 tw_to = self.find_widget_by_name(t_to) if t_to else None
                 tw_from = self.find_widget_by_name(t_from) if t_from else None
 
-                pinned_to = self.calc_anchor_scene_pos(tw_to, anch_to) if (tw_to and mode_to == ATTACH_MODE_ELASTIC) else None
-                pinned_from = self.calc_anchor_scene_pos(tw_from, anch_from) if (tw_from and mode_from == ATTACH_MODE_ELASTIC) else None
+                # Dinh vi theo CONG THUC: neu mut co term x/y thi giai FULL
+                # bieu thuc (_resolve_endpoint_scene GIU DUOC thanh phan offset
+                # '<oval>.centery - <spring>.length'); term khong giai duoc ->
+                # None = KHONG pin (dich tu do), tuyet doi khong im lang roi
+                # ve anchor thuan. Bug cu: calc_anchor_scene_pos chi tra neo
+                # thuan -> le '- length' bi bo roi -> khi CA 2 mut cung tro ve
+                # mot vat, ca 2 mut keo ve TRUNG TAM vat do (length = 0) luc
+                # keo than, va Cancel cung khong hoi duc (term van giai ve
+                # diem trung tam). Attach thuan (khong co term) giu nguyen.
+                has_term_to = bool(
+                    (self.model.get_string(ATTR_END_X_TERM, "") or "").strip()
+                    or (self.model.get_string(ATTR_END_Y_TERM, "") or "").strip())
+                has_term_from = bool(
+                    (self.model.get_string(ATTR_START_X_TERM, "") or "").strip()
+                    or (self.model.get_string(ATTR_START_Y_TERM, "") or "").strip())
+                # KEO THAN TRUC TIEP (body drag) cua vat dinh vi bang CONG THUC
+                # DETERMINED PHAI duoc cho phep dich chuyen de WidgetDesignControl
+                # phat hien su doi scenePos -> be le hop thoai vang (Part E), roi
+                # Cancel khoi phuc model / Accept xoa term. Neu van pin mut co term
+                # ve diem cong thuc thi scenePos KHONG doi -> spring bi KHOA CUNG
+                # va khong BAO GIO mo duoc hop thoai vang. Vi vay luc body-drag,
+                # TAM THOI ngat dinh vi theo TERM (pinned=None); attach thuan
+                # (khong term) giu nguyen de dinh theo anchor nhu cu.
+                suspend_pin_for_body_drag = getattr(self, "_body_drag_suspend_pin", False)
+                if has_term_to:
+                    pinned_to = None if suspend_pin_for_body_drag else self._resolve_endpoint_scene("to")
+                else:
+                    pinned_to = self.calc_anchor_scene_pos(tw_to, anch_to) if tw_to else None
+                if has_term_from:
+                    pinned_from = None if suspend_pin_for_body_drag else self._resolve_endpoint_scene("from")
+                else:
+                    pinned_from = self.calc_anchor_scene_pos(tw_from, anch_from) if tw_from else None
 
                 if pinned_to is not None and pinned_from is not None:
                     # Cả 2 đầu đều bị khóa cố định vào 2 vật thể: Không cho phép dịch chuyển vị trí rời khỏi
@@ -376,21 +375,15 @@ class ArrowWidget(Widget):
                     return pinned_from
 
                 else:
-                    # Không có đầu nào bị khóa elastic: tịnh tiến tự do cả 2 đầu
+                    # Khong dau nao bi neo theo cong thuc: tinh tien tu do ca 2 dau
                     dx = self.p_to.x() - self.p_from.x()
                     dy = self.p_to.y() - self.p_from.y()
                     self.model.set_point(ATTR_FROM, new_pos.x(), new_pos.y())
                     self.model.set_point(ATTR_TO, new_pos.x() + dx, new_pos.y() + dy)
-                    if mode_to == ATTACH_MODE_TETHER or mode_from == ATTACH_MODE_TETHER:
-                        # tether render o scene-level: pha scene.update() de ve lai
-                        # duong net dut (va xoa vet cu) moi frame di chuyen
-                        if self.scene():
-                            self.scene().update()
         return super().itemChange(change, value)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         """Vẽ mũi tên khối đa giác 360 độ từ p_from đến p_to."""
-        self._resolve_dynamic_endpoints()
         p1 = self.p_from
         p2 = self.p_to
         if (math.isnan(p1.x()) or math.isnan(p1.y()) or math.isnan(p2.x()) or math.isnan(p2.y())
@@ -458,64 +451,76 @@ class ArrowWidget(Widget):
         painter.drawPolygon(poly)
 
         painter.restore()
-        # Tether line render o scene-level (WidgetPanel.drawForeground)
 
-    def get_attached_target_info(self, spot: str = "to") -> tuple[Optional[str], Optional[str], str]:
+    def get_attached_target_info(self, spot: str = "to") -> tuple[Optional[str], Optional[str]]:
         """
-        Lấy thông tin đối tượng đích được gắn vào mút (spot = 'to' hoặc 'from').
-        Trả về: (target_name, anchor_point, attach_mode)
+        Suy (target_name, anchor_point) cua mut (spot = 'to' hoac 'from') tu
+        nguon that duy nhat: bieu thuc term (xterm/yterm); fallback ve
+        ATTR_ATTACH_TARGET/ANCHOR_* khi chua co term. Che do attach
+        (elastic/tether) da bo nen khong con doc/trả ve mode.
         """
         if not hasattr(self, "model") or not self.model:
-            return None, None, ATTACH_MODE_ELASTIC
+            return None, None
 
         if spot == "to":
-            mode = self.model.get_string(ATTR_ATTACH_MODE_END, ATTACH_MODE_ELASTIC)
             t_name = self.model.get_string(ATTR_ATTACH_TARGET_END, "")
             anch = self.model.get_string(ATTR_ATTACH_ANCHOR_END, "")
             xterm = self.model.get_string(ATTR_END_X_TERM, "")
             yterm = self.model.get_string(ATTR_END_Y_TERM, "")
         else:
-            mode = self.model.get_string(ATTR_ATTACH_MODE_START, ATTACH_MODE_ELASTIC)
             t_name = self.model.get_string(ATTR_ATTACH_TARGET_START, "")
             anch = self.model.get_string(ATTR_ATTACH_ANCHOR_START, "")
             xterm = self.model.get_string(ATTR_START_X_TERM, "")
             yterm = self.model.get_string(ATTR_START_Y_TERM, "")
 
-        if t_name and anch:
-            return t_name, anch, mode
-
-        # Fallback phân tích từ biểu thức xterm / yterm
+        # Bieu thuc term (xterm/yterm) la y duong moi nhat cua nguoi dung va
+        # cung chinh la nguon ma live-preview dung -> UU TIEN suy ra target +
+        # anchor tu term. Neu van tin vao ATTR_ATTACH_ANCHOR da luu khi da co
+        # term thi nut OK se keo mút ve anchor CU (lech voi dieu user vua nhap).
         combined = f"{xterm} {yterm}".strip()
-        if not combined:
-            return None, None, mode
-
-        m = re.search(r"<([\w\s]+)>", combined)
-        if m:
-            target_name = m.group(1).strip()
-        else:
-            m = re.search(r"\b([a-zA-Z_]\w*)\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right|centerx|centery|leftx|lefty|rightx|righty|topx|topy|bottomx|bottomy)\b", combined)
+        if combined:
+            m = re.search(r"<([\w\s]+)>", combined)
             if m:
                 target_name = m.group(1).strip()
             else:
-                return None, None, mode
+                m = re.search(r"\b([a-zA-Z_]\w*)\.(get[a-zA-Z0-9_]*|[xywh]|width|height|pos|center|top|bottom|left|right|centerx|centery|leftx|lefty|rightx|righty|topx|topy|bottomx|bottomy|startx|starty|endx|endy|middlex|middley)\b", combined)
+                if m:
+                    target_name = m.group(1).strip()
+                else:
+                    # Term so/static (khong tham chieu doi tuong) -> khong deo
+                    # neo vao bat ky anchor nao, giu nguyen vi tri term giai ra.
+                    return None, None
 
-        lower_comb = combined.lower()
-        if ".topy" in lower_comb or ".top" in lower_comb:
-            anchor = "topy"
-        elif ".bottomy" in lower_comb or ".bottom" in lower_comb:
-            anchor = "bottomy"
-        elif ".leftx" in lower_comb or ".left" in lower_comb:
-            anchor = "leftx"
-        elif ".rightx" in lower_comb or ".right" in lower_comb:
-            anchor = "rightx"
-        elif ".centery" in lower_comb:
-            anchor = "centery"
-        elif ".centerx" in lower_comb:
-            anchor = "centerx"
-        else:
-            anchor = "center"
+            lower_comb = combined.lower()
+            if ".topy" in lower_comb or ".top" in lower_comb:
+                anchor = "topy"
+            elif ".bottomy" in lower_comb or ".bottom" in lower_comb:
+                anchor = "bottomy"
+            elif ".leftx" in lower_comb or ".left" in lower_comb:
+                anchor = "leftx"
+            elif ".rightx" in lower_comb or ".right" in lower_comb:
+                anchor = "rightx"
+            elif ".centery" in lower_comb:
+                anchor = "centery"
+            elif ".centerx" in lower_comb:
+                anchor = "centerx"
+            elif ".startx" in lower_comb or ".starty" in lower_comb:
+                anchor = "startx"
+            elif ".endx" in lower_comb or ".endy" in lower_comb:
+                anchor = "endx"
+            elif ".middlex" in lower_comb or ".middley" in lower_comb:
+                anchor = "middlex"
+            else:
+                anchor = "center"
 
-        return target_name, anchor, mode
+            return target_name, anchor
+
+        # Khong co term -> dung ATTR_ATTACH_* da luu (deo neo thuan tuy,
+        # vi du keo tha mui ten sat vao goc cua mot vat the).
+        if t_name and anch:
+            return t_name, anch
+
+        return None, None
 
     def find_widget_by_name(self, name: str) -> Optional[Widget]:
         """Tìm Widget trên Scene theo tên (hoặc model name)."""
@@ -533,16 +538,42 @@ class ArrowWidget(Widget):
                     return it
         return None
 
+    def anchor_names(self) -> tuple:
+        """Vật 2 điểm mút: tọa độ tách x/y riêng {startx,starty,endx,endy,middlex,middley}."""
+        return ENDPOINT_ANCHORS
+
+    def get_anchor_scene_pos(self, anchor: str) -> Optional[QPointF]:
+        """Neo theo 2 điểm mút (rotation-safe qua mapToScene); token khác fallback super().
+
+        Toa do LUON tach x/y rieng: startx/starty cung tro ve diem p_from,
+        endx/endy tro p_to, middlex/middley tro trung diem (== tam vat 2 mut).
+        """
+        prop = (anchor or "center").strip().lower()
+        if prop in ("startx", "starty"):
+            return self.mapToScene(self.p_from)
+        if prop in ("endx", "endy"):
+            return self.mapToScene(self.p_to)
+        if prop in ("middlex", "middley"):
+            mid = QPointF((self.p_from.x() + self.p_to.x()) / 2.0,
+                          (self.p_from.y() + self.p_to.y()) / 2.0)
+            return self.mapToScene(mid)
+        return super().get_anchor_scene_pos(anchor)
+
     @staticmethod
     def calc_anchor_scene_pos(target_widget: Widget, anchor: str = "center") -> QPointF:
-        """Tọa Scene cua diem neo tren target (ho tro 10 property + backward compat)."""
+        """Tọa Scene cua diem neo tren target (delegator theo loai vat dich)."""
+        anch = (anchor or "center").strip().lower()
+        prop = ANCHOR_TO_PROPERTY.get(anch, anch)
+        # 1. Uy quyen cho widget tu dinh nghia neo theo loai (start/end/middle/rect...)
+        if hasattr(target_widget, "get_anchor_scene_pos"):
+            result = target_widget.get_anchor_scene_pos(prop)
+            if result is not None:
+                return result
+        # 2. Fallback nhan cho widget la chua override (10 neo truc nhat cu)
         if hasattr(target_widget, "rect") and hasattr(target_widget, "mapToScene"):
             r = target_widget.rect()
             cx = r.center().x()
             cy = r.center().y()
-            # Resolve backward-compat alias: "top"→"topy", "x"→"centerx", etc.
-            anch = (anchor or "center").strip().lower()
-            prop = ANCHOR_TO_PROPERTY.get(anch, anch)
             # Map property name → local coordinate
             if prop == "centerx":
                 local_pt = QPointF(cx, cy)
@@ -571,54 +602,37 @@ class ArrowWidget(Widget):
             return target_widget.scenePos()
         return QPointF(0.0, 0.0)
 
-    def get_tether_scene_points(self) -> dict[str, QPointF]:
-        """Trả về tọa độ Scene của điểm neo của các vật thể được kết nối ở chế độ ATTACH_MODE_TETHER."""
-        res = {}
-        scene = self.scene()
-        if not scene or not hasattr(self, "model") or not self.model:
-            return res
+    def _resolve_endpoint_scene(self, spot: str):
+        """Toa Scene cua mut 'from'/'to' giai tu FULL bieu thuc term.
 
-        for spot in ("from", "to"):
-            target_name, anchor, mode = self.get_attached_target_info(spot)
-            if mode == ATTACH_MODE_TETHER and target_name:
-                tw = self.find_widget_by_name(target_name)
-                if tw and tw.scene() == scene:
-                    res[spot] = self.calc_anchor_scene_pos(tw, anchor or "center")
-        return res
+        Khac voi calc_anchor_scene_pos (chi tra diem neo thuan), ham nay dung
+        _eval_bound term nen GIU DUOC ca thanh phan so cong/tru (vi du
+        '<Ball>.centerx + 30'). Tra None neu term trong hoac khong giai ra so
+        huu han tren CA 2 truc."""
+        if not (hasattr(self, "model") and self.model):
+            return None
+        if spot == "to":
+            xterm = self.model.get_string(ATTR_END_X_TERM, "")
+            yterm = self.model.get_string(ATTR_END_Y_TERM, "")
+        else:
+            xterm = self.model.get_string(ATTR_START_X_TERM, "")
+            yterm = self.model.get_string(ATTR_START_Y_TERM, "")
 
-    def paint_tether_line(self, painter: QPainter):
-        """Vẽ đường nét đứt chỉ báo liên kết (Tether line) khi ở chế độ ATTACH_MODE_TETHER.
-        Duoc goi tu Scene-level (WidgetPanel.drawForeground) voi painter dang o
-        HE TOA DO SCENE (khong phai toa do local cua item)."""
-        tethers = self.get_tether_scene_points()
-        if not tethers:
-            return
+        def _ev(term, is_x):
+            term = (term or "").strip()
+            if not term:
+                return None
+            try:
+                v = float(self._eval_bound_term(term, {}, is_x=is_x))
+            except (TypeError, ValueError):
+                return None
+            return v if math.isfinite(v) else None
 
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        tether_pen = QPen(QColor(0, 150, 255, 200), 1.6, Qt.PenStyle.DashLine, Qt.PenCapStyle.RoundCap)
-        tether_pen.setDashPattern([4, 4])
-        painter.setPen(tether_pen)
-
-        for spot, scene_pt in tethers.items():
-            p_anchor = scene_pt  # Scene coordinates: giu nguyen toa do scene
-            p_end = self.mapToScene(self.p_to if spot == "to" else self.p_from)
-
-            # Vẽ đường gióng nét đứt
-            painter.drawLine(p_end, p_anchor)
-
-            # Vẽ điểm chốt chỉ báo liên kết ở đầu đối tượng đích
-            painter.setBrush(QBrush(QColor(0, 150, 255, 180)))
-            painter.setPen(QPen(QColor(255, 255, 255, 220), 1.2))
-            painter.drawEllipse(p_anchor, 3.5, 3.5)
-
-            # Vẽ điểm chốt ở đầu mút
-            painter.setBrush(QBrush(QColor(255, 255, 255, 220)))
-            painter.setPen(QPen(QColor(0, 150, 255, 220), 1.2))
-            painter.drawEllipse(p_end, 2.5, 2.5)
-
-        painter.restore()
+        nx = _ev(xterm, True)
+        ny = _ev(yterm, False)
+        if nx is None or ny is None:
+            return None
+        return QPointF(nx, ny)
 
     @classmethod
     def sync_attached_endpoints(cls, target_widget: Widget):
@@ -634,38 +648,22 @@ class ArrowWidget(Widget):
             if isinstance(item, ArrowWidget) and item != target_widget:
                 if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
                     continue
-                # Kiểm tra cả 2 mút: 'to' (ngọn) và 'from' (gốc)
-                t_to, anch_to, mode_to = item.get_attached_target_info("to")
-                t_from, anch_from, mode_from = item.get_attached_target_info("from")
-
-                need_update = False
+                # Cac mut duoc dinh vi HOAN TOAN bang cong thuc (term): chi
+                # deo theo doi tuong dich ma chinh term tro den.
+                t_to, _ = item.get_attached_target_info("to")
+                t_from, _ = item.get_attached_target_info("from")
+                if (t_to or "").strip().lower() != target_name and \
+                   (t_from or "").strip().lower() != target_name:
+                    continue
+                # Giai LAI ca 2 mut tu FULL cong thuc (GIU offset '<Ball>.center + d.x').
+                # Bug cu: dung calc_anchor_scene_pos (chi diem neo thuan) -> mat offset,
+                # ca 2 mut cung tro ve tam vat dich -> Spring do chieu dai -> bien mat.
+                # Mut nao term khong giai duoc (so tinh/trong/loi) -> GIU vi tri hien tai.
                 cur_from = item.mapToScene(item.p_from)
                 cur_to = item.mapToScene(item.p_to)
-
-                new_from = cur_from
-                new_to = cur_to
-
-                if t_to and t_to.lower() == target_name:
-                    if mode_to == ATTACH_MODE_ELASTIC:
-                        new_to = item.calc_anchor_scene_pos(target_widget, anch_to)
-                        need_update = True
-                    elif mode_to == ATTACH_MODE_TETHER:
-                        # Chi can repaint (tether render o scene-level, khong ping
-                        # vao boundingRect nen khong can prepareGeometryChange)
-                        item.update()
-                        if item.scene():
-                            item.scene().update()
-
-                if t_from and t_from.lower() == target_name:
-                    if mode_from == ATTACH_MODE_ELASTIC:
-                        new_from = item.calc_anchor_scene_pos(target_widget, anch_from)
-                        need_update = True
-                    elif mode_from == ATTACH_MODE_TETHER:
-                        item.update()
-                        if item.scene():
-                            item.scene().update()
-
-                if need_update:
+                new_from = item._resolve_endpoint_scene("from") or cur_from
+                new_to = item._resolve_endpoint_scene("to") or cur_to
+                if new_from != cur_from or new_to != cur_to:
                     item.set_endpoints(new_from, new_to)
 
     def update_from_model(self):

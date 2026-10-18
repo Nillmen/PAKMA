@@ -107,4 +107,3 @@ class BarWidget(ArrowWidget):
             painter.drawPolygon(poly)
 
         painter.restore()
-        # Tether line render o scene-level (WidgetPanel.drawForeground)
