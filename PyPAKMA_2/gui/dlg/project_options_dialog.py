@@ -30,7 +30,7 @@ from util.constants import (
     GRP_SOLVER_METHOD, SOLVER_EULER, SOLVER_EULER_ENHANCED, SOLVER_RUNGE_KUTTA,
     GRP_TIME_SETTINGS, LBL_START_TIME, LBL_TIME_STEP, LBL_END_TIME, LBL_TIME_SPEED_UP,
     GRP_BREAK_CONDITION, LBL_BREAK_END, LBL_BREAK_COND,
-    GRP_IMPLICIT_VAR, LBL_TIME_VAR
+    GRP_IMPLICIT_VAR, LBL_TIME_VAR, DLG_DEFAULT_HEIGHT
 )
 from util.resource_manager import get_icon, load_stylesheet
 from gui.input.number_line_edit import (
@@ -40,9 +40,11 @@ from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.name_line_edit import NameLineEdit
 from model.settings_model import SettingsModel
 from util.i18n import I18nManager, tr
+from gui.dlg.dialog_scroll_fit import (
+    DialogWidthAutoFitMixin, make_vscroll_container)
 
 
-class ProjectOptionsDialog(QDialog):
+class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
     """
     Hộp thoại cấu hình dự án (Ánh xạ từ ProjectOptionsDialog.java).
     Quản lý các thông số của SettingsModel và tùy chọn 'Model in animation panel'.
@@ -81,14 +83,24 @@ class ProjectOptionsDialog(QDialog):
         main_layout.setContentsMargins(12, 12, 12, 12)
         main_layout.setSpacing(10)
 
-        # 1. Tab Widget chính (2 tab: General và Calculation)
+        # 1. Tab Widget chính (2 tab: General và Calculation). Moi tab duoc boc
+        # QScrollArea de khi vuot chieu cao thi cuoc doc (hanh nut ben duoi co dinh).
         self.tab_widget = QTabWidget(self)
+        # Do lai chieu ngang dialog moi lan chuyen tab (2 tab dai/ngan khac nhau).
+        self.tab_widget.currentChanged.connect(
+            lambda *_: self._refit_width_to_content())
 
         tab_general = self._create_general_tab()
-        self.tab_widget.addTab(tab_general, get_icon(Icons.PRJ_OPTIONS), tr('projopt.tab_general', PROJECT_OPTIONS_TAB_GENERAL))
+        self.tab_widget.addTab(
+            make_vscroll_container(tab_general, self.tab_widget),
+            get_icon(Icons.PRJ_OPTIONS),
+            tr('projopt.tab_general', PROJECT_OPTIONS_TAB_GENERAL))
 
         tab_calc = self._create_calculation_tab()
-        self.tab_widget.addTab(tab_calc, get_icon(Icons.TAB_MODEL), tr('projopt.tab_calc', PROJECT_OPTIONS_TAB_CALC))
+        self.tab_widget.addTab(
+            make_vscroll_container(tab_calc, self.tab_widget),
+            get_icon(Icons.TAB_MODEL),
+            tr('projopt.tab_calc', PROJECT_OPTIONS_TAB_CALC))
 
         main_layout.addWidget(self.tab_widget)
 
@@ -112,6 +124,15 @@ class ProjectOptionsDialog(QDialog):
         btn_layout.addWidget(self.btn_ok)
 
         main_layout.addLayout(btn_layout)
+
+        # Tu nong chieu ngang dialog vua khop noi dung tab dai nhat (parity
+        # AbstractDialog.java pack()). QScrollArea khong lan chieu rong widget
+        # con nen phai tu do chieu rong cua chinh 2 trang tab.
+        self._register_autofit_containers(
+            [tab_general, tab_calc], min_width=PROJECT_OPTIONS_MIN_WIDTH)
+        # Tu nong chieu CAO theo tab dai nhat (QScrollArea khong lan chieu cao
+        # noi dung). extra lon hon vi con tab bar + hanh nut o ben ngoai scroll.
+        self._enable_content_height_fit(min_height=DLG_DEFAULT_HEIGHT, extra=90)
 
     def _create_general_tab(self) -> QWidget:
         """Tab 1: General Options (Loading, Script, Stamping, Modeling)."""

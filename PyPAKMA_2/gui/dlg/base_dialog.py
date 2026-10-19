@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
     QGroupBox, QMessageBox, QWidget, QRadioButton, QButtonGroup,
     QScrollArea, QFrame
 )
-from PyQt6.QtCore import Qt, QSize, QEvent, QTimer
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont, QPixmap
 import re
 
@@ -23,10 +23,11 @@ from util.constants import (
 from util.resource_manager import load_stylesheet
 from gui.widget.widget import Widget
 from gui.input.name_line_edit import NameLineEdit
+from gui.dlg.dialog_scroll_fit import DialogWidthAutoFitMixin
 from util.i18n import tr
 
 
-class BasePropertyDialog(QDialog):
+class BasePropertyDialog(DialogWidthAutoFitMixin, QDialog):
     """
     Cửa sổ thuộc tính cơ sở cho mọi Widget trên Canvas.
     Hỗ trợ:
@@ -56,66 +57,12 @@ class BasePropertyDialog(QDialog):
         self.edit_desc = None
 
         self.init_ui()
-        # JPAKMA parity: AbstractDialog.java (Windows) dua dialog theo
-        # preferred-size cua noi dung (pack + setResizable(false)) -> chieu
-        # ngang LUON vua khop. QScrollArea voi horizontal scrollbar AlwaysOff
-        # khong lan chieu rong cua form_container len sizeHint cua dialog,
-        # nen no dinh o DLG_DEFAULT_WIDTH va chen ep noi dung dai (hang radio
-        # Symbol size, label dai...). Tu do va phong rong dialog theo noi dung.
-        self._autofit_width_to_content()
-        # Noi dung co the thay doi SAU khi mo (hot-switch ngon ngu, hien/an
-        # field dong theo combo/radio, nhan validation dai...) -> do lai chieu
-        # rong moi lan layout cua form bien thien. QScrollArea khong lan
-        # chieu rong cua widget con, nen khong co cach nao khac ngoai tu bat
-        # LayoutRequest cua chinh form_container.
-        self._width_fit_pending = False
-        if getattr(self, "_form_container", None) is not None:
-            self._form_container.installEventFilter(self)
-
-    def eventFilter(self, obj, event):
-        if (obj is getattr(self, "_form_container", None)
-                and event.type() == QEvent.Type.LayoutRequest
-                and not self._width_fit_pending):
-            # Debounce: nhieu LayoutRequest lien tiep trong 1 lan bien thien
-            # layout -> chi do dung 1 lan o cuoi vong su kien.
-            self._width_fit_pending = True
-            QTimer.singleShot(0, self._refit_width_to_content)
-        return super().eventFilter(obj, event)
-
-    def _refit_width_to_content(self):
-        self._width_fit_pending = False
-        self._autofit_width_to_content()
-
-    def _autofit_width_to_content(self):
-        """Nong chieu ngang dialog vừa khop noi dung form (toi thieu van la
-        DLG_DEFAULT_WIDTH, chan 90% man hinh de khong bao gio vo ly)."""
-        needed = 0
-        lay = self.layout()
-        m = lay.contentsMargins() if lay is not None else None
-        chrome_w = (m.left() + m.right()) if m is not None else 28
-        container = getattr(self, "_form_container", None)
-        if container is not None:
-            try:
-                from PyQt6.QtWidgets import QStyle
-                sb_w = self.style().pixelMetric(
-                    QStyle.PixelMetric.PM_ScrollBarExtent)
-                needed = max(container.sizeHint().width(),
-                             container.minimumSizeHint().width()) \
-                    + chrome_w + sb_w + 4
-            except Exception:
-                needed = 0
-        if lay is not None:
-            needed = max(needed, lay.sizeHint().width() + chrome_w)
-        if needed <= 0:
-            return
-        from PyQt6.QtWidgets import QApplication
-        screen_w = 1920
-        app = QApplication.instance()
-        if app is not None and app.primaryScreen() is not None:
-            screen_w = app.primaryScreen().availableGeometry().width()
-        needed = min(needed, int(screen_w * 0.9))
-        if needed > self.width():
-            self.resize(needed, self.height())
+        # Tu nong chieu ngang dialog theo noi dung form (chi tiet trong
+        # DialogWidthAutoFitMixin): parity AbstractDialog.java pack(), va do
+        # lai moi lan form_container bien thien layout (hot-switch ngon ngu,
+        # hien/an field dong theo combo/radio, nhan validation dai...).
+        self._register_autofit_containers(
+            [getattr(self, "_form_container", None)])
 
     def showEvent(self, event):
         """Lan dau tien hien thi: gan nhan status duoi moi o validate (idempotent)."""

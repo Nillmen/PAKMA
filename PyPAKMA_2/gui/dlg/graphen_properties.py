@@ -6,7 +6,8 @@ Tuân thủ 100% việc quản lý hằng số trong constants.py và định ki
 from typing import List, Optional
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QGroupBox,
-    QLabel, QLineEdit, QCheckBox, QComboBox, QPushButton, QApplication
+    QLabel, QLineEdit, QCheckBox, QComboBox, QPushButton, QApplication,
+    QDialogButtonBox, QWidget
 )
 from PyQt6.QtCore import Qt
 
@@ -22,13 +23,15 @@ from util.constants import (
     GRP_DOT_APPEARANCE, LBL_DOT_SHAPE, LBL_DOT_SIZE,
     LBL_DOT_COLOR, DLG_CHOOSE_DOT_COLOR,
     DOT_SHAPE_NAMES, DEFAULT_SCALE_NAME,
-    BTN_OK, BTN_CANCEL, FILE_DIALOG_QSS
+    BTN_OK, BTN_CANCEL, FILE_DIALOG_QSS, DLG_DEFAULT_HEIGHT
 )
 from util.resource_manager import load_stylesheet
+from gui.dlg.dialog_scroll_fit import (
+    DialogWidthAutoFitMixin, make_vscroll_container)
 from util.i18n import tr
 
 
-class GraphenProperties(QDialog):
+class GraphenProperties(DialogWidthAutoFitMixin, QDialog):
     """
     Hộp thoại cấu hình thuộc tính Đường cong (GraphCurve).
     """
@@ -60,6 +63,14 @@ class GraphenProperties(QDialog):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(10)
 
+        # Vung noi dung cuoc duoc (giu hang nut OK/Cancel co dinh duoi): khi
+        # nhieu group box vuot chieu cao man hinh thi chi vung nay cuoc doc.
+        body = QWidget()
+        body.setObjectName("pmFormContainer")
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(10)
+
         # 1. Tên và thang đo gắn kèm
         form_top = QFormLayout()
         self.txt_name = NameLineEdit(
@@ -78,7 +89,7 @@ class GraphenProperties(QDialog):
 
         form_top.addRow(tr('dialog.lbl_name_graph', LBL_NAME_GRAPH) + ":", self.txt_name)
         form_top.addRow(tr('dialog.lbl_attached_scale', LBL_ATTACHED_SCALE) + ":", self.cmb_scale)
-        layout.addLayout(form_top)
+        body_layout.addLayout(form_top)
 
         # 2. Nhóm hàm số động học (Functions)
         from gui.input.formula_line_edit import FormulaLineEdit
@@ -107,7 +118,7 @@ class GraphenProperties(QDialog):
                     pass
         layout_func.addRow(tr('dialog.lbl_function_x', LBL_FUNCTION_X) + ":", self.txt_term_x)
         layout_func.addRow(tr('dialog.lbl_function_y', LBL_FUNCTION_Y) + ":", self.txt_term_y)
-        layout.addWidget(grp_func)
+        body_layout.addWidget(grp_func)
 
         # 3. Nhóm định dạng Đường vẽ (Lines)
         grp_line = QGroupBox(tr('dialog.grp_line_appearance', GRP_LINE_APPEARANCE), self)
@@ -127,7 +138,7 @@ class GraphenProperties(QDialog):
         layout_line.addRow(tr('dialog.lbl_color_colon', LBL_COLOR_COLON), line_col_row)
         self.chk_lines.toggled.connect(self._on_lines_toggled)
         self._on_lines_toggled(self.curve.lines_on)
-        layout.addWidget(grp_line)
+        body_layout.addWidget(grp_line)
 
         # 4. Nhóm định dạng Điểm dữ liệu (Dots / Markers)
         grp_dot = QGroupBox(tr('dialog.grp_dot_appearance', GRP_DOT_APPEARANCE), self)
@@ -162,22 +173,32 @@ class GraphenProperties(QDialog):
         layout_dot.addRow(tr('dialog.lbl_dot_shape', LBL_DOT_SHAPE) + ":", self.cmb_dot_shape)
         layout_dot.addRow(tr('dialog.lbl_dot_size', LBL_DOT_SIZE) + ":", self.txt_dot_size)
         layout_dot.addRow(tr('dialog.lbl_color_colon', LBL_COLOR_COLON), dot_col_row)
-        layout.addWidget(grp_dot)
+        body_layout.addWidget(grp_dot)
 
         # 5. Nút Ok / Cancel
-        btn_bar = QHBoxLayout()
-        btn_bar.addStretch()
+        body_layout.addStretch()
 
-        self.btn_cancel = QPushButton(tr('dialog.btn_cancel', BTN_CANCEL), self)
-        self.btn_cancel.clicked.connect(self.reject)
-        btn_bar.addWidget(self.btn_cancel)
+        # Gắn vung noi dung cuoc vao layout chinh (chiem phan lan)
+        layout.addWidget(make_vscroll_container(body, self), 1)
 
-        self.btn_ok = QPushButton(tr('dialog.btn_ok', BTN_OK), self)
+        # Hang nut Ok / Cancel (QDialogButtonBox -> Escape/Enter + nut dich)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel, self)
+        self.btn_ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        self.btn_ok.setText(tr('dialog.btn_ok', BTN_OK))
         self.btn_ok.setDefault(True)
-        self.btn_ok.clicked.connect(self._on_ok)
-        btn_bar.addWidget(self.btn_ok)
+        self.btn_cancel = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        self.btn_cancel.setText(tr('dialog.btn_cancel', BTN_CANCEL))
+        buttons.accepted.connect(self._on_ok)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
 
-        layout.addLayout(btn_bar)
+        # Tu nong chieu ngang dialog vua khop noi dung (parity AbstractDialog).
+        self._register_autofit_containers([body], min_width=380)
+        # Tu nong chieu CAO nua: QScrollArea khong lan chieu cao noi dung, neu
+        # khong dialog se xep con vai dong.
+        self._enable_content_height_fit(min_height=DLG_DEFAULT_HEIGHT, extra=48)
 
     def _on_lines_toggled(self, checked: bool):
         self.txt_line_width.setEnabled(checked)

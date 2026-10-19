@@ -12,6 +12,7 @@ from PyQt6.QtCore import Qt
 from model.widget_model import WidgetModel
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.name_line_edit import NameLineEdit
+from gui.dlg.dialog_scroll_fit import DialogWidthAutoFitMixin
 from util.constants import (
     TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL,
     PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK
@@ -19,7 +20,7 @@ from util.constants import (
 from util.i18n import tr
 
 
-class PropertyDialog(QDialog):
+class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
     """
     Hộp thoại thuộc tính đa tab (Ánh xạ 1:1 từ PropertyDialog.java).
     Chứa QTabWidget chứa các Sheet chuyên biệt: OrtSheet, WinkelSheet, FarbSheet...
@@ -121,6 +122,9 @@ class PropertyDialog(QDialog):
 
         main_layout.addLayout(btn_bar)
 
+        # Tu nong chieu ngang dialog theo sheet (dan duoc bo sung dan trong add_sheet).
+        self._register_autofit_containers([], min_width=460)
+
     def get_model(self) -> WidgetModel:
         return self.model
 
@@ -143,7 +147,7 @@ class PropertyDialog(QDialog):
         scroll = QScrollArea(self.tab_widget)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         sheet.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         scroll.setWidget(sheet)
         sheet._scroll_wrapper = scroll
@@ -174,6 +178,12 @@ class PropertyDialog(QDialog):
         # Cập nhật trạng thái nút Trợ giúp nhập liệu
         self._update_input_assistance_state()
 
+        # Do chieu ngang dialog theo noi dung sheet moi chen: QScrollArea khong
+        # lan chieu rong widget con, nen tu do va dang ky LayoutRequest cua no.
+        self._autofit_containers.append(sheet)
+        sheet.installEventFilter(self)
+        self._autofit_width_to_content()
+
     def select_tab_by_title(self, title: str) -> bool:
         """Chọn tab theo tiêu đề (không phân biệt hoa thường)."""
         if not title:
@@ -187,6 +197,8 @@ class PropertyDialog(QDialog):
 
     def _on_tab_changed(self, index: int):
         self._update_input_assistance_state()
+        # Do lai chieu ngang dialog theo sheet vua chuyen (moi sheet dai/ngan khac).
+        self._refit_width_to_content()
 
     def _get_current_sheet(self) -> Optional[PropertyDialogSheet]:
         current = self.tab_widget.currentWidget()
