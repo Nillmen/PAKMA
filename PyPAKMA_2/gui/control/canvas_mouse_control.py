@@ -134,6 +134,17 @@ class CanvasMouseControl(ControlStrategy):
             self.widget_design_control.is_dragging = False
             return False
 
+        resize_handle = self._find_resize_handle_at(scene_pos)
+        if resize_handle:
+            # Nham vao diem neo co gian ResizeHandle -> giao quyen cho no xu ly
+            # keo resize (mousePressEvent cua chinh no goi start_resizing). NGAN
+            # WidgetDesignControl ghi start_positions va theo doi keo THAN, vi
+            # resize doi pos (giu canh doi lap co dinh) se danh danh la DI CHUYEN
+            # va bam nham hop thoai "Formula will be removed" cua vi tri
+            # (xterm/yterm) - resize khong he cham vao location.
+            self.widget_design_control.is_dragging = False
+            return False
+
         pylon = self._find_pylon_at(scene_pos)
         if pylon:
             return self.pylon_control.mouse_press(event)
@@ -319,6 +330,16 @@ class CanvasMouseControl(ControlStrategy):
         from gui.widget.arrow_widget_modifier import ArrowHandle
         for item in self.panel.items(scene_pos):
             if isinstance(item, ArrowHandle) and item.isVisible():
+                return item
+        return None
+
+    def _find_resize_handle_at(self, scene_pos: QPointF):
+        """Tìm điểm neo co giãn ResizeHandle (block resize) dưới con trỏ chuột."""
+        if not self.panel:
+            return None
+        from gui.widget.resize_handle import ResizeHandle
+        for item in self.panel.items(scene_pos):
+            if isinstance(item, ResizeHandle) and item.isVisible():
                 return item
         return None
 

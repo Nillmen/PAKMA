@@ -125,6 +125,7 @@ class Widget(QGraphicsItem):
         self._active_handle_pos: Optional[int] = None
         self._drag_start_rect: Optional[QRectF] = None
         self._drag_start_pos: Optional[QPointF] = None
+        self._drag_start_scene_center: Optional[QPointF] = None
 
     def _init_handles(self):
         """Khởi tạo 8 điểm neo co giãn kích thước khi is_resizable = True."""
@@ -288,6 +289,10 @@ class Widget(QGraphicsItem):
         self._active_handle_pos = handle_pos
         self._drag_start_rect = QRectF(self._rect)
         self._drag_start_pos = scene_pos
+        # Tam Scene LUC BAT DAU keo (giu co dinh suat keo de tinh vi tri moi
+        # theo kieu doi-lap-co-dinh cua JPAKMA, tranh cong phan do pos doi theo
+        # tung frame). _rect luon dinh tam tren pos nen tam Scene = scenePos().
+        self._drag_start_scene_center = QPointF(self.scenePos())
         # Part E: snapshot width/height term + hinh hoc de bao ve khi tha chuot.
         start_rect = QRectF(self._rect)
         start_pos = QPointF(self.pos())
@@ -348,7 +353,33 @@ class Widget(QGraphicsItem):
             else:
                 r.setBottom(self._drag_start_rect.top() + SHAPE_MIN_HEIGHT)
 
-        self.setRect(r, update_pivot=True)
+        # GIU bat buoc _rect LUON dinh tam tren pos() - toan bo he toa do / neo /
+        # model.x cua vat khoi gia dinh dieu nay (pos = TAM, model.x/y = goc
+        # tren-trai = pos + _rect.topLeft). Kieu cu chi setRect lech tam va giu
+        # pos co dinh -> TAM hinh hoc lech khoi DIEM NEO (dinh vi cong thuc = TAM)
+        # va model.x/y KHONG duoc ghi (pos khong doi -> itemChange khong chay) ->
+        # save/reload hoac mo lai Properties lam vat DICH vi tri. Ap2 JPAKMA
+        # ResizeWidgetCommand (ghi du x/y/width/height, giu goc doi lap co dinh):
+        # doi kich thuoc + DI CHU pos() de canh/goc doi lap van co dinh tren Scene.
+        nw = r.width()
+        nh = r.height()
+        start_scene_center = self._drag_start_scene_center
+        if start_scene_center is None:
+            start_scene_center = QPointF(self.scenePos())
+        # Dich chuyen tam trong Scene = anh xa rotation cua lech tam cuc bo so voi
+        # rect ban dau; dung HIEU mapToScene de tr dich chuyen pos (khong tich luy).
+        shift = self.mapToScene(r.center()) - self.mapToScene(self._drag_start_rect.center())
+        new_center_scene = QPointF(start_scene_center.x() + shift.x(),
+                                   start_scene_center.y() + shift.y())
+        self.setRect(QRectF(-nw / 2.0, -nh / 2.0, nw, nh), update_pivot=True)
+        self.setPos(new_center_scene.x(), new_center_scene.y())
+
+        # Vat khoi dinh vi bang CONG THUC (xterm/yterm tro den vat khac, co the tu
+        # tham chieu width/height de neo CANH): sau khi doi kich thuoc, dinh lai
+        # theo term de DIEM NEO co dinh (term-la-chuan, ap2 JPAKMA).
+        _mdl = getattr(self, "model", None)
+        if _mdl is not None and (_mdl.get(ATTR_TERM_X) or _mdl.get(ATTR_TERM_Y)):
+            self.apply_design_location_preview()
 
     def end_resizing(self):
         """Kết thúc thao tác kéo thả co giãn."""
@@ -356,6 +387,7 @@ class Widget(QGraphicsItem):
         self._active_handle_pos = None
         self._drag_start_rect = None
         self._drag_start_pos = None
+        self._drag_start_scene_center = None
         self.update_transform_origin()
 
     # -----------------------------------------------------------------
