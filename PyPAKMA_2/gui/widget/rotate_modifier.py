@@ -317,10 +317,12 @@ class RotateModifier(QGraphicsItem):
         scene_pos = event.scenePos() if hasattr(event, "scenePos") else event.pos()
         if self._dragging_spot == HOTSPOT_HAND:
             self.rotate_to(scene_pos.x(), scene_pos.y())
+            self._refresh_dependents()
             event.accept()
             return
         elif self._dragging_spot == HOTSPOT_CENTER:
             self.set_center(scene_pos.x(), scene_pos.y())
+            self._refresh_dependents()
             event.accept()
             return
         event.ignore()
@@ -368,9 +370,19 @@ class RotateModifier(QGraphicsItem):
                             if hasattr(self.widget, "set_angle_rad"):
                                 self.widget.set_angle_rad(self._orig_angle)
                             processor.execute(cmd)
+            self._refresh_dependents()
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    def _refresh_dependents(self):
+        """Widget khối PHU THUOC (xterm/yterm tro den widget dang xoay) bam theo
+        song khi xoay / di tam nguon, giong luc keo di chuyen."""
+        w = self.widget
+        if w is None:
+            return
+        from gui.widget.widget import Widget
+        Widget.refresh_formula_dependents(w)
 
     def contextMenuEvent(self, event):
         """Menu ngữ cảnh: Thoát chế độ xoay hoặc xóa đối tượng."""

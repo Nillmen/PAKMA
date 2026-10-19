@@ -381,6 +381,11 @@ class Widget(QGraphicsItem):
         if _mdl is not None and (_mdl.get(ATTR_TERM_X) or _mdl.get(ATTR_TERM_Y)):
             self.apply_design_location_preview()
 
+        # Nguon vua doi kich thuoc -> widget khoi PHU THUOC (xterm/yterm tro den no)
+        # cung phai bam theo SONG, giong luc keo di chuyen. (Truoc day chi move moi
+        # refresh nen resize nguon lam dependent khoi ben tai den lan move/reload sau.)
+        Widget.refresh_formula_dependents(self)
+
     def end_resizing(self):
         """Kết thúc thao tác kéo thả co giãn."""
         self._finish_formula_guard()
@@ -389,6 +394,8 @@ class Widget(QGraphicsItem):
         self._drag_start_pos = None
         self._drag_start_scene_center = None
         self.update_transform_origin()
+        # Chan lai trang thai cuoi cho dependent (guard co the vua Cancel/restore).
+        Widget.refresh_formula_dependents(self)
 
     # -----------------------------------------------------------------
     # Part E: Bao ve cong thuc XAC DINH khoi thao tac truc tiep
@@ -1201,30 +1208,44 @@ class Widget(QGraphicsItem):
         scene = moved_widget.scene()
         if not scene:
             return
-        names = set()
-        for nm in (getattr(moved_widget, "name", ""),
-                   getattr(getattr(moved_widget, "model", None), "name", "")):
-            nm = (nm or "").strip()
-            if nm:
-                names.add(nm.lower())
-        if not names:
-            return
-        for item in scene.items():
-            if item is moved_widget or not isinstance(item, Widget):
+        # BFS de quy theo CHUOI BAC CAU (A->B->C): phep di chuyen/resize/xoay cua
+        # nguon lan truyen den moi dependent truc tiep, roi den luot dependent cua
+        # chung. `seen` (id) chan vong lap khi co chuoi/ty quy A<->B.
+        seen = {id(moved_widget)}
+        queue = [moved_widget]
+        while queue:
+            src = queue.pop(0)
+            names = set()
+            for nm in (getattr(src, "name", ""),
+                       getattr(getattr(src, "model", None), "name", "")):
+                nm = (nm or "").strip()
+                if nm:
+                    names.add(nm.lower())
+            if not names:
                 continue
-            if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
-                continue
-            if hasattr(item, "p_from") and hasattr(item, "p_to"):
-                continue  # widget 2 diem mut -> sync_attached_endpoints phu
-            if not (hasattr(item, "model") and item.model):
-                continue
-            xterm = item.model.get_string(ATTR_TERM_X, "") or ""
-            yterm = item.model.get_string(ATTR_TERM_Y, "") or ""
-            combined = f"{xterm} {yterm}"
-            for n in names:
-                if re.search(rf"<\s*{re.escape(n)}\s*>|\b{re.escape(n)}\.", combined, re.IGNORECASE):
+            for item in scene.items():
+                if item is src or not isinstance(item, Widget):
+                    continue
+                if id(item) in seen:
+                    continue
+                if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+                    continue
+                if hasattr(item, "p_from") and hasattr(item, "p_to"):
+                    continue  # widget 2 diem mut -> sync_attached_endpoints phu
+                if not (hasattr(item, "model") and item.model):
+                    continue
+                xterm = item.model.get_string(ATTR_TERM_X, "") or ""
+                yterm = item.model.get_string(ATTR_TERM_Y, "") or ""
+                combined = f"{xterm} {yterm}"
+                hit = False
+                for n in names:
+                    if re.search(rf"<\s*{re.escape(n)}\s*>|\b{re.escape(n)}\.", combined, re.IGNORECASE):
+                        hit = True
+                        break
+                if hit:
+                    seen.add(id(item))
                     item.apply_design_location_preview()
-                    break
+                    queue.append(item)  # de quy: dependent cua no cung phai bam theo
 
     def preview_location_from_text(self, x_term: str, y_term: str):
         """Xem trước SỐNG khi đang gõ trong OrtSheet (chưa bấm OK, chưa lưu model).
@@ -1347,6 +1368,9 @@ class Widget(QGraphicsItem):
                 # OK doi Location thi vat the dich di chuyen nhung loi xo khong gian theo.
                 from gui.widget.arrow_widget import ArrowWidget
                 ArrowWidget.sync_attached_endpoints(self)
+                # Widget khoi PHU THUOC (xterm/yterm tro den vat vua sua) cung phai
+                # bam theo sau OK, giong luc keo di chuyen (truoc day thieu buoc nay).
+                Widget.refresh_formula_dependents(self)
                 if self.scene():
                     self.scene().update()
             else:
