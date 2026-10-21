@@ -186,6 +186,20 @@ ATTR_TERM_VALUE = "valueterm"
 ATTR_COORDSYS = "coordsys"
 ATTR_COORDSYS_IDX = "coordsysidx"
 ATTR_IS_POLAR = "ispolarused"
+
+# --- Self-anchor (F): chon DIEM CUA CHINH widget ma gia tri X/Y tro toi ---
+# JPAKMA: OrtSheet xterm/yterm LUON = TAM (getMoveCenterCommand). Day la mo
+# rong opt-in: mac dinh 'center' -> hanh vi cu y het (file cu khong co key =
+# center, khong thay doi). Chi 9 diem bounding-box (vhat khoi) tu sinh tu
+# tu-vung BLOCK_ANCHORS cua @o: ghep truc X {leftx,centerx,rightx} voi truc Y
+# {topy,centery,bottomy}. (u,v) = ty-le trong hop (0,0)=tren-trai, 1=duoi-phai.
+ATTR_SELF_ANCHOR = "selfanchor"
+SELF_ANCHOR_DEFAULT = "center"
+SELF_ANCHOR_GRID = {
+    "topleft": (0.0, 0.0), "top": (0.5, 0.0), "topright": (1.0, 0.0),
+    "left": (0.0, 0.5), "center": (0.5, 0.5), "right": (1.0, 0.5),
+    "bottomleft": (0.0, 1.0), "bottom": (0.5, 1.0), "bottomright": (1.0, 1.0),
+}
 TARGET_CENTER = "$center$"
 ATTR_BREADTH = "breadth"
 ATTR_SEGMENTS = "segments"

@@ -4,22 +4,26 @@ Tab cấu hình Tọa độ (X, Y) và Kích thước (Width, Height) của Anim
 Hỗ trợ cả giá trị số tĩnh lẫn biểu thức toán học động theo thời gian (xterm, yterm, widthterm, heightterm).
 """
 from typing import Optional
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
+    QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
+    QToolButton, QWidget
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_LOCATION, LBL_LOCATION, LBL_SIZE,
-    LBL_COORD_X, LBL_COORD_Y, LBL_WIDTH, LBL_HEIGHT,
+    LBL_COORD_X, LBL_COORD_Y, LBL_WIDTH, LBL_HEIGHT, LBL_ANCHOR,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
-    ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT
+    ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
+    ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT
 )
 
 
 from gui.input.formula_line_edit import FormulaLineEdit
 from util.i18n import tr
 from util.math_util import format_number
+from util.ref_graph import extract_refs, find_cycle
 
 
 class OrtSheet(PropertyDialogSheet):
@@ -57,6 +61,49 @@ class OrtSheet(PropertyDialogSheet):
         grid_loc.addWidget(lbl_y, 1, 0)
         grid_loc.addWidget(self.edit_y, 1, 1)
         grid_loc.addWidget(self.res_y, 1, 2)
+
+        # --- Self-anchor picker (F): luoi 3x3 = chon DIEM CUA CHINH widget
+        # (vhat khoi) ma gia tri X/Y o ben trai tro toi. Mac dinh 'center'
+        # (dam bao file cu + hanh vi JPAKMA khong doi). 9 diem sinh tu
+        # tu-vung BLOCK_ANCHORS cua @o: ghep X{left,center,right} x Y{top,center,bottom}.
+        self._anchor_buttons = {}
+        self._anchor_panel = QWidget(box_loc)
+        _ag = QGridLayout(self._anchor_panel)
+        _ag.setContentsMargins(0, 0, 0, 0)
+        _ag.setHorizontalSpacing(2)
+        _ag.setVerticalSpacing(2)
+        _rows = [("topleft", "top", "topright"),
+                 ("left", "center", "right"),
+                 ("bottomleft", "bottom", "bottomright")]
+        for _r, _names in enumerate(_rows):
+            for _c, _nm in enumerate(_names):
+                _btn = QToolButton(self._anchor_panel)
+                _btn.setCheckable(True)
+                _btn.setAutoExclusive(True)
+                _btn.setFixedSize(17, 17)
+                _btn.setToolTip(_nm)
+                _btn.setStyleSheet(
+                    "QToolButton{border:1px solid #CBD5E1;background:#F8FAFC;"
+                    "border-radius:3px;}"
+                    "QToolButton:hover{background:#E2E8F0;}"
+                    "QToolButton:checked{background:#2563EB;border:1px solid #1D4ED8;}"
+                )
+                _btn.clicked.connect(self._live_preview_location)
+                _ag.addWidget(_btn, _r, _c)
+                self._anchor_buttons[_nm] = _btn
+        self._anchor_buttons[SELF_ANCHOR_DEFAULT].setChecked(True)
+        # Gom nhan + luoi 3x3 thanh MOT khoi gon (nhan nam ngay tren luoi, khong
+        # bi roi ra giua hang X va hang Y nua), can trai o ben phai nhap lieu.
+        self._lbl_anchor = QLabel(tr('dialog.anchor', LBL_ANCHOR))
+        self._lbl_anchor.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom)
+        self._anchor_box = QWidget(box_loc)
+        _abox = QVBoxLayout(self._anchor_box)
+        _abox.setContentsMargins(0, 0, 0, 0)
+        _abox.setSpacing(3)
+        _abox.addWidget(self._lbl_anchor)
+        _abox.addWidget(self._anchor_panel, 0, Qt.AlignmentFlag.AlignHCenter)
+        grid_loc.addWidget(self._anchor_box, 0, 3, 2, 1,
+                           Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
 
         layout.addWidget(box_loc)
 
@@ -116,7 +163,89 @@ class OrtSheet(PropertyDialogSheet):
         widget = getattr(owner, "widget", None) if owner else None
         if widget is None or not hasattr(widget, "preview_location_from_text"):
             return
-        widget.preview_location_from_text(self.edit_x.text(), self.edit_y.text())
+        widget.preview_location_from_text(self.edit_x.text(), self.edit_y.text(),
+                                          anchor_name=self._selected_anchor())
+
+    def _selected_anchor(self) -> str:
+        """Ten diem neo dang duoc chon trong luoi 3x3 (fallback center)."""
+        for nm, btn in getattr(self, "_anchor_buttons", {}).items():
+            if btn.isChecked():
+                return nm
+        return SELF_ANCHOR_DEFAULT
+
+    def _set_anchor_visible(self, visible: bool):
+        """An bo chon anchor cho doi tuong khong phai vhat khoi (du phong: OrtSheet
+        chi gan cho vhat khoi, nhung widget 2 mut khong dung sheet nay)."""
+        if getattr(self, "_anchor_box", None) is not None:
+            self._anchor_box.setVisible(visible)
+        else:
+            if getattr(self, "_anchor_panel", None) is not None:
+                self._anchor_panel.setVisible(visible)
+            if getattr(self, "_lbl_anchor", None) is not None:
+                self._lbl_anchor.setVisible(visible)
+
+    def _location_terms(self) -> str:
+        """Noi 4 term vi tri/kich thuoc HIEN TAI trong o nhap (pending, chua luu)."""
+        return " ".join([self.edit_x.text(), self.edit_y.text(),
+                         self.edit_w.text(), self.edit_h.text()])
+
+    def _detect_location_cycle(self) -> Optional[list]:
+        """G: dung do thi phthuoc term cua cac vhat khoi trong scene va kiem tra
+        viec luu term cua widget dang sua co KHEP VONG cross-object (A<->B) khong.
+        Tra duong di [A, B, A] neu co, nguoc lai None. Gia tri so va ty-quy
+        (A->A, do normalize_self_refs dong bang) khong bi tinh la vong."""
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner else None
+        if widget is None:
+            return None
+        scene = self._resolve_scene_for_owner()
+        if scene is None:
+            return None
+        from gui.widget.widget import Widget
+        my_name = (getattr(widget, "name", "")
+                   or getattr(getattr(widget, "model", None), "name", "") or "").strip().lower()
+        if not my_name:
+            return None
+        names, nodes = set(), {}
+        for it in scene.items():
+            if not isinstance(it, Widget):
+                continue
+            if getattr(it, "_is_handle", False) or getattr(it, "_is_modifier", False):
+                continue
+            if hasattr(it, "p_from") and hasattr(it, "p_to"):
+                continue  # widget 2 diem mut: khong dinh vi tri bang OrtSheet
+            if not (hasattr(it, "model") and it.model):
+                continue
+            nm = (getattr(it, "name", "") or getattr(it.model, "name", "") or "").strip().lower()
+            if not nm:
+                continue
+            names.add(nm)
+            if it is widget:
+                nodes[nm] = self._location_terms()  # van ban dang go (pending)
+            else:
+                nodes[nm] = " ".join(str(it.model.get_string(k, "") or "") for k in
+                                     (ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT))
+        names.add(my_name)
+        nodes[my_name] = self._location_terms()  # bao dam dung term dang so
+        edges = {}
+        for nm, text in nodes.items():
+            edges[nm] = extract_refs(text, names) - {nm}  # loai ty-quy (normalize xu ly)
+        return find_cycle(edges, my_name)
+
+    def validate_all_inputs(self):
+        """Mo rong Save Guard: ngoai cu phap tung o, con chan VONG tham chieu vi
+        tri cross-object (G). Neu khep vong -> bao loi + tu choi luu (kieu Excel)."""
+        ok, wid, msg = super().validate_all_inputs()
+        if not ok:
+            return ok, wid, msg
+        cycle = self._detect_location_cycle()
+        if cycle:
+            path = " -> ".join(cycle)
+            return False, self.edit_x, tr(
+                'dialog.cycle_ref',
+                "Circular location reference: {path}. Two objects cannot both "
+                "position each other.", path=path)
+        return True, None, ""
 
     @staticmethod
     def _fmt(v: float) -> str:
@@ -138,26 +267,39 @@ class OrtSheet(PropertyDialogSheet):
         w0 = float(model.get(ATTR_WIDTH, 50))
         h0 = float(model.get(ATTR_HEIGHT, 50))
 
-        # Gia tri HIEN TAI tren workspace (tam + kich thuoc): dung lam phuong an
-        # hien thi khi term UNDETERMINED (vd tham chieu vat da bi xoa).
-        self.edit_x.set_current_value(float(model.get(ATTR_X, 0)) + w0 / 2.0)
-        self.edit_y.set_current_value(float(model.get(ATTR_Y, 0)) + h0 / 2.0)
+        # F: diem neo dang luu (center = mac dinh = hanh vi cu). Ap vao cong
+        # thuc quy doi top-left -> vi tri diem neo de Hien thi o Location.
+        _anch = (model.get_string(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
+        if _anch not in SELF_ANCHOR_GRID:
+            _anch = SELF_ANCHOR_DEFAULT
+        _u, _v = SELF_ANCHOR_GRID[_anch]
+        if _anch in getattr(self, "_anchor_buttons", {}):
+            self._anchor_buttons[_anch].setChecked(True)
+        # Du phong: widget 2 mut (khong dung OrtSheet) -> an bo chon anchor.
+        _owner = self.get_owner()
+        _w = getattr(_owner, "widget", None) if _owner else None
+        self._set_anchor_visible(not (hasattr(_w, "p_from") and hasattr(_w, "p_to")))
+
+        # Gia tri HIEN TAI tren workspace (diem neo + kich thuoc): dung lam phuong
+        # an hien thi khi term UNDETERMINED (vd tham chieu vat da bi xoa).
+        self.edit_x.set_current_value(float(model.get(ATTR_X, 0)) + _u * w0)
+        self.edit_y.set_current_value(float(model.get(ATTR_Y, 0)) + _v * h0)
         self.edit_w.set_current_value(w0)
         self.edit_h.set_current_value(h0)
 
-        # 1. Nạp Tọa độ X (CENTER = top-left + w/2)
+        # 1. Nap Toa do X (ANCHOR = top-left + u*w; center -> u=0.5 = cu)
         xterm = model.get_string(ATTR_TERM_X, "")
         if xterm:
             self.edit_x.setText(xterm)
         else:
-            self.edit_x.setText(self._fmt(float(model.get(ATTR_X, 0)) + w0 / 2.0))
+            self.edit_x.setText(self._fmt(float(model.get(ATTR_X, 0)) + _u * w0))
 
-        # 2. Nạp Tọa độ Y (CENTER = top-left + h/2)
+        # 2. Nap Toa do Y (ANCHOR = top-left + v*h; center -> v=0.5 = cu)
         yterm = model.get_string(ATTR_TERM_Y, "")
         if yterm:
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(self._fmt(float(model.get(ATTR_Y, 0)) + h0 / 2.0))
+            self.edit_y.setText(self._fmt(float(model.get(ATTR_Y, 0)) + _v * h0))
 
         # 3. Nạp Chiều rộng Width
         wterm = model.get_string(ATTR_TERM_WIDTH, "")
@@ -184,6 +326,14 @@ class OrtSheet(PropertyDialogSheet):
         # vong tron -> khong giai duoc luc runtime/preview.
         for _edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):
             _edit.normalize_self_refs()
+        # F: luu diem neo (chi khi khac center de file cu / mac dinh khong lan
+        # thuoc tinh thua). center -> u=v=0.5 -> cong thuc duoi quy ve cx-w/2 nhu cu.
+        _anch = self._selected_anchor()
+        if _anch and _anch != SELF_ANCHOR_DEFAULT:
+            model.put(ATTR_SELF_ANCHOR, _anch)
+        else:
+            model.remove(ATTR_SELF_ANCHOR)
+        _u, _v = SELF_ANCHOR_GRID.get(_anch, (0.5, 0.5))
         # XU LY Width/Height TRUOC de co kich thuoc dang dung cho quy doi TAM ->
         # top-left, va de DOI CHIEU GIU CO DINH TAM (parity getResizeCommand):
         # khi chi thay doi chieu rong/cao ma tam (o X/Y) khong doi -> goc top-left
@@ -214,11 +364,11 @@ class OrtSheet(PropertyDialogSheet):
                 model.remove(ATTR_TERM_HEIGHT)
             h_used = float(model.get(ATTR_HEIGHT, 50))
 
-        # Luu X: nguoi dung nhap TAM -> luu goc tren-trai = cx - w/2 (Attr_X van top-left)
+        # Luu X: nguoi dung nhap vi tri DIEM NEO -> luu goc tren-trai = anchor - u*w
         tx = self.edit_x.text().strip()
         try:
             cx = float(tx)
-            tl_x = cx - w_used / 2.0
+            tl_x = cx - _u * w_used
             model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
             model.remove(ATTR_TERM_X)
         except ValueError:
@@ -227,11 +377,11 @@ class OrtSheet(PropertyDialogSheet):
             else:
                 model.remove(ATTR_TERM_X)
 
-        # Luu Y: tu tu, center -> top-left = cy - h/2
+        # Luu Y: tu tu, anchor -> top-left = cy - v*h
         ty = self.edit_y.text().strip()
         try:
             cy = float(ty)
-            tl_y = cy - h_used / 2.0
+            tl_y = cy - _v * h_used
             model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
             model.remove(ATTR_TERM_Y)
         except ValueError:

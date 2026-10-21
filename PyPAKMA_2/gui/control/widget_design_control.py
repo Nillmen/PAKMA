@@ -144,30 +144,24 @@ class WidgetDesignControl(ControlStrategy):
 
         if moves:
             # Part E (tap trung, gop ca selection nhieu doi tuong): doi chieu
-            # ket qua cong thuc cua MOI widget bi dich. Co HAI loai bao ve, hien
-            # LAN LUOT (uu tien DETERMINED truoc vi no pha huy cong thuc that,
-            # nang hon chuyen dong nhat animation):
-            #   1) DETERMINED   -> "Formula will be removed" (mat lien ket).
-            #   2) UNDETERMINED -> canh bao dong nhat TRANG THAI DAU animation.
-            # Cancel BAT KY hop thoai nao -> khoi phuc TOAN BO ve vi tri cu (mot
-            # lan keo ghi de dong thoi moi term vi tri nen khong the chap nhan
-            # bo phan). Accept ca hai -> chay lenh dich + xoa moi term anh huong.
+            # ket qua cong thuc cua MOI widget bi dich. Chi term DETERMINED can
+            # hoi ("Formula will be removed" - mat lien ket); term UNDETERMINED
+            # duoc GIU LAI va KHONG hoi (popup vang da bo theo yeu cau).
+            # Cancel hop thoai DETERMINED -> khoi phuc TOAN BO ve vi tri cu (mot
+            # lan keo ghi de dong thoi moi term vi tri nen khong the chap nhan bo
+            # phan). Accept -> chay lenh dich + xoa cac term DETERMINED lien quan.
             affected_det = []
-            affected_undet = []
             for widget in moves:
-                det, undet = self._move_affected_terms(widget, moves)
+                det, _undet = self._move_affected_terms(widget, moves)
                 if det:
                     affected_det.append((widget, det))
-                if undet:
-                    affected_undet.append((widget, undet))
 
             proceed = True
-            if affected_det and not self._ask_formula_overwrite_multi(
-                    affected_det, kind="determined"):
+            if affected_det and not self._ask_formula_overwrite_multi(affected_det):
                 proceed = False
-            if proceed and affected_undet and not self._ask_formula_overwrite_multi(
-                    affected_undet, kind="undetermined"):
-                proceed = False
+            # UNDETERMINED khong can hoi: term UNDETERMINED duoc GIU LAI o buoc
+            # sau nen khong mat gi; chi DETERMINED (mat lien ket that) moi can
+            # hop thoai xac nhan.
             if not proceed:
                 self._restore_moves(moves)
                 self._end_drag_cleanup()
@@ -326,11 +320,10 @@ class WidgetDesignControl(ControlStrategy):
                 return False  # dich khong cung delta -> co gian/doi hinh
         return True
 
-    def _ask_formula_overwrite_multi(self, affected, kind: str = "determined") -> bool:
-        """1 hop thoai gop cho moi doi tuong bi anh huong trong lan keo.
-        kind='determined'   -> bao 'Formula will be removed' (mat lien ket).
-        kind='undetermined' -> bao dong nhat TRANG THAI DAU animation.
-        Tra ve True = dong y xoa cong thuc & giu thay doi; False = Cancel."""
+    def _ask_formula_overwrite_multi(self, affected) -> bool:
+        """1 hop thoai gop cho moi doi tuong bi anh huong (term DETERMINED) trong
+        lan keo: bao 'Formula will be removed' (mat lien ket). Term UNDETERMINED
+        khong can hoi (duoc GIU LAI). Tra ve True = dong y xoa & giu thay doi."""
         parent = None
         try:
             views = self.panel.views() if self.panel else None
@@ -347,35 +340,18 @@ class WidgetDesignControl(ControlStrategy):
             lines.append(f"  \u2022 {name} ({term_names})")
         objects = "\n".join(lines)
         box = QMessageBox(parent)
-        if kind == "undetermined":
-            box.setWindowTitle(tr(
-                "formula.undetermined_title",
-                "The animation may look different"))
-            box.setText(tr(
-                "formula.undetermined_multi_text",
-                "The objects below are positioned by formulas that only resolve "
-                "while the animation runs. You can move them now, but the "
-                "formulas stay — so when the animation runs, they'll jump back "
-                "to the positions the formulas set:\n{objects}\n\n"
-                "Continue anyway?",
-                objects=objects,
-            ))
-        else:
-            box.setWindowTitle(
-                tr("formula.overwrite_title", "Formula will be removed"))
-            box.setText(tr(
-                "formula.overwrite_multi_text",
-                "The objects below get their position from a formula. Moving them "
-                "replaces those formulas with fixed values, so they'll stop "
-                "following the objects they were linked to:\n{objects}\n\n"
-                "Do you want to continue?",
-                objects=objects,
-            ))
+        box.setWindowTitle(
+            tr("formula.overwrite_title", "Formula will be removed"))
+        box.setText(tr(
+            "formula.overwrite_multi_text",
+            "The objects below get their position from a formula. Moving them "
+            "replaces those formulas with fixed values, so they'll stop "
+            "following the objects they were linked to:\n{objects}\n\n"
+            "Do you want to continue?",
+            objects=objects,
+        ))
         box.setIcon(QMessageBox.Icon.Warning)
-        if kind == "undetermined":
-            accept_label = tr("formula.undetermined_continue", "Continue")
-        else:
-            accept_label = tr("formula.keep_change", "Replace the formula")
+        accept_label = tr("formula.keep_change", "Replace the formula")
         keep = box.addButton(accept_label, QMessageBox.ButtonRole.AcceptRole)
         cancel = box.addButton(
             tr("common.cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole)

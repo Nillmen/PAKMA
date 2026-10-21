@@ -103,3 +103,28 @@ def eval_point_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Opti
         if x_val is not None and y_val is not None:
             return (x_val, y_val)
     return None
+
+
+def rewrite_object_reference(text: Any, old_name: str, new_name: str) -> Any:
+    """Thay MOI tham chieu den doi tuong `old_name` thanh `new_name`.
+
+    Dung khi doi ten mot vat tren Canvas (D-i) de lien ket cong thuc cua cac vat
+    PHU THUOC khong bi treo. Chi doi HAI dang ma resolver `Widget._eval_bound_term`
+    ho tro cho doi tuong:
+      - `<old>`  (ngoac dai, khong phan biet hoa/thuong)          -> `<new>`
+      - `old.`   (dang tran, theo sau ngay la dau `.` = thuoc tinh,
+                  co word-boundary dau cuoi)                       -> `new.`
+    KHONG doi ten bien tran thuong (khong co `.` theo sau) -> tranh pha ten
+    ham so/bien PM trung ten. Tra ve chuoi moi; nguyen ven neu dau vao khong
+    phai chuoi hoac khong co gi truyen duoc doi.
+    """
+    if not isinstance(text, str) or not text or not old_name or not new_name \
+            or old_name == new_name:
+        return text
+    import re
+    esc = re.escape(old_name)
+    # 1. <old> -> <new> (ben trong ngoac thay bang new_name nguyen van).
+    out = re.sub(rf"<\s*{esc}\s*>", "<" + new_name + ">", text, flags=re.IGNORECASE)
+    # 2. bare old. -> new. (chi khi theo sau la '.', khong lien sau '\w' hoac '.').
+    out = re.sub(rf"(?<![\w.]){esc}(?=\s*\.)", new_name, out)
+    return out

@@ -4,6 +4,7 @@ Quản lý toàn bộ danh sách các biến trạng thái, tham số và quan h
 """
 from model.widget_model import WidgetModel
 from model.notification_center import NotificationCenter
+from util.math_util import rewrite_object_reference
 
 
 class Model:
@@ -48,6 +49,20 @@ class Model:
             d = new_name if dst == old_name else dst
             new_conns.append((s, d))
         self.connections = new_conns
+
+        # D-i: lan truyen token <old_name> / old_name.<prop> trong MOI term
+        # (va moi chuoi) cua MOI WidgetModel -> lien ket cong thuc khong bi treo
+        # sau khi doi ten nguon. (data la nguon that ma resolver doc; giu dong
+        # bo properties.)
+        low_old = old_name.lower()
+        for other in self.widgets.values():
+            for k, v in list(other.data.items()):
+                if isinstance(v, str) and low_old in v.lower():
+                    nv = rewrite_object_reference(v, old_name, new_name)
+                    if nv != v:
+                        other.data[k] = nv
+                        if k in other.properties:
+                            other.properties[k] = nv
 
         NotificationCenter.default_center().post_notification("model_changed", (old_name, new_name))
 

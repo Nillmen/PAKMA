@@ -10,6 +10,7 @@ from model.model import Model
 from model.settings_model import SettingsModel
 from model.widget_model import WidgetModel
 from model.notification_center import NotificationCenter
+from util.math_util import rewrite_object_reference
 
 
 class Document:
@@ -167,16 +168,43 @@ class Document:
             self.mark_dirty()
             return True
 
-    def rename_widget(self, old_name: str, new_name: str):
-        """Đổi tên Widget trên toàn bộ tài liệu (model, metadata, animation_elements)."""
+    def rename_widget(self, old_name: str, new_name: str, scene=None):
+        """Đổi tên Widget trên toàn bộ tài liệu (model, metadata, animation_elements).
+
+        D-i: lan truyen token `<old_name>` / `old_name.<prop>` trong moi cong
+        thuc tro den no (animation_elements + model.widgets do Model.rename_widget
+        xu ly), va - neu truyen `scene` - trong model cua moi widget Song tren
+        Canvas (phong khi model cua vat tren scene khong nam trong model.widgets).
+        """
         if old_name == new_name or not old_name or not new_name:
             return
         self.model.rename_widget(old_name, new_name)
         if old_name in self.metadata_items:
             self.metadata_items[new_name] = self.metadata_items.pop(old_name)
+        low_old = old_name.lower()
         for elem in self.animation_elements:
-            if isinstance(elem, dict) and elem.get("name") == old_name:
-                elem["name"] = new_name
+            if isinstance(elem, dict):
+                if elem.get("name") == old_name:
+                    elem["name"] = new_name
+                # Quet cong thuc trong dict: moi gia tri chuoi chua ten cu.
+                for k, v in list(elem.items()):
+                    if isinstance(v, str) and low_old in v.lower():
+                        nv = rewrite_object_reference(v, old_name, new_name)
+                        if nv != v:
+                            elem[k] = nv
+        # Widget song tren scene (model cua chinh no la nguon that cho preview).
+        if scene is not None:
+            from gui.widget.widget import Widget
+            for it in scene.items():
+                if not isinstance(it, Widget) or getattr(it, "model", None) is None:
+                    continue
+                for k, v in list(it.model.data.items()):
+                    if isinstance(v, str) and low_old in v.lower():
+                        nv = rewrite_object_reference(v, old_name, new_name)
+                        if nv != v:
+                            it.model.data[k] = nv
+                            if k in it.model.properties:
+                                it.model.properties[k] = nv
         self.mark_dirty()
 
     def get_pm_widgets(self) -> list[WidgetModel]:

@@ -287,8 +287,20 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         doc = getattr(self.model, "doc", None)
 
         if new_name != old_name:
+            # D-i: truyen scene de Document lan truyen token <old_name> trong
+            # cong thuc cua moi vat PHU THUOC (ca model song tren Canvas), khong
+            # de lien ket treo sau khi doi ten nguon.
+            _scene = None
+            if getattr(self, "widget", None) is not None:
+                try:
+                    _scene = self.widget.scene()
+                except Exception:
+                    _scene = None
             if doc and hasattr(doc, "rename_widget"):
-                doc.rename_widget(old_name, new_name)
+                try:
+                    doc.rename_widget(old_name, new_name, scene=_scene)
+                except TypeError:
+                    doc.rename_widget(old_name, new_name)
             elif doc and hasattr(doc, "model") and hasattr(doc.model, "rename_widget"):
                 doc.model.rename_widget(old_name, new_name)
 

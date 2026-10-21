@@ -30,6 +30,7 @@ from util.constants import (
     ATTR_ZORDER, ATTR_HIDDEN, ATTR_FROM, ATTR_TO, ATTR_TEXT, ATTR_BREADTH,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_ANGLE, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS,
+    ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
     ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
     ATTR_IS_POLAR, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT, ATTR_TERM_SHEAR_ANGLE,
@@ -126,6 +127,9 @@ class Widget(QGraphicsItem):
         self._drag_start_rect: Optional[QRectF] = None
         self._drag_start_pos: Optional[QPointF] = None
         self._drag_start_scene_center: Optional[QPointF] = None
+        # B: snapshot hinh hoc LUC BAT DAU keo resize de day lenh undo o end.
+        self._resize_undo_old_rect: Optional[QRectF] = None
+        self._resize_undo_old_center: Optional[QPointF] = None
 
     def _init_handles(self):
         """Khởi tạo 8 điểm neo co giãn kích thước khi is_resizable = True."""
@@ -174,6 +178,44 @@ class Widget(QGraphicsItem):
             # Token không thuộc neo trực nhật của loại này -> để caller fallback.
             return None
         return self.mapToScene(local_pt)
+
+    def self_anchor_name(self, name: Optional[str] = None) -> str:
+        """Ten diem neo CUA CHINH widget (F). name None -> doc model ATTR_SELF_ANCHOR.
+
+        Mac dinh 'center' = hanh vi JPAKMA cu (OrtSheet X/Y = TAM). Token khong
+        thuoc luoi 9 diem -> ve 'center' (an toan cho file cu / vhat 2 mut).
+        """
+        if name is None:
+            raw = ""
+            if getattr(self, "model", None):
+                raw = self.model.get_string(ATTR_SELF_ANCHOR, "") or ""
+            name = (raw or SELF_ANCHOR_DEFAULT).strip().lower()
+        return name if name in SELF_ANCHOR_GRID else SELF_ANCHOR_DEFAULT
+
+    def self_anchor_local_point(self, name: Optional[str] = None) -> QPointF:
+        """Toa do LOCAL (he toa do widget) cua diem neo da chon tren _rect hien tai.
+
+        'center' -> tam _rect = (0, 0) (vhat khoi luu _rect dinh tam quanh pos).
+        """
+        r = self._rect
+        u, v = SELF_ANCHOR_GRID[self.self_anchor_name(name)]
+        return QPointF(r.left() + u * r.width(), r.top() + v * r.height())
+
+    def _apply_anchor_position(self, tx: float, ty: float,
+                               have_x: bool = True, have_y: bool = True,
+                               anchor_name: Optional[str] = None):
+        """Doi widget de DIEM NEO (anchor_name hoac doc model) dap xuong (tx, ty) scene.
+
+        Rotation-safe: tinh DELTA tren mapToScene (anchor_scene - pos) nen khong
+        bi anh huong boi xoay. Truc thieu term (have_*=False) GIU nguyen vi tri.
+        anchor='center' -> y het setPos(tx, ty) (hanh vi cu, tuong thich nguoic).
+        """
+        anchor_scene = self.mapToScene(self.self_anchor_local_point(anchor_name))
+        dx = (tx - anchor_scene.x()) if have_x else 0.0
+        dy = (ty - anchor_scene.y()) if have_y else 0.0
+        if abs(dx) < 1e-9 and abs(dy) < 1e-9:
+            return
+        self.setPos(self.x() + dx, self.y() + dy)
 
     @property
     def color(self) -> Optional[QColor]:
@@ -296,6 +338,11 @@ class Widget(QGraphicsItem):
         # Part E: snapshot width/height term + hinh hoc de bao ve khi tha chuot.
         start_rect = QRectF(self._rect)
         start_pos = QPointF(self.pos())
+        # B: luu rect (kich thuoc) + center (pos) ban dau de end_resizing day
+        # lenh undo phuc hoi DU ca hai (Ctrl+Z kieu cu chi phuc hoi width/height
+        # -> pos/model.x/y cu -> vat nhay lech).
+        self._resize_undo_old_rect = start_rect
+        self._resize_undo_old_center = start_pos
         self._begin_formula_guard(
             [ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT],
             snapshot=start_rect,
@@ -388,14 +435,51 @@ class Widget(QGraphicsItem):
 
     def end_resizing(self):
         """Kết thúc thao tác kéo thả co giãn."""
+        old_rect = getattr(self, "_resize_undo_old_rect", None)
+        old_center = getattr(self, "_resize_undo_old_center", None)
         self._finish_formula_guard()
         self._active_handle_pos = None
         self._drag_start_rect = None
         self._drag_start_pos = None
         self._drag_start_scene_center = None
+        self._resize_undo_old_rect = None
+        self._resize_undo_old_center = None
         self.update_transform_origin()
         # Chan lai trang thai cuoi cho dependent (guard co the vua Cancel/restore).
         Widget.refresh_formula_dependents(self)
+        # B: day lenh undo. Guard Cancel da restore ve old_rect/old_center nen
+        # hinh hoc KHONG doi -> changed False -> khong push (dung). Accept hoac
+        # khong co guard -> day ResizeWidgetCommand ghi DU rect + center.
+        if old_rect is not None and old_center is not None:
+            new_rect = QRectF(self._rect)
+            new_center = QPointF(self.pos())
+            changed = (
+                abs(new_rect.width() - old_rect.width()) > 0.5
+                or abs(new_rect.height() - old_rect.height()) > 0.5
+                or abs(new_center.x() - old_center.x()) > 0.5
+                or abs(new_center.y() - old_center.y()) > 0.5
+            )
+            if changed:
+                self._push_resize_undo_command(
+                    old_rect, old_center, new_rect, new_center)
+
+    def _push_resize_undo_command(self, old_rect, old_center, new_rect, new_center):
+        """Day ResizeWidgetCommand (hinh hoc DA ap dung do keo tuong tac) vao
+        undo stack qua processor.push (KHONG chay lai do_it). Lay processor tu
+        scene/view giong rotate_modifier/arrow_widget."""
+        from gui.command.resize_widget_cmd import ResizeWidgetCommand
+        processor = None
+        sc = self.scene()
+        if sc:
+            if hasattr(sc, "command_processor"):
+                processor = sc.command_processor
+            elif hasattr(sc, "views") and sc.views():
+                v = sc.views()[0]
+                if hasattr(v, "command_processor"):
+                    processor = v.command_processor
+        cmd = ResizeWidgetCommand(self, old_rect, old_center, new_rect, new_center)
+        if processor and hasattr(processor, "push"):
+            processor.push(cmd)
 
     # -----------------------------------------------------------------
     # Part E: Bao ve cong thuc XAC DINH khoi thao tac truc tiep
@@ -403,11 +487,12 @@ class Widget(QGraphicsItem):
     # Cancel -> khoi phuc nguyen trang; Accept -> xoa term lien quan.
     # -----------------------------------------------------------------
     def _begin_formula_guard(self, affected_terms, snapshot, changed, restore):
-        """Goi luc BAT DAU thao tac truc tiep. Lap ke hoac bao ve khi mot trong
-        affected_terms dang la cong thuc DETERMINED (pha huy lien ket) HOAC
-        UNDETERMINED (dinh nghia trang thai dau animation). changed: callable ->
+        """Goi luc BAT DAU thao tac truc tiep. Chi arm guard khi mot trong
+        affected_terms la cong thuc DETERMINED (tha chuot se XOA lien ket nen can
+        xac nhan). Term UNDETERMINED duoc GIU LAI va KHONG con hoi hop thoai (popup
+        vang da bo theo yeu cau) -> khong can arm cho chung. changed: callable ->
         bool (hinh thuc su doi). restore: callable khoi phuc hinh hoc. Khong co
-        term nao bi anh huong -> khong lam gi.
+        term DETERMINED nao bi anh huong -> khong lam gi.
         """
         self._formula_guard = None
         model = getattr(self, "model", None)
@@ -419,7 +504,6 @@ class Widget(QGraphicsItem):
                 classify_formula, FormulaState,
             )
             determined = []
-            undetermined = []
             for attr in affected_terms:
                 try:
                     term = model.get_string(attr, "")
@@ -430,15 +514,12 @@ class Widget(QGraphicsItem):
                 st, _val = classify_formula(term, doc=doc, scene=self.scene(), widget=self)
                 if st == FormulaState.DETERMINED:
                     determined.append((attr, term))
-                elif st == FormulaState.UNDETERMINED:
-                    undetermined.append((attr, term))
         except Exception:
             return
-        if not determined and not undetermined:
+        if not determined:
             return
         self._formula_guard = {
             "terms": determined,
-            "undetermined": undetermined,
             "snapshot": snapshot,
             "changed": changed,
             "restore": restore,
@@ -446,10 +527,10 @@ class Widget(QGraphicsItem):
 
     def _finish_formula_guard(self):
         """Goi luc THA chuot. Tra ve 'accepted'/'cancelled'/'noop'/None.
-        Hoi LAN LUOT 2 hop thoai (uu tien DETERMINED truoc vi no pha huy cong
-        thuc that, nang hon chuyen dong nhat animation). Cancel BAT KY hop thoai
-        nao -> restore() toan bo (term nguyen ven). Accept ca hai -> model.remove
-        CHI cac term lien quan (giu gia tri tinh moi)."""
+        Chi hoi hop thoai cho term DETERMINED ('Formula will be removed'); term
+        UNDETERMINED duoc GIU LAI va KHONG hoi (popup vang da bo theo yeu cau).
+        Cancel -> restore() toan bo (term nguyen ven). Accept -> model.remove CHI
+        cac term DETERMINED lien quan (giu gia tri tinh moi)."""
         guard = getattr(self, "_formula_guard", None)
         if not guard:
             return None
@@ -461,18 +542,15 @@ class Widget(QGraphicsItem):
         if not did_change:
             return "noop"
         det = guard["terms"]
-        undet = guard.get("undetermined", [])
         obj = getattr(self, "name", "") or (
             self.model.display_name if getattr(self, "model", None) else "")
         proceed = True
         if det:
             det_names = ", ".join(t for (_a, t) in det)
-            if not self._ask_formula_overwrite(obj, det_names, kind="determined"):
+            if not self._ask_formula_overwrite(obj, det_names):
                 proceed = False
-        if proceed and undet:
-            undet_names = ", ".join(t for (_a, t) in undet)
-            if not self._ask_formula_overwrite(obj, undet_names, kind="undetermined"):
-                proceed = False
+        # Guard chi arm cho term DETERMINED nen term UNDETERMINED tu dong duoc
+        # tha tiep va GIU LAI (khong bi xoa) -> khong con popup canh bao.
         if not proceed:
             try:
                 guard["restore"]()
@@ -490,11 +568,9 @@ class Widget(QGraphicsItem):
             self.scene().update()
         return "accepted"
 
-    def _ask_formula_overwrite(self, obj: str, term_names: str,
-                               kind: str = "determined") -> bool:
-        """Hoi hop thoai xac nhan huy cong thuc luc tha chuot.
-        kind='determined'   -> 'Formula will be removed'.
-        kind='undetermined' -> canh bao trang thai dau animation."""
+    def _ask_formula_overwrite(self, obj: str, term_names: str) -> bool:
+        """Hoi hop thoai xac nhan huy cong thuc DETERMINED luc tha chuot
+        ('Formula will be removed'). UNDETERMINED khong con hop thoai rieng."""
         from PyQt6.QtWidgets import QMessageBox
         parent = None
         sc = self.scene()
@@ -505,34 +581,19 @@ class Widget(QGraphicsItem):
                     parent = views[0]
             except Exception:
                 parent = None
-        if kind == "undetermined":
-            title = tr("formula.undetermined_title",
-                       "The animation may look different")
-            text = tr(
-                "formula.undetermined_text",
-                "{obj} is positioned by a formula that only gets its value while "
-                "the animation runs ({terms}). You can move it now, but the "
-                "formula stays — so when the animation starts, the object jumps "
-                "back to where the formula places it. Continue?",
-                obj=obj, terms=term_names,
-            )
-        else:
-            title = tr("formula.overwrite_title", "Formula will be removed")
-            text = tr(
-                "formula.overwrite_text",
-                "{obj}'s position or size is set by a formula ({terms}). This "
-                "action replaces that formula with the value you just set, so it "
-                "will no longer update on its own. Continue?",
-                obj=obj, terms=term_names,
-            )
+        title = tr("formula.overwrite_title", "Formula will be removed")
+        text = tr(
+            "formula.overwrite_text",
+            "{obj}'s position or size is set by a formula ({terms}). This "
+            "action replaces that formula with the value you just set, so it "
+            "will no longer update on its own. Continue?",
+            obj=obj, terms=term_names,
+        )
         box = QMessageBox(parent)
         box.setWindowTitle(title)
         box.setText(text)
         box.setIcon(QMessageBox.Icon.Warning)
-        if kind == "undetermined":
-            accept_label = tr("formula.undetermined_continue", "Continue")
-        else:
-            accept_label = tr("formula.keep_change", "Replace the formula")
+        accept_label = tr("formula.keep_change", "Replace the formula")
         keep = box.addButton(accept_label, QMessageBox.ButtonRole.AcceptRole)
         cancel = box.addButton(tr("common.cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(cancel)
@@ -1040,22 +1101,27 @@ class Widget(QGraphicsItem):
             cur_x = self.x()
             cur_y = self.y()
             updated_pos = False
+            have_x = have_y = False
 
             if x_term:
                 new_x = self._eval_bound_term(str(x_term), ctx, is_x=True)
                 if new_x is not None:
                     cur_x = new_x
                     updated_pos = True
+                    have_x = True
 
             if y_term:
                 new_y = self._eval_bound_term(str(y_term), ctx, is_x=False)
                 if new_y is not None:
                     cur_y = new_y
                     updated_pos = True
+                    have_y = True
 
             if updated_pos:
                 cur_x, cur_y = _transform_pt(cur_x, cur_y)
-                self.setPos(cur_x, cur_y)
+                # F: term = vi tri DIEM NEO da chon (center = hanh vi cu y het)
+                self._apply_anchor_position(cur_x, cur_y,
+                                            have_x=have_x, have_y=have_y)
 
             # 3. Đánh giá góc quay (angleterm)
             ang_term = self.model.get(ATTR_TERM_ANGLE)
@@ -1185,13 +1251,14 @@ class Widget(QGraphicsItem):
                 )
             return
 
-        # 2. Widget khối: xterm/yterm (giá trị = tâm, giống apply_simulation_step)
+        # 2. Widget khối: xterm/yterm (giá trị = điểm neo đã chọn, mặc định = tâm)
         nx = _resolve(self.model.get(ATTR_TERM_X), True)
         ny = _resolve(self.model.get(ATTR_TERM_Y), False)
         if nx is None and ny is None:
             return
-        self.setPos(self.x() if nx is None else nx,
-                    self.y() if ny is None else ny)
+        self._apply_anchor_position(nx if nx is not None else self.x(),
+                                    ny if ny is not None else self.y(),
+                                    have_x=nx is not None, have_y=ny is not None)
 
     @classmethod
     def refresh_formula_dependents(cls, moved_widget: "Widget"):
@@ -1247,7 +1314,8 @@ class Widget(QGraphicsItem):
                     item.apply_design_location_preview()
                     queue.append(item)  # de quy: dependent cua no cung phai bam theo
 
-    def preview_location_from_text(self, x_term: str, y_term: str):
+    def preview_location_from_text(self, x_term: str, y_term: str,
+                                   anchor_name: Optional[str] = None):
         """Xem trước SỐNG khi đang gõ trong OrtSheet (chưa bấm OK, chưa lưu model).
 
         Dời ngay trên Canvas bất kỳ trục nào mà văn bản ô nhập đang giải ra số
@@ -1278,8 +1346,10 @@ class Widget(QGraphicsItem):
         # Live-preview: chi di chuyen item de NHIN, khong ghi model (giu gia tri cu).
         self._preview_no_model_write = True
         try:
-            self.setPos(self.x() if nx is None else nx,
-                        self.y() if ny is None else ny)
+            self._apply_anchor_position(nx if nx is not None else self.x(),
+                                        ny if ny is not None else self.y(),
+                                        have_x=nx is not None, have_y=ny is not None,
+                                        anchor_name=anchor_name)
         finally:
             self._preview_no_model_write = False
         if self.scene():
