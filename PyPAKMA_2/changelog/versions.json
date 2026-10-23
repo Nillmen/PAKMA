@@ -1,0 +1,110 @@
+{
+  "system": "PyPAKMA",
+  "major_version": "2.0",
+  "current_version": "1.7.0",
+  "current_week": 7,
+  "versions": [
+    {
+      "version": "1.7.0",
+      "week": 7,
+      "release_date": "2026-10-24",
+      "title": "Document Subsystem & Help Integration",
+      "summary": "Tich hop so tay huong dan JSON tinh, tim kiem toan van, giao dien 2 cot va tro giup ngu canh chuot phai tren component.",
+      "is_current": true,
+      "file": "releases/1.7.0.md",
+      "highlights": [
+        "Phan he document/ doc lap voi 7 danh muc, 39 chu de",
+        "DocumentManager tim kiem toan van tuc thi",
+        "Nut mo tai lieu trong hop thoai Help",
+        "Tro giup ngu canh chuot phai tren Widget"
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "week": 5,
+      "release_date": "2026-10-21",
+      "title": "Formula-Only Endpoint Control & 44 Phases (Phase 6 - 49)",
+      "summary": "Chuyen doi toan dien co che diem mut sang cong thuc, bao ve cong thuc, snapshot phuc hoi hinh hoc, zoom bar noi va 35 test cases.",
+      "is_current": false,
+      "file": "releases/1.5.0.md",
+      "highlights": [
+        "Loai bo 100% neo tinh, dieu khien diem mut bang cong thuc",
+        "Bao ve cong thuc khi keo re va ngoai le keo nhom",
+        "Snapshot tu dong khoi phuc vi tri thiet ke khi Stop",
+        "Bo 35 Test Cases chuyen sau Pass 100%",
+        "Hop thoai tu co gian DialogWidthAutoFitMixin"
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "week": 4,
+      "release_date": "2026-10-03",
+      "title": "SRS Specifications & 34 Test Cases",
+      "summary": "Dac ta yeu cau phan mem, ma tran kiem thu 34 TCs chuan IEEE 829, thuc nghiem 10 de tai vat ly va phan tich RCA 10 loi.",
+      "is_current": false,
+      "file": "releases/1.4.0.md",
+      "highlights": [
+        "Bo 34 Test Cases bao phu 4 phan he chinh",
+        "Thuc nghiem 10 bai toan vat ly mau",
+        "Phan tich nguyen nhan goc re 10 loi chuc nang"
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "week": 3,
+      "release_date": "2026-09-26",
+      "title": "PME Engine & Real-time PyQtGraph GPU",
+      "summary": "Chu trinh dieu khien mo phong 60 FPS, do thi thoi gian thuc PyQtGraph GPU, neo giu lo xo va vector tu co gian.",
+      "is_current": false,
+      "file": "releases/1.3.0.md",
+      "highlights": [
+        "SimulationController dieu phoi buoc nhay dt phi chan",
+        "Do thi khoa hoc PyQtGraph GPU hang tram nghin diem",
+        "Neo giu diem mut lo xo va vector tu co gian"
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "week": 2,
+      "release_date": "2026-09-19",
+      "title": "Canvas & 8 PM Nodes on Model Tab",
+      "summary": "8 khoi PM Node bang do hoa vector, day noi EffectArrow cat vien bien Boundary Clipping, chot gap Pylon va nhan di dong.",
+      "is_current": false,
+      "file": "releases/1.2.0.md",
+      "highlights": [
+        "8 khoi mo hinh PM Node vector sac net",
+        "Giai thuat Boundary Clipping tu dong cat vien",
+        "Chot gap PylonWidget uon cong day noi",
+        "Nhan ten di dong PMLabelItem"
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "week": 1,
+      "release_date": "2026-09-12",
+      "title": "MainFrame, 3 Tabs & .pap Data Model",
+      "summary": "Dung khung MainFrame, 3 tab GraphView/PMView/ScriptView va mo hinh du lieu Document/Model tuong thich tep .pap.",
+      "is_current": false,
+      "file": "releases/1.1.0.md",
+      "highlights": [
+        "Cua so chinh MainFrame va bo dieu phoi MainView",
+        "Cay mo hinh du lieu Document, Model, WidgetModel",
+        "Trinh doc va ghi tep du an Gzip .pap"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "week": 0,
+      "release_date": "2026-09-05",
+      "title": "Project Kickoff & Pure Python UI Architecture",
+      "summary": "Nghien cuu tai lieu dich nguoc JPAKMA, quyet dinh kien truc Pure Python/PyQt6 va chuan bi tai nguyen goc.",
+      "is_current": false,
+      "file": "releases/1.0.0.md",
+      "highlights": [
+        "Dac ta kien truc JPAKMA Software System Document",
+        "Ke hoach Python Migration Plan",
+        "Kho tai nguyen hon 100 icon .gif goc"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,801 @@
+{
+  "version": "2.0",
+  "language": "vi",
+  "title": "Tài liệu Hướng dẫn Sử dụng PyPAKMA 2.0",
+  "categories": [
+    {
+      "id": "overview",
+      "title": "1. Tổng quan & Khởi đầu",
+      "icon": "help.gif",
+      "summary": "Triết lý hộp cát vật lý, 4 trụ cột nghiệp vụ và hướng dẫn bắt đầu nhanh.",
+      "topics": ["intro", "quickstart", "architecture"]
+    },
+    {
+      "id": "workspaces",
+      "title": "2. Các Tab & Không gian làm việc",
+      "icon": "model.gif",
+      "summary": "Chi tiết 3 tab trung tâm (Animation, Model, Script) và thanh công cụ chính.",
+      "topics": ["tab_animation", "tab_model", "tab_script", "toolbar_actions"]
+    },
+    {
+      "id": "components",
+      "title": "3. Hệ thống Component & Widget",
+      "icon": "rect.gif",
+      "summary": "Toàn bộ các linh kiện trực quan, cơ học, đo lường và khối mô hình PME.",
+      "topics": [
+        "widget_rect", "widget_oval", "widget_polygon", "widget_spring",
+        "widget_arrow", "widget_angle", "widget_graph", "widget_gauges",
+        "widget_controls", "pm_constant", "pm_function", "pm_cumulate",
+        "pm_variation", "pm_measure", "pm_adopt", "pm_steer",
+        "pm_trigger", "widget_connection", "widget_plotter3d", "widget_ref_graph"
+      ]
+    },
+    {
+      "id": "dialogs",
+      "title": "4. Hộp thoại Thuộc tính & Cấu hình",
+      "icon": "properties.gif",
+      "summary": "Bảng thiết lập vị trí OrtSheet, cấu hình đồ thị, tùy chọn dự án và thiết bị đo.",
+      "topics": ["dialog_ort_sheet", "dialog_graphen_properties", "dialog_skalen_properties", "dialog_project_options", "dialog_measle_setup"]
+    },
+    {
+      "id": "pme_simulation",
+      "title": "5. Động cơ PME & Kịch bản PASCL",
+      "icon": "run.gif",
+      "summary": "Cơ chế sinh mã mô phỏng, cú pháp ngôn ngữ PASCL và các thuật toán giải số vi phân.",
+      "topics": ["pme_pipeline", "pascl_syntax", "numerical_solvers"]
+    },
+    {
+      "id": "measle",
+      "title": "6. Thu thập Dữ liệu & Thiết bị đo",
+      "icon": "measlesetup.gif",
+      "summary": "Kênh đo lường ngoại vi, tín hiệu nhân tạo Synthetic và máy hiện sóng Oscilloscope.",
+      "topics": ["measle_overview", "measle_synthetic", "oscilloscope"]
+    },
+    {
+      "id": "shortcuts",
+      "title": "7. Phím tắt & Mẹo thao tác",
+      "icon": "redo.gif",
+      "summary": "Bảng tra cứu phím tắt bàn phím và kỹ thuật điều hướng không gian Canvas.",
+      "topics": ["shortcuts_table"]
+    }
+  ],
+  "topics": {
+    "intro": {
+      "category_id": "overview",
+      "title": "Giới thiệu PyPAKMA & Triết lý 4 Trụ cột",
+      "summary": "PyPAKMA là môi trường mô phỏng vật lý đồ họa tương tác (Physics Sandbox) chuyển đổi chuẩn xác từ JPAKMA (Đại học Würzburg, CHLB Đức).",
+      "icon": "help.gif",
+      "tags": ["gioi_thieu", "overview", "pakma", "triet_ly"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Triết lý 4 Trụ cột Nghiệp vụ",
+          "content_html": "<p>Tên gọi <b>PAKMA</b> là viết tắt của 4 khái niệm nền tảng trong giáo dục và nghiên cứu vật lý thực nghiệm:</p><ul><li><b>Messen (Đo lường)</b>: Kết nối cảm biến phần cứng (LabPro, ngõ vào chuột) hoặc nguồn xung mô phỏng để thu thập dữ liệu thời gian thực.</li><li><b>Modellieren (Mô hình hóa)</b>: Xây dựng sơ đồ khối động lực học bằng các khối toán học (Hằng số, Hàm, Tích lũy trạng thái, Đạo hàm).</li><li><b>Analyse (Phân tích)</b>: Khảo sát mối tương quan thông qua đồ thị 2D, bảng số liệu, đường cong tham chiếu và máy hiện sóng.</li><li><b>Animation (Hoạt họa)</b>: Biểu diễn cơ cấu cơ học trực quan sống động với lò xo, con lắc, xe chuyển động, vectơ lực và vận tốc.</li></ul>"
+        },
+        {
+          "heading": "Đặc trưng của Phiên bản PyPAKMA 2.0",
+          "content_html": "<p>Phiên bản 2.0 được phát triển hoàn toàn bằng <b>PyQt6 thuần (Pure Python Code UI)</b>, loại bỏ file XML .ui cồng kềnh, tối ưu đồ thị thời gian thực bằng <b>PyQtGraph</b> chạy trên GPU và tính toán ma trận với <b>NumPy</b>, đảm bảo khả năng tương thích 100% với các file dự án <code>.pap</code> và <code>.pm</code> lịch sử.</p>"
+        }
+      ],
+      "related_topics": ["quickstart", "architecture", "tab_animation"]
+    },
+    "quickstart": {
+      "category_id": "overview",
+      "title": "Hướng dẫn Bắt đầu nhanh (Quick Start)",
+      "summary": "Quy trình từng bước để tạo và chạy một thí nghiệm vật lý hoàn chỉnh trong PyPAKMA.",
+      "icon": "run.gif",
+      "tags": ["quickstart", "bat_dau", "huong_dan"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Quy trình 5 bước xây dựng thí nghiệm",
+          "content_html": "<ol><li><b>Bước 1 - Tạo Dự án Mới</b>: Nhấn nút <code>New</code> trên thanh công cụ (hoặc <code>Ctrl+N</code>) để khởi tạo trang trắng.</li><li><b>Bước 2 - Xây dựng Mô hình Toán học tại thẻ Model</b>: Chuyển sang thẻ <b>Model</b>, kéo thả các khối: <i>Constant</i> (khối lượng m=1, độ cứng k=10), <i>Cumulate</i> (tọa độ x=5, vận tốc v=0), <i>Function</i> (lực F=-k*x) và dùng <i>Connection</i> nối các mũi tên liên kết quan hệ logic.</li><li><b>Bước 3 - Thiết kế Hoạt họa tại thẻ Animation</b>: Chuyển sang thẻ <b>Animation</b>, chọn linh kiện <i>SpringWidget</i> (lò xo) và <i>RectWidget</i> (vật nặng). Trong hộp thoại OrtSheet, gắn biến vị trí x từ thẻ Model vào tọa độ X của vật nặng.</li><li><b>Bước 4 - Biên dịch Kịch bản PASCL</b>: Nhấn phím <code>F8</code> (Compile). Hệ thống PME sẽ tự động dịch sơ đồ khối sang mã nguồn PASCL hoàn chỉnh.</li><li><b>Bước 5 - Chạy Mô phỏng</b>: Nhấn <code>F9</code> (Run) hoặc phím <code>Space</code> để quan sát hệ dao động vận hành theo thời gian thực.</li></ol>",
+          "tips": [
+            "Bạn có thể nhấn phím Space bất kỳ lúc nào để Tạm dừng (Pause) hoặc Tiếp tục mô phỏng.",
+            "Nhấn F10 (Replay) để đưa toàn bộ trạng thái về t=0 ban đầu."
+          ]
+        }
+      ],
+      "related_topics": ["tab_model", "tab_animation", "pme_pipeline"]
+    },
+    "architecture": {
+      "category_id": "overview",
+      "title": "Kiến trúc Kỹ thuật Hệ thống",
+      "summary": "Kiến trúc phân tầng Hybrid kết hợp đối soát 1:1 từ Java sang Python.",
+      "icon": "options.gif",
+      "tags": ["kien_truc", "architecture", "pme", "java_migration"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Cơ cấu phân tầng (Layered Architecture)",
+          "content_html": "<p>Hệ thống được chia thành 5 phân hệ độc lập:</p><ul><li><b>gui/</b>: Quản lý cửa sổ chính, thanh toolbar, canvas hiển thị đồ họa QGraphicsScene/QGraphicsView và các hộp thoại thuộc tính.</li><li><b>model/</b>: Cây dữ liệu Document, Model, WidgetModel quản lý trạng thái và lưu trữ ra định dạng XML / Gzip .pap.</li><li><b>pme/</b>: Động cơ mô phỏng (Physical Model Engine) phân tích Topology, sinh mã PASCL và thực thi giải số.</li><li><b>measle/</b>: Trình quản lý thu thập dữ liệu đa kênh từ cảm biến ngoại vi hoặc mô phỏng nội suy.</li><li><b>document/</b>: Hệ thống dữ liệu tài liệu người dùng và cửa sổ tra cứu trực quan.</li></ul>"
+        }
+      ],
+      "related_topics": ["pme_pipeline", "measle_overview"]
+    },
+    "tab_animation": {
+      "category_id": "workspaces",
+      "title": "Thẻ Hoạt họa (Tab Animation / GraphView)",
+      "summary": "Không gian thiết kế hoạt cảnh vật lý, biểu diễn trực quan chuyển động và tương tác cơ học.",
+      "icon": "view.gif",
+      "tags": ["animation", "graphview", "canvas", "palette"],
+      "widget_classes": ["GraphView"],
+      "sections": [
+        {
+          "heading": "Bố cục Giao diện Tab Animation",
+          "content_html": "<p>Tab Animation bao gồm 3 khu vực chính:</p><ul><li><b>Thanh điều khiển phía trên (ButtonBar)</b>: Chứa các nút phóng to/thu nhỏ (Zoom In/Out), đưa về kích thước chuẩn (Reset 100%), bật/tắt lưới (Grid 10px) và chụp ảnh SVG/PNG (Snapshot).</li><li><b>Bảng công cụ Palette bên trái (Collapsible Palette)</b>: Chia làm 4 nhóm thu gọn:<br>1. <i>Hình cơ bản</i>: Khối chữ nhật, hình tròn, đa giác, chữ số.<br>2. <i>Cơ học & Vector</i>: Mũi tên đơn/kép, vector lực, góc xoay, lò xo.<br>3. <i>Đo lường & Đồ thị</i>: Đồ thị 2D, thước đo tuyến tính, đồng hồ kim/số, nhiệt kế.<br>4. <i>Điều khiển</i>: Nút bấm, thanh trượt, ô nhập liệu.</li><li><b>Không gian vẽ (Canvas)</b>: Không gian vô hạn hỗ trợ kéo thả, cuộn chuột để zoom, giữ chuột giữa hoặc kéo vùng trống để Pan, nhấp đúp để mở thuộc tính.</li></ul>"
+        }
+      ],
+      "related_topics": ["tab_model", "widget_spring", "widget_rect"]
+    },
+    "tab_model": {
+      "category_id": "workspaces",
+      "title": "Thẻ Mô hình Toán học (Tab Model / PMView)",
+      "summary": "Không gian xây dựng các khối vật lý, biến trạng thái và liên kết quan hệ động học.",
+      "icon": "model.gif",
+      "tags": ["model", "pmview", "pme", "constant", "function", "cumulate"],
+      "widget_classes": ["PMView"],
+      "sections": [
+        {
+          "heading": "10 Công cụ Thanh bên dọc (PM Tools)",
+          "content_html": "<p>PMView cung cấp 10 công cụ thiết kế mô hình động học:</p>",
+          "items": [
+            {"name": "Select Tool", "description": "Công cụ chọn, di chuyển và chỉnh sửa các khối."},
+            {"name": "Constant (Hằng số)", "description": "Định nghĩa giá trị số cố định (như g=9.81, m=2.0).", "item_type": "Node"},
+            {"name": "Function (Hàm số)", "description": "Thiết lập biểu thức toán học phụ thuộc các biến nối vào (vd: F = -k*x).", "item_type": "Node"},
+            {"name": "Cumulate (Tích phân/Trạng thái)", "description": "Đại lượng thay đổi theo thời gian bằng tích phân đạo hàm (vd: x = ∫v dt).", "item_type": "Node"},
+            {"name": "Variation (Đạo hàm/Biến thiên)", "description": "Biểu diễn vi phân hoặc biến thiên bậc 1 của một đại lượng.", "item_type": "Node"},
+            {"name": "Measure (Đo lường)", "description": "Lấy giá trị từ kênh đo phần cứng hoặc mô phỏng vào mô hình.", "item_type": "Node"},
+            {"name": "Adopt (Tiếp nhận/Gán)", "description": "Gán giá trị từ nguồn này sang nguồn khác trong chu kỳ mô phỏng.", "item_type": "Node"},
+            {"name": "Steer (Điều khiển ngoại vi)", "description": "Đại lượng cho phép người dùng can thiệp trực tiếp bằng thanh trượt khi đang chạy.", "item_type": "Node"},
+            {"name": "Trigger (Kích hoạt/Ngắt)", "description": "Tạo sự kiện ngắt hoặc đảo trạng thái khi đạt ngưỡng logic.", "item_type": "Node"},
+            {"name": "Connection (Dây nối)", "description": "Kéo dây từ khối nguồn sang khối đích để thiết lập quan hệ phụ thuộc.", "item_type": "Link"}
+          ],
+          "tips": [
+            "Các khối Cumulate và Function cần bật tùy chọn 'Output in animation' nếu muốn dùng biến của nó để điều khiển tọa độ/kích thước bên tab Animation."
+          ]
+        }
+      ],
+      "related_topics": ["pm_constant", "pm_function", "pm_cumulate", "widget_connection"]
+    },
+    "tab_script": {
+      "category_id": "workspaces",
+      "title": "Thẻ Kịch bản (Tab Script / ScriptView)",
+      "summary": "Môi trường lập trình kịch bản PASCL, các tab con Extensions và Console kiểm tra lỗi.",
+      "icon": "script.gif",
+      "tags": ["script", "scriptview", "pascl", "editor", "compiler"],
+      "widget_classes": ["ScriptView"],
+      "sections": [
+        {
+          "heading": "Cấu trúc Giao diện Thẻ Script",
+          "content_html": "<p>Giao diện được chia thành 2 phần bởi Splitter tỉ lệ 85% / 15%:</p><ul><li><b>Khu vực Soạn thảo (Editor Tabs)</b>:<br>- <i>Script chính</i>: Chứa toàn bộ kịch bản mô phỏng PASCL được sinh tự động từ thẻ Model hoặc tự tay lập trình.<br>- <i>Extension 0..3</i>: Các trang kịch bản mở rộng để định nghĩa thêm hàm bổ trợ hoặc kịch bản thử nghiệm song song.</li><li><b>Console Báo lỗi (Console Pane)</b>: Hiển thị dòng thông báo biên dịch 'Compile successful' hoặc chi tiết dòng và vị trí xảy ra lỗi cú pháp.</li></ul>"
+        },
+        {
+          "heading": "Các nút thao tác đặc thù",
+          "items": [
+            {"name": "Compile (F8)", "description": "Biên dịch toàn bộ kịch bản và nạp vào máy ảo PME sẵn sàng chạy."},
+            {"name": "Font", "description": "Thay đổi font chữ và cỡ chữ của vùng soạn thảo."},
+            {"name": "History / Diff", "description": "Mở hộp thoại so sánh lịch sử các lần sửa đổi kịch bản."}
+          ]
+        }
+      ],
+      "related_topics": ["pascl_syntax", "pme_pipeline"]
+    },
+    "toolbar_actions": {
+      "category_id": "workspaces",
+      "title": "Thanh Công cụ Chính (Main Toolbar)",
+      "summary": "Danh mục các hành động trên thanh công cụ trung tâm của PyPAKMA.",
+      "icon": "save.gif",
+      "tags": ["toolbar", "actions", "menu", "nut_bam"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Danh mục nút chức năng",
+          "items": [
+            {"name": "New (Ctrl+N)", "description": "Khởi tạo tài liệu dự án trắng mới."},
+            {"name": "Open (Ctrl+O)", "description": "Mở file dự án PAKMA định dạng nén Gzip .pap hoặc .xml."},
+            {"name": "Save (Ctrl+S)", "description": "Lưu dự án hiện hành vào file .pap."},
+            {"name": "Project Options", "description": "Mở hộp thoại cấu hình bước thời gian dt và thuật toán số."},
+            {"name": "Measle Setup", "description": "Mở hộp thoại cấu hình kênh đo và phần cứng thu thập số liệu."},
+            {"name": "Snapshot", "description": "Xuất toàn bộ hình ảnh Canvas hiện tại ra file vector SVG hoặc ảnh PNG."},
+            {"name": "Undo (Ctrl+Z) / Redo (Ctrl+Y)", "description": "Hoàn tác hoặc làm lại các thao tác chỉnh sửa."},
+            {"name": "Compile (F8)", "description": "Biên dịch kịch bản PASCL (chỉ xuất hiện tại Tab Script)."},
+            {"name": "Run (F9) / Pause (Space)", "description": "Bắt đầu chạy mô phỏng hoặc tạm dừng vòng lặp thời gian."},
+            {"name": "Replay (F10)", "description": "Tua lại mô phỏng về thời điểm t=0."},
+            {"name": "Step (F11)", "description": "Nhích từng bước mô phỏng (t = t + dt)."},
+            {"name": "Help (F1)", "description": "Mở tài liệu trợ giúp và sổ tay hướng dẫn sử dụng."}
+          ]
+        }
+      ],
+      "related_topics": ["shortcuts_table", "dialog_project_options"]
+    },
+    "widget_rect": {
+      "category_id": "components",
+      "title": "Khối Hình chữ nhật (RectWidget)",
+      "summary": "Linh kiện biểu diễn khối vật nặng, bệ đỡ hoặc thanh cản hình học trong không gian 2D.",
+      "icon": "rect.gif",
+      "tags": ["rect", "hinh_chu_nhat", "shape", "body"],
+      "widget_classes": ["RectWidget"],
+      "sections": [
+        {
+          "heading": "Đặc tính & Cách sử dụng",
+          "content_html": "<p><b>RectWidget</b> là linh kiện cơ bản nhất để làm vật nặng cho dao động con lắc, xe chuyển động hoặc giá đỡ cố định. Hỗ trợ thay đổi màu sắc, độ dày viền và gắn nhãn 4 phía.</p>",
+          "items": [
+            {"name": "x, y", "description": "Tọa độ góc trên bên trái hoặc tâm khối. Có thể nhận công thức động (vd: o1.x + 10).", "item_type": "float"},
+            {"name": "width, height", "description": "Chiều rộng và chiều cao hình chữ nhật.", "item_type": "float", "default_val": "60 x 40"},
+            {"name": "Color", "description": "Màu tô nền và màu viền của khối.", "item_type": "color"},
+            {"name": "Rotation (Phi)", "description": "Góc xoay quanh tâm (tính theo độ hoặc radian).", "item_type": "float"}
+          ],
+          "tips": [
+            "Nhấp chuột phải vào khối và chọn 'Rotate' để xoay trực tiếp bằng chuột trên Canvas.",
+            "Bật 'Stamp it' trong menu chuột phải để vẽ vệt quỹ đạo chuyển động khi mô phỏng chạy."
+          ]
+        }
+      ],
+      "related_topics": ["dialog_ort_sheet", "widget_spring", "widget_oval"]
+    },
+    "widget_oval": {
+      "category_id": "components",
+      "title": "Khối Hình tròn / Elip (OvalWidget)",
+      "summary": "Linh kiện vẽ hình tròn hoặc elip, thường dùng làm quả cầu con lắc hoặc bánh xe.",
+      "icon": "oval.gif",
+      "tags": ["oval", "circle", "qua_cau", "hinh_tron"],
+      "widget_classes": ["OvalWidget"],
+      "sections": [
+        {
+          "heading": "Đặc tính & Sử dụng",
+          "content_html": "<p>Tương tự như RectWidget nhưng kết xuất dạng hình tròn/elip mượt mà. Trong hộp thoại OrtSheet, bạn có thể chọn chế độ nhập tọa độ theo <b>Tâm (Center X, Center Y)</b> để dễ gắn dây treo con lắc.</p>"
+        }
+      ],
+      "related_topics": ["widget_rect", "dialog_ort_sheet"]
+    },
+    "widget_polygon": {
+      "category_id": "components",
+      "title": "Khối Đa giác Tùy biến (PolygonWidget)",
+      "summary": "Linh kiện vẽ các khối hình học đa giác bất kỳ với số đỉnh tùy ý.",
+      "icon": "polygon.gif",
+      "tags": ["polygon", "da_giac", "dinh"],
+      "widget_classes": ["PolygonWidget"],
+      "sections": [
+        {
+          "heading": "Chỉnh sửa Đỉnh (Vertex Editing)",
+          "content_html": "<p>Cho phép thêm đỉnh, di chuyển từng đỉnh và thay thế tọa độ các điểm mút để tạo các vật thể có hình dạng thực tế như nêm nghiêng, thuyền, cánh tay đòn.</p>"
+        }
+      ],
+      "related_topics": ["widget_rect"]
+    },
+    "widget_spring": {
+      "category_id": "components",
+      "title": "Lò xo Vật lý (SpringWidget)",
+      "summary": "Linh kiện lò xo đàn hồi tự động co giãn theo 2 điểm mút liên kết.",
+      "icon": "spring.gif",
+      "tags": ["spring", "lo_xo", "dan_hoi", "dao_dong"],
+      "widget_classes": ["SpringWidget"],
+      "sections": [
+        {
+          "heading": "Cơ chế Tự động Co giãn Động lực học",
+          "content_html": "<p><b>SpringWidget</b> tự động tính toán số bước xoắn zíc-zắc nối giữa điểm gốc (Point A) và điểm ngọn (Point B). Khi vật nặng gắn ở điểm ngọn chuyển động, lò xo sẽ co hoặc dãn mượt mà theo đúng thời gian thực.</p>",
+          "items": [
+            {"name": "coils (Số vòng xoắn)", "description": "Số lượng mắt xoắn của lò xo.", "item_type": "int", "default_val": "8"},
+            {"name": "thickness (Độ dày nét)", "description": "Độ đậm nhạt của đường vẽ lò xo.", "item_type": "float", "default_val": "2.0"},
+            {"name": "width (Bề rộng lò xo)", "description": "Bán kính biên độ dập dềnh của cuộn dây.", "item_type": "float", "default_val": "14.0"},
+            {"name": "start_point / end_point", "description": "Tọa độ (x1, y1) và (x2, y2). Điểm ngọn thường liên kết trực tiếp với tâm của vật nặng RectWidget.", "item_type": "coord"}
+          ],
+          "tips": [
+            "Tại OrtSheet của SpringWidget, trường EndX hãy nhập 'vật_nặng.centerx' và EndY nhập 'vật_nặng.centery' để lò xo luôn bám dính vào vật chuyển động."
+          ]
+        }
+      ],
+      "related_topics": ["widget_rect", "pm_cumulate", "dialog_ort_sheet"]
+    },
+    "widget_arrow": {
+      "category_id": "components",
+      "title": "Hệ thống Vectơ & Mũi tên (Arrow & Vectors)",
+      "summary": "Các loại linh kiện biểu diễn vectơ vận tốc, gia tốc, lực và chuỗi liên kết vectơ.",
+      "icon": "arrow.gif",
+      "tags": ["arrow", "vector", "luc", "van_toc", "gia_toc"],
+      "widget_classes": ["ArrowWidget", "SimpleArrowWidget", "VectorWidget", "ChainVectorWidget", "MultiVectorWidget"],
+      "sections": [
+        {
+          "heading": "Phân loại các dòng Vectơ",
+          "items": [
+            {"name": "SimpleArrowWidget", "description": "Mũi tên đơn giản xác định bởi điểm đầu và điểm cuối cố định."},
+            {"name": "ArrowWidget", "description": "Mũi tên nâng cao có độ dày, màu tô đầu mũi tên và hỗ trợ xoay linh hoạt."},
+            {"name": "VectorWidget", "description": "Vectơ vật lý biểu diễn độ lớn và hướng (nhận biến từ Model để đổi chiều và dãn dài theo lực/vận tốc)."},
+            {"name": "ChainVectorWidget", "description": "Chuỗi vectơ nối đuôi nhau biểu diễn tổng hợp lực hoặc chuỗi đa giác vectơ."}
+          ]
+        }
+      ],
+      "related_topics": ["widget_angle", "dialog_ort_sheet"]
+    },
+    "widget_angle": {
+      "category_id": "components",
+      "title": "Linh kiện Góc quay (AngleWidget)",
+      "summary": "Biểu diễn cung góc quét, nhãn số đo góc độ hoặc radian cho các bài toán chuyển động quay.",
+      "icon": "angle.gif",
+      "tags": ["angle", "goc", "radian", "con_lac_don"],
+      "widget_classes": ["AngleWidget"],
+      "sections": [
+        {
+          "heading": "Ứng dụng trong Con lắc đơn và Cơ cấu quay",
+          "content_html": "<p>Gắn biến góc alpha từ mô hình con lắc đơn vào AngleWidget để quan sát cung dao động mở rộng và thu hẹp theo ly độ góc.</p>"
+        }
+      ],
+      "related_topics": ["widget_arrow", "dialog_ort_sheet"]
+    },
+    "widget_graph": {
+      "category_id": "components",
+      "title": "Đồ thị 2D Thời gian thực (GraphWidget)",
+      "summary": "Đồ thị hiệu suất cao hiển thị đường cong phân tích theo thời gian hoặc đồ thị pha x-y.",
+      "icon": "graph.gif",
+      "tags": ["graph", "do_thi", "pyqtgraph", "curves", "scales"],
+      "widget_classes": ["GraphWidget"],
+      "sections": [
+        {
+          "heading": "Cơ chế Vẽ Tối ưu bằng PyQtGraph",
+          "content_html": "<p>Trong PyPAKMA 2.0, <b>GraphWidget</b> được tích hợp thư viện PyQtGraph chạy trực tiếp trên GPU. Nó cho phép vẽ mượt mà hàng trăm nghìn điểm dữ liệu ở tần số 60 FPS mà không gây đơ ứng dụng.</p>",
+          "items": [
+            {"name": "Scales (Thang đo)", "description": "Quản lý trục hoành (X-Axis) và trục tung (Y-Axis), giới hạn Min/Max và bước chia lưới."},
+            {"name": "Curves (Đường cong)", "description": "Định nghĩa cặp biến (X, Y) cần vẽ, màu nét vẽ, độ đậm và kiểu đường liền/đứt nét."},
+            {"name": "Auto Range", "description": "Tự động co giãn khung nhìn để bao trọn dữ liệu mới sinh ra khi mô phỏng chạy."}
+          ],
+          "tips": [
+            "Nhấp đúp chuột vào GraphWidget để mở hộp thoại Skalen (trục) hoặc Graphen (đường cong).",
+            "Đồ thị hỗ trợ vẽ chế độ Pha (vd: vẽ x theo v) để khảo sát chân dung pha trong dao động phi tuyến."
+          ]
+        }
+      ],
+      "related_topics": ["dialog_graphen_properties", "dialog_skalen_properties", "widget_ref_graph"]
+    },
+    "widget_gauges": {
+      "category_id": "components",
+      "title": "Hệ thống Đồng hồ Đo (Gauges & Meters)",
+      "summary": "Các linh kiện đo chỉ số trực quan: Đồng hồ kim, đồng hồ LED số, thước đo tuyến tính và nhiệt kế.",
+      "icon": "meter.gif",
+      "tags": ["gauge", "meter", "dong_ho", "nhiet_ke", "thuoc_do"],
+      "widget_classes": ["AnalogGaugeWidget", "DigitGaugeWidget", "LinearGaugeWidget", "ThermometerWidget"],
+      "sections": [
+        {
+          "heading": "Các loại đồng hồ đo hỗ trợ",
+          "items": [
+            {"name": "AnalogGaugeWidget", "description": "Đồng hồ kim tròn cổ điển có vạch chia, kim quay và giới hạn ngưỡng."},
+            {"name": "DigitGaugeWidget", "description": "Đồng hồ hiển thị số kỹ thuật số 7 đoạn hoặc LED hiện đại."},
+            {"name": "LinearGaugeWidget", "description": "Thước đo vạch mức tuyến tính dạng đứng hoặc ngang."},
+            {"name": "ThermometerWidget", "description": "Nhiệt kế thủy ngân biểu diễn cột chất lỏng tăng giảm theo nhiệt độ hoặc năng lượng."}
+          ]
+        }
+      ],
+      "related_topics": ["pm_measure", "widget_graph"]
+    },
+    "widget_controls": {
+      "category_id": "components",
+      "title": "Các Khối Điều khiển Tương tác (User Controls)",
+      "summary": "Nút bấm, thanh trượt, hộp nhập liệu và Touchpad để người dùng tương tác khi mô phỏng đang chạy.",
+      "icon": "button.gif",
+      "tags": ["controls", "button", "slider", "scrollbar", "touchpad"],
+      "widget_classes": ["ButtonWidget", "EditWidget", "ChoiceWidget", "OptionWidget", "ScrollbarWidget", "TouchpadWidget"],
+      "sections": [
+        {
+          "heading": "Tương tác Thời gian thực khi Đang Mô phỏng",
+          "content_html": "<p>Người dùng có thể đặt các nút bấm hoặc thanh cuộn (ScrollbarWidget) lên màn hình để thay đổi lực cản, khối lượng hoặc vận tốc ban đầu trực tiếp mà không cần dừng mô phỏng.</p>"
+        }
+      ],
+      "related_topics": ["pm_steer", "tab_animation"]
+    },
+    "pm_constant": {
+      "category_id": "components",
+      "title": "Khối Hằng số (PMConstantWidget)",
+      "summary": "Khối toán học định nghĩa các đại lượng không đổi trong mô hình vật lý.",
+      "icon": "constant.gif",
+      "tags": ["constant", "hang_so", "tham_so"],
+      "widget_classes": ["PMConstantWidget"],
+      "sections": [
+        {
+          "heading": "Thuộc tính Khối Hằng số",
+          "content_html": "<p>Dùng để khai báo các hằng số tự nhiên hoặc tham số vật lý của hệ (vd: khối lượng <code>m = 1.5</code>, hệ số ma sát <code>mu = 0.05</code>, gia tốc trọng trường <code>g = 9.81</code>).</p>",
+          "items": [
+            {"name": "Name", "description": "Tên biến hằng số (chữ cái không dấu, không trùng lặp).", "item_type": "string"},
+            {"name": "Value", "description": "Giá trị số thực cố định.", "item_type": "float", "default_val": "1.0"},
+            {"name": "Output in animation", "description": "Bật để có thể dùng biến này trong công thức tính toán tọa độ thẻ Animation.", "item_type": "bool", "default_val": "false"}
+          ]
+        }
+      ],
+      "related_topics": ["tab_model", "pm_function", "pm_cumulate"]
+    },
+    "pm_function": {
+      "category_id": "components",
+      "title": "Khối Hàm số (PMFunctionWidget)",
+      "summary": "Khối biểu thức toán học xác định quan hệ đại số giữa các đại lượng.",
+      "icon": "function.gif",
+      "tags": ["function", "ham_so", "cong_thuc", "bieu_thuc"],
+      "widget_classes": ["PMFunctionWidget"],
+      "sections": [
+        {
+          "heading": "Biểu thức Toán học Phụ thuộc",
+          "content_html": "<p>Khối nhận các biến đầu vào từ các mũi tên Connection trỏ tới nó. Biểu thức có thể sử dụng các phép toán cơ bản <code>+ - * / ^</code> và các hàm chuẩn như <code>sin, cos, sqrt, exp, ln, abs</code>.</p>",
+          "items": [
+            {"name": "Formula", "description": "Biểu thức toán học (vd: <code>-k * x - b * v</code> hoặc <code>m * g * sin(alpha)</code>).", "item_type": "expression"}
+          ]
+        }
+      ],
+      "related_topics": ["pm_constant", "pm_cumulate", "pascl_syntax"]
+    },
+    "pm_cumulate": {
+      "category_id": "components",
+      "title": "Khối Tích phân / Trạng thái (PMCumulateWidget)",
+      "summary": "Khối quan trọng nhất trong mô hình động học: Tích lũy đại lượng theo thời gian qua giải thuật số.",
+      "icon": "cumulate.gif",
+      "tags": ["cumulate", "tich_phan", "vi_phan", "trang_thai", "van_toc"],
+      "widget_classes": ["PMCumulateWidget"],
+      "sections": [
+        {
+          "heading": "Bản chất Tích lũy Trạng thái",
+          "content_html": "<p>Trong vật lý vi phân, vận tốc <code>v = ∫a dt</code> và tọa độ <code>x = ∫v dt</code>. PMCumulateWidget chính là hiện thân của tích phân đó trong mô hình số.</p>",
+          "items": [
+            {"name": "Initial Value (Start)", "description": "Giá trị ban đầu tại thời điểm t = 0 (vd: vị trí ban đầu x0 = 10).", "item_type": "float", "default_val": "0.0"},
+            {"name": "Input Rate (dx/dt)", "description": "Đại lượng đạo hàm nối từ một khối khác vào (vd: nối gia tốc a vào khối vận tốc v).", "item_type": "link"}
+          ]
+        }
+      ],
+      "related_topics": ["pm_variation", "pme_pipeline", "numerical_solvers"]
+    },
+    "pm_variation": {
+      "category_id": "components",
+      "title": "Khối Đạo hàm / Biến thiên (PMVariationWidget)",
+      "summary": "Khối trung gian biểu diễn đạo hàm vi phân bậc 1 nối vào khối Cumulate.",
+      "icon": "variation.gif",
+      "tags": ["variation", "dao_ham", "bien_thien"],
+      "widget_classes": ["PMVariationWidget"],
+      "sections": [
+        {
+          "heading": "Vai trò trong Chu trình Khép kín",
+          "content_html": "<p>Thường đặt giữa khối tính toán lực F và khối tích lũy vận tốc v để thể hiện quan hệ <code>dv/dt = F/m</code>.</p>"
+        }
+      ],
+      "related_topics": ["pm_cumulate", "pme_pipeline"]
+    },
+    "pm_measure": {
+      "category_id": "components",
+      "title": "Khối Tín hiệu Đo lường (PMMeasureWidget)",
+      "summary": "Khối tiếp nhận dữ liệu thời gian thực từ phần cứng hoặc nguồn giả lập.",
+      "icon": "measure.gif",
+      "tags": ["measure", "do_luong", "kenh_do", "measle"],
+      "widget_classes": ["PMMeasureWidget"],
+      "sections": [
+        {
+          "heading": "Đưa Dữ liệu Thực nghiệm vào Mô hình",
+          "content_html": "<p>Cho phép so sánh trực tiếp tín hiệu cảm biến thực tế với mô hình lý thuyết đang chạy song song.</p>"
+        }
+      ],
+      "related_topics": ["measle_overview", "measle_synthetic"]
+    },
+    "pm_adopt": {
+      "category_id": "components",
+      "title": "Khối Tiếp nhận / Gán (PMAdoptWidget)",
+      "summary": "Khối thực hiện gán giá trị biến tại các mốc sự kiện.",
+      "icon": "adopt.gif",
+      "tags": ["adopt", "gan", "bien"],
+      "widget_classes": ["PMAdoptWidget"],
+      "sections": [
+        {
+          "heading": "Cơ chế Tiếp nhận",
+          "content_html": "<p>Gán tức thì giá trị tính toán từ một luồng sang một biến khác khi có tín hiệu kích hoạt.</p>"
+        }
+      ],
+      "related_topics": ["pm_trigger", "pm_steer"]
+    },
+    "pm_steer": {
+      "category_id": "components",
+      "title": "Khối Lái Ngoại vi (PMSteerWidget)",
+      "summary": "Khối nhận tín hiệu tương tác người dùng từ các nút bấm hoặc thanh cuộn bên ngoài.",
+      "icon": "steer.gif",
+      "tags": ["steer", "dieu_khien", "thanh_truot"],
+      "widget_classes": ["PMSteerWidget"],
+      "sections": [
+        {
+          "heading": "Điều khiển Thông số Động",
+          "content_html": "<p>Khi người dùng kéo thanh cuộn bên tab Animation, giá trị trong PMSteerWidget lập tức cập nhật vào mô hình PME.</p>"
+        }
+      ],
+      "related_topics": ["widget_controls", "tab_model"]
+    },
+    "pm_trigger": {
+      "category_id": "components",
+      "title": "Khối Kích hoạt Ngưỡng (PMTriggerWidget)",
+      "summary": "Khối phát hiện điều kiện ngưỡng (vd: va chạm, vượt quá biên độ) để đảo chiều hoặc dừng.",
+      "icon": "trigger.gif",
+      "tags": ["trigger", "kich_hoat", "nguong", "va_cham"],
+      "widget_classes": ["PMTriggerWidget"],
+      "sections": [
+        {
+          "heading": "Xử lý Sự kiện Va chạm Đàn hồi",
+          "content_html": "<p>Dùng để mô phỏng bóng đập vào tường nảy ngược lại (đổi dấu vận tốc khi vị trí x chạm ngưỡng thành bình).</p>"
+        }
+      ],
+      "related_topics": ["pm_adopt", "pme_pipeline"]
+    },
+    "widget_connection": {
+      "category_id": "components",
+      "title": "Dây nối Dữ liệu (ConnectionWidget)",
+      "summary": "Đường dây liên kết logic và chiều truyền tín hiệu giữa các khối trên thẻ Model.",
+      "icon": "arrow.gif",
+      "tags": ["connection", "day_noi", "lien_ket", "mui_ten"],
+      "widget_classes": ["ConnectionWidget"],
+      "sections": [
+        {
+          "heading": "Nguyên lý Nối dây trong Thẻ Model",
+          "content_html": "<p>Chọn công cụ <b>Connection</b>, nhấn giữ chuột từ khối nguồn (vd: Constant m) và kéo thả sang khối đích (vd: Function a=F/m). Hệ thống sẽ tự động vẽ mũi tên định hướng và đăng ký biến vào bảng phụ thuộc.</p>",
+          "tips": [
+            "Nếu xuất hiện vòng lặp phụ thuộc luẩn quẩn (Algebraic Loop), hệ thống sẽ cảnh báo bằng màu đỏ.",
+            "Để xóa dây nối, chọn dây và nhấn phím Delete."
+          ]
+        }
+      ],
+      "related_topics": ["tab_model", "pme_pipeline"]
+    },
+    "widget_plotter3d": {
+      "category_id": "components",
+      "title": "Không gian Vẽ 3D (Plotter3DWidget)",
+      "summary": "Linh kiện hiển thị bề mặt và quỹ đạo không gian 3 chiều.",
+      "icon": "plotter3d.gif",
+      "tags": ["3d", "plotter3d", "khong_gian", "quy_dao"],
+      "widget_classes": ["Plotter3DWidget"],
+      "sections": [
+        {
+          "heading": "Khảo sát Chuyển động trong Không gian",
+          "content_html": "<p>Cho phép vẽ quỹ đạo xoắn ốc của hạt điện tích trong từ trường hoặc mặt thế năng 3D <code>z = f(x, y)</code>.</p>"
+        }
+      ],
+      "related_topics": ["widget_graph"]
+    },
+    "widget_ref_graph": {
+      "category_id": "components",
+      "title": "Đồ thị Tham chiếu (RefGraph)",
+      "summary": "Nạp số liệu đo thực nghiệm mẫu vào đồ thị để so khớp với kết quả mô phỏng lý thuyết.",
+      "icon": "graph.gif",
+      "tags": ["ref_graph", "tham_chieu", "so_khop", "thuc_nghiem"],
+      "widget_classes": ["RefGraph"],
+      "sections": [
+        {
+          "heading": "Đánh giá Sai số Giữa Mô hình và Thực tế",
+          "content_html": "<p>Cho phép nạp bảng dữ liệu mẫu từ tệp văn bản hoặc thí nghiệm trước để vẽ đè lên đồ thị động, từ đó căn chỉnh các hệ số cản và độ cứng cho khớp với thực tế.</p>"
+        }
+      ],
+      "related_topics": ["widget_graph", "measle_overview"]
+    },
+    "dialog_ort_sheet": {
+      "category_id": "dialogs",
+      "title": "Hộp thoại Vị trí & Tọa độ (OrtSheet)",
+      "summary": "Hộp thoại trung tâm thiết lập tọa độ tĩnh, công thức động, góc xoay và tâm xoay cho mọi Widget.",
+      "icon": "properties.gif",
+      "tags": ["ort_sheet", "toa_do", "properties", "vi_tri", "cong_thuc"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Các Tham số trong Tab Vị trí (Ort)",
+          "items": [
+            {"name": "Coordinate Mode", "description": "Chế độ gắn tọa độ: Theo góc trái trên (Top-Left) hoặc theo Tâm (Center).", "item_type": "choice"},
+            {"name": "X, Y (Tọa độ)", "description": "Nhập giá trị số cố định hoặc công thức liên kết (vd: <code>200 + 50*sin(t)</code> hoặc <code>o1.centerx</code>).", "item_type": "expression"},
+            {"name": "Width, Height", "description": "Kích thước bề ngang và bề dọc của linh kiện.", "item_type": "expression"},
+            {"name": "Rotation Phi (φ)", "description": "Góc quay của đối tượng quanh tâm xoay.", "item_type": "expression"},
+            {"name": "Pivot (Tâm xoay)", "description": "Tọa độ tâm tương đối dùng làm điểm tựa khi xoay đối tượng.", "item_type": "point"}
+          ],
+          "tips": [
+            "Hệ thống có bộ kiểm tra cú pháp công thức thời gian thực: Dòng chữ xanh lá '✓ Cú pháp hợp lệ' biểu thị công thức đúng; dòng đỏ biểu thị thiếu dấu ngoặc hoặc biến chưa được khai báo."
+          ]
+        }
+      ],
+      "related_topics": ["widget_rect", "widget_spring"]
+    },
+    "dialog_graphen_properties": {
+      "category_id": "dialogs",
+      "title": "Hộp thoại Đường cong Đồ thị (Graphen Properties)",
+      "summary": "Thiết lập danh sách các đường cong hiển thị, biến nguồn trục X/Y, màu sắc và kiểu vẽ nét.",
+      "icon": "graph.gif",
+      "tags": ["graphen", "curves", "duong_cong", "mau_net"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Cấu hình Đường cong (Curve Setup)",
+          "content_html": "<p>Cho phép thêm nhiều đường cong trên cùng một hệ trục đồ thị (ví dụ: vẽ đồng thời ly độ <code>x(t)</code> màu đỏ và vận tốc <code>v(t)</code> màu xanh dương).</p>"
+        }
+      ],
+      "related_topics": ["widget_graph", "dialog_skalen_properties"]
+    },
+    "dialog_skalen_properties": {
+      "category_id": "dialogs",
+      "title": "Hộp thoại Thang đo Trục (Skalen Properties)",
+      "summary": "Thiết lập giới hạn giá trị nhỏ nhất/lớn nhất (Min/Max), đơn vị và vạch chia cho các trục tọa độ.",
+      "icon": "graph.gif",
+      "tags": ["skalen", "scales", "thang_do", "truc_toa_do"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Định lượng Khung nhìn Đồ thị",
+          "content_html": "<p>Giúp người dùng cố định phạm vi quan sát hoặc chọn chế độ tỷ lệ tuyến tính/logarithm phù hợp với bài toán.</p>"
+        }
+      ],
+      "related_topics": ["widget_graph", "dialog_graphen_properties"]
+    },
+    "dialog_project_options": {
+      "category_id": "dialogs",
+      "title": "Hộp thoại Tùy chọn Dự án (Project Options)",
+      "summary": "Thiết lập bước nhảy thời gian dt, thuật toán giải số vi phân và cấu hình khởi động mô phỏng.",
+      "icon": "options.gif",
+      "tags": ["project_options", "dt", "rk4", "euler", "cai_dat"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Các Tham số Tính toán Số học",
+          "items": [
+            {"name": "dt (Bước thời gian)", "description": "Thời gian bước nhảy tích phân (thường đặt từ 0.001 đến 0.05 giây). Bước càng nhỏ kết quả càng chính xác nhưng tốn CPU.", "item_type": "float", "default_val": "0.01"},
+            {"name": "Integration Algorithm", "description": "Thuật toán giải: Euler (bậc 1 - nhanh) hoặc Runge-Kutta 4 (RK4 - độ chính xác cao).", "item_type": "choice", "default_val": "Runge-Kutta 4"},
+            {"name": "Auto Start", "description": "Tự động kích hoạt mô phỏng ngay khi nạp file dự án.", "item_type": "bool", "default_val": "false"},
+            {"name": "Show Model in Animation", "description": "Vẽ mờ sơ đồ các khối vật lý lên nền của thẻ Animation.", "item_type": "bool", "default_val": "false"}
+          ]
+        }
+      ],
+      "related_topics": ["numerical_solvers", "pme_pipeline"]
+    },
+    "dialog_measle_setup": {
+      "category_id": "dialogs",
+      "title": "Hộp thoại Cấu hình Đo lường (Measle Setup)",
+      "summary": "Quản lý các kênh kết nối cảm biến, tần số lấy mẫu và thiết lập nguồn tín hiệu nhân tạo.",
+      "icon": "measlesetup.gif",
+      "tags": ["measle_setup", "kenh_do", "synthetic", "labpro"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Lựa chọn Nguồn Đo (Measurement Source)",
+          "content_html": "<p>Chuyển đổi linh hoạt giữa nguồn phần cứng (LabPro qua cổng nối tiếp/USB) và nguồn giả lập tín hiệu <b>Synthetic</b> (không yêu cầu phần cứng bên ngoài, rất thích hợp cho việc giảng dạy và tự học).</p>"
+        }
+      ],
+      "related_topics": ["measle_overview", "measle_synthetic", "oscilloscope"]
+    },
+    "pme_pipeline": {
+      "category_id": "pme_simulation",
+      "title": "Cơ chế Vận hành Động cơ PME",
+      "summary": "Quy trình từ Sơ đồ khối Topology sang Kịch bản PASCL và Vòng lặp Mô phỏng thời gian thực.",
+      "icon": "run.gif",
+      "tags": ["pme", "pipeline", "topology", "script_generator"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Đường ống Xử lý Dữ liệu (Processing Pipeline)",
+          "content_html": "<p>Khi bạn nhấn <b>Compile (F8)</b> hoặc <b>Run (F9)</b>, hệ thống thực hiện tuần tự:</p><ol><li><b>Phân tích Topology (ModelTopology)</b>: Duyệt cây đồ thị có hướng của các khối trên thẻ Model, sắp xếp thứ tự tính toán giải quyết các phụ thuộc logic.</li><li><b>Sinh mã Kịch bản (PMScriptGenerator)</b>: Tự động phát sinh mã nguồn PASCL chuẩn với các phương trình vi phân và vòng lặp tích phân.</li><li><b>Phân tích Cú pháp (Lexer & Parser)</b>: Chuyển kịch bản sang cây cú pháp trừu tượng (AST).</li><li><b>Máy ảo Thực thi (PMEThread & Solvers)</b>: Vòng lặp vô hạn tính toán các giá trị tại thời điểm <code>t = t + dt</code>, nạp vào bộ đệm TraceBuffer và đồng bộ sang Canvas Animation với tần số ổn định 60 khung hình/giây.</li></ol>"
+        }
+      ],
+      "related_topics": ["pascl_syntax", "numerical_solvers", "tab_script"]
+    },
+    "pascl_syntax": {
+      "category_id": "pme_simulation",
+      "title": "Cú pháp Ngôn ngữ Kịch bản PASCL",
+      "summary": "Ngôn ngữ lập trình đặc thù của PAKMA phỏng theo chuẩn ngôn ngữ Pascal.",
+      "icon": "script.gif",
+      "tags": ["pascl", "syntax", "cu_phap", "lap_trinh", "pascal"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Cấu trúc Kịch bản Mẫu",
+          "content_html": "<p>Mã nguồn PASCL tiêu chuẩn mô phỏng dao động con lắc điều hòa:</p>",
+          "code_sample": "t0 := 0;\ndt := 0.01;\nt_end := 20.0;\nt := 0;\n\nk := 10.0;   {Độ cứng lò xo N/m}\nm := 1.0;    {Khối lượng kg}\nx := 5.0;    {Vị trí ban đầu}\nv := 0.0;    {Vận tốc ban đầu}\n\nrepeat\n    F := -k * x;\n    a := F / m;\n    v := v + a * dt;\n    x := x + v * dt;\n    t := t + dt;\nuntil t >= t_end;"
+        },
+        {
+          "heading": "Các Hàm Toán học Tích hợp",
+          "content_html": "<p>Hệ thống hỗ trợ sẵn các hàm tính toán số thực:</p><ul><li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>: Lượng giác (góc tính bằng radian).</li><li><code>exp(x)</code>, <code>ln(x)</code>: Hàm mũ cơ số e và logarit tự nhiên.</li><li><code>sqrt(x)</code>: Căn bậc hai.</li><li><code>abs(x)</code>: Giá trị tuyệt đối.</li><li><code>rnd()</code>: Tạo số ngẫu nhiên trong khoảng [0, 1].</li></ul>"
+        }
+      ],
+      "related_topics": ["pme_pipeline", "tab_script"]
+    },
+    "numerical_solvers": {
+      "category_id": "pme_simulation",
+      "title": "Các Thuật toán Giải số Vi phân",
+      "summary": "So sánh phương pháp giải Euler bậc 1 và Runge-Kutta bậc 4 (RK4).",
+      "icon": "options.gif",
+      "tags": ["solvers", "euler", "runge_kutta", "rk4", "giai_so"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Lựa chọn Thuật toán Giải Phù hợp",
+          "items": [
+            {"name": "Euler Scripter (Bậc 1)", "description": "Giải thuật đơn giản: x(t+dt) = x(t) + v(t)*dt. Ưu điểm tốc độ cực nhanh, tuy nhiên với các dao động điều hòa lâu dài sai số tích lũy có thể làm biên độ tự tăng dần.", "item_type": "Algorithm"},
+            {"name": "Runge-Kutta 4 (RK4 - Khuyên dùng)", "description": "Giải thuật tính toán 4 hệ số k1, k2, k3, k4 trong mỗi bước nhảy dt. Giữ năng lượng bảo toàn chuẩn xác tuyệt đối, không bị trôi pha trong các hệ dao động con lắc và hành tinh.", "item_type": "Algorithm"}
+          ]
+        }
+      ],
+      "related_topics": ["dialog_project_options", "pme_pipeline"]
+    },
+    "measle_overview": {
+      "category_id": "measle",
+      "title": "Kiến trúc Đo lường Thực nghiệm (Measle)",
+      "summary": "Hệ thống quản lý kênh đo, vùng đệm dữ liệu và tích hợp phần cứng cảm biến.",
+      "icon": "measlesetup.gif",
+      "tags": ["measle", "do_luong", "kenh", "buffer"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Cấu trúc Phân hệ Measle",
+          "content_html": "<p>Bao gồm <b>MeasleManager</b> điều phối danh sách các <b>Channel</b> (kênh đo), đọc dữ liệu định kỳ vào <b>MeasurementBuffer</b> và cho phép lưu/nạp tệp dữ liệu đo thực tế.</p>"
+        }
+      ],
+      "related_topics": ["measle_synthetic", "oscilloscope", "pm_measure"]
+    },
+    "measle_synthetic": {
+      "category_id": "measle",
+      "title": "Nguồn Đo Giả lập (Synthetic Generator)",
+      "summary": "Bộ phát sóng tín hiệu ảo tích hợp sẵn không cần thiết bị phần cứng.",
+      "icon": "measlesetup.gif",
+      "tags": ["synthetic", "song_sin", "song_vuong", "nhan_tao"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Các dạng Sóng Hỗ trợ",
+          "content_html": "<p>Cho phép chọn phát sóng hình sin (Sine wave), sóng vuông (Square wave), sóng tam giác (Triangle wave) hoặc xung nhiễu trắng ngẫu nhiên với biên độ và chu kỳ có thể tùy chỉnh dễ dàng.</p>"
+        }
+      ],
+      "related_topics": ["measle_overview", "oscilloscope"]
+    },
+    "oscilloscope": {
+      "category_id": "measle",
+      "title": "Máy hiện sóng (Oscilloscope)",
+      "summary": "Công cụ đo và hiển thị tín hiệu dao động điện áp theo thời gian hoặc đồ thị Lissajous.",
+      "icon": "meter.gif",
+      "tags": ["oscilloscope", "hien_song", "tin_hieu"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Khảo sát Tín hiệu Sóng",
+          "content_html": "<p>Cung cấp núm xoay Time/Div và Volts/Div tương tự như máy hiện sóng thực tế trong phòng thí nghiệm vật lý.</p>"
+        }
+      ],
+      "related_topics": ["measle_overview", "widget_graph"]
+    },
+    "shortcuts_table": {
+      "category_id": "shortcuts",
+      "title": "Bảng Tra cứu Phím tắt & Điều hướng Canvas",
+      "summary": "Tổng hợp đầy đủ các phím tắt bàn phím và kỹ thuật điều khiển chuột trên Canvas.",
+      "icon": "redo.gif",
+      "tags": ["shortcuts", "phim_tat", "chuot", "canvas", "zoom"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Phím tắt Thao tác Tệp & Chỉnh sửa",
+          "items": [
+            {"name": "Ctrl + N", "description": "Tạo dự án mới trắng."},
+            {"name": "Ctrl + O", "description": "Mở file dự án có sẵn (.pap, .xml)."},
+            {"name": "Ctrl + S", "description": "Lưu file dự án hiện hành."},
+            {"name": "Ctrl + Z", "description": "Hoàn tác (Undo)."},
+            {"name": "Ctrl + Y / Ctrl + Shift + Z", "description": "Làm lại thao tác vừa hủy (Redo)."},
+            {"name": "Ctrl + C / Ctrl + X / Ctrl + V", "description": "Sao chép, Cắt và Dán đối tượng."},
+            {"name": "Ctrl + D", "description": "Nhân bản nhanh đối tượng (Duplicate) lệch +10px."},
+            {"name": "Ctrl + A", "description": "Chọn toàn bộ các Widget trên Canvas."},
+            {"name": "Ctrl + G", "description": "Bật / Tắt hiển thị lưới căn chỉnh (Grid)."},
+            {"name": "Delete", "description": "Xóa đối tượng đang được chọn."}
+          ]
+        },
+        {
+          "heading": "Phím tắt Điều khiển Mô phỏng",
+          "items": [
+            {"name": "F8", "description": "Biên dịch kịch bản (Compile script)."},
+            {"name": "F9", "description": "Bắt đầu chạy mô phỏng (Run)."},
+            {"name": "F10", "description": "Tua lại mô phỏng về ban đầu (Replay t=0)."},
+            {"name": "F11", "description": "Chạy từng bước thời gian (Step dt)."},
+            {"name": "Space (Phím cách)", "description": "Tạm dừng hoặc tiếp tục chạy mô phỏng."}
+          ]
+        },
+        {
+          "heading": "Thao tác Chuột trên Không gian Vẽ (Canvas)",
+          "items": [
+            {"name": "Cuộn bánh xe chuột (Mouse Wheel)", "description": "Phóng to / Thu nhỏ Canvas lấy tâm tại vị trí con trỏ chuột."},
+            {"name": "Ctrl + 0", "description": "Đưa mức thu phóng về chuẩn 100% ban đầu."},
+            {"name": "Kéo chuột trên vùng trống / Chuột giữa", "description": "Di chuyển không gian làm việc (Pan Canvas)."},
+            {"name": "Shift / Ctrl + Kéo chuột", "description": "Vẽ hộp chữ nhật chọn nhiều đối tượng cùng lúc (Rubber-band)."},
+            {"name": "Nhấp đúp chuột vào Widget", "description": "Mở hộp thoại thuộc tính chi tiết của Widget đó."},
+            {"name": "Nhấp chuột phải vào Widget", "description": "Mở menu ngữ cảnh: Xoay, Kéo xiên, Z-Order, Đóng dấu vệt, Xem tài liệu hướng dẫn."}
+          ]
+        }
+      ],
+      "related_topics": ["toolbar_actions", "tab_animation"]
+    }
+  }
+}

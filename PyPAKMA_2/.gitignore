@@ -48,6 +48,7 @@ Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
 
-# Crash/runtime logs (crash_log.py tu sinh trong logs/)
-/logs/
-pakma_crash.log
+# Crash/runtime and agent logs
+logs/
+*.log
+agent_sessions/

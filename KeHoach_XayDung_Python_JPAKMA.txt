@@ -2289,3 +2289,17 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
 - **Thu tu uu tien**: A -> B -> C ( keo tha/resize, gia tri dung hang ngay cao, it rui ro) truoc; D (routing) sau cung vi phuc tap nhat va dong hinh hoc day noi nhay cam.
 
 - **Gia dinh**: opt-in mac dinh TAT; guide khong bao gio vao file; `SNAP_TOLERANCE_PX` chinh duoc trong Settings; Alt = tam bo qua snap.
+ 
+ 
+ =============================================================================
+ [2026-10-23 20:15] HOÀN THÀNH: XÂY DỰNG PHÂN HỆ TÀI LIỆU HƯỚNG DẪN (DOCUMENT SUBSYSTEM)
+ -----------------------------------------------------------------------------
+ - Kiến trúc dữ liệu tĩnh chuẩn hóa JSON (data-driven): Tạo thư mục `PyPAKMA_2/document/` gồm:
+   + `models.py`: Định nghĩa các kiểu dữ liệu `DocCategory`, `DocTopic`, `DocSection`, `DocItem`.
+   + `manager.py`: `DocumentManager` (Singleton) nạp `user_guide_vi.json`, đánh chỉ mục, tìm kiếm toàn văn tức thì và ánh xạ Widget sang Topic.
+   + `viewer_dialog.py`: `DocumentViewerDialog` giao diện 2 cột chuẩn PyQt6 (Cây mục lục + Tìm kiếm bên trái, Nội dung chi tiết chuẩn HTML/CSS bên phải, lịch sử Back/Forward, chỉnh cỡ font, liên kết chéo).
+   + `data/user_guide_vi.json`: Dữ liệu hướng dẫn chi tiết cho 7 danh mục, 39 chủ đề (Tổng quan, 3 Tab, toàn bộ Component, Hộp thoại thuộc tính, Động cơ PME & PASCL, Đo lường Measle, Bảng phím tắt).
+ - Tích hợp giao diện:
+   + Thêm nút "📖 Tài liệu hướng dẫn..." vào hộp thoại `HelpDialog` (`gui/dlg/help_dialog.py`).
+   + Thêm tùy chọn "Hướng dẫn sử dụng..." vào menu ngữ cảnh chuột phải của mọi Widget trên Canvas (`gui/widget/widget.py`), cho phép mở trực tiếp sổ tay hướng dẫn của linh kiện đó (Context-sensitive Help).
+
