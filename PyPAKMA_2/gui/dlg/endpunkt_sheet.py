@@ -256,7 +256,10 @@ class EndpunktSheet(PropertyDialogSheet):
         dx = pt_to[0] - pt_from[0]
         dy = pt_to[1] - pt_from[1]
         length = math.hypot(dx, dy)
-        angle = math.atan2(dy, dx)
+        # Quy uoc goc NGUOC chieu kim dong ho (CCW), 0 do = +X (phai), 90 do = LEN,
+        # dao dau Y vi man hinh co truc Y huong XUONG. KHOP engine
+        # (widget.apply_simulation_step: atan2(-dy, dx)) + arrow_widget.set_polar.
+        angle = math.atan2(-dy, dx)
 
         # Gia tri HIEN TAI tren workspace (diem TO + chieu dai/goc cuc), dung
         # lam phuong an hien thi khi term UNDETERMINED (tham chieu vat da xoa).
@@ -346,15 +349,16 @@ class EndpunktSheet(PropertyDialogSheet):
                     ta = self._change_string_to_rad(ta)
                 dx = pt_to[0] - pt_from[0]
                 dy = pt_to[1] - pt_from[1]
-                yend = math.atan2(dy, dx)
+                yend = math.atan2(-dy, dx)  # CCW, khop engine (xem load_properties)
                 if ta:
                     model.put(ATTR_TERM_ANGLE, ta)
                 else:
                     model.remove(ATTR_TERM_ANGLE)
 
-            # Cập nhật điểm to hình học
+            # Cap nhat diem to hinh hoc. Dao dau sin de theo quy uoc CCW
+            # (0 = phai, 90 do = LEN), KHOP set_polar + apply_simulation_step.
             new_to_x = pt_from[0] + xend * math.cos(yend)
-            new_to_y = pt_from[1] + xend * math.sin(yend)
+            new_to_y = pt_from[1] - xend * math.sin(yend)
             model.set_point(ATTR_TO, new_to_x, new_to_y)
             model.remove(ATTR_END_X_TERM)
             model.remove(ATTR_END_Y_TERM)

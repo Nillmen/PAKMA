@@ -394,7 +394,13 @@ class PMEEngine(QObject):
         if self._is_script_driven():
             if self.main_view and hasattr(self.main_view, "graph_view"):
                 self.main_view.graph_view.set_document(self.doc)
-            self._restore_design_geometry()
+            # KHONG goi _restore_design_geometry() o day. set_document() DA dung
+            # lai TOAN BO widget tu doc thiet ke (pristine) bang cach rebuild.
+            # Sau rebuild, moi widget la object MOI; _design_snapshot van keyed
+            # theo id() cua object CU (da bi GC va id() bi tai su dung), nen
+            # snap.get(id(item)) co the tra ve model cua widget KHAC (vi du Pin
+            # co hidden=1) roi ap nguoc len oval -> oval bi AN + sai vi tri
+            # (trieu chung "bam O vuong/Stop roi chay lai thi mat 1 oval").
             self.state = SIM_STATE_STOPPED
             self.state_changed.emit(self.state)
             return
