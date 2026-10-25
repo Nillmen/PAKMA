@@ -9,8 +9,10 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_BAR, BAR_DEFAULT_WIDTH, BAR_DEFAULT_HEIGHT,
     BAR_COLOR_FILL, BAR_COLOR_BORDER, BAR_BORDER_WIDTH,
-    ATTR_BREADTH
+    ATTR_BREADTH, ATTR_BORDER_COLOR, ATTR_DASHES
 )
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width
 
 
 class BarWidget(ArrowWidget):
@@ -96,7 +98,29 @@ class BarWidget(ArrowWidget):
 
         col = self.color if self.color else self.fill_color
         painter.setBrush(QBrush(col))
-        painter.setPen(QPen(self.border_color, self.border_width))
+
+        # Vien: doc tu model (tab Display) giong Rect/Oval — thieu key 'border'
+        # thi giu do day mac dinh BAR_BORDER_WIDTH nhu ban cu.
+        b_col = self.border_color
+        b_w = BAR_BORDER_WIDTH
+        dash_pattern = []
+        if hasattr(self, "model") and self.model:
+            b_w = border_width(self.model, BAR_BORDER_WIDTH)
+            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
+                  or self.model.get_color("bordercolor", None))
+            if bc:
+                b_col = bc
+            dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
+            if dashes_str:
+                dash_pattern = parse_dash_pattern(dashes_str)
+
+        if b_w > 0:
+            pen = QPen(b_col, b_w)
+            if dash_pattern:
+                pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawPolygon(poly)
 
         if self.isSelected():

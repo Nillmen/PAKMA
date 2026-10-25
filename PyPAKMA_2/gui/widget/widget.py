@@ -31,7 +31,7 @@ from util.constants import (
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_COLOR, ATTR_BORDER_COLOR,
     ATTR_ZORDER, ATTR_HIDDEN, ATTR_FROM, ATTR_TO, ATTR_TEXT, ATTR_BREADTH,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_ANGLE, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
-    ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS,
+    ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS, ATTR_COORDSYS_IDX,
     ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
@@ -1101,6 +1101,15 @@ class Widget(QGraphicsItem):
                 from util import scene_index
                 coord_w = scene_index.find_widget(self.scene(), str(coordsys_name))
                 if coord_w is not None and hasattr(coord_w, "to_screen"):
+                    # Do thi co nhieu thang do: "ten:ScaleN" luu N vao
+                    # ATTR_COORDSYS_IDX (CoordinateSystemSheet) -> phai chuyen
+                    # theo dung thang do da chon (JPAKMA CoordinateTransform).
+                    try:
+                        scale_idx = int(self.model.get(ATTR_COORDSYS_IDX, 0) or 0)
+                    except (TypeError, ValueError):
+                        scale_idx = 0
+                    if scale_idx and hasattr(coord_w, "get_scale"):
+                        return coord_w.to_screen(px, py, scale_idx)
                     return coord_w.to_screen(px, py)
             return px, py
 

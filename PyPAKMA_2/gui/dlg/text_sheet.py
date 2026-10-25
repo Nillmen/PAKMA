@@ -1,16 +1,18 @@
 """
-Ánh xạ từ TextSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Ánh xạ từ TextSheet.java và TextAreaSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
 Tab cấu hình Nội dung chữ và Chế độ kịch bản động (Script mode: text-script).
+TextAreaSheet (widget TextArea) thêm HTML mode + Alignment như bản Java.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QGroupBox
+    QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QComboBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
-    TAB_TEXT, LBL_TEXT_CONTENT, LBL_SCRIPT_MODE,
-    ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM
+    TAB_TEXT, LBL_TEXT_CONTENT, LBL_SCRIPT_MODE, LBL_HTML_MODE, LBL_ALIGNMENT,
+    ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT,
+    ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_HTML, ATTR_ALIGN
 )
 from util.i18n import tr
 
@@ -50,6 +52,8 @@ class TextSheet(PropertyDialogSheet):
 
         self.chk_script = QCheckBox(tr('dialog.script_mode', LBL_SCRIPT_MODE), box_text)
         v_box.addWidget(self.chk_script)
+        # TextAreaSheet (lop con) chen them HTML mode + Alignment ngay duoi day.
+        self.content_layout = v_box
 
         # Bật/tắt kiểm tra công thức theo chế độ Script:
         # tắt = text thô (không validate), bật = biểu thức (validate + @ + Save Guard)
@@ -100,4 +104,56 @@ class TextSheet(PropertyDialogSheet):
         else:
             model.remove(ATTR_TEXT_SCRIPT)
             model.remove(ATTR_TEXT_TERM)
+
+
+class TextAreaSheet(TextSheet):
+    """Tab Text của TextAreaWidget (Ánh xạ TextAreaSheet.java).
+
+    Khác TextSheet của TextWidget: thêm checkbox HTML mode và ô chọn Alignment
+    (left/center/right) trong cùng nhóm Content, đúng thứ tự bản Java:
+    Script mode -> HTML mode -> Alignment.
+    """
+
+    ALIGN_ITEMS = (
+        ('dialog.align_left', ALIGN_LEFT),
+        ('dialog.align_center', ALIGN_CENTER),
+        ('dialog.align_right', ALIGN_RIGHT),
+    )
+
+    def __init__(self, owner=None, title: str = TAB_TEXT, parent=None):
+        super().__init__(owner=owner, title=title, parent=parent)
+
+        row_mode = QHBoxLayout()
+        row_mode.setContentsMargins(0, 0, 0, 0)
+        row_mode.setSpacing(12)
+        self.chk_html = QCheckBox(tr('dialog.html_mode', LBL_HTML_MODE), self)
+        row_mode.addWidget(self.chk_html)
+        row_mode.addStretch(1)
+        self.content_layout.addLayout(row_mode)
+
+        row_align = QHBoxLayout()
+        row_align.setContentsMargins(0, 0, 0, 0)
+        row_align.setSpacing(8)
+        row_align.addWidget(QLabel(tr('dialog.alignment', LBL_ALIGNMENT), self))
+        self.cb_align = QComboBox(self)
+        for key, default in self.ALIGN_ITEMS:
+            self.cb_align.addItem(tr(key, default))
+        row_align.addWidget(self.cb_align, 1)
+        self.content_layout.addLayout(row_align)
+
+    def load_properties(self, model: WidgetModel):
+        super().load_properties(model)
+        self.chk_html.setChecked(model.get_bool(ATTR_HTML, False))
+        try:
+            idx = int(model.get(ATTR_ALIGN, 0) or 0)
+        except (TypeError, ValueError):
+            idx = 0
+        self.cb_align.setCurrentIndex(idx if 0 <= idx < self.cb_align.count() else 0)
+
+    def save_properties(self, model: WidgetModel):
+        super().save_properties(model)
+        # JPAKMA TextAreaSheet.saveProperties: luon ghi ca 2 thuoc tinh
+        # (setBoolean ATTR_HTML + setInt ATTR_ALIGN).
+        model.put(ATTR_HTML, self.chk_html.isChecked())
+        model.put(ATTR_ALIGN, self.cb_align.currentIndex())
 

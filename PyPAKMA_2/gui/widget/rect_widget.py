@@ -168,18 +168,24 @@ class RectWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho RectWidget (Ort, Winkel, Farb, Image).
-        Khop JPAKMA: RectWidget extends ImageWidget (KHONG phai AnimWidgetBase) => khong co CoordinateSystem."""
+        """Tạo hộp thoại thuộc tính đa tab cho RectWidget (Ort, Winkel, Farb,
+        Coordinate system, Image).
+        Khop JPAKMA: RectWidget extends ImageWidget -> BorderWidget ->
+        TransformWidgetBase -> AnimWidgetBase => CO tab Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        # JPAKMA: AnimWidgetBase.createPropertyDialog chen Coordinate system
+        # ngay sau Color; ImageDialog cua JPAKMA dat CUOI.
+        pd.add_sheet(CoordinateSystemSheet(pd))
         # Anh xa ImageDialog cua JPAKMA dat CUOI: voi hinh chu nhat, anh chi la
         # hoa tiet trang tri -> kem quan trong hon vi tri/goc/mau.
         pd.add_sheet(ImageDialogSheet(pd))

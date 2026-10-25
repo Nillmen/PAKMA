@@ -124,18 +124,24 @@ class TextAreaWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho TextAreaWidget (TextSheet, OrtSheet, FarbSheet, OnChangeScriptSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho TextAreaWidget (Text, Ort, Farb,
+        Coordinate system, Event script).
+        Khop JPAKMA: TextAreaWidget extends BorderWidget -> AnimWidgetBase nen CO
+        tab Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
-        from gui.dlg.text_sheet import TextSheet
+        from gui.dlg.text_sheet import TextAreaSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
-        # JPAKMA TextAreaWidget.java: addSheet(new TextSheet(pd, LT("Text")), FRONT).
-        pd.add_sheet(TextSheet(pd), PropertyDialog.FRONT)
+        pd.add_sheet(CoordinateSystemSheet(pd))
+        # JPAKMA TextAreaWidget.java: addSheet(new TextAreaSheet(pd, LT("Text")), FRONT).
+        # TextAreaSheet = TextSheet + HTML mode + Alignment (khac TextWidget).
+        pd.add_sheet(TextAreaSheet(pd), PropertyDialog.FRONT)
         # JPAKMA InteractiveWidgetBase: tab Event script luon them cuoi (BACK).
         pd.add_sheet(OnChangeScriptSheet(pd))
         return pd

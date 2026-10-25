@@ -249,6 +249,12 @@ DASHES_DOT = ". "
 LINE_WIDTH_MAX = 20
 LBL_TEXT_CONTENT = "Text:"
 LBL_SCRIPT_MODE = "Script mode"
+# TextAreaSheet.java: rieng TextArea moi co HTML mode + Alignment
+LBL_HTML_MODE = "HTML mode"
+LBL_ALIGNMENT = "Alignment:"
+ALIGN_LEFT = "left"
+ALIGN_CENTER = "center"
+ALIGN_RIGHT = "right"
 LBL_SEGMENTS = "Segments"
 LBL_COIL_WIDTH = "Coil Width"
 LBL_MORE_PROPERTIES = "More properties:"

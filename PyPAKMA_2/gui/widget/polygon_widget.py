@@ -195,16 +195,20 @@ class PolygonWidget(Widget):
             self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho PolygonWidget (Ort, Winkel, Farb).
-        Khop JPAKMA: PolygonWidget extends TransformWidgetBase => khong co Image, khong co CoordinateSystem."""
+        """Tạo hộp thoại thuộc tính đa tab cho PolygonWidget (Ort, Winkel, Farb,
+        Coordinate system).
+        Khop JPAKMA: PolygonWidget extends TransformWidgetBase -> AnimWidgetBase
+        => khong co Image nhung CO Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         return pd
 

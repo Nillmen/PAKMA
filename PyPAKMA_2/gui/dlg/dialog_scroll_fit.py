@@ -58,6 +58,23 @@ class DialogWidthAutoFitMixin:
             c.installEventFilter(self)
         self._autofit_width_to_content()
 
+    def _tabbar_needed_width(self):
+        """Chieu ngang toi thieu de hien DU ten tab (khong bi cat 'Coordinate s...').
+
+        QTabWidget.sizeHint() chi tinh theo TRANG DANG HIEN, khong lan chieu
+        ngang thanh tab -> dialog hep hon thanh tab se hien mui ten cuon va cat
+        chu. Do truc tiep thanh tab de bu vao."""
+        tab_widget = getattr(self, "tab_widget", None)
+        if tab_widget is None or not hasattr(tab_widget, "tabBar"):
+            return 0
+        try:
+            bar = tab_widget.tabBar()
+            if bar.count() <= 0:
+                return 0
+            return bar.sizeHint().width()
+        except Exception:
+            return 0
+
     def _content_needed_width(self):
         needed = 0
         lay = self.layout()
@@ -77,6 +94,10 @@ class DialogWidthAutoFitMixin:
             needed = max(needed, w)
         if lay is not None:
             needed = max(needed, lay.sizeHint().width() + chrome_w)
+        # Thanh tab phai du rong de khong cat ten tab / hien nut cuon (< >).
+        tabs_w = self._tabbar_needed_width()
+        if tabs_w:
+            needed = max(needed, tabs_w + chrome_w + 8)
         return needed
 
     def _autofit_width_to_content(self):
@@ -94,6 +115,13 @@ class DialogWidthAutoFitMixin:
             screen_w = app.primaryScreen().availableGeometry().width()
         needed = min(needed, int(screen_w * 0.9))
         needed = max(needed, self.minimumWidth())
+        # Chot san: khong cho keo hep hon thanh tab (tranh cat ten tab / nut cuon).
+        tabs_w = self._tabbar_needed_width()
+        if tabs_w:
+            tabs_min = tabs_w + 32
+            if self.minimumWidth() < tabs_min:
+                self.setMinimumWidth(tabs_min)
+            needed = max(needed, tabs_min)
         if getattr(self, "_autofit_allow_shrink", False):
             # Thu hep duoc: noi dung ngan di thi dialog theo, sai lech 2 px bo qua
             # de tranh resize vo ich khi layout dao dong.
