@@ -8,6 +8,7 @@ hình xem trước và autofit của hộp thoại thuộc tính.
 import pytest
 from PyQt6.QtWidgets import QDialog, QWidget
 
+from conftest import FakeOwner
 from gui.dlg.dialog_scroll_fit import DialogWidthAutoFitMixin
 from gui.dlg.farb_sheet import FarbSheet
 from gui.widget.oval_widget import OvalWidget
@@ -20,18 +21,9 @@ from util.constants import (
 from util.dash_utils import parse_dash_pattern
 
 
-class FakeOwner(QWidget):
-    """Owner tối thiểu của PropertyDialogSheet: chỉ cần thuộc tính ``widget``."""
-
-    def __init__(self, widget=None):
-        super().__init__()
-        self.widget = widget
-        self.model = WidgetModel("owner")
-
-
 def make_sheet(qtbot, widget=None) -> FarbSheet:
     """Tạo FarbSheet với owner giả (giữ tham chiếu để Qt không thu dọn)."""
-    owner = FakeOwner(widget)
+    owner = FakeOwner(widget=widget)
     qtbot.addWidget(owner)
     sheet = FarbSheet(owner)
     qtbot.addWidget(sheet)

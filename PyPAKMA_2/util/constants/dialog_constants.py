@@ -242,6 +242,15 @@ LINE_STYLE_DASH = "Dash"
 LINE_STYLE_DOT = "Dot"
 LINE_STYLE_DASHDOT = "DashDot"
 LINE_STYLES = [LINE_STYLE_SOLID, LINE_STYLE_DASH, LINE_STYLE_DOT, LINE_STYLE_DASHDOT]
+# FarbDialogSheet.java: 4 o R/G/B/Opacity cho phep gao so hoac bieu thuc mau dong
+GRP_COLOR_FORMULA = "Color formula"
+LBL_COLOR_RED = "Red"
+LBL_COLOR_GREEN = "Green"
+LBL_COLOR_BLUE = "Blue"
+LBL_COLOR_OPACITY = "Opacity"
+TIP_COLOR_FORMULA = ("Empty or a number = fixed colour; an expression such as "
+                     "127+128*sin(t) = colour changes while the simulation runs. "
+                     "Clear the box and type again to start over.")
 # Chuoi dashes chuan JPAKMA (DashStroke.java); parser doc chung o util/dash_utils.py
 DASHES_DASH = "- "
 DASHES_DOT = ". "

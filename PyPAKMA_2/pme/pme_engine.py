@@ -548,6 +548,11 @@ class PMEEngine(QObject):
                     item.model.data.update(saved)
                 except Exception:
                     pass
+            if hasattr(item, "reset_dynamic_color"):
+                # Mau dong (colortermr/g/b/alpha) khong duoc giu lai sau khi dung;
+                # reset o day vi mot so widget ghi de update_from_model ma khong
+                # goi super.
+                item.reset_dynamic_color()
             if hasattr(item, "update_from_model"):
                 try:
                     item.update_from_model()

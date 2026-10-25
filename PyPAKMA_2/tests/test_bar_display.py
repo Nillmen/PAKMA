@@ -1,6 +1,5 @@
 """Tab Display cua BarWidget: vien phai lay tu model (do day / kieu net),
 khong dung hang so cung nhu truoc day."""
-import pytest
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QImage, QPainter
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem
@@ -9,12 +8,6 @@ from gui.widget.bar_widget import BarWidget
 
 FILL = QColor("#ff0000")
 BORDER = QColor("#0000ff")
-
-
-@pytest.fixture(autouse=True)
-def _need_qapp(qapp):
-    """BarWidget la QWidget -> phai co QApplication truoc khi tao."""
-    return qapp
 
 
 def make_bar(model_border=None, dashes=None):

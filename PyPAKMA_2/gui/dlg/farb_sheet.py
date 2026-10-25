@@ -1,7 +1,9 @@
 """
-Ánh xạ từ FarbSheet.java / FarbDialog.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
+Ánh xạ từ FarbSheet.java / FarbDialog.java / FarbDialogSheet.java trong
+de.uniwuerzburg.physik.pakma.gui.dlg.
 
-Tab Display: màu tô, độ trong suốt, màu viền, độ dày nét, kiểu nét và xem trước.
+Tab Display: màu tô, độ trong suốt, công thức màu R/G/B/Opacity, màu viền,
+độ dày nét, kiểu nét và xem trước.
 Bố cục giữ như JPAKMA; thêm 3 thứ của PAKMA 2002: tick Fill (hình rỗng),
 Line width (0..20 px) và bảng màu nhanh 1 click.
 """
@@ -14,25 +16,31 @@ from PyQt6.QtCore import Qt, QSize
 
 from gui.dlg.color_preview_widget import ShapePreviewWidget
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_DISPLAY, LBL_FILL_COLOR, LBL_BORDER_COLOR, LBL_OPACITY, LBL_LINE_STYLE,
     LBL_LINE_WIDTH, LBL_FILL_TOGGLE, LBL_BORDER_TOGGLE, GRP_PREVIEW, LINE_WIDTH_MAX,
     LINE_STYLE_SOLID, LINE_STYLE_DASH, LINE_STYLE_DOT,
     DASHES_DASH, DASHES_DOT,
+    GRP_COLOR_FORMULA, LBL_COLOR_RED, LBL_COLOR_GREEN, LBL_COLOR_BLUE,
+    LBL_COLOR_OPACITY, TIP_COLOR_FORMULA,
     ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA, ATTR_DASHES, ATTR_BORDER, ATTR_FILLED,
+    ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
+    ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT,
     SWATCH_PALETTE_COLORS, DEFAULT_FILL_COLOR, DEFAULT_BORDER_COLOR,
     BTN_CUSTOM_COLOR, DLG_TITLE_CHOOSE_FILL_COLOR, DLG_TITLE_CHOOSE_BORDER_COLOR
 )
 from util.dash_utils import parse_dash_pattern
 from util.i18n import tr
+from util.math_util import color_channel
 from util.shape_style import border_width, is_filled
 
 __all__ = ["FarbSheet"]
 
 
 class FarbSheet(PropertyDialogSheet):
-    """Tab Display: màu tô / độ mờ / màu viền / độ dày & kiểu nét / xem trước."""
+    """Tab Display: màu tô / độ mờ / công thức màu / viền / nét / xem trước."""
 
     PRESET_COLORS = SWATCH_PALETTE_COLORS
     SWATCH_SIZE = 22
@@ -41,6 +49,23 @@ class FarbSheet(PropertyDialogSheet):
     STYLE_COMBO_WIDTH = 74
     ALPHA_LABEL_WIDTH = 40
     STYLE_ICON_SIZE = QSize(48, 14)
+    # Rộng ô công thức màu: đủ hiện "127+128*sin(t)", không làm ngang dialog.
+    TERM_EDIT_WIDTH = 130
+    # (key lưu model, khóa i18n, nhãn, thứ tự kênh 0=R 1=G 2=B 3=Opacity)
+    COLOR_SPECS = (
+        (ATTR_TERM_COLOR_R, 'dialog.lbl_color_red', LBL_COLOR_RED, 0),
+        (ATTR_TERM_COLOR_G, 'dialog.lbl_color_green', LBL_COLOR_GREEN, 1),
+        (ATTR_TERM_COLOR_B, 'dialog.lbl_color_blue', LBL_COLOR_BLUE, 2),
+        (ATTR_TERM_COLOR_ALPHA, 'dialog.lbl_color_opacity', LBL_COLOR_OPACITY, 3),
+    )
+    # Ten key cu cua PyPAKMA (colorr-script...): doc khi mo, xoa khi nguoi dung
+    # cham vao o tuong ung -> file cu van hien dung, khong con chay am tham khi
+    # da nhap so tinh.
+    LEGACY_TERM_KEYS = {
+        ATTR_TERM_COLOR_R: ATTR_COLOR_R_SCRIPT,
+        ATTR_TERM_COLOR_G: ATTR_COLOR_G_SCRIPT,
+        ATTR_TERM_COLOR_B: ATTR_COLOR_B_SCRIPT,
+    }
 
     def __init__(self, owner=None, title: str = TAB_DISPLAY, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
@@ -48,6 +73,8 @@ class FarbSheet(PropertyDialogSheet):
         self.current_fill = QColor(DEFAULT_FILL_COLOR)
         self.current_border = QColor(DEFAULT_BORDER_COLOR)
         self.current_alpha = 255
+        # Cờ chặn vòng lặp khi mã tự nạp lại giá trị vào 4 ô công thức màu.
+        self._color_term_sync = False
 
         # Trang thai goc nap tu model - dung de biet user co thuc su thay doi
         # hay khong khi save_properties (tranh round-trip lam ban file .pap).
@@ -68,6 +95,7 @@ class FarbSheet(PropertyDialogSheet):
         layout.setSpacing(12)
         layout.addWidget(self._build_fill_group())
         layout.addWidget(self._build_opacity_group())
+        layout.addWidget(self._build_color_formula_group())
         layout.addWidget(self._build_border_group())
         layout.addWidget(self._build_preview_group())
         layout.addStretch()
@@ -120,6 +148,46 @@ class FarbSheet(PropertyDialogSheet):
 
         row.addWidget(self.slider_alpha)
         row.addWidget(self.lbl_alpha_val)
+        return box
+
+    def _build_color_formula_group(self) -> QGroupBox:
+        """4 ô Red/Green/Blue/Opacity như FarbDialogSheet.java của JPAKMA.
+
+        Gõ số  -> màu tĩnh (không lưu biểu thức).
+        Gõ biểu thức -> lưu vào colortermr/g/b/alpha, màu đổi mỗi bước chạy.
+        """
+        box = self.create_sub_panel(tr('dialog.grp_color_formula', GRP_COLOR_FORMULA))
+        # Giải thich dat tren nhom: FormulaLineEdit ghi de tooltip cua o bang
+        # ket qua kiem tra moi lan go nen tro giup o day se bi an.
+        tip = tr('dialog.tip_color_formula', TIP_COLOR_FORMULA)
+        box.setToolTip(tip)
+        grid = QGridLayout(box)
+        grid.setContentsMargins(12, 14, 12, 10)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(6)
+
+        self.color_term_edits = {}
+        self.color_term_results = {}
+        for row, (key, tr_key, label, index) in enumerate(self.COLOR_SPECS):
+            grid.addWidget(QLabel(tr(tr_key, label), box), row, 0)
+            edit = FormulaLineEdit(box, scope="animation")
+            edit.setWhatsThis(tip)
+            # Nut X trong o de xoa het va gao lai (o trong = dung mau tinh).
+            edit.setClearButtonEnabled(True)
+            edit.setPlaceholderText(tr("formula.placeholder_num_or_formula",
+                                       example="128, 127+128*sin(t)..."))
+            edit.setFixedWidth(self.TERM_EDIT_WIDTH)
+            edit.setProperty("isTerm", False)
+            edit.textChanged.connect(
+                lambda _text, k=key, i=index: self._on_color_term_edited(k, i))
+            res = QLabel("", box)
+            res.setObjectName("formulaResultLabel")
+            edit.set_result_label(res)
+            grid.addWidget(edit, row, 1)
+            grid.addWidget(res, row, 2)
+            self.color_term_edits[key] = edit
+            self.color_term_results[key] = res
+            self.register_input_target(edit)
         return box
 
     def _build_border_group(self) -> QGroupBox:
@@ -267,6 +335,90 @@ class FarbSheet(PropertyDialogSheet):
             self.cb_border.setChecked(True)
         self._refresh_preview()
 
+    def _on_color_term_edited(self, key: str, index: int):
+        """Gõ vào 1 trong 4 ô R/G/B/Opacity.
+
+        Số    -> đổi màu tĩnh ngay (ô đánh dấu 'tinh').
+        Bieu thuc -> giu nguyên màu đã chọn, chỉ đánh giá lúc chạy.
+        """
+        if self._color_term_sync:
+            return
+        edit = self.color_term_edits[key]
+        text = edit.text().strip()
+        value = color_channel(text)
+        edit.setProperty("isTerm", bool(text) and value is None)
+        if value is None:
+            self._refresh_preview()
+            return
+        if index == 3:
+            # Opacity: dùng luôn thanh trượt để hai bên không lệch nhau.
+            self.slider_alpha.setValue(value)
+        else:
+            rgb = [self.current_fill.red(), self.current_fill.green(),
+                   self.current_fill.blue()]
+            rgb[index] = value
+            self.current_fill = QColor(rgb[0], rgb[1], rgb[2])
+            self.current_fill.setAlpha(self.current_alpha)
+        self._refresh_preview()
+
+    def _channel_values(self) -> tuple:
+        return (self.current_fill.red(), self.current_fill.green(),
+                self.current_fill.blue(), self.current_alpha)
+
+    def _color_terms(self) -> dict:
+        """Cac o dang chua bieu thuc: {key model: chuoi} (rong khi chua nhap)."""
+        edits = getattr(self, "color_term_edits", None)
+        if not edits:
+            return {}
+        terms = {}
+        for key, _tr_key, _label, _index in self.COLOR_SPECS:
+            text = edits[key].text().strip()
+            if text and color_channel(text) is None:
+                terms[key] = text
+        return terms
+
+    def _set_terms_from_color(self):
+        """Nap 4 ô bằng màu đang chọn (bảng màu / ô picker / thanh trượt).
+
+        Khong bao gio ghi de len chu cua nguoi dung: o dang chua bieu thuc, o
+        dang trong (user xoa de gao lai) hoặc o dang duoc focus deu giu nguyen.
+        Gia tri kenh hien tai van duoc truyen qua `set_current_value` de nhan
+        ket qua ben canh o con hien con so thay vi chi bao 'Not determined'.
+        """
+        edits = getattr(self, "color_term_edits", None)
+        if not edits:
+            return
+        self._color_term_sync = True
+        try:
+            for (key, _tr_key, _label, _index), value in zip(self.COLOR_SPECS,
+                                                              self._channel_values()):
+                edit = edits[key]
+                edit.set_current_value(value)
+                if (edit.property("isTerm") or not edit.text().strip()
+                        or edit.hasFocus()):
+                    continue
+                edit.setText(str(value))
+        finally:
+            self._color_term_sync = False
+
+    def _preview_color(self) -> QColor:
+        """Màu xem trước: biểu thức được tính tại t = 0, không tính được thì
+        giữ kênh tĩnh (chỉ để minh họa, lúc chạy mới tính lại theo t)."""
+        from util.math_util import eval_math_term
+
+        channels = list(self._channel_values())
+        terms = self._color_terms()
+        for key, _tr_key, _label, index in self.COLOR_SPECS:
+            term = terms.get(key)
+            if not term:
+                continue
+            # eval_math_term co the tra chuoi ('#ff0000') / inf -> color_channel
+            # tra None va giu kenh tinh, khong duoc crash luc mo Properties.
+            number = color_channel(eval_math_term(term, {"t": 0}))
+            if number is not None:
+                channels[index] = number
+        return QColor(channels[0], channels[1], channels[2], channels[3])
+
     def _apply_fill_enabled(self, enabled: bool):
         for button in getattr(self, "fill_swatches", []):
             button.setEnabled(enabled)
@@ -326,8 +478,13 @@ class FarbSheet(PropertyDialogSheet):
 
     def _refresh_preview(self, *_args) -> None:
         self._refresh_style_icons()
-        fill = QColor(self.current_fill)
-        fill.setAlpha(self.current_alpha)
+        terms = self._color_terms()
+        if terms:
+            fill = self._preview_color()
+        else:
+            fill = QColor(self.current_fill)
+            fill.setAlpha(self.current_alpha)
+        self._set_terms_from_color()
         self.shape_preview.set_state(
             fill, self.current_border,
             width=self._effective_width(),
@@ -343,6 +500,7 @@ class FarbSheet(PropertyDialogSheet):
         self._preview_shape = self._detect_preview_shape()
         self._load_fill(model, widget)
         self._load_alpha(model)
+        self._load_color_terms(model, widget)
         self._load_border(model, widget)
         self._load_nets(model)
         self._refresh_preview()
@@ -350,6 +508,7 @@ class FarbSheet(PropertyDialogSheet):
     def save_properties(self, model: WidgetModel):
         self._save_fill(model)
         self._save_alpha(model)
+        self._save_color_terms(model)
         self._save_border(model)
         self._save_nets(model)
 
@@ -390,6 +549,30 @@ class FarbSheet(PropertyDialogSheet):
         self.slider_alpha.setValue(alpha)
         self.lbl_alpha_val.setText(f"{int(alpha / 255.0 * 100)}%")
         self.current_fill.setAlpha(alpha)
+
+    def _load_color_terms(self, model: WidgetModel, widget):
+        """Nạp `colortermr/g/b/alpha` từ file; ô trống hiện kênh màu đang dùng.
+
+        Giống FarbDialogSheet.loadProperties (dòng 78-92): biểu thức thì hiện
+        nguyên biểu thức, không có biểu thức thì hiện con số của kênh đó.
+        """
+        exported_vars = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        channels = self._channel_values()
+        self._color_term_sync = True
+        try:
+            for key, _tr_key, _label, index in self.COLOR_SPECS:
+                edit = self.color_term_edits[key]
+                legacy = self.LEGACY_TERM_KEYS.get(key)
+                term = ((model.get_string(key, "")
+                         or (model.get_string(legacy, "") if legacy else ""))
+                        or "").strip()
+                edit.setProperty("isTerm", bool(term))
+                edit.setText(term or str(channels[index]))
+                edit.set_allowed_variables(exported_vars, model_variables=all_vars)
+                edit.set_formula_context(doc=self.get_document(), widget=widget)
+        finally:
+            self._color_term_sync = False
 
     def _load_border(self, model: WidgetModel, widget):
         # Doc ca key moi 'border_color' lan key truyen thong 'bordercolor'.
@@ -455,6 +638,21 @@ class FarbSheet(PropertyDialogSheet):
     def _save_alpha(self, model: WidgetModel):
         if self._loaded_alpha is not None or self.current_alpha != 255:
             model.put(ATTR_ALPHA, self.current_alpha)
+
+    def _save_color_terms(self, model: WidgetModel):
+        """JPAKMA FarbDialogSheet.saveProperties: số → xóa biểu thức (màu tĩnh),
+        biểu thức → lưu vào `colortermr/g/b/alpha`."""
+        terms = self._color_terms()
+        for key, _tr_key, _label, _index in self.COLOR_SPECS:
+            legacy = self.LEGACY_TERM_KEYS.get(key)
+            if key in terms:
+                model.put(key, terms[key])
+                if legacy:
+                    model.remove(legacy)   # de 1 kenh chi co 1 nguon
+            else:
+                model.remove(key)
+                if legacy:
+                    model.remove(legacy)
 
     def _save_border(self, model: WidgetModel):
         border_changed = (self._initial_border is None

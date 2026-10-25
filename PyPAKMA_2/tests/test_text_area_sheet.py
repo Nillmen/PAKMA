@@ -5,9 +5,7 @@ JPAKMA: TextWidget dung TextSheet (chi co o chu + Script mode), TextAreaWidget
 dung TextAreaSheet (+ HTML mode + Alignment). PyPAKMA truoc day dung chung
 TextSheet cho ca hai -> thieu 2 dieu khien nay.
 """
-import pytest
-from PyQt6.QtWidgets import QWidget
-
+from conftest import FakeOwner
 from gui.dlg.text_sheet import TextAreaSheet, TextSheet
 from gui.widget.text_area_widget import TextAreaWidget
 from gui.widget.text_widget import TextWidget
@@ -18,22 +16,6 @@ from util.constants import (
 )
 
 
-@pytest.fixture(autouse=True)
-def _need_qapp(qapp):
-    """Sheet la QWidget -> phai co QApplication truoc khi dung."""
-    return qapp
-
-
-class FakeOwner(QWidget):
-    """Owner toi thieu cua PropertyDialogSheet: `model`, `widget`, `scene`."""
-
-    def __init__(self, widget=None):
-        super().__init__()
-        self.widget = widget
-        self.model = widget.model if widget is not None else WidgetModel("owner")
-        self.scene = widget.scene() if widget is not None else None
-
-
 def make_model(**attrs):
     model = WidgetModel("textarea1")
     for key, value in attrs.items():
@@ -42,9 +24,7 @@ def make_model(**attrs):
 
 
 def make_sheet(qtbot, model=None):
-    owner = FakeOwner()
-    if model is not None:
-        owner.model = model
+    owner = FakeOwner(model)
     qtbot.addWidget(owner)
     sheet = TextAreaSheet(owner)
     qtbot.addWidget(sheet)

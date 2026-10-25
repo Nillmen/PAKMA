@@ -9,8 +9,8 @@ Loi cu (da sua):
      thi PyPAKMA thieu.
 """
 import pytest
-from PyQt6.QtWidgets import QGraphicsScene, QWidget
 
+from conftest import FakeOwner, put_on_scene
 from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 from gui.widget.coordinate_widget import CoordinateWidget
 from gui.widget.graphwidget.graph_widget import GraphWidget
@@ -22,7 +22,6 @@ from gui.widget.text_area_widget import TextAreaWidget
 from gui.widget.text_widget import TextWidget
 from gui.widget.vector_widget import VectorWidget
 from model.document import Document
-from model.widget_model import WidgetModel
 from util.constants import (
     ATTR_COORDSYS, ATTR_COORDSYS_IDX, ATTR_TERM_X, ATTR_TERM_Y,
     LBL_SCREEN_COORDS, TAB_COORDINATE_SYSTEM,
@@ -31,40 +30,8 @@ from util.constants import (
 AXES_CLASS = "de.uniwuerzburg.physik.pakma.gui.widget.CoordinateWidget"
 GRAPH_CLASS = "de.uniwuerzburg.physik.pakma.gui.widget.graphwidget.GraphWidget"
 
-# Giu Scene song suot phien test (Scene bi thu dọn se xoa cac widget ben trong).
-_SCENES = []
-
-
-@pytest.fixture(autouse=True)
-def _need_qapp(qapp):
-    """Moi test o day deu tao QWidget -> phai co QApplication truoc."""
-    return qapp
-
-
-class FakeOwner(QWidget):
-    """Owner toi thieu cua PropertyDialogSheet: `model`, `widget` va `scene`."""
-
-    def __init__(self, widget=None):
-        super().__init__()
-        self.widget = widget
-        self.model = widget.model if widget is not None else WidgetModel("owner")
-        self.scene = widget.scene() if widget is not None else None
-
-
-def put_on_scene(*widgets):
-    """Widget cua PyPAKMA la QGraphicsWidget (khong phai QWidget) -> dua vao Scene.
-
-    Scene phai duoc giu tham chieu: Scene bi thu dọn se xoa luon cac item trong no.
-    """
-    scene = QGraphicsScene()
-    for w in widgets:
-        scene.addItem(w)
-    _SCENES.append(scene)
-    return scene
-
-
 def make_sheet(qtbot, widget=None):
-    owner = FakeOwner(widget)
+    owner = FakeOwner(widget=widget)
     qtbot.addWidget(owner)
     sheet = CoordinateSystemSheet(owner)
     qtbot.addWidget(sheet)
