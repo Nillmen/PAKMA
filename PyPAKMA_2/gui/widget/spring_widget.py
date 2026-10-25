@@ -17,6 +17,7 @@ from util.constants import (
     SPRING_COLOR, SPRING_WIDTH, SPRING_DEFAULT_COILS, SPRING_LEAD_OFFSET,
     ATTR_SEGMENTS, ATTR_BREADTH
 )
+from util.shape_style import border_width
 
 
 class SpringWidget(ArrowWidget):
@@ -97,8 +98,9 @@ class SpringWidget(ArrowWidget):
         # Đoạn chì đầu mút ngọn
         path.lineTo(p2)
 
-        # Vẽ đường lò xo nét đậm
-        pen = QPen(self.spring_color, self.spring_width, Qt.PenStyle.SolidLine,
+        # Vẽ đường lò xo nét đậm (độ dày lấy từ tab Display, mặc định là hằng số cũ)
+        pen_width = border_width(self.model, self.spring_width) or self.spring_width
+        pen = QPen(self.spring_color, pen_width, Qt.PenStyle.SolidLine,
                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -129,7 +131,7 @@ class SpringWidget(ArrowWidget):
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        pd.add_sheet(FarbSheet(pd, title="Color"))
+        pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA SpringWidget.java: Spring + Endpunkt deu gan FRONT.
         pd.add_sheet(EndpunktSheet(pd, title="End point"), PropertyDialog.FRONT)

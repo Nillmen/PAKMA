@@ -15,6 +15,7 @@ from util.constants import (
     ATTR_IMAGE_DATA, ATTR_IMAGE_URL, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_COLOR,
     ATTR_CLASS, RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
 )
+from util.shape_style import border_width, is_filled
 
 
 class RectWidget(Widget):
@@ -22,6 +23,8 @@ class RectWidget(Widget):
     Khối hình chữ nhật đồ họa tùy biến màu sắc và hỗ trợ ảnh nhúng (Ánh xạ 1:1 từ RectWidget.java).
     """
     PREFIX = SHAPE_PREFIX_RECT
+    # Tab Display hien checkbox 'To nen' cho widget nay (xem farb_sheet.py).
+    supports_fill = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_RECT}1", parent=None,
                  width: float = RECT_DEFAULT_WIDTH, height: float = RECT_DEFAULT_HEIGHT):
@@ -80,10 +83,7 @@ class RectWidget(Widget):
         self._load_image_from_model()
         if hasattr(self, "model") and self.model:
             # Doc border tu model; file khong co key -> 0 (giong JPAKMA default).
-            if self.model.contains(ATTR_BORDER):
-                self.border_width = float(self.model.get_double(ATTR_BORDER, 0.0))
-            else:
-                self.border_width = 0.0
+            self.border_width = border_width(self.model, 0.0)
             bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
                   or self.model.get_color("bordercolor", None))
             if bc:
@@ -103,9 +103,10 @@ class RectWidget(Widget):
         # Trích xuất thuộc tính viền (model là source of truth)
         border_w = 0.0
         b_col = self.border_color
+        filled = True
         if hasattr(self, "model") and self.model:
-            if self.model.contains(ATTR_BORDER):
-                border_w = float(self.model.get_double(ATTR_BORDER, 0.0))
+            border_w = border_width(self.model, 0.0)
+            filled = is_filled(self.model)
             bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
                   or self.model.get_color("bordercolor", None))
             if bc:
@@ -143,7 +144,7 @@ class RectWidget(Widget):
             painter.setOpacity(1.0)
         else:
             fill_col = self.color if self.color else self.fill_color
-            painter.setBrush(QBrush(fill_col))
+            painter.setBrush(QBrush(fill_col) if filled else Qt.BrushStyle.NoBrush)
             if border_w > 0:
                 pen = QPen(b_col, border_w)
                 if dash_pattern:
