@@ -1,0 +1,454 @@
+=====================================================================
+BAO CAO BUG - PyPAKMA_2
+Pham vi: test theo document/Huong_dan_test.txt (muc 1 -> 5, B1 - B19)
+Phuong phap: chay app o che do offscreen (QT_QPA_PLATFORM=offscreen),
+            do pixel tren anh render + doc truc tiep model/QTextDocument.
+Trang thai: CHI PHAT HIEN, CHUA SUA BAT KY DONG CODE NGUON NAO.
+=====================================================================
+
+
+PHAN 0. KET QUA TONG HOP THEO CHECKLIST
+---------------------------------------------------------------------
+B1   Cong cu "Formatted text" tao TextAreaWidget .............. OK
+B2   Tab "Text" nam trai nhat ................................. OK
+B3   HTML: <b>Dam</b> va <i>nghieng</i> hien dung .............. OK
+B4   Bo tick HTML -> hien nguyen van <b>...</b> ................ OK
+B5   Alignment trai / giua / phai ............................. SAI (chi o HTML mode)
+B6   Luu + mo lai giu HTML mode va Alignment ................... OK
+B7   4 o Red/Green/Blue/Opacity co san so dung + nut X ........ OK
+B7b  4 o lay dung mau mac dinh cua widget ...................... OK
+B8   Go so -> mau tinh ........................................ OK
+B9   Bieu thuc Red doi mau khi chay ........................... OK
+B9b  Nhan "= so" (khong phai "Not determined") ................ OK
+B10  Opacity mo/dam luan phien ................................ OK
+B11  Blue = 300 -> 44 ......................................... OK
+B12  Xoa o -> giu trong, go lai duoc .......................... OK
+B12b O trong + OK khong pha mau ............................... OK
+B13  Bam o mau khac khong mat cong thuc dang go ............... OK
+B14  Stop -> ve mau thiet ke; Play lai chay tiep .............. OK
+B15  File giu mau thiet ke + co dong colortermr ............... OK
+B16  File JPAKMA (colortermr) doc/hien/chay/luu ............... OK
+B17  File cu kieu colorr-script ............................... OK
+B17  File cu kieu 1 cong thuc chung (colorterm/color-script) ... SAI  -> BUG CL-01
+B18  Tieng Viet (ten tab van tieng Anh - da ghi nhan truoc) .... OK
+B19  pytest "79 passed" ....................................... KHONG CHAY DUOC -> TEST-01
+
+
+PHAN 1. DANH SACH BUG (chi tiet)
+---------------------------------------------------------------------
+
+---------------------------------------------------------------------
+BUG FT-01 [CAO] HTML mode bo qua Alignment
+---------------------------------------------------------------------
+Mo ta
+  Tick "HTML mode" roi chon Alignment left / center / right: chu tren
+  canvas KHONG di chuyen, luon bam mep trai khung.
+
+Tai hien
+  1. Ve "Formatted text", mo Properties > tab Text.
+  2. Tick HTML mode, nhap: <b>Đậm</b> và <i>nghiêng</i>
+  3. Chon Alignment = center > OK. Chon lai right > OK.
+
+Mong doi
+  Chu bam giua / bam phai khung chu (giong che do text thuong).
+
+Thuc te
+  Ca 3 che do deu cho cung mot vi tri (chu luon lech trai).
+
+Bang chung do (tam chu theo truc X, ti le 0..1 trong khung)
+  - Plain text: align 0 -> 0.109 | align 1 -> 0.499 | align 2 -> 0.888  (dung)
+  - HTML mode : align 0 -> 0.121 | align 1 -> 0.121 | align 2 -> 0.121  (sai)
+  - blockFormat.alignment doc duoc = 1 (AlignLeft) o CA 3 truong hop.
+
+Nguyen nhan
+  gui/widget/text_area_widget.py (nhanh HTML, dong 94-109):
+    doc.setDefaultStyleSheet("body { color: ...; text-align: center }")
+    doc.setHtml(text_content)
+  Qt KHONG ap dung rule "text-align" (va "color") cua the body trong
+  default style sheet len cac block do setHtml sinh ra -> blockFormat
+  luon la AlignLeft. JPAKMA (TextAreaWidget.java) lam dung bang cach boc
+  noi dung trong <html><body><div align=left|center|right>.
+
+Huong sua
+  - Boc lai thanh "<html><body><div align=...>" truoc khi setHtml, HOAC
+  - Sau setHtml: lay block dau tien va setBlockFormat(alignment) tuong ung
+    voi ATTR_ALIGN (0/1/2).
+  - Them test render: do tam chu o 3 che do.
+
+---------------------------------------------------------------------
+BUG FT-02 [CAO] Tick duoc dong thoi ca "Script mode" va "HTML mode"
+---------------------------------------------------------------------
+Mo ta
+  Hai checkbox khong loai tru nhau: bat ca Script mode lan HTML mode cung
+  luc van duoc; khi do file luu ra chua mau thuan va nut OK bi chan.
+
+Tai hien
+  1. Properties > Text: tick "Script mode", nhap <b>x</b>
+  2. Tick tiep "HTML mode" (khong bi tat) > bam OK.
+
+Mong doi
+  Hai che do phai loai tru nhau (hoac co quy tac uu tien ro rang).
+
+Thuc te
+  - Ca 2 o van tick.
+  - Bam OK bi Save Guard chan: "Syntax error: Invalid syntax"
+    (o Text dang bat validation vi Script mode -> noi dung HTML khong
+    phai bieu thuc hop le).
+  - Neu bo qua duoc, model luu ra dong thoi:
+        text        = "<b>x</b>"
+        text-script = "<b>x</b>"
+        textterm    = "<b>x</b>"
+        html        = 1
+    -> ba nguon noi dung mau thuan cung ton tai.
+
+Nguyen nhan
+  - gui/dlg/text_sheet.py dong 53-61: chk_script noi truc tiep vao
+    set_validation_enabled; khong co logic loai tru voi chk_html.
+  - TextAreaSheet (dong 109-158) them chk_html nhung khong ket noi
+    toggled de tat chk_script (va nguoc lai).
+  - save_properties (dong 94-106 + 153-158) ghi ca 3 key text khi
+    Script mode bat, va ghi html rieng.
+
+Ghi chu
+  Loi nay ke thua tu JPAKMA: TextAreaSheet.java cung cho tick ca hai.
+  Nhung JPAKMA khong co buoc Save Guard chan OK nhu PyPAKMA, nen hau qua
+  o day nang hon (nguoi dung bi ket, khong luu duoc).
+
+Huong sua
+  - Noi tinh: khi bat HTML mode -> tat Script mode (va nguoc lai), hoac
+  - Khi HTML mode bat: tat validation cua o Text (set_validation_enabled(False))
+    va chi ghi ATTR_TEXT + ATTR_HTML (khong ghi text-script/textterm).
+
+---------------------------------------------------------------------
+BUG FT-03 [CAO] HTML mode lam mat mau chu va vo hieu cong thuc mau
+---------------------------------------------------------------------
+Mo ta
+  Mau chu cua doi tuong (ke ca mau dong qua colortermr/g/b/alpha) khong
+  con tac dung khi bat HTML mode.
+
+Tai hien
+  1. Dat mau chu do (color = #ff0000) cho Formatted text.
+  2. Bat HTML mode, nhap mot dong chu > OK.
+
+Mong doi
+  Chu van mau do.
+
+Thuc te
+  Chu hien mau den; cong thuc mau chay mo phong cung khong doi mau chu.
+
+Bang chung do
+  - Plain mode: 251 pixel do tren canvas.
+  - HTML mode : 0 pixel do.
+  - Kiem tra truc tiep: QTextDocument tao ra co charFormat color = #000000
+    du default style sheet dat "body { color: #ff0000 }".
+  - CSS "body { color: #ff0000 }" -> tra ve #000000 (bi bo qua).
+
+Nguyen nhan
+  Nhu FT-01: Qt khong ap dung "color" tu default style sheet len noi dung
+  setHtml (noi dung HTML khong thua huong rule body).
+  File: gui/widget/text_area_widget.py dong 103 (setDefaultStyleSheet),
+  dong 92 (text_color lay tu self.color).
+
+Huong sua
+  - Dung QTextCharFormat / QTextCursor.mergeCharFormat de to mau cho toan
+    bo tai lieu sau setHtml, hoac
+  - Chen the <span style="color:#RRGGBB"> / thuoc tinh HTML tuong duong
+    truoc khi setHtml (theo dung kieu JPAKMA).
+
+---------------------------------------------------------------------
+BUG FT-04 [CAO] "Script mode" khong co tac dung voi TextAreaWidget
+---------------------------------------------------------------------
+Mo ta
+  Bat Script mode, nhap bieu thuc (vd: 20 + 5*t): canvas KHONG hien gia
+  tri dong, van hien nguyen bieu thuc va khong doi khi chay mo phong.
+
+Tai hien
+  1. Properties > Text: tick Script mode, nhap 20 + 5*t > OK.
+  2. Bam Play / Step.
+
+Mong doi
+  Chu tren canvas doi theo gia tri bieu thuc tung buoc mo phong
+  (giong TextWidget).
+
+Thuc te
+  - Canvas hien dung chuoi "20 + 5*t".
+  - Sau apply_simulation_step(1.0): model khong doi, khong co gia tri moi.
+
+Bang chung
+  - gui/widget/widget.py dong 1285-1303: nhanh text dong tim thuoc tinh
+    theo thu tu "content" -> "setText" -> "text".
+  - TextAreaWidget (gui/widget/text_area_widget.py) KHONG co ca 3 thuoc
+    tinh/ham nay -> ca 3 nhanh deu that bai, ket qua bi bo im lang.
+  - TextWidget co setText() nen chay dung.
+
+Huong sua
+  - Them thuoc tinh/ham nhan gia tri dong cho TextAreaWidget, vi du:
+        self._anim_text = None
+        def setText(self, value): self._anim_text = value; self.update()
+    va trong paint: uu tien _anim_text neu co.
+  - Hoac bo sung nhanh cap nhat model "text" trong apply_simulation_step
+    (khong ghi vao file: chi _anim_*, giong co che _anim_color).
+
+---------------------------------------------------------------------
+BUG FT-05 [CAO] Chu HTML tran ra ngoai khung (khong bi cat)
+---------------------------------------------------------------------
+Mo ta
+  Khi noi dung HTML dai hon chieu cao khung, chu ve tran xuong duoi
+  khung thay vi bi cat gon trong khung.
+
+Tai hien
+  Bat HTML mode, nhap 20 dong chu, de khung cao ~80 px > OK.
+
+Mong doi
+  Chu nam gon trong khung (cat phan thua), giong JLabel cua JPAKMA.
+
+Thuc te
+  - HTML mode: 933 pixel nam BEN DUOI khung chu.
+  - Plain mode: 0 pixel tran (drawText tu clip theo rect).
+
+Nguyen nhan
+  gui/widget/text_area_widget.py dong 106-109:
+      painter.save(); painter.translate(content_rect.topLeft())
+      doc.drawContents(painter); painter.restore()
+  QTextDocument.drawContents() KHONG tu clip theo vung ve -> phai
+  setClipRect truoc khi ve.
+
+Huong sua
+  painter.setClipRect(content_rect) (hoac painter.setClipping(True) +
+  setClipRect) truoc doc.drawContents(painter).
+
+---------------------------------------------------------------------
+BUG FT-06 [TRUNG BINH] HTML mode lech 4 px va wrap hep hon 8 px
+---------------------------------------------------------------------
+Mo ta
+  Cung mot khung chu, cung font: chu o HTML mode bi day xuong/ sang phai
+  4 px va xuong dong som hon che do text thuong.
+
+Bang chung do
+  - documentMargin() cua QTextDocument = 4.0 (mac dinh Qt, code khong dat).
+  - Hop bao van ban (bounding box) bat dau tai (22,23) o HTML mode,
+    so voi (18,19) o plain mode -> lech +4 px ca X va Y.
+  - textWidth dat = content_rect.width() -> vung wrap thuc te hep hon
+    8 px (2 x 4 px margin) so voi plain mode.
+
+Nguyen nhan
+  gui/widget/text_area_widget.py dong 96-105: khong goi
+  doc.setDocumentMargin(0) va khong cong bu margin khi dat textWidth.
+
+Huong sua
+  doc.setDocumentMargin(0) va dat textWidth = content_rect.width().
+
+Ghi chu
+  Loi nay hien khong lam "vo" giao dien nen de uu tien sau FT-01/03/05,
+  nhung se lam lech so voi JPAKMA khi doi chieu hinh anh.
+
+---------------------------------------------------------------------
+BUG FT-07 [TRUNG BINH] Thieu UI Font va Number format cho Formatted text
+---------------------------------------------------------------------
+Mo ta
+  Tab Text cua TextAreaWidget chi co: o noi dung, Script mode, HTML mode,
+  Alignment. Khong co phan chon Font (family/size/bold/italic) va dinh
+  dang so nhu ban Java.
+
+Bang chung
+  - gui/dlg/text_sheet.py: 0 lan xuat hien "fontsize"/"fontfamily"/
+    "fontstyle"/"format".
+  - TextAreaWidget.paint van DOC cac key nay (dong 79-89) va widget tu
+    ghi mac dinh fontsize=10, fontfamily=SHAPE_FONT_FAMILY (dong 39-40)
+    -> nguoi dung khong the sua.
+  - JPAKMA TextAreaSheet.java co TextFormatPane + FontPane.
+
+Huong sua
+  Bo sung 1 pane Font (family, size, bold, italic) + Number format
+  (neu can), ghi vao fontfamily/fontsize/fontstyle.
+
+---------------------------------------------------------------------
+BUG FT-08 [TRUNG BINH] Du lieu "ban" lam paint nem loi -> chu bien mat
+---------------------------------------------------------------------
+Mo ta
+  Voi file .pap co gia tri align khong phai so, hoac html la chuoi,
+  widget khong ve duoc chu nao va co the lam hong ca lan render.
+
+Tai hien (file .pap chinh sua tay)
+  <string><key>align</key><value>center</value></string>   hoac
+  <string><key>align</key><value></value></string>
+
+Mong doi
+  Widget van ve duoc (coi nhu align = 0) hoac bao loi ro rang.
+
+Thuc te
+  - ValueError: invalid literal for int() with base 10: 'center'
+    nem ra ngay trong paint (gui/widget/text_area_widget.py dong 75:
+    align_mode = int(self.model.get(ATTR_ALIGN, 0))) -> chu khong duoc ve.
+  - Doc/ghi lai file van lam mat kha nang hien thi doi tuong.
+  - Truong hop html = "false" (chuoi): model.get(ATTR_HTML, False) tra ve
+    chuoi khong rong -> duoc coi la TRUE -> tu dong bat HTML mode.
+
+Nguyen nhan
+  - int() khong co try/except o dong 75.
+  - get(ATTR_HTML) khong dung get_bool() de chuan hoa kieu.
+
+Huong sua
+  try/except -> 0; dung self.model.get_bool(ATTR_HTML, False).
+  (TextAreaSheet.load_properties da co try/except o dong 147-151, nhung
+   paint thi chua.)
+
+---------------------------------------------------------------------
+BUG CL-01 [CAO] Khong nhan key cong thuc mau cu dang "1 cong thuc chung"
+---------------------------------------------------------------------
+Mo ta
+  Voi file PyPAKMA/JPAKMA cu dung MOT cong thuc mau chung cho ca ba kenh
+  (key "colorterm" hoac "color-script"), tab Display KHONG hien cong thuc
+  -> nguoi dung thay so tinh va tuong mau dang tinh, nhung khi chay mau
+  van tu doi ("chay am tham").
+
+Tai hien
+  Mo file co:
+      <string><key>colorterm</key><value>100+50*sin(t)</value></string>
+      <color><key>color</key><value>...</value></color>
+  Mo Properties > tab Display.
+
+Mong doi
+  - O Red hien "100+50*sin(t)" va duoc danh dau la bieu thuc.
+  - Khi go so (vd 10) va OK: key cu phai bi xoa hoan toan, hinh dung yen
+    o mau 10.
+
+Thuc te
+  - O Red hien so tinh cua kenh do (vd "10"), khong phai bieu thuc.
+  - Nhap 10 roi OK: key "colorterm" VAN CON trong model.
+  - Mau tiep tuc dong: sau reset + update_from_model, mau la #00008e
+    (van chay), khong dung o mau tinh moi.
+
+Nguyen nhan
+  gui/dlg/farb_sheet.py dong 64-68:
+      LEGACY_TERM_KEYS = {
+          ATTR_TERM_COLOR_R: ATTR_COLOR_R_SCRIPT,
+          ATTR_TERM_COLOR_G: ATTR_COLOR_G_SCRIPT,
+          ATTR_TERM_COLOR_B: ATTR_COLOR_B_SCRIPT,
+      }
+  Chi map 3 key "color*-script" (cong thuc rieng tung kenh). Khong co
+  mapping cho key chung ATTR_COLOR_TERM ("colorterm") va
+  ATTR_COLOR_SCRIPT ("color-script").
+  Hau qua: _load_color_terms (dong 562-570) khong doc key chung ->
+  khong hien bieu thuc; _save_color_terms (dong 643-651) khong xoa key
+  chung -> van con hieu luc khi chay mo phong.
+
+Huong sua
+  - Map key chung vao ca 3 kenh: khi doc, neu thieu colortermr/g/b ma co
+    colorterm -> hien colorterm o ca 3 o (hoac theo quy tac uu tien cua
+    JPAKMA).
+  - Khi nguoi dung go so vao 1 o: xoa ca key rieng kenh do VA key chung
+    (neu key chung dang ap cho kenh do).
+  - Can doi chieu JPAKMA de chot quy tac uu tien truoc khi sua.
+
+Ghi chu
+  Truong hop "colorr-script" (cong thuc rieng tung kenh) da chay DUNG:
+  da kiem tra tren file that demo-pap/vektoren.pap (ChainVectorWidget1,
+  colorr-script = 50+t*10): hien dung bieu thuc, chay r 50 -> 70, go 10
+  xoa sach key, khong con mau dong. Chi key CHUNG la bi bo sot.
+
+---------------------------------------------------------------------
+VAN DE TEST-01 [TRUNG BINH] Khong chay duoc pytest (muc 5 cua huong dan)
+---------------------------------------------------------------------
+Mo ta
+  Khong the xac nhan ket qua "79 passed".
+
+Bang chung
+  - py -c "import pytest"  -> ModuleNotFoundError: No module named 'pytest'
+  - requirements.txt khong khai bao pytest.
+  - Thu muc tests co 6 file test_*.py, tong 72 ham "def test_" (co the
+    thanh 79 ca khi tinh parametrize, nhung chua kiem chung duoc).
+
+Huong sua
+  - Them pytest vao requirements.txt (muc dev) va/hoac
+  - Ghi ro lenh chay trong huong dan: py -m pip install pytest.
+
+---------------------------------------------------------------------
+
+PHAN 2. GHI NHAN (chua ket luan la bug)
+---------------------------------------------------------------------
+NOTE-01. File .pap kieu JPAKMA 0.1 dung __PID__ = GR (vi du
+  demo-pap/vektoren.pap) khong duoc dua vao doc.model.widgets ma nam o
+  doc.animation_elements / doc.raw_widgets. Do do "mo file roi xem
+  Properties" tren cac file nay di theo duong khac voi __PID__ = PM.
+  Can xac nhan day la chu y (file chi de xem) hay thieu chuyen doi.
+
+NOTE-02. Bo test hien tai chi kiem tra GIA TRI MODEL (ten key, gia tri
+  so/chuoi), khong co test nao kiem tra RENDER (pixel/toa do chu). Day
+  la ly do cac loi FT-01, FT-03, FT-05, FT-06 lot qua kiem thu.
+  De xuat: them test render offscreen (QImage + QPainter) cho
+  TextAreaWidget va RectWidget.
+
+NOTE-03. Loi FT-02 (tick dong thoi 2 mode) co nguon goc tu JPAKMA
+  (TextAreaSheet.java cung cho tick ca hai). Neu muon giu parity tuyet
+  doi thi chi can xu ly phan hau qua (khong chan OK / khong ghi 3 key).
+
+
+PHAN 3. TEP/DOAN CODE LIEN QUAN
+---------------------------------------------------------------------
+gui/widget/text_area_widget.py
+  dong  74-75   doc ATTR_HTML / ATTR_ALIGN (int() khong guard)   [FT-08]
+  dong  79-92   font, fontstyle, text_color                      [FT-07]
+  dong  94-109  nhanh HTML: setDefaultStyleSheet + setHtml +
+                drawContents khong clip                          [FT-01/03/05/06]
+  dong 110-122  nhanh plain: drawText (dung)
+
+gui/dlg/text_sheet.py
+  dong  53-61   chk_script <-> set_validation_enabled             [FT-02]
+  dong  94-106  save_properties ghi text / text-script / textterm [FT-02]
+  dong 109-158  TextAreaSheet: chk_html + cb_align, khong loai tru[FT-02]
+  dong 144-151  load_properties (co try/except cho align)
+
+gui/dlg/farb_sheet.py
+  dong  64-68   LEGACY_TERM_KEYS thieu key chung                  [CL-01]
+  dong 562-570  _load_color_terms                                [CL-01]
+  dong 643-651  _save_color_terms                                [CL-01]
+
+gui/widget/widget.py
+  dong 1285-1303 nhanh text-script: content/setText/text           [FT-04]
+
+scratch/ (script do, khong nam trong git)
+  _probe_textarea_bugs.py      A-H: alignment, mau, 2 mode, script, tran
+  _probe_textarea_bugs2.py     I-M: xuong dong, font HTML, tran, script
+  _probe_textarea_bugs3.py     N-P: do dam, documentMargin, Save Guard
+  _probe_guide_sections.py     B7-B18: 4 o cong thuc mau
+  _probe_guide_b16_b17.py      B16 + B17 tren file that
+  _probe_guide_b16b_b17b.py    B16 mau thiet ke + B17 raw_widgets
+  _probe_guide_b1_b2_b6.py     B1/B2/B6/B7b
+  _probe_guide_b1b_b3_b5.py    B1/B3/B4/B5
+
+Tham chieu doi chieu JPAKMA
+  JPAKMA/.../gui/widget/TextAreaWidget.java
+      - boc <html><div align=...> truoc khi setText vao JLabel
+      - label.setHorizontalAlignment(...) theo ATTR_ALIGN
+      - getFunctionScript -> <name>.setText(expr)
+  JPAKMA/.../gui/dlg/TextAreaSheet.java
+      - chkScript va chkHtml doc lap (nguon goc cua FT-02)
+      - co TextFormatPane + FontPane (nguon goc cua FT-07)
+
+
+PHAN 4. THU TU SUA DE XUAT
+---------------------------------------------------------------------
+P1 (cung mot cho trong paint cua text_area_widget.py)
+    FT-01 Alignment HTML
+    FT-03 Mau chu / cong thuc mau bi bo qua
+    FT-05 Chu HTML tran khoi khung
+    FT-06 lech 4 px (setDocumentMargin(0))
+
+P2 (tab Text + tab Display)
+    FT-02 Loai tru Script mode / HTML mode + tat validation khi HTML
+    CL-01 Them key chung colorterm/color-script vao LEGACY_TERM_KEYS
+
+P3
+    FT-04 Script mode cho TextAreaWidget
+    FT-08 Guard du lieu ban (align, html)
+    FT-07 UI Font / Number format
+
+P4 (chat luong kiem thu)
+    TEST-01 Them pytest vao requirements + lenh chay
+    NOTE-02 Them test render offscreen
+    NOTE-01 Xac nhan chinh sach voi file __PID__ = GR
+
+=====================================================================
+Het bao cao.
+=====================================================================
