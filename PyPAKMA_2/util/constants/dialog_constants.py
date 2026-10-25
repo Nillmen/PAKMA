@@ -153,7 +153,7 @@ TITLE_PROPERTIES_OF = "Properties of "
 
 TAB_LOCATION = "Location"
 TAB_ANGLE = "Angle"
-TAB_COLOR = "Color"
+TAB_DISPLAY = "Display"
 TAB_TEXT = "Text"
 TAB_VECTOR_TAIL = "Vector tail"
 TAB_VECTOR_TIP = "Vector tip"
@@ -234,11 +234,19 @@ LBL_FILL_COLOR = "Fill Color"
 LBL_BORDER_COLOR = "Border Color"
 LBL_OPACITY = "Opacity (Alpha)"
 LBL_LINE_STYLE = "Line Style"
+LBL_FILL_TOGGLE = "Fill"
+LBL_BORDER_TOGGLE = "Border"
+GRP_PREVIEW = "Preview"
 LINE_STYLE_SOLID = "Solid"
 LINE_STYLE_DASH = "Dash"
 LINE_STYLE_DOT = "Dot"
 LINE_STYLE_DASHDOT = "DashDot"
 LINE_STYLES = [LINE_STYLE_SOLID, LINE_STYLE_DASH, LINE_STYLE_DOT, LINE_STYLE_DASHDOT]
+# Chuoi dashes chuan JPAKMA (DashStroke.java); parser doc chung o util/dash_utils.py
+DASHES_DASH = "- "
+DASHES_DOT = ". "
+# Gioi han do day net trong tab Display (PAKMA 2002: 0..20 px)
+LINE_WIDTH_MAX = 20
 LBL_TEXT_CONTENT = "Text:"
 LBL_SCRIPT_MODE = "Script mode"
 LBL_SEGMENTS = "Segments"
