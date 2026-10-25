@@ -580,6 +580,25 @@
     "snapshot_no_panel": "Kein sichtbares Panel zum Aufnehmen.",
     "snapshot_saved": "Momentaufnahme gespeichert nach"
   },
+  "doc": {
+    "title": "Dokumente",
+    "back": "Zurück",
+    "forward": "Vor",
+    "home": "Startseite",
+    "home_tooltip": "Übersicht",
+    "zoom_in": "Vergrößern",
+    "zoom_out": "Verkleinern",
+    "close": "Schließen",
+    "search_placeholder": "Suchen...",
+    "table_property": "Eigenschaft / Komponente",
+    "table_meaning": "Bedeutung & Beschreibung",
+    "table_type": "Typ / Standard",
+    "default_prefix": "Std.: {v}",
+    "note_label": "Hinweis:",
+    "see_also": "Siehe auch",
+    "home_title": "PyPAKMA-Dokumentation",
+    "home_subtitle": "Benutzerhandbuch und Nachschlagewerk zu Funktionen, Komponenten und Simulationsskripten"
+  },
   "menu": {
     "properties": "Eigenschaften...",
     "copy_paste": "Kopieren&Einfügen",

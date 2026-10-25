@@ -1,0 +1,801 @@
+{
+  "version": "2.0",
+  "language": "de",
+  "title": "PyPAKMA 2.0 Benutzerhandbuch",
+  "categories": [
+    {
+      "id": "overview",
+      "title": "1. Überblick & Erste Schritte",
+      "icon": "help.gif",
+      "summary": "Die Philosophie der Physik-Sandbox, die vier Kernpfeiler und eine Schnellstart-Anleitung.",
+      "topics": ["intro", "quickstart", "architecture"]
+    },
+    {
+      "id": "workspaces",
+      "title": "2. Tabs & Arbeitsbereiche",
+      "icon": "model.gif",
+      "summary": "Details der drei zentralen Tabs (Animation, Modell, Skript) und der Hauptwerkzeugleiste.",
+      "topics": ["tab_animation", "tab_model", "tab_script", "toolbar_actions"]
+    },
+    {
+      "id": "components",
+      "title": "3. Komponenten & Widgets",
+      "icon": "rect.gif",
+      "summary": "Alle visuellen, mechanischen, messtechnischen und PME-Modellkomponenten.",
+      "topics": [
+        "widget_rect", "widget_oval", "widget_polygon", "widget_spring",
+        "widget_arrow", "widget_angle", "widget_graph", "widget_gauges",
+        "widget_controls", "pm_constant", "pm_function", "pm_cumulate",
+        "pm_variation", "pm_measure", "pm_adopt", "pm_steer",
+        "pm_trigger", "widget_connection", "widget_plotter3d", "widget_ref_graph"
+      ]
+    },
+    {
+      "id": "dialogs",
+      "title": "4. Eigenschaftsdialoge & Konfiguration",
+      "icon": "properties.gif",
+      "summary": "OrtSheet-Positionsraster, Diagrammkonfiguration, Projektoptionen und Messaufbau.",
+      "topics": ["dialog_ort_sheet", "dialog_graphen_properties", "dialog_skalen_properties", "dialog_project_options", "dialog_measle_setup"]
+    },
+    {
+      "id": "pme_simulation",
+      "title": "5. PME-Engine & PASCL-Skripte",
+      "icon": "run.gif",
+      "summary": "Codegenerierung der Simulation, PASCL-Syntax und numerische Differentiallöser.",
+      "topics": ["pme_pipeline", "pascl_syntax", "numerical_solvers"]
+    },
+    {
+      "id": "measle",
+      "title": "6. Datenerfassung & Messgeräte",
+      "icon": "measlesetup.gif",
+      "summary": "Periphere Messkanäle, synthetische Signale und das Oszilloskop.",
+      "topics": ["measle_overview", "measle_synthetic", "oscilloscope"]
+    },
+    {
+      "id": "shortcuts",
+      "title": "7. Tastenkürzel & Bedientipps",
+      "icon": "redo.gif",
+      "summary": "Referenz der Tastenkürzel und Techniken zur Canvas-Navigation.",
+      "topics": ["shortcuts_table"]
+    }
+  ],
+  "topics": {
+    "intro": {
+      "category_id": "overview",
+      "title": "Einführung in PyPAKMA & die Vier-Pfeiler-Philosophie",
+      "summary": "PyPAKMA ist eine interaktive grafische Physik-Simulationsumgebung (Physics Sandbox), die originalgetreu von JPAKMA (Universität Würzburg) portiert wurde.",
+      "icon": "help.gif",
+      "tags": ["einfuehrung", "ueberblick", "pakma", "philosophie"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Die vier Kernpfeiler",
+          "content_html": "<p>Der Name <b>PAKMA</b> steht für vier grundlegende Konzepte der experimentellen Physik in Lehre und Forschung:</p><ul><li><b>Messen</b>: Hardware-Sensoren (LabPro, Maus-Eingang) oder simulierte Impulsquellen anschließen, um Echtzeitdaten zu erfassen.</li><li><b>Modellieren</b>: Dynamische Blockdiagramme mit mathematischen Blöcken aufbauen (Konstante, Funktion, Zustandsintegration, Ableitung).</li><li><b>Analysieren</b>: Zusammenhänge über 2D-Diagramme, Datentabellen, Referenzkurven und das Oszilloskop untersuchen.</li><li><b>Animieren</b>: Mechanische Aufbauten anschaulich darstellen – mit Federn, Pendeln, fahrenden Wagen, Kraft- und Geschwindigkeitsvektoren.</li></ul>"
+        },
+        {
+          "heading": "Was PyPAKMA 2.0 auszeichnet",
+          "content_html": "<p>Version 2.0 ist vollständig mit <b>reinem PyQt6 (Pure Python Code UI)</b> umgesetzt, verzichtet auf schwerfällige XML-.ui-Dateien, optimiert Echtzeitdiagramme mit <b>PyQtGraph</b> auf der GPU und rechnet Matrizen mit <b>NumPy</b> – bei 100%iger Kompatibilität mit historischen <code>.pap</code>- und <code>.pm</code>-Projektdateien.</p>"
+        }
+      ],
+      "related_topics": ["quickstart", "architecture", "tab_animation"]
+    },
+    "quickstart": {
+      "category_id": "overview",
+      "title": "Schnellstart-Anleitung",
+      "summary": "Ein schrittweiser Ablauf, um ein vollständiges Physikexperiment in PyPAKMA aufzubauen und auszuführen.",
+      "icon": "run.gif",
+      "tags": ["schnellstart", "erste_schritte", "anleitung"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Fünf-Schritte-Ablauf für ein Experiment",
+          "content_html": "<ol><li><b>Schritt 1 – Neues Projekt anlegen</b>: Auf der Werkzeugleiste <code>New</code> anklicken (oder <code>Ctrl+N</code>) und mit einer leeren Seite beginnen.</li><li><b>Schritt 2 – Mathematisches Modell im Modell-Tab aufbauen</b>: Zum Tab <b>Modell</b> wechseln und Blöcke einfügen: <i>Konstante</i> (Masse m=1, Steifigkeit k=10), <i>Cumulate</i> (Position x=5, Geschwindigkeit v=0), <i>Function</i> (Kraft F=-k*x) und mit <i>Connection</i> die logischen Abhängigkeiten verdrahten.</li><li><b>Schritt 3 – Animation im Animation-Tab gestalten</b>: Zum Tab <b>Animation</b> wechseln und <i>SpringWidget</i> (Feder) sowie <i>RectWidget</i> (Gewicht) wählen. Im OrtSheet-Dialog die Positionsvariable x aus dem Modell-Tab an die X-Koordinate des Gewichts binden.</li><li><b>Schritt 4 – PASCL-Skript kompilieren</b>: <code>F8</code> (Compile) drücken. Die PME-Engine übersetzt das Blockdiagramm automatisch in vollständigen PASCL-Quellcode.</li><li><b>Schritt 5 – Simulation starten</b>: <code>F9</code> (Run) oder <code>Space</code> drücken und das schwingende System in Echtzeit beobachten.</li></ol>",
+          "tips": [
+            "Mit der Leertaste können Sie die Simulation jederzeit anhalten (Pause) oder fortsetzen.",
+            "Mit F10 (Replay) wird der gesamte Zustand auf den Anfang t=0 zurückgesetzt."
+          ]
+        }
+      ],
+      "related_topics": ["tab_model", "tab_animation", "pme_pipeline"]
+    },
+    "architecture": {
+      "category_id": "overview",
+      "title": "Technische Systemarchitektur",
+      "summary": "Eine hybride Schichtenarchitektur mit 1:1-Parität von Java nach Python.",
+      "icon": "options.gif",
+      "tags": ["architektur", "schichten", "pme", "java_migration"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Schichtenarchitektur (Layered Architecture)",
+          "content_html": "<p>Das System gliedert sich in fünf unabhängige Teilsysteme:</p><ul><li><b>gui/</b>: Verwaltet Hauptfenster, Werkzeugleiste, die QGraphicsScene/QGraphicsView-Canvas und die Eigenschaftsdialoge.</li><li><b>model/</b>: Der Datenbaum aus Document, Model und WidgetModel verwaltet den Zustand und speichert als XML / gepacktes .pap.</li><li><b>pme/</b>: Die Physical Model Engine analysiert die Topologie, erzeugt PASCL-Code und führt die numerische Lösung aus.</li><li><b>measle/</b>: Der Mehrkanal-Manager für die Datenerfassung von Peripheriesensoren oder die interpolierte Simulation.</li><li><b>document/</b>: Das Datenbanksystem des Benutzerhandbuchs und sein visuelles Nachschlagefenster.</li></ul>"
+        }
+      ],
+      "related_topics": ["pme_pipeline", "measle_overview"]
+    },
+    "tab_animation": {
+      "category_id": "workspaces",
+      "title": "Animation-Tab (GraphView)",
+      "summary": "Der Gestaltungsbereich für physikalische Szenen, der Bewegung und mechanische Interaktion visuell darstellt.",
+      "icon": "view.gif",
+      "tags": ["animation", "graphview", "canvas", "palette"],
+      "widget_classes": ["GraphView"],
+      "sections": [
+        {
+          "heading": "Layout des Animation-Tabs",
+          "content_html": "<p>Der Animation-Tab besteht aus drei Hauptbereichen:</p><ul><li><b>Obere Steuerleiste (ButtonBar)</b>: Schaltflächen zum Vergrößern/Verkleinern (Zoom In/Out), Zurücksetzen auf die Standardgröße (Reset 100%), Ein-/Ausblenden des Rasters (Grid 10px) und Erstellen von SVG/PNG-Snapshots.</li><li><b>Linke einklappbare Palette</b>: Vier Gruppen:<br>1. <i>Grundformen</i>: Rechteck, Kreis, Vieleck, Text.<br>2. <i>Mechanik &amp; Vektoren</i>: Einzel-/Doppelpfeil, Kraftvektor, Drehwinkel, Feder.<br>3. <i>Messung &amp; Diagramme</i>: 2D-Diagramm, Linealmaßstab, Zeiger-/Digitalanzeige, Thermometer.<br>4. <i>Steuerung</i>: Taste, Schieberegler, Eingabefeld.</li><li><b>Zeichenfläche (Canvas)</b>: Eine unendliche Arbeitsfläche mit Drag &amp; Drop, Mausrad-Zoom, Verschieben per Mittelmaustaste oder Ziehen im leeren Bereich und Doppelklick zum Öffnen der Eigenschaften.</li></ul>"
+        }
+      ],
+      "related_topics": ["tab_model", "widget_spring", "widget_rect"]
+    },
+    "tab_model": {
+      "category_id": "workspaces",
+      "title": "Mathematik-Modell-Tab (PMView)",
+      "summary": "Der Arbeitsbereich zum Aufbau physikalischer Blöcke, Zustandsvariablen und kinematischer Beziehungen.",
+      "icon": "model.gif",
+      "tags": ["modell", "pmview", "pme", "konstante", "funktion", "cumulate"],
+      "widget_classes": ["PMView"],
+      "sections": [
+        {
+          "heading": "10 Werkzeuge der Seitenleiste (PM Tools)",
+          "content_html": "<p>PMView bietet zehn Werkzeuge zur Modellierung kinematischer Systeme:</p>",
+          "items": [
+            {"name": "Select Tool", "description": "Blöcke auswählen, verschieben und bearbeiten."},
+            {"name": "Constant (Konstante)", "description": "Einen festen Zahlenwert definieren (z. B. g=9.81, m=2.0).", "item_type": "Node"},
+            {"name": "Function (Funktion)", "description": "Einen mathematischen Ausdruck festlegen, der von verbundenen Variablen abhängt (z. B. F = -k*x).", "item_type": "Node"},
+            {"name": "Cumulate (Integrator/Zustand)", "description": "Eine Größe, die sich über die Zeit durch Integration ihrer Ableitung ändert (z. B. x = Integral von v dt).", "item_type": "Node"},
+            {"name": "Variation (Ableitung/Änderungsrate)", "description": "Stellt das Differential oder die Änderungsrate erster Ordnung einer Größe dar.", "item_type": "Node"},
+            {"name": "Measure (Messen)", "description": "Werte aus Hardware-Messkanälen oder der Simulation in das Modell übernehmen.", "item_type": "Node"},
+            {"name": "Adopt (Übernehmen/Zuweisen)", "description": "Einen Wert innerhalb des Simulationszyklus von einer Quelle auf eine andere zuweisen.", "item_type": "Node"},
+            {"name": "Steer (Externe Steuerung)", "description": "Eine Größe, die der Benutzer während des Laufs direkt per Schieberegler beeinflussen kann.", "item_type": "Node"},
+            {"name": "Trigger (Ereignis/Interrupt)", "description": "Ein Interrupt-Ereignis auslösen oder den Zustand umschalten, wenn eine logische Schwelle erreicht wird.", "item_type": "Node"},
+            {"name": "Connection (Leitung)", "description": "Eine Leitung vom Quellblock zum Zielblock ziehen, um eine Abhängigkeit herzustellen.", "item_type": "Link"}
+          ],
+          "tips": [
+            "Für Cumulate- und Function-Blöcke muss die Option 'Output in animation' aktiviert sein, wenn ihre Variable Koordinaten oder Größen im Animation-Tab steuern soll."
+          ]
+        }
+      ],
+      "related_topics": ["pm_constant", "pm_function", "pm_cumulate", "widget_connection"]
+    },
+    "tab_script": {
+      "category_id": "workspaces",
+      "title": "Skript-Tab (ScriptView)",
+      "summary": "Die PASCL-Skriptumgebung mit Extensions-Untertabs und einer Fehlerkonsole.",
+      "icon": "script.gif",
+      "tags": ["skript", "scriptview", "pascl", "editor", "compiler"],
+      "widget_classes": ["ScriptView"],
+      "sections": [
+        {
+          "heading": "Layout des Skript-Tabs",
+          "content_html": "<p>Die Oberfläche ist durch einen Splitter im Verhältnis 85% / 15% geteilt:</p><ul><li><b>Editor-Tabs</b>:<br>- <i>Hauptskript</i>: das vollständige PASCL-Simulationsskript, automatisch aus dem Modell-Tab erzeugt oder von Hand geschrieben.<br>- <i>Extension 0..3</i>: zusätzliche Skriptseiten für Hilfsfunktionen oder parallele Testskripte.</li><li><b>Konsolenbereich</b>: Zeigt die Meldung 'Compile successful' oder die genaue Zeile und Spalte eines Syntaxfehlers an.</li></ul>"
+        },
+        {
+          "heading": "Spezifische Aktionsschaltflächen",
+          "items": [
+            {"name": "Compile (F8)", "description": "Das gesamte Skript kompilieren und in die lauffähige PME-Virtualmaschine laden."},
+            {"name": "Font", "description": "Schriftart und Schriftgröße des Editorbereichs ändern."},
+            {"name": "History / Diff", "description": "Einen Dialog zum Vergleich der Skript-Revisionshistorie öffnen."}
+          ]
+        }
+      ],
+      "related_topics": ["pascl_syntax", "pme_pipeline"]
+    },
+    "toolbar_actions": {
+      "category_id": "workspaces",
+      "title": "Hauptwerkzeugleiste (Main Toolbar)",
+      "summary": "Katalog der Aktionen auf der zentralen Werkzeugleiste von PyPAKMA.",
+      "icon": "save.gif",
+      "tags": ["werkzeugleiste", "aktionen", "menue", "schaltflaechen"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Katalog der Funktionsschaltflächen",
+          "items": [
+            {"name": "New (Ctrl+N)", "description": "Ein neues leeres Projektdokument anlegen."},
+            {"name": "Open (Ctrl+O)", "description": "Eine PAKMA-Projektdatei im gepackten .pap- oder .xml-Format öffnen."},
+            {"name": "Save (Ctrl+S)", "description": "Das aktuelle Projekt in eine .pap-Datei speichern."},
+            {"name": "Project Options", "description": "Den Dialog für den Zeitschritt dt und den numerischen Algorithmus öffnen."},
+            {"name": "Measle Setup", "description": "Den Dialog für Messkanäle und Datenerfassungshardware öffnen."},
+            {"name": "Snapshot", "description": "Die gesamte Canvas als Vektor-SVG oder PNG-Bild exportieren."},
+            {"name": "Undo (Ctrl+Z) / Redo (Ctrl+Y)", "description": "Bearbeitungsschritte rückgängig machen oder wiederholen."},
+            {"name": "Compile (F8)", "description": "Das PASCL-Skript kompilieren (erscheint nur im Skript-Tab)."},
+            {"name": "Run (F9) / Pause (Space)", "description": "Die Simulation starten oder die Zeitschleife anhalten."},
+            {"name": "Replay (F10)", "description": "Die Simulation auf t=0 zurückspulen."},
+            {"name": "Step (F11)", "description": "Die Simulation um einen Schritt weiterführen (t = t + dt)."},
+            {"name": "Help (F1)", "description": "Die Hilfedokumentation und das Benutzerhandbuch öffnen."}
+          ]
+        }
+      ],
+      "related_topics": ["shortcuts_table", "dialog_project_options"]
+    },
+    "widget_rect": {
+      "category_id": "components",
+      "title": "Rechteck-Block (RectWidget)",
+      "summary": "Eine Komponente für einen starren Körper, eine Auflagefläche oder eine geometrische Barriere im 2D-Raum.",
+      "icon": "rect.gif",
+      "tags": ["rechteck", "rect", "form", "koerper"],
+      "widget_classes": ["RectWidget"],
+      "sections": [
+        {
+          "heading": "Eigenschaften & Verwendung",
+          "content_html": "<p><b>RectWidget</b> ist die grundlegendste Komponente für ein Pendelgewicht, einen fahrenden Wagen oder eine feste Halterung. Füllfarbe, Randdicke und Beschriftungen an allen vier Seiten lassen sich ändern.</p>",
+          "items": [
+            {"name": "x, y", "description": "Koordinaten der linken oberen Ecke oder des Mittelpunkts. Akzeptiert dynamische Formeln (z. B. o1.x + 10).", "item_type": "float"},
+            {"name": "width, height", "description": "Breite und Höhe des Rechtecks.", "item_type": "float", "default_val": "60 x 40"},
+            {"name": "Color", "description": "Füll- und Randfarbe des Blocks.", "item_type": "color"},
+            {"name": "Rotation (Phi)", "description": "Drehwinkel um den Mittelpunkt (Grad oder Bogenmaß).", "item_type": "float"}
+          ],
+          "tips": [
+            "Mit Rechtsklick auf den Block und 'Rotate' lässt er sich direkt mit der Maus auf der Canvas drehen.",
+            "Aktivieren Sie 'Stamp it' im Kontextmenü, um während der Simulation eine Bewegungsspur zu zeichnen."
+          ]
+        }
+      ],
+      "related_topics": ["dialog_ort_sheet", "widget_spring", "widget_oval"]
+    },
+    "widget_oval": {
+      "category_id": "components",
+      "title": "Kreis-/Ellipsen-Block (OvalWidget)",
+      "summary": "Eine Komponente, die einen Kreis oder eine Ellipse zeichnet – häufig als Pendelkugel oder Rad verwendet.",
+      "icon": "oval.gif",
+      "tags": ["oval", "kreis", "kugel", "ellipse"],
+      "widget_classes": ["OvalWidget"],
+      "sections": [
+        {
+          "heading": "Eigenschaften & Verwendung",
+          "content_html": "<p>Ähnlich wie RectWidget, aber als glatter Kreis/eine Ellipse gerendert. Im OrtSheet-Dialog kann der Koordinatenmodus <b>Zentrum (Center X, Center Y)</b> gewählt werden, was das Anhängen eines Pendelfadens erleichtert.</p>"
+        }
+      ],
+      "related_topics": ["widget_rect", "dialog_ort_sheet"]
+    },
+    "widget_polygon": {
+      "category_id": "components",
+      "title": "Freies Vieleck (PolygonWidget)",
+      "summary": "Eine Komponente zum Zeichnen beliebiger Vieleckformen mit frei wählbarer Eckenzahl.",
+      "icon": "polygon.gif",
+      "tags": ["vieleck", "polygon", "ecken", "form"],
+      "widget_classes": ["PolygonWidget"],
+      "sections": [
+        {
+          "heading": "Eckenbearbeitung (Vertex Editing)",
+          "content_html": "<p>Ecken hinzufügen, einzelne Ecken verschieben und die Koordinaten jedes Eckpunkts ersetzen, um realistische Objekte wie schiefe Keile, Boote oder Hebelarme zu formen.</p>"
+        }
+      ],
+      "related_topics": ["widget_rect"]
+    },
+    "widget_spring": {
+      "category_id": "components",
+      "title": "Physikalische Feder (SpringWidget)",
+      "summary": "Eine elastische Federkomponente, die sich automatisch zwischen ihren beiden verbundenen Endpunkten dehnt.",
+      "icon": "spring.gif",
+      "tags": ["feder", "elastisch", "schwingung"],
+      "widget_classes": ["SpringWidget"],
+      "sections": [
+        {
+          "heading": "Dynamischer Selbstdehnungsmechanismus",
+          "content_html": "<p><b>SpringWidget</b> berechnet automatisch die Anzahl der Zickzack-Windungen zwischen Startpunkt (Point A) und Endpunkt (Point B). Bewegt sich das am Endpunkt befestigte Gewicht, zieht sich die Feder in Echtzeit weich zusammen oder dehnt sich aus.</p>",
+          "items": [
+            {"name": "coils", "description": "Anzahl der Federwindungen.", "item_type": "int", "default_val": "8"},
+            {"name": "thickness", "description": "Linienstärke der Federzeichnung.", "item_type": "float", "default_val": "2.0"},
+            {"name": "width", "description": "Amplitudenradius der Windungswelle.", "item_type": "float", "default_val": "14.0"},
+            {"name": "start_point / end_point", "description": "Koordinaten (x1, y1) und (x2, y2). Der Endpunkt ist meist direkt mit dem Zentrum eines RectWidget-Gewichts verbunden.", "item_type": "coord"}
+          ],
+          "tips": [
+            "Setzen Sie im OrtSheet des SpringWidget für EndX 'weight.centerx' und für EndY 'weight.centery', damit die Feder immer am bewegten Körper haftet."
+          ]
+        }
+      ],
+      "related_topics": ["widget_rect", "pm_cumulate", "dialog_ort_sheet"]
+    },
+    "widget_arrow": {
+      "category_id": "components",
+      "title": "Vektor- & Pfeilsystem",
+      "summary": "Komponententypen für Geschwindigkeits-, Beschleunigungs- und Kraftvektoren sowie Vektorketten.",
+      "icon": "arrow.gif",
+      "tags": ["pfeil", "vektor", "kraft", "geschwindigkeit", "beschleunigung"],
+      "widget_classes": ["ArrowWidget", "SimpleArrowWidget", "VectorWidget", "ChainVectorWidget", "MultiVectorWidget"],
+      "sections": [
+        {
+          "heading": "Vektorfamilien",
+          "items": [
+            {"name": "SimpleArrowWidget", "description": "Ein einfacher Pfeil, definiert durch feste Start- und Endpunkte."},
+            {"name": "ArrowWidget", "description": "Ein erweiterter Pfeil mit Dicke, Pfeilspitzenfarbe und flexibler Drehung."},
+            {"name": "VectorWidget", "description": "Ein physikalischer Vektor mit Betrag und Richtung (übernimmt Variablen aus dem Modell, um Richtung und Länge mit Kraft/Geschwindigkeit zu ändern)."},
+            {"name": "ChainVectorWidget", "description": "Eine Pfeilkette (Spitze an Fuß), die eine resultierende Kraft oder ein Vektorpolygon darstellt."}
+          ]
+        }
+      ],
+      "related_topics": ["widget_angle", "dialog_ort_sheet"]
+    },
+    "widget_angle": {
+      "category_id": "components",
+      "title": "Winkelkomponente (AngleWidget)",
+      "summary": "Zeigt einen überstrichenen Winkelbogen und eine Zahlenbeschriftung in Grad oder Bogenmaß für Rotationsprobleme.",
+      "icon": "angle.gif",
+      "tags": ["winkel", "bogenmass", "pendel"],
+      "widget_classes": ["AngleWidget"],
+      "sections": [
+        {
+          "heading": "Einsatz beim Fadenpendel und bei Drehmechanismen",
+          "content_html": "<p>Binden Sie die Winkelvariable alpha aus einem Fadenpendelmodell an ein AngleWidget, um zu beobachten, wie sich der Bogen mit der Winkelauslenkung weitet und verengt.</p>"
+        }
+      ],
+      "related_topics": ["widget_arrow", "dialog_ort_sheet"]
+    },
+    "widget_graph": {
+      "category_id": "components",
+      "title": "Echtzeit-2D-Diagramm (GraphWidget)",
+      "summary": "Ein leistungsfähiges Diagramm für zeitliche Analyse kurven oder x-y-Phasendiagramme.",
+      "icon": "graph.gif",
+      "tags": ["diagramm", "graph", "pyqtgraph", "kurven", "skalen"],
+      "widget_classes": ["GraphWidget"],
+      "sections": [
+        {
+          "heading": "Optimierte Darstellung mit PyQtGraph",
+          "content_html": "<p>In PyPAKMA 2.0 nutzt <b>GraphWidget</b> die direkt auf der GPU laufende PyQtGraph-Bibliothek. Hunderttausende Datenpunkte werden mit 60 FPS flüssig gezeichnet, ohne die Anwendung zu blockieren.</p>",
+          "items": [
+            {"name": "Scales", "description": "Verwaltet die horizontale (X-Achse) und vertikale (Y-Achse) Achse, Min/Max-Grenzen und die Rasterschrittweite."},
+            {"name": "Curves", "description": "Definiert das zu zeichnende Variablenpaar (X, Y), Linienfarbe, Linienstärke und durchgezogenen/gestrichelten Stil."},
+            {"name": "Auto Range", "description": "Passt den sichtbaren Bereich automatisch an neu erzeugte Daten während der Simulation an."}
+          ],
+          "tips": [
+            "Doppelklicken Sie auf ein GraphWidget, um den Skalen- (Achsen) oder Graphen-Dialog (Kurven) zu öffnen.",
+            "Das Diagramm unterstützt Phasendarstellungen (z. B. x gegen v), um das Phasenporträt nichtlinearer Schwingungen zu untersuchen."
+          ]
+        }
+      ],
+      "related_topics": ["dialog_graphen_properties", "dialog_skalen_properties", "widget_ref_graph"]
+    },
+    "widget_gauges": {
+      "category_id": "components",
+      "title": "Anzeige- & Messgerätesystem",
+      "summary": "Visuelle Anzeigekomponenten: Zeigerinstrument, digitale LED-Anzeige, Linearmaßstab und Thermometer.",
+      "icon": "meter.gif",
+      "tags": ["anzeige", "messgeraet", "zeiger", "thermometer", "lineal"],
+      "widget_classes": ["AnalogGaugeWidget", "DigitGaugeWidget", "LinearGaugeWidget", "ThermometerWidget"],
+      "sections": [
+        {
+          "heading": "Unterstützte Anzeigetypen",
+          "items": [
+            {"name": "AnalogGaugeWidget", "description": "Ein klassisches rundes Zeigerinstrument mit Skalenstrichen, drehendem Zeiger und Grenzwerten."},
+            {"name": "DigitGaugeWidget", "description": "Eine Anzeige mit Sieben-Segment- oder modernen LED-Ziffern."},
+            {"name": "LinearGaugeWidget", "description": "Ein senkrechter oder waagerechter linearer Füllstandsbalken."},
+            {"name": "ThermometerWidget", "description": "Ein Quecksilberthermometer, dessen Flüssigkeitssäule mit Temperatur oder Energie steigt und fällt."}
+          ]
+        }
+      ],
+      "related_topics": ["pm_measure", "widget_graph"]
+    },
+    "widget_controls": {
+      "category_id": "components",
+      "title": "Interaktive Steuerblöcke (User Controls)",
+      "summary": "Tasten, Schieberegler, Eingabefelder und Touchpads, mit denen Benutzer während der Simulation interagieren.",
+      "icon": "button.gif",
+      "tags": ["steuerung", "taste", "schieberegler", "scrollbar", "touchpad"],
+      "widget_classes": ["ButtonWidget", "EditWidget", "ChoiceWidget", "OptionWidget", "ScrollbarWidget", "TouchpadWidget"],
+      "sections": [
+        {
+          "heading": "Echtzeit-Interaktion während der Simulation",
+          "content_html": "<p>Benutzer können Tasten oder Schieberegler (ScrollbarWidget) auf dem Bildschirm platzieren, um Dämpfung, Masse oder Anfangsgeschwindigkeit direkt zu ändern, ohne die Simulation anzuhalten.</p>"
+        }
+      ],
+      "related_topics": ["pm_steer", "tab_animation"]
+    },
+    "pm_constant": {
+      "category_id": "components",
+      "title": "Konstanten-Block (PMConstantWidget)",
+      "summary": "Ein mathematischer Block, der im physikalischen Modell konstante Größen definiert.",
+      "icon": "constant.gif",
+      "tags": ["konstante", "parameter", "wert"],
+      "widget_classes": ["PMConstantWidget"],
+      "sections": [
+        {
+          "heading": "Eigenschaften des Konstanten-Blocks",
+          "content_html": "<p>Dient zum Deklarieren von Naturkonstanten oder physikalischen Systemparametern (z. B. Masse <code>m = 1.5</code>, Reibungskoeffizient <code>mu = 0.05</code>, Erdbeschleunigung <code>g = 9.81</code>).</p>",
+          "items": [
+            {"name": "Name", "description": "Name der Konstanten (nur Buchstaben, keine Dopplungen).", "item_type": "string"},
+            {"name": "Value", "description": "Der feste reelle Zahlenwert.", "item_type": "float", "default_val": "1.0"},
+            {"name": "Output in animation", "description": "Aktivieren, um diese Variable in Koordinatenformeln des Animation-Tabs zu verwenden.", "item_type": "bool", "default_val": "false"}
+          ]
+        }
+      ],
+      "related_topics": ["tab_model", "pm_function", "pm_cumulate"]
+    },
+    "pm_function": {
+      "category_id": "components",
+      "title": "Funktions-Block (PMFunctionWidget)",
+      "summary": "Ein mathematischer Ausdrucksblock, der algebraische Beziehungen zwischen Größen definiert.",
+      "icon": "function.gif",
+      "tags": ["funktion", "formel", "ausdruck"],
+      "widget_classes": ["PMFunctionWidget"],
+      "sections": [
+        {
+          "heading": "Abhängiger mathematischer Ausdruck",
+          "content_html": "<p>Der Block erhält Eingabevariablen über die auf ihn zeigenden Connection-Pfeile. Ausdrücke können die Grundoperatoren <code>+ - * / ^</code> und Standardfunktionen wie <code>sin, cos, sqrt, exp, ln, abs</code> verwenden.</p>",
+          "items": [
+            {"name": "Formula", "description": "Der mathematische Ausdruck (z. B. <code>-k * x - b * v</code> oder <code>m * g * sin(alpha)</code>).", "item_type": "expression"}
+          ]
+        }
+      ],
+      "related_topics": ["pm_constant", "pm_cumulate", "pascl_syntax"]
+    },
+    "pm_cumulate": {
+      "category_id": "components",
+      "title": "Integrator-/Zustands-Block (PMCumulateWidget)",
+      "summary": "Der wichtigste Block eines kinematischen Modells: akkumuliert eine Größe über die Zeit mit einem numerischen Verfahren.",
+      "icon": "cumulate.gif",
+      "tags": ["cumulate", "integral", "ableitung", "zustand", "geschwindigkeit"],
+      "widget_classes": ["PMCumulateWidget"],
+      "sections": [
+        {
+          "heading": "Wesen der Zustandsakkumulation",
+          "content_html": "<p>In der Differentialphysik gilt für die Geschwindigkeit <code>v = Integral von a dt</code> und für die Position <code>x = Integral von v dt</code>. PMCumulateWidget ist genau dieses Integral im numerischen Modell.</p>",
+          "items": [
+            {"name": "Initial Value (Start)", "description": "Der Startwert zum Zeitpunkt t = 0 (z. B. Anfangsposition x0 = 10).", "item_type": "float", "default_val": "0.0"},
+            {"name": "Input Rate (dx/dt)", "description": "Die von einem anderen Block zugeführte Ableitungsgröße (z. B. Beschleunigung a in den Geschwindigkeitsblock v einspeisen).", "item_type": "link"}
+          ]
+        }
+      ],
+      "related_topics": ["pm_variation", "pme_pipeline", "numerical_solvers"]
+    },
+    "pm_variation": {
+      "category_id": "components",
+      "title": "Ableitungs-/Änderungs-Block (PMVariationWidget)",
+      "summary": "Ein Zwischenblock, der eine Ableitung erster Ordnung für einen Cumulate-Block bereitstellt.",
+      "icon": "variation.gif",
+      "tags": ["variation", "ableitung", "aenderung"],
+      "widget_classes": ["PMVariationWidget"],
+      "sections": [
+        {
+          "heading": "Rolle im geschlossenen Regelkreis",
+          "content_html": "<p>Wird üblicherweise zwischen dem Kraftberechnungsblock F und dem Geschwindigkeitsintegrator v platziert, um die Beziehung <code>dv/dt = F/m</code> auszudrücken.</p>"
+        }
+      ],
+      "related_topics": ["pm_cumulate", "pme_pipeline"]
+    },
+    "pm_measure": {
+      "category_id": "components",
+      "title": "Messsignal-Block (PMMeasureWidget)",
+      "summary": "Ein Block, der Echtzeitdaten von Hardware oder einer simulierten Quelle empfängt.",
+      "icon": "measure.gif",
+      "tags": ["messung", "measure", "kanal", "measle"],
+      "widget_classes": ["PMMeasureWidget"],
+      "sections": [
+        {
+          "heading": "Experimentelle Daten ins Modell bringen",
+          "content_html": "<p>Ermöglicht den direkten Vergleich eines realen Sensorsignals mit dem parallel laufenden theoretischen Modell.</p>"
+        }
+      ],
+      "related_topics": ["measle_overview", "measle_synthetic"]
+    },
+    "pm_adopt": {
+      "category_id": "components",
+      "title": "Übernahme-/Zuweisungs-Block (PMAdoptWidget)",
+      "summary": "Ein Block, der Variablenwerte an Ereigniszeitpunkten zuweist.",
+      "icon": "adopt.gif",
+      "tags": ["adopt", "zuweisen", "variable"],
+      "widget_classes": ["PMAdoptWidget"],
+      "sections": [
+        {
+          "heading": "Übernahmemechanismus",
+          "content_html": "<p>Weist bei Eintreffen eines Auslösesignals sofort einen berechneten Wert von einem Datenstrom einer anderen Variablen zu.</p>"
+        }
+      ],
+      "related_topics": ["pm_trigger", "pm_steer"]
+    },
+    "pm_steer": {
+      "category_id": "components",
+      "title": "Externer Steuerblock (PMSteerWidget)",
+      "summary": "Ein Block, der Benutzerinteraktionen von externen Tasten oder Schiebereglern empfängt.",
+      "icon": "steer.gif",
+      "tags": ["steuerung", "steer", "schieberegler"],
+      "widget_classes": ["PMSteerWidget"],
+      "sections": [
+        {
+          "heading": "Dynamische Parametersteuerung",
+          "content_html": "<p>Zieht der Benutzer einen Schieberegler im Animation-Tab, wird der Wert im PMSteerWidget sofort im PME-Modell aktualisiert.</p>"
+        }
+      ],
+      "related_topics": ["widget_controls", "tab_model"]
+    },
+    "pm_trigger": {
+      "category_id": "components",
+      "title": "Schwellwert-Trigger-Block (PMTriggerWidget)",
+      "summary": "Ein Block, der Schwellwertbedingungen erkennt (z. B. Kollision, überschrittene Amplitude), um umzukehren oder zu stoppen.",
+      "icon": "trigger.gif",
+      "tags": ["trigger", "ereignis", "schwelle", "kollision"],
+      "widget_classes": ["PMTriggerWidget"],
+      "sections": [
+        {
+          "heading": "Behandlung elastischer Stoßereignisse",
+          "content_html": "<p>Dient zur Simulation eines Balls, der von einer Wand abprallt (Vorzeichen der Geschwindigkeit umkehren, wenn die Position x die Wandschwelle erreicht).</p>"
+        }
+      ],
+      "related_topics": ["pm_adopt", "pme_pipeline"]
+    },
+    "widget_connection": {
+      "category_id": "components",
+      "title": "Datenverbindungsleitung (ConnectionWidget)",
+      "summary": "Die logische Verbindung und Signalrichtung zwischen Blöcken im Modell-Tab.",
+      "icon": "arrow.gif",
+      "tags": ["verbindung", "leitung", "link", "pfeil"],
+      "widget_classes": ["ConnectionWidget"],
+      "sections": [
+        {
+          "heading": "Verdrahtungsprinzipien im Modell-Tab",
+          "content_html": "<p>Wählen Sie das <b>Connection</b>-Werkzeug, drücken Sie die Maus auf dem Quellblock (z. B. Konstante m) und ziehen Sie zum Zielblock (z. B. Funktion a=F/m). Das System zeichnet automatisch einen Richtungspfeil und trägt die Variable in die Abhängigkeitstabelle ein.</p>",
+          "tips": [
+            "Entsteht eine algebraische Schleife, warnt das System in Rot.",
+            "Um eine Leitung zu löschen, selektieren Sie sie und drücken Sie Delete."
+          ]
+        }
+      ],
+      "related_topics": ["tab_model", "pme_pipeline"]
+    },
+    "widget_plotter3d": {
+      "category_id": "components",
+      "title": "3D-Darstellungsraum (Plotter3DWidget)",
+      "summary": "Eine Komponente zur Darstellung von Oberflächen und Trajektorien im dreidimensionalen Raum.",
+      "icon": "plotter3d.gif",
+      "tags": ["3d", "plotter3d", "raum", "trajektorie"],
+      "widget_classes": ["Plotter3DWidget"],
+      "sections": [
+        {
+          "heading": "Bewegung im Raum untersuchen",
+          "content_html": "<p>Zeichnen Sie die schraubenförmige Bahn eines geladenen Teilchens im Magnetfeld oder eine 3D-Potenzialfläche <code>z = f(x, y)</code>.</p>"
+        }
+      ],
+      "related_topics": ["widget_graph"]
+    },
+    "widget_ref_graph": {
+      "category_id": "components",
+      "title": "Referenzdiagramm (RefGraph)",
+      "summary": "Lädt Beispieldaten aus Experimenten ins Diagramm, um sie mit theoretischen Simulationsergebnissen zu vergleichen.",
+      "icon": "graph.gif",
+      "tags": ["ref_graph", "referenz", "vergleich", "experiment"],
+      "widget_classes": ["RefGraph"],
+      "sections": [
+        {
+          "heading": "Abweichung zwischen Modell und Realität bewerten",
+          "content_html": "<p>Laden Sie eine Tabelle mit Beispieldaten aus einer Textdatei oder einem früheren Experiment und legen Sie sie über das laufende Diagramm, um Dämpfungs- und Steifigkeitskoeffizienten an die Realität anzupassen.</p>"
+        }
+      ],
+      "related_topics": ["widget_graph", "measle_overview"]
+    },
+    "dialog_ort_sheet": {
+      "category_id": "dialogs",
+      "title": "Positions- & Koordinatendialog (OrtSheet)",
+      "summary": "Der zentrale Dialog zum Festlegen statischer Koordinaten, dynamischer Formeln, des Drehwinkels und des Drehpunkts für jedes Widget.",
+      "icon": "properties.gif",
+      "tags": ["ort_sheet", "koordinaten", "eigenschaften", "position", "formel"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Parameter im Positions-Tab (Ort)",
+          "items": [
+            {"name": "Coordinate Mode", "description": "Koordinatenmodus: Oben-links (Top-Left) oder Zentrum (Center).", "item_type": "choice"},
+            {"name": "X, Y (Koordinaten)", "description": "Festen Zahlenwert oder verknüpfte Formel eingeben (z. B. <code>200 + 50*sin(t)</code> oder <code>o1.centerx</code>).", "item_type": "expression"},
+            {"name": "Width, Height", "description": "Horizontale und vertikale Größe der Komponente.", "item_type": "expression"},
+            {"name": "Rotation Phi (phi)", "description": "Drehwinkel des Objekts um seinen Drehpunkt.", "item_type": "expression"},
+            {"name": "Pivot", "description": "Relative Drehpunktkoordinaten als Angelpunkt beim Drehen des Objekts.", "item_type": "point"}
+          ],
+          "tips": [
+            "Das System prüft Formeln in Echtzeit: Eine grüne Zeile 'gültige Syntax' bedeutet eine korrekte Formel; eine rote Zeile weist auf eine fehlende Klammer oder eine nicht deklarierte Variable hin."
+          ]
+        }
+      ],
+      "related_topics": ["widget_rect", "widget_spring"]
+    },
+    "dialog_graphen_properties": {
+      "category_id": "dialogs",
+      "title": "Diagramm-Kurvendialog (Graphen Properties)",
+      "summary": "Liste der angezeigten Kurven, X/Y-Quellvariablen, Farben und Linienstile konfigurieren.",
+      "icon": "graph.gif",
+      "tags": ["graphen", "kurven", "farbe", "linienstil"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Kurvenkonfiguration (Curve Setup)",
+          "content_html": "<p>Mehrere Kurven auf demselben Achsensystem hinzufügen (z. B. gleichzeitig die Auslenkung <code>x(t)</code> in Rot und die Geschwindigkeit <code>v(t)</code> in Blau zeichnen).</p>"
+        }
+      ],
+      "related_topics": ["widget_graph", "dialog_skalen_properties"]
+    },
+    "dialog_skalen_properties": {
+      "category_id": "dialogs",
+      "title": "Achsen-Skalendialog (Skalen Properties)",
+      "summary": "Minimal-/Maximalgrenzen, Einheiten und Teilstriche für die Koordinatenachsen festlegen.",
+      "icon": "graph.gif",
+      "tags": ["skalen", "achsen", "bereich", "einheiten"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Sichtbereich des Diagramms festlegen",
+          "content_html": "<p>Ermöglicht es, den beobachteten Bereich zu fixieren oder einen linearen/logarithmischen Skalenmodus passend zur Aufgabe zu wählen.</p>"
+        }
+      ],
+      "related_topics": ["widget_graph", "dialog_graphen_properties"]
+    },
+    "dialog_project_options": {
+      "category_id": "dialogs",
+      "title": "Projektoptionen-Dialog (Project Options)",
+      "summary": "Zeitschritt dt, numerischen Integrationsalgorithmus und Startoptionen der Simulation festlegen.",
+      "icon": "options.gif",
+      "tags": ["projektoptionen", "dt", "rk4", "euler", "einstellungen"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Numerische Berechnungsparameter",
+          "items": [
+            {"name": "dt (Zeitschritt)", "description": "Integrationsschrittweite (üblicherweise 0.001 bis 0.05 s). Ein kleinerer Schritt ist genauer, kostet aber mehr CPU-Leistung.", "item_type": "float", "default_val": "0.01"},
+            {"name": "Integration Algorithm", "description": "Löser: Euler (1. Ordnung – schnell) oder Runge-Kutta 4 (RK4 – hohe Genauigkeit).", "item_type": "choice", "default_val": "Runge-Kutta 4"},
+            {"name": "Auto Start", "description": "Simulation automatisch starten, sobald eine Projektdatei geladen wird.", "item_type": "bool", "default_val": "false"},
+            {"name": "Show Model in Animation", "description": "Ein blasses Blockdiagramm des physikalischen Modells hinter dem Animation-Tab zeichnen.", "item_type": "bool", "default_val": "false"}
+          ]
+        }
+      ],
+      "related_topics": ["numerical_solvers", "pme_pipeline"]
+    },
+    "dialog_measle_setup": {
+      "category_id": "dialogs",
+      "title": "Messkonfigurations-Dialog (Measle Setup)",
+      "summary": "Sensoranschlusskanäle, Abtastrate und künstliche Signalquellen verwalten.",
+      "icon": "measlesetup.gif",
+      "tags": ["measle_setup", "kanaele", "synthetic", "labpro"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Messquelle wählen (Measurement Source)",
+          "content_html": "<p>Flexibel zwischen Hardwarequellen (LabPro über seriell/USB) und der simulierten <b>Synthetic</b>-Signalquelle wechseln (keine externe Hardware nötig – ideal für Unterricht und Selbststudium).</p>"
+        }
+      ],
+      "related_topics": ["measle_overview", "measle_synthetic", "oscilloscope"]
+    },
+    "pme_pipeline": {
+      "category_id": "pme_simulation",
+      "title": "Funktionsweise der PME-Engine",
+      "summary": "Die Verarbeitungskette vom Topologie-Blockdiagramm zum PASCL-Skript und die Echtzeit-Simulationsschleife.",
+      "icon": "run.gif",
+      "tags": ["pme", "pipeline", "topologie", "codegenerator"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Verarbeitungskette (Processing Pipeline)",
+          "content_html": "<p>Beim Drücken von <b>Compile (F8)</b> oder <b>Run (F9)</b> führt das System nacheinander aus:</p><ol><li><b>Topologieanalyse (ModelTopology)</b>: Den gerichteten Graphen der Blöcke im Modell-Tab durchlaufen und die Berechnungsreihenfolge zur Auflösung logischer Abhängigkeiten bestimmen.</li><li><b>Skripterzeugung (PMScriptGenerator)</b>: Automatisch standardisierten PASCL-Quellcode mit den Differentialgleichungen und der Integrationsschleife erzeugen.</li><li><b>Syntaxanalyse (Lexer &amp; Parser)</b>: Das Skript in einen abstrakten Syntaxbaum (AST) überführen.</li><li><b>Ausführungs-VM (PMEThread &amp; Solvers)</b>: Eine Endlosschleife berechnet die Werte bei <code>t = t + dt</code>, schreibt sie in den TraceBuffer und synchronisiert die Animation-Canvas mit stabilen 60 Bildern pro Sekunde.</li></ol>"
+        }
+      ],
+      "related_topics": ["pascl_syntax", "numerical_solvers", "tab_script"]
+    },
+    "pascl_syntax": {
+      "category_id": "pme_simulation",
+      "title": "Syntax der PASCL-Skriptsprache",
+      "summary": "PAKMAs eigene Programmiersprache, angelehnt an den Pascal-Standard.",
+      "icon": "script.gif",
+      "tags": ["pascl", "syntax", "programmierung", "pascal"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Aufbau eines Beispielskripts",
+          "content_html": "<p>Ein standardmäßiger PASCL-Quelltext zur Simulation einer harmonischen Pendelschwingung:</p>",
+          "code_sample": "t0 := 0;\ndt := 0.01;\nt_end := 20.0;\nt := 0;\n\nk := 10.0;   {Federsteifigkeit N/m}\nm := 1.0;    {Masse kg}\nx := 5.0;    {Anfangsposition}\nv := 0.0;    {Anfangsgeschwindigkeit}\n\nrepeat\n    F := -k * x;\n    a := F / m;\n    v := v + a * dt;\n    x := x + v * dt;\n    t := t + dt;\nuntil t >= t_end;"
+        },
+        {
+          "heading": "Integrierte mathematische Funktionen",
+          "content_html": "<p>Das System stellt fertige Funktionen für reelle Zahlen bereit:</p><ul><li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>: Trigonometrie (Winkel im Bogenmaß).</li><li><code>exp(x)</code>, <code>ln(x)</code>: Exponentialfunktion zur Basis e und natürlicher Logarithmus.</li><li><code>sqrt(x)</code>: Quadratwurzel.</li><li><code>abs(x)</code>: Absolutwert.</li><li><code>rnd()</code>: Zufallszahl im Bereich [0, 1].</li></ul>"
+        }
+      ],
+      "related_topics": ["pme_pipeline", "tab_script"]
+    },
+    "numerical_solvers": {
+      "category_id": "pme_simulation",
+      "title": "Numerische Differentiallöser",
+      "summary": "Vergleich des Euler-Verfahrens erster Ordnung mit Runge-Kutta vierter Ordnung (RK4).",
+      "icon": "options.gif",
+      "tags": ["loeser", "euler", "runge_kutta", "rk4", "numerik"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Den passenden Löser wählen",
+          "items": [
+            {"name": "Euler Scripter (1. Ordnung)", "description": "Ein einfaches Verfahren: x(t+dt) = x(t) + v(t)*dt. Sehr schnell, doch bei langen harmonischen Schwingungen kann sich der Fehler aufsummieren und die Amplitude nach oben driften.", "item_type": "Algorithm"},
+            {"name": "Runge-Kutta 4 (RK4 – empfohlen)", "description": "Berechnet vier Koeffizienten k1, k2, k3, k4 pro Schritt dt. Erhält die Energie sehr genau und vermeidet Phasendrift bei Pendel- und Planetensystemen.", "item_type": "Algorithm"}
+          ]
+        }
+      ],
+      "related_topics": ["dialog_project_options", "pme_pipeline"]
+    },
+    "measle_overview": {
+      "category_id": "measle",
+      "title": "Architektur der experimentellen Messtechnik (Measle)",
+      "summary": "Das System zur Verwaltung von Messkanälen, Datenpuffern und der Sensor-Hardwareintegration.",
+      "icon": "measlesetup.gif",
+      "tags": ["measle", "messung", "kanal", "puffer"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Aufbau des Measle-Teilsystems",
+          "content_html": "<p>Es umfasst einen <b>MeasleManager</b>, der eine Liste von <b>Channel</b>-Objekten koordiniert, Daten periodisch in einen <b>MeasurementBuffer</b> liest und das Speichern/Laden realer Messdatendateien ermöglicht.</p>"
+        }
+      ],
+      "related_topics": ["measle_synthetic", "oscilloscope", "pm_measure"]
+    },
+    "measle_synthetic": {
+      "category_id": "measle",
+      "title": "Synthetische Messquelle (Synthetic Generator)",
+      "summary": "Ein integrierter virtueller Signalgenerator, der keine Hardware benötigt.",
+      "icon": "measlesetup.gif",
+      "tags": ["synthetic", "sinus", "rechteck", "kuenstlich"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Unterstützte Wellenformen",
+          "content_html": "<p>Wahlweise Sinuswelle, Rechteckwelle, Dreieckswelle oder zufällige weiße Rauschimpulse mit einfach anpassbarer Amplitude und Periode ausgeben.</p>"
+        }
+      ],
+      "related_topics": ["measle_overview", "oscilloscope"]
+    },
+    "oscilloscope": {
+      "category_id": "measle",
+      "title": "Oszilloskop",
+      "summary": "Ein Werkzeug zum Messen und Anzeigen schwingender Spannungssignale über die Zeit oder als Lissajous-Figuren.",
+      "icon": "meter.gif",
+      "tags": ["oszilloskop", "wellenform", "signal"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Wellensignale untersuchen",
+          "content_html": "<p>Bietet Time/Div- und Volts/Div-Regler wie ein echtes Oszilloskop im Physiklabor.</p>"
+        }
+      ],
+      "related_topics": ["measle_overview", "widget_graph"]
+    },
+    "shortcuts_table": {
+      "category_id": "shortcuts",
+      "title": "Referenz der Tastenkürzel & Canvas-Navigation",
+      "summary": "Eine vollständige Übersicht der Tastenkürzel und Maus-Techniken auf der Canvas.",
+      "icon": "redo.gif",
+      "tags": ["tastenkuerzel", "tastatur", "maus", "canvas", "zoom"],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Tastenkürzel für Datei & Bearbeitung",
+          "items": [
+            {"name": "Ctrl + N", "description": "Ein neues leeres Projekt anlegen."},
+            {"name": "Ctrl + O", "description": "Eine vorhandene Projektdatei öffnen (.pap, .xml)."},
+            {"name": "Ctrl + S", "description": "Die aktuelle Projektdatei speichern."},
+            {"name": "Ctrl + Z", "description": "Rückgängig (Undo)."},
+            {"name": "Ctrl + Y / Ctrl + Shift + Z", "description": "Die letzte Rückgängig-Aktion wiederholen (Redo)."},
+            {"name": "Ctrl + C / Ctrl + X / Ctrl + V", "description": "Objekte kopieren, ausschneiden und einfügen."},
+            {"name": "Ctrl + D", "description": "Ein Objekt schnell um +10px versetzt duplizieren."},
+            {"name": "Ctrl + A", "description": "Alle Widgets auf der Canvas auswählen."},
+            {"name": "Ctrl + G", "description": "Das Ausrichtungsraster (Grid) ein- oder ausblenden."},
+            {"name": "Delete", "description": "Das/die ausgewählte(n) Objekt(e) löschen."}
+          ]
+        },
+        {
+          "heading": "Tastenkürzel zur Simulationssteuerung",
+          "items": [
+            {"name": "F8", "description": "Das Skript kompilieren (Compile script)."},
+            {"name": "F9", "description": "Die Simulation starten (Run)."},
+            {"name": "F10", "description": "Die Simulation von Anfang an wiederholen (Replay t=0)."},
+            {"name": "F11", "description": "Einen Zeitschritt weiterführen (Step dt)."},
+            {"name": "Space (Leertaste)", "description": "Die Simulation anhalten oder fortsetzen."}
+          ]
+        },
+        {
+          "heading": "Mausaktionen auf der Zeichenfläche (Canvas)",
+          "items": [
+            {"name": "Mausrad", "description": "Die Canvas um den Mauszeiger herum vergrößern oder verkleinern."},
+            {"name": "Ctrl + 0", "description": "Den Zoom auf die Standardgröße 100% zurücksetzen."},
+            {"name": "Ziehen im leeren Bereich / Mittlere Maustaste", "description": "Den Arbeitsbereich verschieben (Pan Canvas)."},
+            {"name": "Shift / Ctrl + Ziehen", "description": "Ein Auswahlrechteck (Rubber-band) zum gleichzeitigen Auswählen mehrerer Objekte aufziehen."},
+            {"name": "Doppelklick auf ein Widget", "description": "Den detaillierten Eigenschaftsdialog dieses Widgets öffnen."},
+            {"name": "Rechtsklick auf ein Widget", "description": "Das Kontextmenü öffnen: Drehen, Scheren, Z-Order, Stamp-Spur, Benutzerhandbuch öffnen."}
+          ]
+        }
+      ],
+      "related_topics": ["toolbar_actions", "tab_animation"]
+    }
+  }
+}

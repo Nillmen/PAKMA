@@ -580,6 +580,25 @@
     "snapshot_no_panel": "Không có panel hiển thị để chụp.",
     "snapshot_saved": "Đã lưu ảnh chụp tới"
   },
+  "doc": {
+    "title": "Tài liệu",
+    "back": "Quay lại",
+    "forward": "Tiếp",
+    "home": "Trang chủ",
+    "home_tooltip": "Tổng quan",
+    "zoom_in": "Phóng to",
+    "zoom_out": "Thu nhỏ",
+    "close": "Đóng",
+    "search_placeholder": "Tìm kiếm...",
+    "table_property": "Thuộc tính / Thành phần",
+    "table_meaning": "Ý nghĩa & Mô tả",
+    "table_type": "Kiểu / Mặc định",
+    "default_prefix": "MĐ: {v}",
+    "note_label": "Lưu ý:",
+    "see_also": "Xem thêm",
+    "home_title": "Tài liệu PyPAKMA",
+    "home_subtitle": "Tài liệu hướng dẫn sử dụng và tra cứu các chức năng, component và kịch bản mô phỏng"
+  },
   "menu": {
     "properties": "Thuộc tính...",
     "copy_paste": "Sao chép&Dán",

@@ -2247,6 +2247,16 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + **Kiem chung**: `scratch/test_polar_ccw.py` 8/8 PASS (A0/A90/A180/A270 + reload + set_polar + radians, khang dinh CCW); `scratch/_diag_doc.py` truoc fix `AFTER-RESET oval2 hidden=1 vis=False x=241`, sau fix `hidden=None vis=True x=249` (DUNG); `scratch/repro_gek_real.py` 3 chu ky start/stop ca 2 oval luon visible + dung vi tri; `scratch/repro_gek_oval.py` idempotent (delta (0,0)); `GetProblems` pme_engine khong loi. (`test_mainview_live_ode` FAIL `steps==0` la TEST SAN CO SAI — kanone.pap la script-driven nen `start_simulation` di nhanh khong, khong do `trace_buffer`; KHONG goi `reset()` => khong lien quan den fix nay.)
 
 
+- **Phase 51 — KHO TAI LIEU DA NGON NGU + GOM DU LIEU JSON VE resources/i18n/doc (DA CODE + TEST, working tree)**:
+  + **Da ngon ngu**: them `user_guide_en.json` + `user_guide_de.json` dich day du tu `user_guide_vi.json` (7 danh muc / 39 chu de); giu nguyen `id`, `widget_classes`, `icon`, `item_type`, `default_val`, cau truc `sections` -> mapping right-click widget->chu de va tra cuu khong doi.
+  + **Manager (`document/manager.py`)**: `DEFAULT_LANG="en"`, `FALLBACK_LANGS=("en","vi")`; `load(lang_code=None)` lay ngon ngu tu `I18nManager`; chuoi thu `lang -> en -> vi`; `_current_lang` ghi theo ma THUC SU nap (khong phai ma yeu cau); them `get_language()/set_language()`; dang ky `language_changed` de hot-reload; i18n hoa nhan HTML (tieu de bang, "Default: {v}", "Note:", "See also", tieu de/phu de trang Home).
+  + **Viewer (`document/viewer_dialog.py`)**: toan bo nut/tooltip/placeholder qua `tr()`; them `retranslate_ui()` + `register_retranslate_target()` -> doi ngon ngu cap nhat ca chrome, cay danh muc, trang dang mo va bo loc tim kiem.
+  + **Catalog**: them namespace `doc.*` (17 key) vao `resources/i18n/en|vi|de.json`.
+  + **Gom du lieu**: chuyen 3 file `document/data/user_guide_*.json` -> `resources/i18n/doc/{en,vi,de}.json` (ten file = ma ngon ngu); `get_data_dir()` dung `get_resources_dir()/i18n/doc` (chuan ca khi frozen), giu `get_legacy_data_dir()` fallback `document/data`; `PyPAKMA.spec` them `"document"` vao `hiddenimports` -> ban exe khong con mat tai lieu.
+  + **Kiem chung**: headless `QT_QPA_PLATFORM=offscreen`: mac dinh en, 39 chu de/7 muc; switch vi->de->en cap nhat manager + dialog + tieu de HTML; ma la (vd "fr") fallback en; search "spring" = 4; ca 6 file JSON parse OK; `py_compile` = 0.
+  + **Con lai (chua lam)**: `changelog/` van chua duoc bundle trong spec -> can them vao `datas` hoac chuyen sang `resources/changelog/`.
+
+
 # BACKLOG NEO CONG THUC — CAC VAN DE CON LAI (tu audit Phase 46; A+C lam o Phase 47, B/C/D/F/G da DONG o Phase 49)
 
 > Trang thai: CHI CON 2 muc E va H CHUA TRIEN KHAI (xac minh bang test headless `QT_QPA_PLATFORM=offscreen` truoc khi sua). Cac muc B/C/D/F/G HOAN THANH — xem Phase 49 o LOG phia tren.

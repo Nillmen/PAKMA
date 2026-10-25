@@ -29,6 +29,7 @@ hiddenimports = [
     "pme",
     "util",
     "measle",
+    "document",
     "svg",
 ]
 

@@ -14,7 +14,7 @@ from PyQt6.QtGui import QIcon, QFont
 
 from util.resource_manager import get_icon, load_stylesheet
 from util.constants import Icons, FILE_DIALOG_QSS
-from util.i18n import tr
+from util.i18n import tr, I18nManager
 from document.manager import DocumentManager
 from document.models import DocTopic, DocCategory
 
@@ -47,6 +47,34 @@ class DocumentViewerDialog(QDialog):
             self.navigate_to_topic(initial_topic_id)
         else:
             self.show_home()
+
+        # Dang ky dich lai + nap lai du lieu khi doi ngon ngu (hot-switch).
+        I18nManager.get_instance().register_retranslate_target(self)
+
+    def retranslate_ui(self):
+        """Ap dung lai chuoi giao dien va nap lai du lieu tai lieu theo ngon ngu hien tai."""
+        app_lang = I18nManager.get_instance().get_language()
+        if self.doc_mgr.get_language() != app_lang:
+            self.doc_mgr.set_language(app_lang)
+
+        self.setWindowTitle(tr("doc.title", "Documents"))
+        self.btn_back.setText(tr("doc.back", "Back"))
+        self.btn_back.setToolTip(tr("doc.back", "Back"))
+        self.btn_forward.setText(tr("doc.forward", "Forward"))
+        self.btn_forward.setToolTip(tr("doc.forward", "Forward"))
+        self.btn_home.setText(tr("doc.home", "Home"))
+        self.btn_home.setToolTip(tr("doc.home_tooltip", "Overview"))
+        self.btn_zoom_out.setToolTip(tr("doc.zoom_out", "Zoom out"))
+        self.btn_zoom_in.setToolTip(tr("doc.zoom_in", "Zoom in"))
+        self.btn_close.setText(tr("doc.close", "Close"))
+        self.search_edit.setPlaceholderText(tr("doc.search_placeholder", "Search..."))
+
+        self._populate_tree()
+        if self.current_topic_id:
+            self.navigate_to_topic(self.current_topic_id, record_history=False)
+        else:
+            self.show_home()
+        self._on_search_text_changed(self.search_edit.text())
 
     @classmethod
     def open_documentation(cls, parent=None, initial_topic: Optional[str] = None):
@@ -85,20 +113,20 @@ class DocumentViewerDialog(QDialog):
         header_bar = QHBoxLayout()
         header_bar.setSpacing(6)
 
-        self.btn_back = QPushButton("Back", self)
-        self.btn_back.setToolTip("Back")
+        self.btn_back = QPushButton(tr("doc.back", "Back"), self)
+        self.btn_back.setToolTip(tr("doc.back", "Back"))
         self.btn_back.clicked.connect(self._go_back)
         self.btn_back.setEnabled(False)
         header_bar.addWidget(self.btn_back)
 
-        self.btn_forward = QPushButton("Forward", self)
-        self.btn_forward.setToolTip("Forward")
+        self.btn_forward = QPushButton(tr("doc.forward", "Forward"), self)
+        self.btn_forward.setToolTip(tr("doc.forward", "Forward"))
         self.btn_forward.clicked.connect(self._go_forward)
         self.btn_forward.setEnabled(False)
         header_bar.addWidget(self.btn_forward)
 
-        self.btn_home = QPushButton("Home", self)
-        self.btn_home.setToolTip("Overview")
+        self.btn_home = QPushButton(tr("doc.home", "Home"), self)
+        self.btn_home.setToolTip(tr("doc.home_tooltip", "Overview"))
         self.btn_home.clicked.connect(self.show_home)
         header_bar.addWidget(self.btn_home)
 
@@ -108,20 +136,20 @@ class DocumentViewerDialog(QDialog):
         header_bar.addWidget(sep)
 
         self.btn_zoom_out = QPushButton("A-", self)
-        self.btn_zoom_out.setToolTip("Zoom out")
+        self.btn_zoom_out.setToolTip(tr("doc.zoom_out", "Zoom out"))
         self.btn_zoom_out.setFixedWidth(34)
         self.btn_zoom_out.clicked.connect(lambda: self._adjust_font(-1))
         header_bar.addWidget(self.btn_zoom_out)
 
         self.btn_zoom_in = QPushButton("A+", self)
-        self.btn_zoom_in.setToolTip("Zoom in")
+        self.btn_zoom_in.setToolTip(tr("doc.zoom_in", "Zoom in"))
         self.btn_zoom_in.setFixedWidth(34)
         self.btn_zoom_in.clicked.connect(lambda: self._adjust_font(1))
         header_bar.addWidget(self.btn_zoom_in)
 
         header_bar.addStretch()
 
-        self.btn_close = QPushButton("Close", self)
+        self.btn_close = QPushButton(tr("doc.close", "Close"), self)
         self.btn_close.clicked.connect(self.close)
         header_bar.addWidget(self.btn_close)
 
@@ -136,7 +164,7 @@ class DocumentViewerDialog(QDialog):
         left_layout.setSpacing(8)
 
         self.search_edit = QLineEdit(left_panel)
-        self.search_edit.setPlaceholderText("Search...")
+        self.search_edit.setPlaceholderText(tr("doc.search_placeholder", "Search..."))
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.textChanged.connect(self._on_search_text_changed)
         left_layout.addWidget(self.search_edit)
