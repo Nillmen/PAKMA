@@ -19,6 +19,7 @@ from util.constants import (
     ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR,
     ATTR_IMAGE_DATA, ATTR_IMAGE_URL, ATTR_CLASS
 )
+from util.shape_style import border_width, is_filled
 
 
 class OvalWidget(Widget):
@@ -28,6 +29,8 @@ class OvalWidget(Widget):
     PREFIX = SHAPE_PREFIX_OVAL
     DEFAULT_WIDTH = OVAL_DEFAULT_WIDTH
     DEFAULT_HEIGHT = OVAL_DEFAULT_HEIGHT
+    # Tab Display hien checkbox 'To nen' cho widget nay (xem farb_sheet.py).
+    supports_fill = True
 
     # Hằng số thuộc tính XML (Ánh xạ 1:1 từ OvalWidget.java)
     ATTR_STARTANGLE = ATTR_START_ANGLE
@@ -90,10 +93,7 @@ class OvalWidget(Widget):
         super().update_from_model()
         self._load_image_from_model()
         if hasattr(self, "model") and self.model:
-            if self.model.contains(ATTR_BORDER):
-                self.border_width = float(self.model.get_double(ATTR_BORDER, 0.0))
-            else:
-                self.border_width = 0.0
+            self.border_width = border_width(self.model, 0.0)
             bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
                   or self.model.get_color("bordercolor", None))
             if bc:
@@ -113,9 +113,10 @@ class OvalWidget(Widget):
         # Trích xuất thuộc tính viền (model là source of truth)
         border_w = 0.0
         b_col = self.border_color
+        filled = True
         if hasattr(self, "model") and self.model:
-            if self.model.contains(ATTR_BORDER):
-                border_w = float(self.model.get_double(ATTR_BORDER, 0.0))
+            border_w = border_width(self.model, 0.0)
+            filled = is_filled(self.model)
             bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
                   or self.model.get_color("bordercolor", None))
             if bc:
@@ -145,7 +146,7 @@ class OvalWidget(Widget):
             else:
                 painter.setPen(Qt.PenStyle.NoPen)
             fill_col = self.color if self.color else self.fill_color
-            painter.setBrush(QBrush(fill_col))
+            painter.setBrush(QBrush(fill_col) if filled else Qt.BrushStyle.NoBrush)
 
             if aa >= 0:
                 painter.drawPie(r, int(sa * 16), int(aa * 16))
@@ -175,18 +176,24 @@ class OvalWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (Ort, Winkel, Farb, Image).
-        Khop JPAKMA: OvalWidget extends ImageWidget (KHONG phai AnimWidgetBase) => khong co CoordinateSystem."""
+        """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (Ort, Winkel, Farb,
+        Coordinate system, Image).
+        Khop JPAKMA: OvalWidget extends ImageWidget -> BorderWidget ->
+        TransformWidgetBase -> AnimWidgetBase => CO tab Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        # JPAKMA: AnimWidgetBase.createPropertyDialog chen Coordinate system
+        # ngay sau Color; ImageDialog cua JPAKMA dat CUOI.
+        pd.add_sheet(CoordinateSystemSheet(pd))
         # Anh xa ImageDialog cua JPAKMA dat CUOI: voi hinh ellipse, anh chi la
         # hoa tiet trang tri -> kem quan trong hon vi tri/goc/mau.
         pd.add_sheet(ImageDialogSheet(pd))

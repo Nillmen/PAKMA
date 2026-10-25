@@ -16,6 +16,7 @@ from util.constants import (
     POLYGON_COLOR_FILL, POLYGON_COLOR_BORDER, POLYGON_BORDER_WIDTH,
     ATTR_POINTS_COUNT, ATTR_IS_CLOSED
 )
+from util.shape_style import border_width, is_filled
 
 
 class PolygonWidget(Widget):
@@ -23,6 +24,8 @@ class PolygonWidget(Widget):
     Đa giác đồ họa tự do N đỉnh trên Canvas (Ánh xạ từ PolygonWidget.java / poly.gif).
     """
     PREFIX = SHAPE_PREFIX_POLYGON
+    # Tab Display hien checkbox 'To nen' cho widget nay (xem farb_sheet.py).
+    supports_fill = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_POLYGON}1", parent=None,
                  width: float = POLYGON_DEFAULT_WIDTH, height: float = POLYGON_DEFAULT_HEIGHT):
@@ -130,9 +133,13 @@ class PolygonWidget(Widget):
 
         # 1. Vẽ thân đa giác
         fill_col = self.color if self.color else QColor(POLYGON_COLOR_FILL)
-        painter.setBrush(QBrush(fill_col))
+        painter.setBrush(QBrush(fill_col) if is_filled(self.model) else Qt.BrushStyle.NoBrush)
         border_col = self.model.get("bordercolor", POLYGON_COLOR_BORDER)
-        painter.setPen(QPen(QColor(border_col), POLYGON_BORDER_WIDTH))
+        pen_w = border_width(self.model, POLYGON_BORDER_WIDTH)
+        if pen_w > 0:
+            painter.setPen(QPen(QColor(border_col), pen_w))
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
 
         is_closed = self.model.get(ATTR_IS_CLOSED, True)
         if is_closed:
@@ -188,16 +195,20 @@ class PolygonWidget(Widget):
             self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho PolygonWidget (Ort, Winkel, Farb).
-        Khop JPAKMA: PolygonWidget extends TransformWidgetBase => khong co Image, khong co CoordinateSystem."""
+        """Tạo hộp thoại thuộc tính đa tab cho PolygonWidget (Ort, Winkel, Farb,
+        Coordinate system).
+        Khop JPAKMA: PolygonWidget extends TransformWidgetBase -> AnimWidgetBase
+        => khong co Image nhung CO Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         return pd
 

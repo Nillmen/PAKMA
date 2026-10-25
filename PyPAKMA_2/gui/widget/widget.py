@@ -14,6 +14,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor
 from util.resource_manager import get_image_path, get_icon
 from util.constants.icons import Icons
 from util.i18n import tr
+from util.math_util import color_channel
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
     WIDGET_LABEL_HEIGHT, WIDGET_MIN_WIDTH,
@@ -28,15 +29,16 @@ from util.constants import (
     ATTR_STAMP, TAB_ANGLE,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL,
     ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY,
-    ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_COLOR, ATTR_BORDER_COLOR,
+    ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA,
     ATTR_ZORDER, ATTR_HIDDEN, ATTR_FROM, ATTR_TO, ATTR_TEXT, ATTR_BREADTH,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_ANGLE, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
-    ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS,
+    ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS, ATTR_COORDSYS_IDX,
     ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
     ATTR_IS_POLAR, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT, ATTR_TERM_SHEAR_ANGLE,
+    ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
     SHORTCUT_CUT, SHORTCUT_COPY, SHORTCUT_PASTE, SHORTCUT_DUPLICATE, SHORTCUT_DELETE,
     MENU_EXIT_ROTATE,
     BLOCK_ANCHORS, ENDPOINT_ANCHORS
@@ -271,7 +273,14 @@ class Widget(QGraphicsItem):
 
     @property
     def color(self) -> Optional[QColor]:
-        """Màu sắc của Widget từ WidgetModel (Ánh xạ từ Widget.java getColor)."""
+        """Màu sắc của Widget từ WidgetModel (Ánh xạ từ Widget.java getColor).
+
+        Màu động lúc đang chạy (`_anim_color`, sinh ra từ colortermr/g/b/alpha)
+        được ưu tiên; `update_from_model` xóa nó để trả về màu thiết kế.
+        """
+        anim = getattr(self, "_anim_color", None)
+        if isinstance(anim, QColor) and anim.isValid():
+            return anim
         if self.model and self.model.contains("color"):
             c = self.model.get_color("color")
             if isinstance(c, QColor) and c.isValid():
@@ -885,6 +894,9 @@ class Widget(QGraphicsItem):
             # attr mau doc lap). Cac subclass co mau rieng (VectorWidget,
             # SpringWidget, ...) tu dong cap nhat attr cua minh trong
             # update_from_model cua lop do.
+            # Xoa mau dong truoc khi doc model: vat vua chay xong thi tro ve mau
+            # thiet ke, khong giu lai mau cua buoc cuoi.
+            self.reset_dynamic_color()
             c = self.model.get_color(ATTR_COLOR, None)
             if c:
                 if hasattr(self, "fill_color"):
@@ -1066,16 +1078,32 @@ class Widget(QGraphicsItem):
 
         Chỉ báo thay đổi khi màu thực sự khác để khung hình không phải repaint
         lặp lại cùng một màu (color-script thường trả về hằng số).
+
+        `color` la property doc tu model nen khong the gan truc tiep (se ghi vao
+        file); giu mau dong o `_anim_color` de property `color` tra ra ma
+        khong lam ban model.
         """
         if not isinstance(new_color, QColor) or not new_color.isValid():
             return False
         changed = False
+        if getattr(self, "_anim_color", None) != new_color:
+            self._anim_color = new_color
+            changed = True
         for attr_name in ("fill_color", "line_color", "head_color"):
             if hasattr(self, attr_name):
                 if getattr(self, attr_name) != new_color:
                     setattr(self, attr_name, new_color)
                     changed = True
         return changed
+
+    def reset_dynamic_color(self):
+        """Xoa màu động để widget trở về đúng màu thiết kế trong model.
+
+        Duoc goi khi dung/Reset mo phong. `update_from_model` cung xoa,
+        nhưng mot so widget (MultiVector/ChainVector) ghi de ham do ma khong
+        goi super -> can mot moc reset khong the bi bo tron.
+        """
+        self._anim_color = None
 
     def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
         """
@@ -1101,6 +1129,15 @@ class Widget(QGraphicsItem):
                 from util import scene_index
                 coord_w = scene_index.find_widget(self.scene(), str(coordsys_name))
                 if coord_w is not None and hasattr(coord_w, "to_screen"):
+                    # Do thi co nhieu thang do: "ten:ScaleN" luu N vao
+                    # ATTR_COORDSYS_IDX (CoordinateSystemSheet) -> phai chuyen
+                    # theo dung thang do da chon (JPAKMA CoordinateTransform).
+                    try:
+                        scale_idx = int(self.model.get(ATTR_COORDSYS_IDX, 0) or 0)
+                    except (TypeError, ValueError):
+                        scale_idx = 0
+                    if scale_idx and hasattr(coord_w, "get_scale"):
+                        return coord_w.to_screen(px, py, scale_idx)
                     return coord_w.to_screen(px, py)
             return px, py
 
@@ -1265,32 +1302,53 @@ class Widget(QGraphicsItem):
                         self.text = new_txt_str
                     changed = True
 
-        # 7. Đánh giá màu sắc động (color-script / colorterm / RGB channels)
-        col_term = self.model.get(ATTR_COLOR_SCRIPT) or self.model.get(ATTR_COLOR_TERM)
-        r_term = self.model.get(ATTR_COLOR_R_SCRIPT)
-        g_term = self.model.get(ATTR_COLOR_G_SCRIPT)
-        b_term = self.model.get(ATTR_COLOR_B_SCRIPT)
+        # 7. Đánh giá màu sắc động.
+        #    Chuan JPAKMA (AnimWidgetBase.getColorScript): 4 kenh R/G/B/Opacity,
+        #    kenh nao khong co bieu thuc thi lay thanh phan tuong ung cua mau
+        #    tinh trong model. Key cu `color*-script` / `colorterm` cua PyPAKMA
+        #    van duoc doc de file cu khong bi mat hieu luc.
+        static_color = self.model.get_color(ATTR_COLOR, None)
+        if not isinstance(static_color, QColor) or not static_color.isValid():
+            static_color = getattr(self, "fill_color", None) or QColor(Qt.GlobalColor.black)
+        r_term = self.model.get(ATTR_TERM_COLOR_R) or self.model.get(ATTR_COLOR_R_SCRIPT)
+        g_term = self.model.get(ATTR_TERM_COLOR_G) or self.model.get(ATTR_COLOR_G_SCRIPT)
+        b_term = self.model.get(ATTR_TERM_COLOR_B) or self.model.get(ATTR_COLOR_B_SCRIPT)
+        a_term = self.model.get(ATTR_TERM_COLOR_ALPHA)
 
-        if r_term or g_term or b_term:
-            rv = int(eval_math_term(str(r_term), ctx) or 0) if r_term else 0
-            gv = int(eval_math_term(str(g_term), ctx) or 0) if g_term else 0
-            bv = int(eval_math_term(str(b_term), ctx) or 0) if b_term else 0
-            new_c = QColor(max(0, min(255, rv)), max(0, min(255, gv)), max(0, min(255, bv)))
+        if r_term or g_term or b_term or a_term:
+            channels = [static_color.red(), static_color.green(),
+                        static_color.blue(), static_color.alpha()]
+            # Opacity cua PAKMA nam o key rieng `alpha` -> lay lam gia tri nen.
+            if self.model.get(ATTR_ALPHA, None) is not None:
+                channels[3] = self.model.get_int(ATTR_ALPHA, channels[3])
+            for term, index in ((r_term, 0), (g_term, 1), (b_term, 2), (a_term, 3)):
+                if not term:
+                    continue
+                # _eval_bound_term (khong phai eval_math_term thuan) de kenh mau
+                # tham chieu duoc vat khac: `<Ball>.centerx`, `@o`...
+                value = self._eval_bound_term(str(term), ctx, is_x=True)
+                number = color_channel(value)
+                if number is not None:
+                    channels[index] = number
+            new_c = QColor(channels[0], channels[1], channels[2], channels[3])
             if self._apply_dynamic_color(new_c):
                 changed = True
-        elif col_term:
-            cv = eval_math_term(str(col_term), ctx)
-            if cv is not None:
-                try:
-                    if isinstance(cv, (int, float)):
-                        ival = int(cv) & 0xFFFFFFFF
-                        new_c = QColor((ival >> 16) & 0xFF, (ival >> 8) & 0xFF, ival & 0xFF, (ival >> 24) & 0xFF)
-                    else:
-                        new_c = QColor(str(cv))
-                    if self._apply_dynamic_color(new_c):
-                        changed = True
-                except Exception:
-                    pass
+        else:
+            col_term = self.model.get(ATTR_COLOR_SCRIPT) or self.model.get(ATTR_COLOR_TERM)
+            if col_term:
+                cv = eval_math_term(str(col_term), ctx)
+                if cv is not None:
+                    try:
+                        if isinstance(cv, (int, float)):
+                            ival = int(cv) & 0xFFFFFFFF
+                            new_c = QColor((ival >> 16) & 0xFF, (ival >> 8) & 0xFF,
+                                           ival & 0xFF, (ival >> 24) & 0xFF)
+                        else:
+                            new_c = QColor(str(cv))
+                        if self._apply_dynamic_color(new_c):
+                            changed = True
+                    except Exception:
+                        pass
 
         # 8. Nếu là GraphWidget: Cập nhật các đường cong có term_x_func, term_y_func
         if hasattr(self, "curves") and hasattr(self, "add_point"):

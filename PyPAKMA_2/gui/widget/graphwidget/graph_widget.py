@@ -171,18 +171,21 @@ class GraphWidget(Widget):
 
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại cấu hình thuộc tính GraphenPlotterSheet chuẩn 1:1 JPAKMA.
-        GraphWidget extends ImageWidget => co day du Ort + Winkel + Farb + Image + Graphen."""
+        GraphWidget extends ImageWidget => co day du Ort + Winkel + Farb + Image
+        + Coordinate system + Graphen."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.graphen_plotter_sheet import GraphenPlotterSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         # ImageDialog (anh nen trang tri) dat cuoi, sau Vi tri/Goc/Mau.
         pd.add_sheet(ImageDialogSheet(pd))
         # The "Graph" la thuoc tinh CHINH cua do thi -> FRONT de len dau.

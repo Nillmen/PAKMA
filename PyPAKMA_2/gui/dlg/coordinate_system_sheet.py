@@ -48,27 +48,92 @@ class CoordinateSystemSheet(PropertyDialogSheet):
     # ------------------------------------------------------------------
     # Populate
     # ------------------------------------------------------------------
+    @staticmethod
+    def _num_scales(wm) -> int:
+        """So thang do cua mot GraphWidget theo model (0 neu khong phai do thi)."""
+        try:
+            return max(0, int(wm.get(ATTR_NUM_SCALES, 0) or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def _collect_coordinate_systems(self):
+        """Tra ve [(ten, so_scale)] cua moi he toa do dang co trong file.
+
+        Nguon UU TIEN la Scene: vat vua ve ma CHUA luu chi ton tai o do (ban
+        Java doc thang Document duoc vi WidgetModel cua no luon nam trong
+        Document; PyPAKMA lai tach vat Animation ra doc.animation_elements).
+        Sau Scene moi den du lieu file: animation_elements + model.widgets.
+        Ten lay theo dinh danh (name), KHONG phai nhan hien thi - dung ten nay
+        duoc luu vao ATTR_COORDSYS va duoc toa do luc chay tra cuu.
+        """
+        found = {}
+
+        def add(name, num_scales):
+            key = str(name or "").strip()
+            if not key or key.lower() in found:
+                return
+            found[key.lower()] = (key, int(num_scales or 0))
+
+        scene = getattr(self.get_owner(), "scene", None)
+        if scene is not None:
+            try:
+                items = scene.items()
+            except (RuntimeError, AttributeError):
+                items = []
+            for it in items:
+                wm = getattr(it, "model", None)
+                if wm is None:
+                    continue
+                cls_name = type(it).__name__
+                if "CoordinateWidget" in cls_name:
+                    add(getattr(it, "name", "") or getattr(wm, "name", ""), 0)
+                elif "GraphWidget" in cls_name:
+                    scales = getattr(it, "scales", None)
+                    count = len(scales) if scales is not None else self._num_scales(wm)
+                    add(getattr(it, "name", "") or getattr(wm, "name", ""), count)
+
+        doc = self.get_document()
+        if doc is not None:
+            elements = getattr(doc, "animation_elements", None) or []
+            for elem in elements:
+                if not isinstance(elem, dict):
+                    continue
+                cls_name = str(elem.get("__CLASS__") or elem.get("className") or "")
+                name = elem.get("name") or elem.get("__NAME__") or ""
+                if "CoordinateWidget" in cls_name:
+                    add(name, 0)
+                elif "GraphWidget" in cls_name:
+                    try:
+                        count = int(elem.get(ATTR_NUM_SCALES, 0) or 0)
+                    except (TypeError, ValueError):
+                        count = 0
+                    add(name, count)
+            model = getattr(doc, "model", None)
+            for name, wm in (getattr(model, "widgets", None) or {}).items():
+                if wm is None:
+                    continue
+                cls_name = str(getattr(wm, "widget_type", "") or wm.get("__CLASS__", "") or "")
+                if "CoordinateWidget" in cls_name:
+                    add(name, 0)
+                elif "GraphWidget" in cls_name:
+                    add(name, self._num_scales(wm))
+
+        return sorted(found.values(), key=lambda item: item[0].lower())
+
     def _populate_items(self):
-        """Rebuild danh sach combo: Screen coordinates + CoordinateWidget names + GraphWidget:ScaleN."""
+        """Rebuild danh sach combo: Screen coordinates + ten moi truc (Axes) + moi
+        thang do cua do thi (GraphWidget) dang co trong file."""
         prev = self.cb_coord.currentText()
         self.cb_coord.blockSignals(True)
         self.cb_coord.clear()
         self.cb_coord.addItem(LBL_SCREEN_COORDS)
 
-        doc = self.get_document()
-        if doc and hasattr(doc, "model") and doc.model:
-            for name, wm in doc.model.widgets.items():
-                cls_name = str(getattr(wm, "widget_type", "") or wm.get("__CLASS__", "") or "")
-                display_name = getattr(wm, "display_name", "") or wm.get("__NAME__") or name
-                if "CoordinateWidget" in cls_name:
-                    self.cb_coord.addItem(str(display_name))
-                elif "GraphWidget" in cls_name:
-                    try:
-                        num_scales = int(wm.get(ATTR_NUM_SCALES, 0) or 0)
-                    except (TypeError, ValueError):
-                        num_scales = 0
-                    for i in range(num_scales):
-                        self.cb_coord.addItem(f"{display_name}{_SCALE_SEP}{i}")
+        for name, num_scales in self._collect_coordinate_systems():
+            if num_scales <= 0:
+                self.cb_coord.addItem(name)
+            else:
+                for i in range(num_scales):
+                    self.cb_coord.addItem(f"{name}{_SCALE_SEP}{i}")
 
         if prev:
             idx = self.cb_coord.findText(prev)

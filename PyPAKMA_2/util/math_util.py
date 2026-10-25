@@ -126,6 +126,35 @@ def format_number(value: Any, precision: int = 6) -> str:
     return s if s not in ("", "-") else "0"
 
 
+def color_channel(value: Any) -> Optional[int]:
+    """
+    Quy mot gia tri ve kenh mau 0..255 theo dung cach JPAKMA lam.
+
+    JPAKMA (FarbDialogSheet.java:117-122, AnimWidgetBase.java:240-247) dung
+    `Math.abs(v) % 256`: so am -> doi dau, so > 255 -> vong lap (300 -> 44).
+
+    - So (int/float, ke ca inf/NaN) -> kenh tuong ung, `None` neu khong phai so huu han.
+    - Chuoi -> chi chan khi la SO NGUYEN to (giong `Integer.parseInt` cua JPAKMA,
+      khong phai `float()` cua Python): '128' -> 128, ' 12 ' -> 12, '-4' -> 4,
+      con '12.5' / 'abc' / '#ff0000' -> None (FarbDialogSheet coi do la BIEU THUC).
+
+    Dung chung cho 4 o Red/Green/Blue/Opacity trong Display tab (luc soan)
+    va vong chay dong `apply_simulation_step` (luc mo phong).
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        if not math.isfinite(value):
+            return None
+        return abs(int(value)) % 256
+    if not isinstance(value, str):
+        return None
+    try:
+        return abs(int(value.strip())) % 256
+    except (TypeError, ValueError):
+        return None
+
+
 def eval_point_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Optional[Tuple[float, float]]:
     """
     Đánh giá biểu thức điểm tọa độ dạng '(x, y)' hoặc 'x, y'.

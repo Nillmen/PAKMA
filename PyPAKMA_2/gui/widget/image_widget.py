@@ -99,18 +99,21 @@ class ImageWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Hộp thoại thuộc tính cho ImageWidget (ImageDialogSheet, OrtSheet, WinkelSheet, FarbSheet).
-        Khop JPAKMA: ImageWidget ke thừa BorderWidget nen co day du Image + Ort + Winkel + Farb."""
+        """Hộp thoại thuộc tính cho ImageWidget (Image, Ort, Winkel, Farb, Coordinate system).
+        Khop JPAKMA: ImageWidget ke thừa BorderWidget -> AnimWidgetBase nen co day
+        du Image + Ort + Winkel + Farb + Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA ImageWidget.java: addSheet(new ImageDialogSheet(pd, LT("Image")), FRONT)
         pd.add_sheet(ImageDialogSheet(pd), PropertyDialog.FRONT)
         return pd
@@ -177,17 +180,20 @@ class MultiImageWidget(ImageWidget):
 
     def create_property_dialog(self, parent=None):
         """Hộp thoại thuộc tính cho MultiImageWidget.
-        Anh xa JPAKMA MultiImageWidget.java: MultiImageSheet (FRONT) + Ort + Winkel + Farb.
+        Anh xa JPAKMA MultiImageWidget.java: MultiImageSheet (FRONT) + Ort + Winkel
+        + Farb + Coordinate system (thua ke ImageWidget -> AnimWidgetBase).
         MultiImageSheet ke thua ImageDialogSheet va bo sung them ZIP archive URL."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.multi_image_sheet import MultiImageSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(MultiImageSheet(pd), PropertyDialog.FRONT)
         return pd
