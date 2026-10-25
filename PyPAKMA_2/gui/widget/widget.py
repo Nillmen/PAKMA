@@ -10,7 +10,8 @@ from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QStyleOptionGraphi
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor
 
-from util.resource_manager import get_image_path
+from util.resource_manager import get_image_path, get_icon
+from util.constants.icons import Icons
 from util.i18n import tr
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
@@ -1611,7 +1612,16 @@ class Widget(QGraphicsItem):
         act_inspector = menu.addAction(tr("menu.inspector", MENU_INSPECTOR))
         act_inspector.triggered.connect(self.open_inspector)
 
+        # 9. Tai lieu huong dan (chuyen thang toi document cua component)
+        act_doc = menu.addAction(get_icon(Icons.HELP), tr("menu.widget_document", "Document..."))
+        act_doc.triggered.connect(self.open_component_help)
+
         return menu
+
+    def open_component_help(self):
+        """Mo cua so tai lieu huong dan cho linh kien nay."""
+        from document.viewer_dialog import DocumentViewerDialog
+        DocumentViewerDialog.open_widget_doc(self)
 
     def open_inspector(self):
         """Mo cua so inspector cho toan bo canvas (anh xa InspectorAction.java)."""

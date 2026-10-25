@@ -105,6 +105,14 @@ class HelpDialog(QDialog):
         root.addWidget(self.browser, 1)
 
         row = QHBoxLayout()
+        self.btn_user_guide = QPushButton(self)
+        self.btn_user_guide.clicked.connect(self._open_user_guide)
+        row.addWidget(self.btn_user_guide)
+
+        self.btn_versions = QPushButton(self)
+        self.btn_versions.clicked.connect(self._open_versions)
+        row.addWidget(self.btn_versions)
+
         self.btn_about = QPushButton(self)
         self.btn_about.clicked.connect(self._show_about)
         row.addWidget(self.btn_about)
@@ -117,7 +125,7 @@ class HelpDialog(QDialog):
         row.addWidget(buttons)
         root.addLayout(row)
 
-        self.resize(560, 480)
+        self.resize(600, 480)
 
         # Dich toan bo theo ngon ngu hien tai VA tu cap nhat khi hot-switch
         # (register_retranslate_target goi retranslate_ui() ngay lan dau).
@@ -127,9 +135,19 @@ class HelpDialog(QDialog):
         """Ap dung lai tieu de + noi dung HTML + nhan nut theo ngon ngu hien tai."""
         self.setWindowTitle(tr("help.title", "Help"))
         self.browser.setHtml(_help_html())
-        self.btn_about.setText(tr("help.about", "About"))
+        self.btn_user_guide.setText(tr("help.documents", "Documents..."))
+        self.btn_versions.setText(tr("help.versions", "Versions..."))
+        self.btn_about.setText(tr("help.about", "About..."))
         if getattr(self, "_btn_close", None) is not None:
             self._btn_close.setText(tr("common.close", "Close"))
+
+    def _open_user_guide(self):
+        from document.viewer_dialog import DocumentViewerDialog
+        DocumentViewerDialog.open_documentation(self)
+
+    def _open_versions(self):
+        from gui.dlg.version_dialog import VersionHistoryDialog
+        VersionHistoryDialog.open_versions(self)
 
     def _show_about(self):
         from PyQt6.QtWidgets import QMessageBox

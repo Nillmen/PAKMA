@@ -50,3 +50,8 @@ PydemoPAKMA_teacher/
 test_*.png
 *_screenshot.png
 ~$*
+
+# Crash and Agent session logs
+logs/
+*.log
+agent_sessions/
