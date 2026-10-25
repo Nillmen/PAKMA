@@ -54,8 +54,8 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         # 1. Cấu hình cửa sổ
         name = model.name if hasattr(model, "name") and model.name else "Widget"
         self.setWindowTitle(f"{tr('dialog.properties_of', TITLE_PROPERTIES_OF)}{name}")
-        self.setMinimumSize(460, 520)
-        self.resize(480, 580)
+        self.setMinimumSize(300, 480)
+        self.resize(420, 560)
         self.setModal(True)
 
         # Nạp stylesheet từ resources/style/dialog.qss nếu app chưa nạp
@@ -122,8 +122,9 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
         main_layout.addLayout(btn_bar)
 
-        # Tu nong chieu ngang dialog theo sheet (dan duoc bo sung dan trong add_sheet).
-        self._register_autofit_containers([], min_width=460)
+        # Tu nong/thu chieu ngang dialog theo sheet (dan duoc bo sung dan trong
+        # add_sheet). allow_shrink=True: tab Display hep hon thi dialog theo.
+        self._register_autofit_containers([], min_width=0, allow_shrink=True)
 
     def get_model(self) -> WidgetModel:
         return self.model
