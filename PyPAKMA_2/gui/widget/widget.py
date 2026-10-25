@@ -5,6 +5,7 @@ Kế thừa QGraphicsItem để tận dụng tối đa khả năng tăng tốc p
 Hỗ trợ 8 điểm neo Resize (ResizeHandle) co giãn linh hoạt khi được chọn.
 """
 import math
+import re
 from typing import Optional, List, Any
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QStyleOptionGraphicsItem, QWidget, QMenu
 from PyQt6.QtCore import Qt, QRectF, QPointF
@@ -32,6 +33,7 @@ from util.constants import (
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_ANGLE, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS,
     ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
+    ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
     ATTR_IS_POLAR, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT, ATTR_TERM_SHEAR_ANGLE,
@@ -44,6 +46,24 @@ from util.constants import (
 
 
 from gui.widget.resize_handle import HandlePosition, ResizeHandle
+
+
+# Regex nhận dạng tham chiếu vật thể trong công thức hoạt hình:
+#   <Tên Đối Tượng>.method()   |   doi_tuong.prop   |   <đối_tượng>
+# Biên dịch MỘT LẦN ở mức module (trước đây tạo lại cho mỗi lần giải term).
+_REF_TERM_PATTERN = re.compile(
+    r"(?:<([\w\s]+)>|(?:\b([a-zA-Z_]\w*)))\."
+    r"(get[a-zA-Z0-9_]*|centerx|centery|leftx|lefty|rightx|righty|topx|topy|"
+    r"bottomx|bottomy|startx|starty|endx|endy|middlex|middley|width|height|"
+    r"pos|center|top|bottom|left|right|[xywh])(?:\(\))?|<([\w\s]+)>"
+)
+_ANCHOR_TOKENS = frozenset(BLOCK_ANCHORS) | frozenset(ENDPOINT_ANCHORS)
+_FALLBACK_BALL_NAMES = frozenset(
+    ("ball", "circle", "oval", "sphere", "bong", "quabong", "qua_bong", "qua_cau")
+)
+
+# Sentinel cho cac gia tri dong (value/text/color) chua tung duoc ap dung lan nao.
+_ANIM_UNSET = object()
 
 
 class Widget(QGraphicsItem):
@@ -204,19 +224,50 @@ class Widget(QGraphicsItem):
 
     def _apply_anchor_position(self, tx: float, ty: float,
                                have_x: bool = True, have_y: bool = True,
-                               anchor_name: Optional[str] = None):
+                               anchor_name: Optional[str] = None) -> bool:
         """Doi widget de DIEM NEO (anchor_name hoac doc model) dap xuong (tx, ty) scene.
 
         Rotation-safe: tinh DELTA tren mapToScene (anchor_scene - pos) nen khong
         bi anh huong boi xoay. Truc thieu term (have_*=False) GIU nguyen vi tri.
         anchor='center' -> y het setPos(tx, ty) (hanh vi cu, tuong thich nguoic).
+        Tra ve True neu widget THUC SU di chuyen (dung de bo qua repaint).
         """
         anchor_scene = self.mapToScene(self.self_anchor_local_point(anchor_name))
         dx = (tx - anchor_scene.x()) if have_x else 0.0
         dy = (ty - anchor_scene.y()) if have_y else 0.0
         if abs(dx) < 1e-9 and abs(dy) < 1e-9:
-            return
+            return False
         self.setPos(self.x() + dx, self.y() + dy)
+        return True
+
+    def is_relative_position(self) -> bool:
+        """X/Y có đang ở chế độ TƯƠNG ĐỐI (Delta) hay không (đọc từ model)."""
+        model = getattr(self, "model", None)
+        if not model:
+            return False
+        try:
+            return bool(model.get_int(ATTR_POS_RELATIVE, 0))
+        except Exception:
+            return False
+
+    def location_base_offset(self) -> tuple:
+        """Gốc (X0, Y0) cộng vào xterm/yterm khi bật Delta; (0, 0) khi tắt.
+
+        Nhờ vậy công thức X/Y chỉ là ĐỘ DỜI: vật giữ nguyên chỗ đặt thiết kế
+        khi Delta = 0 thay vì nhảy về giá trị tuyệt đối tính được.
+        """
+        model = getattr(self, "model", None)
+        if not model or not self.is_relative_position():
+            return 0.0, 0.0
+
+        def _num(key: str) -> float:
+            try:
+                val = float(model.get(key, 0) or 0)
+            except (TypeError, ValueError):
+                return 0.0
+            return val if math.isfinite(val) else 0.0
+
+        return _num(ATTR_BASE_X), _num(ATTR_BASE_Y)
 
     @property
     def color(self) -> Optional[QColor]:
@@ -247,6 +298,9 @@ class Widget(QGraphicsItem):
         if hasattr(self, "model") and self.model:
             self.model.name = name
             self.model.put("__NAME__", name)
+        # Tên đổi -> chỉ mục tên của Scene phải được dựng lại.
+        from util import scene_index
+        scene_index.invalidate(self.scene())
 
     def setRect(self, r: QRectF, update_pivot: bool = False):
         """Thiết lập kích thước nội dung mới, đồng thời cập nhật các điểm neo và liên kết."""
@@ -684,6 +738,10 @@ class Widget(QGraphicsItem):
             # Widget đang bị gỡ khỏi Scene (value is None) -> Dọn dẹp RotateModifier ngay lập tức
             if value is None and self._rotate_modifier is not None:
                 self.exit_rotate_mode()
+            # Thành phần của Scene đổi -> bỏ chỉ mục tên đã cache (tra cứu @o/<Ten>).
+            from util import scene_index
+            scene_index.invalidate(self.scene())
+            scene_index.invalidate(value)
         elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
             new_pos = value
             if getattr(self, "_ignore_position_change", False):
@@ -901,16 +959,17 @@ class Widget(QGraphicsItem):
         scene.addItem(stamp_item)
 
     def _eval_bound_term(self, term_str: str, ctx: dict, is_x: bool) -> Optional[float]:
-        """Đánh giá biểu thức toán học hoặc tham chiếu widget (<ball>.getX / ball.x / ball.top...) trong quá trình mô phỏng."""
+        """Đánh giá biểu thức toán học hoặc tham chiếu widget (<ball>.getX / ball.x / ball.top...) trong quá trình mô phỏng.
+
+        Tra cứu vật thể dùng chỉ mục tên của Scene (`util.scene_index`) thay vì
+        quét toàn bộ `scene.items()` cho mỗi tham chiếu -> giảm chi phí O(N) còn O(1).
+        """
         if not term_str or not isinstance(term_str, str):
             return None
-        import re
         from util.math_util import eval_math_term
+        from util import scene_index
 
-        # Hỗ trợ cả <Tên Đối Tượng>.method() lẫn đối_tượng.prop / <đối_tượng>
-        # (liệt kê đủ token neo để khớp với từ điển gợi ý của popup @).
-        pattern = r"(?:<([\w\s]+)>|(?:\b([a-zA-Z_]\w*)))\.(get[a-zA-Z0-9_]*|centerx|centery|leftx|lefty|rightx|righty|topx|topy|bottomx|bottomy|startx|starty|endx|endy|middlex|middley|width|height|pos|center|top|bottom|left|right|[xywh])(?:\(\))?|<([\w\s]+)>"
-        _anchor_tokens = set(BLOCK_ANCHORS) | set(ENDPOINT_ANCHORS)
+        _anchor_tokens = _ANCHOR_TOKENS
         # Danh dau tham chieu <vat> NGOAC DAI da bi xoa: KHONG duoc im lang tra 0
         # (gay nhay ve goc va ghi de toa do = 0 khi mo Properties / chay
         # simulation). Neu co thi cuoi ham tra ve None = "khong xac dinh".
@@ -921,26 +980,20 @@ class Widget(QGraphicsItem):
             prop_name = (match.group(3) or "").lower()
             is_bracketed = bool(match.group(1) or match.group(4))
 
-            target_item = None
-            if self.scene():
-                # 1. Tra cứu chính xác theo tên widget hoặc model name
-                target_item = next(
-                    (it for it in self.scene().items()
-                     if getattr(it, "name", "").strip().lower() == target_name.lower()
-                     or (hasattr(it, "model") and getattr(it.model, "name", "").strip().lower() == target_name.lower())),
-                    None
-                )
-                # 2. Dự phòng thông minh cho quả cầu / bóng / oval
-                if target_item is None and target_name.lower() in ("ball", "circle", "oval", "sphere", "bong", "quabong", "qua_bong", "qua_cau"):
+            scene = self.scene()
+            target_item = scene_index.find_widget(scene, target_name) if scene is not None else None
+            if target_item is None and scene is not None:
+                # Dự phòng thông minh cho quả cầu / bóng / oval (hiếm khi dùng)
+                if target_name.lower() in _FALLBACK_BALL_NAMES:
                     target_item = next(
-                        (it for it in self.scene().items()
+                        (it for it in scene.items()
                          if it.__class__.__name__ == "OvalWidget" or getattr(it, "name", "").lower().startswith("oval")),
                         None
                     )
-                # 3. Dự phòng nếu chỉ có duy nhất 1 widget khác trên canvas (chỉ áp dụng khi người dùng dùng ngoặc <...>)
+                # Dự phòng nếu chỉ có duy nhất 1 widget khác trên canvas (chỉ áp dụng khi người dùng dùng ngoặc <...>)
                 if target_item is None and is_bracketed:
                     other_widgets = [
-                        it for it in self.scene().items()
+                        it for it in scene.items()
                         if hasattr(it, "rect") and it != self
                         and not getattr(it, "_is_handle", False)
                         and not getattr(it, "_is_modifier", False)
@@ -1003,10 +1056,26 @@ class Widget(QGraphicsItem):
                     res_y += h / 2.0
                 return str(res_y)
 
-        replaced_expr = re.sub(pattern, _replace_widget_ref, term_str)
+        replaced_expr = _REF_TERM_PATTERN.sub(_replace_widget_ref, term_str)
         if missing_ref:
             return None
         return eval_math_term(replaced_expr, ctx)
+
+    def _apply_dynamic_color(self, new_color: QColor) -> bool:
+        """Gán màu động cho mọi thuộc tính màu hiện có; trả True nếu CÓ đổi.
+
+        Chỉ báo thay đổi khi màu thực sự khác để khung hình không phải repaint
+        lặp lại cùng một màu (color-script thường trả về hằng số).
+        """
+        if not isinstance(new_color, QColor) or not new_color.isValid():
+            return False
+        changed = False
+        for attr_name in ("fill_color", "line_color", "head_color"):
+            if hasattr(self, attr_name):
+                if getattr(self, attr_name) != new_color:
+                    setattr(self, attr_name, new_color)
+                    changed = True
+        return changed
 
     def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
         """
@@ -1022,11 +1091,16 @@ class Widget(QGraphicsItem):
         if not hasattr(self, "model") or not self.model:
             return
 
+        # Theo dõi "có thay đổi thật" để bỏ qua repaint khi khung hình không
+        # làm gì (vật đứng yên / công thức trả cùng giá trị).
+        changed = False
+
         def _transform_pt(px: float, py: float):
             coordsys_name = self.model.get(ATTR_COORDSYS)
             if coordsys_name and self.scene():
-                coord_w = next((it for it in self.scene().items() if getattr(it, "name", "") == coordsys_name and hasattr(it, "to_screen")), None)
-                if coord_w:
+                from util import scene_index
+                coord_w = scene_index.find_widget(self.scene(), str(coordsys_name))
+                if coord_w is not None and hasattr(coord_w, "to_screen"):
                     return coord_w.to_screen(px, py)
             return px, py
 
@@ -1095,6 +1169,7 @@ class Widget(QGraphicsItem):
                     if hasattr(self, "arrow_modifier") and self.arrow_modifier:
                         self.arrow_modifier.update_positions(self.p_from, self.p_to)
                     self.update()
+                changed = True
         else:
             # 2. Đánh giá vị trí (xterm, yterm) cho hình khối và chốt ghim
             x_term = self.model.get(ATTR_TERM_X)
@@ -1119,17 +1194,26 @@ class Widget(QGraphicsItem):
                     have_y = True
 
             if updated_pos:
+                # Che do Delta: (xterm, yterm) = DO DOI so voi goc (X0, Y0)
+                if self.is_relative_position():
+                    base_x, base_y = self.location_base_offset()
+                    cur_x += base_x
+                    cur_y += base_y
                 cur_x, cur_y = _transform_pt(cur_x, cur_y)
                 # F: term = vi tri DIEM NEO da chon (center = hanh vi cu y het)
-                self._apply_anchor_position(cur_x, cur_y,
-                                            have_x=have_x, have_y=have_y)
+                if self._apply_anchor_position(cur_x, cur_y,
+                                               have_x=have_x, have_y=have_y):
+                    changed = True
 
             # 3. Đánh giá góc quay (angleterm)
             ang_term = self.model.get(ATTR_TERM_ANGLE)
             if ang_term and (getattr(self, "is_rotatable", False) or hasattr(self, "set_angle_rad")):
                 new_ang = eval_math_term(str(ang_term), ctx)
                 if new_ang is not None:
-                    self.set_angle_rad(new_ang)
+                    old_ang = getattr(self, "angle_rad", None)
+                    if old_ang is None or abs(float(new_ang) - float(old_ang)) > 1e-9:
+                        self.set_angle_rad(new_ang)
+                        changed = True
 
         # 4. Đánh giá kích thước (widthterm, heightterm)
         w_term = self.model.get(ATTR_TERM_WIDTH)
@@ -1145,14 +1229,21 @@ class Widget(QGraphicsItem):
                 nh = eval_math_term(str(h_term), ctx)
                 if nh is not None and nh > 1.0:
                     cur_h = nh
-            self.setRect(QRectF(-cur_w / 2, -cur_h / 2, cur_w, cur_h))
+            if abs(cur_w - self._rect.width()) > 1e-9 or abs(cur_h - self._rect.height()) > 1e-9:
+                self.setRect(QRectF(-cur_w / 2, -cur_h / 2, cur_w, cur_h))
+                changed = True
 
         # 5. Đánh giá giá trị đo (valueterm) cho các thiết bị đo hoặc thanh trượt
         val_term = self.model.get(ATTR_TERM_VALUE)
         if val_term and hasattr(self, "set_value"):
             new_val = eval_math_term(str(val_term), ctx)
             if new_val is not None:
-                self.set_value(new_val)
+                # Giá trị không đổi -> không cần gọi lại set_value/repaint.
+                prev_val = getattr(self, "_anim_last_value", _ANIM_UNSET)
+                if prev_val is _ANIM_UNSET or new_val != prev_val:
+                    self._anim_last_value = new_val
+                    self.set_value(new_val)
+                    changed = True
 
         # 6. Đánh giá văn bản động (text-script / textterm) cho TextWidget, TextAreaWidget
         txt_term = self.model.get(ATTR_TEXT_SCRIPT) or self.model.get(ATTR_TEXT_TERM)
@@ -1163,12 +1254,16 @@ class Widget(QGraphicsItem):
                     new_txt_str = f"{new_txt:.2f}".rstrip('0').rstrip('.') if '.' in f"{new_txt:.2f}" else f"{new_txt:.0f}"
                 else:
                     new_txt_str = str(new_txt)
-                if hasattr(self, "content"):
-                    self.content = new_txt_str
-                elif hasattr(self, "setText"):
-                    self.setText(new_txt_str)
-                elif hasattr(self, "text"):
-                    self.text = new_txt_str
+                # Chuỗi hiển thị không đổi -> bỏ qua việc đặt lại text.
+                if new_txt_str != getattr(self, "_anim_last_text", None):
+                    self._anim_last_text = new_txt_str
+                    if hasattr(self, "content"):
+                        self.content = new_txt_str
+                    elif hasattr(self, "setText"):
+                        self.setText(new_txt_str)
+                    elif hasattr(self, "text"):
+                        self.text = new_txt_str
+                    changed = True
 
         # 7. Đánh giá màu sắc động (color-script / colorterm / RGB channels)
         col_term = self.model.get(ATTR_COLOR_SCRIPT) or self.model.get(ATTR_COLOR_TERM)
@@ -1181,9 +1276,8 @@ class Widget(QGraphicsItem):
             gv = int(eval_math_term(str(g_term), ctx) or 0) if g_term else 0
             bv = int(eval_math_term(str(b_term), ctx) or 0) if b_term else 0
             new_c = QColor(max(0, min(255, rv)), max(0, min(255, gv)), max(0, min(255, bv)))
-            if hasattr(self, "fill_color"): self.fill_color = new_c
-            if hasattr(self, "line_color"): self.line_color = new_c
-            if hasattr(self, "head_color"): self.head_color = new_c
+            if self._apply_dynamic_color(new_c):
+                changed = True
         elif col_term:
             cv = eval_math_term(str(col_term), ctx)
             if cv is not None:
@@ -1193,10 +1287,8 @@ class Widget(QGraphicsItem):
                         new_c = QColor((ival >> 16) & 0xFF, (ival >> 8) & 0xFF, ival & 0xFF, (ival >> 24) & 0xFF)
                     else:
                         new_c = QColor(str(cv))
-                    if new_c.isValid():
-                        if hasattr(self, "fill_color"): self.fill_color = new_c
-                        if hasattr(self, "line_color"): self.line_color = new_c
-                        if hasattr(self, "head_color"): self.head_color = new_c
+                    if self._apply_dynamic_color(new_c):
+                        changed = True
                 except Exception:
                     pass
 
@@ -1207,8 +1299,11 @@ class Widget(QGraphicsItem):
                 py = eval_math_term(curve.term_y_func, ctx) if curve.term_y_func else None
                 if px is not None and py is not None:
                     self.add_point(idx, px, py)
+                    changed = True
 
-        self.update()
+        # Chỉ repaint khi thật sự có thay đổi (truoc day luon goi moi khung hinh).
+        if changed:
+            self.update()
 
     def apply_design_location_preview(self):
         """Xem trước vị trí ngay khi bấm OK (thiết kế), KHÔNG cần Play.
@@ -1257,6 +1352,10 @@ class Widget(QGraphicsItem):
         ny = _resolve(self.model.get(ATTR_TERM_Y), False)
         if nx is None and ny is None:
             return
+        if self.is_relative_position():
+            base_x, base_y = self.location_base_offset()
+            nx = nx + base_x if nx is not None else None
+            ny = ny + base_y if ny is not None else None
         self._apply_anchor_position(nx if nx is not None else self.x(),
                                     ny if ny is not None else self.y(),
                                     have_x=nx is not None, have_y=ny is not None)
@@ -1316,13 +1415,17 @@ class Widget(QGraphicsItem):
                     queue.append(item)  # de quy: dependent cua no cung phai bam theo
 
     def preview_location_from_text(self, x_term: str, y_term: str,
-                                   anchor_name: Optional[str] = None):
+                                   anchor_name: Optional[str] = None,
+                                   base_x: float = 0.0, base_y: float = 0.0):
         """Xem trước SỐNG khi đang gõ trong OrtSheet (chưa bấm OK, chưa lưu model).
 
         Dời ngay trên Canvas bất kỳ trục nào mà văn bản ô nhập đang giải ra số
         HỮU HẠN (số tĩnh hoặc <đối_tượng>.<neo> hợp lệ). Trục chưa phân giải được
         (gõ dở, tham chiếu lỗi...) -> GIỮ nguyên vị trí hiện tại. Chỉ áp dụng cho
         widget khối (OrtSheet); widget 2 điểm mút dùng sheet riêng -> bỏ qua.
+
+        base_x/base_y: gốc Delta (X0, Y0) - chỉ dùng khi widget bật chế độ
+        tương đối, khác 0 và công thức ở trên là ĐỘ DỜI.
         """
         import math
         if not (hasattr(self, "model") and self.model):
@@ -1342,6 +1445,8 @@ class Widget(QGraphicsItem):
 
         nx = _resolve(x_term, True)
         ny = _resolve(y_term, False)
+        nx = nx + base_x if nx is not None else None
+        ny = ny + base_y if ny is not None else None
         if nx is None and ny is None:
             return
         # Live-preview: chi di chuyen item de NHIN, khong ghi model (giu gia tri cu).

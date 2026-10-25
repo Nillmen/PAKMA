@@ -21,8 +21,10 @@ from pme.runge_kutta_scripter import RungeKuttaLNScripter, RungeKuttaQNScripter
 from util.constants import (
     ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR,
     ATTR_UPDATE_SCRIPT, ATTR_SETUP_SCRIPT, ATTR_TIDYUP_SCRIPT, ATTR_SUBS_SCRIPT,
+    ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ANIMATION_SUB, SETUP_SUB, TIDYUP_SUB
 )
+from util.math_util import format_number
 
 
 class PMScriptGenerator:
@@ -63,6 +65,20 @@ class PMScriptGenerator:
         self._print_animation_subroutines(script, params)
         return script.to_string()
 
+    @staticmethod
+    def _is_truthy(value) -> bool:
+        """Doc co kieu bool tu .pap (co the la string "true"/"1"/"yes")."""
+        if isinstance(value, str):
+            return value.strip().lower() in ("true", "1", "yes")
+        return bool(value)
+
+    @staticmethod
+    def _to_float(value, fallback: float = 0.0) -> float:
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return fallback
+
     def _print_animation_subroutines(self, script: ScriptWriter, params: ModelParameters):
         """Phát sinh các thủ tục hoạt họa và cơ chế Stamping (Ánh xạ từ printOutput2 của Java)."""
         update_lines: list[str] = []
@@ -89,6 +105,14 @@ class PMScriptGenerator:
                     default_cy = float(elem.get("y", 0.0) or 0.0) + float(elem.get("height", 0.0) or 0.0) / 2.0
                 sx = str(x_term) if x_term else str(round(default_cx, 2))
                 sy = str(y_term) if y_term else str(round(default_cy, 2))
+                # Che do Delta: xterm/yterm la DO DOI -> cong goc (X0, Y0) vao.
+                if self._is_truthy(elem.get(ATTR_POS_RELATIVE, 0)):
+                    base_x = self._to_float(elem.get(ATTR_BASE_X, 0), default_cx)
+                    base_y = self._to_float(elem.get(ATTR_BASE_Y, 0), default_cy)
+                    sx = (f"({format_number(base_x)}) + ({x_term})"
+                          if x_term else format_number(base_x))
+                    sy = (f"({format_number(base_y)}) + ({y_term})"
+                          if y_term else format_number(base_y))
                 update_lines.append(f"<{name}>.moveCenterTo({sx}, {sy});")
 
             # 2. Xoay theo angleterm

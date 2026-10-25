@@ -512,6 +512,9 @@ class PMEEngine(QObject):
         frame cuoi -> phai luu snapshot de phuc hoi chinh xac trang thai
         TRUOC chay."""
         self._design_snapshot = {}
+        # Vào phiên chạy mới: bỏ cache danh sách vật thể phụ thuộc hình học.
+        self._referrers_cache = None
+        self._referrers_cache_len = -1
         panel = self._get_animation_panel()
         if not panel:
             return
@@ -584,6 +587,29 @@ class PMEEngine(QObject):
         except Exception:
             return None
 
+    def _get_referrers(self, items):
+        """Vật thể có term tham chiếu vật khác - TÍNH SẴN một lần cho cả phiên chạy.
+
+        Trước đây mỗi khung hình đều duyệt mọi item và quét toàn bộ model.data
+        của từng vật để tìm tham chiếu `'<Tên>...'`. Danh sách này chỉ thay đổi
+        khi Scene thêm/bớt vật thể nên được cache lại (tự dựng lại khi số item
+        đổi hoặc có vật đã bị xoá khỏi Scene).
+        """
+        cached = getattr(self, "_referrers_cache", None)
+        if cached is not None and getattr(self, "_referrers_cache_len", -1) == len(items):
+            try:
+                if all(it.scene() is not None for it in cached):
+                    return cached
+            except RuntimeError:
+                pass
+        referrers = [
+            it for it in items
+            if hasattr(it, "apply_simulation_step") and self._has_object_ref_terms(it)
+        ]
+        self._referrers_cache = referrers
+        self._referrers_cache_len = len(items)
+        return referrers
+
     def dispatch_simulation_step(self, t: float, state: dict[str, float]):
         """
         Phát tán dữ liệu thời gian t và từ điển biến số tới các thành phần giao diện:
@@ -600,8 +626,10 @@ class PMEEngine(QObject):
             panel = getattr(gv, "panel", None) or getattr(gv, "widget_panel", None) or getattr(gv, "canvas_scene", None)
             if panel:
                 stamp_step = self.doc.settings.get_int(ATTR_STAMP_STEP, 1)
+                # panel.items() trả về list MỚI mỗi lần gọi -> chỉ lấy một lần/khung hình
+                items = panel.items()
 
-                for item in panel.items():
+                for item in items:
                     # Cập nhật động lực học
                     if hasattr(item, "apply_simulation_step"):
                         item.apply_simulation_step(t, state)
@@ -625,9 +653,7 @@ class PMEEngine(QObject):
                 # chay -> lo xo gian dai xuyen qua khoi va khong tu ve. Danh
                 # gia LAI cac vat co term tham chieu cho den khi hinh hoc on
                 # dinh (toi da 3 vong de xuoi chuoi phu thuoc dai).
-                referrers = [it for it in panel.items()
-                             if hasattr(it, "apply_simulation_step")
-                             and self._has_object_ref_terms(it)]
+                referrers = self._get_referrers(items)
                 for _ in range(3):
                     changed = False
                     for item in referrers:

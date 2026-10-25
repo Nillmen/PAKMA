@@ -828,5 +828,54 @@ QGroupBox#iaObjectsBox {
     min-width: 120px;
 }
 
+/* Input Assistant: khoi Calculator (man hinh bieu thuc + ket qua) */
+QGroupBox#iaCalcBox {
+    margin-top: 8px;
+    padding: 6px;
+    min-width: 260px;
+}
+
+QGroupBox#iaCalcBox QLineEdit {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 3px 6px;
+    background-color: #ffffff;
+    font-family: "Consolas", monospace;
+    font-size: 13px;
+}
+
+QLabel#iaCalcResult {
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 3px 8px;
+    background-color: #f8fafc;
+    color: #334155;
+    font-family: "Consolas", monospace;
+    font-size: 14px;
+    font-weight: 600;
+    min-height: 22px;
+}
+
+QLabel#iaCalcResult[calcState="valid"] {
+    border: 1.5px solid #16a34a;
+    background-color: #f0fdf4;
+    color: #15803d;
+}
+
+QLabel#iaCalcResult[calcState="invalid"] {
+    border: 1.5px solid #EF4444;
+    background-color: #fef2f2;
+    color: #b91c1c;
+}
+
+/* Lop phu hien KY HIEU TOAN HOC (√, π, số mũ) cua FormulaLineEdit.
+   Khong dat border/padding la de khop dung vi tri van ban that ben duoi. */
+QLabel#formulaPrettyOverlay {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: none;
+    font-size: 13px;
+}
+
 
 

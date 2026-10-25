@@ -1,7 +1,13 @@
 """
-Cửa sổ Lịch sử Cập nhật & Phiên bản PyPAKMA 2.0 (VersionHistoryDialog).
-Hiển thị danh sách các phiên bản từ 1.0.0 đến 1.7.0 (skip 1.6.x),
-phân loại Added, Changed, Fixed, Known Issues và chi tiết kỹ thuật.
+Cửa sổ Lịch sử Cập nhật & Phiên bản PyPAKMA (VersionHistoryDialog).
+Danh sách phiên bản được nhóm theo bản lớn 0.x; danh sách thả xuống (mục con)
+chỉ liệt kê các bản nhỏ 0.x.y thực sự tồn tại - bản lớn chỉ có một bản nhỏ
+thì hiển thị phẳng, không có mục con.
+Nội dung bên phải phân hai cấp:
+  - Bản lớn 0.x (có nhiều bản nhỏ): trang TỔNG QUAN - tóm tắt từng bản nhỏ
+    trong tuần, không đi vào chi tiết từng mục thay đổi.
+  - Bản nhỏ 0.x.y: nội dung CHI TIẾT của bản phát hành đó (Added, Changed,
+    Fixed, Known Issues).
 """
 import os
 import json
@@ -19,11 +25,16 @@ from PyQt6.QtGui import QFont, QIcon
 from util.resource_manager import get_icon, load_stylesheet
 from util.constants import Icons, FILE_DIALOG_QSS
 from util.i18n import tr
+from util.app_version import changelog_dir
 
 
 class VersionHistoryDialog(QDialog):
-    """Hộp thoại hiển thị lịch sử cập nhật và các bản phát hành của PyPAKMA 2.0."""
+    """Hộp thoại hiển thị lịch sử cập nhật và các bản phát hành của PyPAKMA."""
     _active_window: Optional["VersionHistoryDialog"] = None
+
+    ROLE_VERSION = Qt.ItemDataRole.UserRole
+    ROLE_MAJOR = Qt.ItemDataRole.UserRole + 1
+    ROLE_FALLBACK_VERSION = Qt.ItemDataRole.UserRole + 2
 
     def __init__(self, parent=None, initial_version: Optional[str] = None):
         super().__init__(parent)
@@ -44,10 +55,19 @@ class VersionHistoryDialog(QDialog):
         self._build_ui()
         self._populate_tree()
 
-        # Chọn phiên bản đầu tiên (mới nhất) hoặc phiên bản chỉ định
-        target_ver = initial_version or (self.versions_data[0]["version"] if self.versions_data else None)
-        if target_ver:
-            self.select_version(target_ver)
+        # Mặc định mở trang TỔNG QUAN của nhóm bản lớn đang hiện hành (bản lớn
+        # nhiều bản nhỏ); nếu được chỉ định cụ thể thì mở thẳng chi tiết bản nhỏ.
+        if initial_version:
+            self.select_version(initial_version)
+        else:
+            current_group = next(
+                (g for g in self._group_versions()
+                 if any(r.get("is_current", False) for r in g["releases"])),
+                None)
+            if current_group and len(current_group["releases"]) > 1:
+                self.select_major(current_group["major"])
+            elif self.versions_data:
+                self.select_version(self.versions_data[0]["version"])
 
     @classmethod
     def open_versions(cls, parent=None, initial_version: Optional[str] = None):
@@ -73,10 +93,8 @@ class VersionHistoryDialog(QDialog):
         super().closeEvent(event)
 
     def _resolve_changelog_dir(self) -> str:
-        """Đường dẫn đến thư mục changelog/."""
-        current_dir = os.path.dirname(os.path.abspath(__file__))
-        root_dir = os.path.abspath(os.path.join(current_dir, "..", ".."))
-        return os.path.join(root_dir, "changelog")
+        """Đường dẫn đến thư mục changelog/ (dùng chung với util.app_version)."""
+        return changelog_dir()
 
     def _load_versions_json(self) -> List[Dict[str, Any]]:
         """Nạp danh sách phiên bản từ changelog/versions.json."""
@@ -104,7 +122,7 @@ class VersionHistoryDialog(QDialog):
         title_vbox.setSpacing(2)
         lbl_title = QLabel("Release Notes", self)
         lbl_title.setStyleSheet("font-weight: bold; font-size: 15px; color: #0f172a;")
-        lbl_sub = QLabel("PyPAKMA 2.0 Version History", self)
+        lbl_sub = QLabel(tr("version.history_subtitle", "PyPAKMA - Lịch sử phiên bản"), self)
         lbl_sub.setStyleSheet("font-size: 11px; color: #64748b;")
         title_vbox.addWidget(lbl_title)
         title_vbox.addWidget(lbl_sub)
@@ -178,8 +196,24 @@ class VersionHistoryDialog(QDialog):
 
         root_layout.addWidget(splitter, 1)
 
+    def _group_versions(self) -> List[Dict[str, Any]]:
+        """Nhóm danh sách phiên bản theo bản lớn (0.x), giữ nguyên thứ tự gốc."""
+        groups: List[Dict[str, Any]] = []
+        index: Dict[str, Dict[str, Any]] = {}
+        for ver_info in self.versions_data:
+            ver = str(ver_info.get("version", ""))
+            parts = ver.split(".")
+            major = ".".join(parts[:2]) if len(parts) >= 2 else ver
+            group = index.get(major)
+            if group is None:
+                group = {"major": major, "releases": []}
+                index[major] = group
+                groups.append(group)
+            group["releases"].append(ver_info)
+        return groups
+
     def _populate_tree(self):
-        """Điền danh sách phiên bản vào TreeWidget."""
+        """Điền danh sách phiên bản theo nhóm bản lớn vào TreeWidget."""
         self.tree_widget.clear()
         if not self.versions_data:
             empty_item = QTreeWidgetItem(self.tree_widget)
@@ -187,39 +221,87 @@ class VersionHistoryDialog(QDialog):
             empty_item.setDisabled(True)
             return
 
-        for ver_info in self.versions_data:
-            ver = ver_info.get("version", "")
-            week = ver_info.get("week", 0)
-            date_str = ver_info.get("release_date", "")
-            is_current = ver_info.get("is_current", False)
+        for group in self._group_versions():
+            releases = group["releases"]
+            major = group["major"]
+            newest = releases[0]
+            week = newest.get("week", 0)
+            newest_ver = str(newest.get("version", ""))
+            major_is_current = any(v.get("is_current", False) for v in releases)
+            tag_current = " [Hiện tại]" if major_is_current else ""
 
-            item = QTreeWidgetItem(self.tree_widget)
-            item.setData(0, Qt.ItemDataRole.UserRole, ver)
+            major_item = QTreeWidgetItem(self.tree_widget)
+            major_item.setData(0, self.ROLE_MAJOR, major)
+            major_item.setData(0, self.ROLE_FALLBACK_VERSION, newest_ver)
+            major_item.setToolTip(0, newest.get("title", ""))
 
-            # Tiêu đề hiển thị
-            tag_current = " [Hiện tại]" if is_current else ""
-            item.setText(0, f"v{ver}{tag_current} — Tuần {week} ({date_str})")
-            if is_current:
-                font = item.font(0)
-                font.setBold(True)
-                item.setFont(0, font)
+            if len(releases) <= 1:
+                # Bản lớn chỉ có một bản nhỏ: hiển thị phẳng, không có dropdown.
+                date_str = newest.get("release_date", "")
+                major_item.setText(0, f"v{newest_ver}{tag_current} — Tuần {week} ({date_str})")
+                major_item.setData(0, self.ROLE_VERSION, newest_ver)
+            else:
+                # Có nhiều bản nhỏ: dropdown liệt kê các bản 0.x.y.
+                major_item.setText(0, f"v{major}{tag_current} — Tuần {week} ({len(releases)} bản)")
 
-            # Thêm các highlight làm mục con
-            highlights = ver_info.get("highlights", [])
-            for hl in highlights:
-                sub_item = QTreeWidgetItem(item)
-                sub_item.setText(0, f"• {hl}")
-                sub_item.setData(0, Qt.ItemDataRole.UserRole, ver)
-                sub_font = sub_item.font(0)
-                sub_font.setPointSize(max(8, sub_font.pointSize() - 1))
-                sub_item.setFont(0, sub_font)
+            if major_is_current:
+                self._bold_item(major_item)
 
-            item.setExpanded(is_current)
+            if len(releases) > 1:
+                for ver_info in releases:
+                    ver = str(ver_info.get("version", ""))
+                    date_str = ver_info.get("release_date", "")
+                    child = QTreeWidgetItem(major_item)
+                    child.setData(0, self.ROLE_VERSION, ver)
+                    child.setText(0, f"v{ver} — {date_str}")
+                    child.setToolTip(0, ver_info.get("title", ""))
+                    if ver_info.get("is_current", False):
+                        child.setText(0, f"v{ver} — {date_str} [Hiện tại]")
+                        self._bold_item(child)
+
+            major_item.setExpanded(major_is_current)
+
+    @staticmethod
+    def _bold_item(item: QTreeWidgetItem):
+        font = item.font(0)
+        font.setBold(True)
+        item.setFont(0, font)
+
+    def _iter_tree_items(self):
+        """Duyệt mọi mục (kể cả mục con) trong TreeWidget."""
+        for i in range(self.tree_widget.topLevelItemCount()):
+            top = self.tree_widget.topLevelItem(i)
+            yield top
+            for j in range(top.childCount()):
+                yield top.child(j)
 
     def _on_tree_item_clicked(self, item: QTreeWidgetItem, column: int):
-        ver = item.data(0, Qt.ItemDataRole.UserRole)
+        """Mục con/bản phẳng -> chi tiết bản nhỏ; mục bản lớn -> trang tổng quan."""
+        ver = item.data(0, self.ROLE_VERSION)
         if ver:
             self.select_version(ver)
+            return
+        major = item.data(0, self.ROLE_MAJOR)
+        if major and item.childCount() > 0:
+            self.select_major(major)
+            return
+        fallback = item.data(0, self.ROLE_FALLBACK_VERSION)
+        if fallback:
+            self.select_version(fallback)
+
+    def select_major(self, major: str):
+        """Hiển thị trang TỔNG QUAN của một bản lớn 0.x (gộp các bản nhỏ bên trong)."""
+        group = next((g for g in self._group_versions() if g["major"] == major), None)
+        if group is None:
+            self.browser.setHtml(
+                f"<div style='color: #ef4444; padding: 20px;'>"
+                f"Không tìm thấy nhóm phiên bản <b>v{major}</b>.</div>")
+            return
+        self.browser.setHtml(self._render_major_overview(group))
+        bar = self.browser.verticalScrollBar()
+        if bar is not None:
+            bar.setValue(0)
+        self._sync_major_selection(major)
 
     def select_version(self, version_code: str):
         """Hiển thị nội dung chi tiết của một phiên bản."""
@@ -246,14 +328,108 @@ class VersionHistoryDialog(QDialog):
         # 3. Chuyển Markdown sang HTML chuyên nghiệp
         html_content = self._render_markdown_to_html(raw_md, ver_info)
         self.browser.setHtml(html_content)
+        bar = self.browser.verticalScrollBar()
+        if bar is not None:
+            bar.setValue(0)
 
         # 4. Đồng bộ chọn trên TreeWidget
-        for i in range(self.tree_widget.topLevelItemCount()):
-            top_item = self.tree_widget.topLevelItem(i)
-            if top_item.data(0, Qt.ItemDataRole.UserRole) == version_code:
-                self.tree_widget.setCurrentItem(top_item)
-                top_item.setSelected(True)
+        self._sync_tree_selection(version_code)
+
+    def _sync_tree_selection(self, version_code: str):
+        """Chọn đúng mục phiên bản trong cây (mục con hoặc mục phẳng)."""
+        for item in self._iter_tree_items():
+            if item.data(0, self.ROLE_VERSION) == version_code:
+                parent = item.parent()
+                if parent is not None:
+                    parent.setExpanded(True)
+                self.tree_widget.setCurrentItem(item)
+                item.setSelected(True)
                 break
+
+    def _sync_major_selection(self, major: str):
+        """Chọn đúng mục BẢN LỚN (0.x) trong cây."""
+        for i in range(self.tree_widget.topLevelItemCount()):
+            item = self.tree_widget.topLevelItem(i)
+            if item.data(0, self.ROLE_MAJOR) == major:
+                item.setExpanded(True)
+                self.tree_widget.setCurrentItem(item)
+                item.setSelected(True)
+                break
+
+    def _render_major_overview(self, group: Dict[str, Any]) -> str:
+        """Kết xuất trang TỔNG QUAN của một bản lớn 0.x.
+
+        Chỉ tóm tắt: mỗi bản nhỏ một thẻ gồm tiêu đề, mô tả ngắn và các điểm
+        nhấn. Nội dung chi tiết (Added/Changed/Fixed/Known Issues) được để lại
+        cho trang của từng bản nhỏ 0.x.y.
+        """
+        releases = group.get("releases") or []
+        major = group.get("major", "")
+        if not releases:
+            return "<p style='padding:20px;'>Chưa có dữ liệu phiên bản.</p>"
+
+        newest, oldest = releases[0], releases[-1]
+        count = len(releases)
+        week = newest.get("week", "")
+        date_new = newest.get("release_date", "")
+        date_old = oldest.get("release_date", "")
+        date_span = date_new if date_old == date_new else f"{date_old} → {date_new}"
+        is_current = any(r.get("is_current", False) for r in releases)
+        badge_current = (
+            '<span style="background-color: #2563eb; color: #ffffff; padding: 2px 8px; '
+            'border-radius: 4px; font-size: 11px; font-weight: 600; margin-left: 8px;">CURRENT</span>'
+            if is_current else "")
+
+        html = [f"""
+            <div style="border-bottom: 2px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 16px;">
+                <div style="color: #64748b; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">
+                    TUẦN {week} • {count} BẢN NHỎ • {date_span}
+                </div>
+                <h1 style="color: #0f172a; font-size: 20px; margin: 4px 0 8px 0; font-family: 'Segoe UI', Arial, sans-serif;">
+                    PyPAKMA — v{major} {badge_current}
+                </h1>
+                <div style="background-color: #f8fafc; border-left: 4px solid #3b82f6; padding: 10px 14px; border-radius: 4px; color: #334155; font-size: 13px; line-height: 1.5;">
+                    <b>Tổng quan nhóm v{major}</b><br>
+                    Nhóm này gồm {count} bản phát hành trong tuần {week}, mỗi bản là một bước cải tiến vừa phải.
+                    Dưới đây là tóm tắt từng bản; chọn một bản ở cột bên trái để xem chi tiết đầy đủ
+                    (thêm mới / cải tiến / sửa lỗi / tồn đọng).
+                </div>
+            </div>
+            """]
+
+        for rel in releases:
+            ver = str(rel.get("version", ""))
+            date_str = rel.get("release_date", "")
+            tag_current = (
+                ' <span style="color: #2563eb; font-weight: 600;">[Hiện tại]</span>'
+                if rel.get("is_current", False) else "")
+            hl_items = "".join(
+                f'<li style="margin-bottom: 2px;">{hl}</li>'
+                for hl in (rel.get("highlights") or [])
+            )
+            hl_block = (
+                '<div style="color: #64748b; font-size: 10.5px; font-weight: bold; '
+                'text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0 3px 0;">Điểm nhấn</div>'
+                '<ul style="margin: 0 0 0 16px; padding-left: 0; font-size: 12px; '
+                f'color: #334155; line-height: 1.55;">{hl_items}</ul>'
+                if hl_items else "")
+
+            html.append(f"""
+            <div style="border: 1px solid #e2e8f0; border-left: 4px solid #93c5fd; border-radius: 6px; padding: 10px 14px; margin-bottom: 10px; background-color: #ffffff;">
+                <div style="color: #64748b; font-size: 11px; font-weight: bold; letter-spacing: 0.4px;">
+                    v{ver} • {date_str}{tag_current}
+                </div>
+                <div style="color: #0f172a; font-size: 13.5px; font-weight: 600; margin: 3px 0 5px 0;">
+                    {rel.get('title', '')}
+                </div>
+                <div style="color: #334155; font-size: 12.5px; line-height: 1.55;">
+                    {rel.get('summary', '')}
+                </div>
+                {hl_block}
+            </div>
+            """)
+
+        return "\n".join(html)
 
     def _render_markdown_to_html(self, md_text: str, ver_info: Dict[str, Any]) -> str:
         """Kết xuất Markdown sang HTML có các badge màu bắt mắt."""
@@ -267,12 +443,13 @@ class VersionHistoryDialog(QDialog):
                     TUẦN {ver_info.get('week', '')} • PHÁT HÀNH: {ver_info.get('release_date', '')}
                 </div>
                 <h1 style="color: #0f172a; font-size: 20px; margin: 4px 0 8px 0; font-family: 'Segoe UI', Arial, sans-serif;">
-                    PyPAKMA 2.0 — v{ver_info.get('version', '')} {badge_current}
+                    PyPAKMA — v{ver_info.get('version', '')} {badge_current}
                 </h1>
                 <div style="background-color: #f8fafc; border-left: 4px solid #3b82f6; padding: 10px 14px; border-radius: 4px; color: #334155; font-size: 13px; line-height: 1.5;">
                     <b>{ver_info.get('title', '')}</b><br>
                     {ver_info.get('summary', '')}
                 </div>
+                {self._render_highlights(ver_info)}
             </div>
             """
         ]
@@ -342,6 +519,23 @@ class VersionHistoryDialog(QDialog):
             html.append("</ul>")
 
         return "\n".join(html)
+
+    @staticmethod
+    def _render_highlights(ver_info: Dict[str, Any]) -> str:
+        """Khối "Điểm nhấn" nhỏ nằm dưới phần tóm tắt bản phát hành."""
+        highlights = ver_info.get("highlights") or []
+        if not highlights:
+            return ""
+        items = "".join(
+            f'<li style="margin-bottom: 3px;">{hl}</li>' for hl in highlights
+        )
+        return (
+            '<div style="margin-top: 10px; padding-left: 4px;">'
+            '<div style="color: #64748b; font-size: 11px; font-weight: bold; text-transform: uppercase; '
+            'letter-spacing: 0.5px; margin-bottom: 4px;">Điểm nhấn</div>'
+            '<ul style="margin: 0 0 0 18px; padding-left: 0; font-size: 12.5px; color: #334155; line-height: 1.55;">'
+            f'{items}</ul></div>'
+        )
 
     def _adjust_font(self, delta: int):
         """Phóng to hoặc thu nhỏ cỡ chữ."""

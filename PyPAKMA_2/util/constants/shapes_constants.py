@@ -201,6 +201,15 @@ SELF_ANCHOR_GRID = {
     "bottomleft": (0.0, 1.0), "bottom": (0.5, 1.0), "bottomright": (1.0, 1.0),
 }
 TARGET_CENTER = "$center$"
+
+# --- Vi tri TUONG DOI (Delta / anchored motion) ---
+# Mac dinh TAT -> file cu va hanh vi JPAKMA giu nguyen (xterm/yterm = toa do
+# tuyet doi). Khi BAT: xterm/yterm duoc hieu la DO DOI so voi goc (xbase,
+# ybase) nen vat khong con "nhay" tu vi tri thiet ke sang gia tri tinh duoc.
+#   toa do dat = (xbase, ybase) + (xterm, yterm)
+ATTR_POS_RELATIVE = "posrelative"
+ATTR_BASE_X = "xbase"
+ATTR_BASE_Y = "ybase"
 ATTR_BREADTH = "breadth"
 ATTR_SEGMENTS = "segments"
 ATTR_BORDER = "border"

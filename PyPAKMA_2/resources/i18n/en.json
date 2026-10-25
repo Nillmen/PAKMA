@@ -70,12 +70,17 @@
     "cycle_ref": "Circular location reference: {path}. Two objects cannot both position each other. Use a safe relation (distance/angle) instead of fixing both positions.",
     "anchor": "Anchor",
     "input_assistant_title": "Input Assistant",
+    "calculator": "Calculator",
+    "calc_placeholder": "Enter an expression, e.g. 2*pi*3",
+    "calc_invalid": "Invalid expression",
     "tab_number_pad": "Number pad",
     "tab_functions": "Functions",
     "tab_animation_outputs": "Animation Outputs",
     "tab_connected_inputs": "Connected Inputs",
     "tab_objects": "Objects",
     "btn_insert": "Insert",
+    "btn_insert_result": "Insert result",
+    "btn_insert_expr": "Insert expression",
     "properties_title": "Properties of {name}",
     "btn_ok": "OK",
     "btn_cancel": "Cancel",
@@ -125,6 +130,8 @@
     "none_on_canvas": "None (No scrollbar/button on canvas)",
     "ph_func_formula": "Function formula (e.g. sin(omega*t), Ur/R...)",
     "location": "Location",
+    "pos_relative": "Relative position (Δ)",
+    "pos_relative_tip": "Treat X/Y as an offset from the base position X0/Y0 instead of absolute anchor coordinates, so the object no longer jumps to the computed coordinate when the animation runs.",
     "size": "Size",
     "width": "Width",
     "height": "Height",
@@ -667,6 +674,10 @@
     "paste_widgets": "Paste Widgets",
     "compound_action": "Compound Action",
     "set_image": "Change Image"
+  },
+  "version": {
+    "title": "Version History",
+    "history_subtitle": "PyPAKMA — Version History"
   },
   "history": {
     "window_title": "Script Version History & Compilation Log",

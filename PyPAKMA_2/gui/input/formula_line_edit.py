@@ -13,7 +13,7 @@ import ast
 import re
 from typing import List, Optional, Set, Tuple
 from PyQt6.QtWidgets import QLineEdit, QLabel, QWidget
-from PyQt6.QtCore import QTimer, pyqtSignal, Qt, QPoint
+from PyQt6.QtCore import QTimer, pyqtSignal, Qt, QPoint, QEvent
 from PyQt6.QtGui import QKeyEvent
 
 from gui.input.formula_completer_popup import FormulaCompleterPopup
@@ -92,6 +92,22 @@ class FormulaLineEdit(QLineEdit):
         # Completer popup
         self._completer = FormulaCompleterPopup(self)
         self._completer.item_selected.connect(self._on_completer_selected)
+
+        # Lớp phủ hiển thị KÝ HIỆU TOÁN HỌC (√, π, số mũ, ·...) khi ô KHÔNG
+        # soạn thảo. Văn bản thật trong ô vẫn là công thức thô để kiểm tra cú
+        # pháp / lưu .pap — lớp phủ chỉ phủ lên để NHÌN cho dễ đọc.
+        self._pretty_overlay = QLabel(self)
+        self._pretty_overlay.setObjectName("formulaPrettyOverlay")
+        self._pretty_overlay.setTextFormat(Qt.TextFormat.RichText)
+        self._pretty_overlay.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self._pretty_overlay.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._pretty_overlay.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._pretty_overlay.setStyleSheet(
+            "QLabel#formulaPrettyOverlay{background-color:#ffffff;color:#0f172a;"
+            "border:none;padding-left:6px;padding-right:4px;}")
+        self._pretty_overlay.hide()
 
         # Scene reference for @o (animation scope only)
         self._scene_ref = None
@@ -409,6 +425,7 @@ class FormulaLineEdit(QLineEdit):
 
     def _on_text_changed(self, text: str):
         self._debounce_timer.start()
+        self._update_pretty_overlay()
 
     def _run_validation(self):
         self._evaluated_text = self.text().strip()
@@ -732,6 +749,54 @@ class FormulaLineEdit(QLineEdit):
         if self._completer.isVisible():
             self._completer.hide()
         super().focusOutEvent(event)
+        # Roi khoi o -> hien lai cong thuc duoi dang KY HIEU TOAN HOC.
+        self._update_pretty_overlay()
+
+    def focusInEvent(self, event):
+        """Vao soan thao -> an lop phu de thay dung van ban tho dang go."""
+        super().focusInEvent(event)
+        self._pretty_overlay.hide()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._sync_pretty_overlay_geometry()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._update_pretty_overlay()
+
+    def changeEvent(self, event):
+        """Ô nhập bị bật/tắt -> cập nhật lớp phủ ký hiệu (ô tắt thì ẩn)."""
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.EnabledChange:
+            self._update_pretty_overlay()
+
+    def _sync_pretty_overlay_geometry(self):
+        """Cho lớp phủ phủ kín phần nội dung bên trong viền ô nhập."""
+        overlay = getattr(self, "_pretty_overlay", None)
+        if overlay is not None:
+            overlay.setGeometry(self.rect().adjusted(2, 2, -2, -2))
+
+    def _update_pretty_overlay(self):
+        """Bật/tắt lớp phủ ký hiệu toán học theo trạng thái focus và nội dung."""
+        overlay = getattr(self, "_pretty_overlay", None)
+        if overlay is None:
+            return
+        if self.hasFocus() or not self.isEnabled():
+            overlay.hide()
+            return
+        raw = self.text().strip()
+        if not raw:
+            overlay.hide()
+            return
+        from util.formula_pretty import is_plain, to_pretty_html
+        if is_plain(raw):
+            overlay.hide()
+            return
+        self._sync_pretty_overlay_geometry()
+        overlay.setText(to_pretty_html(raw))
+        overlay.show()
+        overlay.raise_()
 
     def keyPressEvent(self, event: QKeyEvent):
         if self._completer.isVisible():

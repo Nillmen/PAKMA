@@ -70,12 +70,17 @@
     "cycle_ref": "Zirkuläre Positionsreferenz: {path}. Zwei Objekte können sich nicht gegenseitig positionieren. Verwenden Sie stattdessen eine sichere Beziehung (Abstand/Winkel).",
     "anchor": "Ankerpunkt",
     "input_assistant_title": "Eingabeassistent",
+    "calculator": "Rechner",
+    "calc_placeholder": "Ausdruck eingeben, z. B. 2*pi*3",
+    "calc_invalid": "Ungültiger Ausdruck",
     "tab_number_pad": "Ziffernblock",
     "tab_functions": "Funktionen",
     "tab_animation_outputs": "Animationsausgaben",
     "tab_connected_inputs": "Verbundene Eingaben",
     "tab_objects": "Objekte",
     "btn_insert": "Einfügen",
+    "btn_insert_result": "Ergebnis einfügen",
+    "btn_insert_expr": "Ausdruck einfügen",
     "properties_title": "Eigenschaften von {name}",
     "btn_ok": "OK",
     "btn_cancel": "Abbrechen",
@@ -125,6 +130,8 @@
     "none_on_canvas": "Keine (kein Scrollbalken/Schaltfläche auf der Fläche)",
     "ph_func_formula": "Funktionsformel (z. B. sin(omega*t), Ur/R...)",
     "location": "Position",
+    "pos_relative": "Relative Position (Δ)",
+    "pos_relative_tip": "X/Y als Versatz von der Basisposition X0/Y0 behandeln statt als absolute Ankerkoordinaten, damit das Objekt beim Start der Animation nicht zur berechneten Koordinate springt.",
     "size": "Größe",
     "width": "Breite",
     "height": "Höhe",
@@ -667,6 +674,10 @@
     "paste_widgets": "Widgets einfügen",
     "compound_action": "Zusammengesetzte Aktion",
     "set_image": "Bild ändern"
+  },
+  "version": {
+    "title": "Versionsverlauf",
+    "history_subtitle": "PyPAKMA — Versionsverlauf"
   },
   "history": {
     "window_title": "Skriptversionsverlauf & Kompilierungsprotokoll",

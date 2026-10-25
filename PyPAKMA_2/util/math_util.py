@@ -34,12 +34,45 @@ SAFE_MATH_FUNCTIONS = {
     "float": float,
 }
 
+# --- Cache biên dịch biểu thức --------------------------------------------
+# Mỗi khung hình có thể giải hàng nghìn term; compile() lặp lặp lại là chi phí
+# lớn nhất trong eval_math_term. Cache mã byte theo đúng chuỗi biểu thức.
+_COMPILE_CACHE: Dict[str, Any] = {}
+_COMPILE_CACHE_MAX = 4096
+
+# Bảng tra cứu dùng lại giữa các lần gọi (không chứa biến người dùng) -> không
+# phải copy toàn bộ SAFE_MATH_FUNCTIONS ở mỗi lần gọi.
+_SAFE_LOCALS: Dict[str, Any] = dict(SAFE_MATH_FUNCTIONS)
+
+
+def _compile_term(expr: str):
+    """Biên dịch (có cache) biểu thức; trả None nếu cú pháp sai."""
+    code = _COMPILE_CACHE.get(expr)
+    if code is not None:
+        return code
+    try:
+        code = compile(expr, "<formula>", "eval")
+    except (SyntaxError, ValueError, TypeError):
+        return None
+    if len(_COMPILE_CACHE) >= _COMPILE_CACHE_MAX:
+        _COMPILE_CACHE.clear()
+    _COMPILE_CACHE[expr] = code
+    return code
+
+
+def clear_math_cache():
+    """Xóa cache biên dịch (dùng khi nạp tài liệu mới hoặc trong kiểm thử)."""
+    _COMPILE_CACHE.clear()
+
 
 def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Any:
     """
     Đánh giá an toàn biểu thức toán học hoặc định dạng chuỗi với các biến số trong context.
     Hỗ trợ tính số học: eval_math_term("100 + 50*sin(t)", {"t": 1.57}) -> 150.0
     Hỗ trợ chuỗi & màu sắc: eval_math_term("'#ff0000'") -> '#ff0000'
+
+    Hiệu năng: mã byte của biểu thức được CACHE theo chuỗi (không compile lại ở
+    mỗi bước mô phỏng) và bảng hàm an toàn được dùng lại thay vì copy mỗi lần gọi.
     """
     if not expr or not isinstance(expr, str):
         return None
@@ -48,14 +81,19 @@ def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Any:
     if not clean_expr:
         return None
 
-    # Tạo namespace an toàn
-    safe_scope = dict(SAFE_MATH_FUNCTIONS)
-    if context:
-        safe_scope.update(context)
+    code = _compile_term(clean_expr)
+    if code is None:
+        # Mã màu hex / tên màu không có dấu nháy đơn vẫn được giữ nguyên.
+        return clean_expr if clean_expr.startswith("#") else None
 
     try:
         # Sử dụng eval an toàn với __builtins__ bị vô hiệu hóa
-        result = eval(clean_expr, {"__builtins__": None}, safe_scope)
+        if context:
+            scope = dict(_SAFE_LOCALS)
+            scope.update(context)
+            result = eval(code, {"__builtins__": None}, scope)
+        else:
+            result = eval(code, {"__builtins__": None}, _SAFE_LOCALS)
         if isinstance(result, (int, float)):
             return float(result)
         if isinstance(result, (str, bool)):

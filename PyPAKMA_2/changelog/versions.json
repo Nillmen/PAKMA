@@ -1,109 +1,126 @@
 {
   "system": "PyPAKMA",
-  "major_version": "2.0",
-  "current_version": "1.7.0",
+  "product": "PyPAKMA",
+  "current_version": "0.7.1",
   "current_week": 7,
+  "versioning": "0.x.y",
   "versions": [
     {
-      "version": "1.7.0",
+      "version": "0.7.1",
+      "week": 7,
+      "release_date": "2026-10-25",
+      "title": "Chuyển động neo (Delta), Tối ưu phân phối & Ký hiệu công thức",
+      "summary": "Thêm chế độ vị trí tương đối (Delta) để vật thể không còn nhảy khỏi vị trí thiết kế, tối ưu vòng phát tán hoạt ảnh, hiển thị ký hiệu toán học đúng trong ô công thức và biến Input Assistant thành Calculator kèm Model Inputs.",
+      "is_current": true,
+      "file": "releases/0.7.1.md",
+      "highlights": [
+        "Chế độ Delta: công thức X/Y là độ dời so với vị trí neo ban đầu",
+        "Tối ưu hiệu năng: cache biểu thức, chỉ mục tên vật thể, chỉ vẽ lại khi có thay đổi",
+        "Ô công thức hiển thị căn bậc hai, số mũ, số Pi bằng ký hiệu chuẩn",
+        "Input Assistant trở thành Calculator + Model Inputs",
+        "Quy ước phiên bản chuyển sang 0.x.y; mục 0.x hiện tổng quan, bản nhỏ hiện chi tiết"
+      ]
+    },
+    {
+      "version": "0.7.0",
       "week": 7,
       "release_date": "2026-10-24",
-      "title": "Document Subsystem & Help Integration",
-      "summary": "Tich hop so tay huong dan JSON tinh, tim kiem toan van, giao dien 2 cot va tro giup ngu canh chuot phai tren component.",
-      "is_current": true,
-      "file": "releases/1.7.0.md",
+      "title": "Phân hệ Tài liệu & Tích hợp Trợ giúp",
+      "summary": "Tích hợp sổ tay hướng dẫn JSON tĩnh, tìm kiếm toàn văn, giao diện hai cột và trợ giúp ngữ cảnh bằng chuột phải trên từng thành phần.",
+      "is_current": false,
+      "file": "releases/0.7.0.md",
       "highlights": [
-        "Phan he document/ doc lap voi 7 danh muc, 39 chu de",
-        "DocumentManager tim kiem toan van tuc thi",
-        "Nut mo tai lieu trong hop thoai Help",
-        "Tro giup ngu canh chuot phai tren Widget"
+        "Phân hệ document/ độc lập với 7 danh mục, 39 chủ đề",
+        "DocumentManager tìm kiếm toàn văn tức thời",
+        "Nút mở tài liệu trong hộp thoại Help",
+        "Trợ giúp ngữ cảnh chuột phải trên Widget"
       ]
     },
     {
-      "version": "1.5.0",
+      "version": "0.6.0",
       "week": 5,
       "release_date": "2026-10-21",
-      "title": "Formula-Only Endpoint Control & 44 Phases (Phase 6 - 49)",
-      "summary": "Chuyen doi toan dien co che diem mut sang cong thuc, bao ve cong thuc, snapshot phuc hoi hinh hoc, zoom bar noi va 35 test cases.",
+      "title": "Điều khiển điểm mút bằng công thức (Phase 6 - 49)",
+      "summary": "Chuyển đổi toàn diện cơ chế điểm mút sang công thức, bảo vệ công thức, snapshot phục hồi hình học, thanh zoom nổi và 35 test case.",
       "is_current": false,
-      "file": "releases/1.5.0.md",
+      "file": "releases/0.6.0.md",
       "highlights": [
-        "Loai bo 100% neo tinh, dieu khien diem mut bang cong thuc",
-        "Bao ve cong thuc khi keo re va ngoai le keo nhom",
-        "Snapshot tu dong khoi phuc vi tri thiet ke khi Stop",
-        "Bo 35 Test Cases chuyen sau Pass 100%",
-        "Hop thoai tu co gian DialogWidthAutoFitMixin"
+        "Loại bỏ 100% neo tĩnh, điều khiển điểm mút bằng công thức",
+        "Bảo vệ công thức khi kéo rê và ngoại lệ kéo nhóm",
+        "Snapshot tự động khôi phục vị trí thiết kế khi Stop",
+        "Bộ 35 Test Cases chuyên sâu đạt 100%",
+        "Hộp thoại tự co giãn DialogWidthAutoFitMixin"
       ]
     },
     {
-      "version": "1.4.0",
+      "version": "0.5.0",
       "week": 4,
       "release_date": "2026-10-03",
-      "title": "SRS Specifications & 34 Test Cases",
-      "summary": "Dac ta yeu cau phan mem, ma tran kiem thu 34 TCs chuan IEEE 829, thuc nghiem 10 de tai vat ly va phan tich RCA 10 loi.",
+      "title": "Đặc tả SRS & 34 Test Cases",
+      "summary": "Đặc tả yêu cầu phần mềm, ma trận kiểm thử 34 test case chuẩn IEEE 829, thực nghiệm 10 đề tài vật lý và phân tích RCA 10 lỗi.",
       "is_current": false,
-      "file": "releases/1.4.0.md",
+      "file": "releases/0.5.0.md",
       "highlights": [
-        "Bo 34 Test Cases bao phu 4 phan he chinh",
-        "Thuc nghiem 10 bai toan vat ly mau",
-        "Phan tich nguyen nhan goc re 10 loi chuc nang"
+        "Bộ 34 Test Cases bao phủ 4 phân hệ chính",
+        "Thực nghiệm 10 bài toán vật lý mẫu",
+        "Phân tích nguyên nhân gốc rễ 10 lỗi chức năng"
       ]
     },
     {
-      "version": "1.3.0",
+      "version": "0.4.0",
       "week": 3,
       "release_date": "2026-09-26",
-      "title": "PME Engine & Real-time PyQtGraph GPU",
-      "summary": "Chu trinh dieu khien mo phong 60 FPS, do thi thoi gian thuc PyQtGraph GPU, neo giu lo xo va vector tu co gian.",
+      "title": "PME Engine & Đồ thị thời gian thực PyQtGraph GPU",
+      "summary": "Chu trình điều khiển mô phỏng 60 FPS, đồ thị thời gian thực PyQtGraph GPU, neo giữ lò xo và vector tự co giãn.",
       "is_current": false,
-      "file": "releases/1.3.0.md",
+      "file": "releases/0.4.0.md",
       "highlights": [
-        "SimulationController dieu phoi buoc nhay dt phi chan",
-        "Do thi khoa hoc PyQtGraph GPU hang tram nghin diem",
-        "Neo giu diem mut lo xo va vector tu co gian"
+        "SimulationController điều phối bước nhảy dt phi chặn",
+        "Đồ thị khoa học PyQtGraph GPU hàng trăm nghìn điểm",
+        "Neo giữ điểm mút lò xo và vector tự co giãn"
       ]
     },
     {
-      "version": "1.2.0",
+      "version": "0.3.0",
       "week": 2,
       "release_date": "2026-09-19",
-      "title": "Canvas & 8 PM Nodes on Model Tab",
-      "summary": "8 khoi PM Node bang do hoa vector, day noi EffectArrow cat vien bien Boundary Clipping, chot gap Pylon va nhan di dong.",
+      "title": "Canvas & 8 PM Node trên tab Model",
+      "summary": "Tám khối PM Node bằng đồ họa vector, dây nối EffectArrow cắt viền Boundary Clipping, chốt gập Pylon và nhãn di động.",
       "is_current": false,
-      "file": "releases/1.2.0.md",
+      "file": "releases/0.3.0.md",
       "highlights": [
-        "8 khoi mo hinh PM Node vector sac net",
-        "Giai thuat Boundary Clipping tu dong cat vien",
-        "Chot gap PylonWidget uon cong day noi",
-        "Nhan ten di dong PMLabelItem"
+        "Tám khối mô hình PM Node vector sắc nét",
+        "Giải thuật Boundary Clipping tự động cắt viền",
+        "Chốt gập PylonWidget uốn cong dây nối",
+        "Nhãn tên di động PMLabelItem"
       ]
     },
     {
-      "version": "1.1.0",
+      "version": "0.2.0",
       "week": 1,
       "release_date": "2026-09-12",
-      "title": "MainFrame, 3 Tabs & .pap Data Model",
-      "summary": "Dung khung MainFrame, 3 tab GraphView/PMView/ScriptView va mo hinh du lieu Document/Model tuong thich tep .pap.",
+      "title": "MainFrame, 3 Tab & Mô hình dữ liệu .pap",
+      "summary": "Dựng khung MainFrame, ba tab GraphView/PMView/ScriptView và mô hình dữ liệu Document/Model tương thích tệp .pap.",
       "is_current": false,
-      "file": "releases/1.1.0.md",
+      "file": "releases/0.2.0.md",
       "highlights": [
-        "Cua so chinh MainFrame va bo dieu phoi MainView",
-        "Cay mo hinh du lieu Document, Model, WidgetModel",
-        "Trinh doc va ghi tep du an Gzip .pap"
+        "Cửa sổ chính MainFrame và bộ điều phối MainView",
+        "Cây mô hình dữ liệu Document, Model, WidgetModel",
+        "Trình đọc và ghi tệp dự án Gzip .pap"
       ]
     },
     {
-      "version": "1.0.0",
+      "version": "0.1.0",
       "week": 0,
       "release_date": "2026-09-05",
-      "title": "Project Kickoff & Pure Python UI Architecture",
-      "summary": "Nghien cuu tai lieu dich nguoc JPAKMA, quyet dinh kien truc Pure Python/PyQt6 va chuan bi tai nguyen goc.",
+      "title": "Khởi động dự án & Kiến trúc UI thuần Python",
+      "summary": "Nghiên cứu tài liệu dịch ngược JPAKMA, quyết định kiến trúc Pure Python/PyQt6 và chuẩn bị tài nguyên gốc.",
       "is_current": false,
-      "file": "releases/1.0.0.md",
+      "file": "releases/0.1.0.md",
       "highlights": [
-        "Dac ta kien truc JPAKMA Software System Document",
-        "Ke hoach Python Migration Plan",
-        "Kho tai nguyen hon 100 icon .gif goc"
+        "Đặc tả kiến trúc JPAKMA Software System Document",
+        "Kế hoạch Python Migration Plan",
+        "Kho tài nguyên hơn 100 icon .gif gốc"
       ]
     }
   ]

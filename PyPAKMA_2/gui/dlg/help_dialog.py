@@ -14,9 +14,10 @@ from PyQt6.QtCore import Qt
 from util.i18n import tr, I18nManager
 from util.resource_manager import load_stylesheet
 from util.constants import FILE_DIALOG_QSS
+from util.app_version import get_app_version_label
 
 
-APP_VERSION = "PyPAKMA 2.0"
+APP_VERSION = get_app_version_label()
 
 
 def _help_html() -> str:

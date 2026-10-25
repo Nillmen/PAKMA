@@ -24,6 +24,9 @@ class ScriptContext(QObject):
         self._stopped = False
         self._paused = False
         self._pending_widgets: Set[Any] = set()
+        # Cache Wrapper theo tên: PASCL truy cập cùng một vật thể rất nhiều lần
+        # mỗi bước, không cần dựng lại WidgetWrapper (và không quét lại Scene).
+        self._wrapper_cache: dict = {}
 
         self.ui_action_dispatched.connect(self._execute_gui_action)
 
@@ -67,23 +70,38 @@ class ScriptContext(QObject):
                 pass
 
     def get_widget(self, name: str) -> Optional[WidgetWrapper]:
-        """Tìm widget theo tên trong Scene và bọc trong WidgetWrapper."""
+        """Tìm widget theo tên trong Scene và bọc trong WidgetWrapper.
+
+        Dùng chỉ mục tên của Scene (`util.scene_index`) + cache Wrapper theo tên
+        thay vì quét `scene.items()` cho mỗi lần truy cập từ kịch bản PASCL.
+        """
         if not self.scene or not name:
             return None
-        target_name = name.strip().lower()
+        target_name = str(name).strip().lower()
+
+        cached = self._wrapper_cache.get(target_name)
+        if cached is not None:
+            item, wrapper = cached
+            try:
+                if item.scene() is self.scene:
+                    return wrapper
+            except RuntimeError:
+                pass
+            self._wrapper_cache.pop(target_name, None)
+
         try:
+            from util import scene_index
+
             # 1. Tra cứu chính xác theo tên (không phân biệt hoa thường)
-            for item in self.scene.items():
-                it_name = getattr(item, "name", "").strip().lower()
-                model_name = getattr(item.model, "name", "").strip().lower() if hasattr(item, "model") and item.model else ""
-                if it_name == target_name or model_name == target_name:
-                    return WidgetWrapper(item, self.scene, self)
+            item = scene_index.find_widget(self.scene, target_name)
+            if item is not None:
+                return self._wrap_widget(item, target_name)
 
             # 2. Dự phòng thông minh cho quả cầu / bóng / oval
             if target_name in ("ball", "circle", "oval", "sphere", "bong", "quabong", "qua_bong", "qua_cau"):
-                for item in self.scene.items():
-                    if item.__class__.__name__ == "OvalWidget" or getattr(item, "name", "").lower().startswith("oval"):
-                        return WidgetWrapper(item, self.scene, self)
+                for it in self.scene.items():
+                    if it.__class__.__name__ == "OvalWidget" or getattr(it, "name", "").lower().startswith("oval"):
+                        return self._wrap_widget(it, target_name)
 
             # 3. Dự phòng nếu chỉ có duy nhất 1 widget hình khối trên canvas
             from gui.widget.widget import Widget
@@ -96,10 +114,16 @@ class ScriptContext(QObject):
                 and it.__class__.__name__ not in ("ResizeHandle", "RotateModifier", "ArrowWidgetModifier")
             ]
             if len(other_widgets) == 1:
-                return WidgetWrapper(other_widgets[0], self.scene, self)
+                return self._wrap_widget(other_widgets[0], target_name)
         except RuntimeError:
             pass
         return None
+
+    def _wrap_widget(self, item, key: str) -> WidgetWrapper:
+        """Bọc item thành WidgetWrapper và lưu vào cache theo tên tra cứu."""
+        wrapper = WidgetWrapper(item, self.scene, self)
+        self._wrapper_cache[key] = (item, wrapper)
+        return wrapper
 
     def get_widget_group(self, items: list) -> WidgetGroupWrapper:
         """Tạo nhóm tập hợp các widget."""

@@ -70,12 +70,17 @@
     "cycle_ref": "Vòng tham chiếu vị trí: {path}. Hai đối tượng không thể cùng định vị lẫn nhau. Hãy dùng quan hệ an toàn (khoảng cách/góc) thay vì cố định cả hai vị trí.",
     "anchor": "Điểm neo",
     "input_assistant_title": "Trợ lý nhập liệu",
+    "calculator": "Máy tính",
+    "calc_placeholder": "Nhập biểu thức, ví dụ 2*pi*3",
+    "calc_invalid": "Biểu thức không hợp lệ",
     "tab_number_pad": "Bàn phím số",
     "tab_functions": "Hàm số",
     "tab_animation_outputs": "Biến xuất Hoạt họa",
     "tab_connected_inputs": "Biến đầu vào liên kết",
     "tab_objects": "Đối tượng",
     "btn_insert": "Chèn",
+    "btn_insert_result": "Chèn kết quả",
+    "btn_insert_expr": "Chèn biểu thức",
     "properties_title": "Thuộc tính của {name}",
     "btn_ok": "OK",
     "btn_cancel": "Hủy",
@@ -125,6 +130,8 @@
     "none_on_canvas": "Không có (Không có thanh trượt/nút trên canvas)",
     "ph_func_formula": "Công thức hàm số (vd: sin(omega*t), Ur/R...)",
     "location": "Vị trí",
+    "pos_relative": "Vị trí tương đối (Δ)",
+    "pos_relative_tip": "Xem X/Y là độ dời so với vị trí gốc X0/Y0 thay vì tọa độ neo tuyệt đối. Nhờ đó vật không bị 'nhảy' về tọa độ tính toán khi chạy animation.",
     "size": "Kích thước",
     "width": "Chiều rộng",
     "height": "Chiều cao",
@@ -667,6 +674,10 @@
     "paste_widgets": "Dán Widget",
     "compound_action": "Hành động gộp",
     "set_image": "Đổi ảnh"
+  },
+  "version": {
+    "title": "Lịch sử phiên bản",
+    "history_subtitle": "PyPAKMA — Lịch sử phiên bản"
   },
   "history": {
     "window_title": "Lịch sử Phiên bản Kịch bản & Nhật ký Biên dịch",

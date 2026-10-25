@@ -5,9 +5,10 @@ Hỗ trợ cả giá trị số tĩnh lẫn biểu thức toán học động th
 """
 from typing import Optional
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QDoubleValidator
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
-    QToolButton, QWidget
+    QToolButton, QWidget, QCheckBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
@@ -16,7 +17,8 @@ from util.constants import (
     LBL_COORD_X, LBL_COORD_Y, LBL_WIDTH, LBL_HEIGHT, LBL_ANCHOR,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
-    ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT
+    ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
+    ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y
 )
 
 
@@ -105,6 +107,39 @@ class OrtSheet(PropertyDialogSheet):
         grid_loc.addWidget(self._anchor_box, 0, 3, 2, 1,
                            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
 
+        # --- Che do Delta (vi tri tuong doi): X/Y = DO DOI so voi goc (X0, Y0) ---
+        # Mac dinh TAT -> hanh vi JPAKMA cu (toa do tuyet doi). Khi bat, x0/y0
+        # tu dien bang vi tri neo hien tai -> do doi 0 = vat dung yen tai cho.
+        self.chk_delta = QCheckBox(tr("dialog.pos_relative", "Vị trí tương đối (Δ)"), box_loc)
+        self.chk_delta.setToolTip(tr(
+            "dialog.pos_relative_tip",
+            "Bật: công thức X/Y là độ dời so với gốc X₀/Y₀, "
+            "vật không còn nhảy khỏi vị trí thiết kế khi bắt đầu chạy."))
+        self.chk_delta.toggled.connect(self._on_delta_toggled)
+
+        _num_validator = QDoubleValidator(self)
+        _num_validator.setNotation(QDoubleValidator.Notation.StandardNotation)
+        self.edit_x0 = QLineEdit(box_loc)
+        self.edit_y0 = QLineEdit(box_loc)
+        for _edit0 in (self.edit_x0, self.edit_y0):
+            _edit0.setFixedWidth(72)
+            _edit0.setValidator(_num_validator)
+            _edit0.setEnabled(False)
+            _edit0.setPlaceholderText("0")
+            _edit0.textEdited.connect(self._live_preview_location)
+
+        self._rel_row = QWidget(box_loc)
+        _rel_layout = QHBoxLayout(self._rel_row)
+        _rel_layout.setContentsMargins(0, 0, 0, 0)
+        _rel_layout.setSpacing(6)
+        _rel_layout.addWidget(self.chk_delta)
+        _rel_layout.addWidget(QLabel("X₀", self._rel_row))
+        _rel_layout.addWidget(self.edit_x0)
+        _rel_layout.addWidget(QLabel("Y₀", self._rel_row))
+        _rel_layout.addWidget(self.edit_y0)
+        _rel_layout.addStretch()
+        grid_loc.addWidget(self._rel_row, 2, 0, 1, 4)
+
         layout.addWidget(box_loc)
 
         # 2. Khung Kích thước (Size: Width, Height)
@@ -158,13 +193,55 @@ class OrtSheet(PropertyDialogSheet):
 
         Bôi trơn qua validation_changed của FormulaLineEdit (đã debounce +
         chặn khi cú pháp sai). Widget khối mới áp dụng; các loại khác bỏ qua.
+        Khi bật chế độ Delta, gốc (X₀, Y₀) được cộng thêm vào độ dời.
         """
         owner = self.get_owner()
         widget = getattr(owner, "widget", None) if owner else None
         if widget is None or not hasattr(widget, "preview_location_from_text"):
             return
+        base_x = base_y = 0.0
+        if self._delta_enabled():
+            base_x = self._parse_float(self.edit_x0.text(), 0.0)
+            base_y = self._parse_float(self.edit_y0.text(), 0.0)
         widget.preview_location_from_text(self.edit_x.text(), self.edit_y.text(),
-                                          anchor_name=self._selected_anchor())
+                                          anchor_name=self._selected_anchor(),
+                                          base_x=base_x, base_y=base_y)
+
+    def _delta_enabled(self) -> bool:
+        """Che do vi tri tuong doi (Delta) co dang bat khong."""
+        return getattr(self, "chk_delta", None) is not None and self.chk_delta.isChecked()
+
+    @staticmethod
+    def _parse_float(text, fallback: float = 0.0) -> float:
+        """Doc so tu o nhap (chap nhan dau phay thap phan), loi -> fallback."""
+        try:
+            return float(str(text).strip().replace(",", "."))
+        except (TypeError, ValueError):
+            return fallback
+
+    def _design_anchor_pos(self) -> tuple:
+        """Vi tri DIEM NEO hien tai cua widget tren workspace (mac dinh cho X0/Y0)."""
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner else None
+        if widget is None or not hasattr(widget, "self_anchor_local_point"):
+            return 0.0, 0.0
+        try:
+            pt = widget.mapToScene(widget.self_anchor_local_point(self._selected_anchor()))
+            return float(pt.x()), float(pt.y())
+        except Exception:
+            return 0.0, 0.0
+
+    def _on_delta_toggled(self, checked: bool):
+        """Bat/tat che do Delta: mo khoa o goc va tu dien goc ban dau."""
+        self.edit_x0.setEnabled(checked)
+        self.edit_y0.setEnabled(checked)
+        if checked:
+            base_x, base_y = self._design_anchor_pos()
+            if not self.edit_x0.text().strip():
+                self.edit_x0.setText(self._fmt(base_x))
+            if not self.edit_y0.text().strip():
+                self.edit_y0.setText(self._fmt(base_y))
+        self._live_preview_location()
 
     def _selected_anchor(self) -> str:
         """Ten diem neo dang duoc chon trong luoi 3x3 (fallback center)."""
@@ -280,26 +357,44 @@ class OrtSheet(PropertyDialogSheet):
         _w = getattr(_owner, "widget", None) if _owner else None
         self._set_anchor_visible(not (hasattr(_w, "p_from") and hasattr(_w, "p_to")))
 
+        # Vi tri DIEM NEO dang dat tren workspace: dung de HIEN THI va lam goc Delta.
+        design_ax = float(model.get(ATTR_X, 0)) + _u * w0
+        design_ay = float(model.get(ATTR_Y, 0)) + _v * h0
+
+        # Che do Delta (vi tri tuong doi): goc (X0, Y0) nam trong model, con hai o
+        # X/Y chi hien DO DOI so voi goc -> khong bi "nhay" khi chay mo phong.
+        rel = bool(model.get_int(ATTR_POS_RELATIVE, 0))
+        base_x = self._parse_float(model.get(ATTR_BASE_X, design_ax), design_ax) if rel else 0.0
+        base_y = self._parse_float(model.get(ATTR_BASE_Y, design_ay), design_ay) if rel else 0.0
+        self.chk_delta.blockSignals(True)
+        self.chk_delta.setChecked(rel)
+        self.chk_delta.blockSignals(False)
+        self.edit_x0.setEnabled(rel)
+        self.edit_y0.setEnabled(rel)
+        self.edit_x0.setText(self._fmt(base_x) if rel else "")
+        self.edit_y0.setText(self._fmt(base_y) if rel else "")
+
         # Gia tri HIEN TAI tren workspace (diem neo + kich thuoc): dung lam phuong
         # an hien thi khi term UNDETERMINED (vd tham chieu vat da bi xoa).
-        self.edit_x.set_current_value(float(model.get(ATTR_X, 0)) + _u * w0)
-        self.edit_y.set_current_value(float(model.get(ATTR_Y, 0)) + _v * h0)
+        self.edit_x.set_current_value(design_ax - base_x if rel else design_ax)
+        self.edit_y.set_current_value(design_ay - base_y if rel else design_ay)
         self.edit_w.set_current_value(w0)
         self.edit_h.set_current_value(h0)
 
         # 1. Nap Toa do X (ANCHOR = top-left + u*w; center -> u=0.5 = cu)
+        #    Delta -> o nhap hien DO DOI = vi tri neo - X0.
         xterm = model.get_string(ATTR_TERM_X, "")
         if xterm:
             self.edit_x.setText(xterm)
         else:
-            self.edit_x.setText(self._fmt(float(model.get(ATTR_X, 0)) + _u * w0))
+            self.edit_x.setText(self._fmt(design_ax - base_x if rel else design_ax))
 
         # 2. Nap Toa do Y (ANCHOR = top-left + v*h; center -> v=0.5 = cu)
         yterm = model.get_string(ATTR_TERM_Y, "")
         if yterm:
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(self._fmt(float(model.get(ATTR_Y, 0)) + _v * h0))
+            self.edit_y.setText(self._fmt(design_ay - base_y if rel else design_ay))
 
         # 3. Nạp Chiều rộng Width
         wterm = model.get_string(ATTR_TERM_WIDTH, "")
@@ -364,10 +459,27 @@ class OrtSheet(PropertyDialogSheet):
                 model.remove(ATTR_TERM_HEIGHT)
             h_used = float(model.get(ATTR_HEIGHT, 50))
 
+        # --- Goc Delta (X0, Y0): doc o nhap; trong -> vi tri neo hien tai ---
+        rel = self._delta_enabled()
+        fallback_ax = float(model.get(ATTR_X, 0)) + _u * w_used
+        fallback_ay = float(model.get(ATTR_Y, 0)) + _v * h_used
+        base_x = self._parse_float(self.edit_x0.text(), fallback_ax) if rel else 0.0
+        base_y = self._parse_float(self.edit_y0.text(), fallback_ay) if rel else 0.0
+        if rel:
+            model.put(ATTR_POS_RELATIVE, 1)
+            model.put(ATTR_BASE_X, int(base_x) if base_x.is_integer() else base_x)
+            model.put(ATTR_BASE_Y, int(base_y) if base_y.is_integer() else base_y)
+        else:
+            model.remove(ATTR_POS_RELATIVE)
+            model.remove(ATTR_BASE_X)
+            model.remove(ATTR_BASE_Y)
+
         # Luu X: nguoi dung nhap vi tri DIEM NEO -> luu goc tren-trai = anchor - u*w
+        # (Delta: tri tuyet doi = X0 + do doi).
         tx = self.edit_x.text().strip()
         try:
-            cx = float(tx)
+            delta_x = float(tx)
+            cx = base_x + delta_x if rel else delta_x
             tl_x = cx - _u * w_used
             model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
             model.remove(ATTR_TERM_X)
@@ -376,11 +488,15 @@ class OrtSheet(PropertyDialogSheet):
                 model.put(ATTR_TERM_X, tx)
             else:
                 model.remove(ATTR_TERM_X)
+            if rel:
+                tl_x = base_x - _u * w_used
+                model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
 
         # Luu Y: tu tu, anchor -> top-left = cy - v*h
         ty = self.edit_y.text().strip()
         try:
-            cy = float(ty)
+            delta_y = float(ty)
+            cy = base_y + delta_y if rel else delta_y
             tl_y = cy - _v * h_used
             model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
             model.remove(ATTR_TERM_Y)
@@ -389,3 +505,6 @@ class OrtSheet(PropertyDialogSheet):
                 model.put(ATTR_TERM_Y, ty)
             else:
                 model.remove(ATTR_TERM_Y)
+            if rel:
+                tl_y = base_y - _v * h_used
+                model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
