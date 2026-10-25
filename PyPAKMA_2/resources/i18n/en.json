@@ -608,6 +608,7 @@
   },
   "menu": {
     "properties": "Properties...",
+    "widget_document": "Document...",
     "copy_paste": "Copy&Paste",
     "z_order": "Z-Order",
     "stamp_it": "Stamp it",

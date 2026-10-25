@@ -97,7 +97,7 @@ class DocumentViewerDialog(QDialog):
     def open_widget_doc(cls, widget_or_name, parent=None):
         mgr = DocumentManager.get_instance()
         topic = mgr.get_topic_for_widget(widget_or_name)
-        initial_id = topic.id if topic else "components"
+        initial_id = topic.id if topic else "intro"
         return cls.open_documentation(parent=parent, initial_topic=initial_id)
 
     def closeEvent(self, event):

@@ -608,6 +608,7 @@
   },
   "menu": {
     "properties": "Thuộc tính...",
+    "widget_document": "Tài liệu...",
     "copy_paste": "Sao chép&Dán",
     "z_order": "Thứ tự Z",
     "stamp_it": "Đóng dấu",

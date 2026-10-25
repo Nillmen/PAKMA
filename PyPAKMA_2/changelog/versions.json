@@ -1,17 +1,32 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.7.1",
+  "current_version": "0.7.2",
   "current_week": 7,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.7.2",
+      "week": 7,
+      "release_date": "2026-10-25",
+      "title": "Hướng dẫn sử dụng từng bước cho toàn bộ chức năng (vi/en/de)",
+      "summary": "63 mục hướng dẫn từng bước được thêm vào cửa sổ Tài liệu cho mọi chức năng và thành phần, kèm 6 chủ đề mới, ghi chú lỗi thường gặp và bản địa hóa đầy đủ ba ngôn ngữ Việt - Anh - Đức.",
+      "is_current": true,
+      "file": "releases/0.7.2.md",
+      "highlights": [
+        "Toàn bộ 39 chủ đề có mục Hướng dẫn sử dụng từng bước",
+        "Thêm 6 chủ đề: Trình xem Tài liệu, Properties, Input Assistance, History & Log, Versions, Inspector",
+        "Nội dung đồng bộ hoàn toàn ở vi/en/de: 7 danh mục, 45 chủ đề",
+        "Sửa 13 mô tả giao diện sai và 23 biểu tượng không tồn tại"
+      ]
+    },
     {
       "version": "0.7.1",
       "week": 7,
       "release_date": "2026-10-25",
       "title": "Chuyển động neo (Delta), Tối ưu phân phối & Ký hiệu công thức",
       "summary": "Thêm chế độ vị trí tương đối (Delta) để vật thể không còn nhảy khỏi vị trí thiết kế, tối ưu vòng phát tán hoạt ảnh, hiển thị ký hiệu toán học đúng trong ô công thức và biến Input Assistant thành Calculator kèm Model Inputs.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.7.1.md",
       "highlights": [
         "Chế độ Delta: công thức X/Y là độ dời so với vị trí neo ban đầu",

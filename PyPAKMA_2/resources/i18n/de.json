@@ -608,6 +608,7 @@
   },
   "menu": {
     "properties": "Eigenschaften...",
+    "widget_document": "Dokumentation...",
     "copy_paste": "Kopieren&Einfügen",
     "z_order": "Z-Reihenfolge",
     "stamp_it": "Stempeln",
