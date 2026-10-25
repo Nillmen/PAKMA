@@ -607,8 +607,13 @@ class ArrowWidget(Widget):
 
         Khac voi calc_anchor_scene_pos (chi tra diem neo thuan), ham nay dung
         _eval_bound term nen GIU DUOC ca thanh phan so cong/tru (vi du
-        '<Ball>.centerx + 30'). Tra None neu term trong hoac khong giai ra so
-        huu han tren CA 2 truc."""
+        '<Ball>.centerx + 30').
+
+        Moi TRUC duoc giai DOC LAP: truc chi co HANG SO (khong co term) hoac
+        term chua giai duoc -> giu toa do hien tai cua truc do, truc con lai
+        van bam theo cong thuc. Truoc day chi can mot truc thieu term la ca
+        diem bi bo qua -> spring/vector dung yen khi keo vat nguon.
+        Tra None CHI khi ca hai truc deu khong giai duoc (caller khong pin)."""
         if not (hasattr(self, "model") and self.model):
             return None
         if spot == "to":
@@ -630,8 +635,15 @@ class ArrowWidget(Widget):
 
         nx = _ev(xterm, True)
         ny = _ev(yterm, False)
-        if nx is None or ny is None:
+        if nx is None and ny is None:
+            # Ca 2 truc deu khong giai duoc -> khong pin (caller giu hien trang).
             return None
+        # Truc thieu term/khong giai duoc -> giu toa do hien tai cua truc do.
+        cur = self.mapToScene(self.p_from if spot == "from" else self.p_to)
+        if nx is None:
+            nx = cur.x()
+        if ny is None:
+            ny = cur.y()
         return QPointF(nx, ny)
 
     @classmethod

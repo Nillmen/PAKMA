@@ -24,6 +24,20 @@ _TTL_SECONDS = 0.12
 _CACHE: Dict[int, tuple] = {}
 _MAX_ENTRIES = 8
 
+# Item phụ trợ dùng chung `model` với widget chủ (RotateModifier/ResizeHandle...).
+# `scene.items()` trả theo Z giảm dần nên các item này (z rất cao) đứng TRƯỚC
+# và sẽ che mất widget thật nếu được index theo tên model.
+_SKIP_CLASS_NAMES = frozenset((
+    "ResizeHandle", "RotateModifier", "RotatePolygonModifier", "ArrowWidgetModifier",
+))
+
+
+def _is_auxiliary_item(item: Any) -> bool:
+    """True nếu item là handle/modifier (không phải vật thể đích để tra cứu)."""
+    if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+        return True
+    return item.__class__.__name__ in _SKIP_CLASS_NAMES
+
 
 def invalidate(scene: Any = None):
     """Xoá chỉ mục của một scene (hoặc toàn bộ nếu scene=None)."""
@@ -56,6 +70,8 @@ def name_index(scene) -> Dict[str, Any]:
         items = []
 
     for item in items:
+        if _is_auxiliary_item(item):
+            continue
         name = (getattr(item, "name", "") or "").strip().lower()
         if name:
             index.setdefault(name, item)

@@ -2257,6 +2257,16 @@ Hiện trạng codebase: Toàn bộ hằng số nằm trong gói `util/constants
   + **Con lai (chua lam)**: `changelog/` van chua duoc bundle trong spec -> can them vao `datas` hoac chuyen sang `resources/changelog/`.
 
 
+- **Phase 52 — SUA DIEM MUT 2 DAU KHI CHI 1 TRUC DUNG CONG THUC (DA CODE + TEST, working tree)**:
+  + **Hien tuong**: Spring co Start point X = `<rect1>.centerx`, Y = hang so (-167); keo rect thi diem goc dung yen, khong bam cong thuc.
+  + **Nguyen nhan goc**: `ArrowWidget._resolve_endpoint_scene` chi tra QPointF khi CA HAI truc giai duoc (`if nx is None or ny is None: return None`). Truc Y khong co term => `sync_attached_endpoints` roi ve `cur_from` => diem mut dong bang. `Widget.refresh_formula_dependents` khong cuu duoc vi CO Y bo qua widget 2 diem mut (`p_from`/`p_to`).
+  + **Fix (`gui/widget/arrow_widget.py`)**: giai DOC LAP tung truc; truc thieu term/khong giai duoc -> giu toa do hien tai cua truc do; chi tra None khi CA HAI truc that bai (khong pin).
+  + **Fix (`gui/command/resize_widget_cmd.py`)**: goi them `ArrowWidget.sync_attached_endpoints(self.widget)` trong `_apply` (truoc day chi goi refresh_formula_dependents -> bo sot widget 2 diem mut).
+  + **Fix (`gui/widget/rotate_modifier.py`)**: `_refresh_dependents` goi them sync khi xoay / doi tam xoay.
+  + **Fix (`util/scene_index.py`)**: bo qua item phu tro (`ResizeHandle`, `RotateModifier`, `RotatePolygonModifier`, `ArrowWidgetModifier`, co `_is_handle`/`_is_modifier`) khi index ten. Truoc day RotateModifier dung chung `model` cua widget, z=100 nen dung TRUOC trong `scene.items()` -> index ten model tro vao modifier => `<rect>.topx` giai thanh 0 (sai) khi dang o che do xoay.
+  + **Kiem chung**: `scratch/repro_spring_tail_partial_term.py` A-E PASS (X-only, Y-only, ca 2 truc, resize, xoay 90 do); `scratch/test_group_drag_spring_rigid.py` 5/5 PASS; `scratch/test_transitive_formula_follow.py` 4/4 PASS; py_compile 4 file = 0.
+
+
 # BACKLOG NEO CONG THUC — CAC VAN DE CON LAI (tu audit Phase 46; A+C lam o Phase 47, B/C/D/F/G da DONG o Phase 49)
 
 > Trang thai: CHI CON 2 muc E va H CHUA TRIEN KHAI (xac minh bang test headless `QT_QPA_PLATFORM=offscreen` truoc khi sua). Cac muc B/C/D/F/G HOAN THANH — xem Phase 49 o LOG phia tren.

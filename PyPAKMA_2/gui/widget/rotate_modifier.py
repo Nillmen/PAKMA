@@ -383,6 +383,10 @@ class RotateModifier(QGraphicsItem):
             return
         from gui.widget.widget import Widget
         Widget.refresh_formula_dependents(w)
+        # Widget 2 diem mut (spring/vector/arrow) bi refresh_formula_dependents
+        # bo qua -> phai dong bo neo/cong thuc rieng khi xoay hoac doi tam.
+        from gui.widget.arrow_widget import ArrowWidget
+        ArrowWidget.sync_attached_endpoints(w)
 
     def contextMenuEvent(self, event):
         """Menu ngữ cảnh: Thoát chế độ xoay hoặc xóa đối tượng."""

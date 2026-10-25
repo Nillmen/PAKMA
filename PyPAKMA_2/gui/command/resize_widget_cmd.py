@@ -55,6 +55,10 @@ class ResizeWidgetCommand(Command):
 
         from gui.widget.widget import Widget
         Widget.refresh_formula_dependents(self.widget)
+        # Widget 2 diem mut (spring/vector/arrow) bi bo qua trong
+        # refresh_formula_dependents -> phai dong bo neo/cong thuc rieng.
+        from gui.widget.arrow_widget import ArrowWidget
+        ArrowWidget.sync_attached_endpoints(self.widget)
 
         if self.widget.scene():
             self.widget.scene().update()
