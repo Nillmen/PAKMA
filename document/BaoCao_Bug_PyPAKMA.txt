@@ -3,17 +3,68 @@ BAO CAO BUG - PyPAKMA_2
 Pham vi: test theo document/Huong_dan_test.txt (muc 1 -> 5, B1 - B19)
 Phuong phap: chay app o che do offscreen (QT_QPA_PLATFORM=offscreen),
             do pixel tren anh render + doc truc tiep model/QTextDocument.
-Trang thai: CHI PHAT HIEN, CHUA SUA BAT KY DONG CODE NGUON NAO.
+Trang thai: BAN GOC - chi phat hien, chua sua code (commit 23a7c95).
+Cap nhat: DA SUA ca 9 bug o nhanh tan_dev (commit 1fa9b27) va da merge
+          vao tam_dev (merge commit f8578a7). Xem PHAN 0A.
 =====================================================================
 
 
-PHAN 0. KET QUA TONG HOP THEO CHECKLIST
+PHAN 0A. CAP NHAT TRANG THAI SUA (sau khi merge tan_dev)
+---------------------------------------------------------------------
+Nguon sua: commit 1fa9b27 - "Sua BaoCao_Bug_PyPAKMA: FT-01/02/03/04/
+05/06/07/08, CL-01, TEST-01", da merge vao tam_dev bang f8578a7.
+
+  Bug    Trang thai   Cach sua chinh (theo diff 1fa9b27)
+  FT-01  DA SUA       Boc <div align=...> truoc setHtml + ep blockFormat
+                      alignment cho tung block (dung kieu JPAKMA).
+  FT-02  DA SUA       HTML mode va Script mode loai tru nhau; khi HTML bat
+                      thi o Text tat validation (khong con chan nut OK).
+  FT-03  DA SUA       Bo CSS body{color}; to mau bang QTextCharFormat cho
+                      ca nhanh HTML lan plain (giu mau nguoi dung tu dat).
+  FT-04  DA SUA       Them self.content cho TextAreaWidget; paint uu tien
+                      content khi co gia tri dong.
+  FT-05  DA SUA       setClipRect(content_rect) truoc doc.drawContents().
+  FT-06  DA SUA       setDocumentMargin(0) o ca hai nhanh render.
+  FT-07  DA SUA       MOT PHAN: them Font family + size + Bold + Italic
+                      trong tab Text; phan Number format van chua co.
+  FT-08  DA SUA       try/except cho align/fontsize/fontstyle; dung
+                      get_bool(ATTR_HTML) thay vi kiem tra truthiness.
+  CL-01  DA SUA       Them SHARED_TERM_KEYS (color-script, colorterm):
+                      hien bieu thuc chung o 3 o R/G/B, go so thi xoa key.
+  TEST-  DA SUA       requirements.txt da co pytest>=7.0 va pytest-qt>=4.2.
+  01     MOT PHAN    May kiem thu hien chua cai pytest nen chua chay lai
+                      duoc bo test (commit ghi "110 tests pass").
+
+Ket qua do lai sau merge (cung script trong scratch/, che do offscreen):
+  - B5 HTML alignment: tam chu 0.109 / 0.499 / 0.888 (truoc: 0.121 ca 3);
+    blockFormat.alignment = 1 / 4 / 2.
+  - B7-B18: 43/43 muc OK (truoc: 40/43), bao gom ca truong hop CL-01.
+  - FT-02: tick HTML -> Script mode tu tat va nguoc lai.
+  - FT-03: chu HTML giu dung mau widget (truoc: 0 pixel mau).
+  - FT-04: apply_simulation_step(1.0) -> content = 15 (truoc: khong doi).
+  - FT-05: 0 pixel chu nam duoi khung (truoc: 933 pixel).
+  - FT-07: text_sheet.py co cb_font_family, spin_font_size, chk_bold,
+    chk_italic (truoc: khong co phan Font).
+  - FT-08: align="center" / align="" khong con nem ValueError.
+
+Con ton tai (ghi nhan moi, chua sua):
+  NB-01. Nhan moi trong tab Text ("Font:", "Bold", "Italic") dang viet
+         cung tieng Anh, chua di qua tr() -> doi sang tieng Viet van la
+         tieng Anh (vi pham quy uoc i18n cua du an).
+  NB-02. May kiem thu chua cai pytest nen chua xac nhan duoc con so
+         "110 tests pass" ghi trong commit 1fa9b27.
+  NOTE-01 (file __PID__ = GR) van giu nguyen, chua xu ly.
+  NOTE-02 (thieu test render) da duoc cai thien mot phan: them
+         tests/test_text_area_render.py (298 dong).
+
+
+PHAN 0. KET QUA TONG HOP THEO CHECKLIST (so lieu luc test ban goc)
 ---------------------------------------------------------------------
 B1   Cong cu "Formatted text" tao TextAreaWidget .............. OK
 B2   Tab "Text" nam trai nhat ................................. OK
 B3   HTML: <b>Dam</b> va <i>nghieng</i> hien dung .............. OK
 B4   Bo tick HTML -> hien nguyen van <b>...</b> ................ OK
-B5   Alignment trai / giua / phai ............................. SAI (chi o HTML mode)
+B5   Alignment trai / giua / phai ............................. SAI (chi o HTML mode) -> DA SUA
 B6   Luu + mo lai giu HTML mode va Alignment ................... OK
 B7   4 o Red/Green/Blue/Opacity co san so dung + nut X ........ OK
 B7b  4 o lay dung mau mac dinh cua widget ...................... OK
@@ -29,9 +80,11 @@ B14  Stop -> ve mau thiet ke; Play lai chay tiep .............. OK
 B15  File giu mau thiet ke + co dong colortermr ............... OK
 B16  File JPAKMA (colortermr) doc/hien/chay/luu ............... OK
 B17  File cu kieu colorr-script ............................... OK
-B17  File cu kieu 1 cong thuc chung (colorterm/color-script) ... SAI  -> BUG CL-01
+B17  File cu kieu 1 cong thuc chung (colorterm/color-script) ... SAI  -> BUG CL-01 -> DA SUA
 B18  Tieng Viet (ten tab van tieng Anh - da ghi nhan truoc) .... OK
 B19  pytest "79 passed" ....................................... KHONG CHAY DUOC -> TEST-01
+     (nay requirements da co pytest/pytest-qt; may kiem thu chua cai nen
+      chua xac nhan lai so test)
 
 
 PHAN 1. DANH SACH BUG (chi tiet)
@@ -40,6 +93,8 @@ PHAN 1. DANH SACH BUG (chi tiet)
 ---------------------------------------------------------------------
 BUG FT-01 [CAO] HTML mode bo qua Alignment
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
 Mo ta
   Tick "HTML mode" roi chon Alignment left / center / right: chu tren
   canvas KHONG di chuyen, luon bam mep trai khung.
@@ -78,6 +133,8 @@ Huong sua
 ---------------------------------------------------------------------
 BUG FT-02 [CAO] Tick duoc dong thoi ca "Script mode" va "HTML mode"
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
 Mo ta
   Hai checkbox khong loai tru nhau: bat ca Script mode lan HTML mode cung
   luc van duoc; khi do file luu ra chua mau thuan va nut OK bi chan.
@@ -122,6 +179,8 @@ Huong sua
 ---------------------------------------------------------------------
 BUG FT-03 [CAO] HTML mode lam mat mau chu va vo hieu cong thuc mau
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
 Mo ta
   Mau chu cua doi tuong (ke ca mau dong qua colortermr/g/b/alpha) khong
   con tac dung khi bat HTML mode.
@@ -158,6 +217,8 @@ Huong sua
 ---------------------------------------------------------------------
 BUG FT-04 [CAO] "Script mode" khong co tac dung voi TextAreaWidget
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
 Mo ta
   Bat Script mode, nhap bieu thuc (vd: 20 + 5*t): canvas KHONG hien gia
   tri dong, van hien nguyen bieu thuc va khong doi khi chay mo phong.
@@ -192,6 +253,8 @@ Huong sua
 ---------------------------------------------------------------------
 BUG FT-05 [CAO] Chu HTML tran ra ngoai khung (khong bi cat)
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
 Mo ta
   Khi noi dung HTML dai hon chieu cao khung, chu ve tran xuong duoi
   khung thay vi bi cat gon trong khung.
@@ -220,6 +283,8 @@ Huong sua
 ---------------------------------------------------------------------
 BUG FT-06 [TRUNG BINH] HTML mode lech 4 px va wrap hep hon 8 px
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
 Mo ta
   Cung mot khung chu, cung font: chu o HTML mode bi day xuong/ sang phai
   4 px va xuong dong som hon che do text thuong.
@@ -245,6 +310,9 @@ Ghi chu
 ---------------------------------------------------------------------
 BUG FT-07 [TRUNG BINH] Thieu UI Font va Number format cho Formatted text
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA MOT PHAN trong commit 1fa9b27 - da co Font family /
+            size / Bold / Italic; phan Number format van chua co.
+
 Mo ta
   Tab Text cua TextAreaWidget chi co: o noi dung, Script mode, HTML mode,
   Alignment. Khong co phan chon Font (family/size/bold/italic) va dinh
@@ -265,6 +333,8 @@ Huong sua
 ---------------------------------------------------------------------
 BUG FT-08 [TRUNG BINH] Du lieu "ban" lam paint nem loi -> chu bien mat
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
 Mo ta
   Voi file .pap co gia tri align khong phai so, hoac html la chuoi,
   widget khong ve duoc chu nao va co the lam hong ca lan render.
@@ -296,6 +366,8 @@ Huong sua
 ---------------------------------------------------------------------
 BUG CL-01 [CAO] Khong nhan key cong thuc mau cu dang "1 cong thuc chung"
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
 Mo ta
   Voi file PyPAKMA/JPAKMA cu dung MOT cong thuc mau chung cho ca ba kenh
   (key "colorterm" hoac "color-script"), tab Display KHONG hien cong thuc
@@ -350,6 +422,10 @@ Ghi chu
 ---------------------------------------------------------------------
 VAN DE TEST-01 [TRUNG BINH] Khong chay duoc pytest (muc 5 cua huong dan)
 ---------------------------------------------------------------------
+TRANG THAI: DA SUA MOT PHAN - requirements.txt da co pytest>=7.0 va
+            pytest-qt>=4.2 (commit 1fa9b27); may kiem thu hien chua cai
+            pytest nen chua chay lai bo test.
+
 Mo ta
   Khong the xac nhan ket qua "79 passed".
 
@@ -429,6 +505,9 @@ Tham chieu doi chieu JPAKMA
 
 PHAN 4. THU TU SUA DE XUAT
 ---------------------------------------------------------------------
+TRANG THAI: P1, P2, P3 da hoan tat trong commit 1fa9b27; P4 moi xong
+            mot phan (requirements da co pytest, chua cai/chay lai).
+
 P1 (cung mot cho trong paint cua text_area_widget.py)
     FT-01 Alignment HTML
     FT-03 Mau chu / cong thuc mau bi bo qua
