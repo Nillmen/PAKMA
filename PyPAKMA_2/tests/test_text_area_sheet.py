@@ -12,7 +12,7 @@ from gui.widget.text_widget import TextWidget
 from model.widget_model import WidgetModel
 from util.constants import (
     ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT, ATTR_ALIGN, ATTR_HTML, ATTR_TEXT,
-    TAB_TEXT,
+    ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, TAB_TEXT,
 )
 
 
@@ -93,6 +93,51 @@ def test_save_untick_clears_html(qtbot):
     assert model.get_int(ATTR_ALIGN) == 0
 
 
+# ---------------- FT-02: Script mode va HTML mode loai trau nhau ----------------
+
+def test_html_mode_unchecks_script_mode(qtbot):
+    """Bat HTML mode thi Script mode phai tat (khong con chan nut OK)."""
+    model = make_model(**{ATTR_TEXT_SCRIPT: "20 + 5*t"})
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    assert sheet.chk_script.isChecked() is True
+    sheet.chk_html.setChecked(True)
+    assert sheet.chk_script.isChecked() is False
+
+
+def test_script_mode_unchecks_html_mode(qtbot):
+    model = make_model(**{ATTR_HTML: 1})
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    assert sheet.chk_html.isChecked() is True
+    sheet.chk_script.setChecked(True)
+    assert sheet.chk_html.isChecked() is False
+
+
+def test_html_content_passes_validation(qtbot):
+    """Noi dung HTML khong bi coi la bieu thuc sai cu phap -> Save Guard khong chan."""
+    model = make_model()
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    sheet.chk_html.setChecked(True)
+    sheet.edit_text.setText("<b>x</b>")
+    assert sheet.edit_text.is_valid() is True
+
+
+def test_save_html_mode_writes_single_key(qtbot):
+    """HTML mode chi ghi text + html, khong roi text-script/textterm (mau thuan)."""
+    model = make_model()
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    sheet.chk_html.setChecked(True)
+    sheet.edit_text.setText("<b>x</b>")
+    sheet.save_properties(model)
+    assert model.get_string(ATTR_TEXT) == "<b>x</b>"
+    assert model.get_bool(ATTR_HTML) is True
+    assert not model.contains(ATTR_TEXT_SCRIPT)
+    assert not model.contains(ATTR_TEXT_TERM)
+
+
 # ---------------- Noi vao hop thoai dung widget ----------------
 
 def tab_index_of(dlg, sheet):
@@ -122,3 +167,35 @@ def test_text_widget_dialog_keeps_plain_text_sheet(qtbot):
     qtbot.addWidget(dlg)
     assert not any(isinstance(s, TextAreaSheet) for s in dlg.sheets)
     assert any(type(s) is TextSheet for s in dlg.sheets)
+
+
+# ---------------- FT-07: Font UI round-trip ----------------
+
+def test_font_round_trip(qtbot):
+    """Luu font -> doc lai -> van giu dung family/size/style."""
+    model = make_model(**{"text": "hello"})
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    # Dat gia tri font
+    sheet.spin_font_size.setValue(18)
+    sheet.chk_bold.setChecked(True)
+    sheet.chk_italic.setChecked(False)
+    sheet.save_properties(model)
+    assert model.get_int("fontsize") == 18
+    assert model.get_int("fontstyle") == 1  # bold only
+    # Mo lai
+    reopened = make_sheet(qtbot, model)
+    reopened.load_properties(model)
+    assert reopened.spin_font_size.value() == 18
+    assert reopened.chk_bold.isChecked() is True
+    assert reopened.chk_italic.isChecked() is False
+
+
+def test_font_style_bold_italic_combined(qtbot):
+    model = make_model(**{"text": "hi"})
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    sheet.chk_bold.setChecked(True)
+    sheet.chk_italic.setChecked(True)
+    sheet.save_properties(model)
+    assert model.get_int("fontstyle") == 3  # bold | italic

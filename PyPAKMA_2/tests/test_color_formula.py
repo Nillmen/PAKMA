@@ -14,7 +14,7 @@ from gui.dlg.farb_sheet import FarbSheet
 from gui.widget.rect_widget import RectWidget
 from model.widget_model import WidgetModel
 from util.constants import (
-    ATTR_ALPHA, ATTR_COLOR, ATTR_COLOR_TERM, ATTR_COLOR_R_SCRIPT,
+    ATTR_ALPHA, ATTR_COLOR, ATTR_COLOR_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_R_SCRIPT,
     ATTR_TERM_COLOR_ALPHA, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_R,
     GRP_COLOR_FORMULA,
 )
@@ -272,3 +272,65 @@ def test_legacy_colorterm_still_works():
     widget.model.put(ATTR_COLOR_TERM, 0x00FF0000)   # R = 255
     widget.apply_simulation_step(0.0, {})
     assert widget.color.red() == 255
+
+
+# ---------------- CL-01: cong thuc mau chung dang `colorterm` ----------------
+
+def test_shared_term_shown_in_all_rgb_boxes(qtbot):
+    """Mo file cu: 3 o R/G/B phai hieu bieu thuc chung, khong phai so tinh."""
+    model = make_model(**{ATTR_COLOR_TERM: "100+50*sin(t)"})
+    sheet = make_sheet(qtbot, model)
+    for key in (ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B):
+        assert sheet.color_term_edits[key].text() == "100+50*sin(t)"
+        assert sheet.color_term_edits[key].property("isTerm") is True
+
+
+def test_shared_term_color_script_also_recognised(qtbot):
+    model = make_model(**{ATTR_COLOR_SCRIPT: "2*t"})
+    sheet = make_sheet(qtbot, model)
+    assert sheet.color_term_edits[ATTR_TERM_COLOR_R].text() == "2*t"
+
+
+def test_typing_static_number_clears_shared_term(qtbot):
+    """Gao 10 vao o Red: key chung phai het hieu luc, Red dung o 10 tinh."""
+    model = make_model(**{ATTR_COLOR_TERM: "100+50*sin(t)"})
+    sheet = make_sheet(qtbot, model)
+    sheet.color_term_edits[ATTR_TERM_COLOR_R].setText("10")
+    sheet.save_properties(model)
+    assert not model.contains(ATTR_COLOR_TERM)
+    assert not model.contains(ATTR_COLOR_SCRIPT)
+    assert model.get_string(ATTR_TERM_COLOR_R) == "10"
+
+
+def test_static_number_round_trips_as_number(qtbot):
+    """Luu roi mo lai: o Red hien so 10 (khong bi danh dau la bieu thuc)."""
+    model = make_model(**{ATTR_COLOR_TERM: "100+50*sin(t)"})
+    sheet = make_sheet(qtbot, model)
+    sheet.color_term_edits[ATTR_TERM_COLOR_R].setText("10")
+    sheet.save_properties(model)
+    reopened = make_sheet(qtbot, model)
+    assert reopened.color_term_edits[ATTR_TERM_COLOR_R].text() == "10"
+    assert reopened.color_term_edits[ATTR_TERM_COLOR_R].property("isTerm") is False
+    assert not reopened.color_term_edits[ATTR_TERM_COLOR_G].property("isTerm")
+
+
+def test_untouched_shared_term_survives_save(qtbot):
+    """Mo roi luu ngay (round-trip): file cu khong bi doi thanh 3 key rieng."""
+    model = make_model(**{ATTR_COLOR_TERM: "100+50*sin(t)"})
+    sheet = make_sheet(qtbot, model)
+    sheet.save_properties(model)
+    assert model.get_string(ATTR_COLOR_TERM) == "100+50*sin(t)"
+    assert not model.contains(ATTR_TERM_COLOR_R)
+    assert not model.contains(ATTR_TERM_COLOR_G)
+    assert not model.contains(ATTR_TERM_COLOR_B)
+
+
+def test_per_channel_key_wins_over_shared_term(qtbot):
+    """Uu tien giong Widget.apply_simulation_step: co colortermr thi o Red dung no."""
+    model = make_model(**{ATTR_COLOR_TERM: "100+50*sin(t)",
+                          ATTR_TERM_COLOR_R: "2*t"})
+    sheet = make_sheet(qtbot, model)
+    assert sheet.color_term_edits[ATTR_TERM_COLOR_R].text() == "2*t"
+    assert sheet.color_term_edits[ATTR_TERM_COLOR_G].text() == "100+50*sin(t)"
+    sheet.save_properties(model)
+    assert model.contains(ATTR_COLOR_TERM)   # kenh G/B van thuoc key chung

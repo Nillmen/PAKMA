@@ -11,3 +11,6 @@ pyserial>=3.5
 # Image & Resource Assets Processing
 Pillow>=10.0.0
 
+# Testing (dev)
+pytest>=7.0
+pytest-qt>=4.2
