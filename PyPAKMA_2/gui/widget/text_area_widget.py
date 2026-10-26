@@ -5,7 +5,8 @@ Khung văn bản đa dòng (Multi-line Text Area) hỗ trợ căn lề, định 
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QTextDocument
+from PyQt6.QtGui import (QPainter, QColor, QPen, QBrush, QFont, QTextDocument,
+                         QTextCursor, QTextCharFormat, QTextOption)
 
 from gui.widget.widget import Widget
 from util.constants import (
@@ -13,7 +14,7 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     SHAPE_PREFIX_TEXTAREA, TEXTAREA_DEFAULT_WIDTH, TEXTAREA_DEFAULT_HEIGHT,
     TEXTAREA_COLOR_BG, TEXTAREA_COLOR_BORDER, TEXTAREA_COLOR_TEXT,
-    ATTR_HTML, ATTR_ALIGN
+    ATTR_HTML, ATTR_ALIGN, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM
 )
 
 
@@ -31,11 +32,14 @@ class TextAreaWidget(Widget):
         self.supports_shear = True
         self._init_handles()
 
-        # Khởi tạo nội dung mẫu mặc định
+        # FT-04: Text dong (apply_simulation_step ghi vao self.content).
+        self.content = None
+
+        # Khoi tao noi dung mau mac dinh
         if not self.model.contains("text"):
-            self.model.put("text", "Formatted Text Area\n• Line 1: Physics notes\n• Line 2: Simulation info")
+            self.model.put("text", "Formatted Text Area\n\u2022 Line 1: Physics notes\n\u2022 Line 2: Simulation info")
             self.model.put(ATTR_HTML, False)
-            self.model.put(ATTR_ALIGN, 0)  # 0: Trái, 1: Giữa, 2: Phải
+            self.model.put(ATTR_ALIGN, 0)  # 0: Trai, 1: Giua, 2: Phai
             self.model.put("fontsize", 10)
             self.model.put("fontfamily", SHAPE_FONT_FAMILY)
 
@@ -69,20 +73,30 @@ class TextAreaWidget(Widget):
             painter.setPen(QPen(QColor(200, 200, 200), 1.0))
             painter.drawRect(r)
 
-        # 2. Vẽ nội dung văn bản đa dòng (Màu chữ lấy từ self.color - mặc định đen)
-        text_content = str(self.model.get("text", ""))
-        is_html = self.model.get(ATTR_HTML, False)
-        align_mode = int(self.model.get(ATTR_ALIGN, 0))
+        # 2. Ve noi dung van ban da dong (Mau chu lay tu self.color - mac dinh den)
+        text_content = (self.content if self.content is not None
+                        else str(self.model.get("text", "")))
+        is_html = self.model.get_bool(ATTR_HTML, False)
+        try:
+            align_mode = int(self.model.get(ATTR_ALIGN, 0) or 0)
+        except (TypeError, ValueError):
+            align_mode = 0
 
         content_rect = r.adjusted(2.0, 2.0, -2.0, -2.0)
 
         font_family = str(self.model.get("fontfamily", SHAPE_FONT_FAMILY))
         if font_family.lower() in ("sans serif", "sansserif"):
             font_family = "sans-serif"
-        font_size = max(8, int(self.model.get("fontsize", 10)))
+        try:
+            font_size = max(8, int(self.model.get("fontsize", 10)))
+        except (TypeError, ValueError):
+            font_size = 10
         font = QFont(font_family)
         font.setPixelSize(font_size)
-        font_style = int(self.model.get("fontstyle", 0))
+        try:
+            font_style = int(self.model.get("fontstyle", 0))
+        except (TypeError, ValueError):
+            font_style = 0
         if font_style & 1:
             font.setBold(True)
         if font_style & 2:
@@ -92,36 +106,138 @@ class TextAreaWidget(Widget):
         text_color = self.color if self.color else QColor(0, 0, 0)
 
         if is_html:
-            # Render tài liệu HTML phong phú với màu chữ đồng bộ và căn lề chuẩn
+            # Render tài liệu HTML phong phú: căn lề + màu chữ + clip trong khung
             doc = QTextDocument()
             doc.setDefaultFont(font)
+            # FT-06: Qt dat documentMargin = 4 px -> lech 4 px va wrap hep 8 px.
+            doc.setDocumentMargin(0)
             align_css = "left"
             if align_mode == 1:
                 align_css = "center"
             elif align_mode == 2:
                 align_css = "right"
-            doc.setDefaultStyleSheet(f"body {{ color: {text_color.name()}; text-align: {align_css}; margin: 0; padding: 0; }}")
             doc.setTextWidth(content_rect.width())
-            doc.setHtml(text_content)
-            painter.save()
-            painter.translate(content_rect.topLeft())
-            doc.drawContents(painter)
-            painter.restore()
+            # FT-01: Qt bo qua "text-align" trong style sheet -> boc noi dung
+            # trong <div align=...> truoc setHtml (dung cach JPAKMA TextAreaWidget.java).
+            # FT-03: rule "color" cua body cung bi bo qua -> boc them <span color>.
+            html_text = text_content
+            if "<html" not in html_text.lower():
+                html_text = (f"<div align=\"{align_css}\">"
+                             f"<span style=\"color:{text_color.name()}\">{html_text}</span>"
+                             f"</div>")
+            doc.setHtml(html_text)
+            cursor = QTextCursor(doc)
+            # FT-01: ep alignment cho moi block (khong tin <div align> cua
+            # bo doc HTML) va cung kieu ngat dong nhu nhanh plain text.
+            option = QTextOption()
+            option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+            option.setAlignment(self._qalign(align_mode))
+            doc.setDefaultTextOption(option)
+            qalign = self._qalign(align_mode)
+            cursor.beginEditBlock()
+            block = doc.begin()
+            while block.isValid():
+                fmt = block.blockFormat()
+                fmt.setAlignment(qalign)
+                cursor.setPosition(block.position())
+                cursor.select(QTextCursor.SelectionType.BlockUnderCursor)
+                cursor.mergeBlockFormat(fmt)
+                block = block.next()
+            cursor.endEditBlock()
+            # FT-03: nap mau cua widget cho phan chua tu dat mau trong HTML
+            # (can khi nguoi dung ty viet the <html> -> khong boc <span>).
+            self._apply_text_color(doc, cursor, text_color)
+            self._draw_doc_in_frame(painter, doc, content_rect)
         else:
-            # Render văn bản thường tự xuống dòng
-            flags = Qt.TextFlag.TextWordWrap
-            if align_mode == 1:
-                flags |= Qt.AlignmentFlag.AlignHCenter
-            elif align_mode == 2:
-                flags |= Qt.AlignmentFlag.AlignRight
-            else:
-                flags |= Qt.AlignmentFlag.AlignLeft
-            flags |= Qt.AlignmentFlag.AlignTop
-
-            painter.setPen(QPen(text_color))
-            painter.drawText(content_rect, flags, text_content)
+            # Văn bản thường: dung chung QTextDocument voi nhanh HTML de hai
+            # che do xuong dong giong het nhau (WrapAtWordBoundaryOrAnywhere:
+            # chuoi dai khong dau cach cung duoc ngat, drawText chi ngat tai
+            # khoang trang).
+            doc = QTextDocument()
+            doc.setDefaultFont(font)
+            doc.setDocumentMargin(0)
+            doc.setPlainText(text_content)
+            doc.setTextWidth(content_rect.width())
+            option = QTextOption()
+            option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+            option.setAlignment(self._qalign(align_mode))
+            doc.setDefaultTextOption(option)
+            # Qt cung bo qua rule "color" cua body voi plain text -> nap tu go.
+            self._apply_text_color(doc, QTextCursor(doc), text_color)
+            self._draw_doc_in_frame(painter, doc, content_rect)
 
         painter.restore()
+
+    @staticmethod
+    def _qalign(align_mode: int) -> Qt.AlignmentFlag:
+        if align_mode == 1:
+            return Qt.AlignmentFlag.AlignHCenter
+        if align_mode == 2:
+            return Qt.AlignmentFlag.AlignRight
+        return Qt.AlignmentFlag.AlignLeft
+
+    @staticmethod
+    def _draw_doc_in_frame(painter: QPainter, doc: QTextDocument, content_rect: QRectF):
+        """Ve QTextDocument vao khung chu, cat phan tran ra ngoai (FT-05)."""
+        painter.save()
+        painter.setClipRect(content_rect)
+        painter.translate(content_rect.topLeft())
+        doc.drawContents(painter)
+        painter.restore()
+
+    @staticmethod
+    def _apply_text_color(doc, cursor: QTextCursor, text_color: QColor):
+        """FT-03: to mau chu cua widget len toan bo noi dung (HTML or plain).
+
+        Qt bo qua rule "color" cua the <body> trong default style sheet ca khi
+        setHtml() lan setPlainText(), nen phai nap QTextCharFormat truc tiep.
+        Phan nguoi dung tu dat mau (foreground() = SolidPattern) duoc giu nguyen.
+        Doan duoc thu nhat truoc roi moi gop dinh dang de khong lam hong
+        vong lap duyet fragment.
+        """
+        fmt = QTextCharFormat()
+        fmt.setForeground(QBrush(text_color))
+        runs = []
+        start = None
+        block = doc.begin()
+        while block.isValid():
+            it = block.begin()
+            while not it.atEnd():
+                frag = it.fragment()
+                if frag.isValid() and frag.length() > 0:
+                    explicit = (frag.charFormat().foreground().style()
+                                == Qt.BrushStyle.SolidPattern)
+                    if explicit:
+                        if start is not None:
+                            runs.append((start, frag.position()))
+                            start = None
+                    elif start is None:
+                        start = frag.position()
+                it += 1
+            if start is not None:
+                runs.append((start, block.position() + block.length() - 1))
+                start = None
+            block = block.next()
+        cursor.beginEditBlock()
+        for begin, end in runs:
+            if end > begin:
+                cursor.setPosition(begin)
+                cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+                cursor.mergeCharFormat(fmt)
+        cursor.endEditBlock()
+
+    def update_from_model(self):
+        """FT-04: Reset text dong khi mo file / luu Properties."""
+        super().update_from_model()
+        if hasattr(self, "model") and self.model:
+            script_txt = (self.model.get_string(ATTR_TEXT_SCRIPT, "")
+                          or self.model.get_string(ATTR_TEXT_TERM, ""))
+            if script_txt:
+                # Khi chua chay mo phong: hien nguyen bieu thuc (giong TextWidget)
+                self.content = script_txt
+            else:
+                self.content = self.model.get_string(ATTR_TEXT, "")
+            self.update()
 
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho TextAreaWidget (Text, Ort, Farb,

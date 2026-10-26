@@ -28,6 +28,7 @@ from util.constants import (
     ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA, ATTR_DASHES, ATTR_BORDER, ATTR_FILLED,
     ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT,
+    ATTR_COLOR_TERM, ATTR_COLOR_SCRIPT,
     SWATCH_PALETTE_COLORS, DEFAULT_FILL_COLOR, DEFAULT_BORDER_COLOR,
     BTN_CUSTOM_COLOR, DLG_TITLE_CHOOSE_FILL_COLOR, DLG_TITLE_CHOOSE_BORDER_COLOR
 )
@@ -66,6 +67,11 @@ class FarbSheet(PropertyDialogSheet):
         ATTR_TERM_COLOR_G: ATTR_COLOR_G_SCRIPT,
         ATTR_TERM_COLOR_B: ATTR_COLOR_B_SCRIPT,
     }
+    # CL-01: file cu dung MOT cong thuc mau chung cho ca 3 kenh (PAKMA 2002
+    # `colorterm`, PyPAKMA 1 `color-script`). Thu tu uu tien giong
+    # Widget.apply_simulation_step: co colortermr/g/b thi dung, khong co moi
+    # xuong key chung. Nhap so vao 1 o -> xoa ca key chung (xem _save_color_terms).
+    SHARED_TERM_KEYS = (ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM)
 
     def __init__(self, owner=None, title: str = TAB_DISPLAY, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
@@ -75,6 +81,12 @@ class FarbSheet(PropertyDialogSheet):
         self.current_alpha = 255
         # Cờ chặn vòng lặp khi mã tự nạp lại giá trị vào 4 ô công thức màu.
         self._color_term_sync = False
+        # CL-01: gia tri key cong thuc mau chung doc duoc lan nap gan nhat.
+        self._shared_term = ""
+        self._shared_channels = set()
+        # Kenh nguoi dung thao tac trong lan nap gan nhat (phat hien qua signal,
+        # khong phai qua gia tri, vi o chua key chung luon khac "so tinh").
+        self._touched_term_keys = set()
 
         # Trang thai goc nap tu model - dung de biet user co thuc su thay doi
         # hay khong khi save_properties (tranh round-trip lam ban file .pap).
@@ -343,7 +355,9 @@ class FarbSheet(PropertyDialogSheet):
         """
         if self._color_term_sync:
             return
+        self._touched_term_keys.add(key)
         edit = self.color_term_edits[key]
+        edit.setProperty("hasModelTerm", False)
         text = edit.text().strip()
         value = color_channel(text)
         edit.setProperty("isTerm", bool(text) and value is None)
@@ -394,8 +408,8 @@ class FarbSheet(PropertyDialogSheet):
                                                               self._channel_values()):
                 edit = edits[key]
                 edit.set_current_value(value)
-                if (edit.property("isTerm") or not edit.text().strip()
-                        or edit.hasFocus()):
+                if (edit.property("isTerm") or edit.property("hasModelTerm")
+                        or not edit.text().strip() or edit.hasFocus()):
                     continue
                 edit.setText(str(value))
         finally:
@@ -559,6 +573,16 @@ class FarbSheet(PropertyDialogSheet):
         exported_vars = self.get_exported_variables()
         all_vars = self.get_all_model_variables()
         channels = self._channel_values()
+        # CL-01: neu file chi co cong thuc mau chung thi 3 o R/G/B cung hien
+        # bieu thuc do (khong con "so tinh" danh lua nguoi dung).
+        shared_term = ""
+        for key in self.SHARED_TERM_KEYS:
+            shared_term = (model.get_string(key, "") or "").strip()
+            if shared_term:
+                break
+        self._shared_term = shared_term
+        self._shared_channels = set()
+        self._touched_term_keys = set()
         self._color_term_sync = True
         try:
             for key, _tr_key, _label, index in self.COLOR_SPECS:
@@ -567,7 +591,16 @@ class FarbSheet(PropertyDialogSheet):
                 term = ((model.get_string(key, "")
                          or (model.get_string(legacy, "") if legacy else ""))
                         or "").strip()
-                edit.setProperty("isTerm", bool(term))
+                if not term and shared_term and index < 3:
+                    term = shared_term
+                    self._shared_channels.add(key)
+                # So tinh (khong phai bieu thuc) thi khong danh dau 'isTerm',
+                # neu khong mo lai file se tu hien "cong thuc" la con so.
+                edit.setProperty("isTerm",
+                                 bool(term) and color_channel(term) is None)
+                # Danh dau o co term tu model (ke ca so tinh) de
+                # _set_terms_from_color khong ghi de khi _refresh_preview.
+                edit.setProperty("hasModelTerm", bool(term))
                 edit.setText(term or str(channels[index]))
                 edit.set_allowed_variables(exported_vars, model_variables=all_vars)
                 edit.set_formula_context(doc=self.get_document(), widget=widget)
@@ -643,8 +676,24 @@ class FarbSheet(PropertyDialogSheet):
         """JPAKMA FarbDialogSheet.saveProperties: số → xóa biểu thức (màu tĩnh),
         biểu thức → lưu vào `colortermr/g/b/alpha`."""
         terms = self._color_terms()
-        for key, _tr_key, _label, _index in self.COLOR_SPECS:
+        shared = getattr(self, "_shared_term", "")
+        shared_channels = getattr(self, "_shared_channels", set())
+        touched = getattr(self, "_touched_term_keys", set())
+        channels = self._channel_values()
+        shared_edited = False
+        for index, (key, _tr_key, _label, _channel) in enumerate(self.COLOR_SPECS):
             legacy = self.LEGACY_TERM_KEYS.get(key)
+            if key in shared_channels:
+                if key not in touched:
+                    continue          # o chua he duoc cham -> giu key chung
+                if terms.get(key, "") == shared:
+                    continue          # van chua dung bieu thuc chung
+                shared_edited = True  # nguoi dung sua bieu thuc chung
+                if key not in terms and index < 3:
+                    # Nhap so tinh vao kenh dang dung key chung: ghi gia tri
+                    # hien hien thanh bieu thuc rieng kenh de 2 kenh con lai
+                    # khong bi mat mau dong theo.
+                    terms[key] = str(channels[index])
             if key in terms:
                 model.put(key, terms[key])
                 if legacy:
@@ -653,6 +702,11 @@ class FarbSheet(PropertyDialogSheet):
                 model.remove(key)
                 if legacy:
                     model.remove(legacy)
+        # CL-01: key chung bi xoa khi mot kenh cua no duoc nguoi dung sua
+        # (nhap so tinh hoac doi bieu thuc) -> neu khong mau van "chay am tham".
+        if shared and shared_edited:
+            for key in self.SHARED_TERM_KEYS:
+                model.remove(key)
 
     def _save_border(self, model: WidgetModel):
         border_changed = (self._initial_border is None

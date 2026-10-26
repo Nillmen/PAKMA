@@ -4,15 +4,17 @@ Tab cấu hình Nội dung chữ và Chế độ kịch bản động (Script mo
 TextAreaSheet (widget TextArea) thêm HTML mode + Alignment như bản Java.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QComboBox
+    QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QComboBox, QSpinBox
 )
+from PyQt6.QtGui import QFontDatabase
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_TEXT, LBL_TEXT_CONTENT, LBL_SCRIPT_MODE, LBL_HTML_MODE, LBL_ALIGNMENT,
     ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT,
-    ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_HTML, ATTR_ALIGN
+    ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_HTML, ATTR_ALIGN,
+    SHAPE_FONT_FAMILY,
 )
 from util.i18n import tr
 
@@ -141,6 +143,57 @@ class TextAreaSheet(TextSheet):
         row_align.addWidget(self.cb_align, 1)
         self.content_layout.addLayout(row_align)
 
+        # FT-07: Font row (family + size)
+        row_font = QHBoxLayout()
+        row_font.setContentsMargins(0, 0, 0, 0)
+        row_font.setSpacing(6)
+        row_font.addWidget(QLabel("Font:", self))
+        self.cb_font_family = QComboBox(self)
+        families = QFontDatabase.families()
+        self.cb_font_family.addItems(families if families else [SHAPE_FONT_FAMILY])
+        # Chon mac dinh
+        default_idx = self.cb_font_family.findText(SHAPE_FONT_FAMILY)
+        self.cb_font_family.setCurrentIndex(default_idx if default_idx >= 0 else 0)
+        row_font.addWidget(self.cb_font_family, 2)
+        self.spin_font_size = QSpinBox(self)
+        self.spin_font_size.setRange(6, 200)
+        self.spin_font_size.setValue(10)
+        self.spin_font_size.setFixedWidth(55)
+        row_font.addWidget(self.spin_font_size, 0)
+        self.content_layout.addLayout(row_font)
+
+        # FT-07: Style row (Bold + Italic)
+        row_style = QHBoxLayout()
+        row_style.setContentsMargins(0, 0, 0, 0)
+        row_style.setSpacing(12)
+        self.chk_bold = QCheckBox("Bold", self)
+        self.chk_italic = QCheckBox("Italic", self)
+        row_style.addWidget(self.chk_bold)
+        row_style.addWidget(self.chk_italic)
+        row_style.addStretch(1)
+        self.content_layout.addLayout(row_style)
+
+        # FT-02: Script mode va HTML mode loai trau nhau.
+        # JPAKMA TextAreaSheet.java cho tick ca hai nhung khong co Save Guard,
+        # con o day Script mode bat validate bieu thuc -> noi dung HTML bi coi
+        # la sai cú phap va chan nut OK (khong luu duoc). Ke them: khi HTML
+        # mode bat, o Text la chu tho -> tat validate.
+        self.chk_html.toggled.connect(self._on_html_toggled)
+        self.chk_script.toggled.connect(self._on_script_toggled)
+
+    def _on_html_toggled(self, checked: bool):
+        if checked and self.chk_script.isChecked():
+            self.chk_script.setChecked(False)   # khuyen _on_script_toggled tat validate
+        self._sync_validation()
+
+    def _on_script_toggled(self, checked: bool):
+        if checked and self.chk_html.isChecked():
+            self.chk_html.setChecked(False)
+        self._sync_validation()
+
+    def _sync_validation(self):
+        self.edit_text.set_validation_enabled(self.chk_script.isChecked())
+
     def load_properties(self, model: WidgetModel):
         super().load_properties(model)
         self.chk_html.setChecked(model.get_bool(ATTR_HTML, False))
@@ -149,6 +202,20 @@ class TextAreaSheet(TextSheet):
         except (TypeError, ValueError):
             idx = 0
         self.cb_align.setCurrentIndex(idx if 0 <= idx < self.cb_align.count() else 0)
+        # FT-07: Load font
+        fam = model.get_string("fontfamily", SHAPE_FONT_FAMILY)
+        fi = self.cb_font_family.findText(fam)
+        self.cb_font_family.setCurrentIndex(fi if fi >= 0 else 0)
+        try:
+            self.spin_font_size.setValue(max(6, int(model.get("fontsize", 10))))
+        except (TypeError, ValueError):
+            self.spin_font_size.setValue(10)
+        try:
+            style = int(model.get("fontstyle", 0))
+        except (TypeError, ValueError):
+            style = 0
+        self.chk_bold.setChecked(bool(style & 1))
+        self.chk_italic.setChecked(bool(style & 2))
 
     def save_properties(self, model: WidgetModel):
         super().save_properties(model)
@@ -156,4 +223,12 @@ class TextAreaSheet(TextSheet):
         # (setBoolean ATTR_HTML + setInt ATTR_ALIGN).
         model.put(ATTR_HTML, self.chk_html.isChecked())
         model.put(ATTR_ALIGN, self.cb_align.currentIndex())
-
+        # FT-07: Font settings
+        model.put("fontfamily", self.cb_font_family.currentText())
+        model.put("fontsize", self.spin_font_size.value())
+        style = 0
+        if self.chk_bold.isChecked():
+            style |= 1
+        if self.chk_italic.isChecked():
+            style |= 2
+        model.put("fontstyle", style)
