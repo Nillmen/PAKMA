@@ -263,7 +263,7 @@
           "items": [
             {"name": "x, y", "description": "Koordinaten der linken oberen Ecke oder des Mittelpunkts. Akzeptiert dynamische Formeln (z. B. o1.x + 10).", "item_type": "float"},
             {"name": "width, height", "description": "Breite und Höhe des Rechtecks.", "item_type": "float", "default_val": "60 x 40"},
-            {"name": "Color", "description": "Füll- und Randfarbe des Blocks.", "item_type": "color"},
+            {"name": "Display", "description": "Füll- und Randfarbe des Blocks.", "item_type": "color"},
             {"name": "Rotation (Phi)", "description": "Drehwinkel um den Mittelpunkt (Grad oder Bogenmaß).", "item_type": "float"}
           ],
           "tips": [
@@ -324,7 +324,7 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Erzeugen:</b> <i>Spring</i> in der Gruppe <i>Shapes &amp; drawing</i> wählen und einmal auf die Canvas klicken.</li><li><b>Beide Enden setzen:</b> den ersten und den zweiten Endpunkt auf die beiden zu verbindenden Objekte ziehen (Wand und Masse).</li><li><b>An Objekten hängen:</b> im Eigenschaftsdialog auf den Blättern <i>Start point / Coils</i> und <i>End point</i> eine Referenz auf den Mittelpunkt des Objekts eintragen; die <i>Eingabehilfe</i> fügt eine Referenz der Form <code>&lt;Name&gt;.</code> ein.</li><li><b>Aussehen:</b> das Blatt <i>Color</i> ändert Farbe und Linienstärke; das Feld für die Windungszahl macht die Feder enger oder weiter.</li></ol>",
+          "content_html": "<ol><li><b>Erzeugen:</b> <i>Spring</i> in der Gruppe <i>Shapes &amp; drawing</i> wählen und einmal auf die Canvas klicken.</li><li><b>Beide Enden setzen:</b> den ersten und den zweiten Endpunkt auf die beiden zu verbindenden Objekte ziehen (Wand und Masse).</li><li><b>An Objekten hängen:</b> im Eigenschaftsdialog auf den Blättern <i>Start point / Coils</i> und <i>End point</i> eine Referenz auf den Mittelpunkt des Objekts eintragen; die <i>Eingabehilfe</i> fügt eine Referenz der Form <code>&lt;Name&gt;.</code> ein.</li><li><b>Aussehen:</b> das Blatt <i>Display</i> ändert Farbe und Linienstärke; das Feld für die Windungszahl macht die Feder enger oder weiter.</li></ol>",
           "tips": ["Häufiger Fehler: die Feder dehnt sich im Lauf nicht - prüfen, ob beide Endpunkte wirklich auf den Objekten sitzen und ob die Referenz auf ihren Mittelpunkt eingetragen ist."]
         },
         {

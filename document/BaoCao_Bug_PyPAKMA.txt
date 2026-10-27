@@ -6,6 +6,9 @@ Phuong phap: chay app o che do offscreen (QT_QPA_PLATFORM=offscreen),
 Trang thai: BAN GOC - chi phat hien, chua sua code (commit 23a7c95).
 Cap nhat: DA SUA ca 9 bug o nhanh tan_dev (commit 1fa9b27) va da merge
           vao tam_dev (merge commit f8578a7). Xem PHAN 0A.
+Cap nhat 2: DA DONG not 4 muc con lai cua PHAN 0A (FT-07 phan Number
+          format, NB-01 i18n, NB-02 chay lai bo test, ten tab "Color"
+          trong i18n/doc/*.json) - xem PHAN 0B.
 =====================================================================
 
 
@@ -25,15 +28,15 @@ Nguon sua: commit 1fa9b27 - "Sua BaoCao_Bug_PyPAKMA: FT-01/02/03/04/
                       content khi co gia tri dong.
   FT-05  DA SUA       setClipRect(content_rect) truoc doc.drawContents().
   FT-06  DA SUA       setDocumentMargin(0) o ca hai nhanh render.
-  FT-07  DA SUA       MOT PHAN: them Font family + size + Bold + Italic
-                      trong tab Text; phan Number format van chua co.
+  FT-07  DA SUA       Font family + size + Bold + Italic + ca Number
+                      format (preset + pattern tuy chinh) - xem PHAN 0B.
   FT-08  DA SUA       try/except cho align/fontsize/fontstyle; dung
                       get_bool(ATTR_HTML) thay vi kiem tra truthiness.
   CL-01  DA SUA       Them SHARED_TERM_KEYS (color-script, colorterm):
                       hien bieu thuc chung o 3 o R/G/B, go so thi xoa key.
-  TEST-  DA SUA       requirements.txt da co pytest>=7.0 va pytest-qt>=4.2.
-  01     MOT PHAN    May kiem thu hien chua cai pytest nen chua chay lai
-                      duoc bo test (commit ghi "110 tests pass").
+  TEST-  DA SUA       requirements.txt da co pytest>=7.0 va pytest-qt>=4.2;
+  01                 da cai pytest 9.1.1 + pytest-qt 4.5.0 va chay lai:
+                      117 passed (xem PHAN 0B).
 
 Ket qua do lai sau merge (cung script trong scratch/, che do offscreen):
   - B5 HTML alignment: tam chu 0.109 / 0.499 / 0.888 (truoc: 0.121 ca 3);
@@ -45,9 +48,13 @@ Ket qua do lai sau merge (cung script trong scratch/, che do offscreen):
   - FT-05: 0 pixel chu nam duoi khung (truoc: 933 pixel).
   - FT-07: text_sheet.py co cb_font_family, spin_font_size, chk_bold,
     chk_italic (truoc: khong co phan Font).
+    Sau PHAN 0B: them cb_format (2 muc default/custom + 6 preset) +
+    edit_format (pattern); luu key "format" dung kieu JPAKMA
+    (default hoac pattern rong -> xoa key) va ap dung khi chay
+    (TextAreaWidget.getFunctionScript boc format("<pattern>", ...)).
   - FT-08: align="center" / align="" khong con nem ValueError.
 
-Con ton tai (ghi nhan moi, chua sua):
+Con ton tai (ghi nhan moi, chua sua) - DA DONG ca 2 o PHAN 0B:
   NB-01. Nhan moi trong tab Text ("Font:", "Bold", "Italic") dang viet
          cung tieng Anh, chua di qua tr() -> doi sang tieng Viet van la
          tieng Anh (vi pham quy uoc i18n cua du an).
@@ -56,6 +63,51 @@ Con ton tai (ghi nhan moi, chua sua):
   NOTE-01 (file __PID__ = GR) van giu nguyen, chua xu ly.
   NOTE-02 (thieu test render) da duoc cai thien mot phan: them
          tests/test_text_area_render.py (298 dong).
+
+
+PHAN 0B. CAP NHAT TRANG THAI - DOT DONG NOT 4 MUC CON LAI
+Them vao PHAN 0A sau khi merge f8578a7 (nhanh tam_dev).
+
+  Muc con lai cua PHAN 0A          Ket qua dot nay
+  (1) FT-07 thieu Number format   DA LAM DU: TextAreaSheet co them o
+                                  chon "Number format" (default /
+                                  custom / 0.## / 0.###E0 /
+                                  ##0.#####E0 / 00% / 0.00 s /
+                                  0.00 m/s) + o Pattern; luu xoa key
+                                  "format" dung TextFormatPane.java;
+                                  khi chay, gia tri text-script duoc
+                                  dinh dang bang util.math_util.
+                                  format_decimal (tap con cua
+                                  java.text.DecimalFormat: hau to/tien
+                                  to, %, nhom nghin, ky hieu E).
+  (2) NB-01 nhan hard-code      DA LAM DU: "Font:", "Bold", "Italic",
+                                  "Number format", "Pattern:" deu qua
+                                  tr(); them 10 key dialog.* trong
+                                  ca 3 file i18n/{en,vi,de}.json.
+  (3) TEST-01 chua chay test    DA CHAY: cai pytest 9.1.1 +
+                                  pytest-qt 4.5.0, py -m pytest tests
+                                  -> 117 passed (16.48 s), gom 7 test
+                                  moi cho Number format.
+  (4) 2 cho trong i18n/doc/*     DA SUA: ten tab cu "Color" ->
+      van ghi "Color"            "Display" (dung TAB_DISPLAY) o muc
+                                  mo ta tab va o huong dan "Spring".
+
+Kiem chung them:
+  - scratch/_verify_ft07_number_format.py: 35/35 phep kiem OK
+    (pattern preset, round-trip model, xoa key khi default, so sanh
+    voi DecimalFormat, ap dung cho text-script).
+  - scratch/audit_i18n.py: SACH (a=0 key thieu, b=0 lech key-set
+    giua en/vi/de, c=0 lech placeholder) - 4 key dung trong code ma
+    thieu catalog (completer.self_hint, handle.linked, help.documents,
+    help.versions) da duoc bo sung ca 3 ngon ngu.
+  - py_compile 6 file .py thay doi = 0 loi; parse 6 file JSON OK.
+
+Con ton tai (ngoai pham vi 4 muc tren, ghi nhan, chua sua):
+  - ATTR_SB_RANGE_FORMAT (scrollbar): sheet luu key nhung luc paint
+    nhan khong dung toi.
+  - pme/model_scripter.py sinh lenh format("<pattern>"); nhung
+    pme/script/built_in_math.py chua co ham format (kieu Java dat
+    format so toan cuc).
 
 
 PHAN 0. KET QUA TONG HOP THEO CHECKLIST (so lieu luc test ban goc)

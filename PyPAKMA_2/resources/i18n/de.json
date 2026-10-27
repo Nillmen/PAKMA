@@ -144,6 +144,16 @@
     "align_left": "links",
     "align_center": "mittig",
     "align_right": "rechts",
+    "font_panel": "Schrift",
+    "font_label": "Schriftart:",
+    "font_size": "Größe",
+    "font_bold": "Fett",
+    "font_italic": "Kursiv",
+    "number_format": "Zahlenformat",
+    "format_stock": "Format:",
+    "format_pattern": "Muster:",
+    "format_default": "Standard",
+    "format_custom": "benutzerdefiniert",
     "grp_text": "Text",
     "ph_text": "Text oder Ausdruck eingeben...",
     "grp_angle": "Winkel",
@@ -429,7 +439,8 @@
     "scope_anim": "Animations-Ausgabevariable",
     "cat_variables": "Variablen aufrufen",
     "cat_functions": "Funktionen aufrufen",
-    "cat_objects": "Objekte aufrufen"
+    "cat_objects": "Objekte aufrufen",
+    "self_hint": "dieses Objekt → fester Wert"
   },
   "settings": {
     "language": "Sprache",
@@ -766,7 +777,8 @@
     "point_from": "Anfangspunkt (Fusspunkt)",
     "point_to": "Endpunkt",
     "attached": "Angemacht an: {target}.{anchor} [{mode}]",
-    "free": "Frei (bisher an kein Objekt angehängt)"
+    "free": "Frei (bisher an kein Objekt angehängt)",
+    "linked": "Durch Formel verknüpft: {target}.{anchor}"
   },
   "measle": {
     "backend_group": "Messgerät",
@@ -805,7 +817,9 @@
     "steps": "<h3>Grundschritte</h3><ol><li><b>Neu / Öffnen</b>: neues Projekt anlegen oder eine <code>.pap</code>/<code>.xml</code>-Datei öffnen.</li><li><b>Modell</b>: Widgets (Pfeile, Größen, Graphen…) auf die Zeichenfläche hinzufügen und ihre Eigenschaften im Eigenschaftsdialog festlegen.</li><li><b>Projektoptionen</b>: Zeitschritt (dt) und Modelloptionen einstellen.</li><li><b>Messgeräte-Einstellungen</b>: Messquelle wählen (Synthetisch ohne Hardware, oder LabPro) und Oszilloskop ansehen.</li><li><b>Kompilieren / Ausführen</b>: PASCL-Skript kompilieren (F8) und Simulation starten/pausieren.</li><li><b>Momentaufnahme</b>: sichtbares Panel als SVG- (oder PNG-)Datei exportieren.</li><li><b>Speichern</b>: Projekt als <code>.pap</code> (gezipptes XML) oder <code>.xml</code> speichern.</li></ol>",
     "tips": "<h3>Tipps</h3><ul><li>Doppelklicken Sie auf ein Widget, um seinen Eigenschaftsdialog zu öffnen.</li><li>Nur im Reiter „Script“ erscheinen die Schaltflächen <b>Kompilieren</b> und <b>Schriftart</b>.</li><li>Drücken Sie <b>Strg+S</b>, um schnell zu speichern.</li></ul>",
     "shortcuts": "<h3>Tastenkombinationen</h3><p><b>Menüs &amp; Befehle</b></p><table cellpadding=\"2\" cellspacing=\"0\"><tr><td><code>Strg+S</code></td><td>Speichern</td></tr><tr><td><code>Strg+Z</code></td><td>Rückgängig</td></tr><tr><td><code>Strg+Y</code> / <code>Strg+Umschalt+Z</code></td><td>Wiederholen</td></tr><tr><td><code>Strg+X</code></td><td>Ausschneiden</td></tr><tr><td><code>Strg+C</code></td><td>Kopieren</td></tr><tr><td><code>Strg+V</code></td><td>Einfügen</td></tr><tr><td><code>Strg+D</code></td><td>Duplizieren</td></tr><tr><td><code>Strg+A</code></td><td>Alle auswählen</td></tr><tr><td><code>Strg+G</code></td><td>Raster umschalten</td></tr><tr><td><code>Entf</code></td><td>Auswahl löschen</td></tr><tr><td><code>F8</code></td><td>Skript kompilieren</td></tr><tr><td><code>F9</code></td><td>Simulation starten</td></tr><tr><td><code>F10</code></td><td>Erneut abspielen</td></tr><tr><td><code>F11</code></td><td>Schritt</td></tr><tr><td><code>Leertaste</code></td><td>Simulation pausieren / fortsetzen</td></tr></table><p><b>Canvas</b></p><table cellpadding=\"2\" cellspacing=\"0\"><tr><td><code>Mausrad</code></td><td>Vergrößern / Verkleinern</td></tr><tr><td><code>Strg+0</code></td><td>Zoom auf 100 % zurücksetzen</td></tr><tr><td><code>Auf leere Fläche ziehen</code></td><td>Arbeitsbereich verschieben (Pan)</td></tr><tr><td><code>Mittel ziehen</code></td><td>Arbeitsbereich verschieben (Pan)</td></tr><tr><td><code>Umschalt/Strg + ziehen</code></td><td>Rechteckauswahl</td></tr><tr><td><code>Doppelklick</code></td><td>Widget-Eigenschaften öffnen</td></tr></table>",
-    "title": "Hilfe"
+    "title": "Hilfe",
+    "documents": "Dokumente...",
+    "versions": "Versionen..."
   },
   "inspector": {
     "col_class": "Klasse",

@@ -126,6 +126,103 @@ def format_number(value: Any, precision: int = 6) -> str:
     return s if s not in ("", "-") else "0"
 
 
+# --- Dinh dang so kieu Java DecimalFormat ---------------------------------
+# JPAKMA TextAreaWidget.ATTR_NUMBER_FORMAT ("format") duoc ap bang
+# `format( "<pattern>", <bieu thuc> )` -> java.text.DecimalFormat. Python khong
+# co DecimalFormat, nen o day mo phong tap con dung trong TextFormatPane.java
+# ("0.##", "0.###E0", "##0.#####E0", "00%", "0.00 s", "0.00 m/s") + mau
+# nguoi dung tu go (ky tu 0 # . , E, hau to chu nghia nhu " s").
+_PATTERN_DIGITS = "0#.,E"
+
+
+def _split_decimal_pattern(pattern: str) -> Tuple[str, str, str]:
+    """Tach mau thanh (tien to chu, phan so, hau to chu)."""
+    start = 0
+    while start < len(pattern) and pattern[start] not in _PATTERN_DIGITS:
+        start += 1
+    end = len(pattern) - 1
+    while end >= start and pattern[end] not in _PATTERN_DIGITS:
+        end -= 1
+    return pattern[:start], pattern[start:end + 1], pattern[end + 1:]
+
+
+def _format_fixed(number: float, min_int: int, min_frac: int, max_frac: int,
+                  grouping: bool) -> str:
+    """Dinh dang so thuc theo so chu so nguyen toi thieu / thap phan toi da."""
+    negative = number < 0
+    text = f"{abs(number):.{max_frac}f}"
+    int_txt, _, frac_txt = text.partition(".")
+    frac_txt = frac_txt.rstrip("0")
+    if len(frac_txt) < min_frac:
+        frac_txt += "0" * (min_frac - len(frac_txt))
+    if min_int > 0:
+        int_txt = int_txt.rjust(min_int, "0")
+    elif int_txt == "0":
+        # Mau chi co '#' o phan nguyen -> khong in so 0 dung truoc (Java: ".5")
+        int_txt = ""
+    if grouping:
+        groups = []
+        while len(int_txt) > 3:
+            groups.insert(0, int_txt[-3:])
+            int_txt = int_txt[:-3]
+        groups.insert(0, int_txt)
+        int_txt = ",".join(groups)
+    out = int_txt + ("." + frac_txt if frac_txt else "")
+    if negative and out.strip("0.,") != "":
+        out = "-" + out
+    return out
+
+
+def format_decimal(value: Any, pattern: str) -> str:
+    """Dinh dang so theo mau kieu DecimalFormat (Number format cua TextArea).
+
+    - Mau rong / khong parse duoc -> `format_number()` (khong lam hong chuoi).
+    - Ho tro hau to tien to chu ("0.00 m/s"), phan tram ("00%"), nhom nghin
+      (dau "," o phan nguyen) va dang khoa hoc ("0.###E0").
+    - Gia tri khong phai so -> giu nguyen `str(value)`.
+    """
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    pattern = (pattern or "").strip()
+    if not pattern or math.isnan(number) or math.isinf(number):
+        return format_number(value)
+
+    prefix, body, suffix = _split_decimal_pattern(pattern)
+    if not body or ("0" not in body and "#" not in body):
+        return format_number(value)
+    if "%" in suffix:
+        # DecimalFormat: '%' nhan 100 va giu '%' lam ky tu nghia (da nam o suffix)
+        number *= 100.0
+
+    mantissa_pat, _, exponent_pat = body.partition("E")
+    int_pat, _, frac_pat = mantissa_pat.partition(".")
+    min_int = int_pat.count("0")
+    min_frac = frac_pat.count("0")
+    max_frac = len(frac_pat)
+    grouping = "," in int_pat
+
+    if exponent_pat:
+        exp_digits = max(1, exponent_pat.count("0"))
+        if number == 0:
+            exponent = 0
+            mantissa = 0.0
+        else:
+            exponent = int(math.floor(math.log10(abs(number))))
+            mantissa = number / (10.0 ** exponent)
+            # Lam tron co the day mantissa len 10.0 -> tang so mu roi chia lai
+            if abs(float(_format_fixed(mantissa, 1, 0, max_frac, False))) >= 10.0 and max_frac > 0:
+                exponent += 1
+                mantissa = number / (10.0 ** exponent)
+        digits = _format_fixed(mantissa, min_int, min_frac, max_frac, grouping)
+        sign = "-" if exponent < 0 else ""
+        exp_txt = str(abs(exponent)).rjust(exp_digits, "0")
+        return prefix + digits + "E" + sign + exp_txt + suffix
+
+    return prefix + _format_fixed(number, min_int, min_frac, max_frac, grouping) + suffix
+
+
 def color_channel(value: Any) -> Optional[int]:
     """
     Quy mot gia tri ve kenh mau 0..255 theo dung cach JPAKMA lam.

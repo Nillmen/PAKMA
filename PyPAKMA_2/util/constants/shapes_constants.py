@@ -163,6 +163,11 @@ TEXTAREA_COLOR_BORDER = "#CBD5E1"
 TEXTAREA_COLOR_TEXT = "#0F172A"
 ATTR_HTML = "html"
 ATTR_ALIGN = "align"
+# TextAreaWidget.java: ATTR_NUMBER_FORMAT + bo 3 thuoc tinh font (FontPane).
+ATTR_NUMBER_FORMAT = "format"
+ATTR_FONT_FAMILY = "fontfamily"
+ATTR_FONT_SIZE = "fontsize"
+ATTR_FONT_STYLE = "fontstyle"
 
 # Thuộc tính XML động học trong WidgetModel
 ATTR_TERM_X = "xterm"

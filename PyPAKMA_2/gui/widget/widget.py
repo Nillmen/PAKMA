@@ -14,7 +14,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor
 from util.resource_manager import get_image_path, get_icon
 from util.constants.icons import Icons
 from util.i18n import tr
-from util.math_util import color_channel
+from util.math_util import color_channel, format_decimal
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
     WIDGET_LABEL_HEIGHT, WIDGET_MIN_WIDTH,
@@ -37,6 +37,7 @@ from util.constants import (
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
     ATTR_IS_POLAR, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM,
+    ATTR_NUMBER_FORMAT,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT, ATTR_TERM_SHEAR_ANGLE,
     ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
     SHORTCUT_CUT, SHORTCUT_COPY, SHORTCUT_PASTE, SHORTCUT_DUPLICATE, SHORTCUT_DELETE,
@@ -1287,7 +1288,12 @@ class Widget(QGraphicsItem):
         if txt_term:
             new_txt = eval_math_term(str(txt_term), ctx)
             if new_txt is not None:
-                if isinstance(new_txt, float):
+                # JPAKMA TextAreaWidget.getFunctionScript: co "format" thi boc
+                # bieu thuc trong format("<pattern>", ...) -> DecimalFormat.
+                fmt_pattern = str(self.model.get(ATTR_NUMBER_FORMAT, "") or "").strip()
+                if fmt_pattern and not isinstance(new_txt, str):
+                    new_txt_str = format_decimal(new_txt, fmt_pattern)
+                elif isinstance(new_txt, float):
                     new_txt_str = f"{new_txt:.2f}".rstrip('0').rstrip('.') if '.' in f"{new_txt:.2f}" else f"{new_txt:.0f}"
                 else:
                     new_txt_str = str(new_txt)

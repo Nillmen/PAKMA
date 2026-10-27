@@ -144,6 +144,16 @@
     "align_left": "Trái",
     "align_center": "Giữa",
     "align_right": "Phải",
+    "font_panel": "Phông chữ",
+    "font_label": "Phông chữ:",
+    "font_size": "Cỡ chữ",
+    "font_bold": "Đậm",
+    "font_italic": "Nghiêng",
+    "number_format": "Định dạng số",
+    "format_stock": "Định dạng:",
+    "format_pattern": "Mẫu:",
+    "format_default": "mặc định",
+    "format_custom": "tùy chỉnh",
     "grp_text": "Văn bản",
     "ph_text": "Nhập văn bản hoặc biểu thức...",
     "grp_angle": "Góc",
@@ -429,7 +439,8 @@
     "scope_anim": "Biến Output Animation",
     "cat_variables": "Truy cập biến số",
     "cat_functions": "Truy cập hàm số",
-    "cat_objects": "Truy cập đối tượng trên canvas"
+    "cat_objects": "Truy cập đối tượng trên canvas",
+    "self_hint": "đối tượng này → giá trị cố định"
   },
   "settings": {
     "language": "Ngôn ngữ giao diện",
@@ -766,7 +777,8 @@
     "point_from": "Điểm đầu (Fusspunkt / Start)",
     "point_to": "Điểm cuối (Endpunkt / End)",
     "attached": "Đang gắn: {target}.{anchor} [{mode}]",
-    "free": "Tự do (chưa gắn vào vật thể nào)"
+    "free": "Tự do (chưa gắn vào vật thể nào)",
+    "linked": "Liên kết bằng công thức: {target}.{anchor}"
   },
   "measle": {
     "backend_group": "Thiết bị đo",
@@ -805,7 +817,9 @@
     "steps": "<h3>Các bước cơ bản</h3><ol><li><b>Mới / Mở</b>: tạo dự án mới hoặc mở tệp <code>.pap</code>/<code>.xml</code>.</li><li><b>Mô hình</b>: thêm widget (mũi tên, đại lượng, đồ thị...) vào canvas và khai báo thuộc tính qua hộp thoại Thuộc tính.</li><li><b>Tùy chọn dự án</b>: đặt bước thời gian (dt) và tùy chọn mô hình.</li><li><b>Cài đặt đo lường</b>: chọn nguồn đo (Tín hiệu tổng hợp không cần phần cứng, hoặc LabPro) và xem dao động ký.</li><li><b>Biên dịch / Chạy</b>: biên dịch kịch bản PASCL (F8) rồi chạy/tạm dừng mô phỏng.</li><li><b>Ảnh chụp</b>: xuất panel hiển thị ra tệp SVG (hoặc PNG).</li><li><b>Lưu</b>: lưu dự án dưới dạng <code>.pap</code> (XML nén gz) hoặc <code>.xml</code>.</li></ol>",
     "tips": "<h3>Mẹo</h3><ul><li>Nháy đúp widget để mở hộp thoại thuộc tính của nó.</li><li>Tab Script là nơi duy nhất hiển thị nút <b>Biên dịch</b> và <b>Font</b>.</li><li>Nhấn <b>Ctrl+S</b> để lưu nhanh.</li></ul>",
     "shortcuts": "<h3>Phím tắt</h3><p><b>Menu &amp; lệnh</b></p><table cellpadding=\"2\" cellspacing=\"0\"><tr><td><code>Ctrl+S</code></td><td>Lưu</td></tr><tr><td><code>Ctrl+Z</code></td><td>Hoàn tác</td></tr><tr><td><code>Ctrl+Y</code> / <code>Ctrl+Shift+Z</code></td><td>Làm lại</td></tr><tr><td><code>Ctrl+X</code></td><td>Cắt</td></tr><tr><td><code>Ctrl+C</code></td><td>Sao chép</td></tr><tr><td><code>Ctrl+V</code></td><td>Dán</td></tr><tr><td><code>Ctrl+D</code></td><td>Nhân bản</td></tr><tr><td><code>Ctrl+A</code></td><td>Chọn tất cả</td></tr><tr><td><code>Ctrl+G</code></td><td>Bật/tắt lưới</td></tr><tr><td><code>Delete</code></td><td>Xóa lựa chọn</td></tr><tr><td><code>F8</code></td><td>Biên dịch kịch bản</td></tr><tr><td><code>F9</code></td><td>Chạy mô phỏng</td></tr><tr><td><code>F10</code></td><td>Phát lại</td></tr><tr><td><code>F11</code></td><td>Từng bước</td></tr><tr><td><code>Space</code></td><td>Tạm dừng / tiếp tục mô phỏng</td></tr></table><p><b>Canvas</b></p><table cellpadding=\"2\" cellspacing=\"0\"><tr><td><code>Con lăn chuột</code></td><td>Phóng to / thu nhỏ</td></tr><tr><td><code>Ctrl+0</code></td><td>Đặt lại zoom về 100%</td></tr><tr><td><code>Kéo vùng trống</code></td><td>Di chuyển (pan) workspace</td></tr><tr><td><code>Kéo chuột giữa</code></td><td>Di chuyển (pan) workspace</td></tr><tr><td><code>Shift/Ctrl + kéo</code></td><td>Chọn vùng</td></tr><tr><td><code>Nháy đúp</code></td><td>Mở thuộc tính widget</td></tr></table>",
-    "title": "Trợ giúp"
+    "title": "Trợ giúp",
+    "documents": "Tài liệu...",
+    "versions": "Phiên bản..."
   },
   "inspector": {
     "col_class": "Lớp",
