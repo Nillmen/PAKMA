@@ -69,13 +69,18 @@ class PASCLInterpreter(QObject):
             self.compile_errors.append(str(e))
             return False
 
-    def execute(self, scene) -> bool:
-        """Khởi chạy máy ảo AST trên Scene được chỉ định."""
+    def execute(self, scene, measle=None) -> bool:
+        """Khởi chạy máy ảo AST trên Scene được chỉ định.
+
+        `measle` là MeasleManager dùng cho các hàm đo lường của PASCL; None thì
+        máy ảo tự lấy singleton toàn cục khi kịch bản thực sự gọi tới.
+        """
         self.stop()
         if not self.ast_program:
             return False
 
         self.context = ScriptContext(scene, parent=self)
+        self.context.measle = measle
         self.thread = ScriptThread(self.ast_program, self.context)
         self.thread.script_finished.connect(self._on_finished)
         self.thread.script_error.connect(self._on_script_error)

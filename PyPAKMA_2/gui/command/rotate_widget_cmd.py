@@ -38,6 +38,13 @@ class RotateWidgetCommand(Command):
         if getattr(self.widget, "_rotate_modifier", None):
             self.widget._rotate_modifier.update_from_widget()
 
+        # Undo/redo cua lenh xoay phai truyen bang chuoi neo: xoay vat 100px lam
+        # `<w>.rightx` doi 50px, nen vat neo vao no lech nguyen 50px neu khong
+        # cascade (RotateModifier da lam dieu nay luc xoay tuong tac, con o day
+        # chua tung duoc nut - cung lop bug Phase 60).
+        from gui.widget.widget import Widget
+        Widget.cascade_formula_updates(self.widget)
+
         if self.widget.scene():
             self.widget.scene().update()
         return True

@@ -18,7 +18,7 @@ from pme.script.token import Token, TokenType
 from pme.script.pascl_scanner import PASCLScanner
 from pme.script.ast_nodes import (
     ASTNode, ProgramNode, BlockNode, ConstDefNode, LocalVarDeclNode,
-    AssignNode, ArrayAssignNode, SetAssignNode, IfNode, WhileNode,
+    AssignNode, ArrayAssignNode, SetAssignNode, MultiAssignNode, IfNode, WhileNode,
     ForNode, LoopNode, RepeatNode, CaseNode, SubDefNode, ReturnNode,
     BreakNode, ContinueNode, TimedNode, LockedNode, IncludeNode,
     ExprStmtNode, ConstantNode, VarNode, WidgetRefNode, ArrayAccessNode,
@@ -460,6 +460,12 @@ class PASCLParser:
                 if isinstance(val_expr, SetLiteralNode):
                     return SetAssignNode(target=target.name, items=val_expr.items, line=line, col=col)
                 return AssignNode(target=target.name, expr=val_expr, op=op_str, line=line, col=col)
+            elif isinstance(target, SetLiteralNode):
+                # { a, b } := expr - gán phân rã (AssignFunctionNode.java khi vế
+                # trái là ArrayScriptNode). Các toán tử +=, -=... không hỗ trợ.
+                if op_str != ":=":
+                    raise ParseError(f"operator '{op_str}' cannot be applied to a set of targets")
+                return MultiAssignNode(targets=target.items, expr=val_expr, line=line, col=col)
             else:
                 return AssignNode(target=target, expr=val_expr, op=op_str, line=line, col=col)
 

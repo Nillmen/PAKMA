@@ -140,6 +140,21 @@ class PMEEngine(QObject):
             except Exception:
                 pass
 
+    def _script_measle_manager(self):
+        """Manager đo lường cho kịch bản PASCL (setupMeasurement(), getMeasurement()...).
+
+        Dùng lại manager của bộ giải nếu đã có, nếu không thì lấy singleton chung
+        với dialog Measle Setup -> kịch bản và PM Measure đọc CÙNG một thiết bị.
+        """
+        if self.measle_manager is not None:
+            return self.measle_manager
+        try:
+            from measle.measle_manager import get_shared_measle_manager
+            self.measle_manager = get_shared_measle_manager()
+        except Exception:
+            self.measle_manager = None
+        return self.measle_manager
+
     def _create_solver(self) -> BaseSolver:
         """Khởi tạo bộ giải số tương ứng với tùy chọn cấu hình."""
         self.topology = ModelTopology(self.doc)
@@ -268,7 +283,7 @@ class PMEEngine(QObject):
                     self.script_interpreter.runtime_error.connect(self.script_error)
                     self.state = SIM_STATE_RUNNING
                     self.state_changed.emit(self.state)
-                    self.script_interpreter.execute(scene)
+                    self.script_interpreter.execute(scene, measle=self._script_measle_manager())
                     return
 
         # 2. Chế độ mô hình vi phân ODE thông thường (Model-driven ODE Physics như kanone.pap, gekpendel.pap)

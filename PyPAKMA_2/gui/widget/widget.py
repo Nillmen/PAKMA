@@ -496,7 +496,9 @@ class Widget(QGraphicsItem):
         # Nguon vua doi kich thuoc -> widget khoi PHU THUOC (xterm/yterm tro den no)
         # cung phai bam theo SONG, giong luc keo di chuyen. (Truoc day chi move moi
         # refresh nen resize nguon lam dependent khoi ben tai den lan move/reload sau.)
-        Widget.refresh_formula_dependents(self)
+        # Dung cascade (khong chi refresh) de ke ca mut vector/loi xo neo vao canh
+        # vua gian cung bam theo, va lan xuong tang ke tiep cua chuoi neo.
+        Widget.cascade_formula_updates(self)
 
     def end_resizing(self):
         """Kết thúc thao tác kéo thả co giãn."""
@@ -511,7 +513,7 @@ class Widget(QGraphicsItem):
         self._resize_undo_old_center = None
         self.update_transform_origin()
         # Chan lai trang thai cuoi cho dependent (guard co the vua Cancel/restore).
-        Widget.refresh_formula_dependents(self)
+        Widget.cascade_formula_updates(self)
         # B: day lenh undo. Guard Cancel da restore ve old_rect/old_center nen
         # hinh hoc KHONG doi -> changed False -> khong push (dung). Accept hoac
         # khong co guard -> day ResizeWidgetCommand ghi DU rect + center.
@@ -1429,6 +1431,10 @@ class Widget(QGraphicsItem):
         """Sống-cập nhật các widget KHỐI có xterm/yterm là công thức TRỰC TIẾP
         tham chiếu tới moved_widget, ngay khi moved_widget vừa bị kéo/di chuyển.
 
+        LUU Y (Phase 60->61): duong dan production da chuyen sang
+        `cascade_formula_updates` (no bao trum ca widget 2 diem mut); ham nay
+        chi con duoc cac script do/audit trong `scratch/` goi truc tiep.
+
         Bo khuyet: sync_attached_endpoints (ArrowWidget) chi re-resolve widget 2
         diem mut (from/to); widget khoi dinh vi bang xterm/yterm (gia tri = TAM)
         khong duoc cap nhat luc keo -> phai mo Properties moi chay
@@ -1477,6 +1483,135 @@ class Widget(QGraphicsItem):
                     seen.add(id(item))
                     item.apply_design_location_preview()
                     queue.append(item)  # de quy: dependent cua no cung phai bam theo
+
+    @classmethod
+    def cascade_formula_updates(cls, *moved_widgets: "Widget"):
+        """Truyen bang CHUOI NEO qua CA widget khoi lan widget 2 diem mut.
+
+        Vi sao can them ham nay: refresh_formula_dependents chi lan sang widget
+        KHOI (no bo qua vat 2 diem mut - sync_attached_endpoints phu), con
+        sync_attached_endpoints chi keo mut cua vat 2 diem muot theo duoc tro.
+        Mot chuoi keo dai A -> spring B -> khoi C (hoac A -> vector B -> khoi C)
+        vat C do VAY dung yen: B da deo theo A nhung khong ai tro lai refresh
+        cho B -> neo cua C mat tuyet doi tren canvas (term van con, nen luc
+        Play/mo Properties no nhay ve). Ham nay di BFS tren MOT index tham
+        chieu (TEN -> vat co term DINH VI tro den ten do) va cap nhat RIET tung
+        vat theo term cua chinh no, khong goi refresh/sync cho tung tang (quet
+        scene lai N lan -> O(N^2); do 250 vat o benchmark mat ~1.5s/lan keo).
+        `seen` (id) chan vong lap/ty quy A<->B va moi vat vao hang doi toi da
+        mot lan nen BFS bao dong ket thuc.
+        """
+        import re
+        from gui.widget.arrow_widget import ArrowWidget
+        from util.constants import (
+            ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
+        )
+
+        scene = None
+        for src_widget in moved_widgets:
+            if src_widget is None:
+                continue
+            sc = src_widget.scene()
+            if sc is not None:
+                scene = sc
+                break
+        if scene is None:
+            return
+
+        trackables = []
+        for item in scene.items():
+            if not isinstance(item, Widget):
+                continue
+            if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+                continue
+            trackables.append(item)
+
+        def _location_terms(widget):
+            """Term DINH VI cua widget: khoi = xterm/yterm, 2 diem mut = 4 term."""
+            model = getattr(widget, "model", None)
+            if model is None:
+                return ""
+            parts = []
+            for attr in (ATTR_TERM_X, ATTR_TERM_Y,
+                         ATTR_START_X_TERM, ATTR_START_Y_TERM,
+                         ATTR_END_X_TERM, ATTR_END_Y_TERM):
+                try:
+                    term = model.get_string(attr, "")
+                except Exception:
+                    term = ""
+                if term and isinstance(term, str):
+                    parts.append(term)
+            return " ".join(parts)
+
+        def _names_of(widget):
+            out = set()
+            for nm in (getattr(widget, "name", ""),
+                       getattr(getattr(widget, "model", None), "name", "")):
+                nm = (nm or "").strip().lower()
+                if nm:
+                    out.add(nm)
+            return out
+
+        def _referents(src_widget):
+            """Vat co term DINH VI tro den src_widget (tra cuu index theo ten).
+            Ten so sanh khong phan hoa/da khoang trang va nhan ca hai dang
+            `<Ten>.neo` lan `Ten.neo` - dung nhu refresh_formula_dependents."""
+            hits = []
+            for n in _names_of(src_widget):
+                for item in ref_index.get(n, ()):
+                    if item is not src_widget and item not in hits:
+                        hits.append(item)
+            return hits
+
+        def _apply_one(item):
+            """Dinh vi LAI mot vat theo term cua CHINH no - lam dung nhung
+            refresh_formula_dependents (khoi) va sync_attached_endpoints (2 diem
+            mut) van lam, nhung khong phai quet ca scene lan nao."""
+            if hasattr(item, "p_from") and hasattr(item, "p_to"):
+                if not isinstance(item, ArrowWidget):
+                    return
+                if getattr(item, "_body_drag_suspend_pin", False):
+                    return   # dang bi keo truc tiep -> phai di RIGID cung nhom
+                cur_from = item.mapToScene(item.p_from)
+                cur_to = item.mapToScene(item.p_to)
+                # Giai LAI ca 2 mut tu FULL term (giu offset '<Ball>.centerx + 30');
+                # truc nao khong giai duoc -> giu toa do hien tai cua truc do.
+                new_from = item._resolve_endpoint_scene("from") or cur_from
+                new_to = item._resolve_endpoint_scene("to") or cur_to
+                if new_from != cur_from or new_to != cur_to:
+                    item.set_endpoints(new_from, new_to)
+                return
+            item.apply_design_location_preview()
+
+        # Index TEN -> vat tro den ten do: dung MOT lan cho ca lan keo de BFS
+        # chi O(so vat lien quan), khong O(N^2).
+        lt_ref = re.compile(r"<\s*([^<>]+?)\s*>")
+        dot_ref = re.compile(r"([A-Za-z_][\w]*)\s*\.")
+        ref_index = {}
+        for item in trackables:
+            combined = _location_terms(item)
+            if not combined:
+                continue
+            tokens = [t.strip().lower() for t in lt_ref.findall(combined)]
+            tokens += [t.strip().lower() for t in dot_ref.findall(combined)]
+            for token in tokens:
+                if not token:
+                    continue
+                bucket = ref_index.setdefault(token, [])
+                if item not in bucket:
+                    bucket.append(item)
+
+        from collections import deque
+        queue = deque(dict.fromkeys(w for w in moved_widgets if w is not None))
+        seen = {id(w) for w in queue}
+        while queue:
+            src = queue.popleft()
+            for item in _referents(src):
+                if id(item) in seen:
+                    continue
+                seen.add(id(item))
+                _apply_one(item)
+                queue.append(item)   # ke duoi cua no cung phai bam theo
 
     def preview_location_from_text(self, x_term: str, y_term: str,
                                    anchor_name: Optional[str] = None,
@@ -1606,11 +1741,10 @@ class Widget(QGraphicsItem):
                 # de chung gian theo vat the dich - giong luc keo tha (widget_design_control)
                 # hoac di chuyen (MoveWidgetCommand). Truoc day thieu buoc nay nen sau
                 # OK doi Location thi vat the dich di chuyen nhung loi xo khong gian theo.
-                from gui.widget.arrow_widget import ArrowWidget
-                ArrowWidget.sync_attached_endpoints(self)
                 # Widget khoi PHU THUOC (xterm/yterm tro den vat vua sua) cung phai
                 # bam theo sau OK, giong luc keo di chuyen (truoc day thieu buoc nay).
-                Widget.refresh_formula_dependents(self)
+                # cascade = refresh (khoi) + sync (mut) lap lai theo tung tang chuoi neo.
+                Widget.cascade_formula_updates(self)
                 if self.scene():
                     self.scene().update()
             else:

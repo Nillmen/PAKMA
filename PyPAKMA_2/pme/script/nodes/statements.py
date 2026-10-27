@@ -70,6 +70,19 @@ class SetAssignNode(StatementNode):
         self.items = items
 
 
+class MultiAssignNode(StatementNode):
+    """Gán phân rã danh sách đích: { a, b } := expr.
+
+    Ánh xạ AssignFunctionNode.java khi vế trái là ArrayScriptNode: biểu thức
+    bên phải được đánh giá MỘT lần, sau đó từng phần tử được ghi vào từng đích
+    (mảng bên phải thì chia theo chỉ số, còn trị vô hướng thì gán cho tất cả).
+    """
+    def __init__(self, targets: List[ASTNode], expr: ASTNode, line: int = 1, col: int = 1):
+        super().__init__(line, col)
+        self.targets = targets
+        self.expr = expr
+
+
 class IfNode(StatementNode):
     """Cấu trúc điều kiện: if condition then then_branch [else else_branch]."""
     def __init__(self, condition: ASTNode, then_branch: ASTNode, else_branch: Optional[ASTNode] = None, line: int = 1, col: int = 1):

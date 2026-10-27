@@ -53,12 +53,11 @@ class ResizeWidgetCommand(Command):
                 elif hasattr(arrow, "update_path"):
                     arrow.update_path()
 
+        # Cascade = refresh (widget khoi PHU THUOC) + sync (muc cua loi xo/vector)
+        # lap lai theo tung tang chuoi neo, nen vat o cuoi chuoi cung bam theo
+        # khi undo/redo resize (truoc day chi lam toi widget ke tiep ngay sau no).
         from gui.widget.widget import Widget
-        Widget.refresh_formula_dependents(self.widget)
-        # Widget 2 diem mut (spring/vector/arrow) bi bo qua trong
-        # refresh_formula_dependents -> phai dong bo neo/cong thuc rieng.
-        from gui.widget.arrow_widget import ArrowWidget
-        ArrowWidget.sync_attached_endpoints(self.widget)
+        Widget.cascade_formula_updates(self.widget)
 
         if self.widget.scene():
             self.widget.scene().update()

@@ -21,6 +21,9 @@ class ScriptContext(QObject):
     def __init__(self, scene, parent=None):
         super().__init__(parent)
         self.scene = scene
+        # Manager do luong Measle cho cac ham setupMeasurement()/getMeasurement()...
+        # (WidgetFunctions.java:762-925); PMEEngine truyen vao khi chay kich ban.
+        self.measle = None
         self._stopped = False
         self._paused = False
         self._pending_widgets: Set[Any] = set()
