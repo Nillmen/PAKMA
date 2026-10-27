@@ -459,6 +459,8 @@
     "open_tip": "Mở dự án đã có",
     "save": "Lưu",
     "save_tip": "Lưu dự án dạng .pap hoặc .xml [Ctrl+S]",
+    "print": "In",
+    "print_tip": "In cửa sổ đang hiển thị [Ctrl+P]",
     "compile": "Biên dịch",
     "compile_tip": "Biên dịch kịch bản PASCL [F8]",
     "project_options": "Tùy chọn dự án",

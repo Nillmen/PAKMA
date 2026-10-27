@@ -459,6 +459,8 @@
     "open_tip": "Open existing project",
     "save": "Save",
     "save_tip": "Save project as .pap or .xml [Ctrl+S]",
+    "print": "Print",
+    "print_tip": "Print the active window [Ctrl+P]",
     "compile": "Compile",
     "compile_tip": "Compile PASCL Script [F8]",
     "project_options": "Project Options",
