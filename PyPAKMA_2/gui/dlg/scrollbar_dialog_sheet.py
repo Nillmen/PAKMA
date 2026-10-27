@@ -6,6 +6,7 @@ và các Nhãn hiển thị cho ScrollbarWidget.
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QCheckBox, QComboBox
 )
+from gui.dlg import format_pane
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.number_line_edit import NumberLineEdit, check_min_lt_max, check_positive
 from model.widget_model import WidgetModel
@@ -26,7 +27,8 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
     Tab thuộc tính Thanh trượt Scrollbar (Ánh xạ 1:1 từ ScrollBarDialogSheet.java).
     Quản lý Minimum, Maximum, Increment, Định dạng số (Number format) và 3 nhóm nhãn tiền tố/hậu tố.
     """
-    FORMAT_PRESETS = ["Default", "Custom", "0.##", "0.###E0", "##0.#####E0", "00%", "0.00 s", "0.00 m/s"]
+    # TextFormatPane.java:formats (2 muc dau "default"/"custom" dich rieng)
+    FORMAT_PRESETS = format_pane.FORMAT_PRESETS
 
     def __init__(self, owner=None, title: str = TAB_SCROLLBAR_RANGE, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
@@ -64,7 +66,9 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         h_fmt = QHBoxLayout()
         h_fmt.setSpacing(8)
         self.combo_fmt = QComboBox(box_range)
-        self.combo_fmt.addItems(self.FORMAT_PRESETS)
+        self.combo_fmt.addItem(tr('dialog.format_default', "default"))
+        self.combo_fmt.addItem(tr('dialog.format_custom', "custom"))
+        self.combo_fmt.addItems(list(self.FORMAT_PRESETS))
         self.edit_fmt = QLineEdit(box_range)
         self.edit_fmt.setPlaceholderText(tr('dialog.sb_ph_pattern', "Pattern (e.g. 0.##)"))
         self.edit_fmt.setEnabled(False)

@@ -10,7 +10,7 @@ from util.constants import (
     ATTR_START_TIME, ATTR_END_TIME, ATTR_CORE_TIME_SPEED_UP,
     ATTR_BREAK_OPTION, ATTR_BREAK_CONDITION, ATTR_STEPS_OPTION, ATTR_STEPS,
     ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT, ATTR_AUTO_START,
-    ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION,
+    ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION, ATTR_NUMBER_FORMAT,
     ANIMATION_SUB, SETUP_SUB, TIDYUP_SUB,
     E_SUFFIX, EE_SUFFIX, RK_SUFFIX, DOUBLE_UNDERSCORE, OUTPUT_COUNTER
 )
@@ -56,6 +56,8 @@ class ModelParameters:
         self.integrator_step = settings.get_string(ATTR_TIME_STEP, "0.1")
         self.integrator_start = settings.get_string(ATTR_START_TIME, "0.0")
         self.integrator_speed_up = settings.get_string(ATTR_CORE_TIME_SPEED_UP, "1.0")
+        # Number format toan cuc (ModelParameters.java:42 doc key "format")
+        self.number_format = settings.get_string(ATTR_NUMBER_FORMAT, "") or None
 
         try:
             self.dt = float(self.integrator_step)

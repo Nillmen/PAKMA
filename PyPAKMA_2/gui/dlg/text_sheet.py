@@ -4,9 +4,10 @@ Tab cấu hình Nội dung chữ và Chế độ kịch bản động (Script mo
 TextAreaSheet (widget TextArea) thêm HTML mode + Alignment như bản Java.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QComboBox, QSpinBox, QLineEdit
+    QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QComboBox, QSpinBox
 )
 from PyQt6.QtGui import QFontDatabase
+from gui.dlg import format_pane
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
@@ -124,8 +125,8 @@ class TextAreaSheet(TextSheet):
         ('dialog.align_center', ALIGN_CENTER),
         ('dialog.align_right', ALIGN_RIGHT),
     )
-    # TextFormatPane.java:formats (2 muc dau la "default"/"custom", dich rieng)
-    FORMAT_PRESETS = ("0.##", "0.###E0", "##0.#####E0", "00%", "0.00 s", "0.00 m/s")
+    # TextFormatPane.java:formats (dung chung NumberFormatPane)
+    FORMAT_PRESETS = format_pane.FORMAT_PRESETS
 
     def __init__(self, owner=None, title: str = TAB_TEXT, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
@@ -148,34 +149,16 @@ class TextAreaSheet(TextSheet):
         row_align.addWidget(self.cb_align, 1)
         self.content_layout.addLayout(row_align)
 
-        # FT-07: Number format (TextFormatPane.java) — mau dung san + mau tu go.
+        # FT-07: Number format (TextFormatPane.java) — pane dung chung.
         box_fmt = self.create_sub_panel(tr('dialog.number_format', "Number format"))
         v_fmt = QVBoxLayout(box_fmt)
         v_fmt.setContentsMargins(12, 16, 12, 12)
         v_fmt.setSpacing(10)
-
-        row_stock = QHBoxLayout()
-        row_stock.setContentsMargins(0, 0, 0, 0)
-        row_stock.setSpacing(8)
-        row_stock.addWidget(QLabel(tr('dialog.format_stock', "Format:"), box_fmt))
-        self.cb_format = QComboBox(box_fmt)
-        self.cb_format.addItem(tr('dialog.format_default', "default"))
-        self.cb_format.addItem(tr('dialog.format_custom', "custom"))
-        self.cb_format.addItems(list(self.FORMAT_PRESETS))
-        row_stock.addWidget(self.cb_format, 1)
-        v_fmt.addLayout(row_stock)
-
-        row_pattern = QHBoxLayout()
-        row_pattern.setContentsMargins(0, 0, 0, 0)
-        row_pattern.setSpacing(8)
-        row_pattern.addWidget(QLabel(tr('dialog.format_pattern', "Pattern:"), box_fmt))
-        self.edit_format = QLineEdit(box_fmt)
-        self.edit_format.setPlaceholderText(
-            tr('dialog.sb_ph_pattern', "Pattern (e.g. 0.##)"))
-        self.edit_format.setEnabled(False)   # mau dung san -> chi doc
-        row_pattern.addWidget(self.edit_format, 1)
-        v_fmt.addLayout(row_pattern)
-        self.cb_format.currentIndexChanged.connect(self._on_format_changed)
+        self.pane_format = format_pane.NumberFormatPane(box_fmt)
+        v_fmt.addWidget(self.pane_format)
+        # Ten cu (test + scratch verifier dang dung) tro thang vao pane.
+        self.cb_format = self.pane_format.combo
+        self.edit_format = self.pane_format.edit
         self.body_layout.insertWidget(self.body_layout.count() - 1, box_fmt)
 
         # FT-07: Font (FontPane.java) — family + co chu + dam/nghieng.
@@ -235,14 +218,6 @@ class TextAreaSheet(TextSheet):
     def _sync_validation(self):
         self.edit_text.set_validation_enabled(self.chk_script.isChecked())
 
-    def _on_format_changed(self, index: int):
-        """TextFormatPane.StockAction: chon mau co san -> chep vao o Pattern."""
-        if index == 0:
-            self.edit_format.setText("")
-        elif index > 1:
-            self.edit_format.setText(self.FORMAT_PRESETS[index - 2])
-        self.edit_format.setEnabled(index == 1)
-
     def load_properties(self, model: WidgetModel):
         super().load_properties(model)
         self.chk_html.setChecked(model.get_bool(ATTR_HTML, False))
@@ -252,16 +227,7 @@ class TextAreaSheet(TextSheet):
             idx = 0
         self.cb_align.setCurrentIndex(idx if 0 <= idx < self.cb_align.count() else 0)
         # FT-07: Number format (TextFormatPane.loadProperties)
-        fmt = (model.get_string(ATTR_NUMBER_FORMAT, "") or "").strip()
-        if not fmt:
-            fmt_idx = 0
-        elif fmt in self.FORMAT_PRESETS:
-            fmt_idx = self.FORMAT_PRESETS.index(fmt) + 2
-        else:
-            fmt_idx = 1
-        self.cb_format.setCurrentIndex(fmt_idx)   # phat _on_format_changed
-        self.edit_format.setText("" if fmt_idx == 0 else fmt)
-        self.edit_format.setEnabled(fmt_idx == 1)
+        self.pane_format.set_pattern(model.get_string(ATTR_NUMBER_FORMAT, ""))
         # FT-07: Load font
         fam = model.get_string(ATTR_FONT_FAMILY, SHAPE_FONT_FAMILY)
         fi = self.cb_font_family.findText(fam)
@@ -285,8 +251,8 @@ class TextAreaSheet(TextSheet):
         model.put(ATTR_ALIGN, self.cb_align.currentIndex())
         # FT-07: Number format (TextFormatPane.saveProperties: mau 0 hoac
         # rong -> xoa key de file .pap khong bi "ban")
-        pattern = self.edit_format.text().strip()
-        if self.cb_format.currentIndex() == 0 or not pattern:
+        pattern = self.pane_format.pattern()
+        if not pattern:
             model.remove(ATTR_NUMBER_FORMAT)
         else:
             model.put(ATTR_NUMBER_FORMAT, pattern)

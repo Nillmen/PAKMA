@@ -22,6 +22,7 @@ from pme.script.dynamic_array import DynamicArray
 from pme.script.widget_wrapper import WidgetWrapper, WidgetGroupWrapper
 from pme.script.script_context import ScriptContext
 from pme.script.built_in_math import get_builtin_math_funcs
+from util.math_util import format_decimal
 
 
 class ASTEvaluator:
@@ -40,6 +41,9 @@ class ASTEvaluator:
         self.subroutines: Dict[str, SubDefNode] = {}
 
         self.timestep_ms: float = 20.0  # Mặc định 20ms = 50 FPS
+        # Number format toàn cục do lenh `format("<pattern>");` đặt (Ánh xạ
+        # RealDataObj.setNumberFormat của JPAKMA). None = không format.
+        self.number_format: Optional[str] = None
 
         # Bảng đăng ký sự kiện model (Ánh xạ ModelEventTable.java): id(widget) -> entry
         self.model_handlers: Dict[int, Dict[str, Any]] = {}
@@ -102,9 +106,51 @@ class ASTEvaluator:
             "setGroupVisible": self._fn_set_group_visible,
             "clearCanvas": self._fn_clear_canvas,
             "prepare": lambda: None,
+            # BuiltInFunctions.java: format() + quy ước real -> chuỗi theo
+            # number_format toàn cục (RealDataObj.getStringValue).
+            "format": self._fn_format,
+            "str": self._to_text,
+            "string": self._to_text,
         }
         builtins.update(extra_builtins)
         self.globals.update(builtins)
+
+    def _to_text(self, value: Any, pattern: Optional[str] = None) -> str:
+        """Đổi giá trị sang chuỗi, áp number format toàn cục (nếu có).
+
+        Chỉ áp cho real (float): JPAKMA format qua RealDataObj, còn IntDataObj
+        (số nguyên literal, kết quả div/mod) vẫn in nguyên văn -> `"n=" + 3`
+        giữ "n=3" dù đã đặt format "0.00".
+        """
+        if value is None:
+            return ""
+        fmt = (pattern if pattern is not None else self.number_format) or ""
+        fmt = fmt.strip()
+        if fmt and isinstance(value, float):
+            return format_decimal(value, fmt)
+        return str(value)
+
+    @staticmethod
+    def _coerce_number_format(pattern: Any) -> Optional[str]:
+        """DecimalFormat(pattern) ném lỗi khi mẫu không có ký tự số -> để mặc định."""
+        fmt = str(pattern or "").strip()
+        if not fmt or not any(ch in fmt for ch in "0#"):
+            return None
+        return fmt
+
+    def _fn_format(self, *args) -> Any:
+        """format(pattern) đặt format toàn cục; format(pattern, expr) trả chuỗi đã format.
+
+        BuiltInFunctions.java: dạng 1 đối số trả lại mẫu TRƯỚC ĐÓ (NIL nếu chưa có);
+        dạng 2 đối số chỉ format biểu thức, không đổi format toàn cục.
+        """
+        if not args:
+            return None
+        if len(args) == 1:
+            previous = self.number_format
+            self.number_format = self._coerce_number_format(args[0])
+            return previous
+        return self._to_text(args[-1], pattern=str(args[0] or ""))
 
     def _fn_clear_canvas(self):
         if self.ctx and self.ctx.scene:
@@ -702,7 +748,7 @@ class ASTEvaluator:
         if op == "+":
             # Nối chuỗi nếu có ít nhất 1 toán hạng là chuỗi
             if isinstance(left, str) or isinstance(right, str):
-                return str(left if left is not None else "") + str(right if right is not None else "")
+                return self._to_text(left) + self._to_text(right)
             return (left or 0) + (right or 0)
 
         if op == "-":

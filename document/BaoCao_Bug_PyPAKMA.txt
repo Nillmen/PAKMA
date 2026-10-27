@@ -9,6 +9,9 @@ Cap nhat: DA SUA ca 9 bug o nhanh tan_dev (commit 1fa9b27) va da merge
 Cap nhat 2: DA DONG not 4 muc con lai cua PHAN 0A (FT-07 phan Number
           format, NB-01 i18n, NB-02 chay lai bo test, ten tab "Color"
           trong i18n/doc/*.json) - xem PHAN 0B.
+Cap nhat 3: DA DONG not 2 muc "Con ton tai" cua PHAN 0B (nhan scrollbar
+          theo rangeformat + builtin format() cua PASCL, kem o Number
+          format toan cuc o Project Options) - xem PHAN 0C.
 =====================================================================
 
 
@@ -102,12 +105,82 @@ Kiem chung them:
     help.versions) da duoc bo sung ca 3 ngon ngu.
   - py_compile 6 file .py thay doi = 0 loi; parse 6 file JSON OK.
 
-Con ton tai (ngoai pham vi 4 muc tren, ghi nhan, chua sua):
+Con ton tai (ngoai pham vi 4 muc tren) - DA DONG ca 2 o PHAN 0C:
   - ATTR_SB_RANGE_FORMAT (scrollbar): sheet luu key nhung luc paint
     nhan khong dung toi.
   - pme/model_scripter.py sinh lenh format("<pattern>"); nhung
     pme/script/built_in_math.py chua co ham format (kieu Java dat
     format so toan cuc).
+
+
+PHAN 0C. CAP NHAT TRANG THAI - DOT DONG NOT 2 MUC "CON TON TAI" CUA PHAN 0B
+Them vao PHAN 0B (cung nhanh tam_dev; Phase 56 trong
+KeHoach_XayDung_Python_JPAKMA.txt).
+
+  Muc con ton tai cua PHAN 0B          Ket qua dot nay
+  (1) scrollbar bo qua                 DA SUA:
+      ATTR_SB_RANGE_FORMAT             gui/widget/scrollbar_widget.py
+                                       co them range_label(value,
+                                       pattern); paint() doc key
+                                       "rangeformat" roi dinh dang
+                                       bang util.math_util.
+                                       format_decimal (parity
+                                       ScrollbarWidget.java:116-126
+                                       va 198-228). Khong co key
+                                       (toan bo demo-pap/*.pap) ->
+                                       giu f"{value:g}" nhu cu nen
+                                       hinh anh du an cu khong doi.
+  (2) ModelScripter sinh               DA SUA DU CHUOI 4 MAT XICH:
+      format("<pattern>"); nhung       - ProjectOptionsDialog co
+      may ao PASCL khong co ham        them pane "Number format"
+      format (kieu Java dat           (key "format", parity
+      format so toan cuc)              ProjectOptionsDialog.java:
+                                       160-165), chon default ->
+                                       xoa key;
+                                       - ModelParameters doc key
+                                       nay vao self.number_format
+                                       (ModelParameters.java:42),
+                                       nho vay print_start_values
+                                       moi sinh dong
+                                       format( "..." ); ;
+                                       - ASTEvaluator co builtin
+                                       format(): 1 doi so dat
+                                       format toan cuc va tra mau
+                                       TRUOC DO, >=2 doi so chi
+                                       format bieu thuc
+                                       (BuiltInFunctions.java:
+                                       228-272);
+                                       - moi phep real -> chuoi
+                                       (str(), string(), toan tu
+                                       +) deu theo format toan
+                                       cuc, giong
+                                       RealDataObj.getStringValue;
+                                       CHI ap cho real (float)
+                                       vi IntDataObj cua Java
+                                       khong qua DecimalFormat
+                                       ("n=" + 3 van ra n=3);
+                                       khong co format -> giu
+                                       hanh vi cu.
+
+Kiem chung them:
+  - py -m pytest tests -q: 133 passed (117 cu + 16 test moi:
+    test_scrollbar_range_label.py 3, test_number_format_global.py 13),
+    trong do co test paint so sanh luong pixel vung nhan Value giua mau
+    "0", mau "0.00000" va khong co mau -> chung minh "rangeformat"
+    khong con bi bo qua.
+  - py_compile 9 file .py thay doi = 0 loi.
+  - scratch/_verify_ft07_number_format.py: 35/35 OK (TextAreaSheet giu
+    alias cb_format/edit_format tro vao pane dung chung).
+  - scratch/audit_i18n.py: SACH (a=0, b=0, c=0); 2 muc "default"/
+    "custom" cua scrollbar gio di qua tr() thay vi chuoi tieng Anh.
+
+Ghi chu:
+  - Lenh goi ham khong ton tai trong PASCL van tra 0 IM LANG
+    (_eval_func_call dong cuoi) - day chinh la ly do loi "khong co
+    format" truoc day kho thay; de xuat dot sau them canh bao.
+  - util/math_util.SAFE_MATH_FUNCTIONS["format"] (dung cho bieu thuc
+    formula/Display) la kieu Python value-truoc-pattern-sau; builtin
+    PASCL format(pattern, value) la kieu Java - hai duong doc lap.
 
 
 PHAN 0. KET QUA TONG HOP THEO CHECKLIST (so lieu luc test ban goc)
