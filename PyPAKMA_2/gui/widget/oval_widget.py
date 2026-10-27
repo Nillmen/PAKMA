@@ -6,7 +6,7 @@ import os
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QPainterPath
 
 from gui.widget.widget import Widget
 from util.dash_utils import parse_dash_pattern
@@ -132,11 +132,17 @@ class OvalWidget(Widget):
         # getImage()==null. Khi co image, ImageWidget.paintImage ve anh
         # (clip oval), border bi bo qua -> Khong ve border khi co image.
         if self._image_pixmap and not self._image_pixmap.isNull():
+            # JPAKMA OvalWidget.paintImage: clip theo duong ellipse de anh bi
+            # cat hinh bau duc (truoc day dung setClipRect -> 4 goc anh lo ra
+            # ngoai oval). save/restore de clip + opacity chi tac dong len anh.
+            painter.save()
+            clip = QPainterPath()
+            clip.addEllipse(r)
+            painter.setClipPath(clip)
             if self.color and self.color.alpha() < 255:
                 painter.setOpacity(self.color.alpha() / 255.0)
-            painter.setClipRect(r)
             painter.drawPixmap(r.toRect(), self._image_pixmap)
-            painter.setOpacity(1.0)
+            painter.restore()
         else:
             if border_w > 0:
                 pen = QPen(b_col, border_w)

@@ -17,6 +17,7 @@ from util.constants import (
     LINEAR_GAUGE_COLOR_TICK_MAJOR, LINEAR_GAUGE_COLOR_TICK_MINOR,
     LINEAR_GAUGE_COLOR_VALUE_BAR, LINEAR_GAUGE_COLOR_TEXT
 )
+from util.text_scale import scaled_font_size
 
 
 class LinearGaugeWidget(AbstractGaugeWidget):
@@ -40,7 +41,7 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             self.model.put("max", max_val)
             self.model.put("value", default_val)
             self.model.put("unit", unit)
-            self.model.put("tickSpacing", 20.0)
+            self.model.put("tickstep", 10.0)
             self.model.put("majorTicks", 2)
 
     def create_property_dialog(self, parent=None):
@@ -92,12 +93,14 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             min_v = float(self.model.get("min", self.min_val))
             max_v = float(self.model.get("max", self.max_val))
             curr_v = float(self.model.get("value", self.value))
-            tick_spacing = float(self.model.get("tickSpacing", 20.0))
+            # JPAKMA (ScaledGaugeWidget.update): key chuan la "tickstep";
+            # con doc "tickSpacing" de tuong thich file .pap cu.
+            tick_spacing = float(self.model.get("tickstep", self.model.get("tickSpacing", (max_v - min_v) / 10.0)))
             if tick_spacing <= 0:
-                tick_spacing = 20.0
+                tick_spacing = (max_v - min_v) / 10.0
 
-            font_tick = QFont(SHAPE_FONT_FAMILY, 7)
-            painter.setFont(font_tick)
+            tick_fs = scaled_font_size(7, r.height(), LINEAR_GAUGE_DEFAULT_HEIGHT)
+            painter.setFont(QFont(SHAPE_FONT_FAMILY, tick_fs))
 
             # Vẽ các vạch chia độ (Ticks)
             num_steps = int((max_v - min_v) / tick_spacing)
@@ -113,7 +116,10 @@ class LinearGaugeWidget(AbstractGaugeWidget):
                         painter.drawLine(QPointF(tx, scale_y - 8.0), QPointF(tx, scale_y))
                         # Nhãn số
                         lbl_str = f"{val:.0f}"
-                        lbl_r = QRectF(tx - 15.0, scale_y - 20.0, 30.0, 10.0)
+                        fm = painter.fontMetrics()
+                        lw = fm.horizontalAdvance(lbl_str) + 4
+                        lh = fm.height()
+                        lbl_r = QRectF(tx - lw / 2, scale_y - 9.0 - lh, lw, lh)
                         painter.drawText(lbl_r, Qt.AlignmentFlag.AlignCenter, lbl_str)
                     else:
                         # Vạch phụ (Minor tick)
@@ -138,7 +144,7 @@ class LinearGaugeWidget(AbstractGaugeWidget):
         # 4. Tiêu đề mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
         text = self.model.get("text", "")
         if text:
-            painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD))
+            painter.setFont(QFont(SHAPE_FONT_FAMILY, scaled_font_size(SHAPE_FONT_SIZE_BOLD, r.height(), LINEAR_GAUGE_DEFAULT_HEIGHT)))
             painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TEXT)))
             painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, str(text))
 

@@ -16,6 +16,7 @@ from util.constants import (
     TEXT_COLOR_TEXT,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL
 )
+from util.text_scale import scaled_font_size
 
 
 class LabeledWidget(Widget):
@@ -70,7 +71,7 @@ class LabeledWidget(Widget):
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), RECT_CORNER_RADIUS, RECT_CORNER_RADIUS)
 
         # 2. Vẽ 4 nhãn văn bản ở 4 biên
-        font = QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD)
+        font = QFont(SHAPE_FONT_FAMILY, scaled_font_size(SHAPE_FONT_SIZE_BOLD, r.height(), LABEL_RECT_DEFAULT_HEIGHT))
         painter.setFont(font)
         painter.setPen(QPen(QColor(TEXT_COLOR_TEXT)))
 

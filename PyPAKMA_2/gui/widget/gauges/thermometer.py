@@ -20,6 +20,7 @@ from util.constants import (
     THERM_TUBE_WIDTH, THERM_BULB_RADIUS, THERM_NUM_TICKS,
     THERM_FONT_FAMILY, THERM_FONT_SIZE_TICK, THERM_FONT_SIZE_HEADER
 )
+from util.text_scale import scaled_font_size
 
 
 class ThermometerWidget(AbstractGaugeWidget):
@@ -106,7 +107,8 @@ class ThermometerWidget(AbstractGaugeWidget):
         # 4. Vẽ các vạch chia độ và số đo bên phải cột
         scale_x = cx + tube_w / 2 + 3.0
         num_ticks = THERM_NUM_TICKS
-        painter.setFont(QFont(THERM_FONT_FAMILY, THERM_FONT_SIZE_TICK, QFont.Weight.Normal))
+        tick_fs = scaled_font_size(THERM_FONT_SIZE_TICK, r.height(), THERM_DEFAULT_HEIGHT)
+        painter.setFont(QFont(THERM_FONT_FAMILY, tick_fs, QFont.Weight.Normal))
 
         for i in range(num_ticks + 1):
             t_ratio = i / float(num_ticks)
@@ -120,13 +122,15 @@ class ThermometerWidget(AbstractGaugeWidget):
             # Số giá trị
             painter.setPen(QPen(QColor(THERM_COLOR_TICK_TEXT)))
             val_txt = f"{int(tick_val)}"
-            painter.drawText(QRectF(scale_x + 6.0, ty - 5.0, 24.0, 10.0),
+            fm = painter.fontMetrics()
+            lh = fm.height()
+            painter.drawText(QRectF(scale_x + 6.0, ty - lh / 2, fm.horizontalAdvance(val_txt) + 4, lh),
                              Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, val_txt)
 
         # 5. Tiêu đề mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
         text = self.model.get("text", "")
         if text:
-            painter.setFont(QFont(THERM_FONT_FAMILY, THERM_FONT_SIZE_HEADER, QFont.Weight.Bold))
+            painter.setFont(QFont(THERM_FONT_FAMILY, scaled_font_size(THERM_FONT_SIZE_HEADER, r.height(), THERM_DEFAULT_HEIGHT), QFont.Weight.Bold))
             painter.setPen(QPen(QColor(THERM_COLOR_HEADER)))
             painter.drawText(QRectF(r.left(), r.top() + 4.0, r.width(), 12.0),
                              Qt.AlignmentFlag.AlignCenter, str(text))

@@ -11,6 +11,7 @@ class Icons:
     NEW = "new.gif"
     LOAD = "load.gif"
     SAVE = "save.gif"
+    PRINT = "print.gif"
     COMPILE = "ed_Compile.gif"
     FONT = "ed_Font.gif"
     PRJ_OPTIONS = "prjoptions.gif"
