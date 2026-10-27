@@ -41,7 +41,7 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             self.model.put("max", max_val)
             self.model.put("value", default_val)
             self.model.put("unit", unit)
-            self.model.put("tickSpacing", 20.0)
+            self.model.put("tickstep", 10.0)
             self.model.put("majorTicks", 2)
 
     def create_property_dialog(self, parent=None):
@@ -93,9 +93,11 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             min_v = float(self.model.get("min", self.min_val))
             max_v = float(self.model.get("max", self.max_val))
             curr_v = float(self.model.get("value", self.value))
-            tick_spacing = float(self.model.get("tickSpacing", 20.0))
+            # JPAKMA (ScaledGaugeWidget.update): key chuan la "tickstep";
+            # con doc "tickSpacing" de tuong thich file .pap cu.
+            tick_spacing = float(self.model.get("tickstep", self.model.get("tickSpacing", (max_v - min_v) / 10.0)))
             if tick_spacing <= 0:
-                tick_spacing = 20.0
+                tick_spacing = (max_v - min_v) / 10.0
 
             tick_fs = scaled_font_size(7, r.height(), LINEAR_GAUGE_DEFAULT_HEIGHT)
             painter.setFont(QFont(SHAPE_FONT_FAMILY, tick_fs))

@@ -46,3 +46,37 @@ class AbstractGaugeWidget(Widget):
         if hasattr(self, "model") and self.model:
             return float(self.model.get("value", self.value))
         return self.value
+
+    def update_from_model(self):
+        """Đồng bộ giá trị đo và thang đo từ WidgetModel.
+
+        Ánh xạ từ AbstractGauge.update() + ScaledGaugeWidget.update() của JPAKMA:
+        đọc lại value/min/max (và tickstep/tickratio nếu widget có dùng) mỗi khi
+        nạp file .pap, lưu PropertyDialog, hoặc reset mô phỏng - để mặt đồng hồ
+        LUÔN khớp với dữ liệu, thay vì giữ giá trị cũ trong widget.
+        """
+        super().update_from_model()
+        model = getattr(self, "model", None)
+        if not model:
+            return
+
+        self.min_val = float(model.get("min", self.min_val))
+        self.max_val = float(model.get("max", self.max_val))
+        # Guard giống JPAKMA ScaledGaugeWidget.update
+        if self.min_val == self.max_val:
+            self.max_val = self.min_val + 1.0
+        elif self.max_val < self.min_val:
+            self.min_val, self.max_val = self.max_val, self.min_val
+        self.value = float(model.get("value", self.value))
+
+        # Vạch chia: chỉ áp dụng cho widget có trường tương ứng (Analog).
+        if hasattr(self, "tick_spacing"):
+            default_step = (self.max_val - self.min_val) / 10.0
+            # Key chuẩn JPAKMA là "tickstep"; đọc "tickSpacing" để tương thích file cũ.
+            step = float(model.get("tickstep", model.get("tickSpacing", default_step)))
+            self.tick_spacing = step if step > 0 else default_step
+        if hasattr(self, "major_ticks"):
+            ratio = int(model.get("tickratio", model.get("majorTicks", self.major_ticks)))
+            self.major_ticks = ratio if ratio > 0 else 1
+
+        self.update()
