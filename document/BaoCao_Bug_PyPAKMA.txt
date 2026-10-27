@@ -12,6 +12,11 @@ Cap nhat 2: DA DONG not 4 muc con lai cua PHAN 0A (FT-07 phan Number
 Cap nhat 3: DA DONG not 2 muc "Con ton tai" cua PHAN 0B (nhan scrollbar
           theo rangeformat + builtin format() cua PASCL, kem o Number
           format toan cuc o Project Options) - xem PHAN 0C.
+Cap nhat 4: DA DONG ghi chu "ham khong ton tai tra 0 im lang" cua
+          PHAN 0C: goi ham la / sai so doi so nay BAO LOI va dung kich
+          ban (parity JPAKMA), loi hien ra console Script + status bar
+          + logs/pakma_crash.log; them builtin inc()/dec() - xem PHAN
+          0D.
 =====================================================================
 
 
@@ -177,10 +182,103 @@ Kiem chung them:
 Ghi chu:
   - Lenh goi ham khong ton tai trong PASCL van tra 0 IM LANG
     (_eval_func_call dong cuoi) - day chinh la ly do loi "khong co
-    format" truoc day kho thay; de xuat dot sau them canh bao.
+    format" truoc day kho thay; da DONG o PHAN 0D (nay bao loi va
+    dung kich ban nhu JPAKMA).
   - util/math_util.SAFE_MATH_FUNCTIONS["format"] (dung cho bieu thuc
     formula/Display) la kieu Python value-truoc-pattern-sau; builtin
     PASCL format(pattern, value) la kieu Java - hai duong doc lap.
+
+
+PHAN 0D. CAP NHAT TRANG THAI - DOT "KHONG CON NUOT LOI THUC THI PASCL"
+Them vao PHAN 0C (cung nhanh tam_dev; Phase 57 trong
+KeHoach_XayDung_Python_JPAKMA.txt).
+
+  Muc ghi chu cua PHAN 0C             Ket qua dot nay
+  (1) ham khong ton tai tra 0        DA SUA (parity JPAKMA):
+      IM LANG (_eval_func_call      - pme/script/ast_evaluator.py
+      dong cuoi)                      cuoi _eval_func_call ->
+                                      raise ScriptExecutionError
+                                      "undefined function '<ten>'";
+                                      nhanh TypeError (sai so doi
+                                      so) cung raise "wrong number
+                                      of arguments in call to
+                                      '<ten>'"; loi mang line/
+                                      col cua node;
+                                      doi chieu CallFunctionNode.
+                                      eval() (PASCLParser.java:
+                                      1798-1809): Java ban
+                                      RUNTIME_ERROR_EVENT
+                                      "undefined subroutine" roi
+                                      throw ExecutionStoppedException
+                                      - tuc dung kich ban.
+  (2) loi chi in ra stdout cua      DA SUA: ScriptThread
+      luong nen, khong ai thay     (script_error) ->
+                                    PASCLInterpreter
+                                    (runtime_error, last_error) ->
+                                    PMEEngine (script_error) ->
+                                    MainView._on_script_error:
+                                    ghi vao console cua tab
+                                    Script (script_view.
+                                    msg_list), status bar (key
+                                    i18n moi ui.script_error,
+                                    en/vi/de) va
+                                    logs/pakma_crash.log
+                                    (tien to [script]).
+  (3) thieu builtin inc()/dec()    DA THEM (parity
+      (BuiltInFunctions.java:      BuiltInFunctions.java:337-363):
+      337-363)                     xu ly TRUOC khi danh gia doi
+                                    so vi doi so dau la lvalue;
+                                    ghi lai vao bien
+                                    (_set_var) hoac phan tu mang
+                                    (_exec_array_assign_node),
+                                    tra ve gia tri moi, buoc mac
+                                    dinh 1. inc() cung la ham ma
+                                    PMSScriptGenerator phat ra
+                                    trong script sinh tu dong.
+
+Quet truoc khi bat strict (scratch/_scan_pascl_funcs.py, chay bang
+"py scratch\_scan_pascl_funcs.py"):
+  - Pham vi: toan bo *.pap trong workspace (giai nen GZIP + parse XML,
+    gom moi khoi __SCRIPT__ + setupScript/updateScript); parse AST
+    bang PASCLParser roi doi chieu FuncCallNode voi bang builtin +
+    cac "sub" dinh nghia trong cung TAI LIEU (setupScript goi ham con
+    nam trong __SCRIPT__, vd emotor.pap: initLadungstraeger()).
+  - Ket qua: 115 file .pap, 188 khoi script, 2236 lenh goi ham,
+    0 loi parse.
+  - Truoc khi them inc/dec: 9 ten la. Sau khi them: con 8 ten:
+      trim (jbrowser4.pap)  -> ham nay KHONG co trong JPAKMA lan
+                              lib/jpakma.inc -> demo von da hong,
+                              nay PyPAKMA bao loi giong Java.
+      7 ham do luong Measle  -> setupMeasurement,
+                              getMeasurementChannels,
+                              getMeasurement,
+                              openMeasurementChannels,
+                              startMeasurement,
+                              stopMeasurement,
+                              tidyUpMeasurement thuoc
+                              WidgetFunctions.java (nhom
+                              Measle*Node); PyPAKMA chua co API
+                              nay -> 4 demo messen.pap /
+                              measure1.pap / messung-fg2.pap /
+                              zk3.pap dung ngay dong dau tien
+                              voi thong bao ro rang thay vi
+                              chay im lang khong do duoc gi.
+
+Kiem chung them:
+  - py -m pytest tests -q: 142 passed (133 cu + 9 test moi trong
+    tests/test_script_runtime_errors.py: ham la, sai so doi so, so
+    dong loi, ham hop le van chay, inc/dec cap nhat bien + tra gia
+    tri moi, inc(a[0]) cap nhat mang, inc() thieu doi so, ScriptThread
+    phat script_error qua qtbot.waitSignal). Khong test cu nao vo.
+  - py_compile 5 file .py thay doi = 0 loi.
+  - scratch/audit_i18n.py: SACH (a=0, b=0, c=0) voi key moi
+    ui.script_error co du o ca en/vi/de.
+
+Con lai (chua lam):
+  - 7 ham do luong Measle (huong xu ly: stub bao "not implemented"
+    hoac lam day du Measle pipeline).
+  - Loi Python cua builtin (vd sqrt(-1) ra ValueError trong khi Java
+    tra NaN) van chi print + tra 0, chua bao ra UI.
 
 
 PHAN 0. KET QUA TONG HOP THEO CHECKLIST (so lieu luc test ban goc)

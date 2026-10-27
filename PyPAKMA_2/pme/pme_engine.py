@@ -35,6 +35,7 @@ class PMEEngine(QObject):
     step_dispatched = pyqtSignal(float, dict)    # (t, variables)
     simulation_finished = pyqtSignal()
     trace_replay_progress = pyqtSignal(int, int) # (current_index, total_steps)
+    script_error = pyqtSignal(str)               # loi thuc thi PASCL
 
     _instance: Optional['PMEEngine'] = None
 
@@ -264,6 +265,7 @@ class PMEEngine(QObject):
                 self.script_interpreter = PASCLInterpreter()
                 if self.script_interpreter.compile(self.doc.script_content, base_path=base_path):
                     self.script_interpreter.simulation_finished.connect(self._on_simulation_finished)
+                    self.script_interpreter.runtime_error.connect(self.script_error)
                     self.state = SIM_STATE_RUNNING
                     self.state_changed.emit(self.state)
                     self.script_interpreter.execute(scene)

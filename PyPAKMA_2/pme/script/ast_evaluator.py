@@ -17,7 +17,9 @@ from pme.script.ast_nodes import (
     ExprStmtNode, ConstantNode, VarNode, WidgetRefNode, ArrayAccessNode,
     BinaryOpNode, UnaryOpNode, FuncCallNode, MethodCallNode, SetLiteralNode
 )
-from pme.script.signals import ReturnSignal, BreakSignal, ContinueSignal
+from pme.script.signals import (
+    ReturnSignal, BreakSignal, ContinueSignal, ScriptExecutionError
+)
 from pme.script.dynamic_array import DynamicArray
 from pme.script.widget_wrapper import WidgetWrapper, WidgetGroupWrapper
 from pme.script.script_context import ScriptContext
@@ -151,6 +153,37 @@ class ASTEvaluator:
             self.number_format = self._coerce_number_format(args[0])
             return previous
         return self._to_text(args[-1], pattern=str(args[0] or ""))
+
+    @staticmethod
+    def _runtime_error(node: ASTNode, message: str) -> ScriptExecutionError:
+        """Dong goi loi thuc thi PASCL kem vi tri (PASCLRuntimeException.java)."""
+        return ScriptExecutionError(message, getattr(node, "line", -1), getattr(node, "col", -1))
+
+    def _eval_inc_dec(self, node: FuncCallNode, is_dec: bool) -> Any:
+        """inc(x[, step]) / dec(x[, step]): cong/tru roi GHI LAI vao bien.
+
+        Anh xa IncFunctionNode/DecFunctionNode.java: doi so thu nhat la lvalue
+        (bien hoac phan tu mang), buoc mac dinh 1, tra ve gia tri moi. Neu doi so
+        khong phai lvalue thi chi tra ket qua, khong ghi (giong Java).
+        """
+        if not node.args:
+            raise self._runtime_error(node, f"'{node.name}' requires at least one argument")
+        step = self._eval_expr(node.args[1]) if len(node.args) > 1 else 1
+        target = node.args[0]
+        current = self._eval_expr(target)
+        if current is None:
+            current = 0
+        try:
+            new_val = (current - step) if is_dec else (current + step)
+        except TypeError as e:
+            raise self._runtime_error(
+                node, f"'{node.name}' argument is not a number") from e
+
+        if isinstance(target, VarNode):
+            self._set_var(target.name, new_val)
+        elif isinstance(target, ArrayAccessNode):
+            self._exec_array_assign_node(target, new_val, ":=")
+        return new_val
 
     def _fn_clear_canvas(self):
         if self.ctx and self.ctx.scene:
@@ -811,6 +844,11 @@ class ASTEvaluator:
         if func_name == "onevent":
             return self._register_script_event(node)
 
+        # 0b. inc()/dec(): doi so dau la lvalue nen phai xu ly TRUOC khi danh gia
+        # doi so, neu khong se chi con gia tri va khong ghi lai duoc.
+        if func_name in ("inc", "dec"):
+            return self._eval_inc_dec(node, func_name == "dec")
+
         args = [self._eval_expr(a) for a in node.args]
 
         # 1. Kiểm tra hàm con người dùng định nghĩa (Subroutine)
@@ -841,15 +879,23 @@ class ASTEvaluator:
             try:
                 return target_fn(*args)
             except TypeError:
+                # Giu kieu goi "tham so tuy chon" nhu truoc day; neu van sai thi
+                # bao loi thay vi tra 0 im lang.
                 try:
                     return target_fn(args[0]) if args else target_fn()
-                except Exception:
-                    pass
+                except TypeError as e:
+                    raise self._runtime_error(
+                        node, f"wrong number of arguments in call to '{node.name}'") from e
+                except Exception as e:
+                    print(f"[ASTEvaluator] Error in function {node.name}(): {e}")
+                    return 0
             except Exception as e:
                 print(f"[ASTEvaluator] Error in function {node.name}(): {e}")
                 return 0
 
-        return 0
+        # Goi ham khong ton tai: JPAKMA bao "undefined subroutine" va dung kich ban
+        # (CallFunctionNode.eval), khong con tra 0 im lang.
+        raise self._runtime_error(node, f"undefined function '{node.name}'")
 
     def _eval_method_call(self, node: MethodCallNode) -> Any:
         m_name = node.method_name

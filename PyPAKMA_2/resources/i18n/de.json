@@ -607,6 +607,7 @@
     "loading": "Projekt wird geladen...",
     "loading_title": "Laden",
     "load_canceled": "Laden abgebrochen",
+    "script_error": "Skriptfehler: {message}",
     "open_project": "PAKMA-Projekt öffnen",
     "save_project": "PAKMA-Projekt speichern",
     "save_canceled": "Speichern abgebrochen",

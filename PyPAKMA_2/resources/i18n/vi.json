@@ -607,6 +607,7 @@
     "loading": "Đang nạp dự án...",
     "loading_title": "Đang nạp",
     "load_canceled": "Đã hủy nạp tệp",
+    "script_error": "Lỗi kịch bản: {message}",
     "open_project": "Mở dự án PAKMA",
     "save_project": "Lưu dự án PAKMA",
     "save_canceled": "Đã hủy lưu",

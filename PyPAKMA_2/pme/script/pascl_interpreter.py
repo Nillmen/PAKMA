@@ -42,6 +42,8 @@ class PASCLInterpreter(QObject):
     """
     simulation_finished = pyqtSignal()
     state_changed = pyqtSignal(str)
+    # Loi thuc thi PASCL (anh xa PASCLEvent.RUNTIME_ERROR_EVENT cua JPAKMA).
+    runtime_error = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -49,6 +51,7 @@ class PASCLInterpreter(QObject):
         self.thread: Optional[ScriptThread] = None
         self.ast_program: Optional[ProgramNode] = None
         self.compile_errors: List[str] = []
+        self.last_error: Optional[str] = None
         self._is_running: bool = False
         self._is_paused: bool = False
 
@@ -75,6 +78,8 @@ class PASCLInterpreter(QObject):
         self.context = ScriptContext(scene, parent=self)
         self.thread = ScriptThread(self.ast_program, self.context)
         self.thread.script_finished.connect(self._on_finished)
+        self.thread.script_error.connect(self._on_script_error)
+        self.last_error = None
 
         self._is_running = True
         self._is_paused = False
@@ -110,6 +115,11 @@ class PASCLInterpreter(QObject):
 
     def is_paused(self) -> bool:
         return self._is_paused
+
+    def _on_script_error(self, message: str):
+        """Chuyen loi tu luong nen sang GUI thread (ScriptThread.script_error)."""
+        self.last_error = message
+        self.runtime_error.emit(message)
 
     def _on_finished(self):
         # Ánh xạ PASCLInterpreter.java case RUNTIME_STOP_EVENT:
