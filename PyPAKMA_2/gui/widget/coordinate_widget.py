@@ -16,6 +16,7 @@ from util.constants import (
     TEXT_COLOR_TEXT,
     ATTR_XRANGE, ATTR_YRANGE, ATTR_XDIRECTION, ATTR_YDIRECTION
 )
+from util.text_scale import scaled_font_size
 
 
 class CoordinateWidget(Widget):
@@ -129,8 +130,8 @@ class CoordinateWidget(Widget):
         painter.drawLine(QPointF(cx - dash, y_max_pos), QPointF(cx + dash, y_max_pos))
 
         # 5. Nhãn số dải đo (Chữ màu đen như Java)
-        font = QFont(SHAPE_FONT_FAMILY, 7)
-        painter.setFont(font)
+        coord_fs = scaled_font_size(7, r.height(), COORD_DEFAULT_HEIGHT)
+        painter.setFont(QFont(SHAPE_FONT_FAMILY, coord_fs))
         painter.setPen(QPen(Qt.GlobalColor.black))
 
         x_range = float(self.model.get(ATTR_XRANGE, 25.0))
@@ -138,8 +139,11 @@ class CoordinateWidget(Widget):
 
         # Nhan Ox: +x_range dat o PHIA DUONG cua truc x (parity paintXAxisLabel.java:
         # xdir==LEFT thi hoan doi vi tri min/max).
-        rect_plus_x = QRectF(x_max_pos - 15, cy + 4, 30, 10)
-        rect_minus_x = QRectF(x_min_pos - 15, cy + 4, 30, 10)
+        fm = painter.fontMetrics()
+        clw = max(fm.horizontalAdvance(f"{x_range:.1f}"), fm.horizontalAdvance(f"{y_range:.1f}")) + 10
+        clh = fm.height()
+        rect_plus_x = QRectF(x_max_pos - clw / 2, cy + 4, clw, clh)
+        rect_minus_x = QRectF(x_min_pos - clw / 2, cy + 4, clw, clh)
         if xdirection == 0:  # LEFT: duong o ben trai
             rect_plus_x, rect_minus_x = rect_minus_x, rect_plus_x
         painter.drawText(rect_plus_x, Qt.AlignmentFlag.AlignCenter, f"{x_range:.1f}")
@@ -147,24 +151,26 @@ class CoordinateWidget(Widget):
 
         # Nhan Oy: +y_range dat o PHIA DUONG cua truc y (parity paintYAxisLabel.java:
         # ydir==DOWN thi hoan doi vi tri min/max).
-        rect_plus_y = QRectF(cx + 4, y_max_pos - 5, 30, 10)
-        rect_minus_y = QRectF(cx + 4, y_min_pos - 5, 30, 10)
+        rect_plus_y = QRectF(cx + 4, y_max_pos - clh / 2, clw, clh)
+        rect_minus_y = QRectF(cx + 4, y_min_pos - clh / 2, clw, clh)
         if ydirection == 1:  # DOWN: duong o phia duoi
             rect_plus_y, rect_minus_y = rect_minus_y, rect_plus_y
         painter.drawText(rect_plus_y, Qt.AlignmentFlag.AlignLeft, f"{y_range:.1f}")
         painter.drawText(rect_minus_y, Qt.AlignmentFlag.AlignLeft, f"{-y_range:.1f}")
 
         # Tên trục "x", "y" đặt near đầu dương (cùng phía với mũi tên)
-        painter.setFont(QFont(SHAPE_FONT_FAMILY, 8, QFont.Weight.Bold))
+        axis_fs = scaled_font_size(8, r.height(), COORD_DEFAULT_HEIGHT)
+        painter.setFont(QFont(SHAPE_FONT_FAMILY, axis_fs, QFont.Weight.Bold))
+        ab = axis_fs * 1.8
         painter.setPen(QPen(Qt.GlobalColor.black))
         if xdirection == 0:
-            painter.drawText(QRectF(r.left() + pad, cy - 14, 12, 12), Qt.AlignmentFlag.AlignCenter, "x")
+            painter.drawText(QRectF(r.left() + pad, cy - 14, ab, ab), Qt.AlignmentFlag.AlignCenter, "x")
         else:
-            painter.drawText(QRectF(r.right() - pad - 12, cy - 14, 12, 12), Qt.AlignmentFlag.AlignCenter, "x")
+            painter.drawText(QRectF(r.right() - pad - 12, cy - 14, ab, ab), Qt.AlignmentFlag.AlignCenter, "x")
         if ydirection == 1:
-            painter.drawText(QRectF(cx + 5, r.bottom() - pad - 12, 12, 12), Qt.AlignmentFlag.AlignCenter, "y")
+            painter.drawText(QRectF(cx + 5, r.bottom() - pad - 12, ab, ab), Qt.AlignmentFlag.AlignCenter, "y")
         else:
-            painter.drawText(QRectF(cx + 5, r.top() + pad, 12, 12), Qt.AlignmentFlag.AlignCenter, "y")
+            painter.drawText(QRectF(cx + 5, r.top() + pad, ab, ab), Qt.AlignmentFlag.AlignCenter, "y")
 
         painter.restore()
 

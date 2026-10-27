@@ -22,6 +22,7 @@ from util.constants import (
     ANALOG_COLOR_TEXT, ANALOG_COLOR_LABEL,
     ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_TICK, ANALOG_FONT_SIZE_LABEL
 )
+from util.text_scale import scaled_font_size
 
 
 class AnalogGaugeWidget(AbstractGaugeWidget):
@@ -89,7 +90,8 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
         num_steps = int(val_range / self.tick_spacing)
         step_deg = span_deg / max(1, num_steps)
 
-        painter.setFont(QFont(ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_TICK, QFont.Weight.Normal))
+        tick_fs = scaled_font_size(ANALOG_FONT_SIZE_TICK, r.height(), ANALOG_DEFAULT_HEIGHT)
+        painter.setFont(QFont(ANALOG_FONT_FAMILY, tick_fs, QFont.Weight.Normal))
         painter.setPen(QPen(QColor(ANALOG_COLOR_TEXT), 1.0))
 
         tick_idx = 0
@@ -116,8 +118,12 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
             if is_major:
                 tick_val = self.min_val + tick_idx * self.tick_spacing
                 val_str = f"{int(tick_val)}" if tick_val.is_integer() else f"{tick_val:.1f}"
-                text_p = QPointF(cx + cos_a * (rx * 0.72) - 10.0, cy - sin_a * (ry * 0.72) - 5.0)
-                painter.drawText(QRectF(text_p.x(), text_p.y(), 20.0, 10.0),
+                tc_x = cx + cos_a * (rx * 0.72)
+                tc_y = cy - sin_a * (ry * 0.72)
+                fm = painter.fontMetrics()
+                lw = fm.horizontalAdvance(val_str) + 4
+                lh = fm.height()
+                painter.drawText(QRectF(tc_x - lw / 2, tc_y - lh / 2, lw, lh),
                                  Qt.AlignmentFlag.AlignCenter, val_str)
 
             cur_deg -= step_deg
@@ -145,7 +151,7 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
         # 5. Nhãn mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
         text = self.model.get("text", "")
         if text:
-            painter.setFont(QFont(ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_LABEL, QFont.Weight.Bold))
+            painter.setFont(QFont(ANALOG_FONT_FAMILY, scaled_font_size(ANALOG_FONT_SIZE_LABEL, r.height(), ANALOG_DEFAULT_HEIGHT), QFont.Weight.Bold))
             painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL)))
             painter.drawText(QRectF(r.left(), r.bottom() - 16.0, r.width(), 14.0),
                              Qt.AlignmentFlag.AlignCenter, str(text))

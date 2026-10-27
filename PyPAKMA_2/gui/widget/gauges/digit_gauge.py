@@ -18,6 +18,7 @@ from util.constants import (
     DIGIT_COLOR_INNER_BORDER, DIGIT_COLOR_LABEL,
     DIGIT_FONT_FAMILY_LABEL, DIGIT_FONT_SIZE_LABEL
 )
+from util.text_scale import scaled_font_size
 
 
 class DigitGaugeWidget(AbstractGaugeWidget):
@@ -86,17 +87,18 @@ class DigitGaugeWidget(AbstractGaugeWidget):
         # 4. Nhãn mô tả và đơn vị ở hàng trên (chỉ hiển thị nếu có cấu hình 'text' trong model)
         text = self.model.get("text", "")
         if text or self.unit:
-            painter.setFont(QFont(DIGIT_FONT_FAMILY_LABEL, DIGIT_FONT_SIZE_LABEL, QFont.Weight.Bold))
+            painter.setFont(QFont(DIGIT_FONT_FAMILY_LABEL, scaled_font_size(DIGIT_FONT_SIZE_LABEL, r.height(), DIGIT_DEFAULT_HEIGHT), QFont.Weight.Bold))
             painter.setPen(QPen(QColor(DIGIT_COLOR_LABEL)))
+            lh = painter.fontMetrics().height()
             if text:
-                painter.drawText(QRectF(inner_rect.left() + 6, inner_rect.top() + 2, inner_rect.width() - 50, 12),
+                painter.drawText(QRectF(inner_rect.left() + 6, inner_rect.top() + 2, inner_rect.width() - 50, lh),
                                  Qt.AlignmentFlag.AlignLeft, str(text))
             if self.unit:
-                painter.drawText(QRectF(inner_rect.right() - 40, inner_rect.top() + 2, 36, 12),
+                painter.drawText(QRectF(inner_rect.right() - 40, inner_rect.top() + 2, 36, lh),
                                  Qt.AlignmentFlag.AlignRight, self.unit)
 
         # 5. Giá trị số hiển thị LED phát quang màu lục sáng
-        painter.setFont(QFont(DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE, QFont.Weight.Bold))
+        painter.setFont(QFont(DIGIT_FONT_FAMILY, scaled_font_size(DIGIT_FONT_SIZE, r.height(), DIGIT_DEFAULT_HEIGHT), QFont.Weight.Bold))
         painter.setPen(QPen(QColor(DIGIT_COLOR_TEXT)))
         dotpos = int(self.model.get("dotpos", 3)) if hasattr(self, "model") and self.model else 3
         digits = int(self.model.get("digits", 5)) if hasattr(self, "model") and self.model else 5

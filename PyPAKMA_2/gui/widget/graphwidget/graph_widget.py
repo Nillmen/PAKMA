@@ -11,6 +11,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath, QPo
 from gui.widget.widget import Widget
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.widget.graphwidget.graph_curve import GraphCurve
+from util.text_scale import scaled_font_size
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     COLOR_HANDLE_FILL,
@@ -261,8 +262,12 @@ class GraphWidget(Widget):
         primary_scale = self.scales[0] if self.scales else GraphScale()
 
         # 5. Vẽ lưới tọa độ (Grid) và nhãn số
-        font_axis = QFont("Segoe UI", 7)
+        axis_fs = scaled_font_size(7, r.height(), GRAPH_DEFAULT_HEIGHT)
+        font_axis = QFont("Segoe UI", axis_fs)
         painter.setFont(font_axis)
+        _fm = painter.fontMetrics()
+        glw = _fm.horizontalAdvance("-100.0") + 6
+        glh = _fm.height()
 
         # Kiểm tra gentle_grid (lưới mờ thanh mảnh)
         grid_col = QColor(primary_scale.grid_color)
@@ -301,7 +306,7 @@ class GraphWidget(Widget):
             painter.drawLine(QPointF(sx, plot_rect.bottom()), QPointF(sx, plot_rect.bottom() + 3))
 
             painter.setPen(text_pen)
-            painter.drawText(QRectF(sx - 16, plot_rect.bottom() + 4, 32, 14),
+            painter.drawText(QRectF(sx - glw / 2, plot_rect.bottom() + 4, glw, glh),
                              Qt.AlignmentFlag.AlignCenter, f"{val_x:.1f}".rstrip('0').rstrip('.'))
 
         # Các đường lưới ngang & nhãn trục Y
@@ -318,12 +323,12 @@ class GraphWidget(Widget):
             painter.drawLine(QPointF(plot_rect.left() - 3, sy), QPointF(plot_rect.left(), sy))
 
             painter.setPen(text_pen)
-            painter.drawText(QRectF(plot_rect.left() - 32, sy - 7, 28, 14),
+            painter.drawText(QRectF(plot_rect.left() - 4 - glw, sy - glh / 2, glw, glh),
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                              f"{val_y:.1f}".rstrip('0').rstrip('.'))
 
         # Nhãn tên trục tọa độ (Axis Labels: label_x & label_y)
-        font_label = QFont("Segoe UI", 7, QFont.Weight.Bold)
+        font_label = QFont("Segoe UI", scaled_font_size(7, r.height(), GRAPH_DEFAULT_HEIGHT), QFont.Weight.Bold)
         painter.setFont(font_label)
         painter.setPen(text_pen)
 
@@ -385,7 +390,7 @@ class GraphWidget(Widget):
         painter.restore()
 
         # 8. Nhãn tiêu đề tên đường cong / legend nhỏ gọn ở góc trên
-        painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
+        painter.setFont(QFont("Segoe UI", scaled_font_size(7, r.height(), GRAPH_DEFAULT_HEIGHT), QFont.Weight.Bold))
         legend_x = plot_rect.left() + 6
         for c in self.curves:
             c_color = QColor(c.line_color)
