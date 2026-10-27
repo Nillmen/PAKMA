@@ -7,7 +7,9 @@ from typing import Any, Dict, Optional
 import os
 import json
 import weakref
-from PyQt6.QtCore import QObject, pyqtSignal, QSettings
+from PyQt6.QtCore import (
+    QObject, pyqtSignal, QSettings, QTranslator, QLibraryInfo, QCoreApplication
+)
 
 
 class I18nManager(QObject):
@@ -31,6 +33,8 @@ class I18nManager(QObject):
         self._retranslate_targets: list = []
         # Cac "r rang" chuoi don le: (weakref(widget), kind, key, default).
         self._bindings: list = []
+        # Cac QTranslator dang cai dat cho hop thoai chuan cua Qt (giu tham chieu de khong bi GC thu hoi).
+        self._qt_translators: list = []
         self._load_catalogs()
 
         # Mặc định khởi động là English. Xóa mọi lựa chọn ngôn ngữ cũ còn sót
@@ -42,6 +46,9 @@ class I18nManager(QObject):
             self.current_lang: str = default_lang
         else:
             self.current_lang = "en"
+
+        # Cai dat QTranslator cua Qt theo ngon ngu khoi dong (an toan neu khong co file dich).
+        self._apply_qt_translator()
 
         # Tu dong dich lai toan bo UI da dang ky khi ngon ngu thay doi (khong can khoi dong lai).
         self.language_changed.connect(self._apply_retranslate_all)
@@ -88,8 +95,38 @@ class I18nManager(QObject):
             self.current_lang = code
             settings = QSettings("PAKMA", "PyPAKMA_2")
             settings.setValue("language", code)
+            self._apply_qt_translator()
             self.language_changed.emit(code)
         return True
+
+    def _apply_qt_translator(self) -> None:
+        """Cai dat QTranslator de hop thoai chuan cua Qt (Print, Open/Save, MessageBox...)
+        theo ngon ngu hien tai.
+
+        App tu quan ly chuoi cua no qua catalog JSON; rieng widget cua Qt dung bo
+        dich .qm do Qt cung cap. Khong phai ngon ngu nao cung co san file dich
+        (vi du tieng Viet khong co qtbase_vi.qm) -> truong hop do giu nguyen tieng
+        Anh mac dinh, khong gay loi.
+        """
+        app = QCoreApplication.instance()
+        if app is None:
+            return
+
+        # Go cac translator cu de khong de chong khi nguoi dung doi ngon ngu lien tiep.
+        for translator in self._qt_translators:
+            app.removeTranslator(translator)
+        self._qt_translators.clear()
+
+        if self.current_lang == "en":
+            return  # Tieng Anh la mac dinh cua Qt, khong can nap them.
+
+        trans_dir = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+        for base in ("qtbase", "qt"):
+            translator = QTranslator()
+            if translator.load(f"{base}_{self.current_lang}.qm", trans_dir):
+                app.installTranslator(translator)
+                # Phai giu tham chieu, neu khong Python GC se thu hoi va mat ban dich.
+                self._qt_translators.append(translator)
 
     def get_available_languages(self) -> Dict[str, str]:
         """Tra ve danh muc cac ngon ng ho tro: {'vi': 'Tiếng Việt', ...}.

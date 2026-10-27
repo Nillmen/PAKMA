@@ -212,6 +212,13 @@ class MainView(QWidget):
         reg(act, "ui.save", "Save", "ui.save_tip", "Save project as .pap or .xml [Ctrl+S]")
         act.triggered.connect(self.save_file_as)
         self.design_buttons.append(act)
+
+        # --- print (in cua so dang hien thi, giong PAKMA 2002) ---
+        act = toolbar.addAction(get_icon(Icons.PRINT), tr("ui.print", "Print"))
+        act.setToolTip(tr("ui.print_tip", "Print the active window [Ctrl+P]"))
+        act.setShortcut("Ctrl+P")
+        reg(act, "ui.print", "Print", "ui.print_tip", "Print the active window [Ctrl+P]")
+        act.triggered.connect(self.print_active_window)
         toolbar.addSeparator()
 
         # --- Compile (Chỉ hiện ở tab Script) ---
@@ -313,6 +320,32 @@ class MainView(QWidget):
         if self.current_view and hasattr(self.current_view, "panel"):
             return self.current_view.panel
         return None
+
+    def print_active_window(self):
+        """In đúng cửa sổ (canvas) đang hiển thị ra máy in / PDF.
+        Ánh xạ 'Print active window' của PAKMA 2002: chụp khung hình đang xem rồi vẽ co giãn vừa trang."""
+        from PyQt6.QtGui import QPainter
+        from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
+        from PyQt6.QtWidgets import QDialog
+        canvas = getattr(self.current_view, "canvas_view", None) if self.current_view else None
+        if canvas is None:
+            canvas = self.current_view  # tab Script khong co canvas_view -> in ca view
+        if canvas is None or canvas.width() <= 0 or canvas.height() <= 0:
+            return
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        dialog = QPrintDialog(printer, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        src = canvas.viewport() if hasattr(canvas, "viewport") else canvas
+        pixmap = src.grab()
+        if pixmap.isNull():
+            return
+        painter = QPainter(printer)
+        target = painter.viewport()
+        scaled = pixmap.scaled(target.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                               Qt.TransformationMode.SmoothTransformation)
+        painter.drawPixmap(0, 0, scaled)
+        painter.end()
 
     def update_buttons(self):
         """
