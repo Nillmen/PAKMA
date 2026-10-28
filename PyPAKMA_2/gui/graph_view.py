@@ -288,6 +288,7 @@ class GraphView(QWidget):
         self._add_tool(group3, Icons.GAUGE_COORDINATE, "ui.tool_coord", "Coordinates")
         self._add_tool(group3, Icons.GAUGE_PLOTTER3D, "ui.tool_plotter3d", "3D Graph")
         self._add_tool(group3, Icons.GAUGE_IMAGE_MATRIX, "ui.tool_image", "Image matrix")
+        self._add_tool(group3, Icons.VIDEO, "ui.tool_video", "Video")
         palette_layout.addWidget(group3)
 
         # --- Nhóm 4: PM Widgets in Animation (khớp 1:1 GraphView.java dòng 251-276) ---

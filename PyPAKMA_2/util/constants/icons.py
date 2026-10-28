@@ -84,6 +84,7 @@ class Icons:
     GAUGE_COORDINATE = "coordinate.gif"
     GAUGE_PLOTTER3D = "plotter3d.gif"
     GAUGE_IMAGE_MATRIX = "imagematrix.gif"
+    VIDEO = "video.gif"                 # Mo rong cua PyPAKMA (PAKMA goc co Video add-on, JPAKMA khong)
 
     # --- Model Palette: PM Widgets ---
     PM_CONSTANT = "pm_constant.gif"

@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.7.3",
+  "current_version": "0.7.4",
   "current_week": 7,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.7.4",
+      "week": 7,
+      "release_date": "2026-10-28",
+      "title": "Thêm linh kiện Video phát video thật trên canvas",
+      "summary": "Bổ sung VideoWidget cho phép nhúng và phát video thật (MP4/AVI...) trực tiếp trên vùng hoạt ảnh, mô phỏng tính năng Video/AVI của bản PAKMA gốc bằng Delphi; kèm nút trên bảng linh kiện và tab Properties riêng.",
+      "is_current": true,
+      "file": "releases/0.7.4.md",
+      "highlights": [
+        "VideoWidget dùng QMediaPlayer + QVideoSink, mỗi khung hình chuyển sang QImage và tự vẽ vào item",
+        "Nút Video trong nhóm Gauges & Measurement, chỉ lưu đường dẫn file (không nhúng byte)",
+        "Tab Properties Video: chọn file, Tự phát (Autoplay), Lặp (Loop), Co giãn (Scale to fit)",
+        "Video theo biến dạng của widget: xoay, phóng to, di chuyển, co giãn 8 điểm neo",
+        "Giảm tải về dummy chữ X khi thiếu file hoặc codec; đăng ký round-trip tự động qua ANIMATION_WIDGET_MAP"
+      ]
+    },
     {
       "version": "0.7.3",
       "week": 7,
       "release_date": "2026-10-27",
       "title": "In ấn, Đa ngôn ngữ hộp thoại Qt & Sửa đồng hồ/hình dạng",
       "summary": "Thêm nút In và bản địa hóa hộp thoại hệ thống Qt; chữ trên đồng hồ và hình dạng tự phóng theo kích thước; sửa cắt ảnh trong Oval, lỗi mất số khi phóng to và lỗi đồng bộ thang đo của các đồng hồ.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.7.3.md",
       "highlights": [
         "Nút Print in vùng hoạt ảnh đang mở; QTranslator giúp hộp thoại Qt theo ngôn ngữ",

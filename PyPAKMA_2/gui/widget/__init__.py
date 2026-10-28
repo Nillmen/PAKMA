@@ -29,6 +29,7 @@ from gui.widget.gauges import (
 )
 from gui.widget.graphwidget import GraphWidget
 from gui.widget.plotter3d import Plotter3DWidget
+from gui.widget.video_widget import VideoWidget
 
 __all__ = [
     "Widget", "HandlePosition", "ResizeHandle",
@@ -48,6 +49,7 @@ __all__ = [
     "ImageWidget", "MultiImageWidget",
     "AnalogGaugeWidget", "DigitGaugeWidget", "ThermometerWidget", "LinearGaugeWidget",
     "GraphWidget", "Plotter3DWidget",
+    "VideoWidget",
     "ANIMATION_WIDGET_MAP"
 ]
 

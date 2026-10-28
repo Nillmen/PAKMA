@@ -34,6 +34,7 @@ from gui.widget.gauges import (
 )
 from gui.widget.graphwidget import GraphWidget
 from gui.widget.plotter3d import Plotter3DWidget
+from gui.widget.video_widget import VideoWidget
 from gui.command.command_processor import CommandProcessor
 from gui.control.canvas_mouse_control import CanvasMouseControl
 
@@ -72,6 +73,7 @@ ANIMATION_WIDGET_MAP = {
     Icons.GAUGE_COORDINATE: CoordinateWidget,
     Icons.GAUGE_PLOTTER3D: Plotter3DWidget,
     Icons.GAUGE_IMAGE_MATRIX: MultiImageWidget,
+    Icons.VIDEO: VideoWidget,          # Mo rong PyPAKMA: phat video that (MP4/AVI)
 }
 
 

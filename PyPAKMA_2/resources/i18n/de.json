@@ -368,6 +368,12 @@
     "lbl_y_range": "y-Bereich",
     "load_image": "Bild laden...",
     "remove_image": "Bild entfernen",
+    "remove_video": "Video entfernen",
+    "load_video": "Video laden...",
+    "choose_video": "Videodatei auswählen",
+    "video_autoplay": "Autoplay",
+    "video_loop": "Schleife",
+    "video_scale_fit": "Einpassen",
     "scale_to_fit": "An Größe anpassen"
   },
   "sheets": {
@@ -529,6 +535,8 @@
     "tool_coord": "Koordinaten",
     "tool_plotter3d": "3D-Graph",
     "tool_image": "Bildmatrix",
+    "tool_video": "Video",
+    "video_placeholder": "Kein Video vorhanden",
     "tool_pm_effect": "Wirkungspfeil",
     "tool_pm_constant": "Konstanten-Widget",
     "tool_pm_function": "Funktions-Widget",
