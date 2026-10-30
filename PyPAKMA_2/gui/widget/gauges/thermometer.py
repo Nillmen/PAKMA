@@ -36,6 +36,8 @@ class ThermometerWidget(AbstractGaugeWidget):
             min_val=THERM_DEFAULT_MIN, max_val=THERM_DEFAULT_MAX,
             default_val=THERM_DEFAULT_VALUE, unit=THERM_DEFAULT_UNIT
         )
+        # Bau tron + ong -> keo goc phai gi ti le (khong bi méo bau/bong ong).
+        self.keep_aspect_ratio = True
         self._init_handles()
 
     def create_property_dialog(self, parent=None):

@@ -41,6 +41,8 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
         )
         self.tick_spacing = ANALOG_DEFAULT_TICK_SPACING
         self.major_ticks = ANALOG_DEFAULT_MAJOR_TICKS
+        # Mat dong ho TRON -> keo goc phai gi ti le (khong bi elip).
+        self.keep_aspect_ratio = True
 
         self._init_handles()
 
