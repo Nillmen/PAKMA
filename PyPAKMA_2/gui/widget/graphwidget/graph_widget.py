@@ -31,6 +31,8 @@ class GraphWidget(Widget):
     hỗ trợ tuần tự hóa 100% thuộc tính XML chuẩn của JPAKMA.
     """
     PREFIX = GRAPH_PREFIX
+    # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
+    supports_image = True
 
     def __init__(self, name: str = f"{GRAPH_PREFIX}1", parent=None,
                  width: float = GRAPH_DEFAULT_WIDTH, height: float = GRAPH_DEFAULT_HEIGHT):
@@ -207,14 +209,12 @@ class GraphWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.graphen_plotter_sheet import GraphenPlotterSheet
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # ImageDialog (anh nen trang tri) dat cuoi, sau Vi tri/Goc/Mau.

@@ -32,6 +32,39 @@ from PyQt6.QtWidgets import (
 from util.i18n import tr
 
 
+# ---------- Chinh sach hien thi (ap dung CHO TOAN BO Properties Dialog) ----------
+# 0.7.6: khong con thong bao thanh cong ("✓ Valid name", "✓ Valid numerical
+# value"...) va khong hien van ban khi du lieu dung. Nhan chi duoc dung de
+# bao LOI, va chi hien sau khi nguoi dung Roi o (editingFinished) hoac bam OK.
+SHOW_SUCCESS_MESSAGES = False
+
+
+def _errors_are_visible(field: QWidget) -> bool:
+    """True neu field da duoc 'arm' de hien loi (roi o hoac da bam OK)."""
+    return bool(getattr(field, "_errors_visible", False))
+
+
+def arm_field_errors(field: QWidget):
+    """Cho phep field hien loi tu thoi diem nay (goi khi roi o / bam OK)."""
+    if field is None:
+        return
+    field._errors_visible = True
+    runner = getattr(field, "_run_validation", None)
+    if callable(runner):
+        runner()
+
+
+def arm_validation_errors(root: QWidget) -> int:
+    """Bat hien loi cho MOI o trong `root` — dung ngay truoc Save Guard (OK)."""
+    count = 0
+    for field in root.findChildren(QLineEdit):
+        if _has_validation_contract(field):
+            field._errors_visible = True
+            count += 1
+    return count
+
+
+
 def _has_validation_contract(widget: QWidget) -> bool:
     return (
         isinstance(widget, QLineEdit)
@@ -92,30 +125,30 @@ class _EnabledChangeFilter(QObject):
 def _render_status(label: QLabel, is_valid: bool, message: str, severity: str):
     """Cap nhat text + mau nhan theo severity.
 
-    - 'block' : chu do '⚠ ...'.
-    - 'warn'  : chu vang '⚠ ...' (van cho phep luu).
-    - 'ok'    : hien thong bao '✓ ...' (đieu khien qua `field._show_ok_message`).
+    Chinh sach 0.7.6:
+    - 'block' : chi hien khi field da duoc arm (roi o / bam OK) → '⚠ ...'.
+    - 'warn'  : nhu tren (van cho phep luu).
+    - 'ok'    : KHONG hien thong bao thanh cong, an nhan, ve neutral.
     - khac    : an nhan.
+
+    Khi khong co gi de bao thi nhan bi an han (khong chiem cho trong layout).
     """
     fld = getattr(label, "_field", None)
     # An label khi field disabled (vd polar box trong EndpunktSheet).
     if fld is not None and not fld.isEnabled():
         label.setVisible(False)
         return
-    label.setVisible(True)
 
-    qss = _SEVERITY_TO_QSS.get(severity, "neutral")
+    show = severity in ("block", "warn") and (
+        fld is None or _errors_are_visible(fld))
+    text = (f"\u26a0 {message}" if message else "") if show else ""
+
+    qss = _SEVERITY_TO_QSS.get(severity, "neutral") if show else "neutral"
     label.setProperty("status", qss)
     label.style().unpolish(label)
     label.style().polish(label)
-
-    if severity in ("block", "warn"):
-        label.setText(f"\u26a0 {message}" if message else "")
-    elif severity == "ok":
-        show_ok = bool(getattr(fld, "_show_ok_message", False)) if fld is not None else False
-        label.setText(message if (show_ok and message) else "")
-    else:  # neutral
-        label.setText("")
+    label.setText(text)
+    label.setVisible(bool(text))
     # Defer height fix until layout assigns actual width (wordWrap needs it).
     QTimer.singleShot(0, lambda _l=label: _fix_label_height(_l))
 
@@ -342,13 +375,20 @@ def install_validation_feedback(root: QWidget) -> int:
             label.setParent(None)
             label.deleteLater()
             continue
-        # Hien thong bao '✓ ...' khi hop le cho MOI loai field.
-        field._show_ok_message = True
+        # 0.7.6: KHONG hien thong bao thanh cong; nhan chi dung cho LOI va chi
+        # hien khi da "arm" (roi o hoac bam OK) — xem SHOW_SUCCESS_MESSAGES.
+        field._show_ok_message = SHOW_SUCCESS_MESSAGES
+        field._errors_visible = False
         # KHONG gan field.status_label (tranhh ghi dup qua
         # _update_appearance cua chinh no); chi dựa vao signal → _render_status.
         field._feedback_installed = True
         field.validation_changed.connect(
             lambda ok, msg, sev, _lbl=label: _render_status(_lbl, ok, msg, sev)
+        )
+        # Roi khoi o -> bat dau duoc phep bao loi cua CHINH o do (validate lai
+        # de hien ngay thay vi doi den lan sua tiep theo).
+        field.editingFinished.connect(
+            lambda _f=field: arm_field_errors(_f)
         )
         # An label khi field bi disable (vd polar box trong EndpunktSheet).
         fld_filter = _EnabledChangeFilter(label, field)

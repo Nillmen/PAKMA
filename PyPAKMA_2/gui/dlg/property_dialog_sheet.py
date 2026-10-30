@@ -50,6 +50,16 @@ class PropertyDialogSheet(QWidget):
     def get_title(self) -> str:
         return self.title
 
+    def is_applicable(self) -> bool:
+        """Tab này có nghĩa cho component đang sửa không (0.7.6).
+
+        `PropertyDialog.add_sheet` gọi hàm này TRƯỚC khi tạo tab: trả False thì
+        tab bị bỏ hẳn (không chiếm chỗ, không nạp dữ liệu). Sheet con override
+        theo capability của widget chủ — vd ImageDialogSheet chỉ hiện khi
+        widget thật sự nhúng được ảnh (`supports_image`).
+        """
+        return True
+
     def get_icon(self) -> Optional[QIcon]:
         return self.icon
 

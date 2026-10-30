@@ -196,13 +196,11 @@ class ScaleWidget(Widget):
     def create_property_dialog(self, parent=None):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.scale_sheet import ScaleSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(ScaleSheet(pd))
         return pd

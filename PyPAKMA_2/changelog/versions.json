@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.7.5",
+  "current_version": "0.7.6",
   "current_week": 7,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.7.6",
+      "week": 7,
+      "release_date": "2026-10-30",
+      "title": "Đại tu Properties Dialog: phản hồi lỗi, tab Geometry & Event builder",
+      "summary": "Hộp thoại Properties chỉ còn báo lỗi (bỏ thông báo thành công thường trực, bỏ nhãn kết quả \"= 309\", lỗi hiện khi rời ô hoặc bấm OK), gộp tab Location + Angle thành tab Geometry (Position / Size / Rotation) với mục Advanced thu gọn cho vị trí tương đối và góc xiên, thêm cơ chế ẩn tab không áp dụng qua is_applicable(), và tab Event script hai chế độ: Event builder When→Do cho người dùng bình thường cùng Advanced PASCL cho người phát triển (round-trip luật trong thuộc tính script, Save Guard, PMScriptGenerator sinh handler onChange). Bộ kiểm thử TC7-27 → TC7-46, nối tiếp chuỗi TC7 (245/245 test pass).",
+      "is_current": true,
+      "file": "releases/0.7.6.md",
+      "highlights": [
+        "Phản hồi kiểm tra dữ liệu chỉ còn lỗi: bỏ \"✓ Valid …\", bỏ nhãn \"= 309\", lỗi hiện khi rời ô hoặc bấm OK",
+        "Tab Geometry gộp Location + Angle (Position / Size / Rotation); Δ và góc xiên nằm trong mục Advanced thu gọn nhưng backend giữ nguyên",
+        "Cơ chế is_applicable(): tab Image chỉ hiện với component thật sự nhận ảnh",
+        "Event script hai chế độ: Event builder When→Do (6 hành động) + Advanced PASCL, luật round-trip qua thuộc tính script",
+        "PMScriptGenerator sinh handler onChange từ script; Save Guard chặn thiếu tham số và tên widget không tham chiếu được; bộ kiểm thử TC7-27 → TC7-46"
+      ]
+    },
     {
       "version": "0.7.5",
       "week": 7,
       "release_date": "2026-10-30",
       "title": "Chuẩn hoá trục Oxy (Oy hướng lên) & đại tu Workspace",
       "summary": "Chuyển workspace sang quy ước Descartes chuẩn của vật lý (gốc O ở góc dưới-trái, Ox sang phải, Oy hướng lên), dời hình Oxy xuống góc dưới-trái và thanh Zoom sang góc dưới-phải, ẩn hình Oxy ở tab Model, thêm badge tọa độ con trỏ. Kèm theo: bỏ glyph trục Oxy, co giãn đồng tỉ lệ cho đồng hồ/thiết bị đo, Graph giữ kết quả cuối khi chạy xong, menu chuột phải 3 cấp Add Component > nhóm palette > component, liên kết component, bổ sung 5 component còn thiếu so với PAKMA Delphi 5.0 (Line, Triangle, Clock, Resistor chain, Scale) và sửa 4 lỗi nhập số/công thức. Bộ kiểm thử TC7-01 → TC7-26 (225/225 test pass).",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.7.5.md",
       "highlights": [
         "Hệ trục Oxy chuẩn Descartes: Ox sang phải, Oy hướng lên, gốc O ở góc dưới-trái; thanh Zoom sang góc dưới-phải",

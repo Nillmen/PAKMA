@@ -22,6 +22,8 @@ class ImageWidget(Widget):
     Khung hiển thị hình ảnh trên Canvas (Ánh xạ từ ImageWidget.java).
     """
     PREFIX = GAUGE_PREFIX_IMAGE
+    # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
+    supports_image = True
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_IMAGE}1", parent=None,
                  width: float = IMAGE_DEFAULT_WIDTH, height: float = IMAGE_DEFAULT_HEIGHT):
@@ -104,14 +106,12 @@ class ImageWidget(Widget):
         du Image + Ort + Winkel + Farb + Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA ImageWidget.java: addSheet(new ImageDialogSheet(pd, LT("Image")), FRONT)
@@ -185,14 +185,12 @@ class MultiImageWidget(ImageWidget):
         MultiImageSheet ke thua ImageDialogSheet va bo sung them ZIP archive URL."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.multi_image_sheet import MultiImageSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(MultiImageSheet(pd), PropertyDialog.FRONT)

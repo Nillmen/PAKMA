@@ -147,14 +147,19 @@ class NumberLineEdit(QLineEdit):
         return self._report(True, "")
 
     def _report(self, ok: bool, msg: str):
+        """Bao ket qua validate: KHONG phat thong bao thanh cong (0.7.6).
+
+        O hop le tro ve trang thai trung tinh (khong vien xanh, khong chu
+        "Valid numerical value"); chi khi sai moi to vien do + hien loi ngan
+        ngay duoi o. Nho vay hop thoai khong con dong chu lien tuc nhay.
+        """
         self._is_valid = ok
         self._last_error_message = "" if ok else msg
-        ok_msg = tr("numeric.valid", "\u2713 Valid numerical value") if ok else ""
-        self.setProperty("formulaState", "valid" if ok else "invalid")
+        self.setProperty("formulaState", "neutral" if ok else "invalid")
         self.style().unpolish(self)
         self.style().polish(self)
         self.setToolTip("" if ok else f"\u26a0 {msg}")
-        self.validation_changed.emit(ok, ok_msg if ok else msg, "ok" if ok else "block")
+        self.validation_changed.emit(ok, "" if ok else msg, "ok" if ok else "block")
 
 
 # ---------- Save Guard helpers (dung cho QDialog khong phai BasePropertyDialog) ----------
@@ -192,7 +197,10 @@ def run_save_guard(dialog: QWidget) -> bool:
     """Duyet moi child co `is_valid()` + `get_error_message()` va bao TAT CA
     loi block (danh sach danh so + ten field), khong chi loi dau tien.
     Tra ve False → caller khong duoc phep Save."""
-    from gui.input.status_feedback import collect_validation_errors, format_error_summary
+    from gui.input.status_feedback import (
+        arm_validation_errors, collect_validation_errors, format_error_summary)
+    # 0.7.6: Save = duyet toan bo -> cho phep cac o hien loi tai cho.
+    arm_validation_errors(dialog)
     errors = collect_validation_errors(dialog)
     if errors:
         QMessageBox.warning(

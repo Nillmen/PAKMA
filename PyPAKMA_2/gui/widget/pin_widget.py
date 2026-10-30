@@ -26,6 +26,8 @@ class PinWidget(Widget):
     """
     PREFIX = GAUGE_PREFIX_PIN
     IS_DESIGN_TOOL = True
+    # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
+    supports_image = True
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_PIN}1", parent=None,
                  width: float = PIN_DIAMETER, height: float = PIN_DIAMETER):
@@ -251,14 +253,12 @@ class PinWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.pin_dialog_sheet import PinDialogSheet
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         # ImageDialog (anh ghet len pin) dat sau Vi tri/Goc/Mau theo muc do thuong dung.
         pd.add_sheet(ImageDialogSheet(pd))

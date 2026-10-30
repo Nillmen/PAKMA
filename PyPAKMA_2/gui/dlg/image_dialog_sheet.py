@@ -47,6 +47,19 @@ class ImageDialogSheet(PropertyDialogSheet):
     bật/tắt Scale to fit, và xem trước ảnh.
     """
 
+    def is_applicable(self) -> bool:
+        """Chỉ hiện tab Image khi widget chủ thật sự nhúng được ảnh (0.7.6).
+
+        Widget khai báo capability `supports_image = True` (Rect/Oval/Image/
+        MultiImage/Pin/Graph). Hiển thị tab ảnh cho tam giác/đa giác/text sẽ
+        chỉ tạo tab rỗng gây nhiễu -> bỏ hẳn.
+        """
+        owner = self.owner
+        widget = getattr(owner, "widget", None) if owner else None
+        if widget is None:
+            return True
+        return bool(getattr(widget, "supports_image", False))
+
     def __init__(self, owner=None, title: str = TAB_IMAGE, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
 

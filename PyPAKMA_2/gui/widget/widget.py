@@ -27,7 +27,7 @@ from util.constants import (
     MENU_INSPECTOR,
     ACTION_CUT, ACTION_COPY, ACTION_DUPLICATE, ACTION_DELETE,
     ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK, ACTION_LABELS,
-    ATTR_STAMP, TAB_ANGLE,
+    ATTR_STAMP, TAB_ANGLE, TAB_GEOMETRY,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL,
     ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY,
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA,
@@ -1743,8 +1743,13 @@ class Widget(QGraphicsItem):
         if self.scene():
             self.scene().update()
 
-    def open_properties_dialog(self, initial_tab: Optional[str] = None):
-        """Mở hộp thoại thuộc tính chuyên biệt cho Widget."""
+    def open_properties_dialog(self, initial_tab: Optional[str] = None,
+                               focus_field: Optional[str] = None):
+        """Mở hộp thoại thuộc tính chuyên biệt cho Widget.
+
+        `focus_field`: "angle" | "shear" — đưa con trỏ vào đúng ô góc xoay /
+        góc xiên trong tab Geometry (0.7.6: gộp Location + Angle).
+        """
         parent_view = None
         if self.scene() and self.scene().views():
             parent_view = self.scene().views()[0]
@@ -1765,6 +1770,11 @@ class Widget(QGraphicsItem):
         if pd:
             if initial_tab and hasattr(pd, "select_tab_by_title"):
                 pd.select_tab_by_title(initial_tab)
+            if focus_field:
+                for _sheet in getattr(pd, "sheets", []):
+                    focus = getattr(_sheet, f"focus_{focus_field}", None)
+                    if callable(focus) and focus():
+                        break
             if pd.exec():
                 self.update_from_model()
                 if hasattr(self.model, "name") and self.model.name:
@@ -1797,8 +1807,11 @@ class Widget(QGraphicsItem):
             print(f"[Widget] Chưa có hộp thoại thuộc tính cho: {self.name}")
 
     def open_shear_dialog(self):
-        """Mở hộp thoại thuộc tính tập trung vào tab góc xiên (WinkelSheet / Angle)."""
-        self.open_properties_dialog(initial_tab=TAB_ANGLE)
+        """Mở hộp thoại thuộc tính tại tab Geometry, mở sẵn mục Advanced và
+        đặt con trỏ vào ô góc xiên (0.7.6: tab Angle đã gộp vào Geometry)."""
+        self.open_properties_dialog(
+            initial_tab=tr("dialog.tab_geometry", TAB_GEOMETRY),
+            focus_field="shear")
 
 
     def enter_rotate_mode(self):
