@@ -28,6 +28,8 @@ class OvalWidget(Widget):
     Khối hình bầu dục / quả cầu tròn đồ họa (Ánh xạ từ OvalWidget.java).
     """
     PREFIX = SHAPE_PREFIX_OVAL
+    # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
+    supports_image = True
     DEFAULT_WIDTH = OVAL_DEFAULT_WIDTH
     DEFAULT_HEIGHT = OVAL_DEFAULT_HEIGHT
     # Tab Display hien checkbox 'To nen' cho widget nay (xem farb_sheet.py).
@@ -189,14 +191,12 @@ class OvalWidget(Widget):
         TransformWidgetBase -> AnimWidgetBase => CO tab Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.winkel_sheet import WinkelSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(WinkelSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         # JPAKMA: AnimWidgetBase.createPropertyDialog chen Coordinate system
         # ngay sau Color; ImageDialog cua JPAKMA dat CUOI.

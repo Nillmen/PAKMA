@@ -39,6 +39,11 @@ SEVERITY_OK = "ok"
 SEVERITY_WARN = "warn"
 SEVERITY_BLOCK = "block"
 
+# 0.7.6: tat nhan gia tri tinh duoc ("= 309") canh o cong thuc. Backend van
+# tinh (Formular-Engine, live preview, Save van dung gia tri that) — chi phan
+# HIEN THI bi go, tranh nham lan "da luu gia tri" trong Properties.
+SHOW_RESULT_LABELS = False
+
 
 class FormulaLineEdit(QLineEdit):
     """
@@ -170,7 +175,17 @@ class FormulaLineEdit(QLineEdit):
 
     def set_result_label(self, label: QLabel):
         """Gan nhan ket qua nho (Part D): hien gia tri so DETERMINED hoac bao
-        'chua xac dinh' khi UNDETERMINED. Duoc cap nhat moi lan validate."""
+        'chua xac dinh' khi UNDETERMINED. Duoc cap nhat moi lan validate.
+
+        0.7.6: gia tri tinh duoc KHONG con hien canh o nhap ("= 309",
+        "= -466", "= 60" gay roi va de bi hieu la da luu). Nhan van duoc giu
+        trong layout nhung an di, de neu bat lai chi can doi SHOW_RESULT_LABELS.
+        """
+        if not SHOW_RESULT_LABELS:
+            label.setVisible(False)
+            label.setText("")
+            self._result_label = None
+            return
         self._result_label = label
         self._run_validation()
 
@@ -498,8 +513,11 @@ class FormulaLineEdit(QLineEdit):
         elif severity == SEVERITY_WARN:
             self._update_appearance("warning", msg)
         else:
-            self._update_appearance("valid", msg)
-        self.validation_changed.emit(ok, msg, severity)
+            # 0.7.6: cong thuc dung -> trang thai TRUNG TINH, khong con nhãn
+            # "Valid static numerical value"/"Valid expression" chay lien tuc
+            # ben duoi o. Chi loi moi duoc hien (khi da arm).
+            self._update_appearance("neutral", "")
+        self.validation_changed.emit(ok, msg if severity != SEVERITY_OK else "", severity)
         self._update_result_label(text, severity)
 
     def _clear_result_label(self):
@@ -596,7 +614,8 @@ class FormulaLineEdit(QLineEdit):
         if scope == "animation":
             try:
                 float(clean_expr)
-                return True, tr("formula.valid_static"), SEVERITY_OK
+                # 0.7.6: hop le thi tra message rong (khong phat "Valid ...").
+                return True, "", SEVERITY_OK
             except ValueError:
                 pass  # Không phải số tĩnh thuần túy -> Tiếp tục kiểm tra biểu thức công thức
 
@@ -614,7 +633,7 @@ class FormulaLineEdit(QLineEdit):
                     warn_msg = m
             if warn_msg:
                 return True, warn_msg, SEVERITY_WARN
-            return True, tr("formula.valid_cond"), SEVERITY_OK
+            return True, "", SEVERITY_OK
 
         # 1. Kiểm tra cặp ngoặc cơ bản
         open_parens = clean_expr.count("(")
@@ -706,23 +725,27 @@ class FormulaLineEdit(QLineEdit):
             unique_unexp = list(dict.fromkeys(unexported_model_vars))
             return True, tr("formula.warn_unexported_var", vars=', '.join(unique_unexp)), SEVERITY_WARN
 
-        used_str = ", ".join(list(dict.fromkeys(recognized_vars))) if recognized_vars else tr("formula.constant")
-        return True, tr("formula.valid_expr", vars=used_str), SEVERITY_OK
+        # 0.7.6: bieu thuc hop le -> message rong (khong liet ke bien da dung
+        # ngay duoi o; danh sach bien chi con o tooltip/help neu can).
+        return True, "", SEVERITY_OK
 
     def _update_appearance(self, state: str, message: str):
         """Cập nhật màu sắc viền và nhãn chú thích.
 
         Style được quản lý tập trung trong resources/style/dialog.qss
         thông qua dynamic property 'formulaState' (valid/warning/invalid/neutral).
+
+        0.7.6: 'valid' được quy về 'neutral' — hợp lệ thì ô trông bình thường,
+        chỉ lỗi/cảnh báo mới tô màu và hiện chữ.
         """
+        if state == "valid":
+            state = "neutral"
         # Thiết lập dynamic property và buộc Qt re-polish để áp dụng selector QSS mới
         self.setProperty("formulaState", state)
         self.style().unpolish(self)
         self.style().polish(self)
 
-        if state == "valid":
-            self.setToolTip(message)
-        elif state in ("invalid", "warning"):
+        if state in ("invalid", "warning"):
             self.setToolTip(f"⚠ {message}")
         else:  # neutral
             self.setToolTip("")
@@ -731,9 +754,7 @@ class FormulaLineEdit(QLineEdit):
             self.status_label.setProperty("status", state)
             self.status_label.style().unpolish(self.status_label)
             self.status_label.style().polish(self.status_label)
-            if state == "valid":
-                self.status_label.setText(message)
-            elif state in ("invalid", "warning"):
+            if state in ("invalid", "warning"):
                 self.status_label.setText(f"⚠ {message}")
             else:
                 self.status_label.setText("")
@@ -794,7 +815,17 @@ class FormulaLineEdit(QLineEdit):
             overlay.hide()
             return
         self._sync_pretty_overlay_geometry()
-        overlay.setText(to_pretty_html(raw))
+        # Kế thừa ĐÚNG phông / cỡ chữ của ô nhập: trước đây lớp phủ hard-code
+        # 'Cambria Math' 11pt nên công thức "tự đổi phông" ngay khi rời ô.
+        font = self.font()
+        point_size = font.pointSizeF()
+        if point_size and point_size > 0:
+            overlay.setText(to_pretty_html(raw, font.family(), point_size, "pt"))
+        else:
+            pixel_size = font.pixelSize()
+            overlay.setText(to_pretty_html(raw, font.family(),
+                                           pixel_size if pixel_size > 0 else None, "px"))
+        overlay.setFont(font)
         overlay.show()
         overlay.raise_()
 

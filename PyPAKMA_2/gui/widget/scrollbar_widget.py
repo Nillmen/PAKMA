@@ -21,6 +21,19 @@ from util.constants import (
     ATTR_VALUE, ATTR_TARGET_VAR,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD, TEXT_COLOR_TEXT
 )
+from util.math_util import format_decimal
+
+
+def range_label(value: float, pattern: str) -> str:
+    """Nhãn Min/Max/Value theo key `rangeformat` (ScrollbarWidget.java:207/214/221).
+
+    Có mẫu -> DecimalFormat; không có mẫu (file .pap cũ chưa ghi key) -> giữ
+    cách hiển thị cũ `%g` để không đổi hình ảnh của dự án cũ.
+    """
+    fmt = (pattern or "").strip()
+    if fmt:
+        return format_decimal(value, fmt)
+    return f"{value:g}"
 
 
 class ScrollbarWidget(Widget):
@@ -283,8 +296,11 @@ class ScrollbarWidget(Widget):
         painter.setPen(QPen(QColor(TEXT_COLOR_TEXT)))
         fm = painter.fontMetrics()
 
+        # ScrollbarWidget.java: numFormat = DecimalFormat(ATTR_RANGE_FORMAT)
+        fmt_pattern = str(self.model.get(ATTR_SB_RANGE_FORMAT, "") or "")
+
         def _fmt(val: float) -> str:
-            return f"{val:g}"
+            return range_label(val, fmt_pattern)
 
         if is_vertical:
             if bool(self.model.get(ATTR_SB_MAX_LABEL, False)):

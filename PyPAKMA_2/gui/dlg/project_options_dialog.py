@@ -19,7 +19,7 @@ from util.constants import (
     ATTR_CORE_TIME_SPEED_UP, ATTR_BREAK_OPTION, ATTR_BREAK_CONDITION,
     ATTR_IMPLICIT_VARIABLE, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR,
     ATTR_AUTO_SCRIPT, ATTR_AUTO_START, ATTR_RESTORE_FRAME_SIZE,
-    ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION,
+    ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION, ATTR_NUMBER_FORMAT,
     PROJECT_OPTIONS_TITLE, PROJECT_OPTIONS_MIN_WIDTH,
     PROJECT_OPTIONS_TAB_GENERAL, PROJECT_OPTIONS_TAB_CALC,
     GRP_LOADING, LBL_RUN_IMMEDIATELY, LBL_REMEMBER_SIZE,
@@ -35,6 +35,7 @@ from util.constants import (
 from util.resource_manager import get_icon, load_stylesheet
 from gui.input.number_line_edit import (
     NumberLineEdit, run_save_guard, check_min_lt_max, check_positive,
+    normalize_number_text, parse_number,
 )
 from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.name_line_edit import NameLineEdit
@@ -42,6 +43,7 @@ from model.settings_model import SettingsModel
 from util.i18n import I18nManager, tr
 from gui.dlg.dialog_scroll_fit import (
     DialogWidthAutoFitMixin, make_vscroll_container)
+from gui.dlg.format_pane import NumberFormatPane
 
 
 class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
@@ -162,6 +164,13 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         self.combo_loop_mode.addItems([tr('projopt.loop_single', LOOP_MODE_SINGLE), tr('projopt.loop_endless', LOOP_MODE_ENDLESS)])
         row_loop.addWidget(self.combo_loop_mode)
         box_script.addLayout(row_loop)
+
+        # Number format toan cuc (ProjectOptionsDialog.java: TextFormatPane
+        # "Number format" trong nhom Script) -> ModelParameters.number_format
+        # -> dong `format( "..." );` o dau kich ban.
+        self.pane_number_format = NumberFormatPane(
+            grp_script, title=tr('dialog.number_format', "Number format"))
+        box_script.addWidget(self.pane_number_format)
         layout.addWidget(grp_script, 0, 1)
 
         # Group 3: Stamping
@@ -303,6 +312,7 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
 
         loop_val = int(model.get(ATTR_RUN_LOOP, 0))
         self.combo_loop_mode.setCurrentIndex(1 if loop_val == 1 else 0)
+        self.pane_number_format.set_pattern(model.get_string(ATTR_NUMBER_FORMAT, ""))
 
         self.txt_stamp_step.setText(str(model.get(ATTR_STAMP_STEP, "0")))
         self.cb_stamp_clear.setChecked(bool(model.get(ATTR_STAMP_CLEAR, False)))
@@ -372,6 +382,12 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         model.put(ATTR_RESTORE_FRAME_SIZE, self.cb_remember_size.isChecked())
         model.put(ATTR_AUTO_SCRIPT, self.cb_auto_script.isChecked())
         model.put(ATTR_RUN_LOOP, self.combo_loop_mode.currentIndex())
+        # Number format toan cuc: "default" (hoac pattern rong) -> xoa key
+        pattern = self.pane_number_format.pattern()
+        if pattern:
+            model.put(ATTR_NUMBER_FORMAT, pattern)
+        else:
+            model.remove(ATTR_NUMBER_FORMAT)
         model.put(ATTR_STAMP_STEP, self.txt_stamp_step.text().strip() or "0")
         model.put(ATTR_STAMP_CLEAR, self.cb_stamp_clear.isChecked())
 
@@ -383,10 +399,12 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         if solver_id >= 0:
             model.put(ATTR_CORE_PROGRAM_OPTION, solver_id)
 
-        model.put(ATTR_START_TIME, self.txt_start_time.text().strip() or "0.0")
-        model.put(ATTR_TIME_STEP, self.txt_time_step.text().strip() or "0.01")
-        model.put(ATTR_END_TIME, self.txt_end_time.text().strip() or "10.0")
-        model.put(ATTR_CORE_TIME_SPEED_UP, self.txt_speed_up.text().strip() or "1.0")
+        # Chuẩn hoá dấu thập phân trước khi lưu: engine đọc bằng float() nên
+        # "0,52" (bàn phím dấu phẩy) phải thành "0.52", nếu không dt bị reset.
+        model.put(ATTR_START_TIME, normalize_number_text(self.txt_start_time.text(), "0.0"))
+        model.put(ATTR_TIME_STEP, normalize_number_text(self.txt_time_step.text(), "0.01"))
+        model.put(ATTR_END_TIME, normalize_number_text(self.txt_end_time.text(), "10.0"))
+        model.put(ATTR_CORE_TIME_SPEED_UP, normalize_number_text(self.txt_speed_up.text(), "1.0"))
 
         model.put(ATTR_BREAK_OPTION, 1 if self.rb_break_cond.isChecked() else 0)
         model.put(ATTR_BREAK_CONDITION, self.txt_break_cond.text().strip())
@@ -407,8 +425,8 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         if not ok:
             problems.append(tr("numeric.err_end_le_start",
                 "End must be greater than start (got {end} <= {start})",
-                end=float(self.txt_end_time.text() or 0),
-                start=float(self.txt_start_time.text() or 0)))
+                end=parse_number(self.txt_end_time.text(), 0.0),
+                start=parse_number(self.txt_start_time.text(), 0.0)))
             first_wid = first_wid or self.txt_end_time
         if problems:
             QMessageBox.warning(

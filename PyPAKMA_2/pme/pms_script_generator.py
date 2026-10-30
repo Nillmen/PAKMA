@@ -8,6 +8,8 @@ Bộ phát sinh kịch bản tổng thể của dự án JPAKMA.
 - subroutines bổ trợ
 """
 from typing import Optional
+import re
+
 from model.document import Document
 from model.widget_model import WidgetModel
 from pme.script_writer import ScriptWriter
@@ -21,10 +23,21 @@ from pme.runge_kutta_scripter import RungeKuttaLNScripter, RungeKuttaQNScripter
 from util.constants import (
     ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR,
     ATTR_UPDATE_SCRIPT, ATTR_SETUP_SCRIPT, ATTR_TIDYUP_SCRIPT, ATTR_SUBS_SCRIPT,
-    ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
+    ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y, ATTR_ONCHANGE_SCRIPT,
     ANIMATION_SUB, SETUP_SUB, TIDYUP_SUB
 )
 from util.math_util import format_number
+
+
+# Ten doi tuong tham chieu duoc bang cu phap `<Ten>` cua PASCL
+# (pascl_scanner chi nhan [A-Za-z_][A-Za-z0-9_]*).
+_SCRIPTABLE_NAME_RE = r"^[A-Za-z_][A-Za-z0-9_]*$"
+
+
+def _is_scriptable_name(name: str) -> bool:
+    """Tên đối tượng có dùng được trong kịch bản PASCL hay không."""
+    return bool(re.match(_SCRIPTABLE_NAME_RE, (name or "").strip()))
+
 
 
 class PMScriptGenerator:
@@ -85,6 +98,7 @@ class PMScriptGenerator:
         setup_lines: list[str] = []
         tidyup_lines: list[str] = []
         stamps: list[str] = []
+        onchange_subs: list[tuple[str, str]] = []   # (ten sub, than xu ly)
 
         # 1. Quét các đối tượng hoạt họa trên Canvas
         anim_elements = getattr(self.doc, "animation_elements", [])
@@ -188,6 +202,20 @@ class PMScriptGenerator:
             if is_stamp:
                 stamps.append(f"<{name}>.stamp();")
 
+            # 8. Kịch bản sự kiện của đối tượng (ánh xạ InteractiveWidgetBase.java
+            #    getSetupScript/getSubScript): nội dung `script` là THÂN xử lý,
+            #    bộ sinh tự bọc bằng `<Tên>.onChange( onChange_Tên() )` + sub.
+            body = elem.get(ATTR_ONCHANGE_SCRIPT) or elem.get("onChangeScript")
+            if body and str(body).strip():
+                if _is_scriptable_name(name):
+                    sub_name = f"onChange_{name}"
+                    setup_lines.append(f"<{name}>.onChange( {sub_name}() );")
+                    onchange_subs.append((sub_name, str(body).strip()))
+                else:
+                    # Tên có ký tự PASCL không tham chiếu được -> không sinh mã
+                    # (Save Guard của Event builder đã chặn trường hợp này).
+                    pass
+
         # 2. sub updateAnimation()
         script.print_subroutine(ANIMATION_SUB)
         script.print_begin_block()
@@ -241,3 +269,16 @@ class PMScriptGenerator:
             script.add_line("")
             script.add_line("################ Subroutines ###############")
             script.add_line(user_subs)
+
+        # 6. Xử lý sự kiện của từng đối tượng (Event builder / script thủ công)
+        for sub_name, body in onchange_subs:
+            script.print_subroutine(sub_name)
+            script.print_begin_block()
+            for body_line in body.splitlines():
+                line = body_line.strip()
+                # Dòng `// EVENT-RULES: {...}` chỉ là siêu dữ liệu của Event
+                # builder (để mở lại bảng luật) -> không đưa vào mã chạy.
+                if not line or line.startswith("// EVENT-RULES:"):
+                    continue
+                script.add_line(line)
+            script.print_end_block()

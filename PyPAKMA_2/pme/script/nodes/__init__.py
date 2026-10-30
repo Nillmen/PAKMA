@@ -9,7 +9,7 @@ Phân chia thành:
 from pme.script.nodes.base import ASTNode, StatementNode, ExpressionNode
 from pme.script.nodes.statements import (
     ProgramNode, BlockNode, ConstDefNode, LocalVarDeclNode,
-    AssignNode, ArrayAssignNode, SetAssignNode, IfNode, WhileNode,
+    AssignNode, ArrayAssignNode, SetAssignNode, MultiAssignNode, IfNode, WhileNode,
     ForNode, LoopNode, RepeatNode, CaseNode, SubDefNode, ReturnNode,
     BreakNode, ContinueNode, TimedNode, LockedNode, IncludeNode, ExprStmtNode
 )
@@ -21,7 +21,8 @@ from pme.script.nodes.expressions import (
 __all__ = [
     "ASTNode", "StatementNode", "ExpressionNode",
     "ProgramNode", "BlockNode", "ConstDefNode", "LocalVarDeclNode",
-    "AssignNode", "ArrayAssignNode", "SetAssignNode", "IfNode", "WhileNode",
+    "AssignNode", "ArrayAssignNode", "SetAssignNode", "MultiAssignNode",
+    "IfNode", "WhileNode",
     "ForNode", "LoopNode", "RepeatNode", "CaseNode", "SubDefNode", "ReturnNode",
     "BreakNode", "ContinueNode", "TimedNode", "LockedNode", "IncludeNode", "ExprStmtNode",
     "ConstantNode", "VarNode", "WidgetRefNode", "ArrayAccessNode",

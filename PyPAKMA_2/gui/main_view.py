@@ -1,4 +1,5 @@
 import os
+import time
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QToolBar, QFileDialog, QApplication)
 from PyQt6.QtCore import QSize, Qt
 
@@ -57,6 +58,7 @@ class MainView(QWidget):
         self.pme_engine = PMEEngine.get_instance(self.document)
         self.pme_engine.attach_view(PMEViewBridge(self))
         self.pme_engine.state_changed.connect(self._on_sim_state_changed)
+        self.pme_engine.script_error.connect(self._on_script_error)
         self.is_presentation_mode = False
         self.mode_action = None
 
@@ -725,6 +727,25 @@ class MainView(QWidget):
                     panel.set_design_mode(False)
                 else:
                     panel.set_design_mode(not getattr(self, "is_presentation_mode", False))
+
+    def _on_script_error(self, message: str):
+        """Bao loi thuc thi PASCL ra status bar + console Script + crash log.
+
+        Anh xa PASCLEvent.RUNTIME_ERROR_EVENT cua JPAKMA: truoc day loi chi bi
+        in ra stdout cua luong nen nen nguoi dung khong thay gi.
+        """
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        if hasattr(self, "script_view") and self.script_view:
+            self.script_view.msg_list.appendPlainText(f"[{ts}] SCRIPT RUNTIME ERROR: {message}\n")
+        parent_frame = self.window()
+        if parent_frame and hasattr(parent_frame, "statusBar"):
+            parent_frame.statusBar().showMessage(
+                tr('ui.script_error', "Script error: {message}").format(message=message), 8000)
+        try:
+            from crash_log import CrashLog
+            CrashLog().write(f"[{ts}] [script] {message}\n")
+        except Exception:
+            pass
 
     def load_file(self, file_path: str):
         """Nạp tệp dự án từ đĩa (.pap, .pm, .xml) và hiển thị lên toàn bộ các Tab."""

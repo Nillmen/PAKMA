@@ -23,6 +23,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QBrush
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.input.number_line_edit import parse_number
 from gui.util.color_codec import get_color
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -276,10 +277,11 @@ class MultiVectorElementsSheet(PropertyDialogSheet):
         (giu nguyen gia tri so cu). Khop saveDouble cua JPAKMA."""
         val = str(text).strip()
         if val and val != VEC_EMPTY_ENTRY:
-            try:
-                model.put(key, float(val))
+            num = parse_number(val, None)
+            if num is not None:
+                model.put(key, num)
                 model.remove(key + ATTR_SCRIPT_SUFFIX)
-            except (TypeError, ValueError):
+            else:
                 # Khong phai so -> luu nhu bieu thuc script (dinh dung cua JPAKMA)
                 model.put(key + ATTR_SCRIPT_SUFFIX, val)
         else:

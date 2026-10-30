@@ -35,6 +35,9 @@ class WidgetDesignControl(ControlStrategy):
         # goi itemChange -> ghi ATTR_FROM/TO/X/Y theo tung frame. Cancel chi
         # setPos(old) KHONG hoi duoc hinh dang (p_to/model van collapsed).
         self._move_model_snapshots: Dict[Widget, dict] = {}
+        # Vi tri luc BAM chuot cua moi widget trong scene (ke ca vat khong duoc
+        # chon) -> do delta THUC TE luc tha, xem _press_deltas.
+        self._press_positions: Dict[Widget, QPointF] = {}
         self.is_dragging = False
 
     def mouse_press(self, event: QGraphicsSceneMouseEvent) -> bool:
@@ -82,6 +85,19 @@ class WidgetDesignControl(ControlStrategy):
                 if isinstance(item, Widget):
                     self.start_positions[item] = item.scenePos()
 
+        # Snapshot vị trí của MỌI widget trong scene (không chỉ vật được chọn):
+        # vật bị neo (vd rect1 neo vào v1) có thể KHÔNG nằm trong selection mà
+        # vẫn bám theo vật được kéo qua refresh_formula_dependents -> lúc thả
+        # phải biết nó có dịch CÙNG delta hay không (xem _press_deltas).
+        self._press_positions = {}
+        if self.panel:
+            for item in self.panel.items():
+                if not isinstance(item, Widget):
+                    continue
+                if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+                    continue
+                self._press_positions[item] = QPointF(item.scenePos())
+
         # Chot baseline tinh do lech tuy doi cho ArrowWidget co dau goc (from)
         # bi neo elastic, de itemChange khong cong don delta gay bung no hinh hoc
         self._move_model_snapshots = {}
@@ -118,11 +134,12 @@ class WidgetDesignControl(ControlStrategy):
                             arrow.update_path()
                     if getattr(item, "_rotate_modifier", None):
                         item._rotate_modifier.update_from_widget()
-                    ArrowWidget.sync_attached_endpoints(item)
                     # Widget khoi (Rect/Oval/...) dinh vi bang xterm/yterm tro den
-                    # vat vua keo -> cung phan boi song trong luc keo (truoc day chi
-                    # cap nhat khi mo Properties).
-                    Widget.refresh_formula_dependents(item)
+                    # vat vua keo, va mut cua loi xo/vector neo vao no -> cung phan
+                    # boi song trong luc keo (truoc day chi cap nhat khi mo
+                    # Properties). cascade lan tiep tuc qua widget 2 diem mut nen
+                    # chuoi neo dai A -> spring B -> khoi C bam theo tron ven.
+                    Widget.cascade_formula_updates(item)
         return False
 
     def mouse_release(self, event: QGraphicsSceneMouseEvent) -> bool:
@@ -151,8 +168,11 @@ class WidgetDesignControl(ControlStrategy):
             # lan keo ghi de dong thoi moi term vi tri nen khong the chap nhan bo
             # phan). Accept -> chay lenh dich + xoa cac term DETERMINED lien quan.
             affected_det = []
+            # Delta THỰC TẾ của mọi vật trong scene (gồm cả vật neo bám theo chứ
+            # không được chọn) -> rigid-group nhận đúng "cùng dịch 1 delta".
+            deltas = self._press_deltas(moves)
             for widget in moves:
-                det, _undet = self._move_affected_terms(widget, moves)
+                det, _undet = self._move_affected_terms(widget, moves, deltas)
                 if det:
                     affected_det.append((widget, det))
 
@@ -192,10 +212,10 @@ class WidgetDesignControl(ControlStrategy):
                     except Exception:
                         pass
 
-            # Dinh vi cuoi cung: dam bao widget khoi phu thuoc cung nam dung o
-            # vi tri moi (phong khi khong co mouse_move lien tuc).
-            for widget in list(moves.keys()):
-                Widget.refresh_formula_dependents(widget)
+            # Dinh vi cuoi cung: dam bao widget phu thuoc (moi tang trong chuoi neo,
+            # gom ca widget 2 diem mut) deu nam dung o vi tri moi (phong khi khong
+            # co mouse_move lien tuc).
+            Widget.cascade_formula_updates(*list(moves.keys()))
 
         self._end_drag_cleanup()
         return False
@@ -207,6 +227,7 @@ class WidgetDesignControl(ControlStrategy):
                 widget._pin_from_drag_baseline = None
                 widget._body_drag_suspend_pin = False
         self._move_model_snapshots.clear()
+        self._press_positions.clear()
         self.start_positions.clear()
         self.origin = None
 
@@ -229,18 +250,51 @@ class WidgetDesignControl(ControlStrategy):
                     widget.update_from_model()
                 except Exception:
                     pass
-            ArrowWidget.sync_attached_endpoints(widget)
-            Widget.refresh_formula_dependents(widget)
+            Widget.cascade_formula_updates(widget)
             if scene is None:
                 scene = widget.scene()
         if scene is not None:
             scene.update()
 
+    def _moves_deltas(self, moves: Dict[Widget, tuple]) -> Dict[str, tuple]:
+        """Delta theo tên lấy từ dict `moves` (đường lùi cho test gọi trực tiếp)."""
+        deltas: Dict[str, tuple] = {}
+        for widget, (old_pos, new_pos) in moves.items():
+            nm = (getattr(widget, "name", "") or "").strip().lower()
+            if nm:
+                deltas[nm] = (new_pos.x() - old_pos.x(), new_pos.y() - old_pos.y())
+        return deltas
+
+    def _press_deltas(self, moves: Dict[Widget, tuple]) -> Dict[str, tuple]:
+        """Delta THỰC TẾ theo tên của từng vật trong lần kéo này.
+
+        Vì sao không chỉ nhìn `moves`: vật bị neo (vd rect1 neo vào v1) KHÔNG nằm
+        trong selection nhưng vẫn bám theo vật được kéo (refresh_formula_
+        dependents) -> nó dịch CÙNG một delta dù không có mặt trong `moves`. Nếu
+        chỉ so với `moves`, guard tưởng vật neo đứng yên -> hiện hộp thoại vàng
+        "Formula will be removed" SAI (chuỗi neo oval1 <- rect1 <- v1).
+        """
+        deltas: Dict[str, tuple] = {}
+        for widget, old_pos in list(self._press_positions.items()):
+            nm = (getattr(widget, "name", "") or "").strip().lower()
+            if not nm:
+                continue
+            try:
+                new_pos = widget.scenePos()
+            except RuntimeError:  # vật đã bị xóa trong lúc kéo
+                continue
+            deltas[nm] = (new_pos.x() - old_pos.x(), new_pos.y() - old_pos.y())
+        # Bổ sung vật không có trong snapshot (test gọi trực tiếp, không qua press).
+        for nm, delta in self._moves_deltas(moves).items():
+            deltas.setdefault(nm, delta)
+        return deltas
+
     def _determined_move_terms(self, widget: Widget, moves: Dict[Widget, tuple]):
         """(Tu khoa cho test/legacy) Chi tra ve danh sach term DETERMINED."""
         return self._move_affected_terms(widget, moves)[0]
 
-    def _move_affected_terms(self, widget: Widget, moves: Dict[Widget, tuple]):
+    def _move_affected_terms(self, widget: Widget, moves: Dict[Widget, tuple],
+                             deltas: Dict[str, tuple] = None):
         """Tra ve (determined, undetermined): hai danh sach (attr, term) cua cac
         term DINH VI bi thao tac DI CHUYEN ghi de, chia theo trang thai phan loai
         luc thiet ke:
@@ -261,6 +315,8 @@ class WidgetDesignControl(ControlStrategy):
         from gui.input.formula_state_classifier import (
             classify_formula, FormulaState,
         )
+        if deltas is None:
+            deltas = self._press_deltas(moves)
         determined = []
         undetermined = []
         for attr in attrs:
@@ -277,11 +333,11 @@ class WidgetDesignControl(ControlStrategy):
                 st = None
             if st not in (FormulaState.DETERMINED, FormulaState.UNDETERMINED):
                 continue
-            # KEO NHOM RIGID: neu MOI doi tuong term tro den cung nam trong lan
-            # keo va dich CUNG mot delta, thi vi tri tuong doi khong doi -> term
-            # (du DETERMINED hay UNDETERMINED) giai lai dung sau khi tha (mut van
-            # bam dinh vat duoc tro, chi doi vi tri) -> KHONG mat gi -> bo qua.
-            if self._term_preserved_by_rigid_group(term, widget, moves):
+            # KEO NHOM RIGID: neu MOI doi tuong term tro den cung dich CUNG mot
+            # delta thi vi tri tuong doi khong doi -> term (du DETERMINED hay
+            # UNDETERMINED) giai lai dung sau khi tha (mut van bam dinh vat duoc
+            # tro, chi doi vi tri) -> KHONG mat gi -> bo qua.
+            if self._term_preserved_by_rigid_group(term, widget, moves, deltas):
                 continue
             if st == FormulaState.DETERMINED:
                 determined.append((attr, term))
@@ -290,30 +346,32 @@ class WidgetDesignControl(ControlStrategy):
         return determined, undetermined
 
     def _term_preserved_by_rigid_group(self, term: str, widget: Widget,
-                                       moves: Dict[Widget, tuple]) -> bool:
+                                       moves: Dict[Widget, tuple],
+                                       deltas: Dict[str, tuple] = None) -> bool:
         """True neu term chi tham chieu nhung doi tuong cung dich CUNG delta voi
         widget (bao toan hinh hoc tuong doi). Term khong tro doi tuong scene nao
-        (khong <...>) tra ve False (khong thuoc truong hop rigid-group)."""
+        (khong <...>) tra ve False (khong thuoc truong hop rigid-group).
+
+        `deltas` la delta THUC TE theo ten (gồm cả vật neo bám theo dù không được
+        chọn). Không truyền -> lấy từ `moves` như cũ."""
         refs = _ANCHOR_REF_RE.findall(term or "")
         if not refs:
             return False
         own = moves.get(widget)
         if own is None:
             return False
-        own_dx = own[1].x() - own[0].x()
-        own_dy = own[1].y() - own[0].y()
         widget_name = (getattr(widget, "name", "") or "").strip().lower()
-        # Bang ten -> delta cua cac vat thuc su dich trong lan keo nay.
-        moved_by_name = {}
-        for w, (op, np) in moves.items():
-            nm = (getattr(w, "name", "") or "").strip().lower()
-            if nm:
-                moved_by_name[nm] = (np.x() - op.x(), np.y() - op.y())
+        if deltas is None:
+            deltas = self._press_deltas(moves)
+        own_delta = deltas.get(widget_name)
+        if own_delta is None:
+            own_delta = (own[1].x() - own[0].x(), own[1].y() - own[0].y())
+        own_dx, own_dy = own_delta
         for ref in refs:
             rn = ref.strip().lower()
             if rn == widget_name:
                 continue  # tu tham chieu -> luon bam theo chinh no -> bao toan
-            delta = moved_by_name.get(rn)
+            delta = deltas.get(rn)
             if delta is None:
                 return False  # vat duoc tro den KHONG dich -> term mat neo
             if abs(delta[0] - own_dx) > 1.5 or abs(delta[1] - own_dy) > 1.5:

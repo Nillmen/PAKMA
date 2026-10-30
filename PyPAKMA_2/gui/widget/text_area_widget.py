@@ -15,7 +15,8 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     SHAPE_PREFIX_TEXTAREA, TEXTAREA_DEFAULT_WIDTH, TEXTAREA_DEFAULT_HEIGHT,
     TEXTAREA_COLOR_BG, TEXTAREA_COLOR_BORDER, TEXTAREA_COLOR_TEXT,
-    ATTR_HTML, ATTR_ALIGN, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM
+    ATTR_HTML, ATTR_ALIGN, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM,
+    ATTR_FONT_FAMILY, ATTR_FONT_SIZE, ATTR_FONT_STYLE
 )
 
 
@@ -41,8 +42,8 @@ class TextAreaWidget(Widget):
             self.model.put("text", "Formatted Text Area\n\u2022 Line 1: Physics notes\n\u2022 Line 2: Simulation info")
             self.model.put(ATTR_HTML, False)
             self.model.put(ATTR_ALIGN, 0)  # 0: Trai, 1: Giua, 2: Phai
-            self.model.put("fontsize", 10)
-            self.model.put("fontfamily", SHAPE_FONT_FAMILY)
+            self.model.put(ATTR_FONT_SIZE, 10)
+            self.model.put(ATTR_FONT_FAMILY, SHAPE_FONT_FAMILY)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
@@ -85,17 +86,17 @@ class TextAreaWidget(Widget):
 
         content_rect = r.adjusted(2.0, 2.0, -2.0, -2.0)
 
-        font_family = str(self.model.get("fontfamily", SHAPE_FONT_FAMILY))
+        font_family = str(self.model.get(ATTR_FONT_FAMILY, SHAPE_FONT_FAMILY))
         if font_family.lower() in ("sans serif", "sansserif"):
             font_family = "sans-serif"
         try:
-            font_size = max(8, int(self.model.get("fontsize", 10)))
+            font_size = max(8, int(self.model.get(ATTR_FONT_SIZE, 10)))
         except (TypeError, ValueError):
             font_size = 10
         font = QFont(font_family)
         font.setPixelSize(font_size)
         try:
-            font_style = int(self.model.get("fontstyle", 0))
+            font_style = int(self.model.get(ATTR_FONT_STYLE, 0))
         except (TypeError, ValueError):
             font_style = 0
         if font_style & 1:

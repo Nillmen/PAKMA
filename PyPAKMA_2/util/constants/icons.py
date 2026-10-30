@@ -72,6 +72,12 @@ class Icons:
     SHAPE_POLYGON = "poly.gif"
     SHAPE_TEXT = "text.gif"
     SHAPE_TEXTAREA = "textarea.gif"
+    # --- 5 linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
+    SHAPE_LINE = "line.gif"                         # zLinie
+    SHAPE_TRIANGLE = "triangle.gif"                 # zDreieck
+    GAUGE_CLOCK = "clock.gif"                       # zUhr
+    SHAPE_RESISTOR_CHAIN = "resistorchain.gif"      # zWiderstandskette
+    GAUGE_SCALE = "skala.gif"                       # zSkala
 
     # --- Animation Palette: Gauges & Measurement ---
     GAUGE_PIN = "pinpoint.gif"

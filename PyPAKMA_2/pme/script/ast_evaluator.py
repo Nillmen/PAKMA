@@ -11,17 +11,20 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from pme.script.ast_nodes import (
     ASTNode, ProgramNode, BlockNode, ConstDefNode, LocalVarDeclNode,
-    AssignNode, ArrayAssignNode, SetAssignNode, IfNode, WhileNode,
+    AssignNode, ArrayAssignNode, SetAssignNode, MultiAssignNode, IfNode, WhileNode,
     ForNode, LoopNode, RepeatNode, CaseNode, SubDefNode, ReturnNode,
     BreakNode, ContinueNode, TimedNode, LockedNode, IncludeNode,
     ExprStmtNode, ConstantNode, VarNode, WidgetRefNode, ArrayAccessNode,
     BinaryOpNode, UnaryOpNode, FuncCallNode, MethodCallNode, SetLiteralNode
 )
-from pme.script.signals import ReturnSignal, BreakSignal, ContinueSignal
+from pme.script.signals import (
+    ReturnSignal, BreakSignal, ContinueSignal, ScriptExecutionError
+)
 from pme.script.dynamic_array import DynamicArray
 from pme.script.widget_wrapper import WidgetWrapper, WidgetGroupWrapper
 from pme.script.script_context import ScriptContext
 from pme.script.built_in_math import get_builtin_math_funcs
+from util.math_util import format_decimal
 
 
 class ASTEvaluator:
@@ -40,6 +43,9 @@ class ASTEvaluator:
         self.subroutines: Dict[str, SubDefNode] = {}
 
         self.timestep_ms: float = 20.0  # Mặc định 20ms = 50 FPS
+        # Number format toàn cục do lenh `format("<pattern>");` đặt (Ánh xạ
+        # RealDataObj.setNumberFormat của JPAKMA). None = không format.
+        self.number_format: Optional[str] = None
 
         # Bảng đăng ký sự kiện model (Ánh xạ ModelEventTable.java): id(widget) -> entry
         self.model_handlers: Dict[int, Dict[str, Any]] = {}
@@ -83,10 +89,10 @@ class ASTEvaluator:
 
         builtins: Dict[str, Any] = get_builtin_math_funcs()
         extra_builtins: Dict[str, Any] = {
-            "print": print,
-            "println": print,
-            "debug": print,
-            "debugln": print,
+            "print": self._fn_print,
+            "println": self._fn_print,
+            "debug": self._fn_print,
+            "debugln": self._fn_print,
             "time": lambda: time.time(),
             "setTimestep": self._fn_set_timestep,
             "yield": lambda: self.ctx.sleep(1),
@@ -102,9 +108,101 @@ class ASTEvaluator:
             "setGroupVisible": self._fn_set_group_visible,
             "clearCanvas": self._fn_clear_canvas,
             "prepare": lambda: None,
+            # BuiltInFunctions.java: format() + quy ước real -> chuỗi theo
+            # number_format toàn cục (RealDataObj.getStringValue).
+            "format": self._fn_format,
+            "str": self._to_text,
+            "string": self._to_text,
+            # Messfunktionen (WidgetFunctions.java:762-925) - do luong Measle.
+            "setupMeasurement": self._fn_measle_setup,
+            "tidyupMeasurement": self._fn_measle_tidyup,
+            "openMeasurementChannels": self._fn_measle_open_channels,
+            "startMeasurement": self._fn_measle_start,
+            "stopMeasurement": self._fn_measle_stop,
+            "getMeasurement": self._fn_measle_get,
+            "getMeasurementChannels": self._fn_measle_get_channels,
         }
         builtins.update(extra_builtins)
         self.globals.update(builtins)
+
+    def _to_text(self, value: Any, pattern: Optional[str] = None) -> str:
+        """Đổi giá trị sang chuỗi, áp number format toàn cục (nếu có).
+
+        Chỉ áp cho real (float): JPAKMA format qua RealDataObj, còn IntDataObj
+        (số nguyên literal, kết quả div/mod) vẫn in nguyên văn -> `"n=" + 3`
+        giữ "n=3" dù đã đặt format "0.00".
+        """
+        if value is None:
+            return ""
+        if isinstance(value, DynamicArray):
+            # ArrayDataObj.getStringValue() của JPAKMA: "{a, b}"
+            return "{" + ", ".join(self._to_text(v) for v in value) + "}"
+        fmt = (pattern if pattern is not None else self.number_format) or ""
+        fmt = fmt.strip()
+        if fmt and isinstance(value, float):
+            return format_decimal(value, fmt)
+        return str(value)
+
+    @staticmethod
+    def _coerce_number_format(pattern: Any) -> Optional[str]:
+        """DecimalFormat(pattern) ném lỗi khi mẫu không có ký tự số -> để mặc định."""
+        fmt = str(pattern or "").strip()
+        if not fmt or not any(ch in fmt for ch in "0#"):
+            return None
+        return fmt
+
+    def _fn_print(self, *args):
+        """print()/println()/debug(): nối các đối số như DataObj.getStringValue().
+
+        Nhờ vậy mảng in ra dạng "{a, b}" (ArrayDataObj của JPAKMA) thay vì biểu
+        diễn nội bộ của DynamicArray.
+        """
+        print("".join(self._to_text(a) for a in args))
+
+    def _fn_format(self, *args) -> Any:
+        """format(pattern) đặt format toàn cục; format(pattern, expr) trả chuỗi đã format.
+
+        BuiltInFunctions.java: dạng 1 đối số trả lại mẫu TRƯỚC ĐÓ (NIL nếu chưa có);
+        dạng 2 đối số chỉ format biểu thức, không đổi format toàn cục.
+        """
+        if not args:
+            return None
+        if len(args) == 1:
+            previous = self.number_format
+            self.number_format = self._coerce_number_format(args[0])
+            return previous
+        return self._to_text(args[-1], pattern=str(args[0] or ""))
+
+    @staticmethod
+    def _runtime_error(node: ASTNode, message: str) -> ScriptExecutionError:
+        """Dong goi loi thuc thi PASCL kem vi tri (PASCLRuntimeException.java)."""
+        return ScriptExecutionError(message, getattr(node, "line", -1), getattr(node, "col", -1))
+
+    def _eval_inc_dec(self, node: FuncCallNode, is_dec: bool) -> Any:
+        """inc(x[, step]) / dec(x[, step]): cong/tru roi GHI LAI vao bien.
+
+        Anh xa IncFunctionNode/DecFunctionNode.java: doi so thu nhat la lvalue
+        (bien hoac phan tu mang), buoc mac dinh 1, tra ve gia tri moi. Neu doi so
+        khong phai lvalue thi chi tra ket qua, khong ghi (giong Java).
+        """
+        if not node.args:
+            raise self._runtime_error(node, f"'{node.name}' requires at least one argument")
+        step = self._eval_expr(node.args[1]) if len(node.args) > 1 else 1
+        target = node.args[0]
+        current = self._eval_expr(target)
+        if current is None:
+            current = 0
+        try:
+            new_val = (current - step) if is_dec else (current + step)
+        except TypeError as e:
+            raise self._runtime_error(
+                node, f"'{node.name}' argument is not a number") from e
+
+        if isinstance(target, VarNode):
+            self._set_var(target.name, new_val)
+        elif isinstance(target, ArrayAccessNode):
+            self._exec_array_assign_node(target, new_val, ":=")
+        return new_val
 
     def _fn_clear_canvas(self):
         if self.ctx and self.ctx.scene:
@@ -337,6 +435,94 @@ class ASTEvaluator:
         return True
 
     # =========================================================================
+    # ĐO LƯỜNG MEASLE (Messfunktionen - WidgetFunctions.java:762-925)
+    # =========================================================================
+
+    def _measle(self):
+        """Manager đo lường dùng chung (script + PM Measure + oscilloscope).
+
+        Ưu tiên manager do PMEEngine truyền vào qua ScriptContext; nếu chưa có
+        thì lấy singleton toàn cục (mặc định thiết bị ảo SyntheticDevice).
+        """
+        mgr = getattr(self.ctx, "measle", None) if self.ctx is not None else None
+        if mgr is not None:
+            return mgr
+        try:
+            from measle.measle_manager import get_shared_measle_manager
+            mgr = get_shared_measle_manager()
+        except Exception as e:
+            raise ScriptExecutionError(f"measurement device not available: {e}") from e
+        try:
+            self.ctx.measle = mgr
+        except Exception:
+            pass
+        return mgr
+
+    def _fn_measle_setup(self):
+        """setupMeasurement() - chuẩn bị thiết bị đo."""
+        self._measle().setup_measurement()
+        return None
+
+    def _fn_measle_tidyup(self):
+        """tidyupMeasurement() - giải phóng thiết bị sau phiên đo."""
+        self._measle().tidyup_measurement()
+        return None
+
+    def _fn_measle_open_channels(self, *channels):
+        """openMeasurementChannels(<tên kênh>...) - khai báo tập kênh cần đọc.
+
+        Nhận cả chuỗi rời lẫn mảng chuỗi (kết quả getMeasurementChannels()) như
+        MeasleDefineChannelsNode.java: mảng thì trải phẳng từng phần tử.
+        """
+        names: List[str] = []
+        for ch in channels:
+            if isinstance(ch, DynamicArray):
+                seq = ch.to_list()
+            elif isinstance(ch, (list, tuple)):
+                seq = list(ch)
+            else:
+                seq = [ch]
+            for item in seq:
+                if item is None:
+                    continue
+                names.append(item if isinstance(item, str) else self._to_text(item))
+        self._measle().define_measurement(names)
+        return None
+
+    def _fn_measle_start(self, timing: Any = None, samples: Any = None):
+        """startMeasurement(timing[, samples]) - bắt đầu đo (timing tính bằng ms)."""
+        mgr = self._measle()
+        try:
+            dt_ms = float(timing) if timing is not None else 100.0
+            count = int(samples) if samples is not None else None
+        except (TypeError, ValueError) as e:
+            raise ScriptExecutionError("startMeasurement expects numeric arguments") from e
+        if count is None:
+            mgr.start_measurement(dt_ms)
+        else:
+            mgr.start_measurement(dt_ms, count)
+        return None
+
+    def _fn_measle_stop(self):
+        """stopMeasurement() - dừng phiên đo."""
+        self._measle().stop_measurement()
+        return None
+
+    def _fn_measle_get(self) -> Any:
+        """getMeasurement() - vector giá trị của các kênh đã khai báo."""
+        values = self._measle().get_measurement()
+        if values is None:
+            return None
+        return DynamicArray(list(values))
+
+    def _fn_measle_get_channels(self) -> Any:
+        """getMeasurementChannels() - danh sách kênh (bỏ phần tử '<off>' đầu)."""
+        names = list(self._measle().get_channel_names() or [])
+        if len(names) <= 1:
+            return None
+        return DynamicArray(names[1:])
+
+    # =========================================================================
     # VÒNG LẶP CHÍNH THỰC THI CHƯƠNG TRÌNH
     # =========================================================================
 
@@ -461,6 +647,25 @@ class ASTEvaluator:
                     items.append(val)
             group = self.ctx.get_widget_group(items)
             self._set_var(stmt.target, group)
+            return
+
+        # 6b. Gán phân rã { a, b } := expr (AssignFunctionNode.java: vế phải
+        # đánh giá MỘT lần, sau đó chia cho từng đích).
+        if isinstance(stmt, MultiAssignNode):
+            val = self._eval_expr(stmt.expr)
+            if isinstance(val, DynamicArray):
+                values: Optional[List[Any]] = val.to_list()
+            elif isinstance(val, (list, tuple)):
+                values = list(val)
+            else:
+                values = None
+            for idx, target in enumerate(stmt.targets):
+                if values is None:
+                    # Vế phải vô hướng -> gán cùng một giá trị cho mọi đích.
+                    self._assign_destructured(target, val)
+                else:
+                    item = values[idx] if idx < len(values) else None
+                    self._assign_destructured(target, item)
             return
 
         # 7. if condition then statement [else statement]
@@ -604,6 +809,30 @@ class ASTEvaluator:
             curr = curr[idx]
         curr[indices[-1]] = val
 
+    def _assign_destructured(self, target: ASTNode, value: Any):
+        """Ghi một phần tử của lệnh gán phân rã vào đích (biến / phần tử mảng).
+
+        Đích là TÊN WIDGET (ví dụ M1 của PMMeasureWidget) thì bỏ qua: JPAKMA
+        phân giải tên đó thành ModelDataObj và ModelDataObj.setValue() là rỗng.
+        """
+        if isinstance(target, VarNode):
+            if self._widget_item(target.name) is not None:
+                return
+            self._set_var(target.name, value)
+        elif isinstance(target, ArrayAccessNode):
+            self._exec_array_assign_node(target, value, ":=")
+
+    def _widget_item(self, name: str):
+        """Tra cứu widget ĐÚNG tên (không dùng dự phòng đoán mò của Scene)."""
+        scene = getattr(self.ctx, "scene", None) if self.ctx is not None else None
+        if not scene or not name:
+            return None
+        try:
+            from util import scene_index
+            return scene_index.find_widget(scene, name)
+        except Exception:
+            return None
+
     # =========================================================================
     # TÍNH TOÁN BIỂU THỨC (EXPRESSION EVALUATION)
     # =========================================================================
@@ -702,7 +931,7 @@ class ASTEvaluator:
         if op == "+":
             # Nối chuỗi nếu có ít nhất 1 toán hạng là chuỗi
             if isinstance(left, str) or isinstance(right, str):
-                return str(left if left is not None else "") + str(right if right is not None else "")
+                return self._to_text(left) + self._to_text(right)
             return (left or 0) + (right or 0)
 
         if op == "-":
@@ -765,6 +994,11 @@ class ASTEvaluator:
         if func_name == "onevent":
             return self._register_script_event(node)
 
+        # 0b. inc()/dec(): doi so dau la lvalue nen phai xu ly TRUOC khi danh gia
+        # doi so, neu khong se chi con gia tri va khong ghi lai duoc.
+        if func_name in ("inc", "dec"):
+            return self._eval_inc_dec(node, func_name == "dec")
+
         args = [self._eval_expr(a) for a in node.args]
 
         # 1. Kiểm tra hàm con người dùng định nghĩa (Subroutine)
@@ -794,16 +1028,30 @@ class ASTEvaluator:
         if callable(target_fn):
             try:
                 return target_fn(*args)
+            except ScriptExecutionError:
+                # Loi nghiep vu cua builtin (vd thiet bi do khong san) phai noi
+                # ra ngoai, khong duoc nuot thanh "return 0" im lang.
+                raise
             except TypeError:
+                # Giu kieu goi "tham so tuy chon" nhu truoc day; neu van sai thi
+                # bao loi thay vi tra 0 im lang.
                 try:
                     return target_fn(args[0]) if args else target_fn()
-                except Exception:
-                    pass
+                except ScriptExecutionError:
+                    raise
+                except TypeError as e:
+                    raise self._runtime_error(
+                        node, f"wrong number of arguments in call to '{node.name}'") from e
+                except Exception as e:
+                    print(f"[ASTEvaluator] Error in function {node.name}(): {e}")
+                    return 0
             except Exception as e:
                 print(f"[ASTEvaluator] Error in function {node.name}(): {e}")
                 return 0
 
-        return 0
+        # Goi ham khong ton tai: JPAKMA bao "undefined subroutine" va dung kich ban
+        # (CallFunctionNode.eval), khong con tra 0 im lang.
+        raise self._runtime_error(node, f"undefined function '{node.name}'")
 
     def _eval_method_call(self, node: MethodCallNode) -> Any:
         m_name = node.method_name

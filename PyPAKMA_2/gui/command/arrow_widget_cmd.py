@@ -44,6 +44,12 @@ class ArrowWidgetCommand(Command):
         if hasattr(self.widget, "arrow_modifier") and self.widget.arrow_modifier:
             self.widget.arrow_modifier.update_positions(self.widget.p_from, self.widget.p_to)
 
+        # Undo/redo cua lenh diem mut cung phai truyen bang chuoi neo: widget khoi
+        # co `xterm = <v>.endx ...` se lech nguyen do lech cua diem mut neu khong
+        # cascade (cung lop bug da sua cho move/resize o Phase 60).
+        from gui.widget.widget import Widget
+        Widget.cascade_formula_updates(self.widget)
+
         if self.widget.scene():
             self.widget.scene().update()
         return True

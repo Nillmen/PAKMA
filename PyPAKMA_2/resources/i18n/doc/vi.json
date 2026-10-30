@@ -263,7 +263,7 @@
           "items": [
             {"name": "x, y", "description": "Tọa độ góc trên bên trái hoặc tâm khối. Có thể nhận công thức động (vd: o1.x + 10).", "item_type": "float"},
             {"name": "width, height", "description": "Chiều rộng và chiều cao hình chữ nhật.", "item_type": "float", "default_val": "60 x 40"},
-            {"name": "Color", "description": "Màu tô nền và màu viền của khối.", "item_type": "color"},
+            {"name": "Display", "description": "Màu tô nền và màu viền của khối.", "item_type": "color"},
             {"name": "Rotation (Phi)", "description": "Góc xoay quanh tâm (tính theo độ hoặc radian).", "item_type": "float"}
           ],
           "tips": [
@@ -324,7 +324,7 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Tạo:</b> chọn <i>Spring</i> ở nhóm <i>Shapes &amp; drawing</i>, nhấp một lần lên Canvas.</li><li><b>Đặt hai đầu:</b> kéo điểm mút thứ nhất và thứ hai tới hai vật cần nối (tường – vật nặng).</li><li><b>Bám theo vật:</b> trong Properties, thẻ <i>Start point / Coils</i> và <i>End point</i>, nhập tham chiếu tới tâm vật cần bám; mở <i>Trợ giúp nhập liệu</i> để chèn tham chiếu dạng <code>&lt;tên_vật&gt;.</code></li><li><b>Kiểu dáng:</b> thẻ <i>Color</i> đổi màu và độ dày; ô số vòng (coils) đổi độ chặt của lò xo.</li></ol>",
+          "content_html": "<ol><li><b>Tạo:</b> chọn <i>Spring</i> ở nhóm <i>Shapes &amp; drawing</i>, nhấp một lần lên Canvas.</li><li><b>Đặt hai đầu:</b> kéo điểm mút thứ nhất và thứ hai tới hai vật cần nối (tường – vật nặng).</li><li><b>Bám theo vật:</b> trong Properties, thẻ <i>Start point / Coils</i> và <i>End point</i>, nhập tham chiếu tới tâm vật cần bám; mở <i>Trợ giúp nhập liệu</i> để chèn tham chiếu dạng <code>&lt;tên_vật&gt;.</code></li><li><b>Kiểu dáng:</b> thẻ <i>Display</i> đổi màu và độ dày; ô số vòng (coils) đổi độ chặt của lò xo.</li></ol>",
           "tips": ["Lỗi thường gặp: lò xo không co giãn khi chạy - kiểm tra hai điểm mút đã bám đúng vào vật chưa và đã gắn tham chiếu tới tâm vật chưa."]
         },
         {

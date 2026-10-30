@@ -158,6 +158,13 @@ class ArrowWidget(Widget):
                 tip_scene = self.mapToScene(self.p_to)
                 self._drag_fixed_tip_scene = tip_scene
             self.set_endpoints(scene_pos, tip_scene)
+        else:
+            return
+        # Vat KHOI neo cong thuc vao chinh diem mut nay (xterm `<v>.endx ...`) cung
+        # phai chay theo trong luc keo; truong hop nay chua tung duoc noi o Phase
+        # 58-60 nen vat phu dung yen, lech bang do lech diem mut roi nhay ve khi
+        # Play/mo Properties.
+        Widget.cascade_formula_updates(self)
 
     def end_dragging_endpoint(self, spot_type: int, scene_pos: QPointF):
         """Kết thúc kéo rê điểm mút và ghi nhận hoàn tác qua ArrowWidgetCommand."""
@@ -172,6 +179,10 @@ class ArrowWidget(Widget):
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self.update()
+
+        # Dinh vi lan cuoi sau khi tha diem mut (dam bao vat phu thuoc nam dung
+        # cho du khong co frame continue_dragging_endpoint lien tuc truoc do).
+        Widget.cascade_formula_updates(self)
 
         # Đẩy ArrowWidgetCommand vào CommandProcessor phục vụ Undo/Redo
         old_from = getattr(self, "_drag_start_from", None)
@@ -608,8 +619,13 @@ class ArrowWidget(Widget):
 
         Khac voi calc_anchor_scene_pos (chi tra diem neo thuan), ham nay dung
         _eval_bound term nen GIU DUOC ca thanh phan so cong/tru (vi du
-        '<Ball>.centerx + 30'). Tra None neu term trong hoac khong giai ra so
-        huu han tren CA 2 truc."""
+        '<Ball>.centerx + 30').
+
+        Moi TRUC duoc giai DOC LAP: truc chi co HANG SO (khong co term) hoac
+        term chua giai duoc -> giu toa do hien tai cua truc do, truc con lai
+        van bam theo cong thuc. Truoc day chi can mot truc thieu term la ca
+        diem bi bo qua -> spring/vector dung yen khi keo vat nguon.
+        Tra None CHI khi ca hai truc deu khong giai duoc (caller khong pin)."""
         if not (hasattr(self, "model") and self.model):
             return None
         if spot == "to":
@@ -631,13 +647,25 @@ class ArrowWidget(Widget):
 
         nx = _ev(xterm, True)
         ny = _ev(yterm, False)
-        if nx is None or ny is None:
+        if nx is None and ny is None:
+            # Ca 2 truc deu khong giai duoc -> khong pin (caller giu hien trang).
             return None
+        # Truc thieu term/khong giai duoc -> giu toa do hien tai cua truc do.
+        cur = self.mapToScene(self.p_from if spot == "from" else self.p_to)
+        if nx is None:
+            nx = cur.x()
+        if ny is None:
+            ny = cur.y()
         return QPointF(nx, ny)
 
     @classmethod
     def sync_attached_endpoints(cls, target_widget: Widget):
-        """Đồng bộ thời gian thực các đối tượng lò xo/vector/mũi tên gắn mút vào target_widget."""
+        """Đồng bộ thời gian thực các đối tượng lò xo/vector/mũi tên gắn mút vào target_widget.
+
+        LUU Y (Phase 60->61): duong dan production da chuyen sang
+        `Widget.cascade_formula_updates` (lan qua ca widget khoi lan vat 2 diem
+        mut); ham nay chi con duoc script do/audit trong `scratch/` goi truc tiep.
+        """
         scene = target_widget.scene()
         if not scene:
             return

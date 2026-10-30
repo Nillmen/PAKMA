@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QComboBox, QSpinBox
 )
 from PyQt6.QtGui import QFontDatabase
+from gui.dlg import format_pane
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
@@ -14,6 +15,7 @@ from util.constants import (
     TAB_TEXT, LBL_TEXT_CONTENT, LBL_SCRIPT_MODE, LBL_HTML_MODE, LBL_ALIGNMENT,
     ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT,
     ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_HTML, ATTR_ALIGN,
+    ATTR_NUMBER_FORMAT, ATTR_FONT_FAMILY, ATTR_FONT_SIZE, ATTR_FONT_STYLE,
     SHAPE_FONT_FAMILY,
 )
 from util.i18n import tr
@@ -66,6 +68,8 @@ class TextSheet(PropertyDialogSheet):
         self.edit_text.set_result_label(self.res_text)
 
         layout.addWidget(box_text)
+        # Sheet con (TextAreaSheet) chen them sub-panel truoc khoang gian trong.
+        self.body_layout = layout
         layout.addStretch()
 
         # Đăng ký ô nhập để bật Input Assistant (khớp PropertyDialogSheetIA.java)
@@ -121,6 +125,8 @@ class TextAreaSheet(TextSheet):
         ('dialog.align_center', ALIGN_CENTER),
         ('dialog.align_right', ALIGN_RIGHT),
     )
+    # TextFormatPane.java:formats (dung chung NumberFormatPane)
+    FORMAT_PRESETS = format_pane.FORMAT_PRESETS
 
     def __init__(self, owner=None, title: str = TAB_TEXT, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
@@ -143,35 +149,53 @@ class TextAreaSheet(TextSheet):
         row_align.addWidget(self.cb_align, 1)
         self.content_layout.addLayout(row_align)
 
-        # FT-07: Font row (family + size)
+        # FT-07: Number format (TextFormatPane.java) — pane dung chung.
+        box_fmt = self.create_sub_panel(tr('dialog.number_format', "Number format"))
+        v_fmt = QVBoxLayout(box_fmt)
+        v_fmt.setContentsMargins(12, 16, 12, 12)
+        v_fmt.setSpacing(10)
+        self.pane_format = format_pane.NumberFormatPane(box_fmt)
+        v_fmt.addWidget(self.pane_format)
+        # Ten cu (test + scratch verifier dang dung) tro thang vao pane.
+        self.cb_format = self.pane_format.combo
+        self.edit_format = self.pane_format.edit
+        self.body_layout.insertWidget(self.body_layout.count() - 1, box_fmt)
+
+        # FT-07: Font (FontPane.java) — family + co chu + dam/nghieng.
+        box_font = self.create_sub_panel(tr('dialog.font_panel', "Font"))
+        v_font = QVBoxLayout(box_font)
+        v_font.setContentsMargins(12, 16, 12, 12)
+        v_font.setSpacing(10)
+
         row_font = QHBoxLayout()
         row_font.setContentsMargins(0, 0, 0, 0)
         row_font.setSpacing(6)
-        row_font.addWidget(QLabel(tr('dialog.font', "Font:"), self))
-        self.cb_font_family = QComboBox(self)
+        row_font.addWidget(QLabel(tr('dialog.font', "Font:"), box_font))
+        self.cb_font_family = QComboBox(box_font)
         families = QFontDatabase.families()
         self.cb_font_family.addItems(families if families else [SHAPE_FONT_FAMILY])
         # Chon mac dinh
         default_idx = self.cb_font_family.findText(SHAPE_FONT_FAMILY)
         self.cb_font_family.setCurrentIndex(default_idx if default_idx >= 0 else 0)
         row_font.addWidget(self.cb_font_family, 2)
-        self.spin_font_size = QSpinBox(self)
+        v_font.addLayout(row_font)
+
+        row_style = QHBoxLayout()
+        row_style.setContentsMargins(0, 0, 0, 0)
+        row_style.setSpacing(8)
+        row_style.addWidget(QLabel(tr('dialog.font_size', "Size"), box_font))
+        self.spin_font_size = QSpinBox(box_font)
         self.spin_font_size.setRange(6, 200)
         self.spin_font_size.setValue(10)
         self.spin_font_size.setFixedWidth(55)
-        row_font.addWidget(self.spin_font_size, 0)
-        self.content_layout.addLayout(row_font)
-
-        # FT-07: Style row (Bold + Italic)
-        row_style = QHBoxLayout()
-        row_style.setContentsMargins(0, 0, 0, 0)
-        row_style.setSpacing(12)
-        self.chk_bold = QCheckBox(tr('dialog.bold', "Bold"), self)
-        self.chk_italic = QCheckBox(tr('dialog.italic', "Italic"), self)
+        row_style.addWidget(self.spin_font_size, 0)
+        self.chk_bold = QCheckBox(tr('dialog.bold', "Bold"), box_font)
+        self.chk_italic = QCheckBox(tr('dialog.italic', "Italic"), box_font)
         row_style.addWidget(self.chk_bold)
         row_style.addWidget(self.chk_italic)
         row_style.addStretch(1)
-        self.content_layout.addLayout(row_style)
+        v_font.addLayout(row_style)
+        self.body_layout.insertWidget(self.body_layout.count() - 1, box_font)
 
         # FT-02: Script mode va HTML mode loai trau nhau.
         # JPAKMA TextAreaSheet.java cho tick ca hai nhung khong co Save Guard,
@@ -202,16 +226,18 @@ class TextAreaSheet(TextSheet):
         except (TypeError, ValueError):
             idx = 0
         self.cb_align.setCurrentIndex(idx if 0 <= idx < self.cb_align.count() else 0)
+        # FT-07: Number format (TextFormatPane.loadProperties)
+        self.pane_format.set_pattern(model.get_string(ATTR_NUMBER_FORMAT, ""))
         # FT-07: Load font
-        fam = model.get_string("fontfamily", SHAPE_FONT_FAMILY)
+        fam = model.get_string(ATTR_FONT_FAMILY, SHAPE_FONT_FAMILY)
         fi = self.cb_font_family.findText(fam)
         self.cb_font_family.setCurrentIndex(fi if fi >= 0 else 0)
         try:
-            self.spin_font_size.setValue(max(6, int(model.get("fontsize", 10))))
+            self.spin_font_size.setValue(max(6, int(model.get(ATTR_FONT_SIZE, 10))))
         except (TypeError, ValueError):
             self.spin_font_size.setValue(10)
         try:
-            style = int(model.get("fontstyle", 0))
+            style = int(model.get(ATTR_FONT_STYLE, 0))
         except (TypeError, ValueError):
             style = 0
         self.chk_bold.setChecked(bool(style & 1))
@@ -223,12 +249,19 @@ class TextAreaSheet(TextSheet):
         # (setBoolean ATTR_HTML + setInt ATTR_ALIGN).
         model.put(ATTR_HTML, self.chk_html.isChecked())
         model.put(ATTR_ALIGN, self.cb_align.currentIndex())
+        # FT-07: Number format (TextFormatPane.saveProperties: mau 0 hoac
+        # rong -> xoa key de file .pap khong bi "ban")
+        pattern = self.pane_format.pattern()
+        if not pattern:
+            model.remove(ATTR_NUMBER_FORMAT)
+        else:
+            model.put(ATTR_NUMBER_FORMAT, pattern)
         # FT-07: Font settings
-        model.put("fontfamily", self.cb_font_family.currentText())
-        model.put("fontsize", self.spin_font_size.value())
+        model.put(ATTR_FONT_FAMILY, self.cb_font_family.currentText())
+        model.put(ATTR_FONT_SIZE, self.spin_font_size.value())
         style = 0
         if self.chk_bold.isChecked():
             style |= 1
         if self.chk_italic.isChecked():
             style |= 2
-        model.put("fontstyle", style)
+        model.put(ATTR_FONT_STYLE, style)

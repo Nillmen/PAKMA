@@ -73,9 +73,12 @@ class MoveWidgetCommand(Command):
             if getattr(widget, "_rotate_modifier", None):
                 widget._rotate_modifier.update_from_widget()
 
-            # Cập nhật các mũi tên, lò xo, vector liên kết đính mút
-            from gui.widget.arrow_widget import ArrowWidget
-            ArrowWidget.sync_attached_endpoints(widget)
+        # Cac mui ten, loi xo, vector dang neo cong thuc va widget khoi PHU
+        # THUOC o moi tang cua chuoi neo cung phai bam theo (undo/redo di chuyen
+        # cung duong dan nhu luc keo tuong tac).
+        if self.moves:
+            from gui.widget.widget import Widget
+            Widget.cascade_formula_updates(*list(self.moves.keys()))
 
         if self.moves:
             sample_w = next(iter(self.moves.keys()))

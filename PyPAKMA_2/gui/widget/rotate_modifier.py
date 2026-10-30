@@ -382,7 +382,9 @@ class RotateModifier(QGraphicsItem):
         if w is None:
             return
         from gui.widget.widget import Widget
-        Widget.refresh_formula_dependents(w)
+        # cascade = refresh (widget khoi) + sync (mut cua loi xo/vector) lap lai
+        # theo tung tang chuoi neo, nen vat o cuoi chuoi cung khong bi dung yen.
+        Widget.cascade_formula_updates(w)
 
     def contextMenuEvent(self, event):
         """Menu ngữ cảnh: Thoát chế độ xoay hoặc xóa đối tượng."""

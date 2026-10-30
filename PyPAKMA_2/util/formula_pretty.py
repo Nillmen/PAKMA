@@ -25,6 +25,10 @@ _SQRT_BARE = re.compile(r"\bsqrt\b")
 _PI_WORD = re.compile(r"(?<![A-Za-z0-9_])pi(?![A-Za-z0-9_])")
 
 _FONT_STACK = "'Cambria Math','Segoe UI Symbol','Segoe UI',serif"
+# Phông dự phòng CHỈ cho các ký hiệu toán (√ π ≤ · ...) khi lớp phủ kế thừa
+# phông của ô nhập: giữ nguyên phông/size của QLineEdit để công thức không
+# "tự đổi phông" khi rời ô.
+_MATH_FALLBACK = "'Segoe UI Symbol','Cambria Math','Segoe UI',serif"
 
 
 def _prettify(escaped: str) -> str:
@@ -44,14 +48,26 @@ def _prettify(escaped: str) -> str:
     return out
 
 
-def to_pretty_html(text: str) -> str:
-    """Trả về HTML (dùng cho QLabel) của công thức với ký hiệu toán học."""
+def to_pretty_html(text: str, font_family: str = None, font_size=None,
+                   size_unit: str = "pt") -> str:
+    """Trả về HTML (dùng cho QLabel) của công thức với ký hiệu toán học.
+
+    font_family / font_size: phông và cỡ chữ của ô nhập đang hiển thị.
+    Truyền vào để lớp phủ GIỐNG HỆT ô nhập (trước đây hard-code
+    'Cambria Math' 11pt làm công thức tự đổi phông khi rời ô). Bỏ trống ->
+    dùng phông toán mặc định như hành vi cũ.
+    """
     source = "" if text is None else str(text)
     escaped = html.escape(source, quote=False)
-    return (
-        f'<span style="font-family:{_FONT_STACK}; font-size:11pt;">'
-        f"{_prettify(escaped)}</span>"
-    )
+    if not font_family and not font_size:
+        # Hành vi cũ: phông toán học cố định.
+        style = f"font-family:{_FONT_STACK}; font-size:11pt;"
+    else:
+        family = f"{font_family},{_MATH_FALLBACK}" if font_family else _MATH_FALLBACK
+        style = f"font-family:{family};"
+        if font_size:
+            style += f" font-size:{font_size}{size_unit};"
+    return f'<span style="{style}">{_prettify(escaped)}</span>'
 
 
 def is_plain(text: str) -> bool:

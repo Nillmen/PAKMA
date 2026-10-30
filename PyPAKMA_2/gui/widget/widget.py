@@ -14,7 +14,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor
 from util.resource_manager import get_image_path, get_icon
 from util.constants.icons import Icons
 from util.i18n import tr
-from util.math_util import color_channel
+from util.math_util import color_channel, format_decimal
 from gui.util.color_codec import get_color
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
@@ -27,7 +27,7 @@ from util.constants import (
     MENU_INSPECTOR,
     ACTION_CUT, ACTION_COPY, ACTION_DUPLICATE, ACTION_DELETE,
     ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK, ACTION_LABELS,
-    ATTR_STAMP, TAB_ANGLE,
+    ATTR_STAMP, TAB_ANGLE, TAB_GEOMETRY,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL,
     ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY,
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA,
@@ -38,6 +38,7 @@ from util.constants import (
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
     ATTR_IS_POLAR, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM,
+    ATTR_NUMBER_FORMAT,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT, ATTR_TERM_SHEAR_ANGLE,
     ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
     SHORTCUT_CUT, SHORTCUT_COPY, SHORTCUT_PASTE, SHORTCUT_DUPLICATE, SHORTCUT_DELETE,
@@ -89,6 +90,12 @@ class Widget(QGraphicsItem):
     # Play (design_mode=False) va hien lai khi quay ve Design. Widget binh
     # thuong khong co hanh vi nay.
     IS_DESIGN_TOOL: bool = False
+
+    # KHOA TI LE khi keo GOC resize: True -> keo goc phai/trai-duoi tang/giam
+    # dong thoi ca rong va cao theo ti le hien tai (khong lam meo hinh). Dat True
+    # cho cac linh kien co hinh dang co dinh (dong ho kim, nhiet ke, dong ho kim
+    # dong). Keo CANH giua van tu do de nguoi dung tinh chinh khi can.
+    keep_aspect_ratio: bool = False
 
     def __init__(self, name: Any = "", icon_id: str = None, parent=None,
                  width: float = None, height: float = None, model=None):
@@ -525,7 +532,9 @@ class Widget(QGraphicsItem):
         # Nguon vua doi kich thuoc -> widget khoi PHU THUOC (xterm/yterm tro den no)
         # cung phai bam theo SONG, giong luc keo di chuyen. (Truoc day chi move moi
         # refresh nen resize nguon lam dependent khoi ben tai den lan move/reload sau.)
-        Widget.refresh_formula_dependents(self)
+        # Dung cascade (khong chi refresh) de ke ca mut vector/loi xo neo vao canh
+        # vua gian cung bam theo, va lan xuong tang ke tiep cua chuoi neo.
+        Widget.cascade_formula_updates(self)
 
     def end_resizing(self):
         """Kết thúc thao tác kéo thả co giãn."""
@@ -540,7 +549,7 @@ class Widget(QGraphicsItem):
         self._resize_undo_old_center = None
         self.update_transform_origin()
         # Chan lai trang thai cuoi cho dependent (guard co the vua Cancel/restore).
-        Widget.refresh_formula_dependents(self)
+        Widget.cascade_formula_updates(self)
         # B: day lenh undo. Guard Cancel da restore ve old_rect/old_center nen
         # hinh hoc KHONG doi -> changed False -> khong push (dung). Accept hoac
         # khong co guard -> day ResizeWidgetCommand ghi DU rect + center.
@@ -1317,7 +1326,12 @@ class Widget(QGraphicsItem):
         if txt_term:
             new_txt = eval_math_term(str(txt_term), ctx)
             if new_txt is not None:
-                if isinstance(new_txt, float):
+                # JPAKMA TextAreaWidget.getFunctionScript: co "format" thi boc
+                # bieu thuc trong format("<pattern>", ...) -> DecimalFormat.
+                fmt_pattern = str(self.model.get(ATTR_NUMBER_FORMAT, "") or "").strip()
+                if fmt_pattern and not isinstance(new_txt, str):
+                    new_txt_str = format_decimal(new_txt, fmt_pattern)
+                elif isinstance(new_txt, float):
                     new_txt_str = f"{new_txt:.2f}".rstrip('0').rstrip('.') if '.' in f"{new_txt:.2f}" else f"{new_txt:.0f}"
                 else:
                     new_txt_str = str(new_txt)
@@ -1453,6 +1467,10 @@ class Widget(QGraphicsItem):
         """Sống-cập nhật các widget KHỐI có xterm/yterm là công thức TRỰC TIẾP
         tham chiếu tới moved_widget, ngay khi moved_widget vừa bị kéo/di chuyển.
 
+        LUU Y (Phase 60->61): duong dan production da chuyen sang
+        `cascade_formula_updates` (no bao trum ca widget 2 diem mut); ham nay
+        chi con duoc cac script do/audit trong `scratch/` goi truc tiep.
+
         Bo khuyet: sync_attached_endpoints (ArrowWidget) chi re-resolve widget 2
         diem mut (from/to); widget khoi dinh vi bang xterm/yterm (gia tri = TAM)
         khong duoc cap nhat luc keo -> phai mo Properties moi chay
@@ -1501,6 +1519,135 @@ class Widget(QGraphicsItem):
                     seen.add(id(item))
                     item.apply_design_location_preview()
                     queue.append(item)  # de quy: dependent cua no cung phai bam theo
+
+    @classmethod
+    def cascade_formula_updates(cls, *moved_widgets: "Widget"):
+        """Truyen bang CHUOI NEO qua CA widget khoi lan widget 2 diem mut.
+
+        Vi sao can them ham nay: refresh_formula_dependents chi lan sang widget
+        KHOI (no bo qua vat 2 diem mut - sync_attached_endpoints phu), con
+        sync_attached_endpoints chi keo mut cua vat 2 diem muot theo duoc tro.
+        Mot chuoi keo dai A -> spring B -> khoi C (hoac A -> vector B -> khoi C)
+        vat C do VAY dung yen: B da deo theo A nhung khong ai tro lai refresh
+        cho B -> neo cua C mat tuyet doi tren canvas (term van con, nen luc
+        Play/mo Properties no nhay ve). Ham nay di BFS tren MOT index tham
+        chieu (TEN -> vat co term DINH VI tro den ten do) va cap nhat RIET tung
+        vat theo term cua chinh no, khong goi refresh/sync cho tung tang (quet
+        scene lai N lan -> O(N^2); do 250 vat o benchmark mat ~1.5s/lan keo).
+        `seen` (id) chan vong lap/ty quy A<->B va moi vat vao hang doi toi da
+        mot lan nen BFS bao dong ket thuc.
+        """
+        import re
+        from gui.widget.arrow_widget import ArrowWidget
+        from util.constants import (
+            ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
+        )
+
+        scene = None
+        for src_widget in moved_widgets:
+            if src_widget is None:
+                continue
+            sc = src_widget.scene()
+            if sc is not None:
+                scene = sc
+                break
+        if scene is None:
+            return
+
+        trackables = []
+        for item in scene.items():
+            if not isinstance(item, Widget):
+                continue
+            if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+                continue
+            trackables.append(item)
+
+        def _location_terms(widget):
+            """Term DINH VI cua widget: khoi = xterm/yterm, 2 diem mut = 4 term."""
+            model = getattr(widget, "model", None)
+            if model is None:
+                return ""
+            parts = []
+            for attr in (ATTR_TERM_X, ATTR_TERM_Y,
+                         ATTR_START_X_TERM, ATTR_START_Y_TERM,
+                         ATTR_END_X_TERM, ATTR_END_Y_TERM):
+                try:
+                    term = model.get_string(attr, "")
+                except Exception:
+                    term = ""
+                if term and isinstance(term, str):
+                    parts.append(term)
+            return " ".join(parts)
+
+        def _names_of(widget):
+            out = set()
+            for nm in (getattr(widget, "name", ""),
+                       getattr(getattr(widget, "model", None), "name", "")):
+                nm = (nm or "").strip().lower()
+                if nm:
+                    out.add(nm)
+            return out
+
+        def _referents(src_widget):
+            """Vat co term DINH VI tro den src_widget (tra cuu index theo ten).
+            Ten so sanh khong phan hoa/da khoang trang va nhan ca hai dang
+            `<Ten>.neo` lan `Ten.neo` - dung nhu refresh_formula_dependents."""
+            hits = []
+            for n in _names_of(src_widget):
+                for item in ref_index.get(n, ()):
+                    if item is not src_widget and item not in hits:
+                        hits.append(item)
+            return hits
+
+        def _apply_one(item):
+            """Dinh vi LAI mot vat theo term cua CHINH no - lam dung nhung
+            refresh_formula_dependents (khoi) va sync_attached_endpoints (2 diem
+            mut) van lam, nhung khong phai quet ca scene lan nao."""
+            if hasattr(item, "p_from") and hasattr(item, "p_to"):
+                if not isinstance(item, ArrowWidget):
+                    return
+                if getattr(item, "_body_drag_suspend_pin", False):
+                    return   # dang bi keo truc tiep -> phai di RIGID cung nhom
+                cur_from = item.mapToScene(item.p_from)
+                cur_to = item.mapToScene(item.p_to)
+                # Giai LAI ca 2 mut tu FULL term (giu offset '<Ball>.centerx + 30');
+                # truc nao khong giai duoc -> giu toa do hien tai cua truc do.
+                new_from = item._resolve_endpoint_scene("from") or cur_from
+                new_to = item._resolve_endpoint_scene("to") or cur_to
+                if new_from != cur_from or new_to != cur_to:
+                    item.set_endpoints(new_from, new_to)
+                return
+            item.apply_design_location_preview()
+
+        # Index TEN -> vat tro den ten do: dung MOT lan cho ca lan keo de BFS
+        # chi O(so vat lien quan), khong O(N^2).
+        lt_ref = re.compile(r"<\s*([^<>]+?)\s*>")
+        dot_ref = re.compile(r"([A-Za-z_][\w]*)\s*\.")
+        ref_index = {}
+        for item in trackables:
+            combined = _location_terms(item)
+            if not combined:
+                continue
+            tokens = [t.strip().lower() for t in lt_ref.findall(combined)]
+            tokens += [t.strip().lower() for t in dot_ref.findall(combined)]
+            for token in tokens:
+                if not token:
+                    continue
+                bucket = ref_index.setdefault(token, [])
+                if item not in bucket:
+                    bucket.append(item)
+
+        from collections import deque
+        queue = deque(dict.fromkeys(w for w in moved_widgets if w is not None))
+        seen = {id(w) for w in queue}
+        while queue:
+            src = queue.popleft()
+            for item in _referents(src):
+                if id(item) in seen:
+                    continue
+                seen.add(id(item))
+                _apply_one(item)
+                queue.append(item)   # ke duoi cua no cung phai bam theo
 
     def preview_location_from_text(self, x_term: str, y_term: str,
                                    anchor_name: Optional[str] = None,
@@ -1596,8 +1743,13 @@ class Widget(QGraphicsItem):
         if self.scene():
             self.scene().update()
 
-    def open_properties_dialog(self, initial_tab: Optional[str] = None):
-        """Mở hộp thoại thuộc tính chuyên biệt cho Widget."""
+    def open_properties_dialog(self, initial_tab: Optional[str] = None,
+                               focus_field: Optional[str] = None):
+        """Mở hộp thoại thuộc tính chuyên biệt cho Widget.
+
+        `focus_field`: "angle" | "shear" — đưa con trỏ vào đúng ô góc xoay /
+        góc xiên trong tab Geometry (0.7.6: gộp Location + Angle).
+        """
         parent_view = None
         if self.scene() and self.scene().views():
             parent_view = self.scene().views()[0]
@@ -1618,6 +1770,11 @@ class Widget(QGraphicsItem):
         if pd:
             if initial_tab and hasattr(pd, "select_tab_by_title"):
                 pd.select_tab_by_title(initial_tab)
+            if focus_field:
+                for _sheet in getattr(pd, "sheets", []):
+                    focus = getattr(_sheet, f"focus_{focus_field}", None)
+                    if callable(focus) and focus():
+                        break
             if pd.exec():
                 self.update_from_model()
                 if hasattr(self.model, "name") and self.model.name:
@@ -1630,11 +1787,10 @@ class Widget(QGraphicsItem):
                 # de chung gian theo vat the dich - giong luc keo tha (widget_design_control)
                 # hoac di chuyen (MoveWidgetCommand). Truoc day thieu buoc nay nen sau
                 # OK doi Location thi vat the dich di chuyen nhung loi xo khong gian theo.
-                from gui.widget.arrow_widget import ArrowWidget
-                ArrowWidget.sync_attached_endpoints(self)
                 # Widget khoi PHU THUOC (xterm/yterm tro den vat vua sua) cung phai
                 # bam theo sau OK, giong luc keo di chuyen (truoc day thieu buoc nay).
-                Widget.refresh_formula_dependents(self)
+                # cascade = refresh (khoi) + sync (mut) lap lai theo tung tang chuoi neo.
+                Widget.cascade_formula_updates(self)
                 if self.scene():
                     self.scene().update()
             else:
@@ -1651,8 +1807,11 @@ class Widget(QGraphicsItem):
             print(f"[Widget] Chưa có hộp thoại thuộc tính cho: {self.name}")
 
     def open_shear_dialog(self):
-        """Mở hộp thoại thuộc tính tập trung vào tab góc xiên (WinkelSheet / Angle)."""
-        self.open_properties_dialog(initial_tab=TAB_ANGLE)
+        """Mở hộp thoại thuộc tính tại tab Geometry, mở sẵn mục Advanced và
+        đặt con trỏ vào ô góc xiên (0.7.6: tab Angle đã gộp vào Geometry)."""
+        self.open_properties_dialog(
+            initial_tab=tr("dialog.tab_geometry", TAB_GEOMETRY),
+            focus_field="shear")
 
 
     def enter_rotate_mode(self):
@@ -1753,6 +1912,11 @@ class Widget(QGraphicsItem):
         # 2. Nhãn 4 phía (Labels...) nếu Widget hỗ trợ nhãn biên (Ánh xạ LabeledWidget.java)
         if getattr(self, "has_labels", False):
             self._append_label_submenu(menu)
+            menu.addSeparator()
+
+        # 2b. Liên kết tới component khác bằng mũi tên Effect Arrow
+        #     (chuột phải > Link to component > <Tên đối tượng>).
+        if self.is_design_mode and self._append_link_submenu(menu):
             menu.addSeparator()
 
         # 3. Menu con Copy&Paste (Ánh xạ Submenu 'Copy&Paste' từ Widget.java)
@@ -1904,6 +2068,67 @@ class Widget(QGraphicsItem):
                 processor.execute(cmd)
             else:
                 cmd.execute(None)
+
+    def _append_link_submenu(self, menu: QMenu) -> bool:
+        """Menu con "Link to component" liệt kê các component khác trên Canvas.
+
+        Chọn một đối tượng -> tạo ConnectionWidget (mũi tên Effect Arrow) từ
+        widget này tới đối tượng đó; các cặp đã có dây nối được bỏ khỏi menu.
+        Trả về True nếu menu con có ít nhất một mục.
+        """
+        scene = self.scene()
+        if scene is None:
+            return False
+        from gui.widget.connection_widget import ConnectionWidget
+        from gui.widget.pylon_widget import PylonWidget
+
+        targets = []
+        for item in scene.items():
+            if not isinstance(item, Widget) or item is self:
+                continue
+            if isinstance(item, (ConnectionWidget, PylonWidget)):
+                continue
+            if not item.isVisible() or self._is_linked_to(item):
+                continue
+            targets.append(item)
+        if not targets:
+            return False
+
+        targets.sort(key=lambda w: str(getattr(w, "name", "") or ""))
+        sub = menu.addMenu(tr("menu.link_component", "Link to component"))
+        for target in targets:
+            name = str(getattr(target, "name", "") or target.__class__.__name__)
+            act = sub.addAction(tr("menu.link_to", "Link to {name}", name=name))
+            act.triggered.connect(lambda checked=False, t=target: self.link_to(t))
+        return True
+
+    def _is_linked_to(self, other) -> bool:
+        """Đã có ConnectionWidget nối widget này với `other` (một trong 2 chiều)?"""
+        for arrow in list(getattr(self, "connected_arrows", []) or []):
+            try:
+                src, dst = getattr(arrow, "source", None), getattr(arrow, "dest", None)
+            except RuntimeError:
+                # Đối tượng C++ đã bị huỷ (đã xoá khỏi scene) -> bỏ qua.
+                continue
+            if (src is self and dst is other) or (src is other and dst is self):
+                return True
+        return False
+
+    def link_to(self, target) -> bool:
+        """Tạo liên kết (mũi tên nối) từ widget này tới `target` (có Undo)."""
+        scene = self.scene()
+        if scene is None or target is None or target is self:
+            return False
+        if self._is_linked_to(target):
+            return False
+        from gui.command.create_connection_cmd import CreateConnectionCommand
+        cmd = CreateConnectionCommand(scene, self, target)
+        processor = getattr(scene, "command_processor", None)
+        if processor:
+            processor.execute(cmd)
+        else:
+            cmd.execute(None)
+        return True
 
     def _append_label_submenu(self, menu: QMenu):
         """Thêm menu con Labels... để chỉnh sửa nhãn 4 phía (Ánh xạ LabeledWidget.java)."""

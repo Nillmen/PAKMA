@@ -338,6 +338,26 @@ class InputAssistanceDialog(QDialog):
     # =====================================================================
     # CHÈN VÀO Ô MỤC TIÊU
     # =====================================================================
+    # Ô số / ô công thức mặc định hiển thị "0" (hoặc "0.0"). Khi người dùng
+    # bấm chèn một số / biểu thức từ trợ lý nhập liệu, phải XOÁ số 0 mặc định
+    # trước, nếu không "0" + "52" thành "052" (lỗi người dùng báo).
+    _ZERO_PLACEHOLDERS = frozenset({"0", "0.0", "0,0", "00", "-0", "+0"})
+    # Chỉ thay thế khi chuỗi chèn BẮT ĐẦU bằng ký tự của một giá trị (số, tên
+    # hàm / biến, tham chiếu <đối tượng>). Các toán tử như "+", ".", ")" vẫn
+    # được nối sau số 0 đang có.
+    _VALUE_START_CHARS = frozenset(
+        "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_<@"
+    )
+
+    @classmethod
+    def _should_clear_default_zero(cls, current_text: str, insert_text: str) -> bool:
+        """True nếu ô đang chỉ chứa số 0 mặc định và chuỗi chèn là một giá trị."""
+        if (current_text or "").strip() not in cls._ZERO_PLACEHOLDERS:
+            return False
+        if not insert_text:
+            return False
+        return insert_text[0] in cls._VALUE_START_CHARS
+
     def insert_text(self, text: str):
         """Chèn chuỗi ký tự vào ô văn bản đang active tại vị trí con trỏ.
 
@@ -376,6 +396,11 @@ class InputAssistanceDialog(QDialog):
         current_text = le.text()
         sel_start = le.selectionStart() if le.hasSelectedText() else le.cursorPosition()
         sel_len = len(le.selectedText()) if le.hasSelectedText() else 0
+
+        # Ô đang chỉ có số 0 mặc định (chưa bôi đen gì) -> chèn giá trị sẽ
+        # THAY THẾ toàn bộ nội dung, tránh "0" + "52" = "052".
+        if sel_len == 0 and self._should_clear_default_zero(current_text, text):
+            sel_start, sel_len = 0, len(current_text)
 
         prefix = current_text[:sel_start]
         postfix = current_text[sel_start + sel_len:]

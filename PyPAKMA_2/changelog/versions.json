@@ -1,17 +1,49 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.7.9",
+  "current_version": "0.7.11",
   "current_week": 7,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.7.11",
+      "week": 7,
+      "release_date": "2026-10-30",
+      "title": "[tien_dev] Đại tu Properties Dialog: phản hồi lỗi, tab Geometry & Event builder",
+      "summary": "Hộp thoại Properties chỉ còn báo lỗi (bỏ thông báo thành công thường trực, bỏ nhãn kết quả \"= 309\", lỗi hiện khi rời ô hoặc bấm OK), gộp tab Location + Angle thành tab Geometry (Position / Size / Rotation) với mục Advanced thu gọn cho vị trí tương đối và góc xiên, thêm cơ chế ẩn tab không áp dụng qua is_applicable(), và tab Event script hai chế độ: Event builder When→Do cho người dùng bình thường cùng Advanced PASCL cho người phát triển (round-trip luật trong thuộc tính script, Save Guard, PMScriptGenerator sinh handler onChange). Bộ kiểm thử TC7-27 → TC7-46, nối tiếp chuỗi TC7 (245/245 test pass).",
+      "is_current": true,
+      "file": "releases/0.7.11.md",
+      "highlights": [
+        "Phản hồi kiểm tra dữ liệu chỉ còn lỗi: bỏ \"✓ Valid …\", bỏ nhãn \"= 309\", lỗi hiện khi rời ô hoặc bấm OK",
+        "Tab Geometry gộp Location + Angle (Position / Size / Rotation); Δ và góc xiên nằm trong mục Advanced thu gọn nhưng backend giữ nguyên",
+        "Cơ chế is_applicable(): tab Image chỉ hiện với component thật sự nhận ảnh",
+        "Event script hai chế độ: Event builder When→Do (6 hành động) + Advanced PASCL, luật round-trip qua thuộc tính script",
+        "PMScriptGenerator sinh handler onChange từ script; Save Guard chặn thiếu tham số và tên widget không tham chiếu được; bộ kiểm thử TC7-27 → TC7-46"
+      ]
+    },
+    {
+      "version": "0.7.10",
+      "week": 7,
+      "release_date": "2026-10-30",
+      "title": "[tien_dev] Chuẩn hoá trục Oxy (Oy hướng lên) & đại tu Workspace",
+      "summary": "Chuyển workspace sang quy ước Descartes chuẩn của vật lý (gốc O ở góc dưới-trái, Ox sang phải, Oy hướng lên), dời hình Oxy xuống góc dưới-trái và thanh Zoom sang góc dưới-phải, ẩn hình Oxy ở tab Model, thêm badge tọa độ con trỏ. Kèm theo: bỏ glyph trục Oxy, co giãn đồng tỉ lệ cho đồng hồ/thiết bị đo, Graph giữ kết quả cuối khi chạy xong, menu chuột phải 3 cấp Add Component > nhóm palette > component, liên kết component, bổ sung 5 component còn thiếu so với PAKMA Delphi 5.0 (Line, Triangle, Clock, Resistor chain, Scale) và sửa 4 lỗi nhập số/công thức. Bộ kiểm thử TC7-01 → TC7-26 (225/225 test pass).",
+      "is_current": false,
+      "file": "releases/0.7.10.md",
+      "highlights": [
+        "Hệ trục Oxy chuẩn Descartes: Ox sang phải, Oy hướng lên, gốc O ở góc dưới-trái; thanh Zoom sang góc dưới-phải",
+        "Bỏ hẳn glyph trục Oxy; tab Model không vẽ hình Oxy; badge tọa độ (x, y) bám con trỏ, tự né mép và tự ẩn khi rời/resize",
+        "Đồng hồ và thiết bị đo co giãn đồng tỉ lệ khi kéo góc; Graph giữ nguyên kết quả cuối sau khi chạy xong",
+        "Menu chuột phải 3 cấp Add Component > nhóm palette > component (dùng chung ANIMATION_WIDGET_GROUPS với sidebar) và liên kết component bằng dây nối",
+        "Bổ sung 5 component còn thiếu so với PAKMA Delphi 5.0 (Line, Triangle, Clock, Resistor chain, Scale); sửa 4 lỗi nhập liệu; bộ kiểm thử TC7-01 → TC7-26"
+      ]
+    },
     {
       "version": "0.7.9",
       "week": 7,
       "release_date": "2026-10-30",
       "title": "Dịch tên tab hộp thoại Thuộc tính",
       "summary": "Tên tab của hộp thoại Thuộc tính (Text, Location, Angle, Display, Coordinate system...) trước đây luôn là tiếng Anh; nay dịch theo ngôn ngữ đang chọn qua bảng TITLE_KEYS và 25 khoá tab.* trong 3 tệp từ điển.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.7.9.md",
       "highlights": [
         "property_dialog_sheet.get_title() dịch tiêu đề tab theo catalog (25 tiêu đề)",

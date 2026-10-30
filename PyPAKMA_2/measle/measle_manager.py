@@ -108,20 +108,69 @@ class MeasleManager:
     def get_channel_names(self) -> List[str]:
         return self._device.get_channel_names()
 
+    def _resolve_channel_name(self, name: str) -> str:
+        """Anh xa ten kenh trong .pap sang ten kenh cua thiet bi hien hanh.
+
+        .pap cu luu ten kenh theo thiet bi goc ("LabPro:Channel#1"); khi chay
+        bang backend khac (SyntheticDevice) phai khop theo phan duoi sau dau ':'
+        de van doc dung du lieu, neu khong moi mau do deu tra 0.
+        """
+        text = str(name)
+        try:
+            available = [str(c) for c in (self._device.get_all_channel_names() or [])]
+        except Exception:
+            return text
+        lowered = text.lower()
+        for cand in available:
+            if cand.lower() == lowered:
+                return cand
+        suffix = lowered.split(":", 1)[1] if ":" in lowered else lowered
+        for cand in available:
+            cand_low = cand.lower()
+            cand_suffix = cand_low.split(":", 1)[1] if ":" in cand_low else cand_low
+            if cand_suffix == suffix:
+                return cand
+        return text
+
     # ------------------------------------------------------------------
     # Dinh nghia & dieu khien phien do
     # ------------------------------------------------------------------
+    def setup_measurement(self) -> None:
+        """Chuan bi thiet bi (MeasleSetupMeasurementNode.setupMeasurement)."""
+        self._device.setup_measurement()
+
+    def tidyup_measurement(self) -> None:
+        """Giai phong thiet bi (MeasleTidyupMeasurementNode.tidyupMeasurement)."""
+        self._measuring = False
+        try:
+            self._device.tidyup_measurement()
+        except Exception:
+            try:
+                self._device.stop_measurement()
+            except Exception:
+                pass
+
     def define_measurement(self, channels: List[str]) -> bool:
-        """Khai bao tap kenh can doc; lap bang kenh -> index (redir[])."""
-        # Loai bo trung lap giu nguyen thu tu.
+        """Khai bao tap kenh can doc; lap bang kenh -> index (redir[]).
+
+        Ten duoc anh xa sang kenh that cua thiet bi (xem _resolve_channel_name)
+        nhung bang tra cuu van giu ca ten goc trong .pap lan ten da anh xa, de
+        get_channel_value() dung duoc voi ca hai cach dat ten.
+        """
         uniq: List[str] = []
-        for c in channels or []:
-            if c not in uniq:
-                uniq.append(c)
+        index: Dict[str, int] = {}
+        for name in channels or []:
+            resolved = self._resolve_channel_name(name)
+            if resolved not in index:
+                index[resolved] = len(uniq)
+                uniq.append(resolved)
+            idx = index[resolved]
+            for alias in (str(name), str(name).lower(), resolved.lower()):
+                index[alias] = idx
         if not self._device.define_measurement(uniq):
             return False
         self._defined = uniq
-        self._channel_index = {name: i for i, name in enumerate(uniq)}
+        self._channel_index = index
         self._buffer.set_channels(uniq)
         self._latest = [0.0 for _ in uniq]
         return True
@@ -161,6 +210,8 @@ class MeasleManager:
         them lan giu cac goi trong cung mot buoc giai.
         """
         idx = self._channel_index.get(name)
+        if idx is None:
+            idx = self._channel_index.get(str(name).lower())
         if idx is None or idx >= len(self._latest):
             return 0.0
         return self._latest[idx]

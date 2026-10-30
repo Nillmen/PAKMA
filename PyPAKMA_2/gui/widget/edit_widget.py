@@ -11,8 +11,9 @@ from PyQt6.QtWidgets import (
     QStyleOptionGraphicsItem, QWidget, QLineEdit, QMenu, QGraphicsItem
 )
 from PyQt6.QtCore import Qt, QRectF, QRect
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QDoubleValidator
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 
+from gui.input.number_line_edit import make_number_validator
 from gui.widget.widget import Widget
 from util.i18n import tr
 from util.constants import (
@@ -40,14 +41,14 @@ def _to_number(text: str) -> Optional[float]:
 class InlineEditor(QLineEdit):
     """Ô nhập văn bản trực tiếp nổi trên Viewport của Canvas khi người dùng chỉnh sửa.
     Edit field la bien SO cua animation -> chan nhap lieu phi so tu goc
-    (QDoubleValidator) + Enter bi block se bao do, giu mo cho user sua."""
+    (validator regex, KHONG phu thuoc locale) + Enter bi block se bao do, giu mo
+    cho user sua."""
     def __init__(self, target_widget: "EditWidget", parent=None):
         super().__init__(parent)
         self.target_widget = target_widget
         self._committed = False
-        v = QDoubleValidator(-(1e30), 1e30, 15, self)
-        v.setNotation(QDoubleValidator.Notation.StandardNotation)
-        self.setValidator(v)
+        # Regex validator: QDoubleValidator theo locale he thong se nuot dau "."
+        self.setValidator(make_number_validator(self, "float"))
         self.textChanged.connect(self._clear_invalid_mark)
 
     def _clear_invalid_mark(self):
