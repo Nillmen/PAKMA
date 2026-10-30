@@ -10,7 +10,7 @@ Chỉ chứa cấu hình thuộc về MÁY/NGƯỜI DÙNG. Cấu hình thuộc v
 số, script...) vẫn nằm ở Project Options để được lưu chung với file .pap.
 """
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QComboBox,
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
     QSpinBox, QLineEdit, QPushButton, QCheckBox, QGroupBox, QMessageBox,
     QApplication, QFileDialog
 )
@@ -20,7 +20,7 @@ from util.i18n import I18nManager, tr, bind_text, bind_tip, bind_title
 from util.app_settings import (
     AppSettings, UI_FONT_SIZE_MIN, UI_FONT_SIZE_MAX
 )
-from util.constants import FILE_DIALOG_QSS, PROJECT_OPTIONS_MIN_WIDTH
+from util.constants import FILE_DIALOG_QSS
 from util.resource_manager import load_stylesheet
 
 # Cờ hiệu cho danh sách ngôn ngữ (chỉ là trang trí trước tên ngôn ngữ).
@@ -29,6 +29,9 @@ LANGUAGE_FLAGS = {
     "en": "\U0001F1EC\U0001F1E7 ",
     "de": "\U0001F1E9\U0001F1EA ",
 }
+
+# Hộp này chỉ có vài ô nên bó hẹp hơn Project Options (480) cho gọn.
+SETTINGS_MIN_WIDTH = 400
 
 
 class SettingsDialog(QDialog):
@@ -39,9 +42,10 @@ class SettingsDialog(QDialog):
         self.app_settings = settings or AppSettings.get_instance()
 
         self.setWindowTitle(tr("settings.title", "Settings"))
+        self.setObjectName("settingsDialog")   # QSS thu gon khoang trong cua nhom
         self.setModal(True)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
-        self.setMinimumWidth(PROJECT_OPTIONS_MIN_WIDTH)
+        self.setMinimumWidth(SETTINGS_MIN_WIDTH)
 
         app = QApplication.instance()
         if app and not app.styleSheet():
@@ -58,45 +62,42 @@ class SettingsDialog(QDialog):
     # ------------------------------------------------------------------
     def init_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(12)
+        layout.setContentsMargins(10, 8, 10, 10)
+        layout.setSpacing(4)
 
         # --- Nhóm 1: Ngôn ngữ giao diện -------------------------------
-        grp_lang = QGroupBox()
         # Dùng lại khoá "settings.language" của từ điển (trước ở trong Project
         # Options): không tạo khoá mới cho cùng một nhãn.
-        bind_title(grp_lang, "settings.language", "UI Language")
-        box_lang = QVBoxLayout(grp_lang)
+        box_lang = self._add_group(layout, "settings.language", "UI Language")
         self.combo_language = QComboBox()
         for code, display in I18nManager.get_instance().get_available_languages().items():
             self.combo_language.addItem(LANGUAGE_FLAGS.get(code, "") + display, code)
         box_lang.addWidget(self.combo_language)
-        layout.addWidget(grp_lang)
 
         # --- Nhóm 2: Hiển thị -----------------------------------------
-        grp_view = QGroupBox()
-        bind_title(grp_view, "settings.grp_appearance", "Appearance")
-        grid_view = QGridLayout(grp_view)
-        grid_view.setSpacing(8)
+        box_view = self._add_group(layout, "settings.grp_appearance", "Appearance")
+        row_font = QHBoxLayout()
+        row_font.setSpacing(6)
         lbl_font = QLabel()
         bind_text(lbl_font, "settings.lbl_font_size", "Interface font size (pt):")
         self.spin_font_size = QSpinBox()
         self.spin_font_size.setRange(UI_FONT_SIZE_MIN, UI_FONT_SIZE_MAX)
+        self.spin_font_size.setFixedWidth(64)
         bind_tip(self.spin_font_size, "settings.tip_font_size",
                  "Takes effect immediately on widgets that do not have their own "
                  "font size.")
-        grid_view.addWidget(lbl_font, 0, 0)
-        grid_view.addWidget(self.spin_font_size, 0, 1)
-        grid_view.setColumnStretch(1, 1)
-        layout.addWidget(grp_view)
+        row_font.addWidget(lbl_font)
+        row_font.addWidget(self.spin_font_size)
+        row_font.addStretch()
+        box_view.addLayout(row_font)
 
         # --- Nhóm 3: Tệp ----------------------------------------------
-        grp_file = QGroupBox()
-        bind_title(grp_file, "settings.grp_files", "Files")
-        box_file = QVBoxLayout(grp_file)
+        box_file = self._add_group(layout, "settings.grp_files", "Files")
         lbl_dir = QLabel()
+        lbl_dir.setObjectName("dialogTypeLabel")
         bind_text(lbl_dir, "settings.lbl_default_dir", "Default folder for Open / Save / Snapshot:")
         row_dir = QHBoxLayout()
+        row_dir.setSpacing(6)
         self.edit_dir = QLineEdit()
         self.edit_dir.setClearButtonEnabled(True)
         bind_tip(self.edit_dir, "settings.tip_default_dir",
@@ -108,32 +109,24 @@ class SettingsDialog(QDialog):
         row_dir.addWidget(self.btn_browse)
         box_file.addWidget(lbl_dir)
         box_file.addLayout(row_dir)
-        layout.addWidget(grp_file)
 
-        # --- Nhóm 4: In -----------------------------------------------
-        grp_print = QGroupBox()
-        bind_title(grp_print, "settings.grp_printing", "Printing")
-        box_print = QVBoxLayout(grp_print)
+        # --- Nhóm 4: In và Cửa sổ gộp lại -----------------------------
+        # Hai tuỳ chọn này chỉ là checkbox đã tự giải thích bản thân, không
+        # cần khung nhóm riêng -> bớt được 2 tiêu đề và khoảng trắng xung quanh.
+        box_other = self._add_group(layout, "settings.grp_other", "Other")
         self.chk_print_dialog = QCheckBox()
         bind_text(self.chk_print_dialog, "settings.chk_print_dialog",
                   "Ask for printer before printing")
         bind_tip(self.chk_print_dialog, "settings.tip_print_dialog",
                  "If off, the window is printed straight to the default printer, "
                  "like PAKMA 2002.")
-        box_print.addWidget(self.chk_print_dialog)
-        layout.addWidget(grp_print)
-
-        # --- Nhóm 5: Cửa sổ -------------------------------------------
-        grp_window = QGroupBox()
-        bind_title(grp_window, "settings.grp_window", "Window")
-        box_window = QVBoxLayout(grp_window)
         self.chk_remember_window = QCheckBox()
         bind_text(self.chk_remember_window, "settings.chk_remember_window",
                   "Remember window size and position")
         bind_tip(self.chk_remember_window, "settings.tip_remember_window",
                  "Off: every start opens with the standard size, centered.")
-        box_window.addWidget(self.chk_remember_window)
-        layout.addWidget(grp_window)
+        box_other.addWidget(self.chk_print_dialog)
+        box_other.addWidget(self.chk_remember_window)
 
         # --- Ghi chú ---------------------------------------------------
         lbl_hint = QLabel()
@@ -163,6 +156,20 @@ class SettingsDialog(QDialog):
         self.btn_ok.clicked.connect(self.on_accept)
         btn_bar.addWidget(self.btn_ok)
         layout.addLayout(btn_bar)
+
+    def _add_group(self, parent_layout, key, default_name):
+        """Thêm một QGroupBox bó sát vào layout và ô xếp trong của nó.
+
+        Tiêu đề nhóm do QSS định dạng (viền + chữ đậm) nên chỉ cần đặt
+        contentsMargins/spacing nhỏ là hết khoảng dư.
+        """
+        grp = QGroupBox()
+        bind_title(grp, key, default_name)
+        box = QVBoxLayout(grp)
+        box.setContentsMargins(8, 2, 8, 6)
+        box.setSpacing(3)
+        parent_layout.addWidget(grp)
+        return box
 
     def retranslate_ui(self):
         """Dịch lại tiêu đề cửa sổ (các nhãn đã tự cập nhật qua bind_text)."""

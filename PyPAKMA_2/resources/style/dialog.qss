@@ -52,6 +52,13 @@ QGroupBox::title {
     background-color: #ffffff;
 }
 
+/* Hộp Cài đặt: vài dòng thiết lập nên bó sát khung nhóm.
+   Mặc định chừa margin-top 12 + padding-top 14 = 26 px cho mỗi nhóm. */
+QDialog#settingsDialog QGroupBox {
+    margin-top: 7px;
+    padding-top: 7px;
+}
+
 /* Hộp nhập liệu văn bản trong Dialog */
 QDialog QLineEdit {
     border: 1px solid #cbd5e1;
