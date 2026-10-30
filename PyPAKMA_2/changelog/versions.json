@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.7.11",
+  "current_version": "0.7.12",
   "current_week": 7,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.7.12",
+      "week": 7,
+      "release_date": "2026-10-30",
+      "title": "Nút Cài đặt cấp ứng dụng (ngôn ngữ, cỡ chữ, thư mục, in, cửa sổ)",
+      "summary": "Thêm nút bánh răng 'Cài đặt' trên thanh công cụ chính mở hộp cấu hình cấp ứng dụng - tương đương PAKMA-Einstellungen của PAKMA 2002 (JPAKMA không có vì ngôn ngữ lấy từ Locale hệ điều hành): ngôn ngữ giao diện, cỡ chữ 7-16 pt, thư mục mặc định khi Mở/Lưu/Snapshot, hỏi máy in trước khi in và nhớ kích thước cửa sổ; tất cả giữ trong QSettings nên đổi một lần là các lần chạy sau vẫn còn. Ngôn ngữ rời Project Options vì nó thuộc về chương trình chứ không thuộc về tệp; cỡ chữ và thư mục được áp dụng ngay không cần khởi động lại; in nhớ máy in đã chọn. Kèm theo sửa 7 Action nối language_changed bằng lambda (giữ tham chiếu mạnh nên ném RuntimeError khi Qt đã hủy object) nay đăng ký qua bind_call dùng weakref.",
+      "is_current": true,
+      "file": "releases/0.7.12.md",
+      "highlights": [
+        "Nút Cài đặt (settings.png) sau Project Options: 5 mục của ứng dụng, lưu QSettings, giữ giữa các lần chạy",
+        "Ngôn ngữ rời Project Options sang hộp Cài đặt; cỡ chữ và ngôn ngữ áp dụng tức thì, không khởi động lại",
+        "Thư mục mặc định cho Open/Save/Snapshot; in nhớ máy in và có thể in thẳng không hỏi (kiểu PAKMA 2002)",
+        "Nhớ kích thước + vị trí cửa sổ qua saveGeometry/restoreGeometry, tắt là xoá dữ liệu cũ",
+        "bind_title/bind_call mới trong util/i18n; sửa lỗi RuntimeError của 7 Action; 16 test mới (276 passed)"
+      ]
+    },
     {
       "version": "0.7.11",
       "week": 7,
       "release_date": "2026-10-30",
       "title": "[tien_dev] Đại tu Properties Dialog: phản hồi lỗi, tab Geometry & Event builder",
       "summary": "Hộp thoại Properties chỉ còn báo lỗi (bỏ thông báo thành công thường trực, bỏ nhãn kết quả \"= 309\", lỗi hiện khi rời ô hoặc bấm OK), gộp tab Location + Angle thành tab Geometry (Position / Size / Rotation) với mục Advanced thu gọn cho vị trí tương đối và góc xiên, thêm cơ chế ẩn tab không áp dụng qua is_applicable(), và tab Event script hai chế độ: Event builder When→Do cho người dùng bình thường cùng Advanced PASCL cho người phát triển (round-trip luật trong thuộc tính script, Save Guard, PMScriptGenerator sinh handler onChange). Bộ kiểm thử TC7-27 → TC7-46, nối tiếp chuỗi TC7 (245/245 test pass).",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.7.11.md",
       "highlights": [
         "Phản hồi kiểm tra dữ liệu chỉ còn lỗi: bỏ \"✓ Valid …\", bỏ nhãn \"= 309\", lỗi hiện khi rời ô hoặc bấm OK",

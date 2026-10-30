@@ -1,0 +1,220 @@
+"""
+Hộp thoại "Cài đặt" cấp ỨNG DỤNG (nút bánh răng trên toolbar chính).
+
+Tương đương PAKMA-Einstellungen của PAKMA 2002 (Sources/fpakeig.pas, lưu vào
+PAKMA.INI). JPAKMA không có hộp thoại này - ngôn ngữ của nó lấy thẳng từ Locale
+của hệ điều hành - nên PyPAKMA_2 đưa ngôn ngữ vào đây và giữ mọi thứ trong
+QSettings (xem util/app_settings.py).
+
+Chỉ chứa cấu hình thuộc về MÁY/NGƯỜI DÙNG. Cấu hình thuộc về TỆP (dt, định dạng
+số, script...) vẫn nằm ở Project Options để được lưu chung với file .pap.
+"""
+from PyQt6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QComboBox,
+    QSpinBox, QLineEdit, QPushButton, QCheckBox, QGroupBox, QMessageBox,
+    QApplication, QFileDialog
+)
+from PyQt6.QtCore import Qt
+
+from util.i18n import I18nManager, tr, bind_text, bind_tip, bind_title
+from util.app_settings import (
+    AppSettings, UI_FONT_SIZE_MIN, UI_FONT_SIZE_MAX
+)
+from util.constants import FILE_DIALOG_QSS, PROJECT_OPTIONS_MIN_WIDTH
+from util.resource_manager import load_stylesheet
+
+# Cờ hiệu cho danh sách ngôn ngữ (chỉ là trang trí trước tên ngôn ngữ).
+LANGUAGE_FLAGS = {
+    "vi": "\U0001F1FB\U0001F1F3 ",
+    "en": "\U0001F1EC\U0001F1E7 ",
+    "de": "\U0001F1E9\U0001F1EA ",
+}
+
+
+class SettingsDialog(QDialog):
+    """Chọn ngôn ngữ, cỡ chữ, thư mục mặc định, cách in và thói quen cửa sổ."""
+
+    def __init__(self, parent=None, settings: AppSettings = None):
+        super().__init__(parent)
+        self.app_settings = settings or AppSettings.get_instance()
+
+        self.setWindowTitle(tr("settings.title", "Settings"))
+        self.setModal(True)
+        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
+        self.setMinimumWidth(PROJECT_OPTIONS_MIN_WIDTH)
+
+        app = QApplication.instance()
+        if app and not app.styleSheet():
+            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
+            if dlg_css:
+                self.setStyleSheet(dlg_css)
+
+        self.init_ui()
+        self.load_values()
+        I18nManager.get_instance().register_retranslate_target(self)
+
+    # ------------------------------------------------------------------
+    # Giao diện
+    # ------------------------------------------------------------------
+    def init_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 14, 14, 14)
+        layout.setSpacing(12)
+
+        # --- Nhóm 1: Ngôn ngữ giao diện -------------------------------
+        grp_lang = QGroupBox()
+        # Dùng lại khoá "settings.language" của từ điển (trước ở trong Project
+        # Options): không tạo khoá mới cho cùng một nhãn.
+        bind_title(grp_lang, "settings.language", "UI Language")
+        box_lang = QVBoxLayout(grp_lang)
+        self.combo_language = QComboBox()
+        for code, display in I18nManager.get_instance().get_available_languages().items():
+            self.combo_language.addItem(LANGUAGE_FLAGS.get(code, "") + display, code)
+        box_lang.addWidget(self.combo_language)
+        layout.addWidget(grp_lang)
+
+        # --- Nhóm 2: Hiển thị -----------------------------------------
+        grp_view = QGroupBox()
+        bind_title(grp_view, "settings.grp_appearance", "Appearance")
+        grid_view = QGridLayout(grp_view)
+        grid_view.setSpacing(8)
+        lbl_font = QLabel()
+        bind_text(lbl_font, "settings.lbl_font_size", "Interface font size (pt):")
+        self.spin_font_size = QSpinBox()
+        self.spin_font_size.setRange(UI_FONT_SIZE_MIN, UI_FONT_SIZE_MAX)
+        bind_tip(self.spin_font_size, "settings.tip_font_size",
+                 "Takes effect immediately on widgets that do not have their own "
+                 "font size.")
+        grid_view.addWidget(lbl_font, 0, 0)
+        grid_view.addWidget(self.spin_font_size, 0, 1)
+        grid_view.setColumnStretch(1, 1)
+        layout.addWidget(grp_view)
+
+        # --- Nhóm 3: Tệp ----------------------------------------------
+        grp_file = QGroupBox()
+        bind_title(grp_file, "settings.grp_files", "Files")
+        box_file = QVBoxLayout(grp_file)
+        lbl_dir = QLabel()
+        bind_text(lbl_dir, "settings.lbl_default_dir", "Default folder for Open / Save / Snapshot:")
+        row_dir = QHBoxLayout()
+        self.edit_dir = QLineEdit()
+        self.edit_dir.setClearButtonEnabled(True)
+        bind_tip(self.edit_dir, "settings.tip_default_dir",
+                 "Leave empty to use the demo-pap folder next to the program.")
+        self.btn_browse = QPushButton()
+        bind_text(self.btn_browse, "settings.btn_browse", "Browse...")
+        self.btn_browse.clicked.connect(self.choose_folder)
+        row_dir.addWidget(self.edit_dir, 1)
+        row_dir.addWidget(self.btn_browse)
+        box_file.addWidget(lbl_dir)
+        box_file.addLayout(row_dir)
+        layout.addWidget(grp_file)
+
+        # --- Nhóm 4: In -----------------------------------------------
+        grp_print = QGroupBox()
+        bind_title(grp_print, "settings.grp_printing", "Printing")
+        box_print = QVBoxLayout(grp_print)
+        self.chk_print_dialog = QCheckBox()
+        bind_text(self.chk_print_dialog, "settings.chk_print_dialog",
+                  "Ask for printer before printing")
+        bind_tip(self.chk_print_dialog, "settings.tip_print_dialog",
+                 "If off, the window is printed straight to the default printer, "
+                 "like PAKMA 2002.")
+        box_print.addWidget(self.chk_print_dialog)
+        layout.addWidget(grp_print)
+
+        # --- Nhóm 5: Cửa sổ -------------------------------------------
+        grp_window = QGroupBox()
+        bind_title(grp_window, "settings.grp_window", "Window")
+        box_window = QVBoxLayout(grp_window)
+        self.chk_remember_window = QCheckBox()
+        bind_text(self.chk_remember_window, "settings.chk_remember_window",
+                  "Remember window size and position")
+        bind_tip(self.chk_remember_window, "settings.tip_remember_window",
+                 "Off: every start opens with the standard size, centered.")
+        box_window.addWidget(self.chk_remember_window)
+        layout.addWidget(grp_window)
+
+        # --- Ghi chú ---------------------------------------------------
+        lbl_hint = QLabel()
+        lbl_hint.setWordWrap(True)
+        lbl_hint.setObjectName("dialogTypeLabel")
+        bind_text(lbl_hint, "settings.hint",
+                  "These settings belong to the program and are kept for the next "
+                  "start. Settings of the current project are in Project Options.")
+        layout.addWidget(lbl_hint)
+
+        layout.addStretch()
+
+        # --- Hàng nút Cancel / OK (giữ thứ tự như PropertyDialog) ------
+        from util.constants import BTN_OK, BTN_CANCEL
+        btn_bar = QHBoxLayout()
+        btn_bar.setSpacing(8)
+        btn_bar.addStretch()
+        self.btn_cancel = QPushButton()
+        self.btn_cancel.setObjectName("btnCancel")
+        bind_text(self.btn_cancel, "dialog.btn_cancel", BTN_CANCEL)
+        self.btn_cancel.clicked.connect(self.reject)
+        btn_bar.addWidget(self.btn_cancel)
+        self.btn_ok = QPushButton()
+        self.btn_ok.setObjectName("btnOk")
+        bind_text(self.btn_ok, "dialog.btn_ok", BTN_OK)
+        self.btn_ok.setDefault(True)
+        self.btn_ok.clicked.connect(self.on_accept)
+        btn_bar.addWidget(self.btn_ok)
+        layout.addLayout(btn_bar)
+
+    def retranslate_ui(self):
+        """Dịch lại tiêu đề cửa sổ (các nhãn đã tự cập nhật qua bind_text)."""
+        self.setWindowTitle(tr("settings.title", "Settings"))
+
+    # ------------------------------------------------------------------
+    # Nạp / lưu giá trị
+    # ------------------------------------------------------------------
+    def load_values(self):
+        store = self.app_settings
+        cur_lang = I18nManager.get_instance().get_language()
+        for idx in range(self.combo_language.count()):
+            if self.combo_language.itemData(idx) == cur_lang:
+                self.combo_language.setCurrentIndex(idx)
+                break
+        self.spin_font_size.setValue(store.ui_font_size())
+        self.edit_dir.setText(store.default_dir())
+        self.chk_print_dialog.setChecked(store.show_print_dialog())
+        self.chk_remember_window.setChecked(store.remember_window_geometry())
+
+    def choose_folder(self):
+        """Chọn thư mục mặc định bằng hộp thoại chọn thư mục chuẩn của Qt."""
+        start = self.edit_dir.text().strip() or self.app_settings.start_directory()
+        path = QFileDialog.getExistingDirectory(
+            self, tr("settings.folder_caption", "Choose Default Folder"), start)
+        if path:
+            self.edit_dir.setText(path)
+
+    def on_accept(self):
+        store = self.app_settings
+        folder = self.edit_dir.text().strip()
+        if folder and not _folder_exists(folder):
+            QMessageBox.warning(
+                self, tr("settings.title", "Settings"),
+                tr("settings.err_folder", "That folder does not exist.") + f"\n{folder}")
+            return
+
+        # Thứ tự quan trọng: ghi cấu hình TRƯỚC khi đổi ngôn ngữ, để mọi ô
+        # vừa sửa đã nằm trong kho trước khi hot-switch kéo retranslate_ui().
+        store.set_ui_font_size(self.spin_font_size.value())
+        store.set_default_dir(folder)
+        store.set_show_print_dialog(self.chk_print_dialog.isChecked())
+        store.set_remember_window_geometry(self.chk_remember_window.isChecked())
+
+        chosen = self.combo_language.currentData()
+        if chosen:
+            I18nManager.get_instance().set_language(chosen)
+
+        self.accept()
+
+
+def _folder_exists(folder: str) -> bool:
+    """Thư mục có thật trên đĩa (tách ra để test dễ ghi đè)."""
+    import os
+    return os.path.isdir(folder)

@@ -9,7 +9,7 @@ from gui.action.clipboard_manager import ClipboardManager
 from gui.command.delete_widget_cmd import DeleteWidgetCommand
 from gui.widget.widget import Widget
 from util.constants import ACTION_CUT, SHORTCUT_CUT, Icons
-from util.i18n import tr, I18nManager
+from util.i18n import tr, bind_call
 
 
 class CutAction(ActionStrategy):
@@ -22,10 +22,14 @@ class CutAction(ActionStrategy):
             shortcut=SHORTCUT_CUT,
             panel_provider=panel_provider
         )
-        self.setToolTip(f"{tr('ui.cut', ACTION_CUT)} ({SHORTCUT_CUT})")
+        self._update_tooltip()
         # Ngon ngu doi -> hint (tooltip) tinh lai bang tr() ngay.
-        I18nManager.get_instance().language_changed.connect(
-            lambda *_: self.setToolTip(f"{tr('ui.cut', ACTION_CUT)} ({SHORTCUT_CUT})"))
+        # bind_call (khong phai lambda) de khong nom RuntimeError khi Qt da xoa
+        # Action nay (chuong trinh dong, hoac MainView bi tao lai trong test).
+        bind_call(self, "_update_tooltip")
+
+    def _update_tooltip(self):
+        self.setToolTip(f"{tr('ui.cut', ACTION_CUT)} ({SHORTCUT_CUT})")
 
     def execute(self):
         panel = self.get_panel()

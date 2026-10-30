@@ -189,7 +189,8 @@ class I18nManager(QObject):
         """Rang buoc mot chuoi cua widget/action voi khoa i18n va tu dong doi khi hot-switch.
 
         Ap dung ngay tr() hien tai va moi lan language_changed (khong can khoi dong lai).
-        kind: "tooltip" (setToolTip) hoac "text" (setText - dung cho QAction/QLabel/QPushButton...).
+        kind: "tooltip" (setToolTip), "text" (setText - QAction/QLabel/QPushButton...)
+        hoac "title" (setTitle - tieu de QGroupBox).
         Day la cach ngan nhat de code tuong lai them chuoi dau vao i18n ma khong can
         viet retranslate_ui() thu cong.
         """
@@ -207,10 +208,34 @@ class I18nManager(QObject):
         try:
             if kind == "text":
                 widget.setText(text)
+            elif kind == "title":
+                widget.setTitle(text)
             else:
                 widget.setToolTip(text)
         except RuntimeError:
             pass  # C++ object da bi huy
+
+    def bind_call(self, obj, method_name: str) -> None:
+        """Goi ``obj.method_name()`` moi lan ngon ngu thay doi, an toan khi obj bi huy.
+
+        Dung cho cac Action co nhan/tooltip tinh theo trang thai (Run/Stop, Undo co
+        the hoan tac...) nen khong the chi bind_text mot chuoi tinh.
+        Ly do khong dung lambda dan: lambda giu tham chieu manh den chinh no nen
+        khong tu huy khi Qt xoa bo C++ object, lan doi ngon ngu ke tiep se nom
+        RuntimeError tu vat da chet.
+        """
+        ref = weakref.ref(obj, lambda _r: self._prune_targets())
+
+        def _invoke(*_args) -> None:
+            target = ref()
+            if target is None:
+                return
+            try:
+                getattr(target, method_name)()
+            except RuntimeError:
+                pass  # C++ object da bi huy
+
+        self.language_changed.connect(_invoke)
 
     def _apply_retranslate_all(self, *_args) -> None:
         """Duoc goi khi language_changed: chay retranslate_ui() muc tieu + cap nhat moi binding."""
@@ -281,3 +306,13 @@ def bind_text(widget, key: str, default: str) -> None:
 def bind_tip(widget, key: str, default: str) -> None:
     """Rang buoc setToolTip cua widget/action voi khoa i18n + tu dong doi khi hot-switch."""
     I18nManager.get_instance().bind_text(widget, key, default, kind="tooltip")
+
+
+def bind_title(widget, key: str, default: str) -> None:
+    """Rang buoc setTitle cua QGroupBox voi khoa i18n + tu dong doi khi hot-switch."""
+    I18nManager.get_instance().bind_text(widget, key, default, kind="title")
+
+
+def bind_call(obj, method_name: str) -> None:
+    """Goi ham cua obj moi lan ngon ngu doi, ty bo qua neu obj da bi huy."""
+    I18nManager.get_instance().bind_call(obj, method_name)

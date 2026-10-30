@@ -528,7 +528,24 @@
     "language": "UI Language",
     "lang_vi": "Tiếng Việt",
     "lang_en": "English",
-    "lang_de": "Deutsch (JPAKMA Original)"
+    "lang_de": "Deutsch (JPAKMA Original)",
+    "title": "Settings",
+    "grp_appearance": "Appearance",
+    "lbl_font_size": "Interface font size (pt):",
+    "tip_font_size": "Applied immediately to widgets that do not set their own font size.",
+    "grp_files": "Files",
+    "lbl_default_dir": "Default folder for Open / Save / Snapshot:",
+    "tip_default_dir": "Leave empty to use the demo-pap folder next to the program.",
+    "btn_browse": "Browse...",
+    "folder_caption": "Choose Default Folder",
+    "grp_printing": "Printing",
+    "chk_print_dialog": "Ask for printer before printing",
+    "tip_print_dialog": "If off, the window is printed straight to the default printer, like PAKMA 2002.",
+    "grp_window": "Window",
+    "chk_remember_window": "Remember window size and position",
+    "tip_remember_window": "If off, every start opens a centered window of the standard size.",
+    "hint": "These settings belong to the program and are kept for the next start. Settings of the current project are in Project Options.",
+    "err_folder": "That folder does not exist."
   },
   "ui": {
     "exit": "Exit",
@@ -709,7 +726,9 @@
     "tool_resistorchain": "Resistor chain",
     "tool_clock": "Clock",
     "tool_scale": "Scale",
-    "script_error": "Script error: {message}"
+    "script_error": "Script error: {message}",
+    "settings": "Settings",
+    "settings_tip": "Application settings: language, font, folders, printing"
   },
   "doc": {
     "title": "Documents",

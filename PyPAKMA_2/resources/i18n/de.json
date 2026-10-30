@@ -528,7 +528,24 @@
     "language": "Sprache",
     "lang_vi": "Tiếng Việt",
     "lang_en": "English",
-    "lang_de": "Deutsch (JPAKMA Original)"
+    "lang_de": "Deutsch (JPAKMA Original)",
+    "title": "Einstellungen",
+    "grp_appearance": "Darstellung",
+    "lbl_font_size": "Schriftgröße der Oberfläche (pt):",
+    "tip_font_size": "Gilt sofort für alle Bedienelemente ohne eigene Schriftgröße.",
+    "grp_files": "Dateien",
+    "lbl_default_dir": "Standardordner für Öffnen / Speichern / Snapshot:",
+    "tip_default_dir": "Leer lassen, um den Ordner demo-pap neben dem Programm zu verwenden.",
+    "btn_browse": "Durchsuchen...",
+    "folder_caption": "Standardordner wählen",
+    "grp_printing": "Drucken",
+    "chk_print_dialog": "Drucker vor dem Drucken abfragen",
+    "tip_print_dialog": "Aus: direkt auf den Standarddrucker drucken, wie in PAKMA 2002.",
+    "grp_window": "Fenster",
+    "chk_remember_window": "Fenstergröße und -position merken",
+    "tip_remember_window": "Aus: jedes Fenster wird standardgroß und zentriert geöffnet.",
+    "hint": "Diese Einstellungen gehören zum Programm und bleiben für den nächsten Start erhalten. Projekteinstellungen finden Sie in den Projekt-Optionen.",
+    "err_folder": "Dieser Ordner existiert nicht."
   },
   "ui": {
     "exit": "Beenden",
@@ -709,7 +726,9 @@
     "tool_resistorchain": "Widerstandskette",
     "tool_clock": "Uhr",
     "tool_scale": "Skala",
-    "script_error": "Skriptfehler: {message}"
+    "script_error": "Skriptfehler: {message}",
+    "settings": "Einstellungen",
+    "settings_tip": "Programmeinstellungen: Sprache, Schrift, Ordner, Drucken"
   },
   "doc": {
     "title": "Dokumente",

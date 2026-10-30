@@ -197,25 +197,10 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         box_model.addWidget(self.cb_model_in_animation)
         layout.addWidget(grp_model, 1, 1)
 
-        # Group 5: UI Language (Hệ thống Đa ngôn ngữ i18n)
-        grp_lang = QGroupBox(tr("settings.language", default="UI Language"))
-        box_lang = QHBoxLayout(grp_lang)
-        self.combo_language = QComboBox()
-        # Danhsach ngon ngu duoc lay TU DONG tu cac file JSON trong resources/i18n.
-        # Them ngon ngu moi = tha 1 file <ma>.json (co khoa "language_name"), khong can sua code.
-        mgr = I18nManager.get_instance()
-        flag_map = {"vi": "\U0001F1FB\U0001F1F3 ", "en": "\U0001F1EC\U0001F1E7 ", "de": "\U0001F1E9\U0001F1EA "}
-        for code, display in mgr.get_available_languages().items():
-            self.combo_language.addItem(flag_map.get(code, "") + display, code)
-
-        cur_lang = mgr.get_language()
-        for idx in range(self.combo_language.count()):
-            if self.combo_language.itemData(idx) == cur_lang:
-                self.combo_language.setCurrentIndex(idx)
-                break
-        box_lang.addWidget(self.combo_language)
-        box_lang.addStretch()
-        layout.addWidget(grp_lang, 2, 0, 1, 2)
+        # Ngôn ngữ giao diện KHÔNG còn ở đây: nó thuộc về ỨNG DỤNG (giữ trong
+        # QSettings, áp dụng cho mọi tệp) chứ không thuộc về TỆP đang mở, nên đã
+        # chuyển sang hộp Cài đặt cấp ứng dụng (gui/dlg/settings_dialog.py).
+        # JPAKMA cũng không có tuỳ chọn ngôn ngữ trong ProjectOptionsDialog.java.
 
         return widget
 
@@ -435,12 +420,8 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
                 first_wid.setFocus()
             return
 
-        # 1. Áp dụng ngôn ngữ giao diện nếu có thay đổi
-        if hasattr(self, "combo_language"):
-            chosen_lang = self.combo_language.currentData()
-            if chosen_lang:
-                from util.i18n import I18nManager
-                I18nManager.get_instance().set_language(chosen_lang)
+        # 1. Ngôn ngữ giao diện do hộp Cài đặt cấp ứng dụng quản lý (xem
+        #    gui/dlg/settings_dialog.py) - o day chi con cau hinh cua chinh tep.
 
         if self.settings_model:
             self.save_to_model(self.settings_model)

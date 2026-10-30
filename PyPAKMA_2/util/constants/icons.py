@@ -15,6 +15,7 @@ class Icons:
     COMPILE = "ed_Compile.gif"
     FONT = "ed_Font.gif"
     PRJ_OPTIONS = "prjoptions.gif"
+    SETTINGS = "settings.png"          # Nut Cai dat cap ung dung (PAKMA-Einstellungen)
     MEASLE_SETUP = "measlesetup.gif"
     EVENT_LOG = "eventlog.gif"
     SNAPSHOT = "snapshot.gif"

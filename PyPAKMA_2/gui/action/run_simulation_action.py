@@ -5,7 +5,7 @@ Action chạy / dừng mô phỏng PME (Phím tắt F9).
 from PyQt6.QtGui import QAction, QKeySequence
 from pme.pme_engine import PMEEngine
 from util.resource_manager import get_icon
-from util.i18n import tr, I18nManager
+from util.i18n import tr, bind_call
 from util.constants import (
     Icons, ACTION_SIM_RUN, ACTION_SIM_STOP,
     TOOLTIP_SIM_RUN, TOOLTIP_SIM_STOP,
@@ -24,7 +24,8 @@ class RunSimulationAction(QAction):
         self.engine.state_changed.connect(self._on_state_changed)
         self._apply_text()
         # Tu dong dich lai nhan/tooltip khi nguoi dung doi ngon ngu truc tiep.
-        I18nManager.get_instance().language_changed.connect(lambda *_: self._apply_text())
+        # bind_call tự động bỏ qua khi Qt đã xóa Action (tránh RuntimeError lần sau).
+        bind_call(self, "_apply_text")
 
     def _apply_text(self):
         if self._running:

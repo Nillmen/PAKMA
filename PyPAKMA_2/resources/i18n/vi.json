@@ -528,7 +528,24 @@
     "language": "Ngôn ngữ giao diện",
     "lang_vi": "Tiếng Việt",
     "lang_en": "English",
-    "lang_de": "Deutsch (Chuẩn JPAKMA)"
+    "lang_de": "Deutsch (Chuẩn JPAKMA)",
+    "title": "Cài đặt",
+    "grp_appearance": "Hiển thị",
+    "lbl_font_size": "Cỡ chữ giao diện (pt):",
+    "tip_font_size": "Áp dụng ngay cho các điều khiển không tự đặt cỡ chữ riêng.",
+    "grp_files": "Tệp",
+    "lbl_default_dir": "Thư mục mặc định khi Mở / Lưu / Snapshot:",
+    "tip_default_dir": "Để trống sẽ dùng thư mục demo-pap cạnh chương trình.",
+    "btn_browse": "Chọn...",
+    "folder_caption": "Chọn thư mục mặc định",
+    "grp_printing": "In",
+    "chk_print_dialog": "Hỏi máy in trước khi in",
+    "tip_print_dialog": "Tắt thì in thẳng ra máy in mặc định, giống PAKMA 2002.",
+    "grp_window": "Cửa sổ",
+    "chk_remember_window": "Nhớ kích thước và vị trí cửa sổ",
+    "tip_remember_window": "Tắt thì mỗi lần mở đều là cửa sổ cỡ chuẩn, đặt giữa màn hình.",
+    "hint": "Các thiết lập này thuộc về chương trình và được giữ cho lần chạy sau. Cấu hình của dự án đang mở nằm ở Project Options.",
+    "err_folder": "Thư mục này không tồn tại."
   },
   "ui": {
     "exit": "Thoát",
@@ -709,7 +726,9 @@
     "tool_resistorchain": "Dãy điện trở",
     "tool_clock": "Đồng hồ",
     "tool_scale": "Thang chia độ",
-    "script_error": "Lỗi kịch bản: {message}"
+    "script_error": "Lỗi kịch bản: {message}",
+    "settings": "Cài đặt",
+    "settings_tip": "Cài đặt của chương trình: ngôn ngữ, cỡ chữ, thư mục, in"
   },
   "doc": {
     "title": "Tài liệu",
