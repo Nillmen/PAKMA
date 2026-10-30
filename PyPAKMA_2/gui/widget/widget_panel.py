@@ -423,12 +423,22 @@ class WidgetPanel(QGraphicsScene):
         super().keyPressEvent(event)
 
     def contextMenuEvent(self, event):
-        """Menu chuột phải trên vùng TRỐNG của workspace Tab Animation.
+        """Menu chuột phải trên workspace Tab Animation.
 
-        Cấu trúc: right click > "Add Component" > "<nhóm palette>" > "<Component>",
-        tạo ngay component tại vị trí con trỏ. Widget đã có menu ngữ cảnh riêng
-        (Widget.contextMenuEvent) nên ở đây chỉ xử lý nền trống.
+        Hai nhánh, theo đúng thứ tự ưu tiên:
+          1. Có đối tượng dưới con trỏ và nó tự có menu riêng (Widget: Properties,
+             Copy&Paste, Z-Order; dây nối; nhãn; tay xoay...) -> giao cho nó.
+          2. Nền trống -> menu "Add Component" > <nhóm palette> > <Component>,
+             tạo ngay component tại vị trí chuột phải.
+
+        Lý do phải tự kiểm tra item: Qt chỉ chuyển sự kiện này xuống item khi scene
+        đã ghi nhận con trỏ đang nằm trên item (underMouse). Đường đó không đáng tin
+        ở đây vì mouse move bị CanvasMouseControl giữ lại trước khi tới scene, nên
+        từ 0.7.5 mọi cú chuột phải đều rơi vào nhánh 2 và **mất menu Properties**.
         """
+        if self._dispatch_context_menu_to_item(event):
+            return
+
         if self.component_menu_enabled and getattr(self, "is_design_mode", True):
             menu = self.build_component_menu(event.scenePos())
             if not menu.isEmpty():
@@ -436,6 +446,34 @@ class WidgetPanel(QGraphicsScene):
                 event.accept()
                 return
         super().contextMenuEvent(event)
+
+    def _dispatch_context_menu_to_item(self, event) -> bool:
+        """Gọi contextMenuEvent của item trên cùng dưới con trỏ nếu nó có menu riêng.
+
+        Trả về True khi đã có item xử lý (event được accept) -> nền trống không được
+        bật menu "Add Component" nữa.
+        """
+        item = self.item_with_own_menu(event.scenePos())
+        if item is None:
+            return False
+        item.contextMenuEvent(event)
+        return event.isAccepted()
+
+    def item_with_own_menu(self, scene_pos: QPointF):
+        """Item trên cùng tại `scene_pos` tự có menu ngữ cảnh, hoặc None.
+
+        Nhận diện bằng cách so handler của lớp với bản mặc định của QGraphicsItem:
+        item nào không tự làm gì với menu (ResizeHandle, khung chọn...) thì bỏ qua
+        để còn rơi xuống các item bên dưới.
+        """
+        from PyQt6.QtWidgets import QGraphicsItem
+        default_handler = QGraphicsItem.contextMenuEvent
+        for item in self.items(scene_pos):        # item trên cùng duoc liet ke truoc
+            handler = getattr(type(item), "contextMenuEvent", None)
+            if handler is None or handler is default_handler:
+                continue
+            return item
+        return None
 
     def delete_selected(self):
         """Xóa các đối tượng đang chọn qua DeleteWidgetCommand có lưu lịch sử Undo."""

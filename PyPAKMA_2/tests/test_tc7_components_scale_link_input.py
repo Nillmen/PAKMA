@@ -9,6 +9,8 @@ Nội dung:
           (sync_from_model(preserve_runtime_data=True) không xoá điểm đã vẽ).
   TC7-16  Chuột phải workspace -> "Add Component" -> "<Nhóm palette>" -> "<Component>"
           (build_component_menu + create_widget_at tại đúng vị trí chuột phải).
+  TC7-16b Chuột phải NGAY TRÊN component phải mở menu của component (Properties,
+          Copy&Paste, Z-Order) chứ không phải menu nền (regression 0.7.5).
   TC7-17  Chuột phải component -> liên kết component (link_to + menu con).
   TC7-18  Đủ 5 component còn thiếu so với PAKMA Borland Delphi 5.0
           (Line, Triangle, Clock, Resistor chain, Scale).
@@ -180,6 +182,75 @@ def test_tc7_16_component_created_at_right_click_position():
     assert isinstance(widget, ClockWidget)
     assert widget in panel.items(), "Widget phải được thêm vào workspace"
     assert widget.scenePos() == pos, "Tạo đúng tại vị trí con trỏ chuột phải"
+
+
+class _FakeContextMenuEvent:
+    """Thế thân cho QGraphicsSceneContextMenuEvent (PyQt6 không dựng được trực tiếp)."""
+
+    def __init__(self, scene_pos):
+        self._scene_pos = scene_pos
+        self._accepted = False
+
+    def scenePos(self):
+        return self._scene_pos
+
+    def screenPos(self):
+        return QPointF(self._scene_pos)
+
+    def accept(self):
+        self._accepted = True
+
+    def isAccepted(self):
+        return self._accepted
+
+
+def test_tc7_16b_right_click_on_component_keeps_its_own_menu(monkeypatch):
+    """TC7-16b: Chuột phải LÊN component phải mở menu của nó, không phải menu nền.
+
+    Regression 0.7.5: WidgetPanel.contextMenuEvent dựng menu "Add Component" cho
+    mọi vị trí, còn Qt chỉ chuyển sự kiện xuống item khi scene đã ghi nhận con trỏ
+    trên item -> Properties/Copy&Paste/Z-Order của đối tượng biến mất.
+    """
+    panel = WidgetPanel(width=1000, height=800)
+    panel.component_menu_enabled = True      # nhu Tab Animation trong app that
+    rect = panel.create_widget_at("rect.gif", QPointF(120.0, 80.0))
+    assert rect is not None
+
+    background_calls = []
+    object_calls = []
+
+    class _NoPopupMenu(QMenu):
+        def exec(self, *args, **kwargs):
+            return 0
+
+    def fake_build(scene_pos=None):
+        background_calls.append(scene_pos)
+        menu = _NoPopupMenu()
+        menu.addAction("Add Component")   # khong rong thi moi duoc dung nhu that
+        return menu
+
+    monkeypatch.setattr(panel, "build_component_menu", fake_build)
+    monkeypatch.setattr(
+        Widget, "contextMenuEvent",
+        lambda self, event: (object_calls.append(self), event.accept()))
+
+    # 1. Nắm ngay trên rect -> menu của rect được dùng, menu nền KHÔNG chạy
+    event = _FakeContextMenuEvent(QPointF(120.0, 80.0))
+    panel.contextMenuEvent(event)
+    assert object_calls == [rect], "Phải giao sự kiện cho chính đối tượng dưới con trỏ"
+    assert background_calls == [], "Đã có menu của đối tượng thì menu nền phải im"
+    assert event.isAccepted()
+
+    # 2. Nền trống -> menu "Add Component" vẫn hoạt động bình thường
+    object_calls.clear()
+    event_bg = _FakeContextMenuEvent(QPointF(900.0, 700.0))
+    panel.contextMenuEvent(event_bg)
+    assert len(background_calls) == 1, "Nền trống phải hiện menu Add Component"
+    assert object_calls == []
+
+    # 3. Chính hàm chọn item: có đối tượng -> trả item, không -> None
+    assert panel.item_with_own_menu(QPointF(120.0, 80.0)) is rect
+    assert panel.item_with_own_menu(QPointF(900.0, 700.0)) is None
 
 
 # ---------------------------------------------------------------- TC7-17
