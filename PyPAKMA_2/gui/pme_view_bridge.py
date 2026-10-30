@@ -1,0 +1,106 @@
+"""
+Cầu nối PME -> Giao diện (Dependency Inversion).
+
+PMEEngine (tầng pme) KHÔNG được biết MainView. Nó chỉ trao đổi qua đối tượng
+cầu nối dưới đây do lớp trình diễn (gui) cài đặt. Nhờ vậy chiều phụ thuộc vẫn
+là `gui -> pme` như sơ đồ tầng (EA/PyPAKMA Layer Architecture).
+
+Ánh xạ JPAKMA: PME phát tín hiệu (stateChanged, stepDispatched...) và View tự
+cập nhật; ở đây PME gọi các lời gọi có tên rõ ràng thay vì tự thao tác widget.
+"""
+
+
+class PMEViewBridge:
+    """Cài đặt phần giao diện mà PMEEngine cần (xem pme/pme_engine.py)."""
+
+    def __init__(self, main_view):
+        self.main_view = main_view
+
+    # -----------------------------------------------------------------
+    # Tiện ích nội bộ
+    # -----------------------------------------------------------------
+
+    def _panel_of(self, view_name: str):
+        """Panel chứa các item của một tab (GraphView/PMView)."""
+        view = getattr(self.main_view, view_name, None)
+        if view is None:
+            return None
+        return (getattr(view, "panel", None)
+                or getattr(view, "widget_panel", None)
+                or getattr(view, "canvas_scene", None))
+
+    # -----------------------------------------------------------------
+    # Tài liệu / kịch bản
+    # -----------------------------------------------------------------
+
+    def sync_document(self):
+        """Đẩy thay đổi đang có trên canvas xuống Document trước khi sinh script."""
+        sync = getattr(self.main_view, "sync_document_from_views", None)
+        if callable(sync):
+            sync()
+
+    def set_script_text(self, script: str):
+        """Hiển thị kịch bản PASCL vừa sinh trong ScriptView (nếu đang mở)."""
+        script_view = getattr(self.main_view, "script_view", None)
+        pane = getattr(script_view, "text_pane", None)
+        if pane is not None:
+            pane.setPlainText(script)
+
+    def show_animation_tab(self):
+        """Chuyển sang Tab Hoạt họa để người dùng theo dõi."""
+        tabbed = getattr(self.main_view, "tabbed_pane", None)
+        if tabbed is not None:
+            tabbed.setCurrentIndex(0)
+
+    # -----------------------------------------------------------------
+    # Canvas hoạt họa
+    # -----------------------------------------------------------------
+
+    def animation_scene(self):
+        """Scene mà bộ thông dịch PASCL thao tác."""
+        gv = getattr(self.main_view, "graph_view", None)
+        return getattr(gv, "canvas_scene", None) if gv is not None else None
+
+    def animation_panel(self):
+        panel = self._panel_of("graph_view")
+        if panel is None:
+            gv = getattr(self.main_view, "graph_view", None)
+            panel = getattr(gv, "canvas_scene", None) if gv is not None else None
+        return panel
+
+    def animation_items(self):
+        panel = self.animation_panel()
+        return panel.items() if panel is not None else []
+
+    def reset_graphs(self):
+        """Xóa các đường cong đồ thị của lần chạy trước."""
+        for item in self.animation_items():
+            reset = getattr(item, "reset_graph", None)
+            if callable(reset):
+                reset()
+
+    def rebuild_animation(self):
+        """Dựng lại toàn bộ widget hoạt họa từ tài liệu thiết kế."""
+        gv = getattr(self.main_view, "graph_view", None)
+        doc = getattr(self.main_view, "document", None)
+        if gv is not None and doc is not None:
+            gv.set_document(doc)
+
+    def clear_stamps(self):
+        """Xóa vệt quỹ đạo Stamping trên Canvas."""
+        gv = getattr(self.main_view, "graph_view", None)
+        if gv is None:
+            return
+        clear = getattr(gv, "clear_canvas_trails", None)
+        if not callable(clear):
+            clear = getattr(gv, "clear_stamped_canvas", None)
+        if callable(clear):
+            clear()
+
+    # -----------------------------------------------------------------
+    # Tab Mô hình
+    # -----------------------------------------------------------------
+
+    def model_items(self):
+        panel = self._panel_of("pm_view")
+        return panel.items() if panel is not None else []

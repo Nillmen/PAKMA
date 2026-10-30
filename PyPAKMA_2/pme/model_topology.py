@@ -75,23 +75,27 @@ class ModelTopology:
         # 5. Tính toán chỉ số thời gian vi phân và maxTime
         self.max_time = self.pm_wm_time_list.build(doc, self.connection_table)
 
+    #: Callback hiển thị hộp thoại lỗi nhất quán, do lớp GUI gán vào:
+    #: factory(iCS, iTI, parent) -> None. Tầng PME không tự import dialog.
+    consistency_dialog_factory = None
+
     def check_consistency(self, show_dialog: bool = False, parent=None) -> bool:
         """
         Kiểm tra xem mô hình có đạt tính nhất quán không.
-        Nếu vi phạm và show_dialog=True, hiển thị PMConsistencyDialog.
+        Nếu vi phạm và có factory do GUI gán, gọi factory để hiển thị lỗi.
         """
         total_errors = self.error_cycles + self.error_time_inconsistencies
         if total_errors > 0:
-            if show_dialog:
-                from gui.dlg.pm_consistency_dialog import PMConsistencyDialog
-                dlg = PMConsistencyDialog(
-                    iCS=self.error_cycles,
-                    iTI=self.error_time_inconsistencies,
-                    iSE=0,
-                    iTL=0,
-                    parent=parent
-                )
-                dlg.exec()
+            factory = self.consistency_dialog_factory
+            if show_dialog and callable(factory):
+                try:
+                    factory(
+                        self.error_cycles,
+                        self.error_time_inconsistencies,
+                        parent
+                    )
+                except Exception:
+                    pass
             return False
         return True
 

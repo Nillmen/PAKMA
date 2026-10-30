@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import QDialog, QWidget
 from conftest import FakeOwner
 from gui.dlg.dialog_scroll_fit import DialogWidthAutoFitMixin
 from gui.dlg.farb_sheet import FarbSheet
+from gui.util.color_codec import get_color
 from gui.widget.oval_widget import OvalWidget
 from gui.widget.rect_widget import RectWidget
 from model.widget_model import WidgetModel
@@ -143,7 +144,7 @@ def test_border_color_is_saved(qtbot):
     sheet.load_properties(model)
     sheet.border_swatches[4].click()  # preset "#EF4444"
     sheet.save_properties(model)
-    assert model.get_color("bordercolor").name().lower() == "#ef4444"
+    assert get_color(model, "bordercolor").name().lower() == "#ef4444"
     assert model.get_double(ATTR_BORDER) == 2.0
 
 

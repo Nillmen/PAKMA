@@ -11,6 +11,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath
 
 from gui.widget.arrow_widget import ArrowWidget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_VECTOR, VECTOR_DEFAULT_WIDTH, VECTOR_DEFAULT_HEIGHT,
@@ -83,11 +84,11 @@ class VectorWidget(ArrowWidget):
         # Widget/ArrowWidget chi sync fill_color va border_color; 2 attr nay
         # phai duoc cap nhat o day de phan anh mau user chon trong FarbSheet.
         if hasattr(self, "model") and self.model:
-            c = self.model.get_color("color", None)
+            c = get_color(self.model, "color", None)
             if c:
                 self.line_color = QColor(c)
-            hc = (self.model.get_color("bordercolor", None)
-                  or self.model.get_color(ATTR_BORDER_COLOR, None))
+            hc = (get_color(self.model, "bordercolor", None)
+                  or get_color(self.model, ATTR_BORDER_COLOR, None))
             if hc:
                 self.head_color = QColor(hc)
         self.update()

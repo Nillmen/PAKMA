@@ -143,7 +143,7 @@ class HelpDialog(QDialog):
             self._btn_close.setText(tr("common.close", "Close"))
 
     def _open_user_guide(self):
-        from document.viewer_dialog import DocumentViewerDialog
+        from gui.dlg.help_viewer import DocumentViewerDialog
         DocumentViewerDialog.open_documentation(self)
 
     def _open_versions(self):

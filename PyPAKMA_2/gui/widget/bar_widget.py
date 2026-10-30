@@ -5,6 +5,7 @@ from PyQt6.QtCore import Qt, QPointF, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
 
 from gui.widget.arrow_widget import ArrowWidget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_BAR, BAR_DEFAULT_WIDTH, BAR_DEFAULT_HEIGHT,
@@ -106,8 +107,8 @@ class BarWidget(ArrowWidget):
         dash_pattern = []
         if hasattr(self, "model") and self.model:
             b_w = border_width(self.model, BAR_BORDER_WIDTH)
-            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
-                  or self.model.get_color("bordercolor", None))
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
             if bc:
                 b_col = bc
             dashes_str = self.model.get_string(ATTR_DASHES, "") or ""

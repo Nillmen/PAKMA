@@ -23,6 +23,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QBrush
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.util.color_codec import get_color
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_VECTORS, LBL_COL_VECTOR, LBL_COL_POLAR, LBL_COL_RELATIVE,
@@ -127,7 +128,7 @@ class MultiVectorElementsSheet(PropertyDialogSheet):
         try:
             count = self._row_count(model)
             self.table.setRowCount(count)
-            base_color = model.get_color(ATTR_COLOR, None) or QColor(0, 0, 255)
+            base_color = get_color(model, ATTR_COLOR, None) or QColor(0, 0, 255)
 
             for row in range(count):
                 polar = self._is_polar(model, row)
@@ -151,7 +152,7 @@ class MultiVectorElementsSheet(PropertyDialogSheet):
                 it4 = QTableWidgetItem(self._load_double(model, key4, row))
                 self.table.setItem(row, COL_ANGLE_Y, it4)
 
-                col = model.get_color(PREFIX_COLOR + str(row), base_color)
+                col = get_color(model, PREFIX_COLOR + str(row), base_color)
                 self.table.setItem(row, COL_COLOR, self._make_color_item(col))
         finally:
             self._loading = False
@@ -214,7 +215,7 @@ class MultiVectorElementsSheet(PropertyDialogSheet):
             return
         model = self._model
         key = PREFIX_COLOR + str(row)
-        current = model.get_color(key, None) or model.get_color(ATTR_COLOR, None) or QColor(0, 0, 255)
+        current = get_color(model, key, None) or get_color(model, ATTR_COLOR, None) or QColor(0, 0, 255)
         chosen = QColorDialog.getColor(current, self, tr("dialog.lbl_col_color", LBL_COL_COLOR))
         if not chosen.isValid():
             return

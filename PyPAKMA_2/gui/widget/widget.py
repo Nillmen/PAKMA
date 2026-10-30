@@ -15,6 +15,7 @@ from util.resource_manager import get_image_path, get_icon
 from util.constants.icons import Icons
 from util.i18n import tr
 from util.math_util import color_channel
+from gui.util.color_codec import get_color
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
     WIDGET_LABEL_HEIGHT, WIDGET_MIN_WIDTH,
@@ -282,7 +283,7 @@ class Widget(QGraphicsItem):
         if isinstance(anim, QColor) and anim.isValid():
             return anim
         if self.model and self.model.contains("color"):
-            c = self.model.get_color("color")
+            c = get_color(self.model, "color")
             if isinstance(c, QColor) and c.isValid():
                 return c
         return None
@@ -463,6 +464,35 @@ class Widget(QGraphicsItem):
                 r.setBottom(new_bottom)
             else:
                 r.setBottom(self._drag_start_rect.top() + SHAPE_MIN_HEIGHT)
+
+        # KHOA TI LE ngang:doc khi keo GOC - chi cho widget dat keep_aspect_ratio
+        # (dong ho Analog, Nhiet ke): keo to/thu thi rong va cao cung tang/giam
+        # theo ti le hien tai, khong keo lech lam méo hinh (mat tron -> elip, bau
+        # tron -> méo). Keo CANH giua van tu do (khong roi vao day).
+        _corner = (HandlePosition.TOP_LEFT, HandlePosition.TOP_RIGHT,
+                   HandlePosition.BOTTOM_LEFT, HandlePosition.BOTTOM_RIGHT)
+        if getattr(self, "keep_aspect_ratio", False) and pos in _corner:
+            sw = self._drag_start_rect.width()
+            sh = self._drag_start_rect.height()
+            if sw > 0 and sh > 0:
+                aspect = sw / sh
+                # truc nao lech ty le nhieu hon -> chu dao
+                if abs(r.width() - sw) / sw >= abs(r.height() - sh) / sh:
+                    new_w = max(SHAPE_MIN_WIDTH, r.width())
+                    new_h = new_w / aspect
+                else:
+                    new_h = max(SHAPE_MIN_HEIGHT, r.height())
+                    new_w = new_h * aspect
+                # dinh lai r, giu co dinh canh/goc DOI LAP (neo)
+                r = QRectF(self._drag_start_rect)
+                if pos in (HandlePosition.TOP_LEFT, HandlePosition.BOTTOM_LEFT):
+                    r.setLeft(r.right() - new_w)
+                else:
+                    r.setRight(r.left() + new_w)
+                if pos in (HandlePosition.TOP_LEFT, HandlePosition.TOP_RIGHT):
+                    r.setTop(r.bottom() - new_h)
+                else:
+                    r.setBottom(r.top() + new_h)
 
         # GIU bat buoc _rect LUON dinh tam tren pos() - toan bo he toa do / neo /
         # model.x cua vat khoi gia dinh dieu nay (pos = TAM, model.x/y = goc
@@ -897,7 +927,7 @@ class Widget(QGraphicsItem):
             # Xoa mau dong truoc khi doc model: vat vua chay xong thi tro ve mau
             # thiet ke, khong giu lai mau cua buoc cuoi.
             self.reset_dynamic_color()
-            c = self.model.get_color(ATTR_COLOR, None)
+            c = get_color(self.model, ATTR_COLOR, None)
             if c:
                 if hasattr(self, "fill_color"):
                     self.fill_color = c
@@ -908,7 +938,7 @@ class Widget(QGraphicsItem):
                         pass
 
             # 3. Cập nhật màu viền nếu có thuộc tính border_color
-            bc = self.model.get_color(ATTR_BORDER_COLOR, None)
+            bc = get_color(self.model, ATTR_BORDER_COLOR, None)
             if bc and hasattr(self, "border_color"):
                 self.border_color = bc
 
@@ -1307,7 +1337,7 @@ class Widget(QGraphicsItem):
         #    kenh nao khong co bieu thuc thi lay thanh phan tuong ung cua mau
         #    tinh trong model. Key cu `color*-script` / `colorterm` cua PyPAKMA
         #    van duoc doc de file cu khong bi mat hieu luc.
-        static_color = self.model.get_color(ATTR_COLOR, None)
+        static_color = get_color(self.model, ATTR_COLOR, None)
         if not isinstance(static_color, QColor) or not static_color.isValid():
             static_color = getattr(self, "fill_color", None) or QColor(Qt.GlobalColor.black)
         r_term = self.model.get(ATTR_TERM_COLOR_R) or self.model.get(ATTR_COLOR_R_SCRIPT)
@@ -1783,7 +1813,7 @@ class Widget(QGraphicsItem):
 
     def open_component_help(self):
         """Mo cua so tai lieu huong dan cho linh kien nay."""
-        from document.viewer_dialog import DocumentViewerDialog
+        from gui.dlg.help_viewer import DocumentViewerDialog
         DocumentViewerDialog.open_widget_doc(self)
 
     def open_inspector(self):

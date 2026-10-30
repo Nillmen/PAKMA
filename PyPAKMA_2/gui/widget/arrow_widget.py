@@ -12,6 +12,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF, QPainterPath, QPainterPathStroker
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from gui.widget.arrow_widget_modifier import ArrowWidgetModifier
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
@@ -705,7 +706,7 @@ class ArrowWidget(Widget):
 
             self.head_design = self.model.get_int(ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT)
 
-            c = self.model.get_color("color", None)
+            c = get_color(self.model, "color", None)
             if c:
                 # ArrowWidget ve bang fill_color + border_color (than mui ten khoi).
                 # KHONG broadcast sang line_color / head_color / spring_color -
@@ -714,7 +715,7 @@ class ArrowWidget(Widget):
                 if hasattr(self, "fill_color"):
                     self.fill_color = c
 
-            bc = self.model.get_color("bordercolor", None)
+            bc = get_color(self.model, "bordercolor", None)
             if bc and hasattr(self, "border_color"):
                 self.border_color = bc
 

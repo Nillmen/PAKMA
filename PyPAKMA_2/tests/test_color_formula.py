@@ -11,6 +11,7 @@ from PyQt6.QtGui import QColor
 
 from conftest import FakeOwner, put_on_scene
 from gui.dlg.farb_sheet import FarbSheet
+from gui.util.color_codec import get_color
 from gui.widget.rect_widget import RectWidget
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -47,7 +48,7 @@ def stepped(**attrs):
     """RectWidget co san tren Scene, chay mot buoc tai t = 1.0 voi `**attrs`."""
     widget = RectWidget("rect1")
     put_on_scene(widget)
-    base = widget.model.get_color(ATTR_COLOR)
+    base = get_color(widget.model, ATTR_COLOR)
     for key, value in attrs.items():
         widget.model.put(key, value)
     widget.apply_simulation_step(1.0, {})
@@ -71,7 +72,7 @@ def test_number_is_static_color_not_a_term(qtbot):
     sheet.color_term_edits[ATTR_TERM_COLOR_R].setText("128")
     sheet.save_properties(model)
     assert model.get(ATTR_TERM_COLOR_R) is None
-    assert model.get_color(ATTR_COLOR).red() == 128
+    assert get_color(model, ATTR_COLOR).red() == 128
 
 
 def test_expression_is_saved_as_term(qtbot):
@@ -81,7 +82,7 @@ def test_expression_is_saved_as_term(qtbot):
     sheet.save_properties(model)
     assert model.get(ATTR_TERM_COLOR_G) == "127+128*sin(t)"
     # Bieu thuc khong doi mau tinh -> file khong bi ghi de 'color'.
-    assert model.get_color(ATTR_COLOR).green() == 20
+    assert get_color(model, ATTR_COLOR).green() == 20
 
 
 def test_replacing_term_with_number_removes_key(qtbot):
@@ -91,7 +92,7 @@ def test_replacing_term_with_number_removes_key(qtbot):
     sheet.color_term_edits[ATTR_TERM_COLOR_R].setText("40")
     sheet.save_properties(model)
     assert model.get(ATTR_TERM_COLOR_R) is None
-    assert model.get_color(ATTR_COLOR).red() == 40
+    assert get_color(model, ATTR_COLOR).red() == 40
 
 
 def test_load_fills_empty_fields_with_static_channels(qtbot):
@@ -130,7 +131,7 @@ def test_out_of_range_number_wraps_like_jpakma(qtbot):
     sheet = make_sheet(qtbot, model)
     sheet.color_term_edits[ATTR_TERM_COLOR_R].setText("300")
     sheet.save_properties(model)
-    assert model.get_color(ATTR_COLOR).red() == 44
+    assert get_color(model, ATTR_COLOR).red() == 44
 
 
 def test_untouched_sheet_does_not_write_term_keys(qtbot):
@@ -248,7 +249,7 @@ def test_runtime_resolves_object_reference_in_channel():
 def test_runtime_does_not_write_into_model():
     """Mau dong chi nam o widget; model (va file .pap) giu nguyen mau thiet ke."""
     widget, base = stepped(**{ATTR_TERM_COLOR_R: "200"})
-    assert widget.model.get_color(ATTR_COLOR).red() == base.red()
+    assert get_color(widget.model, ATTR_COLOR).red() == base.red()
 
 
 def test_update_from_model_restores_design_color():

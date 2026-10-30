@@ -9,6 +9,7 @@ from PyQt6.QtGui import (QPainter, QColor, QPen, QBrush, QFont, QTextDocument,
                          QTextCursor, QTextCharFormat, QTextOption)
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
@@ -52,14 +53,14 @@ class TextAreaWidget(Widget):
         # 1. Vẽ khung nền (Ánh xạ chuẩn TextAreaWidget.java: Mặc định trong suốt, chỉ tô khi có bgcolor)
         bg_val = self.model.get("bgcolor") or self.model.get("bgColor")
         if bg_val:
-            bg_col = self.model.get_color("bgcolor", QColor(255, 255, 255))
+            bg_col = get_color(self.model, "bgcolor", QColor(255, 255, 255))
             painter.setBrush(QBrush(bg_col))
         else:
             painter.setBrush(Qt.BrushStyle.NoBrush)
 
         border_val = self.model.get("bordercolor") or self.model.get("borderColor")
         if border_val:
-            border_col = self.model.get_color("bordercolor", QColor(180, 180, 180))
+            border_col = get_color(self.model, "bordercolor", QColor(180, 180, 180))
             painter.setPen(QPen(border_col, 1.0))
             painter.drawRect(r)
         elif self.isSelected():

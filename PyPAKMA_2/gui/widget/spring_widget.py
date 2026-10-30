@@ -10,6 +10,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath
 
 from gui.widget.arrow_widget import ArrowWidget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
@@ -117,7 +118,7 @@ class SpringWidget(ArrowWidget):
             b = self.model.get_double(ATTR_BREADTH, -1.0)
             if b > 0:
                 self.breadth = b
-            c = self.model.get_color("color", None)
+            c = get_color(self.model, "color", None)
             if c:
                 self.spring_color = c
             self.update()

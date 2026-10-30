@@ -18,6 +18,7 @@ from util.constants import (
     PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK
 )
 from util.i18n import tr
+from util.math_util import rewrite_object_reference
 
 
 class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
@@ -288,22 +289,14 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         doc = getattr(self.model, "doc", None)
 
         if new_name != old_name:
-            # D-i: truyen scene de Document lan truyen token <old_name> trong
-            # cong thuc cua moi vat PHU THUOC (ca model song tren Canvas), khong
-            # de lien ket treo sau khi doi ten nguon.
-            _scene = None
-            if getattr(self, "widget", None) is not None:
-                try:
-                    _scene = self.widget.scene()
-                except Exception:
-                    _scene = None
+            # D-i: Document lan truyen token <old_name> trong animation_elements
+            # va model.widgets; con cac widget dang song tren Canvas (model cua
+            # chinh no la nguon that cho preview) do GUI lan truyen tiep.
             if doc and hasattr(doc, "rename_widget"):
-                try:
-                    doc.rename_widget(old_name, new_name, scene=_scene)
-                except TypeError:
-                    doc.rename_widget(old_name, new_name)
+                doc.rename_widget(old_name, new_name)
             elif doc and hasattr(doc, "model") and hasattr(doc.model, "rename_widget"):
                 doc.model.rename_widget(old_name, new_name)
+            self._rewrite_scene_references(old_name, new_name)
 
             self.model.name = new_name
             self.model.put("__NAME__", new_name)
@@ -326,6 +319,34 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                 self.model.endTransaction()
 
         self.accept()
+
+    def _rewrite_scene_references(self, old_name: str, new_name: str):
+        """Lan truyen ten cu trong model cua moi Widget dang song tren Canvas.
+
+        Truoc day nam trong Document.rename_widget(scene=...) - chuyen ra GUI de
+        tang model khong phai import gui.widget.
+        """
+        scene = self.scene
+        if getattr(self, "widget", None) is not None:
+            try:
+                scene = self.widget.scene() or scene
+            except Exception:
+                pass
+        if scene is None:
+            return
+        from gui.widget.widget import Widget
+
+        low_old = old_name.lower()
+        for it in scene.items():
+            if not isinstance(it, Widget) or getattr(it, "model", None) is None:
+                continue
+            for k, v in list(it.model.data.items()):
+                if isinstance(v, str) and low_old in v.lower():
+                    nv = rewrite_object_reference(v, old_name, new_name)
+                    if nv != v:
+                        it.model.data[k] = nv
+                        if k in it.model.properties:
+                            it.model.properties[k] = nv
 
     def save_properties(self):
         """Duyệt lưu thuộc tính của toàn bộ các sheets."""
