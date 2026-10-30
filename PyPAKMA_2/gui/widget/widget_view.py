@@ -22,7 +22,7 @@ class WidgetView(QGraphicsView):
     """
     zoom_changed = pyqtSignal(float)
 
-    def __init__(self, scene=None, parent=None):
+    def __init__(self, scene=None, parent=None, show_axis_hint: bool = True):
         super().__init__(scene, parent)
         self.setRenderHints(
             QPainter.RenderHint.Antialiasing |
@@ -33,6 +33,8 @@ class WidgetView(QGraphicsView):
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
         # Nhan su kien ban phim (Space de pan, Ctrl+0 de reset zoom) khi click vao canvas.
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
 
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
@@ -48,17 +50,23 @@ class WidgetView(QGraphicsView):
         # Danh sách điều khiển nổi (vd ZoomControlBar) luôn ghim vào viewport.
         self._floating_controls = []
 
-        # Thanh dieu khien Zoom noi o goc duoi-trai. Khoi tao tre (lazy import)
-        # de tranh vong tron o luc package gui.widget dang duoc nap.
+        # Thanh dieu khien Zoom noi o goc duoi-phai.
         from gui.widget.zoom_control_bar import ZoomControlBar
         self.zoom_bar = ZoomControlBar(self)
-        self.add_floating_control(self.zoom_bar, ZOOM_BAR_MARGIN)
-        # Hint truc Oxy o goc tren-trai: cho biet chieu he toa do cua
-        # workspace (goc O tren-trai, x sang phai, y xuong duoi).
+        self.add_floating_control(self.zoom_bar, ZOOM_BAR_MARGIN, corner="bottom-right")
+
+        # Hint truc Oxy o goc duoi-trai: goc O o goc duoi-trai, x sang phai, y huong len.
         from gui.widget.axis_hint_overlay import AxisHintOverlay
         self.axis_hint = AxisHintOverlay(self)
         self.add_floating_control(self.axis_hint, ZOOM_BAR_MARGIN,
-                                  corner="top-left")
+                                  corner="bottom-left")
+        if not show_axis_hint:
+            self.axis_hint.setVisible(False)
+
+        # Lop phu text mo, trong suot hien thi toa do con tro (x, y) khi re tren workspace
+        from gui.widget.cursor_coord_overlay import CursorCoordOverlay
+        self.cursor_overlay = CursorCoordOverlay(self)
+
         # Lắng nghe Resize của CHÍNH viewport (không phải view) để định vị lại
         # thanh nổi mỗi khi viewport đổi kích thước do cửa sổ layout lần đầu hoặc
         # do scrollbar ẩn/hiện (vd khi bam nut 100% -> reset_zoom).
@@ -183,10 +191,9 @@ class WidgetView(QGraphicsView):
     # ------------------------------------------------------------------
     def add_floating_control(self, widget, margin: int = ZOOM_BAR_MARGIN,
                              corner: str = "bottom-left"):
-        """Ghim một widget điều khiển nổi vào một goc cua Canvas viewport.
+        """Ghim một widget điều khiển nổi vào một góc của Canvas viewport.
 
-        corner: "bottom-left" (mac dinh, nhu ZoomControlBar) hoac "top-left"
-        (nhu AxisHintOverlay).
+        corner: "bottom-left", "bottom-right", "top-left", "top-right".
 
         PHAI la con cua chinh view (QGraphicsView), KHONG phai viewport: khi cuon/
         pan, QGraphicsView gọi viewport()->scroll() làm lê luôn các widget con của
@@ -206,12 +213,22 @@ class WidgetView(QGraphicsView):
         vx, vy = origin.x(), origin.y()
         vw, vh = vp.width(), vp.height()
         for widget, margin, corner in self._floating_controls:
+            if not widget.isVisible():
+                continue
             widget.adjustSize()
-            x = vx + margin
+            w, h = widget.width(), widget.height()
             if corner == "top-left":
+                x = vx + margin
                 y = vy + margin
-            else:
-                y = vy + vh - widget.height() - margin
+            elif corner == "top-right":
+                x = vx + vw - w - margin
+                y = vy + margin
+            elif corner == "bottom-right":
+                x = vx + vw - w - margin
+                y = vy + vh - h - margin
+            else:  # "bottom-left" (mac dinh)
+                x = vx + margin
+                y = vy + vh - h - margin
             widget.move(x, y)
 
     def _schedule_reposition(self):
@@ -224,6 +241,15 @@ class WidgetView(QGraphicsView):
         """
         QTimer.singleShot(0, self._reposition_floating)
 
+    def set_axis_hint_visible(self, visible: bool):
+        """An/hiện hình biểu diễn trục tọa độ Oxy."""
+        hint = getattr(self, "axis_hint", None)
+        if hint is not None:
+            hint.setVisible(visible)
+            if visible:
+                hint.raise_()
+            self._schedule_reposition()
+
     def set_zoom_bar_visible(self, visible: bool):
         """An/hiện thanh Zoom (ẩn khi sang Presentation Mode)."""
         bar = getattr(self, "zoom_bar", None)
@@ -231,7 +257,7 @@ class WidgetView(QGraphicsView):
             bar.setVisible(visible)
             if visible:
                 bar.raise_()
-                self._reposition_floating()
+            self._schedule_reposition()
 
     def resizeEvent(self, event):
         """Giữ các điều khiển nổi bám đúng goc khi canvas bi thay doi kich thuoc."""
@@ -239,11 +265,20 @@ class WidgetView(QGraphicsView):
         self._schedule_reposition()
 
     def eventFilter(self, obj, event):
-        """Dinh lại vị trí điều khiển nổi khi viewport Resize (kể cả khi scrollbar
-        ẩn/hiện làm viewport đổi chiều cao mà view không phát resizeEvent)."""
-        if obj is self.viewport() and event.type() == QEvent.Type.Resize:
-            self._schedule_reposition()
+        """Dinh lại vị trí điều khiển nổi khi viewport Resize, an cursor_overlay khi chuot roi khoi."""
+        if obj is self.viewport():
+            if event.type() == QEvent.Type.Resize:
+                self._schedule_reposition()
+            elif event.type() == QEvent.Type.Leave:
+                if hasattr(self, "cursor_overlay") and self.cursor_overlay is not None:
+                    self.cursor_overlay.hide()
         return super().eventFilter(obj, event)
+
+    def leaveEvent(self, event):
+        """An lop phu toa do con tro khi chuot roi khoi View."""
+        super().leaveEvent(event)
+        if hasattr(self, "cursor_overlay") and self.cursor_overlay is not None:
+            self.cursor_overlay.hide()
 
     def showEvent(self, event):
         """Khi hiển thị View lần đầu, tự động căn giữa vào nội dung sau khi layout hoàn tất."""
@@ -330,7 +365,14 @@ class WidgetView(QGraphicsView):
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent):
-        """Thực hiện kéo góc nhìn khi cờ _is_panning đang bật."""
+        """Thực hiện kéo góc nhìn khi cờ _is_panning đang bật và cập nhật tọa độ con trỏ (x, y)."""
+        # Cập nhật lớp phủ text mờ hiển thị tọa độ con trỏ (theo chuẩn Oxy mới: Oy hướng lên)
+        scene_pos = self.mapToScene(event.pos())
+        x = scene_pos.x()
+        y = -scene_pos.y()
+        if hasattr(self, "cursor_overlay") and self.cursor_overlay is not None:
+            self.cursor_overlay.update_coords(x, y, event.pos(), self.viewport().geometry())
+
         if self._is_panning:
             # Nguong 3px phan biet click vs drag (de release quyet dinh bo chon).
             if (event.pos() - self._pan_origin).manhattanLength() > 3:

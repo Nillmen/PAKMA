@@ -1,20 +1,18 @@
 """
-Hint he truc toa do Oxy cua workspace, ghim noi o goc TREN-TRAI cua Canvas.
+Hint hệ trục tọa độ Oxy của workspace, ghim nổi ở góc DƯỚI-TRÁI của Canvas.
 
-Giong ZoomControlBar: duoc WidgetView tao ra nên DUNG CHUNG cho ca Tab
-Animation va Tab Model (WidgetView la viewport ma ca 2 tab su dung).
+Theo chuẩn hệ trục Đề-các khoa học / vật lý:
+  - Gốc O(0,0) nằm ở GÓC DƯỚI BÊN TRÁI của hình biểu diễn.
+  - Trục Ox hướng SANG PHẢI (->).
+  - Trục Oy hướng LÊN TRÊN (^).
 
-Workspace PAKMA dung he truc man hinh: goc O o TREN-TRAI, truc x chi Sang
-Phai, truc y chi Xuong Duoi. Hint ve 2 mui ten nay de nguoi dung biet chieu
-toa do khi dat / doc vi tri doi tuong.
+Kiểu dáng: 2 trục BẰNG NHAU, XÁM MỜ TRONG SUỐT (slate, chuyển sắc từ đậm
+ở gốc -> nhạt ở đỉnh + quầng halo mềm); chấm tròn đánh dấu gốc O;
+nhãn O / x / y nghiêng trang nhã; mũi tên MỞ dạng chữ V. KHÔNG có hộp nền -
+vẽ trực tiếp lên canvas.
 
-Kieu dang: 2 truc BANG NHAU, XAM MO TRONG SUOT (slate, chuyen sac tu dam
-o goc -> nhat o dinh + quầng halo mem); cham tron danh dau goc O; nhan "O"
-ngay PHIA TREN truc x, cheo doi xung 45 do qua 2 truc; mui ten MO dang V;
-nhan x/y nghieng. KHONG co hop nen - ve truc tiep len canvas.
-
-Khong tuong tac: trong suot voi chuong (mouse-transparent) nên khong chan
-click/ken cua canvas duoi no.
+Không tương tác: trong suốt với chuột (mouse-transparent) nên không cản trở
+click / kéo chọn của canvas phía dưới.
 """
 from PyQt6.QtWidgets import QFrame
 from PyQt6.QtCore import Qt, QRect, QPointF
@@ -26,23 +24,23 @@ from util.constants import (AXIS_HINT_OBJECT_NAME, AXIS_HINT_LEN,
                             AXIS_HINT_DOT_R, AXIS_HINT_RGB_ORIGIN,
                             AXIS_HINT_RGB_TIP)
 
-_ARROW_DX = 9                # mui ten MO dang V: do doc cua canh theo truc
-_ARROW_DY = 4                # mui ten MO dang V: do loe vuong goc
+_ARROW_DX = 9                # Mũi tên MỞ dạng V: độ dốc của cạnh theo trục
+_ARROW_DY = 4                # Mũi tên MỞ dạng V: độ xòe vuông góc
 
 
 class AxisHintOverlay(QFrame):
-    """Veo he truc Oxy (O tren-trai, x->, y v) chuyen sac xanh, goc tren-trai Canvas."""
+    """Vẽ hệ trục Oxy (O góc dưới-trái, Ox ->, Oy ^) chuyển sắc xanh, góc dưới-trái Canvas."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName(AXIS_HINT_OBJECT_NAME)
-        # Khong co hop nen: chi net ve lo liti tren canvas.
-        # Khong chan su kien chuong: nguoi dung van keo/chon duoc o phia duoi.
+        # Không có hộp nền: chỉ nét vẽ lơ lửng trên canvas.
+        # Không chặn sự kiện chuột: người dùng vẫn kéo/chọn được ở phía dưới.
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         side = AXIS_HINT_LEN + 2 * AXIS_HINT_PAD
-        self.setFixedSize(side, side)   # vuong: 2 truc bang nhau mac nhien
+        self.setFixedSize(side, side)   # Vuông: 2 trục bằng nhau mặc định
 
-    # -- mau sac dung chung -------------------------------------------------
+    # -- màu sắc dùng chung -------------------------------------------------
     @staticmethod
     def _rgba(rgb, alpha: int) -> QColor:
         c = QColor(*rgb)
@@ -50,17 +48,22 @@ class AxisHintOverlay(QFrame):
         return c
 
     def _axis_gradient(self, x1, y1, x2, y2) -> QLinearGradient:
-        """Chuyen sac MO TRONG SUOT: dam hon o goc, cang ra dinh cang mo."""
+        """Chuyển sắc MỜ TRONG SUỐT: đậm hơn ở gốc, càng ra đỉnh càng mờ."""
         g = QLinearGradient(x1, y1, x2, y2)
-        g.setColorAt(0.0, self._rgba(AXIS_HINT_RGB_ORIGIN, 150))
-        g.setColorAt(1.0, self._rgba(AXIS_HINT_RGB_TIP, 70))
+        g.setColorAt(0.0, self._rgba(AXIS_HINT_RGB_ORIGIN, 160))
+        g.setColorAt(1.0, self._rgba(AXIS_HINT_RGB_TIP, 75))
         return g
 
     def _draw_axes(self, p: QPainter, halo: bool):
-        """Ve 2 truc + 2 mui ten V; halo=True ve truoc quang sang mem day."""
-        ox = oy = AXIS_HINT_PAD + 4          # goc O (he toa do widget)
-        xe = ox + AXIS_HINT_LEN              # dinh truc x (sang phai)
-        ye = oy + AXIS_HINT_LEN              # dinh truc y (xuong duoi) - BANG x
+        """Vẽ 2 trục + 2 mũi tên V; halo=True vẽ trước quầng sáng mềm dày.
+        Gốc O nằm ở GÓC DƯỚI BÊN TRÁI: ox nhỏ, oy lớn.
+        Trục Ox: ox -> xe (sang phải).
+        Trục Oy: oy -> ye (HƯỚNG LÊN TRÊN, ye < oy).
+        """
+        ox = AXIS_HINT_PAD + 4
+        oy = self.height() - (AXIS_HINT_PAD + 4)
+        xe = ox + AXIS_HINT_LEN              # Đỉnh trục x (sang phải)
+        ye = oy - AXIS_HINT_LEN              # Đỉnh trục y (HƯỚNG LÊN TRÊN)
 
         if halo:
             pen = QPen(self._rgba(AXIS_HINT_RGB_ORIGIN, 16))
@@ -68,58 +71,63 @@ class AxisHintOverlay(QFrame):
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(pen)
+            # Trục Ox
             p.drawLine(ox, oy, xe, oy)
             p.drawLine(xe - _ARROW_DX, oy - _ARROW_DY, xe, oy)
             p.drawLine(xe, oy, xe - _ARROW_DX, oy + _ARROW_DY)
+            # Trục Oy (hướng lên trên)
             p.drawLine(ox, oy, ox, ye)
-            p.drawLine(ox - _ARROW_DY, ye - _ARROW_DX, ox, ye)
-            p.drawLine(ox, ye, ox + _ARROW_DY, ye - _ARROW_DX)
+            p.drawLine(ox - _ARROW_DY, ye + _ARROW_DX, ox, ye)
+            p.drawLine(ox, ye, ox + _ARROW_DY, ye + _ARROW_DX)
         else:
-            # QPen chi mang 1 gradient/net -> dung 2 pen rieng cho 2 truc
+            # QPen chỉ mang 1 gradient/nét -> dùng 2 pen riêng cho 2 trục
             pen_x = QPen(self._axis_gradient(ox, oy, xe, oy), 2.0)
             pen_x.setCapStyle(Qt.PenCapStyle.RoundCap)
             pen_y = QPen(self._axis_gradient(ox, oy, ox, ye), 2.0)
             pen_y.setCapStyle(Qt.PenCapStyle.RoundCap)
+            # Trục Ox
             p.setPen(pen_x)
             p.drawLine(ox, oy, xe, oy)
             p.drawLine(xe - _ARROW_DX, oy - _ARROW_DY, xe, oy)
             p.drawLine(xe, oy, xe - _ARROW_DX, oy + _ARROW_DY)
+            # Trục Oy (hướng lên trên)
             p.setPen(pen_y)
             p.drawLine(ox, oy, ox, ye)
-            p.drawLine(ox - _ARROW_DY, ye - _ARROW_DX, ox, ye)
-            p.drawLine(ox, ye, ox + _ARROW_DY, ye - _ARROW_DX)
+            p.drawLine(ox - _ARROW_DY, ye + _ARROW_DX, ox, ye)
+            p.drawLine(ox, ye, ox + _ARROW_DY, ye + _ARROW_DX)
 
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
 
-        ox = oy = AXIS_HINT_PAD + 4
+        ox = AXIS_HINT_PAD + 4
+        oy = self.height() - (AXIS_HINT_PAD + 4)
         xe = ox + AXIS_HINT_LEN
-        ye = oy + AXIS_HINT_LEN
+        ye = oy - AXIS_HINT_LEN
 
-        # 1. Quang sang (halo) -> 2. net chinh chuyen sac
+        # 1. Quầng sáng (halo) -> 2. Nét chính chuyển sắc
         self._draw_axes(p, halo=True)
         self._draw_axes(p, halo=False)
 
-        # 3. Cham tron danh dau goc O
+        # 3. Chấm tròn đánh dấu gốc O
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(self._rgba(AXIS_HINT_RGB_ORIGIN, 170)))
+        p.setBrush(QBrush(self._rgba(AXIS_HINT_RGB_ORIGIN, 175)))
         p.drawEllipse(QPointF(ox, oy), AXIS_HINT_DOT_R, AXIS_HINT_DOT_R)
 
         f = QFont(self.font())
         f.setPointSize(AXIS_HINT_FONT_PT)
         f.setItalic(True)
         p.setFont(f)
-        p.setPen(self._rgba(AXIS_HINT_RGB_ORIGIN, 190))
-        # "O": cheo TREN-TRAI goc, cach deu 2 truc (doi xung qua goc) va
-        # nam ben TRAI truc y: can phai cach truc y 5px, can duoi cach truc x 5px
-        p.drawText(QRect(ox - 5 - 14, oy - 17, 14, 13),
-                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, "O")
-        # "x": tren net truc ngang, dung ngay truoc mui V
-        p.drawText(QRect(ox, oy - 17, xe - _ARROW_DX - 2 - ox, 13),
-                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, "x")
-        # "y": ben TRAI net truc doc, dung ngay tren mui V
-        p.drawText(QRect(ox - _ARROW_DY - 2 - 13, ye - _ARROW_DX - 13, 13, 13),
-                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, "y")
+        p.setPen(self._rgba(AXIS_HINT_RGB_ORIGIN, 195))
+
+        # "O": Đặt phía dưới-trái gốc O
+        p.drawText(QRect(ox - 18, oy + 2, 16, 14),
+                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop, "O")
+        # "x": Đặt ngay phía trên hoặc đầu mút trục Ox
+        p.drawText(QRect(xe - _ARROW_DX - 2, oy + 4, 16, 14),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, "x")
+        # "y": Đặt bên phải đỉnh trục Oy
+        p.drawText(QRect(ox + _ARROW_DY + 3, ye - 2, 14, 14),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, "y")
         p.end()

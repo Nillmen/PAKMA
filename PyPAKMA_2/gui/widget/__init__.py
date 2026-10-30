@@ -30,12 +30,16 @@ from gui.widget.gauges import (
 from gui.widget.graphwidget import GraphWidget
 from gui.widget.plotter3d import Plotter3DWidget
 from gui.widget.video_widget import VideoWidget
+from gui.widget.axis_hint_overlay import AxisHintOverlay
+from gui.widget.cursor_coord_overlay import CursorCoordOverlay
 
 __all__ = [
     "Widget", "HandlePosition", "ResizeHandle",
     "RotateModifier", "ArrowWidgetModifier", "ArrowHandle",
     "WidgetPanel",
     "WidgetView",
+    "AxisHintOverlay",
+    "CursorCoordOverlay",
     "ConnectionWidget", "ConnectionRubberBandWidget", "PylonWidget",
     "PMWidget", "PMLabelItem", "PMConstantWidget", "PMFunctionWidget",
     "PMCumulateWidget", "PMVariationWidget", "PMMeasureWidget",
