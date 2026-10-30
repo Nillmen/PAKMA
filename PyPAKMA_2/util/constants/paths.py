@@ -6,6 +6,8 @@ DIR_RESOURCES = "resources"
 DIR_IMAGES = "images"
 DIR_STYLE = "style"
 DIR_I18N = "i18n"
+# Hình mẫu dựng sẵn chuyển từ PAKMA Delphi (pakbmp.res) - xem util/figure_library.py
+DIR_FIGURES = "figures"
 
 # Tên các file stylesheet QSS
 FILE_MAIN_QSS = "main.qss"

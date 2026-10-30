@@ -1,20 +1,30 @@
 """
 Ánh xạ từ ImageDialogSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
-Tab cấu hình Ảnh (Image) cho Animation Widget: Chọn file, Nhúng (Embed), Co giãn (Scale to fit), Preview.
+Tab cấu hình Ảnh (Image) cho Animation Widget: chọn file, thư viện HÌNH MẪU
+dựng sẵn (bitmap của PAKMA Delphi — xem util/figure_library.py), Nhúng
+(Embed), Co giãn (Scale to fit) và xem trước.
 """
 import os
 from pathlib import Path
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QCheckBox, QFileDialog, QGraphicsView, QGraphicsScene
+    QCheckBox, QFileDialog, QGraphicsView, QGraphicsScene,
+    QGroupBox, QScrollArea, QGridLayout, QToolButton, QFrame, QWidget
 )
-from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui import QPixmap, QPainter
+from PyQt6.QtCore import Qt, QRectF, QSize
+from PyQt6.QtGui import QPixmap, QPainter, QIcon
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import ATTR_IMAGE_DATA, ATTR_IMAGE_URL, TAB_IMAGE
+from util.figure_library import FIGURES, figure_path
 from util.i18n import tr
+
+# Lưới hình mẫu dựng sẵn (PAKMA Delphi: pakbmp.res). 6 cột x 3 hàng nhìn thấy,
+# phần còn lại cuộn — giữ hộp thoại gọn (xem quy ước bố cục hộp thoại).
+FIGURE_COLUMNS = 6
+FIGURE_ICON_SIDE = 34
+FIGURE_VISIBLE_ROWS = 3
 
 
 class _ImagePreview(QGraphicsView):
@@ -86,6 +96,39 @@ class ImageDialogSheet(PropertyDialogSheet):
         self.cb_embed = QCheckBox(tr('dialog.embed_image', "Embed image"), self)
         layout.addWidget(self.cb_embed)
 
+        # --- Hình mẫu dựng sẵn (thư viện bitmap của PAKMA Delphi) ---
+        self.grp_figures = QGroupBox(tr('figures.title', "Sample figures"), self)
+        grp_layout = QVBoxLayout(self.grp_figures)
+        grp_layout.setContentsMargins(6, 6, 6, 6)
+        grp_layout.setSpacing(4)
+        self.figure_scroll = QScrollArea(self.grp_figures)
+        self.figure_scroll.setWidgetResizable(True)
+        self.figure_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.figure_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.figure_scroll.setFixedHeight(FIGURE_VISIBLE_ROWS * (FIGURE_ICON_SIDE + 8))
+        holder = QWidget(self.figure_scroll)
+        grid = QGridLayout(holder)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(2)
+        # (Figure, QToolButton) — giữ cả hai để đánh dấu lại khi mở hộp thoại.
+        self.figure_buttons = []
+        for index, figure in enumerate(FIGURES):
+            btn = QToolButton(holder)
+            btn.setAutoRaise(True)
+            btn.setCheckable(True)
+            btn.setAutoExclusive(True)
+            btn.setIcon(QIcon(figure_path(figure)))
+            btn.setIconSize(QSize(FIGURE_ICON_SIDE, FIGURE_ICON_SIDE))
+            btn.setToolTip(tr(f"figures.{figure.key}", figure.label))
+            btn.clicked.connect(
+                lambda _checked=False, f=figure: self._choose_figure(f))
+            grid.addWidget(btn, index // FIGURE_COLUMNS, index % FIGURE_COLUMNS)
+            self.figure_buttons.append((figure, btn))
+        self.figure_scroll.setWidget(holder)
+        grp_layout.addWidget(self.figure_scroll)
+        layout.addWidget(self.grp_figures)
+
         # --- Vùng preview ---
         self.preview = _ImagePreview(self)
         layout.addWidget(self.preview, 1)
@@ -107,11 +150,40 @@ class ImageDialogSheet(PropertyDialogSheet):
         )
         if file_path:
             self._selected_path = file_path
+            self._highlight_figure(file_path)
             pm = QPixmap(file_path)
             self.preview.preview(pm if not pm.isNull() else None)
 
+    def _choose_figure(self, figure):
+        """Chọn hình mẫu: nạp PNG đi kèm và bật Embed để tệp .pap tự chứa.
+
+        Hình mẫu nằm trong resources/figures nên nếu không nhúng, tệp .pap
+        mở trên máy khác sẽ mất ảnh (đường dẫn tuyệt đối của máy này).
+        """
+        path = figure_path(figure)
+        self._selected_path = path
+        self.cb_embed.setChecked(True)
+        pm = QPixmap(path)
+        self.preview.preview(pm if not pm.isNull() else None)
+
+    def _highlight_figure(self, path: str):
+        """Đánh dấu nút ứng với ảnh đang dùng (nếu đúng là hình mẫu).
+
+        Nút dùng autoExclusive nên setChecked(False) trên nút đang chọn là
+        no-op; phải tạm tắt cờ loại trừ để xoá hết dấu cũ rồi bật lại.
+        """
+        target = os.path.normcase(os.path.abspath(path)) if path else ""
+        for _figure, btn in self.figure_buttons:
+            btn.setAutoExclusive(False)
+            btn.setChecked(False)
+        for figure, btn in self.figure_buttons:
+            btn.setAutoExclusive(True)
+            if target and target == os.path.normcase(os.path.abspath(figure_path(figure))):
+                btn.setChecked(True)
+
     def _on_remove_image(self):
         self._selected_path = ""
+        self._highlight_figure("")
         self.preview.preview(None)
 
     # ------------------------------------------------------------------
@@ -122,6 +194,7 @@ class ImageDialogSheet(PropertyDialogSheet):
         self._orig_embed = bool(model.get_string(ATTR_IMAGE_DATA, ""))
         self._orig_url = model.get_string(ATTR_IMAGE_URL, "")
         self._selected_path = ""
+        self._highlight_figure(self._orig_url)
 
         self.cb_scale.setChecked(model.get("scale", True) in (True, 1, "true", "1"))
         self.cb_embed.setChecked(self._orig_embed)
