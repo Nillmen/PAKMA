@@ -86,16 +86,27 @@ class AngleControls(QWidget):
         self.shear_row = None
         self.edit_shear = None
         if with_shear:
+            # Một tầng QVBox bọc ngoài hàng ngang là CÓ CHỦ ĐÍCH: khung kiểm tra
+            # tại chỗ chèn nhãn lỗi vào layout con của widget chứa ô nhập, và bỏ
+            # qua widget mà chính nó đã mang QHBoxLayout (không có chỗ chèn) —
+            # thiếu tầng này thì ô góc xiên mất hẳn nhãn lỗi dưới ô.
             self.shear_row = QWidget()
-            h_shear = QHBoxLayout(self.shear_row)
+            v_shear = QVBoxLayout(self.shear_row)
+            v_shear.setContentsMargins(0, 0, 0, 0)
+            v_shear.setSpacing(2)
+            h_shear = QHBoxLayout()
             h_shear.setContentsMargins(0, 0, 0, 0)
             h_shear.setSpacing(10)
-            h_shear.addWidget(QLabel(tr('dialog.lbl_angle_shear', LBL_ANGLE_SHEAR),
-                                     self.shear_row))
+            lbl_shear = QLabel(tr('dialog.lbl_angle_shear', LBL_ANGLE_SHEAR),
+                               self.shear_row)
+            h_shear.addWidget(lbl_shear)
             self.edit_shear = FormulaLineEdit(self.shear_row, scope="animation")
             self.edit_shear.setPlaceholderText(
                 tr("formula.placeholder_num_or_formula", example="0, shear(t)..."))
+            # Nhãn gợi ý cho hộp Save Guard (ngoài QFormLayout nên không tự đọc được).
+            self.edit_shear._field_label_text = lbl_shear.text()
             h_shear.addWidget(self.edit_shear)
+            v_shear.addLayout(h_shear)
 
     def _on_unit_toggled(self, checked: bool):
         """Chuyển đổi hiển thị giữa Độ và Radian (giữ nguyên nếu là công thức)."""

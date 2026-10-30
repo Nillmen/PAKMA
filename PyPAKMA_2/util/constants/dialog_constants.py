@@ -395,3 +395,7 @@ ATTR_ICON = "iconfile"
 
 # --- OnChangeScriptSheet: khoa luu kich ban su kien trong model ---
 ATTR_ONCHANGE_SCRIPT = "script"
+
+# Dong dau cua `script` do Event builder sinh ra: JSON luat su kien (mot dong,
+# de boc tach). GUI dung de doc/ghi, bo sinh ma dung de loai khoi ma chay.
+EVENT_RULES_HEADER = "// EVENT-RULES:"

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Kiểm thử tự động cho gói nâng cấp 0.7.6 (TC7-27 -> TC7-46).
+Kiểm thử tự động cho gói nâng cấp 0.7.6 (TC7-27 -> TC7-50).
 
 Bộ này NỐI TIẾP đánh số TC7 của bản 0.7.5 (TC7-01 -> TC7-26), vì các mã
 TC8-xx chưa được phê duyệt nên đã chuyển về chuỗi TC7-xx.
@@ -34,6 +34,10 @@ Nội dung:
   TC7-44  Tab Event script vẫn gắn vào Properties Dialog của component.
   TC7-45  PMScriptGenerator bọc thân xử lý thành <T>.onChange(...) + sub.
   TC7-46  PMScriptGenerator bỏ qua tên không tham chiếu được, không sinh lỗi.
+  TC7-47  Bộ sinh kèm biến đồng hành <T>Value như JPAKMA (.pap cũ đọc được giá trị).
+  TC7-48  Script Advanced đã là chương trình đầy đủ -> phát nguyên văn, không bọc lồng.
+  TC7-49  Ô góc xiên (shear) có nhãn kiểm tra tại chỗ và tên hiển thị đúng.
+  TC7-50  arm_validation_errors() validate lại để nhãn lỗi hiện ngay khi bấm OK.
 """
 import math
 
@@ -51,7 +55,8 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.dlg.winkel_sheet import WinkelSheet
 from gui.input.formula_line_edit import SHOW_RESULT_LABELS
 from gui.input.status_feedback import (
-    SHOW_SUCCESS_MESSAGES, arm_validation_errors, install_validation_feedback,
+    SHOW_SUCCESS_MESSAGES, arm_validation_errors, field_display_label,
+    install_validation_feedback,
 )
 from gui.widget.rect_widget import RectWidget
 from model.document import Document
@@ -65,6 +70,7 @@ from util.constants import (
     ATTR_SHEAR_ANGLE, ATTR_TERM_ANGLE,
     TAB_ANGLE, TAB_EVENT_SCRIPT, TAB_GEOMETRY, TAB_IMAGE, TAB_LOCATION,
 )
+from util.i18n import tr
 
 from conftest import FakeOwner
 
@@ -445,6 +451,77 @@ def test_tc7_46_generator_skips_unscriptable_name(qtbot):
         writer, ModelParameters(doc.settings))
     out = writer.to_string()
     assert "onChange" not in out
+
+
+def test_tc7_47_generator_emits_value_companion_variable(qtbot):
+    """JPAKMA luôn kèm `<Tên>Value`; thiếu nó thì .pap cũ đọc biến ra 0 im lặng."""
+    doc = Document()
+    doc.animation_elements.append({
+        "name": "Knopf1", "__NAME__": "Knopf1",
+        "script": '<Anzeige1>.setText(format("0.0", Knopf1Value));'})
+    writer = ScriptWriter()
+    PMScriptGenerator(doc)._print_animation_subroutines(
+        writer, ModelParameters(doc.settings))
+    out = writer.to_string()
+    # Gán 2 lần: trong setupAnimation (giá trị đầu) và ở đầu handler (giá trị mới).
+    assert out.count("Knopf1Value := <Knopf1>.getValue();") == 2
+    assert out.index("Knopf1Value := <Knopf1>.getValue();") < out.index(
+        "<Knopf1>.onChange( onChange_Knopf1() );")
+    assert PASCLInterpreter().compile(out) is True
+
+
+def test_tc7_48_full_program_script_is_passed_through(qtbot):
+    """Script Advanced đã là chương trình đầy đủ -> phát nguyên văn, không bọc lại.
+
+    Bọc lại sẽ thành `sub` lồng trong `sub` và **toàn bộ** kịch bản không
+    biên dịch được (mọi widget khác đứng yên).
+    """
+    manual = ("<K1>.onChange( onFire )\n"
+              "sub onFire() begin <O1>.setVisible(0); end\n")
+    doc = Document()
+    doc.animation_elements.append({"name": "K1", "__NAME__": "K1",
+                                   "script": manual})
+    writer = ScriptWriter()
+    PMScriptGenerator(doc)._print_animation_subroutines(
+        writer, ModelParameters(doc.settings))
+    out = writer.to_string()
+    assert "sub onChange_K1()" not in out
+    assert "<K1>.onChange( onFire )" in out
+    assert "sub onFire()" in out
+    itp = PASCLInterpreter()
+    assert itp.compile(out) is True, itp.compile_errors
+
+
+def test_tc7_49_shear_field_gets_inline_feedback(qtbot):
+    """Ô góc xiên phải có nhãn kiểm tra tại chỗ (trước đây bị bỏ qua vì layout)."""
+    _w, dlg = _rect_dialog(qtbot)
+    sheet = _sheet(dlg, OrtSheet)
+    shear = sheet.angles.edit_shear
+    assert getattr(shear, "_feedback_installed", False) is True
+    assert any(lbl._field is shear for lbl in _status_labels(dlg))
+    # Hộp Save Guard gọi tên người dùng nhìn thấy, không phải tên lớp Python.
+    assert field_display_label(shear) == tr("dialog.lbl_angle_shear")
+
+    shear.setText("shear(")
+    shear.editingFinished.emit()          # người dùng rời ô
+    qtbot.wait(10)
+    lbl = next(l for l in _status_labels(dlg) if l._field is shear)
+    assert lbl.text(), "rời ô với công thức sai phải hiện lỗi ngay dưới ô"
+
+
+def test_tc7_50_arm_validation_errors_renders_message(qtbot):
+    """Bấm OK: nhãn lỗi hiện ngay, không phải đợi người dùng sửa ô."""
+    _w, dlg = _rect_dialog(qtbot)
+    sheet = _sheet(dlg, OrtSheet)
+    field = sheet.edit_x
+    lbl = next(l for l in _status_labels(dlg) if l._field is field)
+
+    field.setText("sin(")
+    field._run_validation()
+    assert lbl.text() == ""          # chưa arm: chưa hiện lỗi
+
+    arm_validation_errors(dlg)
+    assert lbl.text(), "sau khi arm phải render lại thông báo lỗi"
 
 
 if __name__ == "__main__":  # pragma: no cover

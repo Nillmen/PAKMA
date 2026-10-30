@@ -59,7 +59,9 @@ def arm_validation_errors(root: QWidget) -> int:
     count = 0
     for field in root.findChildren(QLineEdit):
         if _has_validation_contract(field):
-            field._errors_visible = True
+            # Dung chung duong voi "roi o": dat co VA validate lai, de nhan
+            # loi hien ngay thay vi de trong toi lan sua tiep theo.
+            arm_field_errors(field)
             count += 1
     return count
 

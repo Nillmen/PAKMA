@@ -24,7 +24,7 @@ from util.constants import (
     ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR,
     ATTR_UPDATE_SCRIPT, ATTR_SETUP_SCRIPT, ATTR_TIDYUP_SCRIPT, ATTR_SUBS_SCRIPT,
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y, ATTR_ONCHANGE_SCRIPT,
-    ANIMATION_SUB, SETUP_SUB, TIDYUP_SUB
+    EVENT_RULES_HEADER, ANIMATION_SUB, SETUP_SUB, TIDYUP_SUB
 )
 from util.math_util import format_number
 
@@ -37,6 +37,31 @@ _SCRIPTABLE_NAME_RE = r"^[A-Za-z_][A-Za-z0-9_]*$"
 def _is_scriptable_name(name: str) -> bool:
     """Tên đối tượng có dùng được trong kịch bản PASCL hay không."""
     return bool(re.match(_SCRIPTABLE_NAME_RE, (name or "").strip()))
+
+
+# Một dòng `sub <tên>` => nội dung đã là chương trình PASCL đầy đủ.
+_SUB_DECLARATION_RE = re.compile(r"(^|\n)[ \t]*sub[ \t]+\w+", re.IGNORECASE)
+
+
+def _is_full_program(script_body: str) -> bool:
+    """`script` đã là chương trình đầy đủ (tự khai báo sub, tự đăng ký onChange)
+    chứ không chỉ là thân xử lý — trường hợp ô Advanced của Event builder cho phép.
+
+    Phân biệt được như vậy để bộ sinh không bọc thêm lần nữa: bọc nữa sẽ thành
+    `sub` lồng trong `sub` và toàn bộ kịch bản không biên dịch được.
+    """
+    text = script_body or ""
+    return bool(_SUB_DECLARATION_RE.search(text)) or ".onChange(" in text
+
+
+def _script_lines(script_body: str) -> list[str]:
+    """Các dòng mã chạy được: bỏ dòng trống và siêu dữ liệu `// EVENT-RULES:`."""
+    lines = []
+    for line in (script_body or "").splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith(EVENT_RULES_HEADER):
+            lines.append(stripped)
+    return lines
 
 
 
@@ -99,6 +124,7 @@ class PMScriptGenerator:
         tidyup_lines: list[str] = []
         stamps: list[str] = []
         onchange_subs: list[tuple[str, str]] = []   # (ten sub, than xu ly)
+        raw_scripts: list[str] = []                 # script tu viet dang chuong trinh day du
 
         # 1. Quét các đối tượng hoạt họa trên Canvas
         anim_elements = getattr(self.doc, "animation_elements", [])
@@ -203,18 +229,33 @@ class PMScriptGenerator:
                 stamps.append(f"<{name}>.stamp();")
 
             # 8. Kịch bản sự kiện của đối tượng (ánh xạ InteractiveWidgetBase.java
-            #    getSetupScript/getSubScript): nội dung `script` là THÂN xử lý,
-            #    bộ sinh tự bọc bằng `<Tên>.onChange( onChange_Tên() )` + sub.
+            #    addOnChangeCode/addOnChangeHandlerCode): nội dung `script` là THÂN
+            #    xử lý, bộ sinh tự bọc bằng `<Tên>.onChange( onChange_Tên() )` + sub.
+            #
+            #    JPAKMA luôn kèm biến đồng hành `<Tên>Value` (gán trong setup và
+            #    gán lại ở đầu handler) để kịch bản đọc được giá trị hiện tại; thiếu
+            #    nó thì biến chưa khai báo trả 0 và file .pap cũ chạy sai im lặng.
+            #    Câu `if <Tên>.getValue()=<Tên>Value then return;` của JPAKMA không
+            #    cần ở đây: trình thông dịch chỉ gọi handler khi giá trị đã đổi
+            #    (`_dispatch_model_events`).
             body = elem.get(ATTR_ONCHANGE_SCRIPT) or elem.get("onChangeScript")
             if body and str(body).strip():
-                if _is_scriptable_name(name):
-                    sub_name = f"onChange_{name}"
-                    setup_lines.append(f"<{name}>.onChange( {sub_name}() );")
-                    onchange_subs.append((sub_name, str(body).strip()))
-                else:
+                if not _is_scriptable_name(name):
                     # Tên có ký tự PASCL không tham chiếu được -> không sinh mã
                     # (Save Guard của Event builder đã chặn trường hợp này).
                     pass
+                elif _is_full_program(str(body)):
+                    # Người dùng đã viết cả chương trình (đăng ký onChange + sub
+                    # riêng): phát nguyên văn, KHÔNG bọc lại.
+                    raw_scripts.append(str(body))
+                else:
+                    value_var = f"{name}Value"
+                    sub_name = f"onChange_{name}"
+                    setup_lines.append(f"{value_var} := <{name}>.getValue();")
+                    setup_lines.append(f"<{name}>.onChange( {sub_name}() );")
+                    onchange_subs.append(
+                        (sub_name,
+                         f"{value_var} := <{name}>.getValue();\n{str(body).strip()}"))
 
         # 2. sub updateAnimation()
         script.print_subroutine(ANIMATION_SUB)
@@ -274,11 +315,13 @@ class PMScriptGenerator:
         for sub_name, body in onchange_subs:
             script.print_subroutine(sub_name)
             script.print_begin_block()
-            for body_line in body.splitlines():
-                line = body_line.strip()
-                # Dòng `// EVENT-RULES: {...}` chỉ là siêu dữ liệu của Event
-                # builder (để mở lại bảng luật) -> không đưa vào mã chạy.
-                if not line or line.startswith("// EVENT-RULES:"):
-                    continue
-                script.add_line(line)
+            for body_line in _script_lines(body):
+                script.add_line(body_line)
             script.print_end_block()
+
+        # 7. Kịch bản tự viết dạng chương trình đầy đủ: phát nguyên văn ở cấp
+        #    chương trình (tự đăng ký onChange + tự khai báo sub của nó).
+        for raw in raw_scripts:
+            script.add_line("")
+            for raw_line in _script_lines(raw):
+                script.add_line(raw_line)

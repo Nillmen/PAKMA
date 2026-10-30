@@ -27,11 +27,11 @@ from PyQt6.QtWidgets import (
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
-from util.constants import TAB_EVENT_SCRIPT, ATTR_ONCHANGE_SCRIPT
+from util.constants import ATTR_ONCHANGE_SCRIPT, EVENT_RULES_HEADER, TAB_EVENT_SCRIPT
 from util.i18n import tr
 
 # Dòng đầu mã sinh ra: JSON luật (một dòng duy nhất, dễ bóc tách).
-RULES_HEADER = "// EVENT-RULES:"
+RULES_HEADER = EVENT_RULES_HEADER
 
 # Loại sự kiện. Hiện máy ảo chỉ dispatch được thay đổi của value/value0/value1
 # (xem ASTEvaluator._register_model_handler) -> builder bám đúng năng lực đó.
