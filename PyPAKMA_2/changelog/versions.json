@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.7.13",
+  "current_version": "0.7.14",
   "current_week": 7,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.7.14",
+      "week": 7,
+      "release_date": "2026-10-30",
+      "title": "Lật ảnh ngang/dọc như PAKMA 2002 và sửa lỗi vẽ ảnh của 0.7.13",
+      "summary": "Tab Image có thêm hai ô Lật ngang / Lật dọc, đúng cặp nút Horizontal-/Vertikal gespiegelt của PAKMA 2002 (Tbitmapx.horizontal_/vertikal_gespiegelt, lưu vào .pap) - hình mẫu trong pakbmp.res chỉ quay một chiều nên muốn xe chạy sang trái chỉ cần lật thay vì vẽ hình mới. Ảnh được lật quanh tâm SAU khi đã giữ tỉ lệ nên không méo; hàng ô lật chỉ hiện với widget vẽ được pixmap (Image/MultiImage), Rect/Oval/Pin ẩn đi. Kèm theo sửa lỗi nặng của 0.7.13: painter.drawPixmap(QRectF, QPixmap) không tồn tại trong PyQt6 nên MỌI lần vẽ ảnh đều ném TypeError và ảnh không hiện trên canvas - nay truyền thêm khung nguồn và có test vẽ thật ra ảnh.",
+      "is_current": true,
+      "file": "releases/0.7.14.md",
+      "highlights": [
+        "Hai ô Lật ngang / Lật dọc trong tab Image (PAKMA: gespiegelt), lưu flip_h/flip_v vào model và .pap",
+        "Lật quanh tâm sau khi giữ tỉ lệ nên ảnh không méo; tick cả hai = lộn ngược 180 độ",
+        "Hàng ô lật chỉ hiện với Image/MultiImage; Rect/Oval/Pin ẩn vì chỉ tô kín khung bằng ảnh",
+        "Sửa lỗi drawPixmap(QRectF, QPixmap) của 0.7.13 làm ảnh không vẽ được trên canvas",
+        "2 khoá dialog.flip_* ở vi/en/de; 2 test mới TC7-56 -> TC7-57 (288 passed)"
+      ]
+    },
     {
       "version": "0.7.13",
       "week": 7,
       "release_date": "2026-10-30",
       "title": "Thư viện 31 hình mẫu dựng sẵn (xe đạp, người chạy, ô tô…) và ảnh giữ tỉ lệ",
       "summary": "Tab Image có thêm lưới hình mẫu dựng sẵn - đúng bộ bitmap PAKMA 2002 nhúng trong pakbmp.res và nạp qua loadfromresourcename (feigen.pas), thứ mà JPAKMA bỏ mất khi chuyển sang URL/Embed: 31 hình xe đạp, người chạy, ô tô, xe buýt, xe tải, máy bay, tên lửa, quả cân, khung, đường tròn... vẽ lại thành PNG nền trong suốt, cắt sát nội dung, giữ thứ tự bildnr để còn đọc được .pap cũ. Bấm một hình là chọn ảnh và tự bật Embed để tệp .pap tự chứa; mở lại hộp thoại thì nút của hình đang dùng được đánh dấu. Kèm theo ImageWidget nay vẽ ảnh GIỮ TỈ LỆ khi Scale to fit (trước đây kéo dãn lấp đầy khung nên người/xe bị méo), MultiImage vẫn lấp đầy khung cho sprite ma trận.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.7.13.md",
       "highlights": [
         "31 hình mẫu dựng sẵn (xe đạp, người chạy, ô tô, xe buýt, máy bay, tên lửa...) chuyển từ pakbmp.res, PNG nền trong suốt",

@@ -2,7 +2,7 @@
 Ánh xạ từ ImageDialogSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
 Tab cấu hình Ảnh (Image) cho Animation Widget: chọn file, thư viện HÌNH MẪU
 dựng sẵn (bitmap của PAKMA Delphi — xem util/figure_library.py), Nhúng
-(Embed), Co giãn (Scale to fit) và xem trước.
+(Embed), Co giãn (Scale to fit), Lật ngang/dọc (PAKMA: gespiegelt) và xem trước.
 """
 import os
 from pathlib import Path
@@ -16,7 +16,9 @@ from PyQt6.QtGui import QPixmap, QPainter, QIcon
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
-from util.constants import ATTR_IMAGE_DATA, ATTR_IMAGE_URL, TAB_IMAGE
+from util.constants import (
+    ATTR_IMAGE_DATA, ATTR_IMAGE_FLIP_H, ATTR_IMAGE_FLIP_V, ATTR_IMAGE_URL, TAB_IMAGE
+)
 from util.figure_library import FIGURES, figure_path
 from util.i18n import tr
 
@@ -70,6 +72,13 @@ class ImageDialogSheet(PropertyDialogSheet):
             return True
         return bool(getattr(widget, "supports_image", False))
 
+    def _owner_supports_flip(self) -> bool:
+        """Hàng ô lật ngang/dọc chỉ hiện với widget vẽ được pixmap."""
+        widget = getattr(self.owner, "widget", None) if self.owner else None
+        if widget is None:
+            return True
+        return bool(getattr(widget, "supports_image_flip", False))
+
     def __init__(self, owner=None, title: str = TAB_IMAGE, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
 
@@ -95,6 +104,21 @@ class ImageDialogSheet(PropertyDialogSheet):
 
         self.cb_embed = QCheckBox(tr('dialog.embed_image', "Embed image"), self)
         layout.addWidget(self.cb_embed)
+
+        # --- Lật ảnh (PAKMA 2002: Horizontal/Vertikal gespiegelt) ---
+        # Chỉ widget vẽ đúng pixmap mới lật được; Rect/Oval/Pin chỉ tô kín khung
+        # bằng ảnh nên ẩn hàng này.
+        self.flip_row = QWidget(self)
+        flip_layout = QHBoxLayout(self.flip_row)
+        flip_layout.setContentsMargins(0, 0, 0, 0)
+        self.cb_flip_h = QCheckBox(tr('dialog.flip_horizontal', "Flip horizontal"),
+                                   self.flip_row)
+        flip_layout.addWidget(self.cb_flip_h)
+        self.cb_flip_v = QCheckBox(tr('dialog.flip_vertical', "Flip vertical"),
+                                   self.flip_row)
+        flip_layout.addWidget(self.cb_flip_v)
+        flip_layout.addStretch(1)
+        layout.addWidget(self.flip_row)
 
         # --- Hình mẫu dựng sẵn (thư viện bitmap của PAKMA Delphi) ---
         self.grp_figures = QGroupBox(tr('figures.title', "Sample figures"), self)
@@ -130,6 +154,7 @@ class ImageDialogSheet(PropertyDialogSheet):
         layout.addWidget(self.grp_figures)
 
         # --- Vùng preview ---
+        self.flip_row.setVisible(self._owner_supports_flip())
         self.preview = _ImagePreview(self)
         layout.addWidget(self.preview, 1)
 
@@ -198,6 +223,10 @@ class ImageDialogSheet(PropertyDialogSheet):
 
         self.cb_scale.setChecked(model.get("scale", True) in (True, 1, "true", "1"))
         self.cb_embed.setChecked(self._orig_embed)
+        self.cb_flip_h.setChecked(
+            model.get(ATTR_IMAGE_FLIP_H, False) in (True, 1, "1", "true", "True"))
+        self.cb_flip_v.setChecked(
+            model.get(ATTR_IMAGE_FLIP_V, False) in (True, 1, "1", "true", "True"))
 
         # Hiện preview: ưu tiên embedded → decode hex; nếu không → URL
         if self._orig_embed:
@@ -252,3 +281,11 @@ class ImageDialogSheet(PropertyDialogSheet):
 
         # Scale flag
         model.put("scale", 1 if self.cb_scale.isChecked() else 0)
+
+        # Lật ngang/dọc (PAKMA: horizontal_/vertikal_gespiegelt)
+        for key, box in ((ATTR_IMAGE_FLIP_H, self.cb_flip_h),
+                         (ATTR_IMAGE_FLIP_V, self.cb_flip_v)):
+            if box.isChecked():
+                model.put(key, 1)
+            elif model.contains(key):
+                model.remove(key)

@@ -125,6 +125,10 @@ ATTR_IMAGE_URL = "image"
 ATTR_IMAGE_DATA = "embedded"
 ATTR_ZIP_URL = "ziparchive"
 ATTR_IMAGE_SIG_INDEX = "index"
+# PAKMA 2002: Tbitmapx.horizontal_gespiegelt / vertikal_gespiegelt, lưu vào .pap
+# (elemente.pas:544, paksave.pas:3167-3169) - lật ảnh quanh tâm khung.
+ATTR_IMAGE_FLIP_H = "flip_h"
+ATTR_IMAGE_FLIP_V = "flip_v"
 
 # VideoWidget (Mo rong PyPAKMA - anh xa kha nang Video/AVI cua PAKMA goc).
 # Video chi luu DUONG DAN file (khong nh embed byte vi file video rat lon).

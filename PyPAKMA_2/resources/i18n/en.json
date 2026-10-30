@@ -380,6 +380,8 @@
     "video_loop": "Loop",
     "video_scale_fit": "Scale to fit",
     "scale_to_fit": "Scale to fit",
+    "flip_horizontal": "Flip horizontal",
+    "flip_vertical": "Flip vertical",
     "tab_geometry": "Geometry",
     "grp_position": "Position",
     "grp_rotation": "Rotation",

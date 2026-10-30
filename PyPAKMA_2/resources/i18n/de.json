@@ -380,6 +380,8 @@
     "video_loop": "Schleife",
     "video_scale_fit": "Einpassen",
     "scale_to_fit": "Einpassen",
+    "flip_horizontal": "Horizontal spiegeln",
+    "flip_vertical": "Vertikal spiegeln",
     "tab_geometry": "Geometrie",
     "grp_position": "Position",
     "grp_rotation": "Drehung",

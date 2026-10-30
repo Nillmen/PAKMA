@@ -380,6 +380,8 @@
     "video_loop": "Lặp lại",
     "video_scale_fit": "Co giãn theo khung",
     "scale_to_fit": "Co giãn theo khung",
+    "flip_horizontal": "Lật ngang",
+    "flip_vertical": "Lật dọc",
     "tab_geometry": "Hình học",
     "grp_position": "Vị trí",
     "grp_rotation": "Xoay",
