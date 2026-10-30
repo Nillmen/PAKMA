@@ -10,6 +10,9 @@ Module Facade tập hợp và tái xuất toàn bộ các lớp đối tượng 
   - TextWidget (<-> TextWidget.java)
   - ButtonWidget (<-> ButtonWidget.java)
   - ScrollbarWidget (<-> ScrollbarWidget.java)
+Bổ sung cho đủ bộ PAKMA Borland Delphi 5.0 (pakconst.pas):
+  - LineWidget (zLinie), TriangleWidget (zDreieck), ClockWidget (zUhr),
+    ResistorChainWidget (zWiderstandskette), ScaleWidget (zSkala)
 """
 from gui.widget.rect_widget import RectWidget
 from gui.widget.oval_widget import OvalWidget
@@ -33,6 +36,12 @@ from gui.widget.pin_widget import PinWidget
 from gui.widget.coordinate_widget import CoordinateWidget
 from gui.widget.mouse_measure_widget import MouseMeasureWidget
 from gui.widget.image_widget import ImageWidget, MultiImageWidget
+# --- 5 linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
+from gui.widget.line_widget import LineWidget
+from gui.widget.triangle_widget import TriangleWidget
+from gui.widget.clock_widget import ClockWidget
+from gui.widget.resistor_chain_widget import ResistorChainWidget
+from gui.widget.scale_widget import ScaleWidget
 
 __all__ = [
     "RectWidget",
@@ -58,5 +67,10 @@ __all__ = [
     "MouseMeasureWidget",
     "ImageWidget",
     "MultiImageWidget",
+    "LineWidget",
+    "TriangleWidget",
+    "ClockWidget",
+    "ResistorChainWidget",
+    "ScaleWidget",
 ]
 

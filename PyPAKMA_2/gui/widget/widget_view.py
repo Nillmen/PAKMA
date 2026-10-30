@@ -4,7 +4,7 @@
 và vùng chọn nhiều đối tượng (Rubberband Selection).
 """
 from PyQt6.QtWidgets import QGraphicsView
-from PyQt6.QtCore import Qt, QPoint, pyqtSignal, QEvent, QTimer
+from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, pyqtSignal, QEvent, QTimer
 from PyQt6.QtGui import QPainter, QWheelEvent, QKeyEvent, QMouseEvent
 
 from util.constants import Icons, ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP_FACTOR, ZOOM_BAR_MARGIN
@@ -22,7 +22,7 @@ class WidgetView(QGraphicsView):
     """
     zoom_changed = pyqtSignal(float)
 
-    def __init__(self, scene=None, parent=None, show_axis_hint: bool = True):
+    def __init__(self, scene=None, parent=None, show_axis_hint: bool = False):
         super().__init__(scene, parent)
         self.setRenderHints(
             QPainter.RenderHint.Antialiasing |
@@ -55,13 +55,13 @@ class WidgetView(QGraphicsView):
         self.zoom_bar = ZoomControlBar(self)
         self.add_floating_control(self.zoom_bar, ZOOM_BAR_MARGIN, corner="bottom-right")
 
-        # Hint truc Oxy o goc duoi-trai: goc O o goc duoi-trai, x sang phai, y huong len.
-        from gui.widget.axis_hint_overlay import AxisHintOverlay
-        self.axis_hint = AxisHintOverlay(self)
-        self.add_floating_control(self.axis_hint, ZOOM_BAR_MARGIN,
-                                  corner="bottom-left")
-        if not show_axis_hint:
-            self.axis_hint.setVisible(False)
+        # Hinh bieu dien truc Oxy da duoc LOAI BO khoi Workspace (user yeu cau
+        # "xoa cai truc trong hinh"): mac dinh khong tao overlay. API
+        # set_axis_hint_visible(True) van tao lai LAZY khi can chup anh /
+        # lam tai lieu, nhung khong con chiem goc duoi-trai canh badge toa do.
+        self.axis_hint = None
+        if show_axis_hint:
+            self.set_axis_hint_visible(True)
 
         # Lop phu text mo, trong suot hien thi toa do con tro (x, y) khi re tren workspace
         from gui.widget.cursor_coord_overlay import CursorCoordOverlay
@@ -76,6 +76,32 @@ class WidgetView(QGraphicsView):
     def zoom_level(self) -> float:
         """Trả về hệ số phóng đại hiện tại."""
         return self._zoom_level
+
+    @staticmethod
+    def to_user_coords(scene_pos: QPointF):
+        """Quy ước tọa độ Descartes chuẩn (vật lý) của Workspace.
+
+        Gốc O(0,0) ở góc DƯỚI-TRÁI: Ox hướng sang phải, Oy hướng LÊN TRÊN, nên
+        Scene (y hướng xuống) được lật dấu: y_người_dùng = -y_scene.
+        Nhờ vậy điểm bên phải/trên gốc có tọa độ dương, bên trái/dưới gốc có
+        tọa độ âm — đúng mô tả "X âm bên trái, Y âm phía dưới gốc".
+        """
+        return scene_pos.x(), -scene_pos.y()
+
+    def center_on_origin(self):
+        """Đặt gốc tọa độ O(0,0) vào GÓC DƯỚI-TRÁI của viewport.
+
+        Dùng cho canvas trống: toàn bộ vùng làm việc nhìn thấy nằm trong góc
+        phần tư dương (x >= 0, y >= 0), không còn giá trị âm vô cớ khi mới mở
+        trang. Kéo góc nhìn sang trái / xuống dưới sẽ vào miền X âm / Y âm.
+        """
+        vp = self.viewport()
+        if vp.width() < 50 or vp.height() < 50:
+            self.centerOn(0, 0)
+            return
+        visible = self.mapToScene(vp.rect()).boundingRect()
+        # Tâm viewport phải rơi vào (nửa bề rộng, -nửa chiều cao) để O ở góc trái-dưới.
+        self.centerOn(visible.width() / 2.0, -visible.height() / 2.0)
 
     def center_on_content(self):
         """Căn giữa góc nhìn vào toàn bộ nội dung hiện có trên Canvas."""
@@ -109,8 +135,8 @@ class WidgetView(QGraphicsView):
             if valid_rect.isValid() and not valid_rect.isEmpty() and valid_rect.width() > 0:
                 self.centerOn(valid_rect.center())
                 return
-        # Nếu chưa có đối tượng, căn vào tâm gốc tọa độ
-        self.centerOn(0, 0)
+        # Nếu chưa có đối tượng: đặt gốc O(0,0) ở góc dưới-trái (quy ước Descartes)
+        self.center_on_origin()
 
     def scroll_to_origin(self):
         """Đưa góc nhìn về vị trí căn giữa nội dung."""
@@ -207,12 +233,20 @@ class WidgetView(QGraphicsView):
         self._reposition_floating()
 
     def _reposition_floating(self):
-        """Dat lại vị trí các điều khiển nổi theo goc cua viewport (toạ độ view)."""
+        """Dat lại vị trí các điều khiển nổi theo goc cua viewport (toạ độ view).
+
+        Cac điều khiển góc PHẢI được đặt trước: thanh Zoom có bề rộng cố định
+        (~400px), nên ở cửa sổ hẹp nó trùm gần hết đáy và sẽ đè lên hint Oxy ở
+        góc trái. Khi đó hint Oxy được đẩy lên ngay trên thanh Zoom.
+        """
         vp = self.viewport()
         origin = vp.mapTo(self, QPoint(0, 0))
         vx, vy = origin.x(), origin.y()
         vw, vh = vp.width(), vp.height()
-        for widget, margin, corner in self._floating_controls:
+        ordered = sorted(self._floating_controls,
+                         key=lambda it: 0 if it[2].endswith("right") else 1)
+        placed = []
+        for widget, margin, corner in ordered:
             if not widget.isVisible():
                 continue
             widget.adjustSize()
@@ -229,7 +263,14 @@ class WidgetView(QGraphicsView):
             else:  # "bottom-left" (mac dinh)
                 x = vx + margin
                 y = vy + vh - h - margin
-            widget.move(x, y)
+            rect = QRect(x, y, w, h)
+            # Tranh chong lan: day len tren vat da dat, khong vuot qua dinh viewport.
+            for other in placed:
+                if rect.intersects(other):
+                    rect.moveBottom(other.top() - margin)
+            rect.moveTop(max(vy + margin, rect.top()))
+            widget.move(rect.x(), rect.y())
+            placed.append(rect)
 
     def _schedule_reposition(self):
         """Hoãn định vị tới vòng lặp sự kiện kế tiếp.
@@ -242,8 +283,12 @@ class WidgetView(QGraphicsView):
         QTimer.singleShot(0, self._reposition_floating)
 
     def set_axis_hint_visible(self, visible: bool):
-        """An/hiện hình biểu diễn trục tọa độ Oxy."""
+        """An/hiện hình biểu diễn trục tọa độ Oxy (tạo LAZY khi cần)."""
         hint = getattr(self, "axis_hint", None)
+        if visible and hint is None:
+            from gui.widget.axis_hint_overlay import AxisHintOverlay
+            self.axis_hint = hint = AxisHintOverlay(self)
+            self.add_floating_control(hint, ZOOM_BAR_MARGIN, corner="bottom-left")
         if hint is not None:
             hint.setVisible(visible)
             if visible:
@@ -269,6 +314,9 @@ class WidgetView(QGraphicsView):
         if obj is self.viewport():
             if event.type() == QEvent.Type.Resize:
                 self._schedule_reposition()
+                # Toa do da doi theo khung moi -> badge cu se sai vi tri, an di.
+                if hasattr(self, "cursor_overlay") and self.cursor_overlay is not None:
+                    self.cursor_overlay.hide()
             elif event.type() == QEvent.Type.Leave:
                 if hasattr(self, "cursor_overlay") and self.cursor_overlay is not None:
                     self.cursor_overlay.hide()
@@ -366,10 +414,8 @@ class WidgetView(QGraphicsView):
 
     def mouseMoveEvent(self, event: QMouseEvent):
         """Thực hiện kéo góc nhìn khi cờ _is_panning đang bật và cập nhật tọa độ con trỏ (x, y)."""
-        # Cập nhật lớp phủ text mờ hiển thị tọa độ con trỏ (theo chuẩn Oxy mới: Oy hướng lên)
-        scene_pos = self.mapToScene(event.pos())
-        x = scene_pos.x()
-        y = -scene_pos.y()
+        # Cập nhật lớp phủ text mờ hiển thị tọa độ con trỏ theo quy ước Descartes (Oy hướng lên)
+        x, y = self.to_user_coords(self.mapToScene(event.pos()))
         if hasattr(self, "cursor_overlay") and self.cursor_overlay is not None:
             self.cursor_overlay.update_coords(x, y, event.pos(), self.viewport().geometry())
 

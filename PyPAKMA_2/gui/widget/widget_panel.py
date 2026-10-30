@@ -7,7 +7,7 @@ Hỗ trợ kéo thả dây chun đàn hồi trực quan (ConnectionRubberBandWid
 """
 import math
 from typing import Optional
-from PyQt6.QtWidgets import QGraphicsScene
+from PyQt6.QtWidgets import QGraphicsScene, QMenu
 from PyQt6.QtCore import Qt, QRectF, QPointF, QLineF, pyqtSignal
 from PyQt6.QtGui import QPainter, QColor, QPen
 
@@ -18,6 +18,8 @@ from util.constants import (
     CANVAS_MAJOR_GRID_COLOR,
     CANVAS_VIRTUAL_WIDTH, CANVAS_VIRTUAL_HEIGHT
 )
+from util.i18n import tr
+from util.resource_manager import get_icon
 from gui.widget.widget import Widget
 from gui.widget.pm_widgets import PM_WIDGET_MAP
 from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget, PylonWidget
@@ -27,7 +29,8 @@ from gui.widget.shapes import (
     ChoiceWidget, OptionWidget, TouchpadWidget, EditWidget,
     LabeledWidget, PolygonWidget, ChainVectorWidget, MultiVectorWidget,
     TextAreaWidget, PinWidget, CoordinateWidget, MouseMeasureWidget,
-    ImageWidget, MultiImageWidget
+    ImageWidget, MultiImageWidget,
+    LineWidget, TriangleWidget, ClockWidget, ResistorChainWidget, ScaleWidget
 )
 from gui.widget.gauges import (
     AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget, LinearGaugeWidget
@@ -61,6 +64,10 @@ ANIMATION_WIDGET_MAP = {
     Icons.SHAPE_POLYGON: PolygonWidget,
     Icons.SHAPE_TEXT: TextWidget,
     Icons.SHAPE_TEXTAREA: TextAreaWidget,
+    # --- Nhóm 2b: Linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
+    Icons.SHAPE_LINE: LineWidget,                     # zLinie
+    Icons.SHAPE_TRIANGLE: TriangleWidget,             # zDreieck
+    Icons.SHAPE_RESISTOR_CHAIN: ResistorChainWidget,  # zWiderstandskette
 
     # --- Nhóm 3: Gauges & Measurement ---
     Icons.GAUGE_PIN: PinWidget,
@@ -69,6 +76,8 @@ ANIMATION_WIDGET_MAP = {
     Icons.GAUGE_LINEAR: LinearGaugeWidget,
     Icons.GAUGE_DIGITAL: DigitGaugeWidget,
     Icons.GAUGE_THERMOMETER: ThermometerWidget,
+    Icons.GAUGE_CLOCK: ClockWidget,            # zUhr
+    Icons.GAUGE_SCALE: ScaleWidget,            # zSkala
     Icons.GAUGE_MOUSE: MouseMeasureWidget,
     Icons.GAUGE_COORDINATE: CoordinateWidget,
     Icons.GAUGE_PLOTTER3D: Plotter3DWidget,
@@ -76,6 +85,92 @@ ANIMATION_WIDGET_MAP = {
     Icons.VIDEO: VideoWidget,          # Mo rong PyPAKMA: phat video that (MP4/AVI)
 }
 
+# Tên hiển thị (menu chuột phải "Add Component > <nhóm> > ...") cho từng công cụ Animation.
+# Khoá = icon id (cùng khoá ANIMATION_WIDGET_MAP); giá trị = (i18n key, mặc định).
+ANIMATION_WIDGET_LABELS = {
+    Icons.INPUT_BUTTON: ("ui.tool_button", "Button"),
+    Icons.INPUT_SCROLLBAR: ("ui.tool_scrollbar", "Scrollbar"),
+    Icons.INPUT_CHOICE: ("ui.tool_choice", "Radiobuttons"),
+    Icons.INPUT_OPTION: ("ui.tool_option", "Checkboxes"),
+    Icons.INPUT_TOUCHPAD: ("ui.tool_touchpad", "2D Input"),
+    Icons.INPUT_EDITFIELD: ("ui.tool_edit", "Input field"),
+
+    Icons.SHAPE_RECT: ("ui.tool_rect", "Rectangle"),
+    Icons.SHAPE_OVAL: ("ui.tool_oval", "Oval"),
+    Icons.SHAPE_LABEL_RECT: ("ui.tool_labelrect", "Rectangle with labels"),
+    Icons.SHAPE_BAR: ("ui.tool_bar", "Bar"),
+    Icons.SHAPE_SPRING: ("ui.tool_spring", "Spring"),
+    Icons.SHAPE_ARROW: ("ui.tool_arrow", "Arrow"),
+    Icons.SHAPE_VECTOR: ("ui.tool_vector", "Vector"),
+    Icons.SHAPE_CHAIN_VECTOR: ("ui.tool_chainvector", "Chain vector"),
+    Icons.SHAPE_MULTI_VECTOR: ("ui.tool_multivector", "Multi vector"),
+    Icons.SHAPE_POLYGON: ("ui.tool_polygon", "Polygon"),
+    Icons.SHAPE_TEXT: ("ui.tool_text", "Text"),
+    Icons.SHAPE_TEXTAREA: ("ui.tool_textarea", "Formatted text"),
+    Icons.SHAPE_LINE: ("ui.tool_line", "Line"),
+    Icons.SHAPE_TRIANGLE: ("ui.tool_triangle", "Triangle"),
+    Icons.SHAPE_RESISTOR_CHAIN: ("ui.tool_resistorchain", "Resistor chain"),
+
+    Icons.GAUGE_PIN: ("ui.tool_pin", "Pin widget"),
+    Icons.GAUGE_GRAPH: ("ui.tool_graph", "Graph"),
+    Icons.GAUGE_ANALOG: ("ui.tool_analog", "Analog gauge"),
+    Icons.GAUGE_LINEAR: ("ui.tool_linear", "Linear gauge"),
+    Icons.GAUGE_DIGITAL: ("ui.tool_digit", "Digital gauge"),
+    Icons.GAUGE_THERMOMETER: ("ui.tool_thermometer", "Thermometer"),
+    Icons.GAUGE_CLOCK: ("ui.tool_clock", "Clock"),
+    Icons.GAUGE_SCALE: ("ui.tool_scale", "Scale"),
+    Icons.GAUGE_MOUSE: ("ui.tool_mouse", "Mouse measurement"),
+    Icons.GAUGE_COORDINATE: ("ui.tool_coord", "Coordinates"),
+    Icons.GAUGE_PLOTTER3D: ("ui.tool_plotter3d", "3D Graph"),
+    Icons.GAUGE_IMAGE_MATRIX: ("ui.tool_image", "Image matrix"),
+    Icons.VIDEO: ("ui.tool_video", "Video"),
+}
+
+# Nhóm công cụ Animation — NGUỒN DUY NHẤT cho cả palette (sidebar) lẫn menu
+# chuột phải "Add Component", nhờ đó hai nơi không bao giờ lệch nhau.
+# Mỗi phần tử: (khoá i18n tiêu đề, tiêu đề mặc định, thu gọn sẵn?, [icon id...]).
+ANIMATION_WIDGET_GROUPS = [
+    ("ui.group_input", "Input controls", False, [
+        Icons.INPUT_BUTTON,
+        Icons.INPUT_CHOICE,
+        Icons.INPUT_OPTION,
+        Icons.INPUT_SCROLLBAR,
+        Icons.INPUT_TOUCHPAD,
+        Icons.INPUT_EDITFIELD,
+    ]),
+    ("ui.group_shapes", "Shapes & drawing", False, [
+        Icons.SHAPE_RECT,
+        Icons.SHAPE_OVAL,
+        Icons.SHAPE_LABEL_RECT,
+        Icons.SHAPE_BAR,
+        Icons.SHAPE_SPRING,
+        Icons.SHAPE_ARROW,
+        Icons.SHAPE_VECTOR,
+        Icons.SHAPE_CHAIN_VECTOR,
+        Icons.SHAPE_MULTI_VECTOR,
+        Icons.SHAPE_POLYGON,
+        Icons.SHAPE_TEXT,
+        Icons.SHAPE_TEXTAREA,
+        Icons.SHAPE_LINE,
+        Icons.SHAPE_TRIANGLE,
+        Icons.SHAPE_RESISTOR_CHAIN,
+    ]),
+    ("ui.group_gauges", "Gauges & measurement", True, [
+        Icons.GAUGE_PIN,
+        Icons.GAUGE_GRAPH,
+        Icons.GAUGE_ANALOG,
+        Icons.GAUGE_LINEAR,
+        Icons.GAUGE_DIGITAL,
+        Icons.GAUGE_THERMOMETER,
+        Icons.GAUGE_CLOCK,
+        Icons.GAUGE_SCALE,
+        Icons.GAUGE_MOUSE,
+        Icons.GAUGE_COORDINATE,
+        Icons.GAUGE_PLOTTER3D,
+        Icons.GAUGE_IMAGE_MATRIX,
+        Icons.VIDEO,
+    ]),
+]
 
 
 class WidgetPanel(QGraphicsScene):
@@ -108,6 +203,10 @@ class WidgetPanel(QGraphicsScene):
         self.current_tool = Icons.POINTER
         self._arrow_source: Optional[Widget] = None
         self._rubberband: Optional[ConnectionRubberBandWidget] = None
+
+        # Menu chuột phải "Add Component > <nhóm palette> > <component>": chỉ bật cho
+        # workspace Tab Animation (GraphView) - Tab Model giữ hành vi cũ.
+        self.component_menu_enabled: bool = False
 
         # Bộ xử lý hoàn tác Undo/Redo độc lập cho Tab này (Per-View CommandProcessor)
         self.command_processor = CommandProcessor()
@@ -178,6 +277,64 @@ class WidgetPanel(QGraphicsScene):
         while f"{prefix}{idx}" in existing_names:
             idx += 1
         return f"{prefix}{idx}"
+
+    def create_widget_at(self, tool_id: str,
+                         scene_pos: Optional[QPointF] = None) -> Optional[Widget]:
+        """Tạo Widget từ id công cụ (icon) tại vị trí scene — DÙNG CHUNG cho
+        chuột trái (CanvasMouseControl) và menu chuột phải "Add Component".
+        Trả về Widget vừa tạo (kèm lệnh Undo qua CreateWidgetCommand).
+        """
+        mapping = ANIMATION_WIDGET_MAP if tool_id in ANIMATION_WIDGET_MAP else None
+        if mapping is None and tool_id in PM_WIDGET_MAP:
+            mapping = PM_WIDGET_MAP
+        if mapping is None:
+            return None
+        widget_cls = mapping[tool_id]
+        prefix = getattr(widget_cls, "PREFIX", "w")
+        widget = widget_cls(name=self.generate_name(prefix))
+        if scene_pos is not None:
+            widget.setPos(scene_pos)
+
+        doc = getattr(self, "document", None)
+        if doc:
+            widget.doc = doc
+            if hasattr(widget, "model") and widget.model:
+                widget.model.doc = doc
+
+        from gui.command.create_widget_cmd import CreateWidgetCommand
+        cmd = CreateWidgetCommand(self, widget)
+        if self.command_processor:
+            self.command_processor.execute(cmd)
+        else:
+            cmd.execute(None)
+        return widget
+
+    def build_component_menu(self, scene_pos: Optional[QPointF] = None) -> QMenu:
+        """Menu ngữ cảnh vùng trống: "Add Component" > "Component Group" > Component.
+
+        Ba cấp đúng như sidebar: cấp 2 chính là các nhóm thu gọn trên palette
+        (Input controls / Shapes & drawing / Gauges & measurement), lấy từ
+        ANIMATION_WIDGET_GROUPS nên hai nơi luôn khớp nhau.
+
+        Mỗi mục tạo đúng Widget tương ứng ngay tại vị trí chuột phải (không cần
+        chọn công cụ trên palette trước), có Undo và tự chọn đối tượng mới.
+        """
+        menu = QMenu()
+        add_menu = menu.addMenu(tr("menu.add_component", "Add Component"))
+        for title_key, title_default, _collapsed, tool_ids in ANIMATION_WIDGET_GROUPS:
+            group = add_menu.addMenu(tr(title_key, title_default))
+            for tool_id in tool_ids:
+                widget_cls = ANIMATION_WIDGET_MAP.get(tool_id)
+                if widget_cls is None:
+                    continue
+                key, default = ANIMATION_WIDGET_LABELS.get(
+                    tool_id, ("", widget_cls.__name__.replace("Widget", "")))
+                label = tr(key, default) if key else default
+                act = group.addAction(get_icon(tool_id), label)
+                act.triggered.connect(
+                    lambda checked=False, tid=tool_id, pos=scene_pos:
+                    self.create_widget_at(tid, pos))
+        return menu
 
     def drawBackground(self, painter: QPainter, rect: QRectF):
         """Vẽ màu nền trắng và hệ thống lưới tọa độ thông minh tự sinh phủ toàn bộ vùng nhìn thấy."""
@@ -264,6 +421,21 @@ class WidgetPanel(QGraphicsScene):
         if self.mouse_control and self.mouse_control.key_press(event):
             return
         super().keyPressEvent(event)
+
+    def contextMenuEvent(self, event):
+        """Menu chuột phải trên vùng TRỐNG của workspace Tab Animation.
+
+        Cấu trúc: right click > "Add Component" > "<nhóm palette>" > "<Component>",
+        tạo ngay component tại vị trí con trỏ. Widget đã có menu ngữ cảnh riêng
+        (Widget.contextMenuEvent) nên ở đây chỉ xử lý nền trống.
+        """
+        if self.component_menu_enabled and getattr(self, "is_design_mode", True):
+            menu = self.build_component_menu(event.scenePos())
+            if not menu.isEmpty():
+                menu.exec(event.screenPos())
+                event.accept()
+                return
+        super().contextMenuEvent(event)
 
     def delete_selected(self):
         """Xóa các đối tượng đang chọn qua DeleteWidgetCommand có lưu lịch sử Undo."""

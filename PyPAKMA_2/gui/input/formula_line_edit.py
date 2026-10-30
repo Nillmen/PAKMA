@@ -794,7 +794,17 @@ class FormulaLineEdit(QLineEdit):
             overlay.hide()
             return
         self._sync_pretty_overlay_geometry()
-        overlay.setText(to_pretty_html(raw))
+        # Kế thừa ĐÚNG phông / cỡ chữ của ô nhập: trước đây lớp phủ hard-code
+        # 'Cambria Math' 11pt nên công thức "tự đổi phông" ngay khi rời ô.
+        font = self.font()
+        point_size = font.pointSizeF()
+        if point_size and point_size > 0:
+            overlay.setText(to_pretty_html(raw, font.family(), point_size, "pt"))
+        else:
+            pixel_size = font.pixelSize()
+            overlay.setText(to_pretty_html(raw, font.family(),
+                                           pixel_size if pixel_size > 0 else None, "px"))
+        overlay.setFont(font)
         overlay.show()
         overlay.raise_()
 

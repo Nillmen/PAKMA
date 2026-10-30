@@ -5,12 +5,12 @@ Hỗ trợ cả giá trị số tĩnh lẫn biểu thức toán học động th
 """
 from typing import Optional
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QDoubleValidator
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
     QToolButton, QWidget, QCheckBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.input.number_line_edit import make_number_validator
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_LOCATION, LBL_LOCATION, LBL_SIZE,
@@ -117,13 +117,12 @@ class OrtSheet(PropertyDialogSheet):
             "vật không còn nhảy khỏi vị trí thiết kế khi bắt đầu chạy."))
         self.chk_delta.toggled.connect(self._on_delta_toggled)
 
-        _num_validator = QDoubleValidator(self)
-        _num_validator.setNotation(QDoubleValidator.Notation.StandardNotation)
         self.edit_x0 = QLineEdit(box_loc)
         self.edit_y0 = QLineEdit(box_loc)
         for _edit0 in (self.edit_x0, self.edit_y0):
             _edit0.setFixedWidth(72)
-            _edit0.setValidator(_num_validator)
+            # Validator regex (khong phu thuoc locale): QDoubleValidator se nuot "."
+            _edit0.setValidator(make_number_validator(_edit0, "float"))
             _edit0.setEnabled(False)
             _edit0.setPlaceholderText("0")
             _edit0.textEdited.connect(self._live_preview_location)

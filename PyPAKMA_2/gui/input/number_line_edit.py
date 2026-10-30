@@ -18,11 +18,29 @@ import re
 from typing import Optional, Tuple
 
 from PyQt6.QtWidgets import QLineEdit, QWidget, QMessageBox, QLabel
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtGui import QDoubleValidator, QIntValidator
+from PyQt6.QtCore import pyqtSignal, QRegularExpression
+from PyQt6.QtGui import QRegularExpressionValidator
 
 from util.i18n import tr
 from util.constants import ERR_NUMERIC_NOT_NUMBER
+
+# Mẫu ký tự cho phép khi ĐANG GÕ. Dùng regex thay cho QDoubleValidator vì
+# QDoubleValidator theo LOCALE của hệ thống: trên máy dùng dấu phẩy thập phân,
+# phím "." bị coi là ký tự không hợp lệ -> người dùng gõ "0.52" thì dấu chấm
+# bị nuốt mất, ô nhập còn "052" (đọc ra 52). Regex dưới đây nhận CẢ "." và ","
+# và cho phép các trạng thái trung gian khi đang gõ ("", "-", "1.", "1e").
+_DECIMAL_INPUT = re.compile(r"^[+-]?(\d*([.,]\d*)?)([eE][+-]?\d*)?$")
+_INTEGER_INPUT = re.compile(r"^[+-]?\d*$")
+
+
+def make_number_validator(parent=None, kind: str = "float") -> QRegularExpressionValidator:
+    """QValidator số KHONG phu thuoc locale (nhan ca '.' va ',').
+
+    Dung cho cac o nhap so ngoai NumberLineEdit (o nhap inline tren canvas,
+    o X0/Y0 cua tab Vi tri ...) de tranh bug QDoubleValidator nuot dau '.'.
+    """
+    pattern = _INTEGER_INPUT if kind == "int" else _DECIMAL_INPUT
+    return QRegularExpressionValidator(QRegularExpression(pattern.pattern), parent)
 
 
 class NumberLineEdit(QLineEdit):
@@ -55,12 +73,9 @@ class NumberLineEdit(QLineEdit):
         self._last_error_message: str = ""
 
         # QValidator chan ngay ky tu khong phai so luc go (UX som hon live check).
-        if kind == "int":
-            self.setValidator(QIntValidator(-(2 ** 31), 2 ** 31 - 1, self))
-        else:
-            v = QDoubleValidator(-(1e30), 1e30, decimals, self)
-            v.setNotation(QDoubleValidator.Notation.StandardNotation)
-            self.setValidator(v)
+        # Dung QRegularExpressionValidator (khong phu thuoc locale) de ca "."
+        # lan "," deu go duoc - xem _DECIMAL_INPUT.
+        self.setValidator(make_number_validator(self, kind))
 
         self.textChanged.connect(self._run_validation)
         self._run_validation()
@@ -73,6 +88,10 @@ class NumberLineEdit(QLineEdit):
 
     def is_valid(self) -> bool:
         return self._is_valid
+
+    def value(self, default=None):
+        """Giá trị số đang gõ (chấp nhận cả '.' và ','). None/'' hoặc sai -> default."""
+        return parse_number(self.text(), default)
 
     def get_error_message(self) -> str:
         return self._last_error_message
@@ -139,6 +158,35 @@ class NumberLineEdit(QLineEdit):
 
 
 # ---------- Save Guard helpers (dung cho QDialog khong phai BasePropertyDialog) ----------
+
+def parse_number(text, default=None):
+    """Đọc số từ chuỗi ô nhập; chấp nhận cả '.' lẫn ',' làm dấu thập phân.
+
+    Dùng ở mọi chỗ save_properties thay cho `float(x.text())` trần: nếu người
+    dùng gõ "0,52" (bàn phím / locale dùng dấu phẩy) thì `float()` ném
+    ValueError và giá trị bị BỎ IM LẶNG khi lưu.
+    """
+    try:
+        return float(str(text).strip().replace(",", "."))
+    except (TypeError, ValueError):
+        return default
+
+
+def normalize_number_text(text, default: str = "0.0") -> str:
+    """Chuẩn hoá chuỗi số để LƯU xuống model/engine: dấu phẩy -> dấu chấm.
+
+    Dùng cho các ô lưu dạng CHUỖI (t_start, dt, t_end, speed-up ...): nếu lưu
+    nguyên "0,52" thì engine đọc bằng float() sẽ hỏng.
+    """
+    t = str(text or "").strip().replace(",", ".")
+    if not t:
+        return default
+    try:
+        float(t)
+    except ValueError:
+        return default
+    return t
+
 
 def run_save_guard(dialog: QWidget) -> bool:
     """Duyet moi child co `is_valid()` + `get_error_message()` va bao TAT CA

@@ -17,6 +17,10 @@ class AbstractGaugeWidget(Widget):
                  default_val: float = 0.0, unit: str = ""):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        # Đồng hồ / dụng cụ đo: kéo GÓC để phóng to/thu nhỏ ĐỒNG THỜI cả hai
+        # chiều theo tỉ lệ (không kéo giãn tuỳ ý làm méo mặt chia độ / bầu thuỷ
+        # ngân). Người dùng vẫn kéo cạnh giữa để tinh chỉnh khi thật cần.
+        self.keep_aspect_ratio = True
         self.value = default_val
         self.min_val = min_val
         self.max_val = max_val

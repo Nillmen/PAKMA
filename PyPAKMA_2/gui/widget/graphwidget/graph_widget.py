@@ -57,12 +57,26 @@ class GraphWidget(Widget):
             self.model.put(ATTR_NUM_CURVES, 1)
             self.curves[0].save_to_model(self.model, f"{ATTR_CURVE_PREFIX}0")
 
-    def sync_from_model(self):
+    def sync_from_model(self, preserve_runtime_data: bool = False):
         """Nạp danh sách scales và curves từ WidgetModel.
 
         Don thoi ap opacity tu ATTR_ALPHA de do thi hien dung do mo ngay khi
         constructor chay (nap .pap) - khong can phai mo PropertyDialog + OK.
+
+        preserve_runtime_data=True: giu lai DU LIEU DIEM da ve (runtime) va bien
+        tu dong cua thang do. Dung khi dong bo lai CAU HINH tu model (sau
+        PropertyDialog OK, hoac khi engine phuc hoi trang thai thiet ke luc
+        STOP/chay xong) - neu xoa points thi ket qua cuoi cung cua do thi bien
+        mat, trai voi thong le PAKMA "giu ket qua sau khi chay".
         """
+        saved_points = [list(c.points) for c in self.curves] if preserve_runtime_data else []
+        saved_auto_bounds = []
+        if preserve_runtime_data:
+            for s in self.scales:
+                saved_auto_bounds.append((
+                    bool(getattr(s, "_auto_bounds_initialized", False)),
+                    s.x_min, s.x_max, s.y_min, s.y_max,
+                ))
         self.scales.clear()
         self.curves.clear()
 
@@ -109,6 +123,21 @@ class GraphWidget(Widget):
             self.scales.append(GraphScale("scale1"))
         if not self.curves:
             self.curves.append(GraphCurve("curve1", attached_scale=0))
+
+        # Khoi phuc du lieu runtime da ve truoc do (theo chi muc duong cong).
+        if preserve_runtime_data:
+            for j, curve in enumerate(self.curves):
+                if j < len(saved_points):
+                    curve.set_data(saved_points[j])
+            for i, scale in enumerate(self.scales):
+                if i >= len(saved_auto_bounds) or not scale.auto_scale:
+                    continue
+                init, x0, x1, y0, y1 = saved_auto_bounds[i]
+                if not init:
+                    continue
+                scale._auto_bounds_initialized = True
+                scale.x_min, scale.x_max = x0, x1
+                scale.y_min, scale.y_max = y0, y1
 
     def sync_to_model(self):
         """Lưu toàn bộ scales và curves vào WidgetModel."""
@@ -195,7 +224,10 @@ class GraphWidget(Widget):
         return pd
 
     def update_from_model(self):
-        """Được gọi sau khi đóng PropertyDialog với OK."""
+        """Được gọi sau khi đóng PropertyDialog với OK (hoặc khi phục hồi trạng
+        thái thiết kế lúc STOP/chạy xong). Giữ NGUYÊN các điểm đã vẽ để đồ thị
+        không bị xoá trắng khi engine phục hồi model -> "giữ kết quả cuối cùng"
+        sau khi chạy xong (chỉ reset_graph()/Clear mới thực sự xoá dữ liệu)."""
         super().update_from_model()
         c = get_color(self.model, "color", None)
         if c:
@@ -217,7 +249,7 @@ class GraphWidget(Widget):
                 self.border_width = float(bw)
             except (ValueError, TypeError):
                 pass
-        self.sync_from_model()
+        self.sync_from_model(preserve_runtime_data=True)
         self.update()
 
     def boundingRect(self) -> QRectF:

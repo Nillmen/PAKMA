@@ -91,6 +91,12 @@ class Widget(QGraphicsItem):
     # thuong khong co hanh vi nay.
     IS_DESIGN_TOOL: bool = False
 
+    # KHOA TI LE khi keo GOC resize: True -> keo goc phai/trai-duoi tang/giam
+    # dong thoi ca rong va cao theo ti le hien tai (khong lam meo hinh). Dat True
+    # cho cac linh kien co hinh dang co dinh (dong ho kim, nhiet ke, dong ho kim
+    # dong). Keo CANH giua van tu do de nguoi dung tinh chinh khi can.
+    keep_aspect_ratio: bool = False
+
     def __init__(self, name: Any = "", icon_id: str = None, parent=None,
                  width: float = None, height: float = None, model=None):
         super().__init__(parent)
@@ -1895,6 +1901,11 @@ class Widget(QGraphicsItem):
             self._append_label_submenu(menu)
             menu.addSeparator()
 
+        # 2b. Liên kết tới component khác bằng mũi tên Effect Arrow
+        #     (chuột phải > Link to component > <Tên đối tượng>).
+        if self.is_design_mode and self._append_link_submenu(menu):
+            menu.addSeparator()
+
         # 3. Menu con Copy&Paste (Ánh xạ Submenu 'Copy&Paste' từ Widget.java)
         sub_cp = menu.addMenu(tr("menu.copy_paste", MENU_COPY_PASTE))
         act_copy = sub_cp.addAction(f"{tr('action.copy', ACTION_COPY)}\t{SHORTCUT_COPY}")
@@ -2044,6 +2055,67 @@ class Widget(QGraphicsItem):
                 processor.execute(cmd)
             else:
                 cmd.execute(None)
+
+    def _append_link_submenu(self, menu: QMenu) -> bool:
+        """Menu con "Link to component" liệt kê các component khác trên Canvas.
+
+        Chọn một đối tượng -> tạo ConnectionWidget (mũi tên Effect Arrow) từ
+        widget này tới đối tượng đó; các cặp đã có dây nối được bỏ khỏi menu.
+        Trả về True nếu menu con có ít nhất một mục.
+        """
+        scene = self.scene()
+        if scene is None:
+            return False
+        from gui.widget.connection_widget import ConnectionWidget
+        from gui.widget.pylon_widget import PylonWidget
+
+        targets = []
+        for item in scene.items():
+            if not isinstance(item, Widget) or item is self:
+                continue
+            if isinstance(item, (ConnectionWidget, PylonWidget)):
+                continue
+            if not item.isVisible() or self._is_linked_to(item):
+                continue
+            targets.append(item)
+        if not targets:
+            return False
+
+        targets.sort(key=lambda w: str(getattr(w, "name", "") or ""))
+        sub = menu.addMenu(tr("menu.link_component", "Link to component"))
+        for target in targets:
+            name = str(getattr(target, "name", "") or target.__class__.__name__)
+            act = sub.addAction(tr("menu.link_to", "Link to {name}", name=name))
+            act.triggered.connect(lambda checked=False, t=target: self.link_to(t))
+        return True
+
+    def _is_linked_to(self, other) -> bool:
+        """Đã có ConnectionWidget nối widget này với `other` (một trong 2 chiều)?"""
+        for arrow in list(getattr(self, "connected_arrows", []) or []):
+            try:
+                src, dst = getattr(arrow, "source", None), getattr(arrow, "dest", None)
+            except RuntimeError:
+                # Đối tượng C++ đã bị huỷ (đã xoá khỏi scene) -> bỏ qua.
+                continue
+            if (src is self and dst is other) or (src is other and dst is self):
+                return True
+        return False
+
+    def link_to(self, target) -> bool:
+        """Tạo liên kết (mũi tên nối) từ widget này tới `target` (có Undo)."""
+        scene = self.scene()
+        if scene is None or target is None or target is self:
+            return False
+        if self._is_linked_to(target):
+            return False
+        from gui.command.create_connection_cmd import CreateConnectionCommand
+        cmd = CreateConnectionCommand(scene, self, target)
+        processor = getattr(scene, "command_processor", None)
+        if processor:
+            processor.execute(cmd)
+        else:
+            cmd.execute(None)
+        return True
 
     def _append_label_submenu(self, menu: QMenu):
         """Thêm menu con Labels... để chỉnh sửa nhãn 4 phía (Ánh xạ LabeledWidget.java)."""

@@ -5,7 +5,9 @@ Toàn bộ các lớp đối tượng đồ họa Canvas, Scene, View, Connectio
 """
 from util.constants import Icons
 from gui.widget.widget import Widget, HandlePosition, ResizeHandle
-from gui.widget.widget_panel import WidgetPanel, ANIMATION_WIDGET_MAP
+from gui.widget.widget_panel import (
+    WidgetPanel, ANIMATION_WIDGET_MAP, ANIMATION_WIDGET_LABELS, ANIMATION_WIDGET_GROUPS,
+)
 from gui.widget.widget_view import WidgetView
 from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget, PylonWidget
 from gui.widget.pm_widgets import (
@@ -54,7 +56,7 @@ __all__ = [
     "AnalogGaugeWidget", "DigitGaugeWidget", "ThermometerWidget", "LinearGaugeWidget",
     "GraphWidget", "Plotter3DWidget",
     "VideoWidget",
-    "ANIMATION_WIDGET_MAP"
+    "ANIMATION_WIDGET_MAP", "ANIMATION_WIDGET_LABELS", "ANIMATION_WIDGET_GROUPS"
 ]
 
 

@@ -21,6 +21,12 @@ SHAPE_PREFIX_POLYGON = "poly"
 SHAPE_PREFIX_CHAIN_VECTOR = "cvector"
 SHAPE_PREFIX_MULTI_VECTOR = "mvector"
 SHAPE_PREFIX_TEXTAREA = "textarea"
+# --- 5 linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
+SHAPE_PREFIX_LINE = "line"                  # pakconst.pas: zLinie (id 0)
+SHAPE_PREFIX_TRIANGLE = "tri"               # pakconst.pas: zDreieck (id 17)
+SHAPE_PREFIX_CLOCK = "clock"                # pakconst.pas: zUhr (id 8)
+SHAPE_PREFIX_RESISTOR_CHAIN = "rchain"      # pakconst.pas: zWiderstandskette (id 4)
+SHAPE_PREFIX_SCALE = "scale"                # pakconst.pas: zSkala (id 18)
 
 # RectWidget
 RECT_DEFAULT_WIDTH = 100.0
@@ -241,3 +247,77 @@ ATTR_START_ANGLE = "startAngle"
 ATTR_ARC_ANGLE = "arcAngle"
 ATTR_BORDER_START_ANGLE = "borderStartAngle"
 ATTR_BORDER_ARC_ANGLE = "borderArcAngle"
+
+# ---------------------------------------------------------------------------
+# LineWidget (Delphi PAKMA: zLinie - duong thang 2 diem mut, co net dut)
+# Luu y: KHONG dat ten LINE_* de tranh nham lan voi hang so bo cuc khac.
+# ---------------------------------------------------------------------------
+LINE_DEFAULT_WIDTH = 120.0
+LINE_DEFAULT_HEIGHT = 12.0
+LINE_COLOR = "#1F2937"
+LINE_WIDTH = 2.0
+LINE_BREADTH = 12.0
+
+# ---------------------------------------------------------------------------
+# TriangleWidget (Delphi PAKMA: zDreieck - tam giac can, to mau + vien)
+# ---------------------------------------------------------------------------
+TRIANGLE_DEFAULT_WIDTH = 90.0
+TRIANGLE_DEFAULT_HEIGHT = 80.0
+TRIANGLE_COLOR_FILL = "#FDE68A"
+TRIANGLE_COLOR_BORDER = "#B45309"
+TRIANGLE_BORDER_WIDTH = 1.5
+
+# ---------------------------------------------------------------------------
+# ClockWidget (Delphi PAKMA: zUhr - dong ho kim thoi gian thuc)
+# Doi tuong dang TRON nen luon KHOA TI LE (keep_aspect_ratio = True).
+# ---------------------------------------------------------------------------
+CLOCK_DEFAULT_WIDTH = 120.0
+CLOCK_DEFAULT_HEIGHT = 120.0
+CLOCK_COLOR_FACE = "#FFFFFF"
+CLOCK_COLOR_BORDER = "#334155"
+CLOCK_COLOR_TICK = "#475569"
+CLOCK_COLOR_HOUR = "#0F172A"
+CLOCK_COLOR_MINUTE = "#1D4ED8"
+CLOCK_COLOR_SECOND = "#DC2626"
+CLOCK_BORDER_WIDTH = 2.0
+CLOCK_TICK_COUNT = 12
+CLOCK_FONT_SIZE = 7
+# Thuoc tinh model
+ATTR_SHOW_SECONDS = "showseconds"
+ATTR_CLOCK_HOUR = "hour"
+ATTR_CLOCK_MINUTE = "minute"
+ATTR_CLOCK_RUNNING = "running"
+
+# ---------------------------------------------------------------------------
+# ResistorChainWidget (Delphi PAKMA: zWiderstandskette / Rechteckkette)
+# N o vuong noi tiep nhau giua 2 diem mut, dung de ve mach dien.
+# ---------------------------------------------------------------------------
+RESISTOR_CHAIN_DEFAULT_WIDTH = 160.0
+RESISTOR_CHAIN_DEFAULT_HEIGHT = 42.0
+RESISTOR_CHAIN_COUNT = 4
+RESISTOR_CHAIN_COLOR_FILL = "#F8FAFC"
+RESISTOR_CHAIN_COLOR_BORDER = "#334155"
+RESISTOR_CHAIN_BORDER_WIDTH = 1.4
+RESISTOR_CHAIN_BREADTH = 34.0
+RESISTOR_CHAIN_MIN_COUNT = 1
+RESISTOR_CHAIN_MAX_COUNT = 20
+
+# ---------------------------------------------------------------------------
+# ScaleWidget (Delphi PAKMA: zSkala - thang chia do co so va vach chia)
+# ---------------------------------------------------------------------------
+SCALE_DEFAULT_WIDTH = 180.0
+SCALE_DEFAULT_HEIGHT = 50.0
+SCALE_MIN = 0.0
+SCALE_MAX = 10.0
+SCALE_TICKS = 10
+SCALE_COLOR_LINE = "#0F172A"
+SCALE_COLOR_TICK = "#334155"
+SCALE_COLOR_TEXT = "#0F172A"
+SCALE_LINE_WIDTH = 1.6
+SCALE_FONT_SIZE = 7
+# Thuoc tinh model
+ATTR_SCALE_MIN = "scalemin"
+ATTR_SCALE_MAX = "scalemax"
+ATTR_SCALE_TICKS = "scaleticks"
+ATTR_SCALE_VERTICAL = "scalevertical"
+ATTR_SCALE_VALUE = "value"

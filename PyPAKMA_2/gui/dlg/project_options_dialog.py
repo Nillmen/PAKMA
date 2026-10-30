@@ -35,6 +35,7 @@ from util.constants import (
 from util.resource_manager import get_icon, load_stylesheet
 from gui.input.number_line_edit import (
     NumberLineEdit, run_save_guard, check_min_lt_max, check_positive,
+    normalize_number_text, parse_number,
 )
 from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.name_line_edit import NameLineEdit
@@ -398,10 +399,12 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         if solver_id >= 0:
             model.put(ATTR_CORE_PROGRAM_OPTION, solver_id)
 
-        model.put(ATTR_START_TIME, self.txt_start_time.text().strip() or "0.0")
-        model.put(ATTR_TIME_STEP, self.txt_time_step.text().strip() or "0.01")
-        model.put(ATTR_END_TIME, self.txt_end_time.text().strip() or "10.0")
-        model.put(ATTR_CORE_TIME_SPEED_UP, self.txt_speed_up.text().strip() or "1.0")
+        # Chuẩn hoá dấu thập phân trước khi lưu: engine đọc bằng float() nên
+        # "0,52" (bàn phím dấu phẩy) phải thành "0.52", nếu không dt bị reset.
+        model.put(ATTR_START_TIME, normalize_number_text(self.txt_start_time.text(), "0.0"))
+        model.put(ATTR_TIME_STEP, normalize_number_text(self.txt_time_step.text(), "0.01"))
+        model.put(ATTR_END_TIME, normalize_number_text(self.txt_end_time.text(), "10.0"))
+        model.put(ATTR_CORE_TIME_SPEED_UP, normalize_number_text(self.txt_speed_up.text(), "1.0"))
 
         model.put(ATTR_BREAK_OPTION, 1 if self.rb_break_cond.isChecked() else 0)
         model.put(ATTR_BREAK_CONDITION, self.txt_break_cond.text().strip())
@@ -422,8 +425,8 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         if not ok:
             problems.append(tr("numeric.err_end_le_start",
                 "End must be greater than start (got {end} <= {start})",
-                end=float(self.txt_end_time.text() or 0),
-                start=float(self.txt_start_time.text() or 0)))
+                end=parse_number(self.txt_end_time.text(), 0.0),
+                start=parse_number(self.txt_start_time.text(), 0.0)))
             first_wid = first_wid or self.txt_end_time
         if problems:
             QMessageBox.warning(

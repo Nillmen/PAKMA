@@ -8,7 +8,9 @@ from PyQt6.QtWidgets import (
 )
 from gui.dlg import format_pane
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.input.number_line_edit import NumberLineEdit, check_min_lt_max, check_positive
+from gui.input.number_line_edit import (
+    NumberLineEdit, check_min_lt_max, check_positive, parse_number
+)
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_SCROLLBAR_RANGE,
@@ -168,20 +170,9 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         self.edit_val_post.setText(model.get_string(ATTR_SB_VALUE_LABEL_POST, ""))
 
     def save_properties(self, model: WidgetModel):
-        try:
-            val_min = float(self.edit_min.text().strip())
-        except (ValueError, TypeError):
-            val_min = 0.0
-
-        try:
-            val_max = float(self.edit_max.text().strip())
-        except (ValueError, TypeError):
-            val_max = 100.0
-
-        try:
-            val_inc = float(self.edit_inc.text().strip())
-        except (ValueError, TypeError):
-            val_inc = 1.0
+        val_min = parse_number(self.edit_min.text(), 0.0)
+        val_max = parse_number(self.edit_max.text(), 100.0)
+        val_inc = parse_number(self.edit_inc.text(), 1.0)
 
         # Chuẩn hóa min < max và inc > 0 theo ScrollBarDialogSheet.java
         if val_min == val_max:
