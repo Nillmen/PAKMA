@@ -23,6 +23,38 @@ if TYPE_CHECKING:
     from model.widget_model import WidgetModel
 
 
+# Tiêu đề tab mặc định (các hằng TAB_* trong util.constants và vài chuỗi viết
+# tay trong sheet) -> khoá catalog "tab.*". Sheet không có trong bảng này thì
+# ghi nguyên tiêu đề như cũ.
+TITLE_KEYS = {
+    "Properties": "tab.properties",
+    "Options": "tab.options",
+    "General": "tab.general",
+    "Location": "tab.location",
+    "Angle": "tab.angle",
+    "Display": "tab.display",
+    "Text": "tab.text",
+    "Image": "tab.image",
+    "Video": "tab.video",
+    "Spring": "tab.spring",
+    "Graph": "tab.graph",
+    "Range": "tab.range",
+    "Vectors": "tab.vectors",
+    "Vector tail": "tab.vector_tail",
+    "Vector tip": "tab.vector_tip",
+    "Vector Properties": "tab.vector_properties",
+    "Coordinate system": "tab.coordinate_system",
+    "Axes": "tab.axes",
+    "Event script": "tab.event_script",
+    "Pin": "tab.pin",
+    "Scale": "tab.scale",
+    "Arrow": "tab.arrow",
+    "Dashes": "tab.dashes",
+    "Border": "tab.border",
+    "Zip file": "tab.zip_file",
+}
+
+
 class PropertyDialogSheet(QWidget):
     """
     Lớp cơ sở trừu tượng cho các Tab thuộc tính (Property Sheets).
@@ -48,7 +80,9 @@ class PropertyDialogSheet(QWidget):
         return self.owner
 
     def get_title(self) -> str:
-        return self.title
+        """Tiêu đề tab hiển thị: dịch theo catalog nếu biết khoá "tab.*"."""
+        key = TITLE_KEYS.get(self.title)
+        return tr(key, self.title) if key else self.title
 
     def get_icon(self) -> Optional[QIcon]:
         return self.icon
