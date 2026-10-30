@@ -377,7 +377,13 @@
     "lbl_y_axis": "y axis",
     "lbl_y_range": "y range",
     "load_image": "Load image...",
+    "load_video": "Load video...",
     "remove_image": "Remove image",
+    "remove_video": "Remove video",
+    "choose_video": "Choose video file",
+    "video_autoplay": "Autoplay",
+    "video_loop": "Loop",
+    "video_scale_fit": "Scale to fit",
     "scale_to_fit": "Scale to fit"
   },
   "sheets": {
@@ -542,6 +548,8 @@
     "tool_coord": "Coordinates",
     "tool_plotter3d": "3D Graph",
     "tool_image": "Image matrix",
+    "tool_video": "Video",
+    "video_placeholder": "No video to display",
     "tool_pm_effect": "Effect Arrow",
     "tool_pm_constant": "Constant Widget",
     "tool_pm_function": "Function Widget",

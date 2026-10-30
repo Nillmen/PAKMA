@@ -7,6 +7,7 @@ from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
@@ -63,7 +64,7 @@ class TextWidget(Widget):
             # Ở chế độ hoạt họa thông thường, chỉ vẽ viền nếu border > 0
             border_val = self.model.get_int(ATTR_BORDER, 0) if (hasattr(self, "model") and self.model) else 0
             if border_val > 0:
-                bc = self.model.get_color("bordercolor", QColor(Qt.GlobalColor.black)) if self.model else QColor(Qt.GlobalColor.black)
+                bc = get_color(self.model, "bordercolor", QColor(Qt.GlobalColor.black)) if self.model else QColor(Qt.GlobalColor.black)
                 painter.setPen(QPen(bc, float(border_val)))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRect(r)

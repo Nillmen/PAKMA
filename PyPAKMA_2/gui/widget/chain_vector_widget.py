@@ -9,6 +9,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath, QPainterPathStroker
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_CHAIN_VECTOR, CHAIN_VECTOR_DEFAULT_WIDTH, CHAIN_VECTOR_DEFAULT_HEIGHT,
@@ -86,7 +87,7 @@ class ChainVectorWidget(Widget):
         self._sum_vector_enabled = bool(int(self.model.get(ATTR_SUM_VECTOR, 0)))
 
         default_color = self.color if self.color else QColor(0, 0, 255)
-        sum_color = self.model.get_color(ATTR_SUM_COLOR, QColor(CHAIN_VECTOR_SUM_COLOR))
+        sum_color = get_color(self.model, ATTR_SUM_COLOR, QColor(CHAIN_VECTOR_SUM_COLOR))
 
         r_default = float(self.model.get("length", 25.0))
         phi_default = float(self.model.get("angle", 0.0))
@@ -132,7 +133,7 @@ class ChainVectorWidget(Widget):
                 yt = curr_y - r * math.sin(angle)
                 curr_angle = angle
 
-            vec_col = self.model.get_color(f"color{i}", default_color)
+            vec_col = get_color(self.model, f"color{i}", default_color)
             p_from = QPointF(curr_x, curr_y)
             p_to = QPointF(xt, yt)
 

@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QPolygonF
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_RECT, RECT_DEFAULT_WIDTH, RECT_DEFAULT_HEIGHT,
@@ -84,8 +85,8 @@ class RectWidget(Widget):
         if hasattr(self, "model") and self.model:
             # Doc border tu model; file khong co key -> 0 (giong JPAKMA default).
             self.border_width = border_width(self.model, 0.0)
-            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
-                  or self.model.get_color("bordercolor", None))
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
             if bc:
                 self.border_color = bc
 
@@ -107,8 +108,8 @@ class RectWidget(Widget):
         if hasattr(self, "model") and self.model:
             border_w = border_width(self.model, 0.0)
             filled = is_filled(self.model)
-            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
-                  or self.model.get_color("bordercolor", None))
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
             if bc:
                 b_col = bc
         from util.dash_utils import parse_dash_pattern

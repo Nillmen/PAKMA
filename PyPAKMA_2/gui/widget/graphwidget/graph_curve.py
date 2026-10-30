@@ -6,6 +6,8 @@ from typing import List, Tuple
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor
 
+from gui.util.color_codec import get_color
+
 from util.constants import (
     ATTR_CURVE_ANAME, ATTR_CURVE_ATTACHED_SCALE, ATTR_CURVE_LINES_ON,
     ATTR_CURVE_LINE_COLOR, ATTR_CURVE_LINE_WIDTH,
@@ -64,13 +66,13 @@ class GraphCurve:
         self.name = str(model.get(f"{prefix}_{ATTR_CURVE_ANAME}", self.name))
         self.attached_scale = int(model.get(f"{prefix}_{ATTR_CURVE_ATTACHED_SCALE}", self.attached_scale))
         self.lines_on = bool(int(model.get(f"{prefix}_{ATTR_CURVE_LINES_ON}", 1 if self.lines_on else 0)))
-        l_col = model.get_color(f"{prefix}_linescolor", None) or model.get_color(f"{prefix}_{ATTR_CURVE_LINE_COLOR}", None)
+        l_col = get_color(model, f"{prefix}_linescolor", None) or get_color(model, f"{prefix}_{ATTR_CURVE_LINE_COLOR}", None)
         if l_col:
             self.line_color = l_col.name() if hasattr(l_col, "name") else str(l_col)
         self.line_width = float(model.get(f"{prefix}_lineswidth", model.get(f"{prefix}_{ATTR_CURVE_LINE_WIDTH}", self.line_width)))
 
         self.dot_shape = int(model.get(f"{prefix}_pointshape", model.get(f"{prefix}_{ATTR_CURVE_DOT_SHAPE}", self.dot_shape)))
-        d_col = model.get_color(f"{prefix}_pointcolor", None) or model.get_color(f"{prefix}_{ATTR_CURVE_DOT_COLOR}", None)
+        d_col = get_color(model, f"{prefix}_pointcolor", None) or get_color(model, f"{prefix}_{ATTR_CURVE_DOT_COLOR}", None)
         if d_col:
             self.dot_color = d_col.name() if hasattr(d_col, "name") else str(d_col)
         self.dot_size = float(model.get(f"{prefix}_pointsize", model.get(f"{prefix}_{ATTR_CURVE_DOT_SIZE}", self.dot_size)))

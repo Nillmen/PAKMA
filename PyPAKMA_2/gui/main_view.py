@@ -4,6 +4,7 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QToolBar, QFileDi
 from PyQt6.QtCore import QSize, Qt
 
 from gui.graph_view import GraphView
+from gui.pme_view_bridge import PMEViewBridge
 from gui.pm_view import PMView
 from gui.script_view import ScriptView
 from gui.dlg.project_options_dialog import ProjectOptionsDialog
@@ -55,7 +56,7 @@ class MainView(QWidget):
         
         # Khởi tạo PMEEngine và các Action mô phỏng vật lý (Phase 6 - PME)
         self.pme_engine = PMEEngine.get_instance(self.document)
-        self.pme_engine.attach_main_view(self)
+        self.pme_engine.attach_view(PMEViewBridge(self))
         self.pme_engine.state_changed.connect(self._on_sim_state_changed)
         self.pme_engine.script_error.connect(self._on_script_error)
         self.is_presentation_mode = False

@@ -378,6 +378,12 @@
     "lbl_y_range": "khoảng y",
     "load_image": "Nạp ảnh...",
     "remove_image": "Xóa ảnh",
+    "remove_video": "Xóa video",
+    "load_video": "Nạp video...",
+    "choose_video": "Chọn tệp video",
+    "video_autoplay": "Tự phát",
+    "video_loop": "Lặp lại",
+    "video_scale_fit": "Co giãn theo khung",
     "scale_to_fit": "Co giãn theo khung"
   },
   "sheets": {
@@ -542,6 +548,8 @@
     "tool_coord": "Tọa độ",
     "tool_plotter3d": "Đồ thị 3D",
     "tool_image": "Ma trận ảnh",
+    "tool_video": "Video",
+    "video_placeholder": "Chưa có video để hiển thị",
     "tool_pm_effect": "Mũi tên tác động",
     "tool_pm_constant": "Widget hằng số",
     "tool_pm_function": "Widget hàm",

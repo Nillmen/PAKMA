@@ -161,47 +161,8 @@ class WidgetModel:
         """Lưu tọa độ điểm Point2D (tương thích setPoint trong Java)."""
         self.put(key, (float(x), float(y)))
 
-    @staticmethod
-    def _decode_color_int(u_val: int):
-        """Giải mã số nguyên màu theo chuẩn Java JPAKMA.
-
-        Java lưu màu theo hai dạng:
-          - Color.getRGB()  -> 0xAARRGGBB (byte alpha = 0xFF với màu đục).
-          - Color(int rgb)  -> 0xRRGGBB   (KHÔNG có byte alpha, mặc định ĐỤC).
-        Khi byte alpha = 0x00, đó là dạng 0xRRGGBB của Java (alpha ngầm định
-        = 255), KHÔNG phải màu trong suốt. Ép alpha về 255 để khớp hiển thị
-        Java; nếu không văn bản/màu sẽ bị trong suốt và vô hình trên Canvas.
-        """
-        from PyQt6.QtGui import QColor
-        u_val = int(u_val) & 0xFFFFFFFF
-        a = (u_val >> 24) & 0xFF
-        r = (u_val >> 16) & 0xFF
-        g = (u_val >> 8) & 0xFF
-        b = u_val & 0xFF
-        if a == 0:
-            a = 255
-        return QColor(r, g, b, a)
-
-    def get_color(self, key: str, default=None):
-        """Lấy giá trị màu sắc QColor (tương thích getColor trong Java)."""
-        val = self.get(key, default)
-        if val is None:
-            return default
-        if hasattr(val, "red"):
-            return val
-        from PyQt6.QtGui import QColor
-        if isinstance(val, (int, float)):
-            return self._decode_color_int(int(val))
-        if isinstance(val, str):
-            try:
-                return self._decode_color_int(int(val))
-            except ValueError:
-                pass
-            if val.startswith("#") or val.isalpha():
-                return QColor(val)
-        if isinstance(val, (tuple, list)) and len(val) >= 3:
-            return QColor(*val)
-        return default
+    # Màu sắc: model chỉ lưu giá trị thô (xem set_color / get). Việc giải mã
+    # sang QColor nằm ở lớp trình diễn: gui.util.color_codec.get_color(model, key).
 
     def set_color(self, key: str, color):
         """Lưu giá trị màu sắc (tương thích setColor trong Java)."""

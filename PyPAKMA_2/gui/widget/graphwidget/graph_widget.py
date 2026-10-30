@@ -9,6 +9,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath, QPolygonF
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.widget.graphwidget.graph_curve import GraphCurve
 from util.text_scale import scaled_font_size
@@ -37,7 +38,7 @@ class GraphWidget(Widget):
         self.is_resizable = True
         self.supports_shear = True
         self._init_handles()
-        self.color = self.model.get_color("color", QColor(GRAPH_COLOR_BG))
+        self.color = get_color(self.model, "color", QColor(GRAPH_COLOR_BG))
 
         self.scales: List[GraphScale] = []
         self.curves: List[GraphCurve] = []
@@ -196,10 +197,10 @@ class GraphWidget(Widget):
     def update_from_model(self):
         """Được gọi sau khi đóng PropertyDialog với OK."""
         super().update_from_model()
-        c = self.model.get_color("color", None)
+        c = get_color(self.model, "color", None)
         if c:
             self.color = c
-        bc = self.model.get_color("border_color", None)
+        bc = get_color(self.model, "border_color", None)
         if bc:
             self.border_color = bc
         # Đồng bộ opacity (độ mờ) từ ATTR_ALPHA nếu có

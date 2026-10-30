@@ -6,6 +6,8 @@ from typing import Tuple
 from PyQt6.QtCore import QPointF, QRectF
 from PyQt6.QtGui import QColor
 
+from gui.util.color_codec import get_color
+
 from util.constants import (
     ATTR_SCALE_ANAME, ATTR_SCALE_XMIN, ATTR_SCALE_XMAX, ATTR_SCALE_XSTEP,
     ATTR_SCALE_YMIN, ATTR_SCALE_YMAX, ATTR_SCALE_YSTEP,
@@ -109,15 +111,15 @@ class GraphScale:
         self.auto_scale = bool(int(auto_val))
         self._auto_bounds_initialized = False
 
-        ax_col = model.get_color(f"{prefix}_coloraxis", None) or model.get_color(f"{prefix}_{ATTR_SCALE_AXES_COLOR}", None)
+        ax_col = get_color(model, f"{prefix}_coloraxis", None) or get_color(model, f"{prefix}_{ATTR_SCALE_AXES_COLOR}", None)
         if ax_col:
             self.axes_color = ax_col.name()
 
-        gr_col = model.get_color(f"{prefix}_colorgrid", None) or model.get_color(f"{prefix}_{ATTR_SCALE_GRID_COLOR}", None)
+        gr_col = get_color(model, f"{prefix}_colorgrid", None) or get_color(model, f"{prefix}_{ATTR_SCALE_GRID_COLOR}", None)
         if gr_col:
             self.grid_color = gr_col.name()
 
-        tx_col = model.get_color(f"{prefix}_colortext", None) or model.get_color(f"{prefix}_{ATTR_SCALE_TEXT_COLOR}", None)
+        tx_col = get_color(model, f"{prefix}_colortext", None) or get_color(model, f"{prefix}_{ATTR_SCALE_TEXT_COLOR}", None)
         if tx_col:
             self.text_color = tx_col.name()
 

@@ -107,10 +107,11 @@ class ScriptContext(QObject):
                         return self._wrap_widget(it, target_name)
 
             # 3. Dự phòng nếu chỉ có duy nhất 1 widget hình khối trên canvas
-            from gui.widget.widget import Widget
+            # Dùng duck-typing (model + rect) thay vì isinstance(Widget) để tầng
+            # PME không phải import lớp GUI.
             other_widgets = [
                 it for it in self.scene.items()
-                if isinstance(it, Widget)
+                if getattr(it, "model", None) is not None
                 and hasattr(it, "rect")
                 and not getattr(it, "_is_handle", False)
                 and not getattr(it, "_is_modifier", False)

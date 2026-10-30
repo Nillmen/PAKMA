@@ -11,6 +11,7 @@ GAUGE_PREFIX_LINEAR = "lingauge"
 GAUGE_PREFIX_COORD = "coord"
 GAUGE_PREFIX_MOUSE = "mouse"
 GAUGE_PREFIX_IMAGE = "img"
+GAUGE_PREFIX_VIDEO = "vid"
 GRAPH_PREFIX = "graph"
 PLOTTER3D_PREFIX = "plot3d"
 
@@ -124,6 +125,15 @@ ATTR_IMAGE_URL = "image"
 ATTR_IMAGE_DATA = "embedded"
 ATTR_ZIP_URL = "ziparchive"
 ATTR_IMAGE_SIG_INDEX = "index"
+
+# VideoWidget (Mo rong PyPAKMA - anh xa kha nang Video/AVI cua PAKMA goc).
+# Video chi luu DUONG DAN file (khong nh embed byte vi file video rat lon).
+VIDEO_DEFAULT_WIDTH = 240.0
+VIDEO_DEFAULT_HEIGHT = 180.0
+ATTR_VIDEO_URL = "videofile"
+ATTR_VIDEO_LOOP = "loop"
+ATTR_VIDEO_AUTOPLAY = "autoplay"
+ATTR_VIDEO_SCALE = "scale"
 
 # --- Input Controls ---
 INPUT_PREFIX_BUTTON = "btn"

@@ -15,6 +15,7 @@ from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtCore import Qt, QSize
 
 from gui.dlg.color_preview_widget import ShapePreviewWidget
+from gui.util.color_codec import get_color
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
@@ -528,7 +529,7 @@ class FarbSheet(PropertyDialogSheet):
 
     def _load_fill(self, model: WidgetModel, widget):
         raw_color = model.get(ATTR_COLOR, None)
-        color = model.get_color(ATTR_COLOR, None)
+        color = get_color(model, ATTR_COLOR, None)
         if not color and widget is not None:
             color = (getattr(widget, "spring_color", None)
                      or getattr(widget, "line_color", None)
@@ -610,8 +611,8 @@ class FarbSheet(PropertyDialogSheet):
     def _load_border(self, model: WidgetModel, widget):
         # Doc ca key moi 'border_color' lan key truyen thong 'bordercolor'.
         raw_border = model.get(ATTR_BORDER_COLOR, None) or model.get("bordercolor", None)
-        color = (model.get_color(ATTR_BORDER_COLOR, None)
-                 or model.get_color("bordercolor", None))
+        color = (get_color(model, ATTR_BORDER_COLOR, None)
+                 or get_color(model, "bordercolor", None))
         if not color and widget is not None:
             color = (getattr(widget, "head_color", None)
                      or getattr(widget, "border_color", None))

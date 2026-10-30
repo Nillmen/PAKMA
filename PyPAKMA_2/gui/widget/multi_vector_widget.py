@@ -10,6 +10,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath, QPainterPathStroker
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_MULTI_VECTOR, MULTI_VECTOR_DEFAULT_WIDTH, MULTI_VECTOR_DEFAULT_HEIGHT,
@@ -127,8 +128,8 @@ class MultiVectorWidget(Widget):
 
         # Màu sắc
         default_color = self.color if self.color else QColor(0, 0, 255)
-        self._foot_color = self.model.get_color(ATTR_FOOT_COLOR, QColor(MULTI_VECTOR_FOOT_COLOR))
-        self._head_color = self.model.get_color(ATTR_HEAD_COLOR, QColor(MULTI_VECTOR_HEAD_COLOR))
+        self._foot_color = get_color(self.model, ATTR_FOOT_COLOR, QColor(MULTI_VECTOR_FOOT_COLOR))
+        self._head_color = get_color(self.model, ATTR_HEAD_COLOR, QColor(MULTI_VECTOR_HEAD_COLOR))
 
         # Vector baseline
         dx = x2 - x1
@@ -197,7 +198,7 @@ class MultiVectorWidget(Widget):
                     xt = xf + length * math.cos(phi)
                     yt = yf - length * math.sin(phi)
 
-            vec_col = self.model.get_color(f"color{i}", default_color)
+            vec_col = get_color(self.model, f"color{i}", default_color)
             foot_pt = QPointF(xf, yf)
             tip_pt = QPointF(xt, yt)
 

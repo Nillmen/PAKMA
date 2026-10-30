@@ -9,6 +9,7 @@ from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QPainterPath
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.dash_utils import parse_dash_pattern
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
@@ -94,8 +95,8 @@ class OvalWidget(Widget):
         self._load_image_from_model()
         if hasattr(self, "model") and self.model:
             self.border_width = border_width(self.model, 0.0)
-            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
-                  or self.model.get_color("bordercolor", None))
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
             if bc:
                 self.border_color = bc
 
@@ -117,8 +118,8 @@ class OvalWidget(Widget):
         if hasattr(self, "model") and self.model:
             border_w = border_width(self.model, 0.0)
             filled = is_filled(self.model)
-            bc = (self.model.get_color(ATTR_BORDER_COLOR, None)
-                  or self.model.get_color("bordercolor", None))
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
             if bc:
                 b_col = bc
         dashes_str = self.model.get_string(ATTR_DASHES, "") if hasattr(self, "model") and self.model else ""

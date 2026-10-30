@@ -34,6 +34,7 @@ from gui.widget.gauges import (
 )
 from gui.widget.graphwidget import GraphWidget
 from gui.widget.plotter3d import Plotter3DWidget
+from gui.widget.video_widget import VideoWidget
 from gui.command.command_processor import CommandProcessor
 from gui.control.canvas_mouse_control import CanvasMouseControl
 
@@ -72,6 +73,7 @@ ANIMATION_WIDGET_MAP = {
     Icons.GAUGE_COORDINATE: CoordinateWidget,
     Icons.GAUGE_PLOTTER3D: Plotter3DWidget,
     Icons.GAUGE_IMAGE_MATRIX: MultiImageWidget,
+    Icons.VIDEO: VideoWidget,          # Mo rong PyPAKMA: phat video that (MP4/AVI)
 }
 
 
@@ -357,6 +359,51 @@ class WidgetPanel(QGraphicsScene):
                 v.viewport().repaint()
             except Exception:
                 pass
+
+    def snapshot_design_state(self) -> dict:
+        """Chụp model.data của mọi Widget để phục hồi trạng thái thiết kế.
+
+        Chuyển từ PMEEngine._snapshot_design_geometry: việc đọc model của Widget
+        trên Scene thuộc lớp hiển thị, tầng PME không cần (và không được) biết.
+        """
+        snapshot = {}
+        for item in self.items():
+            if not (isinstance(item, Widget) and getattr(item, "model", None)):
+                continue
+            try:
+                snapshot[id(item)] = dict(item.model.data)
+            except Exception:
+                pass
+        return snapshot
+
+    def restore_design_state(self, snapshot: dict) -> None:
+        """Phục hồi model.data từ snapshot và vẽ lại Widget theo trạng thái thiết kế.
+
+        Đối xứng với snapshot_design_state(); thay cho
+        PMEEngine._restore_design_geometry.
+        """
+        snapshot = snapshot or {}
+        for item in self.items():
+            if not (isinstance(item, Widget) and getattr(item, "model", None)):
+                continue
+            saved = snapshot.get(id(item))
+            if saved is not None:
+                try:
+                    item.model.data.clear()
+                    item.model.data.update(saved)
+                except Exception:
+                    pass
+            # Màu động (colortermr/g/b/alpha) không được giữ lại sau khi dừng.
+            reset_color = getattr(item, "reset_dynamic_color", None)
+            if callable(reset_color):
+                reset_color()
+            update = getattr(item, "update_from_model", None)
+            if callable(update):
+                try:
+                    update()
+                except Exception:
+                    pass
+        self.update()
 
     def clear_stamped_canvas(self) -> int:
         """

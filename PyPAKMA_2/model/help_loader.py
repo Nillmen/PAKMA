@@ -2,13 +2,16 @@
 Trình quản lý Tài liệu Hướng dẫn PyPAKMA_2 (DocumentManager).
 Chịu trách nhiệm nạp dữ liệu JSON, quản lý cây phân cấp, ánh xạ Widget -> Chủ đề
 và cung cấp công cụ tìm kiếm toàn văn (Full-Text Search) tức thời.
+
+Chuyển từ document/manager.py sang model/ (buoc 3): chi dung util.i18n,
+util.resource_manager (Business Logic -> Utility, dung chieu phu thuoc).
 """
 import os
 import json
 import re
 from typing import List, Dict, Optional, Tuple, Any
 
-from document.models import DocCategory, DocTopic, DocSection, DocItem
+from model.help_models import DocCategory, DocTopic, DocSection, DocItem
 from util.i18n import tr
 from util.resource_manager import get_resources_dir
 
@@ -56,8 +59,8 @@ class DocumentManager:
 
     def get_legacy_data_dir(self) -> str:
         """Vị trí cũ (document/data) - giữ để tương thích khi nâng cấp."""
-        current_dir = os.path.dirname(os.path.abspath(__file__))
-        return os.path.join(current_dir, "data")
+        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        return os.path.join(project_root, "document", "data")
 
     def load(self, lang_code: Optional[str] = None) -> bool:
         """Nạp dữ liệu tài liệu theo ngôn ngữ.

@@ -2,6 +2,9 @@
 Mô hình dữ liệu Tài liệu Hướng dẫn PyPAKMA_2.
 Định nghĩa các thực thể dữ liệu phân cấp: Danh mục (Category), Chủ đề (Topic),
 Phần nội dung (Section), Tham số (Item/Parameter).
+
+Chuyển từ document/models.py sang model/ (buoc 3): đây là mô hình dữ liệu
+thuần Python, không phụ thuộc GUI.
 """
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional

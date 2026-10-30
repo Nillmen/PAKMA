@@ -9,6 +9,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from model.widget_model import WidgetModel
 from gui.widget.plotter3d.point3d import Point3D
 from gui.widget.plotter3d.transform3d import Transform3D
@@ -254,7 +255,7 @@ class Plotter3DWidget(Widget):
         r = self.rect()
 
         # 1. Nền widget (Card Background)
-        bg_col = self.model.get_color("bgcolor", QColor(PLOTTER3D_COLOR_BG))
+        bg_col = get_color(self.model, "bgcolor", QColor(PLOTTER3D_COLOR_BG))
         painter.setBrush(QBrush(bg_col))
         painter.setPen(QPen(QColor(PLOTTER3D_COLOR_BORDER), 1.0))
         painter.drawRect(r)

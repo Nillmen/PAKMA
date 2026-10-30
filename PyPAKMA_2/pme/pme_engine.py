@@ -58,7 +58,7 @@ class PMEEngine(QObject):
         self.state: str = SIM_STATE_STOPPED
         self.trace_buffer = SimulationTraceBuffer()
         self.replay_index: int = 0
-        self.main_view = None
+        self.view = None
         self.script_interpreter = None
         # Snapshot model.data cua moi Widget luc bam Play (de tra ve thiet ke).
         self._design_snapshot: dict = {}
@@ -80,9 +80,9 @@ class PMEEngine(QObject):
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
 
-    def attach_main_view(self, main_view):
-        """Gắn liên kết với MainView để điều phối giao diện."""
-        self.main_view = main_view
+    def attach_view(self, view):
+        """Gắn cầu nối giao diện (interface do lớp gui cài đặt, xem gui/pme_view_bridge.py)."""
+        self.view = view
 
     def is_running(self) -> bool:
         return self.state == SIM_STATE_RUNNING
@@ -227,8 +227,9 @@ class PMEEngine(QObject):
             return
 
         # Đồng bộ model từ GUI trước khi kiểm tra và sinh script
-        if self.main_view and hasattr(self.main_view, "sync_document_from_views"):
-            self.main_view.sync_document_from_views()
+        sync = getattr(self.view, "sync_document", None)
+        if callable(sync):
+            sync()
 
         has_pm_widgets = (
             hasattr(self.doc, "model")
@@ -246,8 +247,9 @@ class PMEEngine(QObject):
             if script and script.strip():
                 self.doc.script_content = script
                 # Cập nhật vào ScriptView nếu đang mở
-                if self.main_view and hasattr(self.main_view, "script_view") and self.main_view.script_view:
-                    self.main_view.script_view.text_pane.setPlainText(script)
+                set_script = getattr(self.view, "set_script_text", None)
+                if callable(set_script):
+                    set_script(script)
         except Exception as e:
             print(f"[PMEEngine._auto_create_script] Error: {e}")
 
@@ -267,12 +269,14 @@ class PMEEngine(QObject):
         # 1. Chế độ kịch bản hoạt họa PASCL (Script-driven Animation như kanone.pap, sinusbommel.pap)
         if self._is_script_driven():
             # Tự động chuyển sang Tab Hoạt họa (Animation Tab - index 0) để người dùng theo dõi và tương tác
-            if self.main_view and hasattr(self.main_view, "tabbed_pane"):
-                self.main_view.tabbed_pane.setCurrentIndex(0)
+            show_tab = getattr(self.view, "show_animation_tab", None)
+            if callable(show_tab):
+                show_tab()
 
             scene = None
-            if self.main_view and hasattr(self.main_view, "graph_view"):
-                scene = getattr(self.main_view.graph_view, "canvas_scene", None)
+            get_scene = getattr(self.view, "animation_scene", None)
+            if callable(get_scene):
+                scene = get_scene()
             if scene:
                 import os
                 from pme.script.pascl_interpreter import PASCLInterpreter
@@ -300,13 +304,9 @@ class PMEEngine(QObject):
             self.clear_canvas_stamps()
 
         # Xóa các đường cong đồ thị của lần chạy trước để vẽ mới từ t0
-        if self.main_view and hasattr(self.main_view, "graph_view"):
-            gv = self.main_view.graph_view
-            panel = getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)
-            if panel:
-                for item in panel.items():
-                    if hasattr(item, "reset_graph"):
-                        item.reset_graph()
+        reset_graphs = getattr(self.view, "reset_graphs", None)
+        if callable(reset_graphs):
+            reset_graphs()
 
         # Đồng bộ trạng thái khởi đầu tại t0 lên canvas trước khi bắt đầu tính toán
         self.dispatch_simulation_step(self.solver.time, self.solver.state)
@@ -409,8 +409,9 @@ class PMEEngine(QObject):
         self.stop()
         self.clear_canvas_stamps()
         if self._is_script_driven():
-            if self.main_view and hasattr(self.main_view, "graph_view"):
-                self.main_view.graph_view.set_document(self.doc)
+            rebuild = getattr(self.view, "rebuild_animation", None)
+            if callable(rebuild):
+                rebuild()
             # KHONG goi _restore_design_geometry() o day. set_document() DA dung
             # lai TOAN BO widget tu doc thiet ke (pristine) bang cach rebuild.
             # Sau rebuild, moi widget la object MOI; _design_snapshot van keyed
@@ -428,13 +429,9 @@ class PMEEngine(QObject):
             self.solver.reset()
 
         # Xóa các đường cong đồ thị
-        if self.main_view and hasattr(self.main_view, "graph_view"):
-            gv = self.main_view.graph_view
-            panel = getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)
-            if panel:
-                for item in panel.items():
-                    if hasattr(item, "reset_graph"):
-                        item.reset_graph()
+        reset_graphs = getattr(self.view, "reset_graphs", None)
+        if callable(reset_graphs):
+            reset_graphs()
 
         # Phat trang thai khoi dau tai t0 (cap gia tri solver/Model tab), sau do
         # hoi phuc HINH HOC widget ve thiet ke (ap2 JPAKMA setDesignMode->update).
@@ -512,71 +509,46 @@ class PMEEngine(QObject):
         self.state_changed.emit(self.state)
 
     def _get_animation_panel(self):
-        if not (self.main_view and hasattr(self.main_view, "graph_view")):
-            return None
-        gv = self.main_view.graph_view
-        return (getattr(gv, "panel", None)
-                or getattr(gv, "canvas_scene", None)
-                or getattr(gv, "widget_panel", None))
+        """Panel hoạt họa do lớp gui cung cấp (PME không biết MainView)."""
+        get_panel = getattr(self.view, "animation_panel", None)
+        return get_panel() if callable(get_panel) else None
 
     def _snapshot_design_geometry(self):
-        """Chup FULL model.data cua moi Widget animation LUC VUA BAM PLAY, truoc
-        moi ghi de cua animation.
+        """Chụp model.data của mọi Widget animation LÚC BẮT ĐẦU chạy.
 
-        Ap2 JPAKMA: model THIET KE khong bi animation lam nhiem. Port nay ghi
-        xuong'y' (itemChange ItemPositionChange) va ATTR_FROM/TO/X/Y
-        (set_endpoints commit_model=True) khi chay, nen model sau animation =
-        frame cuoi -> phai luu snapshot de phuc hoi chinh xac trang thai
-        TRUOC chay."""
+        Áp2 JPAKMA: model THIẾT KẾ không bị animation làm nhiễm. Việc đọc/ghi
+        model của Widget thuộc lớp hiển thị (WidgetPanel.snapshot_design_state),
+        tầng PME chỉ giữ snapshot dạng dict.
+        """
         self._design_snapshot = {}
         # Vào phiên chạy mới: bỏ cache danh sách vật thể phụ thuộc hình học.
         self._referrers_cache = None
         self._referrers_cache_len = -1
         panel = self._get_animation_panel()
-        if not panel:
-            return
-        from gui.widget.widget import Widget
-        for item in panel.items():
-            if isinstance(item, Widget) and getattr(item, "model", None):
-                try:
-                    self._design_snapshot[id(item)] = dict(item.model.data)
-                except Exception:
-                    pass
+        snapshot = getattr(panel, "snapshot_design_state", None)
+        if callable(snapshot):
+            try:
+                self._design_snapshot = snapshot() or {}
+            except Exception:
+                self._design_snapshot = {}
 
     def _restore_design_geometry(self):
-        """Ap2 JPAKMA (RUNTIME_STOP -> setDesignMode -> update(model)): khi
-        STOP/Reset hoac animation KET THUC TU NHIEN, phuc hoi model.data tu
-        snapshot luc bam Play roi update_from_model -> widget ve DUNG TRANG
-        THAI THIET KE truoc chay (khong phai frame t0, khong dung lai frame
-        cuoi). Chi pham Animation panel; KHONG dong graph curve / stamp trail
-        (giu nguyen 100% sau khi dung theo thong le PAKMA)."""
+        """Áp2 JPAKMA (RUNTIME_STOP -> setDesignMode -> update(model)): khi
+        STOP/Reset hoặc animation KẾT THÚC TỰ NHIÊN, phục hồi model.data từ
+        snapshot lúc bấm Play rồi update_from_model -> widget về ĐÚNG TRẠNG
+        THÁI THIẾT KẾ trước chạy (không phải frame t0, không dùng lại frame
+        cuối). Chi phạm Animation panel; KHÔNG động graph curve / stamp trail
+        (giữ nguyên 100% sau khi dừng theo thông lệ PAKMA).
+
+        Phần đọc/ghi model của Widget do lớp hiển thị đảm nhận
+        (WidgetPanel.restore_design_state)."""
         panel = self._get_animation_panel()
-        if not panel:
-            return
-        snap = getattr(self, "_design_snapshot", None) or {}
-        from gui.widget.widget import Widget
-        for item in panel.items():
-            if not (isinstance(item, Widget) and getattr(item, "model", None)):
-                continue
-            saved = snap.get(id(item))
-            if saved is not None:
-                try:
-                    item.model.data.clear()
-                    item.model.data.update(saved)
-                except Exception:
-                    pass
-            if hasattr(item, "reset_dynamic_color"):
-                # Mau dong (colortermr/g/b/alpha) khong duoc giu lai sau khi dung;
-                # reset o day vi mot so widget ghi de update_from_model ma khong
-                # goi super.
-                item.reset_dynamic_color()
-            if hasattr(item, "update_from_model"):
-                try:
-                    item.update_from_model()
-                except Exception:
-                    pass
-        if hasattr(panel, "update"):
-            panel.update()
+        restore = getattr(panel, "restore_design_state", None)
+        if callable(restore):
+            try:
+                restore(getattr(self, "_design_snapshot", None))
+            except Exception:
+                pass
 
     @staticmethod
     def _has_object_ref_terms(item) -> bool:
@@ -643,64 +615,55 @@ class PMEEngine(QObject):
         self.step_dispatched.emit(t, state)
 
         # 1. Cập nhật Tab Hoạt họa (Animation Tab - GraphView)
-        if self.main_view and hasattr(self.main_view, "graph_view"):
-            gv = self.main_view.graph_view
-            panel = getattr(gv, "panel", None) or getattr(gv, "widget_panel", None) or getattr(gv, "canvas_scene", None)
-            if panel:
-                stamp_step = self.doc.settings.get_int(ATTR_STAMP_STEP, 1)
-                # panel.items() trả về list MỚI mỗi lần gọi -> chỉ lấy một lần/khung hình
-                items = panel.items()
+        get_items = getattr(self.view, "animation_items", None)
+        items = get_items() if callable(get_items) else []
+        if items:
+            stamp_step = self.doc.settings.get_int(ATTR_STAMP_STEP, 1)
 
-                for item in items:
-                    # Cập nhật động lực học
-                    if hasattr(item, "apply_simulation_step"):
-                        item.apply_simulation_step(t, state)
+            for item in items:
+                # Cập nhật động lực học
+                if hasattr(item, "apply_simulation_step"):
+                    item.apply_simulation_step(t, state)
 
-                    # Cơ chế Stamping quỹ đạo
-                    if hasattr(item, "model") and item.model:
-                        is_stamp = item.model.get_bool(ATTR_STAMP, False)
-                        if is_stamp:
-                            step_idx = len(self.trace_buffer.snapshots)
-                            if stamp_step <= 1 or (step_idx % stamp_step == 1):
-                                if hasattr(item, "stamp_current_state"):
-                                    item.stamp_current_state()
+                # Cơ chế Stamping quỹ đạo
+                if hasattr(item, "model") and item.model:
+                    is_stamp = item.model.get_bool(ATTR_STAMP, False)
+                    if is_stamp:
+                        step_idx = len(self.trace_buffer.snapshots)
+                        if stamp_step <= 1 or (step_idx % stamp_step == 1):
+                            if hasattr(item, "stamp_current_state"):
+                                item.stamp_current_state()
 
-                # === Pass bu dependency (boi canh thu tu Z-order) ===
-                # Term chua tham chieu doi tuong ('<block1>.centery') duoc
-                # _eval_bound_term giai tu HINH thuc te cua vat duoc tro den.
-                # panel.items() tra theo Z-order (khong phai thu tu phu thuoc):
-                # neu spring duoc xu ly TRUOC block, no doc vi tri CU cua block
-                # -> luc chay lech 1 buoc (kho mat), con luc RESET (chi 1 lan
-                # dispatch tai t0) spring o lai vi tri cuoi cua block luc dang
-                # chay -> lo xo gian dai xuyen qua khoi va khong tu ve. Danh
-                # gia LAI cac vat co term tham chieu cho den khi hinh hoc on
-                # dinh (toi da 3 vong de xuoi chuoi phu thuoc dai).
-                referrers = self._get_referrers(items)
-                for _ in range(3):
-                    changed = False
-                    for item in referrers:
-                        before = self._geometry_key(item)
-                        item.apply_simulation_step(t, state)
-                        if self._geometry_key(item) != before:
-                            changed = True
-                    if not changed:
-                        break
+            # === Pass bu dependency (boi canh thu tu Z-order) ===
+            # Term chua tham chieu doi tuong ('<block1>.centery') duoc
+            # _eval_bound_term giai tu HINH thuc te cua vat duoc tro den.
+            # items tra theo Z-order (khong phai thu tu phu thuoc):
+            # neu spring duoc xu ly TRUOC block, no doc vi tri CU cua block
+            # -> luc chay lech 1 buoc (kho mat), con luc RESET (chi 1 lan
+            # dispatch tai t0) spring o lai vi tri cuoi cua block luc dang
+            # chay -> lo xo gian dai xuyen qua khoi va khong tu ve. Danh
+            # gia LAI cac vat co term tham chieu cho den khi hinh hoc on
+            # dinh (toi da 3 vong de xuoi chuoi phu thuoc dai).
+            referrers = self._get_referrers(items)
+            for _ in range(3):
+                changed = False
+                for item in referrers:
+                    before = self._geometry_key(item)
+                    item.apply_simulation_step(t, state)
+                    if self._geometry_key(item) != before:
+                        changed = True
+                if not changed:
+                    break
 
         # 2. Cập nhật Tab Mô hình (Model Tab - PMView)
-        if self.main_view and hasattr(self.main_view, "pm_view"):
-            pv = self.main_view.pm_view
-            panel = getattr(pv, "panel", None) or getattr(pv, "widget_panel", None) or getattr(pv, "canvas_scene", None)
-            if panel:
-                for item in panel.items():
-                    if hasattr(item, "set_current_value") and hasattr(item, "name"):
-                        if item.name in state:
-                            item.set_current_value(state[item.name])
+        get_model_items = getattr(self.view, "model_items", None)
+        for item in (get_model_items() if callable(get_model_items) else []):
+            if hasattr(item, "set_current_value") and hasattr(item, "name"):
+                if item.name in state:
+                    item.set_current_value(state[item.name])
 
     def clear_canvas_stamps(self):
         """Xóa sạch các vệt quỹ đạo Stamping trên Canvas."""
-        if self.main_view and hasattr(self.main_view, "graph_view"):
-            gv = self.main_view.graph_view
-            if hasattr(gv, "clear_canvas_trails"):
-                gv.clear_canvas_trails()
-            elif hasattr(gv, "clear_stamped_canvas"):
-                gv.clear_stamped_canvas()
+        clear = getattr(self.view, "clear_stamps", None)
+        if callable(clear):
+            clear()

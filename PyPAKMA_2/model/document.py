@@ -168,13 +168,12 @@ class Document:
             self.mark_dirty()
             return True
 
-    def rename_widget(self, old_name: str, new_name: str, scene=None):
+    def rename_widget(self, old_name: str, new_name: str):
         """Đổi tên Widget trên toàn bộ tài liệu (model, metadata, animation_elements).
 
         D-i: lan truyen token `<old_name>` / `old_name.<prop>` trong moi cong
         thuc tro den no (animation_elements + model.widgets do Model.rename_widget
-        xu ly), va - neu truyen `scene` - trong model cua moi widget Song tren
-        Canvas (phong khi model cua vat tren scene khong nam trong model.widgets).
+        xu ly).
         """
         if old_name == new_name or not old_name or not new_name:
             return
@@ -192,19 +191,6 @@ class Document:
                         nv = rewrite_object_reference(v, old_name, new_name)
                         if nv != v:
                             elem[k] = nv
-        # Widget song tren scene (model cua chinh no la nguon that cho preview).
-        if scene is not None:
-            from gui.widget.widget import Widget
-            for it in scene.items():
-                if not isinstance(it, Widget) or getattr(it, "model", None) is None:
-                    continue
-                for k, v in list(it.model.data.items()):
-                    if isinstance(v, str) and low_old in v.lower():
-                        nv = rewrite_object_reference(v, old_name, new_name)
-                        if nv != v:
-                            it.model.data[k] = nv
-                            if k in it.model.properties:
-                                it.model.properties[k] = nv
         self.mark_dirty()
 
     def get_pm_widgets(self) -> list[WidgetModel]:
