@@ -21,6 +21,7 @@ SHAPE_PREFIX_POLYGON = "poly"
 SHAPE_PREFIX_CHAIN_VECTOR = "cvector"
 SHAPE_PREFIX_MULTI_VECTOR = "mvector"
 SHAPE_PREFIX_TEXTAREA = "textarea"
+SHAPE_PREFIX_TEXTVIEW = "textview"             # TextViewWidget.java (textview.gif)
 # --- 5 linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
 SHAPE_PREFIX_LINE = "line"                  # pakconst.pas: zLinie (id 0)
 SHAPE_PREFIX_TRIANGLE = "tri"               # pakconst.pas: zDreieck (id 17)
@@ -174,6 +175,24 @@ ATTR_NUMBER_FORMAT = "format"
 ATTR_FONT_FAMILY = "fontfamily"
 ATTR_FONT_SIZE = "fontsize"
 ATTR_FONT_STYLE = "fontstyle"
+
+# TextViewWidget (JPAKMA TextViewWidget.java: khung XEM van ban/HTML chi doc).
+# Nen xam nhat = java.awt.Color.LIGHT_GRAY ma initializeModel() cua Java dat.
+TEXTVIEW_DEFAULT_WIDTH = 220.0
+TEXTVIEW_DEFAULT_HEIGHT = 120.0
+TEXTVIEW_COLOR_BG = "#D3D3D3"
+TEXTVIEW_COLOR_BORDER = "#000000"               # Java ve vien den, do day = ATTR_BORDER
+TEXTVIEW_COLOR_TEXT = "#111827"
+TEXTVIEW_FONT_SIZE = 11
+TEXTVIEW_PADDING = 3.0
+TEXTVIEW_SCROLL_STEP = 28.0                     # pixel moi not lan chuot
+TEXTVIEW_DEFAULT_BORDER = 1                     # model.getInt("border", 1) cua Java
+TEXTVIEW_DEFAULT_CONTENT = (
+    "<html><body><h3>Text view</h3>"
+    "<p>Read-only HTML page: text, local file or URL.</p></body></html>"
+)
+ATTR_URL = "url"                                # TextViewWidget.ATTR_URL
+TEXTVIEW_HTML_SUFFIXES = (".html", ".htm")
 
 # Thuộc tính XML động học trong WidgetModel
 ATTR_TERM_X = "xterm"

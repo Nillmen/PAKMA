@@ -141,6 +141,14 @@
     "text_content": "Text:",
     "script_mode": "Skriptmodus",
     "html_mode": "HTML-Modus",
+        "tv_source": "Inhaltsquelle",
+        "tv_url": "Datei oder Adresse:",
+        "tv_url_placeholder": "z. B. resources/help.html",
+        "tv_browse": "Durchsuchen...",
+        "tv_clear": "Verknüpfung löschen",
+        "tv_border": "Rahmenbreite:",
+        "tv_hint": "Ist eine Datei/Adresse gesetzt, wird sie statt des Textes unten angezeigt. Netzadressen erscheinen nur als Text (kein Download).",
+        "tv_choose_file": "Datei zur Anzeige wählen",
     "alignment": "Ausrichtung:",
     "align_left": "links",
     "align_center": "mittig",
@@ -432,6 +440,7 @@
     "angle": "Winkel",
     "display": "Anzeige",
     "text": "Text",
+    "text_view": "Textansicht",
     "image": "Bild",
     "video": "Video",
     "spring": "Feder",
@@ -548,6 +557,11 @@
     "hint": "Diese Einstellungen gehören zum Programm und bleiben für den nächsten Start erhalten. Projekteinstellungen finden Sie in den Projekt-Optionen.",
     "err_folder": "Dieser Ordner existiert nicht."
   },
+  "widget": {
+    "textview": {
+      "file_missing": "Datei kann nicht geöffnet werden: {path}"
+    }
+  },
   "ui": {
     "exit": "Beenden",
     "exit_tip": "Diese Anwendung schließen",
@@ -633,6 +647,7 @@
     "tool_polygon": "Polygon",
     "tool_text": "Text",
     "tool_textarea": "Formatierter Text",
+        "tool_textview": "Textansicht",
     "tool_pin": "Pin-Widget",
     "tool_graph": "Graph",
     "tool_analog": "Analog-Instrument",
@@ -716,6 +731,11 @@
     "load_canceled": "Laden abgebrochen",
     "open_project": "PAKMA-Projekt öffnen",
     "save_project": "PAKMA-Projekt speichern",
+        "open_missing": "Die Projektdatei wurde nicht gefunden:\n{path}",
+        "open_failed": "\"{name}\" konnte nicht geöffnet werden. Die Datei ist möglicherweise beschädigt oder stammt aus einer nicht unterstützten Version.",
+        "save_failed": "\"{name}\" konnte nicht gespeichert werden. Prüfen Sie, ob der Ordner existiert und ob Sie dort schreiben dürfen.",
+        "project_saved": "Projekt gespeichert: {name}",
+        "untitled": "Unbenannt",
     "save_canceled": "Speichern abgebrochen",
     "saving": "Projekt wird gespeichert...",
     "saving_title": "Speichern",

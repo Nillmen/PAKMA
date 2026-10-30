@@ -160,14 +160,18 @@ def _fix_label_height(label: QLabel):
 
     QLabel with wordWrap has minimumSizeHint = 1 line (ignores wrapping).
     This forces the layout to allocate the REAL multi-line height."""
-    if not label or not label.text():
-        label.setMinimumHeight(0)
+    try:
+        if not label or not label.text():
+            label.setMinimumHeight(0)
+            return
+        w = label.width()
+        if w > 0:
+            h = label.heightForWidth(w)
+            if h > 0:
+                label.setMinimumHeight(h)
+    except RuntimeError:
+        # Sheet da dong (doi tuong C++ bi xoa) truoc khi timer chay -> bo qua.
         return
-    w = label.width()
-    if w > 0:
-        h = label.heightForWidth(w)
-        if h > 0:
-            label.setMinimumHeight(h)
 
 
 def _field_severity(field: QWidget) -> str:

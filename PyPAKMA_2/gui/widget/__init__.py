@@ -24,7 +24,7 @@ from gui.widget.shapes import (
     ChoiceWidget, OptionWidget, TouchpadWidget, EditWidget,
     LabeledWidget, PolygonWidget, ChainVectorWidget, MultiVectorWidget,
     TextAreaWidget, PinWidget, CoordinateWidget, MouseMeasureWidget,
-    ImageWidget, MultiImageWidget
+    ImageWidget, MultiImageWidget, TextViewWidget
 )
 from gui.widget.gauges import (
     AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget, LinearGaugeWidget
@@ -52,7 +52,7 @@ __all__ = [
     "ChoiceWidget", "OptionWidget", "TouchpadWidget", "EditWidget",
     "LabeledWidget", "PolygonWidget", "ChainVectorWidget", "MultiVectorWidget",
     "TextAreaWidget", "PinWidget", "CoordinateWidget", "MouseMeasureWidget",
-    "ImageWidget", "MultiImageWidget",
+    "ImageWidget", "MultiImageWidget", "TextViewWidget",
     "AnalogGaugeWidget", "DigitGaugeWidget", "ThermometerWidget", "LinearGaugeWidget",
     "GraphWidget", "Plotter3DWidget",
     "VideoWidget",

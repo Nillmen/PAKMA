@@ -18,3 +18,4 @@ EXT_QSS = ".qss"
 # Bộ lọc tệp mở/lưu hộp thoại
 FILE_DIALOG_FILTER_PROJECTS = "PAKMA Projects (*.pap *.pm *.xml);;All Files (*)"
 FILE_DIALOG_FILTER_SAVE = "PAKMA Compressed Project (*.pap);;PAKMA XML File (*.xml);;All Files (*)"
+FILE_DIALOG_FILTER_TEXTS = "Text / HTML (*.txt *.html *.htm *.md);;All Files (*)"

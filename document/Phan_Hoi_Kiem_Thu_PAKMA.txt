@@ -140,3 +140,56 @@ Cần cấu hình: #8 (đặt Break Condition = y < 0 trong Project Options).
 Cảm ơn bạn lần nữa, nhờ test kỹ mà phát hiện ra mấy chỗ lệch với bản
 gốc! Có gì phản hồi thêm cứ nhắn mình.
 ======================================================================
+
+======================================================================
+CẬP NHẬT SAU BẢN 0.7.15 (31/10/2026)
+======================================================================
+Đợt này xử lý tiếp 3 góp ý, tất cả đều đã kiểm chứng bằng test tự động.
+
+* Góp ý "nhãn số trên đồ thị bị trùng, chưa hợp lý": ĐÃ SỬA
+  - Nguyên nhân: bản cũ làm tròn cứng 1 chữ số thập phân cho mọi bước
+    chia. Với bước 0.02 hoặc 0.05, các vạch liên tiếp đều ra "0", "0",
+    "0" nên nhìn như đồ thị không có thang đo.
+  - Nay số chữ số thập phân được chọn theo đúng bước chia (0.02 -> 2 chữ
+    số), nên nhãn hiện 0 / 0.02 / 0.04... Áp dụng cho trục X/Y của đồ thị,
+    vạch chính của đồng hồ kim và nhãn số của thanh đo.
+  - Hàm dùng chung: util/math_util.format_axis_label(); có test quét các
+    bước từ 0.001 đến 2.5 để đảm bảo không còn cặp nhãn trùng nhau.
+
+* Góp ý "còn thiếu thành phần so với JPAKMA": ĐÃ RÀ 
+  - Đối chiếu jpakma.java với bảng công cụ của PyPAKMA:
+      TextViewWidget        -> THIẾU THẬT, đã bổ sung ở 0.7.15
+      PMTextWidget          -> chỉ là hình tròn trắng + vành màu có nhãn;
+                               PMWidget + PMLabelItem đã phủ đúng phần này
+      ButtonGroupWidget     -> lớp cha trừu tượng của Choice/Option;
+                               đã có ChoiceWidget, OptionWidget, ButtonGroupSheet
+      FontPane / Preview    -> tương đương format_pane.py và
+                               color_preview_widget.ShapePreviewWidget
+      Model View 3D         -> đã có Plotter3DWidget
+  - TextViewWidget mới: khung XEM văn bản/HTML chỉ đọc như bản Java
+    (nền xám nhạt, viền đen dày theo thuộc tính border), lấy nội dung từ
+    thuộc tính text hoặc từ tệp trong url, tệp đổi trên đĩa thì tự đọc
+    lại, lăn chuột để cuộn. Trước đây file .pap chứa TextViewWidget bị
+    nạp nhầm thành TextAreaWidget (ô soạn thảo) - nay đã nạp đúng lớp.
+
+* Góp ý "thông báo lỗi khó hiểu, mang tính lập trình viên": ĐÃ SỬA
+  - Mở tệp không tồn tại: trước đây app im lặng, không nói gì. Nay có hộp
+    báo "Không tìm thấy tệp dự án:" kèm đường dẫn.
+  - Mở tệp hỏng: trước đây traceback Python bật thẳng ra màn hình. Nay
+    hộp báo chỉ nói việc người dùng cần biết ("Không mở được ...". Tệp
+    có thể bị hỏng hoặc được lưu bởi phiên bản không hỗ trợ."), phần kỹ
+    thuật nằm sau nút Show Details.
+  - Lưu thất bại: nay báo rõ tên tệp và nhắc kiểm tra thư mục/quyền ghi.
+  - Các dòng trạng thái (đã lưu dự án, "Untitled"...) đã đi qua hệ thống
+    dịch nên đổi theo ngôn ngữ đang chọn.
+
+* Còn để ngỏ (vẫn ghi nhận, chưa làm trong 0.7.15):
+  - #2 hỏi Save/Discard/Cancel khi đóng cửa sổ: app đã có dấu hiệu "đã
+    sửa" trên tiêu đề nhưng chưa có hộp hỏi khi thoát.
+  - #6 nhập tọa độ vector bằng số, #9 cú pháp {a} trong chữ, #10 ô nhập
+    nhiều dòng: giữ nguyên kết luận trước (mở rộng ngoài bản gốc).
+
+* Kiểm thử đợt này: 299 test tự động đều qua (thêm TC7-58 -> TC7-66 cho
+  nhãn trục, quét ô nhập số, TextViewWidget và hộp thông báo).
+  Kịch bản test tay: xem mục 8 trong Huong_dan_test.txt.
+======================================================================

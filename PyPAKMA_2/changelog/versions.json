@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.7.14",
+  "current_version": "0.7.15",
   "current_week": 7,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.7.15",
+      "week": 7,
+      "release_date": "2026-10-31",
+      "title": "Đủ bộ thành phần (TextViewWidget), nhãn trục hết trùng số, thông báo dễ hiểu",
+      "summary": "Bổ sung TextViewWidget - thành phần cuối cùng còn thiếu so với JPAKMA: khung xem văn bản/HTML chỉ đọc, nhận nội dung từ text hoặc tệp trong url (tự nạp lại khi tệp đổi), cuộn bằng lăn chuột, có tab Text view để chọn tệp; file .pap chứa TextViewWidget giờ nạp đúng lớp thay vì alias sang TextAreaWidget. Kèm theo: nhãn số trên trục đồ thị và đồng hồ tự chọn số chữ số thập phân theo bước chia nên không còn trùng nhau ở thang nhỏ (0.02, 0.05...); thông báo mở/lưu dự án thất bại nay là lời thường kèm nút xem chi tiết kỹ thuật thay vì im lặng hoặc để traceback Python bật ra màn hình; các dòng chữ viết cứng khi lưu dự án đã đi qua tr().",
+      "is_current": true,
+      "file": "releases/0.7.15.md",
+      "highlights": [
+        "TextViewWidget (textview.gif) - khung xem text/HTML chỉ đọc, nguồn text hoặc tệp url, tự nạp lại khi tệp đổi",
+        "Cuộn nội dung dài bằng lăn chuột; hết chỗ cuộn mới zoom canvas; tab Text view chọn tệp + chế độ HTML + độ dày khung",
+        "Nhãn trục đồ thị/đồng hồ chọn số thập phân theo bước chia: 0.02 -> 0.02, 0.04, không còn trùng nhãn",
+        "Mở/lưu dự án thất bại báo bằng lời thường, traceback nằm sau nút Show Details; chữ trạng thái đã dịch",
+        "Sửa RuntimeError QLabel đã bị xoá của status_feedback; 8 test mới TC7-58 -> TC7-66 (299 passed)"
+      ]
+    },
     {
       "version": "0.7.14",
       "week": 7,
       "release_date": "2026-10-30",
       "title": "Lật ảnh ngang/dọc như PAKMA 2002 và sửa lỗi vẽ ảnh của 0.7.13",
       "summary": "Tab Image có thêm hai ô Lật ngang / Lật dọc, đúng cặp nút Horizontal-/Vertikal gespiegelt của PAKMA 2002 (Tbitmapx.horizontal_/vertikal_gespiegelt, lưu vào .pap) - hình mẫu trong pakbmp.res chỉ quay một chiều nên muốn xe chạy sang trái chỉ cần lật thay vì vẽ hình mới. Ảnh được lật quanh tâm SAU khi đã giữ tỉ lệ nên không méo; hàng ô lật chỉ hiện với widget vẽ được pixmap (Image/MultiImage), Rect/Oval/Pin ẩn đi. Kèm theo sửa lỗi nặng của 0.7.13: painter.drawPixmap(QRectF, QPixmap) không tồn tại trong PyQt6 nên MỌI lần vẽ ảnh đều ném TypeError và ảnh không hiện trên canvas - nay truyền thêm khung nguồn và có test vẽ thật ra ảnh.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.7.14.md",
       "highlights": [
         "Hai ô Lật ngang / Lật dọc trong tab Image (PAKMA: gespiegelt), lưu flip_h/flip_v vào model và .pap",

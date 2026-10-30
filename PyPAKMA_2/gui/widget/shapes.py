@@ -8,6 +8,7 @@ Module Facade tập hợp và tái xuất toàn bộ các lớp đối tượng 
   - VectorWidget (<-> VectorWidget.java / SimpleArrowWidget.java)
   - BarWidget (<-> BarWidget.java)
   - TextWidget (<-> TextWidget.java)
+  - TextViewWidget (<-> TextViewWidget.java, khung xem HTML chi doc)
   - ButtonWidget (<-> ButtonWidget.java)
   - ScrollbarWidget (<-> ScrollbarWidget.java)
 Bổ sung cho đủ bộ PAKMA Borland Delphi 5.0 (pakconst.pas):
@@ -32,6 +33,7 @@ from gui.widget.polygon_widget import PolygonWidget
 from gui.widget.chain_vector_widget import ChainVectorWidget
 from gui.widget.multi_vector_widget import MultiVectorWidget
 from gui.widget.text_area_widget import TextAreaWidget
+from gui.widget.text_view_widget import TextViewWidget
 from gui.widget.pin_widget import PinWidget
 from gui.widget.coordinate_widget import CoordinateWidget
 from gui.widget.mouse_measure_widget import MouseMeasureWidget
@@ -62,6 +64,7 @@ __all__ = [
     "ChainVectorWidget",
     "MultiVectorWidget",
     "TextAreaWidget",
+    "TextViewWidget",
     "PinWidget",
     "CoordinateWidget",
     "MouseMeasureWidget",

@@ -18,6 +18,7 @@ from util.constants import (
     LINEAR_GAUGE_COLOR_VALUE_BAR, LINEAR_GAUGE_COLOR_TEXT
 )
 from util.text_scale import scaled_font_size
+from util.math_util import format_axis_label
 
 
 class LinearGaugeWidget(AbstractGaugeWidget):
@@ -114,8 +115,8 @@ class LinearGaugeWidget(AbstractGaugeWidget):
                         # Vạch chính (Major tick)
                         painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MAJOR), 1.4))
                         painter.drawLine(QPointF(tx, scale_y - 8.0), QPointF(tx, scale_y))
-                        # Nhãn số
-                        lbl_str = f"{val:.0f}"
+                        # Nhãn số (chỉ ở vạch chính, cách nhau 2 * tick_spacing)
+                        lbl_str = format_axis_label(val, tick_spacing * 2)
                         fm = painter.fontMetrics()
                         lw = fm.horizontalAdvance(lbl_str) + 4
                         lh = fm.height()

@@ -73,6 +73,7 @@ class Icons:
     SHAPE_POLYGON = "poly.gif"
     SHAPE_TEXT = "text.gif"
     SHAPE_TEXTAREA = "textarea.gif"
+    SHAPE_TEXTVIEW = "textview.gif"                 # TextViewWidget.java (xem HTML chi doc)
     # --- 5 linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
     SHAPE_LINE = "line.gif"                         # zLinie
     SHAPE_TRIANGLE = "triangle.gif"                 # zDreieck

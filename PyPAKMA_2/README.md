@@ -63,6 +63,8 @@ PyPAKMA_2/
 │       ├── connection.py      # ConnectionWidget & ConnectionRubberBandWidget (Nối dây quan hệ)
 │       ├── pm_widgets.py      # PMConstantWidget, PMFunctionWidget, PMCumulateWidget...
 │       ├── shapes.py          # RectWidget, OvalWidget, SpringWidget, ArrowWidget, VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget
+│       ├── text_area_widget.py # Formatted Text (HTML mode, Alignment, màu chữ)
+│       ├── text_view_widget.py # TextViewWidget: khung XEM văn bản/HTML chỉ đọc (cuộn được)
 │       │
 │       ├── gauges/            # Đồng hồ đo lường (<-> gui.widget.gauges)
 │       │   ├── abstract_gauge.py # AbstractGaugeWidget (<-> AbstractGauge.java)
@@ -112,6 +114,9 @@ PyPAKMA_2/
 ├── util/                      # Tiện ích dùng chung (<-> de.uniwuerzburg.physik.pakma.util)
 │   ├── constants.py           # Single Source of Truth chứa 100% hằng số của toàn dự án
 │   ├── resource_manager.py    # Quản lý nạp ảnh, cache RAM, nạp stylesheet QSS
+│   ├── app_version.py         # Đọc phiên bản từ changelog/versions.json (không hard-code)
+│   ├── path_util.py           # Đổi url/file:// thành đường dẫn cục bộ (thuần Python)
+│   ├── i18n.py                # tr(khoá, mặc định, **tham số) cho ba ngôn ngữ
 │   ├── convert/               # Bộ chuyển đổi Base64/Hex (<-> util.convert)
 │   ├── io/                    # Luồng ký tự (<-> util.io)
 │   └── xml/                   # Bộ xử lý XML (<-> util.xml)
@@ -171,7 +176,8 @@ python main.py
   - Thuật toán **Cắt Viền Biên Tự Động (Boundary Clipping)** cho `ConnectionWidget` và dây chun đàn hồi `ConnectionRubberBandWidget`: Mũi tên dừng chính xác tại mép ngoài, không bao giờ đâm xuyên qua Node hay cắt ngang nhãn chữ.
   - Hộp chọn Selection thanh lịch: viền nét đứt tinh tế và 4 điểm góc chuẩn `PMWidgetModifier.java`.
 - [x] **Phân hệ Widgets Tab Animation & 8 Điểm neo Resize**:
-  - Ánh xạ đầy đủ toàn bộ 28 công cụ Palette Animation: `RectWidget`, `OvalWidget`, `SpringWidget`, `ArrowWidget`, `VectorWidget` ($\vec{v}, \vec{F}$), `BarWidget`, `TextWidget`, `ButtonWidget`, `ScrollbarWidget`.
+  - Ánh xạ đầy đủ toàn bộ **35 công cụ** Palette Animation (Input controls / Shapes & drawing / Gauges & measurement): `RectWidget`, `OvalWidget`, `SpringWidget`, `ArrowWidget`, `VectorWidget` ($\vec{v}, \vec{F}$), `BarWidget`, `TextWidget`, `ButtonWidget`, `ScrollbarWidget`...
+  - `TextAreaWidget` (Formatted Text: HTML mode, căn lề, màu chữ) và `TextViewWidget` — khung **xem** văn bản/HTML chỉ đọc: lấy nội dung từ thuộc tính `text` hoặc từ tệp trong `url`, tự đọc lại khi tệp đổi trên đĩa, lăn chuột để cuộn trang. Đây là thành phần cuối cùng còn thiếu so với `TextViewWidget.java`.
   - Phân tách triệt để `VectorWidget` (mũi tên vector mỏng) vs `ArrowWidget` (mũi tên khối) sửa triệt để lỗi tráo đổi icon.
   - Hệ thống 8 điểm neo co giãn `ResizeHandle` thông minh theo chuẩn Java `ResizeModifier.java`.
   - Phân hệ đo lường `gui/widget/gauges/`: `AnalogGaugeWidget` (kim quay), `DigitGaugeWidget` (LED 7 đoạn), `ThermometerWidget` (thủy ngân).
@@ -181,6 +187,23 @@ python main.py
   - Tự động dò tìm các biến đầu vào kết nối từ `ConnectionWidget` để đưa vào danh sách phụ thuộc.
 - [x] **Quy tụ 100% Constants (`util/constants.py`)**:
   - Single Source of Truth cho toàn bộ hằng số màu sắc, font chữ, độ dày nét, bán kính, kích thước mặc định và tiền tố tên widget. Không còn bất kỳ magic string/number nào rải rác trong mã nguồn.
+- [x] **Nhãn số trên đồ thị & đồng hồ luôn khớp bước chia**:
+  - `util/math_util.format_axis_label()` chọn số chữ số thập phân theo bước chia, áp dụng cho trục X/Y của `GraphWidget`, vạch chính của `AnalogGaugeWidget` và nhãn số của `LinearGaugeWidget`. Bước 0.02/0.05 cho ra `0 / 0.02 / 0.04…` thay vì ba nhãn "0" trùng nhau.
+- [x] **Thông báo thân thiện với người dùng cuối**:
+  - Mở/Lưu dự án thất bại hiện hộp báo nêu đúng việc cần biết (tên tệp, nên làm gì); traceback và đường dẫn đầy đủ nằm sau nút *Show Details* (`gui/util/user_message.py`).
+  - Không còn hộp thoại trống, không còn traceback Python bật ra màn hình, không còn chuỗi tiếng Anh viết cứng trong thông báo trạng thái.
+
+---
+
+## 🧪 Kiểm thử tự động
+
+```bash
+cd PyPAKMA_2
+python -m pytest tests -q
+```
+
+- Bộ kiểm thử hiện có **299 test** (pytest + pytest-qt), phủ: i18n (đủ khoá ba ngôn ngữ, chặn chuỗi viết cứng), đọc/ghi `.pap`, widget & hộp thoại thuộc tính, PME/PASCL, và các hồi quy TC7.
+- Kiểm thử theo kịch bản tay dành cho người test: xem [Huong_dan_test.txt](../Huong_dan_test.txt).
 
 ---
 

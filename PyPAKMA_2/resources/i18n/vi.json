@@ -141,6 +141,14 @@
     "text_content": "Văn bản:",
     "script_mode": "Chế độ kịch bản",
     "html_mode": "Chế độ HTML",
+        "tv_source": "Nguồn nội dung",
+        "tv_url": "Tệp hoặc địa chỉ:",
+        "tv_url_placeholder": "v.d. resources/help.html",
+        "tv_browse": "Chọn tệp...",
+        "tv_clear": "Bỏ liên kết",
+        "tv_border": "Độ dày khung:",
+        "tv_hint": "Khi có tệp/địa chỉ thì khung hiển thị nội dung đó thay cho ô văn bản bên dưới. Địa chỉ mạng chỉ hiện dưới dạng chữ (không tải về).",
+        "tv_choose_file": "Chọn tệp để hiển thị",
     "alignment": "Căn lề:",
     "align_left": "Trái",
     "align_center": "Giữa",
@@ -432,6 +440,7 @@
     "angle": "Góc quay",
     "display": "Hiển thị",
     "text": "Văn bản",
+    "text_view": "Khung xem văn bản",
     "image": "Ảnh",
     "video": "Video",
     "spring": "Lò xo",
@@ -548,6 +557,11 @@
     "hint": "Các thiết lập này thuộc về chương trình và được giữ cho lần chạy sau. Cấu hình của dự án đang mở nằm ở Project Options.",
     "err_folder": "Thư mục này không tồn tại."
   },
+  "widget": {
+    "textview": {
+      "file_missing": "Không mở được tệp: {path}"
+    }
+  },
   "ui": {
     "exit": "Thoát",
     "exit_tip": "Đóng ứng dụng này",
@@ -633,6 +647,7 @@
     "tool_polygon": "Đa giác",
     "tool_text": "Văn bản",
     "tool_textarea": "Văn bản định dạng",
+        "tool_textview": "Khung xem văn bản",
     "tool_pin": "Widget ghim",
     "tool_graph": "Đồ thị",
     "tool_analog": "Đồng hồ kim",
@@ -716,6 +731,11 @@
     "load_canceled": "Đã hủy nạp tệp",
     "open_project": "Mở dự án PAKMA",
     "save_project": "Lưu dự án PAKMA",
+        "open_missing": "Không tìm thấy tệp dự án:\n{path}",
+        "open_failed": "Không mở được \"{name}\". Tệp có thể bị hỏng hoặc được lưu bởi phiên bản không hỗ trợ.",
+        "save_failed": "Không lưu được \"{name}\". Hãy kiểm tra thư mục có tồn tại và bạn có quyền ghi vào đó.",
+        "project_saved": "Đã lưu dự án: {name}",
+        "untitled": "Chưa đặt tên",
     "save_canceled": "Đã hủy lưu",
     "saving": "Đang lưu dự án...",
     "saving_title": "Đang lưu",

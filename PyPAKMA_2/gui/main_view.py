@@ -787,6 +787,7 @@ class MainView(QWidget):
     def load_file(self, file_path: str):
         """Nạp tệp dự án từ đĩa (.pap, .pm, .xml) và hiển thị lên toàn bộ các Tab."""
         if not os.path.exists(file_path):
+            self._report_open_missing(file_path)
             return
         from model.document_reader import DocumentReader
         from util.task_progress import TaskProgress
@@ -800,6 +801,11 @@ class MainView(QWidget):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             doc = DocumentReader.read_from_file(file_path)
+        except Exception as exc:
+            # Tep hong / dinh dang khong ho tro: bao bang loi thuong, khong
+            # de traceback Python bat ra man hinh nguoi dung.
+            self._report_open_failure(file_path, exc)
+            return
         finally:
             QApplication.restoreOverrideCursor()
 
@@ -831,6 +837,37 @@ class MainView(QWidget):
         if parent_frame and hasattr(parent_frame, "set_title"):
             parent_frame.set_title(title)
 
+    def _report_open_missing(self, file_path: str):
+        """Tệp không còn trên đĩa: báo bằng lời thường thay vì im lặng."""
+        from gui.util.user_message import show_error
+        show_error(
+            self,
+            tr("ui.open_project", "Open PAKMA Project"),
+            tr("ui.open_missing",
+               "The project file was not found:\n{path}", path=file_path))
+
+    def _report_open_failure(self, file_path: str, exc: Exception):
+        """Tệp hỏng/không hỗ trợ: thông điệp dễ hiểu, chi tiết kỹ thuật ẩn sau nút."""
+        from gui.util.user_message import show_error, technical_detail
+        show_error(
+            self,
+            tr("ui.open_project", "Open PAKMA Project"),
+            tr("ui.open_failed",
+               "Could not open \"{name}\". The file may be damaged or saved by "
+               "an unsupported version.", name=os.path.basename(file_path)),
+            detail=technical_detail(file_path, exc))
+
+    def _report_save_failure(self, file_path: str, exc: Exception = None):
+        """Lưu thất bại: nói người dùng cần kiểm tra gì, chi tiết để sau."""
+        from gui.util.user_message import show_error, technical_detail
+        show_error(
+            self,
+            tr("ui.save_project", "Save PAKMA Project"),
+            tr("ui.save_failed",
+               "Could not save \"{name}\". Check that the folder exists and "
+               "that you may write to it.", name=os.path.basename(file_path)),
+            detail=technical_detail(file_path, exc))
+
     def open_file_dialog(self):
         """Mở hộp thoại chọn tệp dự án PAKMA để nạp lên giao diện."""
         file_path, _ = QFileDialog.getOpenFileName(
@@ -848,7 +885,7 @@ class MainView(QWidget):
         self.set_document(new_doc)
         parent_frame = self.window()
         if parent_frame and hasattr(parent_frame, "set_title"):
-            parent_frame.set_title("Untitled")
+            parent_frame.set_title(tr("ui.untitled", "Untitled"))
 
     def exit_application(self):
         """Đóng ứng dụng."""
@@ -1070,6 +1107,9 @@ class MainView(QWidget):
         try:
             success = DocumentWriter.write_to_file(
                 self.document, self.document.file_path, compress=compress, progress=progress)
+        except Exception as exc:
+            self._report_save_failure(self.document.file_path, exc)
+            return False
         finally:
             progress.finish()
 
@@ -1085,7 +1125,10 @@ class MainView(QWidget):
             if parent_frame and hasattr(parent_frame, "set_title"):
                 parent_frame.set_title(title)
             if parent_frame and hasattr(parent_frame, "statusBar"):
-                parent_frame.statusBar().showMessage(f"Project saved: {base_name}", 4000)
+                parent_frame.statusBar().showMessage(
+                    tr('ui.project_saved', "Project saved: {name}", name=base_name), 4000)
+        else:
+            self._report_save_failure(self.document.file_path)
         return success
 
     def save_file_as(self) -> bool:
@@ -1133,6 +1176,9 @@ class MainView(QWidget):
         try:
             success = DocumentWriter.write_to_file(
                 self.document, file_path, compress=compress, progress=progress)
+        except Exception as exc:
+            self._report_save_failure(file_path, exc)
+            return False
         finally:
             progress.finish()
 
@@ -1149,7 +1195,10 @@ class MainView(QWidget):
             if parent_frame and hasattr(parent_frame, "set_title"):
                 parent_frame.set_title(title)
             if parent_frame and hasattr(parent_frame, "statusBar"):
-                parent_frame.statusBar().showMessage(f"Project saved: {base_name}", 4000)
+                parent_frame.statusBar().showMessage(
+                    tr('ui.project_saved', "Project saved: {name}", name=base_name), 4000)
+        else:
+            self._report_save_failure(file_path)
         return success
 
 

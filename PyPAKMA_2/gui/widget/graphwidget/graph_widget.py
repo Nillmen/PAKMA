@@ -13,6 +13,7 @@ from gui.util.color_codec import get_color
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.widget.graphwidget.graph_curve import GraphCurve
 from util.text_scale import scaled_font_size
+from util.math_util import format_axis_label
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     COLOR_HANDLE_FILL,
@@ -340,7 +341,8 @@ class GraphWidget(Widget):
 
             painter.setPen(text_pen)
             painter.drawText(QRectF(sx - glw / 2, plot_rect.bottom() + 4, glw, glh),
-                             Qt.AlignmentFlag.AlignCenter, f"{val_x:.1f}".rstrip('0').rstrip('.'))
+                             Qt.AlignmentFlag.AlignCenter,
+                             format_axis_label(val_x, dx_span / num_divs_x))
 
         # Các đường lưới ngang & nhãn trục Y
         for i in range(num_divs_y + 1):
@@ -358,7 +360,7 @@ class GraphWidget(Widget):
             painter.setPen(text_pen)
             painter.drawText(QRectF(plot_rect.left() - 4 - glw, sy - glh / 2, glw, glh),
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                             f"{val_y:.1f}".rstrip('0').rstrip('.'))
+                             format_axis_label(val_y, dy_span / num_divs_y))
 
         # Nhãn tên trục tọa độ (Axis Labels: label_x & label_y)
         font_label = QFont("Segoe UI", scaled_font_size(7, r.height(), GRAPH_DEFAULT_HEIGHT), QFont.Weight.Bold)

@@ -141,6 +141,14 @@
     "text_content": "Text:",
     "script_mode": "Script mode",
     "html_mode": "HTML mode",
+    "tv_source": "Content source",
+    "tv_url": "File or address:",
+    "tv_url_placeholder": "e.g. resources/help.html",
+    "tv_browse": "Browse...",
+    "tv_clear": "Clear link",
+    "tv_border": "Frame width:",
+    "tv_hint": "A file/URL is shown instead of the text below. Web addresses are displayed as text only (no download).",
+    "tv_choose_file": "Choose a file to display",
     "alignment": "Alignment:",
     "align_left": "left",
     "align_center": "center",
@@ -432,6 +440,7 @@
     "angle": "Angle",
     "display": "Display",
     "text": "Text",
+    "text_view": "Text view",
     "image": "Image",
     "video": "Video",
     "spring": "Spring",
@@ -548,6 +557,11 @@
     "hint": "These settings belong to the program and are kept for the next start. Settings of the current project are in Project Options.",
     "err_folder": "That folder does not exist."
   },
+  "widget": {
+    "textview": {
+      "file_missing": "Cannot open file: {path}"
+    }
+  },
   "ui": {
     "exit": "Exit",
     "exit_tip": "Closes this application",
@@ -633,6 +647,7 @@
     "tool_polygon": "Polygon",
     "tool_text": "Text",
     "tool_textarea": "Formatted text",
+        "tool_textview": "Text view",
     "tool_pin": "Pin widget",
     "tool_graph": "Graph",
     "tool_analog": "Analog gauge",
@@ -716,6 +731,11 @@
     "load_canceled": "Loading canceled",
     "open_project": "Open PAKMA Project",
     "save_project": "Save PAKMA Project",
+        "open_missing": "The project file was not found:\n{path}",
+        "open_failed": "Could not open \"{name}\". The file may be damaged or saved by an unsupported version.",
+        "save_failed": "Could not save \"{name}\". Check that the folder exists and that you may write to it.",
+        "project_saved": "Project saved: {name}",
+        "untitled": "Untitled",
     "save_canceled": "Saving canceled",
     "saving": "Saving project...",
     "saving_title": "Saving",
