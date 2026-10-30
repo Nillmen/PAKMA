@@ -141,6 +141,21 @@ python main.py
 
 ---
 
+## 🌐 Đa ngôn ngữ (i18n)
+
+- Ba ngôn ngữ: **Tiếng Việt / English / Deutsch**. Đổi ngay trong app tại
+  **Project Options → Ngôn ngữ giao diện** (không cần khởi động lại; lựa chọn được nhớ cho lần chạy sau).
+- Toàn bộ chuỗi giao diện nằm trong `resources/i18n/{vi,en,de}.json` (khoá dạng `mục.tên`, mỗi file có `language_name`).
+- Hộp thoại chuẩn của Qt dùng `qtbase_<lang>.qm` do Qt cung cấp; riêng tiếng Việt Qt không phát hành
+  `qtbase_vi.qm` nên app dùng bảng dịch Python `util/qt_builtin_translations.py`.
+- Thêm ngôn ngữ mới: thả một file `<mã>.json` vào `resources/i18n/` (có khoá `language_name`), không cần sửa code.
+- Chặn hồi quy: `tests/test_i18n_catalog.py` (đủ khoá, giữ placeholder), `tests/test_i18n_hardcoded.py`
+  (AST báo lỗi khi `setText`/`setToolTip`/`QMessageBox` nhận chuỗi viết cứng), `tests/test_i18n_persistence.py`,
+  `tests/test_qt_builtin_translations.py`.
+- Lưu ý: hộp thoại **in** là hộp thoại của Windows nên theo ngôn ngữ hiển thị của Windows, không theo ngôn ngữ trong app.
+
+---
+
 ## 🎮 Tính năng Đã hoàn thành (Giai đoạn 1 & 2)
 
 - [x] **UI Skeleton 100% Code thuần**: Cửa sổ chính `MainFrame`, thanh công cụ Toolbar 18 nút hoán đổi ngữ cảnh động chuẩn Java Swing.
