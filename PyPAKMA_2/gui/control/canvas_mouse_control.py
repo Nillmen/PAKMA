@@ -19,7 +19,6 @@ from gui.control.widget_design_control import WidgetDesignControl
 from gui.control.pylon_widget_control import PylonWidgetControl
 from gui.control.connection_rubberband_strategy import ConnectionRubberbandStrategy
 
-from gui.command.create_widget_cmd import CreateWidgetCommand
 from gui.command.delete_widget_cmd import DeleteWidgetCommand
 from gui.widget.widget import Widget
 from gui.widget.pylon_widget import PylonWidget
@@ -72,29 +71,12 @@ class CanvasMouseControl(ControlStrategy):
             return False
 
         # 1. Chế độ tạo Widget (Node Tab Model hoặc Shape/Gauge Tab Animation)
+        #    Tạo qua WidgetPanel.create_widget_at: CÙNG một đường tạo dùng chung
+        #    với menu chuột phải "Add Component > <nhóm> > Component".
         from gui.widget.widget_panel import PM_WIDGET_MAP, ANIMATION_WIDGET_MAP
 
         if current_tool in PM_WIDGET_MAP or current_tool in ANIMATION_WIDGET_MAP:
-            mapping = PM_WIDGET_MAP if current_tool in PM_WIDGET_MAP else ANIMATION_WIDGET_MAP
-            widget_cls = mapping[current_tool]
-            prefix = getattr(widget_cls, "PREFIX", "w")
-            name = self.panel.generate_name(prefix)
-            widget = widget_cls(name=name)
-            widget.setPos(scene_pos)
-
-            doc = getattr(self.panel, "document", None)
-            if doc:
-                widget.doc = doc
-                if hasattr(widget, "model") and widget.model:
-                    widget.model.doc = doc
-
-            # Thực thi tạo widget qua CreateWidgetCommand để hỗ trợ Undo
-            cmd = CreateWidgetCommand(self.panel, widget)
-            processor = self.get_command_processor()
-            if processor:
-                processor.execute(cmd)
-            else:
-                cmd.execute(None)
+            self.panel.create_widget_at(current_tool, scene_pos)
 
             # Giữ nguyên công cụ hiện tại để cho phép người dùng tạo liên tiếp nhiều đối tượng cùng loại (như Constant, Function,...).
             # Chỉ thoát chế độ tạo đối tượng khi người dùng chọn Pointer (mũi tên trên cùng),

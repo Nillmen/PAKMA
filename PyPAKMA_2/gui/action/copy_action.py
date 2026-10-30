@@ -8,7 +8,7 @@ from gui.action.action_strategy import ActionStrategy
 from gui.action.clipboard_manager import ClipboardManager
 from gui.widget.widget import Widget
 from util.constants import ACTION_COPY, SHORTCUT_COPY, Icons
-from util.i18n import tr, I18nManager
+from util.i18n import tr, bind_call
 
 
 class CopyAction(ActionStrategy):
@@ -21,10 +21,14 @@ class CopyAction(ActionStrategy):
             shortcut=SHORTCUT_COPY,
             panel_provider=panel_provider
         )
-        self.setToolTip(f"{tr('ui.copy', ACTION_COPY)} ({SHORTCUT_COPY})")
+        self._update_tooltip()
         # Ngon ngu doi -> hint (tooltip) tinh lai bang tr() ngay.
-        I18nManager.get_instance().language_changed.connect(
-            lambda *_: self.setToolTip(f"{tr('ui.copy', ACTION_COPY)} ({SHORTCUT_COPY})"))
+        # bind_call (khong phai lambda) de khong nom RuntimeError khi Qt da xoa
+        # Action nay (chuong trinh dong, hoac MainView bi tao lai trong test).
+        bind_call(self, "_update_tooltip")
+
+    def _update_tooltip(self):
+        self.setToolTip(f"{tr('ui.copy', ACTION_COPY)} ({SHORTCUT_COPY})")
 
     def execute(self):
         panel = self.get_panel()

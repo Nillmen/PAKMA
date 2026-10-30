@@ -1,0 +1,1290 @@
+=====================================================================
+BAO CAO BUG - PyPAKMA_2
+Pham vi: test theo document/Huong_dan_test.txt (muc 1 -> 5, B1 - B19)
+Phuong phap: chay app o che do offscreen (QT_QPA_PLATFORM=offscreen),
+            do pixel tren anh render + doc truc tiep model/QTextDocument.
+Trang thai: BAN GOC - chi phat hien, chua sua code (commit 23a7c95).
+Cap nhat: DA SUA ca 9 bug o nhanh tan_dev (commit 1fa9b27) va da merge
+          vao tam_dev (merge commit f8578a7). Xem PHAN 0A.
+Cap nhat 2: DA DONG not 4 muc con lai cua PHAN 0A (FT-07 phan Number
+          format, NB-01 i18n, NB-02 chay lai bo test, ten tab "Color"
+          trong i18n/doc/*.json) - xem PHAN 0B.
+Cap nhat 3: DA DONG not 2 muc "Con ton tai" cua PHAN 0B (nhan scrollbar
+          theo rangeformat + builtin format() cua PASCL, kem o Number
+          format toan cuc o Project Options) - xem PHAN 0C.
+Cap nhat 4: DA DONG ghi chu "ham khong ton tai tra 0 im lang" cua
+          PHAN 0C: goi ham la / sai so doi so nay BAO LOI va dung kich
+          ban (parity JPAKMA), loi hien ra console Script + status bar
+          + logs/pakma_crash.log; them builtin inc()/dec() - xem PHAN
+          0D.
+=====================================================================
+
+
+PHAN 0A. CAP NHAT TRANG THAI SUA (sau khi merge tan_dev)
+---------------------------------------------------------------------
+Nguon sua: commit 1fa9b27 - "Sua BaoCao_Bug_PyPAKMA: FT-01/02/03/04/
+05/06/07/08, CL-01, TEST-01", da merge vao tam_dev bang f8578a7.
+
+  Bug    Trang thai   Cach sua chinh (theo diff 1fa9b27)
+  FT-01  DA SUA       Boc <div align=...> truoc setHtml + ep blockFormat
+                      alignment cho tung block (dung kieu JPAKMA).
+  FT-02  DA SUA       HTML mode va Script mode loai tru nhau; khi HTML bat
+                      thi o Text tat validation (khong con chan nut OK).
+  FT-03  DA SUA       Bo CSS body{color}; to mau bang QTextCharFormat cho
+                      ca nhanh HTML lan plain (giu mau nguoi dung tu dat).
+  FT-04  DA SUA       Them self.content cho TextAreaWidget; paint uu tien
+                      content khi co gia tri dong.
+  FT-05  DA SUA       setClipRect(content_rect) truoc doc.drawContents().
+  FT-06  DA SUA       setDocumentMargin(0) o ca hai nhanh render.
+  FT-07  DA SUA       Font family + size + Bold + Italic + ca Number
+                      format (preset + pattern tuy chinh) - xem PHAN 0B.
+  FT-08  DA SUA       try/except cho align/fontsize/fontstyle; dung
+                      get_bool(ATTR_HTML) thay vi kiem tra truthiness.
+  CL-01  DA SUA       Them SHARED_TERM_KEYS (color-script, colorterm):
+                      hien bieu thuc chung o 3 o R/G/B, go so thi xoa key.
+  TEST-  DA SUA       requirements.txt da co pytest>=7.0 va pytest-qt>=4.2;
+  01                 da cai pytest 9.1.1 + pytest-qt 4.5.0 va chay lai:
+                      117 passed (xem PHAN 0B).
+
+Ket qua do lai sau merge (cung script trong scratch/, che do offscreen):
+  - B5 HTML alignment: tam chu 0.109 / 0.499 / 0.888 (truoc: 0.121 ca 3);
+    blockFormat.alignment = 1 / 4 / 2.
+  - B7-B18: 43/43 muc OK (truoc: 40/43), bao gom ca truong hop CL-01.
+  - FT-02: tick HTML -> Script mode tu tat va nguoc lai.
+  - FT-03: chu HTML giu dung mau widget (truoc: 0 pixel mau).
+  - FT-04: apply_simulation_step(1.0) -> content = 15 (truoc: khong doi).
+  - FT-05: 0 pixel chu nam duoi khung (truoc: 933 pixel).
+  - FT-07: text_sheet.py co cb_font_family, spin_font_size, chk_bold,
+    chk_italic (truoc: khong co phan Font).
+    Sau PHAN 0B: them cb_format (2 muc default/custom + 6 preset) +
+    edit_format (pattern); luu key "format" dung kieu JPAKMA
+    (default hoac pattern rong -> xoa key) va ap dung khi chay
+    (TextAreaWidget.getFunctionScript boc format("<pattern>", ...)).
+  - FT-08: align="center" / align="" khong con nem ValueError.
+
+Con ton tai (ghi nhan moi, chua sua) - DA DONG ca 2 o PHAN 0B:
+  NB-01. Nhan moi trong tab Text ("Font:", "Bold", "Italic") dang viet
+         cung tieng Anh, chua di qua tr() -> doi sang tieng Viet van la
+         tieng Anh (vi pham quy uoc i18n cua du an).
+  NB-02. May kiem thu chua cai pytest nen chua xac nhan duoc con so
+         "110 tests pass" ghi trong commit 1fa9b27.
+  NOTE-01 (file __PID__ = GR) van giu nguyen, chua xu ly.
+  NOTE-02 (thieu test render) da duoc cai thien mot phan: them
+         tests/test_text_area_render.py (298 dong).
+
+
+PHAN 0B. CAP NHAT TRANG THAI - DOT DONG NOT 4 MUC CON LAI
+Them vao PHAN 0A sau khi merge f8578a7 (nhanh tam_dev).
+
+  Muc con lai cua PHAN 0A          Ket qua dot nay
+  (1) FT-07 thieu Number format   DA LAM DU: TextAreaSheet co them o
+                                  chon "Number format" (default /
+                                  custom / 0.## / 0.###E0 /
+                                  ##0.#####E0 / 00% / 0.00 s /
+                                  0.00 m/s) + o Pattern; luu xoa key
+                                  "format" dung TextFormatPane.java;
+                                  khi chay, gia tri text-script duoc
+                                  dinh dang bang util.math_util.
+                                  format_decimal (tap con cua
+                                  java.text.DecimalFormat: hau to/tien
+                                  to, %, nhom nghin, ky hieu E).
+  (2) NB-01 nhan hard-code      DA LAM DU: "Font:", "Bold", "Italic",
+                                  "Number format", "Pattern:" deu qua
+                                  tr(); them 10 key dialog.* trong
+                                  ca 3 file i18n/{en,vi,de}.json.
+  (3) TEST-01 chua chay test    DA CHAY: cai pytest 9.1.1 +
+                                  pytest-qt 4.5.0, py -m pytest tests
+                                  -> 117 passed (16.48 s), gom 7 test
+                                  moi cho Number format.
+  (4) 2 cho trong i18n/doc/*     DA SUA: ten tab cu "Color" ->
+      van ghi "Color"            "Display" (dung TAB_DISPLAY) o muc
+                                  mo ta tab va o huong dan "Spring".
+
+Kiem chung them:
+  - scratch/_verify_ft07_number_format.py: 35/35 phep kiem OK
+    (pattern preset, round-trip model, xoa key khi default, so sanh
+    voi DecimalFormat, ap dung cho text-script).
+  - scratch/audit_i18n.py: SACH (a=0 key thieu, b=0 lech key-set
+    giua en/vi/de, c=0 lech placeholder) - 4 key dung trong code ma
+    thieu catalog (completer.self_hint, handle.linked, help.documents,
+    help.versions) da duoc bo sung ca 3 ngon ngu.
+  - py_compile 6 file .py thay doi = 0 loi; parse 6 file JSON OK.
+
+Con ton tai (ngoai pham vi 4 muc tren) - DA DONG ca 2 o PHAN 0C:
+  - ATTR_SB_RANGE_FORMAT (scrollbar): sheet luu key nhung luc paint
+    nhan khong dung toi.
+  - pme/model_scripter.py sinh lenh format("<pattern>"); nhung
+    pme/script/built_in_math.py chua co ham format (kieu Java dat
+    format so toan cuc).
+
+
+PHAN 0C. CAP NHAT TRANG THAI - DOT DONG NOT 2 MUC "CON TON TAI" CUA PHAN 0B
+Them vao PHAN 0B (cung nhanh tam_dev; Phase 56 trong
+KeHoach_XayDung_Python_JPAKMA.txt).
+
+  Muc con ton tai cua PHAN 0B          Ket qua dot nay
+  (1) scrollbar bo qua                 DA SUA:
+      ATTR_SB_RANGE_FORMAT             gui/widget/scrollbar_widget.py
+                                       co them range_label(value,
+                                       pattern); paint() doc key
+                                       "rangeformat" roi dinh dang
+                                       bang util.math_util.
+                                       format_decimal (parity
+                                       ScrollbarWidget.java:116-126
+                                       va 198-228). Khong co key
+                                       (toan bo demo-pap/*.pap) ->
+                                       giu f"{value:g}" nhu cu nen
+                                       hinh anh du an cu khong doi.
+  (2) ModelScripter sinh               DA SUA DU CHUOI 4 MAT XICH:
+      format("<pattern>"); nhung       - ProjectOptionsDialog co
+      may ao PASCL khong co ham        them pane "Number format"
+      format (kieu Java dat           (key "format", parity
+      format so toan cuc)              ProjectOptionsDialog.java:
+                                       160-165), chon default ->
+                                       xoa key;
+                                       - ModelParameters doc key
+                                       nay vao self.number_format
+                                       (ModelParameters.java:42),
+                                       nho vay print_start_values
+                                       moi sinh dong
+                                       format( "..." ); ;
+                                       - ASTEvaluator co builtin
+                                       format(): 1 doi so dat
+                                       format toan cuc va tra mau
+                                       TRUOC DO, >=2 doi so chi
+                                       format bieu thuc
+                                       (BuiltInFunctions.java:
+                                       228-272);
+                                       - moi phep real -> chuoi
+                                       (str(), string(), toan tu
+                                       +) deu theo format toan
+                                       cuc, giong
+                                       RealDataObj.getStringValue;
+                                       CHI ap cho real (float)
+                                       vi IntDataObj cua Java
+                                       khong qua DecimalFormat
+                                       ("n=" + 3 van ra n=3);
+                                       khong co format -> giu
+                                       hanh vi cu.
+
+Kiem chung them:
+  - py -m pytest tests -q: 133 passed (117 cu + 16 test moi:
+    test_scrollbar_range_label.py 3, test_number_format_global.py 13),
+    trong do co test paint so sanh luong pixel vung nhan Value giua mau
+    "0", mau "0.00000" va khong co mau -> chung minh "rangeformat"
+    khong con bi bo qua.
+  - py_compile 9 file .py thay doi = 0 loi.
+  - scratch/_verify_ft07_number_format.py: 35/35 OK (TextAreaSheet giu
+    alias cb_format/edit_format tro vao pane dung chung).
+  - scratch/audit_i18n.py: SACH (a=0, b=0, c=0); 2 muc "default"/
+    "custom" cua scrollbar gio di qua tr() thay vi chuoi tieng Anh.
+
+Ghi chu:
+  - Lenh goi ham khong ton tai trong PASCL van tra 0 IM LANG
+    (_eval_func_call dong cuoi) - day chinh la ly do loi "khong co
+    format" truoc day kho thay; da DONG o PHAN 0D (nay bao loi va
+    dung kich ban nhu JPAKMA).
+  - util/math_util.SAFE_MATH_FUNCTIONS["format"] (dung cho bieu thuc
+    formula/Display) la kieu Python value-truoc-pattern-sau; builtin
+    PASCL format(pattern, value) la kieu Java - hai duong doc lap.
+
+
+PHAN 0D. CAP NHAT TRANG THAI - DOT "KHONG CON NUOT LOI THUC THI PASCL"
+Them vao PHAN 0C (cung nhanh tam_dev; Phase 57 trong
+KeHoach_XayDung_Python_JPAKMA.txt).
+
+  Muc ghi chu cua PHAN 0C             Ket qua dot nay
+  (1) ham khong ton tai tra 0        DA SUA (parity JPAKMA):
+      IM LANG (_eval_func_call      - pme/script/ast_evaluator.py
+      dong cuoi)                      cuoi _eval_func_call ->
+                                      raise ScriptExecutionError
+                                      "undefined function '<ten>'";
+                                      nhanh TypeError (sai so doi
+                                      so) cung raise "wrong number
+                                      of arguments in call to
+                                      '<ten>'"; loi mang line/
+                                      col cua node;
+                                      doi chieu CallFunctionNode.
+                                      eval() (PASCLParser.java:
+                                      1798-1809): Java ban
+                                      RUNTIME_ERROR_EVENT
+                                      "undefined subroutine" roi
+                                      throw ExecutionStoppedException
+                                      - tuc dung kich ban.
+  (2) loi chi in ra stdout cua      DA SUA: ScriptThread
+      luong nen, khong ai thay     (script_error) ->
+                                    PASCLInterpreter
+                                    (runtime_error, last_error) ->
+                                    PMEEngine (script_error) ->
+                                    MainView._on_script_error:
+                                    ghi vao console cua tab
+                                    Script (script_view.
+                                    msg_list), status bar (key
+                                    i18n moi ui.script_error,
+                                    en/vi/de) va
+                                    logs/pakma_crash.log
+                                    (tien to [script]).
+  (3) thieu builtin inc()/dec()    DA THEM (parity
+      (BuiltInFunctions.java:      BuiltInFunctions.java:337-363):
+      337-363)                     xu ly TRUOC khi danh gia doi
+                                    so vi doi so dau la lvalue;
+                                    ghi lai vao bien
+                                    (_set_var) hoac phan tu mang
+                                    (_exec_array_assign_node),
+                                    tra ve gia tri moi, buoc mac
+                                    dinh 1. inc() cung la ham ma
+                                    PMSScriptGenerator phat ra
+                                    trong script sinh tu dong.
+
+Quet truoc khi bat strict (scratch/_scan_pascl_funcs.py, chay bang
+"py scratch\_scan_pascl_funcs.py"):
+  - Pham vi: toan bo *.pap trong workspace (giai nen GZIP + parse XML,
+    gom moi khoi __SCRIPT__ + setupScript/updateScript); parse AST
+    bang PASCLParser roi doi chieu FuncCallNode voi bang builtin +
+    cac "sub" dinh nghia trong cung TAI LIEU (setupScript goi ham con
+    nam trong __SCRIPT__, vd emotor.pap: initLadungstraeger()).
+  - Ket qua: 115 file .pap, 188 khoi script, 2236 lenh goi ham,
+    0 loi parse.
+  - Truoc khi them inc/dec: 9 ten la. Sau khi them: con 8 ten:
+      trim (jbrowser4.pap)  -> ham nay KHONG co trong JPAKMA lan
+                              lib/jpakma.inc -> demo von da hong,
+                              nay PyPAKMA bao loi giong Java.
+      7 ham do luong Measle  -> setupMeasurement,
+                              getMeasurementChannels,
+                              getMeasurement,
+                              openMeasurementChannels,
+                              startMeasurement,
+                              stopMeasurement,
+                              tidyUpMeasurement thuoc
+                              WidgetFunctions.java (nhom
+                              Measle*Node); PyPAKMA chua co API
+                              nay -> 4 demo messen.pap /
+                              measure1.pap / messung-fg2.pap /
+                              zk3.pap dung ngay dong dau tien
+                              voi thong bao ro rang thay vi
+                              chay im lang khong do duoc gi.
+
+Kiem chung them:
+  - py -m pytest tests -q: 142 passed (133 cu + 9 test moi trong
+    tests/test_script_runtime_errors.py: ham la, sai so doi so, so
+    dong loi, ham hop le van chay, inc/dec cap nhat bien + tra gia
+    tri moi, inc(a[0]) cap nhat mang, inc() thieu doi so, ScriptThread
+    phat script_error qua qtbot.waitSignal). Khong test cu nao vo.
+  - py_compile 5 file .py thay doi = 0 loi.
+  - scratch/audit_i18n.py: SACH (a=0, b=0, c=0) voi key moi
+    ui.script_error co du o ca en/vi/de.
+
+Con lai (chua lam):
+  - 7 ham do luong Measle (huong xu ly: stub bao "not implemented"
+    hoac lam day du Measle pipeline).
+  - Loi Python cua builtin (vd sqrt(-1) ra ValueError trong khi Java
+    tra NaN) van chi print + tra 0, chua bao ra UI.
+
+
+PHAN 0E. CAP NHAT TRANG THAI - DOT "MEASLE TRONG PASCL + GAN PHAN RA"
+Them vao PHAN 0D (cung nhanh tam_dev; Phase 58 trong
+KeHoach_XayDung_Python_JPAKMA.txt).
+
+  Muc con lai cua PHAN 0D            Ket qua dot nay
+  (1) 7 ham do luong Measle chua     DA SUA (parity
+      co trong PyPAKMA               WidgetFunctions.java:762-925):
+                                     them du 7 builtin vao
+                                     ASTEvaluator, dung lai
+                                     MeasleManager da co san
+                                     (singleton dung chung voi
+                                     dialog PM Measure,
+                                     oscilloscope va solver) qua
+                                     ScriptContext.measle +
+                                     PMEEngine._script_measle_
+                                     manager() -> PASCLInterpreter.
+                                     execute(scene, measle=...).
+                                     Loi thiet bi do KHONG con bi
+                                     nuot thanh "return 0":
+                                     ScriptExecutionError duoc
+                                     re-raise o ca hai nhanh try
+                                     cua _eval_func_call.
+  (2) chua co trong bao cao: cu      DA SUA: `{ a, b } := expr`
+      phap `{ a, b } := expr` cua    (AssignFunctionNode.java:290-
+      JPAKMA bi bo qua IM LANG:      321 khi ve trai la
+      parser gom `{ ... }` thanh     ArrayScriptNode) parse thanh
+      SetLiteralNode roi ghi vao     MultiAssignNode: ve phai danh
+      bien -> bien thanh None        gia MOT lan roi chia theo chi
+                                     so (mang) hoac gan cung mot
+                                     gia tri (vo huong); thieu phan
+                                     tu -> nil; dich la ten widget
+                                     thi BO QUA (parity:
+                                     ModelDataObj.setValue() cua
+                                     Java la ham rong); toan tu
+                                     += / -= ... bi bao loi thay
+                                     vi bo qua.
+  (3) ten kenh trong .pap la ten     DA SUA: MeasleManager.
+      thiet bi that (LabPro:...)     _resolve_channel_name() anh xa
+      trong khi may ao dat ten       ca hai chieu (khop ten
+      Synthetic:Channel#N            khong phan biet hoa/thuong,
+                                     roi khop phan sau dau ':'),
+                                     nen .pap cu chay duoc tren
+                                     thiet bi ao; them
+                                     setup_measurement() /
+                                     tidyup_measurement().
+  (4) print/println cua mang in     DA SUA (phat hien khi lam
+      kieu Python (DynamicArray)     muc 1): 4 ham print/println/
+                                     debug/debugln dung _fn_print +
+                                     _to_text -> "{a, b}" giong
+                                     ArrayDataObj.getStringValue.
+
+Kiem chung:
+  - py -m pytest tests -q: 157 passed (142 cu + 15 test moi trong
+    tests/test_script_measle.py: gan phan ra tu mang / vo huong /
+    thieu phan tu / vao phan tu mang / bo qua dich la widget /
+    toan tu += bi bao loi; 7 ham Measle; alias LabPro; doc mau
+    that; destructure 2 kenh; setup/tidyup; println cua mang).
+    Khong test cu nao vo.
+  - py_compile 10 file .py thay doi = 0 loi.
+  - scratch/_scan_pascl_funcs.py (66 builtin): 115 file .pap,
+    188 khoi script, 2236 lenh goi, 0 loi parse; ten ham la
+    8 -> 1 (chi con trim o jbrowser4.pap, ham nay khong co trong
+    JPAKMA lan lib/jpakma.inc).
+  - scratch/_run_measle_demos.py: ca 4 demo THAT chay khong loi -
+    measure1.pap (6 kenh), messen.pap, messung-fg2.pap, zk3.pap
+    (thu tu Synthetic:Channel#5, Synthetic:Channel#1).
+  - scratch/audit_i18n.py: SACH (a=0, b=0, c=0) - dot nay khong
+    them key i18n.
+
+Con lai (chua lam):
+  - Loi mien gia tri cua builtin (sqrt(-1), ln(0)) van print + tra
+    0 trong khi Java tra NaN; phep chia cho 0 co CHU DINH kep ve
+    1e-12 (5/0 -> 5e12) nen khong bao loi.
+  - `{ M1 } := getMeasurement()` KHONG ghi vao PMMeasureWidget:
+    dung parity (ModelDataObj.setValue() cua Java la ham rong) -
+    4 demo deu dua vao push(data, ...) chu khong doc lai bien M1.
+  - Kich ban PASCL chi do qua thiet bi ao Synthetic (tat dinh);
+    doc LabPro that van can phan cung + dialog Measle nhu cu.
+  - trim() cua jbrowser4.pap thieu o ca JPAKMA lan lib/jpakma.inc
+    -> demo nay von da hong, nay PyPAKMA bao loi giong Java.
+
+
+PHAN 0F. CAP NHAT TRANG THAI - DOT "HOP THOAI VANG BAO SAI KHI KEO CHUOI NEO"
+Bo sung vao PHAN 0A (cung nhanh tam_dev; Phase 59 trong
+KeHoach_XayDung_Python_JPAKMA.txt).
+
+  Nghi van khi kiem thu              Ket qua dot nay
+
+  (1) Keo nhom gom 2 dau mut         XAC NHAN BUG (do lai, khong phai
+      cua chuoi neo: oval1 + v1      hieu nham): rect1 dich dung
+      (rect1 o giua khong duoc       (60.0, 25.0) = delta keo -> hinh
+      chon) van hien hop thoai       hoc tuong doi khong doi, nhung
+      vang                           guard van bao ca <rect1>.leftx
+                                     lan <rect1>.centery.
+
+  (2) Nguyen nhan                    guard chi so delta voi dict `moves`
+                                     = cac vat DUOC CHON. rect1 khong
+                                     duoc chon nhung van bam theo v1
+                                     (Widget.refresh_formula_dependents
+                                     -> apply_design_location_preview)
+                                     nen khong co trong `moves` -> bi
+                                     coi la dung yen -> term bi danh
+                                     dau mat neo -> hien hop thoai sai.
+
+  (3) Cach sua                       WidgetDesignControl: mouse_press
+                                     chup `_press_positions` cua MOI
+                                     widget trong scene (bo qua handle/
+                                     modifier); luc tha tinh
+                                     `_press_deltas()` = delta THUC TE
+                                     theo ten (scenePos moi - luc bam)
+                                     roi truyen xuong `_move_affected_
+                                     terms` -> `_term_preserved_by_
+                                     rigid_group`. `moves` van chi gom
+                                     vat duoc chon (cho MoveWidget
+                                     Command) - khong doi.
+
+  (4) Hanh vi sau khi sua            (a) keo oval1 + v1: im lang, cac
+                                     cong thuc cua oval1 duoc giu.
+                                     (b) chi keo oval1 (rect1 dung
+                                     yen): van bao vang - dung.
+                                     (c) keo oval1 + rect1: oval1 im
+                                     lang (bam rect1 cung delta),
+                                     rect1 bao mat neo <v1>.startx/
+                                     <v1>.starty - dung.
+                                     (d) term hang so hoac khong co
+                                     <ten vat>: van bao nhu cu.
+
+Kiem chung:
+  - tests/test_move_guard_chain.py (5 test moi): 2 term cua chuoi la
+    DETERMINED; keo oval1 + v1 -> khong term nao bi bao + do lai rect1
+    dich dung (60.0, 25.0); chi keo oval1 -> bao vang; keo oval1 +
+    rect1 -> rect1 bao, oval1 khong; `_press_deltas` thay vat khong
+    duoc chon nhung dich theo.
+  - py -m pytest tests -q: 162 passed (157 cu + 5 moi). Khong test cu
+    nao vo.
+  - py_compile 2 file .py thay doi = 0 loi.
+  - scratch/repro_chain_anchor_no_warn.py: truoc sua FAIL o case A
+    (bao ca 2 term cua oval1), sau sua ALL PASS (A khong bao, B bao
+    khi chi keo oval1, C bao dung rect1 khi keo khoi v1).
+  - Cac test/script guard cu van chay: scratch/test_rigid_group_no_warn.py
+    (6 kiem tra), scratch/test_undetermined_animation_warning.py,
+    scratch/test_group_drag_spring_rigid.py,
+    scratch/verify_formula_overwrite_guard.py (14/14),
+    scratch/test_undo_redo_group_sync.py,
+    scratch/test_selection_and_group_sync.py.
+  - scratch/audit_i18n.py: dot nay khong them key i18n.
+
+Con lai (chua lam):
+  - Nguong lech 1.5 px giu nguyen; vat neo bi lech qua nguong (do lam
+    tron hinh hoc) van co the bao sai - chua gap tren demo that.
+  - Guard chi xet vi tri khi MOVE; keo/thu nho (resize), xoay (rotate)
+    va keo dau mut (endpoint) van xet tung vat, chua gop nhom.
+    (Da ket luan o PHAN 0G: resize/rotate/endpoint KHONG can gop nhom
+    vi guard cua chung chi arm dung tap term bi chinh thao tac do ghi
+    de, khong cham toi term cua vat khac.)
+  - Neu vat khong duoc chon tu dich cung delta (vd dang chay
+    animation luc tha chuot) thi guard co the im lang sai; chua gap
+    tren demo that.
+
+
+PHAN 0G. CAP NHAT TRANG THAI - DOT "AUDIT CHUOI NEO DAI + GUARD RESIZE/ROTATE"
+Bo sung vao PHAN 0F (cung nhanh tam_dev; Phase 60 trong
+KeHoach_XayDung_Python_JPAKMA.txt).
+
+  Truong hop kiem thu                Ket qua do lai cua dot nay
+
+  (1) Chuoi neo DAI hon case         3 FAIL cung MOT ho (truoc sua): tang
+      Phase 59: chuoi 4 tang va      giua da deo theo (v3 dich +50.0) nhung
+      chuoi DI QUA widget 2 diem     tang CUOI dung yen (r4 = 0.0, sB = 0.0,
+      mut (v2 -> v3 -> r4;  sA ->    mut rv = 0.0). Term van CON nen khong
+      spring sp -> sB;  resize rs    co hop thoai nao -> lech tuyet doi tren
+      -> mut vector rv)              canvas; luc Play / mo Properties vat
+                                     NHAY VE.
+
+  (2) Nguyen nhan                    refresh_formula_dependents chi BFS qua
+                                     widget KHOI (no `continue` bo qua vat 2
+                                     diem mut va ghi ro "sync_attached_
+                                     endpoints phu"), con
+                                     sync_attached_endpoints chi re-resolve
+                                     mut cua vat 2 diem mut theo nguon duoc
+                                     truyen vao. Khong ai lan tu node 2 diem
+                                     mut quay lai refresh cho block dau
+                                     chuoi -> chuoi bi CAT o bien giua hai
+                                     loai vat.
+
+  (3) Cach sua                       Them Widget.cascade_formula_updates
+                                     (*moved): MOT BFS tren index tham chieu
+                                     (TEN -> vat co term DINH VI tro den ten
+                                     do) va cap nhat RIET tung vat theo term
+                                     cua chinh no (block:
+                                     apply_design_location_preview; vat 2
+                                     diem mut: re-resolve ca 2 mut, giu luat
+                                     per-axis va bo qua vat dang bi keo truc
+                                     tiep). `seen` (id) chan vong lap/ty quy.
+                                     9 cho goi refresh + sync cu (resize,
+                                     Properties OK, keo/tha chuot, Cancel,
+                                     xoay, ResizeWidgetCommand,
+                                     MoveWidgetCommand) chuyen sang cascade.
+
+  (4) Guard resize / rotate / diem   KHONG (khoa lai muc "chua gop nhom" o
+     mut co can xu ly theo NHOM      PHAN 0F). Guard cua 3 thao tac nay nam
+     nhu guard move khong?            trong widget.py va CHI arm dung tap
+                                     term bi chinh thao tac do ghi de:
+                                     resize = width/height term, rotate =
+                                     angleterm (rieng HOTSPOT_HAND), keo mut
+                                     = 2 term cua mut do. Khong term cua VAT
+                                     KHAC bi cham nen khong the sinh false
+                                     positive theo nhom. Do bang: resize giu
+                                     term vi tri (drift 0.0), keo tam xoay
+                                     khong dich widget (0.00 px); dependent
+                                     cua vat duoc resize/xoay bam theo ma
+                                     khong bi hoi (cases 2.1-2.8).
+
+  (5) Hieu suat (cascade duoc goi    bench 251 vat / 200 term tro ve 1 nguon:
+     theo moi mouse_move)             goi refresh+sync cho TUNG tang trong BFS
+                                     = 1477 ms/lan (O(N^2)); dung index + cap
+                                     nhat riet tung vat = 37.8 ms/lan, NHANH
+                                     HON ca duong cu refresh+sync mot phat
+                                     (231 ms).
+
+  (6) Cac truong hop bien khac       KHONG PHAT SINH BUG MOI: chuoi 2/3/4 tang
+     (9 case con lai cua nhom 1 va   im lang; term tro 2 vat ma 1 vat dung yen
+     8 case cua nhom 2)               van bao; ten co khoang trang khop dung;
+                                     ty quy khong bao; vat bi xoa -> term hong
+                                     thanh UNDETERMINED va duoc GIU (khong
+                                     bao); Accept chi xoa term bi hoi; Cancel
+                                     tra vi tri + term; keo 0.4 px khong bao;
+                                     snapshot khong chua handle/modifier va
+                                     duoc don sau release; UI chan dat ten trung.
+
+Kiem chung:
+  - scratch/audit_guard_cases.py (38 kiem tra, flow THAT press -> setPos
+    -> mouse_move -> release + spy QMessageBox): truoc sua 34/37 (3 FAIL
+    1.4b, 1.14, 2.9), sau sua 38/38 ALL PASS.
+  - tests/test_anchor_chain_cascade.py (5 test moi): chuoi block -> vector
+    -> block dich +50 ca hai tang; block -> spring -> block (+60);
+    MoveWidgetCommand.do_it/undo_it lan ca tang cuoi chuoi (+70 roi ve 0);
+    resize +50 qua HandlePosition.RIGHT thi mut vector neo <rs>.rightx di
+    dung +50 va khong lech so voi term; chuoi VONG (A -> spring -> B ->
+    spring) ket thuc duoi 5 s va khong xoa term nao.
+  - py -m pytest tests -q: 167 passed (162 cu + 5 moi). Khong test cu nao vo.
+  - py_compile 5 file .py thay doi = 0 loi.
+  - scratch/bench_cascade.py: 37.8 ms/lan (251 vat) so voi 231 ms cua
+    duong cu refresh+sync mot phat va 1477 ms cua ban BFS goi lai
+    refresh+sync cho tung tang.
+  - Hoi quy guard/drag cu van chay het: repro_chain_anchor_no_warn,
+    test_rigid_group_no_warn, test_group_drag_spring_rigid,
+    test_resize_no_move_guard (7/7), test_undetermined_animation_warning,
+    test_selection_and_group_sync, test_undo_redo_group_sync,
+    verify_formula_overwrite_guard (14/14),
+    probe_source_resize_dependent_gap ("Khong phat hien gap nhu gia dinh").
+  - Hai FAIL khong lien quan den dot nay (co tu truoc):
+    scratch/verify_spring_follows_location_ok.py do che do
+    ATTACH_MODE_ELASTIC da bi xoa va goi THANG sync_attached_endpoints
+    (khong qua cascade); scratch/test_verify_attachment_and_zorder.py
+    chet o buoc import (MockOwner thieu `model`).
+
+Con lai (chua lam):
+  - Scene rat rong (hang tram vat neo cong thuc) van ton ~38 ms cho moi
+    mouse_move; neu can thi cache index theo lan keo (vo hieu luc khi
+    them / xoa / sua term).
+  - Nguong 1.5 px va viec guard chi ap dung cho MOVE van giu nguyen nhu
+    Phase 59; audit lan nay khong phat hien them case nao o hai muc do.
+  - Vat dung yen ma term UNDETERMINED thi khong bao (hanh vi co y): neu
+    vat khong duoc chon tu dich vi animation dang ghi gia tri luc tha
+    chuot thi guard van co the im lang sai - da ghi o PHAN 0F.
+
+
+PHAN 0H. CAP NHAT TRANG THAI - DOT "SOAT TRUOC MERGE + DONG 3 DUONG DAN"
+Bo sung tiep PHAN 0G (cung nhanh tam_dev; Phase 61, kem nhat ky merge
+origin/tan_dev 1fa9b27 -> ef465ad trong KeHoach_XayDung_Python_JPAKMA.txt).
+
+  Truong hop kiem thu                Ket qua do lai cua dot nay
+
+  (1) Ba duong dan ghi hinh          TRUOC SUA: vat phu thuoc dung yen
+      ma chua truyen chuoi neo       hoan toan (do follow = 0.0 px) trong khi
+      (cung ho voi PHAN 0G):         term cua no da doi - lech thuc te 100 px
+      - keo diem mut cua             (keo mut vector 100 px, block neo
+        vector/spring,               <v1>.endx + 60), 100 px (undo/redo lech
+      - undo/redo                    diem mut) va 50 px (xoay rect 90 do lam
+        ArrowWidgetCommand,          <o1>.rightx doi 50 px, block neo
+      - undo/redo                    <o1>.rightx + 20). Term van CON nen
+        RotateWidgetCommand.         khong hop thoai nao; luc Play / mo
+                                     Properties vat NHAY VE.
+
+  (2) Nguyen nhan                    RotateModifier da goi cascade LUC XOAY
+                                     tuong tac (Phase 60) nhung LENH
+                                     RotateWidgetCommand dung cho undo/redo
+                                     thi chua; con keo diem mut chua tung
+                                     duoc nut vao duong truyen nao (9 cho
+                                     convert cua Phase 60 nam ngoai hai
+                                     duong nay: keo than, resize, Properties
+                                     OK, Cancel, xoay live, Move + Resize
+                                     command).
+
+  (3) Cach sua                       4 cho goi MOI, khong them thuat toan nao
+                                     (dung thang
+                                     Widget.cascade_formula_updates da co):
+                                     arrow_widget.py
+                                     ::continue_dragging_endpoint (theo tung
+                                     frame keo, kem `else: return` cho
+                                     spot_type la), arrow_widget.py
+                                     ::end_dragging_endpoint (dinh vi lan
+                                     cuoi luc tha mut, dat TRUOC khi push
+                                     undo command), arrow_widget_cmd.py::
+                                     _apply_points va
+                                     rotate_widget_cmd.py::_apply_rotation
+                                     (ca do_it lan undo_it).
+
+  (4) Test moi co that su bat        CO. scratch/verify_nonvacuous.py
+      duoc loi (khong pass           chu thich hoa 4 cho goi cascade trong
+      rong)?                         3 file roi chay pytest: 3 test moi cua
+                                     dot nay FAILED het
+                                     (test_keo_diem_mut_keo_ca_
+                                     khoi_neo_vao_mut,
+                                     test_arrow_command_undo_redo_truyen_diem_
+                                     mut, test_rotate_command_undo_redo_
+                                     truyen_khoi_neo_vao_canh), sau do script
+                                     restore byte-goc va doi chieu byte khop.
+                                     Moi test doi chieu `term-la-chuan` bang
+                                     cach dat mot vat do lang dung term vao
+                                     scene, khong hard-code so px.
+
+  (5) Ham cu sau khi doi             Widget.refresh_formula_dependents va
+      sang cascade                   ArrowWidget.sync_attached_endpoints
+                                     KHONG CON ai goi trong production (grep
+                                     toan repo: chi con definition, docstring
+                                     va script trong scratch/). GIU LAI de cac
+                                     do/audit cu con chay duoc, va danh dau
+                                     "LUU Y (Phase 60->61)" trong docstring
+                                     chi ra ham thay the.
+
+  (6) Merge 5 commit cua             0 conflict (merge-tree = exit 0). File
+      origin/tan_dev (1fa9b27        trung duy nhat la gui/main_view.py:
+      -> ef465ad) vao tam_dev        tan_dev them nut Print +
+                                     print_active_window(), tam_dev them
+                                     script_error.connect +
+                                     _on_script_error() - khac hunk, blob
+                                     sau merge bien dich OK va chua du ca
+                                     hai ham. Sau merge: 15 file, +250/-41,
+                                     them nut Print (Ctrl+P), QTranslator
+                                     cho hop thoai chuan Qt, oval clip anh
+                                     theo ellipse, gauge tung Step + doc
+                                     min/max/value, scale font nhan theo
+                                     kich thuoc (them util/text_scale.py),
+                                     changelog 0.7.3.
+
+  (7) Hai dot yeu ve duong           (a) Nut Print dung `tr("ui.print")` va
+      dan sau merge                  `tr("ui.print_tip")` nhung HAI KEY NAY
+                                     KHONG TON TAI trong
+                                     resources/i18n/{vi,en,de}.json (co san
+                                     tu tren tan_dev, khong phai do merge)
+                                     -> o che do vi/de nut van hien
+                                     "Print" va doi ngon ngu khong dich
+                                     no. Icon print.gif thi da co san.
+                                     (b) Co che QTranslator thu hai song
+                                     song voi catalog JSON cua tam_dev: code
+                                     khong xung dot nhung chua co test cho
+                                     viec doi ngon ngu lien tiep + mo hop
+                                     thoai Print/Open.
+
+  (8) Ve sinh working tree           12 file JPAKMA/target/** bam
+      (phat hien khi soat            "modified" nhung git diff --stat = 0 noi
+      truoc merge)                   dung thay doi (chi khac line-ending
+                                     LF/CRLF) -> khong nen add vao commit.
+                                     PAKMA_BorlandDelphi5.0/Sources/PAKMA.INI
+                                     (+6/-6) la danh sach "Letzte Datei1..5" +
+                                     Letzter_Aufruf do PAKMA.exe TU ghi khi
+                                     chay thu, khong phai sua chu dich ->
+                                     nen revert truoc khi commit.
+
+Kiem chung:
+  - scratch/probe_propagation_gaps.py (8 dong do: follow + residual): TRUOC
+    sua 3 duong dan deu lech (vat phu dung yen), SAU SUA 8/8 dat - follow
+    50/100/100/50 px va residual 0.0 het.
+  - tests/test_anchor_chain_cascade.py: 5 test (Phase 60) + 3 test moi
+    (Phase 61) = 8 passed.
+  - py -m pytest tests -q: 170 passed (162 cu + 5 Phase 60 + 3 Phase 61)
+    tren nen TAM XUONG; sau khi merge origin/tan_dev van 170 passed.
+    Khong test cu nao vo.
+  - py_compile 4 file sua (arrow_widget.py, arrow_widget_cmd.py,
+    rotate_widget_cmd.py, widget.py) = 0 loi.
+  - scratch/audit_guard_cases.py: 38/38 ALL PASS (khong bi dot nay lam thay
+    doi ket qua).
+  - Hoi quy scratch 12/12 exit 0: verify_endpoint_live_preview (14/14),
+    verify_endpoint_term_over_stale_anchor, verify_formula_overwrite_guard
+    (14/14), verify_spring_runaway_fix, test_transitive_formula_follow (4/4),
+    repro_spring_tail_partial_term, repro_resize_anchor_shift,
+    verify_corner_glue_resize, verify_linked_object_anchor_terms,
+    repro_endpoint_anchor_ok, repro_chain_anchor_no_warn,
+    probe_source_resize_dependent_gap ("Khong phat hien gap nhu gia dinh").
+
+Con lai (chua lam):
+  - Bo sung ui.print + ui.print_tip vao ba catalog i18n (vi/en/de) de nut
+    Print theo duoc ngon ngu.
+  - Test tay co che QTranslator moi cua tan_dev (doi ngon ngu lien tuc, mo
+    hop thoai Print/Open cua Qt) - day la co che i18n thu hai song song voi
+    catalog JSON, chua duoc bao phu bang test.
+  - Ke tu dot nay keo diem mut cung chay cascade theo moi frame (~38 ms tren
+    scene 250 vat nhu da do o PHAN 0G); neu can nong hon thi cache index
+    theo lan keo.
+  - Revert PAKMA_INI (bui do PAKMA.exe tu ghi) va khong add 12 file
+    JPAKMA/target/** chi khac line-ending khi commit dot tiep.
+
+
+PHAN 0I. CAP NHAT TRANG THAI - DOT "KEY i18n CUA NUT IN + TEST QTranslator"
+Bo sung tiep PHAN 0H: DONG CA HAI MUC CON LAI cua dot truoc (cung nhanh
+tam_dev; Phase 62 trong KeHoach_XayDung_Python_JPAKMA.txt).
+
+  Truong hop kiem thu                Ket qua do lai cua dot nay
+
+  (1) Hai muc con lai da             DA DONG CA HAI. (1) them `print` +
+      ghi o PHAN 0H:                 `print_tip` vao ca ba catalog (vi/en/
+      - thieu key nut In;            de), dat sau `save_tip` theo thu tu
+      - co che QTranslator           nut tren toolbar. (2) them
+        chua co test.                tests/test_i18n_qt_translator.py (13
+                                     test) bao phu TOAN BO duong cua .qm,
+                                     khong chi kiem catalog.
+
+  (2) Chuoi da them                  vi: "In" / "In cua so dang hien thi
+      (ba ngon ngu)                  [Ctrl+P]".  en: nguyen van chuoi
+                                     fallback trong code.  de: "Drucken" /
+                                     "Aktives Fenster drucken [Strg+P]"
+                                     - chon "Drucken" theo ten doi tuong
+                                     goc trong pakmain.dfm (`bdrucken`,
+                                     `mDrucken`, `mdruckereinrichten`) va
+                                     theo le catalog de ("Speichern",
+                                     "Strg+S").
+
+  (3) Soat toan bo chuoi,            scratch/audit_i18n_keys.py (AST parse
+      khong rieng hai key            ca PyPAKMA_2): lay chuoi tinh o DUNG
+                                     vi tri key trong tr()/translate()/
+                                     bind_text/bind_tip va reg(action,
+                                     KEY, default, KEY, default) - chi so
+                                     1 va 3; neu lay 2/4 se nham chuoi
+                                     fallback thanh key (lan dau chay ra
+                                     33 key "thieu" gia, con 2 that).
+                                     685 key tinh duoc: truoc fix thieu 2,
+                                     sau fix 0 THIEU o ca ba catalog; ba
+                                     catalog co dung 790 key VA trung
+                                     khop hoan toan tap hop key.
+
+  (4) 13 test moi kiem               Nhom catalog (4): key print co du 3
+      duoc gi                        ngon ngu; ba catalog trung khop tap
+                                     hop key; moi key tr() trong code deu
+                                     co trong catalog; tr() tra dung chuoi
+                                     vi/en/de.  Nhom QTranslator (9): doi
+                                     ngon ngu 7 lan khong de chong; hop
+                                     thoai chuan cua Qt doi chu THAT
+                                     (&Oeffnen/Abbrechen khi de - viet khong
+                                     dau de gi ASCII; vs &Open/Cancel khi en);
+                                     ve en phai go het (.qm khong sot);
+                                     ngon ngu khong co .qm (vi) bo sot ve
+                                     tieng Anh; phai giu tham chieu
+                                     QTranslator (co doi chieu GC); .qm
+                                     phai nap XUONG TRUOC khi phat
+                                     language_changed; thu muc khong co
+                                     file dich -> 0 cai dat, khong chop;
+                                     chuoi QPrintDialog "Print"->"Drucken";
+                                     va nut In tren MainView THAT.
+
+  (5) Ba thu do duoc khi             (a) translate("QMessageBox","Yes") VAN la
+      viet test (lan sau             "Yes" du da nap qtbase_de.qm -> khong
+      khoi do lai)                   dung lam moc; moc tin cay la
+                                     QFileDialog "New Folder" -> "Neues
+                                     Verzeichnis".  (b) KHONG dung that
+                                     QPrinter/QPrintDialog trong pytest:
+                                     gay Windows fatal exception 0x80040155
+                                     (REGDB_E_CLASSNOTREG) duoi pytest-qt/
+                                     offscreen, dung mot script rieng thi
+                                     OK (title "Drucken") -> test chi doc
+                                     chuoi ma hop thoai In se dung.  (c)
+                                     fixture teardown phai goi LAI
+                                     _apply_qt_translator() vo dieu kien,
+                                     vi set_language la no-op khi ngon ngu
+                                     khong doi -> .qm cua test truoc sot
+                                     sang test sau (phat hien khi chay lan
+                                     dau: 1 fail 'Drucken' != 'Print').
+
+  (6) Test co that su co             CO. verify_nonvacuous_i18n.py chay 7 bien
+      rang buoc (khong               the, moi cai pha DUNG mot nuoc hong: A1
+      pass rong)?                    quen installTranslator (5 FAIL), A2 quen
+                                     clear() list -> de chong (4), B quen giu
+                                     tham chieu (6), C phat language_changed
+                                     truoc khi nap .qm (1), D xoa 2 key print
+                                     khoi ca 3 catalog (4), E doi ten
+                                     print_tip chi o vi - dich che (4), F quen
+                                     reg() cho action In trong main_view.py (1
+                                     FAIL - CHI test tren MainView that bat
+                                     duoc, chung test ay khong thua). Restore
+                                     byte-goc khop 100%.
+
+  (7) Mut "quen                      KHONG tao loi nhan thay va da LOAI khoi
+      removeTranslator" thi          danh sach bien the: khi Python khong con
+      sao?                           tro thi PyQt tu xoa C++ object,
+                                     translator tu bi go khoi app (hanh vi
+                                     dung). Bai hoc rut ra: nhom test nay do
+                                     CHUOI THAT cua Qt (QCoreApplication.
+                                     translate / text cua nut QFileDialog)
+                                     chu khong chi dem so luong object trong
+                                     _qt_translators.
+
+  (8) Do tiep dien tren              scratch/verify_print_button_localized.py
+      UI that                        dung MainView that (26 action tren
+                                     toolbar, khoi dong 0.8 s, khong mock):
+                                     en "Print" / vi "In" / de "Drucken" +
+                                     tooltip dung ca ba, hot-switch KHONG can
+                                     khoi dong lai app; ma ngon ngu la "xx"
+                                     bi set_language tu choi (tra False) va
+                                     khong pha UI dang hien.
+
+Kiem chung:
+  - py -m pytest tests -q: 183 passed (170 cua Phase 61 + 13 test i18n moi),
+    khong test cu nao vo; chay rieng file test nay = 13 passed.
+  - py scratch/audit_i18n_keys.py: 685 key, "KHONG THIEU KEY NAO trong ca 3
+    catalog".
+  - py scratch/verify_nonvacuous_i18n.py: 7/7 mutation bi bat dung cai can
+    bat; "restore giuyen ban: OK (100% khop byte)".
+  - py scratch/verify_print_button_localized.py: ca ba thu tieng deu dung.
+  - Khong sua duong dan hinh hoc nao nen audit_guard_cases.py (38/38) va
+    probe_propagation_gaps.py (8/8) giu nguyen ket qua cua PHAN 0H.
+
+Con lai (chua lam):
+  - Widget chuan cua Qt KHONG the dich sang tieng Viet vi Qt khong phat hanh
+    qtbase_vi.qm; bo sot tieng Anh la hanh vi duoc test ghi nhan (khong phai
+    loi).
+  - Ve sinh working tree tu Phase 61 (12 file JPAKMA/target/** chi khac
+    line-ending, PAKMA.INI do PAKMA.exe tu ghi) van de nguyen, do nguoi dung
+    quyet khi commit.
+  - Chua co test cho viec doi ngon ngu khi app dang chay o che do hieu ung
+    (presentation) - toolbar bi an nen chuoi In/Font khong bi cham, nhung
+    duong nay chua do.
+
+
+PHAN 0. KET QUA TONG HOP THEO CHECKLIST (so lieu luc test ban goc)
+---------------------------------------------------------------------
+B1   Cong cu "Formatted text" tao TextAreaWidget .............. OK
+B2   Tab "Text" nam trai nhat ................................. OK
+B3   HTML: <b>Dam</b> va <i>nghieng</i> hien dung .............. OK
+B4   Bo tick HTML -> hien nguyen van <b>...</b> ................ OK
+B5   Alignment trai / giua / phai ............................. SAI (chi o HTML mode) -> DA SUA
+B6   Luu + mo lai giu HTML mode va Alignment ................... OK
+B7   4 o Red/Green/Blue/Opacity co san so dung + nut X ........ OK
+B7b  4 o lay dung mau mac dinh cua widget ...................... OK
+B8   Go so -> mau tinh ........................................ OK
+B9   Bieu thuc Red doi mau khi chay ........................... OK
+B9b  Nhan "= so" (khong phai "Not determined") ................ OK
+B10  Opacity mo/dam luan phien ................................ OK
+B11  Blue = 300 -> 44 ......................................... OK
+B12  Xoa o -> giu trong, go lai duoc .......................... OK
+B12b O trong + OK khong pha mau ............................... OK
+B13  Bam o mau khac khong mat cong thuc dang go ............... OK
+B14  Stop -> ve mau thiet ke; Play lai chay tiep .............. OK
+B15  File giu mau thiet ke + co dong colortermr ............... OK
+B16  File JPAKMA (colortermr) doc/hien/chay/luu ............... OK
+B17  File cu kieu colorr-script ............................... OK
+B17  File cu kieu 1 cong thuc chung (colorterm/color-script) ... SAI  -> BUG CL-01 -> DA SUA
+B18  Tieng Viet (ten tab van tieng Anh - da ghi nhan truoc) .... OK
+B19  pytest "79 passed" ....................................... KHONG CHAY DUOC -> TEST-01
+     (nay requirements da co pytest/pytest-qt; may kiem thu chua cai nen
+      chua xac nhan lai so test)
+
+
+PHAN 1. DANH SACH BUG (chi tiet)
+---------------------------------------------------------------------
+
+---------------------------------------------------------------------
+BUG FT-01 [CAO] HTML mode bo qua Alignment
+---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
+Mo ta
+  Tick "HTML mode" roi chon Alignment left / center / right: chu tren
+  canvas KHONG di chuyen, luon bam mep trai khung.
+
+Tai hien
+  1. Ve "Formatted text", mo Properties > tab Text.
+  2. Tick HTML mode, nhap: <b>Đậm</b> và <i>nghiêng</i>
+  3. Chon Alignment = center > OK. Chon lai right > OK.
+
+Mong doi
+  Chu bam giua / bam phai khung chu (giong che do text thuong).
+
+Thuc te
+  Ca 3 che do deu cho cung mot vi tri (chu luon lech trai).
+
+Bang chung do (tam chu theo truc X, ti le 0..1 trong khung)
+  - Plain text: align 0 -> 0.109 | align 1 -> 0.499 | align 2 -> 0.888  (dung)
+  - HTML mode : align 0 -> 0.121 | align 1 -> 0.121 | align 2 -> 0.121  (sai)
+  - blockFormat.alignment doc duoc = 1 (AlignLeft) o CA 3 truong hop.
+
+Nguyen nhan
+  gui/widget/text_area_widget.py (nhanh HTML, dong 94-109):
+    doc.setDefaultStyleSheet("body { color: ...; text-align: center }")
+    doc.setHtml(text_content)
+  Qt KHONG ap dung rule "text-align" (va "color") cua the body trong
+  default style sheet len cac block do setHtml sinh ra -> blockFormat
+  luon la AlignLeft. JPAKMA (TextAreaWidget.java) lam dung bang cach boc
+  noi dung trong <html><body><div align=left|center|right>.
+
+Huong sua
+  - Boc lai thanh "<html><body><div align=...>" truoc khi setHtml, HOAC
+  - Sau setHtml: lay block dau tien va setBlockFormat(alignment) tuong ung
+    voi ATTR_ALIGN (0/1/2).
+  - Them test render: do tam chu o 3 che do.
+
+---------------------------------------------------------------------
+BUG FT-02 [CAO] Tick duoc dong thoi ca "Script mode" va "HTML mode"
+---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
+Mo ta
+  Hai checkbox khong loai tru nhau: bat ca Script mode lan HTML mode cung
+  luc van duoc; khi do file luu ra chua mau thuan va nut OK bi chan.
+
+Tai hien
+  1. Properties > Text: tick "Script mode", nhap <b>x</b>
+  2. Tick tiep "HTML mode" (khong bi tat) > bam OK.
+
+Mong doi
+  Hai che do phai loai tru nhau (hoac co quy tac uu tien ro rang).
+
+Thuc te
+  - Ca 2 o van tick.
+  - Bam OK bi Save Guard chan: "Syntax error: Invalid syntax"
+    (o Text dang bat validation vi Script mode -> noi dung HTML khong
+    phai bieu thuc hop le).
+  - Neu bo qua duoc, model luu ra dong thoi:
+        text        = "<b>x</b>"
+        text-script = "<b>x</b>"
+        textterm    = "<b>x</b>"
+        html        = 1
+    -> ba nguon noi dung mau thuan cung ton tai.
+
+Nguyen nhan
+  - gui/dlg/text_sheet.py dong 53-61: chk_script noi truc tiep vao
+    set_validation_enabled; khong co logic loai tru voi chk_html.
+  - TextAreaSheet (dong 109-158) them chk_html nhung khong ket noi
+    toggled de tat chk_script (va nguoc lai).
+  - save_properties (dong 94-106 + 153-158) ghi ca 3 key text khi
+    Script mode bat, va ghi html rieng.
+
+Ghi chu
+  Loi nay ke thua tu JPAKMA: TextAreaSheet.java cung cho tick ca hai.
+  Nhung JPAKMA khong co buoc Save Guard chan OK nhu PyPAKMA, nen hau qua
+  o day nang hon (nguoi dung bi ket, khong luu duoc).
+
+Huong sua
+  - Noi tinh: khi bat HTML mode -> tat Script mode (va nguoc lai), hoac
+  - Khi HTML mode bat: tat validation cua o Text (set_validation_enabled(False))
+    va chi ghi ATTR_TEXT + ATTR_HTML (khong ghi text-script/textterm).
+
+---------------------------------------------------------------------
+BUG FT-03 [CAO] HTML mode lam mat mau chu va vo hieu cong thuc mau
+---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
+Mo ta
+  Mau chu cua doi tuong (ke ca mau dong qua colortermr/g/b/alpha) khong
+  con tac dung khi bat HTML mode.
+
+Tai hien
+  1. Dat mau chu do (color = #ff0000) cho Formatted text.
+  2. Bat HTML mode, nhap mot dong chu > OK.
+
+Mong doi
+  Chu van mau do.
+
+Thuc te
+  Chu hien mau den; cong thuc mau chay mo phong cung khong doi mau chu.
+
+Bang chung do
+  - Plain mode: 251 pixel do tren canvas.
+  - HTML mode : 0 pixel do.
+  - Kiem tra truc tiep: QTextDocument tao ra co charFormat color = #000000
+    du default style sheet dat "body { color: #ff0000 }".
+  - CSS "body { color: #ff0000 }" -> tra ve #000000 (bi bo qua).
+
+Nguyen nhan
+  Nhu FT-01: Qt khong ap dung "color" tu default style sheet len noi dung
+  setHtml (noi dung HTML khong thua huong rule body).
+  File: gui/widget/text_area_widget.py dong 103 (setDefaultStyleSheet),
+  dong 92 (text_color lay tu self.color).
+
+Huong sua
+  - Dung QTextCharFormat / QTextCursor.mergeCharFormat de to mau cho toan
+    bo tai lieu sau setHtml, hoac
+  - Chen the <span style="color:#RRGGBB"> / thuoc tinh HTML tuong duong
+    truoc khi setHtml (theo dung kieu JPAKMA).
+
+---------------------------------------------------------------------
+BUG FT-04 [CAO] "Script mode" khong co tac dung voi TextAreaWidget
+---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
+Mo ta
+  Bat Script mode, nhap bieu thuc (vd: 20 + 5*t): canvas KHONG hien gia
+  tri dong, van hien nguyen bieu thuc va khong doi khi chay mo phong.
+
+Tai hien
+  1. Properties > Text: tick Script mode, nhap 20 + 5*t > OK.
+  2. Bam Play / Step.
+
+Mong doi
+  Chu tren canvas doi theo gia tri bieu thuc tung buoc mo phong
+  (giong TextWidget).
+
+Thuc te
+  - Canvas hien dung chuoi "20 + 5*t".
+  - Sau apply_simulation_step(1.0): model khong doi, khong co gia tri moi.
+
+Bang chung
+  - gui/widget/widget.py dong 1285-1303: nhanh text dong tim thuoc tinh
+    theo thu tu "content" -> "setText" -> "text".
+  - TextAreaWidget (gui/widget/text_area_widget.py) KHONG co ca 3 thuoc
+    tinh/ham nay -> ca 3 nhanh deu that bai, ket qua bi bo im lang.
+  - TextWidget co setText() nen chay dung.
+
+Huong sua
+  - Them thuoc tinh/ham nhan gia tri dong cho TextAreaWidget, vi du:
+        self._anim_text = None
+        def setText(self, value): self._anim_text = value; self.update()
+    va trong paint: uu tien _anim_text neu co.
+  - Hoac bo sung nhanh cap nhat model "text" trong apply_simulation_step
+    (khong ghi vao file: chi _anim_*, giong co che _anim_color).
+
+---------------------------------------------------------------------
+BUG FT-05 [CAO] Chu HTML tran ra ngoai khung (khong bi cat)
+---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
+Mo ta
+  Khi noi dung HTML dai hon chieu cao khung, chu ve tran xuong duoi
+  khung thay vi bi cat gon trong khung.
+
+Tai hien
+  Bat HTML mode, nhap 20 dong chu, de khung cao ~80 px > OK.
+
+Mong doi
+  Chu nam gon trong khung (cat phan thua), giong JLabel cua JPAKMA.
+
+Thuc te
+  - HTML mode: 933 pixel nam BEN DUOI khung chu.
+  - Plain mode: 0 pixel tran (drawText tu clip theo rect).
+
+Nguyen nhan
+  gui/widget/text_area_widget.py dong 106-109:
+      painter.save(); painter.translate(content_rect.topLeft())
+      doc.drawContents(painter); painter.restore()
+  QTextDocument.drawContents() KHONG tu clip theo vung ve -> phai
+  setClipRect truoc khi ve.
+
+Huong sua
+  painter.setClipRect(content_rect) (hoac painter.setClipping(True) +
+  setClipRect) truoc doc.drawContents(painter).
+
+---------------------------------------------------------------------
+BUG FT-06 [TRUNG BINH] HTML mode lech 4 px va wrap hep hon 8 px
+---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
+Mo ta
+  Cung mot khung chu, cung font: chu o HTML mode bi day xuong/ sang phai
+  4 px va xuong dong som hon che do text thuong.
+
+Bang chung do
+  - documentMargin() cua QTextDocument = 4.0 (mac dinh Qt, code khong dat).
+  - Hop bao van ban (bounding box) bat dau tai (22,23) o HTML mode,
+    so voi (18,19) o plain mode -> lech +4 px ca X va Y.
+  - textWidth dat = content_rect.width() -> vung wrap thuc te hep hon
+    8 px (2 x 4 px margin) so voi plain mode.
+
+Nguyen nhan
+  gui/widget/text_area_widget.py dong 96-105: khong goi
+  doc.setDocumentMargin(0) va khong cong bu margin khi dat textWidth.
+
+Huong sua
+  doc.setDocumentMargin(0) va dat textWidth = content_rect.width().
+
+Ghi chu
+  Loi nay hien khong lam "vo" giao dien nen de uu tien sau FT-01/03/05,
+  nhung se lam lech so voi JPAKMA khi doi chieu hinh anh.
+
+---------------------------------------------------------------------
+BUG FT-07 [TRUNG BINH] Thieu UI Font va Number format cho Formatted text
+---------------------------------------------------------------------
+TRANG THAI: DA SUA MOT PHAN trong commit 1fa9b27 - da co Font family /
+            size / Bold / Italic; phan Number format van chua co.
+
+Mo ta
+  Tab Text cua TextAreaWidget chi co: o noi dung, Script mode, HTML mode,
+  Alignment. Khong co phan chon Font (family/size/bold/italic) va dinh
+  dang so nhu ban Java.
+
+Bang chung
+  - gui/dlg/text_sheet.py: 0 lan xuat hien "fontsize"/"fontfamily"/
+    "fontstyle"/"format".
+  - TextAreaWidget.paint van DOC cac key nay (dong 79-89) va widget tu
+    ghi mac dinh fontsize=10, fontfamily=SHAPE_FONT_FAMILY (dong 39-40)
+    -> nguoi dung khong the sua.
+  - JPAKMA TextAreaSheet.java co TextFormatPane + FontPane.
+
+Huong sua
+  Bo sung 1 pane Font (family, size, bold, italic) + Number format
+  (neu can), ghi vao fontfamily/fontsize/fontstyle.
+
+---------------------------------------------------------------------
+BUG FT-08 [TRUNG BINH] Du lieu "ban" lam paint nem loi -> chu bien mat
+---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
+Mo ta
+  Voi file .pap co gia tri align khong phai so, hoac html la chuoi,
+  widget khong ve duoc chu nao va co the lam hong ca lan render.
+
+Tai hien (file .pap chinh sua tay)
+  <string><key>align</key><value>center</value></string>   hoac
+  <string><key>align</key><value></value></string>
+
+Mong doi
+  Widget van ve duoc (coi nhu align = 0) hoac bao loi ro rang.
+
+Thuc te
+  - ValueError: invalid literal for int() with base 10: 'center'
+    nem ra ngay trong paint (gui/widget/text_area_widget.py dong 75:
+    align_mode = int(self.model.get(ATTR_ALIGN, 0))) -> chu khong duoc ve.
+  - Doc/ghi lai file van lam mat kha nang hien thi doi tuong.
+  - Truong hop html = "false" (chuoi): model.get(ATTR_HTML, False) tra ve
+    chuoi khong rong -> duoc coi la TRUE -> tu dong bat HTML mode.
+
+Nguyen nhan
+  - int() khong co try/except o dong 75.
+  - get(ATTR_HTML) khong dung get_bool() de chuan hoa kieu.
+
+Huong sua
+  try/except -> 0; dung self.model.get_bool(ATTR_HTML, False).
+  (TextAreaSheet.load_properties da co try/except o dong 147-151, nhung
+   paint thi chua.)
+
+---------------------------------------------------------------------
+BUG CL-01 [CAO] Khong nhan key cong thuc mau cu dang "1 cong thuc chung"
+---------------------------------------------------------------------
+TRANG THAI: DA SUA trong commit 1fa9b27 (xem PHAN 0A).
+
+Mo ta
+  Voi file PyPAKMA/JPAKMA cu dung MOT cong thuc mau chung cho ca ba kenh
+  (key "colorterm" hoac "color-script"), tab Display KHONG hien cong thuc
+  -> nguoi dung thay so tinh va tuong mau dang tinh, nhung khi chay mau
+  van tu doi ("chay am tham").
+
+Tai hien
+  Mo file co:
+      <string><key>colorterm</key><value>100+50*sin(t)</value></string>
+      <color><key>color</key><value>...</value></color>
+  Mo Properties > tab Display.
+
+Mong doi
+  - O Red hien "100+50*sin(t)" va duoc danh dau la bieu thuc.
+  - Khi go so (vd 10) va OK: key cu phai bi xoa hoan toan, hinh dung yen
+    o mau 10.
+
+Thuc te
+  - O Red hien so tinh cua kenh do (vd "10"), khong phai bieu thuc.
+  - Nhap 10 roi OK: key "colorterm" VAN CON trong model.
+  - Mau tiep tuc dong: sau reset + update_from_model, mau la #00008e
+    (van chay), khong dung o mau tinh moi.
+
+Nguyen nhan
+  gui/dlg/farb_sheet.py dong 64-68:
+      LEGACY_TERM_KEYS = {
+          ATTR_TERM_COLOR_R: ATTR_COLOR_R_SCRIPT,
+          ATTR_TERM_COLOR_G: ATTR_COLOR_G_SCRIPT,
+          ATTR_TERM_COLOR_B: ATTR_COLOR_B_SCRIPT,
+      }
+  Chi map 3 key "color*-script" (cong thuc rieng tung kenh). Khong co
+  mapping cho key chung ATTR_COLOR_TERM ("colorterm") va
+  ATTR_COLOR_SCRIPT ("color-script").
+  Hau qua: _load_color_terms (dong 562-570) khong doc key chung ->
+  khong hien bieu thuc; _save_color_terms (dong 643-651) khong xoa key
+  chung -> van con hieu luc khi chay mo phong.
+
+Huong sua
+  - Map key chung vao ca 3 kenh: khi doc, neu thieu colortermr/g/b ma co
+    colorterm -> hien colorterm o ca 3 o (hoac theo quy tac uu tien cua
+    JPAKMA).
+  - Khi nguoi dung go so vao 1 o: xoa ca key rieng kenh do VA key chung
+    (neu key chung dang ap cho kenh do).
+  - Can doi chieu JPAKMA de chot quy tac uu tien truoc khi sua.
+
+Ghi chu
+  Truong hop "colorr-script" (cong thuc rieng tung kenh) da chay DUNG:
+  da kiem tra tren file that demo-pap/vektoren.pap (ChainVectorWidget1,
+  colorr-script = 50+t*10): hien dung bieu thuc, chay r 50 -> 70, go 10
+  xoa sach key, khong con mau dong. Chi key CHUNG la bi bo sot.
+
+---------------------------------------------------------------------
+VAN DE TEST-01 [TRUNG BINH] Khong chay duoc pytest (muc 5 cua huong dan)
+---------------------------------------------------------------------
+TRANG THAI: DA SUA MOT PHAN - requirements.txt da co pytest>=7.0 va
+            pytest-qt>=4.2 (commit 1fa9b27); may kiem thu hien chua cai
+            pytest nen chua chay lai bo test.
+
+Mo ta
+  Khong the xac nhan ket qua "79 passed".
+
+Bang chung
+  - py -c "import pytest"  -> ModuleNotFoundError: No module named 'pytest'
+  - requirements.txt khong khai bao pytest.
+  - Thu muc tests co 6 file test_*.py, tong 72 ham "def test_" (co the
+    thanh 79 ca khi tinh parametrize, nhung chua kiem chung duoc).
+
+Huong sua
+  - Them pytest vao requirements.txt (muc dev) va/hoac
+  - Ghi ro lenh chay trong huong dan: py -m pip install pytest.
+
+---------------------------------------------------------------------
+
+PHAN 2. GHI NHAN (chua ket luan la bug)
+---------------------------------------------------------------------
+NOTE-01. File .pap kieu JPAKMA 0.1 dung __PID__ = GR (vi du
+  demo-pap/vektoren.pap) khong duoc dua vao doc.model.widgets ma nam o
+  doc.animation_elements / doc.raw_widgets. Do do "mo file roi xem
+  Properties" tren cac file nay di theo duong khac voi __PID__ = PM.
+  Can xac nhan day la chu y (file chi de xem) hay thieu chuyen doi.
+
+NOTE-02. Bo test hien tai chi kiem tra GIA TRI MODEL (ten key, gia tri
+  so/chuoi), khong co test nao kiem tra RENDER (pixel/toa do chu). Day
+  la ly do cac loi FT-01, FT-03, FT-05, FT-06 lot qua kiem thu.
+  De xuat: them test render offscreen (QImage + QPainter) cho
+  TextAreaWidget va RectWidget.
+
+NOTE-03. Loi FT-02 (tick dong thoi 2 mode) co nguon goc tu JPAKMA
+  (TextAreaSheet.java cung cho tick ca hai). Neu muon giu parity tuyet
+  doi thi chi can xu ly phan hau qua (khong chan OK / khong ghi 3 key).
+
+
+PHAN 3. TEP/DOAN CODE LIEN QUAN
+---------------------------------------------------------------------
+gui/widget/text_area_widget.py
+  dong  74-75   doc ATTR_HTML / ATTR_ALIGN (int() khong guard)   [FT-08]
+  dong  79-92   font, fontstyle, text_color                      [FT-07]
+  dong  94-109  nhanh HTML: setDefaultStyleSheet + setHtml +
+                drawContents khong clip                          [FT-01/03/05/06]
+  dong 110-122  nhanh plain: drawText (dung)
+
+gui/dlg/text_sheet.py
+  dong  53-61   chk_script <-> set_validation_enabled             [FT-02]
+  dong  94-106  save_properties ghi text / text-script / textterm [FT-02]
+  dong 109-158  TextAreaSheet: chk_html + cb_align, khong loai tru[FT-02]
+  dong 144-151  load_properties (co try/except cho align)
+
+gui/dlg/farb_sheet.py
+  dong  64-68   LEGACY_TERM_KEYS thieu key chung                  [CL-01]
+  dong 562-570  _load_color_terms                                [CL-01]
+  dong 643-651  _save_color_terms                                [CL-01]
+
+gui/widget/widget.py
+  dong 1285-1303 nhanh text-script: content/setText/text           [FT-04]
+
+scratch/ (script do, khong nam trong git)
+  _probe_textarea_bugs.py      A-H: alignment, mau, 2 mode, script, tran
+  _probe_textarea_bugs2.py     I-M: xuong dong, font HTML, tran, script
+  _probe_textarea_bugs3.py     N-P: do dam, documentMargin, Save Guard
+  _probe_guide_sections.py     B7-B18: 4 o cong thuc mau
+  _probe_guide_b16_b17.py      B16 + B17 tren file that
+  _probe_guide_b16b_b17b.py    B16 mau thiet ke + B17 raw_widgets
+  _probe_guide_b1_b2_b6.py     B1/B2/B6/B7b
+  _probe_guide_b1b_b3_b5.py    B1/B3/B4/B5
+
+Tham chieu doi chieu JPAKMA
+  JPAKMA/.../gui/widget/TextAreaWidget.java
+      - boc <html><div align=...> truoc khi setText vao JLabel
+      - label.setHorizontalAlignment(...) theo ATTR_ALIGN
+      - getFunctionScript -> <name>.setText(expr)
+  JPAKMA/.../gui/dlg/TextAreaSheet.java
+      - chkScript va chkHtml doc lap (nguon goc cua FT-02)
+      - co TextFormatPane + FontPane (nguon goc cua FT-07)
+
+
+PHAN 4. THU TU SUA DE XUAT
+---------------------------------------------------------------------
+TRANG THAI: P1, P2, P3 da hoan tat trong commit 1fa9b27; P4 moi xong
+            mot phan (requirements da co pytest, chua cai/chay lai).
+
+P1 (cung mot cho trong paint cua text_area_widget.py)
+    FT-01 Alignment HTML
+    FT-03 Mau chu / cong thuc mau bi bo qua
+    FT-05 Chu HTML tran khoi khung
+    FT-06 lech 4 px (setDocumentMargin(0))
+
+P2 (tab Text + tab Display)
+    FT-02 Loai tru Script mode / HTML mode + tat validation khi HTML
+    CL-01 Them key chung colorterm/color-script vao LEGACY_TERM_KEYS
+
+P3
+    FT-04 Script mode cho TextAreaWidget
+    FT-08 Guard du lieu ban (align, html)
+    FT-07 UI Font / Number format
+
+P4 (chat luong kiem thu)
+    TEST-01 Them pytest vao requirements + lenh chay
+    NOTE-02 Them test render offscreen
+    NOTE-01 Xac nhan chinh sach voi file __PID__ = GR
+
+=====================================================================
+Het bao cao.
+=====================================================================

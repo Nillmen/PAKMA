@@ -42,7 +42,7 @@ class PMView(QWidget):
 
         # ========== 1. KHỞI TẠO CANVAS & VIEWPORT TRƯỚC ==========
         self.canvas_scene = WidgetPanel(width=MODEL_CANVAS_WIDTH, height=MODEL_CANVAS_HEIGHT)
-        self.canvas_view = WidgetView(self.canvas_scene)
+        self.canvas_view = WidgetView(self.canvas_scene, show_axis_hint=False)
 
         # ========== 2. BUTTON BAR (Thanh ngang phía trên) ==========
         self.btnbar = QToolBar("Model Buttons")

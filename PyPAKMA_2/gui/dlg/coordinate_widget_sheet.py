@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel, QComboBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.input.number_line_edit import NumberLineEdit
+from gui.input.number_line_edit import NumberLineEdit, parse_number
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_AXES,
@@ -86,14 +86,8 @@ class CoordinateWidgetSheet(PropertyDialogSheet):
         self.cb_yaxis.setCurrentIndex(int(model.get_int(ATTR_YDIRECTION, 0)))
 
     def save_properties(self, model: WidgetModel):
-        try:
-            xr = abs(float(self.edit_xrange.text().strip()))
-        except ValueError:
-            xr = 1.0
-        try:
-            yr = abs(float(self.edit_yrange.text().strip()))
-        except ValueError:
-            yr = 1.0
+        xr = abs(parse_number(self.edit_xrange.text(), 1.0))
+        yr = abs(parse_number(self.edit_yrange.text(), 1.0))
         if xr == 0:
             xr = 1.0
         if yr == 0:

@@ -45,9 +45,11 @@ class SyntheticDevice(MeasleDevice):
 
     label = "Synthetic"
 
-    def __init__(self, channel_count: int = 4, seed: int = 1234):
+    def __init__(self, channel_count: int = 5, seed: int = 1234):
         self._seed = seed
         self._channels: Dict[str, ChannelSpec] = {}
+        # 5 kenh: .pap cu tham chieu toi "...Channel#5" (vd demo zk3.pap) nen
+        # thiet bi ao phai co du kenh, neu khong kenh do se luon tra 0.
         for i in range(1, channel_count + 1):
             spec = self._default_spec(i)
             self._channels[spec.name] = spec

@@ -1,24 +1,31 @@
 """
 Ánh xạ từ OrtSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
-Tab cấu hình Tọa độ (X, Y) và Kích thước (Width, Height) của Animation Widget.
-Hỗ trợ cả giá trị số tĩnh lẫn biểu thức toán học động theo thời gian (xterm, yterm, widthterm, heightterm).
+
+0.7.6: tab này gộp vị trí + kích thước + góc xoay thành MỘT tab "Geometry"
+(Position / Anchor / Size / Rotation), thay cho hai tab Location + Angle
+trước đây. Vị trí tương đối (Δ), gốc X₀/Y₀ và góc xiên (shear) được đưa vào
+mục "Advanced" thu gọn — cơ chế backend giữ nguyên, chỉ đổi chỗ hiển thị.
 """
+import math
 from typing import Optional
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QDoubleValidator
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
-    QToolButton, QWidget, QCheckBox
+    QToolButton, QWidget, QCheckBox, QRadioButton, QButtonGroup
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.input.number_line_edit import make_number_validator
 from model.widget_model import WidgetModel
 from util.constants import (
-    TAB_LOCATION, LBL_LOCATION, LBL_SIZE,
+    TAB_GEOMETRY, TAB_LOCATION, TAB_ANGLE, GRP_POSITION, GRP_ROTATION,
+    GRP_ADVANCED, LBL_LOCATION, LBL_SIZE, LBL_SCALE_UNIT,
     LBL_COORD_X, LBL_COORD_Y, LBL_WIDTH, LBL_HEIGHT, LBL_ANCHOR,
+    LBL_ANGLE_ROTATION, LBL_ANGLE_SHEAR, LBL_DEGREES, LBL_RADIANS,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
     ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
-    ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y
+    ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
+    ATTR_TERM_ANGLE, ATTR_TERM_SHEAR_ANGLE, ATTR_SHEAR_ANGLE, ATTR_ANGLE,
 )
 
 
@@ -28,19 +35,164 @@ from util.math_util import format_number
 from util.ref_graph import extract_refs, find_cycle
 
 
+class AngleControls(QWidget):
+    """Cụm ô góc xoay + đơn vị °/rad, dùng chung cho tab Geometry và
+    WinkelSheet (ánh xạ JPAKMA tab Angle còn giữ để tương thích).
+
+    Góc xiên (shear) được tạo SẴN nhưng KHÔNG gắn vào layout ở đây: chủ sở
+    hữu quyết định đặt `shear_row` vào đâu (Geometry → mục Advanced).
+    """
+
+    def __init__(self, parent=None, with_shear: bool = True):
+        super().__init__(parent)
+        self.angle_is_rad = False  # mặc định hiển thị Độ cho dễ đọc
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
+
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(8)
+
+        lbl_rot = QLabel(tr('dialog.lbl_angle_rotation', LBL_ANGLE_ROTATION), self)
+        self.edit_angle = FormulaLineEdit(self, scope="animation")
+        self.edit_angle.setPlaceholderText(
+            tr("formula.placeholder_num_or_formula", example="45, theta(t)..."))
+        grid.addWidget(lbl_rot, 0, 0)
+        grid.addWidget(self.edit_angle, 0, 1)
+        lay.addLayout(grid)
+
+        # Đơn vị đo (° / rad) — đổi đơn vị thì quy đổi luôn số đang hiện.
+        unit_row = QWidget(self)
+        h_unit = QHBoxLayout(unit_row)
+        h_unit.setContentsMargins(0, 0, 0, 0)
+        h_unit.setSpacing(16)
+        h_unit.addWidget(QLabel(tr('dialog.grp_scale_unit', LBL_SCALE_UNIT), unit_row))
+        self.unit_group = QButtonGroup(self)
+        self.rad_deg = QRadioButton(tr('dialog.degrees', LBL_DEGREES), unit_row)
+        self.rad_deg.setChecked(True)
+        self.rad_rad = QRadioButton(tr('dialog.radians', LBL_RADIANS), unit_row)
+        self.unit_group.addButton(self.rad_deg, 0)
+        self.unit_group.addButton(self.rad_rad, 1)
+        self.rad_deg.toggled.connect(self._on_unit_toggled)
+        h_unit.addWidget(self.rad_deg)
+        h_unit.addWidget(self.rad_rad)
+        h_unit.addStretch()
+        lay.addWidget(unit_row)
+
+        # Góc xiên (shear) — widget rời, chủ sở hữu tự gắn vào (mục Advanced).
+        self.shear_row = None
+        self.edit_shear = None
+        if with_shear:
+            # Một tầng QVBox bọc ngoài hàng ngang là CÓ CHỦ ĐÍCH: khung kiểm tra
+            # tại chỗ chèn nhãn lỗi vào layout con của widget chứa ô nhập, và bỏ
+            # qua widget mà chính nó đã mang QHBoxLayout (không có chỗ chèn) —
+            # thiếu tầng này thì ô góc xiên mất hẳn nhãn lỗi dưới ô.
+            self.shear_row = QWidget()
+            v_shear = QVBoxLayout(self.shear_row)
+            v_shear.setContentsMargins(0, 0, 0, 0)
+            v_shear.setSpacing(2)
+            h_shear = QHBoxLayout()
+            h_shear.setContentsMargins(0, 0, 0, 0)
+            h_shear.setSpacing(10)
+            lbl_shear = QLabel(tr('dialog.lbl_angle_shear', LBL_ANGLE_SHEAR),
+                               self.shear_row)
+            h_shear.addWidget(lbl_shear)
+            self.edit_shear = FormulaLineEdit(self.shear_row, scope="animation")
+            self.edit_shear.setPlaceholderText(
+                tr("formula.placeholder_num_or_formula", example="0, shear(t)..."))
+            # Nhãn gợi ý cho hộp Save Guard (ngoài QFormLayout nên không tự đọc được).
+            self.edit_shear._field_label_text = lbl_shear.text()
+            h_shear.addWidget(self.edit_shear)
+            v_shear.addLayout(h_shear)
+
+    def _on_unit_toggled(self, checked: bool):
+        """Chuyển đổi hiển thị giữa Độ và Radian (giữ nguyên nếu là công thức)."""
+        to_deg = self.rad_deg.isChecked()
+        if to_deg == (not self.angle_is_rad):
+            return  # Không đổi
+        text = self.edit_angle.text().strip()
+        try:
+            val = float(text)
+            new_val = math.degrees(val) if to_deg else math.radians(val)
+            self.edit_angle.setText(
+                f"{new_val:.2f}" if not new_val.is_integer() else str(int(new_val)))
+        except ValueError:
+            pass  # công thức -> giữ nguyên
+        self.angle_is_rad = not to_deg
+
+    def set_allowed_variables(self, exported_vars, all_vars=None):
+        self.edit_angle.set_allowed_variables(exported_vars, model_variables=all_vars)
+        if self.edit_shear is not None:
+            self.edit_shear.set_allowed_variables(exported_vars, model_variables=all_vars)
+
+    def load(self, model: WidgetModel):
+        """Nạp góc xoay (term hoặc số, model lưu radian) và góc xiên."""
+        angleterm = model.get_string(ATTR_TERM_ANGLE, "")
+        if angleterm:
+            self.edit_angle.setText(angleterm)
+        else:
+            angle_rad = model.get_double(ATTR_ANGLE, 0.0)
+            if self.rad_deg.isChecked():
+                angle_deg = math.degrees(angle_rad)
+                self.edit_angle.setText(
+                    f"{angle_deg:.1f}" if not angle_deg.is_integer() else str(int(angle_deg)))
+            else:
+                self.edit_angle.setText(f"{angle_rad:.3f}")
+
+        if self.edit_shear is not None:
+            shearterm = model.get_string(ATTR_TERM_SHEAR_ANGLE, "")
+            if shearterm:
+                self.edit_shear.setText(shearterm)
+            else:
+                self.edit_shear.setText(str(model.get_double(ATTR_SHEAR_ANGLE, 0.0)))
+
+    def save(self, model: WidgetModel):
+        """Lưu góc (quy về radian) và góc xiên."""
+        ta = self.edit_angle.text().strip()
+        try:
+            val = float(ta)
+            model.put(ATTR_ANGLE, math.radians(val) if self.rad_deg.isChecked() else val)
+            model.remove(ATTR_TERM_ANGLE)
+        except ValueError:
+            if ta:
+                model.put(ATTR_TERM_ANGLE, ta)
+            else:
+                model.remove(ATTR_TERM_ANGLE)
+
+        if self.edit_shear is None:
+            return
+        ts = self.edit_shear.text().strip()
+        try:
+            model.put(ATTR_SHEAR_ANGLE, float(ts))
+            model.remove(ATTR_TERM_SHEAR_ANGLE)
+        except ValueError:
+            if ts:
+                model.put(ATTR_TERM_SHEAR_ANGLE, ts)
+            else:
+                model.remove(ATTR_TERM_SHEAR_ANGLE)
+
+
 class OrtSheet(PropertyDialogSheet):
     """
-    Tab thuộc tính Vị trí & Kích thước (Ánh xạ 1:1 từ OrtSheet.java).
+    Tab "Geometry": Position (X, Y + anchor) · Size (W, H) · Rotation (angle).
+    Mục "Advanced" thu gọn chứa vị trí tương đối (Δ) và góc xiên.
     """
-    def __init__(self, owner=None, title: str = TAB_LOCATION, parent=None):
-        super().__init__(owner=owner, title=title, parent=parent)
+    def __init__(self, owner=None, title: Optional[str] = None, parent=None,
+                 with_rotation: bool = True, with_shear: bool = True):
+        super().__init__(
+            owner=owner,
+            title=title or tr('dialog.tab_geometry', TAB_GEOMETRY),
+            parent=parent)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(12)
 
-        # 1. Khung Vị trí (Location: X, Y)
-        box_loc = self.create_sub_panel(tr('dialog.location', LBL_LOCATION))
+        # 1. Khung Vị trí (Position: X, Y + neo 3x3)
+        box_loc = self.create_sub_panel(tr('dialog.grp_position', GRP_POSITION))
         grid_loc = QGridLayout(box_loc)
         grid_loc.setContentsMargins(12, 16, 12, 12)
         grid_loc.setHorizontalSpacing(10)
@@ -117,18 +269,17 @@ class OrtSheet(PropertyDialogSheet):
             "vật không còn nhảy khỏi vị trí thiết kế khi bắt đầu chạy."))
         self.chk_delta.toggled.connect(self._on_delta_toggled)
 
-        _num_validator = QDoubleValidator(self)
-        _num_validator.setNotation(QDoubleValidator.Notation.StandardNotation)
         self.edit_x0 = QLineEdit(box_loc)
         self.edit_y0 = QLineEdit(box_loc)
         for _edit0 in (self.edit_x0, self.edit_y0):
             _edit0.setFixedWidth(72)
-            _edit0.setValidator(_num_validator)
+            # Validator regex (khong phu thuoc locale): QDoubleValidator se nuot "."
+            _edit0.setValidator(make_number_validator(_edit0, "float"))
             _edit0.setEnabled(False)
             _edit0.setPlaceholderText("0")
             _edit0.textEdited.connect(self._live_preview_location)
 
-        self._rel_row = QWidget(box_loc)
+        self._rel_row = QWidget(self)
         _rel_layout = QHBoxLayout(self._rel_row)
         _rel_layout.setContentsMargins(0, 0, 0, 0)
         _rel_layout.setSpacing(6)
@@ -138,7 +289,8 @@ class OrtSheet(PropertyDialogSheet):
         _rel_layout.addWidget(QLabel("Y₀", self._rel_row))
         _rel_layout.addWidget(self.edit_y0)
         _rel_layout.addStretch()
-        grid_loc.addWidget(self._rel_row, 2, 0, 1, 4)
+        # 0.7.6: KHONG con nam trong nhom Position — chuyen xuong muc
+        # "Advanced" (thu gon) o cuoi sheet.
 
         layout.addWidget(box_loc)
 
@@ -168,6 +320,45 @@ class OrtSheet(PropertyDialogSheet):
         grid_dim.addWidget(self.res_h, 1, 2)
 
         layout.addWidget(box_dim)
+
+        # 3. Khung Góc xoay (Rotation: angle + deg/rad) — gop tu tab Angle cu
+        self.angles = None
+        if with_rotation:
+            box_rot = self.create_sub_panel(tr('dialog.grp_rotation', GRP_ROTATION))
+            v_rot = QVBoxLayout(box_rot)
+            v_rot.setContentsMargins(12, 16, 12, 12)
+            self.angles = AngleControls(box_rot, with_shear=with_shear)
+            v_rot.addWidget(self.angles)
+            layout.addWidget(box_rot)
+
+        # 4. Muc "Advanced" (thu gon): vi tri tuong doi (Δ) + goc xien.
+        #    Chi hien khi nguoi dung mo ra -> giao dien mac dinh gon, dung
+        #    trong tam Position/Size/Rotation; backend giu nguyen hoan toan.
+        self._adv_panel = QWidget(self)
+        _adv_v = QVBoxLayout(self._adv_panel)
+        _adv_v.setContentsMargins(0, 0, 0, 0)
+        _adv_v.setSpacing(8)
+        _adv_v.addWidget(self._rel_row)
+        if self.angles is not None and self.angles.shear_row is not None:
+            _adv_v.addWidget(self.angles.shear_row)
+        _adv_v.addWidget(QLabel(tr(
+            "dialog.advanced_tip",
+            "Relative position (Δ) and shear angle — rarely needed, hidden by default."),
+            self._adv_panel))
+
+        self.btn_advanced = QToolButton(self)
+        self.btn_advanced.setCheckable(True)
+        self.btn_advanced.setChecked(False)
+        self.btn_advanced.setArrowType(Qt.ArrowType.RightArrow)
+        self.btn_advanced.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.btn_advanced.setText(tr('dialog.grp_advanced', GRP_ADVANCED))
+        self.btn_advanced.setAutoRaise(True)
+        self.btn_advanced.clicked.connect(self._on_advanced_toggled)
+
+        layout.addWidget(self.btn_advanced)
+        self._adv_panel.setVisible(False)
+        layout.addWidget(self._adv_panel)
         layout.addStretch()
 
         # Đăng ký các ô nhập liệu vào PropertyDialogSheet để hỗ trợ Input Assistant & Save Guard
@@ -175,6 +366,10 @@ class OrtSheet(PropertyDialogSheet):
         self.register_input_target(self.edit_y)
         self.register_input_target(self.edit_w)
         self.register_input_target(self.edit_h)
+        if self.angles is not None:
+            self.register_input_target(self.angles.edit_angle)
+            if self.angles.edit_shear is not None:
+                self.register_input_target(self.angles.edit_shear)
 
         # Xem trước SỐNG: khi một ô Location được định vị hợp lệ (đã validate xong),
         # dời ngay widget trên Canvas tới vị trí biểu thức trỏ tới (không cần bấm OK).
@@ -242,6 +437,34 @@ class OrtSheet(PropertyDialogSheet):
             if not self.edit_y0.text().strip():
                 self.edit_y0.setText(self._fmt(base_y))
         self._live_preview_location()
+
+    def _on_advanced_toggled(self, checked: bool):
+        """Mo/dong muc "Advanced" va doi mui ten chi huong."""
+        self._adv_panel.setVisible(checked)
+        self.btn_advanced.setArrowType(
+            Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)
+
+    def reveal_advanced(self):
+        """Mo san muc Advanced (vd khi nguoi dung bam 'Edit angle/shear')."""
+        self.btn_advanced.setChecked(True)
+        self._on_advanced_toggled(True)
+
+    def focus_angle(self) -> bool:
+        """Dua con tro vao o goc xoay (dung cho action 'Rotate/Angle...')."""
+        if self.angles is None:
+            return False
+        self.angles.edit_angle.setFocus()
+        self.angles.edit_angle.selectAll()
+        return True
+
+    def focus_shear(self) -> bool:
+        """Mo muc Advanced + dua con tro vao o goc xien (action 'Shear...')."""
+        self.reveal_advanced()
+        if self.angles is None or self.angles.edit_shear is None:
+            return False
+        self.angles.edit_shear.setFocus()
+        self.angles.edit_shear.selectAll()
+        return True
 
     def _selected_anchor(self) -> str:
         """Ten diem neo dang duoc chon trong luoi 3x3 (fallback center)."""
@@ -334,6 +557,8 @@ class OrtSheet(PropertyDialogSheet):
         all_vars = self.get_all_model_variables()
         for edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):
             edit.set_allowed_variables(exported_vars, model_variables=all_vars)
+        if self.angles is not None:
+            self.angles.set_allowed_variables(exported_vars, all_vars)
 
         # Model luu ATTR_X/Y = goc TREN-TRAI (dung dinh dang .pap cua Java), dong co
         # update_from_model quy tam = x + w/2. Nhung theo OrtSheet.java (JPAKMA), o
@@ -415,12 +640,24 @@ class OrtSheet(PropertyDialogSheet):
         for _edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):
             _edit.normalize_self_refs()
 
+        # Goc xoay + goc xien (truoc day thuoc tab Angle rieng)
+        if self.angles is not None:
+            self.angles.load(model)
+            self.angles.edit_angle.normalize_self_refs()
+            if self.angles.edit_shear is not None:
+                self.angles.edit_shear.normalize_self_refs()
+
     def save_properties(self, model: WidgetModel):
         # Chan term TU-THAM-CHIEU symbolic ve HANG SO truoc khi luu (parity
         # fusspunkt/endpunkt sheet): '<rect1>.width' trong Width cua rect1 la
         # vong tron -> khong giai duoc luc runtime/preview.
         for _edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):
             _edit.normalize_self_refs()
+        if self.angles is not None:
+            self.angles.edit_angle.normalize_self_refs()
+            if self.angles.edit_shear is not None:
+                self.angles.edit_shear.normalize_self_refs()
+            self.angles.save(model)
         # F: luu diem neo (chi khi khac center de file cu / mac dinh khong lan
         # thuoc tinh thua). center -> u=v=0.5 -> cong thuc duoi quy ve cx-w/2 nhu cu.
         _anch = self._selected_anchor()

@@ -153,6 +153,13 @@ TITLE_PROPERTIES_OF = "Properties of "
 
 TAB_LOCATION = "Location"
 TAB_ANGLE = "Angle"
+# 0.7.6: tab "Geometry" gop Location + Angle (Position/Anchor/Size/Rotation)
+# cho cac component hinh hoc; TAB_LOCATION/TAB_ANGLE giu lai cho cac dialog
+# khac va cho tuong thich file cu.
+TAB_GEOMETRY = "Geometry"
+GRP_POSITION = "Position"
+GRP_ROTATION = "Rotation"
+GRP_ADVANCED = "Advanced"
 TAB_DISPLAY = "Display"
 TAB_TEXT = "Text"
 TAB_VECTOR_TAIL = "Vector tail"
@@ -373,6 +380,9 @@ ANIMATION_SHEET_CLASSES = (
     "EndpunktSheet", "FusspunktSheet", "OrtSheet",
     "WinkelSheet", "PinDialogSheet", "TextSheet",
     "ScaledGaugeDialogSheet", "GraphenProperties",
+    # 0.7.6: Event builder chọn widget đích trong danh sách đối tượng của scene
+    # (và Input Assistant gợi ý tên widget cho ô script).
+    "OnChangeScriptSheet",
 )
 
 # --- Fallback thong bao validate dung >= 2 noi (NumberLineEdit + InlineEditor
@@ -385,3 +395,7 @@ ATTR_ICON = "iconfile"
 
 # --- OnChangeScriptSheet: khoa luu kich ban su kien trong model ---
 ATTR_ONCHANGE_SCRIPT = "script"
+
+# Dong dau cua `script` do Event builder sinh ra: JSON luat su kien (mot dong,
+# de boc tach). GUI dung de doc/ghi, bo sinh ma dung de loai khoi ma chay.
+EVENT_RULES_HEADER = "// EVENT-RULES:"

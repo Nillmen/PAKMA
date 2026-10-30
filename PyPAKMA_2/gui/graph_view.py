@@ -20,6 +20,7 @@ from util.resource_manager import Icons, get_icon
 from util.i18n import tr, bind_tip, bind_text
 from gui.widget import (
     WidgetPanel, WidgetView, ANIMATION_WIDGET_MAP,
+    ANIMATION_WIDGET_LABELS, ANIMATION_WIDGET_GROUPS,
     VectorWidget, TextAreaWidget, ImageWidget,
 )
 
@@ -179,6 +180,8 @@ class GraphView(QWidget):
 
         # ========== 1. KHỞI TẠO CANVAS & VIEWPORT TRƯỚC ==========
         self.canvas_scene = WidgetPanel(width=ANIMATION_CANVAS_WIDTH, height=ANIMATION_CANVAS_HEIGHT)
+        # Chuột phải trên vùng trống -> "Add Component" > "<nhóm palette>" > "<Component>"
+        self.canvas_scene.component_menu_enabled = True
         self.canvas_view = WidgetView(self.canvas_scene)
 
         # ========== 2. BUTTON BAR (Thanh ngang phía trên) ==========
@@ -250,46 +253,16 @@ class GraphView(QWidget):
         self.tool_button_group.addButton(self.pointer_btn)
         palette_layout.addWidget(self.pointer_btn, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        # --- Nhóm 1: Input Controls (mở sẵn) ---
-        group1 = CollapsibleGroup(collapsed=False, title_key="ui.group_input", title_default="Input controls")
-        self._add_tool(group1, Icons.INPUT_BUTTON, "ui.tool_button", "Button")
-        self._add_tool(group1, Icons.INPUT_CHOICE, "ui.tool_choice", "Radiobuttons")
-        self._add_tool(group1, Icons.INPUT_OPTION, "ui.tool_option", "Checkboxes")
-        self._add_tool(group1, Icons.INPUT_SCROLLBAR, "ui.tool_scrollbar", "Scrollbar")
-        self._add_tool(group1, Icons.INPUT_TOUCHPAD, "ui.tool_touchpad", "2D Input")
-        self._add_tool(group1, Icons.INPUT_EDITFIELD, "ui.tool_edit", "Input field")
-        palette_layout.addWidget(group1)
-
-        # --- Nhóm 2: Shapes & Drawing (mở sẵn) ---
-        group2 = CollapsibleGroup(collapsed=False, title_key="ui.group_shapes", title_default="Shapes & drawing")
-        self._add_tool(group2, Icons.SHAPE_RECT, "ui.tool_rect", "Rectangle")
-        self._add_tool(group2, Icons.SHAPE_OVAL, "ui.tool_oval", "Oval")
-        self._add_tool(group2, Icons.SHAPE_LABEL_RECT, "ui.tool_labelrect", "Rectangle with labels")
-        self._add_tool(group2, Icons.SHAPE_BAR, "ui.tool_bar", "Bar")
-        self._add_tool(group2, Icons.SHAPE_SPRING, "ui.tool_spring", "Spring")
-        self._add_tool(group2, Icons.SHAPE_ARROW, "ui.tool_arrow", "Arrow")
-        self._add_tool(group2, Icons.SHAPE_VECTOR, "ui.tool_vector", "Vector")
-        self._add_tool(group2, Icons.SHAPE_CHAIN_VECTOR, "ui.tool_chainvector", "Chain vector")
-        self._add_tool(group2, Icons.SHAPE_MULTI_VECTOR, "ui.tool_multivector", "Multi vector")
-        self._add_tool(group2, Icons.SHAPE_POLYGON, "ui.tool_polygon", "Polygon")
-        self._add_tool(group2, Icons.SHAPE_TEXT, "ui.tool_text", "Text")
-        self._add_tool(group2, Icons.SHAPE_TEXTAREA, "ui.tool_textarea", "Formatted text")
-        palette_layout.addWidget(group2)
-
-        # --- Nhóm 3: Gauges & Measurement (đóng sẵn) ---
-        group3 = CollapsibleGroup(collapsed=True, title_key="ui.group_gauges", title_default="Gauges & measurement")
-        self._add_tool(group3, Icons.GAUGE_PIN, "ui.tool_pin", "Pin widget")
-        self._add_tool(group3, Icons.GAUGE_GRAPH, "ui.tool_graph", "Graph")
-        self._add_tool(group3, Icons.GAUGE_ANALOG, "ui.tool_analog", "Analog gauge")
-        self._add_tool(group3, Icons.GAUGE_LINEAR, "ui.tool_linear", "Linear gauge")
-        self._add_tool(group3, Icons.GAUGE_DIGITAL, "ui.tool_digit", "Digital gauge")
-        self._add_tool(group3, Icons.GAUGE_THERMOMETER, "ui.tool_thermometer", "Thermometer")
-        self._add_tool(group3, Icons.GAUGE_MOUSE, "ui.tool_mouse", "Mouse measurement")
-        self._add_tool(group3, Icons.GAUGE_COORDINATE, "ui.tool_coord", "Coordinates")
-        self._add_tool(group3, Icons.GAUGE_PLOTTER3D, "ui.tool_plotter3d", "3D Graph")
-        self._add_tool(group3, Icons.GAUGE_IMAGE_MATRIX, "ui.tool_image", "Image matrix")
-        self._add_tool(group3, Icons.VIDEO, "ui.tool_video", "Video")
-        palette_layout.addWidget(group3)
+        # --- Nhóm 1..3: Input Controls / Shapes & Drawing / Gauges & Measurement ---
+        # Dựng từ ANIMATION_WIDGET_GROUPS — cùng nguồn với menu chuột phải
+        # "Add Component" nên palette và menu ngữ cảnh không bao giờ lệch nhau.
+        for title_key, title_default, collapsed, tool_ids in ANIMATION_WIDGET_GROUPS:
+            group = CollapsibleGroup(collapsed=collapsed, title_key=title_key,
+                                     title_default=title_default)
+            for icon_id in tool_ids:
+                key, default = ANIMATION_WIDGET_LABELS[icon_id]
+                self._add_tool(group, icon_id, key, default)
+            palette_layout.addWidget(group)
 
         # --- Nhóm 4: PM Widgets in Animation (khớp 1:1 GraphView.java dòng 251-276) ---
         self.group_pm = CollapsibleGroup(collapsed=True, title_key="ui.group_pm", title_default="Model widgets")

@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
 )
 from gui.input.formula_line_edit import FormulaLineEdit
-from gui.input.number_line_edit import NumberLineEdit
+from gui.input.number_line_edit import NumberLineEdit, parse_number
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -100,15 +100,10 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         self.edit_text.setText(model.get_string("text", ""))
 
     def save_properties(self, model: WidgetModel):
-        try:
-            vorkomma = max(1, int(self.edit_pre.text().strip()))
-        except ValueError:
-            vorkomma = 3
-
-        try:
-            nachkomma = max(0, int(self.edit_post.text().strip()))
-        except ValueError:
-            nachkomma = 2
+        vorkomma = int(parse_number(self.edit_pre.text(), 3))
+        vorkomma = max(1, vorkomma)
+        nachkomma = int(parse_number(self.edit_post.text(), 2))
+        nachkomma = max(0, nachkomma)
 
         model.put(ATTR_DOTPOS, vorkomma)
         model.put(ATTR_DIGIT, vorkomma + nachkomma)
@@ -116,11 +111,9 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         val_str = self.edit_val.text().strip()
         if val_str:
             model.put(ATTR_TERM_VALUE, val_str)
-            try:
-                num_val = float(val_str)
+            num_val = parse_number(val_str, None)
+            if num_val is not None:
                 model.put(ATTR_VALUE, num_val)
-            except ValueError:
-                pass
         else:
             model.remove(ATTR_TERM_VALUE)
 

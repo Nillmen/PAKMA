@@ -10,7 +10,7 @@ from gui.command.command_processor import CommandProcessor
 from util.constants import (
     ACTION_UNDO, ACTION_REDO, SHORTCUT_UNDO, SHORTCUT_REDO, Icons
 )
-from util.i18n import tr, I18nManager
+from util.i18n import tr, bind_call
 
 
 class UndoAction(ActionStrategy):
@@ -30,7 +30,8 @@ class UndoAction(ActionStrategy):
         self.setEnabled(False)
         self.setToolTip(f"{tr('ui.undo', ACTION_UNDO)} ({SHORTCUT_UNDO})")
         # Ngon ngu doi -> tooltip (hint) tinh lai bang tr() ngay, khong can khoi dong lai.
-        I18nManager.get_instance().language_changed.connect(lambda *_: self._update_tooltip())
+        # bind_call tự động bỏ qua khi Qt đã xóa Action (tránh RuntimeError lần sau).
+        bind_call(self, "_update_tooltip")
 
     def attach_processor(self, processor: Optional[CommandProcessor]):
         """Kết nối tới CommandProcessor của Tab đang hoạt động."""

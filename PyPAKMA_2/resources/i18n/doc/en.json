@@ -263,7 +263,7 @@
           "items": [
             {"name": "x, y", "description": "Top-left corner or centre coordinates. Accepts dynamic formulas (e.g. o1.x + 10).", "item_type": "float"},
             {"name": "width, height", "description": "Width and height of the rectangle.", "item_type": "float", "default_val": "60 x 40"},
-            {"name": "Color", "description": "Fill colour and border colour of the block.", "item_type": "color"},
+            {"name": "Display", "description": "Fill colour and border colour of the block.", "item_type": "color"},
             {"name": "Rotation (Phi)", "description": "Rotation angle around the centre (degrees or radians).", "item_type": "float"}
           ],
           "tips": [
@@ -324,7 +324,7 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Create it:</b> pick <i>Spring</i> in the <i>Shapes &amp; drawing</i> group and click once on the canvas.</li><li><b>Anchor both ends:</b> drag the first and the second end handle onto the two objects to be connected (wall and mass).</li><li><b>Follow the objects:</b> in Properties, on the <i>Start point / Coils</i> and <i>End point</i> sheets, enter a reference to the centre of the object; open <i>Input assistance</i> to insert a reference of the form <code>&lt;name&gt;.</code></li><li><b>Appearance:</b> the <i>Color</i> sheet changes colour and line width; the coils field changes how tight the spring is drawn.</li></ol>",
+          "content_html": "<ol><li><b>Create it:</b> pick <i>Spring</i> in the <i>Shapes &amp; drawing</i> group and click once on the canvas.</li><li><b>Anchor both ends:</b> drag the first and the second end handle onto the two objects to be connected (wall and mass).</li><li><b>Follow the objects:</b> in Properties, on the <i>Start point / Coils</i> and <i>End point</i> sheets, enter a reference to the centre of the object; open <i>Input assistance</i> to insert a reference of the form <code>&lt;name&gt;.</code></li><li><b>Appearance:</b> the <i>Display</i> sheet changes colour and line width; the coils field changes how tight the spring is drawn.</li></ol>",
           "tips": ["Common mistake: the spring does not stretch while running - check that both end points really sit on the objects and that the reference to their centre has been entered."]
         },
         {

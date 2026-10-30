@@ -397,8 +397,9 @@ class FarbSheet(PropertyDialogSheet):
 
         Khong bao gio ghi de len chu cua nguoi dung: o dang chua bieu thuc, o
         dang trong (user xoa de gao lai) hoặc o dang duoc focus deu giu nguyen.
-        Gia tri kenh hien tai van duoc truyen qua `set_current_value` de nhan
-        ket qua ben canh o con hien con so thay vi chi bao 'Not determined'.
+        Gia tri kenh hien tai van duoc truyen qua `set_current_value` de cac
+        phan tinh toan ben trong (live preview, luu mau) dung dung so that;
+        0.7.6 khong con ve con so do canh o nhap.
         """
         edits = getattr(self, "color_term_edits", None)
         if not edits:

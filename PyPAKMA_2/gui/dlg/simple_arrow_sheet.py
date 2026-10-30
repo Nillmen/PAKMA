@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QIcon
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
-from gui.input.number_line_edit import NumberLineEdit
+from gui.input.number_line_edit import NumberLineEdit, parse_number
 from model.widget_model import WidgetModel
 from util.resource_manager import get_icon
 from util.i18n import tr
@@ -201,19 +201,13 @@ class SimpleArrowSheet(FusspunktSheet):
         ):
             model.put(ATTR_DESIGN_SHAFT, int(shaft_val))
 
-        try:
-            b = float(self.edit_breadth.text().strip())
-            if self._loaded_breadth is not None or b != 20.0:
-                model.put(ATTR_BREADTH, b)
-        except ValueError:
-            pass
+        b = parse_number(self.edit_breadth.text(), None)
+        if b is not None and (self._loaded_breadth is not None or b != 20.0):
+            model.put(ATTR_BREADTH, b)
 
-        try:
-            w = float(self.edit_linewidth.text().strip())
-            if self._loaded_linewidth is not None or w != 2.4:
-                model.put(ATTR_LINE_WIDTH, w)
-        except ValueError:
-            pass
+        w = parse_number(self.edit_linewidth.text(), None)
+        if w is not None and (self._loaded_linewidth is not None or w != 2.4):
+            model.put(ATTR_LINE_WIDTH, w)
 
         dash_val = self.combo_dashes.currentData()
         if dash_val:
@@ -302,9 +296,6 @@ class ArrowSheet(FusspunktSheet):
         ):
             model.put(ATTR_DESIGN_HEAD, int(h_val))
 
-        try:
-            b = float(self.edit_breadth.text().strip())
-            if self._loaded_breadth is not None or b != 36.0:
-                model.put(ATTR_BREADTH, b)
-        except ValueError:
-            pass
+        b = parse_number(self.edit_breadth.text(), None)
+        if b is not None and (self._loaded_breadth is not None or b != 36.0):
+            model.put(ATTR_BREADTH, b)

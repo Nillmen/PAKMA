@@ -7,7 +7,8 @@ from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QFont
 from gui.main_frame import MainFrame
 from util.resource_manager import apply_app_stylesheet, apply_light_palette
-from util.constants import APP_QT_STYLE, APP_FONT_FAMILY, APP_FONT_SIZE
+from util.constants import APP_QT_STYLE, APP_FONT_FAMILY
+from util.app_settings import AppSettings
 
 
 class PakmaApplication(QApplication):
@@ -28,7 +29,9 @@ class PakmaApplication(QApplication):
         # 'toi thui' (nhung vung QSS khong ph). Ep palette SANG co dinh (hard-code,
         # bat chu theme OS) de dong nhat moi may - an tohon standardPalette().
         apply_light_palette(self)
-        self.setFont(QFont(APP_FONT_FAMILY, APP_FONT_SIZE))
+        # Co chu lay tu hop Cai dat (QSettings); APP_FONT_SIZE chi la mac dinh
+        # lan chay dau, nguoi dung doi thi lần sau vẫn giữ.
+        self.setFont(QFont(APP_FONT_FAMILY, AppSettings.get_instance().ui_font_size()))
 
         # Áp dụng stylesheet tập trung từ Unified Resource Manager
         apply_app_stylesheet(self)

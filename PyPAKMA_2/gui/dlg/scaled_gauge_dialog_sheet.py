@@ -7,7 +7,9 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
 )
 from gui.input.formula_line_edit import FormulaLineEdit
-from gui.input.number_line_edit import NumberLineEdit, check_min_lt_max, check_positive
+from gui.input.number_line_edit import (
+    NumberLineEdit, check_min_lt_max, check_positive, parse_number
+)
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -98,31 +100,26 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         self.edit_val.setText(val_term)
 
     def save_properties(self, model: WidgetModel):
-        try:
-            model.put(ATTR_MIN, float(self.edit_min.text().strip()))
-        except ValueError:
-            pass
+        v_min = parse_number(self.edit_min.text(), None)
+        if v_min is not None:
+            model.put(ATTR_MIN, v_min)
 
-        try:
-            model.put(ATTR_MAX, float(self.edit_max.text().strip()))
-        except ValueError:
-            pass
+        v_max = parse_number(self.edit_max.text(), None)
+        if v_max is not None:
+            model.put(ATTR_MAX, v_max)
 
-        try:
-            model.put(ATTR_TICKSTEP, float(self.edit_step.text().strip()))
-        except ValueError:
-            pass
+        v_step = parse_number(self.edit_step.text(), None)
+        if v_step is not None:
+            model.put(ATTR_TICKSTEP, v_step)
 
         model.put(ATTR_GAUGE_TEXT, self.edit_txt.text().strip())
 
         val_str = self.edit_val.text().strip()
         if val_str:
             model.put(ATTR_TERM_VALUE, val_str)
-            try:
-                num_val = float(val_str)
+            num_val = parse_number(val_str, None)
+            if num_val is not None:
                 model.put(ATTR_VALUE, num_val)
-            except ValueError:
-                pass
         else:
             model.remove(ATTR_TERM_VALUE)
 

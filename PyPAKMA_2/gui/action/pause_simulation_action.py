@@ -4,7 +4,7 @@ Action tạm dừng / tiếp tục mô phỏng PME (Phím tắt Space).
 from PyQt6.QtGui import QAction, QKeySequence
 from pme.pme_engine import PMEEngine
 from util.resource_manager import get_icon
-from util.i18n import tr, I18nManager
+from util.i18n import tr, bind_call
 from util.constants import (
     Icons, ACTION_SIM_PAUSE, TOOLTIP_SIM_PAUSE, TOOLTIP_SIM_RESUME,
     SHORTCUT_SIM_PAUSE, SIM_STATE_RUNNING, SIM_STATE_PAUSED
@@ -23,7 +23,8 @@ class PauseSimulationAction(QAction):
         self.engine.state_changed.connect(self._on_state_changed)
         self._apply_text()
         # Tu dong dich lai nhan/tooltip khi nguoi dung doi ngon ngu truc tiep.
-        I18nManager.get_instance().language_changed.connect(lambda *_: self._apply_text())
+        # bind_call tự động bỏ qua khi Qt đã xóa Action (tránh RuntimeError lần sau).
+        bind_call(self, "_apply_text")
 
     def _apply_text(self):
         self.setText(tr('ui.pause', ACTION_SIM_PAUSE))

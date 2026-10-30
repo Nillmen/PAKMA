@@ -144,6 +144,19 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         if sheet in self.sheets:
             return
 
+        # 0.7.6: sheet tự khai báo có áp dụng cho component này không. Không áp
+        # dụng (vd tab Image cho tam giác) -> bỏ hẳn tab thay vì hiện tab rỗng.
+        is_applicable = getattr(sheet, "is_applicable", None)
+        if callable(is_applicable):
+            try:
+                applicable = bool(is_applicable())
+            except Exception:
+                applicable = True  # lỗi kiểm tra -> giu tab (an toan)
+            if not applicable:
+                sheet.setParent(None)
+                sheet.deleteLater()
+                return
+
         from PyQt6.QtWidgets import QScrollArea, QFrame
 
         scroll = QScrollArea(self.tab_widget)
@@ -240,7 +253,11 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         `is_valid()` → chi can Save Guard duoi day la du che chan."""
         # 0. Chot chan Save Guard: GOM TAT CA loi block cua MOI sheet (kem ten
         # tab) + o ten cap dialog, hien mot hop thoai danh sach danh so.
-        from gui.input.status_feedback import collect_validation_errors, field_display_label
+        from gui.input.status_feedback import (
+            arm_validation_errors, collect_validation_errors, field_display_label)
+        # 0.7.6: bam OK = luc DUYET TOAN BO — bat hien loi o moi o roi moi gom,
+        # nho vay o sai se to vien do + hien thong bao ngay tai truong.
+        arm_validation_errors(self)
         all_errors = []  # (widget, label, message, tab_name)
         first_bad_idx = None
         for idx, sheet in enumerate(self.sheets):

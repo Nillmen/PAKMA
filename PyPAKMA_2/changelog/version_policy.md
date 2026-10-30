@@ -18,6 +18,20 @@ Mỗi bản nằm trong `changelog/releases/<version>.md` với các mục:
 - Chi tiết Thay đổi: Added, Changed, Fixed
 - Known Issues (nếu có)
 
+Release notes **chỉ phục vụ người dùng / hội đồng nghiệm thu**: mô tả thay đổi theo
+trải nghiệm sử dụng, không liệt kê tên tệp mã nguồn, không ghi các mốc trung gian
+trong ngày. Chi tiết kỹ thuật theo ngày/tệp đặt ở `changelog/devlog/<version>-devlog.md`
+(quy ước trong `changelog/devlog/README.md`); release notes chỉ chèn một mục
+"Nhật ký kỹ thuật" dẫn sang dev log tương ứng.
+
+## Đánh số kiểm thử
+- Một chuỗi kiểm thử được đặt theo tuần (ví dụ `TC7-01`, `TC7-02`, …) và **nối tiếp
+  dần**, mỗi khi bổ sung bộ test mới thì lấy số tiếp theo của chuỗi đã có.
+- **Không mở chuỗi mới (`TC8-…`) khi chuỗi cũ chưa được duyệt / chốt**; chỉ chuyển
+  sang prefix mới khi bắt đầu một giai đoạn đánh số mới đã được thống nhất.
+- Mã trong tài liệu, tên hàm test và docstring phải trùng nhau để truy vết được từ
+  sheet "Thiết kế Testcase" tới hàm kiểm thử.
+
 ## Đăng ký bản phát hành
 - `changelog/versions.json` là nguồn dữ liệu duy nhất cho hộp thoại Versions.
 - Trường `current_version` và `is_current` phải trỏ đúng bản mới nhất.

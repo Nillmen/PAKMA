@@ -1,10 +1,13 @@
 from PyQt6.QtWidgets import QMainWindow
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import QApplication
 from gui.main_view import MainView
 from model.notification_center import NotificationCenter
 from util.i18n import tr, I18nManager
-from util.constants import (APP_TITLE, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT,
+from util.constants import (APP_TITLE, APP_FONT_FAMILY, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT,
                             MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+from util.app_settings import AppSettings, KEY_UI_FONT_SIZE
 
 
 class MainFrame(QMainWindow):
@@ -24,6 +27,11 @@ class MainFrame(QMainWindow):
         self.resize(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
         self.setMinimumSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
 
+        # Cau hinh cap ung dung (nut Cai dat): co chu toan cua app va kich thuoc
+        # cua so duoc doc tu QSettings, khong thuoc ve file .bao nao.
+        self.app_settings = AppSettings.get_instance()
+        self.app_settings.changed.connect(self._on_setting_changed)
+
         # Ánh xạ: getContentPane().add( view, BorderLayout.CENTER )
         self.main_view = MainView(self)
         self.setCentralWidget(self.main_view)
@@ -35,8 +43,9 @@ class MainFrame(QMainWindow):
         self.status_ready = True  # chi khi chua co thong bao khac moi ghi "Ready"
         self.statusBar().showMessage(tr("ui.status_ready", "Ready"))
 
-        # Center window
-        self.center_window()
+        # Center window - hoac phuc hoi kich thuoc/vi tri da nho lan truoc
+        # (PAKMA 2002 cung co tuy chon 'Fenstergroesse merken' trong Project Options).
+        self._restore_window_geometry()
 
         # Dang ky hot-switch ngon ngu cho khung cua so chinh.
         I18nManager.get_instance().register_retranslate_target(self)
@@ -81,8 +90,34 @@ class MainFrame(QMainWindow):
         super().setWindowTitle(f"{APP_TITLE} - {self._title}{mark}")
 
     def closeEvent(self, event):
+        self._remember_window_geometry()
         self._unsubscribe_document()
         super().closeEvent(event)
+
+    # -----------------------------------------------------------------
+    # Cau hinh ung dung (SettingsDialog -> AppSettings -> o day)
+    # -----------------------------------------------------------------
+
+    def _on_setting_changed(self, key: str):
+        """Ap dung ngay mot muc vua doi trong hop Cai dat, khong can khoi dong lai."""
+        if key == KEY_UI_FONT_SIZE:
+            app = QApplication.instance()
+            if app is not None:
+                # Doi font cua toan app: widget ty de font theo se to/nho theo;
+                # widget bi QSS ep font-size rieng van giu nguyen (hanh vi Qt).
+                app.setFont(QFont(APP_FONT_FAMILY, self.app_settings.ui_font_size()))
+
+    def _restore_window_geometry(self):
+        """Phuc hoi kich thuoc + vi tri cua so lan truoc; neu khong co thi giua man hinh."""
+        data = self.app_settings.window_geometry()
+        if data and self.restoreGeometry(data):
+            return
+        self.center_window()
+
+    def _remember_window_geometry(self):
+        """Luu kich thuoc cua so khi dong (chi khi nguoi dung bat tuy chon nho)."""
+        if self.app_settings.remember_window_geometry():
+            self.app_settings.set_window_geometry(self.saveGeometry())
 
     def center_window(self):
         """Ánh xạ từ WindowUtilities.centerWindow()"""

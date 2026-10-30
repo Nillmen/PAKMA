@@ -5,15 +5,16 @@ JPAKMA: TextWidget dung TextSheet (chi co o chu + Script mode), TextAreaWidget
 dung TextAreaSheet (+ HTML mode + Alignment). PyPAKMA truoc day dung chung
 TextSheet cho ca hai -> thieu 2 dieu khien nay.
 """
-from conftest import FakeOwner
+from conftest import FakeOwner, put_on_scene
 from gui.dlg.text_sheet import TextAreaSheet, TextSheet
 from gui.widget.text_area_widget import TextAreaWidget
 from gui.widget.text_widget import TextWidget
 from model.widget_model import WidgetModel
 from util.constants import (
     ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT, ATTR_ALIGN, ATTR_HTML, ATTR_TEXT,
-    ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, TAB_TEXT,
+    ATTR_NUMBER_FORMAT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, TAB_TEXT,
 )
+from util.math_util import format_decimal
 
 
 def make_model(**attrs):
@@ -199,3 +200,86 @@ def test_font_style_bold_italic_combined(qtbot):
     sheet.chk_italic.setChecked(True)
     sheet.save_properties(model)
     assert model.get_int("fontstyle") == 3  # bold | italic
+
+
+# ---------------- FT-07: Number format (TextFormatPane.java) ----------------
+
+def test_number_format_presets_and_pattern_state(qtbot):
+    """Combo = 2 muc dich (default/custom) + 6 mau co san; o Pattern chi bat khi custom."""
+    model = make_model(**{ATTR_TEXT: "abc"})
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    assert sheet.cb_format.count() == 2 + len(TextAreaSheet.FORMAT_PRESETS)
+    assert sheet.cb_format.currentIndex() == 0
+    assert sheet.edit_format.isEnabled() is False
+    sheet.cb_format.setCurrentIndex(2)      # "0.##"
+    assert sheet.edit_format.text() == "0.##"
+    assert sheet.edit_format.isEnabled() is False
+    sheet.cb_format.setCurrentIndex(1)      # custom
+    assert sheet.edit_format.isEnabled() is True
+
+
+def test_number_format_stock_round_trip(qtbot):
+    model = make_model(**{ATTR_TEXT: "abc"})
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    sheet.cb_format.setCurrentIndex(3)      # "0.###E0"
+    sheet.save_properties(model)
+    assert model.get_string(ATTR_NUMBER_FORMAT) == "0.###E0"
+    reopened = make_sheet(qtbot, model)
+    reopened.load_properties(model)
+    assert reopened.cb_format.currentIndex() == 3
+    assert reopened.edit_format.text() == "0.###E0"
+
+
+def test_number_format_custom_round_trip(qtbot):
+    model = make_model(**{ATTR_TEXT: "abc"})
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    sheet.cb_format.setCurrentIndex(1)
+    sheet.edit_format.setText("#,##0.0")
+    sheet.save_properties(model)
+    assert model.get_string(ATTR_NUMBER_FORMAT) == "#,##0.0"
+    reopened = make_sheet(qtbot, model)
+    reopened.load_properties(model)
+    assert reopened.cb_format.currentIndex() == 1
+    assert reopened.edit_format.isEnabled() is True
+    assert reopened.edit_format.text() == "#,##0.0"
+
+
+def test_number_format_default_removes_key(qtbot):
+    """TextFormatPane.saveProperties: muc default -> xoa key, .pap khong bi ban."""
+    model = make_model(**{ATTR_TEXT: "abc", ATTR_NUMBER_FORMAT: "0.##"})
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    assert sheet.cb_format.currentIndex() == 2
+    sheet.cb_format.setCurrentIndex(0)
+    sheet.save_properties(model)
+    assert not model.contains(ATTR_NUMBER_FORMAT)
+
+
+def test_format_decimal_parity_with_decimal_format(qtbot):
+    assert format_decimal(1234.5678, "0.##") == "1234.57"
+    assert format_decimal(3.14159, "0.00 s") == "3.14 s"
+    assert format_decimal(0.5, "00%") == "50%"
+    assert format_decimal(1234.0, "0.###E0") == "1.234E3"
+    assert format_decimal(0.0012, "0.###E0") == "1.2E-3"
+    assert format_decimal(1234567.89, "#,##0.0") == "1,234,567.9"
+
+
+def test_number_format_applied_to_text_script(qtbot):
+    """TextAreaWidget.getFunctionScript: co 'format' thi boc format(pattern, ...)."""
+    widget = TextAreaWidget("textarea1")
+    put_on_scene(widget)
+    widget.model.put(ATTR_TEXT_SCRIPT, "1234.5678")
+    widget.model.put(ATTR_NUMBER_FORMAT, "0.##")
+    widget.apply_simulation_step(0.0)
+    assert widget.content == "1234.57"
+
+
+def test_text_script_without_format_keeps_old_rounding(qtbot):
+    widget = TextAreaWidget("textarea2")
+    put_on_scene(widget)
+    widget.model.put(ATTR_TEXT_SCRIPT, "3.14159")
+    widget.apply_simulation_step(0.0)
+    assert widget.content == "3.14"

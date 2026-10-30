@@ -148,11 +148,15 @@ class NameLineEdit(QLineEdit):
         return self._report(True, "")
 
     def _report(self, ok: bool, msg: str):
+        """Bao ket qua validate: KHONG phat thong bao thanh cong (0.7.6).
+
+        Ten hop le tro ve trang thai trung tinh; chi khi sai moi to vien do va
+        hien loi ngan ngay duoi o (truoc day luon hien "Valid name").
+        """
         self._is_valid = ok
         self._last_error_message = "" if ok else msg
-        ok_msg = tr("name.valid", "\u2713 Valid name") if ok else ""
-        self.setProperty("formulaState", "valid" if ok else "invalid")
+        self.setProperty("formulaState", "neutral" if ok else "invalid")
         self.style().unpolish(self)
         self.style().polish(self)
         self.setToolTip("" if ok else f"\u26a0 {msg}")
-        self.validation_changed.emit(ok, ok_msg if ok else msg, "ok" if ok else "block")
+        self.validation_changed.emit(ok, "" if ok else msg, "ok" if ok else "block")

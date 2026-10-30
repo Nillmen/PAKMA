@@ -1,4 +1,5 @@
 import os
+import time
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QToolBar, QFileDialog, QApplication)
 from PyQt6.QtCore import QSize, Qt
 
@@ -27,6 +28,7 @@ from util.constants import (
 )
 from util.resource_manager import Icons, get_icon
 from util.i18n import tr, I18nManager
+from util.app_settings import AppSettings
 
 
 class MainView(QWidget):
@@ -57,6 +59,7 @@ class MainView(QWidget):
         self.pme_engine = PMEEngine.get_instance(self.document)
         self.pme_engine.attach_view(PMEViewBridge(self))
         self.pme_engine.state_changed.connect(self._on_sim_state_changed)
+        self.pme_engine.script_error.connect(self._on_script_error)
         self.is_presentation_mode = False
         self.mode_action = None
 
@@ -239,6 +242,16 @@ class MainView(QWidget):
         act.triggered.connect(self.open_project_options)
         self.design_buttons.append(act)
 
+        # --- settings (cai dat cap ung dung: ngon ngu, chu, thu muc, in, cua so) ---
+        # PAKMA 2002 co menu PAKMA-Einstellungen; JPAKMA khong co (Language lay tu
+        # Locale cua he dieu hanh). Day la nut cua TOAN BO ung dung nen KHONG
+        # design_buttons (che do presentation van can doi ngon ngu/chu).
+        act = toolbar.addAction(get_icon(Icons.SETTINGS), tr("ui.settings", "Settings"))
+        act.setToolTip(tr("ui.settings_tip", "Application settings (language, fonts, folders)"))
+        reg(act, "ui.settings", "Settings",
+            "ui.settings_tip", "Application settings (language, fonts, folders)")
+        act.triggered.connect(self.open_settings)
+
         # --- measlesetup ---
         act = toolbar.addAction(get_icon(Icons.MEASLE_SETUP), tr("ui.measle_setup", "Measle Setup"))
         act.setToolTip(tr("ui.measle_setup_tip", "Setup measurement sources"))
@@ -326,17 +339,24 @@ class MainView(QWidget):
         """In đúng cửa sổ (canvas) đang hiển thị ra máy in / PDF.
         Ánh xạ 'Print active window' của PAKMA 2002: chụp khung hình đang xem rồi vẽ co giãn vừa trang."""
         from PyQt6.QtGui import QPainter
-        from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
+        from PyQt6.QtPrintSupport import QPrinter, QPrintDialog, QPrinterInfo
         from PyQt6.QtWidgets import QDialog
         canvas = getattr(self.current_view, "canvas_view", None) if self.current_view else None
         if canvas is None:
             canvas = self.current_view  # tab Script khong co canvas_view -> in ca view
         if canvas is None or canvas.width() <= 0 or canvas.height() <= 0:
             return
+        store = AppSettings.get_instance()
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        dialog = QPrintDialog(printer, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
+        # Nho may in da chon lan truoc (dang PAKMA 2002: in thang, khong hoi lai).
+        remembered = store.printer_name()
+        if remembered and QPrinterInfo.printerInfo(remembered).isValid():
+            printer.setPrinterName(remembered)
+        if store.show_print_dialog():
+            dialog = QPrintDialog(printer, self)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            store.set_printer_name(printer.printerName())
         src = canvas.viewport() if hasattr(canvas, "viewport") else canvas
         pixmap = src.grab()
         if pixmap.isNull():
@@ -548,6 +568,24 @@ class MainView(QWidget):
         dlg = ProjectOptionsDialog(self.document.settings, self, on_saved=self._on_project_options_saved)
         dlg.exec()
 
+    def open_settings(self):
+        """Mở hộp thoại Cài đặt cấp ứng dụng (SettingsDialog - nút bánh răng).
+
+        Ngôn ngữ/cỡ chữ/thư mục/in/cửa sổ được lưu trong QSettings nên đổi một
+        lần là các lần chạy sau vẫn giữ; riêng cỡ chữ áp dụng ngay qua signal
+        AppSettings.changed mà MainFrame đang nghe.
+        """
+        from gui.dlg.settings_dialog import SettingsDialog
+        dlg = SettingsDialog(self)
+        dlg.exec()
+
+    def project_folder(self) -> str:
+        """Thư mục mặc định khi Mở/Lưu/Snapshot: người dùng đặt, nếu không thì demo-pap."""
+        demo_dir = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
+        folder = AppSettings.get_instance().start_directory(demo_dir)
+        return folder if folder and os.path.isdir(folder) else ""
+
     def open_measle_setup(self):
         """Mở hộp thoại cấu hình thiết bị đo (Measle Setup - nút measlesetup.gif).
 
@@ -578,7 +616,8 @@ class MainView(QWidget):
             return
 
         path, sel = QFileDialog.getSaveFileName(
-            self, tr("ui.snapshot", "Snapshot"), "snapshot.svg",
+            self, tr("ui.snapshot", "Snapshot"),
+            os.path.join(self.project_folder(), "snapshot.svg"),
             "SVG file (*.svg);;PNG file (*.png)")
         if not path:
             return
@@ -726,6 +765,25 @@ class MainView(QWidget):
                 else:
                     panel.set_design_mode(not getattr(self, "is_presentation_mode", False))
 
+    def _on_script_error(self, message: str):
+        """Bao loi thuc thi PASCL ra status bar + console Script + crash log.
+
+        Anh xa PASCLEvent.RUNTIME_ERROR_EVENT cua JPAKMA: truoc day loi chi bi
+        in ra stdout cua luong nen nen nguoi dung khong thay gi.
+        """
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        if hasattr(self, "script_view") and self.script_view:
+            self.script_view.msg_list.appendPlainText(f"[{ts}] SCRIPT RUNTIME ERROR: {message}\n")
+        parent_frame = self.window()
+        if parent_frame and hasattr(parent_frame, "statusBar"):
+            parent_frame.statusBar().showMessage(
+                tr('ui.script_error', "Script error: {message}").format(message=message), 8000)
+        try:
+            from crash_log import CrashLog
+            CrashLog().write(f"[{ts}] [script] {message}\n")
+        except Exception:
+            pass
+
     def load_file(self, file_path: str):
         """Nạp tệp dự án từ đĩa (.pap, .pm, .xml) và hiển thị lên toàn bộ các Tab."""
         if not os.path.exists(file_path):
@@ -775,11 +833,10 @@ class MainView(QWidget):
 
     def open_file_dialog(self):
         """Mở hộp thoại chọn tệp dự án PAKMA để nạp lên giao diện."""
-        demo_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
         file_path, _ = QFileDialog.getOpenFileName(
             self,
             tr('ui.open_project', "Open PAKMA Project"),
-            demo_dir if os.path.exists(demo_dir) else "",
+            self.project_folder(),
             FILE_DIALOG_FILTER_PROJECTS
         )
         if file_path:
@@ -1036,7 +1093,8 @@ class MainView(QWidget):
         if not hasattr(self, "document") or self.document is None:
             self.document = Document()
 
-        demo_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
+        demo_dir = self.project_folder() or os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
         default_path = self.document.file_path if self.document.file_path else os.path.join(demo_dir, "untitled.pap")
 
         file_path, selected_filter = QFileDialog.getSaveFileName(
