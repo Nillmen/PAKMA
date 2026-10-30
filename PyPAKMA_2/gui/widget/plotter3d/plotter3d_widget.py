@@ -11,6 +11,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush
 from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
 from model.widget_model import WidgetModel
+from util.i18n import tr
 from gui.widget.plotter3d.point3d import Point3D
 from gui.widget.plotter3d.transform3d import Transform3D
 from gui.widget.plotter3d.engine3d import Engine3D
@@ -80,12 +81,13 @@ class Plotter3DWidget(Widget):
         self._last_mouse_pos: Optional[QPointF] = None
         self._orbit_mode: bool = False
 
-        self.setToolTip(
+        self.setToolTip(tr(
+            "ui.plotter3d_tip",
             "3D Graph:\n"
-            "• Kéo chuột trái để di chuyển widget trên canvas\n"
-            "• Kéo chuột phải (hoặc Alt+chuột trái) để xoay 3D\n"
-            "• Nhấp nút '3D' ở góc trên-phải để bật/tắt chế độ xoay bằng chuột trái"
-        )
+            "• Drag with the left mouse button to move the widget on the canvas\n"
+            "• Drag with the right button (or Alt+left) to rotate the view in 3D\n"
+            "• Click the '3D' button at the top right to toggle left-drag rotation"
+        ))
 
         self.sync_from_model()
 

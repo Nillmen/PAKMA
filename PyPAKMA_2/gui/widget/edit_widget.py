@@ -232,7 +232,7 @@ class EditWidget(Widget):
         from PyQt6.QtGui import QAction
         menu = super().get_context_menu()
         first_action = menu.actions()[0] if menu.actions() else None
-        act_edit = QAction("Edit Value...", menu)
+        act_edit = QAction(tr("ui.edit_value", "Edit Value..."), menu)
         act_edit.triggered.connect(self.start_inline_editing)
         if first_action:
             menu.insertAction(first_action, act_edit)

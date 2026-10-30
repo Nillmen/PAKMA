@@ -166,8 +166,12 @@ class GraphenPlotterSheet(PropertyDialogSheet):
         # Refresh Curve list
         self.list_graph.clear()
         for c in self.curves:
-            scale_name = self.scales[c.attached_scale].name if 0 <= c.attached_scale < len(self.scales) else "None"
-            self.list_graph.addItem(f"{c.name}  (Scale: {scale_name}, f: {c.term_y_func})")
+            scale_name = self.scales[c.attached_scale].name if 0 <= c.attached_scale < len(self.scales) else tr("common.none", "None")
+            self.list_graph.addItem(tr(
+                "dialog.curve_list_item",
+                "{name}  (Scale: {scale}, f: {func})",
+                name=c.name, scale=scale_name, func=c.term_y_func,
+            ))
 
         # Tự động chọn dòng đầu tiên nếu có để kích hoạt ngay nút Edit/Delete
         if len(self.scales) > 0:

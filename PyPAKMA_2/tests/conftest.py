@@ -23,9 +23,30 @@ if os.path.isdir(_WIN_FONTS):
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import pytest                                        # noqa: E402
+from PyQt6.QtCore import QSettings                    # noqa: E402
 from PyQt6.QtWidgets import QGraphicsScene, QWidget   # noqa: E402
 
 from model.widget_model import WidgetModel            # noqa: E402
+from util.i18n import I18nManager                     # noqa: E402
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _ngon_ngu_tieng_anh():
+    """Cố định ngôn ngữ tiếng Anh cho cả phiên test.
+
+    Từ 0.7.6 ngôn ngữ được nhớ trong QSettings, nên máy đang để tiếng Đức sẽ
+    làm hỏng các test so sánh chuỗi tiếng Anh. Gỡ lựa chọn đã lưu, chạy test
+    bằng tiếng Anh rồi trả lại giá trị cũ khi xong.
+    """
+    settings = QSettings("PAKMA", "PyPAKMA_2")
+    da_luu = settings.value("language")
+    settings.remove("language")
+    I18nManager.get_instance().set_language("en")
+    yield
+    if da_luu in (None, ""):
+        settings.remove("language")
+    else:
+        settings.setValue("language", da_luu)
 
 
 @pytest.fixture(autouse=True)

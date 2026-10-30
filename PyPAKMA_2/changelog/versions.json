@@ -1,17 +1,79 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.7.4",
+  "current_version": "0.7.8",
   "current_week": 7,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.7.8",
+      "week": 7,
+      "release_date": "2026-10-30",
+      "title": "Dịch nốt 5 chỗ chữ viết cứng còn lại",
+      "summary": "Dịch nốt các chuỗi viết cứng còn lại: nút Close, nhãn Font/Bold/Italic của bảng Text, mục danh sách curve với tên tỉ lệ của bảng Graph, và mục Sửa giá trị trong menu ngữ cảnh widget Edit field.",
+      "is_current": true,
+      "file": "releases/0.7.8.md",
+      "highlights": [
+        "Bảng Text: Font:, Bold, Italic lấy từ dialog.font / dialog.bold / dialog.italic",
+        "Bảng Graph: mục danh sách curve và tên tỉ lệ rỗng dịch theo ngôn ngữ (dialog.curve_list_item, common.none)",
+        "Nút Close của hộp thoại Lịch sử phiên bản dùng chung common.close",
+        "Menu ngữ cảnh Edit field: Edit Value... chuyển sang ui.edit_value",
+        "pytest: 135 passed"
+      ]
+    },
+    {
+      "version": "0.7.7",
+      "week": 7,
+      "release_date": "2026-10-30",
+      "title": "Chặn chuỗi viết cứng & Dịch nốt hộp thoại Lịch sử phiên bản",
+      "summary": "Thêm test AST báo lỗi khi setText/setToolTip/QMessageBox nhận chuỗi viết cứng; dịch nốt 8 chuỗi tiếng Việt viết cứng trong hộp thoại Lịch sử phiên bản và tooltip Đồ thị 3D; cố định tiếng Anh khi chạy test để ngôn ngữ đã lưu không làm hỏng test.",
+      "is_current": false,
+      "file": "releases/0.7.7.md",
+      "highlights": [
+        "tests/test_i18n_hardcoded.py: quét AST, chặn chuỗi viết cứng trong setText/setToolTip/QMessageBox",
+        "7 khoá i18n mới cho hộp thoại Lịch sử phiên bản (release_notes, week, count, current, zoom tips, no_data)",
+        "Tooltip Đồ thị 3D chuyển sang khoá ui.plotter3d_tip (vi/en/de)",
+        "conftest.py cố định tiếng Anh khi test và trả lại lựa chọn ngôn ngữ người dùng",
+        "pytest: 135 passed"
+      ]
+    },
+    {
+      "version": "0.7.6",
+      "week": 7,
+      "release_date": "2026-10-30",
+      "title": "Nhớ ngôn ngữ, Việt hoá hộp thoại Qt & Rà soát tiếng Đức",
+      "summary": "Ngôn ngữ giao diện được nhớ giữa các lần chạy; hộp thoại hệ thống của Qt hiển thị tiếng Việt nhờ bảng dịch tích hợp; rà soát toàn bộ 788 chuỗi tiếng Đức, sửa 74 chuỗi sai ngữ pháp/nghĩa và thống nhất thuật ngữ theo JPAKMA; bỏ chữ Đức lẫn trong bản tiếng Anh và tiếng Việt.",
+      "is_current": false,
+      "file": "releases/0.7.6.md",
+      "highlights": [
+        "Nhớ ngôn ngữ đã chọn qua QSettings, tự về mặc định nếu từ điển không còn",
+        "Bảng dịch Qt tích hợp (util/qt_builtin_translations.py) thay cho qtbase_vi.qm còn thiếu",
+        "Sửa 74 chuỗi tiếng Đức: Fußpunkt/Endpunkt, Plattfuß/Spreizfuß, Raster, Zeichenfläche, Schnappschuss, Befestigt an",
+        "Bỏ 'tEnde' khỏi bản tiếng Anh/tiếng Việt (End time / Thời gian kết thúc)",
+        "Test giữ nguyên placeholder {...} của bản gốc: 134 passed"
+      ]
+    },
+    {
+      "version": "0.7.5",
+      "week": 7,
+      "release_date": "2026-10-29",
+      "title": "Placeholder ảnh hết dấu X đỏ & Khoá tỉ lệ kéo góc (Analog, Nhiệt kế)",
+      "summary": "Image và Image matrix khi chưa có ảnh hiển thị khung nét đứt kèm dòng chữ thay cho dấu X đỏ; Đồng hồ Analog và Nhiệt kế giữ nguyên tỉ lệ ngang:dọc khi kéo góc để không bị méo hình.",
+      "is_current": false,
+      "file": "releases/0.7.5.md",
+      "highlights": [
+        "Bỏ dấu X đỏ trên Image/Image matrix, thay bằng khung nét đứt + chữ 'Chưa có ảnh để hiển thị' (vi/en/de)",
+        "Khoá tỉ lệ khi kéo góc cho Analog và Nhiệt kế; kéo cạnh giữa vẫn tự do",
+        "Cơ chế keep_aspect_ratio chung trong Widget.continue_resizing()"
+      ]
+    },
     {
       "version": "0.7.4",
       "week": 7,
       "release_date": "2026-10-28",
       "title": "Thêm linh kiện Video phát video thật trên canvas",
       "summary": "Bổ sung VideoWidget cho phép nhúng và phát video thật (MP4/AVI...) trực tiếp trên vùng hoạt ảnh, mô phỏng tính năng Video/AVI của bản PAKMA gốc bằng Delphi; kèm nút trên bảng linh kiện và tab Properties riêng.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.7.4.md",
       "highlights": [
         "VideoWidget dùng QMediaPlayer + QVideoSink, mỗi khung hình chuyển sang QImage và tự vẽ vào item",

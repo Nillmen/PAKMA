@@ -120,7 +120,7 @@ class VersionHistoryDialog(QDialog):
 
         title_vbox = QVBoxLayout()
         title_vbox.setSpacing(2)
-        lbl_title = QLabel("Release Notes", self)
+        lbl_title = QLabel(tr("version.release_notes", "Release Notes"), self)
         lbl_title.setStyleSheet("font-weight: bold; font-size: 15px; color: #0f172a;")
         lbl_sub = QLabel(tr("version.history_subtitle", "PyPAKMA - Lịch sử phiên bản"), self)
         lbl_sub.setStyleSheet("font-size: 11px; color: #64748b;")
@@ -132,19 +132,19 @@ class VersionHistoryDialog(QDialog):
 
         # Nút zoom chữ A- / A+
         self.btn_zoom_out = QPushButton("A-", self)
-        self.btn_zoom_out.setToolTip("Thu nhỏ cỡ chữ")
+        self.btn_zoom_out.setToolTip(tr("version.zoom_out_tip", "Decrease text size"))
         self.btn_zoom_out.setFixedWidth(34)
         self.btn_zoom_out.clicked.connect(lambda: self._adjust_font(-1))
         header_bar.addWidget(self.btn_zoom_out)
 
         self.btn_zoom_in = QPushButton("A+", self)
-        self.btn_zoom_in.setToolTip("Phóng to cỡ chữ")
+        self.btn_zoom_in.setToolTip(tr("version.zoom_in_tip", "Increase text size"))
         self.btn_zoom_in.setFixedWidth(34)
         self.btn_zoom_in.clicked.connect(lambda: self._adjust_font(1))
         header_bar.addWidget(self.btn_zoom_in)
 
         # Nút Đóng
-        btn_close = QPushButton("Close", self)
+        btn_close = QPushButton(tr("common.close", "Close"), self)
         btn_close.clicked.connect(self.close)
         header_bar.addWidget(btn_close)
 
@@ -217,7 +217,7 @@ class VersionHistoryDialog(QDialog):
         self.tree_widget.clear()
         if not self.versions_data:
             empty_item = QTreeWidgetItem(self.tree_widget)
-            empty_item.setText(0, "Chưa có dữ liệu phiên bản")
+            empty_item.setText(0, tr("version.no_data", "No version data yet"))
             empty_item.setDisabled(True)
             return
 
@@ -228,7 +228,7 @@ class VersionHistoryDialog(QDialog):
             week = newest.get("week", 0)
             newest_ver = str(newest.get("version", ""))
             major_is_current = any(v.get("is_current", False) for v in releases)
-            tag_current = " [Hiện tại]" if major_is_current else ""
+            tag_current = f" {tr('version.current', '[Current]')}" if major_is_current else ""
 
             major_item = QTreeWidgetItem(self.tree_widget)
             major_item.setData(0, self.ROLE_MAJOR, major)
@@ -238,11 +238,14 @@ class VersionHistoryDialog(QDialog):
             if len(releases) <= 1:
                 # Bản lớn chỉ có một bản nhỏ: hiển thị phẳng, không có dropdown.
                 date_str = newest.get("release_date", "")
-                major_item.setText(0, f"v{newest_ver}{tag_current} — Tuần {week} ({date_str})")
+                week_label = tr("version.week", "Week {week}", week=week)
+                major_item.setText(0, f"v{newest_ver}{tag_current} — {week_label} ({date_str})")
                 major_item.setData(0, self.ROLE_VERSION, newest_ver)
             else:
                 # Có nhiều bản nhỏ: dropdown liệt kê các bản 0.x.y.
-                major_item.setText(0, f"v{major}{tag_current} — Tuần {week} ({len(releases)} bản)")
+                week_label = tr("version.week", "Week {week}", week=week)
+                so_ban = tr("version.count", "{count} releases", count=len(releases))
+                major_item.setText(0, f"v{major}{tag_current} — {week_label} ({so_ban})")
 
             if major_is_current:
                 self._bold_item(major_item)
@@ -256,7 +259,7 @@ class VersionHistoryDialog(QDialog):
                     child.setText(0, f"v{ver} — {date_str}")
                     child.setToolTip(0, ver_info.get("title", ""))
                     if ver_info.get("is_current", False):
-                        child.setText(0, f"v{ver} — {date_str} [Hiện tại]")
+                        child.setText(0, f"v{ver} — {date_str} {tr('version.current', '[Current]')}")
                         self._bold_item(child)
 
             major_item.setExpanded(major_is_current)

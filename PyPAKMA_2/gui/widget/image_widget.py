@@ -9,10 +9,11 @@ from PyQt6.QtCore import Qt, QRectF, QPointF, QByteArray
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QImage
 
 from gui.widget.widget import Widget
+from util.i18n import tr
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_IMAGE, IMAGE_DEFAULT_WIDTH, IMAGE_DEFAULT_HEIGHT,
-    IMAGE_COLOR_DUMMY_CROSS, IMAGE_COLOR_DUMMY_BG, IMAGE_COLOR_DUMMY_BORDER,
+    IMAGE_COLOR_DUMMY_BG,
     ATTR_IMAGE_URL, ATTR_IMAGE_DATA, ATTR_ZIP_URL, ATTR_IMAGE_SIG_INDEX
 )
 
@@ -59,16 +60,16 @@ class ImageWidget(Widget):
             self.scene().update()
 
     def _draw_dummy_pattern(self, painter: QPainter, r: QRectF):
-        """Vẽ mẫu kiểm tra mặc định (Khung viền đỏ và dấu gạch chéo X màu đỏ) chuẩn Java JPAKMA."""
+        """Khung net duc + dong chu bao khi chua co anh (giong VideoWidget, bo dau X do)."""
         painter.setBrush(QBrush(QColor(IMAGE_COLOR_DUMMY_BG)))
-        painter.setPen(QPen(QColor(IMAGE_COLOR_DUMMY_BORDER), 2.0))
+        painter.setPen(QPen(QColor("#94A3B8"), 1.0, Qt.PenStyle.DashLine))
         painter.drawRect(r)
-
-        # Hai đường chéo đỏ nổi bật
-        cross_pen = QPen(QColor(IMAGE_COLOR_DUMMY_CROSS), 3.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
-        painter.setPen(cross_pen)
-        painter.drawLine(r.topLeft(), r.bottomRight())
-        painter.drawLine(r.bottomLeft(), r.topRight())
+        font = painter.font()
+        font.setPointSizeF(max(6.0, min(r.width(), r.height()) * 0.08))
+        painter.setFont(font)
+        painter.setPen(QPen(QColor("#64748B")))
+        painter.drawText(r, Qt.AlignmentFlag.AlignCenter,
+                         tr("ui.image_placeholder", "No image to display"))
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()

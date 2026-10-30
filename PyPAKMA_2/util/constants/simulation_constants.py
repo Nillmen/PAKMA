@@ -124,11 +124,11 @@ SOLVER_RUNGE_KUTTA = "Runge-Kutta"
 GRP_TIME_SETTINGS = "Time settings"
 LBL_START_TIME = "Start value t0:"
 LBL_TIME_STEP = "Increment dt:"
-LBL_END_TIME = "tEnde:"
+LBL_END_TIME = "End time:"
 LBL_TIME_SPEED_UP = "Time speed-up:"
 
 GRP_BREAK_CONDITION = "Break condition"
-LBL_BREAK_END = "t > tEnde"
+LBL_BREAK_END = "t > end time"
 LBL_BREAK_COND = "Condition"
 
 GRP_IMPLICIT_VAR = "Implicit variable"

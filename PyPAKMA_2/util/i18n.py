@@ -10,6 +10,7 @@ import weakref
 from PyQt6.QtCore import (
     QObject, pyqtSignal, QSettings, QTranslator, QLibraryInfo, QCoreApplication
 )
+from util.qt_builtin_translations import QT_BUILTIN_TABLES, QtBuiltinTranslator
 
 
 class I18nManager(QObject):
@@ -37,12 +38,15 @@ class I18nManager(QObject):
         self._qt_translators: list = []
         self._load_catalogs()
 
-        # Mặc định khởi động là English. Xóa mọi lựa chọn ngôn ngữ cũ còn sót
-        # trong QSettings để default luôn có hiệu lực ngay khi mở app (người dùng
-        # vẫn đổi được ngôn ngữ trong phiên làm việc qua Project Options).
+        # Ngôn ngữ được nhớ giữa các lần chạy: đổi một lần qua Project Options
+        # là lần sau mở app vẫn giữ nguyên (lưu trong QSettings, xem set_language).
+        # Lần đầu chưa có lựa chọn -> default_lang; mã đã lưu không còn từ điển
+        # (file json bị xóa/đổi tên) -> quay về default_lang để app vẫn khởi động.
         settings = QSettings("PAKMA", "PyPAKMA_2")
-        settings.remove("language")
-        if default_lang in self._catalogs:
+        saved_lang = str(settings.value("language", "") or "").lower()
+        if saved_lang in self._catalogs:
+            self.current_lang: str = saved_lang
+        elif default_lang in self._catalogs:
             self.current_lang: str = default_lang
         else:
             self.current_lang = "en"
@@ -99,14 +103,20 @@ class I18nManager(QObject):
             self.language_changed.emit(code)
         return True
 
+    def _get_app_translation_dir(self) -> str:
+        """Thư mục .qm riêng của app (nếu có file thả vào), ưu tiên hơn của Qt."""
+        util_dir = os.path.dirname(os.path.abspath(__file__))
+        app_dir = os.path.dirname(util_dir)
+        return os.path.join(app_dir, "resources", "qt_translations")
+
     def _apply_qt_translator(self) -> None:
         """Cai dat QTranslator de hop thoai chuan cua Qt (Print, Open/Save, MessageBox...)
         theo ngon ngu hien tai.
 
         App tu quan ly chuoi cua no qua catalog JSON; rieng widget cua Qt dung bo
-        dich .qm do Qt cung cap. Khong phai ngon ngu nao cung co san file dich
-        (vi du tieng Viet khong co qtbase_vi.qm) -> truong hop do giu nguyen tieng
-        Anh mac dinh, khong gay loi.
+        dich .qm do Qt cung cap. Neu ngon ngu khong co file .qm (vi du tieng Viet
+        khong co qtbase_vi.qm) thi dung bang dich Python trong
+        util/qt_builtin_translations.py (menu chuot phai, nut hop thoai chuan).
         """
         app = QCoreApplication.instance()
         if app is None:
@@ -120,12 +130,23 @@ class I18nManager(QObject):
         if self.current_lang == "en":
             return  # Tieng Anh la mac dinh cua Qt, khong can nap them.
 
-        trans_dir = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
-        for base in ("qtbase", "qt"):
-            translator = QTranslator()
-            if translator.load(f"{base}_{self.current_lang}.qm", trans_dir):
+        trans_dirs = (
+            self._get_app_translation_dir(),
+            QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath),
+        )
+        for directory in trans_dirs:
+            for base in ("qtbase", "qt"):
+                translator = QTranslator()
+                if translator.load(f"{base}_{self.current_lang}.qm", directory):
+                    app.installTranslator(translator)
+                    # Phai giu tham chieu, neu khong Python GC se thu hoi va mat ban dich.
+                    self._qt_translators.append(translator)
+
+        if not self._qt_translators:
+            table = QT_BUILTIN_TABLES.get(self.current_lang)
+            if table:
+                translator = QtBuiltinTranslator(table)
                 app.installTranslator(translator)
-                # Phai giu tham chieu, neu khong Python GC se thu hoi va mat ban dich.
                 self._qt_translators.append(translator)
 
     def get_available_languages(self) -> Dict[str, str]:
