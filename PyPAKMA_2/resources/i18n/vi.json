@@ -72,6 +72,9 @@
     "save_guard_msg": "Vui lòng kiểm tra và sửa lại các trường công thức/giá trị đang báo lỗi đỏ trước khi lưu.",
     "cycle_ref": "Vòng tham chiếu vị trí: {path}. Hai đối tượng không thể cùng định vị lẫn nhau. Hãy dùng quan hệ an toàn (khoảng cách/góc) thay vì cố định cả hai vị trí.",
     "anchor": "Điểm neo",
+    "polygon_points_title": "Số đỉnh",
+    "polygon_points_label": "Số đỉnh (3–30):",
+    "polygon_points_keep_shape": "Không thể giảm số đỉnh mà vẫn giữ nguyên hình: chỉ bỏ được các đỉnh nằm thẳng hàng trên một cạnh. Hãy dùng “Sửa đường viền” để kéo hoặc chèn từng đỉnh.",
     "input_assistant_title": "Trợ lý nhập liệu",
     "calculator": "Máy tính",
     "calc_placeholder": "Nhập biểu thức, ví dụ 2*pi*3",
@@ -797,7 +800,8 @@
     "remove_connection": "Xóa liên kết",
     "change_color": "Đổi màu...",
     "reset_label_position": "Đặt lại vị trí gốc",
-    "edit_path": "Sửa đường dẫn...",
+    "edit_path": "Sửa đường viền",
+    "polygon_points": "Số đỉnh...",
     "draw_grid": "Vẽ lưới",
     "change_image": "Đổi ảnh...",
     "create_curve": "Tạo đường cong...",
@@ -842,7 +846,8 @@
     "change_properties": "Thay đổi thuộc tính",
     "paste_widgets": "Dán Widget",
     "compound_action": "Hành động gộp",
-    "set_image": "Đổi ảnh"
+    "set_image": "Đổi ảnh",
+    "polygon_edit": "Sửa đỉnh đa giác"
   },
   "version": {
     "title": "Lịch sử phiên bản",

@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.7.15",
+  "current_version": "0.7.16",
   "current_week": 7,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.7.16",
+      "week": 7,
+      "release_date": "2026-10-31",
+      "title": "Sửa đường viền đa giác: kéo, chèn đỉnh, đổi số đỉnh không phá hình",
+      "summary": "PolygonWidget nay sửa được như bản JPAKMA: mục Sửa đường viền trong menu chuột phải bật chế độ hiện ô vuông 8x8 ở mỗi đỉnh, kéo riêng từng đỉnh (điểm neo kích thước tạm ẩn), rê lên cạnh rồi bấm để chèn đỉnh mới tại đúng chỗ bấm - cả hai ghi vào CommandProcessor nên Ctrl+Z trả lại đúng hình. Toạ độ điểm vẫn là cục bộ quanh khung như PyPAKMA, nhưng X/Y/W/H sau mỗi lần sửa được tính lại thành khung bao của các đỉnh đúng như AddVertexCommand/ReplaceVertexCommand của Java, và pos dịch theo hiệu tâm khung nên hình không nhảy trên canvas. Hộp thoại Số đỉnh cũng đổi cách làm: tăng thì chia đôi cạnh dài nhất (hình và diện tích không đổi), giảm thì chỉ bỏ đỉnh thẳng hàng, không giảm được mà vẫn giữ hình thì từ chối kèm hướng dẫn - thay cho kiểu dựng lại các đỉnh trên ellipse làm mất hình. Kèm theo: get_points không còn ghi ngược vào model lúc vẽ, setRect không co giãn điểm lúc nạp tệp, shape() bám theo đường đa giác thay vì cả khung chữ nhật.",
+      "is_current": true,
+      "file": "releases/0.7.16.md",
+      "highlights": [
+        "Sửa đường viền: mỗi đỉnh một ô vuông 8x8, kéo riêng từng đỉnh, điểm neo kích thước tạm ẩn",
+        "Rê lên cạnh (sáng đỏ) rồi bấm để chèn đỉnh tại chỗ bấm, kể cả cạnh khép kín cuối -> đầu",
+        "PolygonEditCommand + undo: Ctrl+Z trả lại đỉnh, khung và chỗ đứng của đối tượng",
+        "Số đỉnh an toàn: tăng = chia cạnh dài nhất, giảm = chỉ bỏ đỉnh thẳng hàng, phải phá hình thì từ chối",
+        "util/polygon_geometry.py thuần Python; shape() theo đa giác; 7 khoá i18n; 16 test mới TC7-67 -> TC7-76 (315 passed)"
+      ]
+    },
     {
       "version": "0.7.15",
       "week": 7,
       "release_date": "2026-10-31",
       "title": "Đủ bộ thành phần (TextViewWidget), nhãn trục hết trùng số, thông báo dễ hiểu",
       "summary": "Bổ sung TextViewWidget - thành phần cuối cùng còn thiếu so với JPAKMA: khung xem văn bản/HTML chỉ đọc, nhận nội dung từ text hoặc tệp trong url (tự nạp lại khi tệp đổi), cuộn bằng lăn chuột, có tab Text view để chọn tệp; file .pap chứa TextViewWidget giờ nạp đúng lớp thay vì alias sang TextAreaWidget. Kèm theo: nhãn số trên trục đồ thị và đồng hồ tự chọn số chữ số thập phân theo bước chia nên không còn trùng nhau ở thang nhỏ (0.02, 0.05...); thông báo mở/lưu dự án thất bại nay là lời thường kèm nút xem chi tiết kỹ thuật thay vì im lặng hoặc để traceback Python bật ra màn hình; các dòng chữ viết cứng khi lưu dự án đã đi qua tr().",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.7.15.md",
       "highlights": [
         "TextViewWidget (textview.gif) - khung xem text/HTML chỉ đọc, nguồn text hoặc tệp url, tự nạp lại khi tệp đổi",

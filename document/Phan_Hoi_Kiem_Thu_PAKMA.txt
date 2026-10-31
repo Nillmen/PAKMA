@@ -193,3 +193,37 @@ CẬP NHẬT SAU BẢN 0.7.15 (31/10/2026)
   nhãn trục, quét ô nhập số, TextViewWidget và hộp thông báo).
   Kịch bản test tay: xem mục 8 trong Huong_dan_test.txt.
 ======================================================================
+
+======================================================================
+CẬP NHẬT SAU BẢN 0.7.16 (31/10/2026)
+======================================================================
+Đợt này xử lý góp ý #2 "Không điều khiển được các điểm trên hình chữ
+nhật một cách độc lập với nhau".
+
+* Góp ý #2 "không co giãn / không điều khiển từng điểm được": ĐÃ SỬA
+  (đúng theo cách bản gốc làm)
+  - Hình chữ nhật (Rechteck) của PAKMA 2002 lẫn JPAKMA chỉ có 4 điểm neo
+    kéo cả cạnh, không có kiểu kéo riêng từng góc. Muốn thanh bar-graph
+    hình thang thì bản gốc dùng công cụ Polygon.
+  - Trước đây PyPAKMA có Polygon nhưng chỉ là tam giác cố định: hộp thoại
+    "số đỉnh" dựng lại các đỉnh trên hình ellipse nên đổi số đỉnh là mất
+    hình, và không kéo được đỉnh nào.
+  - Nay Polygon sửa được như JPAKMA:
+      + Menu chuột phải > "Sửa đường viền": mỗi đỉnh hiện ô vuông, kéo
+        riêng từng đỉnh (tam giác -> hình thang); 4 điểm neo kích thước
+        tạm ẩn để không kéo nhầm cả hình.
+      + Rê chuột lên cạnh (cạnh sáng đỏ), bấm để chèn đỉnh tại chỗ bấm.
+      + Cả hai ghi vào CommandProcessor nên Ctrl+Z / Ctrl+Y trả lại đúng.
+      + X/Y/W/H của đối tượng tự tính lại thành khung bao của các đỉnh,
+        giống AddVertex/ReplaceVertexCommand của Java; hình không nhảy.
+  - "Số đỉnh..." nay an toàn: tăng thì chia đôi cạnh dài nhất (hình và
+    diện tích không đổi); giảm thì chỉ bỏ đỉnh thẳng hàng, nếu phải phá
+    hình thì từ chối kèm hướng dẫn, thay vì dựng lại trên ellipse.
+  - Ghi chú: Rechteck vẫn giữ 4 điểm neo như bản gốc (đúng thiết kế
+    PAKMA). Thanh bar-graph dạng thang cần dùng Polygon, không phải
+    Rechteck.
+
+* Kiểm thử đợt này: 315 test tự động đều qua (thêm TC7-67 -> TC7-76 cho
+  hình học đa giác, kéo/chèn đỉnh, đổi số đỉnh và undo).
+  Kịch bản test tay: xem mục 9 trong Huong_dan_test.txt.
+======================================================================

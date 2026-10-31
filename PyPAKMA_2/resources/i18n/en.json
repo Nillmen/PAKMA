@@ -72,6 +72,9 @@
     "save_guard_msg": "Please resolve all fields marked with red error borders before saving.",
     "cycle_ref": "Circular location reference: {path}. Two objects cannot both position each other. Use a safe relation (distance/angle) instead of fixing both positions.",
     "anchor": "Anchor",
+    "polygon_points_title": "Vertex count",
+    "polygon_points_label": "Number of vertices (3-30):",
+    "polygon_points_keep_shape": "Cannot reduce the number of vertices without changing the shape: only vertices lying on a straight edge can be removed. Use \"Edit path\" to drag or insert vertices.",
     "input_assistant_title": "Input Assistant",
     "calculator": "Calculator",
     "calc_placeholder": "Enter an expression, e.g. 2*pi*3",
@@ -797,7 +800,8 @@
     "remove_connection": "Remove connection",
     "change_color": "Change color...",
     "reset_label_position": "Reset label position",
-    "edit_path": "Edit path...",
+    "edit_path": "Edit path",
+    "polygon_points": "Vertex count...",
     "draw_grid": "Draw grid",
     "change_image": "Change image...",
     "create_curve": "Create curve...",
@@ -842,7 +846,8 @@
     "change_properties": "Change Properties",
     "paste_widgets": "Paste Widgets",
     "compound_action": "Compound Action",
-    "set_image": "Change Image"
+    "set_image": "Change Image",
+    "polygon_edit": "Edit polygon vertices"
   },
   "version": {
     "title": "Version History",

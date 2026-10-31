@@ -72,6 +72,9 @@
     "save_guard_msg": "Bitte beheben Sie alle rot markierten Fehler vor dem Speichern.",
     "cycle_ref": "Zirkuläre Positionsreferenz: {path}. Zwei Objekte können sich nicht gegenseitig positionieren. Verwenden Sie stattdessen eine sichere Beziehung (Abstand/Winkel).",
     "anchor": "Ankerpunkt",
+    "polygon_points_title": "Eckenzahl",
+    "polygon_points_label": "Anzahl der Ecken (3–30):",
+    "polygon_points_keep_shape": "Die Eckenzahl lässt sich nicht verringern, ohne die Form zu ändern: Nur Ecken auf einer geraden Kante können entfallen. Mit „Pfad bearbeiten“ lassen sich Ecken verschieben oder einfügen.",
     "input_assistant_title": "Eingabeassistent",
     "calculator": "Rechner",
     "calc_placeholder": "Ausdruck eingeben, z. B. 2*pi*3",
@@ -797,7 +800,8 @@
     "remove_connection": "Verbindung löschen",
     "change_color": "Farbe ändern...",
     "reset_label_position": "Position zurücksetzen",
-    "edit_path": "Pfad bearbeiten...",
+    "edit_path": "Pfad bearbeiten",
+    "polygon_points": "Eckenzahl...",
     "draw_grid": "Raster zeichnen",
     "change_image": "Bild ändern...",
     "create_curve": "Kurve erzeugen...",
@@ -842,7 +846,8 @@
     "change_properties": "Eigenschaften ändern",
     "paste_widgets": "Widgets einfügen",
     "compound_action": "Zusammengesetzte Aktion",
-    "set_image": "Bild ändern"
+    "set_image": "Bild ändern",
+    "polygon_edit": "Polygonecken bearbeiten"
   },
   "version": {
     "title": "Versionsverlauf",

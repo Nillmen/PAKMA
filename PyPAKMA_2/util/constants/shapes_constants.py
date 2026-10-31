@@ -125,6 +125,15 @@ POLYGON_BORDER_WIDTH = 1.8
 ATTR_POINTS_COUNT = "pointsCount"
 ATTR_IS_CLOSED = "isclosed"
 
+# Sửa đường viền (Ánh xạ EditPathModifier/EditPathWidgetControl.java)
+POLYGON_MIN_POINTS = 3
+POLYGON_MAX_POINTS = 30
+POLYGON_VERTEX_HANDLE_SIZE = 8.0     # núm vuông ở mỗi đỉnh khi sửa đường viền
+POLYGON_VERTEX_HIT_RADIUS = 8.0      # bán kính bấm trúng đỉnh
+POLYGON_EDGE_HIT_DIST = 6.0          # khoảng cách bấm trúng cạnh để chèn đỉnh
+POLYGON_COLLINEAR_TOL = 0.75         # sai số coi 3 đỉnh là thẳng hàng
+POLYGON_VERTEX_HOT_COLOR = "#DC2626"
+
 # ChainVectorWidget
 CHAIN_VECTOR_DEFAULT_WIDTH = 120.0
 CHAIN_VECTOR_DEFAULT_HEIGHT = 60.0

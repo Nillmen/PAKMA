@@ -2,7 +2,9 @@ HƯỚNG DẪN TEST - PyPAKMA
 Các mục đã làm: (1) HTML mode + Alignment cho "Formatted text",
                 (2) 4 ô công thức màu Red/Green/Blue/Opacity trong tab Display,
                 (3) bản 0.7.15: TextViewWidget, nhãn số trên trục đồ thị,
-                    thông báo lỗi dễ hiểu (mục 8).
+                    thông báo lỗi dễ hiểu (mục 8),
+                (4) bản 0.7.16: sửa đường viền đa giác - kéo/chèn đỉnh, đổi số
+                    đỉnh không phá hình (mục 9).
 Tập tin này viết để người test làm theo từng bước, không cần đọc code.
 
 =====================================================================
@@ -200,17 +202,17 @@ B26. Mở Project Options -> nhóm General.
         (Không còn chữ "tEnde" của bản Đức.)
 
 B27. Menu Help > "Phiên bản...".
-     => ĐÚNG: tiêu đề + dòng đầu "v0.7 [Hiện tại] — Tuần 7 (16 bản)",
-        bấm vào 0.7 thấy danh sách 0.7.0 … 0.7.15 (bản mới nhất in đậm),
+     => ĐÚNG: tiêu đề + dòng đầu "v0.7 [Hiện tại] — Tuần 7 (17 bản)",
+        bấm vào 0.7 thấy danh sách 0.7.0 … 0.7.16 (bản mới nhất in đậm),
         nút "Đóng", tooltip nút A-/A+ là tiếng Việt.
 
 B28. Đổi sang Deutsch, mở lại các chỗ ở B22-B27.
      => ĐÚNG: "Wert bearbeiten...", "Schrift: / Fett / Kursiv",
-        "(Skala: ...)", "[Aktuell] — Woche 7 (16 Versionen)", "Schließen".
+        "(Skala: ...)", "[Aktuell] — Woche 7 (17 Versionen)", "Schließen".
 
 B29. Đổi về English.
      => ĐÚNG: "Edit Value...", "Font: / Bold / Italic", "(Scale: ...)",
-        "[Current] — Week 7 (16 releases)", "Close".
+        "[Current] — Week 7 (17 releases)", "Close".
 
 GHI CHÚ: hộp thoại IN là hộp thoại của Windows nên chữ trong đó theo ngôn
 ngữ hiển thị của Windows, KHÔNG theo ngôn ngữ chọn trong app.
@@ -276,3 +278,67 @@ GHI KẾT QUẢ MỤC 8:
     B37  Mở tệp không tồn tại -> báo đúng tên      : ....
     B38  Lưu thất bại -> hộp báo, không văng app   : ....
     B39  Đổi ngôn ngữ: nhãn tab + hộp lỗi đổi theo : ....
+
+=====================================================================
+9. BẢN 0.7.16 - SỬA ĐƯỜNG VIỀN ĐA GIÁC (KÉO/CHÈN ĐỈNH)
+=====================================================================
+B40. Chọn công cụ "Đa giác" (Polygon) trên thanh công cụ, kéo 1 khung trên
+     canvas. Chuột phải vào hình, chọn dòng "Sửa đường viền".
+     => ĐÚNG: mục vừa chọn có dấu tick; 8 điểm neo ở 4 góc biến mất; mỗi
+        đỉnh của đa giác hiện 1 ô vuông nhỏ.
+     => SAI: vẫn thấy 4 góc đen to, hoặc không có ô vuông nào.
+
+B41. Đưa chuột lên 1 đỉnh.
+     => ĐÚNG: ô vuông đó chuyển màu đỏ, con trỏ thành mũi tên 4 chiều.
+     Rê chuột dọc theo 1 cạnh (không phải đỉnh).
+     => ĐÚNG: cạnh đó sáng màu đỏ, con trỏ thành dấu chữ thập (+).
+
+B42. Nhấn giữ 1 đỉnh và kéo ra ngoài, thả chuột.
+     => ĐÚNG: CHỈ đỉnh đó di chuyển (tam giác thành hình thang); hai đỉnh
+        kia đứng yên; khung nét đứt ôm sát hình mới.
+     => SAI: cả hình chạy theo chuột, hoặc 3 đỉnh cùng dời.
+
+B43. Bấm Ctrl+Z, sau đó Ctrl+Y.
+     => ĐÚNG: Ctrl+Z trả đỉnh về chỗ cũ (hình tam giác), Ctrl+Y kéo lại
+        thành hình thang; hình không bị nhảy sang vị trí khác.
+
+B44. Rê chuột lên giữa 1 cạnh cho cạnh sáng đỏ, bấm chuột (đừng kéo).
+     => ĐÚNG: có thêm 1 đỉnh mới ngay tại chỗ bấm và có thể kéo tiếp ngay;
+        hình dạng không đổi nếu không kéo.
+     Bấm Ctrl+Z.
+     => ĐÚNG: đỉnh vừa chèn biến mất, hình trở lại như trước.
+
+B45. Chuột phải > "Số đỉnh...", nhập 6, bấm OK.
+     => ĐÚNG: đa giác có 6 đỉnh, đường viền và dáng hình KHÔNG đổi.
+     Làm lại, nhập 4 khi hình không có 3 đỉnh nào thẳng hàng.
+     => ĐÚNG: hộp thông báo "Không thể giảm số đỉnh mà vẫn giữ nguyên hình…",
+        bấm OK thì hình vẫn nguyên như cũ.
+
+B46. Kéo 1 đỉnh nằm giữa xuống cho nó thẳng hàng với 2 đỉnh bên cạnh, rồi
+     "Số đỉnh..." giảm đúng 1 đỉnh (ví dụ 4 -> 3).
+     => ĐÚNG: đỉnh thẳng hàng bị bỏ, hình dáng không đổi.
+
+B47. Lưu dự án (.pap), đóng rồi mở lại.
+     => ĐÚNG: số đỉnh và vị trí từng đỉnh vẫn đúng, khung vẫn ôm sát hình.
+
+B48. Bấm chuột ra vùng trống của canvas, rồi chọn lại hình.
+     => ĐÚNG: thoát chế độ sửa, 4 góc đen (điểm neo) hiện lại, các ô vuông
+        đỉnh biến mất.
+
+B49. Đổi ngôn ngữ sang English rồi Deutsch, mở lại menu chuột phải và hộp
+     "Số đỉnh...".
+     => ĐÚNG: "Edit path" / "Pfad bearbeiten"; "Vertex count..." /
+        "Eckenzahl..."; hộp thoại "Vertex count" / "Eckenzahl".
+
+GHI KẾT QUẢ MỤC 9:
+    B40  Bật Sửa đường viền: ẩn điểm neo, hiện đỉnh : ....
+    B41  Rê đỉnh -> đỏ; rê cạnh -> cạnh sáng đỏ    : ....
+    B42  Kéo 1 đỉnh, các đỉnh khác đứng yên         : ....
+    B43  Ctrl+Z / Ctrl+Y trả đúng hình, không nhảy  : ....
+    B44  Bấm giữa cạnh để chèn đỉnh + undo          : ....
+    B45  Số đỉnh 3 -> 6 giữ hình; 6 -> 4 bị từ chối : ....
+    B46  Giảm được khi có đỉnh thẳng hàng           : ....
+    B47  Lưu + mở lại giữ số đỉnh và vị trí         : ....
+    B48  Bấm ra ngoài: thoát sửa, điểm neo hiện lại : ....
+    B49  Đổi ngôn ngữ: menu + hộp thoại đổi theo    : ....
+
