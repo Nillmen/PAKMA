@@ -16,12 +16,14 @@ ve khung hinh thu cong (on dinh hon va test duoc o che do an).
 Chi luu DUONG DAN file video (khong nhúng byte vì file video rất lớn).
 """
 import os
-from typing import Optional
+from typing import Optional, Tuple
 
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QUrl
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QImage
-from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput, QVideoSink, QVideoFrame
+from PyQt6.QtMultimedia import (
+    QMediaPlayer, QAudioOutput, QVideoSink, QVideoFrame, QMediaMetaData,
+)
 
 from gui.widget.widget import Widget
 from util.i18n import tr
@@ -29,6 +31,9 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_VIDEO, VIDEO_DEFAULT_WIDTH, VIDEO_DEFAULT_HEIGHT,
     ATTR_VIDEO_URL, ATTR_VIDEO_LOOP, ATTR_VIDEO_AUTOPLAY, ATTR_VIDEO_SCALE,
+    ATTR_VIDEO_START_FRAME, ATTR_VIDEO_ORIGINAL_SIZE,
+    VIDEO_FPS_FALLBACK, VIDEO_MAX_START_FRAME,
+    ATTR_WIDTH, ATTR_HEIGHT,
     IMAGE_COLOR_DUMMY_BG,
 )
 
@@ -62,6 +67,9 @@ class VideoWidget(Widget):
         self._autoplay = False
         self._loop = False
         self._resolved_path: Optional[str] = None
+        # Original size chua ap dung duoc (kich thuoc goc chi biet sau khi giai
+        # ma khung hinh dau tien) -> cho khung hinh roi ep mot lan duy nhat.
+        self._original_size_pending = False
 
         # Seed gia tri mac dinh CHU cho widget MOI (file cu/model da co thi giu nguyen).
         if hasattr(self, "model") and self.model and ATTR_VIDEO_SCALE not in getattr(self.model, "data", {}):
@@ -104,6 +112,7 @@ class VideoWidget(Widget):
             self._player.setSource(QUrl())
             self._resolved_path = None
             self._frame_image = None
+            self._original_size_pending = False
             self._invalid = True
             self._autoplay = False
             self._loop = False
@@ -118,6 +127,7 @@ class VideoWidget(Widget):
             # File MOI / doi file -> nap lai; play/loop ap dung khi LoadedMedia.
             self._resolved_path = path
             self._frame_image = None
+            self._original_size_pending = self._original_size_requested()
             self._player.setSource(QUrl.fromLocalFile(path))
         else:
             # Cung file, chi doi loop/autoplay -> ap dung NGAY, KHONG reload.
@@ -129,6 +139,10 @@ class VideoWidget(Widget):
                 self._player.play()
             else:
                 self._player.pause()   # giu khung hinh cu, khong ve dau X
+            # Start frame vua doi (va video dang dung yen) -> xin dung khung ay.
+            start = self.start_frame()
+            if start > 0 and not self._player.isPlaying():
+                self._player.setPosition(self.frame_to_ms(start))
         self.update()
 
     def _on_media_status(self, status):
@@ -140,11 +154,144 @@ class VideoWidget(Widget):
             self._invalid = False
             self._player.setLoops(
                 QMediaPlayer.Loops.Infinite if self._loop else QMediaPlayer.Loops.Once)
+            # PAKMA (feigen.pas bVideoStartFrameUebernehmenClick + erstelleVideo):
+            # video bat dau o StartFrame chu khong phai frame 0.
+            start = self.start_frame()
+            if start > 0:
+                self._player.setPosition(self.frame_to_ms(start))
             if self._autoplay:
                 self._player.play()
-            else:
+            elif start == 0:
                 self._player.setPosition(0)  # xin 1 khung hinh dau lam poster
             self.update()
+
+    # ------------------------------------------------------------------
+    # Do luong video (fps / so khung hinh / khung hinh dang dung /
+    # kich thuoc goc) - 0.7.25 (C7): nguon du lieu cho tab Video.
+    # ------------------------------------------------------------------
+    def _meta_value(self, key):
+        """Doc mot khoa metadata cua nguon video, loi/khong co -> None."""
+        try:
+            md = self._player.metaData()
+            return md.value(key) if md is not None else None
+        except Exception:
+            return None
+
+    def start_frame(self) -> int:
+        """So khung hinh bat dau (0 = mac dinh, khong ghi vao model)."""
+        if not (hasattr(self, "model") and self.model):
+            return 0
+        try:
+            sf = int(self.model.get(ATTR_VIDEO_START_FRAME, 0))
+        except (TypeError, ValueError):
+            return 0
+        return max(0, min(sf, VIDEO_MAX_START_FRAME))
+
+    def video_fps(self) -> float:
+        """Frames pro Sec. (PAKMA lFPS): metadata, thieu -> gia dinh 25."""
+        if not self._resolved_path:
+            return 0.0
+        try:
+            fps = float(self._meta_value(QMediaMetaData.Key.VideoFrameRate))
+        except (TypeError, ValueError):
+            fps = 0.0
+        return fps if fps > 0.0 else VIDEO_FPS_FALLBACK
+
+    def duration_ms(self) -> int:
+        """Do dai dong video (ms); duration() chua le -> doc metadata Duration."""
+        if not self._resolved_path:
+            return 0
+        try:
+            dur = int(self._player.duration())
+        except (TypeError, ValueError):
+            dur = 0
+        if dur <= 0:
+            try:
+                dur = int(self._meta_value(QMediaMetaData.Key.Duration))
+            except (TypeError, ValueError):
+                dur = 0
+        return max(dur, 0)
+
+    def total_frames(self) -> int:
+        """x Frames (PAKMA lFrames): tong so khung hinh cua ca dong video."""
+        fps = self.video_fps()
+        if fps <= 0.0:
+            return 0
+        return int(round(self.duration_ms() / 1000.0 * fps))
+
+    def current_frame(self) -> int:
+        """Frame x (PAKMA lFrame / VideoCounter): khung hinh dang hien thi."""
+        fps = self.video_fps()
+        if fps <= 0.0:
+            return 0
+        try:
+            pos = int(self._player.position())
+        except (TypeError, ValueError):
+            pos = 0
+        return max(0, int(round(pos / 1000.0 * fps)))
+
+    def frame_to_ms(self, frame: int) -> int:
+        """Quy khung hinh -> vi tri ms, chan trong [0, duration]."""
+        fps = self.video_fps()
+        if fps <= 0.0:
+            return 0
+        ms = int(round(frame * 1000.0 / fps))
+        dur = self.duration_ms()
+        if dur > 0:
+            ms = min(ms, dur)
+        return max(ms, 0)
+
+    def native_size(self) -> Tuple[int, int]:
+        """Kich thuoc goc cua dong video (0,0 = chua giai ma duoc khung nao).
+
+        Thu khung hinh da giai ma truoc (chac chan dung bieu hinh), khong co
+        thi metadata Resolution - PAKMA lay cVideo.Width/Height sau ErstelleVideo.
+        """
+        img = self._frame_image
+        if img is not None and not img.isNull() and img.width() > 0 and img.height() > 0:
+            return int(img.width()), int(img.height())
+        size = self._meta_value(QMediaMetaData.Key.Resolution)
+        try:
+            w, h = int(size.width()), int(size.height())
+        except (AttributeError, TypeError, ValueError):
+            return 0, 0
+        return (w, h) if w > 0 and h > 0 else (0, 0)
+
+    def _original_size_requested(self) -> bool:
+        """Co nguyen vong ep kich thuoc goc trong model khong (mac dinh: khong)."""
+        if not (hasattr(self, "model") and self.model):
+            return False
+        try:
+            return int(self.model.get(ATTR_VIDEO_ORIGINAL_SIZE, 0) or 0) == 1
+        except (TypeError, ValueError):
+            return False
+
+    def _apply_original_size(self):
+        """PAKMA cVideoOriginalgroesseClick: khi bat Original size, khung bao
+        cua item duoc ep bang kich thuoc goc cua dong video (Width/Height o tab
+        Geometry bi ghi de). Tat thi giu nguyen kich thuoc nguoi dung dat.
+
+        Chi goi mot lan luc thiet ke (update_from_model / khung hinh dau tien),
+        KHONG goi moi frame: neu video dang chay va do lon bi dieu khien bang
+        bieu thuc thi ep lai lien tuc se ghi de hoat hoa.
+        """
+        if not self._original_size_requested():
+            return
+        w, h = self.native_size()
+        if w <= 0 or h <= 0:
+            return
+        cur_w = float(self.model.get(ATTR_WIDTH, self._rect.width()))
+        cur_h = float(self.model.get(ATTR_HEIGHT, self._rect.height()))
+        if abs(cur_w - w) < 0.5 and abs(cur_h - h) < 0.5:
+            return
+        self.model.put(ATTR_WIDTH, w)
+        self.model.put(ATTR_HEIGHT, h)
+        try:
+            self.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=False)
+            self._layout_handles()
+        except (TypeError, ValueError):
+            pass
+        self.update()
 
     def _on_frame(self, frame: QVideoFrame):
         """Chuyen khung hinh giai ma thanh QImage (ban sao) va ve lai."""
@@ -155,6 +302,10 @@ class VideoWidget(Widget):
             img = frame.toImage()
             if img is not None and not img.isNull():
                 self._frame_image = img
+                if self._original_size_pending:
+                    # Da co duoc kich thuoc goc -> ep MOT lan roi tom lai.
+                    self._original_size_pending = False
+                    self._apply_original_size()
                 self.update()
         except Exception:
             pass
@@ -163,6 +314,9 @@ class VideoWidget(Widget):
         """Dong bo hinh hoc (super) + nguon video sau khi nap file / luu dialog."""
         super().update_from_model()
         self._load_from_model()
+        # Sau khi Geometry luu xong moi ep kich thuoc goc -> Original size co
+        # quyet dinh cuoi cung, khong bi Width/Height o tab Geometry ghi de.
+        self._apply_original_size()
 
     # ------------------------------------------------------------------
     # Ve: khung hinh video (neu co) hoac chu bao khi chua co video + vien chon

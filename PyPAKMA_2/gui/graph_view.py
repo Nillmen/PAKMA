@@ -21,18 +21,18 @@ from util.i18n import tr, bind_tip, bind_text
 from gui.widget import (
     WidgetPanel, WidgetView, ANIMATION_WIDGET_MAP,
     ANIMATION_WIDGET_LABELS, ANIMATION_WIDGET_GROUPS,
-    VectorWidget, TextAreaWidget, ImageWidget,
+    VectorWidget, ImageWidget,
 )
 
 # Map NAP doi tuong Animation tu file: ten class (ngan) -> lop Widget.
 # Sinh tu ANIMATION_WIDGET_MAP (NGUON DUY NHAT cua chieu TAO) nen moi widget
 # them vao palette tu dong nap duoc - khong bao gio bi lang round-trip nua.
 # Cong them cac alias ten class Java ma file .pap co the chua ma khong nam
-# tren palette (SimpleArrowWidget/TextViewWidget/ImageWidget).
+# tren palette (SimpleArrowWidget/ImageWidget). TextViewWidget nay da co mat
+# tren palette nen tu dong nap dung lop - khong con alias.
 JAVA_CLASS_TO_WIDGET = {cls.__name__: cls for cls in ANIMATION_WIDGET_MAP.values()}
 JAVA_CLASS_TO_WIDGET.update({
     "SimpleArrowWidget": VectorWidget,
-    "TextViewWidget": TextAreaWidget,
     "ImageWidget": ImageWidget,
 })
 

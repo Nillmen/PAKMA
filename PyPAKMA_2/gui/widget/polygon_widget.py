@@ -1,21 +1,38 @@
 """
 Ánh xạ từ PolygonWidget.java & TransformWidgetBase.java trong de.uniwuerzburg.physik.pakma.gui.widget.
-Đa giác tự do (Polygon) cấu thành từ N đỉnh điểm (p00, p01, p02...) trên Canvas hoạt họa.
+Đa giác tự do (Polygon) cấu thành từ N đỉnh điểm (p00, p01, p02...) trên Canvas hoạt ảnh.
+
+Bản 0.7.16 bổ sung hành vi "Sửa đường viền" của JPAKMA: kéo riêng từng đỉnh,
+bấm vào cạnh để chèn đỉnh, và đổi số đỉnh mà không phá hình (chỉ chia cạnh dài
+nhất khi tăng, chỉ bỏ đỉnh thẳng hàng khi giảm).
 """
 import math
-from typing import Optional, List
-from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from typing import List, Optional, Tuple
+
+from PyQt6.QtWidgets import (
+    QGraphicsItem, QStyleOptionGraphicsItem, QWidget, QInputDialog, QMessageBox,
+)
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPolygonF
+from PyQt6.QtGui import (
+    QPainter, QColor, QPen, QBrush, QPolygonF,
+    QPainterPath, QPainterPathStroker,
+)
 
 from gui.widget.widget import Widget
+from util import polygon_geometry as pg
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    COLOR_HANDLE_FILL,
+    COLOR_HANDLE_FILL, COLOR_HANDLE_BORDER, HANDLE_BORDER_WIDTH,
+    SHAPE_MIN_WIDTH, SHAPE_MIN_HEIGHT,
     SHAPE_PREFIX_POLYGON, POLYGON_DEFAULT_WIDTH, POLYGON_DEFAULT_HEIGHT,
     POLYGON_COLOR_FILL, POLYGON_COLOR_BORDER, POLYGON_BORDER_WIDTH,
-    ATTR_POINTS_COUNT, ATTR_IS_CLOSED
+    POLYGON_MIN_POINTS, POLYGON_MAX_POINTS,
+    POLYGON_VERTEX_HANDLE_SIZE, POLYGON_VERTEX_HIT_RADIUS,
+    POLYGON_EDGE_HIT_DIST, POLYGON_COLLINEAR_TOL, POLYGON_VERTEX_HOT_COLOR,
+    ATTR_POINTS_COUNT, ATTR_IS_CLOSED,
+    MENU_EDIT_PATH, MENU_POLYGON_POINTS,
 )
+from util.i18n import tr
 from util.shape_style import border_width, is_filled
 
 
@@ -34,14 +51,29 @@ class PolygonWidget(Widget):
         self.is_rotatable = True
         self._init_handles()
 
+        # Trạng thái "Sửa đường viền" (chỉ sống trong phiên GUI, không lưu model).
+        self._vertex_edit_mode = False
+        self._drag_index = -1
+        self._hover_index = -1
+        self._hover_edge = -1
+        self._drag_state: Optional[dict] = None
+
+        # Cờ nội bộ: chặn setRect() tự co giãn đỉnh khi đang nạp file / đồng bộ
+        # bao ngoài, tránh tích luỹ sai số và làm méo hình.
+        self._scaling_points = False
+
+        # Widget mới tạo đã có hình học chuẩn; widget nạp từ file cần lần
+        # update_from_model() đầu tiên để đặt khung đúng kích thước đã lưu.
+        loaded_points = bool(getattr(self, "model", None)) and self.model.contains(ATTR_POINTS_COUNT)
+        self._geometry_ready = not loaded_points
+
         if hasattr(self, "model") and self.model:
-            from util.constants import POLYGON_COLOR_FILL, POLYGON_COLOR_BORDER
             if "color" not in self.model.data:
                 self.model.set_color("color", QColor(POLYGON_COLOR_FILL))
             if "bordercolor" not in self.model.data:
                 self.model.set_color("bordercolor", QColor(POLYGON_COLOR_BORDER))
 
-        # Khởi tạo mặc định đa giác 3 đỉnh (tam giác cân) vừa khít self.rect()
+        # Khởi tạo mặc định đa giác 3 đỉnh (tam giác cân) vừa khít self.rect().
         if not self.model.contains(ATTR_POINTS_COUNT):
             self.model.put(ATTR_POINTS_COUNT, 3)
             self.model.put(ATTR_IS_CLOSED, True)
@@ -51,54 +83,97 @@ class PolygonWidget(Widget):
             self.model.put("p01", (r.right(), r.bottom()))
             self.model.put("p02", (r.left(), r.bottom()))
 
+    # ------------------------------------------------------------------
+    # Đọc / ghi đỉnh
+    # ------------------------------------------------------------------
+    def _point_count(self) -> int:
+        """Số đỉnh hiện có trong model (0 nếu chưa có)."""
+        try:
+            return max(0, int(self.model.get(ATTR_POINTS_COUNT, 0) or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def _is_closed(self) -> bool:
+        """Đa giác kín (vẽ thêm cạnh nối đỉnh cuối về đỉnh đầu) hay đường hở."""
+        try:
+            return bool(self.model.get_int(ATTR_IS_CLOSED, 1))
+        except Exception:
+            return True
+
+    def _raw_points(self) -> List[QPointF]:
+        """Toạ độ cục bộ của các đỉnh, đọc thẳng từ model (không sửa gì)."""
+        pts: List[QPointF] = []
+        for i in range(self._point_count()):
+            data = self.model.get(f"p{i:02d}")
+            if data is None:
+                continue
+            try:
+                if isinstance(data, (tuple, list)) and len(data) >= 2:
+                    pts.append(QPointF(float(data[0]), float(data[1])))
+                elif hasattr(data, "x") and hasattr(data, "y"):
+                    pts.append(QPointF(float(data.x()), float(data.y())))
+                elif isinstance(data, str) and "," in data:
+                    sx, sy = data.split(",")[:2]
+                    pts.append(QPointF(float(sx), float(sy)))
+            except (TypeError, ValueError):
+                continue
+        return pts
+
+    def _write_points(self, points: List[QPointF]):
+        """Ghi toàn bộ đỉnh vào model và dọn các khóa pNN còn thừa."""
+        old_count = self._point_count()
+        for i, p in enumerate(points):
+            self.model.put(f"p{i:02d}", (float(p.x()), float(p.y())))
+        for i in range(len(points), old_count):
+            self.model.remove(f"p{i:02d}")
+        self.model.put(ATTR_POINTS_COUNT, len(points))
+
+    def _point_tuples(self, points: Optional[List[QPointF]] = None) -> List[pg.Point]:
+        """Chuyển danh sách QPointF sang tuple thuần cho util/polygon_geometry."""
+        src = self._raw_points() if points is None else points
+        return [(p.x(), p.y()) for p in src]
+
     def get_points(self) -> QPolygonF:
-        """Lấy danh sách các đỉnh của đa giác từ WidgetModel và ánh xạ vừa khít khung rect()."""
-        poly = QPolygonF()
-        count = int(self.model.get(ATTR_POINTS_COUNT, 3))
-        raw_pts = []
+        """Đa giác hiển thị; KHÔNG sửa model (trước đây hàm này tự ghi lại toạ độ)."""
+        pts = self._raw_points()
+        if len(pts) < 2:
+            r = self.rect()
+            pts = [
+                QPointF(0.0, r.top()),
+                QPointF(r.right(), r.bottom()),
+                QPointF(r.left(), r.bottom()),
+            ]
+        return QPolygonF(pts)
 
-        for i in range(count):
-            key = f"p{i:02d}"
-            pt_data = self.model.get(key)
-            if pt_data is not None:
-                if isinstance(pt_data, (tuple, list)) and len(pt_data) >= 2:
-                    raw_pts.append(QPointF(float(pt_data[0]), float(pt_data[1])))
-                elif hasattr(pt_data, "x") and hasattr(pt_data, "y"):
-                    raw_pts.append(QPointF(float(pt_data.x()), float(pt_data.y())))
-                elif isinstance(pt_data, str) and "," in pt_data:
-                    parts = pt_data.split(",")
-                    raw_pts.append(QPointF(float(parts[0]), float(parts[1])))
+    def _normalize_legacy_points(self):
+        """Đưa đỉnh tuyệt đối của file JPAKMA cũ về hệ toạ độ cục bộ của khung.
 
+        JPAKMA lưu p00.. theo toạ độ tuyệt đối của panel, còn PyPAKMA lưu theo
+        khung cục bộ quanh tâm. Chỉ chạy khi nạp model, không chạy khi vẽ.
+        """
+        pts = self._raw_points()
+        bounds = pg.points_bounds(self._point_tuples(pts))
+        if bounds is None:
+            return
+        min_x, min_y, max_x, max_y = bounds
         r = self.rect()
-        if not raw_pts:
-            poly.append(QPointF(0.0, r.top()))
-            poly.append(QPointF(r.right(), r.bottom()))
-            poly.append(QPointF(r.left(), r.bottom()))
-            return poly
+        inside = (min_x >= r.left() - 2.0 and max_x <= r.right() + 2.0
+                  and min_y >= r.top() - 2.0 and max_y <= r.bottom() + 2.0)
+        if inside:
+            return
 
-        min_x = min(p.x() for p in raw_pts)
-        max_x = max(p.x() for p in raw_pts)
-        min_y = min(p.y() for p in raw_pts)
-        max_y = max(p.y() for p in raw_pts)
         span_x = max(1.0, max_x - min_x)
         span_y = max(1.0, max_y - min_y)
+        mapped = [
+            QPointF(r.left() + (p.x() - min_x) / span_x * r.width(),
+                    r.top() + (p.y() - min_y) / span_y * r.height())
+            for p in pts
+        ]
+        self._write_points(mapped)
 
-        # Nếu các điểm đã nằm chuẩn trong khung cục bộ r (sai số nhỏ)
-        if min_x >= r.left() - 2.0 and max_x <= r.right() + 2.0 and min_y >= r.top() - 2.0 and max_y <= r.bottom() + 2.0:
-            for p in raw_pts:
-                poly.append(p)
-        else:
-            # Nếu điểm từ file cũ ở dạng tuyệt đối hoặc dương [0, w], ánh xạ tỉ lệ vào khung r
-            for idx, p in enumerate(raw_pts):
-                u = (p.x() - min_x) / span_x
-                v = (p.y() - min_y) / span_y
-                local_x = r.left() + u * r.width()
-                local_y = r.top() + v * r.height()
-                poly.append(QPointF(local_x, local_y))
-                self.model.put(f"p{idx:02d}", (local_x, local_y))
-
-        return poly
-
+    # ------------------------------------------------------------------
+    # Hình học / hiển thị
+    # ------------------------------------------------------------------
     def boundingRect(self) -> QRectF:
         """Bao trọn cả khung chọn và toàn bộ các đỉnh đa giác để tuyệt đối không bị khuất/xén hình."""
         from util.constants import RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
@@ -106,25 +181,403 @@ class PolygonWidget(Widget):
         poly_r = self.get_points().boundingRect()
         return self._rect.united(poly_r).adjusted(-margin, -margin, margin, margin)
 
-    def setRect(self, r: QRectF):
-        """Khi co giãn kích thước từ bất kỳ điểm neo nào, co giãn tỉ lệ các đỉnh đa giác."""
-        old_r = self._rect
-        if old_r.width() > 0 and old_r.height() > 0:
-            count = int(self.model.get(ATTR_POINTS_COUNT, 3))
-            for i in range(count):
-                key = f"p{i:02d}"
-                pt_data = self.model.get(key)
-                if pt_data is not None:
-                    px = float(pt_data[0]) if isinstance(pt_data, (tuple, list)) else float(pt_data.x())
-                    py = float(pt_data[1]) if isinstance(pt_data, (tuple, list)) else float(pt_data.y())
-                    u = (px - old_r.left()) / old_r.width()
-                    v = (py - old_r.top()) / old_r.height()
-                    new_px = r.left() + u * r.width()
-                    new_py = r.top() + v * r.height()
-                    self.model.put(key, (new_px, new_py))
+    def shape(self) -> QPainterPath:
+        """Vùng bấm chọn theo đa giác (không phải hình chữ nhật bao như trước).
 
-        super().setRect(r)
+        Khớp JPAKMA TransformWidgetBase.contains(): bấm trong hình hoặc sát
+        đường viền. Khi đang sửa đường viền, mỗi đỉnh được cộng thêm ô vuông
+        bấm trúng để kéo được cả đỉnh nằm ngoài đường.
+        """
+        poly = self.get_points()
+        path = QPainterPath()
+        if poly.count() >= 2:
+            path.addPolygon(poly)
+            if self._is_closed():
+                path.closeSubpath()
 
+        stroker = QPainterPathStroker()
+        stroker.setWidth(POLYGON_VERTEX_HIT_RADIUS)
+        outline = stroker.createStroke(path) if not path.isEmpty() else QPainterPath()
+        result = path.united(outline) if self._is_closed() else outline
+
+        if self._vertex_edit_mode:
+            half = POLYGON_VERTEX_HIT_RADIUS
+            for p in poly:
+                result.addRect(QRectF(p.x() - half, p.y() - half, 2 * half, 2 * half))
+        return result
+
+    def setRect(self, r: QRectF, update_pivot: bool = False):
+        """Co giãn khung: đỉnh co giãn theo tỉ lệ (trừ khi đang nạp / đồng bộ)."""
+        old_r = QRectF(self._rect)
+        if (self._geometry_ready and not self._scaling_points
+                and old_r.width() > 0 and old_r.height() > 0
+                and r.width() > 0 and r.height() > 0 and r != old_r):
+            pts = self._raw_points()
+            if pts:
+                scaled = [
+                    QPointF(r.left() + (p.x() - old_r.left()) / old_r.width() * r.width(),
+                            r.top() + (p.y() - old_r.top()) / old_r.height() * r.height())
+                    for p in pts
+                ]
+                self._write_points(scaled)
+        super().setRect(r, update_pivot=update_pivot)
+
+    def update_from_model(self):
+        """Nạp hình học từ model; lần đầu không co giãn đỉnh đã lưu."""
+        if not self._geometry_ready and hasattr(self, "model") and self.model:
+            self._scaling_points = True
+            try:
+                super().update_from_model()
+            finally:
+                self._scaling_points = False
+            self._geometry_ready = True
+            self._normalize_legacy_points()
+        else:
+            super().update_from_model()
+        self._layout_handles()
+
+    def _sync_bounds_to_points(self):
+        """Đặt lại khung = bao ngoài các đỉnh, giữ nguyên vị trí nhìn thấy.
+
+        Ánh xạ ReplaceVertexCommand/AddVertexCommand.java (x/y/width/height luôn
+        được tính lại từ các đỉnh). Vì PyPAKMA lưu đỉnh quanh tâm khung nên
+        điểm được dời về quanh (0, 0) và item được dời bù để hình không nhảy.
+        """
+        pts = self._raw_points()
+        bounds = pg.points_bounds(self._point_tuples(pts))
+        if bounds is None:
+            return
+        min_x, min_y, max_x, max_y = bounds
+        w = max(max_x - min_x, SHAPE_MIN_WIDTH)
+        h = max(max_y - min_y, SHAPE_MIN_HEIGHT)
+        cx = (min_x + max_x) / 2.0
+        cy = (min_y + max_y) / 2.0
+
+        # Toạ độ Scene của tâm bao ngoài CŨ, trước khi dời điểm/khung.
+        target = self.mapToScene(QPointF(cx, cy))
+        shifted = [QPointF(p.x() - cx, p.y() - cy) for p in pts]
+
+        self._scaling_points = True
+        try:
+            self._write_points(shifted)
+            self.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=True)
+        finally:
+            self._scaling_points = False
+
+        delta = target - self.mapToScene(QPointF(0.0, 0.0))
+        if abs(delta.x()) > 1e-9 or abs(delta.y()) > 1e-9:
+            self.setPos(self.pos() + delta)
+        self.prepareGeometryChange()
+        self.update()
+
+    # ------------------------------------------------------------------
+    # Sửa đường viền: bấm trúng đỉnh / cạnh
+    # ------------------------------------------------------------------
+    def is_vertex_editing(self) -> bool:
+        return self._vertex_edit_mode
+
+    def _vertex_at(self, local: QPointF) -> int:
+        """Chỉ số đỉnh nằm trong bán kính bấm, -1 nếu không có."""
+        best = -1
+        best_dist = POLYGON_VERTEX_HIT_RADIUS
+        for i, p in enumerate(self._raw_points()):
+            d = math.hypot(p.x() - local.x(), p.y() - local.y())
+            if d <= best_dist:
+                best = i
+                best_dist = d
+        return best
+
+    def _edge_at(self, local: QPointF) -> Optional[Tuple[int, pg.Point, float]]:
+        """Cạnh gần con trỏ trong phạm vi cho phép (dùng để chèn đỉnh)."""
+        return pg.find_closest_edge(self._point_tuples(), local.x(), local.y(),
+                                    self._is_closed(), POLYGON_EDGE_HIT_DIST)
+
+    def begin_vertex_edit(self):
+        """Bật chế độ kéo đỉnh (ẩn 8 điểm neo co giãn như EditPathModifier.java)."""
+        if self._vertex_edit_mode:
+            return
+        if self._rotate_modifier is not None:
+            self.exit_rotate_mode()
+        self.prepareGeometryChange()
+        self._vertex_edit_mode = True
+        self._hover_index = -1
+        self._hover_edge = -1
+        for h in self.handles:
+            h.setVisible(False)
+        self.update()
+
+    def end_vertex_edit(self):
+        """Thoát chế độ kéo đỉnh, trả lại điểm neo co giãn nếu còn được chọn."""
+        if not self._vertex_edit_mode:
+            return
+        self.prepareGeometryChange()
+        self._vertex_edit_mode = False
+        self._drag_index = -1
+        self._hover_index = -1
+        self._hover_edge = -1
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        self._update_handles_visibility()
+        self.update()
+
+    def _update_hover(self, local: QPointF):
+        """Cập nhật đỉnh/cạnh đang trỏ tới + con trỏ chuột (phản hồi như JPAKMA)."""
+        idx = self._vertex_at(local)
+        edge = -1
+        if idx < 0:
+            hit = self._edge_at(local)
+            if hit is not None:
+                edge = hit[0]
+        if idx == self._hover_index and edge == self._hover_edge:
+            return
+        self._hover_index = idx
+        self._hover_edge = edge
+        if idx >= 0:
+            self.setCursor(Qt.CursorShape.SizeAllCursor)
+        elif edge >= 0:
+            self.setCursor(Qt.CursorShape.CrossCursor)
+        else:
+            self.setCursor(Qt.CursorShape.ArrowCursor)
+        self.update()
+
+    def _insert_vertex_at_edge(self, edge_index: int, point: pg.Point) -> int:
+        """Chèn đỉnh mới trên cạnh; trả về chỉ số đỉnh mới (-1 nếu quá giới hạn)."""
+        pts = self._raw_points()
+        if len(pts) >= POLYGON_MAX_POINTS:
+            return -1
+        new_pts = pg.insert_vertex(self._point_tuples(pts), edge_index, point)
+        self._write_points([QPointF(x, y) for x, y in new_pts])
+        self._sync_bounds_to_points()
+        return edge_index + 1
+
+    def set_vertex_count(self, count: int) -> bool:
+        """Đổi số đỉnh mà KHÔNG phá hình.
+
+        Tăng: chèn đỉnh tại trung điểm các cạnh dài nhất (đường viền giữ nguyên).
+        Giảm: chỉ bỏ các đỉnh nằm thẳng hàng trên cạnh; nếu không đủ thì giữ
+        nguyên và trả False để nơi gọi báo người dùng dùng "Sửa đường viền".
+        """
+        pts = self._raw_points()
+        current = len(pts)
+        target = max(POLYGON_MIN_POINTS, min(POLYGON_MAX_POINTS, int(count)))
+        if target == current:
+            return True
+
+        closed = self._is_closed()
+        if target > current:
+            new_pts = pg.add_vertices_to_count(self._point_tuples(pts), target, closed)
+            ok = len(new_pts) == target
+        else:
+            new_pts, ok = pg.reduce_to_count(self._point_tuples(pts), target, closed,
+                                             POLYGON_COLLINEAR_TOL)
+        if not ok:
+            return False
+
+        self._write_points([QPointF(x, y) for x, y in new_pts])
+        self._sync_bounds_to_points()
+        return True
+
+    # ------------------------------------------------------------------
+    # Undo cho thao tác đỉnh
+    # ------------------------------------------------------------------
+    def get_edit_state(self) -> dict:
+        """Ảnh chụp hình học (đỉnh + khung + tâm) phục vụ Undo/Redo."""
+        return {
+            "points": self._point_tuples(),
+            "rect": QRectF(self._rect),
+            "pos": QPointF(self.pos()),
+        }
+
+    def restore_edit_state(self, state: dict):
+        """Khôi phục ảnh chụp hình học (không ghi model ngoài đỉnh/khung/tâm)."""
+        rect = state["rect"]
+        self._scaling_points = True
+        try:
+            self._write_points([QPointF(x, y) for x, y in state["points"]])
+            self.setRect(QRectF(-rect.width() / 2.0, -rect.height() / 2.0,
+                                rect.width(), rect.height()), update_pivot=False)
+        finally:
+            self._scaling_points = False
+        pos = state["pos"]
+        self.setPos(pos.x(), pos.y())
+        self.prepareGeometryChange()
+        self.update()
+
+    @staticmethod
+    def _states_equal(a: dict, b: dict) -> bool:
+        if len(a["points"]) != len(b["points"]):
+            return False
+        for (ax, ay), (bx, by) in zip(a["points"], b["points"]):
+            if abs(ax - bx) > 1e-6 or abs(ay - by) > 1e-6:
+                return False
+        ra, rb = a["rect"], b["rect"]
+        pa, pb = a["pos"], b["pos"]
+        return (abs(ra.width() - rb.width()) <= 1e-6
+                and abs(ra.height() - rb.height()) <= 1e-6
+                and abs(pa.x() - pb.x()) <= 1e-6
+                and abs(pa.y() - pb.y()) <= 1e-6)
+
+    def _command_processor(self):
+        """Lấy CommandProcessor từ Scene/View giống ResizeWidgetCommand đang dùng."""
+        sc = self.scene()
+        if sc is None:
+            return None
+        if hasattr(sc, "command_processor"):
+            return sc.command_processor
+        if hasattr(sc, "views") and sc.views():
+            view = sc.views()[0]
+            if hasattr(view, "command_processor"):
+                return view.command_processor
+        return None
+
+    def _start_vertex_drag(self, index: int, state: Optional[dict] = None):
+        """Bắt đầu kéo đỉnh; state cho phép gộp cả lần chèn đỉnh vào một lệnh Undo."""
+        self._drag_index = index
+        self._drag_state = state or self.get_edit_state()
+        self.setCursor(Qt.CursorShape.SizeAllCursor)
+
+    def _move_vertex_to(self, index: int, local: QPointF):
+        pts = self._raw_points()
+        if not (0 <= index < len(pts)):
+            return
+        pts[index] = QPointF(local)
+        self._write_points(pts)
+        self._sync_bounds_to_points()
+
+    def _finish_vertex_drag(self):
+        old = self._drag_state
+        self._drag_state = None
+        self._drag_index = -1
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        if old is None:
+            return
+        new = self.get_edit_state()
+        if self._states_equal(old, new):
+            return
+        from gui.command.polygon_edit_cmd import PolygonEditCommand
+        cmd = PolygonEditCommand(self, old, new)
+        processor = self._command_processor()
+        if processor is not None and hasattr(processor, "push"):
+            processor.push(cmd)
+
+    # ------------------------------------------------------------------
+    # Chuột / bàn phím
+    # ------------------------------------------------------------------
+    def mousePressEvent(self, event):
+        if self._vertex_edit_mode and event.button() == Qt.MouseButton.LeftButton:
+            local = event.pos()
+            index = self._vertex_at(local)
+            pre_state = None
+            if index < 0:
+                hit = self._edge_at(local)
+                if hit is not None:
+                    # Ảnh chụp TRƯỚC khi chèn để Ctrl+Z hoàn tác cả đỉnh mới.
+                    pre_state = self.get_edit_state()
+                    index = self._insert_vertex_at_edge(hit[0], hit[1])
+            if index >= 0:
+                self._start_vertex_drag(index, pre_state)
+            else:
+                # Bấm ra chỗ trống: thoát sửa đường viền (như JPAKMA).
+                self.end_vertex_edit()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._vertex_edit_mode:
+            if self._drag_index >= 0:
+                self._move_vertex_to(self._drag_index, event.pos())
+            else:
+                self._update_hover(event.pos())
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._vertex_edit_mode and event.button() == Qt.MouseButton.LeftButton \
+                and self._drag_index >= 0:
+            self._finish_vertex_drag()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def hoverMoveEvent(self, event):
+        if self._vertex_edit_mode:
+            self._update_hover(event.pos())
+            event.accept()
+            return
+        super().hoverMoveEvent(event)
+
+    def hoverLeaveEvent(self, event):
+        if self._vertex_edit_mode:
+            self._hover_index = -1
+            self._hover_edge = -1
+            self.setCursor(Qt.CursorShape.ArrowCursor)
+            self.update()
+            event.accept()
+            return
+        super().hoverLeaveEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        # Đang sửa đường viền thì không mở Properties (tránh mở nhầm khi kéo nhanh).
+        if self._vertex_edit_mode:
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def itemChange(self, change, value):
+        # Bỏ chọn -> thoát chế độ sửa đường viền, tránh trạng thái treo.
+        if change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange and not bool(value):
+            self.end_vertex_edit()
+        return super().itemChange(change, value)
+
+    # ------------------------------------------------------------------
+    # Menu ngữ cảnh
+    # ------------------------------------------------------------------
+    def get_context_menu(self):
+        """Menu chuột phải: Sửa đường viền (kéo đỉnh) + Số đỉnh (an toàn hình)."""
+        menu = super().get_context_menu()
+        menu.addSeparator()
+
+        act_edit_path = menu.addAction(tr("menu.edit_path", MENU_EDIT_PATH))
+        act_edit_path.setCheckable(True)
+        act_edit_path.setChecked(self._vertex_edit_mode)
+        act_edit_path.triggered.connect(self._on_edit_path_triggered)
+
+        act_points = menu.addAction(tr("menu.polygon_points", MENU_POLYGON_POINTS))
+        act_points.triggered.connect(self._edit_path_dialog)
+        return menu
+
+    def _on_edit_path_triggered(self, checked: bool = False):
+        if checked:
+            self.begin_vertex_edit()
+        else:
+            self.end_vertex_edit()
+
+    def _edit_path_dialog(self):
+        """Đổi số đỉnh; từ chối nếu phải phá hình mới đạt được số đó."""
+        cur_count = len(self._raw_points())
+        parent_view = self.scene().views()[0] if (self.scene() and self.scene().views()) else None
+        title = tr("dialog.polygon_points_title", "Vertex count")
+        num, ok = QInputDialog.getInt(
+            parent_view, title,
+            tr("dialog.polygon_points_label", "Number of vertices (3-30):"),
+            cur_count, POLYGON_MIN_POINTS, POLYGON_MAX_POINTS, 1,
+        )
+        if not ok or num == cur_count:
+            return
+        if self.set_vertex_count(num):
+            return
+        QMessageBox.information(
+            parent_view, title,
+            tr("dialog.polygon_points_keep_shape",
+               "Cannot reduce the number of vertices without changing the shape: "
+               "only vertices lying on a straight edge can be removed. Use "
+               "\"Edit path\" to drag or insert vertices."),
+        )
+
+    # ------------------------------------------------------------------
+    # Vẽ
+    # ------------------------------------------------------------------
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -141,58 +594,48 @@ class PolygonWidget(Widget):
         else:
             painter.setPen(Qt.PenStyle.NoPen)
 
-        is_closed = self.model.get(ATTR_IS_CLOSED, True)
-        if is_closed:
+        if self._is_closed():
             painter.drawPolygon(poly)
         else:
             painter.drawPolyline(poly)
 
-        # 2. Khung viền chọn khi đang được chọn
+        # 2. Khi được chọn
         if self.isSelected():
             r = self.rect()
-            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
-            sel_fill = QColor(COLOR_SELECTION_FILL)
-            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
-            painter.setBrush(QBrush(sel_fill))
-            painter.drawRect(r.adjusted(1, 1, -1, -1))
-
-            # Vẽ các chấm tròn nhỏ tại từng đỉnh để hỗ trợ nhận diện đỉnh
-            painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
-            painter.setPen(QPen(QColor(POLYGON_COLOR_BORDER), 1.2))
-            for pt in poly:
-                painter.drawEllipse(pt, 3.0, 3.0)
+            if self._vertex_edit_mode:
+                self._paint_vertex_edit(painter, poly)
+            else:
+                painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
+                sel_fill = QColor(COLOR_SELECTION_FILL)
+                sel_fill.setAlpha(SELECTION_FILL_ALPHA)
+                painter.setBrush(QBrush(sel_fill))
+                painter.drawRect(r.adjusted(1, 1, -1, -1))
 
         painter.restore()
 
-    def get_context_menu(self):
-        """Tạo menu chuột phải cho PolygonWidget với hành động Edit path (Ánh xạ PolygonWidget.java)."""
-        from util.constants import MENU_EDIT_PATH
-        from util.i18n import tr
-        menu = super().get_context_menu()
-        menu.addSeparator()
-        act_edit_path = menu.addAction(tr("menu.edit_path", MENU_EDIT_PATH))
-        act_edit_path.triggered.connect(self._edit_path_dialog)
-        return menu
+    def _paint_vertex_edit(self, painter: QPainter, poly: QPolygonF):
+        """Vẽ núm vuông từng đỉnh + cạnh đang trỏ tới (ánh xạ EditPathModifier)."""
+        count = poly.count()
+        hot_edge = self._hover_edge
+        if hot_edge >= 0 and count >= 2:
+            a = poly.at(hot_edge)
+            b = poly.at((hot_edge + 1) % count)
+            painter.setPen(QPen(QColor(POLYGON_VERTEX_HOT_COLOR), 1.6))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawLine(a, b)
 
-    def _edit_path_dialog(self):
-        """Mở hộp thoại chỉnh sửa số lượng và tọa độ các đỉnh của đa giác."""
-        from PyQt6.QtWidgets import QInputDialog
-        cur_count = int(self.model.get(ATTR_POINTS_COUNT, 3))
-        parent_view = self.scene().views()[0] if (self.scene() and self.scene().views()) else None
-        num, ok = QInputDialog.getInt(parent_view, "Edit Polygon Path", "Enter number of vertices (points):", cur_count, 3, 30, 1)
-        if ok and num != cur_count:
-            self.model.put(ATTR_POINTS_COUNT, num)
-            # Tự động phân bổ lại N đỉnh đều theo hình elip nội tiếp
-            import math
-            r = self.rect()
-            cx, cy = 0.0, 0.0
-            rx, ry = r.width() / 2.0, r.height() / 2.0
-            for i in range(num):
-                angle = -math.pi / 2 + (2 * math.pi * i) / num
-                px = cx + rx * math.cos(angle)
-                py = cy + ry * math.sin(angle)
-                self.model.put(f"p{i:02d}", (px, py))
-            self.update()
+        half = POLYGON_VERTEX_HANDLE_SIZE / 2.0
+        hot_index = self._drag_index if self._drag_index >= 0 else self._hover_index
+        for i in range(count):
+            p = poly.at(i)
+            if i == hot_index:
+                painter.setBrush(QBrush(QColor(POLYGON_VERTEX_HOT_COLOR)))
+                painter.setPen(QPen(QColor(POLYGON_VERTEX_HOT_COLOR), HANDLE_BORDER_WIDTH))
+            else:
+                painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
+                painter.setPen(QPen(QColor(COLOR_HANDLE_BORDER), HANDLE_BORDER_WIDTH))
+            painter.drawRect(QRectF(p.x() - half, p.y() - half,
+                                    POLYGON_VERTEX_HANDLE_SIZE, POLYGON_VERTEX_HANDLE_SIZE))
 
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho PolygonWidget (Ort, Winkel, Farb,
@@ -209,4 +652,3 @@ class PolygonWidget(Widget):
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         return pd
-

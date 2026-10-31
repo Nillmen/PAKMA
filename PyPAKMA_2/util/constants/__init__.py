@@ -10,6 +10,7 @@ Package util.constants: Tập hợp và tái xuất (re-export) toàn bộ hằn
   - shapes_constants: Các hình khối hoạt họa (Rect, Oval, Spring, Vector, Bar, Text, Poly...)
   - gauges_constants: Các đồng hồ đo (Analog, Digit, Thermometer, Pin, Linear, Coord...) và Đồ thị 2D/3D
   - dialog_constants: Nhãn nút bấm, trường nhập liệu, hộp thoại thuộc tính & kiểm tra tính nhất quán
+  - location_constants: Chế độ nhập vị trí (Đơn giản / Công thức) và điểm neo theo trục
   - simulation_constants: Động cơ mô phỏng, tham số thời gian, giải thuật vi phân Euler / RK4
   - action_constants: Lệnh Undo/Redo, menu ngữ cảnh, phím tắt thao tác canvas
 """
@@ -23,6 +24,7 @@ from util.constants.arrow_constants import *
 from util.constants.shapes_constants import *
 from util.constants.gauges_constants import *
 from util.constants.dialog_constants import *
+from util.constants.location_constants import *
 from util.constants.simulation_constants import *
 from util.constants.action_constants import *
 from util.constants.token_constants import *

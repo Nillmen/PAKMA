@@ -23,6 +23,7 @@ from util.constants import (
     ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_TICK, ANALOG_FONT_SIZE_LABEL
 )
 from util.text_scale import scaled_font_size
+from util.math_util import format_axis_label
 
 
 class AnalogGaugeWidget(AbstractGaugeWidget):
@@ -119,7 +120,10 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
             # Số hiển thị ở vạch chính
             if is_major:
                 tick_val = self.min_val + tick_idx * self.tick_spacing
-                val_str = f"{int(tick_val)}" if tick_val.is_integer() else f"{tick_val:.1f}"
+                # Nhãn vạch chính: bước giữa hai nhãn = tick_spacing * major_ticks,
+                # đủ chữ số thập phân để nhãn không trùng nhau ở thang nhỏ.
+                val_str = format_axis_label(
+                    tick_val, self.tick_spacing * max(1, self.major_ticks))
                 tc_x = cx + cos_a * (rx * 0.72)
                 tc_y = cy - sin_a * (ry * 0.72)
                 fm = painter.fontMetrics()
@@ -155,7 +159,9 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
         if text:
             painter.setFont(QFont(ANALOG_FONT_FAMILY, scaled_font_size(ANALOG_FONT_SIZE_LABEL, r.height(), ANALOG_DEFAULT_HEIGHT), QFont.Weight.Bold))
             painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL)))
-            painter.drawText(QRectF(r.left(), r.bottom() - 16.0, r.width(), 14.0),
+            # Chiều cao = đúng dòng chữ đo được (không dùng 14 cố định) -> phóng to không cắt chữ.
+            lh = painter.fontMetrics().height()
+            painter.drawText(QRectF(r.left(), r.bottom() - lh - 2.0, r.width(), lh),
                              Qt.AlignmentFlag.AlignCenter, str(text))
 
         painter.restore()

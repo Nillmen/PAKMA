@@ -5,7 +5,7 @@ Hình chữ nhật đi kèm 4 nhãn văn bản ở 4 cạnh viền (trên, dư�
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QFontMetrics
 
 from gui.widget.widget import Widget
 from util.constants import (
@@ -43,10 +43,23 @@ class LabeledWidget(Widget):
         if not self.model.contains(ATTR_RIGHT_LABEL):
             self.model.put(ATTR_RIGHT_LABEL, "")
 
+    def _label_font(self) -> QFont:
+        """Font của 4 nhãn biên (co giãn theo chiều cao widget)."""
+        return QFont(SHAPE_FONT_FAMILY, scaled_font_size(SHAPE_FONT_SIZE_BOLD, self.rect().height(), LABEL_RECT_DEFAULT_HEIGHT))
+
     def boundingRect(self) -> QRectF:
-        """Mở rộng boundingRect để bao trọn 4 nhãn biên ngoài hình chữ nhật."""
+        """Mở rộng boundingRect bao trọn 4 nhãn biên ở CỠ CHỮ HIỆN HÀNH.
+
+        Lệch biên tính theo đúng metrics của font nhãn (không dùng 45/20 cố
+        định) để khi phóng to, nhãn trên/dưới/trái/phải không bị cắt ngoài viền.
+        """
         r = super().boundingRect()
-        return r.adjusted(-45.0, -20.0, 45.0, 20.0)
+        fm = QFontMetrics(self._label_font())
+        vert = max(20.0, fm.height() + 8.0)
+        left_w = fm.horizontalAdvance(str(self.model.get(ATTR_LEFT_LABEL, ""))) + 10.0
+        right_w = fm.horizontalAdvance(str(self.model.get(ATTR_RIGHT_LABEL, ""))) + 10.0
+        horiz = max(45.0, left_w, right_w)
+        return r.adjusted(-horiz, -vert, horiz, vert)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
 
@@ -70,29 +83,32 @@ class LabeledWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), RECT_CORNER_RADIUS, RECT_CORNER_RADIUS)
 
-        # 2. Vẽ 4 nhãn văn bản ở 4 biên
-        font = QFont(SHAPE_FONT_FAMILY, scaled_font_size(SHAPE_FONT_SIZE_BOLD, r.height(), LABEL_RECT_DEFAULT_HEIGHT))
-        painter.setFont(font)
+        # 2. Vẽ 4 nhãn văn bản ở 4 biên (cao/rộng theo metrics chữ -> không cắt khi to)
+        painter.setFont(self._label_font())
         painter.setPen(QPen(QColor(TEXT_COLOR_TEXT)))
+        fm = painter.fontMetrics()
+        lh = fm.height()
 
         top_txt = self.model.get(ATTR_TOP_LABEL, "")
         if top_txt:
-            top_rect = QRectF(r.left(), r.top() - 16.0, r.width(), 14.0)
+            top_rect = QRectF(r.left(), r.top() - lh - 2.0, r.width(), lh)
             painter.drawText(top_rect, Qt.AlignmentFlag.AlignCenter, str(top_txt))
 
         bot_txt = self.model.get(ATTR_BOTTOM_LABEL, "")
         if bot_txt:
-            bot_rect = QRectF(r.left(), r.bottom() + 2.0, r.width(), 14.0)
+            bot_rect = QRectF(r.left(), r.bottom() + 2.0, r.width(), lh)
             painter.drawText(bot_rect, Qt.AlignmentFlag.AlignCenter, str(bot_txt))
 
         left_txt = self.model.get(ATTR_LEFT_LABEL, "")
         if left_txt:
-            left_rect = QRectF(r.left() - 40.0, r.top(), 36.0, r.height())
+            lw = fm.horizontalAdvance(str(left_txt)) + 6.0
+            left_rect = QRectF(r.left() - lw - 4.0, r.top(), lw, r.height())
             painter.drawText(left_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, str(left_txt))
 
         right_txt = self.model.get(ATTR_RIGHT_LABEL, "")
         if right_txt:
-            right_rect = QRectF(r.right() + 4.0, r.top(), 36.0, r.height())
+            rw = fm.horizontalAdvance(str(right_txt)) + 6.0
+            right_rect = QRectF(r.right() + 4.0, r.top(), rw, r.height())
             painter.drawText(right_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, str(right_txt))
 
         painter.restore()

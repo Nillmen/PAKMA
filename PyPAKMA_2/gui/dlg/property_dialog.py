@@ -24,7 +24,7 @@ from util.math_util import rewrite_object_reference
 class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
     """
     Hộp thoại thuộc tính đa tab (Ánh xạ 1:1 từ PropertyDialog.java).
-    Chứa QTabWidget chứa các Sheet chuyên biệt: OrtSheet, WinkelSheet, FarbSheet...
+    Chứa QTabWidget chứa các Sheet chuyên biệt: OrtSheet, FarbSheet, TextSheet...
     """
     FRONT = PROPERTY_DIALOG_FRONT
     BACK = PROPERTY_DIALOG_BACK

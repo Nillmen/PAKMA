@@ -1,7 +1,8 @@
 """
 Ánh xạ từ ScaledGaugeDialogSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
 Tab cấu hình cho các đồng hồ có thang đo (AnalogGaugeWidget, ThermometerWidget, LinearGaugeWidget).
-Cho phép gán biến đo lường (valueterm), thang chia min/max, bước chia vạch (tick spacing).
+Cho phép gán biến đo lường (valueterm), thang chia min/max, bước chia vạch (tick spacing)
+và khoảng cách giữa hai vạch có số (tick ratio).
 """
 from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
@@ -15,6 +16,7 @@ from model.widget_model import WidgetModel
 from util.constants import (
     ATTR_TERM_VALUE, ATTR_VALUE,
     ATTR_MIN, ATTR_MAX, ATTR_TICKSTEP, ATTR_TICKRATIO, ATTR_GAUGE_TEXT,
+    ANALOG_DEFAULT_MAJOR_TICKS,
 )
 from util.i18n import tr
 
@@ -25,6 +27,9 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
     """
     def __init__(self, owner=None, title: str = "Scale", parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
+        # Giá trị "Spacing" nạp từ model (xem _current_ratio) - để chỉ ghi lại
+        # khi người dùng thật sự đổi.
+        self._ratio_hien_tai = ANALOG_DEFAULT_MAJOR_TICKS
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -76,13 +81,43 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         grid_scale.addWidget(lbl_step, 2, 0)
         grid_scale.addWidget(self.edit_step, 2, 1)
 
+        # JPAKMA tách làm hai ô: "Graduation" = bước vạch nhỏ (tickstep),
+        # "Spacing" = số vạch nhỏ giữa hai vạch có số (tickratio, Beschriftungsabstand).
+        lbl_spacing = QLabel(tr('dialog.gauge_lbl_spacing', "Spacing (ticks):"), box_scale)
+        self.edit_spacing = NumberLineEdit(box_scale, str(ANALOG_DEFAULT_MAJOR_TICKS),
+                                           kind="int", min_value=1)
+        self.edit_spacing.setPlaceholderText(tr('dialog.gauge_ph_spacing',
+                                                "Small ticks between two labels"))
+        grid_scale.addWidget(lbl_spacing, 3, 0)
+        grid_scale.addWidget(self.edit_spacing, 3, 1)
+
         layout.addWidget(box_scale)
         layout.addStretch()
 
-        # Đăng ký 3 ô số vào Save Guard (không bật Input Assistant - đây là ô số thuần).
+        # Đăng ký 4 ô số vào Save Guard (không bật Input Assistant - đây là ô số thuần).
         self.register_validation_target(self.edit_min)
         self.register_validation_target(self.edit_max)
         self.register_validation_target(self.edit_step)
+        self.register_validation_target(self.edit_spacing)
+
+    def _current_ratio(self, model: WidgetModel) -> int:
+        """Giá trị "Spacing" đang có hiệu lực với đồng hồ này.
+
+        Thứ tự ưu tiên giống AbstractGauge.sync: `tickratio` (tên của JPAKMA) ->
+        `majorTicks` (PyPAKMA cũ ghi cho Linear gauge) -> mặc định của chính
+        widget. Nhờ hộp thoại chỉ ghi khoá mới khi người dùng thực sự đổi, tệp
+        .pap cũ giữ nguyên số vạch có số.
+        """
+        for key in (ATTR_TICKRATIO, "majorTicks"):
+            if model.contains(key):
+                try:
+                    value = int(float(model.get(key)))
+                except (TypeError, ValueError):
+                    break
+                if value > 0:
+                    return value
+        widget = getattr(self.owner, "widget", None)
+        return int(getattr(widget, "major_ticks", ANALOG_DEFAULT_MAJOR_TICKS))
 
     def load_properties(self, model: WidgetModel):
         self.edit_val.set_allowed_variables(
@@ -92,6 +127,8 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         self.edit_min.setText(str(model.get(ATTR_MIN, "-100.0")))
         self.edit_max.setText(str(model.get(ATTR_MAX, "100.0")))
         self.edit_step.setText(str(model.get(ATTR_TICKSTEP, "10.0")))
+        self._ratio_hien_tai = self._current_ratio(model)
+        self.edit_spacing.setText(str(self._ratio_hien_tai))
         self.edit_txt.setText(str(model.get(ATTR_GAUGE_TEXT, "")))
 
         val_term = model.get_string(ATTR_TERM_VALUE, "")
@@ -111,6 +148,13 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         v_step = parse_number(self.edit_step.text(), None)
         if v_step is not None:
             model.put(ATTR_TICKSTEP, v_step)
+
+        # Chỉ ghi khi người dùng đổi so với giá trị đang có hiệu lực: tệp cũ
+        # không bị thêm khoá tickratio, ảnh của đồng hồ vì vậy không đổi.
+        v_ratio = parse_number(self.edit_spacing.text(), None)
+        if (v_ratio is not None and int(v_ratio) > 0
+                and v_ratio != getattr(self, "_ratio_hien_tai", v_ratio)):
+            model.put(ATTR_TICKRATIO, int(v_ratio))
 
         model.put(ATTR_GAUGE_TEXT, self.edit_txt.text().strip())
 

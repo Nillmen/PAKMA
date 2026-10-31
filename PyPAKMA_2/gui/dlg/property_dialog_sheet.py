@@ -33,7 +33,9 @@ TITLE_KEYS = {
     "Location": "tab.location",
     "Angle": "tab.angle",
     "Display": "tab.display",
+    "Digits": "tab.digits",
     "Text": "tab.text",
+    "Text view": "tab.text_view",
     "Image": "tab.image",
     "Video": "tab.video",
     "Spring": "tab.spring",
@@ -52,6 +54,8 @@ TITLE_KEYS = {
     "Dashes": "tab.dashes",
     "Border": "tab.border",
     "Zip file": "tab.zip_file",
+    "Clock": "tab.clock",
+    "Triangle": "tab.triangle",
 }
 
 

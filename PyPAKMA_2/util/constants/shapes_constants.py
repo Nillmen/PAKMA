@@ -21,6 +21,7 @@ SHAPE_PREFIX_POLYGON = "poly"
 SHAPE_PREFIX_CHAIN_VECTOR = "cvector"
 SHAPE_PREFIX_MULTI_VECTOR = "mvector"
 SHAPE_PREFIX_TEXTAREA = "textarea"
+SHAPE_PREFIX_TEXTVIEW = "textview"             # TextViewWidget.java (textview.gif)
 # --- 5 linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
 SHAPE_PREFIX_LINE = "line"                  # pakconst.pas: zLinie (id 0)
 SHAPE_PREFIX_TRIANGLE = "tri"               # pakconst.pas: zDreieck (id 17)
@@ -124,6 +125,15 @@ POLYGON_BORDER_WIDTH = 1.8
 ATTR_POINTS_COUNT = "pointsCount"
 ATTR_IS_CLOSED = "isclosed"
 
+# Sửa đường viền (Ánh xạ EditPathModifier/EditPathWidgetControl.java)
+POLYGON_MIN_POINTS = 3
+POLYGON_MAX_POINTS = 30
+POLYGON_VERTEX_HANDLE_SIZE = 8.0     # núm vuông ở mỗi đỉnh khi sửa đường viền
+POLYGON_VERTEX_HIT_RADIUS = 8.0      # bán kính bấm trúng đỉnh
+POLYGON_EDGE_HIT_DIST = 6.0          # khoảng cách bấm trúng cạnh để chèn đỉnh
+POLYGON_COLLINEAR_TOL = 0.75         # sai số coi 3 đỉnh là thẳng hàng
+POLYGON_VERTEX_HOT_COLOR = "#DC2626"
+
 # ChainVectorWidget
 CHAIN_VECTOR_DEFAULT_WIDTH = 120.0
 CHAIN_VECTOR_DEFAULT_HEIGHT = 60.0
@@ -174,6 +184,24 @@ ATTR_NUMBER_FORMAT = "format"
 ATTR_FONT_FAMILY = "fontfamily"
 ATTR_FONT_SIZE = "fontsize"
 ATTR_FONT_STYLE = "fontstyle"
+
+# TextViewWidget (JPAKMA TextViewWidget.java: khung XEM van ban/HTML chi doc).
+# Nen xam nhat = java.awt.Color.LIGHT_GRAY ma initializeModel() cua Java dat.
+TEXTVIEW_DEFAULT_WIDTH = 220.0
+TEXTVIEW_DEFAULT_HEIGHT = 120.0
+TEXTVIEW_COLOR_BG = "#D3D3D3"
+TEXTVIEW_COLOR_BORDER = "#000000"               # Java ve vien den, do day = ATTR_BORDER
+TEXTVIEW_COLOR_TEXT = "#111827"
+TEXTVIEW_FONT_SIZE = 11
+TEXTVIEW_PADDING = 3.0
+TEXTVIEW_SCROLL_STEP = 28.0                     # pixel moi not lan chuot
+TEXTVIEW_DEFAULT_BORDER = 1                     # model.getInt("border", 1) cua Java
+TEXTVIEW_DEFAULT_CONTENT = (
+    "<html><body><h3>Text view</h3>"
+    "<p>Read-only HTML page: text, local file or URL.</p></body></html>"
+)
+ATTR_URL = "url"                                # TextViewWidget.ATTR_URL
+TEXTVIEW_HTML_SUFFIXES = (".html", ".htm")
 
 # Thuộc tính XML động học trong WidgetModel
 ATTR_TERM_X = "xterm"
@@ -266,6 +294,18 @@ TRIANGLE_DEFAULT_HEIGHT = 80.0
 TRIANGLE_COLOR_FILL = "#FDE68A"
 TRIANGLE_COLOR_BORDER = "#B45309"
 TRIANGLE_BORDER_WIDTH = 1.5
+# 0.7.19: huong dinh tam giac (PAKMA 2002 luu co `winkel_links`: dinh nam ben
+# trai hay ben phai canh day). Mac dinh "up" = hinh dang cu -> file .pap cu
+# khong doi hinh khi mo lai.
+ATTR_TRIANGLE_ORIENTATION = "orientation"
+TRIANGLE_ORIENTATION_UP = "up"
+TRIANGLE_ORIENTATION_DOWN = "down"
+TRIANGLE_ORIENTATION_LEFT = "left"
+TRIANGLE_ORIENTATION_RIGHT = "right"
+TRIANGLE_ORIENTATIONS = (
+    TRIANGLE_ORIENTATION_UP, TRIANGLE_ORIENTATION_DOWN,
+    TRIANGLE_ORIENTATION_LEFT, TRIANGLE_ORIENTATION_RIGHT,
+)
 
 # ---------------------------------------------------------------------------
 # ClockWidget (Delphi PAKMA: zUhr - dong ho kim thoi gian thuc)
@@ -287,6 +327,10 @@ ATTR_SHOW_SECONDS = "showseconds"
 ATTR_CLOCK_HOUR = "hour"
 ATTR_CLOCK_MINUTE = "minute"
 ATTR_CLOCK_RUNNING = "running"
+# 0.7.19: gia tri ung voi MOT vong kim khi kim duoc dieu khien bang bien
+# (PAKMA 2002: tsUhr - "Full circle equals", mac dinh 60.000).
+ATTR_CLOCK_FULL_CIRCLE = "fullcircle"
+CLOCK_FULL_CIRCLE = 60.0
 
 # ---------------------------------------------------------------------------
 # ResistorChainWidget (Delphi PAKMA: zWiderstandskette / Rechteckkette)
@@ -301,6 +345,14 @@ RESISTOR_CHAIN_BORDER_WIDTH = 1.4
 RESISTOR_CHAIN_BREADTH = 34.0
 RESISTOR_CHAIN_MIN_COUNT = 1
 RESISTOR_CHAIN_MAX_COUNT = 20
+# Delphi TWiderstandkette: f_l (Factor of rectangle length) va che do tu dong
+# cua W_breite / l_breite (0 = tu dong, dung dung cong thuc Get_autobreite).
+ATTR_CHAIN_FACTOR_LENGTH = "factorlength"
+RESISTOR_CHAIN_FACTOR_LENGTH = 1.0
+RESISTOR_CHAIN_FACTOR_MIN = 0.0
+RESISTOR_CHAIN_FACTOR_MAX = 1.5
+RESISTOR_CHAIN_AUTO_WIDTH_FACTOR = 0.35   # W_breite := round(0.35 * W_laenge)
+RESISTOR_CHAIN_MIN_WIDTH = 2.0
 
 # ---------------------------------------------------------------------------
 # ScaleWidget (Delphi PAKMA: zSkala - thang chia do co so va vach chia)
@@ -321,3 +373,23 @@ ATTR_SCALE_MAX = "scalemax"
 ATTR_SCALE_TICKS = "scaleticks"
 ATTR_SCALE_VERTICAL = "scalevertical"
 ATTR_SCALE_VALUE = "value"
+# Delphi TSkala (tsSkala): 10 muc bo sung
+ATTR_SCALE_REFERENCE = "scalereference"       # ReferenzName
+ATTR_SCALE_REF_POINT = "scalerefpoint"         # ReferenzPunkt: "start" / "end"
+ATTR_SCALE_SHOW_NAME = "scaleshowname"         # bSkalaElementnamenZeigen
+ATTR_SCALE_SPACING = "scalespacing"            # StrichAbstand (0 = tu dong)
+ATTR_SCALE_AUTO_DIVISION = "scaleautodivision"  # cSkalaAutomatischeUnterteilung
+ATTR_SCALE_UNIT = "scaleunit"                  # EinheitX / EinheitY
+ATTR_SCALE_UNIT_POS = "scaleunitpos"           # EinheitPositionObenLinks
+ATTR_SCALE_KEEP_ZERO = "scalekeepzero"         # cSkalaNullZeichnen
+ATTR_SCALE_EXTRA_DIV = "scaleextradiv"         # cSkalaUnterteilungMehrZeichnen
+SCALE_REF_POINT_START = "start"
+SCALE_REF_POINT_END = "end"
+SCALE_REF_POINTS = (SCALE_REF_POINT_START, SCALE_REF_POINT_END)
+SCALE_UNIT_POS_ABOVE_LEFT = "above_left"
+SCALE_UNIT_POS_UNDER_RIGHT = "under_right"
+SCALE_UNIT_POSITIONS = (SCALE_UNIT_POS_ABOVE_LEFT, SCALE_UNIT_POS_UNDER_RIGHT)
+# Vach chia toi thieu cach nhau bao nhieu pixel khi tu dong chon buoc nhay
+SCALE_MIN_TICK_DISTANCE = 40.0
+# Buoc nhay dep: 1 / 2 / 5 / 10 x 10^n (PAKMA Get_autobreite cua TSkala)
+SCALE_NICE_STEPS = (1.0, 2.0, 5.0, 10.0)

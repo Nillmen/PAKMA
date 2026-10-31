@@ -126,6 +126,33 @@ def format_number(value: Any, precision: int = 6) -> str:
     return s if s not in ("", "-") else "0"
 
 
+def format_axis_label(value: float, step: float) -> str:
+    """Nhãn số trên trục đồ thị / vạch chia đồng hồ.
+
+    Chọn đủ chữ số thập phân cho bước `step` để hai nhãn kề nhau không ra
+    cùng một chuỗi. Bản cũ làm tròn cứng 1 chữ số (``f"{v:.1f}"``) nên khi
+    bước chia nhỏ (0.02, 0.05…) các nhãn trùng nhau — đúng góp ý "số bị
+    trùng / chưa hợp lý so với đồ thị".
+    """
+    try:
+        step_f = float(step)
+        value_f = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if not math.isfinite(step_f) or step_f <= 0.0:
+        return format_number(value_f, 2)
+
+    decimals = 0
+    while (decimals < 9
+           and abs(round(step_f, decimals) - step_f) > 1e-9 * max(1.0, abs(step_f))):
+        decimals += 1
+
+    text = f"{value_f:.{decimals}f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text if text not in ("", "-") else "0"
+
+
 # --- Dinh dang so kieu Java DecimalFormat ---------------------------------
 # JPAKMA TextAreaWidget.ATTR_NUMBER_FORMAT ("format") duoc ap bang
 # `format( "<pattern>", <bieu thuc> )` -> java.text.DecimalFormat. Python khong

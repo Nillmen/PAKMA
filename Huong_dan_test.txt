@@ -1,0 +1,344 @@
+HƯỚNG DẪN TEST - PyPAKMA
+Các mục đã làm: (1) HTML mode + Alignment cho "Formatted text",
+                (2) 4 ô công thức màu Red/Green/Blue/Opacity trong tab Display,
+                (3) bản 0.7.15: TextViewWidget, nhãn số trên trục đồ thị,
+                    thông báo lỗi dễ hiểu (mục 8),
+                (4) bản 0.7.16: sửa đường viền đa giác - kéo/chèn đỉnh, đổi số
+                    đỉnh không phá hình (mục 9).
+Tập tin này viết để người test làm theo từng bước, không cần đọc code.
+
+=====================================================================
+0. CHUẨN BỊ
+=====================================================================
+Mở PowerShell, chạy 2 dòng:
+
+    cd D:\PAKMA_final\PyPAKMA_2
+    python main.py
+
+(Mỗi lần vừa sửa code phải tắt app rồi chạy lại.)
+Kết quả mong đợi ở mọi bước: giao diện không văng, không hộp lỗi.
+
+=====================================================================
+1. FORMATTED TEXT - HTML mode + Alignment
+=====================================================================
+B1. Vẽ đối tượng: chọn công cụ "Formatted text" trên thanh công cụ rồi kéo 1
+    khung chữ trên canvas (tên đối tượng: TextAreaWidget1).
+B2. Mở hộp thoại thuộc tính (nhấp đúp đối tượng, hoặc chuột phải > Properties).
+    Tab cần tìm là tab "Text" - nằm TRÁI NHẤT. Nếu không thấy, bấm mũi tên
+    cuộn tab (◀) ở góc trái.
+B3. Tick "HTML mode", nhập vào ô Text:
+
+        <b>Đậm</b> và <i>nghiêng</i>
+
+    Bấm OK.
+    => KẾT QUẢ ĐÚNG: trên canvas hiện "Đậm" in đậm, "nghiêng" in nghiêng.
+    => SAI: hiện nguyên văn <b>Đậm</b>.
+
+B4. Mở lại, BỎ tick "HTML mode", giữ nguyên dòng chữ trên. Bấm OK.
+    => KẾT QUẢ ĐÚNG: hiện đúng chuỗi "<b>Đậm</b> và <i>nghiêng</i>".
+
+B5. Mở lại, chọn Alignment lần lượt: left / center / right (sau mỗi lần bấm OK).
+    => KẾT QUẢ ĐÚNG: chữ bám mép trái / giữa / phải khung chữ.
+
+B6. Đặt HTML mode = tick, Alignment = center. Bấm OK, lưu file (.pap),
+    đóng file, mở lại, mở Properties.
+    => KẾT QUẢ ĐÚNG: 2 thiết lập vẫn còn nguyên.
+
+=====================================================================
+2. TAB DISPLAY - 4 Ô CÔNG THỨC MÀU
+=====================================================================
+B7.  Vẽ 1 hình chữ nhật (Rectangle) > Properties > tab "Display".
+     Cuộn xuống nhóm "Color formula".
+     => KẾT QUẢ ĐÚNG: có 4 ô Red / Green / Blue / Opacity, mỗi ô đã có sẵn một
+        con số ĐÚNG BẰNG thành phần màu đang dùng (ví dụ màu nền sáng thì
+        Red/Green/Blue đều gần 255, Opacity = 255). Mỗi ô có nút ✕ bên trong.
+
+B8.  Gõ vào ô Green: 0     > OK.
+     => ĐÚNG: hình chuyển ngay sang màu không thành phần lục (đỏ + lam).
+        Đây là MÀU TĨNH, không đổi khi chạy.
+
+B9.  Mở lại Display, gõ vào ô Red:
+
+        127+128*sin(t)
+
+     Quan sát nhãn nhỏ bên phải ô TRƯỚC khi bấm OK.
+     => ĐÚNG: nhãn hiện "= con số" màu vàng (giá trị hiện tại), KHÔNG phải dòng
+        "Not determined (needs simulation)".
+     Bấm OK > bấm Play (chạy mô phỏng).
+     => ĐÚNG: hình đổi độ đỏ nhịp nhàng theo thời gian (hết đỏ rồi nhạt dần).
+
+B10. Tương tự với ô Opacity: 128+127*sin(t)  > OK > Play.
+     => ĐÚNG: hình mờ - đậm luân phiên.
+
+B11. Ô Blue gõ: 300  > OK.
+     => ĐÚNG: màu bị cuốn theo quy tắc JPAKMA |300| % 256 = 44 (không phải 255,
+        không phải báo lỗi). Mở lại Display sẽ thấy ô Blue = 44.
+
+B12. UX - XOÁ HẾT ĐỂ VIẾT LẠI:
+     - Bấm nút ✕ trong ô Red (hoặc Ctrl+A rồi Delete).
+       => ĐÚNG: ô trở nên TRỐNG và giữ trống, hiện dòng mờ "Number or formula".
+       => SAI (lỗi cũ): vừa xoá là số cũ tự nhảy lại vào ô, không gõ được.
+     - Gõ tiếp: 127+128*sin(t)  > OK  > Play.
+       => ĐÚNG: công thức hoạt động.
+     - Mở lại, xoá trắng ô Red, bấm OK.
+       => ĐÚNG: không lưu công thức, màu giữ như trước, hình không bị đen.
+
+B13. KHÔNG BỊ MẤT CÔNG THỨC ĐANG GÕ:
+     Gõ 127+128*sin(t) vào ô Green, RỒI BẤM một ô màu khác trong nhóm "Fill
+     Color" phía trên.
+     => ĐÚNG: ô Green vẫn còn nguyên biểu thức, không bị thay bằng con số.
+
+B14. SAU KHI DỪNG:
+     Để ô Red = 127+128*sin(t), bấm Play chờ vài giây, bấm Stop.
+     => ĐÚNG: hình TRỞ VỀ đúng màu thiết kế (không giữ màu của khung hình cuối).
+     Bấm Play lại => hình đổi màu tiếp.
+
+B15. KHÔNG GHI NHẦM VÀO FILE:
+     Red = 127+128*sin(t) > OK > lưu file .pap > mở file bằng Notepad.
+     => ĐÚNG: trong file có dòng công thức (colortermr=127+128*sin(t)) và dòng
+        màu tĩnh "color=..." vẫn là màu thiết kế ban đầu.
+
+=====================================================================
+3. TƯƠNG THÍCH FILE CŨ / FILE JPAKMA
+=====================================================================
+B16. Mở 1 file .pap do JPAKMA tạo (có công thức màu).
+     => ĐÚNG: tab Display hiện đúng biểu thức vào ô tương ứng, chạy mô phỏng thì
+        màu đổi.
+
+B17. Mở file PyPAKMA bản cũ (dùng kiểu cũ: 1 công thức màu chung, hoặc
+     colorr-script).
+     => ĐÚNG: ô Red hiển thị đúng nội dung cũ và màu vẫn chạy.
+     => Nếu ô Red đang chứa biểu thức kiểu cũ mà bạn gõ SỐ (ví dụ 10) rồi OK:
+        công thức cũ phải biến mất hoàn toàn, hình đứng yên màu 10 (không còn
+        "chạy âm thầm").
+
+=====================================================================
+4. NGÔN NGỮ (kiểm nhanh, không bắt buộc)
+=====================================================================
+B18. Đổi ngôn ngữ sang Tiếng Việt rồi mở tab Display của 1 hình.
+     => ĐÚNG: nhóm "Công thức màu", nhãn "Đỏ / Lục / Lam / Độ mờ", ô trống gợi ý
+        "Số hoặc công thức (vd: 128, 127+128*sin(t)...)".
+     => GHI NHẬN TRƯỚC (chưa sửa): TÊN TAB vẫn là tiếng Anh
+        (Location / Angle / Display / Coordinate system / Image).
+
+=====================================================================
+5. TEST TỰ ĐỘNG (nếu máy có pytest)
+=====================================================================
+    cd D:\PAKMA_final\PyPAKMA_2
+    python -m pytest tests -q
+
+=> KẾT QUẢ ĐÚNG: "299 passed", không có chữ failed / error.
+
+=====================================================================
+6. GHI LẠI KẾT QUẢ
+=====================================================================
+Đánh dấu từng bước: OK / SAI. Bước SAI thì ghi:
+  - làm gì,
+  - mong đợi gì,
+  - thực tế ra sao,
+  - kèm ảnh chụp (nếu được).
+
+    B3   Tick HTML -> hiện đậm/nghiêng        : ....
+    B4   Bỏ HTML -> hiện nguyên văn <b>        : ....
+    B5   Alignment trái / giữa / phải          : ....
+    B6   Lưu + mở lại giữ thiết lập            : ....
+    B7   4 ô có sẵn số đúng màu, có nút ✕      : ....
+    B8   Gõ số = màu tĩnh                      : ....
+    B9   Biểu thức Red đổi màu khi chạy        : ....
+    B9b  Nhãn "= số", không phải Not determined: ....
+    B10  Opacity mờ/đậm luân phiên             : ....
+    B11  300 -> 44                             : ....
+    B12  Xoá ô -> giữ trống, gõ lại được        : ....
+    B12b Ô trống + OK không phá màu             : ....
+    B13  Bấm ô màu khác không mất công thức     : ....
+    B14  Stop -> về màu thiết kế               : ....
+    B15  File giữ màu thiết kế + có công thức  : ....
+    B16  File JPAKMA hiện và chạy đúng         : ....
+    B17  File cũ chạy + gõ số xóa được key cũ   : ....
+    B18  Tiếng Việt (tên tab còn tiếng Anh)     : ....
+    B19  pytest: 299 passed (mục 5)             : ....
+    B20  Đổi sang Tiếng Việt, giao diện đổi ngay : ....
+    B21  Thoát/mở lại vẫn giữ Tiếng Việt         : ....
+    B22  Menu chuột phải Edit field: Sửa giá trị : ....
+    B23  Bảng Text: Phông chữ / Đậm / Nghiêng    : ....
+    B23b Tên tab: Văn bản / Vị trí / Góc quay     : ....
+    B24  Danh sách curve: (Tỉ lệ: ..., f: ...)   : ....
+    B25  Widget Image trống: Chưa có ảnh          : ....
+    B26  Project Options: Thời gian kết thúc     : ....
+    B27  Phiên bản: [Hiện tại] - Tuần 7 (10 bản)  : ....
+    B28  Đổi sang Deutsch: nhãn Đức đúng          : ....
+    B29  Đổi về English: nhãn Anh đúng            : ....
+
+=====================================================================
+7. ĐA NGÔN NGỮ (bản 0.7.4 - 0.7.9)
+=====================================================================
+B20. Mở Project Options (nút trên thanh công cụ) -> nhóm "Ngôn ngữ giao diện",
+     chọn Tiếng Việt, bấm OK.
+     => ĐÚNG: menu, thanh công cụ, hộp thoại đổi ngay sang tiếng Việt,
+        không cần khởi động lại app.
+
+B21. Thoát app rồi mở lại.
+     => ĐÚNG: vẫn là tiếng Việt (lựa chọn được nhớ giữa các lần chạy).
+
+B22. Thêm 1 widget Edit field -> chuột phải.
+     => ĐÚNG: mục "Sửa giá trị..." nằm đầu menu.
+        (Anh: Edit Value... / Đức: Wert bearbeiten...)
+
+B23. Thêm 1 widget Text -> chuột phải > Properties > tab Text.
+     => ĐÚNG: nhãn "Phông chữ:", 2 ô "Đậm", "Nghiêng".
+        (Anh: Font: / Bold / Italic - Đức: Schrift: / Fett / Kursiv)
+     => GHI NHẬN: tên tab (Location / Angle / Display / Coordinate system...)
+        đã dịch từ bản 0.7.9: Vị trí / Góc quay / Hiển thị / Hệ tọa độ.
+
+B24. Thêm 1 Graph + 1 curve cho nó -> Properties > tab Graph.
+     => ĐÚNG: dòng trong danh sách curve ghi "tên  (Tỉ lệ: ..., f: ...)".
+        Khi curve chưa gắn tỉ lệ: "Không có".
+
+B25. Thêm 1 hình Image (chưa chọn ảnh).
+     => ĐÚNG: khung nét đứt + chữ "Chưa có ảnh để hiển thị".
+
+B26. Mở Project Options -> nhóm General.
+     => ĐÚNG: nhãn "Thời gian kết thúc:", lựa chọn "t > thời gian kết thúc".
+        (Không còn chữ "tEnde" của bản Đức.)
+
+B27. Menu Help > "Phiên bản...".
+     => ĐÚNG: tiêu đề + dòng đầu "v0.7 [Hiện tại] — Tuần 7 (17 bản)",
+        bấm vào 0.7 thấy danh sách 0.7.0 … 0.7.16 (bản mới nhất in đậm),
+        nút "Đóng", tooltip nút A-/A+ là tiếng Việt.
+
+B28. Đổi sang Deutsch, mở lại các chỗ ở B22-B27.
+     => ĐÚNG: "Wert bearbeiten...", "Schrift: / Fett / Kursiv",
+        "(Skala: ...)", "[Aktuell] — Woche 7 (17 Versionen)", "Schließen".
+
+B29. Đổi về English.
+     => ĐÚNG: "Edit Value...", "Font: / Bold / Italic", "(Scale: ...)",
+        "[Current] — Week 7 (17 releases)", "Close".
+
+GHI CHÚ: hộp thoại IN là hộp thoại của Windows nên chữ trong đó theo ngôn
+ngữ hiển thị của Windows, KHÔNG theo ngôn ngữ chọn trong app.
+
+=====================================================================
+8. BẢN 0.7.15 - TEXTVIEW, NHÃN TRỤC, THÔNG BÁO LỖI
+=====================================================================
+B30. Chọn công cụ "Khung xem văn bản" (Text view) trên thanh công cụ, kéo 1
+     khung trên canvas.
+     => ĐÚNG: khung nền xám nhạt, viền đen mỏng, bên trong có tiêu đề
+        "Text view" và dòng "Read-only HTML page: text, local file or URL.".
+     => SAI: khung trắng trống, hoặc hiện nguyên mã HTML.
+
+B31. Chuột phải khung > Properties > tab "Khung xem văn bản".
+     Bấm "Chọn tệp..." (Browse…) và chọn 1 tệp .html có sẵn (hoặc tự tạo 1
+     tệp .html bằng Notepad với vài dòng chữ). Bấm OK.
+     => ĐÚNG: canvas hiện đúng nội dung tệp; dòng chữ dài tự xuống dòng
+        trong khung, không tràn ra ngoài.
+
+B32. Đưa chuột lên khung rồi lăn chuột xuống.
+     => ĐÚNG: nội dung trong khung cuộn xuống; khi hết nội dung thì lăn chuột
+        tiếp sẽ phóng to/thu nhỏ canvas như cũ.
+     => SAI: lăn chuột lúc nào cũng chỉ zoom, nội dung không cuộn.
+
+B33. Mở tệp .html ở B31 bằng Notepad, thêm 1 dòng, lưu lại. Quay về app.
+     => ĐÚNG: khung tự hiện nội dung mới, không cần mở lại dự án.
+
+B34. Lưu dự án (.pap), đóng rồi mở lại, mở Properties.
+     => ĐÚNG: đường dẫn tệp, chế độ HTML, độ dày khung vẫn còn nguyên.
+
+B35. Đặt 1 Graph + 1 curve, mở Properties > tab Graph, chỉnh trục Y sao cho
+     khoảng chia ra bước 0.02 (ví dụ min 0, max 0.1, 5 vạch).
+     => ĐÚNG: nhãn trục hiện 0 / 0.02 / 0.04 / 0.06…, KHÔNG có 2 nhãn giống nhau.
+     (Kiểm thêm ở đồng hồ kim và thanh đo: vạch chính cũng hiện đúng số lẻ.)
+
+B36. Tạo 1 tệp rác: mở Notepad, gõ "day khong phai du an" rồi lưu tên
+     hong.pap. Trong app: File > Open, chọn hong.pap.
+     => ĐÚNG: hộp báo "Không mở được "hong.pap". Tệp có thể bị hỏng hoặc
+        được lưu bởi phiên bản không hỗ trợ." kèm nút "Show Details".
+        Bấm Show Details mới thấy traceback/đường dẫn.
+     => SAI: màn hình không phản ứng gì, hoặc hiện traceback Python đỏ lòm.
+
+B37. File > Open rồi chọn 1 tệp không tồn tại (ví dụ đổi tên tệp .pap sau khi
+     đã mở hộp thoại), hoặc mở dự án đã bị di chuyển.
+     => ĐÚNG: hộp "Không tìm thấy tệp dự án:" + đường dẫn.
+
+B38. Lưu dự án vào một thư mục không cho ghi (ví dụ ổ đĩa chỉ đọc, hoặc thư
+     mục bị khoá quyền).
+     => ĐÚNG: hộp "Không lưu được "ten.pap". Hãy kiểm tra thư mục có tồn tại
+        và bạn có quyền ghi vào đó.", app KHÔNG bị văng.
+
+B39. Đổi ngôn ngữ sang English rồi Deutsch, mở lại tab ở B31 và hộp lỗi ở B36.
+     => ĐÚNG: tab "Text view" / "Textansicht"; hộp lỗi đổi theo ngôn ngữ.
+
+GHI KẾT QUẢ MỤC 8:
+    B30  Text view hiện khung xám + nội dung mẫu   : ....
+    B31  Chọn tệp HTML -> hiện đúng nội dung       : ....
+    B32  Lăn chuột: cuộn trang, hết chỗ mới zoom   : ....
+    B33  Sửa tệp trên đĩa -> tự nạp lại            : ....
+    B34  Lưu + mở lại giữ url / HTML / border      : ....
+    B35  Nhãn trục theo bước chia, không trùng số  : ....
+    B36  Mở tệp hỏng -> hộp thân thiện + Details   : ....
+    B37  Mở tệp không tồn tại -> báo đúng tên      : ....
+    B38  Lưu thất bại -> hộp báo, không văng app   : ....
+    B39  Đổi ngôn ngữ: nhãn tab + hộp lỗi đổi theo : ....
+
+=====================================================================
+9. BẢN 0.7.16 - SỬA ĐƯỜNG VIỀN ĐA GIÁC (KÉO/CHÈN ĐỈNH)
+=====================================================================
+B40. Chọn công cụ "Đa giác" (Polygon) trên thanh công cụ, kéo 1 khung trên
+     canvas. Chuột phải vào hình, chọn dòng "Sửa đường viền".
+     => ĐÚNG: mục vừa chọn có dấu tick; 8 điểm neo ở 4 góc biến mất; mỗi
+        đỉnh của đa giác hiện 1 ô vuông nhỏ.
+     => SAI: vẫn thấy 4 góc đen to, hoặc không có ô vuông nào.
+
+B41. Đưa chuột lên 1 đỉnh.
+     => ĐÚNG: ô vuông đó chuyển màu đỏ, con trỏ thành mũi tên 4 chiều.
+     Rê chuột dọc theo 1 cạnh (không phải đỉnh).
+     => ĐÚNG: cạnh đó sáng màu đỏ, con trỏ thành dấu chữ thập (+).
+
+B42. Nhấn giữ 1 đỉnh và kéo ra ngoài, thả chuột.
+     => ĐÚNG: CHỈ đỉnh đó di chuyển (tam giác thành hình thang); hai đỉnh
+        kia đứng yên; khung nét đứt ôm sát hình mới.
+     => SAI: cả hình chạy theo chuột, hoặc 3 đỉnh cùng dời.
+
+B43. Bấm Ctrl+Z, sau đó Ctrl+Y.
+     => ĐÚNG: Ctrl+Z trả đỉnh về chỗ cũ (hình tam giác), Ctrl+Y kéo lại
+        thành hình thang; hình không bị nhảy sang vị trí khác.
+
+B44. Rê chuột lên giữa 1 cạnh cho cạnh sáng đỏ, bấm chuột (đừng kéo).
+     => ĐÚNG: có thêm 1 đỉnh mới ngay tại chỗ bấm và có thể kéo tiếp ngay;
+        hình dạng không đổi nếu không kéo.
+     Bấm Ctrl+Z.
+     => ĐÚNG: đỉnh vừa chèn biến mất, hình trở lại như trước.
+
+B45. Chuột phải > "Số đỉnh...", nhập 6, bấm OK.
+     => ĐÚNG: đa giác có 6 đỉnh, đường viền và dáng hình KHÔNG đổi.
+     Làm lại, nhập 4 khi hình không có 3 đỉnh nào thẳng hàng.
+     => ĐÚNG: hộp thông báo "Không thể giảm số đỉnh mà vẫn giữ nguyên hình…",
+        bấm OK thì hình vẫn nguyên như cũ.
+
+B46. Kéo 1 đỉnh nằm giữa xuống cho nó thẳng hàng với 2 đỉnh bên cạnh, rồi
+     "Số đỉnh..." giảm đúng 1 đỉnh (ví dụ 4 -> 3).
+     => ĐÚNG: đỉnh thẳng hàng bị bỏ, hình dáng không đổi.
+
+B47. Lưu dự án (.pap), đóng rồi mở lại.
+     => ĐÚNG: số đỉnh và vị trí từng đỉnh vẫn đúng, khung vẫn ôm sát hình.
+
+B48. Bấm chuột ra vùng trống của canvas, rồi chọn lại hình.
+     => ĐÚNG: thoát chế độ sửa, 4 góc đen (điểm neo) hiện lại, các ô vuông
+        đỉnh biến mất.
+
+B49. Đổi ngôn ngữ sang English rồi Deutsch, mở lại menu chuột phải và hộp
+     "Số đỉnh...".
+     => ĐÚNG: "Edit path" / "Pfad bearbeiten"; "Vertex count..." /
+        "Eckenzahl..."; hộp thoại "Vertex count" / "Eckenzahl".
+
+GHI KẾT QUẢ MỤC 9:
+    B40  Bật Sửa đường viền: ẩn điểm neo, hiện đỉnh : ....
+    B41  Rê đỉnh -> đỏ; rê cạnh -> cạnh sáng đỏ    : ....
+    B42  Kéo 1 đỉnh, các đỉnh khác đứng yên         : ....
+    B43  Ctrl+Z / Ctrl+Y trả đúng hình, không nhảy  : ....
+    B44  Bấm giữa cạnh để chèn đỉnh + undo          : ....
+    B45  Số đỉnh 3 -> 6 giữ hình; 6 -> 4 bị từ chối : ....
+    B46  Giảm được khi có đỉnh thẳng hàng           : ....
+    B47  Lưu + mở lại giữ số đỉnh và vị trí         : ....
+    B48  Bấm ra ngoài: thoát sửa, điểm neo hiện lại : ....
+    B49  Đổi ngôn ngữ: menu + hộp thoại đổi theo    : ....
+

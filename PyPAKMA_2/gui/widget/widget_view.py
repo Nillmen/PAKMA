@@ -476,7 +476,14 @@ class WidgetView(QGraphicsView):
         super().mouseReleaseEvent(event)
 
     def wheelEvent(self, event: QWheelEvent):
-        """Lăn chuột để phóng to / thu nhỏ mượt mà theo vị trí con trỏ."""
+        """Lăn chuột để phóng to / thu nhỏ mượt mà theo vị trí con trỏ.
+
+        Widget có nội dung dài hơn khung (TextViewWidget) tự nhận lăn chuột để
+        cuộn nội dung; chỉ khi widget không cuộn được mới zoom cả sân khấu.
+        """
+        if self._forward_wheel_to_item(event):
+            return
+
         delta = event.angleDelta().y()
         if delta == 0:
             return
@@ -492,6 +499,17 @@ class WidgetView(QGraphicsView):
             self._schedule_reposition()
 
         event.accept()
+
+    def _forward_wheel_to_item(self, event: QWheelEvent) -> bool:
+        """Chuyển lăn chuột cho widget nội dung dưới con trỏ (nếu nó cuộn được)."""
+        item = self.itemAt(event.position().toPoint())
+        while item is not None:
+            scroll = getattr(item, "scroll_by_wheel", None)
+            if callable(scroll) and scroll(event):
+                event.accept()
+                return True
+            item = item.parentItem()
+        return False
 
     def keyPressEvent(self, event: QKeyEvent):
         """Phim tat: Ctrl+0 reset zoom ve 100%. (Pan = keo chuot trai/mac dinh; khong dung Space nua.)"""

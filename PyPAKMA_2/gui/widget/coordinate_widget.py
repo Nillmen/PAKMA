@@ -158,19 +158,24 @@ class CoordinateWidget(Widget):
         painter.drawText(rect_plus_y, Qt.AlignmentFlag.AlignLeft, f"{y_range:.1f}")
         painter.drawText(rect_minus_y, Qt.AlignmentFlag.AlignLeft, f"{-y_range:.1f}")
 
-        # Tên trục "x", "y" đặt near đầu dương (cùng phía với mũi tên)
+        # Tên trục "x", "y" ở đầu dương (cùng phía mũi tên), vẽ theo baseline
+        # và lệch về phía KHÔNG có nhãn số dải (số Ox ở dưới trục -> tên x ở trên;
+        # số Oy ở phải trục -> tên y ở trái). Nhờ vậy khi phóng to tên trục không
+        # tụt xuống đè lên nhãn số (lỗi cùng loại GraphWidget 0.7.27).
         axis_fs = scaled_font_size(8, r.height(), COORD_DEFAULT_HEIGHT)
         painter.setFont(QFont(SHAPE_FONT_FAMILY, axis_fs, QFont.Weight.Bold))
-        ab = axis_fs * 1.8
+        fm_axis = painter.fontMetrics()
+        w_x = fm_axis.horizontalAdvance("x")
+        w_y = fm_axis.horizontalAdvance("y")
         painter.setPen(QPen(Qt.GlobalColor.black))
         if xdirection == 0:
-            painter.drawText(QRectF(r.left() + pad, cy - 14, ab, ab), Qt.AlignmentFlag.AlignCenter, "x")
+            painter.drawText(QPointF(r.left() + pad - 2, cy - 5), "x")
         else:
-            painter.drawText(QRectF(r.right() - pad - 12, cy - 14, ab, ab), Qt.AlignmentFlag.AlignCenter, "x")
+            painter.drawText(QPointF(r.right() - pad - w_x + 2, cy - 5), "x")
         if ydirection == 1:
-            painter.drawText(QRectF(cx + 5, r.bottom() - pad - 12, ab, ab), Qt.AlignmentFlag.AlignCenter, "y")
+            painter.drawText(QPointF(cx - w_y - 5, r.bottom() - pad + fm_axis.ascent() - 2), "y")
         else:
-            painter.drawText(QRectF(cx + 5, r.top() + pad, ab, ab), Qt.AlignmentFlag.AlignCenter, "y")
+            painter.drawText(QPointF(cx - w_y - 5, r.top() + pad + fm_axis.ascent() - 2), "y")
 
         painter.restore()
 
@@ -208,6 +213,31 @@ class CoordinateWidget(Widget):
         sx = center_x + (px * xscreen / xrange) if xrange != 0 else center_x
         sy = center_y + (py * yscreen / yrange) if yrange != 0 else center_y
         return sx, sy
+
+    def to_world(self, sx: float, sy: float) -> tuple[float, float]:
+        """Ngược của `to_screen`: toạ độ Canvas -> toạ độ vật lý.
+
+        Dùng cho thang chia độ kiểu PAKMA (tsSkala đọc khoảng giá trị của một
+        phần tử tham chiếu bằng biến đổi toạ độ ngược). Phép biến đổi là tuyến
+        tính nên cùng công thức với `to_screen`, chỉ đổi chiều.
+        """
+        r = self.rect()
+        xrange = float(self.model.get(ATTR_XRANGE, 25.0))
+        yrange = float(self.model.get(ATTR_YRANGE, 25.0))
+        xdirection = int(self.model.get(ATTR_XDIRECTION, 1))
+        ydirection = int(self.model.get(ATTR_YDIRECTION, 0))
+
+        if xdirection == 0:  # VALUE_XDIRECTION_LEFT
+            xrange = -xrange
+        if ydirection == 0:  # VALUE_YDIRECTION_UP
+            yrange = -yrange
+
+        xscreen = max(1.0, r.width() / 2.0 - 23.0)
+        yscreen = max(1.0, r.height() / 2.0 - 23.0)
+
+        wx = (sx - self.x()) * xrange / xscreen if xrange != 0 else 0.0
+        wy = (sy - self.y()) * yrange / yscreen if yrange != 0 else 0.0
+        return wx, wy
 
     def delta_to_screen(self, dx: float, dy: float) -> tuple[float, float]:
         """Chuyển đổi độ dài kích thước (dx, dy) sang độ dài màn hình (deltaTransformToScreen)."""

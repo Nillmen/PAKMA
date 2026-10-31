@@ -6,19 +6,22 @@ Hỗ trợ đa thang đo (Multi-Scale), đa đường cong (Multi-Curve), lướ
 from typing import Optional, List, Dict, Any, Tuple
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath, QPolygonF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QPainterPath, QPolygonF
 
 from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.widget.graphwidget.graph_curve import GraphCurve
 from util.text_scale import scaled_font_size
+from util.scale_ticks import tick_values
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     COLOR_HANDLE_FILL,
     GRAPH_PREFIX, GRAPH_DEFAULT_WIDTH, GRAPH_DEFAULT_HEIGHT,
     GRAPH_COLOR_BG, GRAPH_COLOR_BORDER, GRAPH_COLOR_GRID, GRAPH_COLOR_AXIS,
     GRAPH_COLOR_TEXT, GRAPH_COLOR_CURVE_DEFAULT,
+    SCHRIFT_X_TOP, SCHRIFT_Y_RIGHT,
+    POS_X_AXIS_ORIGIN, POS_Y_AXIS_ORIGIN,
     ATTR_NUM_SCALES, ATTR_NUM_CURVES, ATTR_SCALE_PREFIX, ATTR_CURVE_PREFIX,
     DOT_SHAPE_CIRCLE, DOT_SHAPE_SQUARE, DOT_SHAPE_CROSS, DOT_SHAPE_PLUS, DOT_SHAPE_STAR
 )
@@ -294,13 +297,33 @@ class GraphWidget(Widget):
         # 4. Lấy thang đo chính (Primary Scale)
         primary_scale = self.scales[0] if self.scales else GraphScale()
 
-        # 5. Vẽ lưới tọa độ (Grid) và nhãn số
+        # 5. Vạch chia, lưới tọa độ và nhãn số (theo GraphScale.java)
         axis_fs = scaled_font_size(7, r.height(), GRAPH_DEFAULT_HEIGHT)
         font_axis = QFont("Segoe UI", axis_fs)
+        font_bold = QFont("Segoe UI", axis_fs, QFont.Weight.Bold)
         painter.setFont(font_axis)
         _fm = painter.fontMetrics()
         glw = _fm.horizontalAdvance("-100.0") + 6
         glh = _fm.height()
+
+        # Trục X/Y có thể nằm trên/dưới/trái/phải hoặc tại gốc toạ độ;
+        # số của trục có thể ở trên/dưới (X) và trái/phải (Y).
+        x_axis_y = primary_scale.x_axis_screen_y(plot_rect)
+        y_axis_x = primary_scale.y_axis_screen_x(plot_rect)
+        labels_top = primary_scale.schrift_x == SCHRIFT_X_TOP
+        labels_right = primary_scale.schrift_y == SCHRIFT_Y_RIGHT
+
+        # Khi hai trục đều cắt tại gốc và 0 nằm trong dải, chỉ ghi "0" MỘT lần
+        # ở góc gốc (tránh số 0 của trục X và trục Y đè nhau gần điểm origin).
+        origin_at_zero = (
+            primary_scale.pos_x_axis == POS_X_AXIS_ORIGIN
+            and primary_scale.pos_y_axis == POS_Y_AXIS_ORIGIN
+            and primary_scale.x_min <= 0.0 <= primary_scale.x_max
+            and primary_scale.y_min <= 0.0 <= primary_scale.y_max
+        )
+
+        text_pen = QPen(QColor(primary_scale.text_color))
+        tick_pen = QPen(QColor(primary_scale.axes_color), 1.0)
 
         # Kiểm tra gentle_grid (lưới mờ thanh mảnh)
         grid_col = QColor(primary_scale.grid_color)
@@ -310,81 +333,128 @@ class GraphWidget(Widget):
         else:
             grid_pen = QPen(grid_col, 1.0, Qt.PenStyle.DotLine)
 
-        text_pen = QPen(QColor(primary_scale.text_color))
-
-        # Tính toán bước chia lưới (Step) thích ứng
+        # Bước ghi số theo JPAKMA (zeichneEinteilung): vạch đặt tại BỘI SỐ của
+        # bước đếm từ 0, không chia đều theo hai đầu trục -> nhãn tròn số và
+        # tuỳ chọn "Show marginal values" mới có tác dụng.
         dx_span = primary_scale.x_max - primary_scale.x_min
-        if primary_scale.x_step > 0.0 and 1 <= dx_span / primary_scale.x_step <= 50:
-            num_divs_x = max(1, int(round(dx_span / primary_scale.x_step)))
-        else:
-            num_divs_x = 4
-
         dy_span = primary_scale.y_max - primary_scale.y_min
-        if primary_scale.y_step > 0.0 and 1 <= dy_span / primary_scale.y_step <= 50:
-            num_divs_y = max(1, int(round(dy_span / primary_scale.y_step)))
-        else:
-            num_divs_y = 4
+        step_x = primary_scale.label_step_x()
+        step_y = primary_scale.label_step_y()
 
-        # Các đường lưới dọc & nhãn trục X
-        for i in range(num_divs_x + 1):
-            val_x = primary_scale.x_min + i * dx_span / num_divs_x
-            sx = plot_rect.left() + i * plot_rect.width() / num_divs_x
+        # Bề rộng/bề cao một ô lưới (Grid width/height theo đơn vị giá trị);
+        # để 0 thì chia đều theo bước số. Gentle grid chia mịn thêm 10 lần.
+        grid_step_x = primary_scale.grid_step_x() or step_x
+        grid_step_y = primary_scale.grid_step_y() or step_y
+        if primary_scale.gentle_grid:
+            grid_step_x /= 10.0
+            grid_step_y /= 10.0
 
-            if primary_scale.show_grid:
-                painter.setPen(grid_pen)
-                painter.drawLine(QPointF(sx, plot_rect.top()), QPointF(sx, plot_rect.bottom()))
+        # 5a. Lưới tọa độ (GraphScale.zeichneGitter: chỉ vẽ khi hai đường
+        # lưới cách nhau tối thiểu 4 px, kể cả lưới mịn 'gentle')
+        px_step_x = abs(grid_step_x) * plot_rect.width() / dx_span if dx_span else 0.0
+        px_step_y = abs(grid_step_y) * plot_rect.height() / dy_span if dy_span else 0.0
+        if primary_scale.show_grid:
+            painter.setPen(grid_pen)
+            if px_step_x >= 4.0:
+                for vx in tick_values(primary_scale.x_min, primary_scale.x_max, grid_step_x):
+                    sx = primary_scale.to_screen(vx, 0.0, plot_rect).x()
+                    painter.drawLine(QPointF(sx, plot_rect.top()), QPointF(sx, plot_rect.bottom()))
+            if px_step_y >= 4.0:
+                for vy in tick_values(primary_scale.y_min, primary_scale.y_max, grid_step_y):
+                    sy = primary_scale.to_screen(0.0, vy, plot_rect).y()
+                    painter.drawLine(QPointF(plot_rect.left(), sy), QPointF(plot_rect.right(), sy))
 
-            # Vạch chia nhỏ và nhãn số trục X
-            painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
-            painter.drawLine(QPointF(sx, plot_rect.bottom()), QPointF(sx, plot_rect.bottom() + 3))
+        # 5b. Vạch chia và số trục X (trên hoặc dưới trục)
+        x_label_y = (x_axis_y - 4 - glh) if labels_top else (x_axis_y + 4)
+        x_tick_dir = -5.0 if labels_top else 5.0
+        x_tick_sx = []
+        for val_x in primary_scale.label_values_x():
+            sx = plot_rect.left() + ((val_x - primary_scale.x_min) /
+                                     (dx_span or 1.0) * plot_rect.width())
+            x_tick_sx.append(sx)
 
+            painter.setPen(tick_pen)
+            painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + x_tick_dir))
+
+            if origin_at_zero and abs(val_x) < 1e-9:
+                continue
             painter.setPen(text_pen)
-            painter.drawText(QRectF(sx - glw / 2, plot_rect.bottom() + 4, glw, glh),
-                             Qt.AlignmentFlag.AlignCenter, f"{val_x:.1f}".rstrip('0').rstrip('.'))
+            painter.drawText(QRectF(sx - glw / 2, x_label_y, glw, glh),
+                             Qt.AlignmentFlag.AlignCenter,
+                             primary_scale.format_value(val_x, step_x))
 
-        # Các đường lưới ngang & nhãn trục Y
-        for i in range(num_divs_y + 1):
-            val_y = primary_scale.y_min + i * dy_span / num_divs_y
-            sy = plot_rect.bottom() - i * plot_rect.height() / num_divs_y
+        # 5c. Vạch chia và số trục Y (trái hoặc phải trục)
+        y_tick_dir = 5.0 if labels_right else -5.0
+        y_label_x = (y_axis_x + 4) if labels_right else (y_axis_x - 4 - glw)
+        y_tick_sy = []
+        for val_y in primary_scale.label_values_y():
+            sy = plot_rect.bottom() - ((val_y - primary_scale.y_min) /
+                                       (dy_span or 1.0) * plot_rect.height())
+            y_tick_sy.append(sy)
 
-            if primary_scale.show_grid:
-                painter.setPen(grid_pen)
-                painter.drawLine(QPointF(plot_rect.left(), sy), QPointF(plot_rect.right(), sy))
+            painter.setPen(tick_pen)
+            painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + y_tick_dir, sy))
 
-            # Vạch chia nhỏ và nhãn số trục Y
-            painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
-            painter.drawLine(QPointF(plot_rect.left() - 3, sy), QPointF(plot_rect.left(), sy))
-
+            if origin_at_zero and abs(val_y) < 1e-9:
+                continue
             painter.setPen(text_pen)
-            painter.drawText(QRectF(plot_rect.left() - 4 - glw, sy - glh / 2, glw, glh),
+            painter.drawText(QRectF(y_label_x, sy - glh / 2, glw, glh),
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                             f"{val_y:.1f}".rstrip('0').rstrip('.'))
+                             primary_scale.format_value(val_y, step_y))
 
-        # Nhãn tên trục tọa độ (Axis Labels: label_x & label_y)
-        font_label = QFont("Segoe UI", scaled_font_size(7, r.height(), GRAPH_DEFAULT_HEIGHT), QFont.Weight.Bold)
-        painter.setFont(font_label)
+        # 5c2. Số "0" duy nhất tại góc gốc (hai trục cắt nhau trong dải giá trị).
+        if origin_at_zero:
+            painter.setPen(text_pen)
+            z_w = _fm.horizontalAdvance("0")
+            painter.drawText(QPointF(y_axis_x - z_w - 3, x_axis_y + glh - _fm.descent() - 1),
+                             "0")
+
+        # 5d. Vạch ở hai đầu mút trục: luôn có gạch, chỉ ghi số khi bật
+        # "Show marginal values" và đầu mút chưa trùng một vạch chia (zeichneX/
+        # YTeilstrich của GraphScale.java truyền cờ showMarginalValues).
+        for sx, val_x in ((plot_rect.left(), primary_scale.x_min),
+                          (plot_rect.right(), primary_scale.x_max)):
+            painter.setPen(tick_pen)
+            painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + x_tick_dir))
+            if primary_scale.show_margins and not any(abs(sx - t) < 8.0 for t in x_tick_sx):
+                painter.setPen(text_pen)
+                painter.drawText(QRectF(sx - glw / 2, x_label_y, glw, glh),
+                                 Qt.AlignmentFlag.AlignCenter,
+                                 primary_scale.format_value(val_x, step_x))
+        for sy, val_y in ((plot_rect.bottom(), primary_scale.y_min),
+                          (plot_rect.top(), primary_scale.y_max)):
+            painter.setPen(tick_pen)
+            painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + y_tick_dir, sy))
+            if primary_scale.show_margins and not any(abs(sy - t) < 8.0 for t in y_tick_sy):
+                painter.setPen(text_pen)
+                painter.drawText(QRectF(y_label_x, sy - glh / 2, glw, glh),
+                                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                                 primary_scale.format_value(val_y, step_y))
+
+        # 6. Nhãn tên trục (label_x, label_y) đặt ở đầu mút ngoài của mỗi trục,
+        #    lệch về phía KHÔNG có hàng số vạch chia và vẽ theo baseline (không
+        #    khung chặn) nên không bị cắt khi phóng to, không đè lên số 0.
+        painter.setFont(font_bold)
+        fm_bold = painter.fontMetrics()
         painter.setPen(text_pen)
 
         if primary_scale.label_y:
-            painter.drawText(QRectF(plot_rect.left() - 34, plot_rect.top() - 14, 34, 14),
-                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                             primary_scale.label_y)
+            lw_y = fm_bold.horizontalAdvance(primary_scale.label_y)
+            y_name_x = (y_axis_x - lw_y - 5) if labels_right else (y_axis_x + 5)
+            y_name_y = plot_rect.top() + fm_bold.ascent() - 2
+            painter.drawText(QPointF(y_name_x, y_name_y), primary_scale.label_y)
 
         if primary_scale.label_x:
-            painter.drawText(QRectF(plot_rect.right() - 40, plot_rect.bottom() + 12, 40, 14),
-                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                             primary_scale.label_x)
+            lw_x = fm_bold.horizontalAdvance(primary_scale.label_x)
+            x_name_x = plot_rect.right() - lw_x - 2
+            x_name_y = (x_axis_y + fm_bold.ascent() + 3) if labels_top else (x_axis_y - 6)
+            painter.drawText(QPointF(x_name_x, x_name_y), primary_scale.label_x)
 
-        # 6. Vẽ trục tọa độ chính (Axes) nếu đường 0 nằm trong dải
+        # 7. Vẽ trục tọa độ chính (Axes) tại vị trí đã chọn
         axis_pen = QPen(QColor(primary_scale.axes_color), 1.2)
         painter.setPen(axis_pen)
-
-        if primary_scale.x_min <= 0.0 <= primary_scale.x_max:
-            zero_x = primary_scale.to_screen(0.0, 0.0, plot_rect).x()
-            painter.drawLine(QPointF(zero_x, plot_rect.top()), QPointF(zero_x, plot_rect.bottom()))
-        if primary_scale.y_min <= 0.0 <= primary_scale.y_max:
-            zero_y = primary_scale.to_screen(0.0, 0.0, plot_rect).y()
-            painter.drawLine(QPointF(plot_rect.left(), zero_y), QPointF(plot_rect.right(), zero_y))
+        painter.drawLine(QPointF(plot_rect.left(), x_axis_y), QPointF(plot_rect.right(), x_axis_y))
+        painter.drawLine(QPointF(y_axis_x, plot_rect.top()), QPointF(y_axis_x, plot_rect.bottom()))
 
         # 7. Vẽ các đường cong dữ liệu (Curves)
         # CHỈ vẽ khi có điểm dữ liệu THỰC (curve.points không rỗng). trước đây design-mode
@@ -422,16 +492,17 @@ class GraphWidget(Widget):
                     self._draw_marker(painter, curve.dot_shape, s_pt, sz, d_color)
         painter.restore()
 
-        # 8. Nhãn tiêu đề tên đường cong / legend nhỏ gọn ở góc trên
-        painter.setFont(QFont("Segoe UI", scaled_font_size(7, r.height(), GRAPH_DEFAULT_HEIGHT), QFont.Weight.Bold))
+        # 8. Legend tên đường cong ở góc trên-trái: vẽ theo baseline và giãn
+        #    theo bề rộng đo thật của chữ -> không mất chữ, không chồng nhau.
+        painter.setFont(font_bold)
+        fm_legend = painter.fontMetrics()
         legend_x = plot_rect.left() + 6
+        legend_y = plot_rect.top() + fm_legend.ascent() + 3
         for c in self.curves:
-            c_color = QColor(c.line_color)
-            painter.setPen(QPen(c_color))
+            painter.setPen(QPen(QColor(c.line_color)))
             fn_title = f"{c.name}: {c.term_y_func}" if c.term_y_func else c.name
-            painter.drawText(QRectF(legend_x, plot_rect.top() + 4, 140, 14),
-                             Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, fn_title)
-            legend_x += max(50.0, len(fn_title) * 6.5 + 8)
+            painter.drawText(QPointF(legend_x, legend_y), fn_title)
+            legend_x += fm_legend.horizontalAdvance(fn_title) + 12
 
         painter.restore()
 
@@ -515,10 +586,27 @@ class GraphWidget(Widget):
         """Bí danh cho reset_graph (tương thích PASCL script clearGraph)."""
         self.reset_graph()
 
+    def _axis_text_metrics(self):
+        """Cỡ chữ và kích thước một nhãn số trục, tính theo chiều cao hiện tại.
+
+        Dùng chung cho paint và get_plot_rect để lề vùng vẽ luôn khớp đúng cỡ
+        chữ đang vẽ (một nguồn duy nhất, phóng to không làm số trục bị cắt).
+        """
+        fs = scaled_font_size(7, self.rect().height(), GRAPH_DEFAULT_HEIGHT)
+        fm = QFontMetrics(QFont("Segoe UI", fs))
+        return fs, fm.horizontalAdvance("-100.0") + 6, fm.height()
+
     def get_plot_rect(self) -> QRectF:
-        """Vùng vẽ đồ thị bên trong (Plot Viewport trừ đi lề số trục)."""
+        """Vùng vẽ đồ thị bên trong (Plot Viewport trừ đi lề số trục).
+
+        Lề phụ thuộc chỗ đặt nhãn số (GraphScale.axis_padding) và mở rộng theo
+        kích thước nhãn số thực tế, nên số trục không bị cắt khi phóng to.
+        """
         r = self.rect()
+        _, num_w, num_h = self._axis_text_metrics()
         pad_l, pad_t, pad_r, pad_b = 36.0, 16.0, 16.0, 26.0
+        if self.scales:
+            pad_l, pad_t, pad_r, pad_b = self.scales[0].axis_padding(num_w, num_h)
         return QRectF(r.left() + pad_l, r.top() + pad_t,
                       max(20.0, r.width() - pad_l - pad_r),
                       max(20.0, r.height() - pad_t - pad_b))

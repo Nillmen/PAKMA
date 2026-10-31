@@ -248,7 +248,7 @@ class PinWidget(Widget):
         return menu
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính chuẩn cho PinWidget (PinDialog, Ort, Winkel, Farb, Image, CoordinateSystem).
+        """Tạo hộp thoại thuộc tính chuẩn cho PinWidget (PinDialog, Ort, Winkel, Farb, CoordinateSystem, Image).
         Khop JPAKMA: PinWidget extends AnimWidgetBase => day du chuoi ImageWidget + CoordinateSystem."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.pin_dialog_sheet import PinDialogSheet
@@ -260,9 +260,10 @@ class PinWidget(Widget):
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
-        # ImageDialog (anh ghet len pin) dat sau Vi tri/Goc/Mau theo muc do thuong dung.
-        pd.add_sheet(ImageDialogSheet(pd))
+        # 0.7.18: Coordinate system dung TRUOC Image cho dong bo voi cac widget khac
+        # (truoc day Image chen giua Display va Coordinate system).
         pd.add_sheet(CoordinateSystemSheet(pd))
+        pd.add_sheet(ImageDialogSheet(pd))
         # JPAKMA PinWidget.java: addSheet(new PinDialogSheet(pd, ...), FRONT).
         # Title co dinh "Pin" (nhat quan voi cac sheet khac, dich duoc qua i18n).
         pd.add_sheet(PinDialogSheet(pd), PropertyDialog.FRONT)

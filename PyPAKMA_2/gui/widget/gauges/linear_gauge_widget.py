@@ -18,6 +18,7 @@ from util.constants import (
     LINEAR_GAUGE_COLOR_VALUE_BAR, LINEAR_GAUGE_COLOR_TEXT
 )
 from util.text_scale import scaled_font_size
+from util.math_util import format_axis_label
 
 
 class LinearGaugeWidget(AbstractGaugeWidget):
@@ -102,6 +103,13 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             tick_fs = scaled_font_size(7, r.height(), LINEAR_GAUGE_DEFAULT_HEIGHT)
             painter.setFont(QFont(SHAPE_FONT_FAMILY, tick_fs))
 
+            # Số vạch nhỏ giữa hai vạch có số: "tickratio" là tên của JPAKMA
+            # (ô Spacing), "majorTicks" là tên PyPAKMA ghi ở dưới.
+            major_every = int(self.model.get("tickratio",
+                                            self.model.get("majorTicks", 2)))
+            if major_every < 1:
+                major_every = 1
+
             # Vẽ các vạch chia độ (Ticks)
             num_steps = int((max_v - min_v) / tick_spacing)
             if 0 < num_steps <= 20:
@@ -110,12 +118,12 @@ class LinearGaugeWidget(AbstractGaugeWidget):
                     tx = scale_left + i * step_px
                     val = min_v + i * tick_spacing
 
-                    if i % 2 == 0:
+                    if i % major_every == 0:
                         # Vạch chính (Major tick)
                         painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MAJOR), 1.4))
                         painter.drawLine(QPointF(tx, scale_y - 8.0), QPointF(tx, scale_y))
-                        # Nhãn số
-                        lbl_str = f"{val:.0f}"
+                        # Nhãn số (chỉ ở vạch chính, cách nhau major_every * tick_spacing)
+                        lbl_str = format_axis_label(val, tick_spacing * major_every)
                         fm = painter.fontMetrics()
                         lw = fm.horizontalAdvance(lbl_str) + 4
                         lh = fm.height()

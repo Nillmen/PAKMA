@@ -179,11 +179,15 @@ class TextAreaWidget(Widget):
         return Qt.AlignmentFlag.AlignLeft
 
     @staticmethod
-    def _draw_doc_in_frame(painter: QPainter, doc: QTextDocument, content_rect: QRectF):
-        """Ve QTextDocument vao khung chu, cat phan tran ra ngoai (FT-05)."""
+    def _draw_doc_in_frame(painter: QPainter, doc: QTextDocument, content_rect: QRectF,
+                           offset: float = 0.0):
+        """Ve QTextDocument vao khung chu, cat phan tran ra ngoai (FT-05).
+
+        `offset` day noi dung len tren (pixel) — TextViewWidget dung khi cuon.
+        """
         painter.save()
         painter.setClipRect(content_rect)
-        painter.translate(content_rect.topLeft())
+        painter.translate(content_rect.left(), content_rect.top() - offset)
         doc.drawContents(painter)
         painter.restore()
 

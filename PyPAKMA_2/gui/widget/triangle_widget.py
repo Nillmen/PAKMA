@@ -17,6 +17,9 @@ from util.constants import (
     SHAPE_PREFIX_TRIANGLE, TRIANGLE_DEFAULT_WIDTH, TRIANGLE_DEFAULT_HEIGHT,
     TRIANGLE_COLOR_FILL, TRIANGLE_COLOR_BORDER, TRIANGLE_BORDER_WIDTH,
     ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR, ATTR_CLASS,
+    ATTR_TRIANGLE_ORIENTATION, TRIANGLE_ORIENTATION_UP,
+    TRIANGLE_ORIENTATION_DOWN, TRIANGLE_ORIENTATION_LEFT,
+    TRIANGLE_ORIENTATION_RIGHT,
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN,
 )
 from util.dash_utils import parse_dash_pattern
@@ -30,6 +33,10 @@ class TriangleWidget(Widget):
     Đỉnh trên nằm giữa cạnh trên của khung, hai đỉnh đáy trùng góc dưới trái /
     dưới phải - nhờ vậy kéo 8 hộp co giãn là thay đổi được cả chiều cao lẫn
     độ rộng đáy như mong đợi.
+
+    0.7.19: thêm hướng đỉnh (`orientation` = up / down / left / right) theo
+    tab Triangle của PAKMA 2002 (tsdreieck - cờ winkel_links). Mặc định "up"
+    nên tam giác tạo trước 0.7.19 vẫn vẽ y như cũ.
     """
     PREFIX = SHAPE_PREFIX_TRIANGLE
     supports_fill = True
@@ -57,13 +64,33 @@ class TriangleWidget(Widget):
     # Hình học
     # ------------------------------------------------------------------
     def polygon(self) -> QPolygonF:
-        """Tam giác cân vừa khít self.rect()."""
+        """Tam giác cân vừa khít self.rect(), đỉnh quay theo `orientation`."""
         r = self.rect()
-        return QPolygonF([
-            QPointF(r.center().x(), r.top()),
-            QPointF(r.right(), r.bottom()),
-            QPointF(r.left(), r.bottom()),
-        ])
+        c = r.center()
+        o = self.orientation()
+        if o == TRIANGLE_ORIENTATION_DOWN:
+            pts = [QPointF(r.left(), r.top()), QPointF(r.right(), r.top()),
+                   QPointF(c.x(), r.bottom())]
+        elif o == TRIANGLE_ORIENTATION_LEFT:
+            pts = [QPointF(r.left(), c.y()), QPointF(r.right(), r.top()),
+                   QPointF(r.right(), r.bottom())]
+        elif o == TRIANGLE_ORIENTATION_RIGHT:
+            pts = [QPointF(r.right(), c.y()), QPointF(r.left(), r.top()),
+                   QPointF(r.left(), r.bottom())]
+        else:
+            pts = [QPointF(c.x(), r.top()), QPointF(r.right(), r.bottom()),
+                   QPointF(r.left(), r.bottom())]
+        return QPolygonF(pts)
+
+    def orientation(self) -> str:
+        """Hướng đỉnh đang dùng (mặc định "up" = hình dạng cũ)."""
+        if hasattr(self, "model") and self.model:
+            value = str(self.model.get_string(
+                ATTR_TRIANGLE_ORIENTATION, TRIANGLE_ORIENTATION_UP) or "").strip().lower()
+            if value in (TRIANGLE_ORIENTATION_DOWN, TRIANGLE_ORIENTATION_LEFT,
+                         TRIANGLE_ORIENTATION_RIGHT):
+                return value
+        return TRIANGLE_ORIENTATION_UP
 
     def boundingRect(self) -> QRectF:
         margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
@@ -128,15 +155,18 @@ class TriangleWidget(Widget):
     # Thuộc tính
     # ------------------------------------------------------------------
     def create_property_dialog(self, parent=None):
-        """Ort + Winkel + Farb + Coordinate system (giống RectWidget nhưng không
-        có tab Image vì tam giác không nhúng ảnh)."""
+        """Ort + Farb + Coordinate system + tab Triangle (hướng đỉnh) - không
+        có tab Image vì tam giác không nhúng ảnh."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        from gui.dlg.triangle_sheet import TriangleSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
+        # 0.7.19: tab "Triangle" (PAKMA 2002: tsdreieck) - hướng đỉnh Lên/Xuống/Trái/Phải.
+        pd.add_sheet(TriangleSheet(pd), PropertyDialog.FRONT)
         return pd

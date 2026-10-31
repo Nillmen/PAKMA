@@ -125,6 +125,16 @@ ATTR_IMAGE_URL = "image"
 ATTR_IMAGE_DATA = "embedded"
 ATTR_ZIP_URL = "ziparchive"
 ATTR_IMAGE_SIG_INDEX = "index"
+# PAKMA 2002: Tbitmapx.horizontal_gespiegelt / vertikal_gespiegelt, lưu vào .pap
+# (elemente.pas:544, paksave.pas:3167-3169) - lật ảnh quanh tâm khung.
+ATTR_IMAGE_FLIP_H = "flip_h"
+ATTR_IMAGE_FLIP_V = "flip_v"
+
+# Vector chain bitmap (PAKMA 2002: pvektor_reihe.bild + eRVBitmapX/YUrsprung).
+# Anh gan len NGON moi vector trong chuoi; hai o goc dich tam anh theo truc X/Y
+# (spin edit trong Delphi -> so nguyen, don vi pixel).
+ATTR_BITMAP_ORIGIN_X = "bitmap_origin_x"
+ATTR_BITMAP_ORIGIN_Y = "bitmap_origin_y"
 
 # VideoWidget (Mo rong PyPAKMA - anh xa kha nang Video/AVI cua PAKMA goc).
 # Video chi luu DUONG DAN file (khong nh embed byte vi file video rat lon).
@@ -134,6 +144,18 @@ ATTR_VIDEO_URL = "videofile"
 ATTR_VIDEO_LOOP = "loop"
 ATTR_VIDEO_AUTOPLAY = "autoplay"
 ATTR_VIDEO_SCALE = "scale"
+# 0.7.25 (C7): anh xa Tvideo cua PAKMA 2002 (elemente.pas:735-749):
+#   StartFrame: Longint -> ATTR_VIDEO_START_FRAME (0 = mac dinh, KHONG ghi model
+#   nen file .pap cu khong them khoa thua)
+#   VideoOriginalgroesse: Boolean -> ATTR_VIDEO_ORIGINAL_SIZE (chi ghi khi bat)
+ATTR_VIDEO_START_FRAME = "startframe"
+ATTR_VIDEO_ORIGINAL_SIZE = "originalsize"
+# So khung hinh/giay tam thoi khi file video khong co metadata VideoFrameRate
+# (PAKMA dung VideoIntervall do TDCAVIPlayer bao cao; PyQt thi khong ro thanh
+# nay -> phai phong, gia tri thuong dung cho AVI/MP4 la 25).
+VIDEO_FPS_FALLBACK = 25.0
+# Gioi han cua o Start frame (PAKMA: eVideoStartFrame MaxValue=99999).
+VIDEO_MAX_START_FRAME = 99999
 
 # --- Input Controls ---
 INPUT_PREFIX_BUTTON = "btn"
@@ -237,11 +259,27 @@ ATTR_SCALE_SCHRIFT_X = "schriftxachse"
 ATTR_SCALE_SCHRIFT_Y = "schriftyachse"
 ATTR_SCALE_GRID_X = "gridx"
 ATTR_SCALE_GRID_Y = "gridy"
+ATTR_SCALE_GRID_WIDTH = "gridwidth"
+ATTR_SCALE_GRID_HEIGHT = "gridheight"
 ATTR_SCALE_GENTLE_GRID = "gentlegridon"
 ATTR_SCALE_AUTOSCALING = "autoscaling"
+ATTR_SCALE_SHOW_MARGINS = "showmarginson"
+ATTR_SCALE_SCI_NOT = "scinoton"
 ATTR_SCALE_AXES_COLOR = "axescolor"
 ATTR_SCALE_GRID_COLOR = "gridcolor"
 ATTR_SCALE_TEXT_COLOR = "textcolor"
+
+# Vị trí trục và nhãn trục của đồ thị (GraphScale.java: POS_* / SCHRIFT_*)
+POS_X_AXIS_TOP = 0
+POS_X_AXIS_BOTTOM = 1
+POS_X_AXIS_ORIGIN = 2
+POS_Y_AXIS_LEFT = 0
+POS_Y_AXIS_RIGHT = 1
+POS_Y_AXIS_ORIGIN = 2
+SCHRIFT_X_TOP = 0
+SCHRIFT_X_BOTTOM = 1
+SCHRIFT_Y_LEFT = 0
+SCHRIFT_Y_RIGHT = 1
 
 ATTR_CURVE_ANAME = "aname"
 ATTR_CURVE_ATTACHED_SCALE = "attachedscale"

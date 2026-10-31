@@ -10,11 +10,13 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QImage
 
 from gui.widget.widget import Widget
 from util.i18n import tr
+from util.image_fit import fit_keep_aspect
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_IMAGE, IMAGE_DEFAULT_WIDTH, IMAGE_DEFAULT_HEIGHT,
     IMAGE_COLOR_DUMMY_BG,
-    ATTR_IMAGE_URL, ATTR_IMAGE_DATA, ATTR_ZIP_URL, ATTR_IMAGE_SIG_INDEX
+    ATTR_IMAGE_URL, ATTR_IMAGE_DATA, ATTR_ZIP_URL, ATTR_IMAGE_SIG_INDEX,
+    ATTR_IMAGE_FLIP_H, ATTR_IMAGE_FLIP_V
 )
 
 
@@ -25,6 +27,14 @@ class ImageWidget(Widget):
     PREFIX = GAUGE_PREFIX_IMAGE
     # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
     supports_image = True
+    # Ảnh giữ tỉ lệ khi "Scale to fit" bật: hình mẫu (người, xe, tên lửa...)
+    # không bị kéo méo trong khung vuông. MultiImage tắt cờ này để sprite
+    # ma trận vẫn lấp đầy khung như cũ.
+    preserve_image_aspect = True
+    # Có tab Image hỗ trợ lật ngang/dọc (PAKMA: Tbitmapx horizontal_/
+    # vertikal_gespiegelt). Rect/Oval/Pin cũng nhận ảnh nhưng chỉ tô kín
+    # khung nên không bật cờ này -> hộp thoại ẩn hàng lật cho chúng.
+    supports_image_flip = True
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_IMAGE}1", parent=None,
                  width: float = IMAGE_DEFAULT_WIDTH, height: float = IMAGE_DEFAULT_HEIGHT):
@@ -73,21 +83,66 @@ class ImageWidget(Widget):
         painter.drawText(r, Qt.AlignmentFlag.AlignCenter,
                          tr("ui.image_placeholder", "No image to display"))
 
+    def _scale_to_fit(self) -> bool:
+        """Đọc cờ "Scale to fit" từ model (mặc định bật)."""
+        return self.model.get("scale", True) in (True, 1, "1", "true", "True")
+
+    def _bool_attr(self, key: str) -> bool:
+        """Đọc một cờ boolean trong model (chấp nhận True/1/"1"/"true")."""
+        return self.model.get(key, False) in (True, 1, "1", "true", "True")
+
+    def flip_flags(self) -> tuple[bool, bool]:
+        """Cờ (lật ngang, lật dọc) — PAKMA: horizontal_/vertikal_gespiegelt."""
+        return (self._bool_attr(ATTR_IMAGE_FLIP_H),
+                self._bool_attr(ATTR_IMAGE_FLIP_V))
+
+    def _draw_image(self, painter: QPainter):
+        """Vẽ pixmap trong khung đích, lật quanh tâm nếu bật lật ngang/dọc.
+
+        PyQt6 không có overload drawPixmap(QRectF, QPixmap) nên phải đưa cả
+        khung nguồn (toàn bộ ảnh) — xem common pitfall PyQt6 QPainter.
+        """
+        target = self._image_target_rect()
+        source = QRectF(self._pixmap.rect())
+        flip_h, flip_v = self.flip_flags()
+        if not (flip_h or flip_v):
+            painter.drawPixmap(target, self._pixmap, source)
+            return
+        painter.save()
+        painter.translate(target.center())
+        painter.scale(-1.0 if flip_h else 1.0, -1.0 if flip_v else 1.0)
+        painter.translate(-target.center())
+        painter.drawPixmap(target, self._pixmap, source)
+        painter.restore()
+
+    def _image_target_rect(self) -> QRectF:
+        """Khung đặt ảnh trong widget (xem preserve_image_aspect)."""
+        r = self.rect()
+        if not self._pixmap or self._pixmap.isNull():
+            return r
+        if not self._scale_to_fit():
+            # JPAKMA: scaleToFit=false -> vẽ đúng kích thước gốc, góc trên trái.
+            return QRectF(r.left(), r.top(), float(self._pixmap.width()),
+                          float(self._pixmap.height()))
+        if self.preserve_image_aspect:
+            return fit_keep_aspect(r, self._pixmap.width(), self._pixmap.height())
+        return r
+
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         r = self.rect()
 
-        # 1. Nếu có pixmap đã nạp -> Vẽ ảnh co giãn vừa khung
+        # 1. Nếu có pixmap đã nạp -> Vẽ ảnh theo khung giữ tỉ lệ
         if self._pixmap and not self._pixmap.isNull():
-            painter.drawPixmap(r.toRect(), self._pixmap)
+            self._draw_image(painter)
         else:
             # Kiểm tra xem có đường dẫn URL trong model không
             img_url = self.model.get(ATTR_IMAGE_URL)
             if img_url and os.path.exists(str(img_url)):
                 self._pixmap = QPixmap(str(img_url))
-                painter.drawPixmap(r.toRect(), self._pixmap)
+                self._draw_image(painter)
             else:
                 self._draw_dummy_pattern(painter, r)
 
@@ -171,6 +226,8 @@ class MultiImageWidget(ImageWidget):
     Ma trận ảnh và chuỗi sprite động nhiều khung hình (Ánh xạ từ MultiImageWidget.java / imagematrix.gif).
     """
     PREFIX = GAUGE_PREFIX_IMAGE
+    # Sprite ma trận phải lấp đầy khung như JPAKMA -> không ép giữ tỉ lệ.
+    preserve_image_aspect = False
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_IMAGE}1", parent=None,
                  width: float = IMAGE_DEFAULT_WIDTH, height: float = IMAGE_DEFAULT_HEIGHT):

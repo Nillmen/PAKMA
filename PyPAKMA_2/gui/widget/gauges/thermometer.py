@@ -134,7 +134,9 @@ class ThermometerWidget(AbstractGaugeWidget):
         if text:
             painter.setFont(QFont(THERM_FONT_FAMILY, scaled_font_size(THERM_FONT_SIZE_HEADER, r.height(), THERM_DEFAULT_HEIGHT), QFont.Weight.Bold))
             painter.setPen(QPen(QColor(THERM_COLOR_HEADER)))
-            painter.drawText(QRectF(r.left(), r.top() + 4.0, r.width(), 12.0),
+            # Chiều cao = đúng dòng chữ đo được (không dùng 12 cố định) -> phóng to không cắt chữ.
+            lh = painter.fontMetrics().height()
+            painter.drawText(QRectF(r.left(), r.top() + 2.0, r.width(), lh),
                              Qt.AlignmentFlag.AlignCenter, str(text))
 
         painter.restore()

@@ -17,7 +17,7 @@ Nội dung:
   TC7-32  Geometry: Vị trí tương đối (Δ) + góc xiên nằm trong mục Advanced
           thu gọn (mặc định ẩn) nhưng backend vẫn lưu được (không mất chức năng).
   TC7-33  Geometry: góc 45° lưu thành π/4 radian; term góc round-trip.
-  TC7-34  WinkelSheet (lớp tương thích) vẫn dùng chung AngleControls.
+  TC7-34  (bỏ ở 0.7.18: lớp WinkelSheet chết đã xoá, Geometry dùng AngleControls)
   TC7-35  is_applicable(): tab Image bị ẩn khi widget không có capability
           supports_image; PropertyDialog.add_sheet bỏ hẳn tab đó.
   TC7-36  Sheet cơ sở mặc định áp dụng cho mọi component (không hồi quy).
@@ -49,10 +49,9 @@ from gui.dlg.on_change_script_sheet import (
     OnChangeScriptSheet, build_body, is_valid_widget_ref, parse_rules,
     rule_to_code, wrap_body,
 )
-from gui.dlg.ort_sheet import AngleControls, OrtSheet
+from gui.dlg.ort_sheet import OrtSheet
 from gui.dlg.property_dialog import PropertyDialog
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.dlg.winkel_sheet import WinkelSheet
 from gui.input.formula_line_edit import SHOW_RESULT_LABELS
 from gui.input.status_feedback import (
     SHOW_SUCCESS_MESSAGES, arm_validation_errors, field_display_label,
@@ -213,20 +212,6 @@ def test_tc7_33_rotation_saved_in_radians(qtbot):
     sheet.load_properties(widget.model)
     assert sheet.angles.edit_angle.text() == "theta(t)"
 
-
-def test_tc7_34_winkel_sheet_reuses_angle_controls(qtbot):
-    """WinkelSheet tương thích: cùng AngleControls, cùng API công khai."""
-    owner = FakeOwner(WidgetModel("w1"))
-    qtbot.addWidget(owner)
-    sheet = WinkelSheet(owner)
-    qtbot.addWidget(sheet)
-    assert isinstance(sheet.angles, AngleControls)
-    assert sheet.edit_angle is sheet.angles.edit_angle
-    assert sheet.edit_shear is sheet.angles.edit_shear
-    assert sheet.angle_is_rad is False
-
-
-# ------------------------------------------------------------- TC7-35/36
 
 def test_tc7_35_image_tab_hidden_without_capability(qtbot):
     """Widget không có supports_image -> tab Image không được thêm."""

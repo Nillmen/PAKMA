@@ -29,7 +29,7 @@ from gui.widget.shapes import (
     ChoiceWidget, OptionWidget, TouchpadWidget, EditWidget,
     LabeledWidget, PolygonWidget, ChainVectorWidget, MultiVectorWidget,
     TextAreaWidget, PinWidget, CoordinateWidget, MouseMeasureWidget,
-    ImageWidget, MultiImageWidget,
+    ImageWidget, MultiImageWidget, TextViewWidget,
     LineWidget, TriangleWidget, ClockWidget, ResistorChainWidget, ScaleWidget
 )
 from gui.widget.gauges import (
@@ -64,6 +64,7 @@ ANIMATION_WIDGET_MAP = {
     Icons.SHAPE_POLYGON: PolygonWidget,
     Icons.SHAPE_TEXT: TextWidget,
     Icons.SHAPE_TEXTAREA: TextAreaWidget,
+    Icons.SHAPE_TEXTVIEW: TextViewWidget,
     # --- Nhóm 2b: Linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
     Icons.SHAPE_LINE: LineWidget,                     # zLinie
     Icons.SHAPE_TRIANGLE: TriangleWidget,             # zDreieck
@@ -107,6 +108,7 @@ ANIMATION_WIDGET_LABELS = {
     Icons.SHAPE_POLYGON: ("ui.tool_polygon", "Polygon"),
     Icons.SHAPE_TEXT: ("ui.tool_text", "Text"),
     Icons.SHAPE_TEXTAREA: ("ui.tool_textarea", "Formatted text"),
+    Icons.SHAPE_TEXTVIEW: ("ui.tool_textview", "Text view"),
     Icons.SHAPE_LINE: ("ui.tool_line", "Line"),
     Icons.SHAPE_TRIANGLE: ("ui.tool_triangle", "Triangle"),
     Icons.SHAPE_RESISTOR_CHAIN: ("ui.tool_resistorchain", "Resistor chain"),
@@ -151,6 +153,7 @@ ANIMATION_WIDGET_GROUPS = [
         Icons.SHAPE_POLYGON,
         Icons.SHAPE_TEXT,
         Icons.SHAPE_TEXTAREA,
+        Icons.SHAPE_TEXTVIEW,
         Icons.SHAPE_LINE,
         Icons.SHAPE_TRIANGLE,
         Icons.SHAPE_RESISTOR_CHAIN,
