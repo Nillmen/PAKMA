@@ -11,9 +11,11 @@ from typing import Optional
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
-    QToolButton, QWidget, QCheckBox, QRadioButton, QButtonGroup
+    QToolButton, QWidget, QCheckBox, QRadioButton, QButtonGroup, QStackedWidget
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.simple_location_panel import SimpleLocationPanel
+from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.number_line_edit import make_number_validator
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -26,18 +28,18 @@ from util.constants import (
     ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ATTR_TERM_ANGLE, ATTR_TERM_SHEAR_ANGLE, ATTR_SHEAR_ANGLE, ATTR_ANGLE,
+    LBL_INPUT_MODE, LBL_MODE_SIMPLE, LBL_MODE_FORMULA, LBL_LOCATION_REDUCE_HINT,
+    LOCATION_MODE_SIMPLE, LOCATION_MODE_FORMULA,
 )
-
-
-from gui.input.formula_line_edit import FormulaLineEdit
+from util import scene_index
 from util.i18n import tr
 from util.math_util import format_number
 from util.ref_graph import extract_refs, find_cycle
 
 
 class AngleControls(QWidget):
-    """Cụm ô góc xoay + đơn vị °/rad, dùng chung cho tab Geometry và
-    WinkelSheet (ánh xạ JPAKMA tab Angle còn giữ để tương thích).
+    """Cụm ô góc xoay + đơn vị °/rad, dùng chung cho tab Geometry và mọi sheet
+    cần chỉnh góc (0.7.18: bỏ lớp WinkelSheet không còn ai dùng).
 
     Góc xiên (shear) được tạo SẴN nhưng KHÔNG gắn vào layout ở đây: chủ sở
     hữu quyết định đặt `shear_row` vào đâu (Geometry → mục Advanced).
@@ -191,6 +193,10 @@ class OrtSheet(PropertyDialogSheet):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(12)
 
+        # Chặn vòng lặp khi đồng bộ Đơn giản -> xterm/yterm (ô công thức bị
+        # ghi đè sẽ phát textChanged, không được quay lại ghi tiếp).
+        self._syncing_simple = False
+
         # 1. Khung Vị trí (Position: X, Y + neo 3x3)
         box_loc = self.create_sub_panel(tr('dialog.grp_position', GRP_POSITION))
         grid_loc = QGridLayout(box_loc)
@@ -198,23 +204,42 @@ class OrtSheet(PropertyDialogSheet):
         grid_loc.setHorizontalSpacing(10)
         grid_loc.setVerticalSpacing(8)
 
-        lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), box_loc)
-        self.edit_x = FormulaLineEdit(box_loc, scope="animation")
-        self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="100, x(t)..."))
-        self.res_x = QLabel("", box_loc)
-        self.res_x.setObjectName("formulaResultLabel")
-        grid_loc.addWidget(lbl_x, 0, 0)
-        grid_loc.addWidget(self.edit_x, 0, 1)
-        grid_loc.addWidget(self.res_x, 0, 2)
+        # Hàng 0: cách nhập (0.7.17). Hai trang bên dưới cùng ghi vào cặp
+        # xterm/yterm nên file .pap không đổi định dạng.
+        grid_loc.addWidget(self._build_mode_row(box_loc), 0, 0, 1, 3)
 
-        lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), box_loc)
-        self.edit_y = FormulaLineEdit(box_loc, scope="animation")
+        # Hai trang nhập chồng nhau: Công thức (như JPAKMA) | Đơn giản
+        # (chọn vật + điểm neo + khoảng dời).
+        self._input_stack = QStackedWidget(box_loc)
+        self._formula_page = QWidget(self._input_stack)
+        grid_f = QGridLayout(self._formula_page)
+        grid_f.setContentsMargins(0, 0, 0, 0)
+        grid_f.setHorizontalSpacing(10)
+        grid_f.setVerticalSpacing(8)
+
+        lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), self._formula_page)
+        self.edit_x = FormulaLineEdit(self._formula_page, scope="animation")
+        self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="100, x(t)..."))
+        self.res_x = QLabel("", self._formula_page)
+        self.res_x.setObjectName("formulaResultLabel")
+        grid_f.addWidget(lbl_x, 0, 0)
+        grid_f.addWidget(self.edit_x, 0, 1)
+        grid_f.addWidget(self.res_x, 0, 2)
+
+        lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), self._formula_page)
+        self.edit_y = FormulaLineEdit(self._formula_page, scope="animation")
         self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="150, y(t)..."))
-        self.res_y = QLabel("", box_loc)
+        self.res_y = QLabel("", self._formula_page)
         self.res_y.setObjectName("formulaResultLabel")
-        grid_loc.addWidget(lbl_y, 1, 0)
-        grid_loc.addWidget(self.edit_y, 1, 1)
-        grid_loc.addWidget(self.res_y, 1, 2)
+        grid_f.addWidget(lbl_y, 1, 0)
+        grid_f.addWidget(self.edit_y, 1, 1)
+        grid_f.addWidget(self.res_y, 1, 2)
+
+        self._simple_page = SimpleLocationPanel(self._input_stack)
+        self._simple_page.changed.connect(self._on_simple_changed)
+        self._input_stack.addWidget(self._formula_page)
+        self._input_stack.addWidget(self._simple_page)
+        grid_loc.addWidget(self._input_stack, 1, 0, 2, 3)
 
         # --- Self-anchor picker (F): luoi 3x3 = chon DIEM CUA CHINH widget
         # (vhat khoi) ma gia tri X/Y o ben trai tro toi. Mac dinh 'center'
@@ -256,7 +281,7 @@ class OrtSheet(PropertyDialogSheet):
         _abox.setSpacing(3)
         _abox.addWidget(self._lbl_anchor)
         _abox.addWidget(self._anchor_panel, 0, Qt.AlignmentFlag.AlignHCenter)
-        grid_loc.addWidget(self._anchor_box, 0, 3, 2, 1,
+        grid_loc.addWidget(self._anchor_box, 1, 3, 2, 1,
                            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
 
         # --- Che do Delta (vi tri tuong doi): X/Y = DO DOI so voi goc (X0, Y0) ---
@@ -466,6 +491,141 @@ class OrtSheet(PropertyDialogSheet):
         self.angles.edit_shear.selectAll()
         return True
 
+    # ---------------------------------------- cách nhập vị trí (0.7.17)
+    def current_input_mode(self) -> str:
+        """Chế độ nhập đang hiển thị: LOCATION_MODE_SIMPLE | LOCATION_MODE_FORMULA."""
+        return (LOCATION_MODE_SIMPLE if self.btn_mode_simple.isChecked()
+                else LOCATION_MODE_FORMULA)
+
+    def set_input_mode(self, mode: str, show_hint: bool = True) -> bool:
+        """Đổi cách nhập X/Y.
+
+        Sang Công thức luôn được. Sang Đơn giản chỉ được khi công thức hiện
+        tại rút gọn được (mỗi trục là một số, hoặc một vật + khoảng dời);
+        nếu không thì giữ nguyên Công thức - KHÔNG tự sửa công thức người
+        dùng đã gõ - và (tùy chọn) báo một dòng nhắc.
+        """
+        if mode == LOCATION_MODE_FORMULA:
+            self.btn_mode_formula.setChecked(True)
+            self.lbl_mode_hint.setText("")
+            self._input_stack.setCurrentWidget(self._formula_page)
+            return True
+
+        names = self._object_names()
+        self._syncing_simple = True
+        try:
+            self._simple_page.set_objects(names)
+            converted = self._simple_page.set_terms(
+                self.edit_x.text(), self.edit_y.text(), names)
+        finally:
+            self._syncing_simple = False
+
+        if not converted:
+            if show_hint:
+                self.lbl_mode_hint.setText(
+                    tr('dialog.location_reduce_hint', LBL_LOCATION_REDUCE_HINT))
+            self.btn_mode_formula.setChecked(True)
+            self._input_stack.setCurrentWidget(self._formula_page)
+            return False
+
+        self.btn_mode_simple.setChecked(True)
+        self.lbl_mode_hint.setText("")
+        self._input_stack.setCurrentWidget(self._simple_page)
+        return True
+
+    def _build_mode_row(self, parent) -> QWidget:
+        """Hàng chọn cách nhập đặt phía trên hai ô X/Y."""
+        row = QWidget(parent)
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+
+        lbl = QLabel(tr('dialog.location_input_mode', LBL_INPUT_MODE), row)
+        lbl.setStyleSheet("color:#475569;")
+        lay.addWidget(lbl)
+
+        self._mode_group = QButtonGroup(self)
+        self.btn_mode_simple = self._mode_button(
+            tr('dialog.location_mode_simple', LBL_MODE_SIMPLE), row)
+        self.btn_mode_formula = self._mode_button(
+            tr('dialog.location_mode_formula', LBL_MODE_FORMULA), row)
+        self._mode_group.addButton(self.btn_mode_simple)
+        self._mode_group.addButton(self.btn_mode_formula)
+        # Trang mặc định của QStackedWidget là Công thức -> nút cũng vậy.
+        self.btn_mode_formula.setChecked(True)
+        self.btn_mode_simple.clicked.connect(
+            lambda: self.set_input_mode(LOCATION_MODE_SIMPLE))
+        self.btn_mode_formula.clicked.connect(
+            lambda: self.set_input_mode(LOCATION_MODE_FORMULA))
+        lay.addWidget(self.btn_mode_simple)
+        lay.addWidget(self.btn_mode_formula)
+
+        self.lbl_mode_hint = QLabel("", row)
+        self.lbl_mode_hint.setStyleSheet("color:#B45309;font-size:11px;")
+        self.lbl_mode_hint.setWordWrap(True)
+        lay.addWidget(self.lbl_mode_hint, 1)
+        return row
+
+    @staticmethod
+    def _mode_button(text: str, parent) -> QToolButton:
+        """Nút chọn cách nhập dạng viên thuốc, cùng họ màu với lưới neo 3x3."""
+        btn = QToolButton(parent)
+        btn.setText(text)
+        btn.setCheckable(True)
+        btn.setAutoExclusive(True)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setStyleSheet(
+            "QToolButton{border:1px solid #CBD5E1;background:#F8FAFC;"
+            "border-radius:4px;padding:3px 12px;color:#0F172A;}"
+            "QToolButton:hover{background:#E2E8F0;}"
+            "QToolButton:checked{background:#2563EB;"
+            "border:1px solid #1D4ED8;color:#FFFFFF;}")
+        return btn
+
+    def _on_simple_changed(self):
+        """Chế độ Đơn giản vừa đổi -> ghi ngay chuỗi công thức vào xterm/yterm."""
+        if self._syncing_simple:
+            return
+        self._syncing_simple = True
+        try:
+            self.edit_x.setText(self._simple_page.term_x())
+            self.edit_y.setText(self._simple_page.term_y())
+        finally:
+            self._syncing_simple = False
+
+    def _sync_mode_from_terms(self):
+        """Chọn chế độ hiển thị theo dữ liệu vừa nạp (mở hộp thoại: không báo lỗi)."""
+        if not self.set_input_mode(LOCATION_MODE_SIMPLE, show_hint=False):
+            self.set_input_mode(LOCATION_MODE_FORMULA)
+
+    def _object_names(self) -> list:
+        """Tên các vật có thể bám theo: vật khối cùng scene, trừ chính nó.
+
+        Bỏ vật 2 điểm mút (mũi tên/vector/lò xo/thanh) vì chúng không định
+        vị bằng OrtSheet - cùng bộ lọc với bảng chống vòng tham chiếu.
+        """
+        scene = self._resolve_scene_for_owner()
+        if scene is None:
+            return []
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner else None
+
+        own_name = (getattr(widget, "name", "") or "").strip().lower()
+        names = set()
+        for item in scene_index.name_index(scene).values():
+            if item is widget:
+                continue
+            if (getattr(item, "_is_handle", False)
+                    or getattr(item, "_is_modifier", False)):
+                continue
+            if hasattr(item, "p_from") and hasattr(item, "p_to"):
+                continue
+            name = (getattr(item, "name", "")
+                    or getattr(getattr(item, "model", None), "name", "") or "").strip()
+            if name and name.lower() != own_name:
+                names.add(name)
+        return sorted(names, key=str.lower)
+
     def _selected_anchor(self) -> str:
         """Ten diem neo dang duoc chon trong luoi 3x3 (fallback center)."""
         for nm, btn in getattr(self, "_anchor_buttons", {}).items():
@@ -646,6 +806,10 @@ class OrtSheet(PropertyDialogSheet):
             self.angles.edit_angle.normalize_self_refs()
             if self.angles.edit_shear is not None:
                 self.angles.edit_shear.normalize_self_refs()
+
+        # 0.7.17: chon cach HIEN THI theo du lieu vua nap - bieu thuc rut gon
+        # duoc thi mo o che do Don gian, nguoc lai giu Cong thuc (khong bao loi).
+        self._sync_mode_from_terms()
 
     def save_properties(self, model: WidgetModel):
         # Chan term TU-THAM-CHIEU symbolic ve HANG SO truoc khi luu (parity

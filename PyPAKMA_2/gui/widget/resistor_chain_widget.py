@@ -19,6 +19,9 @@ from util.constants import (
     RESISTOR_CHAIN_COUNT, RESISTOR_CHAIN_COLOR_FILL, RESISTOR_CHAIN_COLOR_BORDER,
     RESISTOR_CHAIN_BORDER_WIDTH, RESISTOR_CHAIN_BREADTH,
     RESISTOR_CHAIN_MIN_COUNT, RESISTOR_CHAIN_MAX_COUNT,
+    ATTR_CHAIN_FACTOR_LENGTH, RESISTOR_CHAIN_FACTOR_LENGTH,
+    RESISTOR_CHAIN_FACTOR_MIN, RESISTOR_CHAIN_FACTOR_MAX,
+    RESISTOR_CHAIN_AUTO_WIDTH_FACTOR, RESISTOR_CHAIN_MIN_WIDTH,
     ATTR_BREADTH, ATTR_COUNT, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_DASHES,
 )
 from util.dash_utils import parse_dash_pattern
@@ -66,9 +69,79 @@ class ResistorChainWidget(ArrowWidget):
         return max(RESISTOR_CHAIN_MIN_COUNT, min(RESISTOR_CHAIN_MAX_COUNT, int(c)))
 
     def chain_breadth(self) -> float:
+        return self._layout()[1]
+
+    def box_length(self) -> float:
+        """Chiều dài một ô sau khi nhân f_l (PAKMA W_laenge)."""
+        return self._layout()[0]
+
+    def factor_length(self) -> float:
+        """PAKMA f_l: Factor of rectangle length (0..1.5, mặc định 1)."""
+        raw = RESISTOR_CHAIN_FACTOR_LENGTH
         if hasattr(self, "model") and self.model:
-            return max(6.0, self.model.get_double(ATTR_BREADTH, RESISTOR_CHAIN_BREADTH))
-        return RESISTOR_CHAIN_BREADTH
+            raw = self.model.get_double(ATTR_CHAIN_FACTOR_LENGTH, RESISTOR_CHAIN_FACTOR_LENGTH)
+        try:
+            raw = float(raw)
+        except (TypeError, ValueError):
+            raw = RESISTOR_CHAIN_FACTOR_LENGTH
+        return max(RESISTOR_CHAIN_FACTOR_MIN, min(RESISTOR_CHAIN_FACTOR_MAX, raw))
+
+    def line_width(self, breadth: float = None) -> float:
+        """PAKMA l_breite: 0 = tự động = round(0.5 * sqrt(bề rộng ô)), tối thiểu 1."""
+        raw = RESISTOR_CHAIN_BORDER_WIDTH
+        if hasattr(self, "model") and self.model:
+            raw = border_width(self.model, RESISTOR_CHAIN_BORDER_WIDTH)
+        try:
+            raw = float(raw)
+        except (TypeError, ValueError):
+            raw = RESISTOR_CHAIN_BORDER_WIDTH
+        if raw > 0:
+            return raw
+        b = self.chain_breadth() if breadth is None else breadth
+        if not math.isfinite(b) or b <= 0:
+            return max(1.0, round(0.5 * math.sqrt(max(0.0, RESISTOR_CHAIN_BREADTH))))
+        return max(1.0, round(0.5 * math.sqrt(b)))
+
+    def _layout(self) -> tuple:
+        """(box_len, breadth, ux, uy, lead) - dựng một lần, không đệ quy.
+
+        Bám công thức TWiderstandkette.Get_autobreite: chiều dài ô = 2/3 bước
+        chia (giữ nguyên cách xếp cũ của PyPAKMA), nhân thêm f_l; bề rộng ô
+        0 = tự động = 0.35 * chiều dài ô (tối thiểu 2).
+        """
+        p1, p2 = self.p_from, self.p_to
+        dx = p2.x() - p1.x()
+        dy = p2.y() - p1.y()
+        length = math.hypot(dx, dy)
+        if not math.isfinite(length) or length < 1e-4:
+            return 1.0, max(RESISTOR_CHAIN_MIN_WIDTH, 6.0), 1.0, 0.0, 0.0
+
+        ux, uy = dx / length, dy / length
+
+        raw = RESISTOR_CHAIN_BREADTH
+        if hasattr(self, "model") and self.model:
+            raw = self.model.get_double(ATTR_BREADTH, RESISTOR_CHAIN_BREADTH)
+        try:
+            raw = float(raw)
+        except (TypeError, ValueError):
+            raw = RESISTOR_CHAIN_BREADTH
+        auto_width = raw <= 0
+        est_breadth = RESISTOR_CHAIN_BREADTH if auto_width else max(6.0, raw)
+
+        n = self.segment_count()
+        # 2 đầu chừa một đoạn dây dẫn ngắn nối vào ô đầu / ô cuối.
+        lead = min(length * 0.12, est_breadth * 0.9)
+        usable = max(1.0, length - 2.0 * lead)
+        # Get_autobreite: W_laenge := round(0.6666 * W_lr / W_anzahl) roi * f_l
+        base_len = max(1.0, 0.6666 * usable / n)
+
+        box_len = max(1.0, base_len * self.factor_length())
+        if auto_width:
+            breadth = max(RESISTOR_CHAIN_MIN_WIDTH,
+                          RESISTOR_CHAIN_AUTO_WIDTH_FACTOR * box_len)
+        else:
+            breadth = max(6.0, raw)
+        return box_len, breadth, ux, uy, lead
 
     def _chain_colors(self):
         fill_col = self.color if self.color else self.fill_color
@@ -84,13 +157,12 @@ class ResistorChainWidget(ArrowWidget):
         return fill_col, b_col
 
     def _chain_pen(self) -> QPen:
-        b_w = RESISTOR_CHAIN_BORDER_WIDTH
         dash_pattern = []
         if hasattr(self, "model") and self.model:
-            b_w = border_width(self.model, RESISTOR_CHAIN_BORDER_WIDTH)
             dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
             if dashes_str:
                 dash_pattern = parse_dash_pattern(dashes_str)
+        b_w = self.line_width()   # PAKMA l_breite; 0 = tự động
         _, b_col = self._chain_colors()
         pen = QPen(b_col, max(0.4, b_w), Qt.PenStyle.SolidLine,
                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.MiterJoin)
@@ -104,35 +176,32 @@ class ResistorChainWidget(ArrowWidget):
     def _boxes(self):
         """Danh sách hình bình hành (4 điểm) của từng ô, tính theo p_from -> p_to."""
         p1, p2 = self.p_from, self.p_to
-        dx = p2.x() - p1.x()
-        dy = p2.y() - p1.y()
-        length = math.hypot(dx, dy)
+        box_len, breadth, ux, uy, lead = self._layout()
+        length = math.hypot(p2.x() - p1.x(), p2.y() - p1.y())
         if length < 1e-4:
             return [], p1, p2
 
-        ux, uy = dx / length, dy / length
-        half_b = self.chain_breadth() / 2.0
+        half_b = breadth / 2.0
         nx, ny = -uy * half_b, ux * half_b
 
         n = self.segment_count()
-        # 2 đầu chừa một đoạn dây dẫn ngắn nối vào ô đầu / ô cuối.
-        lead = min(length * 0.12, self.chain_breadth() * 0.9)
+        # Ô thứ i đặt giữa bước chia thứ i (PAKMA: tâm tại start + (2i-1)*W_pos),
+        # nhờ vậy f_l > 1 chỉ làm các ô dài ra/chồng nhau chứ không tràn khỏi 2 mũi.
         usable = max(1.0, length - 2.0 * lead)
-        gap = min(usable / (n * 4.0), self.chain_breadth() * 0.5)
-        box_len = max(1.0, (usable - gap * (n - 1)) / n)
-
+        step = usable / n
         boxes = []
-        cursor = lead
-        for _ in range(n):
-            a = p1 + QPointF(ux * cursor, uy * cursor)
-            b = p1 + QPointF(ux * (cursor + box_len), uy * (cursor + box_len))
+        for i in range(n):
+            c = lead + (i + 0.5) * step
+            a_off = max(0.0, c - box_len / 2.0)
+            b_off = min(length, c + box_len / 2.0)
+            a = p1 + QPointF(ux * a_off, uy * a_off)
+            b = p1 + QPointF(ux * b_off, uy * b_off)
             boxes.append(QPolygonF([
                 a + QPointF(nx, ny),
                 b + QPointF(nx, ny),
                 b - QPointF(nx, ny),
                 a - QPointF(nx, ny),
             ]))
-            cursor += box_len + gap
         return boxes, p1, p2
 
     def boundingRect(self) -> QRectF:

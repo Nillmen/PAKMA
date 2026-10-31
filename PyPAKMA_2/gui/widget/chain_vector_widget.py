@@ -3,10 +3,15 @@
 Chuỗi vector nối tiếp đầu-ngọn (Vector Chain) và vector tổng hợp kết quả (Resultant Sum Vector).
 """
 import math
+import os
+from pathlib import Path
 from typing import Optional, List, Tuple
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsItem
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPainterPath, QPainterPathStroker
+from PyQt6.QtGui import (
+    QPainter, QColor, QPen, QBrush, QPixmap, QTransform, QPainterPath,
+    QPainterPathStroker,
+)
 
 from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
@@ -16,7 +21,9 @@ from util.constants import (
     ATTR_SUM_VECTOR, ATTR_SUM_COLOR, CHAIN_VECTOR_SUM_COLOR,
     ATTR_REL_ANGLES, ATTR_RELATIVE, ATTR_COUNT, ATTR_WEIGHT, ATTR_STYLE,
     MULTI_VECTOR_STYLE_PLAIN, MULTI_VECTOR_STYLE_ARROW, MULTI_VECTOR_STYLE_BALL,
-    ATTR_COLOR, ATTR_ZORDER
+    ATTR_COLOR, ATTR_ZORDER,
+    ATTR_IMAGE_URL, ATTR_IMAGE_DATA, ATTR_IMAGE_FLIP_H, ATTR_IMAGE_FLIP_V,
+    ATTR_BITMAP_ORIGIN_X, ATTR_BITMAP_ORIGIN_Y,
 )
 
 
@@ -36,6 +43,11 @@ class ChainVectorWidget(Widget):
         self._sum_vector: Optional[Tuple[QPointF, QPointF, QColor]] = None
         self._origin = QPointF(0.0, 0.0)
         self._bounding_rect = QRectF(0, 0, width, height)
+
+        # Bitmap gắn trên ngọn (PAKMA 2002) - cache ảnh đã lật + gốc X/Y.
+        self._bitmap_pixmap: Optional[QPixmap] = None
+        self._bitmap_origin_x = 0
+        self._bitmap_origin_y = 0
 
         # Cấu hình mặc định trong WidgetModel nếu chưa có
         if not self.model.contains("count"):
@@ -159,7 +171,14 @@ class ChainVectorWidget(Widget):
         self.setPos(x_pos, y_pos)
         self._in_init = False
 
+        # Nap bitmap ngon (PAKMA 2002) va gian rong vien de anh khong bi cat.
+        self._load_bitmap_from_model()
         margin = max(float(weight) * 6.0, 14.0)
+        if self._bitmap_pixmap is not None and not self._bitmap_pixmap.isNull():
+            half_w = self._bitmap_pixmap.width() / 2.0 + abs(self._bitmap_origin_x)
+            half_h = self._bitmap_pixmap.height() / 2.0 + abs(self._bitmap_origin_y)
+            margin = max(margin, half_w, half_h)
+
         self._bounding_rect = QRectF(
             min_x - margin,
             min_y - margin,
@@ -191,6 +210,78 @@ class ChainVectorWidget(Widget):
         origin_rect = QRectF(self._origin.x() - 8.0, self._origin.y() - 8.0, 16.0, 16.0)
         stroke_path.addRect(origin_rect)
         return stroke_path
+
+    # ---------------------------------------------------------------- bitmap
+    def _raw_bitmap_bytes(self) -> Optional[bytes]:
+        """Nội dung ảnh nhúng (hex) nếu có, ngược lại None."""
+        hex_data = self.model.get_string(ATTR_IMAGE_DATA, "") if self.model else ""
+        if not hex_data:
+            return None
+        try:
+            return bytes.fromhex(hex_data)
+        except ValueError:
+            return None
+
+    def _build_bitmap(self, raw: Optional[bytes], path: str, flip_h: bool, flip_v: bool):
+        """Tạo QPixmap từ nội dung/đường dẫn, áp lật; None nếu không có ảnh."""
+        pm = QPixmap()
+        if raw:
+            if not pm.loadFromData(raw):
+                return None
+        elif path:
+            pm = QPixmap(path)
+        if pm.isNull():
+            return None
+        if flip_h or flip_v:
+            transform = QTransform()
+            transform.scale(-1 if flip_h else 1, -1 if flip_v else 1)
+            pm = pm.transformed(transform, Qt.TransformationMode.SmoothTransformation)
+        return pm
+
+    def _load_bitmap_from_model(self):
+        """Giải mã ảnh ngon từ model (hex > URL) + cờ lật + gốc X/Y."""
+        if not hasattr(self, "model") or not self.model:
+            self._bitmap_pixmap = None
+            return
+        flip_h = self.model.get(ATTR_IMAGE_FLIP_H, False) in (True, 1, "1", "true", "True")
+        flip_v = self.model.get(ATTR_IMAGE_FLIP_V, False) in (True, 1, "1", "true", "True")
+        self._bitmap_origin_x = int(self.model.get(ATTR_BITMAP_ORIGIN_X, 0) or 0)
+        self._bitmap_origin_y = int(self.model.get(ATTR_BITMAP_ORIGIN_Y, 0) or 0)
+
+        raw = self._raw_bitmap_bytes()
+        if raw is not None:
+            self._bitmap_pixmap = self._build_bitmap(raw, "", flip_h, flip_v)
+            return
+
+        path = self.model.get_string(ATTR_IMAGE_URL, "")
+        if path and not os.path.isfile(path):
+            from util.resource_manager import get_image_path
+            alt = get_image_path(os.path.basename(path))
+            path = alt if os.path.exists(alt) else ""
+        self._bitmap_pixmap = self._build_bitmap(None, path, flip_h, flip_v) if path else None
+
+    def preview_bitmap(self, path_or_hex: str = "", removed: bool = False,
+                       flip_h: bool = False, flip_v: bool = False,
+                       origin_x: int = 0, origin_y: int = 0):
+        """Xem SỐNG ảnh ngon khi tab Image đang chọn (chưa bấm OK)."""
+        self.prepareGeometryChange()
+        self._bitmap_origin_x = int(origin_x)
+        self._bitmap_origin_y = int(origin_y)
+        if removed:
+            self._bitmap_pixmap = None
+        else:
+            raw = None
+            path = ""
+            if path_or_hex:
+                if os.path.isfile(path_or_hex):
+                    path = path_or_hex
+                else:  # cho phép truyền thẳng hex khi test
+                    try:
+                        raw = bytes.fromhex(path_or_hex)
+                    except ValueError:
+                        raw = None
+            self._bitmap_pixmap = self._build_bitmap(raw, path, flip_h, flip_v)
+        self.update()
 
     def _draw_single_arrow(self, painter: QPainter, p_from: QPointF, p_to: QPointF, col: QColor, weight: int, style: int):
         pen_vec = QPen(col, weight, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.BevelJoin)
@@ -230,6 +321,9 @@ class ChainVectorWidget(Widget):
         for p_from, p_to, col in self._vectors:
             self._draw_single_arrow(painter, p_from, p_to, col, weight, style)
 
+        # 1b. Bitmap trên ngọn mỗi vector (PAKMA 2002) - vẽ sau mũi tên.
+        self._draw_bitmaps(painter)
+
         # 2. Vẽ vector tổng hợp (Resultant Vector) nếu bật
         if self._sum_vector:
             p_from, p_to, col = self._sum_vector
@@ -247,6 +341,18 @@ class ChainVectorWidget(Widget):
             ))
 
         painter.restore()
+
+    def _draw_bitmaps(self, painter: QPainter):
+        """Vẽ ảnh đã nạp lên ngọn (p_to) của mỗi vector, lấy tâm làm gốc + dịch."""
+        pm = self._bitmap_pixmap
+        if pm is None or pm.isNull() or not self._vectors:
+            return
+        hw = pm.width() / 2.0
+        hh = pm.height() / 2.0
+        for _p_from, p_to, _col in self._vectors:
+            cx = p_to.x() + self._bitmap_origin_x
+            cy = p_to.y() + self._bitmap_origin_y
+            painter.drawPixmap(QPointF(cx - hw, cy - hh), pm)
 
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
@@ -268,11 +374,13 @@ class ChainVectorWidget(Widget):
         from gui.dlg.chain_vector_prop_sheet import ChainVectorPropSheet
         from gui.dlg.multi_vector_elements_sheet import MultiVectorElementsSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        from gui.dlg.chain_vector_bitmap_sheet import ChainVectorBitmapSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         # Thu tu them: Vectors + Coordinate (BACK noi duoi), General (FRONT chen dau)
-        # -> thu tu tab hoan chinh [General, Vectors, Coordinate system].
+        # -> thu tu tab hoan chinh [General, Vectors, Coordinate system, Image].
         pd.add_sheet(MultiVectorElementsSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
+        pd.add_sheet(ChainVectorBitmapSheet(pd))
         pd.add_sheet(ChainVectorPropSheet(pd), PropertyDialog.FRONT)
         return pd

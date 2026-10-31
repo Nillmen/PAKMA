@@ -5,7 +5,7 @@ Tuân thủ 100% việc quản lý hằng số trong constants.py và định ki
 """
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QGroupBox,
-    QLabel, QLineEdit, QCheckBox, QPushButton, QApplication,
+    QLabel, QLineEdit, QCheckBox, QComboBox, QPushButton, QApplication,
     QDialogButtonBox, QWidget
 )
 from PyQt6.QtCore import Qt
@@ -13,7 +13,7 @@ from PyQt6.QtCore import Qt
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.dlg.color_button import ColorButton
 from gui.input.number_line_edit import (
-    NumberLineEdit, run_save_guard, check_min_lt_max, check_positive,
+    NumberLineEdit, run_save_guard, check_min_lt_max, check_step_allow_zero,
 )
 from gui.input.name_line_edit import NameLineEdit
 from util.constants import (
@@ -24,6 +24,9 @@ from util.constants import (
     LBL_SHOW_GRID, LBL_GENTLE_GRID, LBL_AUTOSCALING,
     LBL_AXES_COLOR, LBL_GRID_COLOR, LBL_TEXT_COLOR,
     DLG_CHOOSE_AXES_COLOR, DLG_CHOOSE_GRID_COLOR, DLG_CHOOSE_TEXT_COLOR,
+    POS_X_AXIS_TOP, POS_X_AXIS_BOTTOM, POS_X_AXIS_ORIGIN,
+    POS_Y_AXIS_LEFT, POS_Y_AXIS_RIGHT, POS_Y_AXIS_ORIGIN,
+    SCHRIFT_X_TOP, SCHRIFT_X_BOTTOM, SCHRIFT_Y_LEFT, SCHRIFT_Y_RIGHT,
     BTN_OK, BTN_CANCEL, FILE_DIALOG_QSS, DLG_DEFAULT_HEIGHT
 )
 from util.resource_manager import load_stylesheet
@@ -84,6 +87,21 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         layout_x.addRow(tr('dialog.lbl_x_min', LBL_X_MIN) + ":", self.txt_x_min)
         layout_x.addRow(tr('dialog.lbl_x_max', LBL_X_MAX) + ":", self.txt_x_max)
         layout_x.addRow(tr('dialog.lbl_x_step', LBL_X_STEP) + ":", self.txt_x_step)
+
+        # Vị trí trục X + chỗ đặt số (GraphScale: posxachse / schriftxachse)
+        self.cmb_pos_x = QComboBox(self)
+        self.cmb_pos_x.addItem(tr('dialog.pos_top', "Top"), POS_X_AXIS_TOP)
+        self.cmb_pos_x.addItem(tr('dialog.pos_bottom', "Bottom"), POS_X_AXIS_BOTTOM)
+        self.cmb_pos_x.addItem(tr('dialog.pos_origin', "Origin"), POS_X_AXIS_ORIGIN)
+        self.cmb_pos_x.setCurrentIndex(max(0, self.cmb_pos_x.findData(self.scale.pos_x_axis)))
+
+        self.cmb_schrift_x = QComboBox(self)
+        self.cmb_schrift_x.addItem(tr('dialog.pos_top', "Top"), SCHRIFT_X_TOP)
+        self.cmb_schrift_x.addItem(tr('dialog.pos_bottom', "Bottom"), SCHRIFT_X_BOTTOM)
+        self.cmb_schrift_x.setCurrentIndex(max(0, self.cmb_schrift_x.findData(self.scale.schrift_x)))
+
+        layout_x.addRow(tr('dialog.lbl_pos_x_axis', "x-axis position") + ":", self.cmb_pos_x)
+        layout_x.addRow(tr('dialog.lbl_schrift_x', "x-axis labeling") + ":", self.cmb_schrift_x)
         layout_x.addRow(tr('dialog.lbl_label_x', LBL_LABEL_X), self.txt_label_x)
         body_layout.addWidget(grp_x)
 
@@ -98,6 +116,21 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         layout_y.addRow(tr('dialog.lbl_y_min', LBL_Y_MIN) + ":", self.txt_y_min)
         layout_y.addRow(tr('dialog.lbl_y_max', LBL_Y_MAX) + ":", self.txt_y_max)
         layout_y.addRow(tr('dialog.lbl_y_step', LBL_Y_STEP) + ":", self.txt_y_step)
+
+        # Vị trí trục Y + chỗ đặt số (GraphScale: posyachse / schriftyachse)
+        self.cmb_pos_y = QComboBox(self)
+        self.cmb_pos_y.addItem(tr('dialog.pos_left', "Left"), POS_Y_AXIS_LEFT)
+        self.cmb_pos_y.addItem(tr('dialog.pos_right', "Right"), POS_Y_AXIS_RIGHT)
+        self.cmb_pos_y.addItem(tr('dialog.pos_origin', "Origin"), POS_Y_AXIS_ORIGIN)
+        self.cmb_pos_y.setCurrentIndex(max(0, self.cmb_pos_y.findData(self.scale.pos_y_axis)))
+
+        self.cmb_schrift_y = QComboBox(self)
+        self.cmb_schrift_y.addItem(tr('dialog.pos_left', "Left"), SCHRIFT_Y_LEFT)
+        self.cmb_schrift_y.addItem(tr('dialog.pos_right', "Right"), SCHRIFT_Y_RIGHT)
+        self.cmb_schrift_y.setCurrentIndex(max(0, self.cmb_schrift_y.findData(self.scale.schrift_y)))
+
+        layout_y.addRow(tr('dialog.lbl_pos_y_axis', "y-axis position") + ":", self.cmb_pos_y)
+        layout_y.addRow(tr('dialog.lbl_schrift_y', "y-axis labeling") + ":", self.cmb_schrift_y)
         layout_y.addRow(tr('dialog.lbl_label_y', LBL_LABEL_Y), self.txt_label_y)
         body_layout.addWidget(grp_y)
 
@@ -111,10 +144,29 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         self.chk_gentle.setChecked(self.scale.gentle_grid)
         self.chk_auto = QCheckBox(tr('dialog.lbl_autoscaling', LBL_AUTOSCALING), self)
         self.chk_auto.setChecked(self.scale.auto_scale)
+        self.chk_margins = QCheckBox(tr('dialog.lbl_show_margins', "Show marginal values"), self)
+        self.chk_margins.setChecked(self.scale.show_margins)
+        self.chk_sci = QCheckBox(tr('dialog.lbl_sci_not', "Scientific notation"), self)
+        self.chk_sci.setChecked(self.scale.sci_not)
+
+        # Bề rộng/bề cao một ô lưới (Grid width/height, đơn vị giá trị;
+        # 0 = lưới chia đều theo bước số)
+        self.txt_grid_width = NumberLineEdit(self, str(self.scale.grid_x), kind="float", min_value=0.0)
+        self.txt_grid_width.setPlaceholderText(tr('dialog.grid_auto_hint', "0 = auto"))
+        self.txt_grid_height = NumberLineEdit(self, str(self.scale.grid_y), kind="float", min_value=0.0)
+        self.txt_grid_height.setPlaceholderText(tr('dialog.grid_auto_hint', "0 = auto"))
+        grid_row = QHBoxLayout()
+        grid_row.addWidget(QLabel(tr('dialog.lbl_grid_width', "Grid width") + ":", self))
+        grid_row.addWidget(self.txt_grid_width)
+        grid_row.addWidget(QLabel(tr('dialog.lbl_grid_height', "Grid height") + ":", self))
+        grid_row.addWidget(self.txt_grid_height)
 
         layout_opt.addWidget(self.chk_grid)
         layout_opt.addWidget(self.chk_gentle)
         layout_opt.addWidget(self.chk_auto)
+        layout_opt.addWidget(self.chk_margins)
+        layout_opt.addWidget(self.chk_sci)
+        layout_opt.addLayout(grid_row)
 
         colors_row = QHBoxLayout()
         self.btn_col_axes = ColorButton(self.scale.axes_color, tr('dialog.lbl_axes_color', LBL_AXES_COLOR), tr('dialog.dlg_choose_axes_color', DLG_CHOOSE_AXES_COLOR), self)
@@ -172,7 +224,8 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
                 problems.append(f"[{_axis}] {msg}")
                 first_wid = first_wid or _a
         for _s, _axis in ((self.txt_x_step, "X"), (self.txt_y_step, "Y")):
-            ok, msg = check_positive(_s)
+            # 0 = bước chia tự động (GraphScale.getXSchrittweite) nên chỉ cấm âm.
+            ok, msg = check_step_allow_zero(_s)
             if not ok:
                 problems.append(f"[{_axis}] {msg}")
                 first_wid = first_wid or _s
@@ -206,6 +259,24 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         self.scale.show_grid = self.chk_grid.isChecked()
         self.scale.gentle_grid = self.chk_gentle.isChecked()
         self.scale.auto_scale = self.chk_auto.isChecked()
+        self.scale.show_margins = self.chk_margins.isChecked()
+        self.scale.sci_not = self.chk_sci.isChecked()
+
+        # Vị trí trục / chỗ đặt số
+        self.scale.pos_x_axis = int(self.cmb_pos_x.currentData())
+        self.scale.pos_y_axis = int(self.cmb_pos_y.currentData())
+        self.scale.schrift_x = int(self.cmb_schrift_x.currentData())
+        self.scale.schrift_y = int(self.cmb_schrift_y.currentData())
+
+        # Bề rộng/bề cao ô lưới (0 = tự chia theo bước)
+        try:
+            self.scale.grid_x = max(0.0, float(self.txt_grid_width.text().replace(",", ".")))
+        except ValueError:
+            self.scale.grid_x = 0.0
+        try:
+            self.scale.grid_y = max(0.0, float(self.txt_grid_height.text().replace(",", ".")))
+        except ValueError:
+            self.scale.grid_y = 0.0
 
         self.scale.axes_color = self.btn_col_axes.get_color()
         self.scale.grid_color = self.btn_col_grid.get_color()

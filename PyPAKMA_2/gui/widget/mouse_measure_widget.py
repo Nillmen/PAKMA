@@ -37,6 +37,26 @@ class MouseMeasureWidget(Widget):
             self.model.put("mouseX", 0.0)
             self.model.put("mouseY", 0.0)
 
+    def create_property_dialog(self, parent=None):
+        """Hộp thoại thuộc tính cho MouseMeasureWidget (OrtSheet, FarbSheet, OnChangeScriptSheet).
+
+        JPAKMA MouseMeasureWidget.java ke thừa InteractiveWidgetBase, mà
+        InteractiveWidgetBase.createPropertyDialog() LUON them tab "Event script"
+        o cuoi danh sach -> dung cu do chuot cung co the phat script khi gia tri
+        (so do toa dong / delay) thay doi.
+        """
+        from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
+
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        # JPAKMA InteractiveWidgetBase: tab Event script luon them cuoi (BACK).
+        pd.add_sheet(OnChangeScriptSheet(pd))
+        return pd
+
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

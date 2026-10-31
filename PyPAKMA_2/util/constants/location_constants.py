@@ -1,0 +1,29 @@
+"""
+Chế độ nhập vị trí ở tab Geometry: Đơn giản / Công thức.
+
+Hai cách nhập ghi vào CÙNG cặp thuộc tính ``xterm``/``yterm`` của model:
+
+  - Đơn giản: chọn vật để bám theo + điểm neo + khoảng dời, giao diện tự sinh
+    chuỗi ``<Ten>.centerx + 10`` (xem util/location_term.py).
+  - Công thức: gõ tay như bản JPAKMA.
+
+Mỗi ô X/Y chỉ giải MỘT thành phần toạ độ, nên mỗi trục chỉ có 3 điểm neo -
+đúng các token trục đã có trong BLOCK_ANCHORS (arrow_constants): leftx/
+centerx/rightx cho X, topy/centery/bottomy cho Y. Các token của vật 2 điểm
+(startx/endx...) không đưa vào chế độ Đơn giản; người dùng dùng Công thức.
+"""
+
+LOCATION_MODE_SIMPLE = "simple"
+LOCATION_MODE_FORMULA = "formula"
+
+# Token neo hợp lệ cho từng trục (thứ tự = thứ tự trong combo).
+LOCATION_AXIS_ANCHORS = {
+    "x": ("leftx", "centerx", "rightx"),
+    "y": ("topy", "centery", "bottomy"),
+}
+
+# Mốc mặc định khi bám theo vật: điểm giữa của vật.
+LOCATION_DEFAULT_ANCHOR = {
+    "x": "centerx",
+    "y": "centery",
+}

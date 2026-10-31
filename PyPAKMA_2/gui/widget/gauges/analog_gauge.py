@@ -159,7 +159,9 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
         if text:
             painter.setFont(QFont(ANALOG_FONT_FAMILY, scaled_font_size(ANALOG_FONT_SIZE_LABEL, r.height(), ANALOG_DEFAULT_HEIGHT), QFont.Weight.Bold))
             painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL)))
-            painter.drawText(QRectF(r.left(), r.bottom() - 16.0, r.width(), 14.0),
+            # Chiều cao = đúng dòng chữ đo được (không dùng 14 cố định) -> phóng to không cắt chữ.
+            lh = painter.fontMetrics().height()
+            painter.drawText(QRectF(r.left(), r.bottom() - lh - 2.0, r.width(), lh),
                              Qt.AlignmentFlag.AlignCenter, str(text))
 
         painter.restore()

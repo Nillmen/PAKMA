@@ -2,10 +2,12 @@
 Ánh xạ từ ImageDialogSheet.java trong de.uniwuerzburg.physik.pakma.gui.dlg.
 Tab cấu hình Ảnh (Image) cho Animation Widget: chọn file, thư viện HÌNH MẪU
 dựng sẵn (bitmap của PAKMA Delphi — xem util/figure_library.py), Nhúng
-(Embed), Co giãn (Scale to fit), Lật ngang/dọc (PAKMA: gespiegelt) và xem trước.
+(Embed), Co giãn (Scale to fit), Lật ngang/dọc (PAKMA: gespiegelt), XUẤT ảnh
+(PAKMA 2002: bBenutzerBitmapExportieren) và xem trước.
 """
 import os
 from pathlib import Path
+from typing import Tuple
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QCheckBox, QFileDialog, QGraphicsView, QGraphicsScene,
@@ -27,6 +29,13 @@ from util.i18n import tr
 FIGURE_COLUMNS = 6
 FIGURE_ICON_SIDE = 34
 FIGURE_VISIBLE_ROWS = 3
+
+# Bộ lọc hộp thoại "Export bitmap" của PAKMA 2002 (sdBenutzerBitmapExportieren:
+# 'Alle Dateien (*.*)|*.*|Bitmaps (*.bmp)|*.bmp'), mở thêm các định dạng Qt ghi được.
+EXPORT_FILTERS = ("Bitmaps (*.bmp);;PNG image (*.png);;JPEG image (*.jpg);"
+                  "All Files (*)")
+# Định dạng Qt có thể CHUYỂN ĐỔI khi người dùng chọn đuôi khác ảnh gốc.
+EXPORT_CONVERTIBLE = {"bmp": "bmp", "png": "png", "jpg": "jpg", "jpeg": "jpg"}
 
 
 class _ImagePreview(QGraphicsView):
@@ -95,7 +104,20 @@ class ImageDialogSheet(PropertyDialogSheet):
         self.btn_remove = QPushButton(tr('dialog.remove_image', "Remove image"), self)
         self.btn_remove.clicked.connect(self._on_remove_image)
         btn_row.addWidget(self.btn_remove)
+
+        # PAKMA 2002 (tsBenutzerBitmap + tsBitmap) có nút '&Export' bên cạnh
+        # 'Assign'; JPAKMA không có -> PyPAKMA theo bản PAKMA. Chỉ bật khi
+        # thật sự có ảnh để xuất (ảnh nhúng, URL, hoặc ảnh vừa chọn).
+        self.btn_export = QPushButton(tr('dialog.export_image', "Export image..."), self)
+        self.btn_export.clicked.connect(self._on_export_image)
+        self.btn_export.setEnabled(False)
+        btn_row.addWidget(self.btn_export)
         layout.addLayout(btn_row)
+
+        # Dòng trạng thái ngắn gọn thay cho hộp thoại chặn (dùng được cả headless).
+        self.lbl_status = QLabel("", self)
+        self.lbl_status.setObjectName("lblImageStatus")
+        layout.addWidget(self.lbl_status)
 
         # --- Checkbox ---
         self.cb_scale = QCheckBox(tr('dialog.scale_to_fit', "Scale to fit"), self)
@@ -178,6 +200,7 @@ class ImageDialogSheet(PropertyDialogSheet):
             self._highlight_figure(file_path)
             pm = QPixmap(file_path)
             self.preview.preview(pm if not pm.isNull() else None)
+            self.btn_export.setEnabled(True)
 
     def _choose_figure(self, figure):
         """Chọn hình mẫu: nạp PNG đi kèm và bật Embed để tệp .pap tự chứa.
@@ -190,6 +213,7 @@ class ImageDialogSheet(PropertyDialogSheet):
         self.cb_embed.setChecked(True)
         pm = QPixmap(path)
         self.preview.preview(pm if not pm.isNull() else None)
+        self.btn_export.setEnabled(True)
 
     def _highlight_figure(self, path: str):
         """Đánh dấu nút ứng với ảnh đang dùng (nếu đúng là hình mẫu).
@@ -210,6 +234,113 @@ class ImageDialogSheet(PropertyDialogSheet):
         self._selected_path = ""
         self._highlight_figure("")
         self.preview.preview(None)
+        self.btn_export.setEnabled(False)
+
+    # ------------------------------------------------------------------
+    # Xuất ảnh (PAKMA 2002: bBenutzerBitmapExportierenClick)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def sniff_image_format(raw: bytes) -> str:
+        """Nhận dạng định dạng ảnh qua chữ ký đầu file ('' = không rõ, vd SVG)."""
+        if not raw:
+            return ""
+        if raw[:8] == b"\x89PNG\r\n\x1a\n":
+            return "png"
+        if raw[:2] == b"BM":
+            return "bmp"
+        if raw[:3] == b"\xff\xd8\xff":
+            return "jpg"
+        if raw[:6] in (b"GIF87a", b"GIF89a"):
+            return "gif"
+        return ""
+
+    def _current_model(self) -> WidgetModel:
+        """Model đang sửa: PropertyDialog (that) hoặc owner giả trong test."""
+        return getattr(self.owner, "model", None)
+
+    def export_payload(self) -> Tuple[bytes, str]:
+        """(nội dung ảnh gốc, tên gợi ý) của ảnh đang gắn trên đối tượng.
+
+        Thứ tự ưu tiên: ảnh vừa chọn trong hộp thoại → ảnh nhúng (hex) trong
+        model → file URL. Giống PAKMA, xuất NGUYÊN ảnh gốc, không áp lật
+        ngang/dọc (bản Delphi ghi thẳng file bmp tạm của ảnh, chưa xử lý gì).
+        Trả `(b"", "")` khi không có ảnh.
+        """
+        path = self._selected_path
+        if path and os.path.isfile(path):
+            try:
+                return Path(path).read_bytes(), os.path.basename(path)
+            except OSError:
+                pass
+
+        model = self._current_model()
+        if model is None:
+            return b"", ""
+
+        url = model.get_string(ATTR_IMAGE_URL, "")
+        hex_data = model.get_string(ATTR_IMAGE_DATA, "")
+        if hex_data:
+            try:
+                raw = bytes.fromhex(hex_data)
+            except ValueError:
+                raw = b""
+            if raw:
+                # Giữ tên + đuôi của ảnh gốc; ảnh nhúng không kèm tên nên
+                # lấy basename URL, rồi đến tên đối tượng làm mặc định.
+                name = os.path.basename(url) if url else ""
+                if not name:
+                    base = getattr(model, "name", "") or "image"
+                    ext = self.sniff_image_format(raw)
+                    name = f"{base}.{ext}" if ext else f"{base}.png"
+                return raw, name
+
+        if url and os.path.isfile(url):
+            try:
+                return Path(url).read_bytes(), os.path.basename(url)
+            except OSError:
+                pass
+        return b"", ""
+
+    def _on_export_image(self):
+        """Lưu ảnh của đối tượng ra file do người dùng chọn (không sửa model)."""
+        raw, suggested = self.export_payload()
+        if not raw:
+            self.lbl_status.setText(
+                tr('dialog.export_no_image', "No image to export"))
+            return
+
+        target, _sel = QFileDialog.getSaveFileName(
+            self,
+            tr('dialog.export_image_title', "Export bitmap"),
+            suggested,
+            EXPORT_FILTERS)
+        if not target:
+            return
+
+        # PAKMA tự nối '.bmp' khi tên không có phần mở -> làm tương tự theo
+        # định dạng thật của ảnh.
+        if not os.path.splitext(target)[1]:
+            target += "." + (self.sniff_image_format(raw) or "png")
+
+        ext = os.path.splitext(target)[1].lstrip(".").lower()
+        actual = self.sniff_image_format(raw)
+        want = EXPORT_CONVERTIBLE.get(ext, "")
+        # Đuôi khác định dạng ảnh gốc -> chuyển mã bằng Qt thay vì ghi sai đuôi.
+        if want and actual and want != actual:
+            pm = QPixmap()
+            if pm.loadFromData(raw) and pm.save(target, want.upper()):
+                self.lbl_status.setText(
+                    tr('dialog.export_done', "Exported") + f": {target}")
+                return
+
+        try:
+            Path(target).write_bytes(raw)
+        except OSError as exc:
+            self.lbl_status.setText(
+                tr('dialog.export_failed', "Export failed") + f": {exc}")
+            return
+        self.lbl_status.setText(
+            tr('dialog.export_done', "Exported") + f": {target}")
 
     # ------------------------------------------------------------------
     # PropertyDialogSheet interface
@@ -227,6 +358,14 @@ class ImageDialogSheet(PropertyDialogSheet):
             model.get(ATTR_IMAGE_FLIP_H, False) in (True, 1, "1", "true", "True"))
         self.cb_flip_v.setChecked(
             model.get(ATTR_IMAGE_FLIP_V, False) in (True, 1, "1", "true", "True"))
+
+        # Nút Export chỉ bật khi có ảnh thật (ảnh nhúng hoặc file đọc được —
+        # URL của máy khác thì không xuất được). Đặt TRƯỚC phần preview vì
+        # nhánh ảnh nhúng có `return` sớm.
+        has_image = bool(self._orig_embed) or (
+            bool(self._orig_url) and os.path.isfile(self._orig_url))
+        self.btn_export.setEnabled(has_image)
+        self.lbl_status.setText("")
 
         # Hiện preview: ưu tiên embedded → decode hex; nếu không → URL
         if self._orig_embed:

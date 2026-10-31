@@ -245,6 +245,27 @@ def check_positive(field: QLineEdit) -> Tuple[bool, str]:
     return True, ""
 
 
+def check_step_allow_zero(field: QLineEdit) -> Tuple[bool, str]:
+    """Kiem tra `field.value >= 0` (buoc chia 0 nghia la TU DONG).
+
+    Dung cho buoc chia truc do thi: GraphScale.java ghi 'Wenn <= 0.0 gesetzt
+    wird, dann wird die Schrittweite automatisch berechnet'. Truoc day dung
+    check_positive (> 0) nen hop thoai 'Properties of scale' khong luu duoc
+    voi gia tri mac dinh 0.
+    """
+    try:
+        v = float(field.text().strip().replace(",", "."))
+    except (ValueError, AttributeError):
+        return True, ""
+    if v < 0:
+        return False, tr(
+            "numeric.err_step_lt_zero",
+            "Step must be >= 0 (0 = automatic, got {val})",
+            val=v,
+        )
+    return True, ""
+
+
 def is_pure_number(text: str) -> bool:
     """Check if a string is a pure number (accepts comma as decimal point). Used to distinguish
     numeric literals from live formulas when reading legacy .pap files."""

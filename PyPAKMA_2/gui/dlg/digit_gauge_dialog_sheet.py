@@ -11,7 +11,7 @@ from gui.input.number_line_edit import NumberLineEdit, parse_number
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
-    ATTR_TERM_VALUE, ATTR_VALUE, ATTR_DOTPOS, ATTR_DIGIT
+    ATTR_TERM_VALUE, ATTR_VALUE, ATTR_DOTPOS, ATTR_DIGIT, TAB_DIGITS
 )
 from util.i18n import tr
 
@@ -19,8 +19,9 @@ from util.i18n import tr
 class DigitGaugeDialogSheet(PropertyDialogSheet):
     """
     Tab cấu hình hiển thị số điện tử (Ánh xạ 1:1 từ DigitGaugeDialogSheet.java).
+    Tiêu đề "Digits" (không dùng "Display") để không trùng tab Display màu.
     """
-    def __init__(self, owner=None, title: str = "Display", parent=None):
+    def __init__(self, owner=None, title: str = TAB_DIGITS, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
 
         layout = QVBoxLayout(self)

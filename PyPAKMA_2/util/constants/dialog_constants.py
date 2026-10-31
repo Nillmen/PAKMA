@@ -161,6 +161,11 @@ GRP_POSITION = "Position"
 GRP_ROTATION = "Rotation"
 GRP_ADVANCED = "Advanced"
 TAB_DISPLAY = "Display"
+# 0.7.18: tab dinh dang so cua DigitGauge tach khoi "Display" (truoc day trung ten)
+TAB_DIGITS = "Digits"
+# 0.7.19: 2 tab rieng cho dong ho kim va tam giac (PAKMA 2002: tsUhr / tsdreieck)
+TAB_CLOCK = "Clock"
+TAB_TRIANGLE = "Triangle"
 TAB_TEXT = "Text"
 TAB_VECTOR_TAIL = "Vector tail"
 TAB_VECTOR_TIP = "Vector tip"
@@ -378,11 +383,15 @@ TIME_VARIABLES = {"t", "dt"}
 # --- Animation sheet classes (hien box Objects trong Input Assistant) ---
 ANIMATION_SHEET_CLASSES = (
     "EndpunktSheet", "FusspunktSheet", "OrtSheet",
-    "WinkelSheet", "PinDialogSheet", "TextSheet",
+    "PinDialogSheet", "TextSheet",
     "ScaledGaugeDialogSheet", "GraphenProperties",
     # 0.7.6: Event builder chọn widget đích trong danh sách đối tượng của scene
     # (và Input Assistant gợi ý tên widget cho ô script).
     "OnChangeScriptSheet",
+    # 0.7.19: tab Clock có ô công thức "Linked to" -> cần danh sách đối tượng scene.
+    "ClockSheet",
+    # 0.7.20: tab Scale có ô chọn "Reference element" -> cần danh sách đối tượng scene.
+    "ScaleSheet",
 )
 
 # --- Fallback thong bao validate dung >= 2 noi (NumberLineEdit + InlineEditor
@@ -399,3 +408,16 @@ ATTR_ONCHANGE_SCRIPT = "script"
 # Dong dau cua `script` do Event builder sinh ra: JSON luat su kien (mot dong,
 # de boc tach). GUI dung de doc/ghi, bo sinh ma dung de loai khoi ma chay.
 EVENT_RULES_HEADER = "// EVENT-RULES:"
+
+# --- Cach nhap vi tri (0.7.17): Don gian (chon vat + khoang doi) | Cong thuc ---
+LBL_INPUT_MODE = "Input:"
+LBL_MODE_SIMPLE = "Simple"
+LBL_MODE_FORMULA = "Formula"
+LBL_FOLLOW_OBJECT = "Follow"
+LBL_ANCHOR_POINT = "Point"
+LBL_OFFSET = "Offset"
+LBL_NO_FOLLOW = "(none - absolute)"
+LBL_LOCATION_REDUCE_HINT = (
+    "This formula cannot be reduced to the simple form; "
+    "the dialog stays in Formula mode."
+)

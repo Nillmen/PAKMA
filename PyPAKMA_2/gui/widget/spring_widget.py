@@ -124,7 +124,7 @@ class SpringWidget(ArrowWidget):
             self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (Start point/Coils, End point, Color, Coordinate system)."""
+        """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (Spring, Vector tip, Display, Coordinate system)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.spring_sheet import SpringSheet
         from gui.dlg.endpunkt_sheet import EndpunktSheet
@@ -135,6 +135,8 @@ class SpringWidget(ArrowWidget):
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA SpringWidget.java: Spring + Endpunkt deu gan FRONT.
-        pd.add_sheet(EndpunktSheet(pd, title="End point"), PropertyDialog.FRONT)
-        pd.add_sheet(SpringSheet(pd, title="Start point / Coils"), PropertyDialog.FRONT)
+        # 0.7.18: dung tieu de chuan (Vector tip / Spring) de dich duoc qua i18n
+        # thay vi chuoi viet cung "End point" / "Start point / Coils".
+        pd.add_sheet(EndpunktSheet(pd), PropertyDialog.FRONT)
+        pd.add_sheet(SpringSheet(pd), PropertyDialog.FRONT)
         return pd

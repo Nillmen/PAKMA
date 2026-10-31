@@ -21,9 +21,15 @@ from util.constants import (
     SCALE_LINE_WIDTH, SCALE_FONT_SIZE, SHAPE_FONT_FAMILY,
     ATTR_SCALE_MIN, ATTR_SCALE_MAX, ATTR_SCALE_TICKS, ATTR_SCALE_VERTICAL,
     ATTR_SCALE_VALUE, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS,
+    ATTR_SCALE_REFERENCE, ATTR_SCALE_SHOW_NAME, ATTR_SCALE_SPACING,
+    ATTR_SCALE_AUTO_DIVISION, ATTR_SCALE_UNIT, ATTR_SCALE_UNIT_POS,
+    ATTR_SCALE_KEEP_ZERO, ATTR_SCALE_EXTRA_DIV,
+    SCALE_UNIT_POS_ABOVE_LEFT, SCALE_MIN_TICK_DISTANCE,
+    ATTR_COORDSYS,
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN,
 )
 from util.math_util import format_number
+from util import scale_ticks
 
 
 class ScaleWidget(Widget):
@@ -34,8 +40,16 @@ class ScaleWidget(Widget):
       color / bordercolor : màu đường thang / màu vạch chia
       scalemin / scalemax : giá trị 2 đầu thang (mặc định 0 .. 10)
       scaleticks          : số khoảng chia (mặc định 10)
-      scalevertical       : 1 = thang đứng, 0/thiếu = thang ngang
+      scalevertical       : 1 = thang đứng (trục y), 0/thiếu = thang ngang (trục x)
       value               : nếu có, vẽ kim chỉ tại vị trí tương ứng
+      scalereference      : tên phần tử tham chiếu -> 2 đầu thang lấy theo hệ toạ độ
+      scaleshowname       : 1 = vẽ tên phần tử tham chiếu cạnh thang
+      scalespacing        : bước chia theo đơn vị giá trị (0 = tự động)
+      scaleautodivision   : 1 = luôn tự động chọn bước chia đẹp
+      scaleunit           : đơn vị hiển thị (V, A, ...)
+      scaleunitpos        : "above_left" / "under_right"
+      scalekeepzero       : 1 = luôn kéo dải giá trị cho chứa 0
+      scaleextradiv       : 1 = vẽ thêm một khoảng chia mỗi đầu
     """
     PREFIX = SHAPE_PREFIX_SCALE
 
@@ -60,22 +74,159 @@ class ScaleWidget(Widget):
     # Tham số thang
     # ------------------------------------------------------------------
     def scale_params(self):
-        """(min, max, ticks, vertical, value|None)."""
-        vmin, vmax, ticks, vertical, value = SCALE_MIN, SCALE_MAX, SCALE_TICKS, False, None
+        """(min, max, ticks, vertical, value|None).
+
+        min/max có thể đến từ phần tử tham chiếu (xem `value_range`).
+        """
+        vmin, vmax = self.value_range()
+        ticks, vertical, value = SCALE_TICKS, False, None
         if hasattr(self, "model") and self.model:
-            vmin = self.model.get_double(ATTR_SCALE_MIN, SCALE_MIN)
-            vmax = self.model.get_double(ATTR_SCALE_MAX, SCALE_MAX)
             ticks = max(1, self.model.get_int(ATTR_SCALE_TICKS, SCALE_TICKS))
-            vertical = bool(self.model.get_int(ATTR_SCALE_VERTICAL, 0))
+            vertical = self.is_vertical()
             raw = self.model.get(ATTR_SCALE_VALUE, None)
             if raw not in (None, ""):
                 try:
                     value = float(raw)
                 except (TypeError, ValueError):
                     value = None
+        return vmin, vmax, ticks, vertical, value
+
+    # ------------------------------------------------------------------
+    # Phần tử tham chiếu (TSkala: ReferenzName / ReferenzPunkt)
+    # ------------------------------------------------------------------
+    def is_vertical(self) -> bool:
+        if hasattr(self, "model") and self.model:
+            return bool(self.model.get_int(ATTR_SCALE_VERTICAL, 0))
+        return False
+
+    def _flag(self, attr: str) -> bool:
+        if hasattr(self, "model") and self.model:
+            return bool(self.model.get_int(attr, 0))
+        return False
+
+    def reference_name(self) -> str:
+        if hasattr(self, "model") and self.model:
+            return str(self.model.get_string(ATTR_SCALE_REFERENCE, "") or "")
+        return ""
+
+    def reference_widget(self):
+        """Widget được chọn làm phần tử tham chiếu (None nếu chưa chọn / không thấy)."""
+        name = self.reference_name()
+        if not name:
+            return None
+        scene = self.scene()
+        if scene is None:
+            return None
+        from util import scene_index
+        try:
+            return scene_index.find_widget(scene, name)
+        except Exception:
+            return None
+
+    def coordinate_widget(self):
+        """Hệ toạ độ dùng để đọc giá trị 2 đầu thang.
+
+        PAKMA đọc biến đổi toạ độ CỦA PHẦN TỬ tham chiếu (null + f_xb). PyPAKMA
+        chỉ có một hệ toạ độ dùng chung, nên: nếu phần tử tham chiếu chính là
+        hệ toạ độ thì dùng nó, nếu không thì theo `coordsys` gắn trên phần tử đó.
+        """
+        ref = self.reference_widget()
+        if ref is None:
+            return None
+        if hasattr(ref, "to_world"):
+            return ref
+        ref_model = getattr(ref, "model", None)
+        if ref_model is None:
+            return None
+        try:
+            cs_name = ref_model.get(ATTR_COORDSYS)
+        except Exception:
+            cs_name = None
+        if not cs_name:
+            return None
+        scene = self.scene()
+        if scene is None:
+            return None
+        from util import scene_index
+        try:
+            coord = scene_index.find_widget(scene, str(cs_name))
+        except Exception:
+            coord = None
+        return coord if coord is not None and hasattr(coord, "to_world") else None
+
+    def value_range(self):
+        """(vmin, vmax) của thang.
+
+        Có phần tử tham chiếu -> đọc toạ độ vật lý của 2 đầu thang qua hệ toạ độ
+        (thang tự bám theo trục, đúng tinh thần tsSkala). Không có -> dùng
+        scalemin / scalemax như trước. `scalekeepzero` kéo dải cho chứa 0.
+        """
+        vmin, vmax = SCALE_MIN, SCALE_MAX
+        if hasattr(self, "model") and self.model:
+            vmin = self.model.get_double(ATTR_SCALE_MIN, SCALE_MIN)
+            vmax = self.model.get_double(ATTR_SCALE_MAX, SCALE_MAX)
+
+        coord = self.coordinate_widget()
+        if coord is not None:
+            p0, p1 = self._geometry()
+            s0 = self.mapToScene(p0)
+            s1 = self.mapToScene(p1)
+            w0 = coord.to_world(s0.x(), s0.y())
+            w1 = coord.to_world(s1.x(), s1.y())
+            a0, a1 = (w0[1], w1[1]) if self.is_vertical() else (w0[0], w1[0])
+            if abs(a1 - a0) > 1e-9:
+                vmin, vmax = (a0, a1) if a0 < a1 else (a1, a0)
+
         if vmax <= vmin:
             vmax = vmin + 1.0
-        return vmin, vmax, ticks, vertical, value
+        if self._flag(ATTR_SCALE_KEEP_ZERO):
+            if vmin > 0:
+                vmin = 0.0
+            if vmax < 0:
+                vmax = 0.0
+        return vmin, vmax
+
+    def spacing_value(self) -> float:
+        """StrichAbstand: bước chia theo đơn vị giá trị (0 = tự động)."""
+        if not hasattr(self, "model") or not self.model:
+            return 0.0
+        try:
+            return max(0.0, self.model.get_double(ATTR_SCALE_SPACING, 0.0))
+        except (TypeError, ValueError):
+            return 0.0
+
+    def unit_text(self) -> str:
+        if hasattr(self, "model") and self.model:
+            return str(self.model.get_string(ATTR_SCALE_UNIT, "") or "").strip()
+        return ""
+
+    def unit_position(self) -> str:
+        if hasattr(self, "model") and self.model:
+            pos = str(self.model.get_string(ATTR_SCALE_UNIT_POS, "") or "")
+            if pos:
+                return pos
+        return SCALE_UNIT_POS_ABOVE_LEFT
+
+    def division_step(self, vmin: float, vmax: float, span_px: float) -> float:
+        """Bước chia đang dùng (PAKMA: StrichAbstand, 0 = tự động 1/2/5/10)."""
+        spacing = self.spacing_value()
+        auto = self._flag(ATTR_SCALE_AUTO_DIVISION)
+        if spacing > 0 and not auto:
+            return spacing
+        return scale_ticks.auto_step(vmin, vmax, span_px, SCALE_MIN_TICK_DISTANCE)
+
+    def pakma_mode(self) -> bool:
+        """Có bật các tuỳ chọn kiểu tsSkala (vạch chia theo giá trị) hay không.
+
+        Chưa bật gì -> giữ nguyên cách vẽ cũ (chia đều scaleticks khoảng) để
+        thang đã có trong tệp .pap không đổi hình.
+        """
+        return bool(self.coordinate_widget() is not None
+                    or self._flag(ATTR_SCALE_AUTO_DIVISION)
+                    or self._flag(ATTR_SCALE_EXTRA_DIV)
+                    or self.spacing_value() > 0
+                    or self.unit_text()
+                    or self._flag(ATTR_SCALE_SHOW_NAME))
 
     def scale_color(self) -> QColor:
         if hasattr(self, "model") and self.model:
@@ -100,10 +251,9 @@ class ScaleWidget(Widget):
         return self._rect.adjusted(-margin, -margin, margin, margin)
 
     def _geometry(self):
-        """Trả về (điểm đầu, điểm cuối, pháp tuyến đơn vị, chiều dài) của đường thang."""
+        """Trả về (điểm đầu, điểm cuối) của đường thang."""
         r = self.rect()
-        _, _, _, vertical, _ = self.scale_params()
-        if vertical:
+        if self.is_vertical():
             p0 = QPointF(r.center().x(), r.bottom())
             p1 = QPointF(r.center().x(), r.top())
         else:
@@ -139,34 +289,38 @@ class ScaleWidget(Widget):
         minor_len = major_len * 0.5
 
         # 5 khoảng nhỏ giữa 2 vạch chính để thang đọc mượt như thước thật.
-        sub_div = 5
-        total_sub = ticks * sub_div
         label_box = 16.0
-        for i in range(total_sub + 1):
-            frac = i / float(total_sub)
-            is_major = (i % sub_div == 0)
-            length = major_len if is_major else minor_len
-            painter.setPen(QPen(tick_col, 1.0 if is_major else 0.8))
-            if vertical:
-                pos = QPointF(p0.x(), p0.y() + (p1.y() - p0.y()) * frac)
-                painter.drawLine(pos, QPointF(pos.x() + length, pos.y()))
-                if is_major:
-                    val = vmin + (vmax - vmin) * frac
-                    painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
-                    painter.drawText(
-                        QRectF(pos.x() + length + 3.0, pos.y() - label_box / 2.0,
-                               max(24.0, r.width() - length - 6.0), label_box),
-                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                        format_number(val))
-            else:
-                pos = QPointF(p0.x() + (p1.x() - p0.x()) * frac, p0.y())
-                painter.drawLine(pos, QPointF(pos.x(), pos.y() - length))
-                if is_major:
-                    val = vmin + (vmax - vmin) * frac
-                    painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
-                    painter.drawText(
-                        QRectF(pos.x() - 26.0, pos.y() - length - label_box - 2.0, 52.0, label_box),
-                        Qt.AlignmentFlag.AlignCenter, format_number(val))
+        if self.pakma_mode():
+            self._paint_value_ticks(painter, p0, p1, vmin, vmax, span,
+                                    major_len, label_box, vertical, r, tick_col)
+        else:
+            sub_div = 5
+            total_sub = ticks * sub_div
+            for i in range(total_sub + 1):
+                frac = i / float(total_sub)
+                is_major = (i % sub_div == 0)
+                length = major_len if is_major else minor_len
+                painter.setPen(QPen(tick_col, 1.0 if is_major else 0.8))
+                if vertical:
+                    pos = QPointF(p0.x(), p0.y() + (p1.y() - p0.y()) * frac)
+                    painter.drawLine(pos, QPointF(pos.x() + length, pos.y()))
+                    if is_major:
+                        val = vmin + (vmax - vmin) * frac
+                        painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
+                        painter.drawText(
+                            QRectF(pos.x() + length + 3.0, pos.y() - label_box / 2.0,
+                                   max(24.0, r.width() - length - 6.0), label_box),
+                            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                            format_number(val))
+                else:
+                    pos = QPointF(p0.x() + (p1.x() - p0.x()) * frac, p0.y())
+                    painter.drawLine(pos, QPointF(pos.x(), pos.y() - length))
+                    if is_major:
+                        val = vmin + (vmax - vmin) * frac
+                        painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
+                        painter.drawText(
+                            QRectF(pos.x() - 26.0, pos.y() - length - label_box - 2.0, 52.0, label_box),
+                            Qt.AlignmentFlag.AlignCenter, format_number(val))
 
         # Kim chỉ giá trị (tuỳ chọn)
         if value is not None:
@@ -189,6 +343,74 @@ class ScaleWidget(Widget):
             painter.drawRect(r.adjusted(1, 1, -1, -1))
 
         painter.restore()
+
+    # ------------------------------------------------------------------
+    # Vẽ kiểu tsSkala: vạch chia theo giá trị + đơn vị + tên phần tử tham chiếu
+    # ------------------------------------------------------------------
+    def _paint_value_ticks(self, painter, p0, p1, vmin, vmax, span, major_len,
+                           label_box, vertical, r, tick_col):
+        """Vạch chia đặt tại bội số của bước chia (không chia đều khoảng)."""
+        step = self.division_step(vmin, vmax, abs(span))
+        if self._flag(ATTR_SCALE_EXTRA_DIV):
+            # Một khoảng chia thêm mỗi đầu: nới dải rồi vẫn ánh xạ vào đúng độ
+            # dài thang, nhờ vậy vạch thêm không tràn ra ngoài khung.
+            vmin -= step
+            vmax += step
+        values = scale_ticks.tick_values(vmin, vmax, step)
+        exponent = scale_ticks.exponent_for(vmin, vmax)
+        span_val = vmax - vmin
+        if span_val <= 0:
+            return
+
+        for val in values:
+            frac = (val - vmin) / span_val
+            if frac < -1e-9 or frac > 1 + 1e-9:
+                continue
+            frac = max(0.0, min(1.0, frac))
+            label = scale_ticks.format_tick_label(val, exponent)
+            painter.setPen(QPen(tick_col, 1.0))
+            if vertical:
+                pos = QPointF(p0.x(), p0.y() + (p1.y() - p0.y()) * frac)
+                painter.drawLine(pos, QPointF(pos.x() + major_len, pos.y()))
+                painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
+                painter.drawText(
+                    QRectF(pos.x() + major_len + 3.0, pos.y() - label_box / 2.0,
+                           max(24.0, r.width() - major_len - 6.0), label_box),
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, label)
+            else:
+                pos = QPointF(p0.x() + (p1.x() - p0.x()) * frac, p0.y())
+                painter.drawLine(pos, QPointF(pos.x(), pos.y() - major_len))
+                painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
+                painter.drawText(
+                    QRectF(pos.x() - 26.0, pos.y() - major_len - label_box - 2.0,
+                           52.0, label_box),
+                    Qt.AlignmentFlag.AlignCenter, label)
+
+        # Đơn vị (và số mũ nếu có) + tên phần tử tham chiếu
+        caption = self.unit_text()
+        if exponent:
+            caption = (caption + f" · 10^{exponent}") if caption else f"10^{exponent}"
+        name_text = self.reference_name() if self._flag(ATTR_SCALE_SHOW_NAME) else ""
+        if name_text:
+            caption = (caption + "  " + name_text) if caption else name_text
+        if not caption:
+            return
+
+        painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
+        above_left = self.unit_position() == SCALE_UNIT_POS_ABOVE_LEFT
+        if vertical:
+            x = p0.x() + (6.0 if above_left else major_len + 6.0)
+            y = r.top() - label_box if above_left else r.bottom() + 2.0
+            painter.drawText(QRectF(x, y, max(60.0, r.width()), label_box),
+                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                             caption)
+        else:
+            if above_left:
+                box = QRectF(r.left(), r.top() - label_box, max(40.0, r.width()), label_box)
+            else:
+                box = QRectF(r.left(), r.bottom() + 2.0, max(40.0, r.width()), label_box)
+            painter.drawText(box, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                             caption)
 
     # ------------------------------------------------------------------
     # Thuộc tính

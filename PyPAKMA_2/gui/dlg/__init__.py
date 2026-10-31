@@ -12,12 +12,13 @@ from gui.dlg.pm_dialogs import (
 from gui.dlg.property_dialog import PropertyDialog
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.dlg.ort_sheet import OrtSheet
-from gui.dlg.winkel_sheet import WinkelSheet
 from gui.dlg.farb_sheet import FarbSheet
 from gui.dlg.text_sheet import TextSheet
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
 from gui.dlg.endpunkt_sheet import EndpunktSheet
 from gui.dlg.spring_sheet import SpringSheet
+from gui.dlg.clock_sheet import ClockSheet
+from gui.dlg.triangle_sheet import TriangleSheet
 from gui.dlg.graphen_plotter_sheet import GraphenPlotterSheet
 from gui.dlg.skalen_properties import SkalenProperties
 from gui.dlg.graphen_properties import GraphenProperties
@@ -37,8 +38,9 @@ __all__ = [
     "PMVariationDialog", "PMMeasureDialog", "PMAdoptDialog",
     "PMSteerDialog", "PMTriggerDialog", "PMConsistencyDialog",
     "PropertyDialog", "PropertyDialogSheet",
-    "OrtSheet", "WinkelSheet", "FarbSheet", "TextSheet",
+    "OrtSheet", "FarbSheet", "TextSheet",
     "FusspunktSheet", "EndpunktSheet", "SpringSheet",
+    "ClockSheet", "TriangleSheet",
     "SimpleArrowSheet", "ArrowSheet",
     "GraphenPlotterSheet", "SkalenProperties", "GraphenProperties",
     "ProjectOptionsDialog", "ScrollBarDialogSheet", "ButtonGroupSheet",

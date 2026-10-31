@@ -24,6 +24,7 @@ from util.constants import (
     CLOCK_BORDER_WIDTH, CLOCK_TICK_COUNT, CLOCK_FONT_SIZE,
     SHAPE_FONT_FAMILY,
     ATTR_SHOW_SECONDS, ATTR_CLOCK_HOUR, ATTR_CLOCK_MINUTE,
+    ATTR_CLOCK_FULL_CIRCLE, CLOCK_FULL_CIRCLE, ATTR_TERM_VALUE,
     ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS,
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN,
 )
@@ -37,6 +38,9 @@ class ClockWidget(Widget):
       color / bordercolor : màu mặt / màu viền (dùng chung FarbSheet)
       showseconds         : 1 = có kim giây (mặc định), 0 = ẩn
       hour / minute       : giờ / phút CHỈ ĐỊNH (bỏ trống -> lấy giờ hệ thống)
+      valueterm           : biến điều khiển kim (PAKMA "Linked to"); có biến thì
+                            kim quay theo giá trị thay vì theo giờ
+      fullcircle          : giá trị ứng với MỘT vòng kim (mặc định 60)
     """
     PREFIX = SHAPE_PREFIX_CLOCK
     # Mặt đồng hồ là hình tròn -> luôn khoá tỉ lệ khi kéo góc.
@@ -55,6 +59,9 @@ class ClockWidget(Widget):
         self.show_seconds: bool = True
         self._fixed_hour: Optional[int] = None
         self._fixed_minute: Optional[int] = None
+        # 0.7.19: che do kim quay theo bien (PAKMA 2002: tsUhr "Linked to").
+        self.full_circle: float = CLOCK_FULL_CIRCLE
+        self._var_value: Optional[float] = None
 
         # Cho phép test thay nguồn thời gian bằng lambda trả về QTime.
         self.now_provider = QTime.currentTime
@@ -84,6 +91,13 @@ class ClockWidget(Widget):
         m = self.model.get(ATTR_CLOCK_MINUTE, None)
         self._fixed_hour = int(float(h)) % 24 if h not in (None, "") else None
         self._fixed_minute = int(float(m)) % 60 if m not in (None, "") else None
+        self.full_circle = float(self.model.get_double(ATTR_CLOCK_FULL_CIRCLE,
+                                                      CLOCK_FULL_CIRCLE))
+        if self.full_circle <= 0:
+            self.full_circle = CLOCK_FULL_CIRCLE
+        # Bo "Linked to" -> kim tro ve che do thoi gian.
+        if not self.model.get_string(ATTR_TERM_VALUE, ""):
+            self._var_value = None
         fc = get_color(self.model, ATTR_COLOR, None)
         if fc:
             self.fill_color = QColor(fc)
@@ -112,6 +126,20 @@ class ClockWidget(Widget):
         self.show_seconds = bool(show)
         if hasattr(self, "model") and self.model:
             self.model.put(ATTR_SHOW_SECONDS, 1 if self.show_seconds else 0)
+        self.update()
+
+    def set_value(self, val: float):
+        """Giá trị của biến gắn ở "Linked to" -> kim quay tương ứng.
+
+        Widget.evaluate() gọi hàm này mỗi bước mô phỏng khi model có
+        `valueterm` (cùng cơ chế với các đồng hồ đo). Không ghi lại `value`
+        vào model: đây chỉ là giá trị tạm của bước chạy, không phải thuộc
+        tính cần lưu.
+        """
+        try:
+            self._var_value = float(val)
+        except (TypeError, ValueError):
+            return
         self.update()
 
     def _on_tick(self):
@@ -198,23 +226,31 @@ class ClockWidget(Widget):
             painter.drawText(box, Qt.AlignmentFlag.AlignCenter, str(i))
 
         # 3. Kim giờ / phút / giây
-        t = self.current_time()
-        hour_angle = (t.hour() % 12) * 30.0 + t.minute() * 0.5
-        minute_angle = t.minute() * 6.0
-        second_angle = t.second() * 6.0
-
-        painter.setPen(QPen(QColor(CLOCK_COLOR_HOUR), max(2.0, radius * 0.065),
-                            Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(center, self._hand_end(center, hour_angle, radius * 0.50))
-
-        painter.setPen(QPen(QColor(CLOCK_COLOR_MINUTE), max(1.5, radius * 0.042),
-                            Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(center, self._hand_end(center, minute_angle, radius * 0.72))
-
-        if self.show_seconds:
-            painter.setPen(QPen(QColor(CLOCK_COLOR_SECOND), max(1.0, radius * 0.018),
+        if self._var_value is not None:
+            # Kim điều khiển bằng biến: 1 vòng = full_circle (PAKMA tsUhr).
+            frac = (float(self._var_value) / self.full_circle) % 1.0
+            val_angle = frac * 360.0
+            painter.setPen(QPen(QColor(CLOCK_COLOR_MINUTE), max(2.0, radius * 0.05),
                                 Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            painter.drawLine(center, self._hand_end(center, second_angle, radius * 0.78))
+            painter.drawLine(center, self._hand_end(center, val_angle, radius * 0.78))
+        else:
+            t = self.current_time()
+            hour_angle = (t.hour() % 12) * 30.0 + t.minute() * 0.5
+            minute_angle = t.minute() * 6.0
+            second_angle = t.second() * 6.0
+
+            painter.setPen(QPen(QColor(CLOCK_COLOR_HOUR), max(2.0, radius * 0.065),
+                                Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            painter.drawLine(center, self._hand_end(center, hour_angle, radius * 0.50))
+
+            painter.setPen(QPen(QColor(CLOCK_COLOR_MINUTE), max(1.5, radius * 0.042),
+                                Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            painter.drawLine(center, self._hand_end(center, minute_angle, radius * 0.72))
+
+            if self.show_seconds:
+                painter.setPen(QPen(QColor(CLOCK_COLOR_SECOND), max(1.0, radius * 0.018),
+                                    Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                painter.drawLine(center, self._hand_end(center, second_angle, radius * 0.78))
 
         # 4. Trục kim
         painter.setBrush(QBrush(QColor(CLOCK_COLOR_HOUR)))
@@ -244,8 +280,12 @@ class ClockWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.clock_sheet import ClockSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        # 0.7.19: tab rieng "Clock" (PAKMA 2002: tsUhr) - Linked to / Full circle /
+        # kim giây / giờ cố định.
+        pd.add_sheet(ClockSheet(pd), PropertyDialog.FRONT)
         return pd

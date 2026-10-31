@@ -1,9 +1,16 @@
 """
 Tab thuộc tính bổ sung cho linh kiện PAKMA Borland Delphi 5.0:
   pakconst.pas: zSkala (id 18) -> TSkala
-Cấu hình thang chia độ: giá trị nhỏ nhất / lớn nhất, số khoảng chia và hướng thang.
+Cấu hình thang chia độ theo đúng tab "Scale" của PAKMA 2002 (tsSkala):
+  - nhóm "Reference element": Reference element (+ Choose), Point, Show element name
+  - nhóm "More properties": Minimum, Maximum, Divisions, Coordinate (x/y),
+    Subdivision displacement, Automatic scale subdivision, Unit, Position of unit
+  - nhóm "While the project runs": Always keep 0, Always display one subdivision more
 """
-from PyQt6.QtWidgets import QGridLayout, QLabel, QCheckBox
+from PyQt6.QtWidgets import (
+    QButtonGroup, QCheckBox, QComboBox, QGridLayout, QLabel, QLineEdit,
+    QRadioButton, QVBoxLayout,
+)
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.number_line_edit import NumberLineEdit, parse_number
@@ -12,18 +19,59 @@ from util.constants import (
     LBL_MORE_PROPERTIES,
     SCALE_MIN, SCALE_MAX, SCALE_TICKS,
     ATTR_SCALE_MIN, ATTR_SCALE_MAX, ATTR_SCALE_TICKS, ATTR_SCALE_VERTICAL,
+    ATTR_SCALE_REFERENCE, ATTR_SCALE_REF_POINT, ATTR_SCALE_SHOW_NAME,
+    ATTR_SCALE_SPACING, ATTR_SCALE_AUTO_DIVISION, ATTR_SCALE_UNIT,
+    ATTR_SCALE_UNIT_POS, ATTR_SCALE_KEEP_ZERO, ATTR_SCALE_EXTRA_DIV,
+    SCALE_REF_POINT_START, SCALE_REF_POINT_END,
+    SCALE_UNIT_POS_ABOVE_LEFT, SCALE_UNIT_POS_UNDER_RIGHT,
 )
 from util.i18n import tr
 from util.math_util import format_number
 
 
 class ScaleSheet(PropertyDialogSheet):
-    """Tab thang chia độ (giá trị đầu / cuối, số khoảng chia, hướng)."""
+    """Tab thang chia độ: tham chiếu, vạch chia, đơn vị và các tuỳ chọn khi chạy."""
 
     def __init__(self, owner=None, title: str = None, parent=None):
         if title is None:
             title = tr("sheets.scale", "Scale")
         super().__init__(owner=owner, title=title, parent=parent)
+
+        # Sheet đứng riêng (không kế thừa FusspunktSheet) nên tự dựng layout:
+        # trước 0.7.20 chỗ này dùng self.main_layout (không tồn tại) nên mở tab
+        # "Scale" là lỗi AttributeError.
+        page = QVBoxLayout(self)
+        page.setContentsMargins(8, 8, 8, 8)
+        page.setSpacing(8)
+
+        box_ref = self.create_sub_panel(tr("sheets.scale_reference",
+                                          "Reference element"))
+        grid_ref = QGridLayout(box_ref)
+        grid_ref.setContentsMargins(12, 16, 12, 12)
+        grid_ref.setHorizontalSpacing(10)
+        grid_ref.setVerticalSpacing(8)
+
+        # ReferenzName: chọn phần tử tham chiếu (thay cho nút "Choose" của PAKMA,
+        # PyPAKMA chọn trong danh sách thay vì bấm lên canvas).
+        self.combo_ref = QComboBox(box_ref)
+        self.combo_ref.addItem(tr("sheets.scale_none", "(none)"), "")
+        self.combo_ref.currentIndexChanged.connect(self._update_state)
+        grid_ref.addWidget(QLabel(tr("sheets.scale_reference",
+                                     "Reference element"), box_ref), 0, 0)
+        grid_ref.addWidget(self.combo_ref, 0, 1)
+
+        # ReferenzPunkt: mốc của phần tử tham chiếu (đầu / cuối)
+        self.combo_point = QComboBox(box_ref)
+        self.combo_point.addItem(tr("sheets.scale_ref_start", "Start"),
+                                 SCALE_REF_POINT_START)
+        self.combo_point.addItem(tr("sheets.scale_ref_end", "End"),
+                                 SCALE_REF_POINT_END)
+        grid_ref.addWidget(QLabel(tr("sheets.scale_ref_point", "Point"), box_ref), 1, 0)
+        grid_ref.addWidget(self.combo_point, 1, 1)
+
+        self.chk_show_name = QCheckBox(
+            tr("sheets.scale_show_name", "Show element name"), box_ref)
+        grid_ref.addWidget(self.chk_show_name, 2, 0, 1, 2)
 
         box = self.create_sub_panel(tr("dialog.lbl_more_properties", LBL_MORE_PROPERTIES))
         grid = QGridLayout(box)
@@ -52,17 +100,125 @@ class ScaleSheet(PropertyDialogSheet):
         grid.addWidget(lbl_ticks, 2, 0)
         grid.addWidget(self.edit_ticks, 2, 1)
 
-        self.chk_vertical = QCheckBox(tr("sheets.scale_vertical", "Vertical scale"), box)
-        grid.addWidget(self.chk_vertical, 3, 0, 1, 2)
+        # Coordinate (Cartesian): x = thang ngang, y = thang đứng (scalevertical)
+        self.rad_x = QRadioButton("x", box)
+        self.rad_y = QRadioButton("y", box)
+        self.axis_group = QButtonGroup(box)
+        self.axis_group.addButton(self.rad_x)
+        self.axis_group.addButton(self.rad_y)
+        grid.addWidget(QLabel(tr("sheets.scale_axis", "Coordinate (Cartesian)"), box), 3, 0)
+        grid.addWidget(self.rad_x, 3, 1)
+        grid.addWidget(self.rad_y, 3, 2)
 
-        self.main_layout.insertWidget(self.main_layout.count() - 1, box)
+        # StrichAbstand: bước chia theo đơn vị giá trị, 0 = tự động
+        lbl_sub = QLabel(tr("sheets.scale_subdivision", "Subdivision displacement"), box)
+        self.edit_spacing = NumberLineEdit(box, kind="float", allow_empty=True, min_value=0.0)
+        self.edit_spacing.setPlaceholderText(
+            tr("sheets.ph_scale_subdivision", "0 = auto (e.g. 1)"))
+        self.register_validation_target(self.edit_spacing)
+        grid.addWidget(lbl_sub, 4, 0)
+        grid.addWidget(self.edit_spacing, 4, 1)
 
+        self.chk_auto_division = QCheckBox(
+            tr("sheets.scale_auto_division", "Automatic scale subdivision"), box)
+        grid.addWidget(self.chk_auto_division, 5, 0, 1, 3)
+
+        # EinheitX / EinheitY + EinheitPositionObenLinks
+        lbl_unit = QLabel(tr("sheets.scale_unit", "Unit"), box)
+        self.edit_unit = QLineEdit(box)
+        self.edit_unit.setPlaceholderText(tr("sheets.ph_scale_unit", "e.g. V"))
+        grid.addWidget(lbl_unit, 6, 0)
+        grid.addWidget(self.edit_unit, 6, 1)
+
+        lbl_unit_pos = QLabel(tr("sheets.scale_unit_pos", "Position of unit"), box)
+        self.combo_unit_pos = QComboBox(box)
+        self.combo_unit_pos.addItem(tr("sheets.scale_unit_pos_above", "above / left"),
+                                    SCALE_UNIT_POS_ABOVE_LEFT)
+        self.combo_unit_pos.addItem(tr("sheets.scale_unit_pos_under", "under / right"),
+                                    SCALE_UNIT_POS_UNDER_RIGHT)
+        grid.addWidget(lbl_unit_pos, 7, 0)
+        grid.addWidget(self.combo_unit_pos, 7, 1)
+
+        box_run = self.create_sub_panel(tr("sheets.scale_runtime",
+                                           "While the project runs"))
+        grid_run = QGridLayout(box_run)
+        grid_run.setContentsMargins(12, 16, 12, 12)
+        grid_run.setVerticalSpacing(8)
+        self.chk_keep_zero = QCheckBox(
+            tr("sheets.scale_keep_zero", "Always keep 0 in the scale"), box_run)
+        grid_run.addWidget(self.chk_keep_zero, 0, 0)
+        self.chk_extra_div = QCheckBox(
+            tr("sheets.scale_extra_div", "Always display one subdivision more"), box_run)
+        grid_run.addWidget(self.chk_extra_div, 1, 0)
+
+        page.addWidget(box_ref)
+        page.addWidget(box)
+        page.addWidget(box_run)
+        page.addStretch()
+
+    # ------------------------------------------------------------------
+    # Dữ liệu
+    # ------------------------------------------------------------------
+    def _fill_reference_names(self, model: WidgetModel):
+        """Đổ danh sách phần tử có thể tham chiếu (giữ nguyên lựa chọn hiện tại)."""
+        current = model.get_string(ATTR_SCALE_REFERENCE, "") or ""
+        self.combo_ref.blockSignals(True)
+        self.combo_ref.clear()
+        self.combo_ref.addItem(tr("sheets.scale_none", "(none)"), "")
+        names = []
+        try:
+            for name, _cls in self.get_scene_object_list():
+                if name and name not in names:
+                    names.append(name)
+        except Exception:
+            names = []
+        if current and current not in names:
+            names.append(current)
+        for name in names:
+            self.combo_ref.addItem(name, name)
+        idx = self.combo_ref.findData(current)
+        self.combo_ref.setCurrentIndex(idx if idx >= 0 else 0)
+        self.combo_ref.blockSignals(False)
+
+    def _update_state(self, *args):
+        has_ref = self.combo_ref.currentIndex() > 0
+        self.combo_point.setEnabled(has_ref)
+        # Có phần tử tham chiếu thì 2 đầu thang do hệ toạ độ quyết định.
+        self.edit_min.setEnabled(not has_ref)
+        self.edit_max.setEnabled(not has_ref)
+        self.edit_ticks.setEnabled(not has_ref)
+
+    # ------------------------------------------------------------------
+    # Nạp / lưu
+    # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
         super().load_properties(model)
+        self._fill_reference_names(model)
         self.edit_min.setText(format_number(model.get_double(ATTR_SCALE_MIN, SCALE_MIN)))
         self.edit_max.setText(format_number(model.get_double(ATTR_SCALE_MAX, SCALE_MAX)))
         self.edit_ticks.setText(str(model.get_int(ATTR_SCALE_TICKS, SCALE_TICKS)))
-        self.chk_vertical.setChecked(bool(model.get_int(ATTR_SCALE_VERTICAL, 0)))
+
+        if bool(model.get_int(ATTR_SCALE_VERTICAL, 0)):
+            self.rad_y.setChecked(True)
+        else:
+            self.rad_x.setChecked(True)
+
+        point = str(model.get_string(ATTR_SCALE_REF_POINT, "") or SCALE_REF_POINT_START)
+        idx = self.combo_point.findData(point)
+        self.combo_point.setCurrentIndex(idx if idx >= 0 else 0)
+        self.chk_show_name.setChecked(bool(model.get_int(ATTR_SCALE_SHOW_NAME, 0)))
+
+        self.edit_spacing.setText(format_number(model.get_double(ATTR_SCALE_SPACING, 0.0)))
+        self.chk_auto_division.setChecked(bool(model.get_int(ATTR_SCALE_AUTO_DIVISION, 0)))
+        self.edit_unit.setText(str(model.get_string(ATTR_SCALE_UNIT, "") or ""))
+        pos = str(model.get_string(ATTR_SCALE_UNIT_POS, "") or SCALE_UNIT_POS_ABOVE_LEFT)
+        idx = self.combo_unit_pos.findData(pos)
+        self.combo_unit_pos.setCurrentIndex(idx if idx >= 0 else 0)
+
+        self.chk_keep_zero.setChecked(bool(model.get_int(ATTR_SCALE_KEEP_ZERO, 0)))
+        self.chk_extra_div.setChecked(bool(model.get_int(ATTR_SCALE_EXTRA_DIV, 0)))
+
+        self._update_state()
 
     def save_properties(self, model: WidgetModel):
         super().save_properties(model)
@@ -75,4 +231,51 @@ class ScaleSheet(PropertyDialogSheet):
         ticks = parse_number(self.edit_ticks.text(), None)
         if ticks is not None and int(ticks) > 0:
             model.put(ATTR_SCALE_TICKS, int(ticks))
-        model.put(ATTR_SCALE_VERTICAL, 1 if self.chk_vertical.isChecked() else 0)
+        model.put(ATTR_SCALE_VERTICAL, 0 if self.rad_x.isChecked() else 1)
+
+        ref = self.combo_ref.currentData() or ""
+        if ref:
+            model.put(ATTR_SCALE_REFERENCE, str(ref))
+            point = self.combo_point.currentData() or SCALE_REF_POINT_START
+            if point != SCALE_REF_POINT_START:
+                model.put(ATTR_SCALE_REF_POINT, str(point))
+            else:
+                model.remove(ATTR_SCALE_REF_POINT)
+        else:
+            model.remove(ATTR_SCALE_REFERENCE)
+            model.remove(ATTR_SCALE_REF_POINT)
+
+        if self.chk_show_name.isChecked():
+            model.put(ATTR_SCALE_SHOW_NAME, 1)
+        else:
+            model.remove(ATTR_SCALE_SHOW_NAME)
+
+        spacing = parse_number(self.edit_spacing.text(), None)
+        if spacing is not None and spacing > 0:
+            model.put(ATTR_SCALE_SPACING, spacing)
+        else:
+            model.remove(ATTR_SCALE_SPACING)
+        if self.chk_auto_division.isChecked():
+            model.put(ATTR_SCALE_AUTO_DIVISION, 1)
+        else:
+            model.remove(ATTR_SCALE_AUTO_DIVISION)
+
+        unit = self.edit_unit.text().strip()
+        if unit:
+            model.put(ATTR_SCALE_UNIT, unit)
+        else:
+            model.remove(ATTR_SCALE_UNIT)
+        unit_pos = self.combo_unit_pos.currentData() or SCALE_UNIT_POS_ABOVE_LEFT
+        if unit_pos != SCALE_UNIT_POS_ABOVE_LEFT:
+            model.put(ATTR_SCALE_UNIT_POS, str(unit_pos))
+        else:
+            model.remove(ATTR_SCALE_UNIT_POS)
+
+        if self.chk_keep_zero.isChecked():
+            model.put(ATTR_SCALE_KEEP_ZERO, 1)
+        else:
+            model.remove(ATTR_SCALE_KEEP_ZERO)
+        if self.chk_extra_div.isChecked():
+            model.put(ATTR_SCALE_EXTRA_DIV, 1)
+        else:
+            model.remove(ATTR_SCALE_EXTRA_DIV)
