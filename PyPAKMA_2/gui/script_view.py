@@ -5,8 +5,13 @@ Hỗ trợ:
   - Biên dịch kịch bản thời gian thực (PASCLParser) hiển thị lỗi dòng/cột trực quan.
   - Lưu trữ lịch sử các lần biên dịch và mở hộp thoại CodeHistoryLogDialog.
   - Phím tắt F8 kích hoạt biên dịch nhanh.
+  - Cot so dong ben trai trinh so + bam dp vao dong loi de nhay toi dong do
+    (ap LineNumberList va msgSelectionAction trong ScriptView.java).
+  - Output print/println cua kich ban khi chay duoc MainView day ve
+    append_console_line() (ap runtimePrintEvent cua JPAKMA).
 """
 import os
+import re
 import time
 from typing import List, Dict, Any, Optional
 
@@ -14,7 +19,7 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QTabWidget,
     QPlainTextEdit, QPushButton, QLabel, QFrame
 )
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QEvent
 from PyQt6.QtGui import QFont, QTextCursor
 
 from util.constants import (
@@ -26,6 +31,11 @@ from util.resource_manager import get_icon, Icons
 from util.i18n import tr, I18nManager
 from pme.script.pascl_parser import PASCLParser
 from gui.dlg.code_history_log_dialog import CodeHistoryLogDialog
+from gui.input.line_numbered_edit import LineNumberedPlainTextEdit
+
+# Nhat so dong/cot trong thong bao loi cua PASCLParser, dang "Line 7, col 3: ...".
+# Hoa thuong khong phan biet.
+_ERROR_POS_RE = re.compile(r"Line\s+(\d+)(?:,?\s*col\s+(\d+))?", re.IGNORECASE)
 
 
 class ScriptView(QWidget):
@@ -56,7 +66,8 @@ class ScriptView(QWidget):
         self.script_tab_pane = QTabWidget()
 
         # --- Tab "Script" ---
-        self.text_pane = QPlainTextEdit()
+        # Co cot so dong (ap LineNumberList cua ScriptView.java).
+        self.text_pane = LineNumberedPlainTextEdit()
         self.text_pane.setObjectName("ScriptEditor")
         self.text_pane.setFont(editor_font)
         self.text_pane.setPlaceholderText(tr("ui.ph_script", "// Enter PASCL script here..."))
@@ -150,6 +161,9 @@ class ScriptView(QWidget):
         self.msg_list.setReadOnly(True)
         self.msg_list.setFont(console_font)
         self.msg_list.setPlaceholderText(tr("ui.ph_console", "Console Output / Compilation Messages..."))
+        # Bam dp mot dong loi co "Line N" -> nhay toi dong do trong trinh so
+        # (ap chon dong trong msgList cua ScriptView.java).
+        self.msg_list.viewport().installEventFilter(self)
         console_layout.addWidget(self.msg_list)
 
         splitter.addWidget(console_container)
@@ -254,6 +268,10 @@ class ScriptView(QWidget):
             msg = f"[{ts}] COMPILATION FAILED: {err_count} syntax error(s) found:\n"
             for err in parser.errors:
                 msg += f"  • {err}\n"
+            # Hieu them mot dong dan nhan: JPAKMA cho click vao loi de nhay
+            # toi dong loi; o day la bam dp vao Console.
+            msg += "  " + tr("ui.console_jump_hint",
+                             "(Double-click an error line above to jump to it in the editor)") + "\n"
             self.msg_list.appendPlainText(msg)
 
             # Lưu snapshot thất bại
@@ -310,6 +328,63 @@ class ScriptView(QWidget):
     def clear_console(self):
         """Xóa trắng nội dung Console."""
         self.msg_list.clear()
+
+    def append_console_line(self, text: str):
+        """Them mot dong output cua kich ban (print/println) vao Console.
+
+        Duoc MainView goi tiep tu signal PMEEngine.script_output, ap dung
+        runtimePrintEvent -> ConsoleMsg trong msgList cua ScriptView.java."""
+        self.msg_list.appendPlainText(text)
+
+    # ------------------------------------------------- click loi -> nhay dong
+
+    def eventFilter(self, watched, event):
+        """Bat chuot dp tren Console de cho nhay toi dong loi trong trinh so."""
+        if (watched is self.msg_list.viewport()
+                and event.type() == QEvent.Type.MouseButtonDblClick):
+            self._jump_to_error_at(event.position().toPoint())
+            # Khong an event: cho Qt giu hanh vi chon tu/ban dp binh thuong.
+        return super().eventFilter(watched, event)
+
+    def _jump_to_error_at(self, pos):
+        """Doc dong Console duoi con tro chuot roi nhay toi dong loi (tach
+        buoc doc ra _jump_to_console_line de test goi duoc khong can toa do)."""
+        cursor = self.msg_list.cursorForPosition(pos)
+        self._jump_to_console_line(cursor.block().text())
+
+    def _jump_to_console_line(self, console_text: str):
+        """Tim "line N, col M" trong mot dong Console va nhay toi do."""
+        match = _ERROR_POS_RE.search(console_text)
+        if match:
+            self.jump_to_line(int(match.group(1)), int(match.group(2) or 1))
+
+    def jump_to_line(self, line: int, column: int = 1) -> bool:
+        """Dat con tro trinh so toi dong/cot chi dinh va can giua man hinh.
+
+        Tra False neu ngoai pham vi (file ngan hon dong trong thong bao loi).
+        """
+        block = self.text_pane.document().findBlockByNumber(line - 1)
+        if not block.isValid():
+            return False
+        cursor = QTextCursor(block)
+        offset = max(0, min(column - 1, block.length() - 1))
+        if offset:
+            cursor.movePosition(QTextCursor.MoveOperation.Right,
+                                QTextCursor.MoveMode.MoveAnchor, offset)
+        self.text_pane.setTextCursor(cursor)
+        self.text_pane.centerCursor()
+        self.text_pane.setFocus()
+        return True
+
+    # --------------------------------------------------------------- presentation
+
+    def set_presentation_mode(self, mode: bool):
+        """Khoa trinh so khi vao Presentation Mode (ap setPresentationMode
+        cua ScriptView.java: textPane.setEditable(!mode)). Nguoi xem khong vo
+        tinh sua kich ban; cac nut Compile/History van dung duoc nhu JPAKMA."""
+        for pane in (self.text_pane, self.txt_setup, self.txt_update,
+                     self.txt_tidyup, self.txt_subroutines):
+            pane.setReadOnly(mode)
 
     def retranslate_ui(self):
         """Dich lai toan bo chuoi cua ScriptView khi ngon ngu thay doi (hot-switch).

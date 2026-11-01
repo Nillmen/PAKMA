@@ -17,6 +17,9 @@ class ScriptContext(QObject):
     """
     step_executed = pyqtSignal()
     ui_action_dispatched = pyqtSignal(object, tuple)
+    # Mot dong output cua lenh print/println trong kich ban (ap runtimePrintEvent
+    # cua PASCLEvent.java: JPAKMA in thang ConsoleMsg xuong console cuoi tab Script).
+    console_output = pyqtSignal(str)
 
     def __init__(self, scene, parent=None):
         super().__init__(parent)
@@ -45,6 +48,13 @@ class ScriptContext(QObject):
                 self.ui_action_dispatched.emit(func, args)
         except (RuntimeError, Exception):
             pass
+
+    def console_print(self, text: str):
+        """Phat mot dong output kich ban.
+
+        Goi duoc tu luong chay nen: ScriptContext song o luong GUI nen Qt
+        tu dong queue signal ve dung luong (chi nhu step_executed van lam)."""
+        self.console_output.emit(text)
 
     def _execute_gui_action(self, func, args):
         """Thực thi thao tác đồ họa trên luồng GUI chính."""

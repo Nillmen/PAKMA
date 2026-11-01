@@ -1,17 +1,49 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.8.0",
+  "current_version": "0.8.2",
   "current_week": 8,
   "versioning": "0.x.y",
   "versions": [
+    {
+      "version": "0.8.2",
+      "week": 8,
+      "release_date": "2026-11-01",
+      "title": "Tab Script: output print/println ve Console + nhay dp dong loi nhay toi editor + cot so dong + khoa khi Presentation Mode",
+      "summary": "Bon gap khi doi chieu tab Script voi ScriptView.java cua JPAKMA (965 dong) vs script_view.py (346 dong), sua theo dung kiem tra kien truc tang (test_architecture: pme/model khong duoc import gui). (1) runtimePrintEvent: lenh print/println/debug/debugln cua may ao PASCL tung in thang ra stdout (man hinh khong thay gi); nay ASTEvaluator gom buffer theo dung nghia consLine/StringWriter cua JPAKMA (print noi tiep cung dong, println flush, \n chen ngat dong) va phat tung dong qua chuoi signal sach tang: ScriptContext.console_output -> PASCLInterpreter.console_output -> PMEEngine.script_output -> MainView._on_script_output -> ScriptView.append_console_line xuong Console duoi tab Script. (2) msgSelectionAction: bam chuot dp mot dong loi/runtime trong Console, regex Line N[, col M] (khong phan hoa chu) tim dong nguon va dat con tro + can giua vung thay trong trinh so (jump_to_line); khi bien dich fail Console in them dong gua ui.console_jump_hint. (3) LineNumberList: lop moi gui/input/line_numbered_edit.py (LineNumberedPlainTextEdit + LineNumberArea, kieu Qt Code Editor: setViewportMargins + blockBoundingRect) thay cho QPlainTextEdit thuong, cot so dong tu mo rong theo so chu so. (4) setPresentationMode: ScriptView.set_presentation_mode(True) khoa ReadOnly ca 5 o so (ma chinh + setup/update/tidyup/subroutines), thoat mode mo lai; script_view nam trong self.views nen MainView goi tu dong khi vao/ra Presentation Mode. Khoa i18n moi ui.console_jump_hint bo sung du 3 ngan en/vi/de. Chi doi code ve + i18n; khong doi dinh dang tep .pap.",
+      "is_current": true,
+      "file": "releases/0.8.2.md",
+      "highlights": [
+        "print/println cua kich ban chay ra Console tab Script (buffer dung theo JPAKMA), khong con spam stdout",
+        "Nhay dp dong loi trong Console -> nhay toi dong/cot tuong ung trong trinh so",
+        "Trinh so Script co cot so dong (tu rong theo so dong)",
+        "Presentation Mode khoa chi doc ca 5 o so cua tab Script",
+        "test_tc7_script_tab_082.py: 8 test moi TC7-157 -> TC7-163"
+      ]
+    },
+    {
+      "version": "0.8.1",
+      "week": 8,
+      "release_date": "2026-11-01",
+      "title": "Tab Model: bao khoi la khi nap file + khong ep hang so ve 0 + bang gia tri chay",
+      "is_current": false,
+      "summary": "Ba thay doi lien quan tab Model tu kiem tra so sanh 3 ban (PAKMA 2002 Delphi / JPAKMA / PyPAKMA). (1) pm_view.set_document tung im lang thay khoi khong ro loai bang PMFunctionWidget (user tu dan chieu khi ly do mat gia tri); nay mo rong KNOWN_PM_CLASSES, moi khoi la ghi vao load_warnings kem ten goc, khoi thay the mang tooltip, MainView bao len status bar + khung log script. (2) PMConstantDialog.apply_custom_fields tung ep chuoi khong phai so tinh (bieu thuc '2*gm', kieu Nga '9,81') ve val=0.0 pha gia tri cu; nay giu nguyen gia tri dang co cua widget va luu nguyen bieu thuc (Save Guard van chan cu phap sai tu o on_accept). (3) Bo sung cua nay PAKMA 2002 co (bang bien fpakvars.pas cot Letzter W./Neuer W.) ma JPAKMA khong chuyen sang: LiveValuesDialog (gui/dlg/live_values_dialog.py) - moi buoc tinh cua PMEEngine them mot dong 't + gia tri tung khoi PM' len dau bang (6 chu so co nghia, tran 1000 dong), Freeze de xem lai dong cu, Clear, xuat CSV sep-phan-ngan; noi dung bang 3 signal cong khai step_dispatched/state_changed/simulation_finished nen khong cham model, tep .pap khong doi dinh dang. Nut 'Values...' tren btnbar tab Model (icon eventlog). Khoa i18n moi ui.btn_live_values*, ui.unknown_pm_block*, livevals.* (14 khoa) bo sung du ca 3 ngan en/vi/de placeholder khop nhau. Chi doi code ve + i18n; khong doi dinh dang tep .pap.",
+      "file": "releases/0.8.1.md",
+      "highlights": [
+        "Nap file gap khoi la: bao ro + tooltip tren khoi thay the, khong con im lang doi ten thanh Function",
+        "Khoi Hang so: chuoi bieu thuc khong bi ep ve 0 - giu gia tri cu, luu nguyen bieu thuc",
+        "Them LiveValuesDialog (bang gia tri chay tung buoc, lay y tu fpakvars.pas cua PAKMA 2002) + nut Values... tren btnbar Model",
+        "Freeze / Clear / Export CSV; chi noi qua signal cong khai cua PMEEngine nen .pap khong doi dinh dang",
+        "test_tc7_model_livevalues_081.py: 8 test moi TC7-149 -> TC7-156"
+      ]
+    },
     {
       "version": "0.8.0",
       "week": 8,
       "release_date": "2026-10-31",
       "title": "Moc phat hanh 0.8: hoan thien tab Properties theo hoi cua thay (0.7.18-0.7.26) + ho loi 'phong to cat chu' (0.7.27-0.7.28)",
       "summary": "Ban moc tong ket toan bo cong tuan thu 7, khong them chuc nang moi ma danh dau trang thai on dinh cua mot loat cai tien dang lam. Gom 2 nhom: (A) Hoan thien tab Properties theo hoi cua thay co so voi PAKMA 2002 / JPAKMA (0.7.18 don dep tab; 0.7.19 tab Clock + Triangle; 0.7.20 tab Scale/Chuoi vector; 0.7.21 day du thuoc tinh thang do do thi; 0.7.22 tach o Spacing; 0.7.23 MouseMeasure co tab Event; 0.7.24 nut Export anh; 0.7.25 tab Video co Start frame; 0.7.26 bitmap gan ngon chuoi vector). (B) Ho loi cung benh 'co chu gian theo kich thuoc nhung khung chua chu co dinh -> keo to mat chu/de chu': 0.7.27 do thi (legend + ten truc + so 0 goc) va 0.7.28 coordinate + Analog + Thermometer + hinh co nhan bien. Nguon version duy nhat van la versions.json; app_version.py doc current_version nen About/tieu de tu dong len 0.8.0. Khong doi dinh dang tep .pap.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.8.0.md",
       "highlights": [
         "Moc danh dau toan bo Properties hoan thien theo hoi thay (0.7.18-0.7.26)",
