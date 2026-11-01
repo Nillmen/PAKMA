@@ -656,6 +656,11 @@
   "ui": {
     "exit": "Beenden",
     "exit_tip": "Diese Anwendung schließen",
+    "replay_toggle": "Wiedergabe pausieren/fortsetzen",
+    "replay_step_back": "Vorheriger Frame",
+    "replay_step_fwd": "Nächster Frame",
+    "replay_seek": "Aufgenommene Bewegung durchsuchen",
+    "replay_speed": "Wiedergabegeschwindigkeit",
     "toggle_mode": "Modus wechseln",
     "toggle_mode_tip": "Zwischen Präsentations- und Bearbeitungsmodus wechseln",
     "new": "Neu",

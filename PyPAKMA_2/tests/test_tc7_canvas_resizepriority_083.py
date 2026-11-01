@@ -91,3 +91,33 @@ def test_tc7_195_keo_vung_trong_luc_dang_ve_van_tao_moi(qapp, qtbot):
 
     so_luong_sau = len([i for i in scene.items() if isinstance(i, RectWidget)])
     assert so_luong_sau == so_luong_truoc + 1
+
+
+# ------------------------------------------------------------- TC7-211
+
+def test_tc7_211_widget_body_at_nhan_dung_than_widget(qapp, qtbot):
+    """_widget_body_at tra ve Widget khi diem nam trong THAN, va None o vung
+    trong (can cua View). Day la nen cua uu tien 'bam vao widget = di chuyen'."""
+    scene, view, r = _mo_view(qtbot)
+    center_viewport = view.mapFromScene(QPointF(300, 300))
+    assert view._widget_body_at(center_viewport) is r
+    assert view._widget_body_at(QPoint(40, 40)) is None
+
+
+# ------------------------------------------------------------- TC7-212
+
+def test_tc7_212_bam_than_widget_khi_dang_ve_uu_tien_di_chuyen(qapp, qtbot):
+    """Dang cong cu ve, bam ngay LEN THAN mot widget da co (ke ca khi no CHUA
+    duoc chon) -> khong tao moi de trung, ma tu dong ve POINTER de duoc keo di.
+    Cai tien UX nua ben canh resize-priority: uu tien di chuyen hon tao moi."""
+    scene, view, r = _mo_view(qtbot)
+    r.setSelected(False)                        # widget chua chon van bi bat len
+    scene.set_tool(Icons.SHAPE_RECT)
+    so_luong_truoc = len([i for i in scene.items() if isinstance(i, RectWidget)])
+
+    center_viewport = view.mapFromScene(QPointF(300, 300))
+    _nhan_trai(view, center_viewport)
+
+    assert scene.current_tool == Icons.POINTER           # tu dong ve mui ten
+    so_luong_sau = len([i for i in scene.items() if isinstance(i, RectWidget)])
+    assert so_luong_sau == so_luong_truoc               # khong them rect moi

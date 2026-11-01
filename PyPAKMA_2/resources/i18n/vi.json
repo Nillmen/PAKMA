@@ -656,6 +656,11 @@
   "ui": {
     "exit": "Thoát",
     "exit_tip": "Đóng ứng dụng này",
+    "replay_toggle": "Phát / Tạm dừng phát lại",
+    "replay_step_back": "Khung trước",
+    "replay_step_fwd": "Khung sau",
+    "replay_seek": "Tua chuyển động đã ghi",
+    "replay_speed": "Tốc độ phát lại",
     "toggle_mode": "Chế độ",
     "toggle_mode_tip": "Chuyển giữa chế độ Thiết kế và Trình chiếu",
     "new": "Mới",

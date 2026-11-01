@@ -372,6 +372,35 @@ class WidgetView(QGraphicsView):
                 return item
         return None
 
+    def _widget_body_at(self, viewport_pos):
+        """Tra ve Widget (than, co the keo di) dang nam duoi con tro, hoac None.
+        Loai tru diem neo resize/mui ten, day noi (ConnectionWidget) va cac item
+        con cua modifier. Dung trong mousePress de uu tien DI CHUYEN widget da co
+        thay vi dat mot component moi de trung len."""
+        scene = self.scene()
+        if scene is None:
+            return None
+        from PyQt6.QtWidgets import QGraphicsItem
+        from gui.widget.widget import Widget
+        from gui.widget.connection_widget import ConnectionWidget
+        from gui.widget.resize_handle import ResizeHandle
+        from gui.widget.arrow_widget_modifier import ArrowHandle
+        sp = self.mapToScene(viewport_pos)
+        for item in scene.items(sp):
+            if isinstance(item, (ResizeHandle, ArrowHandle)):
+                continue
+            if not isinstance(item, Widget) or isinstance(item, ConnectionWidget):
+                continue
+            if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+                continue
+            if item.parentItem() is not None:
+                continue
+            if not (item.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable):
+                continue
+            if item.boundingRect().contains(item.mapFromScene(sp)):
+                return item
+        return None
+
     def mousePressEvent(self, event: QMouseEvent):
         """
         Xử lý thông minh giữa:
@@ -383,16 +412,24 @@ class WidgetView(QGraphicsView):
         current_scene = self.scene()
         active_tool = getattr(current_scene, "current_tool", Icons.POINTER)
 
-        # 1. Neu dang chon cong cu ve -> chuyen thang cho Scene xu ly (TAO doi
-        #    tuong MOI tai cho click). NGOAI LE duy nhat: khi con tro dang nam
-        #    ngay TREN diem neo resize/mui ten cua mot doi tuong DANG duoc chon
-        #    (thuong la vua dat xong 1 component va muon keo nong to no) thi
-        #    KHONG them component trung lap - tra ve POINTER de phep keo do
-        #    kich thuoc chay ngay. Day la cai tien UX so voi JPAKMA/PAKMA (truoc
-        #    day bat buoc doi tay sang mui ten moi resize duoc).
+        # 1. Neu dang chon cong cu ve component -> mac dinh TAO doi tuong MOI
+        #    tai cho click (chuyen thang cho Scene). HAI NGOAI LE uu tien DIEU
+        #    KHIEN doi tuong da co thay vi de trung (cai tien UX so voi
+        #    JPAKMA/PAKMA):
+        #      a) con tro nam tren diem neo resize/mui ten cua widget DANG chon
+        #         -> tra ve POINTER de keo nong to chay ngay;
+        #      b) con tro nam tren THAN cua mot widget da co -> tra ve POINTER de
+        #         phep bam tiep theo CHON + KEO DI widget do (uu tien di chuyen
+        #         hon la tao moi de trung len). Chi ap dung cho cong cu ve
+        #         component; tool noi day (Effect Arrow) khong thuoc tap nay nen
+        #         van giu duoc cach bam-len-khoi-de-noi nhu cu.
         if active_tool != Icons.POINTER:
-            if not (self._is_creation_tool(active_tool)
-                    and self._handle_item_at(event.pos()) is not None):
+            prioritize_existing = (
+                self._is_creation_tool(active_tool)
+                and (self._handle_item_at(event.pos()) is not None
+                     or self._widget_body_at(event.pos()) is not None)
+            )
+            if not prioritize_existing:
                 super().mousePressEvent(event)
                 return
             ctrl = getattr(current_scene, "mouse_control", None)

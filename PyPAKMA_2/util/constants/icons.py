@@ -23,6 +23,8 @@ class Icons:
     PAUSE = "pause.gif"
     PAUSED = "paused.gif"
     STOP = "stop.gif"
+    STEP = "forward.gif"               # Tien 1 buoc (F11) - tai dung icon ho san co
+    REPLAY = "backward.gif"            # Phat lai vet (F10) - tai dung icon ho san co
     COPY = "ed_Copy.gif"
     CUT = "ed_Cut.gif"
     PASTE = "ed_Paste.gif"

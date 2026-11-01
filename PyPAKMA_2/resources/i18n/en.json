@@ -656,6 +656,11 @@
   "ui": {
     "exit": "Exit",
     "exit_tip": "Closes this application",
+    "replay_toggle": "Play / Pause replay",
+    "replay_step_back": "Previous frame",
+    "replay_step_fwd": "Next frame",
+    "replay_seek": "Scrub recorded motion",
+    "replay_speed": "Playback speed",
     "toggle_mode": "Toggle Mode",
     "toggle_mode_tip": "Toggle presentation/design mode",
     "new": "New",

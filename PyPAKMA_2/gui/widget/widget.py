@@ -26,7 +26,8 @@ from util.constants import (
     MENU_COPY_PASTE, MENU_Z_ORDER, MENU_STAMP_IT, MENU_SHEAR,
     MENU_INSPECTOR,
     ACTION_CUT, ACTION_COPY, ACTION_DUPLICATE, ACTION_DELETE,
-    ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK, ACTION_LABELS,
+    ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK,
+    ACTION_BRING_FORWARD, ACTION_SEND_BACKWARD, ACTION_LABELS,
     ATTR_STAMP, TAB_ANGLE, TAB_GEOMETRY,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL,
     ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY,
@@ -1933,10 +1934,19 @@ class Widget(QGraphicsItem):
         act_del = sub_cp.addAction(f"{tr('action.delete', ACTION_DELETE)}\t{SHORTCUT_DELETE}")
         act_del.triggered.connect(self.delete_self)
 
-        # 4. Menu con Z-Order (Ánh xạ Submenu 'Z-Order' từ Widget.java)
+        # 4. Menu con Z-Order (Anh xa Submenu 'Z-Order' tu Widget.java).
+        # Bo sung theo PAKMA 2002: nang/ha tung bac ngoai len-dinh/xuong-day.
         sub_z = menu.addMenu(tr("menu.z_order", MENU_Z_ORDER))
         act_front = sub_z.addAction(tr("action.bring_to_front", ACTION_BRING_TO_FRONT))
         act_front.triggered.connect(self.move_to_front)
+
+        act_forward = sub_z.addAction(tr("action.bring_forward", ACTION_BRING_FORWARD))
+        act_forward.triggered.connect(self.move_forward)
+
+        sub_z.addSeparator()
+
+        act_backward = sub_z.addAction(tr("action.send_backward", ACTION_SEND_BACKWARD))
+        act_backward.triggered.connect(self.move_back)
 
         act_back = sub_z.addAction(tr("action.send_to_back", ACTION_SEND_TO_BACK))
         act_back.triggered.connect(self.move_to_back)
@@ -2063,6 +2073,39 @@ class Widget(QGraphicsItem):
             from gui.command.zorder_cmd import ZOrderCommand
             from util.constants import ACTION_SEND_TO_BACK
             cmd = ZOrderCommand(panel, [self], ACTION_SEND_TO_BACK)
+            processor = getattr(panel, "command_processor", None)
+            if processor:
+                processor.execute(cmd)
+            else:
+                cmd.execute(None)
+
+    def move_forward(self):
+        """Nâng đối tượng lên một bậc lớp hiển thị (+1).
+
+        Bổ sung theo PAKMA 2002 (bEbenenGruppeHoch): không nhảy lên đỉnh mà
+        chỉ đẩy một bậc, để xếp chen chính xác giữa các hình chồng lấp nhau.
+        """
+        panel = self.scene()
+        if panel:
+            from gui.command.zorder_cmd import ZOrderCommand
+            from util.constants import ACTION_BRING_FORWARD
+            cmd = ZOrderCommand(panel, [self], ACTION_BRING_FORWARD)
+            processor = getattr(panel, "command_processor", None)
+            if processor:
+                processor.execute(cmd)
+            else:
+                cmd.execute(None)
+
+    def move_back(self):
+        """Hạ đối tượng xuống một bậc lớp hiển thị (-1).
+
+        Đối với move_forward, ánh xạ bEbenenGruppeRunter của PAKMA 2002.
+        """
+        panel = self.scene()
+        if panel:
+            from gui.command.zorder_cmd import ZOrderCommand
+            from util.constants import ACTION_SEND_BACKWARD
+            cmd = ZOrderCommand(panel, [self], ACTION_SEND_BACKWARD)
             processor = getattr(panel, "command_processor", None)
             if processor:
                 processor.execute(cmd)
