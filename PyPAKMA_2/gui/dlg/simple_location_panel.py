@@ -17,11 +17,13 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.input.number_line_edit import make_number_validator
+from gui.dlg.dialog_scroll_fit import fit_fixed_width
 from util.constants import (
     LBL_ANCHOR_POINT, LBL_FOLLOW_OBJECT, LBL_NO_FOLLOW, LBL_OFFSET,
     LOCATION_AXIS_ANCHORS, LOCATION_DEFAULT_ANCHOR,
 )
 from util.i18n import tr
+from util.resource_manager import scale_css_font_sizes
 from util.location_term import AxisTerm, build_axis_term, parse_axis_term
 from util.math_util import format_number
 
@@ -58,10 +60,12 @@ class SimpleAxisRow(QWidget):
         self.combo_object.setMinimumWidth(110)
 
         self.combo_anchor = QComboBox(self)
-        self.combo_anchor.setFixedWidth(_ANCHOR_WIDTH)
         for prop in LOCATION_AXIS_ANCHORS[axis]:
             key, default = _ANCHOR_LABELS[prop]
             self.combo_anchor.addItem(tr(key, default), prop)
+        # Do rong SAU khi da nap du an (Center/Middle/...) de minimumSizeHint
+        # tinh theo ten dai nhat, chu khong phai o trong.
+        fit_fixed_width(self.combo_anchor, _ANCHOR_WIDTH)
 
         self.edit_offset = QLineEdit(self)
         self.edit_offset.setFixedWidth(_OFFSET_WIDTH)
@@ -200,7 +204,7 @@ class SimpleLocationPanel(QWidget):
         layout.addWidget(self.row_y, 2, 1)
 
         self.lbl_preview = QLabel(self)
-        self.lbl_preview.setStyleSheet(_PREVIEW_STYLE)
+        self.lbl_preview.setStyleSheet(scale_css_font_sizes(_PREVIEW_STYLE))
         self.lbl_preview.setWordWrap(True)
         # Cột 1: thẳng hàng với các ô nhập ở trên, không thò ra dưới nhãn trục.
         layout.addWidget(self.lbl_preview, 3, 1)
@@ -265,7 +269,7 @@ class SimpleLocationPanel(QWidget):
     @staticmethod
     def _header_label(text: str) -> QLabel:
         label = QLabel(text)
-        label.setStyleSheet(_HEADER_STYLE)
+        label.setStyleSheet(scale_css_font_sizes(_HEADER_STYLE))
         return label
 
     @staticmethod

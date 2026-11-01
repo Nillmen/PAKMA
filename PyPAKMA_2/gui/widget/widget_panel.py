@@ -175,6 +175,35 @@ ANIMATION_WIDGET_GROUPS = [
     ]),
 ]
 
+# Ten hien thi + nhom khoi PM — NGUON DUY NHAT cho palette Tab Model lan menu
+# chuot phai them khoi (dung nhu cach ANIMATION_WIDGET_GROUPS dung cho tab
+# Animation), nen hai noi khong bao gio lech nhau.
+# Mui ten Effect Arrow KHONG o day: no la cong cu keo noi hai khoi, khong the
+# sinh ra bang mot cai chut nhu cac khoi.
+PM_WIDGET_LABELS = {
+    Icons.PM_CONSTANT: ("ui.tool_pm_constant", "Constant Widget"),
+    Icons.PM_FUNCTION: ("ui.tool_pm_function", "Function Widget"),
+    Icons.PM_ACCUMULATE: ("ui.tool_pm_cumulate", "Cumulate Widget"),
+    Icons.PM_VARIATION: ("ui.tool_pm_variation", "Variation Widget"),
+    Icons.PM_MEASURE: ("ui.tool_pm_measure", "Measure Widget"),
+    Icons.PM_ADOPT: ("ui.tool_pm_adopt", "Adopt Widget"),
+    Icons.PM_STEER: ("ui.tool_pm_steer", "Steer Widget"),
+    Icons.PM_TRIGGER: ("ui.tool_pm_trigger", "Trigger Widget"),
+}
+
+PM_WIDGET_GROUPS = [
+    ("ui.group_pm", "Model widgets", False, [
+        Icons.PM_CONSTANT,
+        Icons.PM_FUNCTION,
+        Icons.PM_ACCUMULATE,
+        Icons.PM_VARIATION,
+        Icons.PM_MEASURE,
+        Icons.PM_ADOPT,
+        Icons.PM_STEER,
+        Icons.PM_TRIGGER,
+    ]),
+]
+
 
 class WidgetPanel(QGraphicsScene):
     """
@@ -207,9 +236,13 @@ class WidgetPanel(QGraphicsScene):
         self._arrow_source: Optional[Widget] = None
         self._rubberband: Optional[ConnectionRubberBandWidget] = None
 
-        # Menu chuột phải "Add Component > <nhóm palette> > <component>": chỉ bật cho
-        # workspace Tab Animation (GraphView) - Tab Model giữ hành vi cũ.
+        # Menu chuột phải ở vùng trống canvas để thêm Widget: bật cho workspace
+        # Tab Animation (GraphView) và Tab Model (PMView, từ 0.8.3).
         self.component_menu_enabled: bool = False
+        # Nguồn danh mục và hình dạng menu: "animation" (mac dinh, menu 3 cap
+        # "Add Component > nhom > component") hoac "model" (menu phang 1 cap,
+        # vi tab Model chi co mot loai khoi PM).
+        self.component_menu_kind: str = "animation"
 
         # Bộ xử lý hoàn tác Undo/Redo độc lập cho Tab này (Per-View CommandProcessor)
         self.command_processor = CommandProcessor()
@@ -313,30 +346,46 @@ class WidgetPanel(QGraphicsScene):
         return widget
 
     def build_component_menu(self, scene_pos: Optional[QPointF] = None) -> QMenu:
-        """Menu ngữ cảnh vùng trống: "Add Component" > "Component Group" > Component.
+        """Menu ngữ cảnh vùng trống: thêm Widget ngay tại điểm chuột phải.
 
-        Ba cấp đúng như sidebar: cấp 2 chính là các nhóm thu gọn trên palette
-        (Input controls / Shapes & drawing / Gauges & measurement), lấy từ
-        ANIMATION_WIDGET_GROUPS nên hai nơi luôn khớp nhau.
+        Animation (ba cấp như sidebar): "Add Component" > "nhóm palette" > Component,
+        lấy từ ANIMATION_WIDGET_GROUPS nên palette và menu luôn khớp nhau.
 
-        Mỗi mục tạo đúng Widget tương ứng ngay tại vị trí chuột phải (không cần
-        chọn công cụ trên palette trước), có Undo và tự chọn đối tượng mới.
+        Model (thẳng, một cấp): tab Model chỉ có một loại khối PM nên 8 mục đặt
+        THANG trên menu - chuột phải là thấy danh sách khối ngay, khỏi phải mở
+        hai cấp "Add Component > Model widgets" gian đoạn. Danh mục lấy từ
+        PM_WIDGET_GROUPS (cũng là nguồn của palette).
+
+        Mọi mục đều đi qua create_widget_at -> CreateWidgetCommand: Undo được,
+        đối tượng mới tự được chọn.
         """
+        is_model = self.component_menu_kind == "model"
+        groups = PM_WIDGET_GROUPS if is_model else ANIMATION_WIDGET_GROUPS
+        labels = PM_WIDGET_LABELS if is_model else ANIMATION_WIDGET_LABELS
+        widget_map = PM_WIDGET_MAP if is_model else ANIMATION_WIDGET_MAP
+
         menu = QMenu()
-        add_menu = menu.addMenu(tr("menu.add_component", "Add Component"))
-        for title_key, title_default, _collapsed, tool_ids in ANIMATION_WIDGET_GROUPS:
-            group = add_menu.addMenu(tr(title_key, title_default))
-            for tool_id in tool_ids:
-                widget_cls = ANIMATION_WIDGET_MAP.get(tool_id)
-                if widget_cls is None:
-                    continue
-                key, default = ANIMATION_WIDGET_LABELS.get(
-                    tool_id, ("", widget_cls.__name__.replace("Widget", "")))
-                label = tr(key, default) if key else default
-                act = group.addAction(get_icon(tool_id), label)
-                act.triggered.connect(
-                    lambda checked=False, tid=tool_id, pos=scene_pos:
-                    self.create_widget_at(tid, pos))
+        placements: list = []
+        if is_model:
+            placements = [(menu, tool_id)
+                          for _k, _d, _c, tool_ids in groups for tool_id in tool_ids]
+        else:
+            add_menu = menu.addMenu(tr("menu.add_component", "Add Component"))
+            for title_key, title_default, _collapsed, tool_ids in groups:
+                group = add_menu.addMenu(tr(title_key, title_default))
+                placements.extend((group, tool_id) for tool_id in tool_ids)
+
+        for parent, tool_id in placements:
+            widget_cls = widget_map.get(tool_id)
+            if widget_cls is None:
+                continue
+            key, default = labels.get(
+                tool_id, ("", widget_cls.__name__.replace("Widget", "")))
+            label = tr(key, default) if key else default
+            act = parent.addAction(get_icon(tool_id), label)
+            act.triggered.connect(
+                lambda checked=False, tid=tool_id, pos=scene_pos:
+                self.create_widget_at(tid, pos))
         return menu
 
     def drawBackground(self, painter: QPainter, rect: QRectF):

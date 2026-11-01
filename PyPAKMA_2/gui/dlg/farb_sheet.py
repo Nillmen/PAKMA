@@ -17,6 +17,7 @@ from PyQt6.QtCore import Qt, QSize
 from gui.dlg.color_preview_widget import ShapePreviewWidget
 from gui.util.color_codec import get_color
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.dialog_scroll_fit import fit_fixed_width
 from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -157,7 +158,7 @@ class FarbSheet(PropertyDialogSheet):
         self.slider_alpha.valueChanged.connect(self._on_alpha_changed)
 
         self.lbl_alpha_val = QLabel("100%", box)
-        self.lbl_alpha_val.setFixedWidth(self.ALPHA_LABEL_WIDTH)
+        fit_fixed_width(self.lbl_alpha_val, self.ALPHA_LABEL_WIDTH)
 
         row.addWidget(self.slider_alpha)
         row.addWidget(self.lbl_alpha_val)
@@ -234,7 +235,7 @@ class FarbSheet(PropertyDialogSheet):
         self.spin_width = QSpinBox(box)
         self.spin_width.setRange(0, LINE_WIDTH_MAX)
         self.spin_width.setSuffix(" px")
-        self.spin_width.setFixedWidth(self.SPIN_WIDTH)
+        fit_fixed_width(self.spin_width, self.SPIN_WIDTH)
         self.spin_width.valueChanged.connect(self._on_width_changed)
         row_pen.addWidget(self.spin_width)
 

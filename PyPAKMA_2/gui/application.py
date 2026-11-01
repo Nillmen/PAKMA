@@ -6,6 +6,8 @@ import os
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QFont
 from gui.main_frame import MainFrame
+from gui.dlg.dialog_scroll_fit import (install_group_title_clearance,
+                                        install_input_height_fit)
 from util.resource_manager import apply_app_stylesheet, apply_light_palette
 from util.constants import APP_QT_STYLE, APP_FONT_FAMILY
 from util.app_settings import AppSettings
@@ -35,7 +37,18 @@ class PakmaApplication(QApplication):
 
         # Áp dụng stylesheet tập trung từ Unified Resource Manager
         apply_app_stylesheet(self)
-        
+
+        # Ten khung (QGroupBox) trong cac hop thoai duoc QSS de cho bang so px
+        # co dinh, khong theo co chu -> co chu lon thi de len noi dung va noi
+        # ben trong bi nen. Bo loc nay tu do le theo vung ten that roi keo hop
+        # thoai cao ra dung so px vua nong, khong can sua tung file.
+        self._group_title_filter = install_group_title_clearance(self)
+
+        # O nhap/combo cung bi cac sheet ep chieu cao bang px co dinh
+        # (setMinimumHeight(26)/setMaximumHeight(28)) -> chu lon thi bi cat doc.
+        # Bo loc nay nong san chieu cao theo sizeHint hien tai, chi khi can.
+        self._input_height_filter = install_input_height_fit(self)
+
         # Giống JPAKMA: setFrame(mainFrame = new MainFrame(v));
         self.main_frame = MainFrame()
         self.main_frame.show()

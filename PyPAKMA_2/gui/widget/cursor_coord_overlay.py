@@ -5,6 +5,7 @@ Trong suốt với chuột (WA_TransparentForMouseEvents) để không cản tr�
 """
 from PyQt6.QtWidgets import QFrame, QLabel, QHBoxLayout
 from PyQt6.QtCore import Qt, QPoint, QRect
+from util.resource_manager import scale_css_font_sizes
 
 
 class CursorCoordOverlay(QFrame):
@@ -17,7 +18,9 @@ class CursorCoordOverlay(QFrame):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
-        self.setStyleSheet("""
+        # `font-size: 11px` o day la QSS gan lien (inline) nen khong tu chay theo
+        # co chu ung dung chon trong hop Cai dat -> phai phong theo ti le khi nap.
+        self.setStyleSheet(scale_css_font_sizes("""
             QFrame#CursorCoordOverlay {
                 background-color: rgba(248, 250, 252, 175);
                 border: 1px solid rgba(148, 163, 184, 120);
@@ -30,7 +33,7 @@ class CursorCoordOverlay(QFrame):
                 font-weight: 500;
                 background: transparent;
             }
-        """)
+        """))
 
         lay = QHBoxLayout(self)
         lay.setContentsMargins(6, 2, 6, 2)

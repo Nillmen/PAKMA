@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QMainWindow
+from PyQt6.QtWidgets import QMainWindow, QTabBar
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QApplication
@@ -8,6 +8,7 @@ from util.i18n import tr, I18nManager
 from util.constants import (APP_TITLE, APP_FONT_FAMILY, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT,
                             MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
 from util.app_settings import AppSettings, KEY_UI_FONT_SIZE
+from util.resource_manager import apply_app_stylesheet
 
 
 class MainFrame(QMainWindow):
@@ -102,10 +103,24 @@ class MainFrame(QMainWindow):
         """Ap dung ngay mot muc vua doi trong hop Cai dat, khong can khoi dong lai."""
         if key == KEY_UI_FONT_SIZE:
             app = QApplication.instance()
-            if app is not None:
-                # Doi font cua toan app: widget ty de font theo se to/nho theo;
-                # widget bi QSS ep font-size rieng van giu nguyen (hanh vi Qt).
-                app.setFont(QFont(APP_FONT_FAMILY, self.app_settings.ui_font_size()))
+            if app is None:
+                return
+            size = self.app_settings.ui_font_size()
+            font = QFont(APP_FONT_FAMILY, size)
+            # 1) Doi font cua toan app: widget ty de font theo se to/nho theo.
+            app.setFont(font)
+            # 2) Nap lai QSS: stylesheet dinh `font-size: Npx` cho nut/combo/nhan
+            #    mo, ma px trong QSS khong chay theo app.setFont -> luc nap lai
+            #    resource_manager phong chung theo ti le co chu nen cung to deu.
+            apply_app_stylesheet(app)
+            # 3) QTabBar la ngoai le can ep them: khi app co stylesheet no KHONG
+            #    lay font moi tu app (do thuc nghiem: sau app.setFont(16),
+            #    tabBar.font() van 9 va tabSizeHint nguyen 132x27), nen chu
+            #    "Animation / Model / Script" giu co den khi mo lai app. Tab bar
+            #    sinh SAU loi thi van dung (no doc font app luc tao) - chi can
+            #    danh lai nhung cai dang ton tai, va phai danh SAU buoc 2.
+            for bar in self.findChildren(QTabBar):
+                bar.setFont(font)
 
     def _restore_window_geometry(self):
         """Phuc hoi kich thuoc + vi tri cua so lan truoc; neu khong co thi giua man hinh."""

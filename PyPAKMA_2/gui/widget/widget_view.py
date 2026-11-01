@@ -309,6 +309,16 @@ class WidgetView(QGraphicsView):
         super().resizeEvent(event)
         self._schedule_reposition()
 
+    def changeEvent(self, event):
+        """Doi co chu cua ung dung (hop Cai dat) -> dinh lai dieu khien noi.
+
+        Thanh ZoomControlBar tu no ra theo co chu (o %, nut [-]/[+]), nen neu
+        khong goi lai adjustSize + reposition thi no vuot ra ngoai goc hoac
+        de len hint Oxy o goc trai."""
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:
+            self._schedule_reposition()
+
     def eventFilter(self, obj, event):
         """Dinh lại vị trí điều khiển nổi khi viewport Resize, an cursor_overlay khi chuot roi khoi."""
         if obj is self.viewport():
@@ -340,6 +350,28 @@ class WidgetView(QGraphicsView):
             # co the chay truoc khi co kich thuoc that).
             QTimer.singleShot(0, self._reposition_floating)
 
+    # ----- UU TIEN dieu khien khi dang cong cu ve (khac phuc diem yeu UX
+    #           ke thua tu JPAKMA/PAKMA: keo resize la them component moi) ----
+    def _is_creation_tool(self, tool_id) -> bool:
+        """Cong cu VE COMPONENT (Pointer va noi day arrow khong tinh)."""
+        from gui.widget.widget_panel import ANIMATION_WIDGET_MAP, PM_WIDGET_MAP
+        return tool_id in ANIMATION_WIDGET_MAP or tool_id in PM_WIDGET_MAP
+
+    def _handle_item_at(self, viewport_pos):
+        """Tra ve diem neo ResizeHandle/ArrowHandle dang hien duoi con tro, hoac
+        None. Chung chi xuat hien khi mot widget dang duoc chon (vi du vua dat
+        xong component) -> do la luc nguoi dung muon keo nong to no."""
+        scene = self.scene()
+        if scene is None:
+            return None
+        from gui.widget.resize_handle import ResizeHandle
+        from gui.widget.arrow_widget_modifier import ArrowHandle
+        sp = self.mapToScene(viewport_pos)
+        for item in scene.items(sp):
+            if isinstance(item, (ResizeHandle, ArrowHandle)) and item.isVisible():
+                return item
+        return None
+
     def mousePressEvent(self, event: QMouseEvent):
         """
         Xử lý thông minh giữa:
@@ -351,10 +383,24 @@ class WidgetView(QGraphicsView):
         current_scene = self.scene()
         active_tool = getattr(current_scene, "current_tool", Icons.POINTER)
 
-        # 1. Nếu đang chọn công cụ vẽ (không phải Pointer) -> chuyển thẳng cho Scene xử lý
+        # 1. Neu dang chon cong cu ve -> chuyen thang cho Scene xu ly (TAO doi
+        #    tuong MOI tai cho click). NGOAI LE duy nhat: khi con tro dang nam
+        #    ngay TREN diem neo resize/mui ten cua mot doi tuong DANG duoc chon
+        #    (thuong la vua dat xong 1 component va muon keo nong to no) thi
+        #    KHONG them component trung lap - tra ve POINTER de phep keo do
+        #    kich thuoc chay ngay. Day la cai tien UX so voi JPAKMA/PAKMA (truoc
+        #    day bat buoc doi tay sang mui ten moi resize duoc).
         if active_tool != Icons.POINTER:
-            super().mousePressEvent(event)
-            return
+            if not (self._is_creation_tool(active_tool)
+                    and self._handle_item_at(event.pos()) is not None):
+                super().mousePressEvent(event)
+                return
+            ctrl = getattr(current_scene, "mouse_control", None)
+            if ctrl is not None:
+                ctrl.cancel_active_tool()   # ve POINTER + dong bo palette highlight
+            else:
+                current_scene.set_tool(Icons.POINTER)
+            active_tool = Icons.POINTER
 
         # 2. Chuột giữa luôn dùng để kéo khung nhìn
         if event.button() == Qt.MouseButton.MiddleButton:
@@ -433,6 +479,16 @@ class WidgetView(QGraphicsView):
             )
             event.accept()
             return
+
+        # Khi dang cong cu VE ma di qua diem neo cua doi tuong da chon -> bo
+        # cursor Cross de cursor huong cua chinh diem neo (resize) tu hien, bao
+        # nguoi dung noi day keo nong duoc ngay khong can doi sang mui ten.
+        move_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
+        if self._is_creation_tool(move_tool):
+            if self._handle_item_at(event.pos()) is not None:
+                self.viewport().unsetCursor()
+            else:
+                self.viewport().setCursor(Qt.CursorShape.CrossCursor)
 
         super().mouseMoveEvent(event)
 

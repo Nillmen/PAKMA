@@ -5,6 +5,7 @@ cho phep chon file .ibe (zip archive chua chuoi sprite).
 """
 from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog
 from gui.dlg.image_dialog_sheet import ImageDialogSheet
+from gui.dlg.dialog_scroll_fit import fit_minimum_height
 from gui.input.file_line_edit import FileLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -34,7 +35,7 @@ class MultiImageSheet(ImageDialogSheet):
         self.btn_open = QPushButton(
             tr('dialog.btn_open', BTN_OPEN), box
         )
-        self.btn_open.setMinimumHeight(24)
+        fit_minimum_height(self.btn_open, 24)
         self.btn_open.clicked.connect(self._on_open_zip)
 
         row_btn = QHBoxLayout()

@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QFontDatabase
 from gui.dlg import format_pane
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.dialog_scroll_fit import fit_fixed_width
 from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -187,7 +188,7 @@ class TextAreaSheet(TextSheet):
         self.spin_font_size = QSpinBox(box_font)
         self.spin_font_size.setRange(6, 200)
         self.spin_font_size.setValue(10)
-        self.spin_font_size.setFixedWidth(55)
+        fit_fixed_width(self.spin_font_size, 55)
         row_style.addWidget(self.spin_font_size, 0)
         self.chk_bold = QCheckBox(tr('dialog.bold', "Bold"), box_font)
         self.chk_italic = QCheckBox(tr('dialog.italic', "Italic"), box_font)

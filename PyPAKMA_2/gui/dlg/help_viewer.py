@@ -140,13 +140,15 @@ class DocumentViewerDialog(QDialog):
 
         self.btn_zoom_out = QPushButton("A-", self)
         self.btn_zoom_out.setToolTip(tr("doc.zoom_out", "Zoom out"))
-        self.btn_zoom_out.setFixedWidth(34)
+        # 34px chi la SAN: QSS cho QPushButton padding rong nen "A-" can ~41px,
+        # ep fixedWidth(34) la cat chu ngay o co chu mac dinh (nhu VersionHistory).
+        self.btn_zoom_out.setMinimumWidth(34)
         self.btn_zoom_out.clicked.connect(lambda: self._adjust_font(-1))
         header_bar.addWidget(self.btn_zoom_out)
 
         self.btn_zoom_in = QPushButton("A+", self)
         self.btn_zoom_in.setToolTip(tr("doc.zoom_in", "Zoom in"))
-        self.btn_zoom_in.setFixedWidth(34)
+        self.btn_zoom_in.setMinimumWidth(34)
         self.btn_zoom_in.clicked.connect(lambda: self._adjust_font(1))
         header_bar.addWidget(self.btn_zoom_in)
 

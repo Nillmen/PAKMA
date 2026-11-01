@@ -210,8 +210,11 @@ class EditWidget(Widget):
         """Lấy giá trị hiện tại của ô nhập."""
         return str(self.model.get(ATTR_VALUE, "0.0"))
 
-    def setRect(self, r: QRectF):
-        super().setRect(r)
+    def setRect(self, r: QRectF, update_pivot: bool = False):
+        # Phan so thieu update_pivot o day lam keo resize o nhap lieu bi loi
+        # (Widget.continue_resizing goi setRect(..., update_pivot=True) ->
+        # TypeError -> o khong phong/thu duoc). Chuyen tiep tham so xuong lop co.
+        super().setRect(r, update_pivot)
         # Nếu đang mở inline editor mà resize thì tự động lưu để tránh lệch vị trí
         if self._active_editor:
             self.commit_inline_editing()

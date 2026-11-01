@@ -22,6 +22,7 @@ from util.app_settings import (
 )
 from util.constants import FILE_DIALOG_QSS
 from util.resource_manager import load_stylesheet
+from gui.dlg.dialog_scroll_fit import fit_fixed_width
 
 # Cờ hiệu cho danh sách ngôn ngữ (chỉ là trang trí trước tên ngôn ngữ).
 LANGUAGE_FLAGS = {
@@ -82,7 +83,7 @@ class SettingsDialog(QDialog):
         bind_text(lbl_font, "settings.lbl_font_size", "Interface font size (pt):")
         self.spin_font_size = QSpinBox()
         self.spin_font_size.setRange(UI_FONT_SIZE_MIN, UI_FONT_SIZE_MAX)
-        self.spin_font_size.setFixedWidth(64)
+        fit_fixed_width(self.spin_font_size, 64)
         bind_tip(self.spin_font_size, "settings.tip_font_size",
                  "Takes effect immediately on widgets that do not have their own "
                  "font size.")

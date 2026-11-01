@@ -33,6 +33,7 @@ from util.constants import (
 )
 from util import scene_index
 from util.i18n import tr
+from util.resource_manager import scale_css_font_sizes
 from util.math_util import format_number
 from util.ref_graph import extract_refs, find_cycle
 
@@ -561,7 +562,7 @@ class OrtSheet(PropertyDialogSheet):
         lay.addWidget(self.btn_mode_formula)
 
         self.lbl_mode_hint = QLabel("", row)
-        self.lbl_mode_hint.setStyleSheet("color:#B45309;font-size:11px;")
+        self.lbl_mode_hint.setStyleSheet(scale_css_font_sizes("color:#B45309;font-size:11px;"))
         self.lbl_mode_hint.setWordWrap(True)
         lay.addWidget(self.lbl_mode_hint, 1)
         return row

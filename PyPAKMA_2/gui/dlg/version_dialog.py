@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont, QIcon
 
-from util.resource_manager import get_icon, load_stylesheet
+from util.resource_manager import get_icon, load_stylesheet, scale_css_font_sizes
 from util.constants import Icons, FILE_DIALOG_QSS
 from util.i18n import tr
 from util.app_version import changelog_dir
@@ -121,25 +121,29 @@ class VersionHistoryDialog(QDialog):
         title_vbox = QVBoxLayout()
         title_vbox.setSpacing(2)
         lbl_title = QLabel(tr("version.release_notes", "Release Notes"), self)
-        lbl_title.setStyleSheet("font-weight: bold; font-size: 15px; color: #0f172a;")
+        # Kieu gan lien (inline) cung dung px co dinh nen khong theo co chu
+        # -> cho qua scale_css_font_sizes nhu cac file .qss.
+        lbl_title.setStyleSheet(scale_css_font_sizes(
+            "font-weight: bold; font-size: 15px; color: #0f172a;"))
         lbl_sub = QLabel(tr("version.history_subtitle", "PyPAKMA - Lịch sử phiên bản"), self)
-        lbl_sub.setStyleSheet("font-size: 11px; color: #64748b;")
+        lbl_sub.setStyleSheet(scale_css_font_sizes("font-size: 11px; color: #64748b;"))
         title_vbox.addWidget(lbl_title)
         title_vbox.addWidget(lbl_sub)
         header_bar.addLayout(title_vbox)
 
         header_bar.addStretch()
 
-        # Nút zoom chữ A- / A+
+        # Nút zoom chữ A- / A+ (34px là sàn gọn; KHÔNG đặtFixedWidth vì QSS cho
+        # QPushButton padding rộng -> chữ "A-" cần ~52px, ép 34px là bị cắt).
         self.btn_zoom_out = QPushButton("A-", self)
         self.btn_zoom_out.setToolTip(tr("version.zoom_out_tip", "Decrease text size"))
-        self.btn_zoom_out.setFixedWidth(34)
+        self.btn_zoom_out.setMinimumWidth(34)
         self.btn_zoom_out.clicked.connect(lambda: self._adjust_font(-1))
         header_bar.addWidget(self.btn_zoom_out)
 
         self.btn_zoom_in = QPushButton("A+", self)
         self.btn_zoom_in.setToolTip(tr("version.zoom_in_tip", "Increase text size"))
-        self.btn_zoom_in.setFixedWidth(34)
+        self.btn_zoom_in.setMinimumWidth(34)
         self.btn_zoom_in.clicked.connect(lambda: self._adjust_font(1))
         header_bar.addWidget(self.btn_zoom_in)
 
