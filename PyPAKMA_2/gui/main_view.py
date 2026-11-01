@@ -60,6 +60,7 @@ class MainView(QWidget):
         self.pme_engine.attach_view(PMEViewBridge(self))
         self.pme_engine.state_changed.connect(self._on_sim_state_changed)
         self.pme_engine.script_error.connect(self._on_script_error)
+        self.pme_engine.script_output.connect(self._on_script_output)
         self.is_presentation_mode = False
         self.mode_action = None
 
@@ -737,6 +738,10 @@ class MainView(QWidget):
             self.graph_view.set_document(doc, progress=progress)
         if hasattr(self, "pm_view") and self.pm_view:
             self.pm_view.set_document(doc, progress=progress)
+            # Khoi PM la duoc thay bang khoi Function: bao ro len thanh trang
+            # thai de nguoi dung biet vi sao mot bien khong chay nhu file goc.
+            for warning in getattr(self.pm_view, "load_warnings", []):
+                self._report_model_load_warning(warning)
         if hasattr(self, "script_view") and self.script_view:
             self.script_view.set_document(doc)
         self.is_presentation_mode = False
@@ -752,6 +757,19 @@ class MainView(QWidget):
         for v in self.views:
             if hasattr(v, "set_presentation_mode"):
                 v.set_presentation_mode(self.is_presentation_mode)
+
+    def _report_model_load_warning(self, message: str):
+        """In mot loi nap khoi PM ra thanh trang thai va console Script.
+
+        Tai sao khong dung QMessageBox: mot du an co the co nhieu khoi la,
+        hop thoai chan lai tung cai se khong lam duoc gi; status bar (8 giay)
+        va console van du de tim thay, va khoi bi thay the co tooltip rieng.
+        """
+        if hasattr(self, "script_view") and self.script_view:
+            self.script_view.msg_list.appendPlainText(f"[model load] {message}\n")
+        parent_frame = self.window()
+        if parent_frame and hasattr(parent_frame, "statusBar"):
+            parent_frame.statusBar().showMessage(message, 8000)
 
     def _on_sim_state_changed(self, state: str):
         """Đồng bộ chế độ tương tác tự động khi mô phỏng chạy / dừng (Ánh xạ runtimeExecEvent từ GraphView.java)."""
@@ -783,6 +801,15 @@ class MainView(QWidget):
             CrashLog().write(f"[{ts}] [script] {message}\n")
         except Exception:
             pass
+
+    def _on_script_output(self, text: str):
+        """Hien thi mot dong print/println cua kich ban len Console tab Script.
+
+        Anh xa runtimePrintEvent cua ScriptView.java (ConsoleMsg trong msgList):
+        truoc day output chi ra stdout nen nguoi dung chay tu GUI khong thay gi.
+        """
+        if hasattr(self, "script_view") and self.script_view:
+            self.script_view.append_console_line(text)
 
     def load_file(self, file_path: str):
         """Nạp tệp dự án từ đĩa (.pap, .pm, .xml) và hiển thị lên toàn bộ các Tab."""

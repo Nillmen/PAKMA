@@ -17,6 +17,16 @@ from util.resource_manager import Icons, get_icon
 from util.i18n import tr, bind_tip, bind_text
 from gui.widget import WidgetPanel, WidgetView
 
+# Các loại khối mà Tab Model biết dựng. Khong nam day (vi du PMTextWidget
+# ma JPAKMA dang ky trong WidgetFactory nhung khong co tren toolbar, hoac
+# khoi cua mot ban khac) se duoc thay bang PMFunctionWidget va bao ro cho
+# nguoi dung thay vi im lang doi ten.
+KNOWN_PM_CLASSES = (
+    "PMConstantWidget", "PMFunctionWidget", "PMCumulateWidget",
+    "PMVariationWidget", "PMMeasureWidget", "PMAdoptWidget",
+    "PMSteerWidget", "PMTriggerWidget",
+)
+
 
 class PMView(QWidget):
     """
@@ -28,6 +38,12 @@ class PMView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.design_buttons = []
+        # Cua so " gia tri chay" (LiveValuesDialog) mo tu btnbar; giu tham
+        # chieu de mo lai dung cua do thay vi mo chen lan hai.
+        self._live_values_dlg = None
+        # Loi nap file phat sinh o Tab Model (xem set_document), cho MainView hoi
+        # va bao len thanh trang thai sau khi nap xong.
+        self.load_warnings: list[str] = []
         self.init_ui()
 
     @property
@@ -63,6 +79,16 @@ class PMView(QWidget):
         act_grid.setChecked(True)
         act_grid.toggled.connect(self.canvas_scene.toggle_grid)
         self.design_buttons.append(act_grid)
+
+        # Nut mo bang gia tri chay cua cac khoi PM (bo sung ma JPAKMA con thieu,
+        # lay y tu bang bien fpakvars.pas cua PAKMA 2002).
+        act_values = btnbar.addAction(get_icon(Icons.EVENT_LOG),
+                                      tr("ui.btn_live_values", "Values..."))
+        bind_text(act_values, "ui.btn_live_values", "Values...")
+        bind_tip(act_values, "ui.btn_live_values_tip",
+                 "Show the value of every model block at each simulation step")
+        act_values.triggered.connect(self._open_live_values)
+        self.design_buttons.append(act_values)
 
         main_layout.addWidget(btnbar)
 
@@ -155,6 +181,21 @@ class PMView(QWidget):
         layout.addWidget(btn, 0, Qt.AlignmentFlag.AlignHCenter)
         return btn
 
+    def _open_live_values(self):
+        """Mo (hoac toa lai) bang gia tri chay, noi vao PMEEngine cua MainView."""
+        from gui.dlg.live_values_dialog import LiveValuesDialog
+        host = self.parent()
+        while host is not None and not hasattr(host, "pme_engine"):
+            host = host.parent()
+        engine = getattr(host, "pme_engine", None) if host else None
+        if engine is None:
+            return
+        if self._live_values_dlg is None:
+            self._live_values_dlg = LiveValuesDialog(engine, self.window())
+        self._live_values_dlg.show()
+        self._live_values_dlg.raise_()
+        self._live_values_dlg.activateWindow()
+
     def _on_tool_finished(self):
         """Tự động chuyển về công cụ Pointer khi đặt xong Node/Arrow."""
         self.pointer_btn.setChecked(True)
@@ -168,6 +209,7 @@ class PMView(QWidget):
         self.doc = doc
         self.canvas_scene.doc = doc
         self.canvas_scene.clear()
+        self.load_warnings = []
         if not doc or not hasattr(doc, "model"):
             return
 
@@ -196,9 +238,25 @@ class PMView(QWidget):
             if progress is not None and progress.tick():
                 break
             cls_name = wm.widget_type.split(".")[-1]
-            widget_cls = class_map.get(cls_name, PMFunctionWidget)
+            widget_cls = class_map.get(cls_name)
+            if widget_cls is None:
+                # Khoi la: bao nguoi dung ro da phai thay bang khoi Function,
+                # khong de ho tu dan chieu khi ly do mat bien chay.
+                self.load_warnings.append(
+                    tr('ui.unknown_pm_block',
+                       "Unknown model block '{cls}' was replaced by a Function block: {name}").format(
+                           cls=cls_name or "(blank)", name=name))
+                widget_cls = PMFunctionWidget
+                substitute = True
+            else:
+                substitute = False
             w = widget_cls(wm)
             w.doc = doc
+            if substitute:
+                # Tem bao ngay tren khoi: di chuot qua la thay ten goc cua no.
+                bind_tip(w, 'ui.unknown_pm_block_tip',
+                         "Substituted block (original type unknown)")
+                w.setToolTip(self.load_warnings[-1])
             self.canvas_scene.addItem(w)
             widget_instances[name] = w
 

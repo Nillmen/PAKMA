@@ -43,6 +43,9 @@ class ASTEvaluator:
         self.subroutines: Dict[str, SubDefNode] = {}
 
         self.timestep_ms: float = 20.0  # Mặc định 20ms = 50 FPS
+        # Buffer cho lenh print (in khong xuong dong): noi dung chua gap \n
+        # duoc gom o day, ap dung cach consLine/StringWriter trong ScriptView.java.
+        self._console_buf: str = ""
         # Number format toàn cục do lenh `format("<pattern>");` đặt (Ánh xạ
         # RealDataObj.setNumberFormat của JPAKMA). None = không format.
         self.number_format: Optional[str] = None
@@ -90,9 +93,9 @@ class ASTEvaluator:
         builtins: Dict[str, Any] = get_builtin_math_funcs()
         extra_builtins: Dict[str, Any] = {
             "print": self._fn_print,
-            "println": self._fn_print,
+            "println": self._fn_println,
             "debug": self._fn_print,
-            "debugln": self._fn_print,
+            "debugln": self._fn_println,
             "time": lambda: time.time(),
             "setTimestep": self._fn_set_timestep,
             "yield": lambda: self.ctx.sleep(1),
@@ -152,12 +155,46 @@ class ASTEvaluator:
         return fmt
 
     def _fn_print(self, *args):
-        """print()/println()/debug(): nối các đối số như DataObj.getStringValue().
+        """print()/debug(): noi cac doi so nhu DataObj.getStringValue() va giu
+        dong open (lenh in lien ke se noi tiep tren cung mot dong, nhu JPAKMA).
 
-        Nhờ vậy mảng in ra dạng "{a, b}" (ArrayDataObj của JPAKMA) thay vì biểu
-        diễn nội bộ của DynamicArray.
+        Nho vay mang in ra dang "{a, b}" (ArrayDataObj cua JPAKMA) thay vi bieu
+        dien noi bo cua DynamicArray.
         """
-        print("".join(self._to_text(a) for a in args))
+        self._console_write("".join(self._to_text(a) for a in args), flush=False)
+
+    def _fn_println(self, *args):
+        """println()/debugln(): in xong noi dung va ket thuc dong (flush)."""
+        self._console_write("".join(self._to_text(a) for a in args), flush=True)
+
+    def _console_write(self, text: str, flush: bool):
+        """ gom output vao buffer; gap \n hoac flush thi phat tung dong hoan chinh.
+
+        Cach lam ap theo consLine/StringWriter + RUNTIME_PRINTLN_EVENT trong
+        ScriptView.java: print() khong xuong dong thi noi dung chua duoc giu
+        lai, println() day het dong hien tai di.
+        """
+        if not text and not flush:
+            return
+        self._console_buf += text
+        if "\n" in self._console_buf:
+            *lines, self._console_buf = self._console_buf.split("\n")
+            for line in lines:
+                self._emit_console_line(line)
+        if flush and self._console_buf:
+            self._emit_console_line(self._console_buf)
+            self._console_buf = ""
+
+    def _emit_console_line(self, line: str):
+        """Day mot dong ra ngoai qua ScriptContext (signal ve Console GUI).
+
+        Khong con in ra stdout: chay tu GUI (pythonw) khong co console nen
+        nguoi dung khong thay gi - day chinh la loi JPAKMA khong cho phep lap lai.
+        """
+        console_print = getattr(self.ctx, "console_print", None)
+        if callable(console_print):
+            console_print(line)
+        # Context khong co console_print (mode test thuan) -> lang, khong spam stdout.
 
     def _fn_format(self, *args) -> Any:
         """format(pattern) đặt format toàn cục; format(pattern, expr) trả chuỗi đã format.

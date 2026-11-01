@@ -36,6 +36,7 @@ class PMEEngine(QObject):
     simulation_finished = pyqtSignal()
     trace_replay_progress = pyqtSignal(int, int) # (current_index, total_steps)
     script_error = pyqtSignal(str)               # loi thuc thi PASCL
+    script_output = pyqtSignal(str)              # mot dong print/println cua kich ban
 
     _instance: Optional['PMEEngine'] = None
 
@@ -285,6 +286,7 @@ class PMEEngine(QObject):
                 if self.script_interpreter.compile(self.doc.script_content, base_path=base_path):
                     self.script_interpreter.simulation_finished.connect(self._on_simulation_finished)
                     self.script_interpreter.runtime_error.connect(self.script_error)
+                    self.script_interpreter.console_output.connect(self.script_output)
                     self.state = SIM_STATE_RUNNING
                     self.state_changed.emit(self.state)
                     self.script_interpreter.execute(scene, measle=self._script_measle_manager())
