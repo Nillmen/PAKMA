@@ -11,11 +11,11 @@ khong can mo QFileDialog.
 """
 from typing import Optional, Callable, List
 
-from PyQt6.QtWidgets import QFileDialog
 from PyQt6.QtCore import QObject
 
 from gui.action.action_strategy import ActionStrategy
 from gui.command.image_widget_cmd import ImageWidgetCommand
+from gui.util import file_dialog
 from util.constants import ACTION_CHANGE_IMAGE, ACTION_REMOVE_IMAGE
 from util.i18n import tr
 
@@ -60,9 +60,9 @@ class ChangeImageAction(ImageActionBase):
         panel = self.get_panel()
         if panel and panel.views():
             parent_widget = panel.views()[0]
-        path, _ = QFileDialog.getOpenFileName(
+        path, _ = file_dialog.get_open_file_name(
             parent_widget, tr("action.change_image", ACTION_CHANGE_IMAGE),
-            "", IMAGE_FILE_FILTER)
+            IMAGE_FILE_FILTER)
         if path:
             self._run_command(widgets, path)
 

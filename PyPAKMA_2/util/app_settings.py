@@ -15,6 +15,7 @@ cửa sổ) mới nằm ở đây.
 Test có thể thay kho lưu bằng object giả qua AppSettings(store=...), nhờ vậy
 không đụng tới registry thật của người dùng.
 """
+import os
 from typing import Any, Optional
 
 from PyQt6.QtCore import QObject, pyqtSignal, QSettings
@@ -29,9 +30,17 @@ APP_NAME = "PyPAKMA_2"
 KEY_LANGUAGE = "language"                # do I18nManager ghi, chỗ này chỉ đọc
 KEY_UI_FONT_SIZE = "ui_font_size"
 KEY_DEFAULT_DIR = "default_dir"
+KEY_LAST_OPEN_DIR = "last_open_dir"      # thu muc dung lan truoc khi MO tep
+KEY_LAST_SAVE_DIR = "last_save_dir"      # thu muc dung lan truoc khi LUU tep
 KEY_SHOW_PRINT_DIALOG = "show_print_dialog"
 KEY_REMEMBER_WINDOW = "remember_window_geometry"
 KEY_WINDOW_GEOMETRY = "window_geometry"
+
+# Hộp MO va hop LUU nho rieng, giong FileAction.defaultInDir/defaultOutDir trong
+# JPAKMA (khong pha lan nhau khi luu xong mo tiep tep khac o cho khac).
+DIR_KIND_OPEN = "open"
+DIR_KIND_SAVE = "save"
+_LAST_DIR_KEYS = {DIR_KIND_OPEN: KEY_LAST_OPEN_DIR, DIR_KIND_SAVE: KEY_LAST_SAVE_DIR}
 
 # --- Giá trị mặc định (lần chạy đầu, chưa có mục nào trong QSettings) ---
 DEFAULT_UI_FONT_SIZE = APP_FONT_SIZE
@@ -136,13 +145,31 @@ class AppSettings(QObject):
         text = str(path or "").strip()
         self.set(KEY_DEFAULT_DIR, text)
 
-    def start_directory(self, fallback: str = "") -> str:
-        """Thư mục nên mở ra: ưu tiên thư mục người dùng đặt (nếu còn tồn tại)."""
-        saved = self.default_dir()
-        if saved:
-            import os
-            if os.path.isdir(saved):
-                return saved
+    def last_dir(self, kind: str = DIR_KIND_OPEN) -> str:
+        """Thư mục dùng ở lần trước của hộp Mở/Lưu loại `kind`; rỗng = chưa có."""
+        key = _LAST_DIR_KEYS.get(kind, KEY_LAST_OPEN_DIR)
+        return str(self.get(key, "") or "")
+
+    def set_last_dir(self, kind: str, path: str) -> None:
+        """Ghi thư mục vừa dùng; đường dẫn trống hoặc không còn tồn tại thì xoá khoá."""
+        key = _LAST_DIR_KEYS.get(kind, KEY_LAST_OPEN_DIR)
+        text = os.path.abspath(str(path or "").strip()) if path else ""
+        if not text or not os.path.isdir(text):
+            self.set(key, "")
+            return
+        if text == self.last_dir(kind):
+            return                      # khong ghi lai de dung phat signal thua
+        self.set(key, text)
+
+    def start_directory(self, fallback: str = "", kind: str = DIR_KIND_OPEN) -> str:
+        """Thư mục nên mở ra: lần gần nhất -> người dùng đặt -> `fallback`.
+
+        Mục nào không còn tồn tại (xoá thư mục, cắm USB...) bị bỏ qua nên hộp
+        thoại không mở ra chỗ ma.
+        """
+        for candidate in (self.last_dir(kind), self.default_dir()):
+            if candidate and os.path.isdir(candidate):
+                return candidate
         return fallback or ""
 
     # ------------------------------------------------------------------

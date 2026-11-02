@@ -11,6 +11,7 @@ Toan bo test dung FakeStore thay vi QSettings that de khong vit registry
 (HKCU\\Software\\PAKMA\\PyPAKMA_2) cua nguoi dung.
 """
 import json
+import os
 import pathlib
 import re
 
@@ -235,17 +236,157 @@ def test_nut_cai_dat_co_tren_toolbar_va_dich_theo_ngon_ngu(qtbot):
     mgr.set_language("en")
 
 
-def test_thu_muc_m_file_dung_cai_cua_un_g_dung(qtbot, store, tmp_path):
-    """MainView.project_folder() phai lay thu muc mac dinh tu hop Cai dat."""
-    from gui.main_view import MainView
+def test_thu_muc_m_file_dung_cai_cua_un_g_dung(store, tmp_path):
+    """Chua dung lan nao thi mo ra thu muc mac dinh trong hop Cai dat."""
+    from gui.util import file_dialog
 
-    view = MainView()
-    qtbot.addWidget(view)
     store.set_default_dir(str(tmp_path))
-    assert view.project_folder() == str(tmp_path)
+    assert file_dialog.start_directory() == str(tmp_path)
 
     store.set_default_dir("")
-    assert view.project_folder().endswith("demo-pap")
+    assert file_dialog.start_directory().endswith("demo-pap")
+
+
+# ----------------------------------------------------------------------
+# Nhớ thư mục vừa dùng (Open / Save)
+# ----------------------------------------------------------------------
+
+def test_nho_thu_moc_uu_tien_hon_cai_dat(store, tmp_path):
+    """Mo ra cho guong dung lan truoc, du hop Cai dat van tro cho khac."""
+    from gui.util import file_dialog
+
+    gan_day = tmp_path / "mac_dinh"
+    da_dung = tmp_path / "da_dung"
+    gan_day.mkdir()
+    da_dung.mkdir()
+    store.set_default_dir(str(gan_day))
+
+    file_dialog.remember_directory(str(da_dung), file_dialog.DIR_KIND_OPEN)
+    assert file_dialog.start_directory(kind=file_dialog.DIR_KIND_OPEN) == str(da_dung)
+
+
+def test_mo_va_luu_nho_rieng(store, tmp_path):
+    """Thu muc cua hop Luu khong duoc ghi de len hop Mo (guong FileAction.java)."""
+    from gui.util import file_dialog
+
+    cho_mo = tmp_path / "_mo"
+    cho_luu = tmp_path / "_luu"
+    cho_mo.mkdir()
+    cho_luu.mkdir()
+
+    file_dialog.remember_directory(str(cho_mo), file_dialog.DIR_KIND_OPEN)
+    file_dialog.remember_directory(str(cho_luu), file_dialog.DIR_KIND_SAVE)
+
+    assert file_dialog.start_directory(kind=file_dialog.DIR_KIND_OPEN) == str(cho_mo)
+    assert file_dialog.start_directory(kind=file_dialog.DIR_KIND_SAVE) == str(cho_luu)
+
+
+def test_thu_moc_khong_con_ton_tai_bi_bo_qua(store, tmp_path):
+    """Xoa thu muc di roi thi hop thoai khong mo ra cho ma, quay ve cai dat."""
+    from gui.util import file_dialog
+
+    bien_mat = tmp_path / "bien_mat"
+    bien_mat.mkdir()
+    file_dialog.remember_directory(str(bien_mat), file_dialog.DIR_KIND_OPEN)
+    assert store.last_dir(file_dialog.DIR_KIND_OPEN) == str(bien_mat)
+
+    bien_mat.rmdir()
+    # Gia tri cu van con trong kho (khong co dip ghi lai) nhung bi bo qua khi mo:
+    assert store.last_dir(file_dialog.DIR_KIND_OPEN) == str(bien_mat)
+    assert file_dialog.start_directory(kind=file_dialog.DIR_KIND_OPEN).endswith("demo-pap")
+
+    con_lai = tmp_path / "con_lai"
+    con_lai.mkdir()
+    store.set_default_dir(str(con_lai))
+    assert file_dialog.start_directory(kind=file_dialog.DIR_KIND_OPEN) == str(con_lai)
+
+
+def test_toi_u_dang_mo_the_nho_lan_truoc(store, tmp_path):
+    """Dang mo a.png thi hop chon anh ke do mo dung cho cua a.png."""
+    from gui.util import file_dialog
+
+    ngoai = tmp_path / "ngoai"
+    cua_a = tmp_path / "cua_a"
+    ngoai.mkdir()
+    cua_a.mkdir()
+    file_dialog.remember_directory(str(ngoai), file_dialog.DIR_KIND_OPEN)
+
+    tep = cua_a / "anh.png"
+    tep.write_bytes(b"")
+    assert file_dialog.start_directory(hint=str(tep)) == str(cua_a)
+
+    # Ten tep chua ton tai van mo dung cho cua no (dang luu bai ben canh):
+    assert file_dialog.start_directory(hint=str(cua_a / "moi.png")) == str(cua_a)
+
+    # Hint vo nghia (ca thu muc cung khong con) -> quay ve cai da nho
+    vong = str(tmp_path / "khong_co" / "anh.png")
+    assert file_dialog.start_directory(hint=vong) == str(ngoai)
+
+
+def test_huy_hop_thoai_khong_lam_mat_nho(store, tmp_path):
+    """Nguoi dung bam Cancel (duong dan rong) thi thu muc da nho van nguyen ven."""
+    from gui.util import file_dialog
+
+    da_dung = tmp_path / "da_dung"
+    da_dung.mkdir()
+    file_dialog.remember_directory(str(da_dung), file_dialog.DIR_KIND_SAVE)
+
+    file_dialog.remember_directory("", file_dialog.DIR_KIND_SAVE)
+    assert store.last_dir(file_dialog.DIR_KIND_SAVE) == str(da_dung)
+
+
+def test_luu_ten_tep_moi_ghe_vao_thu_moc_da_nho(store, tmp_path, monkeypatch):
+    """get_save_file_name ghep ten du dinh vao thu muc gan nhat chu khong bo tro."""
+    from PyQt6.QtWidgets import QFileDialog
+    from gui.util import file_dialog
+
+    da_dung = tmp_path / "de_luu"
+    da_dung.mkdir()
+    file_dialog.remember_directory(str(da_dung), file_dialog.DIR_KIND_SAVE)
+
+    seen = {}
+
+    def fake_save(parent, title, directory, name_filter, *args, **kwargs):
+        seen["directory"] = directory
+        return str(da_dung / "ket_qua.pap"), "PAKMA Project (*.pap)"
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(fake_save))
+    path, _ = file_dialog.get_save_file_name(
+        None, "Save", "PAKMA Project (*.pap)", hint="untitled.pap")
+
+    assert seen["directory"] == os.path.join(str(da_dung), "untitled.pap")
+    assert path == str(da_dung / "ket_qua.pap")
+    assert store.last_dir(file_dialog.DIR_KIND_SAVE) == str(da_dung)
+
+
+def test_main_view_mo_file_nho_thu_moc_vua_dung(qtbot, store, tmp_path, monkeypatch):
+    """Noi that cua hop Mo trong MainView: lan dau cho demo, lan sau cho da dung."""
+    from PyQt6.QtWidgets import QFileDialog
+    from gui.main_view import MainView
+    from gui.util import file_dialog
+
+    cong_viec = tmp_path / "cong_viec"
+    cong_viec.mkdir()
+    seen = []
+
+    def fake_open(parent, title, directory, name_filter, *args, **kwargs):
+        seen.append(directory)
+        return "", ""              # bam Cancel de khong tai tep nao
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(fake_open))
+    view = MainView()
+    qtbot.addWidget(view)
+
+    view.open_file_dialog()
+    assert seen[0] == file_dialog.demo_project_dir()
+
+    file_dialog.remember_directory(str(cong_viec), file_dialog.DIR_KIND_OPEN)
+    view.open_file_dialog()
+    assert seen[1] == str(cong_viec)
+
+    # Cancel khong duoc xoa bo nho da co
+    view.open_file_dialog()
+    assert seen[2] == str(cong_viec)
 
 
 def test_project_options_khong_con_muc_ngon_ngu_nua(qtbot):

@@ -10,13 +10,14 @@ from pathlib import Path
 from typing import Tuple
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QCheckBox, QFileDialog, QGraphicsView, QGraphicsScene,
+    QCheckBox, QGraphicsView, QGraphicsScene,
     QGroupBox, QScrollArea, QGridLayout, QToolButton, QFrame, QWidget
 )
 from PyQt6.QtCore import Qt, QRectF, QSize
 from PyQt6.QtGui import QPixmap, QPainter, QIcon
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.util import file_dialog
 from model.widget_model import WidgetModel
 from util.constants import (
     ATTR_IMAGE_DATA, ATTR_IMAGE_FLIP_H, ATTR_IMAGE_FLIP_V, ATTR_IMAGE_URL, TAB_IMAGE
@@ -189,11 +190,11 @@ class ImageDialogSheet(PropertyDialogSheet):
     # Slots
     # ------------------------------------------------------------------
     def _on_load_image(self):
-        file_path, _ = QFileDialog.getOpenFileName(
+        file_path, _ = file_dialog.get_open_file_name(
             self,
             tr('dialog.choose_image_file', "Choose image file"),
-            "",
-            tr('dialog.image_filter', "Image Files (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All Files (*)")
+            tr('dialog.image_filter', "Image Files (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All Files (*)"),
+            hint=self._selected_path or self._orig_url
         )
         if file_path:
             self._selected_path = file_path
@@ -309,11 +310,10 @@ class ImageDialogSheet(PropertyDialogSheet):
                 tr('dialog.export_no_image', "No image to export"))
             return
 
-        target, _sel = QFileDialog.getSaveFileName(
+        target, _sel = file_dialog.get_save_file_name(
             self,
             tr('dialog.export_image_title', "Export bitmap"),
-            suggested,
-            EXPORT_FILTERS)
+            EXPORT_FILTERS, hint=suggested)
         if not target:
             return
 
