@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QHBoxLayout, QLabel, QCheckBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_GENERAL, GRP_MV_BASE_LINE, GRP_CV_OPTIONS, GRP_CV_VECTORS_SETUP,
@@ -100,6 +100,9 @@ class MultiVectorPropSheet(PropertyDialogSheet):
         for tf in (self.tf_from_x, self.tf_from_y, self.tf_to_x, self.tf_to_y,
                    self.tf_count, self.tf_length, self.tf_angle, self.tf_weight):
             self.register_input_target(tf)
+
+        # 0.8.7: goc vector la RADIAN (khong co radio don vi) -> goi [0, 2pi).
+        install_angle_wrap(self.tf_angle, lambda: False)
 
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):

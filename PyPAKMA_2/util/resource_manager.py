@@ -17,7 +17,7 @@ from util.constants import (
     PALETTE_ALTERNATE_BASE,
     PALETTE_BUTTON, PALETTE_BUTTON_TEXT, PALETTE_HIGHLIGHT, PALETTE_HIGHLIGHTED_TEXT,
     PALETTE_TOOLTIP_BASE, PALETTE_TOOLTIP_TEXT, PALETTE_PLACEHOLDER_TEXT,
-    PALETTE_DISABLED_TEXT, PALETTE_DISABLED_HIGHLIGHT,
+    PALETTE_DISABLED_TEXT, PALETTE_DISABLED_HIGHLIGHT, PALETTE_TOOLTIP_BORDER,
 )
 
 # Re-export Icons để các module tiện sử dụng
@@ -197,6 +197,17 @@ def load_all_stylesheets() -> str:
     return "\n\n".join(combined_css)
 
 
+def tooltip_lock_css() -> str:
+    """0.8.9: sinh quy tắc QToolTip TỪ các hằng màu ở gui_constants (nguồn duy
+    nhất — palette cũng đọc đúng các hằng này, nên ô hint và phần còn lại của
+    giao diện không bao giờ lệch màu). QSS có độ ưu tiên CAO HƠN palette và cao
+    hơn theme tối của hệ điều hành, nên mọi Win10/Win11/Linux/macOS — kể cả máy
+    bật dark mode — hint đều hiện nền vàng nhạt chữ gần đen như nhau."""
+    return (f"QToolTip {{ background-color: {PALETTE_TOOLTIP_BASE}; "
+            f"color: {PALETTE_TOOLTIP_TEXT}; "
+            f"border: 1px solid {PALETTE_TOOLTIP_BORDER}; }}")
+
+
 def apply_app_stylesheet(app: QApplication, filename: str = None):
     """
     Áp dụng stylesheet cho toàn bộ ứng dụng:
@@ -207,6 +218,11 @@ def apply_app_stylesheet(app: QApplication, filename: str = None):
         css = load_stylesheet(filename)
     else:
         css = load_all_stylesheets()
+
+    # 0.8.9: chốt kiểu hint ở cuối stylesheet (ghi đè mọi theme OS — xem
+    # tooltip_lock_css). Đặt cuối để độ ưu tiên QSS cao nhất, không sửa
+    # từng file .qss và không trùng hex với palette.
+    css = f"{css}\n{tooltip_lock_css()}" if css else tooltip_lock_css()
 
     if css:
         app.setStyleSheet(css)

@@ -41,6 +41,8 @@
     "result_value": "= {value}",
     "result_undetermined": "Not determined (needs simulation)",
     "warn_bare_object": "Object '{name}' has no .property — its center ({name}.centerx / .centery) will be used",
+    "warn_unknown_func": "Function '{vars}' doesn't exist — it will work once you create it",
+    "warn_unknown_prop": "Property '{prop}' doesn't exist on '{obj}' — valid names: {hint}",
     "overwrite_title": "Formula will be removed",
     "overwrite_text": "{obj}'s position or size is set by a formula ({terms}). This action replaces that formula with the value you just set, so it will no longer update on its own. Continue?",
     "overwrite_multi_text": "The objects below get their position from a formula. Moving them replaces those formulas with fixed values, so they'll stop following the objects they were linked to:\n{objects}\n\nDo you want to continue?",

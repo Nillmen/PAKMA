@@ -53,6 +53,9 @@ class SimpleAxisRow(QWidget):
         super().__init__(parent)
         self.axis = axis
         self._syncing = False
+        # 0.8.5: theo doi lan truoc do row dang "bam vat" hay khong, de phat
+        # hien buoc chuyen TUYET DOI -> BAM VAT (phai xoa khoang doi cu).
+        self._was_ref = False
 
         self.combo_object = QComboBox(self)
         self.combo_object.setSizePolicy(
@@ -165,6 +168,17 @@ class SimpleAxisRow(QWidget):
             return 0.0
 
     def _on_changed(self, *args):
+        # 0.8.5: khi chuyen tu "(khong - tuyet doi)" sang bam mot vat, gia tri
+        # trong o khoang doi VAN la toa do tuyet doi cu (vi du 620). Neu giu
+        # lai no bi cong vao diem neo cua vat -> `<vat>.centerx + 620` day
+        # vat bay ra khoi man hinh (khong bao loi). Do khoang doi ve 0 de
+        # vat nam ngay tren diem neo, nhin thay duoc; muon lech bao nhieu
+        # thi go them so. Khong ap dung khi nap term (syncing) hoac khi doi
+        # vat/diem neo giua cac lan bam (khoang doi tuong duoc giu).
+        now_ref = self.has_reference()
+        if now_ref and not self._was_ref and not self._syncing:
+            self.edit_offset.clear()
+        self._was_ref = now_ref
         self._update_state()
         if self._syncing:
             return
@@ -173,6 +187,7 @@ class SimpleAxisRow(QWidget):
     def _update_state(self):
         """Khoá combo điểm khi không bám vật nào + đổi tooltip cho đúng nghĩa."""
         has_ref = self.has_reference()
+        self._was_ref = has_ref
         self.combo_anchor.setEnabled(has_ref)
         self.edit_offset.setToolTip(
             tr("dialog.location_offset_rel_tip",

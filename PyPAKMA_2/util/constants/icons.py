@@ -25,6 +25,7 @@ class Icons:
     STOP = "stop.gif"
     STEP = "forward.gif"               # Tien 1 buoc (F11) - tai dung icon ho san co
     REPLAY = "backward.gif"            # Phat lai vet (F10) - tai dung icon ho san co
+    RESET = "reset.png"                # 0.8.8: ve dau (vong tron mui ten) - tach khoi stop.gif
     COPY = "ed_Copy.gif"
     CUT = "ed_Cut.gif"
     PASTE = "ed_Paste.gif"

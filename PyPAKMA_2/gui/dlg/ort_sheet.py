@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.dlg.simple_location_panel import SimpleLocationPanel
-from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
 from gui.input.number_line_edit import make_number_validator
 from model.widget_model import WidgetModel
 from util.constants import (
@@ -34,7 +34,7 @@ from util.constants import (
 from util import scene_index
 from util.i18n import tr
 from util.resource_manager import scale_css_font_sizes
-from util.math_util import format_number
+from util.math_util import format_number, wrap_shear_deg
 from util.ref_graph import extract_refs, find_cycle
 
 
@@ -63,6 +63,10 @@ class AngleControls(QWidget):
         self.edit_angle = FormulaLineEdit(self, scope="animation")
         self.edit_angle.setPlaceholderText(
             tr("formula.placeholder_num_or_formula", example="45, theta(t)..."))
+        # 0.8.7: roi o (Enter/Tab/click cho khac) ma dang la SO thuan -> viet
+        # lại thanh goc tuong duong gon hon (9999999999 -> 279). Cong thuc giu nguyen.
+        # Bo gan dung chung `install_angle_wrap` cho moi o goc trong app.
+        install_angle_wrap(self.edit_angle, lambda: self.rad_deg.isChecked())
         grid.addWidget(lbl_rot, 0, 0)
         grid.addWidget(self.edit_angle, 0, 1)
         lay.addLayout(grid)
@@ -106,10 +110,23 @@ class AngleControls(QWidget):
             self.edit_shear = FormulaLineEdit(self.shear_row, scope="animation")
             self.edit_shear.setPlaceholderText(
                 tr("formula.placeholder_num_or_formula", example="0, shear(t)..."))
+            # 0.8.7: quy số hiển thị về đúng giá trị widget đang áp
+            # (widget.set_shear_deg cũng gói (-90,90] + kẹp ±80 — giữ đồng bộ 1-1).
+            self.edit_shear.editingFinished.connect(self._normalize_shear_display)
             # Nhãn gợi ý cho hộp Save Guard (ngoài QFormLayout nên không tự đọc được).
             self.edit_shear._field_label_text = lbl_shear.text()
             h_shear.addWidget(self.edit_shear)
             v_shear.addLayout(h_shear)
+
+    def _normalize_shear_display(self):
+        """0.8.7: góc xiên là SỐ thuần -> hiện đúng giá trị widget áp dụng,
+        gọi cùng hàm gói góc `wrap_shear_deg` với widget.set_shear_deg nên số
+        trong ô và hình nghiêng trên canvas KHÔNG BAO GIỜ cũng khớp nhau."""
+        try:
+            val = float(self.edit_shear.text().strip().replace(",", "."))
+        except ValueError:
+            return
+        self.edit_shear.setText(format_number(wrap_shear_deg(val)))
 
     def _on_unit_toggled(self, checked: bool):
         """Chuyển đổi hiển thị giữa Độ và Radian (giữ nguyên nếu là công thức)."""

@@ -18,9 +18,10 @@ from PyQt6.QtGui import QKeyEvent
 
 from gui.input.formula_completer_popup import FormulaCompleterPopup
 from util.i18n import tr
+from util.math_util import format_number, wrap_angle
 from util.constants import (
     MATH_FUNCTIONS, MATH_CONSTANTS, TIME_VARIABLES, COMPLETER_BADGE_COLORS,
-    OBJECT_PROPERTIES, ANCHOR_TO_PROPERTY,
+    OBJECT_PROPERTIES, ANCHOR_TO_PROPERTY, REF_PROPERTY_TOKENS,
     catalog_for_widget, REF_GROUP_LABELS, REF_GROUP_ORDER,
 )
 
@@ -39,10 +40,58 @@ SEVERITY_OK = "ok"
 SEVERITY_WARN = "warn"
 SEVERITY_BLOCK = "block"
 
+# 0.8.4: băt tên THUỘC TÍNH sai trên tham chiếu vật thể. Runtime (widget.py
+# _REF_TERM_PATTERN) chi dich duoc cac token duoi day — truoc day toan bo
+# `<vat>.batkynao` duoc normalize ve __WIDGET__ nen `oval1.cccc` run im lang.
+# Thu tu dai -> NGAN (dai hon dat truoc) vi `center` la dau cua `centerx`,
+# `top` cua `topy`, `left` cua `leftx`... neu ngan dat truoc se an mot phan
+# ten dai va de loi chu -> AST bao nham cu phap.
+REF_PROPERTY_ALT = "|".join(sorted(REF_PROPERTY_TOKENS, key=len, reverse=True))
+# <vat>.prop / vat.prop — bat ca ten (de bao 'khong tim thay vat') va prop
+# (de bao prop khong ton tai). Prop sai van duoc giu nguyen khi normalize
+# -> AST bao cu phap (chan do), dung de loi chay im lang.
+_REF_PROP_RE = re.compile(r"<([\w\s]+)>(?:\.([A-Za-z_]\w*))?")
+_BARE_DOT_RE = re.compile(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)")
+# Getter that su ton tai tren WidgetWrapper (khong phai moi `get*` deu chay
+# duoc) — getter la lang le thi runtime nem AttributeError im lang.
+_KNOWN_GETTERS = frozenset({
+    "getattr", "getcenterx", "getcentery", "getendx", "getendy", "getheight",
+    "getpointx", "getpointy", "getstartx", "getstarty", "gettext", "getvalue",
+    "getwidth", "getx", "gety", "isvisible",
+})
+# Nhãn gọn cho gợi ý trong thông báo lỗi
+REF_PROPERTY_HINT = "centerx/centery, leftx/rightx, topx/bottomx, x/y, w/h, width/height, startx/endx/middlex, get…()"
+
+
+def _is_known_getter(name: str) -> bool:
+    """Ten `getX`/`get_x` co that su co tren wrapper cua widget khong (khong phan biet hoa thuong)."""
+    key = name.lower().replace("_", "")
+    return key in _KNOWN_GETTERS or key.startswith("getattr")
+
 # 0.7.6: tat nhan gia tri tinh duoc ("= 309") canh o cong thuc. Backend van
 # tinh (Formular-Engine, live preview, Save van dung gia tri that) — chi phan
 # HIEN THI bi go, tranh nham lan "da luu gia tri" trong Properties.
 SHOW_RESULT_LABELS = False
+
+
+def install_angle_wrap(field: QLineEdit, is_degrees) -> None:
+    """Gắn vào một ô nhập GÓC thói quen 'rời ô -> viết lại số tương đương gọn'.
+
+    Khi rời field (Enter/Tab/click chỗ khác) mà nội dung là SỐ THUẦN thì quy về
+    [0,360) (đang Độ) hoặc [0,2π) (đang Radian) bằng `wrap_angle`; công thức hay
+    ô trống được GIỮ NGUYÊN (không bao giờ tự sửa chữ người dùng). `is_degrees`
+    là hàm trả True/False theo đơn vị đang chọn của chủ sở hữu (đọc radio).
+    Dùng chung cho mọi ô góc (OrtSheet/Endpunkt/Pin/Chain/Multi) để logic chỉ có
+    MỘT nơi.
+    """
+    def _normalize():
+        try:
+            val = float(field.text().strip().replace(",", "."))
+        except ValueError:
+            return
+        field.setText(format_number(wrap_angle(val, bool(is_degrees()))))
+
+    field.editingFinished.connect(_normalize)
 
 
 class FormulaLineEdit(QLineEdit):
@@ -413,8 +462,11 @@ class FormulaLineEdit(QLineEdit):
         if not text:
             # Nếu scope là animation thì cho phép rỗng hoặc số mặc định
             return True if self.scope == "animation" else False
-        valid, _, _ = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
-        return valid
+        valid, _, sev = self.validate_formula(
+            text, self.allowed_variables, self.model_variables, self.scope,
+            known_props=self._known_ref_props())
+        # 0.8.4: BLOCK only chan luu (WARN van cho luu)
+        return valid and sev != SEVERITY_BLOCK
 
     def get_error_message(self) -> str:
         """Trả về thông báo lỗi CHẶN (block) gần nhất (rỗng nếu chỉ warn/valid)."""
@@ -473,7 +525,9 @@ class FormulaLineEdit(QLineEdit):
                 self._clear_result_label()
             return
 
-        ok, msg, severity = self.validate_formula(text, self.allowed_variables, self.model_variables, self.scope)
+        ok, msg, severity = self.validate_formula(
+            text, self.allowed_variables, self.model_variables, self.scope,
+            known_props=self._known_ref_props())
 
         # Section 6: Kiem tra ten doi tuong <Name> co ton tai tren scene khong (WARN)
         scene = self._get_scene() if self.scope == "animation" else None
@@ -502,6 +556,9 @@ class FormulaLineEdit(QLineEdit):
                          "Object '{name}' has no .property — its center ({name}.centerx / .centery) will be used",
                          name=ref)
                 severity = SEVERITY_WARN
+
+        # Section 6c (0.8.4): prop/gia tri khong ton tai tren vat duoc kiem
+        # TRONG validate_formula (known_props) de Save Guard cung phat hiên.
 
         self._is_valid = ok
         self._severity = severity
@@ -593,18 +650,54 @@ class FormulaLineEdit(QLineEdit):
         else:  # INVALID
             self._set_result_text("", "invalid")
 
+    def _known_ref_props(self) -> Optional[Set[str]]:
+        """Tap ten thuoc tinh (MAI HIEM hoa) cua vat dang bi tham chieu trong
+        cong thuc, lay tu scene (animation scope). Tra None khi khong co scene
+        hoac khong tham chieu vat nao — validate_formula se bo qua buoc kiem
+        tra prop (0.8.4).
+        """
+        if self.scope != "animation":
+            return None
+        refs = [m[0] for m in _REF_PROP_RE.findall(self.text()) if m[0]]
+        if not refs:
+            return None
+        scene = self._get_scene()
+        if scene is None:
+            return None
+        from gui.widget.widget import Widget
+        props: Set[str] = set()
+        for item in scene.items():
+            if not isinstance(item, Widget) or not getattr(item, "name", ""):
+                continue
+            nm = item.name.strip().lower()
+            if any(nm == r.strip().lower() for r in refs):
+                for tok, _grp in catalog_for_widget(item):
+                    props.add(tok.lower())
+        if not props:
+            return None
+        # getattr la accessor chung (value/text/color/...), khong nam trong
+        # catalog theo loai -> luon duoc chap nhan.
+        props.add("getattr")
+        return props
+
     @classmethod
     def validate_formula(
         cls,
         expr: str,
         allowed_vars: Optional[Set[str]] = None,
         model_vars: Optional[Set[str]] = None,
-        scope: str = "model"
+        scope: str = "model",
+        known_props: Optional[Set[str]] = None
     ) -> tuple[bool, str, str]:
         """
         Kiem tra tinh hop le cua bieu thuc toan hoc theo Scope.
         Tra ve: (ok, message, severity) voi ok = (severity != BLOCK).
         severity ∈ {SEVERITY_OK, SEVERITY_WARN, SEVERITY_BLOCK}.
+
+        known_props (0.8.4): tap ten thuoc tinh/goi duoc MAI HIEM hoa cua vat
+        dang duoc tham chieu (tu scene, neu lay duoc). Token `get*` duoc
+        normalize thuy nen cu phap luon dung -> chi so voi known_props moi
+        phat hiên getter gay ra (`getCenteX`). De None = khong kiem tra.
         """
         clean_expr = expr.strip()
         if not clean_expr:
@@ -626,7 +719,8 @@ class FormulaLineEdit(QLineEdit):
             for p in parts:
                 if p.lower().startswith("if "):
                     continue
-                _v, m, sev = cls.validate_formula(p, allowed_vars, model_vars, scope)
+                _v, m, sev = cls.validate_formula(
+                    p, allowed_vars, model_vars, scope, known_props=None)
                 if sev == SEVERITY_BLOCK:
                     return False, m, SEVERITY_BLOCK
                 if sev == SEVERITY_WARN and not warn_msg:
@@ -647,13 +741,19 @@ class FormulaLineEdit(QLineEdit):
         #  trong biểu thức điều kiện `x < 0`, `t >= 5`, ... . Widget-ref `<obj>`
         #  sai cú pháp sẽ bị AST bắt ở bước 3.)
 
-        # Kiểm tra toán tử liên tiếp không hợp lệ
-        if re.search(r"\+\+|\-\-|\/\/|[\+\-\*\/][\*\/]", clean_expr):
+        # Kiểm tra toán tử liên tiếp không hợp lệ.
+        # 0.8.4: `**` la phep muu (ket hop ^ -> ** o buoc 2) -> KHONG bi coi la
+        # toan tu lien tiep; cac cap dan 2 dau cua `**` (a ** * b) van bi AST chan.
+        if re.search(r"\+\+|-{2,}|//|[-+/][*]|[+*/][/]|[*][/+]", clean_expr):
             return False, tr("formula.err_operators"), SEVERITY_BLOCK
 
         # 2. Chuẩn hóa biểu thức
-        #    a) Dạng `<obj>` hoặc `<obj>.prop` / `<obj>.method()`
-        norm_expr = re.sub(r"<([\w\s]+)>(?:\.\w+(?:\(\))?)?", r"__WIDGET__", clean_expr)
+        #    a) Dạng `<obj>` hoặc `<obj>.prop` / `<obj>.method()` — chi token
+        #       that su duoc runtime dich (REF_PROPERTY_TOKENS + moi `get*`
+        #       thuy vien). Prop lang le bi BO LAI -> AST bao cu phap (0.8.4).
+        norm_expr = re.sub(
+            r"<([\w\s]+)>(?:(?i:\." + REF_PROPERTY_ALT + r"(?:\(\))?))?",
+            r"__WIDGET__", clean_expr)
         #    b) Dạng thô `obj.attr` / `obj.method()`. Scope animation cho
         #       phép gọi bất kỳ property/method nào trên widget (ball.x,
         #       ball.getX(), ball.getCenter(), ...) → normalize rộng. Scope
@@ -685,10 +785,19 @@ class FormulaLineEdit(QLineEdit):
 
         # 4. Kiểm tra các biến và hàm sử dụng
         names = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name)]
+        # 0.8.4: ten dung sau dau cham (vat.prop) khong phai bien -> khong dem
+        # vao tap goi ham (neu khong `<a>.centerx` bi bao nham la ham 'centerx').
+        prop_names = {p for (_o, p) in _BARE_DOT_RE.findall(clean_expr)}
+        called = {
+            n.func.id for n in ast.walk(tree)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+            and n.func.id != "__WIDGET__" and n.func.id not in prop_names
+        }
         unknown_vars = []
         unconnected_model_vars = []
         unexported_model_vars = []
         recognized_vars = []
+        unknown_funcs = []
 
         for name in names:
             if name == "__WIDGET__":
@@ -705,6 +814,9 @@ class FormulaLineEdit(QLineEdit):
                     unexported_model_vars.append(name)
                 else:
                     unconnected_model_vars.append(name)
+            # 0.8.4: `foo(...)` dang GOI HAM -> bao ham, khong bao bien
+            if name in called:
+                unknown_funcs.append(name)
             else:
                 # Bất kỳ tên định danh nào không nằm trong tập biến được phép hoặc mô hình
                 # đều là biến chưa định nghĩa!
@@ -713,6 +825,36 @@ class FormulaLineEdit(QLineEdit):
         # Ba truong hop bien/tham chieu chua du dung: cu phap DUNG, chi thieu
         # ket noi co the bo sung NGOAI hop thoai → WARN (vien vang, van cho
         # luu — parity JPAKMA, runtime tri hon cho den khi bien xuat hien).
+        # Thu tu kiem tra: ham -> prop -> bien -> unconnected -> unexported.
+        # (Prop sai nghiem trong hon 'bien chua dinh nghia' vi no khong the
+        # tu dung khi tao them bien.)
+        if unknown_funcs:
+            unique_funcs = list(dict.fromkeys(unknown_funcs))
+            return True, tr("formula.warn_unknown_func", vars=', '.join(unique_funcs)), SEVERITY_WARN
+
+        # 5. (0.8.4) Ten thuoc tinh tren vat: `get*` duoc normalize thuy nen
+        #    AST khong phat hiên -> so voi token runtime + danh sach getter
+        #    that; neu biet known_props cua vat thi so ca cac token khac.
+        #    `<vat>` tran (khong co dau cham) khong co prop de kiem.
+        unknown_props = []
+        for obj_name, prop in _REF_PROP_RE.findall(clean_expr):
+            if not prop:
+                continue
+            plow = prop.lower()
+            if plow in REF_PROPERTY_TOKENS:
+                continue
+            if plow.startswith("get"):
+                if not _is_known_getter(prop):
+                    unknown_props.append((obj_name, prop))
+            elif known_props is not None and plow not in known_props:
+                unknown_props.append((obj_name, prop))
+        if unknown_props:
+            obj_name, prop = unknown_props[0]
+            return True, tr(
+                "formula.warn_unknown_prop",
+                prop=prop, obj=(obj_name.strip() or "?"), hint=REF_PROPERTY_HINT
+            ), SEVERITY_WARN
+
         if unknown_vars:
             unique_unknown = list(dict.fromkeys(unknown_vars))
             return True, tr("formula.warn_undefined_var", vars=', '.join(unique_unknown)), SEVERITY_WARN
