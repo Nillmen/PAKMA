@@ -83,6 +83,11 @@ class PMScriptGenerator:
     def __init__(self, doc: Document):
         self.doc = doc
         self.settings: WidgetModel = doc.settings
+        # Bộ sinh mã lõi đang chạy (gắn trong generate_script) — cần để bơm
+        # chuỗi lệnh thiết bị đo vào sub hoạt họa, Ánh xạ tham số `scripter`
+        # trong PMScriptGenerator.java. Gọi trực tiếp _print_animation_subroutines
+        # (đường test cũ) thì trường này là None -> bỏ qua bơm measle.
+        self.scripter = None
 
     def generate_script(self) -> str:
         """Sinh toàn bộ mã nguồn kịch bản PASCL hoàn chỉnh của dự án."""
@@ -97,6 +102,7 @@ class PMScriptGenerator:
             scripter_cls = self.SCRIPTERS[0]
 
         scripter = scripter_cls(script=script, settings=self.settings, params=params, topology=topology, doc=self.doc)
+        self.scripter = scripter
         scripter.generate_script()
 
         # Bổ sung các hàm hoạt họa: updateAnimation, setupAnimation, tidyupAnimation
@@ -291,11 +297,21 @@ class PMScriptGenerator:
         user_setup = self.settings.get_string(ATTR_SETUP_SCRIPT, "").strip()
         if user_setup:
             script.add_line(user_setup)
+        # Nối thiết bị đo thật: mở kênh, đặt chu kỳ lấy mẫu theo bước vi phân
+        # rồi đọc ngay một mẫu đầu tiên (Ánh xạ PMScriptGenerator.java:143-144
+        # scripter.setupMeasle + updateMeasle, đặt sau ATTR_SETUP_SCRIPT người dùng).
+        if self.scripter is not None:
+            self.scripter.setup_measle()
+            self.scripter.update_measle()
         script.print_end_block()
 
         # 4. sub tidyupAnimation()
         script.print_subroutine(TIDYUP_SUB)
         script.print_begin_block()
+        # Dừng + đóng thiết bị TRƯỚC khi chạy dọn dẹp của người dùng
+        # (Ánh xạ PMScriptGenerator.java:150 scripter.tidyupMeasle).
+        if self.scripter is not None:
+            self.scripter.tidyup_measle()
         for line in tidyup_lines:
             script.add_line(line)
 
