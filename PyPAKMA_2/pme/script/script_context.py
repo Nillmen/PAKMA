@@ -139,6 +139,19 @@ class ScriptContext(QObject):
         self._wrapper_cache[key] = (item, wrapper)
         return wrapper
 
+    def wrap_widget(self, item) -> WidgetWrapper:
+        """0.8.12: Bọc widget được tạo TRỰC TIẾP từ script (hàm toàn cục
+        createWidget - CreateWidgetNode.java) thành wrapper để gọi method ngay:
+        `<w> := createWidget("Rect",0,0,50,50); <w>.setColor(..)`.
+
+        Khác get_widget(): ở đây đã có sẵn đối tượng (không cần tìm theo tên),
+        nhưng vẫn ghi cache theo tên của chính widget đó để lần sau tham
+        chiếu `<tên>` trúng cùng một wrapper (duy nhất một đối tượng, không
+        phóng wrapper trùng lặp). Cách này nằm trong pme, không nợ gui.
+        """
+        name = str(getattr(item, "name", "") or "").strip().lower()
+        return self._wrap_widget(item, name or id(item))
+
     def get_widget_group(self, items: list) -> WidgetGroupWrapper:
         """Tạo nhóm tập hợp các widget."""
         wrappers = []

@@ -345,6 +345,45 @@ class WidgetPanel(QGraphicsScene):
             cmd.execute(None)
         return widget
 
+    def create_widget_by_class(self, cls_name: str, x: float, y: float,
+                               w: float, h: float) -> Optional[Widget]:
+        """0.8.12: Hậu thuẫn cho hàm script createWidget(clsName, x, y, w, h)
+        (CreateWidgetNode.java trong JPAKMA - WidgetFactory.getPrototype theo
+        TÊN LỚP widget).
+
+        Vì sao nằm ở gui thay vì pme: bảng tên-lớp → lớp widget là thuộc tính
+        riêng của tầng hiển thị (ANIMATION_WIDGET_MAP/PM_WIDGET_MAP), còn máy
+        ảo PASCL (pme/script) không được import gui - nên evaluator gọi hàm
+        này bằng duck-typing (hasattr trên scene), đúng tính duck-typing mà
+        _fn_clear_canvas đã dùng.
+
+        Tái dùng create_widget_at() để giữ NGUYÊN chuỗi phát hành: sinh tên
+        duy nhất (getDefaultName kiểu JPAKMA), nối document, và quan trọng
+        nhất - CreateWidgetCommand qua command_processor nên Undo/Redo bao
+        được widget tạo bằng script (JPAKMA: UndoManager cũng lệnh này).
+        Trả None nếu tên không thuộc về lớp widget nào (Java: proto==null).
+
+        Thuật toán tìm tên lớp: quét giá trị của hai map, so __name__ không
+        phân biệt hoa/thuong; ten goc Java ("Rect", "OvalWidget",...) deu
+        trúng nếu người dùng thêm/bớt hậu tố "Widget" (người dùng viết
+        "Rect" hay "RectWidget" trong script JPAKMA cũ). Vị trí là góc trên
+        trái của hình chữ nhật (x, y) kiểu JPAKMA → tâm của Qt (pos của
+        QGraphicsItem nằm giữa) nên cộng thêm (w/2, h/2), khớp moveTo.
+        """
+        want = str(cls_name).strip().lower()
+        if not want:
+            return None
+        # Cho phép viết "Rect" hoac "RectWidget": thieu hau to thi bo sung.
+        candidates = {want, want + "widget"}
+        for mapping in (ANIMATION_WIDGET_MAP, PM_WIDGET_MAP):
+            for tool_id, widget_cls in mapping.items():
+                if widget_cls.__name__.lower() in candidates:
+                    # Goc -> tam: pos cua Qt la tam (pivot) cua widget.
+                    center = QPointF(float(x) + float(w) / 2.0,
+                                     float(y) + float(h) / 2.0)
+                    return self.create_widget_at(tool_id, center)
+        return None
+
     def build_component_menu(self, scene_pos: Optional[QPointF] = None) -> QMenu:
         """Menu ngữ cảnh vùng trống: thêm Widget ngay tại điểm chuột phải.
 

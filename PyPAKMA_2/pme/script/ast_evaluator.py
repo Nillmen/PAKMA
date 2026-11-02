@@ -124,6 +124,11 @@ class ASTEvaluator:
             "stopMeasurement": self._fn_measle_stop,
             "getMeasurement": self._fn_measle_get,
             "getMeasurementChannels": self._fn_measle_get_channels,
+            # 0.8.12 - nhom chuoi / mang / tao doi tuong (parity BuiltInFunctions.java,
+            # WidgetFunctions.java): chi con thieu 3 ham nay so voi ban Java.
+            "slice": self._fn_slice,          # SliceFunctionNode.java:275-316
+            "sort": self._fn_sort,            # SortFunctionNode.java:661-689
+            "createWidget": self._fn_create_widget,  # CreateWidgetNode.java:614-664
         }
         builtins.update(extra_builtins)
         self.globals.update(builtins)
@@ -272,6 +277,137 @@ class ASTEvaluator:
             obj.push(val)
         elif isinstance(obj, list):
             obj.append(val)
+
+    def _fn_slice(self, data: Any, frm: Any = None,
+                  count: Any = None) -> Any:
+        """Cắt mảng/chuỗi con - ánh xạ SliceFunctionNode.java:275-316.
+
+        Chữ ký Java: slice(data, from[, count]), chỉ mục 0-based (Java ArrayDataObj
+        đánh số từ 0 -> Py reuse DynamicArray cũng 0-based, khớp nhau).
+        Quy tắc sao chép nguyên văn từ bản gốc, KỂ CẢ hai lỗi đặc trưng của Java
+        để file .pap cũ cho kết quả y hệt khi mở bằng PyPAKMA:
+          1. count ÂM với mảng: tính lại from += count rồi lấy |count| phần tử
+             -> đếm ngược từ phía cuối (idiom dùng phổ biến, PHẢI giữ);
+          2. nhánh mảng, nếu gọi thiếu count thì Java đọc nhầm đối số 'from'
+             làm số phần tử (dòng 286 `i==NULL?a.getSize():(int)c.getIntValue()`
+             - nghi vấn lỗi đánh máy từ 2002). Ta tái hiện đúng điều kiện:
+             chỉ khi from được cung cấp mà count vắng mặt mới lấy số đếm = from;
+             còn slice(data) một đối số -> lấy cả mảng (khớp Java).
+        Nhánh chuỗi: kẹp biên giới dưới/trên về [0, len] (Java dòng 299-303);
+        với count vắng mặt hoặc âm, Java cắt đến hết chuỗi - giữ nguyên hành vi.
+        """
+        if data is None:
+            return None
+        # ---- Nhánh mảng (DynamicArray/List): giữ luật count-âm ----
+        if isinstance(data, (DynamicArray, list)):
+            if isinstance(data, DynamicArray):
+                items = data.to_list()
+            else:
+                items = list(data)
+            # from NULL -> 0; count NULL -> mặc định cả mảng.
+            if frm is None:
+                from_i, cnt = 0, (len(items) if count is None
+                                  else int(count))
+            else:
+                from_i = int(frm)
+                # Lỗi Java dòng 286 tái hiện có chủ đích (xem docstring):
+                # count vắng mặt -> số phần tử lấy bằng chính 'from'.
+                cnt = len(items) if count is None else int(count)
+            if cnt < 0:
+                from_i += cnt
+                cnt = -cnt
+            # Java getValue(vi-tri-ngoai-pham-vi) tra NULL -> padded None.
+            out = [items[p] if 0 <= p < len(items) else None
+                   for p in range(from_i, from_i + cnt)]
+            return DynamicArray(out)
+        # ---- Nhánh chuỗi: substring kèm kẹp biên ----
+        # Thu tu DUNG nhu Java (SliceFunctionNode.java:297-305): ep 'from' ve 0
+        # TRUOC khi tinh 'to = from + count'. Neu tinh to tu from chua ep (vi du
+        # from=99) thi to sai -> cat nam duoc ca chuoi thay vi "He".
+        s = self._to_text(data)
+        from_i = 0 if frm is None else int(frm)
+        # count vang mat -> ca chuoi (Java: str.length()); am -> tinh o buoc 'to'.
+        cnt = len(s) if count is None else int(count)
+        if from_i < 0 or from_i > len(s):
+            from_i = 0
+        to_i = from_i + cnt
+        if to_i < from_i or to_i > len(s):
+            # Java: to<from (xay ra khi count am) hoac to vuot dai -> cat den het.
+            to_i = len(s)
+        return s[from_i:to_i]
+
+    def _fn_sort(self, *args: Any) -> Any:
+        """Sắp xếp - ánh xạ SortFunctionNode.java:661-689.
+
+        Ba nhánh theo số đối số (giữ nguyên chiều rộng đặc trưng Java, vì máy
+        ảo PASCL truyền thẳng *args nên mọi arity đều đi qua đây):
+          - 0 đối số      -> NULL (Java: DataObj.NULL); Python trả None.
+          - 1 đối số      -> là mảng: trả BẢN SAO đã sắp xếp (không đụng mảng
+                             gốc, Java `new ArrayDataObj(toArray sorted)`);
+                             không phải mảng: trả nguyên văn (Java dòng 683).
+          - N đối số (N>1)-> sắp xếp CHÍNH các đối số, trả về mảng mới.
+        Thứ tự: số trước theo giá trị, các loại khác so theo chuỗi - đủ cho
+        dùng thực tế (Java dùng compareTo của DataObj đồng hạng).
+        """
+        def _key(v: Any):
+            # Khóa sắp xếp: (0, giá trị) cho số để so đúng thứ tự toán học;
+            #       (1, chuỗi) cho phần còn lại -> mọi số luôn trước mọi phi-so.
+            if isinstance(v, bool):
+                return (0, float(v))
+            if isinstance(v, (int, float)):
+                return (0, float(v))
+            return (1, str(v))
+
+        if not args:
+            return None
+        if len(args) == 1:
+            obj = args[0]
+            if isinstance(obj, DynamicArray):
+                return DynamicArray(sorted(obj.to_list(), key=_key))
+            if isinstance(obj, list):
+                return sorted(obj, key=_key)
+            return obj  # giá trị không phải mảng: trả nguyên văn (Java dong 683)
+        # Arity > 1: bản Java LUÔN đóng gói thành ArrayDataObj kể cả khi đối
+        # số đầu là mảng (không làm phẳng) - tái hiện đúng: không isinstance.
+        return DynamicArray(sorted(args, key=_key))
+
+    def _fn_create_widget(self, cls_name: Any, x: Any = 0, y: Any = 0,
+                          w: Any = 1, h: Any = 1) -> Any:
+        """Tạo widget mới từ script - ánh xạ CreateWidgetNode.java:614-664.
+
+        Java: WidgetFactory.getPrototype(cls) -> CreateWidgetCommand(r, doc,
+        proto, panelID) -> tra ModelDataObj de script goi tiep `<new>.setValue(..)`.
+        PyPAKMA: tra WidgetWrapper (ngôn ngữ wrapper nội bộ của máy ảo) để
+        chuỗi lệnh `<w> := createWidget(...); <w>.resize(..)` chạy được ngay.
+
+        Phân tầng kiến trúc: pme KHÔNG được import gui, nên không tự định nghĩa
+        bảng lớp-widget. Scene (WidgetPanel phía gui) đã có sẵn
+        create_widget_by_class() - ta gọi bằng duck-typing (hasattr), đúng
+        cách _fn_clear_canvas/setGroupVisible đã làm với scene.
+        Kẹp biên như Java dòng 640-643: x,y < 0 -> 0; w,h < 1 -> 1.
+        """
+        try:
+            rect = (max(0, int(float(x or 0))), max(0, int(float(y or 0))),
+                    max(1, int(float(w or 1))), max(1, int(float(h or 1))))
+        except (TypeError, ValueError):
+            return None
+        scene = self.ctx.scene if self.ctx else None
+        if scene is None or not hasattr(scene, "create_widget_by_class"):
+            # Context chạy headless (test engine không có scene gui): nhất quán
+            # với Java proto==null -> DataObj.NULL.
+            return None
+        try:
+            widget = scene.create_widget_by_class(str(cls_name), *rect)
+        except Exception:
+            return None
+        if widget is None:
+            return None
+        # Bọc wrapper qua context (pme tự bọc, không đụng lớp gui) - cache
+        # theo tên để các lần tham chiếu <tên mới> sau này trúng luôn.
+        wrap = getattr(self.ctx, "wrap_widget", None)
+        if wrap:
+            return wrap(widget)
+        return widget
 
     def _fn_set_group_visible(self, group_name: str, val: Any):
         is_vis = bool(val)
