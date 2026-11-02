@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, pyqtSignal, QEvent, QTimer
 from PyQt6.QtGui import QPainter, QWheelEvent, QKeyEvent, QMouseEvent
 
 from util.constants import Icons, ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP_FACTOR, ZOOM_BAR_MARGIN
+from util.coord_convention import y_scene_to_user
 
 
 class WidgetView(QGraphicsView):
@@ -85,8 +86,11 @@ class WidgetView(QGraphicsView):
         Scene (y hướng xuống) được lật dấu: y_người_dùng = -y_scene.
         Nhờ vậy điểm bên phải/trên gốc có tọa độ dương, bên trái/dưới gốc có
         tọa độ âm — đúng mô tả "X âm bên trái, Y âm phía dưới gốc".
+
+        0.8.11: phép lật dùng chung util.coord_convention với hộp thoại Position
+        để badge tọa độ chuột và ô nhập Y không bao giờ ngược dấu nhau nữa.
         """
-        return scene_pos.x(), -scene_pos.y()
+        return scene_pos.x(), y_scene_to_user(scene_pos.y())
 
     def center_on_origin(self):
         """Đặt gốc tọa độ O(0,0) vào GÓC DƯỚI-TRÁI của viewport.

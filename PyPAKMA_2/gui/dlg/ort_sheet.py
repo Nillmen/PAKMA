@@ -32,6 +32,7 @@ from util.constants import (
     LOCATION_MODE_SIMPLE, LOCATION_MODE_FORMULA,
 )
 from util import scene_index
+from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
 from util.resource_manager import scale_css_font_sizes
 from util.math_util import format_number, wrap_shear_deg
@@ -432,6 +433,10 @@ class OrtSheet(PropertyDialogSheet):
         Bôi trơn qua validation_changed của FormulaLineEdit (đã debounce +
         chặn khi cú pháp sai). Widget khối mới áp dụng; các loại khác bỏ qua.
         Khi bật chế độ Delta, gốc (X₀, Y₀) được cộng thêm vào độ dời.
+
+        0.8.11: ô Y hiển thị theo quy ước vật lý Y-hướng-lên — trước khi đưa
+        cho widget (vẫn tính theo scene) phải lậtกลับ: số thuần thì đổi dấu,
+        công thức giữ nguyên vì engine đánh giá trực tiếp theo hệ scene.
         """
         owner = self.get_owner()
         widget = getattr(owner, "widget", None) if owner else None
@@ -440,8 +445,13 @@ class OrtSheet(PropertyDialogSheet):
         base_x = base_y = 0.0
         if self._delta_enabled():
             base_x = self._parse_float(self.edit_x0.text(), 0.0)
-            base_y = self._parse_float(self.edit_y0.text(), 0.0)
-        widget.preview_location_from_text(self.edit_x.text(), self.edit_y.text(),
+            base_y = y_user_to_scene(self._parse_float(self.edit_y0.text(), 0.0))
+        y_text = self.edit_y.text().strip()
+        try:
+            y_preview = self._fmt(y_user_to_scene(float(y_text.replace(",", "."))))
+        except ValueError:
+            y_preview = self.edit_y.text()
+        widget.preview_location_from_text(self.edit_x.text(), y_preview,
                                           anchor_name=self._selected_anchor(),
                                           base_x=base_x, base_y=base_y)
 
@@ -478,7 +488,8 @@ class OrtSheet(PropertyDialogSheet):
             if not self.edit_x0.text().strip():
                 self.edit_x0.setText(self._fmt(base_x))
             if not self.edit_y0.text().strip():
-                self.edit_y0.setText(self._fmt(base_y))
+                # 0.8.11: ô Y₀ hiển thị Y-hướng-lên -> lật từ scene sang user.
+                self.edit_y0.setText(self._fmt(y_scene_to_user(base_y)))
         self._live_preview_location()
 
     def _on_advanced_toggled(self, checked: bool):
@@ -774,13 +785,16 @@ class OrtSheet(PropertyDialogSheet):
         self.chk_delta.blockSignals(False)
         self.edit_x0.setEnabled(rel)
         self.edit_y0.setEnabled(rel)
+        # X₀/Y₀ là tọa độ scene đã lật sang quy ước hiển thị (0.8.11): Y₀ dương
+        # nghĩa là gốc nằm PHÍA TRÊN đỉnh trên-trái, ngược với trị lưu trong model.
         self.edit_x0.setText(self._fmt(base_x) if rel else "")
-        self.edit_y0.setText(self._fmt(base_y) if rel else "")
+        self.edit_y0.setText(self._fmt(y_scene_to_user(base_y)) if rel else "")
 
         # Gia tri HIEN TAI tren workspace (diem neo + kich thuoc): dung lam phuong
         # an hien thi khi term UNDETERMINED (vd tham chieu vat da bi xoa).
         self.edit_x.set_current_value(design_ax - base_x if rel else design_ax)
-        self.edit_y.set_current_value(design_ay - base_y if rel else design_ay)
+        self.edit_y.set_current_value(
+            y_scene_to_user(design_ay - base_y if rel else design_ay))
         self.edit_w.set_current_value(w0)
         self.edit_h.set_current_value(h0)
 
@@ -793,11 +807,19 @@ class OrtSheet(PropertyDialogSheet):
             self.edit_x.setText(self._fmt(design_ax - base_x if rel else design_ax))
 
         # 2. Nap Toa do Y (ANCHOR = top-left + v*h; center -> v=0.5 = cu)
+        #    0.8.11: số thuần (kể cả yterm chẳng may là số) hiển thị theo
+        #    Y-hướng-lên; công thức giữ nguyên hệ scene vì engine đánh giá
+        #    biểu thức trực tiếp theo tọa độ canvas.
         yterm = model.get_string(ATTR_TERM_Y, "")
         if yterm:
-            self.edit_y.setText(yterm)
+            try:
+                self.edit_y.setText(self._fmt(
+                    y_scene_to_user(float(yterm.replace(",", ".")))))
+            except ValueError:
+                self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(self._fmt(design_ay - base_y if rel else design_ay))
+            self.edit_y.setText(self._fmt(
+                y_scene_to_user(design_ay - base_y if rel else design_ay)))
 
         # 3. Nạp Chiều rộng Width
         wterm = model.get_string(ATTR_TERM_WIDTH, "")
@@ -883,7 +905,11 @@ class OrtSheet(PropertyDialogSheet):
         fallback_ax = float(model.get(ATTR_X, 0)) + _u * w_used
         fallback_ay = float(model.get(ATTR_Y, 0)) + _v * h_used
         base_x = self._parse_float(self.edit_x0.text(), fallback_ax) if rel else 0.0
-        base_y = self._parse_float(self.edit_y0.text(), fallback_ay) if rel else 0.0
+        # 0.8.11: ô Y₀ người dùng nhập theo Y-hướng-lên -> lật sang scene trước
+        # khi lưu/trừ; ô trống thì gốc lấy bằng vị trí neo hiện tại (scene).
+        base_y = (y_user_to_scene(self._parse_float(self.edit_y0.text(),
+                                                    y_scene_to_user(fallback_ay)))
+                  if rel else 0.0)
         if rel:
             model.put(ATTR_POS_RELATIVE, 1)
             model.put(ATTR_BASE_X, int(base_x) if base_x.is_integer() else base_x)
@@ -911,11 +937,12 @@ class OrtSheet(PropertyDialogSheet):
                 tl_x = base_x - _u * w_used
                 model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
 
-        # Luu Y: tu tu, anchor -> top-left = cy - v*h
+        # Luu Y: nhu X nhưng ô hiển thị theo Y-hướng-lên (0.8.11): số thuần thì
+        # lật dấu truoc khi quy ve goc tren-trai = cy - v*h; công thức lưu nguyên.
         ty = self.edit_y.text().strip()
         try:
             delta_y = float(ty)
-            cy = base_y + delta_y if rel else delta_y
+            cy = base_y - delta_y if rel else y_user_to_scene(delta_y)
             tl_y = cy - _v * h_used
             model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
             model.remove(ATTR_TERM_Y)
