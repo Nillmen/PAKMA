@@ -19,11 +19,12 @@ from pathlib import Path
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QPushButton, QCheckBox,
-    QFileDialog, QSpinBox,
+    QSpinBox,
 )
 from PyQt6.QtGui import QPixmap, QTransform
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.util import file_dialog
 from gui.dlg.image_dialog_sheet import (
     ImageDialogSheet, EXPORT_FILTERS, EXPORT_CONVERTIBLE, _ImagePreview,
 )
@@ -106,9 +107,9 @@ class ChainVectorBitmapSheet(PropertyDialogSheet):
         return getattr(self.owner, "widget", None) if self.owner else None
 
     def _on_assign(self):
-        path, _ = QFileDialog.getOpenFileName(
-            self, tr("dialog.choose_image_file", "Choose image file"), "",
-            _IMAGE_FILTER)
+        path, _ = file_dialog.get_open_file_name(
+            self, tr("dialog.choose_image_file", "Choose image file"),
+            _IMAGE_FILTER, hint=self._selected_path)
         if not path:
             return
         self._selected_path = path
@@ -134,10 +135,9 @@ class ChainVectorBitmapSheet(PropertyDialogSheet):
             self.lbl_status.setText(
                 tr("dialog.export_no_image", "No image to export"))
             return
-        suggested = os.path.basename(self._selected_path) if self._selected_path else ""
-        target, _ = QFileDialog.getSaveFileName(
-            self, tr("dialog.export_image_title", "Export bitmap"), suggested,
-            EXPORT_FILTERS)
+        target, _ = file_dialog.get_save_file_name(
+            self, tr("dialog.export_image_title", "Export bitmap"),
+            EXPORT_FILTERS, hint=self._selected_path)
         if not target:
             return
         if not os.path.splitext(target)[1]:

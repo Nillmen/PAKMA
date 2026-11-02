@@ -4,9 +4,10 @@ Tab cấu hình Thuộc tính Nút bấm: Nhãn hiển thị (Label) và Biểu 
 """
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
-    QPushButton, QFileDialog, QGroupBox
+    QPushButton, QGroupBox
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.util import file_dialog
 from model.widget_model import WidgetModel
 from util.constants import ATTR_TEXT, TAB_PROPERTIES, ATTR_ICON
 from util.i18n import tr
@@ -52,11 +53,11 @@ class ButtonDialogSheet(PropertyDialogSheet):
         layout.addStretch()
 
     def _on_choose_icon(self):
-        file_path, _ = QFileDialog.getOpenFileName(
+        file_path, _ = file_dialog.get_open_file_name(
             self,
             tr('dialog.choose_icon_file', "Choose icon file"),
-            "",
-            "Image Files (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All Files (*)"
+            "Image Files (*.png *.jpg *.jpeg *.gif *.bmp *.svg);;All Files (*)",
+            hint=self.edit_icon.text().strip()
         )
         if file_path:
             self.edit_icon.setText(file_path)

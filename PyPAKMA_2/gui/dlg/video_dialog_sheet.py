@@ -14,11 +14,12 @@ Anh xa y tuong tab "Video" cua PAKMA goc (feigen.dfm tsVideo + feigen.pas):
 Mo rong PyPAKMA, khong ton tai trong JPAKMA.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox, QFileDialog, QLineEdit,
+    QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox, QLineEdit,
     QSpinBox,
 )
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.util import file_dialog
 from model.widget_model import WidgetModel
 from util.constants import (
     ATTR_VIDEO_URL, ATTR_VIDEO_LOOP, ATTR_VIDEO_AUTOPLAY, ATTR_VIDEO_SCALE,
@@ -166,8 +167,9 @@ class VideoDialogSheet(PropertyDialogSheet):
         self._refresh_info()
 
     def _on_load(self):
-        path, _ = QFileDialog.getOpenFileName(
-            self, tr("dialog.choose_video", "Choose video file"), "", VIDEO_FILE_FILTER)
+        path, _ = file_dialog.get_open_file_name(
+            self, tr("dialog.choose_video", "Choose video file"), VIDEO_FILE_FILTER,
+            hint=self._current_path())
         if path:
             self._selected_path = path
             self._removed = False

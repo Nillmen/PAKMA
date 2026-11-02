@@ -10,6 +10,9 @@ root_dir = r"D:\tam\stu\reverse\PAKMA"
 datas = [
     (os.path.join(project_dir, "resources"), "resources"),
     (os.path.join(project_dir, "lib"), "lib"),
+    # changelog/versions.json duoc util/app_version.doc truc tiep tai luc chay
+    # (duong dan tinh tu _MEIPASS), thieu no thi About hien "0.0.0".
+    (os.path.join(project_dir, "changelog"), "changelog"),
     (os.path.join(root_dir, "demo-pap"), "demo-pap"),
 ]
 
@@ -18,19 +21,16 @@ hiddenimports = [
     "PyQt6.QtGui",
     "PyQt6.QtWidgets",
     "PyQt6.QtSvg",
-    "PyQt6.QtSvgWidgets",
+    "PyQt6.QtMultimedia",
     "PyQt6.QtPrintSupport",
     "pyqtgraph",
     "numpy",
     "serial",
-    "PIL",
     "gui",
     "model",
     "pme",
     "util",
     "measle",
-    "document",
-    "svg",
 ]
 
 a = Analysis(
@@ -42,7 +42,8 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "matplotlib", "scipy", "IPython", "jupyter"],
+    excludes=["tkinter", "matplotlib", "scipy", "IPython", "jupyter",
+              "numba", "llvmlite", "h5py"],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,

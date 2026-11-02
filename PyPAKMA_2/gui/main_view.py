@@ -1,7 +1,7 @@
 import os
 import time
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QToolBar, QFileDialog,
+    QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QToolBar,
     QApplication, QSlider, QComboBox, QToolButton
 )
 from PyQt6.QtCore import QSize, Qt
@@ -10,6 +10,7 @@ from gui.graph_view import GraphView
 from gui.pme_view_bridge import PMEViewBridge
 from gui.pm_view import PMView
 from gui.script_view import ScriptView
+from gui.util import file_dialog
 from gui.dlg.project_options_dialog import ProjectOptionsDialog
 from gui.dlg.measle_setup_dialog import MeasleSetupDialog
 from gui.action import (
@@ -707,13 +708,6 @@ class MainView(QWidget):
         dlg = SettingsDialog(self)
         dlg.exec()
 
-    def project_folder(self) -> str:
-        """Thư mục mặc định khi Mở/Lưu/Snapshot: người dùng đặt, nếu không thì demo-pap."""
-        demo_dir = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
-        folder = AppSettings.get_instance().start_directory(demo_dir)
-        return folder if folder and os.path.isdir(folder) else ""
-
     def open_measle_setup(self):
         """Mở hộp thoại cấu hình thiết bị đo (Measle Setup - nút measlesetup.gif).
 
@@ -743,10 +737,9 @@ class MainView(QWidget):
                 tr("ui.snapshot_no_panel", "No visible panel to capture."))
             return
 
-        path, sel = QFileDialog.getSaveFileName(
+        path, sel = file_dialog.get_save_file_name(
             self, tr("ui.snapshot", "Snapshot"),
-            os.path.join(self.project_folder(), "snapshot.svg"),
-            "SVG file (*.svg);;PNG file (*.png)")
+            "SVG file (*.svg);;PNG file (*.png)", hint="snapshot.svg")
         if not path:
             return
         ok, msg = self.export_scene_to_file(panel, path)
@@ -1028,10 +1021,9 @@ class MainView(QWidget):
 
     def open_file_dialog(self):
         """Mở hộp thoại chọn tệp dự án PAKMA để nạp lên giao diện."""
-        file_path, _ = QFileDialog.getOpenFileName(
+        file_path, _ = file_dialog.get_open_file_name(
             self,
             tr('ui.open_project', "Open PAKMA Project"),
-            self.project_folder(),
             FILE_DIALOG_FILTER_PROJECTS
         )
         if file_path:
@@ -1294,15 +1286,13 @@ class MainView(QWidget):
         if not hasattr(self, "document") or self.document is None:
             self.document = Document()
 
-        demo_dir = self.project_folder() or os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
-        default_path = self.document.file_path if self.document.file_path else os.path.join(demo_dir, "untitled.pap")
+        hint = self.document.file_path or "untitled.pap"
 
-        file_path, selected_filter = QFileDialog.getSaveFileName(
+        file_path, selected_filter = file_dialog.get_save_file_name(
             self,
             tr('ui.save_project', "Save PAKMA Project"),
-            default_path,
-            FILE_DIALOG_FILTER_SAVE
+            FILE_DIALOG_FILTER_SAVE,
+            hint=hint
         )
 
         if not file_path:

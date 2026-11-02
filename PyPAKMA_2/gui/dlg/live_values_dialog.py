@@ -19,10 +19,11 @@ from typing import Optional
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
     QPushButton, QLabel, QAbstractItemView, QHeaderView, QMessageBox,
-    QFileDialog, QWidget
+    QWidget
 )
 from PyQt6.QtCore import Qt
 
+from gui.util import file_dialog
 from util.i18n import tr, bind_text
 
 # Bo loc cua so "Luu tep" khi xuat CSV.
@@ -225,9 +226,9 @@ class LiveValuesDialog(QDialog):
                 self, tr("livevals.export_title", "Export values"),
                 tr("livevals.export_empty", "There are no rows to export yet."))
             return
-        path, _ = QFileDialog.getSaveFileName(
-            self, tr("livevals.export_title", "Export values"), "",
-            CSV_FILTER)
+        path, _ = file_dialog.get_save_file_name(
+            self, tr("livevals.export_title", "Export values"),
+            CSV_FILTER, hint="live_values.csv")
         if not path:
             return
         if not path.lower().endswith(".csv"):

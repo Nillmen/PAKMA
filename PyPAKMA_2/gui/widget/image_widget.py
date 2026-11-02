@@ -191,16 +191,18 @@ class ImageWidget(Widget):
 
     def change_image(self):
         """Chon file anh va ap len widget (guong ChangeImageAction.java)."""
-        from PyQt6.QtWidgets import QFileDialog
         from gui.action.image_actions import IMAGE_FILE_FILTER
+        from gui.util import file_dialog
         from util.constants import ACTION_CHANGE_IMAGE
         from util.i18n import tr
         parent = None
         scene = self.scene()
         if scene and scene.views():
             parent = scene.views()[0]
-        path, _ = QFileDialog.getOpenFileName(
-            parent, tr("action.change_image", ACTION_CHANGE_IMAGE), "", IMAGE_FILE_FILTER)
+        current = str(self.model.get(ATTR_IMAGE_URL, "") or "")
+        path, _ = file_dialog.get_open_file_name(
+            parent, tr("action.change_image", ACTION_CHANGE_IMAGE),
+            IMAGE_FILE_FILTER, hint=current)
         if path:
             self.run_image_command(path)
 
