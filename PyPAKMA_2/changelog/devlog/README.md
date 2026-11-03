@@ -19,10 +19,22 @@ Quy tắc ghi (xem thêm `changelog/version_policy.md`):
 3. Dev log ghi **thêm mới**, không xoá lịch sử; nếu một mốc bị phủ bởi mốc sau thì
    ghi rõ "(đã thay thế bởi …)".
 
-Danh mục (mọi bản từ 0.7.5 đến 0.8.0 đều có dev log riêng, mới nhất ở trên):
+Danh mục (mọi bản từ 0.7.5 đến 0.8.12 đều có dev log riêng, mới nhất ở trên):
 
 | Bản | Dev log | Release notes |
 | --- | --- | --- |
+| 0.8.12 | [`0.8.12-devlog.md`](0.8.12-devlog.md) | [`../releases/0.8.12.md`](../releases/0.8.12.md) |
+| 0.8.11 | [`0.8.11-devlog.md`](0.8.11-devlog.md) | [`../releases/0.8.11.md`](../releases/0.8.11.md) |
+| 0.8.10 | [`0.8.10-devlog.md`](0.8.10-devlog.md) | [`../releases/0.8.10.md`](../releases/0.8.10.md) |
+| 0.8.9 | [`0.8.9-devlog.md`](0.8.9-devlog.md) | [`../releases/0.8.9.md`](../releases/0.8.9.md) |
+| 0.8.8 | [`0.8.8-devlog.md`](0.8.8-devlog.md) | [`../releases/0.8.8.md`](../releases/0.8.8.md) |
+| 0.8.7 | [`0.8.7-devlog.md`](0.8.7-devlog.md) | [`../releases/0.8.7.md`](../releases/0.8.7.md) |
+| 0.8.6 | [`0.8.6-devlog.md`](0.8.6-devlog.md) | [`../releases/0.8.6.md`](../releases/0.8.6.md) |
+| 0.8.5 | [`0.8.5-devlog.md`](0.8.5-devlog.md) | [`../releases/0.8.5.md`](../releases/0.8.5.md) |
+| 0.8.4 | [`0.8.4-devlog.md`](0.8.4-devlog.md) | [`../releases/0.8.4.md`](../releases/0.8.4.md) |
+| 0.8.3 | [`0.8.3-devlog.md`](0.8.3-devlog.md) | [`../releases/0.8.3.md`](../releases/0.8.3.md) |
+| 0.8.2 | [`0.8.2-devlog.md`](0.8.2-devlog.md) | [`../releases/0.8.2.md`](../releases/0.8.2.md) |
+| 0.8.1 | [`0.8.1-devlog.md`](0.8.1-devlog.md) | [`../releases/0.8.1.md`](../releases/0.8.1.md) |
 | 0.8.0 | [`0.8.0-devlog.md`](0.8.0-devlog.md) | [`../releases/0.8.0.md`](../releases/0.8.0.md) |
 | 0.7.28 | [`0.7.28-devlog.md`](0.7.28-devlog.md) | [`../releases/0.7.28.md`](../releases/0.7.28.md) |
 | 0.7.27 | [`0.7.27-devlog.md`](0.7.27-devlog.md) | [`../releases/0.7.27.md`](../releases/0.7.27.md) |
