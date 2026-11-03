@@ -19,9 +19,32 @@ Quy tắc ghi (xem thêm `changelog/version_policy.md`):
 3. Dev log ghi **thêm mới**, không xoá lịch sử; nếu một mốc bị phủ bởi mốc sau thì
    ghi rõ "(đã thay thế bởi …)".
 
-Danh mục:
+Danh mục (mọi bản từ 0.7.5 đến 0.8.0 đều có dev log riêng, mới nhất ở trên):
 
 | Bản | Dev log | Release notes |
 | --- | --- | --- |
-| 0.7.5 | [`0.7.5-devlog.md`](0.7.5-devlog.md) | [`../releases/0.7.5.md`](../releases/0.7.5.md) |
+| 0.8.0 | [`0.8.0-devlog.md`](0.8.0-devlog.md) | [`../releases/0.8.0.md`](../releases/0.8.0.md) |
+| 0.7.28 | [`0.7.28-devlog.md`](0.7.28-devlog.md) | [`../releases/0.7.28.md`](../releases/0.7.28.md) |
+| 0.7.27 | [`0.7.27-devlog.md`](0.7.27-devlog.md) | [`../releases/0.7.27.md`](../releases/0.7.27.md) |
+| 0.7.26 | [`0.7.26-devlog.md`](0.7.26-devlog.md) | [`../releases/0.7.26.md`](../releases/0.7.26.md) |
+| 0.7.25 | [`0.7.25-devlog.md`](0.7.25-devlog.md) | [`../releases/0.7.25.md`](../releases/0.7.25.md) |
+| 0.7.24 | [`0.7.24-devlog.md`](0.7.24-devlog.md) | [`../releases/0.7.24.md`](../releases/0.7.24.md) |
+| 0.7.23 | [`0.7.23-devlog.md`](0.7.23-devlog.md) | [`../releases/0.7.23.md`](../releases/0.7.23.md) |
+| 0.7.22 | [`0.7.22-devlog.md`](0.7.22-devlog.md) | [`../releases/0.7.22.md`](../releases/0.7.22.md) |
+| 0.7.21 | [`0.7.21-devlog.md`](0.7.21-devlog.md) | [`../releases/0.7.21.md`](../releases/0.7.21.md) |
+| 0.7.20 | [`0.7.20-devlog.md`](0.7.20-devlog.md) | [`../releases/0.7.20.md`](../releases/0.7.20.md) |
+| 0.7.19 | [`0.7.19-devlog.md`](0.7.19-devlog.md) | [`../releases/0.7.19.md`](../releases/0.7.19.md) |
+| 0.7.18 | [`0.7.18-devlog.md`](0.7.18-devlog.md) | [`../releases/0.7.18.md`](../releases/0.7.18.md) |
+| 0.7.17 | [`0.7.17-devlog.md`](0.7.17-devlog.md) | [`../releases/0.7.17.md`](../releases/0.7.17.md) |
+| 0.7.16 | [`0.7.16-devlog.md`](0.7.16-devlog.md) | [`../releases/0.7.16.md`](../releases/0.7.16.md) |
+| 0.7.15 | [`0.7.15-devlog.md`](0.7.15-devlog.md) | [`../releases/0.7.15.md`](../releases/0.7.15.md) |
+| 0.7.14 | [`0.7.14-devlog.md`](0.7.14-devlog.md) | [`../releases/0.7.14.md`](../releases/0.7.14.md) |
+| 0.7.13 | [`0.7.13-devlog.md`](0.7.13-devlog.md) | [`../releases/0.7.13.md`](../releases/0.7.13.md) |
+| 0.7.12 | [`0.7.12-devlog.md`](0.7.12-devlog.md) | [`../releases/0.7.12.md`](../releases/0.7.12.md) |
+| 0.7.11 | [`0.7.11-devlog.md`](0.7.11-devlog.md) | [`../releases/0.7.11.md`](../releases/0.7.11.md) |
+| 0.7.10 | [`0.7.10-devlog.md`](0.7.10-devlog.md) | [`../releases/0.7.10.md`](../releases/0.7.10.md) |
+| 0.7.9 | [`0.7.9-devlog.md`](0.7.9-devlog.md) | [`../releases/0.7.9.md`](../releases/0.7.9.md) |
+| 0.7.8 | [`0.7.8-devlog.md`](0.7.8-devlog.md) | [`../releases/0.7.8.md`](../releases/0.7.8.md) |
+| 0.7.7 | [`0.7.7-devlog.md`](0.7.7-devlog.md) | [`../releases/0.7.7.md`](../releases/0.7.7.md) |
 | 0.7.6 | [`0.7.6-devlog.md`](0.7.6-devlog.md) | [`../releases/0.7.6.md`](../releases/0.7.6.md) |
+| 0.7.5 | [`0.7.5-devlog.md`](0.7.5-devlog.md) | [`../releases/0.7.5.md`](../releases/0.7.5.md) |

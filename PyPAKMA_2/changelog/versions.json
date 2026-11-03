@@ -9,113 +9,105 @@
       "version": "0.8.0",
       "week": 8,
       "release_date": "2026-10-31",
-      "title": "Moc phat hanh 0.8: hoan thien tab Properties theo hoi cua thay (0.7.18-0.7.26) + ho loi 'phong to cat chu' (0.7.27-0.7.28)",
-      "summary": "Ban moc tong ket toan bo cong tuan thu 7, khong them chuc nang moi ma danh dau trang thai on dinh cua mot loat cai tien dang lam. Gom 2 nhom: (A) Hoan thien tab Properties theo hoi cua thay co so voi PAKMA 2002 / JPAKMA (0.7.18 don dep tab; 0.7.19 tab Clock + Triangle; 0.7.20 tab Scale/Chuoi vector; 0.7.21 day du thuoc tinh thang do do thi; 0.7.22 tach o Spacing; 0.7.23 MouseMeasure co tab Event; 0.7.24 nut Export anh; 0.7.25 tab Video co Start frame; 0.7.26 bitmap gan ngon chuoi vector). (B) Ho loi cung benh 'co chu gian theo kich thuoc nhung khung chua chu co dinh -> keo to mat chu/de chu': 0.7.27 do thi (legend + ten truc + so 0 goc) va 0.7.28 coordinate + Analog + Thermometer + hinh co nhan bien. Nguon version duy nhat van la versions.json; app_version.py doc current_version nen About/tieu de tu dong len 0.8.0. Khong doi dinh dang tep .pap.",
+      "title": "Mốc phát hành 0.8.0: hoàn thiện Properties và gọn họ lỗi phóng to cắt chữ",
+      "summary": "Bản mốc tổng kết toàn bộ công việc tuần 7, không thêm chức năng mới mà đánh dấu trạng thái ổn định của hai nhóm cải tiến. Nhóm A — hoàn thiện tab Properties của nhiều thành phần cho khớp PAKMA 2002 / JPAKMA (dọn tab, tab Clock/Triangle, tab Scale và chuỗi vector, đầy đủ thuộc tính thang đo đồ thị, ô Spacing của đồng hồ, tab Event script cho dụng cụ đo chuột, nút Xuất ảnh, khung bắt đầu cho video, ảnh gắn trên ngọn chuỗi vector). Nhóm B — dọn dứt điểm họ lỗi 'chữ giãn theo kích thước nhưng khung chứa chữ cố định nên phóng to bị cắt/đè chữ' ở đồ thị, Coordinate, đồng hồ kim, nhiệt kế và các hình có nhãn biên.",
       "is_current": true,
       "file": "releases/0.8.0.md",
       "highlights": [
-        "Moc danh dau toan bo Properties hoan thien theo hoi thay (0.7.18-0.7.26)",
-        "Ket nap ho loi 'phong to cat chu' do thi + coordinate + gauge + nhan bien (0.7.27-0.7.28)",
-        "current_version=0.8.0; About/tieu de tu cap nhat qua app_version (khong hard-code)",
-        "Khong them chuc nang moi o ban nay; khong doi dinh dang tep .pap"
+        "Bản mốc tuần 7: đánh dấu hoàn thiện tab Properties (0.7.18–0.7.26)",
+        "Dọn dứt họ lỗi phóng to cắt chữ ở đồ thị, Coordinate, đồng hồ, nhiệt kế, nhãn biên (0.7.27–0.7.28)",
+        "Không thêm chức năng mới ở bản này; giữ nguyên định dạng tệp .pap",
+        "Số phiên bản lấy từ versions.json nên phần About và tiêu đề cửa sổ tự cập nhật"
       ]
     },
     {
       "version": "0.7.28",
       "week": 7,
       "release_date": "2026-10-31",
-      "title": "Cung ho loi 'phong to la cat chu': coordinate + Analog + Thermometer + hinh co nhan bien",
-      "summary": "Sau GraphWidget (0.7.27), ra tat ca cho dung scaled_font_size nhung ve chu trong khung cao/rong CO DINH (cung benh 'keo to mat chu'). (1) coordinate_widget.py: so vach chia da dung QRectF theo fontMetrics nen OK, nhung ten truc 'x'/'y' ve trong QRectF(...,ab,ab) AlignCenter voi le CO DINH 'cy-14'/'-12' -> khi ab lon nen chu 'tut' xuong de len nhan so gan goc; sua bang cach ve theo baseline (drawText(QPointF)) va dat lech ve phia KHONG co nhan so (so Ox o duoi -> ten x o tren; so Oy o phai -> ten y o trai). (2) analog_gauge.py: nhan mo ta duoi day ve trong chieu cao 14 co dinh -> cat khi to; dung chieu cao = painter.fontMetrics().height(). (3) thermometer.py: tieu de dau ve trong chieu cao 12 co dinh -> tương tu, dung fontMetrics height. (4) labeled_widget.py (lop cha cua hinh chu nhat/co nhan): 4 nhan bien dung chieu cao 14 va chieu rong 36 co dinh, lai truoc ben ngoai rect nên bi ca cat chu lan cat theo boundingRect; them _label_font() dung CHUNG cho paint va boundingRect, chieu cao/rong nhan va le boundingRect deu mo theo QFontMetrics (ngang = max(45, do nhan trai/phai + 10), doc = max(20, dong chu + 8)). Khong dung den digit/linear gauge vi cac nhan cua chung DA dung fontMetrics san. Chi doi code ve, khong doi dinh dang tep .pap. Ghi chu: mot loi teardown cu cua QMediaPlayer trong test video (Khong phai ho nay) van con, da xac nhan lap lai du chi chay rieng test do.",
+      "title": "Hết cắt/đè chữ khi phóng to: Coordinate, đồng hồ kim, nhiệt kế, hình có nhãn biên",
+      "summary": "Tiếp nối bản 0.7.27, dọn cùng một lỗi ở các thành phần còn lại: khi kéo to, chữ bị cắt hoặc đè lên nhau vì cỡ chữ giãn theo kích thước nhưng khung chứa chữ vẫn cố định. Nay tên trục x/y của Coordinate được đặt lệch về phía không có nhãn số nên không đè lên vạch chia; chú thích của đồng hồ kim và tiêu đề nhiệt kế cao theo đúng cỡ chữ thật; và nhãn bốn cạnh của các hình chữ nhật/hình có nhãn nới rộng vùng vẽ theo chữ. Không đổi định dạng tệp .pap.",
       "is_current": false,
       "file": "releases/0.7.28.md",
       "highlights": [
-        "Coordinate: ten truc x/y ve baseline, lech khoi nhan so -> khong de len nhau khi phong to",
-        "Analog caption + Thermometer header: chieu cao lay tu fontMetrics thay vi 14/12 co dinh",
-        "LabeledWidget: chieu cao/rong nhan + le boundingRect mo theo chu (_label_font mot nguon dung chung)",
-        "Khong doi dinh dang tep .pap; chi doi code ve",
-        "test_tc7_widget_labelfit_0728.py: 4 test moi TC7-146 -> TC7-148 (404 passed)"
+        "Coordinate: tên trục x/y đặt lệch khỏi nhãn số nên phóng to không đè lên nhau",
+        "Đồng hồ kim và nhiệt kế: chiều cao chú thích/tiêu đề theo cỡ chữ thật, hết bị cắt",
+        "Hình có nhãn biên: nhãn bốn cạnh và lề vùng vẽ nới theo độ lớn của chữ",
+        "Giữ nguyên tính năng chữ giãn theo kích thước; không đổi tệp .pap"
       ]
     },
     {
       "version": "0.7.27",
       "week": 7,
       "release_date": "2026-10-31",
-      "title": "Do thi: khong mat chu khi phong to (legend + ten truc + so truc va so 0 goc)",
-      "summary": "Bao loi UI: keo to do thi thi mat chu 'curve1', ten truc x/y bi che va de len diem 0. Nguyen goc o graph_widget.py: co chu duoc gian theo chieu cao widget (scaled_font_size, toi da 4x) nhung khung chua chu va le vung ve lai co dinh -> keo to la chu tran ra ngoai khung bi cat. Cu the: legend ve trong QRectF(...,140,14) va ten truc trong QRectF(...,40,14) co chieu cao 14px co dinh, khi chu to hon 14px thi Qt cat bo -> 'cang to cang mat'; le vung ve (axis_padding 36/16/16/26) co dinh nen so truc to tran le de chen nhau gan goc. Cach sua (giu nguyen tinh nang chu to theo kich thuoc, dung y nguoi dung): (1) legend va ten truc chuyen sang ve theo baseline drawText(QPointF) khong khung chan nen khong bao bi cat; (2) khoang cach giua cac legend dung chieu rong do that bang QFontMetrics thay vi uoc luong len*6.5; (3) ten truc dat o dau mut ngoai cua tung truc, lech ve phia khong co hang so vach chia nen khong de so 0; (4) so '0' chi ghi MOT lan o goc khi ca hai truc cat nhau tai goc (truoc day so 0 cua truc X va truc Y de chen nhau); (5) them _axis_text_metrics() tra ve co chu + kich thuoc nhan so, dung CHUNG cho paint va get_plot_rect (mot nguon duy nhat) va axis_padding(num_w,num_h) mo le theo phia dat so. axis_padding de trong tham so thi tra dung le mac dinh cu nen khong pha hoi quy 0.7.21. Chi doi code ve, khong doi dinh dang tep .pap.",
+      "title": "Đồ thị: hết mất chữ khi phóng to (chú giải, tên trục, số ở gốc)",
+      "summary": "Khi kéo to đồ thị, tên đường cong và tên trục bị cắt, còn số ở gốc hai trục chồng lên nhau. Nay các nhãn này luôn được vẽ đủ, khoảng cách giữa các chú giải đo theo cỡ chữ thật, tên trục đặt ở đầu mút phía không có vạch số, và số '0' chỉ ghi một lần ở gốc. Lề vùng vẽ tự nới theo cỡ số nên số không còn tràn ra ngoài. Giữ nguyên tính năng chữ giãn theo kích thước; không đổi tệp .pap.",
       "is_current": false,
       "file": "releases/0.7.27.md",
       "highlights": [
-        "Legend va ten truc do thi ve theo baseline (khong khung 14px co dinh) -> keo to khong con mat chu",
-        "So '0' chi ghi mot lan o goc, khong de chen nhau gan diem origin",
-        "Le vung ve (axis_padding) mo theo do that cua nhan so; _axis_text_metrics dung chung paint + get_plot_rect",
-        "Khoang cach legend do bang QFontMetrics, thay uoc luong len*6.5",
-        "Gi nguyen tinh nang chu gian theo kich thuoc widget; khong doi dinh dang tep .pap",
-        "test_tc7_graph_labelfit_0727.py: 5 test moi TC7-142 -> TC7-145 (400 passed)"
+        "Chú giải và tên trục đồ thị luôn hiển thị đủ khi phóng to",
+        "Số '0' chỉ ghi một lần ở gốc, không chồng lên nhau",
+        "Lề vùng vẽ nới theo cỡ số thật nên nhãn không bị cắt",
+        "Khoảng cách chú giải đo theo cỡ chữ; không đổi tệp .pap"
       ]
     },
     {
       "version": "0.7.26",
       "week": 7,
       "release_date": "2026-10-31",
-      "title": "Chuỗi vector: bitmap gắn trên ngọn (Assign / Delete / Flip H / Flip V / Export / x-origin / y-origin)",
-      "summary": "PAKMA 2002 (feigen.pas, nhóm điều khiển bRVBitmap*) cho gán MỘT ảnh vào cả chuỗi vector và vẽ lên ĐỈNH mỗi vector, kèm bảy điều khiển: bRVBitmapZuweisen (Assign), bRVBitmapLoeschen (Delete), bRVHorizontalGespiegelt / bRVVertikalGespiegelt (lật ngang/dọc), bRVBitmapExportieren (Export) và hai spin edit eRVBitmapXUrsprung / eRVBitmapYUrsprung (gốc X/Y). JPAKMA không có: ChainVectorPropSheet.java chỉ có Position/Options/Vectors setup, MultiVectorElementsSheet.java chỉ có bảng Length/Angle/Color. PyPAKMA trước đó chuỗi vector chỉ có ba tab [General, Vectors, Coordinate system]. Nay thêm tab 'Image' (ChainVectorBitmapSheet) đặt cuối danh sách, tái dùng đúng các khoá của tab ảnh đã có (embedded hex UPPERCASE / image url / flip_h / flip_v) nên tệp .pap không sinh định dạng lạ, cộng hai khoá mới bitmap_origin_x / bitmap_origin_y (chỉ ghi khi khác 0). ChainVectorWidget giải mã ảnh (hex > URL, tìm trong resources nếu thiếu), cache pixmap đã lật, vẽ tâm ảnh lên p_to mỗi vector rồi dời theo gốc X/Y, và nới boundingRect đủ che ảnh. Xem sống qua preview_bitmap khi đang chọn mà chưa bấm OK; Export ghi nguyên ảnh gốc (không áp lật) như bản Delphi, reuse sniff_image_format + EXPORT_FILTERS của tab Image. Hai khoá i18n mới dialog.bitmap_x_origin / dialog.bitmap_y_origin cho vi/en/de.",
+      "title": "Chuỗi vector: gắn ảnh (bitmap) trên ngọn vector",
+      "summary": "Tab Image mới cho chuỗi vector cho phép gắn một ảnh lên đỉnh mỗi vector, kèm gán/xoá ảnh, lật ngang/dọc, xuất ảnh và chỉnh gốc X/Y — tương đương nhóm điều khiển bitmap của PAKMA 2002. Ảnh dùng lại đúng cơ chế nhúng/đường dẫn của tab Image nên tệp .pap cũ không sinh định dạng lạ, và có thể xem trước ngay trên canvas trước khi bấm OK.",
       "is_current": false,
       "file": "releases/0.7.26.md",
       "highlights": [
-        "Tab 'Image' cho chuỗi vector: 7 điều khiển đúng nhóm bRVBitmap* của PAKMA 2002",
-        "Reuse khoá ảnh tab Image (embedded hex / url / flip) + bitmap_origin_x/y; .pap cu khong sinh dinh dang la",
-        "Widget ve anh tam len ngon moi vector, ap lat bang QTransform, noi boundingRect du cho anh",
-        "Export nguyen anh goc (khong ap lat), xem song preview_bitmap khong cham model",
-        "test_tc7_chain_bitmap_0726.py: 6 test moi TC7-136 -> TC7-141 (395 passed)"
+        "Tab Image cho chuỗi vector: gán/xoá ảnh, lật ngang/dọc, xuất ảnh, gốc X/Y",
+        "Dùng lại cơ chế nhúng/đường dẫn của tab Image nên .pap cũ không đổi định dạng",
+        "Ảnh vẽ ở đỉnh mỗi vector, có thể lật và dời theo gốc; xem trước ngay trên canvas",
+        "Xuất nguyên ảnh gốc (không áp lật) như bản Delphi"
       ]
     },
     {
       "version": "0.7.25",
       "week": 7,
       "release_date": "2026-10-31",
-      "title": "Tab Video có Start frame, Take over, Original size và bộ đếm khung hình",
-      "summary": "Tab tsVideo của PAKMA 2002 (feigen.dfm + feigen.pas 5094-5304, trường Tvideo trong elemente.pas) có ô '&Start frame:' kèm nút '&Take over' (StartFrame := Round(VideoCounter)), checkbox '&Original size' ép khung bao theo độ phân giải gốc, và ba nhãn số đo 'x Frames pro Sec.' / 'x Frames; ys' / 'Frame x; ys'; PyPAKMA mới chỉ có đường dẫn file, Autoplay, Loop, Scale. Tab Video nay có thêm QSpinBox Start frame (0..99999 như eVideoStartFrame), nút Take over chép khung hình đang hiển thị trên Canvas, checkbox Original size và một dòng số đo đọc từ QMediaPlayer (metadata VideoFrameRate/Duration/Resolution + vị trí phát, phòng 25 fps khi file không ghi fps). VideoWidget được bổ sung bộ API đo video_fps/duration_ms/total_frames/current_frame/frame_to_ms/native_size/start_frame; LoadedMedia dat vi tri phat theo Start frame thay vi frame 0. Hai dieu khong lam co chu dich: khong them o Width/Height thu hai (tab Geometry da co, con nhap duoc bieu thuc) va khong hang nut Play/Step/Rewind (thanh Run/Stop da lam viec do). Original size chi ep DUNG MOT lan ngay khung hinh dau tien (co _original_size_pending) de khong ghi de hoat hoa dang dieu khien width/height; VideoWidget._apply_original_size chay SAU Geometry trong update_from_model nen no luu la quyet dinh cuoi cung. Hai khoa moi startframe/originalsize chi ghi khi khac mac dinh (0 / tat) -> file .pap cu khong them dong nao. Mot loi cu cung duoc sura: nut Remove khong xoa duong dan, vi save_properties lay 'selected or orig_url', nen phai them co _removed.",
+      "title": "Tab Video: khung bắt đầu, Original size và bộ đếm khung hình",
+      "summary": "Tab Video có thêm ô 'Khung bắt đầu' kèm nút lấy khung đang chiếu, tuỳ chọn 'Original size' ép khung về đúng độ phân giải gốc, và một dòng hiển thị số khung/giây, tổng số khung và khung hiện tại. Video có thể phát từ khung bắt đầu thay vì khung 0. Sửa thêm lỗi nút Remove không xoá đường dẫn. Các thiết lập mới chỉ ghi khi khác mặc định nên .pap cũ không đổi.",
       "is_current": false,
       "file": "releases/0.7.25.md",
       "highlights": [
-        "Start frame (0..99999) + Take over chep khung dang hien thi, nhu eVideoStartFrame/bVideoStartFrameUebernehmen",
-        "Original size ep do phan giai goc vao width/height, ap DUNG MOT lan ngay khung hinh dau",
-        "Dong so do fps / tong frame / frame hien tai doc tu QMediaPlayer metadata ( phong 25 fps)",
-        "Khong lap lai Width/Height (tab Geometry da co) va khong hang nut Play/Step (thanh Run/Stop)",
-        "Sua loi cu: nut Remove khong xoa duong dan video; khoa startframe/originalsize khong ghi khi bang mac dinh",
-        "test_tc7_video_startframe_0725.py: 14 test moi TC7-128 -> TC7-135 (389 passed)"
+        "Ô 'Khung bắt đầu' kèm nút lấy khung đang chiếu, như PAKMA 2002",
+        "Tuỳ chọn 'Original size' ép khung về đúng độ phân giải gốc",
+        "Dòng số đo: số khung/giây, tổng số khung, khung hiện tại",
+        "Video phát từ khung bắt đầu; sửa lỗi nút Remove không xoá đường dẫn"
       ]
     },
     {
       "version": "0.7.24",
       "week": 7,
       "release_date": "2026-10-31",
-      "title": "Tab Image có nút Xuất ảnh như PAKMA 2002",
-      "summary": "PAKMA 2002 đặt nút '&Export' (bBenutzerBitmapExportieren, hộp TSavePictureDialog 'Export bitmap') ngay cạnh nút gán ảnh, còn ImageDialogSheet.java của JPAKMA không có; PyPAKMA đủ Assign/Remove/Flip nhưng thiếu Export nên không lấy lại được bitmap đã nhúng vào tệp .pap. Tab Image nay có nút 'Export image...' cùng hàng Load/Remove kèm một dòng trạng thái (không dùng hộp thoại chặn). export_payload() trả nội dung ảnh gốc và tên gợi ý theo thứ tự ưu tiên ảnh vừa chọn trong hộp thoại → ảnh nhúng hex → file URL; sniff_image_format() nhận dạng PNG/BMP/JPEG/GIF qua chữ ký đầu file. Giống bản Delphi, ảnh xuất là NGUYÊN ảnh gốc, không áp cờ lật ngang/dọc; tên thiếu phần mở được nối đuôi theo định dạng thật; chọn đuôi khác định dạng gốc thì chuyển mã bằng Qt thay vì ghi tệp sai đuôi. Nút chỉ bật khi có ảnh thật, URL trỏ tệp không tồn tại trên máy (mở .pap ở máy khác) thì tắt và báo 'No image to export'. Export chỉ đọc nên model không đổi, .pap không thêm khoá. Một lỗi cũ bị lộ khi viết test: nhánh ảnh nhúng trong load_properties có 'return' sớm nên mọi mã đặt ở cuối bị bỏ qua — trạng thái nút đã chuyển lên trước phần preview. Năm khoá i18n dialog.export_* ở vi/en/de (tiếng Đức 'Bitmap exportieren' theo đúng chữ PAKMA).",
+      "title": "Tab Image: nút Xuất ảnh như PAKMA 2002",
+      "summary": "Tab Image có thêm nút 'Export image...' để lưu ảnh đang dùng ra tệp. Ảnh được chọn theo thứ tự ưu tiên: ảnh vừa chọn trong hộp thoại, rồi ảnh nhúng sẵn trong tệp .pap, rồi đường dẫn tệp. Ảnh luôn xuất ở dạng gốc (không áp lật), và nếu chọn đuôi khác định dạng gốc thì tự chuyển mã cho khớp. Nút chỉ bật khi thật sự có ảnh để xuất.",
       "is_current": false,
       "file": "releases/0.7.24.md",
       "highlights": [
-        "Nút 'Export image...' trong tab Image, bắt chước bBenutzerBitmapExportieren của PAKMA 2002",
-        "Ưu tiên ảnh vừa chọn → ảnh nhúng hex → file URL; xuất nguyên ảnh gốc, không áp flip",
-        "Đuôi không khớp định dạng gốc thì chuyển mã bằng Qt; tên thiếu phần mở tự nối đuôi",
-        "Sửa load_properties: nhánh ảnh nhúng 'return' sớm làm trạng thái nút bị bỏ qua",
-        "test_tc7_image_export_0724.py: 7 test mới TC7-124 -> TC7-127 (375 passed)"
+        "Nút 'Export image...' trong tab Image, như bản PAKMA 2002",
+        "Ưu tiên ảnh vừa chọn → ảnh nhúng trong .pap → đường dẫn tệp",
+        "Xuất nguyên ảnh gốc, tự chuyển mã khi đuôi không khớp định dạng",
+        "Chỉ đọc nên không làm thay đổi dự án; khoá .pap không thêm"
       ]
     },
     {
       "version": "0.7.23",
       "week": 7,
       "release_date": "2026-10-31",
-      "title": "Dụng cụ đo chuột có tab Event script như bản Java",
-      "summary": "MouseMeasureWidget của JPAKMA kế thừa InteractiveWidgetBase, mà createPropertyDialog() của lớp này luôn nối tab 'Event script' vào cuối danh sách; PyPAKMA không override create_property_dialog nên dụng cụ đo chuột chỉ nhận hai tab mặc định của Widget (Geometry + Display), không viết được kịch bản khi số đo thay đổi. Nay MouseMeasureWidget tự dựng hộp thoại: OrtSheet, FarbSheet rồi OnChangeScriptSheet ở cuối (BACK), dùng kèm widget=self để các ô tham chiếu tìm đúng đối tượng. Kịch bản lưu vào thuộc tính 'script' sẵn có nên định dạng .pap không đổi và file cũ không bị thêm khoá; bộ sinh mã PMScriptGenerator vốn quét mọi phần tử hoạt họa nên handler '<mouse1>.onChange( onChange_mouse1() );' cùng biến đồng hành mouse1Value được phát ngay khi có kịch bản, không cần sửa bộ sinh. Kiểm thử: 4 test mới, 368 passed.",
+      "title": "Dụng cụ đo chuột có tab Event script",
+      "summary": "Dụng cụ đo chuột nay có tab 'Event script' đặt cuối danh sách như các thành phần tương tác khác, cho phép viết kịch bản phản ứng khi số đo thay đổi. Kịch bản lưu vào thuộc tính sẵn có nên định dạng .pap không đổi; handler onChange được sinh tự động nên kịch bản chạy được ngay trong mô phỏng.",
       "is_current": false,
       "file": "releases/0.7.23.md",
       "highlights": [
-        "MouseMeasure có tab 'Event script' và tab nằm cuối như InteractiveWidgetBase.java",
-        "Kịch bản lưu vào khoá 'script' cũ — định dạng .pap không đổi, file cũ không bị thêm khoá",
-        "PMScriptGenerator phát <mouse1>.onChange(...) + biến mouse1Value mà không phải sửa bộ sinh",
-        "Xoá kịch bản thì khoá script bị remove thay vì để chuỗi rỗng",
-        "test_tc7_mouse_event_0723.py: 4 test mới TC7-120 -> TC7-123 (368 passed)"
+        "Dụng cụ đo chuột có tab 'Event script' như bản Java",
+        "Kịch bản lưu vào thuộc tính sẵn có nên .pap không đổi",
+        "Handler onChange được sinh tự động, chạy được trong mô phỏng",
+        "Xoá kịch bản thì thuộc tính cũng được xoá, không để lại chuỗi rỗng"
       ]
     },
     {
@@ -123,15 +115,14 @@
       "week": 7,
       "release_date": "2026-10-31",
       "title": "Tách ô Spacing khỏi Graduation ở đồng hồ thang đo",
-      "summary": "Bản Java có hai ô riêng cho thang của đồng hồ: Graduation (tickstep, bước của vạch nhỏ) và Spacing (tickratio, số vạch nhỏ giữa hai vạch có số, tiếng Đức là Beschriftungsabstand); PyPAKMA gộp thành một ô nên không chỉnh được mật độ nhãn. Tab Scale của cả ba đồng hồ dùng chung ScaledGaugeDialogSheet (Analog, Linear, Thermometer) nay có thêm ô Spacing số nguyên, chặn dưới 1. Riêng Linear gauge thì ô này trước đây vô nghĩa ngay cả khi model đã ghi majorTicks = 2 lúc tạo, vì paint tự đặt cứng 'i % 2' và 'tick_spacing * 2' — bỏ cứng, đọc tickratio -> majorTicks -> mặc định 2, bước giữa hai nhãn bằng tick_spacing x major_every; giá trị <= 0 kẹp về 1 như ScaledGaugeWidget.update. Hộp thoại chỉ ghi tickratio khi người dùng thật sự đổi so với giá trị đang có hiệu lực, nên tệp .pap mở lên rồi lưu mà không sửa gì vẫn không có khoá mới và mật độ vạch có số không đổi. Hai khoá i18n gauge_lbl_spacing / gauge_ph_spacing ở vi/en/de, bản Đức lấy đúng chữ của JPAKMA.",
+      "summary": "Hộp thoại thang chia độ của ba loại đồng hồ (kim, ngang, nhiệt kế) nay có hai ô riêng như bản Java: Graduation (bước của vạch nhỏ) và Spacing (số vạch nhỏ nằm giữa hai vạch có số). Riêng đồng hồ ngang hết bị cố định 'cứ 2 vạch có số một lần', nay đọc theo thiết lập. Hộp thoại chỉ ghi khi người dùng thật sự thay đổi nên dự án cũ mở lên giữ nguyên hình.",
       "is_current": false,
       "file": "releases/0.7.22.md",
       "highlights": [
-        "Tab Scale có 2 ô như Java: Graduation (tickstep) + Spacing (tickratio, số vạch nhỏ giữa hai vạch có số)",
-        "Linear gauge hết cứng 'cứ 2 vạch có số một lần', đọc tickratio -> majorTicks -> mặc định 2",
-        "Chỉ ghi tickratio khi người dùng đổi → tệp .pap cũ không bị thêm khoá, hình không đổi",
-        "Kẹp tickratio <= 0 về 1 để vạch chính không biến mất (ScaledGaugeWidget.update)",
-        "test_tc7_gauge_spacing_0722.py: 4 test mới TC7-116 -> TC7-119 (364 passed)"
+        "Tab Scale có 2 ô như Java: Graduation (bước vạch nhỏ) + Spacing (số vạch giữa hai nhãn)",
+        "Đồng hồ ngang đọc đúng Spacing thay vì cố định '2 vạch có số'",
+        "Chỉ ghi khi người dùng đổi nên .pap cũ không thêm khoá, hình không đổi",
+        "Giá trị Spacing không hợp lệ được kẹp về 1 để vạch chính không biến mất"
       ]
     },
     {
@@ -139,15 +130,14 @@
       "week": 7,
       "release_date": "2026-10-31",
       "title": "Thuộc tính thang đo của đồ thị đầy đủ như JPAKMA",
-      "summary": "Hộp thoại \"Properties of scale\" của Graph trước đây chỉ có 12 ô nên tám thuộc tính của SkalenProperties.java không sửa được, và GraphScale nạp vị trí trục, chỗ đặt nhãn, màu chữ rồi bỏ quên — paint() vẽ trục cố định ở giữa, nhãn luôn ở dưới/trái. Nay dialog có đủ 20 ô: vị trí trục X (trên/dưới/tại gốc) và trục Y (trái/phải/tại gốc), chỗ đặt số của hai trục, bề rộng và bề cao một ô lưới, hiện giá trị ở hai đầu mút trục, ghi số kiểu khoa học. Paint vẽ lại theo đúng GraphScale.java: trục nằm nơi người dùng chọn (kẹp về mép khi 0 nằm ngoài dải), vạch ghi số đặt tại BỘI SỐ của bước đếm từ 0 thay vì chia đều hai đầu trục nên nhãn tròn số và \"Show marginal values\" mới thật sự có tác dụng, ô lưới dùng gridwidth/gridheight theo đơn vị giá trị và chỉ vẽ khi hai đường lưới cách nhau tối thiểu 4 px như zeichneGitter, lề vùng vẽ co giãn theo chỗ đặt nhãn nên dời số sang phải/trên không bị cắt. Kèm theo hai lỗi cũ: bước chia để trống (0 = tự động theo GraphScale.getXSchrittweite) bị Save Guard chặn nên hộp thoại không lưu được khi chưa sửa gì, và schriftxachse/schriftyachse chỉ nạp vào mà không ghi ra nên mất khi lưu tệp. Tệp .pap vẽ trước 0.7.21 được nhận diện qua việc có gridx/gridy mà chưa có gridwidth/gridheight thì hai trục giữ tại gốc như cũ, nhờ mở tệp cũ lên không đổi hình.",
+      "summary": "Hộp thoại 'Properties of scale' của đồ thị nay có đủ 20 mục: vị trí hai trục (trên/dưới/trái/phải/tại gốc), chỗ đặt số, kích thước một ô lưới, hiện giá trị ở hai đầu mút trục và kiểu số khoa học. Đồ thị vẽ đúng theo các thiết lập đã lưu, vạch có số đặt tại bội số của bước chia nên nhãn tròn số, và lề vùng vẽ tự nới theo chỗ đặt số. Sửa thêm lỗi không lưu được khi chưa sửa gì và lỗi mất màu chữ trục sau khi lưu.",
       "is_current": false,
       "file": "releases/0.7.21.md",
       "highlights": [
-        "SkalenProperties đủ 20 ô của JPAKMA: 2 vị trí trục, 2 chỗ đặt số, grid width/height, marginal values, scientific notation",
-        "GraphScale vẽ theo thuộc tính đã lưu (trước đây nạp rồi bỏ quên): trục trên/dưới/trái/phải/tại gốc + lề theo chỗ đặt nhãn",
-        "Vạch ghi số tại bội số của bước (zeichneEinteilung), bước tự động 0.5/1/2 x 10^n; ô lưới theo gridwidth/gridheight, chỉ vẽ khi >= 4 px",
-        "Sửa 2 lỗi cũ: bước chia 0 bị Save Guard chặn (thêm check_step_allow_zero), schrift*achse không được lưu",
-        "test_tc7_graph_scale_0721.py: 7 test mới TC7-109 -> TC7-115 (360 passed); tệp cũ giữ nguyên cách vẽ"
+        "Đủ 20 mục: 2 vị trí trục, 2 chỗ đặt số, kích thước ô lưới, giá trị đầu mút, số khoa học",
+        "Đồ thị vẽ đúng theo thiết lập đã lưu (trước đây đọc vào rồi bỏ qua)",
+        "Vạch có số đặt tại bội số của bước chia; lề tự nới theo chỗ đặt số",
+        "Sửa lỗi không lưu được khi chưa sửa và lỗi mất màu chữ trục"
       ]
     },
     {
@@ -155,15 +145,14 @@
       "week": 7,
       "release_date": "2026-10-31",
       "title": "Thang chia độ kiểu tsSkala + dãy điện trở đủ 3 tham số",
-      "summary": "Tab Scale của ScaleWidget có đủ 10 mục của PAKMA 2002 (tsSkala) chia 3 nhóm: phần tử tham chiếu (Reference element, Point Start/End, Show element name), dải giá trị và cách chia (Minimum/Maximum/Divisions, hướng trục, Subdivision displacement, Automatic scale subdivision, Unit + Position of unit), và hai tuỳ chọn khi chạy dự án (Always keep 0, Always display one subdivision more). Hai đầu thang đọc giá trị vật lý qua CoordinateWidget.to_world nên thang bám theo trục khi trục đổi tỉ lệ; không chọn phần tử tham chiếu thì vẫn dùng scalemin/scalemax như trước. Bộ tính vạch chia nằm ở util/scale_ticks.py thuần Python (nice_step 1/2/5/10 x 10^n theo đúng cách TSkala làm tròn, auto_step giữ mỗi vạch cách nhau tối thiểu 40 px, tick_values, exponent_for, format_tick_label) và chỉ bật cách vẽ theo giá trị khi có ít nhất một tuỳ chọn tsSkala được dùng, nên thang đã có trong tệp .pap giữ nguyên hình. Dãy điện trở nhận đủ 3 tham số của TWiderstandkette: Factor of rectangle length, Line width và Rectangle width (cả hai ô 0 đều tự tính như Get_autobreite), cách xếp ô đổi về đúng 'ô thứ i nằm giữa bước chia thứ i'. Trước đó tab Scale mở lên là vỡ vì dựng khung bằng self.main_layout không tồn tại ở PropertyDialogSheet.",
+      "summary": "Tab Scale của thang chia độ có đủ 10 mục như PAKMA 2002: chọn phần tử tham chiếu, điểm đầu/cuối, đơn vị và vị trí đơn vị, cùng các tuỳ chọn khi chạy dự án. Thang tự tính bước chia 'đẹp' (1/2/5 × 10ⁿ) và bám theo trục khi trục đổi tỉ lệ. Dãy điện trở nhận đủ 3 tham số (hệ số chiều dài hình chữ nhật, độ dày nét, bề rộng hình chữ nhật). Sửa lỗi tab Scale bị vỡ khi mở.",
       "is_current": false,
       "file": "releases/0.7.20.md",
       "highlights": [
-        "Tab Scale đủ 10 mục tsSkala: tham chiếu, Point Start/End, đơn vị + vị trí đơn vị, keep 0, thêm một vạch",
-        "util/scale_ticks.py thuần Python: bước chia đẹp 1/2/5/10 x 10^n, tự động theo 40 px, số mũ và nhãn",
-        "Hai đầu thang đọc qua CoordinateWidget.to_world; chưa bật tuỳ chọn nào thì giữ cách vẽ cũ",
-        "Dãy điện trở: Factor of rectangle length + Line width + Rectangle width (0 = tự động), xếp ô theo TWiderstandkette",
-        "test_tc7_scale_chain_0720.py: 7 test mới TC7-102 -> TC7-108 (353 passed)"
+        "Tab Scale đủ 10 mục tsSkala: tham chiếu, điểm đầu/cuối, đơn vị, tuỳ chọn khi chạy",
+        "Thang tự tính bước chia đẹp 1/2/5 × 10ⁿ và bám theo trục",
+        "Dãy điện trở đủ 3 tham số; xếp ô theo đúng bản PAKMA 2002",
+        "Sửa lỗi tab Scale bị vỡ khi mở hộp thoại"
       ]
     },
     {
@@ -171,31 +160,29 @@
       "week": 7,
       "release_date": "2026-10-31",
       "title": "Đồng hồ kim chạy theo biến, tam giác chọn hướng đỉnh",
-      "summary": "Hai widget animation được bổ sung tab riêng theo bản PAKMA 2002. Đồng hồ trước đây chỉ vẽ 3 kim theo giờ hệ thống và không có thuộc tính nào trong hộp thoại; nay có tab Clock với ô Linked to nối vào valueterm quen thuộc, Full circle equals mặc định 60 như tsUhr (60 ra kim phút, 360 ra kim độ, 12 ra kim giờ), công tắc Show second hand và nhóm Fixed time đặt giờ/phút cố định cho đồng hồ không gắn biến. Toàn bộ do Widget.evaluate gọi set_value nên không cần thêm bộ đánh giá nào. Tam giác trước đây cố định đỉnh ở trên; nay tab Triangle cho chọn hướng đỉnh Up/Down/Left/Right theo tsdreieck. Bản PAKMA 2002 chỉ có Left/Right vì đỉnh nằm trái hoặc phải đáy, còn PyPAKMA vẽ trong khung bao nên thêm Up/Down cho đủ bốn hướng. Giá trị mặc định là up và không được ghi vào model, nhờ vậy tệp .pap cũ mở lại vẫn y nguyên. Tiêu đề tab có khoá i18n riêng ở cả 3 ngôn ngữ.",
+      "summary": "Đồng hồ kim có tab Clock riêng: nối kim với một biến (Full circle equals mặc định 60, đổi được cho phút/độ/giờ), bật/tắt kim giây, hoặc đặt giờ/phút cố định. Tam giác có tab Triangle chọn hướng đỉnh lên/xuống/trái/phải. Giá trị mặc định không ghi vào model nên tệp .pap cũ mở lại vẫn y nguyên.",
       "is_current": false,
       "file": "releases/0.7.19.md",
       "highlights": [
-        "Đồng hồ: tab Clock với Linked to (valueterm), Full circle equals 60, Show second hand, giờ/phút cố định",
-        "ClockWidget.set_value xoay kim theo (giá trị / vòng tròn đầy đủ) mod 1, tái dùng đường ống evaluate sẵn có",
-        "Tam giác: tab Triangle chọn Up/Down/Left/Right theo tsdreieck; mặc định up không ghi gì vào model",
-        "i18n tab.clock, tab.triangle + 15 khoá sheets.* ở vi/en/de; ClockSheet vào ANIMATION_SHEET_CLASSES",
-        "test_tc7_clock_triangle_0719.py: 5 test mới TC7-97 -> TC7-101 (346 passed)"
+        "Đồng hồ: tab Clock nối kim với biến, Full circle equals, kim giây, giờ cố định",
+        "Kim xoay theo tỉ lệ (giá trị / vòng tròn đầy đủ), dùng đường ống đánh giá sẵn có",
+        "Tam giác: tab Triangle chọn hướng đỉnh lên/xuống/trái/phải",
+        "Giá trị mặc định không ghi vào model nên .pap cũ không đổi"
       ]
     },
     {
       "version": "0.7.18",
       "week": 7,
       "release_date": "2026-10-31",
-      "title": "Dọn 4 lỗi tab Properties sau rà soát 3 bản PAKMA",
-      "summary": "Sau khi so tab Properties của PyPAKMA với JPAKMA và PAKMA 2002, bốn lỗi nhỏ được sửa mà không đổi định dạng .pap. Đồng hồ số trước đây có HAI tab cùng tên Display (tab định dạng số và tab màu) nên rất dễ bấm nhầm; nay tab định dạng số là Digits (Chữ số / Ziffern) với hằng TAB_DIGITS và khoá i18n tab.digits ở cả 3 ngôn ngữ. Pin trước đây đặt tab Ảnh chen giữa Display và Coordinate system, nay theo đúng thứ tự Pin > Geometry > Display > Coordinate system > Image như các widget khác. Lò xo trước đây truyền tiêu đề viết cứng tiếng Anh \"End point\" và \"Start point / Coils\" nên đổi ngôn ngữ không đổi chữ; nay dùng tiêu đề chuẩn Vector tip và Spring, dịch được thành Đầu mũi tên/Lò xo và Endpunkt/Feder. Cuối cùng lớp WinkelSheet chỉ còn là code chết (không widget nào dùng, chỉ được export trong gui/dlg/__init__.py) đã được xoá cùng mục trong ANIMATION_SHEET_CLASSES; phần góc xoay vẫn nằm trong tab Geometry qua AngleControls.",
+      "title": "Dọn 4 lỗi tab Properties sau rà soát",
+      "summary": "Sửa bốn điểm nhỏ ở hộp Properties mà không đổi định dạng .pap: đồng hồ số hết trùng tên hai tab 'Display' (tab định dạng số đổi thành 'Digits'), Pin đưa tab Ảnh xuống cuối theo thứ tự chuẩn, tiêu đề tab của lò xo dùng hằng chuẩn nên dịch được, và xoá lớp góc xoay không còn dùng (phần góc vẫn nằm trong tab Geometry).",
       "is_current": false,
       "file": "releases/0.7.18.md",
       "highlights": [
-        "Đồng hồ số: tab định dạng số đổi thành Digits (Chữ số/Ziffern), hết trùng tên với tab Display màu",
-        "Pin: Ảnh xuống cuối, thứ tự còn lại Pin > Geometry > Display > Coordinate system > Image",
-        "Lò xo: tiêu đề tab dùng hằng chuẩn nên dịch được (Đầu mũi tên/Lò xo, Endpunkt/Feder)",
-        "Xoá gui/dlg/winkel_sheet.py (code chết) và mục WinkelSheet trong ANIMATION_SHEET_CLASSES",
-        "test_tc7_tab_cleanup_0718.py: 4 test mới TC7-93 -> TC7-96 (341 passed)"
+        "Đồng hồ số: tab định dạng số đổi thành 'Digits', hết trùng tên với tab màu",
+        "Pin: đưa tab Ảnh xuống cuối theo thứ tự chuẩn của các thành phần",
+        "Lò xo: tiêu đề tab dùng hằng chuẩn nên dịch được (Đầu mũi tên/Lò xo)",
+        "Xoá lớp góc xoay không còn dùng; góc vẫn chỉnh trong tab Geometry"
       ]
     },
     {
@@ -203,79 +190,74 @@
       "week": 7,
       "release_date": "2026-10-31",
       "title": "Tab Geometry có hai cách nhập vị trí: Đơn giản và Công thức",
-      "summary": "Nhóm Position của tab Geometry có thêm hai nút [Đơn giản] [Công thức] ngay trên cặp ô X/Y. Chế độ Đơn giản cho chọn vật bám theo + điểm neo (X: Trái/Tâm/Phải, Y: Trên/Giữa/Dưới) + khoảng dời, rồi tự sinh chuỗi công thức như <Cau>.centerx + 10 và hiện luôn ở dòng xem trước; chọn (không) thì ô khoảng dời là toạ độ tuyệt đối. Chế độ Công thức vẫn gõ tay như bản JPAKMA. Cả hai cách ghi vào CÙNG cặp xterm/yterm của model nên file .pap không có thuộc tính mới, xem trước trực tiếp, Save Guard, chống vòng tham chiếu và bộ sinh script PASCL giữ nguyên; đổi qua lại chỉ là đổi cách hiển thị. Mở hộp thoại thì tự nhận dạng (biểu thức rút gọn được -> Đơn giản), còn khi người dùng bấm [Đơn giản] mà công thức phức tạp thì giữ nguyên Công thức kèm một dòng nhắc - không bao giờ tự sửa công thức đã gõ. Phần chuyển đổi nằm ở util/location_term.py thuần Python, panel nhập ở gui/dlg/simple_location_panel.py.",
+      "summary": "Nhóm Position có thêm hai nút [Đơn giản] [Công thức] ngay trên cặp ô X/Y. Chế độ Đơn giản: chọn vật bám theo, điểm neo (trái/tâm/phải, trên/giữa/dưới) và khoảng dời, rồi tự sinh công thức và hiện dòng xem trước. Chế độ Công thức: gõ tay như trước. Cả hai ghi vào cùng thuộc tính nên .pap không có trường mới; mở hộp thoại thì tự nhận dạng cách đang dùng và luôn giữ nguyên công thức đã gõ.",
       "is_current": false,
       "file": "releases/0.7.17.md",
       "highlights": [
-        "Hai nút [Đơn giản] [Công thức] trên ô X/Y: mặc định Công thức như JPAKMA, không phải học lại",
-        "Đơn giản: chọn vật bám theo + điểm neo + khoảng dời, tự sinh <Ten>.centerx + 10 và hiện dòng xem trước",
-        "(không) = toạ độ tuyệt đối; combo điểm neo tự khoá và tooltip đổi nghĩa theo",
-        "Hai cách cùng ghi xterm/yterm: .pap không đổi, live preview/Save Guard/chống vòng lặp/PASCL giữ nguyên",
-        "util/location_term.py + gui/dlg/simple_location_panel.py; 16 khoá i18n; 23 test mới TC7-77 -> TC7-92 (338 passed)"
+        "Hai nút [Đơn giản] [Công thức] trên ô X/Y; mặc định vẫn là Công thức",
+        "Đơn giản: chọn vật bám theo + điểm neo + khoảng dời, tự sinh công thức và xem trước",
+        "Chọn '(không)' = toạ độ tuyệt đối; combo điểm neo tự khoá theo lựa chọn",
+        "Hai cách ghi cùng một thuộc tính nên .pap không đổi; không tự sửa công thức đã gõ"
       ]
     },
     {
       "version": "0.7.16",
       "week": 7,
       "release_date": "2026-10-31",
-      "title": "Sửa đường viền đa giác: kéo, chèn đỉnh, đổi số đỉnh không phá hình",
-      "summary": "PolygonWidget nay sửa được như bản JPAKMA: mục Sửa đường viền trong menu chuột phải bật chế độ hiện ô vuông 8x8 ở mỗi đỉnh, kéo riêng từng đỉnh (điểm neo kích thước tạm ẩn), rê lên cạnh rồi bấm để chèn đỉnh mới tại đúng chỗ bấm - cả hai ghi vào CommandProcessor nên Ctrl+Z trả lại đúng hình. Toạ độ điểm vẫn là cục bộ quanh khung như PyPAKMA, nhưng X/Y/W/H sau mỗi lần sửa được tính lại thành khung bao của các đỉnh đúng như AddVertexCommand/ReplaceVertexCommand của Java, và pos dịch theo hiệu tâm khung nên hình không nhảy trên canvas. Hộp thoại Số đỉnh cũng đổi cách làm: tăng thì chia đôi cạnh dài nhất (hình và diện tích không đổi), giảm thì chỉ bỏ đỉnh thẳng hàng, không giảm được mà vẫn giữ hình thì từ chối kèm hướng dẫn - thay cho kiểu dựng lại các đỉnh trên ellipse làm mất hình. Kèm theo: get_points không còn ghi ngược vào model lúc vẽ, setRect không co giãn điểm lúc nạp tệp, shape() bám theo đường đa giác thay vì cả khung chữ nhật.",
+      "title": "Sửa đường viền đa giác: kéo đỉnh, chèn đỉnh, đổi số đỉnh không phá hình",
+      "summary": "Đa giác nay sửa được như bản Java: bật 'Sửa đường viền' để hiện ô vuông ở mỗi đỉnh, kéo riêng từng đỉnh hoặc bấm lên cạnh để chèn đỉnh mới tại đúng chỗ bấm; cả hai đều hoàn tác được bằng Ctrl+Z. Đổi số đỉnh an toàn: tăng thì chia đôi cạnh dài nhất (hình và diện tích không đổi), giảm thì chỉ bỏ đỉnh thẳng hàng và từ chối nếu phải phá hình, kèm hướng dẫn.",
       "is_current": false,
       "file": "releases/0.7.16.md",
       "highlights": [
-        "Sửa đường viền: mỗi đỉnh một ô vuông 8x8, kéo riêng từng đỉnh, điểm neo kích thước tạm ẩn",
-        "Rê lên cạnh (sáng đỏ) rồi bấm để chèn đỉnh tại chỗ bấm, kể cả cạnh khép kín cuối -> đầu",
-        "PolygonEditCommand + undo: Ctrl+Z trả lại đỉnh, khung và chỗ đứng của đối tượng",
-        "Số đỉnh an toàn: tăng = chia cạnh dài nhất, giảm = chỉ bỏ đỉnh thẳng hàng, phải phá hình thì từ chối",
-        "util/polygon_geometry.py thuần Python; shape() theo đa giác; 7 khoá i18n; 16 test mới TC7-67 -> TC7-76 (315 passed)"
+        "Sửa đường viền: mỗi đỉnh một ô vuông, kéo riêng từng đỉnh",
+        "Bấm lên cạnh để chèn đỉnh tại chỗ bấm, kể cả cạnh khép kín",
+        "Hoàn tác Ctrl+Z trả lại đỉnh, khung và vị trí đối tượng",
+        "Đổi số đỉnh an toàn: tăng chia cạnh dài nhất, giảm chỉ bỏ đỉnh thẳng hàng"
       ]
     },
     {
       "version": "0.7.15",
       "week": 7,
       "release_date": "2026-10-31",
-      "title": "Đủ bộ thành phần (TextViewWidget), nhãn trục hết trùng số, thông báo dễ hiểu",
-      "summary": "Bổ sung TextViewWidget - thành phần cuối cùng còn thiếu so với JPAKMA: khung xem văn bản/HTML chỉ đọc, nhận nội dung từ text hoặc tệp trong url (tự nạp lại khi tệp đổi), cuộn bằng lăn chuột, có tab Text view để chọn tệp; file .pap chứa TextViewWidget giờ nạp đúng lớp thay vì alias sang TextAreaWidget. Kèm theo: nhãn số trên trục đồ thị và đồng hồ tự chọn số chữ số thập phân theo bước chia nên không còn trùng nhau ở thang nhỏ (0.02, 0.05...); thông báo mở/lưu dự án thất bại nay là lời thường kèm nút xem chi tiết kỹ thuật thay vì im lặng hoặc để traceback Python bật ra màn hình; các dòng chữ viết cứng khi lưu dự án đã đi qua tr().",
+      "title": "Thêm TextViewWidget, nhãn trục hết trùng số, thông báo dễ hiểu",
+      "summary": "Bổ sung TextViewWidget — khung xem văn bản/HTML chỉ đọc, nạp nội dung từ text hoặc từ tệp và tự nạp lại khi tệp đổi, cuộn bằng lăn chuột (đây là thành phần cuối cùng còn thiếu so với JPAKMA). Nhãn số trên trục đồ thị và đồng hồ tự chọn số chữ số thập phân theo bước chia nên không còn trùng nhau ở thang nhỏ. Thông báo mở/lưu dự án thất bại nay là lời thường kèm nút xem chi tiết kỹ thuật thay vì để lỗi thô bật ra màn hình.",
       "is_current": false,
       "file": "releases/0.7.15.md",
       "highlights": [
-        "TextViewWidget (textview.gif) - khung xem text/HTML chỉ đọc, nguồn text hoặc tệp url, tự nạp lại khi tệp đổi",
-        "Cuộn nội dung dài bằng lăn chuột; hết chỗ cuộn mới zoom canvas; tab Text view chọn tệp + chế độ HTML + độ dày khung",
-        "Nhãn trục đồ thị/đồng hồ chọn số thập phân theo bước chia: 0.02 -> 0.02, 0.04, không còn trùng nhãn",
-        "Mở/lưu dự án thất bại báo bằng lời thường, traceback nằm sau nút Show Details; chữ trạng thái đã dịch",
-        "Sửa RuntimeError QLabel đã bị xoá của status_feedback; 8 test mới TC7-58 -> TC7-66 (299 passed)"
+        "TextViewWidget: khung xem text/HTML chỉ đọc, nguồn text hoặc tệp, tự nạp lại khi tệp đổi",
+        "Cuộn nội dung dài bằng lăn chuột; tệp .pap chứa TextViewWidget nạp đúng lớp",
+        "Nhãn trục đồ thị/đồng hồ chọn số thập phân theo bước chia, không còn trùng nhãn",
+        "Mở/lưu thất bại báo bằng lời thường, chi tiết kỹ thuật nằm sau nút xem thêm"
       ]
     },
     {
       "version": "0.7.14",
       "week": 7,
       "release_date": "2026-10-30",
-      "title": "Lật ảnh ngang/dọc như PAKMA 2002 và sửa lỗi vẽ ảnh của 0.7.13",
-      "summary": "Tab Image có thêm hai ô Lật ngang / Lật dọc, đúng cặp nút Horizontal-/Vertikal gespiegelt của PAKMA 2002 (Tbitmapx.horizontal_/vertikal_gespiegelt, lưu vào .pap) - hình mẫu trong pakbmp.res chỉ quay một chiều nên muốn xe chạy sang trái chỉ cần lật thay vì vẽ hình mới. Ảnh được lật quanh tâm SAU khi đã giữ tỉ lệ nên không méo; hàng ô lật chỉ hiện với widget vẽ được pixmap (Image/MultiImage), Rect/Oval/Pin ẩn đi. Kèm theo sửa lỗi nặng của 0.7.13: painter.drawPixmap(QRectF, QPixmap) không tồn tại trong PyQt6 nên MỌI lần vẽ ảnh đều ném TypeError và ảnh không hiện trên canvas - nay truyền thêm khung nguồn và có test vẽ thật ra ảnh.",
+      "title": "Lật ảnh ngang/dọc như PAKMA 2002 và sửa lỗi vẽ ảnh",
+      "summary": "Tab Image có thêm hai ô 'Lật ngang' / 'Lật dọc', lật quanh tâm sau khi đã giữ tỉ lệ nên ảnh không méo (tick cả hai = lộn ngược 180°). Hàng ô lật chỉ hiện với ảnh thật (Image/MultiImage). Kèm theo sửa lỗi nặng của bản 0.7.13 khiến mọi ảnh không vẽ được trên canvas.",
       "is_current": false,
       "file": "releases/0.7.14.md",
       "highlights": [
-        "Hai ô Lật ngang / Lật dọc trong tab Image (PAKMA: gespiegelt), lưu flip_h/flip_v vào model và .pap",
-        "Lật quanh tâm sau khi giữ tỉ lệ nên ảnh không méo; tick cả hai = lộn ngược 180 độ",
-        "Hàng ô lật chỉ hiện với Image/MultiImage; Rect/Oval/Pin ẩn vì chỉ tô kín khung bằng ảnh",
-        "Sửa lỗi drawPixmap(QRectF, QPixmap) của 0.7.13 làm ảnh không vẽ được trên canvas",
-        "2 khoá dialog.flip_* ở vi/en/de; 2 test mới TC7-56 -> TC7-57 (288 passed)"
+        "Hai ô Lật ngang / Lật dọc trong tab Image, lưu vào model và .pap",
+        "Lật quanh tâm sau khi giữ tỉ lệ nên ảnh không méo; tick cả hai = lộn ngược 180°",
+        "Hàng ô lật chỉ hiện với ảnh thật (Image/MultiImage)",
+        "Sửa lỗi của 0.7.13 làm ảnh không vẽ được trên canvas"
       ]
     },
     {
       "version": "0.7.13",
       "week": 7,
       "release_date": "2026-10-30",
-      "title": "Thư viện 31 hình mẫu dựng sẵn (xe đạp, người chạy, ô tô…) và ảnh giữ tỉ lệ",
-      "summary": "Tab Image có thêm lưới hình mẫu dựng sẵn - đúng bộ bitmap PAKMA 2002 nhúng trong pakbmp.res và nạp qua loadfromresourcename (feigen.pas), thứ mà JPAKMA bỏ mất khi chuyển sang URL/Embed: 31 hình xe đạp, người chạy, ô tô, xe buýt, xe tải, máy bay, tên lửa, quả cân, khung, đường tròn... vẽ lại thành PNG nền trong suốt, cắt sát nội dung, giữ thứ tự bildnr để còn đọc được .pap cũ. Bấm một hình là chọn ảnh và tự bật Embed để tệp .pap tự chứa; mở lại hộp thoại thì nút của hình đang dùng được đánh dấu. Kèm theo ImageWidget nay vẽ ảnh GIỮ TỈ LỆ khi Scale to fit (trước đây kéo dãn lấp đầy khung nên người/xe bị méo), MultiImage vẫn lấp đầy khung cho sprite ma trận.",
+      "title": "Thư viện 31 hình mẫu dựng sẵn và ảnh giữ tỉ lệ",
+      "summary": "Tab Image có lưới 31 hình mẫu dựng sẵn (xe đạp, người chạy, ô tô, xe buýt, máy bay, tên lửa...) chuyển từ bộ bitmap của PAKMA 2002. Bấm một hình là chọn ảnh và tự bật nhúng vào tệp; mở lại hộp thoại thì hình đang dùng được đánh dấu. Ảnh nay được vẽ giữ tỉ lệ khi 'Scale to fit' nên không còn bị kéo méo.",
       "is_current": false,
       "file": "releases/0.7.13.md",
       "highlights": [
-        "31 hình mẫu dựng sẵn (xe đạp, người chạy, ô tô, xe buýt, máy bay, tên lửa...) chuyển từ pakbmp.res, PNG nền trong suốt",
-        "util/figure_library.py: catalog duy nhất, giữ tên resource gốc để đọc .pap cũ (bildnr)",
-        "Bấm hình mẫu là chọn ảnh + tự bật Embed; mở lại hộp thoại đánh dấu đúng hình đang dùng",
-        "ImageWidget vẽ giữ tỉ lệ khi Scale to fit (hết méo); MultiImage vẫn lấp đầy khung sprite",
-        "32 khoá figures.* ở vi/en/de; 5 test mới TC7-51 -> TC7-55 (286 passed)"
+        "31 hình mẫu dựng sẵn (xe đạp, người chạy, ô tô, máy bay...) như bộ bitmap PAKMA 2002",
+        "Bấm hình mẫu là chọn ảnh + tự bật nhúng; mở lại đánh dấu đúng hình đang dùng",
+        "Ảnh giữ tỉ lệ khi 'Scale to fit' (hết méo); ma trận ảnh vẫn lấp đầy khung",
+        "Đọc được tệp .pap cũ ghi theo tên resource gốc"
       ]
     },
     {
@@ -283,22 +265,21 @@
       "week": 7,
       "release_date": "2026-10-30",
       "title": "Nút Cài đặt cấp ứng dụng (ngôn ngữ, cỡ chữ, thư mục, in, cửa sổ)",
-      "summary": "Thêm nút bánh răng 'Cài đặt' trên thanh công cụ chính mở hộp cấu hình cấp ứng dụng - tương đương PAKMA-Einstellungen của PAKMA 2002 (JPAKMA không có vì ngôn ngữ lấy từ Locale hệ điều hành): ngôn ngữ giao diện, cỡ chữ 7-16 pt, thư mục mặc định khi Mở/Lưu/Snapshot, hỏi máy in trước khi in và nhớ kích thước cửa sổ; tất cả giữ trong QSettings nên đổi một lần là các lần chạy sau vẫn còn. Ngôn ngữ rời Project Options vì nó thuộc về chương trình chứ không thuộc về tệp; cỡ chữ và thư mục được áp dụng ngay không cần khởi động lại; in nhớ máy in đã chọn. Kèm theo sửa 7 Action nối language_changed bằng lambda (giữ tham chiếu mạnh nên ném RuntimeError khi Qt đã hủy object) nay đăng ký qua bind_call dùng weakref.",
+      "summary": "Thêm nút bánh răng 'Cài đặt' trên thanh công cụ chính (tương đương mục Settings của PAKMA 2002): chọn ngôn ngữ giao diện, cỡ chữ, thư mục mặc định khi Mở/Lưu/Chụp ảnh, hỏi máy in trước khi in và nhớ kích thước cửa sổ. Tất cả được ghi nhớ giữa các lần chạy; ngôn ngữ và cỡ chữ áp dụng ngay không cần khởi động lại.",
       "is_current": false,
       "file": "releases/0.7.12.md",
       "highlights": [
-        "Nút Cài đặt (settings.png) sau Project Options: 5 mục của ứng dụng, lưu QSettings, giữ giữa các lần chạy",
-        "Ngôn ngữ rời Project Options sang hộp Cài đặt; cỡ chữ và ngôn ngữ áp dụng tức thì, không khởi động lại",
-        "Thư mục mặc định cho Open/Save/Snapshot; in nhớ máy in và có thể in thẳng không hỏi (kiểu PAKMA 2002)",
-        "Nhớ kích thước + vị trí cửa sổ qua saveGeometry/restoreGeometry, tắt là xoá dữ liệu cũ",
-        "bind_title/bind_call mới trong util/i18n; sửa lỗi RuntimeError của 7 Action; 16 test mới (276 passed)"
+        "Nút Cài đặt: 5 mục của ứng dụng, được ghi nhớ giữa các lần chạy",
+        "Ngôn ngữ rời khỏi Project Options; đổi ngôn ngữ và cỡ chữ áp dụng tức thì",
+        "Thư mục mặc định cho Mở/Lưu/Chụp ảnh; in nhớ máy in đã chọn",
+        "Nhớ kích thước và vị trí cửa sổ; sửa lỗi một số mục menu khi đổi ngôn ngữ"
       ]
     },
     {
       "version": "0.7.11",
       "week": 7,
       "release_date": "2026-10-30",
-      "title": "[tien_dev] Đại tu Properties Dialog: phản hồi lỗi, tab Geometry & Event builder",
+      "title": "Đại tu Properties Dialog: phản hồi lỗi, tab Geometry & Event builder",
       "summary": "Hộp thoại Properties chỉ còn báo lỗi (bỏ thông báo thành công thường trực, bỏ nhãn kết quả \"= 309\", lỗi hiện khi rời ô hoặc bấm OK), gộp tab Location + Angle thành tab Geometry (Position / Size / Rotation) với mục Advanced thu gọn cho vị trí tương đối và góc xiên, thêm cơ chế ẩn tab không áp dụng qua is_applicable(), và tab Event script hai chế độ: Event builder When→Do cho người dùng bình thường cùng Advanced PASCL cho người phát triển (round-trip luật trong thuộc tính script, Save Guard, PMScriptGenerator sinh handler onChange). Bộ kiểm thử TC7-27 → TC7-46, nối tiếp chuỗi TC7 (245/245 test pass).",
       "is_current": false,
       "file": "releases/0.7.11.md",
@@ -314,7 +295,7 @@
       "version": "0.7.10",
       "week": 7,
       "release_date": "2026-10-30",
-      "title": "[tien_dev] Chuẩn hoá trục Oxy (Oy hướng lên) & đại tu Workspace",
+      "title": "Chuẩn hoá trục Oxy (Oy hướng lên) & đại tu Workspace",
       "summary": "Chuyển workspace sang quy ước Descartes chuẩn của vật lý (gốc O ở góc dưới-trái, Ox sang phải, Oy hướng lên), dời hình Oxy xuống góc dưới-trái và thanh Zoom sang góc dưới-phải, ẩn hình Oxy ở tab Model, thêm badge tọa độ con trỏ. Kèm theo: bỏ glyph trục Oxy, co giãn đồng tỉ lệ cho đồng hồ/thiết bị đo, Graph giữ kết quả cuối khi chạy xong, menu chuột phải 3 cấp Add Component > nhóm palette > component, liên kết component, bổ sung 5 component còn thiếu so với PAKMA Delphi 5.0 (Line, Triangle, Clock, Resistor chain, Scale) và sửa 4 lỗi nhập số/công thức. Bộ kiểm thử TC7-01 → TC7-26 (225/225 test pass).",
       "is_current": false,
       "file": "releases/0.7.10.md",
@@ -322,7 +303,7 @@
         "Hệ trục Oxy chuẩn Descartes: Ox sang phải, Oy hướng lên, gốc O ở góc dưới-trái; thanh Zoom sang góc dưới-phải",
         "Bỏ hẳn glyph trục Oxy; tab Model không vẽ hình Oxy; badge tọa độ (x, y) bám con trỏ, tự né mép và tự ẩn khi rời/resize",
         "Đồng hồ và thiết bị đo co giãn đồng tỉ lệ khi kéo góc; Graph giữ nguyên kết quả cuối sau khi chạy xong",
-        "Menu chuột phải 3 cấp Add Component > nhóm palette > component (dùng chung ANIMATION_WIDGET_GROUPS với sidebar) và liên kết component bằng dây nối",
+        "Menu chuột phải 3 cấp Add Component > nhóm palette > component và liên kết component bằng dây nối",
         "Bổ sung 5 component còn thiếu so với PAKMA Delphi 5.0 (Line, Triangle, Clock, Resistor chain, Scale); sửa 4 lỗi nhập liệu; bộ kiểm thử TC7-01 → TC7-26"
       ]
     },
@@ -331,15 +312,14 @@
       "week": 7,
       "release_date": "2026-10-30",
       "title": "Dịch tên tab hộp thoại Thuộc tính",
-      "summary": "Tên tab của hộp thoại Thuộc tính (Text, Location, Angle, Display, Coordinate system...) trước đây luôn là tiếng Anh; nay dịch theo ngôn ngữ đang chọn qua bảng TITLE_KEYS và 25 khoá tab.* trong 3 tệp từ điển.",
+      "summary": "Tên các tab của hộp thoại Thuộc tính (Text, Location, Angle, Display, Coordinate system...) nay dịch theo ngôn ngữ đang chọn thay vì luôn là tiếng Anh; đã phủ đủ ba ngôn ngữ Việt - Anh - Đức.",
       "is_current": false,
       "file": "releases/0.7.9.md",
       "highlights": [
-        "property_dialog_sheet.get_title() dịch tiêu đề tab theo catalog (25 tiêu đề)",
-        "Thêm mục tab (25 khoá) vào en/vi/de.json",
-        "Dịch cả các sheet đặt tiêu đề viết tay: Display, Image, Video, Pin, Scale, Vector Properties, Arrow",
-        "tests/test_i18n_tabs.py: mọi tiêu đề phải có bản dịch",
-        "pytest: 136 passed"
+        "Tên tab hộp thoại Thuộc tính dịch theo ngôn ngữ (25 tiêu đề)",
+        "Thêm mục từ điển cho 25 tiêu đề tab ở vi/en/de",
+        "Dịch cả các tab đặt tiêu đề viết tay (Display, Image, Video, Pin, Scale...)",
+        "Có kiểm thử đảm bảo mọi tiêu đề tab đều có bản dịch"
       ]
     },
     {
@@ -347,61 +327,58 @@
       "week": 7,
       "release_date": "2026-10-30",
       "title": "Dịch nốt 5 chỗ chữ viết cứng còn lại",
-      "summary": "Dịch nốt các chuỗi viết cứng còn lại: nút Close, nhãn Font/Bold/Italic của bảng Text, mục danh sách curve với tên tỉ lệ của bảng Graph, và mục Sửa giá trị trong menu ngữ cảnh widget Edit field.",
+      "summary": "Dịch nốt các chuỗi còn viết cứng: nút Close, nhãn Font/Bold/Italic của bảng Text, mục danh sách curve và tên tỉ lệ của bảng Graph, và mục Sửa giá trị trong menu ngữ cảnh của ô nhập.",
       "is_current": false,
       "file": "releases/0.7.8.md",
       "highlights": [
-        "Bảng Text: Font:, Bold, Italic lấy từ dialog.font / dialog.bold / dialog.italic",
-        "Bảng Graph: mục danh sách curve và tên tỉ lệ rỗng dịch theo ngôn ngữ (dialog.curve_list_item, common.none)",
-        "Nút Close của hộp thoại Lịch sử phiên bản dùng chung common.close",
-        "Menu ngữ cảnh Edit field: Edit Value... chuyển sang ui.edit_value",
-        "pytest: 135 passed"
+        "Bảng Text: Font, Bold, Italic lấy từ từ điển",
+        "Bảng Graph: mục danh sách curve và tên tỉ lệ rỗng dịch theo ngôn ngữ",
+        "Nút Close của hộp thoại Lịch sử phiên bản dùng chung khoá dịch",
+        "Menu ô nhập: 'Sửa giá trị...' chuyển sang khoá dịch"
       ]
     },
     {
       "version": "0.7.7",
       "week": 7,
       "release_date": "2026-10-30",
-      "title": "Chặn chuỗi viết cứng & Dịch nốt hộp thoại Lịch sử phiên bản",
-      "summary": "Thêm test AST báo lỗi khi setText/setToolTip/QMessageBox nhận chuỗi viết cứng; dịch nốt 8 chuỗi tiếng Việt viết cứng trong hộp thoại Lịch sử phiên bản và tooltip Đồ thị 3D; cố định tiếng Anh khi chạy test để ngôn ngữ đã lưu không làm hỏng test.",
+      "title": "Chặn chuỗi viết cứng & dịch nốt hộp thoại Lịch sử phiên bản",
+      "summary": "Thêm kiểm tra tự động báo lỗi khi còn chuỗi hiển thị viết cứng trong giao diện; dịch nốt các chuỗi tiếng Việt còn sót trong hộp thoại Lịch sử phiên bản và tooltip Đồ thị 3D; cố định tiếng Anh khi chạy kiểm thử để lựa chọn ngôn ngữ đã lưu không làm hỏng kết quả.",
       "is_current": false,
       "file": "releases/0.7.7.md",
       "highlights": [
-        "tests/test_i18n_hardcoded.py: quét AST, chặn chuỗi viết cứng trong setText/setToolTip/QMessageBox",
-        "7 khoá i18n mới cho hộp thoại Lịch sử phiên bản (release_notes, week, count, current, zoom tips, no_data)",
-        "Tooltip Đồ thị 3D chuyển sang khoá ui.plotter3d_tip (vi/en/de)",
-        "conftest.py cố định tiếng Anh khi test và trả lại lựa chọn ngôn ngữ người dùng",
-        "pytest: 135 passed"
+        "Kiểm tra tự động chặn chuỗi viết cứng trong giao diện",
+        "Thêm khoá dịch cho hộp thoại Lịch sử phiên bản",
+        "Tooltip Đồ thị 3D chuyển sang khoá dịch (vi/en/de)",
+        "Cố định tiếng Anh khi chạy kiểm thử, không ảnh hưởng ngôn ngữ người dùng đã chọn"
       ]
     },
     {
       "version": "0.7.6",
       "week": 7,
       "release_date": "2026-10-30",
-      "title": "Nhớ ngôn ngữ, Việt hoá hộp thoại Qt & Rà soát tiếng Đức",
-      "summary": "Ngôn ngữ giao diện được nhớ giữa các lần chạy; hộp thoại hệ thống của Qt hiển thị tiếng Việt nhờ bảng dịch tích hợp; rà soát toàn bộ 788 chuỗi tiếng Đức, sửa 74 chuỗi sai ngữ pháp/nghĩa và thống nhất thuật ngữ theo JPAKMA; bỏ chữ Đức lẫn trong bản tiếng Anh và tiếng Việt.",
+      "title": "Nhớ ngôn ngữ, Việt hoá hộp thoại Qt & rà soát tiếng Đức",
+      "summary": "Ngôn ngữ giao diện được nhớ giữa các lần chạy; các hộp thoại hệ thống của Qt hiển thị tiếng Việt nhờ bảng dịch tích hợp; rà soát toàn bộ chuỗi tiếng Đức, sửa các chuỗi sai ngữ pháp/nghĩa và thống nhất thuật ngữ theo JPAKMA; bỏ chữ Đức lẫn trong bản tiếng Anh và tiếng Việt.",
       "is_current": false,
       "file": "releases/0.7.6.md",
       "highlights": [
-        "Nhớ ngôn ngữ đã chọn qua QSettings, tự về mặc định nếu từ điển không còn",
-        "Bảng dịch Qt tích hợp (util/qt_builtin_translations.py) thay cho qtbase_vi.qm còn thiếu",
-        "Sửa 74 chuỗi tiếng Đức: Fußpunkt/Endpunkt, Plattfuß/Spreizfuß, Raster, Zeichenfläche, Schnappschuss, Befestigt an",
-        "Bỏ 'tEnde' khỏi bản tiếng Anh/tiếng Việt (End time / Thời gian kết thúc)",
-        "Test giữ nguyên placeholder {...} của bản gốc: 134 passed"
+        "Nhớ ngôn ngữ đã chọn; tự về mặc định nếu từ điển không còn",
+        "Hộp thoại hệ thống của Qt hiển thị tiếng Việt nhờ bảng dịch tích hợp",
+        "Sửa các chuỗi tiếng Đức sai ngữ pháp/nghĩa và thống nhất thuật ngữ",
+        "Bỏ chữ Đức lẫn trong bản tiếng Anh/tiếng Việt"
       ]
     },
     {
       "version": "0.7.5",
       "week": 7,
       "release_date": "2026-10-29",
-      "title": "Placeholder ảnh hết dấu X đỏ & Khoá tỉ lệ kéo góc (Analog, Nhiệt kế)",
-      "summary": "Image và Image matrix khi chưa có ảnh hiển thị khung nét đứt kèm dòng chữ thay cho dấu X đỏ; Đồng hồ Analog và Nhiệt kế giữ nguyên tỉ lệ ngang:dọc khi kéo góc để không bị méo hình.",
+      "title": "Placeholder ảnh gọn hơn & khoá tỉ lệ khi kéo góc",
+      "summary": "Image và Image matrix khi chưa có ảnh hiển thị khung nét đứt kèm lời nhắc thay cho dấu X đỏ; đồng hồ kim và nhiệt kế giữ nguyên tỉ lệ ngang:dọc khi kéo góc để không bị méo hình, còn kéo cạnh giữa vẫn tự do.",
       "is_current": false,
       "file": "releases/0.7.5.md",
       "highlights": [
-        "Bỏ dấu X đỏ trên Image/Image matrix, thay bằng khung nét đứt + chữ 'Chưa có ảnh để hiển thị' (vi/en/de)",
-        "Khoá tỉ lệ khi kéo góc cho Analog và Nhiệt kế; kéo cạnh giữa vẫn tự do",
-        "Cơ chế keep_aspect_ratio chung trong Widget.continue_resizing()"
+        "Bỏ dấu X đỏ trên Image/Image matrix, thay bằng khung nét đứt kèm lời nhắc (vi/en/de)",
+        "Khoá tỉ lệ khi kéo góc cho đồng hồ kim và nhiệt kế; kéo cạnh giữa vẫn tự do",
+        "Cơ chế giữ tỉ lệ dùng chung cho các thành phần cần bảo toàn hình dạng"
       ]
     },
     {
