@@ -4,6 +4,57 @@ Tương ứng với WidgetFunctions.java trong JPAKMA.
 """
 from typing import Any, List, Optional
 
+# DynamicArray (pme thuần, không phụ thuộc Qt/gui): cần cho setPoint nhận đối
+# số dạng mảng [x, y] kiểu ArrayDataObj như Java SetPointFunctionNode dòng 400.
+from pme.script.dynamic_array import DynamicArray
+
+
+def _java_rgb(val: Any) -> int:
+    """Ép một giá trị màu thô về số nguyên đóng gói kiểu Java 0xAARRGGBB
+    (trả như getColor()/Color.getRGB()).
+
+    Model PyPAKMA lưu màu thô bằng nhiều dạng (xem gui/util/color_codec.py):
+    QColor, tuple/list (r,g,b[,a]), số nguyên đã đóng gói, hoặc chuỗi
+    ("#RRGGBB" / tên màu / số). Hàm này quy tất cả về MỘT dạng số nguyên
+    để script nhận kết quả đồng nhất bất kể tệp .pap lưu kiểu nào - thay vì
+    tra thẳng getAttr (gặp màu lưu dưới dạng chuỗi sẽ trả sai loại). Chuỗi
+    không parse được thì trả 0 (đen đục) - an toàn hơn crash trong vòng chạy
+    time-critical của engine.
+    """
+    if val is None:
+        return 0
+    # QColor / đối tượng Qt có phương thức getRgb(): (r, g, b, a).
+    get_rgb = getattr(val, "getRgb", None)
+    if callable(get_rgb):
+        r, g, b, a = get_rgb()
+        return ((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)
+    if isinstance(val, bool):
+        return 0
+    if isinstance(val, (int, float)):
+        return int(val) & 0xFFFFFFFF
+    if isinstance(val, (tuple, list)) and len(val) >= 3:
+        a = int(val[3]) if len(val) >= 4 else 255
+        return (((a & 0xFF) << 24) | (int(val[0]) & 0xFF) << 16
+                | (int(val[1]) & 0xFF) << 8 | (int(val[2]) & 0xFF))
+    s = str(val).strip()
+    try:
+        # Chuỗi số (thập phân hoặc hex "0x...") - dạng hay gặp trong .pap.
+        return int(s, 0) & 0xFFFFFFFF
+    except ValueError:
+        pass
+    try:
+        # Màu đặt tên ("red") hay "#AARRGGBB": dựa QColor parse rồi đóng gói.
+        # Import chậm trong nhánh này để _java_rgb không bắt mọi đường đi
+        # phải kéo theo PyQt (module pme vốn chạy được cả headless).
+        from PyQt6.QtGui import QColor
+        c = QColor(s)
+        if c.isValid():
+            r, g, b, a = c.getRgb()
+            return ((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)
+    except Exception:
+        pass
+    return 0
+
 
 class WidgetWrapper:
     """Lớp bọc đối tượng đồ họa Widget cho kịch bản tương tác."""
@@ -77,6 +128,16 @@ class WidgetWrapper:
 
     def setBgColor(self, color: Any):
         self.setAttr("bgColor", color)
+
+    def getColor(self, attr: Any = "color") -> int:
+        """Lấy màu dạng số nguyên đóng gói 0xAARRGGBB kiểu Java
+        (GetColorFunctionNode.java:418-430: getColor([attrName]), mặc định
+        WidgetModel.ATTR_COLOR -> Color.getRGB()).
+
+        JPAKMA luôn trả số nguyên hóa ngay cả khi tệp .pap lưu màu dưới dạng
+        chuỗi, nên ở đây ép qua _java_rgb() thay vì trả raw getAttr.
+        """
+        return _java_rgb(self.getAttr(str(attr), 0))
 
     def _get_coordsys_name(self) -> Optional[str]:
         """Lấy tên hệ tọa độ gắn kèm nếu có (coordsys / coordSys)."""
@@ -355,6 +416,38 @@ class WidgetWrapper:
         except Exception:
             pass
 
+    def shear(self, beta: Any):
+        """Làm nghiêng widget theo góc xiên - ShearFunctionNode.java:206-221.
+
+        Đơn vị ĐẦU VÀO là RADIANS (Java: getRealValue() -> AlternShearTransformCommand
+        - đối số beta của lệnh shear trong script JPAKMA viết theo radian),
+        trong khi model PyPAKMA lưu shearangle theo ĐỘ (từ 0.8.6, OrtSheet
+        lưu nguyên văn số người dùng gõ). Vì vậy bước quy đổi rad → độ rồi
+        gọi wrap_shear_deg() để kết quả giống hệt đường dialog: cùng một
+        định nghĩa gói góc (-90, 90] + kẹp |beta| ≤ 80, xem util/math_util.py)
+        → số trong Advanced và hình nghiêng trên canvas không bao giờ lệch.
+        Widget không hỗ trợ xiên (supports_shear = False) bị bỏ qua im lặng,
+        khớp hành vi Java: proto.getShearCommand() trả null thì không làm gì.
+        """
+        import math
+        from util.math_util import wrap_shear_deg
+        deg = wrap_shear_deg(math.degrees(float(beta)))
+        self.setAttr("shearangle", deg)
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_shear, self._widget, deg)
+        else:
+            self._apply_shear(self._widget, deg)
+
+    @staticmethod
+    def _apply_shear(widget, deg):
+        try:
+            if getattr(widget, "supports_shear", False):
+                widget.set_shear_deg(deg)
+            if hasattr(widget, "update"):
+                widget.update()
+        except Exception:
+            pass
+
     def moveStartPointTo(self, x: float, y: float):
         """Bí danh của moveStart(x, y) phục vụ tương thích tối đa."""
         self.moveStart(x, y)
@@ -466,6 +559,65 @@ class WidgetWrapper:
         if str(attr).lower() in ("from", "start", "fusspunkt"):
             return self.getStartY()
         return self.getEndY()
+
+    def setPoint(self, *args):
+        """Đặt điểm có tên attr trong model - SetPointFunctionNode.java:389-416.
+
+        Java: wm.setPoint(attr, Point2D) - lúc này `attr` là TÊN THUỘC TÍNH
+        điểm ("from", "to", "center",...) chứ không phải tọa độ x/y như moveTo.
+        Ba dạng đối số hợp lệ (dòng 395-408), tái hiện đúng cả ba:
+          setPoint(attr, x, y)   -> hai số rời từng trục
+          setPoint(attr, [x, y]) -> mảng 2 phần tử (ArrayDataObj)
+          setPoint(attr, x)      -> y mặc định 0 (hành vi Java dòng 405-406)
+        Điểm được biến đổi qua coordsys giống moveTo (nhất quán toàn wrapper),
+        lưu vào model qua set_point (tuple hóa - khớp định dạng moveStart/
+        moveEnd đang dùng) rồi phát lệnh refresh hình vẽ.
+        """
+        if not args:
+            return
+        attr = str(args[0])
+        rest = args[1:]
+        if len(rest) >= 2:
+            x, y = float(rest[0]), float(rest[1])
+        elif rest and isinstance(rest[0], (DynamicArray, tuple, list)):
+            seq = (rest[0].to_list() if isinstance(rest[0], DynamicArray)
+                   else list(rest[0]))
+            x = float(seq[0]) if len(seq) > 0 else 0.0
+            y = float(seq[1]) if len(seq) > 1 else 0.0
+        elif rest:
+            x, y = float(rest[0]), 0.0
+        else:
+            return
+        sx, sy = self._transform_point(x, y)
+        if hasattr(self._widget, "model") and self._widget.model:
+            self._widget.model.set_point(attr, sx, sy)
+        self.setAttr(attr, (sx, sy))
+        # refresh: không biết riêng kiểu hình vẽ theo điểm nào, nên gửi lệnh
+        # update tổng hợp - mọi widget QGraphicsItem đều có update().
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_refresh, self._widget)
+        else:
+            self._apply_refresh(self._widget)
+
+    @staticmethod
+    def _apply_refresh(widget):
+        """Vẽ lại widget sau khi model bị thay đổi trực tiếp (setPoint).
+        Điểm "from"/"to" của widget 2 điểm mút cần đồng bộ hình qua
+        set_endpoints; các điểm khác (center...) được đọc lại khi refresh nên
+        chỉ cần update()."""
+        try:
+            model = getattr(widget, "model", None)
+            if model is not None and hasattr(widget, "set_endpoints"):
+                from PyQt6.QtCore import QPointF
+                p_from = model.get_point("from", None)
+                p_to = model.get_point("to", None)
+                if p_from is not None and p_to is not None:
+                    widget.set_endpoints(QPointF(float(p_from[0]), float(p_from[1])),
+                                         QPointF(float(p_to[0]), float(p_to[1])))
+            if hasattr(widget, "update"):
+                widget.update()
+        except Exception:
+            pass
 
     def isVisible(self) -> bool:
         return bool(self.getAttr("visible", 1))

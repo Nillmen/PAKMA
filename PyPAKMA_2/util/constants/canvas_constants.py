@@ -30,7 +30,8 @@ ZOOM_STEP_FACTOR = 1.15           # Hệ số phóng to/thu nhỏ mỗi nấc l�
 ZOOM_BAR_OBJECT_NAME = "ZoomControlBar"      # objectName để QSS định danh khung
 ZOOM_BAR_MARGIN = 8                            # Lệ từ cạnh dưới-trái của viewport
 ZOOM_BAR_SLIDER_WIDTH = 130                    # Chiều dài thanh trượt phần trăm zoom
-ZOOM_BAR_BTN_SIZE = 22                         # Kích thước vuông của nút [-] và [+]
+ZOOM_BAR_BTN_SIZE = 22                         # SÀN kích thước vuông của nút [-] và [+]
+ZOOM_BAR_EDIT_MIN_WIDTH = 46                   # SÀN bề rộng ô % (tự nở theo cỡ chữ + suffix "%")
 ZOOM_BAR_PERCENT_MIN = int(ZOOM_MIN * 100)     # Giới dưới thanh trượt (20%)
 ZOOM_BAR_PERCENT_MAX = int(ZOOM_MAX * 100)     # Giới trên thanh trượt (500%)
 

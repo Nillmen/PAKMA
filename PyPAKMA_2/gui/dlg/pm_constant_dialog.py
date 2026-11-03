@@ -46,7 +46,16 @@ class PMConstantDialog(BasePropertyDialog):
         try:
             val = float(val_text)
         except ValueError:
-            val = 0.0
+            # Chuoi nay la bieu thuc (vi du "2*gm", "9,81" kieu goa vet pha).
+            # Save Guard da chan bieu thuc sai cu phap o on_accept, nen day chi
+            # la truong hop so khong doi so duoc. Truong hop cu im lang ep ve 0
+            # se pha gia tri dang co ma nguoi dung khong hieu vi sao; gi nguyen
+            # so cu va luu nguyen bieu thuc de kiem soat doc lai khi chay.
+            val = getattr(self.widget, "value", 0.0)
+            try:
+                val = float(val)
+            except (TypeError, ValueError):
+                val = 0.0
 
         self.widget.value = val
         self.widget.formula = val_text

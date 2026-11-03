@@ -126,6 +126,37 @@ def format_number(value: Any, precision: int = 6) -> str:
     return s if s not in ("", "-") else "0"
 
 
+# Giới hạn góc xiên (shear) để hệ số tan() hữu hạn, tránh suy biến gần 90°.
+SHEAR_MAX_DEG = 80.0
+
+
+def wrap_shear_deg(beta_deg: float) -> float:
+    """Quy một góc xiên (ĐỘ) về giá trị tương đương trong (-90, 90] rồi kẹp
+    |beta| <= SHEAR_MAX_DEG. Đây là MỘT định nghĩa duy nhất cho phép gói góc
+    xiên, được DÙNG CHUNG ở cả hai tầng để số hiển thị và hình thực vẽ không
+    bao giờ lệch nhau:
+      - gui/widget/widget.py (Widget.set_shear_deg) -> quyết định HÌNH NGHIÊNG.
+      - gui/dlg/ort_sheet.py  (AngleControls._normalize_shear_display) -> quyết
+        định CON SỐ hiện lại trong ô khi rời textbox.
+    tan() có chu kỳ 180° nên (beta + 90) % 180 - 90 đưa về (-90, 90]; ví dụ
+    100° -> -80° (tan(100°) == tan(-80°)), 9999999999° -> -80° sau khi kẹp.
+    """
+    beta = (float(beta_deg) + 90.0) % 180.0 - 90.0
+    return max(-SHEAR_MAX_DEG, min(SHEAR_MAX_DEG, beta))
+
+
+def wrap_angle(value: float, in_degrees: bool) -> float:
+    """Quy một góc về giá trị tương đương gọn nhất (khong lam doi hinh dang).
+
+    - `in_degrees=True`  -> [0, 360).  - `in_degrees=False` -> [0, 2π).
+    Dung cho moi o nhap GOC (xoay, phieu cuc, huong vector): sin/cos co chu ky
+    nen goi 9999999999 cung quay den mot huong nhu 279; ham nay chi giup con so
+    trong o khop voi dieu nguoi dung nhin thay tren canvas.
+    """
+    period = 360.0 if in_degrees else (2.0 * math.pi)
+    return float(value) % period
+
+
 def format_axis_label(value: float, step: float) -> str:
     """Nhãn số trên trục đồ thị / vạch chia đồng hồ.
 

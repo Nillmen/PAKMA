@@ -5,7 +5,6 @@ Hệ thống Hành động tương tác người dùng đồng bộ cho Toolbar,
   - ClipboardManager: Bộ quản lý Clipboard nội bộ lưu trữ snapshot đối tượng.
   - UndoAction, RedoAction: Hoàn tác và làm lại đa cấp với tooltip ngữ cảnh động.
   - CutAction, CopyAction, PasteAction, DuplicateAction, DeleteAction, SelectAllAction: Biên tập Canvas.
-  - BringToFrontAction, SendToBackAction, BringForwardAction, SendBackwardAction: Quản lý thứ tự hiển thị Z-Order.
   - GridAction, ClearCanvasAction: Thao tác giao diện Canvas (lưới tọa độ, dọn vệt quỹ đạo).
   - ChangeColorAction, RotateWidgetAction, EditWidgetLabelAction, EditTextWidgetAction: Thao tác thuộc tính đối tượng.
 """
@@ -15,9 +14,6 @@ from gui.action.undo_action import UndoAction, RedoAction
 from gui.action.edit_actions import (
     CutAction, CopyAction, PasteAction, DuplicateAction,
     DeleteAction, SelectAllAction
-)
-from gui.action.zorder_action import (
-    BringToFrontAction, SendToBackAction, BringForwardAction, SendBackwardAction
 )
 from gui.action.canvas_actions import GridAction, ClearCanvasAction
 from gui.action.widget_actions import (
@@ -39,10 +35,6 @@ __all__ = [
     "DuplicateAction",
     "DeleteAction",
     "SelectAllAction",
-    "BringToFrontAction",
-    "SendToBackAction",
-    "BringForwardAction",
-    "SendBackwardAction",
     "GridAction",
     "ClearCanvasAction",
     "ChangeColorAction",

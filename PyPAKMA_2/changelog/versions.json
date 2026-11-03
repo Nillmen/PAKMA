@@ -1,23 +1,230 @@
 {
-  "system": "PyPAKMA",
-  "product": "PyPAKMA",
-  "current_version": "0.8.0",
-  "current_week": 8,
-  "versioning": "0.x.y",
+  "schema_version": 1,
+  "current_version": "0.8.12",
+  "policy": "SemVer-like with per-task minor bumps",
   "versions": [
+    {
+      "version": "0.8.12",
+      "week": 9,
+      "release_date": "2026-11-02",
+      "title": "Tab Script đủ bộ: FontChooser, hàm built-in PASCL còn thiếu (slice/sort/shear/setPoint/getColor/createWidget), Search/Replace, tô màu cú pháp",
+      "summary": "Người dùng nêu khoảng trống tab Script so với JPAKMA (FontChooser cứng Consolas; kho built-in mỏng so với WidgetFunctions.java; thiếu search/replace; thiếu tô màu cú pháp). Khảo sát mã nguồn JPAKMA (BuiltInFunctions.java 37 hàm + WidgetFunctions.java 47 hàm, ScriptView.java) cho thấy danh sách đã cũ một phần: nhóm measurement 7 hàm đã đủ từ 0.8.10; JPAKMA không có hàm file I/O trong script; search/replace và highlight cũng KHÔNG có trong JPAKMA (nên đây là nâng cấp vượt bản gốc); setValue/getValue/setProperty/getProperty đã có qua widget_wrapper.py. Khoảng trống THẬT cần lấp: 2 hàm built-in slice/sort, 4 phương thức WidgetWrapper shear/setPoint/getColor/createWidget, và FontChooser. Sửa: (1) ast_evaluator.py đăng ký + cài slice (SliceFunctionNode.java:275-316, sao chép nguyên văn luật count-âm from+=count/count=-count, lỗi đọc nhầm from làm số phần tử khi thiếu count dòng 286, và nhánh chuỗi kẹp from về 0 TRƯỚC khi tính to=from+count đúng thứ tự Java) và sort (SortFunctionNode.java:661-689 ba nhánh 0/1/N, 1 mảng trả bản sao sắp xếp không đụng gốc). (2) widget_wrapper.py thêm getColor (GetColorFunctionNode.java, helper _java_rgb ép int 0xAARRGGBB/tuple RGB/chuỗi hex/QColor về số nguyên), shear (ShearFunctionNode.java:206-221 đầu vào RADIAN, model lưu DEGREES nên degrees()+wrap_shear_deg về (-90,90], chỉ gọi set_shear_deg khi widget hỗ trợ), setPoint (SetPointFunctionNode.java:389-416 ba dạng (attr,x,y)/(attr,[x,y])/(attr,x)->y=0, ghi model+set_point rồi refresh), createWidget (CreateWidgetNode.java:614-664 kẹp (x,y)<0->0,(w,h)<1->1; GIỮ KIẾN TRÚC: pme không import gui nên evaluator gọi duck-typing scene.create_widget_by_class(name,x,y,w,h), widget_panel.py quét ANIMATION_WIDGET_MAP/PM_WIDGET_MAP theo __name__ chấp nhận 'Rect' hoặc 'RectWidget', đổi top-left->center, tái dùng create_widget_at giữ undo+đặt tên, trả WidgetWrapper qua ScriptContext.wrap_widget). (3) script_view.py FontChooser: nut Font... gọi QFontDialog.getFont (tương đương FontAction ScriptView.java:417-434) áp font cho cả 5 trình so và lưu QSettings(PAKMA,PyPAKMA_2) khóa script_editor_font, bỏ family cứng Consolas; font là sở thích máy/người dùng không ghi vào .pap; hủy dialog không đổi gì. (4) gui/input/find_replace_bar.py mới + nối ScriptView (JPAKMA không có, làm theo chuẩn editor Qt; FindReplaceBar là UI thuần phát signal, ScriptView sở hữu duyệt văn bản; Ctrl+F/F3/Shift+F3/Esc, cờ Aa/Từ-nguyên; _find_flags dùng QTextDocument.FindFlag(0) vì Qt 6.11 không có WrapAround và QPlainTextEdit.find quay vòng tự nhiên; Replace All chuyển sang QTextDocument.find(term,position,flags) không quay vòng, mỗi vòng lấy selectionStart() sau chuỗi vừa chen làm mốc -> 'a'->'aa' không vô hạn, không bỏ sót/không đếm trùng). (5) gui/input/pascl_highlighter.py mới (QSyntaxHighlighter, một nguồn từ vựng duy nhất PASCLScanner.KEYWORDS song ngữ EN/DE không hardcode; màu comment #7f8c8d/string #27ae60/số #e67e22/widget-ref #e74c3c/từ-khóa #2980b9 đậm/hàm #8e44ad; chú thích khối /* */ nhiều dòng qua setCurrentBlockState/previousBlockState; vùng được bảo vệ để từ khóa/số không tô đè trong comment/chuỗi; QRegularExpression vì PyQt6 bỏ QRegExp; 5 instance giữ trên ScriptView._highlighters chống GC). Bất biến: .pap không đổi, slice/sort tái hiện quirky Java nên kịch bản cũ cho kết quả y hệt; pme/model không import gui; font không round-trip .pap; không thêm file I/O vì JPAKMA không có. Kiểm thử: tests/test_tc7_script_gaps_012.py 21 test mới TC7-213..223 (slice mảng/chuỗi/count-âm/ngoài-phạm-vi/None; sort 0/1/N+mảng gốc không đổi; shear radian->độ kẹp gói+bỏ khi không hỗ trợ; setPoint 3 dạng; getColor+_java_rgb int/tuple/chuỗi; create_widget_by_class thiếu/đủ hậu tố Widget+tên lạ None+createWidget qua evaluator trả wrapper gọi method; FontChooser áp 5 pane+lưu QSettings+hủy không đổi+nút tồn tại; search pane active+cờ Aa/Từ-nguyên; replace one/all a->aa không vòng lặp; highlighter từ khóa EN+DE cùng nguồn PASCLScanner.KEYWORDS+màu comment/string/số/widget+comment-line che nốt dòng; 22 khóa i18n mới đủ en/vi/de và replace_done có {n}); hồi quy toàn bộ suite 541 passed.",
+      "is_current": true,
+      "file": "releases/0.8.12.md",
+      "highlights": [
+        "Lấp đúng khoảng trống THẬT sau khi đối chiếu mã JPAKMA: measurement đã đủ (0.8.10), file I/O và search/highlight không tồn tại trong JPAKMA (nâng cấp thêm)",
+        "6 nguyên ngữ PASCL mới tái hiện trung thực ngữ nghĩa Java: slice/sort (kể cả quirky 2002) + shear/setPoint/getColor/createWidget trên WidgetWrapper",
+        "createWidget giữ phân tầng: pme gọi scene qua duck-typing, gui/widget/widget_panel.py giải tên lớp -> tool_id, trả WidgetWrapper",
+        "FontChooser QFontDialog cho cả 5 trình so + QSettings (không đụng .pap); Search/Replace + tô màu cú pháp PASCL là tiện ích editor vượt bản gốc",
+        "Test mới: tests/test_tc7_script_gaps_012.py (21 test, TC7-213..223); hồi quy toàn bộ suite 541 passed"
+      ]
+    },
+    {
+      "version": "0.8.11",
+      "week": 9,
+      "release_date": "2026-11-02",
+      "title": "Hộp thoại Position hiển thị Y hướng lên theo quy ước vật lý — file .pap và engine giữ nguyên Y hướng xuống của JPAKMA",
+      "summary": "Người dùng thắc mắc 'offset Y ngược': badge tọa độ chuột (x: …, y: …) dùng quy ước Descartes Y-hướng-lên trong khi mọi ô nhập của tab Geometry, gốc Δ X₀/Y₀, panel Đơn giản, model và file .pap theo quy ước JPAKMA/PAKMA 2002 gốc trên-trái Y-hướng-XUỐNG; test round-trip chứng minh không có bug tính toán, chỉ là hai quy ước cùng tồn tại. Phương án đổi tận gốc (file + engine) được phân tích và loại vì lật dấu công thức yterm/kịch bản PASCL tùy ý là không an toàn và sẽ mất tương thích mở chéo file với JPAKMA. Sửa theo mô hình tách dữ liệu - hiển thị: (1) util/coord_convention.py (mới) đặt MỘT nguồn duy nhất — cờ Y_UP=True cùng hai hàm y_scene_to_user()/y_user_to_scene(); tắt cờ là toàn bộ lớp nhập liệu quay về đúng Y-xuống JPAKMA, model/.pap/engine không dùng module này. (2) gui/dlg/ort_sheet.py — ô Y, ô Y₀ và giá trị hiện tại của Y hiển thị Y-hướng-lên (số dương = đi lên); lúc lưu lật đúng MỘT lần rồi mới quy về goc tren-trai y = anchor − v·h; số thuần kể cả chẳng may nằm trong yterm cũng hiển thị lật dấu nên mở hộp thoại rồi lưu không làm dịch vật; công thức không thuần số (vd <A>.centery - 50) lưu/hiện NGUYÊN VĂN vì engine đánh giá biểu thức theo tọa độ canvas; xem trước sống khi đang gõ lật một lần trước khi đưa xuống widget; autofill Y₀ khi bật Δ cũng theo hệ người dùng. (3) gui/dlg/simple_location_panel.py — khoảng dời khi BÁM VẬT trên trục Y sinh công thức ngược dấu (+50 người dùng → '<A>.centery - 50' scene) và đọc ngược lại hiện +50; trục X và số tuyệt đối không đổi vì OrtSheet đã lật một lần duy nhất. (4) gui/widget/widget_view.py — to_user_coords() gọi helper chung thay vì tự lật tay, badge và hộp thoại không bao giờ còn ngược dấu nhau. Bất biến: file .pap ra/vào y nguyên quy ước JPAKMA (54 file demo, trao đổi file với JPAKMA/PAKMA không ảnh hưởng), mô phỏng/solver/codegen không đổi, trục X/W/H/góc xoay-xiên-giữ nguyên; Endpunkt sheet (widget 2 điểm mút) chưa áp dụng ngoài phạm vi bản. Kiểm thử: tests/test_tc7_y_up_display_011.py 5 test mới (TC7-121 round-trip số tuyệt đối scene 250 → hiện −250, nhập 50 → lưu −100, mở lại hiện 50; TC7-122 Δ Y₀=150 dời +50 → base −150 top-left −250 đọc lại đúng 150/50; TC7-123 công thức Y lưu nguyên văn; TC7-124 badge và helper cùng một nguồn; TC7-125 panel Đơn giản lật dấu mỗi trục Y khi bám vật); tests/test_tc7_location_simple_mode.py cập nhật kỳ vọng TC7-90 theo quy ước mới (yterm '80' hiển thị −80) kèm ghi chú lý do; hồi quy TOÀN BỘ suite 520 passed gồm test_architecture.py (gui→util hợp lệ, pme/model không import gui).",
+      "file": "releases/0.8.11.md",
+      "is_current": false,
+      "highlights": [
+        "Hết nhầm lẫn dấu Y: badge tọa độ chuột và ô nhập Position bây giờ dùng CÙNG một quy ước vật lý (dương = lên trên)",
+        "util/coord_convention.py là nguồn duy nhất; tắt cờ Y_UP là cả lớp nhập liệu quay về đúng Y-xuống JPAKMA",
+        "File .pap giữ nguyên quy ước JPAKMA — 54 file demo và trao đổi chéo với JPAKMA/PAKMA không ảnh hưởng; engine/solver/codegen không đổi",
+        "Công thức yterm và script PASCL không bị lật dấu (chỉ số thuần lật một lần duy nhất lúc lưu) — mở hộp thoại rồi lưu không làm dịch vật",
+        "Test mới: tests/test_tc7_y_up_display_011.py (5 test); hồi quy toàn bộ suite 520 passed"
+      ]
+    },
+    {
+      "version": "0.8.10",
+      "week": 9,
+      "release_date": "2026-11-02",
+      "title": "Bộ sinh mã PASCL bơm chuỗi lệnh thiết bị đo — cầu nối MeasleScripter hoàn tất, đường SCRIPT vào cảm biến thật chạy được",
+      "summary": "Người dùng yêu cầu làm phần thiết bị thật, tuân thủ kiến trúc. Rà toàn mạch: driver LabPro (Vernier, jSerialComm)/Mouse/Synthetic, MeasleManager FIFO và đủ 7 hàm built-in measurement (setupMeasurement/tidyupMeasurement/openMeasurementChannels/startMeasurement/stopMeasurement/getMeasurement/getMeasurementChannels) đã đăng ký trong pme/script/ast_evaluator.py kèm đường truyền ScriptContext.measle từ PMEEngine — tất cả đã có sẵn. Mảnh cuối còn thiếu là bộ sinh mã tự động: bản Java có pme/MeasleScripter.java bơm lệnh đo vào kịch bản PASCL phát sinh, PyPAKMA thì không, nên kịch bản tự sinh không bao giờ gọi getMeasurement(), giá trị cảm biến chỉ chảy vào mô hình qua đường solver (BaseSolver.eval_measures), đường SCRIPT chết im lặng. Sửa: (1) pme/measle_scripter.py (mới, port 1:1 MeasleScripter.java) — print_setup phát 'setupMeasurement();' + 'openMeasurementChannels( \"kênh1\", \"kênh2\" );' + 'startMeasurement( d<t>*1000 );' (chu kỳ lấy mẫu bám bước vi phân, đúng công thức Java \"d\"+params.integrator+\"*1000\"), print_update phát '{ Biến1, Biến2 } := getMeasurement();' (gán phân rã — MultiAssignNode unpack DynamicArray đã được parser/evaluator hỗ trợ sẵn), print_tidyup phát 'stopMeasurement();' + 'tidyupMeasurement();'. Tuân thủ kiến trúc: bản Java quét Document qua WidgetFactory.getPrototype + instanceof PMMeasureWidget (tầng gui); bản port lấy dữ liệu từ topology.list_of_measures nên pme/model không import gui; quy ước lọc measureType==9 dùng CHUNG một nguồn sự thật với BaseSolver.eval_measures() và PMEEngine._collect_measure_channels(). (2) pme/model_scripter.py — generate_script() tạo MeasleScripter trước khi phát mã (ModelScripter.java:76), thêm setup_measle/update_measle/tidyup_measle, print_end_while() chèn update_measle() SAU dòng kiểm tra break TRƯỚC khi outdent (ModelScripter.java:1147-1150) để mỗi nhịp vòng lặp đọc một mẫu mới. (3) pme/pms_script_generator.py — giữ self.scripter; setupAnimation() nối setup_measle()+update_measle() sau ATTR_SETUP_SCRIPT người dùng (PMScriptGenerator.java:143-144); tidyupAnimation() đặt tidyup_measle() đầu khối trước dọn dẹp người dùng (PMScriptGenerator.java:150). Mô hình không có Measure cảm biến thì mọi hàm là no-op, kịch bản sinh ra y hệt 0.8.9. Không đổi định dạng tệp .pap, không thêm chuỗi i18n, không đụng tầng gui, không đổi API MeasleManager. Kiểm thử: tests/test_tc7_measle_script_010.py 4 test mới (TC7-113 đủ 7 dòng + getMeasurement xuất hiện đúng 2 nơi + đúng vị trí từng sub; TC7-114 không Measure không một token measle; TC7-115 measureType=6 bị bỏ qua, loại 9 thu đúng biến+kênh; TC7-116 dòng phân rã sinh ra được PASCLScanner+PASCLParser chấp nhận ra MultiAssignNode 2 đích) + hồi quy test_architecture.py 19 passed và toàn bộ suite script/measle/event/tc7 302 passed.",
+      "is_current": false,
+      "file": "releases/0.8.10.md",
+      "highlights": [
+        "Đường SCRIPT vào thiết bị thật thông: kịch bản tự sinh gọi setupMeasurement/openMeasurementChannels/startMeasurement/getMeasurement/stopMeasurement/tidyupMeasurement",
+        "Port 1:1 MeasleScripter.java nhưng lấy dữ liệu từ topology.list_of_measures — pme/model không import gui, đúng kiến trúc phân tầng",
+        "Chu kỳ lấy mẫu bám bước vi phân d<t>*1000 giống hệt Java; quy ước measureType==9 dùng chung một nguồn với solver",
+        "Không có Measure cảm biến → no-op, kịch bản sinh ra y hệt 0.8.9; không đổi định dạng .pap, không thêm chuỗi i18n",
+        "Test mới: tests/test_tc7_measle_script_010.py (4 test); hồi quy 302 passed + test_architecture 19 passed"
+      ]
+    },
+    {
+      "version": "0.8.9",
+      "week": 9,
+      "release_date": "2026-11-02",
+      "title": "Chốt kiểu hint (QToolTip) bằng QSS: máy Windows 10 bật nền tối không còn hiện hint đen-trắng lệch với các máy khác",
+      "summary": "Người dùng so sánh hai máy: trên Windows 10 hint (ô chữ hiện khi rê chuột lên component) có nền đen chữ trắng, còn trên Windows 11 hint nền vàng. Đối chiếu code: app đã đặt màu hint cố định trong QPalette (PALETTE_TOOLTIP_BASE = #fffbeb nền vàng nhạt, PALETTE_TOOLTIP_TEXT = #0f172a chữ gần đen) — nên nền vàng trên Win11 CHÍNH LÀ màu của app, còn nền đen trên Win10 là tooltip chế độ tối của Windows 10 chèn vào; tức riêng palette không đủ mạnh ở mọi cấu hình Qt/theme. Sửa (util/resource_manager.py): hàm mới tooltip_lock_css() SINH quy tắc 'QToolTip { background-color; color; border }' trực tiếp từ các hằng màu ở gui_constants — không chép hex tay vào file .qss, nên palette và QSS dùng chung MỘT nguồn định nghĩa, không bao giờ lệch nhau; apply_app_stylesheet() nối quy tắc này vào CUỐI stylesheet của ứng dụng vì QSS có độ ưu tiên cao hơn palette và cao hơn theme tối của hệ điều hành — Win10/Win11/Linux/macOS kể cả máy bật dark mode đều hiện hint giống hệt nhau. gui_constants thêm PALETTE_TOOLTIP_BORDER = #cbd5e1 (viền hint cùng tông viền giao diện). Không sửa file .qss nào, không đổi hành vi widget, không thêm chuỗi i18n, không đổi định dạng tệp .pap. Kiểm thử: tests/test_tc7_tooltip_style_089.py 3 test mới (TC7-110 quy tắc lấy đúng hex từ hằng — chứng minh không có định nghĩa màu thứ hai; TC7-111 rule vào stylesheet thật, nằm cuối, nạp lại nhiều lần không nhân đôi; TC7-112 palette và QSS cùng một màu hint) + hồi quy test_tc7_font_layout_083.py (19 test cùng cơ chế nạp lại stylesheet) và test_i18n_qt_translator.py, tổng 35 passed.",
+      "is_current": false,
+      "file": "releases/0.8.9.md",
+      "highlights": [
+        "Hint hết lệch giữa các máy: Windows 10 nền tối không còn phủ đen tooltip của app",
+        "Quy tắc QToolTip được SINH từ hằng màu gui_constants — palette và QSS chung một nguồn, không trùng hex",
+        "Đặt cuối stylesheet nên QSS thắng mọi theme OS; nạp lại khi đổi cỡ chữ không nhân đôi rule",
+        "Không sửa file .qss, không thêm chuỗi i18n, không đổi định dạng tệp .pap",
+        "Test mới: tests/test_tc7_tooltip_style_089.py (3 test); 35 passed gồm hồi quy font layout + i18n"
+      ]
+    },
+    {
+      "version": "0.8.8",
+      "week": 9,
+      "release_date": "2026-11-02",
+      "title": "Nút Reset có icon 'về đầu' riêng (mũi tên vòng tròn) — hết cảnh hai ô vuông đứng cạnh nhau không phân biệt được",
+      "summary": "Phản hồi của người dùng: trên toolbar, nút Chạy/Dừng (F9) và nút Reset (Ctrl+R) cùng mượn stop.gif nên hiện ra hai hình vuông xanh giống hệt nhau. Rà toàn bộ kho asset JPAKMA (thư mục images) và PAKMA 2002 (pakmain.dfm): JPAKMA vốn không có nút Reset nên không có icon reset; PAKMA 2002 chỉ đưa 'Erneut starten' vào menu, không có nút trên toolbar; các ảnh gần nghĩa nhất (undo.gif mũi cong, ed_Undo.gif có chữ UNDO, mcc_erase.gif dấu X đỏ, trash.gif thùng rác, clearcanvas.gif cục tẩy) đều sai nghĩa hoặc dễ nhầm với mũi Replay — đã xem trực tiếp từng ảnh. Người dùng cung cấp ảnh reset.png (mũi tên vòng tròn quay lại đầu). Thực hiện: (1) sinh resources/images/reset.png cỡ 48x48 nền trong suốt từ ảnh gốc 512x512 bằng Qt SmoothTransformation (gấp đôi cỡ icon toolbar 24px để không vỡ nét); (2) util/constants/icons.py thêm Icons.RESET = 'reset.png' (tên icon vẫn định nghĩa tập trung, không magic string trong logic); (3) gui/action/reset_simulation_action.py đổi từ Icons.STOP sang Icons.RESET — riêng chỗ này, nút Chạy/Dừng giữ nguyên hành vi đổi run↔stop. Không đổi phím tắt Ctrl+R, không thêm khóa i18n (ui.reset* đã đủ en/vi/de), không chạm engine, không đổi định dạng tệp .pap. Kiểm thử: tests/test_tc7_reset_icon_088.py 3 test mới (TC7-107 asset tồn tại và Qt đọc được; TC7-108 action tải pixmap thật; TC7-109 hình Reset khác stop.gif) + hồi quy test_tc7_toolbar_runcontrols_083.py 6 test xanh.",
+      "is_current": false,
+      "file": "releases/0.8.8.md",
+      "highlights": [
+        "Nút Reset nay là mũi tên vòng tròn 'về đầu', phân biệt ngay với ô vuông Dừng",
+        "Đã rà kho JPAKMA + PAKMA 2002: không tồn tại icon reset nào phù hợp nên dùng ảnh người dùng cung cấp",
+        "Asset 48x48 nền trong suốt, định nghĩa tập trung Icons.RESET (không magic string)",
+        "Không đổi phím tắt, không thêm chuỗi i18n, không đổi định dạng tệp .pap",
+        "Test mới: tests/test_tc7_reset_icon_088.py (3 test); toolbar 0.8.3 hồi quy xanh"
+      ]
+    },
+    {
+      "version": "0.8.7",
+      "week": 9,
+      "release_date": "2026-11-02",
+      "title": "Rời ô góc: tự viết lại số tương đương gọn (9999999999 → 279 độ; shear → −80 độ), dùng chung cho cả 5 ô góc trong app",
+      "summary": "Thử nghiệm của người dùng: nhập 9999999999 vào Angle of rotation và Angle of shear (0.8.6) — hình thể hiện đúng (Qt quay như 279°, shear gói về −80°) nhưng ô vẫn để nguyên số khổng lồ, không nhìn ra giá trị thật đang được áp dụng. Yêu cầu sửa: rời khỏi textbox thì ô tự cập nhật thành giá trị tương đương; đồng thời rà các ô góc còn lại trong app để áp dụng luôn. Thực hiện theo nguyên tắc mỗi định nghĩa chỉ có MỘT nơi: (1) util/math_util.py thêm hàm thuần wrap_angle (gói [0,360) khi đơn vị Độ, [0,2π) khi Radian) và wrap_shear_deg (gói (-90,90] rồi kẹp ±80 — công thức trước đây bị viết lặp ở cả widget lẫn dialog, nay gộp về một chỗ, hằng số SHEAR_MAX_DEG = 80.0). (2) gui/input/formula_line_edit.py thêm bộ nối dùng chung install_angle_wrap(field, is_degrees): bắt sự kiện editingFinished (Enter/Tab/click chỗ khác), nếu nội dung là SỐ THUẦN thì ghi lại giá trị tương đương; CÔNG THỨC (theta(t), 2*t) và ô trống giữ nguyên văn — không bao giờ tự sửa chữ người dùng. (3) Gắn vào đủ 5 ô góc của app: góc xoay và góc xiên của OrtSheet (riêng góc xiên dùng _normalize_shear_display nhưng gọi cùng wrap_shear_deg với widget.set_shear_deg nên số trong ô và hình nghiêng trên canvas không bao giờ lệch nhau — TC7-105 chứng minh), góc tọa độ cực của endpunkt (mặc định Radian), góc định của pin (mặc định Độ), góc vector của chain/multi vector (Radian cố định, không có radio đơn vị). Ví dụ quy đổi: 9999999999 → 279 (độ), −45 → 315, 7 rad → 0.716815; shear 9999999999 và 100 → −80, 20 giữ nguyên 20. Không chặn giá trị lớn ở đâu cả — triết lý như Unity/Blender: quy đổi tương đương thay vì clamp. Không đổi định dạng .pap, đơn vị model, hành vi widget; không thêm chuỗi i18n. Kiểm thử: tests/test_tc7_angle_display_normalize_087.py gồm 7 test mới (TC7-100 → TC7-106, trong đó TC7-106 chứng minh install_angle_wrap dùng chung: gói radian [0,2π) và không đụng vào công thức phi(t)) cùng toàn bộ suite hồi quy xanh.",
+      "is_current": false,
+      "file": "releases/0.8.7.md",
+      "highlights": [
+        "Rời ô góc là số tương đương hiện ra ngay: 9999999999 → 279 (độ), 7 → 0.716815 (radian)",
+        "Góc xiên hiển thị đúng giá trị widget đang áp dụng: 9999999999/100 → −80 (cùng công thức với set_shear_deg)",
+        "Áp dụng dùng chung cho cả 5 ô góc: ort, endpunkt, pin, chain vector, multi vector (một bộ nối install_angle_wrap)",
+        "Công thức không bao giờ bị tự sửa (theta(t), 2*t giữ nguyên văn)",
+        "Không chặn số lớn — quy đổi tương đương kiểu Unity/Blender",
+        "Không đổi định dạng tệp .pap, không thêm chuỗi i18n mới",
+        "Test mới: tests/test_tc7_angle_display_normalize_087.py (7 test), toàn bộ suite không hồi quy"
+      ]
+    },
+    {
+      "version": "0.8.6",
+      "week": 9,
+      "release_date": "2026-11-02",
+      "title": "Góc xiên (Angle of shear) có tác dụng thật: hình nghiêng ngay trên canvas, đúng cả lúc lưu dialog/nạp .pap lẫn chạy theo công thức thời gian",
+      "summary": "Báo cáo người dùng: nhập Angle of shear = 100 (Geometry → Advanced) không thấy gì xảy ra. Soát toàn bộ mã nguồn (gui, pme, model, util) xác nhận key shearangle/shearterm CHỈ được OrtSheet lưu/nạp vào model, KHÔNG chỗ nào đọc ra để vẽ — tính năng bị chết ở phần hiển thị từ bản port. Sửa (gui/widget/widget.py): (1) Widget.set_shear_deg(beta độ) áp phép xiên ngang x' = x + tan(beta)·y lên ma trận transform của QGraphicsItem bằng QTransform().shear(tan(beta), 0); rotation() là tính chất riêng của Qt nên XIÊN và XOAY cùng tồn tại, Qt tự tổ hợp quanh transformOriginPoint. Góc quy về (-90, 90] rồi kẹp |beta| ≤ 80 để tan() hữu hạn (gõ 100 → tương đương −80 vì tan(100°) = tan(−80°): nghiêng ngược nhưng mạnh, không vỡ hình). Chỉ widget có supports_shear=True (Rect/Oval/Text/TextArea/Image/Labeled) được xiên, còn lại bỏ qua. (2) Đường thiết kế: update_from_model thêm block 4b đọc shearangle (đơn vị ĐỘ, đúng như OrtSheet lưu nguyên văn số người dùng gõ) → áp ngay khi bấm OK hoặc nạp file .pap. (3) Đường thời gian: apply_simulation_step thêm block 3b đánh giá shearterm (kết quả cũng hiểu theo ĐỘ, nhất quán với ô số) → hình xiên chạy theo công thức (ví dụ shearterm = 2*t). Không đổi định dạng tệp .pap (đơn vị vẫn là độ, không thêm/bớt khóa), không thêm chuỗi i18n; ort_sheet.py giữ nguyên vì dialog vốn đã lưu/nạp đúng, chỉ thiếu phần tiêu thụ. Kiểm thử: tests/test_tc7_shear_angle_086.py 6 test mới (TC7-94: hệ số tan(30) nằm đúng ô m21, m11=1, m12=0; TC7-95: update_from_model đọc shearangle=45; TC7-96: shear 0 trả về ma trận đơn vị; TC7-97: góc 100 hữu hạn và bằng tan(−80); TC7-98: shearterm 2*t tại t=10 cho 20 độ; TC7-99: TriangleWidget không hỗ trợ → bỏ qua) + toàn bộ suite 498 passed (487 cũ + 5 của 0.8.5 + 6 mới), không hồi quy xoay/vị trí/công thức.",
+      "is_current": false,
+      "file": "releases/0.8.6.md",
+      "highlights": [
+        "Angle of shear giờ làm nghiêng hình thật (Rect/Oval/Text/Image/...) ngay trên canvas",
+        "Áp dụng cả đường thiết kế (OK dialog, nạp .pap) lẫn đường thời gian (shearterm chạy theo công thức)",
+        "Góc 100 không vỡ hình: quy về (-90,90] rồi kẹp |beta| ≤ 80 để hệ số tan hữu hạn",
+        "Xiên và xoay cùng tồn tại (dùng ma trận transform riêng của Qt), không giẫm nhau",
+        "Không đổi định dạng tệp .pap, không thêm chuỗi i18n mới",
+        "Test mới: tests/test_tc7_shear_angle_086.py (6 test); toàn bộ suite 498 passed, không hồi quy"
+      ]
+    },
+    {
+      "version": "0.8.5",
+      "week": 9,
+      "release_date": "2026-11-02",
+      "title": "Chế độ Đơn giản: chọn vật bám tự xóa khoảng dời cũ (tránh '<vật>.centerx + 620' đẩy widget bay khỏi màn hình)",
+      "summary": "Báo cáo người dùng: Geometry → chế độ Đơn giản, cho rect bám theo oval1 thì rect biến mất khỏi màn hình, không báo lỗi. Nguyên nhân (gui/dlg/simple_location_panel.py, lớp SimpleAxisRow): khi mở hộp thoại, ô khoảng dời được nạp bằng TOẠ ĐỘ TUYỆT ĐỐI hiện tại của widget (ví dụ X = 620, nạp qua AxisTerm(None, '', 620)). Người đổi combo vật bám từ '(không)' sang tên vật thì đúng con số 620 đó ĐỔI NGHĨA thành KHOẢNG DỜI TƯƠNG ĐỐI so với điểm neo; biểu thức sinh ra là '<oval1>.centerx + 620'; rect đặt cách tâm oval 620 px theo trục X (và tương tự nếu chọn cả hàng Y) → bay ra khỏi vùng nhìn, im lặng không lỗi. Sửa: thêm cơ chế _was_ref theo dõi lần trước đang 'bám vật' hay không; đúng lúc chuyển từ TUYỆT ĐỐI → BÁM VẬT (now_ref và không đang sync) thì gọi edit_offset.clear() → biểu thức chỉ còn '<oval1>.centerx' (offset 0, build_axis_term bỏ qua chuỗi '+ 0'), rect nằm ngay điểm neo đã chọn và nhìn thấy được; muốn lệch bao nhiêu người dùng gõ thêm số. Giữ nguyên các hành vi chuyển đổi khác: (a) đổi vật/đổi điểm neo KHI ĐANG BÁM → khoảng dời được giữ (10 px vẫn lệch 10 px so với vật/neo mới); (b) hộp thoại nạp biểu thức bám sẵn (set_term, offset = True) → không xóa, mở lại '<c1>.centerx + 25' vẫn đúng 25 (do set_term đặt offset SAU khi setCurrentIndex nên _was_ref cập nhật đúng trong _update_state); (c) bám → về '(không — tuyệt đối)' → giữ giá trị vì đó là lựa chọn chủ ý của người dùng. Không đổi định dạng tệp .pap: panel vẫn chỉ sinh chuỗi ghi vào xterm/yterm của OrtSheet; không thêm khóa i18n nào (không chữ UI mới). Kiểm thử: tests/test_tc7_simple_follow_offset_085.py 5 test mới (TC7-93: tuyệt đối → bám xóa offset; đổi vật giữ offset; đổi neo giữ offset; nạp biểu thức bám không xóa; về tuyệt đối không xóa) + 23 test cũ test_tc7_location_simple_mode.py (0.7.17) vẫn xanh, tổng 28 passed, không hồi quy.",
+      "is_current": false,
+      "file": "releases/0.8.5.md",
+      "highlights": [
+        "Geometry → Đơn giản: chọn vật bám thì ô khoảng dời tự xóa về 0, rect nằm ngay điểm neo của oval thay vì bay khỏi màn hình",
+        "Đổi vật/đổi điểm neo khi đang bám vẫn GIỮ khoảng dời (10 px lệch vẫn là 10 px)",
+        "Mở lại hộp thoại với biểu thức '<c1>.centerx + 25' không bị mất số 25",
+        "Về '(không — tuyệt đối)' giữ nguyên giá trị vì đó là chủ ý người dùng",
+        "Không đổi định dạng tệp .pap, không thêm chuỗi i18n mới",
+        "Test mới: tests/test_tc7_simple_follow_offset_085.py (5 test); 28 passed cho cả hai họ test location, không hồi quy"
+      ]
+    },
+    {
+      "version": "0.8.4",
+      "week": 9,
+      "release_date": "2026-11-02",
+      "title": "Siết lại kiểm tra công thức khi soạn thảo: phép mũ 2**3 không còn bị chặn oan; hàm lạ báo 'Function' thay vì nhầm 'Variable'; bắt tên thuộc tính sai trên <vật>.prop",
+      "summary": "Rà systematic ~50 ca nhập liệu vào FormulaLineEdit.validate_formula (scope animation) phát hiện 3 lỗi nhận nhầm. Cả ba chỉ ảnh hưởng phần phản hồi khi soạn thảo (chặn đỏ/cảnh báo vàng), KHÔNG đổi định dạng .pap hay cú pháp PASCL; cú pháp thật (AST) vẫn chặn đúng như cũ. (1) Phép mũ: '2^3' được chấp nhận nhưng '2**3' bị chặn oan 'toán tử liên tiếp', vì '^' được đổi thành '**' SAU bước kiểm tra, còn '**' gõ trực tiếp thì bị chính bước đó bắt (regex '\\*\\*' trong nhóm toán tử kep). Sửa: loại '**' khỏi check toán tử liên tiếp, vẫn chặn '++', '--' (≥2 dấu), '//', '+*', '*/'; chuỗi vô nghĩa thật như '2 ** *3' do AST chặn ở bước sau. (2) Hàm bị gọi tên là biến: 'random()'/ 'foo(3)' báo 'Variable ... isn't defined' dẫn người dùng đi tạo BIẾN trong khi thứ thiếu là HÀM. Sửa: thu thập tên ở vị trí gọi hàm (ast.Call), loại tên sau dấu chấm để '<vật>.prop' không bị nhiệm; tên hàm không tồn tại → WARN công thức mới formula.warn_unknown_func ('Function'); đứng một mình vẫn WARN 'Variable' như cũ. (3) Thuộc tính sai chạy im lặng: ô Position X/Y gõ '<oval1>.cccc' (prop không tồn tại) KHÔNG báo gì — biểu thức được chuẩn hóa về __WIDGET__ cho MỌI tên phía sau dấu nên (animation scope) nên tên sai lọt qua. Sửa: thêm REF_PROPERTY_TOKENS (util/constants/reference_constants.py, đồng bộ 1-1 với _REF_TERM_PATTERN của gui/widget/widget.py) — bước chuẩn hóa chỉ ăn '<vật>.<token>' khi token thật sự được runtime dịch, token giả lọt lại → AST báo cú pháp (chặn đỏ). Getter ('get...') được normalize lượt nên AST không soi được → đối chiếu danh sách getter thật của WidgetWrapper (_KNOWN_GETTERS): 'getCenteX'/'getfoo' → WARN, 'getCenterX'/'isVisible' → OK. Khi ô lấy được scene (dialog thật), _known_ref_props() trả danh mục thuộc tính (miễn hoa) của đúng vật đang tham chiếu làm known_props → '<oval1>.cccc' bắt WARN vàng kèm gợi ý tên hợp lệ (REF_PROPERTY_HINT); không có scene thì giữ khoan dung để tránh báo oan vật chưa tạo. Đồng thời is_valid() (Save Guard) nay trả False khi severity == BLOCK (trước đây chỉ dựa cờ ok) để WARN vẫn cho lưu còn BLOCK luôn chặn. Thêm 2 khóa i18n formula.warn_unknown_func và formula.warn_unknown_prop đủ en/vi/de. Toàn bộ chỉ đổi code kiểm tra + i18n + constants, không đổi định dạng tệp .pap.",
+      "is_current": false,
+      "file": "releases/0.8.4.md",
+      "highlights": [
+        "Phép mũ '2**3' và '2^3' đều được chấp nhận (trước đây '2**3' bị chặn oan là 'toán tử liên tiếp')",
+        "Hàm không tồn tại như 'random()'/'foo(3)' nay báo 'Function ... doesn't exist' thay vì báo nhầm là biến",
+        "Tên thuộc tính viết sai âm thầm trên vật bị bắt: '<oval1>.getCenteX()'/'getfoo()' → cảnh báo vàng (getter không có thật)",
+        "Trong dialog Properties (có scene), '<vật>.cccc' (prop không tồn tại) lên cảnh báo vàng kèm gợi ý tên hợp lệ; prop sai cú pháp thì chặn đỏ",
+        "is_valid() (Save Guard) nhất quán với severity: BLOCK chặn lưu, WARN vẫn cho lưu",
+        "Không đổi định dạng tệp .pap cũng như cú pháp PASCL — chỉ siết phần phản hồi khi soạn ô công thức",
+        "Test mới: tests/test_tc7_formula_validation_084.py (11 test); toàn bộ pytest headless 487 passed, không hồi quy"
+      ]
+    },
+    {
+      "version": "0.8.3",
+      "week": 8,
+      "release_date": "2026-11-01",
+      "title": "Tab Model thêm khối bằng chuột phải; sửa hết cỡ chữ to cắt/de chữ; toolbar Step/Replay/Reset; Z-Order 4 bậc; phục hồi Reproduktion; ưu tiên di chuyển component",
+      "summary": "(1)–(4) Tab Animation đã có menu chuột phải 'Add Component > nhóm palette > component' (widget_panel.build_component_menu, bật qua cờ component_menu_enabled) dùng cho cả WidgetPanel lẫn WidgetView, chỉ tab Model bị gạt tắt bằng comment 'giữ hành vi cũ'. Nay bật cho tab Model bằng cách hợp nhất nguồn danh mục: thêm PM_WIDGET_LABELS + PM_WIDGET_GROUPS trong widget_panel.py làm NGUỒN DUY NHẤT cho cả palette PMView lẫn menu (hết cảnh hai danh mục tự chạy lẻ), nên hai chỗ không bao giờ lệch nhau; mũi tên Effect Arrow không vào menu vì nó là công cụ nối hai khối chứ không sinh được bằng một cú click. build_component_menu dùng chung một hàm, chọn nguồn theo cờ component_menu_kind ('animation' | 'model') nên không nhân bản code; Animation giữ menu 3 tầng, Model để menu PHẲNG 1 tầng (8 khối PM nam thẳng trên menu vì tab Model chỉ có một loại khối) — có test chặn cho cả hai bên. PMView.init_ui bật component_menu_enabled + kind='model' và vẽ lại 8 nút palette từ PM_WIDGET_GROUPS (thay danh sách pm_items cứng cũ). Thứ tự ưu tiên giữ như Animation: _dispatch_context_menu_to_item chạy trước → chuột phải TRÊN khối (nhãn PMLabelItem của nó) vẫn ra menu riêng (Properties, Copy&Paste...), menu thêm khối chỉ mở khi bấm chỗ trống; ngoài design mode thì không mở. Khối tạo từ menu đi qua CreateWidgetCommand nên có Undo/Redo + tự chọn + đặt tên theo PREFIX (c1, f1...) y như chuột trái, không thêm kiểu lập trình mới. (5) Sự cố đổi cỡ chữ: khi app có stylesheet, QTabBar KHÔNG lấy font mới từ app.setFont (đo thực nghiệm: sau setFont(16), tabBar.font() vẫn 9, tabSizeHint nguyên 132x27) nên chữ 'Animation / Model / Script' giữ cỡ cũ tới khi mở lại app; MainFrame._on_setting_changed nay ép font trực tiếp lên mọi QTabBar đang tồn tại, cập nhật ngay khi bấm OK không cần khởi động lại. (6) Lỗi người dùng báo — mở hộp Cài đặt ở 16pt thì TÊN KHUNG (QGroupBox) đè lên chữ bên trong: theo QStyle.subControlRect(SC_GroupBoxLabel), ở 9pt tên kết thúc y=13 còn nội dung bắt đầu y=17 (đúng), nhưng 16pt tên kết thúc y=20 mà nội dung vẫn bắt đầu y=17 → đè; nguyên nhân do QSS chỉ nhận pixel cố định ('QGroupBox { margin-top: 12px; padding-top: 14px }') không nở theo cỡ chữ. Một liệu áp dụng cho MỌI hộp thoại: install_group_title_clearance(app) (gui/dlg/dialog_scroll_fit.py) — bộ lọc cấp ứng dụng bắt sự kiện Polish/Show/FontChange của từng QGroupBox, đo vùng tên thật rồi nới lề trên của layout trong khung tới khi không chạm (GROUP_TITLE_GAP=2), CHỈ nong khi cần nên 9pt gần như không đổi (+1 px). Vì Qt quyết kích thước hộp thoại TRƯỚC khi polish các khung, nới lề không kéo cửa sổ cao ra → nội dung bị nén (nút Browse cần 39px chỉ còn 20px), nên bộ lọc còn cộng đúng số px vừa nới và kéo hộp thoại cao ra (grow_window_height: chỉ lớn dần, chặn 90% chiều cao màn hình, chỉ áp QDialog). (7) Biểu hiện khác cùng nguyên nhân px: QSS định 'font-size: 11px' cho QPushButton, 12px cho QComboBox, 11px cho #dialogTypeLabel nên dù app.setFont(16) nút vẫn bé bằng 9pt (đo: fontInfo().pixelSize() vẫn 11); util/resource_manager nay phóng mọi 'font-size: Npx' theo tỉ lệ (cỡ đang chọn / 9) LÚC NAP stylesheet (tỉ lệ 1.0 ở mặc định → giao diện bàn giao không đổi một ký tự), MainFrame nạp lại QSS khi đổi cỡ chữ, và vài chỗ ghi stylesheet thẳng trong code (CursorCoordOverlay, SimpleLocationPanel, OrtSheet.lbl_mode_hint, nhãn VersionHistoryDialog) cũng đi qua scale_css_font_sizes; HTML trong QTextBrowser để nguyên vì đã có nút A-/A+ riêng. (8) Một lỗi cắt chữ không liên quan cỡ chữ hệ thống: VersionHistoryDialog ép setFixedWidth(34) cho nút A-/A+ trong khi QSS QPushButton padding rộng cần ~52px → mất chữ cả ở 9pt, đổi thành setMinimumWidth(34) (vẫn giữ sàn 34, nút nở theo nội dung). i18n: không thêm khóa nào cho tab Model — tên khối tái dùng ui.tool_pm_*, tên nhóm tái dùng ui.group_pm (đủ 3 ngôn ngữ en/vi/de). (9) Toolbar chạy: engine vốn có single_step (F11)/replay_trace (F10)/reset (Ctrl+R) nhưng chỉ gắn phím tắt; nay đưa nút Step/Replay/Reset lên toolbar ngay sau Pause, bật/tắt theo trạng thái engine (Step tắt khi đang phát lại, Replay chỉ bật khi có vết, Reset chỉ bật khi chưa dừng hẳn), vẫn hiện ở presentation mode; nút Step TỰ XÁM khi dự án chạy bằng kịch bản PASCL (_is_script_driven) vì single_step bỏ qua loại này; tạm dừng thì nút Pause đổi thành mũi tên Play (run.gif). (10) Z-Order đủ 4 bậc theo PAKMA 2002 (bEbenenGruppeHoch/Runter): menu trước đây chỉ Bring to Front/Send to Back, thêm Bring Forward/Send Backward nâng-hạ TỪNG BẠC qua ZOrderCommand (vốn đã hỗ trợ, chỉ thiếu nút gọi); xóa 5 file ActionStrategy chết (gui/action/bring_*/send_*/zorder_action.py) không nơi nào khởi tạo → xếp lớp chỉ còn MỘT đường duy nhất qua method của Widget. (11) Reproduktion (chế độ phát lại của PAKMA 2002): replay_trace (F10) trước đây CHỈ nhảy tới khung đầu rồi dừng — chưa vòng phát/tua/tốc độ; nay engine (pme, không import gui) giữ QTimer + play_replay/_replay_tick (mỗi nhịp tiến ĐÚNG MỘT khung, hết vết tự dừng về STOPPED)/pause_replay/toggle_replay/step_replay (chặn biên)/set_replay_speed (BASE/speed, kẹp [0.25, 8]); phát lại CHỈ đọc trace_buffer không chạy solver; replay ủy thác cho play_replay. Tầng gui (main_view.create_replay_bar, ẩn mặc định hiện khi REPLAYING): play/pause, bước trước/sau, slider tua, combo 0.25x–4x, chỉ gọi API engine và nghe trace_replay_progress kéo slider. Thêm 5 khóa i18n ui.replay_* đủ en/vi/de. (12) Ưu tiên thao tác component khi đang vẽ: bấm điểm neo resize HOẶC thân widget đã có (kể cả chưa chọn) → tự vẽ con trỏ POINTER để resize/di chuyển thay vì tạo khối mới đè lên (widget_view._handle_item_at + _widget_body_at, chỉ áp dụng công cụ vẽ component nên Effect Arrow nối được bình thường). Toàn bộ chỉ đổi code vẽ/i18n, KHÔNG đổi định dạng tệp .pap.",
+      "is_current": false,
+      "file": "releases/0.8.3.md",
+      "highlights": [
+        "Chuột phải chỗ trống tab Model → 8 khối PM nam thẳng trên menu (có icon + tên chữ), tạo tại chỗ click, có Undo/Redo và tự được chọn, đặt tên c1/f1... như chuột trái",
+        "Chuột phải trên khối vẫn giữ menu riêng của khối (Properties); ngoài design mode thì không mở menu; tab Animation không đổi (vẫn menu 3 tầng)",
+        "Đổi cỡ chữ trong hộp Cài đặt: chữ 'Animation / Model / Script' to/hồi NGAY, không cần tắt mở lại app",
+        "16pt: tên khung (QGroupBox) không còn đè lên nội dung — lề trên nới theo vùng tên thật, hộp thoại kéo cao ra đúng phần thiếu",
+        "Cỡ chữ lớn không còn bị bỏ sót: nút/combo/nhãn inline nở theo tỉ lệ cỡ chữ (QSS được phóng px lúc nạp); nút A-/A+ của hộp Lịch sử phiên bản cũng không còn bị cắt chữ ở mặc định",
+        "Chỗ cứng thứ ba (trong PYTHON, không phải QSS): setFixedWidth(64)/setMinimumHeight(26)/setMaximumHeight(28) không nở theo chữ → spinbox, ô alpha '100%', combo điểm neo bị cắt NGANG; bỏ 3 helper fit_fixed_width/fit_minimum_height (chỉ nong khi cần, giữ nguyên hình dạng ở 9pt)",
+        "Combo/spinbox/lineedit bị sheet ép chiều cao px → cắt DỌC ở 16pt: bộ lọc cấp ứng dụng install_input_height_fit nới sẵn chiều cao theo sizeHint, CHỈ áp dụng cho hộp thoại (QDialog) để thanh Zoom (trên QWidget) giữ độ ép gon có ý",
+        "Thanh Zoom: ô '100%' đã dùng setMinimumWidth nên không bị cắt dấu '%' ở 16pt (đã kiểm bằng test tái hiện đúng kiểu đo)",
+        "Ô nhập liệu (input field) kéo to/thỏ không được: EditWidget ghi đè setRect(r) thiếu tham số update_pivot → mỗi cú kéo resize bi TypeError im lặng; đã chuyển tiếp update_pivot xuống lớp cơ sở (test khóa: mọi widget ghi đè setRect phải còn update_pivot)",
+        "Cải tiến UX kế thừa JPAKMA/PAKMA: vừa đặt xong component, kéo điểm neo resize thì ƯU TIÊN resize (tự ve Pointer, cursor hiện mũi resize) thay vì thêm component đè trùng; MỞ RỘNG chiều khác: bấm LÊN THÂN một widget đã có (kể cả khi chưa chọn) khi đang vẽ component cũng ƯU TIÊN DI CHUYỂN — qua helper _widget_body_at (loại điểm neo/ConnectionWidget/item con của modifier, chỉ Widget gốc có ItemIsMovable và điểm trong boundingRect); vẫn giữ tính 'đặt liên tiếp' (nhấp vùng trống vẫn sinh component mới), Pointer và Effect Arrow không bị ảnh hưởng",
+        "Đối chiếu PAKMA 2002: engine đã có single_step (F11)/replay_trace (F10)/reset (Ctrl+R) nhưng chỉ gắn phím tắt; nay đưa nút Step/Replay/Reset lên toolbar ngay sau Pause, bật/tắt theo state engine, vẫn hiện ở presentation mode; icon tái dùng forward/backward.gif sẵn có. Thêm: lúc tạm dừng nút Pause đổi thành mũi tên Play (run.gif) cho rõ ý resume; nút Step TỰ XÁM khi dự án chạy bằng kịch bản PASCL (_is_script_driven) để không bấm nút 'chết'",
+        "Z-Order đủ 4 bậc theo PAKMA 2002 (bEbenenGruppeHoch/Runter): thêm Bring Forward/Send Backward nâng-hạ TỪNG BẬC qua ZOrderCommand; kèm dọn 4 class ActionStrategy trùng lặp (BringToFront/SendToBack/BringForward/SendBackward Action + zorder_action.py) không nơi nào khởi tạo → xóa để xếp lớp chỉ còn MỘT đường duy nhất qua method của Widget; không thêm khóa i18n (action.bring_forward/send_backward đã đủ en/vi/de)",
+        "Reproduktion (chế độ phát lại của PAKMA 2002): trước đây replay_trace (F10) CHỈ nhảy tới khung đầu rồi dừng — chưa vòng phát, chưa tua, chưa tốc độ. Nay engine (pme, không import gui) giữ toàn bộ logic + một QTimer: play_replay bật vòng lặp, _replay_tick mỗi nhịp tiến ĐÚNG MỘT khung và HẾT VẾT thì tự dừng về STOPPED (giữ khung cuối), pause_replay/toggle_replay dừng-chạy tiếp, step_replay(±1) bước từng khung chặn biên, set_replay_speed đổi nhịp = BASE/speed (kẹp [0.25,8]); phát lại CHỈ đọc trace_buffer không chạy solver. replay ủy thác cho play_replay → bấm Replay là chiếu THẬT SỰ. Tầng gui (main_view.create_replay_bar, ẩn mặc định hiện khi REPLAYING): nút play/pause, bước trước/sau, slider tua, combo tốc độ 0.25x–4x — CHỈ gọi API engine và nghe trace_replay_progress kéo slider (có cơ chặn vòng feedback), đúng phân tầng gui→pme. Thêm 5 khóa i18n ui.replay_* đủ en/vi/de",
+        "Palette và menu giờ dùng một nguồn PM_WIDGET_GROUPS chung; không thêm khóa i18n mới",
+        "test_tc7_model_addmenu_083.py: 7 test mới TC7-164 → TC7-170; test_tc7_font_layout_083.py: 19 test mới TC7-171 → TC7-189 (có test tái hiện lỗi 16pt và test bộ lọc chiều cao bỏ qua widget ngoài QDialog); test_tc7_widget_resize_083.py: 3 test mới TC7-190 → TC7-192 (kéo resize thật ở ô nhập liệu); test_tc7_canvas_resizepriority_083.py: 5 test TC7-193 → TC7-195 + TC7-211 → TC7-212 (ưu tiên resize + ưu tiên di chuyển khi đang vẽ); test_tc7_toolbar_runcontrols_083.py: 6 test mới TC7-196 → TC7-201 (nút Step/Replay/Reset trên toolbar + bật/tắt theo state + icon + phím tắt + xám Step khi kịch bản + tạm dừng đổi icon Play); test_tc7_zorder_4levels_083.py: 2 test mới TC7-202 → TC7-203 (nâng/hạ từng bậc đúng một bậc + undo, menu Z-Order đủ 4 dòng); test_tc7_replay_playback_083.py: 7 test mới TC7-204 → TC7-210 (seek + tick tiến một khung hết vết tự dừng, nhịp theo speed, buffer trống chạy mô phỏng trước, step chặn biên, toggle, thanh phát lại ẩn/hiện theo state)",
+        "Kiểm định toàn bộ ứng dụng bằng script kiểm kê tầm soát (19 hộp thoại tự động + 4 hộp đặc biệt + 35 loại widget x 121 tab Thuộc tính + điều khiển nổi + palette) ở 9/12/16pt: 0 va chạm/nen/cắt ngang/cắt dọc (trước đây: 181 chỗ cắt ở 16pt, 4 chỗ cắt cứng ở 9pt)"
+      ]
+    },
+    {
+      "version": "0.8.2",
+      "week": 8,
+      "release_date": "2026-11-01",
+      "title": "Tab Script: output print/println về Console + nhấp đôi dòng lỗi nhảy tới editor + cột số dòng + khóa khi Presentation Mode",
+      "is_current": false,
+      "summary": "Bốn khiếm khuyết khi đối chiếu tab Script với ScriptView.java của JPAKMA (965 dòng) so với script_view.py (346 dòng), sửa theo đúng kiểm tra kiến trúc tầng (test_architecture: pme/model không được import gui). (1) runtimePrintEvent: lệnh print/println/debug/debugln của máy ảo PASCL từng in thẳng ra stdout (màn hình không thấy gì); nay ASTEvaluator gom buffer theo đúng nghĩa consLine/StringWriter của JPAKMA (print nối tiếp cùng dòng, println flush, \\n chen ngắt dòng) và phát từng dòng qua chuỗi signal sạch từng tầng: ScriptContext.console_output → PASCLInterpreter.console_output → PMEEngine.script_output → MainView._on_script_output → ScriptView.append_console_line in xuống Console cuối tab Script. (2) msgSelectionAction: nhấp đôi một dòng lỗi/runtime trong Console, regex 'Line N[, col M]' (không phân biệt hoa thường) tìm dòng nguồn và đặt con trỏ + căn giữa vùng thấy trong trình soạn (jump_to_line); khi biên dịch fail Console in thêm dòng gợi ý ui.console_jump_hint. (3) LineNumberList: lớp mới gui/input/line_numbered_edit.py (LineNumberedPlainTextEdit + LineNumberArea, kiểu Qt Code Editor: setViewportMargins + blockBoundingRect) thay cho QPlainTextEdit thường, cột số dòng tự mở rộng theo số chữ số. (4) setPresentationMode: ScriptView.set_presentation_mode(True) khóa ReadOnly cả 5 ô soạn (code chính + setup/update/tidyup/subroutines), thoát mode mở lại; script_view nằm trong self.views nên MainView gọi tự động khi vào/ra Presentation Mode. Khóa i18n mới ui.console_jump_hint bổ sung đủ 3 ngôn ngữ en/vi/de. Chỉ đổi code vẽ + i18n; không đổi định dạng tệp .pap.",
+      "file": "releases/0.8.2.md",
+      "highlights": [
+        "print/println của kịch bản chạy ra Console tab Script (buffer đúng theo nghĩa JPAKMA), không còn spam stdout",
+        "Nhấp đôi dòng lỗi trong Console → nhảy tới đúng dòng/cột tương ứng trong trình soạn",
+        "Trình soạn Script có cột số dòng (tự rộng theo số dòng)",
+        "Presentation Mode khóa chỉ đọc cả 5 ô soạn của tab Script",
+        "test_tc7_script_tab_082.py: 8 test mới TC7-157 → TC7-163"
+      ]
+    },
+    {
+      "version": "0.8.1",
+      "week": 8,
+      "release_date": "2026-11-01",
+      "title": "Tab Model: báo khối lạ khi nạp file + không ép hằng số về 0 + bảng giá trị chạy",
+      "is_current": false,
+      "summary": "Ba thay đổi liên quan tab Model từ kiểm tra so sánh 3 bản (PAKMA 2002 Delphi / JPAKMA / PyPAKMA). (1) pm_view.set_document từng im lặng thay khối không rõ loại bằng PMFunctionWidget (người dùng tự đoán nguyên nhân mất giá trị); nay mở rộng KNOWN_PM_CLASSES, mỗi khối lạ ghi vào load_warnings kèm tên gốc, khối thay thế mang tooltip, MainView báo lên status bar + khung log script. (2) PMConstantDialog.apply_custom_fields từng ép chuỗi không phải số thuần (biểu thức '2*gm', kiểu Nga '9,81') về val = 0.0 phá mất giá trị cũ; nay giữ nguyên giá trị đang có của widget và lưu nguyên biểu thức (Save Guard vẫn chặn cú pháp sai ngay tại ô). (3) Bổ sung cửa sổ mà PAKMA 2002 có (bảng biến fpakvars.pas cột Letzter W./Neuer W.) nhưng JPAKMA không chuyển sang: LiveValuesDialog (gui/dlg/live_values_dialog.py) — mỗi bước tính của PMEEngine thêm một dòng 't + giá trị từng khối PM' lên đầu bảng (6 chữ số có nghĩa, trần 1000 dòng), Freeze để xem lại dòng cũ, Clear, xuất CSV sep-phan-ngan; nội dung bảng nối 3 signal công khai step_dispatched/state_changed/simulation_finished nên không chạm model, tệp .pap không đổi định dạng. Nút 'Values...' trên btnbar tab Model (icon eventlog). Khóa i18n mới ui.btn_live_values*, ui.unknown_pm_block*, livevals.* (14 khóa) bổ sung đủ cả 3 ngôn ngữ en/vi/de placeholder khớp nhau. Chỉ đổi code vẽ + i18n; không đổi định dạng tệp .pap.",
+      "file": "releases/0.8.1.md",
+      "highlights": [
+        "Nạp file gặp khối lạ: báo rõ + tooltip trên khối thay thế, không còn im lặng đổi tên thành Function",
+        "Khối Hằng số: chuỗi biểu thức không bị ép về 0 — giữ giá trị cũ, lưu nguyên biểu thức",
+        "Thêm LiveValuesDialog (bảng giá trị chạy từng bước, lấy ý tưởng từ fpakvars.pas của PAKMA 2002) + nút Values... trên btnbar Model",
+        "Freeze / Clear / Export CSV; chỉ nối qua signal công khai của PMEEngine nên .pap không đổi định dạng",
+        "test_tc7_model_livevalues_081.py: 8 test mới TC7-149 → TC7-156"
+      ]
+    },
     {
       "version": "0.8.0",
       "week": 8,
       "release_date": "2026-10-31",
-      "title": "Mốc phát hành 0.8.0: hoàn thiện Properties và gọn họ lỗi phóng to cắt chữ",
-      "summary": "Bản mốc tổng kết toàn bộ công việc tuần 7, không thêm chức năng mới mà đánh dấu trạng thái ổn định của hai nhóm cải tiến. Nhóm A — hoàn thiện tab Properties của nhiều thành phần cho khớp PAKMA 2002 / JPAKMA (dọn tab, tab Clock/Triangle, tab Scale và chuỗi vector, đầy đủ thuộc tính thang đo đồ thị, ô Spacing của đồng hồ, tab Event script cho dụng cụ đo chuột, nút Xuất ảnh, khung bắt đầu cho video, ảnh gắn trên ngọn chuỗi vector). Nhóm B — dọn dứt điểm họ lỗi 'chữ giãn theo kích thước nhưng khung chứa chữ cố định nên phóng to bị cắt/đè chữ' ở đồ thị, Coordinate, đồng hồ kim, nhiệt kế và các hình có nhãn biên.",
-      "is_current": true,
+      "title": "Mốc phát hành 0.8: hoàn thiện tab Properties theo hỏi của thầy (0.7.18–0.7.26) + ho lỗi 'phóng to cắt chữ' (0.7.27–0.7.28)",
+      "summary": "Bản mốc tổng kết toàn bộ công tuần thu 7, không thêm chức năng mới mà đánh dấu trạng thái ổn định của một loạt cải tiến đã làm. Gồm 2 nhóm: (A) Hoàn thiện tab Properties theo câu hỏi đối chiếu của thầy với PAKMA 2002 / JPAKMA (0.7.18 dọn dẹp tab; 0.7.19 tab Clock + Triangle; 0.7.20 tab Scale/Chuỗi vector; 0.7.21 đầy đủ thuộc tính thang đo đồ thị; 0.7.22 tách ô Spacing; 0.7.23 MouseMeasure có tab Event; 0.7.24 nút Export ảnh; 0.7.25 tab Video có Start frame; 0.7.26 bitmap gắn ngọn chuỗi vector). (B) Ho lỗi cùng bệnh 'cỡ chữ giãn theo kích thước nhưng khung chứa chữ cố định → kéo to mất chữ/đè chữ': 0.7.27 đồ thị (legend + tên trục + số 0 gốc) và 0.7.28 coordinate + Analog + Thermometer + hình có nhãn biến. Nguồn version duy nhất vẫn là versions.json; app_version.py đọc current_version nên About/tiêu đề tự động lên 0.8.0. Không đổi định dạng tệp .pap.",
+      "is_current": false,
       "file": "releases/0.8.0.md",
       "highlights": [
-        "Bản mốc tuần 7: đánh dấu hoàn thiện tab Properties (0.7.18–0.7.26)",
-        "Dọn dứt họ lỗi phóng to cắt chữ ở đồ thị, Coordinate, đồng hồ, nhiệt kế, nhãn biên (0.7.27–0.7.28)",
-        "Không thêm chức năng mới ở bản này; giữ nguyên định dạng tệp .pap",
-        "Số phiên bản lấy từ versions.json nên phần About và tiêu đề cửa sổ tự cập nhật"
+        "Mốc đánh dấu toàn bộ Properties hoàn thiện theo hỏi thầy (0.7.18–0.7.26)",
+        "Kết nạp ho lỗi 'phóng to cắt chữ' đồ thị + coordinate + gauge + nhãn biến (0.7.27–0.7.28)",
+        "current_version=0.8.0; About/tiêu đề tự cập nhật qua app_version (không hard-code)",
+        "Không thêm chức năng mới ở bản này; không đổi định dạng tệp .pap"
       ]
     },
     {

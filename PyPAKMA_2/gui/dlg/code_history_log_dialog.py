@@ -13,11 +13,12 @@ from typing import List, Dict, Any, Optional, Callable
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QSplitter,
     QLabel, QListWidget, QListWidgetItem, QTextEdit, QPushButton,
-    QFileDialog, QMessageBox, QWidget, QFrame
+    QMessageBox, QWidget, QFrame
 )
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont, QColor
 
+from gui.util import file_dialog
 from util.constants import Icons, Colors, Fonts, DiffColors
 from util.resource_manager import get_icon
 from util.i18n import tr
@@ -282,11 +283,11 @@ class CodeHistoryLogDialog(QDialog):
             self.accept()
 
     def _export_log_file(self):
-        file_path, _ = QFileDialog.getSaveFileName(
+        file_path, _ = file_dialog.get_save_file_name(
             self,
             tr('history.export_title', "Export Script History to a text file"),
-            f"script_history_log_{int(time.time())}.txt",
-            "Text Files (*.txt);;All Files (*.*)"
+            "Text Files (*.txt);;All Files (*.*)",
+            hint=f"script_history_log_{int(time.time())}.txt"
         )
         if not file_path:
             return

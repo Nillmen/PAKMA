@@ -44,6 +44,9 @@ class PASCLInterpreter(QObject):
     state_changed = pyqtSignal(str)
     # Loi thuc thi PASCL (anh xa PASCLEvent.RUNTIME_ERROR_EVENT cua JPAKMA).
     runtime_error = pyqtSignal(str)
+    # Mot dong output cua lenh print/println (anh xa RUNTIME_PRINTLN_EVENT,
+    # ScriptView.java runtimePrintEvent -> ConsoleMsg trong msgList).
+    console_output = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -81,6 +84,8 @@ class PASCLInterpreter(QObject):
 
         self.context = ScriptContext(scene, parent=self)
         self.context.measle = measle
+        # Noi tiep console cua kich ban: ScriptContext -> interpreter -> ben ngoai.
+        self.context.console_output.connect(self.console_output)
         self.thread = ScriptThread(self.ast_program, self.context)
         self.thread.script_finished.connect(self._on_finished)
         self.thread.script_error.connect(self._on_script_error)

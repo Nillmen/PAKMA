@@ -216,12 +216,16 @@ def test_tc7_89_vat_hai_diem_mut_khong_chon_duoc_de_bam_theo(qtbot):
 
 
 def test_tc7_90_so_tuyet_doi_mo_o_don_gian_khong_bam_vat(qtbot):
-    """X/Y là số -> chế độ Đơn giản với dòng '(không — tuyệt đối)'."""
+    """X/Y là số -> chế độ Đơn giản với dòng '(không — tuyệt đối)'.
+
+    0.8.11: Y-hướng-lên ở lớp nhập liệu — yterm scene "80" (80 px DƯỚI gốc)
+    nay hiển thị thành -80; trục X khong doi.
+    """
     _rect1, _dlg, sheet = _dialog(qtbot, "120", "80")
     assert sheet.current_input_mode() == LOCATION_MODE_SIMPLE
     assert not sheet._simple_page.row_x.has_reference()
     assert sheet._simple_page.term_x() == "120"
-    assert sheet._simple_page.term_y() == "80"
+    assert sheet._simple_page.term_y() == "-80"
 
 
 def test_tc7_91_token_sai_truc_giu_che_do_cong_thuc(qtbot):

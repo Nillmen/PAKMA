@@ -17,6 +17,9 @@ class ScriptContext(QObject):
     """
     step_executed = pyqtSignal()
     ui_action_dispatched = pyqtSignal(object, tuple)
+    # Mot dong output cua lenh print/println trong kich ban (ap runtimePrintEvent
+    # cua PASCLEvent.java: JPAKMA in thang ConsoleMsg xuong console cuoi tab Script).
+    console_output = pyqtSignal(str)
 
     def __init__(self, scene, parent=None):
         super().__init__(parent)
@@ -45,6 +48,13 @@ class ScriptContext(QObject):
                 self.ui_action_dispatched.emit(func, args)
         except (RuntimeError, Exception):
             pass
+
+    def console_print(self, text: str):
+        """Phat mot dong output kich ban.
+
+        Goi duoc tu luong chay nen: ScriptContext song o luong GUI nen Qt
+        tu dong queue signal ve dung luong (chi nhu step_executed van lam)."""
+        self.console_output.emit(text)
 
     def _execute_gui_action(self, func, args):
         """Thực thi thao tác đồ họa trên luồng GUI chính."""
@@ -128,6 +138,19 @@ class ScriptContext(QObject):
         wrapper = WidgetWrapper(item, self.scene, self)
         self._wrapper_cache[key] = (item, wrapper)
         return wrapper
+
+    def wrap_widget(self, item) -> WidgetWrapper:
+        """0.8.12: Bọc widget được tạo TRỰC TIẾP từ script (hàm toàn cục
+        createWidget - CreateWidgetNode.java) thành wrapper để gọi method ngay:
+        `<w> := createWidget("Rect",0,0,50,50); <w>.setColor(..)`.
+
+        Khác get_widget(): ở đây đã có sẵn đối tượng (không cần tìm theo tên),
+        nhưng vẫn ghi cache theo tên của chính widget đó để lần sau tham
+        chiếu `<tên>` trúng cùng một wrapper (duy nhất một đối tượng, không
+        phóng wrapper trùng lặp). Cách này nằm trong pme, không nợ gui.
+        """
+        name = str(getattr(item, "name", "") or "").strip().lower()
+        return self._wrap_widget(item, name or id(item))
 
     def get_widget_group(self, items: list) -> WidgetGroupWrapper:
         """Tạo nhóm tập hợp các widget."""

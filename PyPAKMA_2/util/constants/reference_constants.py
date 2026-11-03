@@ -33,6 +33,17 @@ _ANCHOR_ENDPOINT = tuple((t, "anchor") for t in ENDPOINT_ANCHORS)    # startx/st
 # --- Cac nhom toan (geom/size/special/state) ---
 _GEOM_BLOCK = (("x", "geom"), ("y", "geom"), ("width", "geom"), ("height", "geom"))
 
+# --- Token thuoc tinh runtime dich duoc duoc (0.8.4) ---
+# Dong bo 1-1 voi _REF_TERM_PATTERN trong gui/widget/widget.py - bo nao bo sung
+# token ma bo kia khong theo thi validate se bao nham (chan cong thuc dung hoac
+# cho qua cong thuc chay khong duoc). `get*` duoc mao hiem hoa (bat ky getter
+# nao) vi wrapper sinh getter theo ten thuoc tinh.
+REF_PROPERTY_TOKENS = frozenset(
+    set(BLOCK_ANCHORS) | set(ENDPOINT_ANCHORS)
+    | {"x", "y", "w", "h", "width", "height", "pos", "center",
+       "top", "bottom", "left", "right"}
+)
+
 # Dau de nhom hien thi (string English -> khong them key i18n moi).
 REF_GROUP_LABELS = {
     "anchor": "Anchor",

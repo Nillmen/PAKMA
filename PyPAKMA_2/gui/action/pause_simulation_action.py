@@ -44,7 +44,9 @@ class PauseSimulationAction(QAction):
         elif state == SIM_STATE_PAUSED:
             self.setEnabled(True)
             self._paused = True
-            self.setIcon(get_icon(Icons.PAUSED))
+            # Dang tam dung -> dung mui Play (run.gif) de nhan tiep, ro hon
+            # paused.gif (hai vuong khong noi ro y "chay tiep").
+            self.setIcon(get_icon(Icons.RUN))
         else:
             self.setEnabled(False)
             self._paused = False

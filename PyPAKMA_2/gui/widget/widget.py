@@ -9,12 +9,12 @@ import re
 from typing import Optional, List, Any
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QStyleOptionGraphicsItem, QWidget, QMenu
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor, QTransform
 
 from util.resource_manager import get_image_path, get_icon
 from util.constants.icons import Icons
 from util.i18n import tr
-from util.math_util import color_channel, format_decimal
+from util.math_util import color_channel, format_decimal, wrap_shear_deg
 from gui.util.color_codec import get_color
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
@@ -26,7 +26,8 @@ from util.constants import (
     MENU_COPY_PASTE, MENU_Z_ORDER, MENU_STAMP_IT, MENU_SHEAR,
     MENU_INSPECTOR,
     ACTION_CUT, ACTION_COPY, ACTION_DUPLICATE, ACTION_DELETE,
-    ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK, ACTION_LABELS,
+    ACTION_BRING_TO_FRONT, ACTION_SEND_TO_BACK,
+    ACTION_BRING_FORWARD, ACTION_SEND_BACKWARD, ACTION_LABELS,
     ATTR_STAMP, TAB_ANGLE, TAB_GEOMETRY,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL,
     ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY,
@@ -40,6 +41,7 @@ from util.constants import (
     ATTR_IS_POLAR, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM,
     ATTR_NUMBER_FORMAT,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT, ATTR_TERM_SHEAR_ANGLE,
+    ATTR_SHEAR_ANGLE,
     ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
     SHORTCUT_CUT, SHORTCUT_COPY, SHORTCUT_PASTE, SHORTCUT_DUPLICATE, SHORTCUT_DELETE,
     MENU_EXIT_ROTATE,
@@ -960,6 +962,13 @@ class Widget(QGraphicsItem):
                 if hasattr(self, "set_angle_rad"):
                     self.set_angle_rad(ang)
 
+            # 4b. 0.8.6: góc xiên (shearangle, đơn vị ĐỘ — OrtSheet lưu nguyên văn
+            # số người dùng gõ). Trước đây giá trị chỉ được lưu/nạp ở dialog chứ
+            # KHÔNG chỗ nào tiêu thụ -> hình không bao giờ xiên.
+            if getattr(self, "supports_shear", False):
+                sh = float(self.model.get_double(ATTR_SHEAR_ANGLE, 0.0) or 0.0)
+                self.set_shear_deg(sh)
+
             # 5. Cập nhật thứ tự lớp (z-order)
             z = self.model.get_int(ATTR_ZORDER, None)
             if z is not None:
@@ -1289,6 +1298,17 @@ class Widget(QGraphicsItem):
                     old_ang = getattr(self, "angle_rad", None)
                     if old_ang is None or abs(float(new_ang) - float(old_ang)) > 1e-9:
                         self.set_angle_rad(new_ang)
+                        changed = True
+
+            # 3b. 0.8.6: đánh giá góc xiên (shearterm) — kết quả hiểu theo ĐỘ,
+            # nhất quán với ô số trong Advanced. Chỉ widget supports_shear.
+            sh_term = self.model.get(ATTR_TERM_SHEAR_ANGLE)
+            if sh_term and getattr(self, "supports_shear", False):
+                new_sh = eval_math_term(str(sh_term), ctx)
+                if new_sh is not None:
+                    old_sh = getattr(self, "_shear_deg", 0.0)
+                    if abs(float(new_sh) - float(old_sh)) > 1e-9:
+                        self.set_shear_deg(new_sh)
                         changed = True
 
         # 4. Đánh giá kích thước (widthterm, heightterm)
@@ -1878,6 +1898,26 @@ class Widget(QGraphicsItem):
         self.setRotation(math.degrees(angle_rad))
         self.update()
 
+    def set_shear_deg(self, shear_deg: float):
+        """0.8.6: Kéo xiên (shear) hình theo phương ngang, đơn vị ĐỘ.
+
+        Cơ chế: ma trận transform gốc của QGraphicsItem (QTransform.shear)
+        nên KHÔNG xung đột với phép xoay — rotation() là tính chất riêng và
+        Qt tự tổ hợp cả hai quanh transformOriginPoint.
+        Góc quy về (-90, 90] rồi kẹp |beta| <= 80 để hệ số xiên tan() hữu hạn
+        (tránh suy biến gần 90°): gõ 100 -> -80 (tan(100°) == tan(-80°)).
+        Chỉ áp dụng cho widget có supports_shear=True (Rect/Oval/Text/Image...).
+        """
+        if not getattr(self, "supports_shear", False):
+            return
+        self.prepareGeometryChange()
+        beta = wrap_shear_deg(shear_deg)   # (-90, 90] + kẹp ±80 (định nghĩa ở util)
+        t = QTransform()
+        t.shear(math.tan(math.radians(beta)), 0.0)
+        self.setTransform(t)
+        self._shear_deg = float(shear_deg)
+        self.update()
+
     def get_rotate_point(self) -> QPointF:
         """Lấy tâm xoay theo tọa độ Scene (không gọi sceneBoundingRect để tránh đệ quy)."""
         if hasattr(self, "model") and self.model:
@@ -1933,10 +1973,19 @@ class Widget(QGraphicsItem):
         act_del = sub_cp.addAction(f"{tr('action.delete', ACTION_DELETE)}\t{SHORTCUT_DELETE}")
         act_del.triggered.connect(self.delete_self)
 
-        # 4. Menu con Z-Order (Ánh xạ Submenu 'Z-Order' từ Widget.java)
+        # 4. Menu con Z-Order (Anh xa Submenu 'Z-Order' tu Widget.java).
+        # Bo sung theo PAKMA 2002: nang/ha tung bac ngoai len-dinh/xuong-day.
         sub_z = menu.addMenu(tr("menu.z_order", MENU_Z_ORDER))
         act_front = sub_z.addAction(tr("action.bring_to_front", ACTION_BRING_TO_FRONT))
         act_front.triggered.connect(self.move_to_front)
+
+        act_forward = sub_z.addAction(tr("action.bring_forward", ACTION_BRING_FORWARD))
+        act_forward.triggered.connect(self.move_forward)
+
+        sub_z.addSeparator()
+
+        act_backward = sub_z.addAction(tr("action.send_backward", ACTION_SEND_BACKWARD))
+        act_backward.triggered.connect(self.move_back)
 
         act_back = sub_z.addAction(tr("action.send_to_back", ACTION_SEND_TO_BACK))
         act_back.triggered.connect(self.move_to_back)
@@ -2063,6 +2112,39 @@ class Widget(QGraphicsItem):
             from gui.command.zorder_cmd import ZOrderCommand
             from util.constants import ACTION_SEND_TO_BACK
             cmd = ZOrderCommand(panel, [self], ACTION_SEND_TO_BACK)
+            processor = getattr(panel, "command_processor", None)
+            if processor:
+                processor.execute(cmd)
+            else:
+                cmd.execute(None)
+
+    def move_forward(self):
+        """Nâng đối tượng lên một bậc lớp hiển thị (+1).
+
+        Bổ sung theo PAKMA 2002 (bEbenenGruppeHoch): không nhảy lên đỉnh mà
+        chỉ đẩy một bậc, để xếp chen chính xác giữa các hình chồng lấp nhau.
+        """
+        panel = self.scene()
+        if panel:
+            from gui.command.zorder_cmd import ZOrderCommand
+            from util.constants import ACTION_BRING_FORWARD
+            cmd = ZOrderCommand(panel, [self], ACTION_BRING_FORWARD)
+            processor = getattr(panel, "command_processor", None)
+            if processor:
+                processor.execute(cmd)
+            else:
+                cmd.execute(None)
+
+    def move_back(self):
+        """Hạ đối tượng xuống một bậc lớp hiển thị (-1).
+
+        Đối với move_forward, ánh xạ bEbenenGruppeRunter của PAKMA 2002.
+        """
+        panel = self.scene()
+        if panel:
+            from gui.command.zorder_cmd import ZOrderCommand
+            from util.constants import ACTION_SEND_BACKWARD
+            cmd = ZOrderCommand(panel, [self], ACTION_SEND_BACKWARD)
             processor = getattr(panel, "command_processor", None)
             if processor:
                 processor.execute(cmd)

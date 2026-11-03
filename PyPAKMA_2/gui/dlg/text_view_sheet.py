@@ -6,11 +6,12 @@ tab nay la phan bo sung cua PyPAKMA de nguoi dung chon duoc trang HTML can xem
 ma khong phai sua tay file .pap.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox, QFileDialog,
+    QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox,
     QLineEdit, QPlainTextEdit, QSpinBox,
 )
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.util import file_dialog
 from model.widget_model import WidgetModel
 from util.constants import (
     ATTR_BORDER, ATTR_HTML, ATTR_TEXT, ATTR_URL,
@@ -83,9 +84,9 @@ class TextViewSheet(PropertyDialogSheet):
 
     # ------------------------------------------------------------------ hành vi
     def _on_browse(self):
-        path, _ = QFileDialog.getOpenFileName(
+        path, _ = file_dialog.get_open_file_name(
             self, tr("dialog.tv_choose_file", "Choose a file to display"),
-            self.ed_url.text().strip(), FILE_DIALOG_FILTER_TEXTS)
+            FILE_DIALOG_FILTER_TEXTS, hint=self.ed_url.text().strip())
         if path:
             self._selected_path = path
             self.ed_url.setText(path)

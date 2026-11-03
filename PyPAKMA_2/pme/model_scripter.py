@@ -9,6 +9,7 @@ from model.widget_model import WidgetModel
 from pme.script_writer import ScriptWriter
 from pme.model_parameters import ModelParameters
 from pme.model_topology import ModelTopology
+from pme.measle_scripter import MeasleScripter
 from util.constants import ATTR_FORMULA, ATTR_START, ATTR_CONDITION, ATTR_TRIGGER_CONDITION, ATTR_RELAIS
 
 
@@ -24,6 +25,8 @@ class ModelScripter:
         self.params: ModelParameters = params or ModelParameters(settings)
         self.topology: Optional[ModelTopology] = topology
         self.doc: Optional[Document] = doc
+        # Bộ sinh mã thiết bị đo (Ánh xạ MeasleScripter measle trong ModelScripter.java dòng 23)
+        self.measle: Optional[MeasleScripter] = None
 
     def set_document(self, doc: Document):
         self.doc = doc
@@ -44,6 +47,8 @@ class ModelScripter:
 
     def generate_script(self) -> str:
         """Sinh toàn bộ kịch bản mô phỏng PASCL chuẩn (Ánh xạ generateScript của Java)."""
+        # Quét Measure trước khi phát mã, như MeasleScripter(doc, params) ở Java
+        self.measle = MeasleScripter(self.params, self.topology)
         self.generate_header()
         self.print_while()
         self.generate_body()
@@ -62,6 +67,21 @@ class ModelScripter:
     def generate_footer(self):
         """Khởi tạo phần kết thúc (Override ở các lớp con)."""
         pass
+
+    def setup_measle(self):
+        """Bơm lệnh mở thiết bị + đăng ký kênh vào kịch bản (Ánh xạ setupMeasle)."""
+        if self.measle is not None:
+            self.measle.print_setup(self.script)
+
+    def update_measle(self):
+        """Bơm lệnh đọc mẫu đo mỗi nhịp vòng lặp (Ánh xạ updateMeasle)."""
+        if self.measle is not None:
+            self.measle.print_update(self.script)
+
+    def tidyup_measle(self):
+        """Bơm lệnh dừng + đóng thiết bị khi dọn dẹp (Ánh xạ tidyupMeasle)."""
+        if self.measle is not None:
+            self.measle.print_tidyup(self.script)
 
     def add_line(self, s: str):
         self.script.add_line(s)
@@ -142,6 +162,9 @@ class ModelScripter:
 
     def print_end_while(self):
         self.add_line(self.script.if_line(self.params.break_condition_string, "break;"))
+        # Đọc mẫu đo mới cho nhịp kế tiếp, đặt SAU kiểm tra break và TRƯỚC khi
+        # thoát vòng (Ánh xạ ModelScripter.java dòng 1147-1150: updateMeasle).
+        self.update_measle()
         self.script.outdent()
         self.add_line(self.script.end_loop_block())
 

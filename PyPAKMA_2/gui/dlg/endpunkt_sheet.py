@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
     QRadioButton, QButtonGroup
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
 from gui.input.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
 from util.i18n import tr
@@ -135,6 +135,8 @@ class EndpunktSheet(PropertyDialogSheet):
         # Ket noi su kien
         self.rb_cartesian.toggled.connect(self._on_mode_changed)
         self.rb_deg.toggled.connect(self._on_angle_unit_toggled)
+        # 0.8.7: roi o goc phieu cuc -> so tuong duong gon ([0,360) do / [0,2pi) rad).
+        install_angle_wrap(self.edit_angle, lambda: self.rb_deg.isChecked())
 
         self._on_mode_changed()
 

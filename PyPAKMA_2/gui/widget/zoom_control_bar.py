@@ -1,5 +1,5 @@
 """
-Thanh dieu khien Zoom noi (floating) o goc duoi-trai cua Canvas.
+Thanh dieu khien Zoom noi (floating) o goc duoi-phai cua Canvas.
 
 Dung CHUNG cho ca Tab Animation va Tab Model vi no duoc WidgetView tao ra
 (WidgetView la viewport ma ca 2 tab deu su dung). Gom:
@@ -20,6 +20,7 @@ from PyQt6.QtCore import Qt
 from util.i18n import bind_tip, bind_text
 from util.constants import (ZOOM_STEP_FACTOR, ZOOM_DEFAULT, ZOOM_BAR_OBJECT_NAME,
                             ZOOM_BAR_SLIDER_WIDTH, ZOOM_BAR_BTN_SIZE,
+                            ZOOM_BAR_EDIT_MIN_WIDTH,
                             ZOOM_BAR_PERCENT_MIN, ZOOM_BAR_PERCENT_MAX)
 
 
@@ -41,10 +42,12 @@ class ZoomControlBar(QFrame):
 
         # Nut [-] / [+]: dung QPushButton de le tu duoc CAN GIUA 2 truc on dinh
         # hon QToolButton (dang bi lech trong o vuong).
+        # ZOOM_BAR_BTN_SIZE chi la SAN: ep fixedSize thi o co chu lon (QSS dinh
+        # font-size 14px cho nut nay, duoc phong theo co chu) chu bi cat doc.
         self.btn_out = QPushButton(self)
         self.btn_out.setObjectName("ZoomStepButton")
         self.btn_out.setText("−")
-        self.btn_out.setFixedSize(ZOOM_BAR_BTN_SIZE, ZOOM_BAR_BTN_SIZE)
+        self.btn_out.setMinimumSize(ZOOM_BAR_BTN_SIZE, ZOOM_BAR_BTN_SIZE)
         self.btn_out.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.btn_out.setCursor(Qt.CursorShape.PointingHandCursor)
         bind_tip(self.btn_out, "ui.zoom_out", "Zoom out")
@@ -63,7 +66,11 @@ class ZoomControlBar(QFrame):
         self.edit.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.edit.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.edit.setRange(ZOOM_BAR_PERCENT_MIN, ZOOM_BAR_PERCENT_MAX)
-        self.edit.setFixedWidth(46)
+        # 46px chi la SAN, khong ep fixed: QSS dinh `font-size: 11px` cho o nay
+        # (va duoc phong theo co chu ung dung) nen o 16pt chu "500%" can rong
+        # hon 46px -> ep 46px la "%" bi che. QSpinBox tu tru do dai gia tri lon
+        # nhat cua range + suffix trong sizeHint, nen de no quyet chieu rong.
+        self.edit.setMinimumWidth(ZOOM_BAR_EDIT_MIN_WIDTH)
         self.edit.setSuffix("%")
         bind_tip(self.edit, "ui.zoom_percent_edit_tip", "Type a zoom percentage and press Enter")
 
@@ -71,7 +78,7 @@ class ZoomControlBar(QFrame):
         self.btn_in = QPushButton(self)
         self.btn_in.setObjectName("ZoomStepButton")
         self.btn_in.setText("+")
-        self.btn_in.setFixedSize(ZOOM_BAR_BTN_SIZE, ZOOM_BAR_BTN_SIZE)
+        self.btn_in.setMinimumSize(ZOOM_BAR_BTN_SIZE, ZOOM_BAR_BTN_SIZE)
         self.btn_in.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.btn_in.setCursor(Qt.CursorShape.PointingHandCursor)
         bind_tip(self.btn_in, "ui.zoom_in", "Zoom in")

@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_LOCATION, LBL_LOCATION, LBL_COORD_X, LBL_COORD_Y,
@@ -86,6 +86,8 @@ class PinDialogSheet(PropertyDialogSheet):
         self.rb_deg.setChecked(True)
 
         self.rb_deg.toggled.connect(self._on_angle_unit_toggled)
+        # 0.8.7: roi o goc dinh -> so tuong duong gon ([0,360) do / [0,2pi) rad).
+        install_angle_wrap(self.edit_angle, lambda: self.rb_deg.isChecked())
 
         h_unit = QHBoxLayout()
         h_unit.addWidget(QLabel(tr('dialog.angle_unit_label', "Angle unit:"), box_angle))

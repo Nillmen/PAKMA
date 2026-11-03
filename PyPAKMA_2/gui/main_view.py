@@ -1,12 +1,16 @@
 import os
 import time
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QTabWidget, QToolBar, QFileDialog, QApplication)
+from PyQt6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QToolBar,
+    QApplication, QSlider, QComboBox, QToolButton
+)
 from PyQt6.QtCore import QSize, Qt
 
 from gui.graph_view import GraphView
 from gui.pme_view_bridge import PMEViewBridge
 from gui.pm_view import PMView
 from gui.script_view import ScriptView
+from gui.util import file_dialog
 from gui.dlg.project_options_dialog import ProjectOptionsDialog
 from gui.dlg.measle_setup_dialog import MeasleSetupDialog
 from gui.action import (
@@ -27,7 +31,7 @@ from util.constants import (
     SAVE_PROGRESS_CANCEL_TEXT, SAVE_PROGRESS_TITLE
 )
 from util.resource_manager import Icons, get_icon
-from util.i18n import tr, I18nManager
+from util.i18n import tr, bind_tip, I18nManager
 from util.app_settings import AppSettings
 
 
@@ -60,6 +64,7 @@ class MainView(QWidget):
         self.pme_engine.attach_view(PMEViewBridge(self))
         self.pme_engine.state_changed.connect(self._on_sim_state_changed)
         self.pme_engine.script_error.connect(self._on_script_error)
+        self.pme_engine.script_output.connect(self._on_script_output)
         self.is_presentation_mode = False
         self.mode_action = None
 
@@ -95,6 +100,10 @@ class MainView(QWidget):
         # Ánh xạ từ createButtonBar() trong MainView.java (dòng 81-181)
         self.toolbar = self.create_button_bar()
         layout.addWidget(self.toolbar)
+
+        # ---- Thanh phat lai (Reproduktion): chi hien khi engine dang REPLAYING.
+        self.replay_bar = self.create_replay_bar()
+        layout.addWidget(self.replay_bar)
 
         # ========== 2. TABBED PANE (3 Tab chính) ==========
         self.tabbed_pane = QTabWidget()
@@ -293,6 +302,14 @@ class MainView(QWidget):
         self.pause_button = self.pause_action
         toolbar.addAction(self.pause_action)
         # pause_action tu quan ly tooltip theo trang thai (Pause/Resume) nen KHONG reg() o day.
+
+        # --- step / replay / reset: cum dieu khien chay (F11 / F10 / Ctrl+R).
+        # KHONG them vao design_buttons: day la dieu khien phat, van can o
+        # presentation mode (giong run/pause). Trang thai bat/tut do
+        # _refresh_run_controls quan ly theo state_changed cua engine.
+        toolbar.addAction(self.step_action)
+        toolbar.addAction(self.replay_action)
+        toolbar.addAction(self.reset_action)
         toolbar.addSeparator()
 
         # --- Copy ---
@@ -327,7 +344,119 @@ class MainView(QWidget):
         reg(act, "ui.help", "Help", "ui.help_tip", "Show help")
         act.triggered.connect(self.open_help)
 
+        # Trang thai khoi diem cho cum nut chay (engine dang STOPPED).
+        self._refresh_run_controls(self.pme_engine.state)
         return toolbar
+
+    def _refresh_run_controls(self, state: str):
+        """Bat/tut nut Step/Replay/Reset theo trang thai engine.
+
+        - Step (F11): tien 1 buoc ODE; tat khi dang phat lai vet hoac khi du
+          an chay bang kich ban PASCL (single_step co tinh bo qua loai nay).
+        - Replay (F10): chi khi bo dem vet con du lieu (sau mot lan chay).
+        - Reset (Ctrl+R): khi con phat dang chay/tam/phat lai de ve ban thiet ke.
+        """
+        from util.constants import SIM_STATE_STOPPED, SIM_STATE_REPLAYING
+        eng = self.pme_engine
+        replaying = (state == SIM_STATE_REPLAYING)
+        # Du an kich ban PASCL khong the buoc tung dt ODE -> xm Step de khoi
+        # bam vao nut "chet" (single_step return som ma khong co gi xay ra).
+        try:
+            script_driven = eng._is_script_driven()
+        except Exception:
+            script_driven = False
+        if getattr(self, "step_action", None):
+            self.step_action.setEnabled(not replaying and not script_driven)
+        if getattr(self, "replay_action", None):
+            self.replay_action.setEnabled(eng.trace_buffer.size() > 0)
+        if getattr(self, "reset_action", None):
+            self.reset_action.setEnabled(state != SIM_STATE_STOPPED)
+        # Thanh phat lai chi hien khi dang REPLAYING; cap nhat dai cua thanh tua.
+        if getattr(self, "replay_bar", None):
+            self.replay_bar.setVisible(replaying)
+            if replaying:
+                self.replay_slider.setMaximum(max(0, eng.trace_buffer.size() - 1))
+
+    def create_replay_bar(self) -> QWidget:
+        """Thanh dieu khien phat lai (Reproduktion) lay cam hung tu PAKMA 2002.
+
+        Chi noi vao API cua engine (toggle_replay / step_replay / seek_trace_index /
+        set_replay_speed) va lang nghe trace_replay_progress; KHONG giu logic
+        chuyen dong o tang giao dien -> dung phan tier kien truc (gui -> pme).
+        """
+        bar = QWidget(self)
+        bar.setObjectName("replayBar")
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(6, 2, 6, 2)
+        lay.setSpacing(4)
+        flat = "QToolButton { border: none; }"
+
+        self.replay_toggle_btn = QToolButton(bar)
+        self.replay_toggle_btn.setIcon(get_icon(Icons.RUN))
+        self.replay_toggle_btn.setAutoRaise(True)
+        self.replay_toggle_btn.setStyleSheet(flat)
+        self.replay_toggle_btn.clicked.connect(self.pme_engine.toggle_replay)
+        bind_tip(self.replay_toggle_btn, "ui.replay_toggle", "Play / Pause replay")
+        lay.addWidget(self.replay_toggle_btn)
+
+        self.replay_back_btn = QToolButton(bar)
+        self.replay_back_btn.setIcon(get_icon(Icons.REPLAY))
+        self.replay_back_btn.setAutoRaise(True)
+        self.replay_back_btn.setStyleSheet(flat)
+        self.replay_back_btn.clicked.connect(lambda: self.pme_engine.step_replay(-1))
+        bind_tip(self.replay_back_btn, "ui.replay_step_back", "Previous frame")
+        lay.addWidget(self.replay_back_btn)
+
+        self.replay_fwd_btn = QToolButton(bar)
+        self.replay_fwd_btn.setIcon(get_icon(Icons.STEP))
+        self.replay_fwd_btn.setAutoRaise(True)
+        self.replay_fwd_btn.setStyleSheet(flat)
+        self.replay_fwd_btn.clicked.connect(lambda: self.pme_engine.step_replay(1))
+        bind_tip(self.replay_fwd_btn, "ui.replay_step_fwd", "Next frame")
+        lay.addWidget(self.replay_fwd_btn)
+
+        self.replay_slider = QSlider(Qt.Orientation.Horizontal, bar)
+        self.replay_slider.setMinimum(0)
+        self.replay_slider.setMaximum(0)
+        self.replay_slider.valueChanged.connect(self._on_replay_slider_moved)
+        bind_tip(self.replay_slider, "ui.replay_seek", "Scrub recorded motion")
+        lay.addWidget(self.replay_slider, 1)
+
+        self.replay_speed_combo = QComboBox(bar)
+        for val, label in ((0.25, "0.25x"), (0.5, "0.5x"), (1.0, "1x"),
+                           (2.0, "2x"), (4.0, "4x")):
+            self.replay_speed_combo.addItem(label, val)
+        self.replay_speed_combo.setCurrentIndex(2)          # 1x mac dinh
+        self.replay_speed_combo.currentIndexChanged.connect(self._on_replay_speed_chosen)
+        bind_tip(self.replay_speed_combo, "ui.replay_speed", "Playback speed")
+        lay.addWidget(self.replay_speed_combo)
+
+        # Theo doi tien do phat lai de di chuyen thanh tua (co khan chong vong).
+        self._replay_guard = False
+        self.pme_engine.trace_replay_progress.connect(self._on_replay_progress)
+        bar.setVisible(False)
+        return bar
+
+    def _on_replay_slider_moved(self, index: int):
+        """Keo thanh tua: dung tu dong roi xem frame thu `index` (qua engine)."""
+        if getattr(self, "_replay_guard", False):
+            return
+        self.pme_engine.pause_replay()
+        self.pme_engine.seek_trace_index(index)
+
+    def _on_replay_speed_chosen(self, _idx: int):
+        speed = self.replay_speed_combo.currentData()
+        if speed is not None:
+            self.pme_engine.set_replay_speed(float(speed))
+
+    def _on_replay_progress(self, index: int, total: int):
+        """Engine bao dang o frame `index`/`total` -> cap nhat thanh tua, chong vong."""
+        self._replay_guard = True
+        try:
+            self.replay_slider.setMaximum(max(0, total - 1))
+            self.replay_slider.setValue(index)
+        finally:
+            self._replay_guard = False
 
     def get_current_panel(self):
         """Lấy WidgetPanel của View đang hoạt động (GraphView hoặc PMView)."""
@@ -579,13 +708,6 @@ class MainView(QWidget):
         dlg = SettingsDialog(self)
         dlg.exec()
 
-    def project_folder(self) -> str:
-        """Thư mục mặc định khi Mở/Lưu/Snapshot: người dùng đặt, nếu không thì demo-pap."""
-        demo_dir = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
-        folder = AppSettings.get_instance().start_directory(demo_dir)
-        return folder if folder and os.path.isdir(folder) else ""
-
     def open_measle_setup(self):
         """Mở hộp thoại cấu hình thiết bị đo (Measle Setup - nút measlesetup.gif).
 
@@ -615,10 +737,9 @@ class MainView(QWidget):
                 tr("ui.snapshot_no_panel", "No visible panel to capture."))
             return
 
-        path, sel = QFileDialog.getSaveFileName(
+        path, sel = file_dialog.get_save_file_name(
             self, tr("ui.snapshot", "Snapshot"),
-            os.path.join(self.project_folder(), "snapshot.svg"),
-            "SVG file (*.svg);;PNG file (*.png)")
+            "SVG file (*.svg);;PNG file (*.png)", hint="snapshot.svg")
         if not path:
             return
         ok, msg = self.export_scene_to_file(panel, path)
@@ -737,11 +858,17 @@ class MainView(QWidget):
             self.graph_view.set_document(doc, progress=progress)
         if hasattr(self, "pm_view") and self.pm_view:
             self.pm_view.set_document(doc, progress=progress)
+            # Khoi PM la duoc thay bang khoi Function: bao ro len thanh trang
+            # thai de nguoi dung biet vi sao mot bien khong chay nhu file goc.
+            for warning in getattr(self.pm_view, "load_warnings", []):
+                self._report_model_load_warning(warning)
         if hasattr(self, "script_view") and self.script_view:
             self.script_view.set_document(doc)
         self.is_presentation_mode = False
         if hasattr(self, "mode_action") and self.mode_action:
             self.mode_action.setIcon(get_icon(Icons.LOCKED))
+        # Nap du an moi -> cap nhat lai nut Step (xm neu kich ban PASCL).
+        self._refresh_run_controls(self.pme_engine.state)
 
     def toggle_mode(self):
         """Chuyển đổi Presentation Mode / Design Mode (Ánh xạ từ ModeAction.java)."""
@@ -752,6 +879,19 @@ class MainView(QWidget):
         for v in self.views:
             if hasattr(v, "set_presentation_mode"):
                 v.set_presentation_mode(self.is_presentation_mode)
+
+    def _report_model_load_warning(self, message: str):
+        """In mot loi nap khoi PM ra thanh trang thai va console Script.
+
+        Tai sao khong dung QMessageBox: mot du an co the co nhieu khoi la,
+        hop thoai chan lai tung cai se khong lam duoc gi; status bar (8 giay)
+        va console van du de tim thay, va khoi bi thay the co tooltip rieng.
+        """
+        if hasattr(self, "script_view") and self.script_view:
+            self.script_view.msg_list.appendPlainText(f"[model load] {message}\n")
+        parent_frame = self.window()
+        if parent_frame and hasattr(parent_frame, "statusBar"):
+            parent_frame.statusBar().showMessage(message, 8000)
 
     def _on_sim_state_changed(self, state: str):
         """Đồng bộ chế độ tương tác tự động khi mô phỏng chạy / dừng (Ánh xạ runtimeExecEvent từ GraphView.java)."""
@@ -764,6 +904,8 @@ class MainView(QWidget):
                     panel.set_design_mode(False)
                 else:
                     panel.set_design_mode(not getattr(self, "is_presentation_mode", False))
+        # Dong bo bat/tut cum nut Step/Replay/Reset theo state moi.
+        self._refresh_run_controls(state)
 
     def _on_script_error(self, message: str):
         """Bao loi thuc thi PASCL ra status bar + console Script + crash log.
@@ -783,6 +925,15 @@ class MainView(QWidget):
             CrashLog().write(f"[{ts}] [script] {message}\n")
         except Exception:
             pass
+
+    def _on_script_output(self, text: str):
+        """Hien thi mot dong print/println cua kich ban len Console tab Script.
+
+        Anh xa runtimePrintEvent cua ScriptView.java (ConsoleMsg trong msgList):
+        truoc day output chi ra stdout nen nguoi dung chay tu GUI khong thay gi.
+        """
+        if hasattr(self, "script_view") and self.script_view:
+            self.script_view.append_console_line(text)
 
     def load_file(self, file_path: str):
         """Nạp tệp dự án từ đĩa (.pap, .pm, .xml) và hiển thị lên toàn bộ các Tab."""
@@ -870,10 +1021,9 @@ class MainView(QWidget):
 
     def open_file_dialog(self):
         """Mở hộp thoại chọn tệp dự án PAKMA để nạp lên giao diện."""
-        file_path, _ = QFileDialog.getOpenFileName(
+        file_path, _ = file_dialog.get_open_file_name(
             self,
             tr('ui.open_project', "Open PAKMA Project"),
-            self.project_folder(),
             FILE_DIALOG_FILTER_PROJECTS
         )
         if file_path:
@@ -1136,15 +1286,13 @@ class MainView(QWidget):
         if not hasattr(self, "document") or self.document is None:
             self.document = Document()
 
-        demo_dir = self.project_folder() or os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "..", "demo-pap"))
-        default_path = self.document.file_path if self.document.file_path else os.path.join(demo_dir, "untitled.pap")
+        hint = self.document.file_path or "untitled.pap"
 
-        file_path, selected_filter = QFileDialog.getSaveFileName(
+        file_path, selected_filter = file_dialog.get_save_file_name(
             self,
             tr('ui.save_project', "Save PAKMA Project"),
-            default_path,
-            FILE_DIALOG_FILTER_SAVE
+            FILE_DIALOG_FILTER_SAVE,
+            hint=hint
         )
 
         if not file_path:

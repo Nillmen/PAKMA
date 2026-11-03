@@ -5,17 +5,22 @@ Hỗ trợ:
   - Biên dịch kịch bản thời gian thực (PASCLParser) hiển thị lỗi dòng/cột trực quan.
   - Lưu trữ lịch sử các lần biên dịch và mở hộp thoại CodeHistoryLogDialog.
   - Phím tắt F8 kích hoạt biên dịch nhanh.
+  - Cot so dong ben trai trinh so + bam dp vao dong loi de nhay toi dong do
+    (ap LineNumberList va msgSelectionAction trong ScriptView.java).
+  - Output print/println cua kich ban khi chay duoc MainView day ve
+    append_console_line() (ap runtimePrintEvent cua JPAKMA).
 """
 import os
+import re
 import time
 from typing import List, Dict, Any, Optional
 
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QTabWidget,
-    QPlainTextEdit, QPushButton, QLabel, QFrame
+    QPlainTextEdit, QPushButton, QLabel, QFrame, QFontDialog
 )
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont, QTextCursor
+from PyQt6.QtCore import Qt, QEvent, QSettings
+from PyQt6.QtGui import QFont, QTextCursor, QTextDocument, QKeySequence, QShortcut
 
 from util.constants import (
     SCRIPT_FONT_FAMILY, SCRIPT_FONT_SIZE,
@@ -26,6 +31,19 @@ from util.resource_manager import get_icon, Icons
 from util.i18n import tr, I18nManager
 from pme.script.pascl_parser import PASCLParser
 from gui.dlg.code_history_log_dialog import CodeHistoryLogDialog
+from gui.input.line_numbered_edit import LineNumberedPlainTextEdit
+from gui.input.find_replace_bar import FindReplaceBar
+from gui.input.pascl_highlighter import PasclHighlighter
+
+# Nhat so dong/cot trong thong bao loi cua PASCLParser, dang "Line 7, col 3: ...".
+# Hoa thuong khong phan biet.
+_ERROR_POS_RE = re.compile(r"Line\s+(\d+)(?:,?\s*col\s+(\d+))?", re.IGNORECASE)
+
+# 0.8.12: khóa lưu font trình so script trong QSettings (cùng hồ sơ với khóa
+# "language" của util/i18n.py). Font thuộc về MÁY/NGƯỜI DÙNG (thói quen nhìn)
+# chứ không thuộc về tệp .pap, nên lưu QSettings - không round-trip qua file
+# như Project Options (theo phân định trong util/app_settings.py).
+_FONT_SETTINGS_KEY = "script_editor_font"
 
 
 class ScriptView(QWidget):
@@ -50,13 +68,22 @@ class ScriptView(QWidget):
         layout.addWidget(splitter)
 
         editor_font = QFont(SCRIPT_FONT_FAMILY, SCRIPT_FONT_SIZE)
+        # 0.8.12: FontChooser - JPAKMA (ScriptView.java:417-434 FontAction) cho
+        # phép chọn Font/Style/Size cho vùng soạn script; Py trước đây ép chặt
+        # Consolas. Bây giờ vẫn đọc SCRIPT_FONT_FAMILY làm MẶC ĐỊNH (di sản
+        # từ 0.8.11 không đổi), nhưng nếu người dùng từng chọn font qua nút
+        # "Font..." thì QSettings lưu lại và lần sau dùng font đó.
+        saved_font = QSettings("PAKMA", "PyPAKMA_2").value(_FONT_SETTINGS_KEY)
+        if isinstance(saved_font, QFont) and saved_font.family():
+            editor_font = saved_font
         console_font = QFont(CONSOLE_FONT_FAMILY, CONSOLE_FONT_SIZE)
 
         # ========== PHẦN TRÊN: scriptTabPane ==========
         self.script_tab_pane = QTabWidget()
 
         # --- Tab "Script" ---
-        self.text_pane = QPlainTextEdit()
+        # Co cot so dong (ap LineNumberList cua ScriptView.java).
+        self.text_pane = LineNumberedPlainTextEdit()
         self.text_pane.setObjectName("ScriptEditor")
         self.text_pane.setFont(editor_font)
         self.text_pane.setPlaceholderText(tr("ui.ph_script", "// Enter PASCL script here..."))
@@ -91,6 +118,42 @@ class ScriptView(QWidget):
 
         self.script_tab_pane.addTab(self.extensions_tabs, tr("ui.extensions", "Extensions"))
         splitter.addWidget(self.script_tab_pane)
+
+        # 0.8.12: To mau cú phap PASCL cho ca 5 trinh so (JPAKMA khong co -
+        # nang them). Mot QSyntaxHighlighter gan duoc MỘT document, nen phai
+        # tao 5 the (giu tham chieu tren self de khong bi GC thu - document
+        # van ton tai ma highlighter bien mat se vo hieu to mau). Attachment
+        # khong doi API cua pane nen cot so dong van chay song song.
+        self._highlighters = [
+            PasclHighlighter(pane.document())
+            for pane in (self.text_pane, self.txt_setup, self.txt_update,
+                         self.txt_tidyup, self.txt_subroutines)
+        ]
+
+        # 0.8.12: Thanh Tim kiem/Thay the (JPAKMA khong co - day la nang them).
+        # Nam GIUA pane soan va vung Console trong splitter doc: khi hiện no
+        # chiem mot ngang mong duoi chan trang soan, an di thi khong chiem cho
+        # (setVisible False - Qt loai widget kho layout).
+        self.find_bar = FindReplaceBar(self)
+        splitter.addWidget(self.find_bar)
+        # Nối 4 tín hiệu của thanh về xử lý văn bản trong ScriptView (xem
+        # docstring find_replace_bar.py: bar chỉ là giao diện, ScriptView
+        # mới biết pane nào đang active và nắm cursor tìm kiếm).
+        self.find_bar.find_next.connect(self._do_find)
+        self.find_bar.replace_one.connect(self._do_replace_one)
+        self.find_bar.replace_all.connect(self._do_replace_all)
+        self.find_bar.close_requested.connect(self.find_bar.hide)
+
+        # Phim tat toan cuc trong ScriptView (context WidgetWithChildren:
+        # khong tranh cua chu app khi tab khac dang chon):
+        #   Ctrl+F mo thanh · F3/Shift+F3 buoc ke/lien ket qua · Esc dong.
+        for seq, slot in (("Ctrl+F", self.show_find_bar),
+                          ("F3", lambda: self._do_find(True)),
+                          ("Shift+F3", lambda: self._do_find(False)),
+                          ("Esc", self.find_bar.hide)):
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(slot)
 
         # ========== PHẦN DƯỚI: Console Bar + MessageList ==========
         console_container = QWidget()
@@ -135,6 +198,17 @@ class ScriptView(QWidget):
         self.btn_history.clicked.connect(self.open_history_dialog)
         bar_layout.addWidget(self.btn_history)
 
+        # Nut chon Font cho trinh so (ap FontAction/FontChooser cua
+        # ScriptView.java:417-434 - mo dialog, lay font ve ap cho vung text).
+        self.btn_font = QPushButton(tr("ui.btn_font", "Font..."))
+        self.btn_font.setObjectName("FontButton")
+        font_icon = get_icon(Icons.FONT)
+        if font_icon and not font_icon.isNull():
+            self.btn_font.setIcon(font_icon)
+        self.btn_font.setToolTip(tr("ui.btn_font_tip", "Choose font, style and size for the script editors"))
+        self.btn_font.clicked.connect(self.open_font_chooser)
+        bar_layout.addWidget(self.btn_font)
+
         # Nút Xóa Console
         self.btn_clear_console = QPushButton(tr("ui.btn_clear_console", "Clear"))
         self.btn_clear_console.setObjectName("ClearConsoleButton")
@@ -150,6 +224,9 @@ class ScriptView(QWidget):
         self.msg_list.setReadOnly(True)
         self.msg_list.setFont(console_font)
         self.msg_list.setPlaceholderText(tr("ui.ph_console", "Console Output / Compilation Messages..."))
+        # Bam dp mot dong loi co "Line N" -> nhay toi dong do trong trinh so
+        # (ap chon dong trong msgList cua ScriptView.java).
+        self.msg_list.viewport().installEventFilter(self)
         console_layout.addWidget(self.msg_list)
 
         splitter.addWidget(console_container)
@@ -254,6 +331,10 @@ class ScriptView(QWidget):
             msg = f"[{ts}] COMPILATION FAILED: {err_count} syntax error(s) found:\n"
             for err in parser.errors:
                 msg += f"  • {err}\n"
+            # Hieu them mot dong dan nhan: JPAKMA cho click vao loi de nhay
+            # toi dong loi; o day la bam dp vao Console.
+            msg += "  " + tr("ui.console_jump_hint",
+                             "(Double-click an error line above to jump to it in the editor)") + "\n"
             self.msg_list.appendPlainText(msg)
 
             # Lưu snapshot thất bại
@@ -311,6 +392,226 @@ class ScriptView(QWidget):
         """Xóa trắng nội dung Console."""
         self.msg_list.clear()
 
+    # ------------------------------------------------- 0.8.12 tìm kiếm/thay thế
+
+    def show_find_bar(self):
+        """Mở thanh find/replace và đưa focus vào ô tìm (gi như Ctrl+F trong
+        mọi editor: mo là go duoc luon, khong phai click them buoc)."""
+        self.find_bar.show()
+        self.find_bar.edit_find.setFocus()
+        self.find_bar.edit_find.selectAll()
+
+    def _active_editor(self) -> QPlainTextEdit:
+        """Pane dang can soan thao - tim kiem chi tach dong nay, khong qua
+        Console hay pane khac (hanh vi trung cua moi trinh so).
+
+        Thu tu uu tien:
+          1. Widget con cua ScriptView dang co focus va la QPlainTextEdit
+             (nguoi dung dang go o dau thi tim o do - dung y nghia nhat).
+          2. Tab Extensions dang chon (Script / Setup / Update / Tidyup / Subs).
+          3. text_pane chinh (mac dinh an toan).
+        """
+        focus = self.focusWidget()
+        if isinstance(focus, QPlainTextEdit):
+            return focus
+        # Khong dung currentWidget() vi no tra widget chua tab (extensions_tabs
+        # la QTabWidget con, khong phai trinh so) - phai lot cap 2.
+        top = self.script_tab_pane.currentIndex()
+        if top == 1:
+            sub = self.extensions_tabs.currentWidget()
+            if isinstance(sub, QPlainTextEdit):
+                return sub
+        return self.text_pane
+
+    def _find_flags(self, backward: bool):
+        """Dich 2 checkbox cua thanh sang enum FindFlags cua Qt.
+
+        QPlainTextEdit.find() dung QTextDocument.FindFlags (KHONG phai enum
+        rieng cua QPlainTextEdit) - de sai o day se AttributeError luc chay.
+        Khong can co quay vong: QPlainTextEdit.find() DA lap cuon tu nhien
+        (gap cuoi document thi tim lai tu dau - theo tai lieu Qt), nen base =
+        FindFlag(0) rong. Chi bat them 3 co that ton tai: Backward/Case/Words.
+        (PyQt6 khong co lop FindFlags(số nhiều) tach roi - dung FindFlag(0))
+        """
+        flags = QTextDocument.FindFlag(0)
+        if backward:
+            flags |= QTextDocument.FindFlag.FindBackward
+        if self.find_bar.check_case.isChecked():
+            flags |= QTextDocument.FindFlag.FindCaseSensitively
+        if self.find_bar.check_word.isChecked():
+            flags |= QTextDocument.FindFlag.FindWholeWords
+        return flags
+
+    def _do_find(self, backward: bool = False) -> bool:
+        """Tìm kết quả kế/lùi theo (F3/Shift+F3, nut ▶◀, Enter o tim).
+
+        Mac dinh backward=False (tien) khop ky vong thoai mai: bam F3 lien tuc
+        di xuong tep; FindReplaceBar phat dung huong theo nut bam. WrapAlong-
+        Selection trong _find_flags lo phan cuon vong qua dau tep.
+        Tra False khi khong thay - im lang, khong hop thoai bao loi (Qt).
+        """
+        term = self.find_bar.edit_find.text()
+        if not term:
+            return False
+        return self._active_editor().find(term, self._find_flags(backward))
+
+    def _do_replace_one(self, _advance: bool = True):
+        """Thay ket qua dang chon roi buoc toi ket qua tiep theo.
+
+        Dieu kien an toan: chi thay khi phan dang chon KHOP DUNG term tim
+        kiem (khong phai chi co moi selection) - tranh vo tinh de khi con tro
+        nam o doan khac. Sau khi thay van dung flow find() cua bar de buoc
+        tiep, nen vong lap nut Replace khong bo sot/dem doi mot ket qua.
+        """
+        pane = self._active_editor()
+        term = self.find_bar.edit_find.text()
+        if not term:
+            return
+        cur = pane.textCursor()
+        if cur.selectedText() == term:
+            cur.insertText(self.find_bar.edit_replace.text() or "")
+            pane.setTextCursor(cur)
+        # Bước tới kết quả kế tiếp (tái sử dụng đúng flow find của bar).
+        self._do_find(backward=False)
+
+    def _do_replace_all(self):
+        """Thay TOAN BO term trong pane dang hoat dong.
+
+        Dung QTextDocument.find(term, position, flags) (KHONG phai
+        QPlainTextEdit.find) vi ban cua QPlainTextEdit LUON quay vong (wrap):
+        sau khi den cuoi van ban no lai nhay ve dau va trung lai cac ket qua da
+        thay -> vong lap vo han khi repl chua term ("a"->"aa"). Ban cua
+        QTextDocument tim TU VI TRI position tro di, tra cursor null khi het
+        van ban, nen khong the quay vong. Moi lan chen xong, lay
+        selectionStart() (vi TRI NGAY SAU chuoi vua chen) lam moc tim ke tiep,
+        dam bao tien ve phia truoc va khong bo sot/khong double-count ket qua.
+        """
+        pane = self._active_editor()
+        term = self.find_bar.edit_find.text()
+        if not term:
+            return
+        repl = self.find_bar.edit_replace.text() or ""
+        flags = self._find_flags(backward=False)
+        doc = pane.document()
+        count = 0
+        # Moc tim bat dau tu dau van ban; tang dan sau moi lan chen nen khong
+        # quay vong. Dem chan phong xa du phong term rong bat thuong.
+        search_from = 0
+        limit = max(len(doc.toPlainText()), 1) + 16
+        while count < limit:
+            hit = doc.find(term, search_from, flags)
+            if hit.isNull():
+                break
+            hit.insertText(repl)          # thay the selection = ket qua tim duoc
+            search_from = hit.selectionStart()  # ngay sau chuoi vua chen
+            count += 1
+        if count:
+            # Dam bao pane hien dung vi tri sau cung (find cua document khong
+            # doi cursor hien thi cua QPlainTextEdit).
+            cur = pane.textCursor()
+            cur.movePosition(QTextCursor.MoveOperation.End)
+            pane.setTextCursor(cur)
+            ts = time.strftime("%Y-%m-%d %H:%M:%S")
+            # tr() tu format {n} tu kwargs theo ngon ngu dang chon (co che
+            # 3-tang-fallback cua util/i18n.py.translate - kwargs chi ap khi
+            # chuoi tim duoc co ngoac {}). Mac dinh tieng Anh nen du phong.
+            self.msg_list.appendPlainText(
+                f"[{ts}] " + tr("ui.replace_done",
+                                "Replaced {n} occurrence(s)", n=count)
+                + f": {term!r} -> {repl!r}\n")
+
+    def open_font_chooser(self):
+        """Mở hộp thoại chọn Font/Style/Size cho cả 5 trình so script.
+
+        Ánh xạ FontAction trong ScriptView.java:417-434:
+            FontChooser wnd = new FontChooser(null, LT("Font"), true);
+            wnd.setFont(textPane.getFont());          // hiện font đang dùng
+            wnd.setVisible(true);
+            textPane.setFont(wnd.getFont());          // áp font mới
+            lineList.fontChanged();                   // cột số dòng vẽ theo
+
+        Ba khác biệt có chủ đích so với bản Java:
+          1. Qt không có FontChooser trực tiếp -> QFontDialog (dialog chuẩn,
+             có sẵn family/style/size và preview ngay trong dialog - ngang
+             hoặc hơn FontChooser của JPAKMA về tiện ích dùng thử).
+          2. JPAKMA chỉ áp font cho textPane chính; ở đây áp cho CẢ 5 pane
+             (Script + 4 tab Extensions) vì chúng là một bộ editor nhất quán.
+          3. Font được lưu QSettings: đóng mở app vẫn giữ (JPAKMA không lưu,
+             đây là nâng thêm - cùng kiểu 'nhớ font giữa các lần chạy').
+        Cột số dòng của LineNumberedPlainTextEdit tự thích ứng khi font đổi
+        (diện tích ký tự '9' tính lại trong line_number_area_width) - dòng
+        'lineList.fontChanged()' bên Java không cần sao chép thực.
+        """
+        start = self.text_pane.font()
+        font, ok = QFontDialog.getFont(start, self, tr("ui.font_title", "Font"))
+        if not ok:
+            return  # người dùng hủy: giữ nguyên font cũ, không lưu gì cả
+        # Kiểm tra font thật sự hợp lệ (family không rỗng) trước khi áp -
+        # phòng trường hợp QFontDialog trả giá trị đặc biệt trên một số platform.
+        if not font.family():
+            return
+        for pane in (self.text_pane, self.txt_setup, self.txt_update,
+                     self.txt_tidyup, self.txt_subroutines):
+            pane.setFont(font)
+        QSettings("PAKMA", "PyPAKMA_2").setValue(_FONT_SETTINGS_KEY, font)
+
+    def append_console_line(self, text: str):
+        """Them mot dong output cua kich ban (print/println) vao Console.
+
+        Duoc MainView goi tiep tu signal PMEEngine.script_output, ap dung
+        runtimePrintEvent -> ConsoleMsg trong msgList cua ScriptView.java."""
+        self.msg_list.appendPlainText(text)
+
+    # ------------------------------------------------- click loi -> nhay dong
+
+    def eventFilter(self, watched, event):
+        """Bat chuot dp tren Console de cho nhay toi dong loi trong trinh so."""
+        if (watched is self.msg_list.viewport()
+                and event.type() == QEvent.Type.MouseButtonDblClick):
+            self._jump_to_error_at(event.position().toPoint())
+            # Khong an event: cho Qt giu hanh vi chon tu/ban dp binh thuong.
+        return super().eventFilter(watched, event)
+
+    def _jump_to_error_at(self, pos):
+        """Doc dong Console duoi con tro chuot roi nhay toi dong loi (tach
+        buoc doc ra _jump_to_console_line de test goi duoc khong can toa do)."""
+        cursor = self.msg_list.cursorForPosition(pos)
+        self._jump_to_console_line(cursor.block().text())
+
+    def _jump_to_console_line(self, console_text: str):
+        """Tim "line N, col M" trong mot dong Console va nhay toi do."""
+        match = _ERROR_POS_RE.search(console_text)
+        if match:
+            self.jump_to_line(int(match.group(1)), int(match.group(2) or 1))
+
+    def jump_to_line(self, line: int, column: int = 1) -> bool:
+        """Dat con tro trinh so toi dong/cot chi dinh va can giua man hinh.
+
+        Tra False neu ngoai pham vi (file ngan hon dong trong thong bao loi).
+        """
+        block = self.text_pane.document().findBlockByNumber(line - 1)
+        if not block.isValid():
+            return False
+        cursor = QTextCursor(block)
+        offset = max(0, min(column - 1, block.length() - 1))
+        if offset:
+            cursor.movePosition(QTextCursor.MoveOperation.Right,
+                                QTextCursor.MoveMode.MoveAnchor, offset)
+        self.text_pane.setTextCursor(cursor)
+        self.text_pane.centerCursor()
+        self.text_pane.setFocus()
+        return True
+
+    # --------------------------------------------------------------- presentation
+
+    def set_presentation_mode(self, mode: bool):
+        """Khoa trinh so khi vao Presentation Mode (ap setPresentationMode
+        cua ScriptView.java: textPane.setEditable(!mode)). Nguoi xem khong vo
+        tinh sua kich ban; cac nut Compile/History van dung duoc nhu JPAKMA."""
+        for pane in (self.text_pane, self.txt_setup, self.txt_update,
+                     self.txt_tidyup, self.txt_subroutines):
+            pane.setReadOnly(mode)
+
     def retranslate_ui(self):
         """Dich lai toan bo chuoi cua ScriptView khi ngon ngu thay doi (hot-switch).
 
@@ -341,5 +642,10 @@ class ScriptView(QWidget):
         self.btn_quick_compile.setToolTip(tr("ui.btn_quick_compile_tip", "Compile current PASCL script to AST [F8]"))
         self.btn_history.setText(tr("ui.btn_history", "History & Log..."))
         self.btn_history.setToolTip(tr("ui.btn_history_tip", "Review compilation history, compare Diff and restore source code"))
+        self.btn_font.setText(tr("ui.btn_font", "Font..."))
+        self.btn_font.setToolTip(tr("ui.btn_font_tip", "Choose font, style and size for the script editors"))
         self.btn_clear_console.setText(tr("ui.btn_clear_console", "Clear"))
         self.btn_clear_console.setToolTip(tr("ui.btn_clear_console_tip", "Clear the message console"))
+        # 0.8.12: thanh find/replace là con của ScriptView, I18nManager không
+        # tự quét tới - phải nối tay retranslate mỗi khi ngôn ngữ đổi.
+        self.find_bar.retranslate_ui()

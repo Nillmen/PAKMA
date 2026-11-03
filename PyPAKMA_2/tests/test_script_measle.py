@@ -173,6 +173,12 @@ def test_script_falls_back_to_shared_manager():
         reset_shared_measle_manager()
 
 
-def test_print_formats_array_like_java(capsys):
-    run_script('println( { 1, 2 } );\n')
-    assert capsys.readouterr().out.strip() == "{1, 2}"
+def test_print_formats_array_like_java():
+    """Tu 0.8.2 print/println khong ra stdout nua ma phat tung dong qua
+    signal console_output cua ScriptContext (nhiem thu nhat trong test la
+    do SetLiteralNode render - van phai "{1, 2}" kieu ArrayDataObj Java)."""
+    ctx = ScriptContext(None)
+    lines = []
+    ctx.console_output.connect(lines.append)
+    run_script('println( { 1, 2 } );\n', context=ctx)
+    assert lines == ["{1, 2}"]

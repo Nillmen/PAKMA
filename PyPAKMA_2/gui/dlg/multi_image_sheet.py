@@ -3,9 +3,11 @@ Anh xa tu MultiImageSheet (nested trong MultiImageWidget.java).
 Ke thua ImageDialogSheet, bo sung them nhom "Image matrix resource file"
 cho phep chon file .ibe (zip archive chua chuoi sprite).
 """
-from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog
+from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton
 from gui.dlg.image_dialog_sheet import ImageDialogSheet
+from gui.dlg.dialog_scroll_fit import fit_minimum_height
 from gui.input.file_line_edit import FileLineEdit
+from gui.util import file_dialog
 from model.widget_model import WidgetModel
 from util.constants import (
     GRP_IMAGE_MATRIX_RESOURCE, LBL_FILE, BTN_OPEN, FILE_FILTER_IBE,
@@ -34,7 +36,7 @@ class MultiImageSheet(ImageDialogSheet):
         self.btn_open = QPushButton(
             tr('dialog.btn_open', BTN_OPEN), box
         )
-        self.btn_open.setMinimumHeight(24)
+        fit_minimum_height(self.btn_open, 24)
         self.btn_open.clicked.connect(self._on_open_zip)
 
         row_btn = QHBoxLayout()
@@ -56,11 +58,11 @@ class MultiImageSheet(ImageDialogSheet):
 
     # ------------------------------------------------------------------
     def _on_open_zip(self):
-        file_path, _ = QFileDialog.getOpenFileName(
+        file_path, _ = file_dialog.get_open_file_name(
             self,
             tr('dialog.choose_ibe', "Choose image matrix resource file"),
-            "",
             tr('dialog.ibe_filter', FILE_FILTER_IBE),
+            hint=self.tf_zip_url.text().strip()
         )
         if file_path:
             self.tf_zip_url.setText(file_path)

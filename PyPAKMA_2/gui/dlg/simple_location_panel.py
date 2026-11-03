@@ -17,11 +17,14 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.input.number_line_edit import make_number_validator
+from gui.dlg.dialog_scroll_fit import fit_fixed_width
+from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.constants import (
     LBL_ANCHOR_POINT, LBL_FOLLOW_OBJECT, LBL_NO_FOLLOW, LBL_OFFSET,
     LOCATION_AXIS_ANCHORS, LOCATION_DEFAULT_ANCHOR,
 )
 from util.i18n import tr
+from util.resource_manager import scale_css_font_sizes
 from util.location_term import AxisTerm, build_axis_term, parse_axis_term
 from util.math_util import format_number
 
@@ -51,6 +54,9 @@ class SimpleAxisRow(QWidget):
         super().__init__(parent)
         self.axis = axis
         self._syncing = False
+        # 0.8.5: theo doi lan truoc do row dang "bam vat" hay khong, de phat
+        # hien buoc chuyen TUYET DOI -> BAM VAT (phai xoa khoang doi cu).
+        self._was_ref = False
 
         self.combo_object = QComboBox(self)
         self.combo_object.setSizePolicy(
@@ -58,10 +64,12 @@ class SimpleAxisRow(QWidget):
         self.combo_object.setMinimumWidth(110)
 
         self.combo_anchor = QComboBox(self)
-        self.combo_anchor.setFixedWidth(_ANCHOR_WIDTH)
         for prop in LOCATION_AXIS_ANCHORS[axis]:
             key, default = _ANCHOR_LABELS[prop]
             self.combo_anchor.addItem(tr(key, default), prop)
+        # Do rong SAU khi da nap du an (Center/Middle/...) de minimumSizeHint
+        # tinh theo ten dai nhat, chu khong phai o trong.
+        fit_fixed_width(self.combo_anchor, _ANCHOR_WIDTH)
 
         self.edit_offset = QLineEdit(self)
         self.edit_offset.setFixedWidth(_OFFSET_WIDTH)
@@ -93,11 +101,20 @@ class SimpleAxisRow(QWidget):
         return bool(self.object_name())
 
     def term(self) -> str:
-        """Chuỗi công thức của trục này (dùng luôn cho ô xterm/yterm)."""
+        """Chuỗi công thức của trục này (dùng luôn cho ô xterm/yterm).
+
+        0.8.11: ô dời trục Y nhập theo quy ước Y-hướng-lên (dương = lên trên),
+        nhưng yterm lưu vào file được engine tính theo scene (cộng = xuống).
+        Chỉ khoảng dời KHI BÁM VẬT phải lật dấu khi sinh công thức; số tuyệt
+        đối thuần để nguyên vì OrtSheet sẽ lật một lần duy nhất lúc lưu.
+        """
         name = self.object_name()
         prop = (self.combo_anchor.currentData()
                 or LOCATION_DEFAULT_ANCHOR[self.axis]) if name else ""
-        return build_axis_term(AxisTerm(name or None, prop, self._offset_value()))
+        offset = self._offset_value()
+        if name and self.axis == "y":
+            offset = y_user_to_scene(offset)
+        return build_axis_term(AxisTerm(name or None, prop, offset))
 
     def set_objects(self, names: Sequence[str]):
         """Nạp danh sách vật chọn được (giữ lựa chọn cũ nếu còn)."""
@@ -129,7 +146,11 @@ class SimpleAxisRow(QWidget):
                 self.combo_object.setCurrentIndex(self._find_object(term.object_name))
                 self.combo_anchor.setCurrentIndex(
                     self.combo_anchor.findData(term.prop))
-                self.edit_offset.setText(format_number(term.offset))
+                # 0.8.11: khoảng dời trong yterm lưu theo scene -> hiện lại
+                # theo Y-hướng-lên cho đúng dấu người dùng mong đợi.
+                shown = (y_scene_to_user(term.offset) if self.axis == "y"
+                         else term.offset)
+                self.edit_offset.setText(format_number(shown))
         finally:
             self._syncing = False
         self._update_state()
@@ -161,6 +182,17 @@ class SimpleAxisRow(QWidget):
             return 0.0
 
     def _on_changed(self, *args):
+        # 0.8.5: khi chuyen tu "(khong - tuyet doi)" sang bam mot vat, gia tri
+        # trong o khoang doi VAN la toa do tuyet doi cu (vi du 620). Neu giu
+        # lai no bi cong vao diem neo cua vat -> `<vat>.centerx + 620` day
+        # vat bay ra khoi man hinh (khong bao loi). Do khoang doi ve 0 de
+        # vat nam ngay tren diem neo, nhin thay duoc; muon lech bao nhieu
+        # thi go them so. Khong ap dung khi nap term (syncing) hoac khi doi
+        # vat/diem neo giua cac lan bam (khoang doi tuong duoc giu).
+        now_ref = self.has_reference()
+        if now_ref and not self._was_ref and not self._syncing:
+            self.edit_offset.clear()
+        self._was_ref = now_ref
         self._update_state()
         if self._syncing:
             return
@@ -169,6 +201,7 @@ class SimpleAxisRow(QWidget):
     def _update_state(self):
         """Khoá combo điểm khi không bám vật nào + đổi tooltip cho đúng nghĩa."""
         has_ref = self.has_reference()
+        self._was_ref = has_ref
         self.combo_anchor.setEnabled(has_ref)
         self.edit_offset.setToolTip(
             tr("dialog.location_offset_rel_tip",
@@ -200,7 +233,7 @@ class SimpleLocationPanel(QWidget):
         layout.addWidget(self.row_y, 2, 1)
 
         self.lbl_preview = QLabel(self)
-        self.lbl_preview.setStyleSheet(_PREVIEW_STYLE)
+        self.lbl_preview.setStyleSheet(scale_css_font_sizes(_PREVIEW_STYLE))
         self.lbl_preview.setWordWrap(True)
         # Cột 1: thẳng hàng với các ô nhập ở trên, không thò ra dưới nhãn trục.
         layout.addWidget(self.lbl_preview, 3, 1)
@@ -265,7 +298,7 @@ class SimpleLocationPanel(QWidget):
     @staticmethod
     def _header_label(text: str) -> QLabel:
         label = QLabel(text)
-        label.setStyleSheet(_HEADER_STYLE)
+        label.setStyleSheet(scale_css_font_sizes(_HEADER_STYLE))
         return label
 
     @staticmethod

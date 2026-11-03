@@ -4,6 +4,7 @@ Chứa 100% LOGIC xử lý tài nguyên (I/O, cache, resolution, loader).
 Toàn bộ tên file, thư mục và danh mục Icons được nạp từ util.constants.
 """
 import os
+import re
 from PyQt6.QtGui import QIcon, QPalette, QColor, QPixmap, QImage
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
@@ -16,7 +17,7 @@ from util.constants import (
     PALETTE_ALTERNATE_BASE,
     PALETTE_BUTTON, PALETTE_BUTTON_TEXT, PALETTE_HIGHLIGHT, PALETTE_HIGHLIGHTED_TEXT,
     PALETTE_TOOLTIP_BASE, PALETTE_TOOLTIP_TEXT, PALETTE_PLACEHOLDER_TEXT,
-    PALETTE_DISABLED_TEXT, PALETTE_DISABLED_HIGHLIGHT,
+    PALETTE_DISABLED_TEXT, PALETTE_DISABLED_HIGHLIGHT, PALETTE_TOOLTIP_BORDER,
 )
 
 # Re-export Icons để các module tiện sử dụng
@@ -26,6 +27,7 @@ __all__ = [
     "get_image_path", "get_style_path",
     "get_icon",
     "load_stylesheet", "load_all_stylesheets", "apply_app_stylesheet",
+    "ui_font_scale", "scale_css_font_sizes",
     "apply_light_palette",
     "validate_all_assets",
 ]
@@ -125,6 +127,40 @@ def get_icon(filename: str) -> QIcon:
 
 
 # ========== 3. QUẢN LÝ STYLESHEET (CSS / QSS LOADER) ==========
+# QSS chi dinh don vi px, nen moi gia tri `font-size: Npx` trong stylesheet
+# KHONG he chay theo `app.setFont()` cua hop Cai dat: co chu 16pt thi nhan,
+# khung, nut van nam o 11-12px -> lech noi dung va de choang nhau. Cac gia
+# tri nay duoc phong theo ty le (co chu hien tai / co chu mac dinh cua thiet
+# ke) ngay luc nap file, nen o co chu mac dinh khong doi gi ca.
+_CSS_FONT_SIZE_RE = re.compile(r"(font-size\s*:\s*)(\d+)(px)")
+
+
+def ui_font_scale() -> float:
+    """Ty le giua co chu nguoi dung chon va co chu mac dinh cua thiet ke."""
+    try:
+        from util.app_settings import AppSettings, DEFAULT_UI_FONT_SIZE
+        size = AppSettings.get_instance().ui_font_size()
+    except Exception:
+        return 1.0
+    return size / float(DEFAULT_UI_FONT_SIZE)
+
+
+def scale_css_font_sizes(css: str, factor: float = None) -> str:
+    """Nhan ty le cac `font-size: Npx` trong noi dung QSS."""
+    if not css:
+        return css
+    if factor is None:
+        factor = ui_font_scale()
+    if abs(factor - 1.0) < 1e-3:
+        return css
+
+    def _repl(m):
+        px = max(1, int(round(int(m.group(2)) * factor)))
+        return f"{m.group(1)}{px}px"
+
+    return _CSS_FONT_SIZE_RE.sub(_repl, css)
+
+
 def load_stylesheet(filename: str = FILE_MAIN_QSS) -> str:
     """
     Nạp nội dung của một file .qss cụ thể từ thư mục resources/style/.
@@ -135,7 +171,7 @@ def load_stylesheet(filename: str = FILE_MAIN_QSS) -> str:
         with open(file_path, "r", encoding="utf-8") as f:
             content = f.read()
             img_dir = get_images_dir().replace("\\", "/")
-            return content.replace("@IMAGES_DIR@", img_dir)
+            return scale_css_font_sizes(content.replace("@IMAGES_DIR@", img_dir))
     return ""
 
 
@@ -154,10 +190,22 @@ def load_all_stylesheets() -> str:
                     with open(full_path, "r", encoding="utf-8") as f:
                         raw = f.read()
                         processed = raw.replace("@IMAGES_DIR@", img_dir)
-                        combined_css.append(f"/* --- {fname} --- */\n" + processed)
+                        combined_css.append(f"/* --- {fname} --- */\n"
+                                            + scale_css_font_sizes(processed))
                 except Exception as e:
                     print(f"Lỗi khi nạp stylesheet {fname}: {e}")
     return "\n\n".join(combined_css)
+
+
+def tooltip_lock_css() -> str:
+    """0.8.9: sinh quy tắc QToolTip TỪ các hằng màu ở gui_constants (nguồn duy
+    nhất — palette cũng đọc đúng các hằng này, nên ô hint và phần còn lại của
+    giao diện không bao giờ lệch màu). QSS có độ ưu tiên CAO HƠN palette và cao
+    hơn theme tối của hệ điều hành, nên mọi Win10/Win11/Linux/macOS — kể cả máy
+    bật dark mode — hint đều hiện nền vàng nhạt chữ gần đen như nhau."""
+    return (f"QToolTip {{ background-color: {PALETTE_TOOLTIP_BASE}; "
+            f"color: {PALETTE_TOOLTIP_TEXT}; "
+            f"border: 1px solid {PALETTE_TOOLTIP_BORDER}; }}")
 
 
 def apply_app_stylesheet(app: QApplication, filename: str = None):
@@ -170,6 +218,11 @@ def apply_app_stylesheet(app: QApplication, filename: str = None):
         css = load_stylesheet(filename)
     else:
         css = load_all_stylesheets()
+
+    # 0.8.9: chốt kiểu hint ở cuối stylesheet (ghi đè mọi theme OS — xem
+    # tooltip_lock_css). Đặt cuối để độ ưu tiên QSS cao nhất, không sửa
+    # từng file .qss và không trùng hex với palette.
+    css = f"{css}\n{tooltip_lock_css()}" if css else tooltip_lock_css()
 
     if css:
         app.setStyleSheet(css)

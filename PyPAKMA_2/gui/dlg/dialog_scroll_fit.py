@@ -9,6 +9,11 @@ Tien ich dung chung cho cac Hop thoai Thuoc tinh (Properties Dialogs):
      lon nhat cua cac container dang ky (mac dinh khong bao gio thu he - chi
      nong khi can, chan 90% be rong man hinh; bat allow_shrink thi thu hep duoc).
 
+  3. `install_group_title_clearance(app)` : tu do le phia tren cua QGroupBox
+     theo co chu that (QSS chi nhan px co dinh nen khong no theo chu), roi keo
+     hop thoai cao ra dung so px vua nong - de ten khung khong de len noi va
+     khong hang nao bi nen khi user tang co chu trong hop Cai dat.
+
 Ly do (JPAKMA parity): AbstractDialog.java (Windows) dua dialog theo
 preferred-size cua noi dung (pack + setResizable(false)) -> chieu ngang LUON
 vua khop. QScrollArea voi horizontal scrollbar AlwaysOff KHONG lan chieu rong
@@ -17,8 +22,10 @@ co the bien thien SAU khi mo (hot-switch ngon ngu, hien/an field dong theo
 combo/radio, nhan validation dai...) -> bat LayoutRequest cua container de do
 lai, co debounce.
 """
-from PyQt6.QtWidgets import QScrollArea, QFrame, QApplication, QStyle
-from PyQt6.QtCore import Qt, QEvent, QTimer
+from PyQt6.QtWidgets import (QScrollArea, QFrame, QApplication, QStyle,
+                             QGroupBox, QStyleOptionGroupBox, QDialog,
+                             QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit)
+from PyQt6.QtCore import Qt, QEvent, QTimer, QObject
 
 
 def make_vscroll_container(content_widget, parent=None, horizontal_off=True):
@@ -37,6 +44,26 @@ def make_vscroll_container(content_widget, parent=None, horizontal_off=True):
     scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
     scroll.setWidget(content_widget)
     return scroll
+
+
+def fit_fixed_width(widget, design_px: int) -> None:
+    """Ep chieu rong co dinh = max(px thiet ke, san khong-cat cua widget).
+
+    Cac o chon/o nhap/nut hay duoc dat setFixedWidth(px) theo thiet ke luc co
+    chu 9pt. Tang co chu len thi px co dinh do khong no theo nen bi cat doc chu
+    (chang khac loi o % cua thanh Zoom). Lay minimumSizeHint().width() - nguong
+    Qt tu tinh de KHONG cat noi dung hien tai - lam chan: o 9pt no <= px thiet
+    ke nen gi nguyen nguyen bo dien, chi nong khi co chu lon hon can."""
+    need = widget.minimumSizeHint().width()
+    widget.setFixedWidth(max(design_px, need))
+
+
+def fit_minimum_height(widget, design_px: int) -> None:
+    """Dat min-height = max(px thiet ke, chieu cao chu can) de mot hang khong bi
+    nen lai cat chu DOC khi hop thoai hep chieu cao (vi du nut 'Open' bi ep 24px
+    trong khi chu cua no can 27px ngay o co chu mac dinh)."""
+    need = widget.sizeHint().height()
+    widget.setMinimumHeight(max(design_px, need))
 
 
 class DialogWidthAutoFitMixin:
@@ -181,3 +208,187 @@ class DialogWidthAutoFitMixin:
         # khi layout son lan dau luc show).
         if getattr(self, "_height_fit_enabled", False):
             self._autofit_height_to_content()
+
+
+# ---------------------------------------------------------------------------
+# Le tren cho ten khung (QGroupBox) theo co chu that
+# ---------------------------------------------------------------------------
+
+# Khoang cach toi thieu giu chan chu cua ten khung voi con dau tien ben trong.
+GROUP_TITLE_GAP = 2
+
+
+def group_title_clearance(grp: QGroupBox) -> int:
+    """So px layout ben trong QGroupBox phai le them phia tren (so voi le cua
+    `contentsRect`) de ten khung khong de len con dau tien.
+
+    QSS khong mo duoc cho nay theo co chu: `QGroupBox { margin-top; padding-top }`
+    chi nhan don vi px, nen khi tang co chu (7 -> 16pt) cho de ten van 14px trong
+    khi chu can 21px -> ten khung de chat len nut/cho o ben duoi. Day la ly do
+    hop Cai dat bi choang o 16pt. Do truc tiep vung style de ra cho ten
+    (SC_GroupBoxLabel) thay vi doan mo. Tra 0 khi khong can them.
+    """
+    if not grp.title():
+        return 0
+    opt = QStyleOptionGroupBox()
+    opt.initFrom(grp)
+    label = grp.style().subControlRect(
+        QStyle.ComplexControl.CC_GroupBox, opt,
+        QStyle.SubControl.SC_GroupBoxLabel, grp)
+    return max(0, label.bottom() + 1 + GROUP_TITLE_GAP - grp.contentsRect().top())
+
+
+def apply_group_title_clearance(grp: QGroupBox) -> int:
+    """Nong le tren cua layout trong QGroupBox dung bang cho ten khung.
+
+    Chi LON len so voi le ma chinh dialog da dat (luu lai lan dau tien), nen
+    o co chu mac dinh khong co gi thay doi; thu nho thi quay ve dung le cu.
+    Tra ve so px le vua nong them (0 = khong doi); window se keo cao them dung so do."""
+    lay = grp.layout()
+    if lay is None:
+        return 0
+    margins = lay.contentsMargins()
+    designed = getattr(grp, "_title_fit_top", None)
+    if designed is None:
+        designed = margins.top()
+        grp._title_fit_top = designed
+    top = max(designed, group_title_clearance(grp))
+    if margins.top() == top:
+        return 0
+    lay.setContentsMargins(margins.left(), top, margins.right(),
+                           margins.bottom())
+    return top - margins.top()
+
+
+def grow_window_height(win, extra: int) -> None:
+    """Keo hop thoai cao them `extra` px - dung bang phan layout phai le them
+    cho ten khung, khong lay theo sizeHint.
+
+    Ly do: nhieu hop thoai tu `resize()` nho hon sizeHint mot cach co y (noi
+    dung cuon duoc), ep no bang sizeHint la phong to oan. Chan 90% chieu cao
+    man hinh de nut OK/Cancel khong bi day ra khoi view."""
+    if win is None or extra <= 0 or not win.isVisible():
+        return
+    avail = win.screen().availableGeometry().height()
+    target = min(win.height() + extra, int(avail * 0.9))
+    if target > win.height():
+        win.resize(win.width(), target)
+
+
+class GroupTitleClearanceFilter(QObject):
+    """Bo loc cap ung dung: bat moi luc QGroupBox xuat hien hoac doi font.
+
+    Do `Polish` (sau khi QSS da duoc giai cho widget) va `FontChange` (doi co
+    chu luc hop thoai dang mo) de tinh lai le tren; `Show` phat cho ca cua so
+    lan cac con nen bat tiep truong hop mo lai / hien lai.
+
+    Le doi thi phai cho window cao ra dung bang so px vua them: Qt quyet kich
+    thuoc hop thoai TRUOC khi phat `Polish` cho QGroupBox ben trong, neu khong
+    thi noi dung bi nen (nut/checkbox cat doc o 12-16pt). Len ket cua tung
+    khung trong cung mot vong lap su kien roi do mot lan."""
+
+    WATCHED = (QEvent.Type.Polish, QEvent.Type.Show, QEvent.Type.FontChange)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._pending = {}   # id(window) -> [window, so px can them]
+
+    def eventFilter(self, obj, event):
+        if isinstance(obj, QGroupBox) and event.type() in self.WATCHED:
+            extra = apply_group_title_clearance(obj)
+            if extra:
+                self._schedule_height_refit(obj, extra)
+        return False
+
+    def _schedule_height_refit(self, grp: QGroupBox, extra: int) -> None:
+        """Cong don so px can them vao lich do chieu cao cua window grp.
+
+        Chi ap dung cho QDialog: khung nho trong panel cua cua so chinh nam
+        trong layout do user dieu khien, khong duoc tu tay do to cua so chinh."""
+        try:
+            win = grp.window()
+        except RuntimeError:
+            return               # C++ object da bi huy luc dang polish
+        if not isinstance(win, QDialog):
+            return
+        entry = self._pending.get(id(win))
+        if entry is None:
+            self._pending[id(win)] = [win, extra]
+            QTimer.singleShot(0, lambda k=id(win): self._do_height_refit(k))
+        else:
+            entry[1] += extra
+
+    def _do_height_refit(self, key: int) -> None:
+        entry = self._pending.pop(key, None)
+        if entry is None:
+            return
+        try:
+            grow_window_height(entry[0], entry[1])
+        except RuntimeError:
+            pass                 # hop thoai da dong truoc khi kip do lai
+
+
+def install_group_title_clearance(app: QApplication) -> GroupTitleClearanceFilter:
+    """Bat tu mo le cho ten khung o MOI hop thoai trong app (khong phai sua tung
+    file). Goi mot lan luc khoi dong; tra ve bo loc de noi giu song.
+    """
+    filt = GroupTitleClearanceFilter(app)
+    app.installEventFilter(filt)
+    return filt
+
+
+# ---------------------------------------------------------------------------
+# San chieu cao cho o nhap/combo de chu khong bi cat DOC khi co chu lon
+# ---------------------------------------------------------------------------
+
+_QWIDGETSIZE_MAX = 16777215
+INPUT_WIDGETS = (QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit)
+
+
+def apply_input_height_fit(w) -> None:
+    """Bao dam o nhap/combo cao it nhat bang co chu can, nhung khong thap hon
+    thiet ke cua no.
+
+    Cac sheet hay ep `setMinimumHeight(26)` / `setMaximumHeight(28)` bang px co
+    dinh cho combo/line edit. O 9pt sizeHint <= cac san do nen khong gi doi;
+    tang len 16pt chu can ~36px thi san 26-28px giu chat -> cat dinh/day chu
+    (o %, "Screen coordinates", font chu...). Lay sizeHint().height() cua chinh
+    widget theo font hien tai lam san: chi NONG, khong bao gio thu xuong; va bo
+    ncap maximumHeight neu chan do nam duoi san."""
+    need = w.sizeHint().height()
+    if need <= 0:
+        return
+    if w.minimumHeight() < need:
+        w.setMinimumHeight(need)
+    if 0 < w.maximumHeight() < need:
+        w.setMaximumHeight(_QWIDGETSIZE_MAX)
+
+
+class InputHeightFitFilter(QObject):
+    """Bo loc cap ung dung: nong san chieu cao cua moi o nhap/combo trong HOP
+    THOAI (QDialog) khi no duoc polish (QSS da giai) hoac doi co chu.
+
+    Chi ap dung cho cua so hoi thoai: cac dieu khien noi tren canvas (thanh Zoom)
+    co o % / nut [-]/[+] ep gon co y va chu van vua - khong can (va khong nen)
+    do to chung. O co chu mac dinh khong bi cham vi sizeHint <= san cu."""
+
+    WATCHED = (QEvent.Type.Polish, QEvent.Type.FontChange)
+
+    def eventFilter(self, obj, event):
+        if isinstance(obj, INPUT_WIDGETS) and event.type() in self.WATCHED:
+            try:
+                in_dialog = isinstance(obj.window(), QDialog)
+            except RuntimeError:
+                return False        # C++ object da bi huy luc dang polish
+            if in_dialog:
+                apply_input_height_fit(obj)
+        return False
+
+
+def install_input_height_fit(app: QApplication) -> InputHeightFitFilter:
+    """Bat tu chong cat chieu cao o nhap/combo o MOI hop thoai (khong sua tung
+    file). Goi mot lan luc khoi dong cung install_group_title_clearance."""
+    filt = InputHeightFitFilter(app)
+    app.installEventFilter(filt)
+    return filt
+

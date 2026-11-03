@@ -7,6 +7,7 @@ from util.constants import Icons
 from gui.widget.widget import Widget, HandlePosition, ResizeHandle
 from gui.widget.widget_panel import (
     WidgetPanel, ANIMATION_WIDGET_MAP, ANIMATION_WIDGET_LABELS, ANIMATION_WIDGET_GROUPS,
+    PM_WIDGET_LABELS, PM_WIDGET_GROUPS,
 )
 from gui.widget.widget_view import WidgetView
 from gui.widget.connection import ConnectionWidget, ConnectionRubberBandWidget, PylonWidget
@@ -56,7 +57,8 @@ __all__ = [
     "AnalogGaugeWidget", "DigitGaugeWidget", "ThermometerWidget", "LinearGaugeWidget",
     "GraphWidget", "Plotter3DWidget",
     "VideoWidget",
-    "ANIMATION_WIDGET_MAP", "ANIMATION_WIDGET_LABELS", "ANIMATION_WIDGET_GROUPS"
+    "ANIMATION_WIDGET_MAP", "ANIMATION_WIDGET_LABELS", "ANIMATION_WIDGET_GROUPS",
+    "PM_WIDGET_LABELS", "PM_WIDGET_GROUPS"
 ]
 
 

@@ -11,7 +11,9 @@ from util.constants import Icons, ACTION_SIM_RESET, TOOLTIP_SIM_RESET
 class ResetSimulationAction(QAction):
     """Action khởi tạo lại trạng thái mô phỏng ban đầu t0 (Ctrl+R)."""
     def __init__(self, engine: PMEEngine, parent=None):
-        super().__init__(get_icon(Icons.STOP), ACTION_SIM_RESET, parent)
+        # 0.8.8: icon "về đầu" riêng (reset.png) — trước đây mượn stop.gif nên
+        # nút Reset và nút Dừng trên toolbar trùng hình, khó phân biệt.
+        super().__init__(get_icon(Icons.RESET), ACTION_SIM_RESET, parent)
         self.engine = engine
         bind_text(self, "ui.reset", ACTION_SIM_RESET)
         bind_tip(self, "ui.reset_tip", TOOLTIP_SIM_RESET)

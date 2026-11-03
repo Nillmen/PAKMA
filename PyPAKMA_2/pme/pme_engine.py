@@ -5,7 +5,7 @@ Quản lý vòng đời mô phỏng, luồng vi phân nền (PMEThread), bộ đ
 (SimulationTraceBuffer), 3 chế độ vận hành (F9/F10/F11) và phân phối dữ liệu hoạt họa thời gian thực.
 """
 from typing import Optional, Any
-from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from model.document import Document
 from model.widget_model import WidgetModel
 from pme.model_topology import ModelTopology
@@ -27,6 +27,12 @@ from util.constants import (
 from pme.simulation_trace_buffer import SimulationTraceBuffer
 
 
+# Nhịp phát lại goc (ms) tai toc do 1x (~25 khung/giay). Nhap do = goc / speed.
+REPLAY_BASE_INTERVAL_MS = 40
+REPLAY_SPEED_MIN = 0.25
+REPLAY_SPEED_MAX = 8.0
+
+
 class PMEEngine(QObject):
     """
     Động cơ điều phối mô phỏng vật lý trung tâm (PME Engine).
@@ -36,6 +42,7 @@ class PMEEngine(QObject):
     simulation_finished = pyqtSignal()
     trace_replay_progress = pyqtSignal(int, int) # (current_index, total_steps)
     script_error = pyqtSignal(str)               # loi thuc thi PASCL
+    script_output = pyqtSignal(str)              # mot dong print/println cua kich ban
 
     _instance: Optional['PMEEngine'] = None
 
@@ -58,6 +65,12 @@ class PMEEngine(QObject):
         self.state: str = SIM_STATE_STOPPED
         self.trace_buffer = SimulationTraceBuffer()
         self.replay_index: int = 0
+        # Dong ho phat lai (Reproduktion): QTimer boc qua tung khung da ghi,
+        # khong cham solver. Toc do chi thay doi nhip cua no.
+        self.replay_speed: float = 1.0
+        self._replay_timer = QTimer(self)
+        self._replay_timer.setSingleShot(False)
+        self._replay_timer.timeout.connect(self._replay_tick)
         self.view = None
         self.script_interpreter = None
         # Snapshot model.data cua moi Widget luc bam Play (de tra ve thiet ke).
@@ -285,6 +298,7 @@ class PMEEngine(QObject):
                 if self.script_interpreter.compile(self.doc.script_content, base_path=base_path):
                     self.script_interpreter.simulation_finished.connect(self._on_simulation_finished)
                     self.script_interpreter.runtime_error.connect(self.script_error)
+                    self.script_interpreter.console_output.connect(self.script_output)
                     self.state = SIM_STATE_RUNNING
                     self.state_changed.emit(self.state)
                     self.script_interpreter.execute(scene, measle=self._script_measle_manager())
@@ -387,6 +401,7 @@ class PMEEngine(QObject):
 
     def stop(self):
         """Dừng hoàn toàn quá trình mô phỏng."""
+        self._replay_timer.stop()
         if self.script_interpreter:
             self.script_interpreter.stop()
             self.script_interpreter = None
@@ -441,16 +456,89 @@ class PMEEngine(QObject):
         self.state_changed.emit(self.state)
 
     def replay_trace(self, start_index: int = 0):
-        """Tái hiện dấu vết chuyển động từ bộ đệm lịch sử (Chế độ F10)."""
+        """Tai hien dau vet chuyen dong tu bo dem lich su (Che do F10).
+
+        Gio day BAT DAU mot vong phat lai co dong ho (khong chi nhay toi khung
+        dau nhu cu). Xem them play_replay/pause_replay/toggle_replay/set_replay_speed.
+        """
+        self.play_replay(start_index)
+
+    def play_replay(self, start_index: int = 0):
+        """Phat lai chuyen dong da ghi, bat dau tu `start_index`.
+
+        - Bo dem rong: lam giong han vi cu - chay mo phong truoc roi moi co vet.
+        - Dang chay/tam (khong phai REPLAYING): dung han tinh chat (thread/solver)
+          de khong hai vien voi vong phat lai; sau do chi boc qua khung da ghi.
+        - Khong cham toi solver -> reproduktion tuc thi va tua duoc.
+        """
         if self.trace_buffer.size() == 0:
             print("[PMEEngine] Trace buffer is empty, running simulation first...")
             self.start_simulation()
             return
-
-        self.stop()
-        self.state = SIM_STATE_REPLAYING
-        self.state_changed.emit(self.state)
+        self._replay_timer.stop()
+        if self.state != SIM_STATE_REPLAYING:
+            self.stop()
+            self.state = SIM_STATE_REPLAYING
+            self.state_changed.emit(self.state)
         self.seek_trace_index(start_index)
+        self._replay_timer.start(self._replay_interval_ms())
+
+    def pause_replay(self):
+        """Tam dung phat lai (giu nguyen khung dang hien)."""
+        self._replay_timer.stop()
+
+    def is_replay_paused(self) -> bool:
+        return (self.state == SIM_STATE_REPLAYING
+                and not self._replay_timer.isActive())
+
+    def toggle_replay(self):
+        """Nut play/pause cua thanh phat lai: dang chay -> dung; dung -> chay tiep.
+
+        Da chay den khung cuoi thi bam lai quay ve dau.
+        """
+        if self.state != SIM_STATE_REPLAYING:
+            self.play_replay(0)
+            return
+        if self._replay_timer.isActive():
+            self.pause_replay()
+        else:
+            if self.replay_index >= self.trace_buffer.size() - 1:
+                self.seek_trace_index(0)
+            self._replay_timer.start(self._replay_interval_ms())
+
+    def step_replay(self, delta: int = 1) -> bool:
+        """Buoc tung khung khi dang phat lai (khong dung solver). Tra ve False
+        neu khong o che do REPLAYING hoac khong co vet.
+        """
+        if self.state != SIM_STATE_REPLAYING:
+            return False
+        size = self.trace_buffer.size()
+        if size == 0:
+            return False
+        self._replay_timer.stop()
+        idx = max(0, min(self.replay_index + delta, size - 1))
+        self.seek_trace_index(idx)
+        return True
+
+    def _replay_tick(self):
+        """Mot nhip dong ho: tien mot khung; het vet thi dung va ve STOPPED."""
+        nxt = self.replay_index + 1
+        if nxt < self.trace_buffer.size():
+            self.seek_trace_index(nxt)
+        else:
+            self._replay_timer.stop()
+            self.state = SIM_STATE_STOPPED
+            self.state_changed.emit(self.state)
+
+    def _replay_interval_ms(self) -> int:
+        speed = max(REPLAY_SPEED_MIN, min(self.replay_speed, REPLAY_SPEED_MAX))
+        return max(1, int(round(REPLAY_BASE_INTERVAL_MS / speed)))
+
+    def set_replay_speed(self, speed: float):
+        """Doi toc do phat lai (0.25x..8x); cap nhat nhip ngay neu dang chay."""
+        self.replay_speed = float(speed)
+        if self._replay_timer.isActive():
+            self._replay_timer.start(self._replay_interval_ms())
 
     def seek_trace_index(self, index: int):
         """Tua dòng thời gian tới chỉ mục snapshot chỉ định."""
