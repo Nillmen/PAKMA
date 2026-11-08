@@ -13,6 +13,7 @@ from gui.control.selection_box import MarqueeSelectionBox
 from gui.control.widget_design_control import WidgetDesignControl
 from gui.control.connection_rubberband_strategy import ConnectionRubberbandStrategy
 from gui.control.pylon_widget_control import PylonWidgetControl
+from gui.control.polygon_drawing_strategy import PolygonDrawingStrategy
 from gui.control.canvas_mouse_control import CanvasMouseControl
 
 __all__ = [
@@ -21,5 +22,6 @@ __all__ = [
     "WidgetDesignControl",
     "ConnectionRubberbandStrategy",
     "PylonWidgetControl",
+    "PolygonDrawingStrategy",
     "CanvasMouseControl",
 ]

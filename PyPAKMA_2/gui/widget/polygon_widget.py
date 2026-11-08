@@ -522,6 +522,11 @@ class PolygonWidget(Widget):
         if self._vertex_edit_mode:
             event.accept()
             return
+        # Nhấp đúp chuột vào polygon để kích hoạt ngay chế độ sửa đỉnh (Edit Path)
+        if event.button() == Qt.MouseButton.LeftButton:
+            event.accept()
+            self.begin_vertex_edit()
+            return
         super().mouseDoubleClickEvent(event)
 
     def itemChange(self, change, value):

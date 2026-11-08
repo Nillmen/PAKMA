@@ -23,6 +23,7 @@ from util.constants import (
     RESISTOR_CHAIN_FACTOR_MIN, RESISTOR_CHAIN_FACTOR_MAX,
     RESISTOR_CHAIN_AUTO_WIDTH_FACTOR, RESISTOR_CHAIN_MIN_WIDTH,
     ATTR_BREADTH, ATTR_COUNT, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_DASHES,
+    ATTR_TERM_VALUE,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -45,6 +46,9 @@ class ResistorChainWidget(ArrowWidget):
         self.border_color = QColor(RESISTOR_CHAIN_COLOR_BORDER)
         self.border_width = RESISTOR_CHAIN_BORDER_WIDTH
         self.breadth = RESISTOR_CHAIN_BREADTH
+        # 0.9.0: số ô chạy theo biến (PAKMA w_anzahlbez). Giá trị tạm của mỗi
+        # bước mô phỏng; None = không gắn biến -> dùng hằng số ATTR_COUNT.
+        self._var_count: Optional[int] = None
 
         if hasattr(self, "model") and self.model:
             if ATTR_COLOR not in self.model.data:
@@ -62,11 +66,35 @@ class ResistorChainWidget(ArrowWidget):
     # Thuộc tính hiển thị
     # ------------------------------------------------------------------
     def segment_count(self) -> int:
-        if hasattr(self, "model") and self.model:
+        # Ưu tiên số ô đang chạy theo biến (do set_value ghi mỗi bước, cùng
+        # kênh valueterm/set_value với Clock); không có biến thì dùng hằng số.
+        if self._var_count is not None:
+            c = self._var_count
+        elif hasattr(self, "model") and self.model:
             c = self.model.get_int(ATTR_COUNT, RESISTOR_CHAIN_COUNT)
         else:
             c = RESISTOR_CHAIN_COUNT
         return max(RESISTOR_CHAIN_MIN_COUNT, min(RESISTOR_CHAIN_MAX_COUNT, int(c)))
+
+    def set_value(self, val):
+        """Widget.apply_simulation_step() gọi mỗi bước khi model có `valueterm`
+        (số ô gắn biến). Chỉ giữ giá trị tạm của bước chạy, không ghi lại vào
+        model — đây không phải thuộc tính cần lưu."""
+        try:
+            v = int(round(float(val)))
+        except (TypeError, ValueError):
+            return
+        self._var_count = max(RESISTOR_CHAIN_MIN_COUNT,
+                              min(RESISTOR_CHAIN_MAX_COUNT, v))
+        self.update()
+
+    def update_from_model(self):
+        super().update_from_model()
+        # Bỏ gắn biến (valueterm rỗng) -> số ô quay về hằng số ATTR_COUNT.
+        if not (hasattr(self, "model") and self.model
+                and self.model.get_string(ATTR_TERM_VALUE, "")):
+            self._var_count = None
+        self.update()
 
     def chain_breadth(self) -> float:
         return self._layout()[1]
@@ -157,18 +185,12 @@ class ResistorChainWidget(ArrowWidget):
         return fill_col, b_col
 
     def _chain_pen(self) -> QPen:
-        dash_pattern = []
-        if hasattr(self, "model") and self.model:
-            dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
-            if dashes_str:
-                dash_pattern = parse_dash_pattern(dashes_str)
+        # PAKMA Borland Delphi 5.0 (elemente.pas TWiderstandkette.Zeichnen):
+        # temp_linienmuster := ps_solid (mạch điện trở luôn dùng nét liền).
         b_w = self.line_width()   # PAKMA l_breite; 0 = tự động
         _, b_col = self._chain_colors()
-        pen = QPen(b_col, max(0.4, b_w), Qt.PenStyle.SolidLine,
-                   Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.MiterJoin)
-        if dash_pattern:
-            pen.setDashPattern(dash_pattern)
-        return pen
+        return QPen(b_col, max(0.4, b_w), Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.MiterJoin)
 
     # ------------------------------------------------------------------
     # Hình học
@@ -234,23 +256,35 @@ class ResistorChainWidget(ArrowWidget):
         pen = self._chain_pen()
         fill_col, _ = self._chain_colors()
 
-        # Dây dẫn 2 đầu
+        # 1. Dây dẫn kết nối (nét liền SolidLine, chạy ngoài các ô)
         painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         if boxes:
-            painter.setBrush(Qt.BrushStyle.NoBrush)
             first_pts = boxes[0]
             last_pts = boxes[-1]
+            # Nối từ start đến đầu ô đầu tiên
             painter.drawLine(start, QPointF((first_pts[0].x() + first_pts[3].x()) / 2.0,
                                             (first_pts[0].y() + first_pts[3].y()) / 2.0))
+            # Nối giữa các ô liền kề
+            for i in range(len(boxes) - 1):
+                cur_out = QPointF((boxes[i][1].x() + boxes[i][2].x()) / 2.0,
+                                  (boxes[i][1].y() + boxes[i][2].y()) / 2.0)
+                next_in = QPointF((boxes[i + 1][0].x() + boxes[i + 1][3].x()) / 2.0,
+                                  (boxes[i + 1][0].y() + boxes[i + 1][3].y()) / 2.0)
+                painter.drawLine(cur_out, next_in)
+            # Nối từ đuôi ô cuối cùng đến end
             painter.drawLine(QPointF((last_pts[1].x() + last_pts[2].x()) / 2.0,
                                      (last_pts[1].y() + last_pts[2].y()) / 2.0), end)
+        else:
+            painter.drawLine(start, end)
 
-        # Các ô
+        # 2. Các ô điện trở
         painter.setBrush(QBrush(fill_col))
         painter.setPen(pen)
         for box in boxes:
             painter.drawPolygon(box)
 
+        # 3. Viền chọn khi đang được chọn (không vẽ đè nét cắt ngang các ô)
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
             sel_fill = QColor(COLOR_SELECTION_FILL)
@@ -258,8 +292,6 @@ class ResistorChainWidget(ArrowWidget):
             painter.setBrush(QBrush(sel_fill))
             for box in boxes:
                 painter.drawPolygon(box)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawLine(start, end)
 
         painter.restore()
 

@@ -14,6 +14,7 @@ from PyQt6.QtCore import Qt, QPointF, QRectF, QTimer, QTime
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 
 from gui.widget.widget import Widget
+from gui.widget.resize_handle import FOUR_CORNER_HANDLES
 from gui.util.color_codec import get_color
 from util.i18n import tr
 from util.constants import (
@@ -45,6 +46,8 @@ class ClockWidget(Widget):
     PREFIX = SHAPE_PREFIX_CLOCK
     # Mặt đồng hồ là hình tròn -> luôn khoá tỉ lệ khi kéo góc.
     keep_aspect_ratio = True
+    # Kéo 4 góc (thay vì 8 điểm) để giữ thẩm mỹ và tỉ lệ đồng hồ tròn
+    resize_handle_positions = FOUR_CORNER_HANDLES
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_CLOCK}1", parent=None,
                  width: float = CLOCK_DEFAULT_WIDTH, height: float = CLOCK_DEFAULT_HEIGHT):

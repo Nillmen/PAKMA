@@ -20,7 +20,7 @@ from gui.widget.pm_widgets import (
 from gui.widget.rotate_modifier import RotateModifier
 from gui.widget.arrow_widget_modifier import ArrowWidgetModifier, ArrowHandle
 from gui.widget.shapes import (
-    RectWidget, OvalWidget, SpringWidget, ArrowWidget,
+    RectWidget, OvalWidget, CircleWidget, SpringWidget, ArrowWidget,
     VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget,
     ChoiceWidget, OptionWidget, TouchpadWidget, EditWidget,
     LabeledWidget, PolygonWidget, ChainVectorWidget, MultiVectorWidget,
@@ -48,7 +48,7 @@ __all__ = [
     "PMCumulateWidget", "PMVariationWidget", "PMMeasureWidget",
     "PMAdoptWidget", "PMSteerWidget", "PMTriggerWidget",
     "PM_WIDGET_MAP",
-    "RectWidget", "OvalWidget", "SpringWidget", "ArrowWidget",
+    "RectWidget", "OvalWidget", "CircleWidget", "SpringWidget", "ArrowWidget",
     "VectorWidget", "BarWidget", "TextWidget", "ButtonWidget", "ScrollbarWidget",
     "ChoiceWidget", "OptionWidget", "TouchpadWidget", "EditWidget",
     "LabeledWidget", "PolygonWidget", "ChainVectorWidget", "MultiVectorWidget",

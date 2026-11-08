@@ -16,7 +16,6 @@ from util.constants import (
     TEXT_COLOR_TEXT,
     ATTR_XRANGE, ATTR_YRANGE, ATTR_XDIRECTION, ATTR_YDIRECTION
 )
-from util.text_scale import scaled_font_size
 
 
 class CoordinateWidget(Widget):
@@ -129,8 +128,8 @@ class CoordinateWidget(Widget):
         painter.drawLine(QPointF(cx - dash, y_min_pos), QPointF(cx + dash, y_min_pos))
         painter.drawLine(QPointF(cx - dash, y_max_pos), QPointF(cx + dash, y_max_pos))
 
-        # 5. Nhãn số dải đo (Chữ màu đen như Java)
-        coord_fs = scaled_font_size(7, r.height(), COORD_DEFAULT_HEIGHT)
+        # 5. Nhãn số dải đo (Chữ màu đen, kích thước chuẩn JPAKMA không phóng to theo khung)
+        coord_fs = 8
         painter.setFont(QFont(SHAPE_FONT_FAMILY, coord_fs))
         painter.setPen(QPen(Qt.GlobalColor.black))
 
@@ -158,11 +157,8 @@ class CoordinateWidget(Widget):
         painter.drawText(rect_plus_y, Qt.AlignmentFlag.AlignLeft, f"{y_range:.1f}")
         painter.drawText(rect_minus_y, Qt.AlignmentFlag.AlignLeft, f"{-y_range:.1f}")
 
-        # Tên trục "x", "y" ở đầu dương (cùng phía mũi tên), vẽ theo baseline
-        # và lệch về phía KHÔNG có nhãn số dải (số Ox ở dưới trục -> tên x ở trên;
-        # số Oy ở phải trục -> tên y ở trái). Nhờ vậy khi phóng to tên trục không
-        # tụt xuống đè lên nhãn số (lỗi cùng loại GraphWidget 0.7.27).
-        axis_fs = scaled_font_size(8, r.height(), COORD_DEFAULT_HEIGHT)
+        # Tên trục "x", "y" ở đầu dương (cùng phía mũi tên), cố định 9pt bold chuẩn JPAKMA
+        axis_fs = 9
         painter.setFont(QFont(SHAPE_FONT_FAMILY, axis_fs, QFont.Weight.Bold))
         fm_axis = painter.fontMetrics()
         w_x = fm_axis.horizontalAdvance("x")

@@ -1,17 +1,43 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.8.12",
+  "current_version": "0.9.0",
   "current_week": 9,
-  "versioning": "0.8.y — giữ nguyên loạt 0.8, y tăng dần qua mỗi bản phát hành (theo yêu cầu của người dùng: không nhảy sang 0.9; tối đa 3 bản/tuần, xem version_policy.md)",
+  "versioning": "0.9.y — tuần 9, giữ nguyên loạt 0.9 (tối đa 3 bản/tuần theo version_policy.md)",
   "versions": [
     {
-      "version": "0.8.12",
+      "version": "0.9.0",
       "week": 9,
+      "release_date": "2026-11-08",
+      "title": "Live values, toạ độ script Y lên; nâng cấp toàn diện hình học (tam giác, đa giác, rchain, oval, rect) và hợp nhất văn bản",
+      "summary": "Bản phát hành lớn hoàn thiện giao diện và tính năng: Bảng Giá trị chạy hỗ trợ kịch bản, bảng biến kiểu PAKMA 2002 và toạ độ script Y hướng lên. Nâng cấp toàn diện bộ hình khối: tam giác 3 đỉnh tự do, đa giác vẽ tương tác thả điểm kiểu JPAKMA, resistor chain nét liền sạch sẽ, đồ thị và hệ trục cố định cỡ chữ đọc được. Hợp nhất văn bản: chuyển toàn bộ tính năng đọc tệp ngoài và cuộn chuột từ TextView sang Formatted text (TextArea), ẩn icon TextView khỏi palette; bổ sung tab Labels cho hình chữ nhật có nhãn (lrect). Chuẩn hóa tương tác: Rectangle 8 điểm co giãn, Oval 4 điểm trên vành với kích thước elip 100x60, Clock 4 góc, và bổ sung nút Delete ở menu chuột phải cấp gốc. Định dạng tệp .pap không đổi.",
+      "is_current": true,
+      "file": "releases/0.9.0.md",
+      "highlights": [
+        "Mở lại bảng Live values sau khi Close vẫn tiếp tục ghi bước, không nhân đôi dòng",
+        "Chế độ kịch bản ghi một bước mỗi khung hình; hằng số PI/E/G không lên cột",
+        "Lọc dòng vô nghĩa: giá trị không đổi thì không ghi thêm; cột chia đều bề ngang",
+        "Console tab Script hiện sẵn khi mở (sửa lỗi ẩn từ 0.8.12)",
+        "Công thức tham chiếu biến đã tồn tại không còn bị báo oan 'chưa định nghĩa'",
+        "Resistor chain: 'Số ô' gắn được biến/công thức; vẽ nét liền không đâm xuyên ruột hộp",
+        "Tam giác: 3 đỉnh kéo thả độc lập tạo mọi hình dạng; Đa giác: vẽ tương tác thả từng đỉnh kiểu JPAKMA",
+        "Graph & Coordinate: khóa chữ số cỡ cố định (8-9pt); Graph loại bỏ lề trái dư thừa",
+        "Hợp nhất Text: TextArea nhận tính năng nạp tệp và cuộn chuột; ẩn icon TextView khỏi Palette",
+        "Hình chữ nhật có nhãn (lrect): bổ sung tab Labels trực tiếp trong hộp thoại Properties",
+        "Rectangle 8 điểm co giãn linh hoạt; Oval 4 điểm trên vành và kích thước mặc định elip 100x60",
+        "Hình tròn: bổ sung CircleWidget 2 điểm mút (zKreis) chuẩn PAKMA Delphi, co nhỏ về tâm đến R=0",
+        "Khối cảm biến: vẽ lại PMMeasureWidget chuẩn JPAKMA có thước đo, đồng hồ mini và chữ 'mess'",
+        "Đồng hồ kéo 4 góc khóa tỷ lệ 1:1; thêm nút Delete trực tiếp vào menu chuột phải mọi widget",
+        "Toạ độ script Y hướng lên khớp ô toạ độ chuột; toàn bộ suite 589 test đạt"
+      ]
+    },
+    {
+      "version": "0.8.12",
+      "week": 8,
       "release_date": "2026-11-02",
       "title": "Tab Script: chọn font, sáu lệnh còn thiếu, Tìm/Thay thế, tô màu cú pháp",
       "summary": "Tab Script được bù những chỗ còn thiếu so với bản Java: chọn được font cho trình soạn, thêm sáu lệnh dựng sẵn còn thiếu, có Tìm/Thay thế và tô màu cú pháp PASCL. Tìm/Thay thế và tô màu cú pháp là phần vượt bản gốc — JPAKMA không có. Các lệnh mới tái hiện đúng hành vi Java bản 2002 nên kịch bản cũ cho kết quả y hệt; định dạng tệp .pap không đổi, font không ghi vào tệp.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.8.12.md",
       "highlights": [
         "Nút Font... chọn font/kiểu/cỡ cho cả năm ô soạn, ghi nhớ theo máy, không ghi vào .pap",
@@ -22,7 +48,7 @@
     },
     {
       "version": "0.8.11",
-      "week": 9,
+      "week": 8,
       "release_date": "2026-11-02",
       "title": "Position và ô toạ độ chuột hiển thị cùng một quy ước Y hướng lên",
       "summary": "Hộp thoại Position và ô toạ độ bám chuột trước đây dùng hai quy ước Y ngược nhau: nhập −50 thì vật đi xuống trong khi dòng toạ độ lại hiện dấu ngược. Nay phần nhập liệu hiển thị theo quy ước vật lý (Y hướng lên) giống nhau ở mọi chỗ. Đây là thay đổi cách hiển thị, không phải sửa lỗi tính toán: tệp .pap, mô hình, bộ giải và kịch bản vẫn theo quy ước Y hướng xuống của JPAKMA nên trao đổi tệp với JPAKMA/PAKMA 2002 không ảnh hưởng.",
@@ -37,7 +63,7 @@
     },
     {
       "version": "0.8.10",
-      "week": 9,
+      "week": 8,
       "release_date": "2026-11-02",
       "title": "Kịch bản PASCL tự sinh đọc được số đo cảm biến",
       "summary": "Thiết bị đo thật (LabPro/Vernier, chuột, nguồn mô phỏng) đã chạy được trong mô hình, nhưng kịch bản PASCL tự sinh thì chưa bao giờ đọc số đo cảm biến — mảnh nối cuối cùng còn thiếu so với bản Java. Nay kịch bản phát sinh mở thiết bị và kênh đo lúc bắt đầu, đọc một mẫu mỗi vòng lặp, rồi dừng và dọn dẹp khi kết thúc. Mô hình không có cảm biến thì kịch bản sinh ra y như trước; định dạng tệp .pap không đổi.",
@@ -52,7 +78,7 @@
     },
     {
       "version": "0.8.9",
-      "week": 9,
+      "week": 8,
       "release_date": "2026-11-02",
       "title": "Hint đồng nhất giữa các máy, không bị theme tối hệ điều hành ghi đè",
       "summary": "Chú thích hiện khi rê chuột lên thành phần trước đây hiện nền vàng nhạt trên Windows 11 nhưng lại nền đen chữ trắng trên Windows 10, vì chế độ tối của hệ điều hành ghi đè màu của ứng dụng. Nay màu hint được chốt bằng một quy tắc giao diện có ưu tiên cao hơn theme hệ thống, nên Windows 10, Windows 11 (kể cả máy bật chế độ tối), Linux và macOS đều hiện giống nhau. Không đổi hành vi thành phần nào, không đổi tệp .pap.",
@@ -66,7 +92,7 @@
     },
     {
       "version": "0.8.8",
-      "week": 9,
+      "week": 8,
       "release_date": "2026-11-02",
       "title": "Nút Reset có biểu tượng riêng, không còn mượn hình của nút Dừng",
       "summary": "Trên thanh công cụ, nút Chạy/Dừng và nút Reset từng dùng chung một hình vuông xanh nên đứng cạnh nhau không phân biệt được. Bản này cấp cho nút Reset một biểu tượng quay về đầu riêng, nét ở mọi cỡ màn hình. Phím tắt, chú thích và hành vi của nút không đổi; định dạng tệp .pap cũng không đổi. Nút Chạy/Dừng vẫn giữ nguyên cặp hình run ↔ stop như trước.",
@@ -80,7 +106,7 @@
     },
     {
       "version": "0.8.7",
-      "week": 9,
+      "week": 8,
       "release_date": "2026-11-02",
       "title": "Ô góc tự viết lại giá trị tương đương khi rời ô (9999999999 → 279)",
       "summary": "Nhập một góc rất lớn (ví dụ 9999999999) vào ô góc thì hình vẫn vẽ đúng nhưng ô nhập giữ nguyên con số khổng lồ, người dùng không biết giá trị thật đang áp dụng là bao nhiêu. Nay rời khỏi ô, số được viết lại thành giá trị tương đương gọn, áp cho cả năm ô góc: góc xoay, góc xiên, góc toạ độ cực, góc của Pin và của vector. Công thức như theta(t) vẫn giữ nguyên văn, và con số hiển thị luôn khớp với hình trên canvas.",
@@ -94,7 +120,7 @@
     },
     {
       "version": "0.8.6",
-      "week": 9,
+      "week": 8,
       "release_date": "2026-11-02",
       "title": "Góc xiên (Angle of shear) có tác dụng thật, kể cả khi chạy theo thời gian",
       "summary": "Góc xiên trước đây chỉ được lưu vào tệp mà không hề được vẽ — gõ bao nhiêu hình vẫn đứng thẳng. Nay nhập góc là hình nghiêng ngay, cả khi mở hộp thoại Thuộc tính lẫn khi nạp tệp .pap, và góc xiên còn chạy được theo công thức thời gian. Xiên và xoay dùng chung được trên một đối tượng. Định dạng .pap không đổi: model vẫn lưu góc theo độ như trước.",
@@ -108,7 +134,7 @@
     },
     {
       "version": "0.8.5",
-      "week": 9,
+      "week": 8,
       "release_date": "2026-11-02",
       "title": "Hết mất widget khi bám theo vật ở tab Geometry chế độ Đơn giản",
       "summary": "Sửa lỗi ở tab Geometry chế độ Đơn giản: chọn vật để bám theo (ví dụ oval1) làm widget biến mất khỏi màn hình mà không báo gì, vì con số toạ độ tuyệt đối đang có bị hiểu thành khoảng dời so với vật. Nay khi chuyển sang bám vật, khoảng dời tự về 0 để widget nằm đúng điểm neo đã chọn, rồi muốn lệch bao nhiêu thì gõ thêm. Nội dung tệp .pap không đổi vì hộp thoại vẫn chỉ ghi công thức vị trí như trước.",
@@ -122,7 +148,7 @@
     },
     {
       "version": "0.8.4",
-      "week": 9,
+      "week": 8,
       "release_date": "2026-11-02",
       "title": "Bộ kiểm tra công thức hết báo nhầm ba trường hợp",
       "summary": "Bộ kiểm tra công thức thời gian thực không còn báo nhầm ba trường hợp: phép luỹ thừa viết bằng hai dấu sao, hàm không tồn tại bị gọi như biến, và tên thuộc tính không có thật của một vật thể đi qua mà không ai báo. Mức cảnh báo vàng vẫn cho lưu, mức chặn đỏ luôn chặn — trước đây nút OK có thể mở dù công thức bị chặn. Cả ba chỉ ảnh hưởng phản hồi lúc soạn công thức; cách lưu .pap và cách hiểu công thức của mô phỏng không đổi.",

@@ -493,6 +493,7 @@
     "angle": "Winkel",
     "display": "Anzeige",
     "digits": "Ziffern",
+    "labels": "Beschriftungen",
     "text": "Text",
     "text_view": "Textansicht",
     "image": "Bild",
@@ -615,7 +616,12 @@
     "triangle_up": "Oben",
     "triangle_down": "Unten",
     "triangle_left": "Links",
-    "triangle_right": "Rechts"
+    "triangle_right": "Rechts",
+    "border_labels": "Randbeschriftungen",
+    "top_label_hint": "Beschriftung oben...",
+    "bottom_label_hint": "Beschriftung unten...",
+    "left_label_hint": "Beschriftung links...",
+    "right_label_hint": "Beschriftung rechts..."
   },
   "completer": {
     "badge_fn": "Funktion {name}()",
@@ -740,6 +746,7 @@
     "tool_edit": "Eingabefeld",
     "tool_rect": "Rechteck",
     "tool_oval": "Ellipse",
+    "tool_circle": "Kreis",
     "tool_labelrect": "Rechteck mit Beschriftungen",
     "tool_bar": "Balken",
     "tool_spring": "Feder",
@@ -912,6 +919,7 @@
     "home_subtitle": "Benutzerhandbuch und Nachschlagewerk zu Funktionen, Komponenten und Simulationsskripten"
   },
   "menu": {
+    "fit_to_text": "Rahmen an Text anpassen",
     "properties": "Eigenschaften...",
     "widget_document": "Dokumentation...",
     "copy_paste": "Kopieren & Einfügen",

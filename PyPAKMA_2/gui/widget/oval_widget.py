@@ -9,6 +9,7 @@ from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QPainterPath
 
 from gui.widget.widget import Widget
+from gui.widget.resize_handle import CARDINAL_HANDLES
 from gui.util.color_codec import get_color
 from util.dash_utils import parse_dash_pattern
 from util.constants import (
@@ -28,6 +29,9 @@ class OvalWidget(Widget):
     Khối hình bầu dục / quả cầu tròn đồ họa (Ánh xạ từ OvalWidget.java).
     """
     PREFIX = SHAPE_PREFIX_OVAL
+    # 4 diem neo tiep xuc (tren, phai, duoi, trai) de cac diem neo nam truc tiep
+    # tren vanh duong cong elip, khong bi lo lung o ngoai khoang khong nhu goc hop.
+    resize_handle_positions = CARDINAL_HANDLES
     # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
     supports_image = True
     DEFAULT_WIDTH = OVAL_DEFAULT_WIDTH

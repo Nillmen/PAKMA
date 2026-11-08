@@ -493,6 +493,7 @@
     "angle": "Angle",
     "display": "Display",
     "digits": "Digits",
+    "labels": "Labels",
     "text": "Text",
     "text_view": "Text view",
     "image": "Image",
@@ -615,7 +616,12 @@
     "triangle_up": "Up",
     "triangle_down": "Down",
     "triangle_left": "Left",
-    "triangle_right": "Right"
+    "triangle_right": "Right",
+    "border_labels": "Border labels",
+    "top_label_hint": "Label above the rectangle...",
+    "bottom_label_hint": "Label below the rectangle...",
+    "left_label_hint": "Label to the left...",
+    "right_label_hint": "Label to the right..."
   },
   "completer": {
     "badge_fn": "Function {name}()",
@@ -740,6 +746,7 @@
     "tool_edit": "Input field",
     "tool_rect": "Rectangle",
     "tool_oval": "Oval",
+    "tool_circle": "Circle",
     "tool_labelrect": "Rectangle with labels",
     "tool_bar": "Bar",
     "tool_spring": "Spring",
@@ -912,6 +919,7 @@
     "home_subtitle": "User guide and reference for functions, components and simulation scripts"
   },
   "menu": {
+    "fit_to_text": "Fit frame to text",
     "properties": "Properties...",
     "widget_document": "Document...",
     "copy_paste": "Copy&Paste",

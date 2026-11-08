@@ -493,6 +493,7 @@
     "angle": "Góc quay",
     "display": "Hiển thị",
     "digits": "Chữ số",
+    "labels": "Nhãn",
     "text": "Văn bản",
     "text_view": "Khung xem văn bản",
     "image": "Ảnh",
@@ -615,7 +616,12 @@
     "triangle_up": "Lên",
     "triangle_down": "Xuống",
     "triangle_left": "Trái",
-    "triangle_right": "Phải"
+    "triangle_right": "Phải",
+    "border_labels": "Nhãn 4 phía biên",
+    "top_label_hint": "Nhãn phía trên hình chữ nhật...",
+    "bottom_label_hint": "Nhãn phía dưới hình chữ nhật...",
+    "left_label_hint": "Nhãn bên trái hình chữ nhật...",
+    "right_label_hint": "Nhãn bên phải hình chữ nhật..."
   },
   "completer": {
     "badge_fn": "Hàm {name}()",
@@ -740,6 +746,7 @@
     "tool_edit": "Ô nhập",
     "tool_rect": "Hình chữ nhật",
     "tool_oval": "Hình elip",
+    "tool_circle": "Hình tròn",
     "tool_labelrect": "Hình chữ nhật có nhãn",
     "tool_bar": "Thanh",
     "tool_spring": "Lò xo",
@@ -912,6 +919,7 @@
     "home_subtitle": "Tài liệu hướng dẫn sử dụng và tra cứu các chức năng, component và kịch bản mô phỏng"
   },
   "menu": {
+    "fit_to_text": "Vừa khít văn bản",
     "properties": "Thuộc tính...",
     "widget_document": "Tài liệu...",
     "copy_paste": "Sao chép&Dán",

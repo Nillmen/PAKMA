@@ -166,7 +166,9 @@ def test_tc7_16_component_group_menu_lists_every_component():
             assert len(actions) == len(tool_ids)
             assert all(a.text() for a in actions), "Mọi mục phải có nhãn hiển thị"
             total += len(actions)
-        assert total == len(ANIMATION_WIDGET_MAP), "Không sót component nào"
+        # Icons.SHAPE_TEXTVIEW được ẩn khỏi palette để tinh giản, hợp nhất vào TextAreaWidget
+        hidden_count = 1 if Icons.SHAPE_TEXTVIEW not in [tid for _, _, _, tids in ANIMATION_WIDGET_GROUPS for tid in tids] else 0
+        assert total == len(ANIMATION_WIDGET_MAP) - hidden_count, "Khớp toàn bộ component hiển thị trên palette"
         assert total >= 30, "Phải liệt kê toàn bộ component của palette"
     finally:
         menu.deleteLater()

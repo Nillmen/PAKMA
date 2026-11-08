@@ -91,3 +91,4 @@ class LineNumberedPlainTextEdit(QPlainTextEdit):
             if next_top <= top:  # chan vong lap neu layout khong tien
                 break
             top = next_top
+        painter.end()

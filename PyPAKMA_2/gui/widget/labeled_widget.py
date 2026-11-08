@@ -114,15 +114,22 @@ class LabeledWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho LabeledWidget (Geometry, Display)."""
+        """Tạo hộp thoại thuộc tính đa tab cho LabeledWidget (Labels, Geometry, Display)."""
         from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.labels_sheet import LabelsSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(LabelsSheet(pd), PropertyDialog.FRONT)
         return pd
+
+    def update_from_model(self):
+        super().update_from_model()
+        self.prepareGeometryChange()
+        self.update()
 
 
     def _edit_label_dialog(self, attr_name: str, label_title: str):

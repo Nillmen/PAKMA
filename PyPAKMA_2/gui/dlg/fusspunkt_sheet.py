@@ -10,6 +10,7 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
+from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
 from util.math_util import format_number
 from util.constants import (
@@ -87,7 +88,12 @@ class FusspunktSheet(PropertyDialogSheet):
         widget = getattr(owner, "widget", None) if owner else None
         if widget is None or not hasattr(widget, "preview_endpoint_point_from_text"):
             return
-        widget.preview_endpoint_point_from_text("from", self.edit_x.text(), self.edit_y.text())
+        y_text = self.edit_y.text().strip()
+        try:
+            y_preview = format_number(y_user_to_scene(float(y_text.replace(",", "."))))
+        except ValueError:
+            y_preview = self.edit_y.text()
+        widget.preview_endpoint_point_from_text("from", self.edit_x.text(), y_preview)
 
     def _get_scene_from_owner(self):
         """Resolve QGraphicsScene tu owner (dong nhat voi _populate_target_combo cu)."""
@@ -138,7 +144,7 @@ class FusspunktSheet(PropertyDialogSheet):
         # Gia tri HIEN TAI tren workspace cua diem 'from' (kha dung khi term
         # UNDETERMINED - vd tham chieu vat da bi xoa).
         self.edit_x.set_current_value(pt_from[0])
-        self.edit_y.set_current_value(pt_from[1])
+        self.edit_y.set_current_value(y_scene_to_user(pt_from[1]))
         xterm = model.get_string(ATTR_START_X_TERM, "")
         if xterm and not is_pure_number(xterm):
             self.edit_x.setText(xterm)
@@ -149,7 +155,11 @@ class FusspunktSheet(PropertyDialogSheet):
         if yterm and not is_pure_number(yterm):
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(format_number(pt_from[1]))
+            try:
+                val = float(yterm.replace(",", ".")) if (yterm and is_pure_number(yterm)) else pt_from[1]
+                self.edit_y.setText(format_number(y_scene_to_user(val)))
+            except ValueError:
+                self.edit_y.setText(format_number(y_scene_to_user(pt_from[1])))
 
         # Ep moi tham chieu <chinh-no>.<token> (symbolic vong tron, vd
         # <spring1>.length trong diem start cua chinh no) ve HANG SO hien tai
@@ -210,7 +220,7 @@ class FusspunktSheet(PropertyDialogSheet):
             is_num_x = False
 
         try:
-            val_y = float(ty)
+            val_y = y_user_to_scene(float(ty))
             is_num_y = True
         except ValueError:
             is_num_y = False

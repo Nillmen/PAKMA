@@ -38,9 +38,10 @@ from gui.widget.pin_widget import PinWidget
 from gui.widget.coordinate_widget import CoordinateWidget
 from gui.widget.mouse_measure_widget import MouseMeasureWidget
 from gui.widget.image_widget import ImageWidget, MultiImageWidget
-# --- 5 linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
+# --- Linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
 from gui.widget.line_widget import LineWidget
 from gui.widget.triangle_widget import TriangleWidget
+from gui.widget.circle_widget import CircleWidget
 from gui.widget.clock_widget import ClockWidget
 from gui.widget.resistor_chain_widget import ResistorChainWidget
 from gui.widget.scale_widget import ScaleWidget
@@ -48,6 +49,7 @@ from gui.widget.scale_widget import ScaleWidget
 __all__ = [
     "RectWidget",
     "OvalWidget",
+    "CircleWidget",
     "SpringWidget",
     "ArrowWidget",
     "VectorWidget",

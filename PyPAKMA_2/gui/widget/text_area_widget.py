@@ -2,7 +2,8 @@
 Ánh xạ từ TextAreaWidget.java & TextViewWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
 Khung văn bản đa dòng (Multi-line Text Area) hỗ trợ căn lề, định dạng HTML và tự động xuống dòng.
 """
-from typing import Optional
+import os
+from typing import Optional, Tuple
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import (QPainter, QColor, QPen, QBrush, QFont, QTextDocument,
@@ -16,8 +17,17 @@ from util.constants import (
     SHAPE_PREFIX_TEXTAREA, TEXTAREA_DEFAULT_WIDTH, TEXTAREA_DEFAULT_HEIGHT,
     TEXTAREA_COLOR_BG, TEXTAREA_COLOR_BORDER, TEXTAREA_COLOR_TEXT,
     ATTR_HTML, ATTR_ALIGN, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM,
-    ATTR_FONT_FAMILY, ATTR_FONT_SIZE, ATTR_FONT_STYLE
+    ATTR_FONT_FAMILY, ATTR_FONT_SIZE, ATTR_FONT_STYLE,
+    ATTR_URL, TEXTVIEW_HTML_SUFFIXES, TEXTVIEW_SCROLL_STEP
 )
+from util.i18n import tr
+from util.path_util import local_path_from_source
+
+
+def _looks_like_html(text: str) -> bool:
+    """Kiểm tra chuỗi bắt đầu bằng <html> hoặc <!doctype html> là trang HTML."""
+    stripped = (text or "").lstrip().lower()
+    return stripped.startswith("<html") or stripped.startswith("<!doctype html")
 
 
 class TextAreaWidget(Widget):
@@ -36,6 +46,10 @@ class TextAreaWidget(Widget):
 
         # FT-04: Text dong (apply_simulation_step ghi vao self.content).
         self.content = None
+        self._scroll = 0.0
+        self._file_signature = None
+        self._file_text = ""
+        self._last_doc_height = 0.0
 
         # Khoi tao noi dung mau mac dinh
         if not self.model.contains("text"):
@@ -44,6 +58,68 @@ class TextAreaWidget(Widget):
             self.model.put(ATTR_ALIGN, 0)  # 0: Trai, 1: Giua, 2: Phai
             self.model.put(ATTR_FONT_SIZE, 10)
             self.model.put(ATTR_FONT_FAMILY, SHAPE_FONT_FAMILY)
+
+    def source_spec(self) -> Tuple[str, bool, tuple]:
+        """(nội dung, là HTML?, khoá nhận dạng) của văn bản hiển thị.
+
+        Ưu tiên tệp trong ``url`` (tự nạp lại khi tệp đổi), sau đó tới
+        ``content`` (text động mô phỏng) hoặc ``text`` trong model.
+        """
+        url = self.model.get_string(ATTR_URL, "").strip() if hasattr(self, "model") and self.model else ""
+        forced_html = self.model.get_bool(ATTR_HTML, False) if hasattr(self, "model") and self.model else False
+
+        if not url:
+            text = (self.content if getattr(self, "content", None) is not None
+                    else str(self.model.get(ATTR_TEXT, "") if (hasattr(self, "model") and self.model) else ""))
+            return text, forced_html or _looks_like_html(text), ("text", text, forced_html)
+
+        path = local_path_from_source(url)
+        if path is None:
+            # Địa chỉ mạng / giao thức khác: hiển thị chính địa chỉ làm nội dung.
+            return url, False, ("remote", url)
+
+        try:
+            stat = os.stat(path)
+        except OSError:
+            return self._file_error(url), False, ("missing", url)
+
+        signature = ("file", path, stat.st_mtime_ns, stat.st_size)
+        if signature != getattr(self, "_file_signature", None):
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                    self._file_text = handle.read()
+            except OSError:
+                self._file_text = self._file_error(url)
+            self._file_signature = signature
+
+        is_html = (forced_html
+                   or path.lower().endswith(TEXTVIEW_HTML_SUFFIXES)
+                   or _looks_like_html(self._file_text))
+        return self._file_text, is_html, signature
+
+    @staticmethod
+    def _file_error(url: str) -> str:
+        return tr("widget.textview.file_missing", "Cannot open file: {path}", path=url)
+
+    def max_scroll(self) -> float:
+        """Số pixel tối đa có thể cuộn (0 = nội dung đã vừa khung)."""
+        content_rect = self.rect().adjusted(2.0, 2.0, -2.0, -2.0)
+        return max(0.0, getattr(self, "_last_doc_height", 0.0) - content_rect.height())
+
+    def scroll_by_wheel(self, event) -> bool:
+        """Cuộn nội dung theo bánh xe chuột; False nếu không có gì để cuộn."""
+        limit = self.max_scroll()
+        if limit <= 0.0:
+            return False
+        notches = event.angleDelta().y() / 120.0
+        if not notches:
+            return False
+        target = min(limit, max(0.0, self._scroll - notches * TEXTVIEW_SCROLL_STEP))
+        if abs(target - self._scroll) < 1e-6:
+            return False
+        self._scroll = target
+        self.update()
+        return True
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
@@ -76,9 +152,8 @@ class TextAreaWidget(Widget):
             painter.drawRect(r)
 
         # 2. Ve noi dung van ban da dong (Mau chu lay tu self.color - mac dinh den)
-        text_content = (self.content if self.content is not None
-                        else str(self.model.get("text", "")))
-        is_html = self.model.get_bool(ATTR_HTML, False)
+        text_content, is_html_source, _ = self.source_spec()
+        is_html = is_html_source or self.model.get_bool(ATTR_HTML, False)
         try:
             align_mode = int(self.model.get(ATTR_ALIGN, 0) or 0)
         except (TypeError, ValueError):
@@ -149,7 +224,10 @@ class TextAreaWidget(Widget):
             # FT-03: nap mau cua widget cho phan chua tu dat mau trong HTML
             # (can khi nguoi dung ty viet the <html> -> khong boc <span>).
             self._apply_text_color(doc, cursor, text_color)
-            self._draw_doc_in_frame(painter, doc, content_rect)
+            self._last_doc_height = doc.size().height()
+            limit = max(0.0, self._last_doc_height - content_rect.height())
+            self._scroll = min(max(0.0, self._scroll), limit)
+            self._draw_doc_in_frame(painter, doc, content_rect, offset=self._scroll)
         else:
             # Văn bản thường: dung chung QTextDocument voi nhanh HTML de hai
             # che do xuong dong giong het nhau (WrapAtWordBoundaryOrAnywhere:
@@ -166,7 +244,10 @@ class TextAreaWidget(Widget):
             doc.setDefaultTextOption(option)
             # Qt cung bo qua rule "color" cua body voi plain text -> nap tu go.
             self._apply_text_color(doc, QTextCursor(doc), text_color)
-            self._draw_doc_in_frame(painter, doc, content_rect)
+            self._last_doc_height = doc.size().height()
+            limit = max(0.0, self._last_doc_height - content_rect.height())
+            self._scroll = min(max(0.0, self._scroll), limit)
+            self._draw_doc_in_frame(painter, doc, content_rect, offset=self._scroll)
 
         painter.restore()
 
@@ -233,8 +314,11 @@ class TextAreaWidget(Widget):
         cursor.endEditBlock()
 
     def update_from_model(self):
-        """FT-04: Reset text dong khi mo file / luu Properties."""
+        """FT-04: Reset text dong va vi tri cuon khi mo file / luu Properties."""
         super().update_from_model()
+        self._scroll = 0.0
+        self._file_signature = None
+        self._file_text = ""
         if hasattr(self, "model") and self.model:
             script_txt = (self.model.get_string(ATTR_TEXT_SCRIPT, "")
                           or self.model.get_string(ATTR_TEXT_TERM, ""))

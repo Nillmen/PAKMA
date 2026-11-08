@@ -50,6 +50,13 @@ class LiveValuesDialog(QDialog):
         self._step_indexes: list[int] = []
         self._frozen = False
         self._sim_running = False
+        # Cột hiển thị thật: thời gian + chỉ những biến CÓ giá trị. Khoi PM
+        # bỏ trống (kanone: C1/F1...) khong choan choang bang.
+        self._shown: list[str] = ["t"]
+        # Chuoi gia tri (tr cot thoi gian) cua dong gan duoc ghi cuoi, de
+        # bo qua dong chi khac nhau moi thoi diem t (kich ban vong lap cho
+        # nghi thi t tang lien tuc ma vat khong chay -> dong giong nhau loat).
+        self._last_cells: Optional[tuple] = None
 
         self.setWindowTitle(tr("livevals.title", "Live values"))
         self.resize(620, 420)
@@ -107,10 +114,19 @@ class LiveValuesDialog(QDialog):
         layout.addLayout(row)
 
     def _wire_engine(self):
-        """Noi dung vao cac signal cong khai cua dong ho mo phong."""
-        self.engine.step_dispatched.connect(self._on_step)
-        self.engine.state_changed.connect(self._on_state_changed)
-        self.engine.simulation_finished.connect(self._on_finished)
+        """Noi dung vao cac signal cong khai cua dong ho mo phong.
+
+        Ngat truoc khi noi: bang co the bi dong (closeEvent da ngat) roi mo
+        lai nhieu lan; neu noi chen lan hai thi moi buoc tinh in hai dong.
+        """
+        for signal, slot in ((self.engine.step_dispatched, self._on_step),
+                             (self.engine.state_changed, self._on_state_changed),
+                             (self.engine.simulation_finished, self._on_finished)):
+            try:
+                signal.disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass  # chua tung noi (lan dau) hoac object da bi huy
+            signal.connect(slot)
 
     # ------------------------------------------------------- cột / dữ liệu
 
@@ -128,18 +144,26 @@ class LiveValuesDialog(QDialog):
                 names.append(name)
 
         self.var_names = names
-        self.table.setColumnCount(len(names))
-        self.table.setHorizontalHeaderLabels(names)
-        header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        if len(names) > 1:
-            header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        # Moi lan cap nhat cot: an all, chi cho lai cot thoi gian; cot bien
+        # chi mo khi buoc tinh thuc su co gia tri (xem _ensure_shown).
+        self._shown = [time_var]
+        self._apply_header()
         self._update_status()
 
+    def _apply_header(self):
+        """Mo cot dang hien va chia deu be ngang: moi cot bang nhau, phu kin."""
+        self.table.setColumnCount(len(self._shown))
+        self.table.setHorizontalHeaderLabels(self._shown)
+        header = self.table.horizontalHeader()
+        # Stretch: keo cua so to/nho thi moi cot cung gian/co deu theo, luc
+        # nao quo phu het dien nganh. Chu dai qua cot se bi cat va xem
+        # day du bang tooltip khi de chuot len o.
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+
     def _format_row(self, t: float, state: dict) -> list[str]:
-        """Mot dong chuoi theo thu tu cot; bien thieu trong state in trong."""
+        """Mot dong chuoi theo thu tu cot dang hien; bien thieu in trong."""
         cells = [VALUE_FORMAT.format(float(t))]
-        for name in self.var_names[1:]:
+        for name in self._shown[1:]:
             value = state.get(name)
             if value is None:
                 cells.append("")
@@ -174,12 +198,39 @@ class LiveValuesDialog(QDialog):
         if state and self.table.columnCount() <= 1:
             # Mo du an sau khi mo bang (hoc bang con trong) -> cap nhat cot.
             self._setup_columns()
-        if not self.var_names:
+        if state:
+            # Bang kieu PAKMA 2002: chi mo cot cho bien THUC SU co gia tri.
+            self._ensure_shown(state)
+        if not self._shown:
             return
 
+        cells = self._format_row(t, state)
+        signature = tuple(cells[1:])
+        if self._last_cells is not None and signature == self._last_cells:
+            # Khong gia tri nao doi (chi t tang) -> dong vo nghia, bo qua.
+            return
+        self._last_cells = signature
+
         step_index = len(getattr(self.engine.trace_buffer, "snapshots", []))
-        self._insert_row(step_index, self._format_row(t, state))
+        self._insert_row(step_index, cells)
         self._update_status()
+
+    def _ensure_shown(self, state: dict):
+        """Them cot cho bien dau tien co gia tri trong buoc tinh.
+
+        An xa bang bien toan cuc cua PAKMA 2002 (fpakvars.pas): moi bien so
+        cua kich ban (vx, alpha...) co cot rieng. Khoi PM bo trong (khong
+        duoc tinh) khong bao gio xuat hien trong state -> khong choang cot
+        trong bang.
+        """
+        changed = False
+        for key, value in state.items():
+            if value is None or key in self._shown:
+                continue
+            self._shown.append(key)
+            changed = True
+        if changed:
+            self._apply_header()
 
     def _insert_row(self, step_index: int, cells: list[str]):
         self.table.insertRow(0)
@@ -215,6 +266,7 @@ class LiveValuesDialog(QDialog):
         """Xoa toan bo dong (gi nguyen cot)."""
         self.table.setRowCount(0)
         self._step_indexes.clear()
+        self._last_cells = None
         if not keep_columns:
             self._setup_columns()
         self._update_status()
@@ -235,7 +287,7 @@ class LiveValuesDialog(QDialog):
             path += ".csv"
         try:
             with open(path, "w", encoding="utf-8-sig", newline="") as handle:
-                handle.write(";".join(self.var_names) + "\n")
+                handle.write(";".join(self._shown) + "\n")
                 for row in range(self.table.rowCount()):
                     cells = []
                     for column in range(self.table.columnCount()):
@@ -286,6 +338,9 @@ class LiveValuesDialog(QDialog):
     def showEvent(self, event):
         """Mo bang len: lay cot theo du an hien tai va doc lai lan chay guong nhat."""
         super().showEvent(event)
+        # Mo lai sau khi tung Close: closeEvent da ngat signal o day tru,
+        # phai noi lai thi bang moi tiep tuc ghi duoc buoc tinh moi.
+        self._wire_engine()
         self._setup_columns()
 
     def closeEvent(self, event):

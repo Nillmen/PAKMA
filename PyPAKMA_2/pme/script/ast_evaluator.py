@@ -384,10 +384,12 @@ class ASTEvaluator:
         bảng lớp-widget. Scene (WidgetPanel phía gui) đã có sẵn
         create_widget_by_class() - ta gọi bằng duck-typing (hasattr), đúng
         cách _fn_clear_canvas/setGroupVisible đã làm với scene.
-        Kẹp biên như Java dòng 640-643: x,y < 0 -> 0; w,h < 1 -> 1.
+        Kẹp biên như Java dòng 640-643 nhung ap dung cho khong gian MODEL:
+        script viet Y HUONG LEN (quy uoc 0.9.0) nen y bi dao dau truoc khi
+        kẹp >= 0; w,h < 1 -> 1 giu nguyen.
         """
         try:
-            rect = (max(0, int(float(x or 0))), max(0, int(float(y or 0))),
+            rect = (max(0, int(float(x or 0))), max(0, int(-float(y or 0))),
                     max(1, int(float(w or 1))), max(1, int(float(h or 1))))
         except (TypeError, ValueError):
             return None

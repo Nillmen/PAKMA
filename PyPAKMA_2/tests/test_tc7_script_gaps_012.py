@@ -194,13 +194,14 @@ def test_tc7_215b_shear_skipped_when_unsupported():
 # ------------------------------------------------------------- TC7-216 setPoint
 
 def test_tc7_216_setpoint_three_forms():
+    # Quy uoc script 0.9.0: Y HUONG LEN nen model luu -y (dao tai _transform_point).
     w = _FakeWidget()
     wrap, _ = _wrapper(w)
     wrap.setPoint("from", 3, 4)
-    assert w.model.get_point("from") == (3.0, 4.0)
+    assert w.model.get_point("from") == (3.0, -4.0)
     # dang mang [x, y] (ArrayDataObj trong Java).
     wrap.setPoint("to", DynamicArray([7, 8]))
-    assert w.model.get_point("to") == (7.0, 8.0)
+    assert w.model.get_point("to") == (7.0, -8.0)
     # dang chi 1 so -> y mac dinh 0 (SetPointFunctionNode.java:405).
     wrap.setPoint("center", 5)
     assert w.model.get_point("center") == (5.0, 0.0)

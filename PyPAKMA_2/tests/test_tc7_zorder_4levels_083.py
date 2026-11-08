@@ -86,3 +86,12 @@ def test_tc7_203_menu_z_order_du_4_muc_theo_thu_tu():
         "Send Backward",
         "Send to Back",
     ], f"menu Z-Order phai du 4 dong theo thu tu, nhan duoc: {texts}"
+
+
+def test_context_menu_has_top_level_delete():
+    panel, by_tag = _make_panel_with_stack()
+    w = by_tag["A"]
+    menu = w.get_context_menu()
+    root_actions = [a.text().split("\t")[0].strip() for a in menu.actions() if not a.isSeparator()]
+    assert "Delete" in root_actions, f"Delete action phai co mat o cap ngoai cung cua context menu: {root_actions}"
+

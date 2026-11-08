@@ -69,6 +69,7 @@ class TriangleSheet(PropertyDialogSheet):
 
     def save_properties(self, model: WidgetModel):
         value = self._selected()
+        model.remove("is_custom_triangle")
         if value == TRIANGLE_ORIENTATION_UP:
             # "up" là mặc định -> không ghi gì để file .pap cũ / mới giống nhau.
             model.remove(ATTR_TRIANGLE_ORIENTATION)

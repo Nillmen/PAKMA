@@ -34,6 +34,7 @@ TITLE_KEYS = {
     "Angle": "tab.angle",
     "Display": "tab.display",
     "Digits": "tab.digits",
+    "Labels": "tab.labels",
     "Text": "tab.text",
     "Text view": "tab.text_view",
     "Image": "tab.image",

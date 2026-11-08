@@ -30,7 +30,7 @@ from gui.widget.shapes import (
     LabeledWidget, PolygonWidget, ChainVectorWidget, MultiVectorWidget,
     TextAreaWidget, PinWidget, CoordinateWidget, MouseMeasureWidget,
     ImageWidget, MultiImageWidget, TextViewWidget,
-    LineWidget, TriangleWidget, ClockWidget, ResistorChainWidget, ScaleWidget
+    LineWidget, TriangleWidget, CircleWidget, ClockWidget, ResistorChainWidget, ScaleWidget
 )
 from gui.widget.gauges import (
     AnalogGaugeWidget, DigitGaugeWidget, ThermometerWidget, LinearGaugeWidget
@@ -54,6 +54,7 @@ ANIMATION_WIDGET_MAP = {
     # --- Nhóm 2: Shapes & Drawing ---
     Icons.SHAPE_RECT: RectWidget,
     Icons.SHAPE_OVAL: OvalWidget,
+    Icons.SHAPE_CIRCLE: CircleWidget,
     Icons.SHAPE_LABEL_RECT: LabeledWidget,
     Icons.SHAPE_BAR: BarWidget,
     Icons.SHAPE_SPRING: SpringWidget,
@@ -98,6 +99,7 @@ ANIMATION_WIDGET_LABELS = {
 
     Icons.SHAPE_RECT: ("ui.tool_rect", "Rectangle"),
     Icons.SHAPE_OVAL: ("ui.tool_oval", "Oval"),
+    Icons.SHAPE_CIRCLE: ("ui.tool_circle", "Circle"),
     Icons.SHAPE_LABEL_RECT: ("ui.tool_labelrect", "Rectangle with labels"),
     Icons.SHAPE_BAR: ("ui.tool_bar", "Bar"),
     Icons.SHAPE_SPRING: ("ui.tool_spring", "Spring"),
@@ -143,6 +145,7 @@ ANIMATION_WIDGET_GROUPS = [
     ("ui.group_shapes", "Shapes & drawing", False, [
         Icons.SHAPE_RECT,
         Icons.SHAPE_OVAL,
+        Icons.SHAPE_CIRCLE,
         Icons.SHAPE_LABEL_RECT,
         Icons.SHAPE_BAR,
         Icons.SHAPE_SPRING,
@@ -153,7 +156,6 @@ ANIMATION_WIDGET_GROUPS = [
         Icons.SHAPE_POLYGON,
         Icons.SHAPE_TEXT,
         Icons.SHAPE_TEXTAREA,
-        Icons.SHAPE_TEXTVIEW,
         Icons.SHAPE_LINE,
         Icons.SHAPE_TRIANGLE,
         Icons.SHAPE_RESISTOR_CHAIN,

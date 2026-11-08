@@ -72,7 +72,10 @@ SCRIPT_FONT_FAMILY = "Consolas"
 SCRIPT_FONT_SIZE = 12
 CONSOLE_FONT_FAMILY = "Consolas"
 CONSOLE_FONT_SIZE = 10
-SCRIPT_SPLITTER_SIZES = [850, 150]  # Tỉ lệ phân chia 85% Editor / 15% Console
+# Splitter doc tab Script co 3 widget: [soan, thanh Tim kiem (an = 0),
+# Console]. Tu 0.8.12 them thanh Tim kiem vao giua ma khong cap nhat danh
+# sach nay nen Console bi chia size 0 (an den khi keo). 85% soan / 15% Console.
+SCRIPT_SPLITTER_SIZES = [850, 0, 150]
 
 # --- WidgetControlFrame (Object Control Center) ---
 WCC_FRAME_TITLE = "Object Control Center"

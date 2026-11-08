@@ -805,22 +805,25 @@ class FormulaLineEdit(QLineEdit):
                 continue
             if name in MATH_FUNCTIONS or name in MATH_CONSTANTS or name in TIME_VARIABLES:
                 continue
-
-            # Kiểm tra biến trong danh sách biến hợp lệ
+            # 0.8.4: `foo(...)` dang GOI HAM -> bao ham, khong bao bien
+            if name in called:
+                unknown_funcs.append(name)
+                continue
+            # Kiem tra bien trong danh sach bien hop le
             if allowed_vars is not None and name in allowed_vars:
                 recognized_vars.append(name)
-            elif model_vars is not None and name in model_vars:
+                continue
+            if model_vars is not None and name in model_vars:
                 if scope == "animation":
                     unexported_model_vars.append(name)
                 else:
                     unconnected_model_vars.append(name)
-            # 0.8.4: `foo(...)` dang GOI HAM -> bao ham, khong bao bien
-            if name in called:
-                unknown_funcs.append(name)
-            else:
-                # Bất kỳ tên định danh nào không nằm trong tập biến được phép hoặc mô hình
-                # đều là biến chưa định nghĩa!
-                unknown_vars.append(name)
+                continue
+            # 0.9.0: chi ten KHONG thuoc tap nao moi la bien chua dinh nghia.
+            # Loop cu thieu `continue` sau nhanh model_vars nen bien da ton
+            # tai (vd hang so c1) bi khai gian them vao unknown_vars -> bao
+            # oan "c1 isn't defined yet" che mat canh bao noi day that.
+            unknown_vars.append(name)
 
         # Ba truong hop bien/tham chieu chua du dung: cu phap DUNG, chi thieu
         # ket noi co the bo sung NGOAI hop thoai → WARN (vien vang, van cho

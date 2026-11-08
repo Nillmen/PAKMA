@@ -43,10 +43,14 @@ def _ngon_ngu_tieng_anh():
     settings.remove("language")
     I18nManager.get_instance().set_language("en")
     yield
-    if da_luu in (None, ""):
-        settings.remove("language")
-    else:
-        settings.setValue("language", da_luu)
+    try:
+        s = QSettings("PAKMA", "PyPAKMA_2")
+        if da_luu in (None, ""):
+            s.remove("language")
+        else:
+            s.setValue("language", da_luu)
+    except Exception:
+        pass
 
 
 @pytest.fixture(autouse=True)

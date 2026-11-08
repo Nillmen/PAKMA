@@ -283,3 +283,77 @@ def test_text_script_without_format_keeps_old_rounding(qtbot):
     widget.model.put(ATTR_TEXT_SCRIPT, "3.14159")
     widget.apply_simulation_step(0.0)
     assert widget.content == "3.14"
+
+
+def test_text_widget_fit_to_content_and_aspect_ratio(qtbot):
+    """TextWidget có keep_aspect_ratio = True và fit_to_content ôm sát chữ."""
+    w = TextWidget("tw1", text="Hello World")
+    assert w.keep_aspect_ratio is True
+    old_rect = w.rect()
+    w.fit_to_content()
+    new_rect = w.rect()
+    assert new_rect.width() > 0
+    assert new_rect.height() > 0
+
+
+def test_text_area_url_load_and_save(qtbot):
+    """TextAreaSheet hỗ trợ nạp và lưu thuộc tính url (tệp ngoại vi)."""
+    from util.constants import ATTR_URL
+    model = make_model()
+    model.put(ATTR_URL, "resources/notes.txt")
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+    assert sheet.ed_url.text() == "resources/notes.txt"
+
+    sheet.ed_url.setText("new_file.html")
+    saved = WidgetModel("textarea1")
+    sheet.save_properties(saved)
+    assert saved.get_string(ATTR_URL) == "new_file.html"
+
+    sheet._on_clear_file()
+    sheet.save_properties(saved)
+    assert not saved.contains(ATTR_URL)
+
+
+def test_text_area_widget_file_source_and_scroll(tmp_path, qapp):
+    """TextAreaWidget đọc tệp ngoại vi, tự cập nhật và hỗ trợ cuộn bánh xe chuột."""
+    from PyQt6.QtCore import QPoint
+    from util.constants import ATTR_URL
+
+    class _Wheel:
+        def __init__(self, notches: int):
+            self._delta = QPoint(0, int(notches * 120))
+        def angleDelta(self) -> QPoint:
+            return self._delta
+
+    doc_file = tmp_path / "sample.html"
+    doc_file.write_text("<html><body>First version</body></html>", encoding="utf-8")
+
+    widget = TextAreaWidget(name="textarea_test", width=200, height=80)
+    widget.model.put(ATTR_URL, str(doc_file))
+
+    text, is_html, _ = widget.source_spec()
+    assert "First version" in text and is_html is True
+
+    # Cập nhật tệp
+    doc_file.write_text("<html><body>Updated version</body></html>", encoding="utf-8")
+    text, _, _ = widget.source_spec()
+    assert "Updated version" in text
+
+    # Cuộn bánh xe chuột
+    long_content = "Line \n" * 50
+    widget.model.remove(ATTR_URL)
+    widget.model.put(ATTR_TEXT, long_content)
+    # Render để cập nhật _last_doc_height
+    from PyQt6.QtGui import QImage, QPainter, QColor
+    img = QImage(200, 80, QImage.Format.Format_ARGB32)
+    p = QPainter(img)
+    widget.paint(p, None)
+    p.end()
+
+    assert widget.max_scroll() > 0.0
+    assert widget.scroll_by_wheel(_Wheel(-1)) is True
+    assert widget._scroll > 0.0
+    assert widget.scroll_by_wheel(_Wheel(1)) is True
+
+

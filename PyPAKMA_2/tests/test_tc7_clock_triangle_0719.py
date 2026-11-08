@@ -150,3 +150,18 @@ def test_tc7_101_tam_giac_mac_dinh_khong_ghi_model(qtbot):
     sheet.radios["down"].setChecked(True)
     dialog.save_properties()
     assert widget.model.get_string("orientation", "") == "down"
+
+
+def test_clock_has_four_corner_handles(qtbot):
+    """Đồng hồ có đúng 4 điểm kéo ở 4 góc để co giãn giữ tỉ lệ hình tròn."""
+    from gui.widget.resize_handle import HandlePosition
+    w = ClockWidget("clock_handles")
+    assert len(w.handles) == 4
+    positions = {h.position for h in w.handles}
+    assert positions == {
+        HandlePosition.TOP_LEFT,
+        HandlePosition.TOP_RIGHT,
+        HandlePosition.BOTTOM_RIGHT,
+        HandlePosition.BOTTOM_LEFT,
+    }
+

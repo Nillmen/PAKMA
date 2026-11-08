@@ -40,6 +40,7 @@ class ArrowHandle(QGraphicsEllipseItem):
         self.setZValue(50)  # Nổi trên hình vẽ thân vector
         self.setCursor(QCursor(Qt.CursorShape.CrossCursor))
         self.setAcceptHoverEvents(True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         self.setVisible(False)
 
         self._is_hovered = False

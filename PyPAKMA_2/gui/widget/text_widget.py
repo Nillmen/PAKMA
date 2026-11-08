@@ -22,6 +22,8 @@ class TextWidget(Widget):
     Hộp văn bản / Ghi chú trên Canvas (Ánh xạ từ TextWidget.java & TextAreaWidget.java / text.gif).
     """
     PREFIX = SHAPE_PREFIX_TEXT
+    # Giữ tỉ lệ khi kéo góc để chữ và khung nở đều cùng nhau, không bị thừa khoảng trắng dọc
+    keep_aspect_ratio = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_TEXT}1", parent=None,
                  width: float = TEXT_DEFAULT_WIDTH, height: float = TEXT_DEFAULT_HEIGHT,
@@ -72,10 +74,11 @@ class TextWidget(Widget):
         # 2. Cỡ chữ co giãn tỷ lệ theo chiều cao khung và tự động vừa vặn (Chuẩn BorderWidget của Java JPAKMA)
         from PyQt6.QtGui import QFontMetrics
         display_text = self.content
-        font_size = max(10, int(r.height() * 0.55))
+        # Tăng hệ số chiếm dụng lên 0.80 (thay vì 0.55) để chữ vừa khít khung, không dư thừa khoảng trống trên dưới
+        font_size = max(10, int(r.height() * 0.80))
         font = QFont(SHAPE_FONT_FAMILY, font_size, QFont.Weight.Normal)
         fm = QFontMetrics(font)
-        while font_size > 10 and fm.horizontalAdvance(display_text) > r.width():
+        while font_size > 10 and fm.horizontalAdvance(display_text) > max(1.0, r.width() - 4.0):
             font_size -= 1
             font.setPointSize(font_size)
             fm = QFontMetrics(font)
@@ -88,6 +91,28 @@ class TextWidget(Widget):
         painter.drawText(r, Qt.AlignmentFlag.AlignCenter, display_text)
 
         painter.restore()
+
+    def fit_to_content(self):
+        """Thu gọn khung vừa khít với kích thước nội dung chữ (triệt tiêu khoảng trống thừa)."""
+        from PyQt6.QtGui import QFont, QFontMetrics
+        r = self.rect()
+        display_text = self.content or "Text"
+        font_size = max(10, int(r.height() * 0.80))
+        font = QFont(SHAPE_FONT_FAMILY, font_size, QFont.Weight.Normal)
+        fm = QFontMetrics(font)
+        text_w = fm.horizontalAdvance(display_text)
+        text_h = fm.height()
+        new_w = max(20.0, float(text_w + 12.0))
+        new_h = max(15.0, float(text_h + 4.0))
+        cx, cy = r.center().x(), r.center().y()
+        self.setRect(QRectF(cx - new_w / 2.0, cy - new_h / 2.0, new_w, new_h))
+
+    def get_context_menu(self):
+        menu = super().get_context_menu()
+        if self.is_design_mode:
+            act_fit = menu.addAction(tr("menu.fit_to_text", "Fit frame to text"))
+            act_fit.triggered.connect(self.fit_to_content)
+        return menu
 
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho TextWidget (Text, Ort, Winkel, Farb,

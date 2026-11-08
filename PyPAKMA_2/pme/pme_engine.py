@@ -32,6 +32,10 @@ REPLAY_BASE_INTERVAL_MS = 40
 REPLAY_SPEED_MIN = 0.25
 REPLAY_SPEED_MAX = 8.0
 
+# Hang so PASCL dat san trong bang toan cuc (ast_evaluator) - khong phai do
+# nguoi dung tinh ra, loai ra khoi buoc tinh phat cho Live values.
+SCRIPT_CONST_VARIABLES = frozenset(("PI", "pi", "E", "e", "G", "NIL", "nil"))
+
 
 class PMEEngine(QObject):
     """
@@ -301,7 +305,14 @@ class PMEEngine(QObject):
                     self.script_interpreter.console_output.connect(self.script_output)
                     self.state = SIM_STATE_RUNNING
                     self.state_changed.emit(self.state)
+                    self.trace_buffer.clear()
                     self.script_interpreter.execute(scene, measle=self._script_measle_manager())
+                    # Che do kich ban cung phai ghi duoc buoc tinh: moi lan
+                    # kich ban ngat mot khung hinh (ctx.sleep), bang Live
+                    # values/bo dem vet nhan them mot dong qua _on_script_frame.
+                    ctx = self.script_interpreter.context
+                    if ctx is not None:
+                        ctx.step_executed.connect(self._on_script_frame)
                     return
 
         # 2. Chế độ mô hình vi phân ODE thông thường (Model-driven ODE Physics như kanone.pap, gekpendel.pap)
@@ -582,6 +593,29 @@ class PMEEngine(QObject):
         """Xử lý khi luồng nền tính toán xong 1 bước vi phân."""
         self.trace_buffer.append(t, state)
         self.dispatch_simulation_step(t, state)
+
+    def _on_script_frame(self):
+        """Che do kich ban: phat mot buoc tinh moi khi kich ban ngat khung hinh.
+
+        Chi ghi vet + bao Live values (emit step_dispatched), KHONG goi
+        dispatch_simulation_step vi kich ban tu dieu khien widget va tu vet
+        quy dao; neu dispatch nua thi stamping se in vet trung hai lan.
+        Chi cop bien so (int/float) trong bang toan cuc cua may AST; bien
+        thoi gian 't' du dung lam cot thoi diem. Bo qua cac hang so co san
+        cua may PASCL (PI, E, G...) de bang khong day cot vo nghia.
+        """
+        interp = self.script_interpreter
+        evaluator = getattr(interp.thread, "evaluator", None) if interp and interp.thread else None
+        state: dict = {}
+        if evaluator is not None:
+            for name, value in list(getattr(evaluator, "globals", {}).items()):
+                if name in SCRIPT_CONST_VARIABLES:
+                    continue
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    state[name] = float(value)
+        t = state.get("t", 0.0)
+        self.trace_buffer.append(t, state)
+        self.step_dispatched.emit(t, state)
 
     def _on_simulation_finished(self):
         """Xu ly khi mo phong hoan tat: hoi phuc widget ve thiet ke (ap2 JPAKMA

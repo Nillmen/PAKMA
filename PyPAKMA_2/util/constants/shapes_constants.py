@@ -28,6 +28,7 @@ SHAPE_PREFIX_TRIANGLE = "tri"               # pakconst.pas: zDreieck (id 17)
 SHAPE_PREFIX_CLOCK = "clock"                # pakconst.pas: zUhr (id 8)
 SHAPE_PREFIX_RESISTOR_CHAIN = "rchain"      # pakconst.pas: zWiderstandskette (id 4)
 SHAPE_PREFIX_SCALE = "scale"                # pakconst.pas: zSkala (id 18)
+SHAPE_PREFIX_CIRCLE = "circle"              # pakconst.pas: zKreis (id 6)
 
 # RectWidget
 RECT_DEFAULT_WIDTH = 100.0
@@ -38,11 +39,19 @@ RECT_BORDER_WIDTH = 1.5
 RECT_CORNER_RADIUS = 4.0
 
 # OvalWidget
-OVAL_DEFAULT_WIDTH = 80.0
-OVAL_DEFAULT_HEIGHT = 80.0
+OVAL_DEFAULT_WIDTH = 100.0
+OVAL_DEFAULT_HEIGHT = 60.0
 OVAL_COLOR_FILL = "#E8F5E9"
 OVAL_COLOR_BORDER = "#2E7D32"
 OVAL_BORDER_WIDTH = 1.5
+
+# CircleWidget (zKreis)
+CIRCLE_DEFAULT_RADIUS = 40.0
+CIRCLE_DEFAULT_WIDTH = 80.0
+CIRCLE_DEFAULT_HEIGHT = 80.0
+CIRCLE_COLOR_FILL = "#E8F5E9"
+CIRCLE_COLOR_BORDER = "#2E7D32"
+CIRCLE_BORDER_WIDTH = 1.5
 
 # SpringWidget
 SPRING_DEFAULT_WIDTH = 120.0

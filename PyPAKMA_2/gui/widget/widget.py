@@ -51,7 +51,7 @@ from util.constants import (
 
 
 
-from gui.widget.resize_handle import HandlePosition, ResizeHandle
+from gui.widget.resize_handle import HandlePosition, ResizeHandle, ALL_HANDLES
 
 
 # Regex nhận dạng tham chiếu vật thể trong công thức hoạt hình:
@@ -98,6 +98,11 @@ class Widget(QGraphicsItem):
     # cho cac linh kien co hinh dang co dinh (dong ho kim, nhiet ke, dong ho kim
     # dong). Keo CANH giua van tu do de nguoi dung tinh chinh khi can.
     keep_aspect_ratio: bool = False
+
+    # Cac diem neo co gian hien thi cho widget. Mac dinh = du 8 diem (4 goc + 4
+    # giua canh). Widget hinh hop theo chuan PAKMA (chunhat/oval/tam giac) co the
+    # gioi han con 2 goc doi bang cach dat = TWO_CORNER_HANDLES.
+    resize_handle_positions: tuple = ALL_HANDLES
 
     def __init__(self, name: Any = "", icon_id: str = None, parent=None,
                  width: float = None, height: float = None, model=None):
@@ -165,9 +170,9 @@ class Widget(QGraphicsItem):
         self._resize_undo_old_center: Optional[QPointF] = None
 
     def _init_handles(self):
-        """Khởi tạo 8 điểm neo co giãn kích thước khi is_resizable = True."""
+        """Khoi tao cac diem neo co gian kich thuoc khi is_resizable = True."""
         if not self.handles and self.is_resizable:
-            self.handles = [ResizeHandle(i, self) for i in range(8)]
+            self.handles = [ResizeHandle(i, self) for i in self.resize_handle_positions]
             self._layout_handles()
             self._update_handles_visibility()
 
@@ -439,40 +444,42 @@ class Widget(QGraphicsItem):
         dx = delta.x()
         dy = delta.y()
 
-        r = QRectF(self._drag_start_rect)
+        start = self._drag_start_rect
         pos = handle_pos
 
-        # Thay đổi cạnh trái
-        if pos in (HandlePosition.TOP_LEFT, HandlePosition.LEFT, HandlePosition.BOTTOM_LEFT):
-            new_left = self._drag_start_rect.left() + dx
-            if self._drag_start_rect.right() - new_left >= SHAPE_MIN_WIDTH:
-                r.setLeft(new_left)
-            else:
-                r.setLeft(self._drag_start_rect.right() - SHAPE_MIN_WIDTH)
+        # Xac dinh canh CO DINH (neo) va canh DI CHUY theo thao tac keo. Cho phep
+        # canh di chuyen VUOT qua canh neo -> hinh LAT/DAO sang phia ben kia,
+        # khop PAKMA keo 2 goc tu do (relem.pas s_sR/e_sR). Chi gioi han bang
+        # kich thuoc toi thieu, KHONG chan buoc vuot nua (truoc day clip min nen
+        # keo goc duoi len qua goc tren thi bi dung).
+        moves_left = pos in (HandlePosition.TOP_LEFT, HandlePosition.LEFT, HandlePosition.BOTTOM_LEFT)
+        moves_right = pos in (HandlePosition.TOP_RIGHT, HandlePosition.RIGHT, HandlePosition.BOTTOM_RIGHT)
+        moves_top = pos in (HandlePosition.TOP_LEFT, HandlePosition.TOP, HandlePosition.TOP_RIGHT)
+        moves_bottom = pos in (HandlePosition.BOTTOM_LEFT, HandlePosition.BOTTOM, HandlePosition.BOTTOM_RIGHT)
 
-        # Thay đổi cạnh phải
-        if pos in (HandlePosition.TOP_RIGHT, HandlePosition.RIGHT, HandlePosition.BOTTOM_RIGHT):
-            new_right = self._drag_start_rect.right() + dx
-            if new_right - self._drag_start_rect.left() >= SHAPE_MIN_WIDTH:
-                r.setRight(new_right)
+        if moves_left or moves_right:
+            anchor_x = start.right() if moves_left else start.left()
+            moving_x = (start.left() if moves_left else start.right()) + dx
+            w = max(SHAPE_MIN_WIDTH, abs(moving_x - anchor_x))
+            if moving_x >= anchor_x:
+                new_left, new_right = anchor_x, anchor_x + w
             else:
-                r.setRight(self._drag_start_rect.left() + SHAPE_MIN_WIDTH)
+                new_left, new_right = anchor_x - w, anchor_x
+        else:
+            new_left, new_right = start.left(), start.right()
 
-        # Thay đổi cạnh trên
-        if pos in (HandlePosition.TOP_LEFT, HandlePosition.TOP, HandlePosition.TOP_RIGHT):
-            new_top = self._drag_start_rect.top() + dy
-            if self._drag_start_rect.bottom() - new_top >= SHAPE_MIN_HEIGHT:
-                r.setTop(new_top)
+        if moves_top or moves_bottom:
+            anchor_y = start.bottom() if moves_top else start.top()
+            moving_y = (start.top() if moves_top else start.bottom()) + dy
+            h = max(SHAPE_MIN_HEIGHT, abs(moving_y - anchor_y))
+            if moving_y >= anchor_y:
+                new_top, new_bottom = anchor_y, anchor_y + h
             else:
-                r.setTop(self._drag_start_rect.bottom() - SHAPE_MIN_HEIGHT)
+                new_top, new_bottom = anchor_y - h, anchor_y
+        else:
+            new_top, new_bottom = start.top(), start.bottom()
 
-        # Thay đổi cạnh dưới
-        if pos in (HandlePosition.BOTTOM_LEFT, HandlePosition.BOTTOM, HandlePosition.BOTTOM_RIGHT):
-            new_bottom = self._drag_start_rect.bottom() + dy
-            if new_bottom - self._drag_start_rect.top() >= SHAPE_MIN_HEIGHT:
-                r.setBottom(new_bottom)
-            else:
-                r.setBottom(self._drag_start_rect.top() + SHAPE_MIN_HEIGHT)
+        r = QRectF(new_left, new_top, new_right - new_left, new_bottom - new_top).normalized()
 
         # KHOA TI LE ngang:doc khi keo GOC - chi cho widget dat keep_aspect_ratio
         # (dong ho Analog, Nhiet ke): keo to/thu thi rong va cao cung tang/giam
@@ -1972,6 +1979,11 @@ class Widget(QGraphicsItem):
 
         act_del = sub_cp.addAction(f"{tr('action.delete', ACTION_DELETE)}\t{SHORTCUT_DELETE}")
         act_del.triggered.connect(self.delete_self)
+
+        # 3b. Nút Delete trực tiếp ở cấp ngoài menu ngữ cảnh để người dùng xóa nhanh bằng 1 click
+        act_root_del = menu.addAction(get_icon(Icons.TRASH), f"{tr('action.delete', ACTION_DELETE)}\t{SHORTCUT_DELETE}")
+        act_root_del.triggered.connect(self.delete_self)
+        menu.addSeparator()
 
         # 4. Menu con Z-Order (Anh xa Submenu 'Z-Order' tu Widget.java).
         # Bo sung theo PAKMA 2002: nang/ha tung bac ngoai len-dinh/xuong-day.
