@@ -152,6 +152,17 @@ QDialog QComboBox QAbstractItemView {
     padding: 2px;
 }
 
+/* QLineEdit nội bộ bên trong QSpinBox/QDoubleSpinBox/QComboBox không được nhận
+   border và padding của QDialog QLineEdit (nếu nhận sẽ tràn xuống che mất
+   cạnh viền dưới của QSpinBox mà vẫn giữ nguyên mũi tên gốc của Fusion). */
+QDialog QAbstractSpinBox QLineEdit,
+QDialog QComboBox QLineEdit {
+    border: none;
+    border-radius: 0px;
+    padding: 0px;
+    background: transparent;
+}
+
 /* Ô nhập công thức với trạng thái kiểm tra Live Validation (Không cần re-parse CSS) */
 QLineEdit[status="valid"] {
     border: 1.5px solid #16a34a;
@@ -809,6 +820,11 @@ QLabel#formulaResultLabel {
    canh bao ho phach), phan biet voi ket qua DA tinh that su (xang la o tren). */
 QLabel#formulaResultLabel[state="current"] {
     color: #b45309;
+}
+
+/* Cong thuc INVALID: bao loi do ngay canh o nhap. */
+QLabel#formulaResultLabel[state="invalid"] {
+    color: #dc2626;
 }
 
 /* Hộp thoại Kế thừa giá trị Adopt & Kích hoạt Trigger */

@@ -225,22 +225,200 @@ class TriangleWidget(Widget):
             self._vertex_handles[index].setPos(new_local_pos)
 
         self.prepareGeometryChange()
-        br = QPolygonF(self._points).boundingRect()
-        self._rect = br
-        self._width = max(10.0, br.width())
-        self._height = max(10.0, br.height())
+        self.update()
+
+    def _sync_bounds_to_points(self):
+        """Đặt lại khung = bao ngoài 3 đỉnh, giữ nguyên vị trí nhìn thấy của tam giác trên Canvas.
+
+        Tương tự PolygonWidget: PyPAKMA lưu đỉnh quanh tâm khung (0, 0) để bất biến
+        pos() = tâm hình học và model.x/y = pos + _rect.topLeft luôn đúng.
+        Do đó khi kéo 3 đỉnh, ta dời các đỉnh về quanh (0, 0) và dời pos() bù lại.
+        """
+        if not hasattr(self, "_points") or len(self._points) != 3:
+            return
+        poly = QPolygonF(self._points)
+        br = poly.boundingRect()
+        min_x = br.left()
+        max_x = br.right()
+        min_y = br.top()
+        max_y = br.bottom()
+
+        w = max(br.width(), 10.0)
+        h = max(br.height(), 10.0)
+        cx = (min_x + max_x) / 2.0
+        cy = (min_y + max_y) / 2.0
+
+        # Tọa độ Scene của tâm bao ngoài mới trước khi dời điểm/khung
+        target = self.mapToScene(QPointF(cx, cy))
+        shifted = [QPointF(p.x() - cx, p.y() - cy) for p in self._points]
+
+        self._scaling_points = True
+        try:
+            self._points = shifted
+            self.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=True)
+            self._width = w
+            self._height = h
+        finally:
+            self._scaling_points = False
+
+        delta = target - self.mapToScene(QPointF(0.0, 0.0))
+        if abs(delta.x()) > 1e-9 or abs(delta.y()) > 1e-9:
+            self._ignore_position_change = True
+            try:
+                self.setPos(self.pos() + delta)
+            finally:
+                self._ignore_position_change = False
+
+        # Đồng bộ model
+        if hasattr(self, "model") and self.model:
+            self.model.put("p00", (shifted[0].x(), shifted[0].y()))
+            self.model.put("p01", (shifted[1].x(), shifted[1].y()))
+            self.model.put("p02", (shifted[2].x(), shifted[2].y()))
+            self.model.put("is_custom_triangle", True)
+            self.model.put("width", int(w) if float(w).is_integer() else w)
+            self.model.put("height", int(h) if float(h).is_integer() else h)
+            # Cập nhật x, y = góc trên-trái = pos + _rect.topLeft
+            top_left = self.pos() + self._rect.topLeft()
+            self.model.put("x", int(top_left.x()) if float(top_left.x()).is_integer() else top_left.x())
+            self.model.put("y", int(top_left.y()) if float(top_left.y()).is_integer() else top_left.y())
+
+        self._layout_handles()
+        self.prepareGeometryChange()
         self.update()
 
     def vertex_handle_released(self, index: int):
-        if hasattr(self, "model") and self.model and len(self._points) == 3:
-            self.model.put("p00", (self._points[0].x(), self._points[0].y()))
-            self.model.put("p01", (self._points[1].x(), self._points[1].y()))
-            self.model.put("p02", (self._points[2].x(), self._points[2].y()))
-            self.model.put("is_custom_triangle", True)
-            self.model.put("width", self._width)
-            self.model.put("height", self._height)
-            if hasattr(self, "save_to_model"):
-                self.save_to_model()
+        self._sync_bounds_to_points()
+
+    def setRect(self, r: QRectF, update_pivot: bool = False):
+        """Co giãn khung tam giác: 3 đỉnh co giãn theo tỉ lệ nếu là custom points."""
+        old_r = QRectF(self._rect)
+        if (not getattr(self, "_scaling_points", False)
+                and getattr(self, "_has_custom_points", False) and getattr(self, "_points", None)
+                and len(self._points) == 3
+                and old_r.width() > 0 and old_r.height() > 0
+                and r.width() > 0 and r.height() > 0 and r != old_r):
+            sx = r.width() / old_r.width()
+            sy = r.height() / old_r.height()
+            self._points = [QPointF(p.x() * sx, p.y() * sy) for p in self._points]
+            if hasattr(self, "model") and self.model:
+                self.model.put("p00", (self._points[0].x(), self._points[0].y()))
+                self.model.put("p01", (self._points[1].x(), self._points[1].y()))
+                self.model.put("p02", (self._points[2].x(), self._points[2].y()))
+        super().setRect(r, update_pivot=update_pivot)
+        self._layout_handles()
+
+    def anchor_names(self) -> tuple:
+        """Bộ tên neo hợp lệ cho tam giác: 10 neo trực nhật + 3 đỉnh p0, p1, p2 + apex."""
+        return (
+            "center", "centerx", "centery", "x", "y",
+            "left", "leftx", "lefty",
+            "right", "rightx", "righty",
+            "top", "topx", "topy",
+            "bottom", "bottomx", "bottomy",
+            "p0", "p0x", "p0y",
+            "p1", "p1x", "p1y",
+            "p2", "p2x", "p2y",
+            "apex", "apexx", "apexy",
+        )
+
+    def valid_self_anchors(self) -> tuple:
+        """Hỗ trợ 9 điểm lưới SELF_ANCHOR_GRID cộng thêm 3 đỉnh p0/p1/p2 và đỉnh nhọn apex."""
+        return super().valid_self_anchors() + ("p0", "p1", "p2", "p00", "p01", "p02", "apex")
+
+    def self_anchor_local_point(self, name: Optional[str] = None) -> QPointF:
+        """Tọa độ local của điểm neo của chính tam giác."""
+        anch = (name or self.self_anchor_name()).strip().lower()
+        poly = self.polygon()
+        if len(poly) >= 3:
+            if anch in ("p0", "p00"):
+                return poly[0]
+            if anch in ("p1", "p01"):
+                return poly[1]
+            if anch in ("p2", "p02"):
+                return poly[2]
+            if anch in ("apex", "apexx", "apexy"):
+                if getattr(self, "_has_custom_points", False):
+                    return poly[0]
+                return poly[2] if self.orientation() == TRIANGLE_ORIENTATION_DOWN else poly[0]
+            if not getattr(self, "_has_custom_points", False):
+                o = self.orientation()
+                if anch == "top" and o == TRIANGLE_ORIENTATION_UP:
+                    return poly[0]
+                if anch == "bottom" and o == TRIANGLE_ORIENTATION_DOWN:
+                    return poly[2]
+                if anch == "left" and o == TRIANGLE_ORIENTATION_LEFT:
+                    return poly[0]
+                if anch == "right" and o == TRIANGLE_ORIENTATION_RIGHT:
+                    return poly[0]
+        return super().self_anchor_local_point(name)
+
+    def get_anchor_scene_pos(self, anchor: str) -> Optional[QPointF]:
+        """Tọa độ Scene của điểm neo tam giác (rotation-safe qua mapToScene)."""
+        prop = (anchor or "center").strip().lower()
+        poly = self.polygon()
+        if len(poly) < 3:
+            return super().get_anchor_scene_pos(anchor)
+
+        # 3 đỉnh P0, P1, P2
+        if prop in ("p0", "p0x", "p0y"):
+            return self.mapToScene(poly[0])
+        if prop in ("p1", "p1x", "p1y"):
+            return self.mapToScene(poly[1])
+        if prop in ("p2", "p2x", "p2y"):
+            return self.mapToScene(poly[2])
+
+        # Đỉnh nhọn (Apex)
+        if prop in ("apex", "apexx", "apexy"):
+            o = self.orientation()
+            if getattr(self, "_has_custom_points", False):
+                apex_pt = poly[0]
+            elif o == TRIANGLE_ORIENTATION_DOWN:
+                apex_pt = poly[2]
+            else:
+                apex_pt = poly[0]
+            return self.mapToScene(apex_pt)
+
+        # Các điểm neo trực nhật bám vào đỉnh và đáy thực của tam giác
+        o = self.orientation()
+        if not getattr(self, "_has_custom_points", False):
+            if o == TRIANGLE_ORIENTATION_UP:
+                if prop in ("top", "topx", "topy"):
+                    return self.mapToScene(poly[0])
+                if prop in ("bottom", "bottomx", "bottomy"):
+                    return self.mapToScene(QPointF((poly[1].x() + poly[2].x()) / 2.0, poly[1].y()))
+                if prop in ("left", "leftx", "lefty"):
+                    return self.mapToScene(poly[2])
+                if prop in ("right", "rightx", "righty"):
+                    return self.mapToScene(poly[1])
+            elif o == TRIANGLE_ORIENTATION_DOWN:
+                if prop in ("top", "topx", "topy"):
+                    return self.mapToScene(QPointF((poly[0].x() + poly[1].x()) / 2.0, poly[0].y()))
+                if prop in ("bottom", "bottomx", "bottomy"):
+                    return self.mapToScene(poly[2])
+                if prop in ("left", "leftx", "lefty"):
+                    return self.mapToScene(poly[2])
+                if prop in ("right", "rightx", "righty"):
+                    return self.mapToScene(poly[1])
+            elif o == TRIANGLE_ORIENTATION_LEFT:
+                if prop in ("left", "leftx", "lefty"):
+                    return self.mapToScene(poly[0])
+                if prop in ("right", "rightx", "righty"):
+                    return self.mapToScene(QPointF(poly[1].x(), (poly[1].y() + poly[2].y()) / 2.0))
+                if prop in ("top", "topx", "topy"):
+                    return self.mapToScene(poly[1])
+                if prop in ("bottom", "bottomx", "bottomy"):
+                    return self.mapToScene(poly[2])
+            elif o == TRIANGLE_ORIENTATION_RIGHT:
+                if prop in ("right", "rightx", "righty"):
+                    return self.mapToScene(poly[0])
+                if prop in ("left", "leftx", "lefty"):
+                    return self.mapToScene(QPointF(poly[1].x(), (poly[1].y() + poly[2].y()) / 2.0))
+                if prop in ("top", "topx", "topy"):
+                    return self.mapToScene(poly[1])
+                if prop in ("bottom", "bottomx", "bottomy"):
+                    return self.mapToScene(poly[2])
+
+        return super().get_anchor_scene_pos(anchor)
 
     def update_from_model(self):
         super().update_from_model()
@@ -250,6 +428,8 @@ class TriangleWidget(Widget):
                 self._points = self._calc_orientation_points()
             else:
                 self._init_triangle_points()
+            if self.model.contains("angle") and hasattr(self, "set_angle_rad"):
+                self.set_angle_rad(float(self.model.get_double("angle", 0.0)))
             self._layout_handles()
             self.update()
 

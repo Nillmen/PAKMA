@@ -176,3 +176,19 @@ def test_tc7_163_console_jump_hint_key_in_all_catalogs():
     for lang in ("en", "vi", "de"):
         catalog = json.loads((I18N_DIR / f"{lang}.json").read_text(encoding="utf-8"))
         assert catalog["ui"]["console_jump_hint"].strip(), f"{lang}.json rong"
+
+
+# ------------------------------------------------------------- TC9-20 (0.9.1)
+
+def test_tc7_164_line_number_paint_no_error(qtbot):
+    """LineNumberedPlainTextEdit: ve cot so dong khong nem AttributeError va painter duoc dong trong finally."""
+    from PyQt6.QtGui import QPaintEvent
+    from PyQt6.QtCore import QRect
+    editor = LineNumberedPlainTextEdit()
+    qtbot.addWidget(editor)
+    editor.setPlainText("line 1\nline 2\nline 3\nline 4")
+    editor.resize(400, 300)
+    editor.show()
+    qtbot.wait(20)
+    ev = QPaintEvent(QRect(0, 0, editor.line_number_area_width(), editor.height()))
+    editor.line_number_area_paint_event(ev)

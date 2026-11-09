@@ -299,19 +299,29 @@ class WidgetWrapper:
         return str(self.getAttr("text", ""))
 
     def moveCenterTo(self, x: float, y: float):
-        """Di chuyển tâm của widget tới tọa độ (x, y) (Ánh xạ MoveWidgetCenterCommand.java)."""
+        """Di chuyển tâm (hoặc điểm neo self_anchor đã chọn) của widget tới tọa độ (x, y)."""
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
         w = float(self.getWidth() or 0.0)
         h = float(self.getHeight() or 0.0)
-        top_left_x = sx - w / 2.0
-        top_left_y = sy - h / 2.0
+        off_x = 0.0
+        off_y = 0.0
+        if hasattr(self._widget, "self_anchor_scene_offset"):
+            try:
+                off = self._widget.self_anchor_scene_offset()
+                off_x, off_y = float(off.x()), float(off.y())
+            except Exception:
+                pass
+        cx = sx - off_x
+        cy = sy - off_y
+        top_left_x = cx - w / 2.0
+        top_left_y = cy - h / 2.0
         self.setAttr("x", top_left_x)
         self.setAttr("y", top_left_y)
         if hasattr(self._context, "dispatch_to_gui"):
-            self._context.dispatch_to_gui(self._apply_move_to, self._widget, sx, sy)
+            self._context.dispatch_to_gui(self._apply_move_to, self._widget, cx, cy)
         else:
-            self._apply_move_to(self._widget, sx, sy)
+            self._apply_move_to(self._widget, cx, cy)
 
     def moveStart(self, x: float, y: float):
         """Đặt điểm gốc bắt đầu (from) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
@@ -507,6 +517,20 @@ class WidgetWrapper:
         if hasattr(self._widget, "rect"):
             return float(self._widget.rect().height())
         return float(self.getAttr("height", 0.0))
+
+    def getRadius(self) -> float:
+        """Bán kính của CircleWidget / OvalWidget."""
+        if hasattr(self._widget, "radius") and callable(self._widget.radius):
+            return float(self._widget.radius())
+        return min(self.getWidth(), self.getHeight()) / 2.0
+
+    def getLength(self) -> float:
+        """Chiều dài của đối tượng 2 điểm mút (Arrow, Vector, Spring, Circle)."""
+        import math
+        if hasattr(self._widget, "p_from") and hasattr(self._widget, "p_to"):
+            return float(math.hypot(self._widget.p_to.x() - self._widget.p_from.x(),
+                                    self._widget.p_to.y() - self._widget.p_from.y()))
+        return self.getWidth()
 
     def getCenterX(self) -> float:
         """Tọa độ X tâm đối tượng hình khối."""

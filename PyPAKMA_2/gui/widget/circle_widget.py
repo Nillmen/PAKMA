@@ -24,7 +24,7 @@ from util.constants import (
     SHAPE_PREFIX_CIRCLE, CIRCLE_DEFAULT_RADIUS, CIRCLE_DEFAULT_WIDTH, CIRCLE_DEFAULT_HEIGHT,
     CIRCLE_COLOR_FILL, CIRCLE_COLOR_BORDER, CIRCLE_BORDER_WIDTH,
     ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR, ATTR_CLASS,
-    ATTR_FROM, ATTR_TO,
+    ATTR_FROM, ATTR_TO, ATTR_BREADTH, ATTR_DESIGN_HEAD,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width, is_filled
@@ -46,6 +46,13 @@ class CircleWidget(ArrowWidget):
     def __init__(self, name: str = f"{SHAPE_PREFIX_CIRCLE}1", parent=None,
                  width: float = CIRCLE_DEFAULT_WIDTH, height: float = CIRCLE_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
+
+        # Loại bỏ các thuộc tính đặc thù của mũi tên/vector
+        self.breadth = None
+        self.head_design = None
+        if hasattr(self, "model") and self.model:
+            self.model.remove(ATTR_BREADTH)
+            self.model.remove(ATTR_DESIGN_HEAD)
 
         self.fill_color = QColor(CIRCLE_COLOR_FILL)
         self.border_color = QColor(CIRCLE_COLOR_BORDER)
@@ -113,8 +120,15 @@ class CircleWidget(ArrowWidget):
         return path
 
     def anchor_names(self) -> tuple:
-        """Hỗ trợ cả điểm neo 2 mút lẫn điểm neo 4 hướng chính."""
-        return ("center", "startx", "starty", "endx", "endy", "left", "right", "top", "bottom", "middlex", "middley")
+        """Hỗ trợ cả điểm neo 2 mút lẫn điểm neo 4 hướng chính (tách x/y và gộp)."""
+        return (
+            "center", "centerx", "centery",
+            "startx", "starty", "endx", "endy", "middlex", "middley",
+            "left", "leftx", "lefty",
+            "right", "rightx", "righty",
+            "top", "topx", "topy",
+            "bottom", "bottomx", "bottomy",
+        )
 
     def get_anchor_scene_pos(self, anchor: str) -> Optional[QPointF]:
         """Tọa độ Scene của điểm neo (rotation-safe qua mapToScene)."""
@@ -172,6 +186,8 @@ class CircleWidget(ArrowWidget):
         """Đồng bộ lại hình học và thuộc tính màu sắc từ model."""
         super().update_from_model()
         self.border_width = self._border_thickness()
+        self.breadth = None
+        self.head_design = None
 
     # ------------------------------------------------------------------
     # Vẽ
@@ -227,22 +243,21 @@ class CircleWidget(ArrowWidget):
     # ------------------------------------------------------------------
     def create_property_dialog(self, parent=None):
         """
-        Tạo hộp thoại thuộc tính đa tab cho CircleWidget:
-        - FusspunktSheet (Tâm P1: startx/starty theo quy ước Y hướng lên)
-        - EndpunktSheet (Vành tròn P2: endx/endy theo quy ước Y hướng lên)
+        Tạo hộp thoại thuộc tính đa tab cho CircleWidget (PAKMA Delphi TKreis):
+        - CircleCenterSheet (Tâm P1: startx/starty theo quy ước Y hướng lên)
+        - CircleRadiusSheet (Bán kính R / Điểm vành tròn P2: endx/endy theo quy ước Y hướng lên)
         - FarbSheet (Màu / Viền / Nét đứt)
         - CoordinateSystemSheet (Hệ tọa độ)
         """
         from gui.dlg.property_dialog import PropertyDialog
-        from gui.dlg.fusspunkt_sheet import FusspunktSheet
-        from gui.dlg.endpunkt_sheet import EndpunktSheet
+        from gui.dlg.circle_sheets import CircleCenterSheet, CircleRadiusSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
-        pd.add_sheet(EndpunktSheet(pd), PropertyDialog.FRONT)
-        pd.add_sheet(FusspunktSheet(pd), PropertyDialog.FRONT)
+        pd.add_sheet(CircleRadiusSheet(pd), PropertyDialog.FRONT)
+        pd.add_sheet(CircleCenterSheet(pd), PropertyDialog.FRONT)
         return pd
 

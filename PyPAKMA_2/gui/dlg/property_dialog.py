@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
     QPushButton, QWidget, QLabel, QLineEdit, QMessageBox
 )
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QPointF
 
 from model.widget_model import WidgetModel
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
@@ -50,6 +50,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                     self.widget = it
                     break
 
+        self._initial_pos = QPointF(self.widget.pos()) if (self.widget and hasattr(self.widget, "pos") and callable(self.widget.pos)) else None
         self.sheets: List[PropertyDialogSheet] = []
 
         # 1. Cấu hình cửa sổ
@@ -211,6 +212,14 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         return False
 
     def _on_tab_changed(self, index: int):
+        prev_sheet = getattr(self, "_active_sheet", None)
+        cur_sheet = self._get_current_sheet()
+        if prev_sheet is not None and prev_sheet is not cur_sheet:
+            if hasattr(prev_sheet, "sheet_leave"):
+                prev_sheet.sheet_leave()
+        self._active_sheet = cur_sheet
+        if cur_sheet is not None and hasattr(cur_sheet, "sheet_enter"):
+            cur_sheet.sheet_enter()
         self._update_input_assistance_state()
         # Do lai chieu ngang dialog theo sheet vua chuyen (moi sheet dai/ngan khac).
         self._refit_width_to_content()
@@ -369,3 +378,11 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         """Duyệt lưu thuộc tính của toàn bộ các sheets."""
         for sheet in self.sheets:
             sheet.save_properties(self.model)
+
+    def reject(self):
+        """Khi bấm Cancel hoặc đóng cửa sổ (Escape/X): khôi phục lại vị trí gốc của widget nếu live preview đã dời."""
+        if hasattr(self, "widget") and self.widget and getattr(self, "_initial_pos", None) is not None:
+            self.widget.setPos(self._initial_pos)
+            if hasattr(self.widget, "update_from_model"):
+                self.widget.update_from_model()
+        super().reject()

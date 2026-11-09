@@ -18,7 +18,7 @@ Chi luu DUONG DAN file video (khong nhúng byte vì file video rất lớn).
 import os
 from typing import Optional, Tuple
 
-from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget, QGraphicsItem
 from PyQt6.QtCore import Qt, QRectF, QUrl
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QImage
 from PyQt6.QtMultimedia import (
@@ -108,8 +108,11 @@ class VideoWidget(Widget):
         path = self._resolve_path(url)
 
         if not path:
-            self._player.stop()
-            self._player.setSource(QUrl())
+            if hasattr(self, "_audio") and self._audio:
+                self._audio.setMuted(True)
+            if self._resolved_path is not None:
+                self._player.pause()
+                self._player.setSource(QUrl())
             self._resolved_path = None
             self._frame_image = None
             self._original_size_pending = False
@@ -125,6 +128,8 @@ class VideoWidget(Widget):
 
         if path != self._resolved_path:
             # File MOI / doi file -> nap lai; play/loop ap dung khi LoadedMedia.
+            if self._resolved_path is not None and self._player.isPlaying():
+                self._player.pause()
             self._resolved_path = path
             self._frame_image = None
             self._original_size_pending = self._original_size_requested()
@@ -136,6 +141,8 @@ class VideoWidget(Widget):
             self._player.setLoops(
                 QMediaPlayer.Loops.Infinite if self._loop else QMediaPlayer.Loops.Once)
             if self._autoplay:
+                if hasattr(self, "_audio") and self._audio:
+                    self._audio.setMuted(False)
                 self._player.play()
             else:
                 self._player.pause()   # giu khung hinh cu, khong ve dau X
@@ -160,10 +167,85 @@ class VideoWidget(Widget):
             if start > 0:
                 self._player.setPosition(self.frame_to_ms(start))
             if self._autoplay:
+                if hasattr(self, "_audio") and self._audio:
+                    self._audio.setMuted(False)
                 self._player.play()
             elif start == 0:
                 self._player.setPosition(0)  # xin 1 khung hinh dau lam poster
             self.update()
+
+    # ------------------------------------------------------------------
+    # Dieu khien phat & Quan ly vong doi tai nguyen
+    # ------------------------------------------------------------------
+    def is_playing(self) -> bool:
+        """Kiểm tra video có đang thực sự phát hay không."""
+        if not (hasattr(self, "_player") and self._player):
+            return False
+        return bool(self._player.isPlaying())
+
+    def play(self):
+        """Bắt đầu hoặc tiếp tục phát video."""
+        if hasattr(self, "_audio") and self._audio:
+            self._audio.setMuted(False)
+        if hasattr(self, "_player") and self._player and self._resolved_path and not self._invalid:
+            if not self._player.isPlaying():
+                self._player.play()
+
+    def pause(self):
+        """Tạm dừng phát video."""
+        if hasattr(self, "_player") and self._player:
+            if self._player.isPlaying():
+                self._player.pause()
+
+    def stop(self):
+        """Dừng hẳn phát video, ngắt âm thanh ngay lập tức và đưa về khung hình bắt đầu.
+
+        Lưu ý: dùng pause() + setMuted(True) thay vì QMediaPlayer.stop() vì trên
+        Qt 6.11 (FFmpeg backend), gọi QMediaPlayer.stop() lặp lại hoặc đồng bộ
+        trong khi luồng giải mã đang chạy sẽ gây deadlock treo cứng giao diện.
+        Phải gọi pause() SAU setPosition() vì setPosition() sau pause() trên Qt 6.11
+        sẽ làm trạng thái quay lại PlayingState.
+        """
+        if hasattr(self, "_audio") and self._audio:
+            self._audio.setMuted(True)
+        if hasattr(self, "_player") and self._player:
+            start = self.start_frame()
+            if start > 0 and self._resolved_path:
+                self._player.setPosition(self.frame_to_ms(start))
+            self._player.pause()
+
+    def cleanup(self):
+        """Giải phóng hoàn toàn tài nguyên media player, audio và sink khi huỷ đối tượng."""
+        if hasattr(self, "_audio") and self._audio:
+            try:
+                self._audio.setMuted(True)
+            except Exception:
+                pass
+        if hasattr(self, "_player") and self._player is not None:
+            try:
+                if self._player.isPlaying():
+                    self._player.pause()
+                if self._resolved_path is not None:
+                    self._player.setSource(QUrl())
+            except Exception:
+                pass
+        if hasattr(self, "_sink") and self._sink is not None:
+            try:
+                self._sink.videoFrameChanged.disconnect(self._on_frame)
+            except Exception:
+                pass
+        self._resolved_path = None
+        self._frame_image = None
+
+    def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
+        if change == QGraphicsItem.GraphicsItemChange.ItemSceneChange:
+            if value is None:
+                # Đối tượng bị gỡ khỏi scene (xoá khỏi canvas) -> dừng phát và ngắt âm thanh lập tức
+                self.stop()
+            elif self._autoplay and self._resolved_path:
+                # Đối tượng được khôi phục vào scene (ví dụ Undo) -> tiếp tục phát nếu có autoplay
+                self.play()
+        return super().itemChange(change, value)
 
     # ------------------------------------------------------------------
     # Do luong video (fps / so khung hinh / khung hinh dang dung /
@@ -295,6 +377,8 @@ class VideoWidget(Widget):
 
     def _on_frame(self, frame: QVideoFrame):
         """Chuyen khung hinh giai ma thanh QImage (ban sao) va ve lai."""
+        if self.scene() is None:
+            return
         try:
             if not frame.isValid():
                 return

@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import QGraphicsItem
 from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 from gui.dlg.endpunkt_sheet import EndpunktSheet
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
+from gui.dlg.circle_sheets import CircleCenterSheet, CircleRadiusSheet
 from gui.dlg.farb_sheet import FarbSheet
 from gui.widget.circle_widget import CircleWidget
 from gui.widget.widget_panel import (
@@ -152,16 +153,25 @@ def test_circle_widget_palette_and_labels_registration():
 
 
 def test_circle_widget_property_dialog(qtbot):
-    """CircleWidget tạo PropertyDialog với FusspunktSheet, EndpunktSheet, FarbSheet, CoordinateSystemSheet."""
+    """CircleWidget tạo PropertyDialog với CircleCenterSheet, CircleRadiusSheet, FarbSheet, CoordinateSystemSheet."""
     circle = CircleWidget("tron1")
     dialog = circle.create_property_dialog()
     qtbot.addWidget(dialog)
 
     sheet_types = [type(s) for s in dialog.sheets]
-    assert FusspunktSheet in sheet_types
-    assert EndpunktSheet in sheet_types
+    assert CircleCenterSheet in sheet_types
+    assert CircleRadiusSheet in sheet_types
     assert FarbSheet in sheet_types
     assert CoordinateSystemSheet in sheet_types
+
+    # Tab Center không hiển thị ô bề rộng của mũi tên
+    center_sheet = next(s for s in dialog.sheets if isinstance(s, CircleCenterSheet))
+    assert center_sheet.show_breadth is False
+    assert not center_sheet.edit_breadth_tail.isVisible()
+
+    # Tab Radius có nhãn bán kính Radius (R)
+    radius_sheet = next(s for s in dialog.sheets if isinstance(s, CircleRadiusSheet))
+    assert radius_sheet.lbl_length.text() == "Radius (R)"
 
 
 def test_circle_widget_y_up_convention(qtbot):
@@ -205,3 +215,68 @@ def test_circle_widget_script_wrapper_y_up():
     assert wrapper.getY() == -250.0
     assert wrapper.getCenterX() == 150.0
     assert wrapper.getCenterY() == -250.0
+
+
+def test_circle_widget_no_arrow_attributes():
+    """CircleWidget không lưu các thuộc tính đặc thù của mũi tên như breadth, headdesign."""
+    from util.constants import ATTR_BREADTH, ATTR_DESIGN_HEAD
+    circle = CircleWidget("tron1")
+    assert circle.breadth is None
+    assert circle.head_design is None
+    assert circle.model.get(ATTR_BREADTH) is None
+    assert circle.model.get(ATTR_DESIGN_HEAD) is None
+
+
+def test_circle_widget_handle_hints():
+    """Các handle của CircleWidget hiển thị nhãn Center point (P1) và Radius / Perimeter point (P2)."""
+    circle = CircleWidget("tron1")
+    from_hint = circle.arrow_modifier.from_handle._hint_text()
+    to_hint = circle.arrow_modifier.to_handle._hint_text()
+
+    assert "Center point (P1)" in from_hint or "Tâm" in from_hint or "Mittelpunkt" in from_hint
+    assert "Radius / Perimeter point (P2)" in to_hint or "bán kính" in to_hint.lower() or "Radius" in to_hint
+
+
+def test_circle_radius_token_in_formula_and_wrapper(qtbot):
+    """Token <tron1>.radius hoạt động trong FormulaLineEdit, _eval_bound_term và WidgetWrapper.getRadius()."""
+    from PyQt6.QtWidgets import QGraphicsScene
+    from gui.widget.rect_widget import RectWidget
+
+    scene = QGraphicsScene()
+    circle = CircleWidget("tron1")
+    scene.addItem(circle)
+    circle.set_endpoints(QPointF(100.0, 200.0), QPointF(165.0, 200.0))  # R = 65
+
+    rect = RectWidget("rect1")
+    scene.addItem(rect)
+
+    assert math.isclose(rect._eval_bound_term("<tron1>.radius + 10", {}, is_x=True), 75.0, rel_tol=1e-4)
+    wrapper = WidgetWrapper(circle, scene, None)
+    assert math.isclose(wrapper.getRadius(), 65.0, rel_tol=1e-4)
+
+    # Kiểm tra CircleCenterSheet và CircleRadiusSheet trả về danh sách Scene Objects
+    dlg = circle.create_property_dialog()
+    qtbot.addWidget(dlg)
+    center_sheet = next(s for s in dlg.sheets if isinstance(s, CircleCenterSheet))
+    radius_sheet = next(s for s in dlg.sheets if isinstance(s, CircleRadiusSheet))
+    assert ("rect1", "Rect") in center_sheet.get_scene_object_list()
+    assert ("rect1", "Rect") in radius_sheet.get_scene_object_list()
+
+
+def test_circle_move_center_preserves_radius_in_cartesian_mode(qtbot):
+    """Dời Tâm P1 ở CircleCenterSheet mà không sửa P2 Cartesian thì bán kính R được bảo toàn."""
+    circle = CircleWidget("tron1")
+    circle.set_endpoints(QPointF(100.0, 200.0), QPointF(140.0, 200.0))  # R = 40
+
+    dlg = circle.create_property_dialog()
+    qtbot.addWidget(dlg)
+    center_sheet = next(s for s in dlg.sheets if isinstance(s, CircleCenterSheet))
+    center_sheet.edit_x.setText("250")
+    center_sheet.edit_y.setText("-300")  # scene Y = +300
+
+    dlg.save_properties()
+    circle.update_from_model()
+
+    assert circle.scenePos() == QPointF(250.0, 300.0)
+    assert math.isclose(circle.radius(), 40.0, rel_tol=1e-4)
+

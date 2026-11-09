@@ -135,6 +135,8 @@ class PropertyDialogSheet(QWidget):
 
     def sheet_leave(self) -> bool:
         """Được gọi khi người dùng rời khỏi Tab này."""
+        from gui.input.status_feedback import arm_validation_errors
+        arm_validation_errors(self)
         return True
 
     def get_document(self):
@@ -202,8 +204,7 @@ class PropertyDialogSheet(QWidget):
     def get_scene_object_list(self):
         """Section 7.2: Liệt kê (widget_name, class_short_name) cho Animation scope.
         Return [] khi sheet thuộc Model scope (PM*) hoặc khong co scene."""
-        cls_name = self.__class__.__name__
-        if cls_name not in ANIMATION_SHEET_CLASSES:
+        if not any(cls.__name__ in ANIMATION_SHEET_CLASSES for cls in type(self).__mro__):
             return []
         scene = self._resolve_scene_for_owner()
         if scene is None:

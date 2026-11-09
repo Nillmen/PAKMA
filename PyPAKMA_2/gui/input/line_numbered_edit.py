@@ -69,26 +69,25 @@ class LineNumberedPlainTextEdit(QPlainTextEdit):
     def line_number_area_paint_event(self, event):
         """Ve so dong cho cac block dang nhin thay trong viewport."""
         painter = QPainter(self._line_number_area)
-        painter.fillRect(event.rect(), QColor(245, 245, 245))
-        painter.setPen(QColor(130, 130, 130))
+        try:
+            painter.fillRect(event.rect(), QColor(245, 245, 245))
+            painter.setPen(QColor(130, 130, 130))
 
-        block = self.document().firstVisibleBlock()
-        block_number = block.blockNumber()
-        top = round(self.document().documentLayout().blockBoundingRect(block)
-                    .translate(0, self.viewportOffset()).top())
-        width = self._line_number_area.width()
-        line_height = self.fontMetrics().height()
+            block = self.firstVisibleBlock()
+            block_number = block.blockNumber()
+            top = round(self.blockBoundingGeometry(block).translated(self.contentOffset()).top())
+            bottom = top + round(self.blockBoundingRect(block).height())
+            width = self._line_number_area.width()
+            line_height = self.fontMetrics().height()
 
-        while block.isValid() and top <= event.rect().bottom():
-            if block.isVisible():
-                painter.drawText(QRect(0, top, width - 5, line_height),
-                                 Qt.AlignmentFlag.AlignRight,
-                                 str(block_number + 1))
-            block = block.next()
-            block_number += 1
-            next_top = round(self.document().documentLayout().blockBoundingRect(block)
-                             .translate(0, self.viewportOffset()).top())
-            if next_top <= top:  # chan vong lap neu layout khong tien
-                break
-            top = next_top
-        painter.end()
+            while block.isValid() and top <= event.rect().bottom():
+                if block.isVisible() and bottom >= event.rect().top():
+                    painter.drawText(QRect(0, top, width - 5, line_height),
+                                     Qt.AlignmentFlag.AlignRight,
+                                     str(block_number + 1))
+                block = block.next()
+                top = bottom
+                bottom = top + round(self.blockBoundingRect(block).height())
+                block_number += 1
+        finally:
+            painter.end()

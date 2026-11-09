@@ -19,7 +19,7 @@ from util.constants import (
     HOTSPOT_NONE, HOTSPOT_FROM, HOTSPOT_TO,
     ARROW_HANDLE_SIZE, ARROW_HANDLE_BORDER_WIDTH,
     COLOR_ARROW_HANDLE_FILL, COLOR_ARROW_HANDLE_BORDER, COLOR_ARROW_HANDLE_ACTIVE,
-    ATTR_FROM, ATTR_TO
+    ATTR_FROM, ATTR_TO, SHAPE_PREFIX_CIRCLE
 )
 from util.i18n import tr
 
@@ -51,10 +51,17 @@ class ArrowHandle(QGraphicsEllipseItem):
         Toan bo chuoi hien thi qua tr() => tu dong dung ngon ngu en/vi/de
         dang chon (hint tinh luc hover nen hot-switch khong can bind)."""
         spot = "from" if self.spot_type == HOTSPOT_FROM else "to"
-        if spot == "from":
-            label = tr("handle.point_from", "Start point (Fusspunkt)")
+        is_circle = getattr(self.widget, "PREFIX", "") == SHAPE_PREFIX_CIRCLE or type(self.widget).__name__ == "CircleWidget"
+        if is_circle:
+            if spot == "from":
+                label = tr("handle.circle_point_from", "Center point (P1)")
+            else:
+                label = tr("handle.circle_point_to", "Radius / Perimeter point (P2)")
         else:
-            label = tr("handle.point_to", "End point (Endpunkt)")
+            if spot == "from":
+                label = tr("handle.point_from", "Start point (Fusspunkt)")
+            else:
+                label = tr("handle.point_to", "End point (Endpunkt)")
         target = anchor = None
         try:
             if hasattr(self.widget, "get_attached_target_info"):

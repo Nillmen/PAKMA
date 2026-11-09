@@ -54,7 +54,7 @@ class SimpleArrowSheet(FusspunktSheet):
     (Ánh xạ 1:1 từ SimpleArrowSheet.java & DashedVectorSheet.java).
     """
     def __init__(self, owner=None, title: str = "Vector Properties", parent=None):
-        super().__init__(owner=owner, title=title, parent=parent)
+        super().__init__(owner=owner, title=title, parent=parent, show_breadth=False)
         # Tracking gia tri goc cua model de khong them key khi user khong sua.
         self._loaded_foot = None
         self._loaded_head = None
@@ -62,10 +62,6 @@ class SimpleArrowSheet(FusspunktSheet):
         self._loaded_breadth = None
         self._loaded_linewidth = None
         self._loaded_all_dashed = None
-        if hasattr(self, "lbl_breadth"):
-            self.lbl_breadth.setVisible(False)
-        if hasattr(self, "edit_breadth_tail"):
-            self.edit_breadth_tail.setVisible(False)
 
         box_design = self.create_sub_panel(tr("sheets.vector_design", "Vector Design"))
         grid = QGridLayout(box_design)
@@ -233,14 +229,10 @@ class ArrowSheet(FusspunktSheet):
         if title is None:
             title = (tr("sheets.bar_properties", "Bar Properties") if self._is_bar
                      else tr("sheets.arrow_properties", "Arrow Properties"))
-        super().__init__(owner=owner, title=title, parent=parent)
+        super().__init__(owner=owner, title=title, parent=parent, show_breadth=False)
         # Tracking gia tri goc cua model (xem SimpleArrowSheet)
         self._loaded_head = None
         self._loaded_breadth = None
-        if hasattr(self, "lbl_breadth"):
-            self.lbl_breadth.setVisible(False)
-        if hasattr(self, "edit_breadth_tail"):
-            self.edit_breadth_tail.setVisible(False)
 
         box_design = self.create_sub_panel(
             tr("sheets.bar_design", "Bar") if self._is_bar

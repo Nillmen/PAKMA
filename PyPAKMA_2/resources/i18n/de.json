@@ -46,7 +46,8 @@
     "overwrite_title": "Formel wird entfernt",
     "overwrite_text": "Die Position oder Größe von {obj} wird durch eine Formel bestimmt ({terms}). Diese Aktion ersetzt die Formel durch den gerade gesetzten Wert; sie aktualisiert sich dann nicht mehr automatisch. Fortfahren?",
     "overwrite_multi_text": "Die folgenden Objekte beziehen ihre Position aus einer Formel. Beim Verschieben werden diese Formeln durch feste Werte ersetzt, sodass sie nicht mehr dem verknüpften Objekt folgen:\n{objects}\n\nMöchten Sie fortfahren?",
-    "keep_change": "Formel ersetzen"
+    "keep_change": "Formel ersetzen",
+    "state_invalid": "Ungültig"
   },
   "numeric": {
     "valid": "✓ Gültiger Zahlenwert",
@@ -111,6 +112,12 @@
     "radians": "Bogenmaß",
     "coord_x": "X",
     "coord_y": "Y",
+    "circle_tab_center": "Mittelpunkt (P1)",
+    "circle_grp_center": "Koordinaten Mittelpunkt (P1)",
+    "circle_tab_radius": "Radius / Kreisrand (P2)",
+    "circle_grp_perimeter": "Punkt auf Kreislinie (P2)",
+    "circle_grp_radius": "Radius & Drehwinkel",
+    "circle_radius_len": "Radius (R)",
     "vector_tail": "Fußpunkt",
     "lbl_object": "Objekt:",
     "lbl_type": "Typ:",
@@ -526,6 +533,7 @@
     "vector_tip": "Endpunkt",
     "cartesian_coords": "Kartesische Koordinaten (X, Y)",
     "polar_coords": "Polarkoordinaten (R, φ)",
+    "ph_radius": "Radius oder Ausdruck (z.B. 50, R(t)...)",
     "width": "Breite",
     "height": "Höhe",
     "fill_color": "Füllfarbe",
@@ -1073,6 +1081,8 @@
   "handle": {
     "point_from": "Anfangspunkt (Fußpunkt)",
     "point_to": "Endpunkt",
+    "circle_point_from": "Mittelpunkt (P1)",
+    "circle_point_to": "Radius- / Randpunkt (P2)",
     "attached": "Befestigt an: {target}.{anchor} [{mode}]",
     "linked": "Durch Formel verknüpft: {target}.{anchor}",
     "free": "Frei (bisher an kein Objekt angehängt)"

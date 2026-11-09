@@ -46,7 +46,8 @@
     "overwrite_title": "Formula will be removed",
     "overwrite_text": "{obj}'s position or size is set by a formula ({terms}). This action replaces that formula with the value you just set, so it will no longer update on its own. Continue?",
     "overwrite_multi_text": "The objects below get their position from a formula. Moving them replaces those formulas with fixed values, so they'll stop following the objects they were linked to:\n{objects}\n\nDo you want to continue?",
-    "keep_change": "Replace the formula"
+    "keep_change": "Replace the formula",
+    "state_invalid": "Invalid"
   },
   "numeric": {
     "valid": "✓ Valid numerical value",
@@ -111,6 +112,12 @@
     "radians": "Radians",
     "coord_x": "X",
     "coord_y": "Y",
+    "circle_tab_center": "Center (P1)",
+    "circle_grp_center": "Center coordinates (P1)",
+    "circle_tab_radius": "Radius / Perimeter (P2)",
+    "circle_grp_perimeter": "Point on perimeter (P2)",
+    "circle_grp_radius": "Radius & Rotation angle",
+    "circle_radius_len": "Radius (R)",
     "vector_tail": "Vector tail",
     "lbl_object": "Object:",
     "lbl_type": "Type:",
@@ -526,6 +533,7 @@
     "vector_tip": "Vector Tip",
     "cartesian_coords": "Cartesian Coordinates (X, Y)",
     "polar_coords": "Polar Coordinates (R, φ)",
+    "ph_radius": "Radius or expression (e.g. 50, R(t)...)",
     "width": "Width",
     "height": "Height",
     "fill_color": "Fill color",
@@ -1073,6 +1081,8 @@
   "handle": {
     "point_from": "Start point (Fusspunkt)",
     "point_to": "End point (Endpunkt)",
+    "circle_point_from": "Center point (P1)",
+    "circle_point_to": "Radius / Perimeter point (P2)",
     "attached": "Attached to: {target}.{anchor} [{mode}]",
     "linked": "Linked by formula: {target}.{anchor}",
     "free": "Free (not attached to any object yet)"

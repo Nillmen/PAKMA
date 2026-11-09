@@ -19,10 +19,11 @@ Quy tắc ghi (xem thêm `changelog/version_policy.md`):
 3. Dev log ghi **thêm mới**, không xoá lịch sử; nếu một mốc bị phủ bởi mốc sau thì
    ghi rõ "(đã thay thế bởi …)".
 
-Danh mục (mọi bản từ 0.7.5 đến 0.9.0 đều có dev log riêng, mới nhất ở trên):
+Danh mục (mọi bản từ 0.7.5 đến 0.9.1 đều có dev log riêng, mới nhất ở trên):
 
 | Bản | Dev log | Release notes |
 | --- | --- | --- |
+| 0.9.1 | [`0.9.1-devlog.md`](0.9.1-devlog.md) | [`../releases/0.9.1.md`](../releases/0.9.1.md) |
 | 0.9.0 | [`0.9.0-devlog.md`](0.9.0-devlog.md) | [`../releases/0.9.0.md`](../releases/0.9.0.md) |
 | 0.8.12 | [`0.8.12-devlog.md`](0.8.12-devlog.md) | [`../releases/0.8.12.md`](../releases/0.8.12.md) |
 | 0.8.11 | [`0.8.11-devlog.md`](0.8.11-devlog.md) | [`../releases/0.8.11.md`](../releases/0.8.11.md) |

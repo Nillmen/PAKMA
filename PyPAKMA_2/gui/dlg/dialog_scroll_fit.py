@@ -355,6 +355,10 @@ def apply_input_height_fit(w) -> None:
     (o %, "Screen coordinates", font chu...). Lay sizeHint().height() cua chinh
     widget theo font hien tai lam san: chi NONG, khong bao gio thu xuong; va bo
     ncap maximumHeight neu chan do nam duoi san."""
+    if isinstance(w, QLineEdit) and isinstance(w.parentWidget(), (QSpinBox, QDoubleSpinBox, QComboBox)):
+        # QLineEdit nội bộ bên trong QSpinBox/QComboBox do widget cha quản lý khung;
+        # nếu áp minimumHeight của QLineEdit độc lập sẽ tràn đè mất cạnh dưới của cha.
+        return
     need = w.sizeHint().height()
     if need <= 0:
         return

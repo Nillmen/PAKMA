@@ -103,17 +103,13 @@ class SimpleAxisRow(QWidget):
     def term(self) -> str:
         """Chuỗi công thức của trục này (dùng luôn cho ô xterm/yterm).
 
-        0.8.11: ô dời trục Y nhập theo quy ước Y-hướng-lên (dương = lên trên),
-        nhưng yterm lưu vào file được engine tính theo scene (cộng = xuống).
-        Chỉ khoảng dời KHI BÁM VẬT phải lật dấu khi sinh công thức; số tuyệt
-        đối thuần để nguyên vì OrtSheet sẽ lật một lần duy nhất lúc lưu.
+        Cả ô nhập, token <vat>.centery và công thức yterm đều thống nhất theo
+        quy ước Y-hướng-lên (dương = đi lên), nên giữ nguyên dấu khoảng dời.
         """
         name = self.object_name()
         prop = (self.combo_anchor.currentData()
                 or LOCATION_DEFAULT_ANCHOR[self.axis]) if name else ""
         offset = self._offset_value()
-        if name and self.axis == "y":
-            offset = y_user_to_scene(offset)
         return build_axis_term(AxisTerm(name or None, prop, offset))
 
     def set_objects(self, names: Sequence[str]):
@@ -146,11 +142,7 @@ class SimpleAxisRow(QWidget):
                 self.combo_object.setCurrentIndex(self._find_object(term.object_name))
                 self.combo_anchor.setCurrentIndex(
                     self.combo_anchor.findData(term.prop))
-                # 0.8.11: khoảng dời trong yterm lưu theo scene -> hiện lại
-                # theo Y-hướng-lên cho đúng dấu người dùng mong đợi.
-                shown = (y_scene_to_user(term.offset) if self.axis == "y"
-                         else term.offset)
-                self.edit_offset.setText(format_number(shown))
+                self.edit_offset.setText(format_number(term.offset))
         finally:
             self._syncing = False
         self._update_state()

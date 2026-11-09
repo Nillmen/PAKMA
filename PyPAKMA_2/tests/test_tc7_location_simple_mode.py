@@ -200,10 +200,10 @@ def test_tc7_88_chuyen_sang_cong_thuc_giu_nguyen_chuoi_va_luu_dung(qtbot):
 
     sheet.save_properties(rect1.model)
     assert rect1.model.get_string(ATTR_TERM_X) == "<rect2>.centerx + 12.5"
-    # Y là số thuần -> lưu thành toạ độ, không sinh term thừa.
+    # Y là số thuần (50 theo hệ Y-hướng-lên -> scene -50) -> lưu thành toạ độ, không sinh term thừa.
     assert rect1.model.get_string(ATTR_TERM_Y) == ""
     h = float(rect1.model.get(ATTR_HEIGHT))
-    assert float(rect1.model.get(ATTR_Y)) == pytest.approx(50.0 - h / 2)
+    assert float(rect1.model.get(ATTR_Y)) == pytest.approx(-50.0 - h / 2)
 
 
 def test_tc7_89_vat_hai_diem_mut_khong_chon_duoc_de_bam_theo(qtbot):
@@ -218,14 +218,14 @@ def test_tc7_89_vat_hai_diem_mut_khong_chon_duoc_de_bam_theo(qtbot):
 def test_tc7_90_so_tuyet_doi_mo_o_don_gian_khong_bam_vat(qtbot):
     """X/Y là số -> chế độ Đơn giản với dòng '(không — tuyệt đối)'.
 
-    0.8.11: Y-hướng-lên ở lớp nhập liệu — yterm scene "80" (80 px DƯỚI gốc)
-    nay hiển thị thành -80; trục X khong doi.
+    Toàn bộ yterm và ô nhập đều thống nhất theo hệ Y-hướng-lên -> yterm "80"
+    hiển thị nguyên văn là "80".
     """
     _rect1, _dlg, sheet = _dialog(qtbot, "120", "80")
     assert sheet.current_input_mode() == LOCATION_MODE_SIMPLE
     assert not sheet._simple_page.row_x.has_reference()
     assert sheet._simple_page.term_x() == "120"
-    assert sheet._simple_page.term_y() == "-80"
+    assert sheet._simple_page.term_y() == "80"
 
 
 def test_tc7_91_token_sai_truc_giu_che_do_cong_thuc(qtbot):

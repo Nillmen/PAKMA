@@ -45,7 +45,7 @@ from util.constants import (
     ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
     SHORTCUT_CUT, SHORTCUT_COPY, SHORTCUT_PASTE, SHORTCUT_DUPLICATE, SHORTCUT_DELETE,
     MENU_EXIT_ROTATE,
-    BLOCK_ANCHORS, ENDPOINT_ANCHORS
+    BLOCK_ANCHORS, ENDPOINT_ANCHORS, TRIANGLE_ANCHORS, REF_PROPERTY_TOKENS
 )
 
 
@@ -56,14 +56,20 @@ from gui.widget.resize_handle import HandlePosition, ResizeHandle, ALL_HANDLES
 
 # Regex nhận dạng tham chiếu vật thể trong công thức hoạt hình:
 #   <Tên Đối Tượng>.method()   |   doi_tuong.prop   |   <đối_tượng>
-# Biên dịch MỘT LẦN ở mức module (trước đây tạo lại cho mỗi lần giải term).
+# Biên dịch MỘT LẦN ở mức module từ nguồn sự thật duy nhất REF_PROPERTY_TOKENS.
+_SORTED_PROP_TOKENS = "|".join(
+    re.escape(tok) for tok in sorted(REF_PROPERTY_TOKENS, key=len, reverse=True)
+)
 _REF_TERM_PATTERN = re.compile(
     r"(?:<([\w\s]+)>|(?:\b([a-zA-Z_]\w*)))\."
-    r"(get[a-zA-Z0-9_]*|centerx|centery|leftx|lefty|rightx|righty|topx|topy|"
-    r"bottomx|bottomy|startx|starty|endx|endy|middlex|middley|width|height|"
-    r"pos|center|top|bottom|left|right|[xywh])(?:\(\))?|<([\w\s]+)>"
+    rf"(get[a-zA-Z0-9_]*|{_SORTED_PROP_TOKENS})(?:\(\))?|<([\w\s]+)>"
 )
-_ANCHOR_TOKENS = frozenset(BLOCK_ANCHORS) | frozenset(ENDPOINT_ANCHORS)
+_ANCHOR_TOKENS = (
+    frozenset(BLOCK_ANCHORS)
+    | frozenset(ENDPOINT_ANCHORS)
+    | frozenset(TRIANGLE_ANCHORS)
+    | frozenset({"p0", "p1", "p2", "apex"})
+)
 _FALLBACK_BALL_NAMES = frozenset(
     ("ball", "circle", "oval", "sphere", "bong", "quabong", "qua_bong", "qua_cau")
 )
@@ -217,18 +223,24 @@ class Widget(QGraphicsItem):
             return None
         return self.mapToScene(local_pt)
 
+    def valid_self_anchors(self) -> tuple:
+        """Tập hợp tên điểm neo hợp lệ của chính widget (mặc định: 9 điểm lưới SELF_ANCHOR_GRID)."""
+        return tuple(SELF_ANCHOR_GRID.keys())
+
     def self_anchor_name(self, name: Optional[str] = None) -> str:
         """Ten diem neo CUA CHINH widget (F). name None -> doc model ATTR_SELF_ANCHOR.
 
         Mac dinh 'center' = hanh vi JPAKMA cu (OrtSheet X/Y = TAM). Token khong
-        thuoc luoi 9 diem -> ve 'center' (an toan cho file cu / vhat 2 mut).
+        hop le -> ve 'center' (an toan cho file cu / vat 2 mut).
         """
         if name is None:
             raw = ""
             if getattr(self, "model", None):
                 raw = self.model.get_string(ATTR_SELF_ANCHOR, "") or ""
             name = (raw or SELF_ANCHOR_DEFAULT).strip().lower()
-        return name if name in SELF_ANCHOR_GRID else SELF_ANCHOR_DEFAULT
+        else:
+            name = (name or SELF_ANCHOR_DEFAULT).strip().lower()
+        return name if name in self.valid_self_anchors() else SELF_ANCHOR_DEFAULT
 
     def self_anchor_local_point(self, name: Optional[str] = None) -> QPointF:
         """Toa do LOCAL (he toa do widget) cua diem neo da chon tren _rect hien tai.
@@ -236,8 +248,13 @@ class Widget(QGraphicsItem):
         'center' -> tam _rect = (0, 0) (vhat khoi luu _rect dinh tam quanh pos).
         """
         r = self._rect
-        u, v = SELF_ANCHOR_GRID[self.self_anchor_name(name)]
+        anch = self.self_anchor_name(name)
+        u, v = SELF_ANCHOR_GRID.get(anch, (0.5, 0.5))
         return QPointF(r.left() + u * r.width(), r.top() + v * r.height())
+
+    def self_anchor_scene_offset(self, name: Optional[str] = None) -> QPointF:
+        """Vector độ lệch trên Scene từ tâm pos() tới điểm neo đã chọn (rotation/custom-vertex safe)."""
+        return self.mapToScene(self.self_anchor_local_point(name)) - self.pos()
 
     def _apply_anchor_position(self, tx: float, ty: float,
                                have_x: bool = True, have_y: bool = True,
@@ -831,9 +848,9 @@ class Widget(QGraphicsItem):
             # 2. Dời các điểm của RotateModifier theo thời gian thực nếu đang mở
             if self._rotate_modifier is not None:
                 if not getattr(self, "_ignore_rotate_point_shift", False):
+                    self._rotate_modifier.prepareGeometryChange()
                     self._rotate_modifier.center_pt += QPointF(dx, dy)
                     self._rotate_modifier.hand_pt += QPointF(dx, dy)
-                    self._rotate_modifier.prepareGeometryChange()
                     self._rotate_modifier.update()
 
             if self.scene():
@@ -962,9 +979,7 @@ class Widget(QGraphicsItem):
 
             # 4. Cập nhật góc quay nếu là đối tượng hỗ trợ xoay
             # Chú ý: ArrowWidget/BarWidget/VectorWidget định hướng theo from/to.
-            # Đối tượng có p00..p03 đã mang sẵn tọa độ xoay trong đỉnh (BorderWidget/PolygonWidget).
-            has_points = self.model.contains("p00") or self.model.contains("pointsCount")
-            if getattr(self, "is_rotatable", False) and not has_points and self.model.contains(ATTR_ANGLE):
+            if getattr(self, "is_rotatable", False) and self.model.contains(ATTR_ANGLE):
                 ang = float(self.model.get_double(ATTR_ANGLE, 0.0))
                 if hasattr(self, "set_angle_rad"):
                     self.set_angle_rad(ang)
@@ -1035,6 +1050,7 @@ class Widget(QGraphicsItem):
             return None
         from util.math_util import eval_math_term
         from util import scene_index
+        from util.coord_convention import y_scene_to_user
 
         _anchor_tokens = _ANCHOR_TOKENS
         # Danh dau tham chieu <vat> NGOAC DAI da bi xoa: KHONG duoc im lang tra 0
@@ -1078,13 +1094,16 @@ class Widget(QGraphicsItem):
                 missing_ref = True
                 return "0.0"
 
-            # Token neo theo loại (centerx/centery/.../startx/starty/endx/endy/middlex/middley):
+            # Token neo theo loại (centerx/centery/.../startx/starty/endx/endy/middlex/middley/p0x/apexy...):
             # dùng resolver nhất quán của chính vật đích (get_anchor_scene_pos) -> trả đúng
             # thành phần x hoặc y của điểm neo (rotation-safe), khớp với gợi ý popup @.
-            if prop_name in _anchor_tokens and hasattr(target_item, "get_anchor_scene_pos"):
-                anchor_pt = target_item.get_anchor_scene_pos(prop_name)
+            # Trục Y luôn trả theo quy ước Y hướng lên (y_scene_to_user).
+            canon_prop = prop_name[3:] if prop_name.startswith("get") else prop_name
+            if canon_prop in _anchor_tokens and hasattr(target_item, "get_anchor_scene_pos"):
+                anchor_pt = target_item.get_anchor_scene_pos(canon_prop)
                 if anchor_pt is not None:
-                    return str(anchor_pt.x() if prop_name.endswith("x") else anchor_pt.y())
+                    use_x = True if canon_prop.endswith("x") else (False if canon_prop.endswith("y") else bool(is_x))
+                    return str(anchor_pt.x() if use_x else y_scene_to_user(anchor_pt.y()))
 
             # Tìm tọa độ tâm và kích thước
             if hasattr(target_item, "rect") and hasattr(target_item, "mapToScene"):
@@ -1096,10 +1115,35 @@ class Widget(QGraphicsItem):
                 w = 0.0
                 h = 0.0
 
-            if prop_name in ("width", "w"):
+            if canon_prop in ("width", "w"):
                 return str(w)
-            if prop_name in ("height", "h"):
+            if canon_prop in ("height", "h"):
                 return str(h)
+            if canon_prop == "radius":
+                if hasattr(target_item, "radius") and callable(target_item.radius):
+                    return str(float(target_item.radius()))
+                return str(min(w, h) / 2.0)
+            if canon_prop == "length":
+                if hasattr(target_item, "p_from") and hasattr(target_item, "p_to"):
+                    return str(math.hypot(target_item.p_to.x() - target_item.p_from.x(),
+                                          target_item.p_to.y() - target_item.p_from.y()))
+                return str(w)
+            if canon_prop == "breadth":
+                return str(float(getattr(target_item, "breadth", None) or w))
+            if canon_prop == "angle":
+                if hasattr(target_item, "get_angle") and callable(target_item.get_angle):
+                    return str(float(target_item.get_angle()))
+                return "0.0"
+            if canon_prop == "value":
+                if hasattr(target_item, "get_value") and callable(target_item.get_value):
+                    return str(float(target_item.get_value()))
+                if hasattr(target_item, "model") and target_item.model:
+                    return str(float(target_item.model.get_double("value", 0.0)))
+                return "0.0"
+            if canon_prop == "count":
+                if hasattr(target_item, "model") and target_item.model:
+                    return str(int(target_item.model.get_int("count", 0)))
+                return "0"
 
             # Xác định chiều X hay Y
             check_x = is_x
@@ -1121,7 +1165,7 @@ class Widget(QGraphicsItem):
                     res_y -= h / 2.0
                 elif prop_name == "bottom":
                     res_y += h / 2.0
-                return str(res_y)
+                return str(y_scene_to_user(res_y))
 
         replaced_expr = _REF_TERM_PATTERN.sub(_replace_widget_ref, term_str)
         if missing_ref:
@@ -1167,6 +1211,7 @@ class Widget(QGraphicsItem):
         widthterm, heightterm, valueterm, text-script, color-script.
         """
         from util.math_util import eval_math_term, eval_point_term
+        from util.coord_convention import y_scene_to_user, y_user_to_scene
 
         ctx = dict(variables) if variables else {}
         ctx["t"] = t
@@ -1178,22 +1223,29 @@ class Widget(QGraphicsItem):
         # làm gì (vật đứng yên / công thức trả cùng giá trị).
         changed = False
 
-        def _transform_pt(px: float, py: float):
+        def _resolve_coord_widget():
             coordsys_name = self.model.get(ATTR_COORDSYS)
             if coordsys_name and self.scene():
                 from util import scene_index
-                coord_w = scene_index.find_widget(self.scene(), str(coordsys_name))
-                if coord_w is not None and hasattr(coord_w, "to_screen"):
-                    # Do thi co nhieu thang do: "ten:ScaleN" luu N vao
-                    # ATTR_COORDSYS_IDX (CoordinateSystemSheet) -> phai chuyen
-                    # theo dung thang do da chon (JPAKMA CoordinateTransform).
-                    try:
-                        scale_idx = int(self.model.get(ATTR_COORDSYS_IDX, 0) or 0)
-                    except (TypeError, ValueError):
-                        scale_idx = 0
-                    if scale_idx and hasattr(coord_w, "get_scale"):
-                        return coord_w.to_screen(px, py, scale_idx)
-                    return coord_w.to_screen(px, py)
+                cw = scene_index.find_widget(self.scene(), str(coordsys_name))
+                if cw is not None and hasattr(cw, "to_screen"):
+                    return cw
+            return None
+
+        coord_w = _resolve_coord_widget()
+
+        def _transform_pt(px: float, py: float):
+            if coord_w is not None:
+                # Do thi co nhieu thang do: "ten:ScaleN" luu N vao
+                # ATTR_COORDSYS_IDX (CoordinateSystemSheet) -> phai chuyen
+                # theo dung thang do da chon (JPAKMA CoordinateTransform).
+                try:
+                    scale_idx = int(self.model.get(ATTR_COORDSYS_IDX, 0) or 0)
+                except (TypeError, ValueError):
+                    scale_idx = 0
+                if scale_idx and hasattr(coord_w, "get_scale"):
+                    return coord_w.to_screen(px, py, scale_idx)
+                return coord_w.to_screen(px, py)
             return px, py
 
         # 1. Đánh giá đối tượng 2 điểm mút (ArrowWidget, VectorWidget, BarWidget, SpringWidget...)
@@ -1220,7 +1272,7 @@ class Widget(QGraphicsItem):
             if y_start_term:
                 val = self._eval_bound_term(str(y_start_term), ctx, is_x=False)
                 if val is not None:
-                    p1_y = val
+                    p1_y = val if coord_w is not None else y_user_to_scene(val)
                     updated_pts = True
 
             if is_polar or (len_term and not (x_end_term or y_end_term)):
@@ -1230,11 +1282,11 @@ class Widget(QGraphicsItem):
                     cur_dx = p2_x - p1_x
                     cur_dy = p2_y - p1_y
                     cur_l = math.hypot(cur_dx, cur_dy)
-                    cur_a = math.atan2(-cur_dy, cur_dx)
+                    cur_a = math.atan2(cur_dy, cur_dx) if coord_w is not None else math.atan2(-cur_dy, cur_dx)
                     use_l = new_l if new_l is not None else cur_l
                     use_a = new_a if new_a is not None else cur_a
                     p2_x = p1_x + use_l * math.cos(use_a)
-                    p2_y = p1_y - use_l * math.sin(use_a)
+                    p2_y = (p1_y + use_l * math.sin(use_a)) if coord_w is not None else (p1_y - use_l * math.sin(use_a))
                     updated_pts = True
             else:
                 if x_end_term:
@@ -1245,7 +1297,7 @@ class Widget(QGraphicsItem):
                 if y_end_term:
                     val = self._eval_bound_term(str(y_end_term), ctx, is_x=False)
                     if val is not None:
-                        p2_y = val
+                        p2_y = val if coord_w is not None else y_user_to_scene(val)
                         updated_pts = True
 
             if updated_pts:
@@ -1281,7 +1333,7 @@ class Widget(QGraphicsItem):
             if y_term:
                 new_y = self._eval_bound_term(str(y_term), ctx, is_x=False)
                 if new_y is not None:
-                    cur_y = new_y
+                    cur_y = new_y if coord_w is not None else y_user_to_scene(new_y)
                     updated_pos = True
                     have_y = True
 
@@ -1289,8 +1341,10 @@ class Widget(QGraphicsItem):
                 # Che do Delta: (xterm, yterm) = DO DOI so voi goc (X0, Y0)
                 if self.is_relative_position():
                     base_x, base_y = self.location_base_offset()
-                    cur_x += base_x
-                    cur_y += base_y
+                    if have_x:
+                        cur_x += base_x
+                    if have_y:
+                        cur_y += (y_scene_to_user(base_y) if coord_w is not None else base_y)
                 cur_x, cur_y = _transform_pt(cur_x, cur_y)
                 # F: term = vi tri DIEM NEO da chon (center = hanh vi cu y het)
                 if self._apply_anchor_position(cur_x, cur_y,
@@ -1443,6 +1497,7 @@ class Widget(QGraphicsItem):
         Điều này khớp yêu cầu: 'chỉ chạy khi biểu thức được công nhận đúng'.
         """
         import math
+        from util.coord_convention import y_user_to_scene
         if not (hasattr(self, "model") and self.model):
             return
         ctx = {}
@@ -1455,7 +1510,9 @@ class Widget(QGraphicsItem):
                 f = float(val)
             except (TypeError, ValueError):
                 return None
-            return f if math.isfinite(f) else None
+            if not math.isfinite(f):
+                return None
+            return f if is_x else y_user_to_scene(f)
 
         # 1. Widget 2 điểm mút (Arrow/Vector/Spring/Bar...): term start/end
         if hasattr(self, "p_from") and hasattr(self, "p_to"):
@@ -1686,10 +1743,11 @@ class Widget(QGraphicsItem):
         (gõ dở, tham chiếu lỗi...) -> GIỮ nguyên vị trí hiện tại. Chỉ áp dụng cho
         widget khối (OrtSheet); widget 2 điểm mút dùng sheet riêng -> bỏ qua.
 
-        base_x/base_y: gốc Delta (X0, Y0) - chỉ dùng khi widget bật chế độ
-        tương đối, khác 0 và công thức ở trên là ĐỘ DỜI.
+        base_x/base_y: gốc Delta (X0, Y0) trong hệ Scene - chỉ dùng khi widget
+        bật chế độ tương đối, khác 0 và công thức ở trên là ĐỘ DỜI.
         """
         import math
+        from util.coord_convention import y_user_to_scene
         if not (hasattr(self, "model") and self.model):
             return
         if hasattr(self, "p_from") and hasattr(self, "p_to"):
@@ -1703,7 +1761,9 @@ class Widget(QGraphicsItem):
                 v = float(self._eval_bound_term(term, {}, is_x=is_x))
             except (TypeError, ValueError):
                 return None
-            return v if math.isfinite(v) else None
+            if not math.isfinite(v):
+                return None
+            return v if is_x else y_user_to_scene(v)
 
         nx = _resolve(x_term, True)
         ny = _resolve(y_term, False)
@@ -1733,6 +1793,7 @@ class Widget(QGraphicsItem):
         widget khối (không có p_from/p_to).
         """
         import math
+        from util.coord_convention import y_user_to_scene
         if not (hasattr(self, "model") and self.model):
             return
         if not (hasattr(self, "p_from") and hasattr(self, "p_to")):
@@ -1748,7 +1809,9 @@ class Widget(QGraphicsItem):
                 v = float(self._eval_bound_term(term, {}, is_x=is_x))
             except (TypeError, ValueError):
                 return None
-            return v if math.isfinite(v) else None
+            if not math.isfinite(v):
+                return None
+            return v if is_x else y_user_to_scene(v)
 
         nx = _resolve(x_term, True)
         ny = _resolve(y_term, False)
@@ -1757,7 +1820,12 @@ class Widget(QGraphicsItem):
         cur_p1 = self.scenePos() + self.p_from
         cur_p2 = self.scenePos() + self.p_to
         if which == "from":
-            p1, p2 = QPointF(nx, ny), QPointF(cur_p2.x(), cur_p2.y())
+            if getattr(self, "PREFIX", "") == "circle" or self.__class__.__name__ == "CircleWidget":
+                # Với hình tròn: dời tâm P1 thì điểm vành P2 tịnh tiến theo để giữ nguyên bán kính R
+                p1 = QPointF(nx, ny)
+                p2 = QPointF(cur_p2.x() + (nx - cur_p1.x()), cur_p2.y() + (ny - cur_p1.y()))
+            else:
+                p1, p2 = QPointF(nx, ny), QPointF(cur_p2.x(), cur_p2.y())
         else:
             p1, p2 = QPointF(cur_p1.x(), cur_p1.y()), QPointF(nx, ny)
         # Live-preview: di chuyen item de NHIN nhung commit_model=False + chan
@@ -1793,6 +1861,7 @@ class Widget(QGraphicsItem):
         # Endpunkt) có thể dời widget và ghi ngược vào model ngay lúc gõ/mở -> Cancel
         # phải khôi phục nguyên trạng (cả hình học trên Canvas lẫn dữ liệu model).
         _model_snapshot = dict(self.model.data) if (hasattr(self, "model") and self.model) else None
+        _pos_snapshot = QPointF(self.pos())
         pd = self.create_property_dialog(parent=parent_view)
         if pd:
             if initial_tab and hasattr(pd, "select_tab_by_title"):
@@ -1823,6 +1892,8 @@ class Widget(QGraphicsItem):
             else:
                 # Live preview có thể đã dời widget + ghi ngược model (set_endpoints /
                 # itemChange) nhưng người dùng bấm Cancel -> khôi phục model + hình học.
+                if _pos_snapshot is not None:
+                    self.setPos(_pos_snapshot)
                 if _model_snapshot is not None and hasattr(self, "model") and self.model:
                     self.model.data.clear()
                     self.model.data.update(_model_snapshot)
