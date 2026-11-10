@@ -43,6 +43,9 @@ class PolygonWidget(Widget):
     PREFIX = SHAPE_PREFIX_POLYGON
     # Tab Display hien checkbox 'To nen' cho widget nay (xem farb_sheet.py).
     supports_fill = True
+    # Da giac khong co nghia voi luoi neo 3x3 (9 diem box) -> OrtSheet an khoi
+    # chon diem neo, X/Y luon tinh theo TAM (mac dinh, backward compatible).
+    uses_self_anchor = False
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_POLYGON}1", parent=None,
                  width: float = POLYGON_DEFAULT_WIDTH, height: float = POLYGON_DEFAULT_HEIGHT):

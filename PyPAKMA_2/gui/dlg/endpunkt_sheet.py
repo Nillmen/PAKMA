@@ -359,22 +359,6 @@ class EndpunktSheet(PropertyDialogSheet):
             self.rb_cartesian.setChecked(True)
         self._on_mode_changed()
 
-    def validate_all_inputs(self):
-        """Kiểm tra tính hợp lệ của các ô nhập tương ứng với chế độ đang chọn (Cartesian hoặc Polar)."""
-        if self.rb_polar.isChecked():
-            targets = [self.edit_length, self.edit_angle]
-        else:
-            targets = [self.edit_x, self.edit_y]
-        for target in targets:
-            if hasattr(target, "is_valid") and hasattr(target, "get_error_message"):
-                try:
-                    ok = bool(target.is_valid())
-                except Exception:
-                    continue
-                if not ok:
-                    return False, target, target.get_error_message()
-        return True, None, ""
-
     def save_properties(self, model: WidgetModel):
         # Chan term TU-THAM-CHIEU symbolic ('<spring1>.length' trong End point
         # cua spring1) truoc khi luu: vong tron runtime -> term khong giai duoc

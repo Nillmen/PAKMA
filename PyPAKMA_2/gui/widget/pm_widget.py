@@ -95,14 +95,27 @@ class PMWidget(Widget):
         """Thay đổi kích thước hình học của khối theo symbolSize."""
         self.symbol_size = max(0, min(2, size_idx))
         w, h = self.get_preferred_size(self.symbol_size)
+        self.prepareGeometryChange()
         self._width = w
         self._height = h
+        # Đồng bộ _rect (lớp cha dùng cho điểm neo self_anchor_local_point và quy
+        # đổi model x/y) với kích thước thật, tránh còn giữ 36x36 lúc khởi tạo.
+        self._rect = QRectF(-w / 2.0, -h / 2.0, w, h)
         if hasattr(self, "model") and self.model:
             self.model.put(ATTR_SYMBOL_SIZE, self.symbol_size)
             self.model.put(ATTR_WIDTH, int(w))
             self.model.put(ATTR_HEIGHT, int(h))
-        self.prepareGeometryChange()
         self.update()
+
+    # Khối PM (tab Model) lưu (x, y) = TÂM khối: load_from_model đặt
+    # setPos(x, y) và MainView.sync_document_from_views ghi pos() khi lưu file.
+    def model_xy_from_pos(self, pos: QPointF) -> tuple:
+        """pos() (tâm) -> (x, y) model: khối PM lưu chính tâm."""
+        return pos.x(), pos.y()
+
+    def pos_from_model_xy(self, x: float, y: float) -> QPointF:
+        """(x, y) model -> pos(): khối PM lưu chính tâm."""
+        return QPointF(x, y)
 
     def load_from_model(self, wm=None):
         """Khôi phục vị trí nhãn, giá trị, biểu thức và toàn bộ thuộc tính PM từ WidgetModel."""
@@ -115,7 +128,7 @@ class PMWidget(Widget):
         if hasattr(self, "label_item") and self.label_item:
             self.label_item.set_text(wm.display_name)
         if hasattr(wm, "x") and hasattr(wm, "y"):
-            self.setPos(float(wm.x), float(wm.y))
+            self.setPos(self.pos_from_model_xy(float(wm.x), float(wm.y)))
         if hasattr(wm, "expression") and wm.expression:
             self.formula = str(wm.expression)
         elif wm.get(ATTR_FORMULA):

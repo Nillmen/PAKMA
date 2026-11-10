@@ -270,16 +270,35 @@ class PropertyDialogSheet(QWidget):
         self._ia_dialog.set_target(target)
         return self._ia_dialog
 
+    def bind_formula_contexts(self):
+        """Tự động truyền allowed_variables, model_variables, scene, excluded_widget và doc
+        cho mọi FormulaLineEdit trên sheet này để kiểm tra công thức đồng nhất."""
+        exported_vars = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        scene = self._resolve_scene_for_owner()
+        owner_widget = getattr(self.owner, "widget", None) if self.owner else None
+        doc = self.get_document()
+        for target in list(self.input_targets) + list(self.findChildren(FormulaLineEdit)):
+            if isinstance(target, FormulaLineEdit):
+                target.set_allowed_variables(exported_vars, model_variables=all_vars)
+                if scene is not None:
+                    target.set_scene(scene)
+                if owner_widget is not None:
+                    target.set_excluded_widget(owner_widget)
+                target.set_formula_context(doc=doc, widget=owner_widget)
+
     def validate_all_inputs(self) -> Tuple[bool, Optional[QWidget], str]:
         """
         Kiểm tra tính hợp lệ của toàn bộ ô nhập trên sheet này.
         Duck-type: mọi widget cung cấp `is_valid()` + `get_error_message()`
         (FormulaLineEdit, NumberLineEdit, NameLineEdit, ...) đều được tôn trọng.
         Lưu ý: cả `input_targets` (ô công thức + IA) lẫn `validation_targets`
-        (ô số/thủt – chỉ Save Guard) đều được duyệt.
+        (ô số/thủt – chỉ Save Guard) đều được duyệt. Bỏ qua ô bị vô hiệu hóa hoặc ẩn.
         Trả về: (is_valid, invalid_widget, error_message)
         """
         for target in list(self.input_targets) + list(self.validation_targets):
+            if not target.isEnabled() or target.isHidden():
+                continue
             if hasattr(target, "is_valid") and hasattr(target, "get_error_message"):
                 try:
                     ok = bool(target.is_valid())

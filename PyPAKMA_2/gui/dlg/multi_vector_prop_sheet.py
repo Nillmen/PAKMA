@@ -106,6 +106,7 @@ class MultiVectorPropSheet(PropertyDialogSheet):
 
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
+        self.bind_formula_contexts()
         _load_formula(self.tf_from_x, model, ATTR_FROM_X, 0.0)
         _load_formula(self.tf_from_y, model, ATTR_FROM_Y, 0.0)
         _load_formula(self.tf_to_x, model, ATTR_TO_X, 100.0)

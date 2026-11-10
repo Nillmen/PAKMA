@@ -75,6 +75,7 @@ class FusspunktSheet(PropertyDialogSheet):
         if not self.show_breadth:
             self.lbl_breadth.setVisible(False)
             self.edit_breadth_tail.setVisible(False)
+            self.edit_breadth_tail.setEnabled(False)
             self.res_breadth.setVisible(False)
 
         self.main_layout.addWidget(box_start)
@@ -219,21 +220,6 @@ class FusspunktSheet(PropertyDialogSheet):
                     self.edit_breadth_tail.setVisible(False)
                     if hasattr(self, "res_breadth"):
                         self.res_breadth.setVisible(False)
-
-    def validate_all_inputs(self):
-        """Kiểm tra tính hợp lệ của tọa độ điểm gốc/đuôi và bề rộng (nếu có)."""
-        targets = [self.edit_x, self.edit_y]
-        if getattr(self, "show_breadth", True) and hasattr(self, "edit_breadth") and not self.edit_breadth.isHidden():
-            targets.append(self.edit_breadth)
-        for target in targets:
-            if hasattr(target, "is_valid") and hasattr(target, "get_error_message"):
-                try:
-                    ok = bool(target.is_valid())
-                except Exception:
-                    continue
-                if not ok:
-                    return False, target, target.get_error_message()
-        return True, None, ""
 
     def save_properties(self, model: WidgetModel):
         # Chan term TU-THAM-CHIEU symbolic ('<spring1>.length' trong Start point

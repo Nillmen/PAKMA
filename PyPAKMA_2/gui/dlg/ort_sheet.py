@@ -273,6 +273,8 @@ class OrtSheet(PropertyDialogSheet):
         # (dam bao file cu + hanh vi JPAKMA khong doi). 9 diem sinh tu
         # tu-vung BLOCK_ANCHORS cua @o: ghep X{left,center,right} x Y{top,center,bottom}.
         self._anchor_buttons = {}
+        # Diem neo rieng cua widget nam ngoai luoi 3x3 (vd p0/p1/p2/apex cua tam giac).
+        self._custom_self_anchor = None
         self._anchor_panel = QWidget(box_loc)
         _ag = QGridLayout(self._anchor_panel)
         _ag.setContentsMargins(0, 0, 0, 0)
@@ -490,6 +492,8 @@ class OrtSheet(PropertyDialogSheet):
         - Nếu đang dùng công thức: gọi live preview để công thức áp vào điểm neo mới."""
         owner = self.get_owner()
         widget = getattr(owner, "widget", None) if owner else None
+        # Nguoi dung chu dong chon nut luoi -> bo neo rieng (p0/p1/p2/apex) neu co.
+        self._custom_self_anchor = None
         new_anchor = self._selected_anchor()
         _u, _v = SELF_ANCHOR_GRID.get(new_anchor, (0.5, 0.5))
 
@@ -743,11 +747,53 @@ class OrtSheet(PropertyDialogSheet):
         return sorted(names, key=str.lower)
 
     def _selected_anchor(self) -> str:
-        """Ten diem neo dang duoc chon trong luoi 3x3 (fallback center)."""
+        """Ten diem neo dang duoc chon: nut luoi 3x3 dang bat, neu khong co thi
+        diem neo rieng cua widget (vd dinh tam giac p0/p1/p2/apex), cuoi cung
+        fallback center."""
         for nm, btn in getattr(self, "_anchor_buttons", {}).items():
             if btn.isChecked():
                 return nm
-        return SELF_ANCHOR_DEFAULT
+        return getattr(self, "_custom_self_anchor", None) or SELF_ANCHOR_DEFAULT
+
+    @staticmethod
+    def _anchor_applies(widget) -> bool:
+        """Khoi chon diem neo (self-anchor) co hien cho widget nay khong.
+
+        - Widget 2 diem mut (co p_from/p_to): khong dung OrtSheet -> an.
+        - Widget khai bao `uses_self_anchor = False` (vd PolygonWidget): an,
+          X/Y luon tinh theo TAM (mac dinh)."""
+        if widget is None:
+            return True
+        if hasattr(widget, "p_from") and hasattr(widget, "p_to"):
+            return False
+        return bool(getattr(widget, "uses_self_anchor", True))
+
+    @staticmethod
+    def _valid_anchors_for(widget) -> tuple:
+        """Tap diem neo hop le do chinh widget khai bao (valid_self_anchors);
+        khong co widget -> 9 diem luoi SELF_ANCHOR_GRID."""
+        fn = getattr(widget, "valid_self_anchors", None)
+        if callable(fn):
+            try:
+                return tuple(fn())
+            except Exception:
+                pass
+        return tuple(SELF_ANCHOR_GRID.keys())
+
+    def _set_selected_anchor(self, anchor: str):
+        """Dat diem neo dang chon. Diem thuoc luoi 3x3 -> bat nut tuong ung;
+        diem rieng cua widget (ngoai luoi) -> bo chon ca 9 nut va giu ten neo
+        de luu lai nguyen ven khi bam OK."""
+        buttons = getattr(self, "_anchor_buttons", {})
+        if anchor in buttons:
+            self._custom_self_anchor = None
+            buttons[anchor].setChecked(True)
+            return
+        self._custom_self_anchor = anchor
+        for btn in buttons.values():
+            btn.setAutoExclusive(False)
+            btn.setChecked(False)
+            btn.setAutoExclusive(True)
 
     def _set_anchor_visible(self, visible: bool):
         """An bo chon anchor cho doi tuong khong phai vhat khoi (du phong: OrtSheet
@@ -847,16 +893,17 @@ class OrtSheet(PropertyDialogSheet):
 
         # F: diem neo dang luu (center = mac dinh = hanh vi cu). Ap vao cong
         # thuc quy doi top-left -> vi tri diem neo de Hien thi o Location.
-        _anch = (model.get_string(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
-        if _anch not in SELF_ANCHOR_GRID:
-            _anch = SELF_ANCHOR_DEFAULT
-        _u, _v = SELF_ANCHOR_GRID[_anch]
-        if _anch in getattr(self, "_anchor_buttons", {}):
-            self._anchor_buttons[_anch].setChecked(True)
-        # Du phong: widget 2 mut (khong dung OrtSheet) -> an bo chon anchor.
+        # Tap neo hop le lay tu chinh widget (tam giac co them p0/p1/p2/apex)
+        # de neo ngoai luoi 3x3 khong bi ep ve center roi xoa khi luu.
         _owner = self.get_owner()
         _w = getattr(_owner, "widget", None) if _owner else None
-        self._set_anchor_visible(not (hasattr(_w, "p_from") and hasattr(_w, "p_to")))
+        _anchor_applies = self._anchor_applies(_w)
+        _anch = (model.get_string(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
+        if not _anchor_applies or _anch not in self._valid_anchors_for(_w):
+            _anch = SELF_ANCHOR_DEFAULT
+        self._set_selected_anchor(_anch)
+        # An bo chon anchor khi widget khong dung (2 diem mut / da giac).
+        self._set_anchor_visible(_anchor_applies)
 
         # Vi tri DIEM NEO dang dat tren workspace: dung de HIEN THI va lam goc Delta.
         cx0 = float(model.get(ATTR_X, 0)) + 0.5 * w0

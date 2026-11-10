@@ -190,6 +190,8 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
         # Nạp thuộc tính vào Sheet
         sheet.load_properties(self.model)
+        if hasattr(sheet, "bind_formula_contexts"):
+            sheet.bind_formula_contexts()
 
         # Cập nhật trạng thái nút Trợ giúp nhập liệu
         self._update_input_assistance_state()

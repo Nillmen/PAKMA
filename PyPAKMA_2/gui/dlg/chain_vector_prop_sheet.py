@@ -93,6 +93,7 @@ class ChainVectorPropSheet(PropertyDialogSheet):
 
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
+        self.bind_formula_contexts()
         _load_formula(self.tf_pos_x, model, ATTR_POS_X, 0.0)
         _load_formula(self.tf_pos_y, model, ATTR_POS_Y, 0.0)
         _load_formula(self.tf_count, model, ATTR_COUNT, 3, as_int=True)

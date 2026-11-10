@@ -98,7 +98,7 @@ class SimpleArrowSheet(FusspunktSheet):
 
         # 4. Kích thước đầu mũi tên (Breadth)
         lbl_breadth = QLabel(tr("sheets.head_size", "Head Size"), box_design)
-        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True)
+        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True, min_value=0.0)
         self.edit_breadth.setPlaceholderText(tr("sheets.ph_head_size", "Head size (e.g. 20)"))
         self.register_validation_target(self.edit_breadth)
         grid.addWidget(lbl_breadth, 3, 0)
@@ -106,7 +106,7 @@ class SimpleArrowSheet(FusspunktSheet):
 
         # 5. Độ dày nét vẽ (Line width)
         lbl_width = QLabel(tr("sheets.line_width", "Line Width"), box_design)
-        self.edit_linewidth = NumberLineEdit(box_design, kind="float", allow_empty=True)
+        self.edit_linewidth = NumberLineEdit(box_design, kind="float", allow_empty=True, min_value=0.1)
         self.edit_linewidth.setPlaceholderText(tr("sheets.ph_line_width", "Line width (e.g. 2.5)"))
         self.register_validation_target(self.edit_linewidth)
         grid.addWidget(lbl_width, 4, 0)
@@ -258,7 +258,7 @@ class ArrowSheet(FusspunktSheet):
         lbl_breadth = QLabel(
             tr("sheets.bar_width", "Bar Width") if self._is_bar
             else tr("sheets.arrow_width", "Arrow Width"), box_design)
-        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True)
+        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True, min_value=0.0)
         self.edit_breadth.setPlaceholderText(
             tr("sheets.ph_bar_width", "Bar width (e.g. 36)") if self._is_bar
             else tr("sheets.ph_arrow_width", "Arrow width (e.g. 36)"))

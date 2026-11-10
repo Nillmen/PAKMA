@@ -58,7 +58,7 @@ def arm_validation_errors(root: QWidget) -> int:
     """Bat hien loi cho MOI o trong `root` — dung ngay truoc Save Guard (OK)."""
     count = 0
     for field in root.findChildren(QLineEdit):
-        if not field.isEnabled():
+        if not field.isEnabled() or field.isHidden():
             continue
         if _has_validation_contract(field):
             # Dung chung duong voi "roi o": dat co VA validate lai, de nhan
@@ -461,7 +461,7 @@ def collect_validation_errors(root: QWidget) -> List[Tuple[QWidget, str, str]]:
     """
     errors: List[Tuple[QWidget, str, str]] = []
     for field in root.findChildren(QLineEdit):
-        if not field.isEnabled():
+        if not field.isEnabled() or field.isHidden():
             continue
         if not _has_validation_contract(field):
             continue

@@ -606,7 +606,7 @@ class FormulaLineEdit(QLineEdit):
         """
         if self._result_label is None:
             return
-        if self.scope != "animation":
+        if self.scope != "animation" or not self.isEnabled():
             self._clear_result_label()
             return
         if severity == SEVERITY_BLOCK:
@@ -941,6 +941,8 @@ class FormulaLineEdit(QLineEdit):
         super().changeEvent(event)
         if event.type() == QEvent.Type.EnabledChange:
             self._update_pretty_overlay()
+            if self._result_label is not None:
+                self._result_label.setVisible(self.isEnabled() and bool(self._result_label.text()))
 
     def _sync_pretty_overlay_geometry(self):
         """Cho lớp phủ phủ kín phần nội dung bên trong viền ô nhập."""
