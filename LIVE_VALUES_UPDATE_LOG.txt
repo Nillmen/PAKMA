@@ -1,0 +1,92 @@
+================================================================================
+NHAT KY NANG CAP VA CHINH SUA CUA SO LIVE VALUES (TAB MODEL)
+Ngay cap nhat: 2026-11-12
+Du an: PyPAKMA_2 (Physics Modeling & Simulation Studio)
+================================================================================
+
+1. MUC DICH:
+Ghi nhan chi tiet cac thay doi ky thuat cua cua so Live values (Laufwerte)
+trong Tab Model de cac thanh vien trong nhom co the theo doi, dong bo tren
+cac may khac nhau va tranh xung dot phien ban (git conflict / version drift).
+
+2. NOI DUNG CAC THAY DOI DA THUC HIEN:
+
+(1) Chuyen chieu bieu dien cac bien tu chieu ngang sang chieu doc:
+- Truoc day: Bang Live values bieu dien cac bien thanh tung cot nam ngang (t, c1, s1...),
+  moi buoc tinh la mot hang nam doc.
+- Nay: Chuyen sang bieu dien DOC lam mac dinh ("vertical"):
+  + Moi bien la mot HANG rieng biet (t, c1, s1...).
+  + Cot 0 ("Variable" / "Bien"): Hien thi ten bien, in dam co dinh.
+  + Cot 1 ("Current" / "Hien tai"): Hien thi gia tri truc tiep theo thoi gian thuc,
+    luon cap nhat o moi buoc tinh vi phan cua PMEEngine.
+  + Cot 2 tro di: Cac cot snapshot du lieu duoc ghi nhan theo thoi gian hoac bien quy chieu.
+- Tich hop lua chon "Layout" (Chieu hien thi): Cho phep nguoi dung chuyen doi linh hoat
+  giua "Doc (Bien theo hang)" va "Ngang (Bien theo cot)" ngay tren giao dien ma khong mat du lieu.
+
+(2) Cho phep lua chon cac bien duoc bieu dien hoac an di:
+- Bo sung panel "Variables" (Bien hien thi) ben trai cua so (nam trong QSplitter co the keo gian).
+- Danh sach QListWidget co checkbox cho tung bien trong mo hinh.
+- Hai nut thao tac nhanh: "All" (Chon tat ca) va "None" (Bo chon tat ca).
+- Khi bo tich mot bien, hang (o che do doc) hoac cot (o che do ngang) tuong ung tren bang
+  se duoc an di ngay lap tuc (setRowHidden / setColumnHidden).
+- Khi xuat tep CSV (Export CSV), chi xuat nhung bien dang duoc chon hien thi.
+
+(3) Cho phep theo doi gia tri theo 1 bien tu chon, khoang cach gia tri (interval) va khoang bu (offset):
+- Truoc day: Code cung chi ghi nhan theo bien thoi gian t o moi buoc tinh vi phan.
+- Nay:
+  + "Track by" (Theo doi theo): Dropdown cho phep nguoi dung chon bat ky bien nao trong mo hinh
+    (vi du: t, x1, v1, s1...).
+  + "Interval" (Khoang cach): O nhap so thuc QDoubleSpinBox (mac dinh 0 = Moi buoc / All steps).
+    Neu dat > 0 (vi du 0.1 hoac 1.0), chi ghi snapshot moi khi bien quy chieu thay doi it nhat
+    khoang cach nay (|ref_val - last_val| >= interval).
+  + "Offset" (Khoang bu / Nguong bat dau): O nhap so thuc QDoubleSpinBox (mac dinh 0.0).
+    Chi bat dau ghi nhan snapshot khi gia tri bien quy chieu dat den nguong offset (ref_val >= offset).
+  + Luu y quan trong: Cot "Hien tai" (Col 1) van luon duoc cap nhat tuc thi o moi buoc tinh cua PMEEngine,
+    giup nguoi dung luon quan sat duoc trang thai song cua he thong du dat chu ky snapshot thua.
+
+(4) Cap nhat he thong da ngon ngu (i18n):
+- Bo sung dong bo 13 khoa moi vao ca 3 tap tin resources/i18n/ (en.json, vi.json, de.json):
+  + livevals.track_var: "Track by:" / "Theo doi theo:" / "Verfolgen nach:"
+  + livevals.interval: "Interval:" / "Khoang cach:" / "Intervall:"
+  + livevals.offset: "Offset:" / "Khoang bu:" / "Offset:"
+  + livevals.all_steps: "0 (All steps)" / "0 (Moi buoc)" / "0 (Alle Schritte)"
+  + livevals.orientation: "Layout:" / "Chieu hien thi:" / "Ausrichtung:"
+  + livevals.orient_vertical: "Vertical (Variables in rows)" / "Doc (Bien theo hang)" / "Vertikal (Variablen in Zeilen)"
+  + livevals.orient_horizontal: "Horizontal (Variables in columns)" / "Ngang (Bien theo cot)" / "Horizontal (Variablen in Spalten)"
+  + livevals.var_filter_title: "Variables" / "Bien hien thi" / "Variablen"
+  + livevals.select_all: "All" / "Tat ca" / "Alle"
+  + livevals.deselect_all: "None" / "Bo chon" / "Keine"
+  + livevals.col_var: "Variable" / "Bien" / "Variable"
+  + livevals.col_current: "Current" / "Hien tai" / "Aktuell"
+  + livevals.status_running_config: Dong trang thai mo ta tong so snapshot, bien theo doi, interval, offset.
+
+(5) Nang cap bo kiem thu tu dong (pytest):
+- Cap nhat tests/test_tc7_model_livevalues_081.py:
+  + TC7-152: Kiem tra cau truc bang doc mac dinh, cot hien tai, cac cot snapshot va chuyen doi sang bang ngang.
+  + TC7-153: Kiem tra trang thai Freeze va khoi dong lai khi Play.
+  + TC7-154: Kiem tra xuat file CSV theo ca 2 che do doc va ngang.
+  + TC7-156: Kiem tra tat ca cac khoa i18n moi tren ca 3 tu dien en/vi/de.
+  + TC7-157 (Moi): Kiem tra tinh nang an/hien tung bien theo bo loc.
+  + TC7-158 (Moi): Kiem tra tinh nang theo doi theo bien tu chon, khoang cach interval va khoang bu offset.
+- Ket qua kiem thu: 10/10 test cases PASSED 100%.
+
+3. DANH SACH TEP DA CHINH SUA:
+- PAKMA (current)/PyPAKMA_2/gui/dlg/live_values_dialog.py
+- PAKMA (current)/PyPAKMA_2/resources/i18n/en.json
+- PAKMA (current)/PyPAKMA_2/resources/i18n/vi.json
+- PAKMA (current)/PyPAKMA_2/resources/i18n/de.json
+- PAKMA (current)/PyPAKMA_2/tests/test_tc7_model_livevalues_081.py
+- PAKMA (current)/PyPAKMA_2/changelog/LIVE_VALUES_UPDATE_LOG.txt
+
+4. HUONG DAN GHI NHAN VERSION VA MERGE CODE TREN MAY KHAC:
+- Khi commit git:
+  git add PyPAKMA_2/gui/dlg/live_values_dialog.py
+  git add PyPAKMA_2/resources/i18n/*.json
+  git add PyPAKMA_2/tests/test_tc7_model_livevalues_081.py
+  git add PyPAKMA_2/changelog/LIVE_VALUES_UPDATE_LOG.txt
+  git commit -m "feat(model): LiveValuesDialog vertical layout, variable visibility filter, custom track var, interval and offset"
+
+- Khi merge/pull o may khac:
+  Neu xay ra xung dot tai live_values_dialog.py, uu tien chap nhan ban moi nay (incoming / ours)
+  vi da bao toan 100% tuong thich nguoc va mo rong day du tinh nang cho Tab Model.
+================================================================================

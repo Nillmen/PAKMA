@@ -1,27 +1,23 @@
 """
 Bang gia tri dang chay cua mo hinh vat ly (LiveValuesDialog).
 
-Ly do co: PAKMA 2002 liet ke moi bien trong bang 5 cot
-"Variable / Bezeichnung / Vorgabe / Letzter W. / Neuer W."
-(fpakvars.pas dong 82-86) va cap nhat "Letzter W."/"Neuer W." sau tung buoc
-tinh. JPAKMA khong chuyen duoc cua nay sang (chi co InspectorView xem thuoc
-tinh cua model, khong xem duoc chuoi gia tri theo thoi gian), nen PyPAKMA
-cung khong co. Doan nay bo phan that do: khi bam Play, moi buoc tinh cua
-PMEEngine in ra mot dong "buoc / thoi diem / gia tri tung khoi PM".
-
-Kien truc: file nam o tang gui, chi noi vao signal cong khai cua PMEEngine
-(step_dispatched, state_changed, simulation_finished) va doc
-trace_buffer cua engine de xem lai buoc cu. Khong them bot bat ky thuoc tinh
-nao vao model, vì vay tep .pap khong doi dinh dang.
+Cai tien:
+- Bieu dien bien theo chieu DOC (moi bien 1 hang, co cot Ten bien, cot Gia tri hien tai,
+  va cac cot diem do theo thoi gian/bien quy chieu). Ho tro chuyen doi sang chieu NGANG.
+- Bo loc hien thi: danh sach checklist cho phep chon an/hien tung bien linh hoat.
+- Bo theo doi linh hoat: cho phep chon bien theo doi (khong chi co dinh bien t),
+  kem thiet lap khoang cach gia tri (interval) va khoang bu (offset).
+- Luu dem snapshot va xuat CSV theo dung cau hinh va cac bien dang hien thi.
 """
 from typing import Optional
 
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
     QPushButton, QLabel, QAbstractItemView, QHeaderView, QMessageBox,
-    QWidget
+    QWidget, QSplitter, QListWidget, QListWidgetItem, QComboBox,
+    QDoubleSpinBox
 )
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 
 from gui.util import file_dialog
 from util.i18n import tr, bind_text
@@ -31,54 +27,162 @@ CSV_FILTER = "CSV file (*.csv)"
 
 # So hien thi: 6 chu so co nghia, bao "9.81" va "1000000" deu ngan.
 VALUE_FORMAT = "{:.6g}"
-# Tran so dong du luu trong bang. Trace buffer co the lon hon nhieu (mot
-# du án chay dai hang chuc nghin buoc); bang chi la cua so nhin, khong phai
-# bom du lieu, nen gi cu cho nho de giao dien khong girog.
 MAX_ROWS = 1000
+MAX_COLS = 1000
 
 
 class LiveValuesDialog(QDialog):
-    """Bảng theo dõi giá trị từng bước của các khối mô hình khi mô phỏng chạy."""
+    """Bang theo doi gia tri tung buoc cua cac khoi mo hinh khi mo phong chay."""
 
     def __init__(self, engine, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.engine = engine
-        # Cột hiển thị: biến thời gian + tên trong cuả mỗi khoi PM.
+
+        # Danh sach bien trong mo hinh
         self.var_names: list[str] = []
-        # Dong bang luu theo thu tu xuat hiên (dong 0 = buoc muon nhat trong
-        # tam nhin thay), khong phai thu buoc; de tr ra trace_buffer khi dong bang.
+        self._visible_vars: set[str] = set()
+
+        # Cau hinh theo doi: bien quy chieu, khoang cach (interval), khoang bu (offset)
+        self._tracking_var: str = "t"
+        self._interval: float = 0.0
+        self._offset: float = 0.0
+        self._orientation: str = "vertical"  # "vertical" hoac "horizontal"
+
+        # Luu tru du lieu
+        self._snapshots: list[dict] = []
+        self._current_state: dict = {}
+        self._current_t: float = 0.0
+        self._last_tracked_val: Optional[float] = None
+        self._first_snapshot_taken: bool = False
         self._step_indexes: list[int] = []
-        self._frozen = False
-        self._sim_running = False
+
+        self._frozen: bool = False
+        self._sim_running: bool = False
 
         self.setWindowTitle(tr("livevals.title", "Live values"))
-        self.resize(620, 420)
+        self.resize(780, 480)
+
         self._build_ui()
         self._wire_engine()
-        self._setup_columns()
+        self._setup_variables()
         self._update_status()
 
     # ----------------------------------------------------------------- UI
 
     def _build_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(6)
+        root_layout = QVBoxLayout(self)
+        root_layout.setContentsMargins(8, 8, 8, 8)
+        root_layout.setSpacing(6)
 
-        self.table = QTableWidget(0, 0, self)
+        # Thanh dieu khien tren cung: Bien theo doi, Khoang cach, Offset, Chieu hien thi
+        top_bar = QHBoxLayout()
+        top_bar.setSpacing(6)
+
+        self.lbl_track_var = QLabel(self)
+        bind_text(self.lbl_track_var, "livevals.track_var", "Track by:")
+        top_bar.addWidget(self.lbl_track_var)
+
+        self.combo_track_var = QComboBox(self)
+        self.combo_track_var.currentTextChanged.connect(self._on_track_var_changed)
+        top_bar.addWidget(self.combo_track_var)
+
+        top_bar.addSpacing(6)
+
+        self.lbl_interval = QLabel(self)
+        bind_text(self.lbl_interval, "livevals.interval", "Interval:")
+        top_bar.addWidget(self.lbl_interval)
+
+        self.spin_interval = QDoubleSpinBox(self)
+        self.spin_interval.setRange(0.0, 1000000.0)
+        self.spin_interval.setSingleStep(0.1)
+        self.spin_interval.setDecimals(4)
+        self.spin_interval.setSpecialValueText(tr("livevals.all_steps", "0 (All steps)"))
+        self.spin_interval.setValue(0.0)
+        self.spin_interval.valueChanged.connect(self._on_interval_changed)
+        top_bar.addWidget(self.spin_interval)
+
+        top_bar.addSpacing(6)
+
+        self.lbl_offset = QLabel(self)
+        bind_text(self.lbl_offset, "livevals.offset", "Offset:")
+        top_bar.addWidget(self.lbl_offset)
+
+        self.spin_offset = QDoubleSpinBox(self)
+        self.spin_offset.setRange(-1000000.0, 1000000.0)
+        self.spin_offset.setSingleStep(0.1)
+        self.spin_offset.setDecimals(4)
+        self.spin_offset.setValue(0.0)
+        self.spin_offset.valueChanged.connect(self._on_offset_changed)
+        top_bar.addWidget(self.spin_offset)
+
+        top_bar.addSpacing(10)
+
+        self.lbl_orientation = QLabel(self)
+        bind_text(self.lbl_orientation, "livevals.orientation", "Layout:")
+        top_bar.addWidget(self.lbl_orientation)
+
+        self.combo_orientation = QComboBox(self)
+        self.combo_orientation.addItem(tr("livevals.orient_vertical", "Vertical (Variables in rows)"), "vertical")
+        self.combo_orientation.addItem(tr("livevals.orient_horizontal", "Horizontal (Variables in columns)"), "horizontal")
+        self.combo_orientation.currentIndexChanged.connect(self._on_orientation_changed)
+        top_bar.addWidget(self.combo_orientation)
+
+        top_bar.addStretch(1)
+        root_layout.addLayout(top_bar)
+
+        # Khung chinh: QSplitter chia 2 cot (Cot trai: Bo loc bien; Cot phai: Bang gia tri)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal, self)
+
+        # Panel bo loc bien
+        filter_widget = QWidget(self.splitter)
+        filter_layout = QVBoxLayout(filter_widget)
+        filter_layout.setContentsMargins(0, 0, 0, 0)
+        filter_layout.setSpacing(4)
+
+        self.lbl_filter_title = QLabel(filter_widget)
+        font = self.lbl_filter_title.font()
+        font.setBold(True)
+        self.lbl_filter_title.setFont(font)
+        bind_text(self.lbl_filter_title, "livevals.var_filter_title", "Variables")
+        filter_layout.addWidget(self.lbl_filter_title)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(4)
+        self.btn_select_all = QPushButton(filter_widget)
+        bind_text(self.btn_select_all, "livevals.select_all", "All")
+        self.btn_select_all.clicked.connect(self.select_all_variables)
+        btn_row.addWidget(self.btn_select_all)
+
+        self.btn_deselect_all = QPushButton(filter_widget)
+        bind_text(self.btn_deselect_all, "livevals.deselect_all", "None")
+        self.btn_deselect_all.clicked.connect(self.deselect_all_variables)
+        btn_row.addWidget(self.btn_deselect_all)
+        filter_layout.addLayout(btn_row)
+
+        self.list_vars = QListWidget(filter_widget)
+        self.list_vars.itemChanged.connect(self._on_var_item_changed)
+        filter_layout.addWidget(self.list_vars)
+        filter_widget.setMinimumWidth(120)
+        filter_widget.setMaximumWidth(220)
+
+        # Bang gia tri
+        self.table = QTableWidget(0, 0, self.splitter)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(
-            QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(
-            QAbstractItemView.SelectionMode.SingleSelection)
-        self.table.verticalHeader().setVisible(False)
-        self.table.horizontalHeader().setHighlightSections(False)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.itemSelectionChanged.connect(self._on_row_selected)
-        layout.addWidget(self.table, 1)
 
+        self.splitter.addWidget(filter_widget)
+        self.splitter.addWidget(self.table)
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
+        root_layout.addWidget(self.splitter, 1)
+
+        # Dong trang thai
         self.lbl_status = QLabel(self)
-        layout.addWidget(self.lbl_status)
+        root_layout.addWidget(self.lbl_status)
 
+        # Thanh nut bam duoi cung
         row = QHBoxLayout()
         row.setSpacing(6)
         self.btn_freeze = QPushButton(self)
@@ -104,7 +208,7 @@ class LiveValuesDialog(QDialog):
         self.btn_close.clicked.connect(self.close)
         row.addWidget(self.btn_close)
 
-        layout.addLayout(row)
+        root_layout.addLayout(row)
 
     def _wire_engine(self):
         """Noi dung vao cac signal cong khai cua dong ho mo phong."""
@@ -112,14 +216,17 @@ class LiveValuesDialog(QDialog):
         self.engine.state_changed.connect(self._on_state_changed)
         self.engine.simulation_finished.connect(self._on_finished)
 
-    # ------------------------------------------------------- cột / dữ liệu
+    # -------------------------------------------------- Khoi tao bien & bo loc
 
-    def _setup_columns(self):
-        """Danh sach cot: bien thoi gian + ten trong cua moi khoi PM trong du an."""
+    def _time_var_name(self) -> str:
+        params = getattr(getattr(self.engine, "solver", None), "params", None)
+        return getattr(params, "integrator", None) or "t"
+
+    def _setup_variables(self):
+        """Quet danh sach bien trong mo hinh va cap nhat bo loc, combobox."""
         doc = getattr(self.engine, "doc", None)
         widgets = list(getattr(getattr(doc, "model", None), "widgets", {}).values())
-        params = getattr(getattr(self.engine, "solver", None), "params", None)
-        time_var = getattr(params, "integrator", None) or "t"
+        time_var = self._time_var_name()
 
         names = [time_var]
         for wm in widgets:
@@ -127,40 +234,222 @@ class LiveValuesDialog(QDialog):
             if name and name not in names:
                 names.append(name)
 
+        old_vis = set(self._visible_vars)
         self.var_names = names
-        self.table.setColumnCount(len(names))
-        self.table.setHorizontalHeaderLabels(names)
-        header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        if len(names) > 1:
-            header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self._visible_vars = set(names) if not old_vis else (old_vis & set(names)) | (set(names) - old_vis)
+
+        # Cap nhat combobox theo doi bien
+        cur_track = self.combo_track_var.currentText()
+        self.combo_track_var.blockSignals(True)
+        self.combo_track_var.clear()
+        self.combo_track_var.addItems(names)
+        if cur_track in names:
+            self.combo_track_var.setCurrentText(cur_track)
+        else:
+            self.combo_track_var.setCurrentText(time_var)
+            self._tracking_var = time_var
+        self.combo_track_var.blockSignals(False)
+
+        # Cap nhat danh sach checklist bien
+        self.list_vars.blockSignals(True)
+        self.list_vars.clear()
+        for name in names:
+            item = QListWidgetItem(name, self.list_vars)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            check_state = Qt.CheckState.Checked if name in self._visible_vars else Qt.CheckState.Unchecked
+            item.setCheckState(check_state)
+        self.list_vars.blockSignals(False)
+
+        self._rebuild_table()
         self._update_status()
 
-    def _format_row(self, t: float, state: dict) -> list[str]:
-        """Mot dong chuoi theo thu tu cot; bien thieu trong state in trong."""
-        cells = [VALUE_FORMAT.format(float(t))]
-        for name in self.var_names[1:]:
-            value = state.get(name)
-            if value is None:
-                cells.append("")
-            else:
-                try:
-                    cells.append(VALUE_FORMAT.format(float(value)))
-                except (TypeError, ValueError):
-                    cells.append(str(value))
-        return cells
+    # ---------------------------------------------------- Xu ly theo doi & UI
 
-    # ------------------------------------------------------------- signal
+    def _on_track_var_changed(self, text: str):
+        if text:
+            self._tracking_var = text
+            self._last_tracked_val = None
+            self._first_snapshot_taken = False
+            self._update_status()
+
+    def _on_interval_changed(self, val: float):
+        self._interval = float(val)
+        self._update_status()
+
+    def _on_offset_changed(self, val: float):
+        self._offset = float(val)
+        self._update_status()
+
+    def _on_orientation_changed(self, idx: int):
+        data = self.combo_orientation.currentData()
+        if data:
+            self.set_orientation(data)
+
+    def set_orientation(self, orient: str):
+        """Chuyen chieu hien thi: 'vertical' (Doc) hoac 'horizontal' (Ngang)."""
+        if orient not in ("vertical", "horizontal"):
+            return
+        if self._orientation != orient:
+            self._orientation = orient
+            self.combo_orientation.blockSignals(True)
+            idx = self.combo_orientation.findData(orient)
+            if idx >= 0:
+                self.combo_orientation.setCurrentIndex(idx)
+            self.combo_orientation.blockSignals(False)
+            self._rebuild_table()
+
+    def set_tracking_config(self, var_name: str, interval: float = 0.0, offset: float = 0.0):
+        """Thiet lap cau hinh theo doi bang ma lenh (ho tro test)."""
+        if var_name in self.var_names:
+            self.combo_track_var.setCurrentText(var_name)
+            self._tracking_var = var_name
+        self.spin_interval.setValue(interval)
+        self._interval = float(interval)
+        self.spin_offset.setValue(offset)
+        self._offset = float(offset)
+        self._last_tracked_val = None
+        self._first_snapshot_taken = False
+
+    def select_all_variables(self):
+        """Chon tat ca bien."""
+        self.list_vars.blockSignals(True)
+        for i in range(self.list_vars.count()):
+            self.list_vars.item(i).setCheckState(Qt.CheckState.Checked)
+        self.list_vars.blockSignals(False)
+        self._visible_vars = set(self.var_names)
+        self._apply_visibility()
+
+    def deselect_all_variables(self):
+        """Bo chon tat ca bien."""
+        self.list_vars.blockSignals(True)
+        for i in range(self.list_vars.count()):
+            self.list_vars.item(i).setCheckState(Qt.CheckState.Unchecked)
+        self.list_vars.blockSignals(False)
+        self._visible_vars.clear()
+        self._apply_visibility()
+
+    def _on_var_item_changed(self, item: QListWidgetItem):
+        name = item.text()
+        if item.checkState() == Qt.CheckState.Checked:
+            self._visible_vars.add(name)
+        else:
+            self._visible_vars.discard(name)
+        self._apply_visibility()
+
+    def set_variable_visible(self, var_name: str, visible: bool):
+        """An/hien bien bang ma lenh (ho tro test)."""
+        if visible:
+            self._visible_vars.add(var_name)
+        else:
+            self._visible_vars.discard(var_name)
+        self.list_vars.blockSignals(True)
+        for i in range(self.list_vars.count()):
+            item = self.list_vars.item(i)
+            if item.text() == var_name:
+                item.setCheckState(Qt.CheckState.Checked if visible else Qt.CheckState.Unchecked)
+                break
+        self.list_vars.blockSignals(False)
+        self._apply_visibility()
+
+    def is_variable_visible(self, var_name: str) -> bool:
+        return var_name in self._visible_vars
+
+    def _apply_visibility(self):
+        """Cap nhat an/hien cac hang hoac cot tren QTableWidget."""
+        if self._orientation == "vertical":
+            for r, name in enumerate(self.var_names):
+                self.table.setRowHidden(r, name not in self._visible_vars)
+        else:
+            for c, name in enumerate(self.var_names):
+                self.table.setColumnHidden(c, name not in self._visible_vars)
+
+    # ------------------------------------------------------ Dinh dang & Tao bang
+
+    def _format_value(self, val) -> str:
+        if val is None or val == "":
+            return ""
+        try:
+            return VALUE_FORMAT.format(float(val))
+        except (TypeError, ValueError):
+            return str(val)
+
+    def _rebuild_table(self):
+        """Xay dung lai toan bo bang theo chieu hien tai va danh sach snapshots."""
+        self.table.setRowCount(0)
+        self.table.setColumnCount(0)
+
+        if self._orientation == "vertical":
+            # Chieu doc: Moi bien la 1 hang
+            # Cot 0: Ten bien, Cot 1: Gia tri hien tai, Cot 2+: Cac snapshot
+            num_rows = len(self.var_names)
+            num_cols = 2 + len(self._snapshots)
+            self.table.setRowCount(num_rows)
+            self.table.setColumnCount(num_cols)
+
+            headers = [tr("livevals.col_var", "Variable"), tr("livevals.col_current", "Current")]
+            for snap in self._snapshots:
+                headers.append(VALUE_FORMAT.format(snap["ref_val"]))
+            self.table.setHorizontalHeaderLabels(headers)
+
+            for r, name in enumerate(self.var_names):
+                # Cot 0: Ten bien
+                item_name = QTableWidgetItem(name)
+                font = item_name.font()
+                font.setBold(True)
+                item_name.setFont(font)
+                self.table.setItem(r, 0, item_name)
+
+                # Cot 1: Gia tri hien tai
+                cur_val = self._current_t if name == self._time_var_name() else self._current_state.get(name)
+                item_cur = QTableWidgetItem(self._format_value(cur_val))
+                item_cur.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.table.setItem(r, 1, item_cur)
+
+                # Cot 2+: Cac snapshot da ghi
+                for c_idx, snap in enumerate(self._snapshots):
+                    s_val = snap["t"] if name == self._time_var_name() else snap["state"].get(name)
+                    item_s = QTableWidgetItem(self._format_value(s_val))
+                    item_s.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                    self.table.setItem(r, 2 + c_idx, item_s)
+
+            h_header = self.table.horizontalHeader()
+            h_header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+            if self.table.columnCount() > 0:
+                h_header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+                if self.table.columnCount() > 1:
+                    h_header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+
+        else:
+            # Chieu ngang: Moi bien la 1 cot, cac snapshot la tung hang (moi nhat tren cung)
+            self.table.setColumnCount(len(self.var_names))
+            self.table.setHorizontalHeaderLabels(self.var_names)
+            h_header = self.table.horizontalHeader()
+            h_header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+            if len(self.var_names) > 1:
+                h_header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+
+            # Snapshots ghi theo thu tu nguoc lai (moi nhat tren dau dong 0)
+            self.table.setRowCount(len(self._snapshots))
+            for r_idx, snap in enumerate(reversed(self._snapshots)):
+                for c_idx, name in enumerate(self.var_names):
+                    s_val = snap["t"] if name == self._time_var_name() else snap["state"].get(name)
+                    item = QTableWidgetItem(self._format_value(s_val))
+                    if c_idx == 0:
+                        item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                    self.table.setItem(r_idx, c_idx, item)
+
+        self._apply_visibility()
+
+    # ------------------------------------------------------------- Engine Signals
 
     def _on_state_changed(self, state: str):
         from util.constants import SIM_STATE_RUNNING
         self._sim_running = (state == SIM_STATE_RUNNING)
         if self._sim_running:
-            # Bam Play la sang bang moi: dong cu cua lan chay truoc de lay
-            # so sinh khong con dung voi buoc tinh moi.
             if not self._frozen:
                 self.clear_values(keep_columns=True)
-            self._on_freeze_toggled(False) if self._frozen else None
+            if self._frozen:
+                self.btn_freeze.setChecked(False)
         self._update_status()
 
     def _on_finished(self):
@@ -168,64 +457,133 @@ class LiveValuesDialog(QDialog):
         self._update_status()
 
     def _on_step(self, t: float, state: dict):
-        """Mot buoc tinh moi: them mot dong len dau bang (che do live)."""
+        """Mot buoc tinh moi tu engine: cap nhat gia tri hien tai va ghi snapshot neu thoa man."""
         if self._frozen:
             return
-        if state and self.table.columnCount() <= 1:
-            # Mo du an sau khi mo bang (hoc bang con trong) -> cap nhat cot.
-            self._setup_columns()
+
+        if state and len(self.var_names) <= 1:
+            self._setup_variables()
         if not self.var_names:
             return
 
-        step_index = len(getattr(self.engine.trace_buffer, "snapshots", []))
-        self._insert_row(step_index, self._format_row(t, state))
+        self._current_t = float(t)
+        self._current_state = dict(state)
+        time_var = self._time_var_name()
+
+        # 1. Cap nhat cot "Hien tai" neu dang o che do doc
+        if self._orientation == "vertical":
+            for r, name in enumerate(self.var_names):
+                val = t if name == time_var else state.get(name)
+                item = self.table.item(r, 1)
+                if item is not None:
+                    item.setText(self._format_value(val))
+
+        # 2. Xac dinh gia tri bien quy chieu (tracking variable)
+        ref_raw = t if self._tracking_var == time_var else state.get(self._tracking_var)
+        try:
+            ref_num = float(ref_raw) if ref_raw is not None else None
+        except (TypeError, ValueError):
+            ref_num = None
+
+        if ref_num is None:
+            # Khong the danh gia dieu kien theo doi
+            return
+
+        # 3. Kiem tra dieu kien ghi nhan snapshot (Offset & Interval)
+        should_record = False
+        if not self._first_snapshot_taken:
+            # Diem dau tien can dat nguong offset
+            if ref_num >= self._offset - 1e-9:
+                should_record = True
+                self._first_snapshot_taken = True
+                self._last_tracked_val = ref_num
+        else:
+            if self._interval <= 0.0:
+                should_record = True
+                self._last_tracked_val = ref_num
+            else:
+                if self._last_tracked_val is None or abs(ref_num - self._last_tracked_val) >= self._interval - 1e-9:
+                    should_record = True
+                    self._last_tracked_val = ref_num
+
+        if should_record:
+            step_index = len(getattr(self.engine.trace_buffer, "snapshots", []))
+            snapshot = {
+                "step_index": step_index,
+                "t": float(t),
+                "ref_val": ref_num,
+                "state": dict(state)
+            }
+            self._snapshots.append(snapshot)
+            self._step_indexes.insert(0, step_index)
+
+            if self._orientation == "vertical":
+                col_idx = self.table.columnCount()
+                self.table.insertColumn(col_idx)
+                self.table.setHorizontalHeaderItem(
+                    col_idx, QTableWidgetItem(VALUE_FORMAT.format(ref_num)))
+
+                for r, name in enumerate(self.var_names):
+                    val = t if name == time_var else state.get(name)
+                    item = QTableWidgetItem(self._format_value(val))
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                    self.table.setItem(r, col_idx, item)
+
+                while self.table.columnCount() > MAX_COLS + 2:
+                    self.table.removeColumn(2)
+                    if self._snapshots:
+                        self._snapshots.pop(0)
+
+                # Cuon theo chieu ngang den cot moi nhat
+                self.table.scrollToBottom()
+
+            else:
+                # Che do ngang: chen dong 0 len dau bang
+                self.table.insertRow(0)
+                for c, name in enumerate(self.var_names):
+                    val = t if name == time_var else state.get(name)
+                    item = QTableWidgetItem(self._format_value(val))
+                    if c == 0:
+                        item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                    self.table.setItem(0, c, item)
+
+                while self.table.rowCount() > MAX_ROWS:
+                    self.table.removeRow(self.table.rowCount() - 1)
+                    if self._snapshots:
+                        self._snapshots.pop(0)
+
         self._update_status()
 
-    def _insert_row(self, step_index: int, cells: list[str]):
-        self.table.insertRow(0)
-        for column, text in enumerate(cells):
-            item = QTableWidgetItem(text)
-            if column == 0:
-                item.setTextAlignment(
-                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            self.table.setItem(0, column, item)
-        self._step_indexes.insert(0, step_index)
-
-        # Cat bo dong cu nhat khi vuot tran tam nhin thay.
-        while self.table.rowCount() > MAX_ROWS:
-            self.table.removeRow(self.table.rowCount() - 1)
-            self._step_indexes.pop()
-
-    # --------------------------------------------------------------- actions
+    # --------------------------------------------------------------- Actions
 
     def _on_freeze_toggled(self, checked: bool):
-        """Dong bang: ngung ghi them de xem ky, va mo khong che chon dong."""
         self._frozen = bool(checked)
         if not checked:
             self.table.clearSelection()
         self._update_status()
 
     def _on_row_selected(self):
-        """Khi dong bang, chon mot dong de doc lai gia tri cua buoc do."""
         if not self._frozen:
             return
         self._update_status()
 
     def clear_values(self, keep_columns: bool = True):
-        """Xoa toan bo dong (gi nguyen cot)."""
-        self.table.setRowCount(0)
+        """Xoa toan bo du lieu snapshots da ghi."""
+        self._snapshots.clear()
         self._step_indexes.clear()
-        if not keep_columns:
-            self._setup_columns()
+        self._last_tracked_val = None
+        self._first_snapshot_taken = False
+        self._rebuild_table()
         self._update_status()
 
     def export_csv(self):
-        """Xuat bang ra tep CSV; chi xuat nhung dong dang hien thi."""
-        if self.table.rowCount() == 0:
+        """Xuat bang ra tep CSV theo dung chieu va cac bien dang duoc chon hien thi."""
+        if not self._snapshots and not (self._orientation == "vertical" and self._current_state):
             QMessageBox.information(
                 self, tr("livevals.export_title", "Export values"),
                 tr("livevals.export_empty", "There are no rows to export yet."))
             return
+
         path, _ = file_dialog.get_save_file_name(
             self, tr("livevals.export_title", "Export values"),
             CSV_FILTER, hint="live_values.csv")
@@ -233,67 +591,89 @@ class LiveValuesDialog(QDialog):
             return
         if not path.lower().endswith(".csv"):
             path += ".csv"
+
+        time_var = self._time_var_name()
         try:
             with open(path, "w", encoding="utf-8-sig", newline="") as handle:
-                handle.write(";".join(self.var_names) + "\n")
-                for row in range(self.table.rowCount()):
-                    cells = []
-                    for column in range(self.table.columnCount()):
-                        item = self.table.item(row, column)
-                        cells.append(item.text() if item else "")
-                    handle.write(";".join(cells) + "\n")
+                if self._orientation == "vertical":
+                    # Che do doc: Dong dau la tieu de cot (Bien, Hien tai, snap1, snap2...)
+                    headers = [tr("livevals.col_var", "Variable"), tr("livevals.col_current", "Current")]
+                    for snap in self._snapshots:
+                        headers.append(VALUE_FORMAT.format(snap["ref_val"]))
+                    handle.write(";".join(headers) + "\n")
+
+                    # Cac dong cho tung bien dang hien thi
+                    for name in self.var_names:
+                        if name not in self._visible_vars:
+                            continue
+                        cur_val = self._current_t if name == time_var else self._current_state.get(name)
+                        row = [name, self._format_value(cur_val)]
+                        for snap in self._snapshots:
+                            v = snap["t"] if name == time_var else snap["state"].get(name)
+                            row.append(self._format_value(v))
+                        handle.write(";".join(row) + "\n")
+
+                else:
+                    # Che do ngang: Dong tieu de la cac bien hien thi
+                    visible_names = [n for n in self.var_names if n in self._visible_vars]
+                    handle.write(";".join(visible_names) + "\n")
+                    # Ghi theo thu tu moi nhat -> cu nhat (nhu tren table)
+                    for snap in reversed(self._snapshots):
+                        row = []
+                        for name in visible_names:
+                            v = snap["t"] if name == time_var else snap["state"].get(name)
+                            row.append(self._format_value(v))
+                        handle.write(";".join(row) + "\n")
+
         except OSError as exc:
             QMessageBox.warning(
                 self, tr("livevals.export_title", "Export values"),
-                tr("livevals.export_failed",
-                   "The file could not be written: {error}").format(error=exc))
+                tr("livevals.export_failed", "The file could not be written: {error}").format(error=exc))
             return
+
+        count = len(self.var_names) if self._orientation == "vertical" else len(self._snapshots)
         parent_frame = self.window()
         status = getattr(parent_frame, "statusBar", None)
         if callable(status):
             status().showMessage(
                 tr("livevals.export_done", "Saved {count} rows to: {path}").format(
-                    count=self.table.rowCount(), path=path), 5000)
+                    count=count, path=path), 5000)
 
-    # --------------------------------------------------------------- status
+    # --------------------------------------------------------------- Status
 
     def _update_status(self):
-        """Mot dòng dien giai: bang dang chay hay dong, co bao nhieu dong."""
         total = len(getattr(self.engine.trace_buffer, "snapshots", []))
+        snap_count = len(self._snapshots)
+
         if self._frozen:
-            row = self.table.currentRow()
-            if row >= 0 and row < len(self._step_indexes):
-                text = tr("livevals.status_frozen_row",
-                          "Frozen - showing step {step} of {total} computed steps."
-                          ).format(step=self._step_indexes[row], total=total)
-            else:
-                text = tr("livevals.status_frozen",
-                          "Frozen - pick a row to read that step back.")
+            text = tr("livevals.status_frozen", "Frozen - pick a row to read that step back.")
         elif self._sim_running:
-            text = tr("livevals.status_running",
-                      "Running - {rows} of {total} steps shown.").format(
-                          rows=self.table.rowCount(), total=total)
-        elif total:
-            text = tr("livevals.status_finished",
-                      "Last run finished with {total} steps.").format(total=total)
+            text = tr(
+                "livevals.status_running_config",
+                "Running - {count} snapshots recorded (track by {var}, interval {interval}, offset {offset})."
+            ).format(
+                count=snap_count,
+                var=self._tracking_var,
+                interval=self._interval,
+                offset=self._offset
+            )
+        elif snap_count:
+            text = tr("livevals.status_finished", "Last run finished with {total} steps.").format(total=snap_count)
         else:
-            text = tr("livevals.status_empty",
-                      "Press Play to fill this table with the values of each step.")
+            text = tr("livevals.status_empty", "Press Play to fill this table with the values of each step.")
         self.lbl_status.setText(text)
 
-    # ----------------------------------------------------------------- hook
+    # ---------------------------------------------------------------- Hook
 
     def showEvent(self, event):
-        """Mo bang len: lay cot theo du an hien tai va doc lai lan chay guong nhat."""
         super().showEvent(event)
-        self._setup_columns()
+        self._setup_variables()
 
     def closeEvent(self, event):
-        """Thoat bang: ngat ket noi de engine khong con goi ve object da bi huy."""
         try:
             self.engine.step_dispatched.disconnect(self._on_step)
             self.engine.state_changed.disconnect(self._on_state_changed)
             self.engine.simulation_finished.disconnect(self._on_finished)
         except (TypeError, RuntimeError):
-            pass  # da ngat hoac object da bi huy
+            pass
         super().closeEvent(event)
