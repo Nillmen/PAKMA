@@ -10,7 +10,10 @@ Chạy:  py -m pytest tests/test_note_bug_fixes.py -v
   Bug 5: _rect khối PM cập nhật theo symbolSize (neo đọc đúng kích thước).
   Bug 6: Ô công thức arrow/vector đồng nhất ngữ cảnh + thông báo với đối tượng khác.
   Polygon: OrtSheet ẩn khối chọn điểm neo, X/Y luôn theo tâm.
+  Input Controls: 6 widget nhập liệu neo hoạt động không cần view; bấm neo DỜI vật.
 """
+import importlib
+
 import pytest
 from PyQt6.QtCore import QPointF
 from PyQt6.QtWidgets import QGraphicsScene
@@ -184,3 +187,62 @@ def test_polygon_hides_self_anchor_grid(qtbot):
     pd2, ort2 = _open_sheet(rect, OrtSheet)
     qtbot.addWidget(pd2)
     assert ort2._anchor_box.isHidden() is False
+
+
+# --------------------------------------------- 6 widget Input Controls
+INPUT_CONTROLS = [
+    ("gui.widget.button_widget", "ButtonWidget"),
+    ("gui.widget.choice_widget", "ChoiceWidget"),
+    ("gui.widget.edit_widget", "EditWidget"),
+    ("gui.widget.option_widget", "OptionWidget"),
+    ("gui.widget.scrollbar_widget", "ScrollbarWidget"),
+    ("gui.widget.touchpad_widget", "TouchpadWidget"),
+]
+
+
+@pytest.mark.parametrize("mod, cls", INPUT_CONTROLS)
+def test_input_control_anchor_click_moves_widget(qtbot, mod, cls):
+    """Dialog dựng KHÔNG kèm view vẫn resolve được widget; bấm neo GIỮ NGUYÊN X/Y
+    và DỜI vật để neo mới rơi đúng toạ độ cũ; OK không nhảy thêm."""
+    C = getattr(importlib.import_module(mod), cls)
+    scene = QGraphicsScene()
+    w = C("obj1")
+    scene.addItem(w)
+    w.setPos(300.0, 400.0)
+    mx, my = w.model_xy_from_pos(QPointF(300.0, 400.0))
+    w.model.put("x", mx)
+    w.model.put("y", my)
+    pos0 = QPointF(w.pos())
+
+    pd = w.create_property_dialog()          # parent=None (không có view)
+    qtbot.addWidget(pd)
+    assert pd.widget is w                     # nhờ widget=self
+    ort = next(s for s in pd.sheets if isinstance(s, OrtSheet))
+    assert ort._resolve_owner_widget() is w
+
+    x0 = ort.edit_x.text()
+    y0 = ort.edit_y.text()
+    ort._anchor_buttons["topleft"].click()
+    # X/Y giữ nguyên; vật dời CÙNG hướng nút (lên–trái).
+    assert ort.edit_x.text() == x0
+    assert ort.edit_y.text() == y0
+    assert w.pos().x() < pos0.x() and w.pos().y() < pos0.y()
+    # Điểm ĐỐI DIỆN neo (bottom-right) ghim đúng toạ độ cũ.
+    br = w.mapToScene(w.self_anchor_local_point("bottomright"))
+    assert br.x() == pytest.approx(pos0.x())
+    assert br.y() == pytest.approx(pos0.y())
+
+    # Ấn 'center' -> quay về giữa.
+    ort._anchor_buttons["center"].click()
+    assert w.pos().x() == pytest.approx(pos0.x())
+    assert w.pos().y() == pytest.approx(pos0.y())
+
+    # Ấn lặp cùng nút -> lần 2 không dịch; OK/mở lại không trôi.
+    ort._anchor_buttons["topleft"].click()
+    pos_moved = QPointF(w.pos())
+    ort._anchor_buttons["topleft"].click()
+    assert w.pos() == pos_moved
+    pd.save_properties()
+    w.update_from_model()
+    assert w.pos().x() == pytest.approx(pos_moved.x())
+    assert w.pos().y() == pytest.approx(pos_moved.y())

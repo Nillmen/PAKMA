@@ -20,8 +20,9 @@ from gui.widget.triangle_widget import TriangleWidget
 from util.coord_convention import y_scene_to_user
 
 
-def test_triangle_click_anchor_does_not_shift_widget(qtbot):
-    """Click đổi điểm neo trong OrtSheet không làm xê dịch tam giác trên Canvas."""
+def test_triangle_click_anchor_moves_widget_same_direction(qtbot):
+    """Click đổi điểm neo: vật DỜI CÙNG hướng nút (ấn 'top' -> đi lên, 'bottom' ->
+    đi xuống), đúng bằng vector lệch của điểm neo; X/Y cập nhật theo neo mới."""
     scene = QGraphicsScene()
     tri = TriangleWidget("tri1")
     scene.addItem(tri)
@@ -36,24 +37,30 @@ def test_triangle_click_anchor_does_not_shift_widget(qtbot):
     assert float(ort.edit_x.text()) == pytest.approx(200.0)
     assert float(ort.edit_y.text()) == pytest.approx(-300.0)
 
-    # Click anchor 'top' (Apex) -> Tam giác đứng yên tại (200, 300), Y cập nhật thành đỉnh trên
-    top_scene = tri.mapToScene(tri.self_anchor_local_point("top"))
+    # 'top' -> vật đi LÊN; X/Y KHÔNG đổi.
     ort._anchor_buttons["top"].click()
-    assert tri.pos() == QPointF(200.0, 300.0)
-    assert float(ort.edit_x.text()) == pytest.approx(top_scene.x())
-    assert float(ort.edit_y.text()) == pytest.approx(y_scene_to_user(top_scene.y()))
+    assert tri.pos().y() < 300.0
+    assert float(ort.edit_x.text()) == pytest.approx(200.0)
+    assert float(ort.edit_y.text()) == pytest.approx(-300.0)
 
-    # Click anchor 'bottomleft' -> Tam giác đứng yên tại (200, 300), X/Y cập nhật theo góc dưới trái
-    bl_scene = tri.mapToScene(tri.self_anchor_local_point("bottomleft"))
-    ort._anchor_buttons["bottomleft"].click()
+    # 'center' -> quay về giữa.
+    ort._anchor_buttons["center"].click()
     assert tri.pos() == QPointF(200.0, 300.0)
-    assert float(ort.edit_x.text()) == pytest.approx(bl_scene.x())
-    assert float(ort.edit_y.text()) == pytest.approx(y_scene_to_user(bl_scene.y()))
 
-    # Bấm lưu OK -> tam giác vẫn đứng yên tại (200, 300)
+    # 'bottom' -> vật đi XUỐNG; ấn lặp cùng nút -> lần 2 không dịch.
+    ort._anchor_buttons["bottom"].click()
+    assert tri.pos().y() > 300.0
+    pos1 = QPointF(tri.pos())
+    ort._anchor_buttons["bottom"].click()
+    assert tri.pos() == pos1
+
+    # Bấm OK rồi mở lại: không trôi.
     pd.save_properties()
     tri.update_from_model()
-    assert tri.pos() == QPointF(200.0, 300.0)
+    pos_after = QPointF(tri.pos())
+    pd2 = tri.create_property_dialog()
+    qtbot.addWidget(pd2)
+    assert tri.pos() == pos_after
 
 
 def test_triangle_open_close_properties_stable_position(qtbot):
@@ -214,11 +221,15 @@ def test_custom_and_rotated_triangle_non_center_anchor_no_shift_on_open_close(qt
     assert tri.pos().y() == pytest.approx(pos_before.y(), abs=1e-4)
 
     ort = next(s for s in pd.sheets if isinstance(s, OrtSheet))
+    tx0 = ort.edit_x.text()
+    ty0 = ort.edit_y.text()
     ort._anchor_buttons["top"].click()
+    # 'top' -> vật dời CÙNG hướng nút (lên); X/Y không đổi.
+    assert tri.pos().y() < pos_before.y()
+    assert ort.edit_x.text() == tx0
+    assert ort.edit_y.text() == ty0
     pd.save_properties()
     tri.update_from_model()
-    assert tri.pos().x() == pytest.approx(pos_before.x(), abs=1e-2)
-    assert tri.pos().y() == pytest.approx(pos_before.y(), abs=1e-2)
 
     # 2. Mở lại Properties (đang ở neo 'top') rồi đóng tiếp -> không dịch chuyển dù chỉ 0.0001px
     pos_saved = QPointF(tri.pos())

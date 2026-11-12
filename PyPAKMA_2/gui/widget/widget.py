@@ -280,16 +280,25 @@ class Widget(QGraphicsItem):
     def _apply_anchor_position(self, tx: float, ty: float,
                                have_x: bool = True, have_y: bool = True,
                                anchor_name: Optional[str] = None) -> bool:
-        """Doi widget de DIEM NEO (anchor_name hoac doc model) dap xuong (tx, ty) scene.
+        """Doi widget de DIEM DOI DIEN diem neo (qua tam) dap xuong (tx, ty) scene.
 
-        Rotation-safe: tinh DELTA tren mapToScene (anchor_scene - pos) nen khong
-        bi anh huong boi xoay. Truc thieu term (have_*=False) GIU nguyen vi tri.
-        anchor='center' -> y het setPos(tx, ty) (hanh vi cu, tuong thich nguoic).
+        Nho vay nut chon neo hanh xu nhu ban di chuyen: an neo 'top-left' -> vat di
+        len-trai (vat dich CUNG huong voi nut), trong khi (tx, ty) van la toa do
+        cua X/Y khong doi. Rotation-safe: tinh DELTA tren mapToScene
+        (anchor_scene - pos) nen khong bi anh huong boi xoay. Truc thieu term
+        (have_*=False) GIU nguyen vi tri. anchor='center' -> off=0 -> y het
+        setPos(tx, ty) (hanh vi cu, tuong thich nguoc).
         Tra ve True neu widget THUC SU di chuyen (dung de bo qua repaint).
         """
+        # Dat DIEM DOI DIEN diem neo (qua tam) tai (tx, ty) -> tam vat dich CUNG
+        # huong voi nut neo (an tren-trai -> vat di len-trai). center -> off=0 nên
+        # giu nguyen hanh vi setPos(tx, ty).
         anchor_scene = self.mapToScene(self.self_anchor_local_point(anchor_name))
-        dx = (tx - anchor_scene.x()) if have_x else 0.0
-        dy = (ty - anchor_scene.y()) if have_y else 0.0
+        off = anchor_scene - self.pos()
+        ref_x = self.x() - off.x()
+        ref_y = self.y() - off.y()
+        dx = (tx - ref_x) if have_x else 0.0
+        dy = (ty - ref_y) if have_y else 0.0
         if abs(dx) < 1e-9 and abs(dy) < 1e-9:
             return False
         self.setPos(self.x() + dx, self.y() + dy)

@@ -453,19 +453,43 @@ class OrtSheet(PropertyDialogSheet):
                 pass
         return (u - 0.5) * w, (v - 0.5) * h
 
-    def _live_preview_location(self, *args):
-        """Gọi preview trên widget chủ từ chính văn bản đang gõ (chưa lưu).
+    def _resolve_owner_widget(self):
+        """Widget đang sửa: ưu tiên `owner.widget`; nếu thiếu (dialog dựng không
+        kèm widget/view) thì tra theo `model` trên scene. Tránh phụ thuộc ngầm
+        khiến thao tác neo/preview im lặng không làm gì."""
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner else None
+        if widget is not None:
+            return widget
+        scene = self._resolve_scene_for_owner()
+        model = getattr(self, "model", None)
+        if scene is not None and model is not None:
+            for item in scene.items():
+                if getattr(item, "model", None) is model:
+                    return item
+        return None
 
-        Bôi trơn qua validation_changed của FormulaLineEdit (đã debounce +
-        chặn khi cú pháp sai). Widget khối mới áp dụng; các loại khác bỏ qua.
-        Khi bật chế độ Delta, gốc (X₀, Y₀) được cộng thêm vào độ dời.
+    def _live_preview_location(self, *args):
+        """Cầu nối cho tín hiệu `validation_changed` của các ô nhập (không force)."""
+        self._preview_location(force=False)
+
+    def _preview_location(self, force: bool = False):
+        """Xem trước SỐNG vị trí của điểm neo từ văn bản đang gõ (chưa lưu).
+
+        Bôi trơn qua validation_changed của FormulaLineEdit (đã debounce + chặn
+        khi cú pháp sai). Widget khối mới áp dụng; các loại khác bỏ qua.
+        Khi bật chế độ Delta, gốc (X0, Y0) được cộng thêm vào độ dời.
+
+        force=False: bỏ qua khi trạng thái trùng `_loaded_state` — tránh dời vật
+        ngay lúc mở dialog (setText phát validation). force=True: luôn áp, dùng
+        khi người dùng CHỦ ĐỘNG đổi điểm neo.
 
         0.8.11: ô Y hiển thị theo quy ước vật lý Y-hướng-lên — trước khi đưa
-        cho widget (vẫn tính theo scene) phải lậtกลับ: số thuần thì đổi dấu,
+        cho widget (vẫn tính theo scene) phải lật lại: số thuần thì đổi dấu,
         công thức giữ nguyên vì engine đánh giá trực tiếp theo hệ scene.
         """
         st = getattr(self, "_loaded_state", None)
-        if st is not None:
+        if st is not None and not force:
             if (self.edit_x.text().strip() == st.get("x")
                     and self.edit_y.text().strip() == st.get("y")
                     and self.edit_x0.text().strip() == st.get("x0")
@@ -473,8 +497,7 @@ class OrtSheet(PropertyDialogSheet):
                     and self._delta_enabled() == st.get("rel")
                     and self._selected_anchor() == st.get("anchor")):
                 return
-        owner = self.get_owner()
-        widget = getattr(owner, "widget", None) if owner else None
+        widget = self._resolve_owner_widget()
         if widget is None or not hasattr(widget, "preview_location_from_text"):
             return
         base_x = base_y = 0.0
@@ -486,65 +509,23 @@ class OrtSheet(PropertyDialogSheet):
                                           base_x=base_x, base_y=base_y)
 
     def _on_anchor_button_clicked(self):
-        """Khi người dùng click chọn điểm neo mới trong lưới 3x3:
-        - Nếu đang dùng số thuần: GIỮ NGUYÊN vị trí vật thể trên canvas,
-          tính lại tọa độ của điểm neo mới vừa chọn và cập nhật vào ô edit_x/edit_y.
-        - Nếu đang dùng công thức: gọi live preview để công thức áp vào điểm neo mới."""
-        owner = self.get_owner()
-        widget = getattr(owner, "widget", None) if owner else None
+        """Bấm một điểm neo trong lưới 3x3: GIỮ NGUYÊN giá trị X/Y và DỜI vật để
+        điểm neo (đối diện qua tâm) rơi đúng giá trị toạ độ đó.
+
+        Nhờ đổi dấu vector lệch neo trong `Widget._apply_anchor_position`, vật dịch
+        CÙNG hướng với nút: ấn `top` -> đi LÊN, `bottom` -> đi XUỐNG, `left` ->
+        sang TRÁI, `right` -> sang PHẢI; ấn `center` -> quay về vị trí giữa; ấn
+        lặp cùng một nút -> lần 2 không dịch (vì neo đã ghim đúng toạ độ).
+
+        Áp cho cả số thuần lẫn công thức; KHÔNG ghi lại X/Y. Model chỉ đổi khi bấm
+        OK (live preview không ghi), nên Cancel khôi phục nguyên vị trí.
+        """
         # Nguoi dung chu dong chon nut luoi -> bo neo rieng (p0/p1/p2/apex) neu co.
         self._custom_self_anchor = None
         new_anchor = self._selected_anchor()
-        _u, _v = SELF_ANCHOR_GRID.get(new_anchor, (0.5, 0.5))
-
-        tx = self.edit_x.text().strip()
-        ty = self.edit_y.text().strip()
-        is_num_x = False
-        is_num_y = False
-        try:
-            float(tx)
-            is_num_x = True
-        except ValueError:
-            pass
-        try:
-            float(ty)
-            is_num_y = True
-        except ValueError:
-            pass
-
-        if (is_num_x or not tx) and (is_num_y or not ty) and widget is not None:
-            # Tính tọa độ Scene của điểm neo mới trên widget đang đứng yên
-            if hasattr(widget, "self_anchor_local_point"):
-                pt_scene = widget.mapToScene(widget.self_anchor_local_point(new_anchor))
-                new_scene_x = pt_scene.x()
-                new_scene_y = pt_scene.y()
-            else:
-                w_used = float(self.model.get(ATTR_WIDTH, 50))
-                h_used = float(self.model.get(ATTR_HEIGHT, 50))
-                new_scene_x = float(self.model.get(ATTR_X, 0)) + _u * w_used
-                new_scene_y = float(self.model.get(ATTR_Y, 0)) + _v * h_used
-
-            rel = self._delta_enabled()
-            base_x = self._parse_float(self.edit_x0.text(), 0.0) if rel else 0.0
-            base_y = y_user_to_scene(self._parse_float(self.edit_y0.text(), 0.0)) if rel else 0.0
-
-            # Chặn live preview trong lúc đổi text để không làm nhảy vị trí widget
-            self.edit_x.blockSignals(True)
-            self.edit_y.blockSignals(True)
-            try:
-                self.edit_x.setText(self._fmt(new_scene_x - base_x if rel else new_scene_x))
-                self.edit_y.setText(self._fmt(y_scene_to_user(new_scene_y - base_y if rel else new_scene_y)))
-            finally:
-                self.edit_x.blockSignals(False)
-                self.edit_y.blockSignals(False)
-            if getattr(self, "_loaded_state", None) is not None:
-                self._loaded_state["x"] = self.edit_x.text().strip()
-                self._loaded_state["y"] = self.edit_y.text().strip()
-                self._loaded_state["anchor"] = new_anchor
-                self._loaded_state["raw_ax"] = new_scene_x
-                self._loaded_state["raw_ay"] = new_scene_y
-        else:
-            self._live_preview_location()
+        self._preview_location(force=True)
+        if getattr(self, "_loaded_state", None) is not None:
+            self._loaded_state["anchor"] = new_anchor
 
     def _delta_enabled(self) -> bool:
         """Che do vi tri tuong doi (Delta) co dang bat khong."""
@@ -560,8 +541,7 @@ class OrtSheet(PropertyDialogSheet):
 
     def _design_anchor_pos(self) -> tuple:
         """Vi tri DIEM NEO hien tai cua widget tren workspace (mac dinh cho X0/Y0)."""
-        owner = self.get_owner()
-        widget = getattr(owner, "widget", None) if owner else None
+        widget = self._resolve_owner_widget()
         if widget is None or not hasattr(widget, "self_anchor_local_point"):
             return 0.0, 0.0
         try:
@@ -909,8 +889,10 @@ class OrtSheet(PropertyDialogSheet):
         cx0 = float(model.get(ATTR_X, 0)) + 0.5 * w0
         cy0 = float(model.get(ATTR_Y, 0)) + 0.5 * h0
         off_x0, off_y0 = self._anchor_offset_scene(_w, _anch, w0, h0)
-        design_ax = cx0 + off_x0
-        design_ay = cy0 + off_y0
+        # X/Y = điểm ĐỐI DIỆN điểm neo qua tâm (nút neo hành xử như bàn di chuyển:
+        # ấn trên-trái -> vật đi lên-trái). center -> off=0 -> giữ nguyên như cũ.
+        design_ax = cx0 - off_x0
+        design_ay = cy0 - off_y0
 
         # Che do Delta (vi tri tuong doi): goc (X0, Y0) nam trong model, con hai o
         # X/Y chi hien DO DOI so voi goc -> khong bi "nhay" khi chay mo phong.
@@ -1074,8 +1056,8 @@ class OrtSheet(PropertyDialogSheet):
 
         # --- Goc Delta (X0, Y0): doc o nhap; trong -> vi tri neo hien tai ---
         rel = self._delta_enabled()
-        fallback_ax = float(model.get(ATTR_X, 0)) + 0.5 * w_used + off_x
-        fallback_ay = float(model.get(ATTR_Y, 0)) + 0.5 * h_used + off_y
+        fallback_ax = float(model.get(ATTR_X, 0)) + 0.5 * w_used - off_x
+        fallback_ay = float(model.get(ATTR_Y, 0)) + 0.5 * h_used - off_y
         if rel and self.edit_x0.text().strip() == st.get("x0") and st.get("rel") and "raw_base_x" in st:
             base_x = float(st["raw_base_x"])
         else:
@@ -1097,7 +1079,7 @@ class OrtSheet(PropertyDialogSheet):
             model.remove(ATTR_BASE_X)
             model.remove(ATTR_BASE_Y)
 
-        # Luu X: nguoi dung nhap vi tri DIEM NEO -> luu goc tren-trai = (anchor - off_x) - w/2
+        # Luu X: X/Y = điểm ĐỐI DIỆN neo qua tâm -> goc tren-trai = (x + off_x) - w/2
         # (Delta: tri tuyet doi = X0 + do doi).
         tx = self.edit_x.text().strip()
         try:
@@ -1107,7 +1089,7 @@ class OrtSheet(PropertyDialogSheet):
                 ax = float(st["raw_ax"])
             else:
                 ax = base_x + delta_x if rel else delta_x
-            tl_x = (ax - off_x) - 0.5 * w_used
+            tl_x = (ax + off_x) - 0.5 * w_used
             model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
             model.remove(ATTR_TERM_X)
         except ValueError:
@@ -1116,11 +1098,11 @@ class OrtSheet(PropertyDialogSheet):
             else:
                 model.remove(ATTR_TERM_X)
             if rel:
-                tl_x = (base_x - off_x) - 0.5 * w_used
+                tl_x = (base_x + off_x) - 0.5 * w_used
                 model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
 
         # Luu Y: nhu X nhưng ô hiển thị theo Y-hướng-lên (0.8.11): số thuần thì
-        # lật dấu truoc khi quy ve goc tren-trai = (ay - off_y) - h/2; công thức lưu nguyên.
+        # lật dấu truoc khi quy ve goc tren-trai = (ay + off_y) - h/2; công thức lưu nguyên.
         ty = self.edit_y.text().strip()
         try:
             delta_y = float(ty)
@@ -1129,7 +1111,7 @@ class OrtSheet(PropertyDialogSheet):
                 ay = float(st["raw_ay"])
             else:
                 ay = base_y - delta_y if rel else y_user_to_scene(delta_y)
-            tl_y = (ay - off_y) - 0.5 * h_used
+            tl_y = (ay + off_y) - 0.5 * h_used
             model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
             model.remove(ATTR_TERM_Y)
         except ValueError:
@@ -1138,5 +1120,5 @@ class OrtSheet(PropertyDialogSheet):
             else:
                 model.remove(ATTR_TERM_Y)
             if rel:
-                tl_y = (base_y - off_y) - 0.5 * h_used
+                tl_y = (base_y + off_y) - 0.5 * h_used
                 model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)

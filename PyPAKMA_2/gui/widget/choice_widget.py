@@ -143,7 +143,7 @@ class ChoiceWidget(Widget):
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 
-        pd = PropertyDialog(self.model, parent=parent)
+        pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         # JPAKMA ChoiceWidget.java: ButtonGroup dialog gan FRONT.
