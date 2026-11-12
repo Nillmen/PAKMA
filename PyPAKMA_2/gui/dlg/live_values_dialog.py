@@ -8,6 +8,8 @@ Cai tien:
 - Bo theo doi linh hoat: cho phep chon bien theo doi (khong chi co dinh bien t),
   kem thiet lap khoang cach gia tri (interval) va khoang bu (offset).
 - Luu dem snapshot va xuat CSV theo dung cau hinh va cac bien dang hien thi.
+- Tu dong nhan dien bien kịch ban moi tu dong, loai bo buoc trung lap khong doi gia tri,
+  tai ket noi an toan sau khi dong/mo lai.
 """
 from typing import Optional
 
@@ -17,7 +19,7 @@ from PyQt6.QtWidgets import (
     QWidget, QSplitter, QListWidget, QListWidgetItem, QComboBox,
     QDoubleSpinBox
 )
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt
 
 from gui.util import file_dialog
 from util.i18n import tr, bind_text
@@ -53,6 +55,7 @@ class LiveValuesDialog(QDialog):
         self._current_state: dict = {}
         self._current_t: float = 0.0
         self._last_tracked_val: Optional[float] = None
+        self._last_state_signature: Optional[tuple] = None
         self._first_snapshot_taken: bool = False
         self._step_indexes: list[int] = []
 
@@ -211,10 +214,17 @@ class LiveValuesDialog(QDialog):
         root_layout.addLayout(row)
 
     def _wire_engine(self):
-        """Noi dung vao cac signal cong khai cua dong ho mo phong."""
-        self.engine.step_dispatched.connect(self._on_step)
-        self.engine.state_changed.connect(self._on_state_changed)
-        self.engine.simulation_finished.connect(self._on_finished)
+        """Noi dung vao cac signal cong khai cua dong ho mo phong.
+        Ngat truoc khi noi de tranh noi trung khi dong/mo lai cua so.
+        """
+        for signal, slot in ((self.engine.step_dispatched, self._on_step),
+                             (self.engine.state_changed, self._on_state_changed),
+                             (self.engine.simulation_finished, self._on_finished)):
+            try:
+                signal.disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
+            signal.connect(slot)
 
     # -------------------------------------------------- Khoi tao bien & bo loc
 
@@ -262,6 +272,25 @@ class LiveValuesDialog(QDialog):
 
         self._rebuild_table()
         self._update_status()
+
+    def _ensure_variable(self, name: str):
+        """Them bien moi (vi du bien tu script) neu chua co trong danh sach."""
+        if not name or name in self.var_names:
+            return
+        self.var_names.append(name)
+        self._visible_vars.add(name)
+
+        self.combo_track_var.blockSignals(True)
+        self.combo_track_var.addItem(name)
+        self.combo_track_var.blockSignals(False)
+
+        self.list_vars.blockSignals(True)
+        item = QListWidgetItem(name, self.list_vars)
+        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        item.setCheckState(Qt.CheckState.Checked)
+        self.list_vars.blockSignals(False)
+
+        self._rebuild_table()
 
     # ---------------------------------------------------- Xu ly theo doi & UI
 
@@ -424,9 +453,7 @@ class LiveValuesDialog(QDialog):
             self.table.setColumnCount(len(self.var_names))
             self.table.setHorizontalHeaderLabels(self.var_names)
             h_header = self.table.horizontalHeader()
-            h_header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-            if len(self.var_names) > 1:
-                h_header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+            h_header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
 
             # Snapshots ghi theo thu tu nguoc lai (moi nhat tren dau dong 0)
             self.table.setRowCount(len(self._snapshots))
@@ -461,8 +488,12 @@ class LiveValuesDialog(QDialog):
         if self._frozen:
             return
 
-        if state and len(self.var_names) <= 1:
-            self._setup_variables()
+        if state:
+            # Phat hien bien moi tu kich ban va bo sung vao bang
+            for k in state.keys():
+                if k not in self.var_names:
+                    self._ensure_variable(k)
+
         if not self.var_names:
             return
 
@@ -486,10 +517,15 @@ class LiveValuesDialog(QDialog):
             ref_num = None
 
         if ref_num is None:
-            # Khong the danh gia dieu kien theo doi
             return
 
-        # 3. Kiem tra dieu kien ghi nhan snapshot (Offset & Interval)
+        # 3. Kiem tra dieu kien loc buoc trung lap khi interval == 0
+        state_signature = tuple(state.get(k) for k in self.var_names if k != time_var)
+        if self._interval <= 0.0 and self._last_state_signature is not None and state_signature == self._last_state_signature:
+            # Khong gia tri bien nao thay doi (chi thoi gian t troi), bo qua
+            return
+
+        # 4. Kiem tra dieu kien ghi nhan snapshot (Offset & Interval)
         should_record = False
         if not self._first_snapshot_taken:
             # Diem dau tien can dat nguong offset
@@ -497,14 +533,17 @@ class LiveValuesDialog(QDialog):
                 should_record = True
                 self._first_snapshot_taken = True
                 self._last_tracked_val = ref_num
+                self._last_state_signature = state_signature
         else:
             if self._interval <= 0.0:
                 should_record = True
                 self._last_tracked_val = ref_num
+                self._last_state_signature = state_signature
             else:
                 if self._last_tracked_val is None or abs(ref_num - self._last_tracked_val) >= self._interval - 1e-9:
                     should_record = True
                     self._last_tracked_val = ref_num
+                    self._last_state_signature = state_signature
 
         if should_record:
             step_index = len(getattr(self.engine.trace_buffer, "snapshots", []))
@@ -572,6 +611,7 @@ class LiveValuesDialog(QDialog):
         self._snapshots.clear()
         self._step_indexes.clear()
         self._last_tracked_val = None
+        self._last_state_signature = None
         self._first_snapshot_taken = False
         self._rebuild_table()
         self._update_status()
@@ -642,7 +682,6 @@ class LiveValuesDialog(QDialog):
     # --------------------------------------------------------------- Status
 
     def _update_status(self):
-        total = len(getattr(self.engine.trace_buffer, "snapshots", []))
         snap_count = len(self._snapshots)
 
         if self._frozen:
@@ -667,6 +706,7 @@ class LiveValuesDialog(QDialog):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._wire_engine()
         self._setup_variables()
 
     def closeEvent(self, event):

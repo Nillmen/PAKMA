@@ -116,20 +116,19 @@ def test_tc7_27_no_success_message_on_open(qtbot):
         assert field.property("formulaState") != "valid"
 
 
-def test_tc7_28_result_labels_hidden_but_backend_kept(qtbot):
-    """Không hiện "= 309": nhãn kết quả bị gỡ, giá trị nội bộ vẫn còn."""
-    assert SHOW_RESULT_LABELS is False
+def test_tc7_28_result_labels_shown_and_backend_kept(qtbot):
+    """0.9.1: nhãn kết quả và tính đúng sai hiển thị cạnh ô công thức."""
+    assert SHOW_RESULT_LABELS is True
     widget, dlg = _rect_dialog(qtbot)
     sheet = _sheet(dlg, OrtSheet)
-    # OrtSheet vẫn truyền nhãn vào FormulaLineEdit -> bị từ chối khi cờ tắt.
-    assert sheet.edit_x._result_label is None
-    assert sheet.edit_y._result_label is None
+    sheet._input_stack.setCurrentWidget(sheet._formula_page)
+    assert sheet.edit_x._result_label is not None
+    assert sheet.edit_y._result_label is not None
     sheet.edit_x.setText("309")
     sheet.edit_x._run_validation()
-    assert sheet.res_x.text() == ""
-    assert sheet.res_x.isHidden()
+    assert sheet.res_x.text() == "= 309"
+    assert sheet.res_x.isVisible()
     assert sheet.edit_x.is_valid() is True
-    # Giá trị "hiện tại" (dùng cho tính toán) vẫn được field giữ lại.
     assert sheet.edit_x._current_value is not None
 
 

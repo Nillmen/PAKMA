@@ -51,10 +51,14 @@ class TriangleSheet(PropertyDialogSheet):
             rb = QRadioButton(text, box)
             self.group.addButton(rb)
             self.radios[value] = rb
+            rb.clicked.connect(self._on_radio_clicked)
             grid.addWidget(rb, row // 2, row % 2)
 
         layout.addWidget(box, 0, 0)
         layout.setRowStretch(1, 1)
+
+    def _on_radio_clicked(self):
+        self._user_clicked_radio = True
 
     def _selected(self) -> str:
         for value, rb in self.radios.items():
@@ -65,12 +69,24 @@ class TriangleSheet(PropertyDialogSheet):
     def load_properties(self, model: WidgetModel):
         value = model.get_string(ATTR_TRIANGLE_ORIENTATION, TRIANGLE_ORIENTATION_UP)
         value = str(value or TRIANGLE_ORIENTATION_UP).strip().lower()
+        self._initial_value = value
+        self._user_clicked_radio = False
         self.radios.get(value, self.radios[TRIANGLE_ORIENTATION_UP]).setChecked(True)
 
     def save_properties(self, model: WidgetModel):
         value = self._selected()
-        if value == TRIANGLE_ORIENTATION_UP:
-            # "up" là mặc định -> không ghi gì để file .pap cũ / mới giống nhau.
-            model.remove(ATTR_TRIANGLE_ORIENTATION)
-        else:
-            model.put(ATTR_TRIANGLE_ORIENTATION, value)
+        # Chỉ khi người dùng thực sự click đổi hướng đỉnh mới xóa is_custom_triangle
+        if getattr(self, "_user_clicked_radio", False) or value != getattr(self, "_initial_value", TRIANGLE_ORIENTATION_UP):
+            model.remove("is_custom_triangle")
+            model.remove("p00")
+            model.remove("p01")
+            model.remove("p02")
+            if value == TRIANGLE_ORIENTATION_UP:
+                model.remove(ATTR_TRIANGLE_ORIENTATION)
+            else:
+                model.put(ATTR_TRIANGLE_ORIENTATION, value)
+        elif not model.get_bool("is_custom_triangle", False):
+            if value == TRIANGLE_ORIENTATION_UP:
+                model.remove(ATTR_TRIANGLE_ORIENTATION)
+            else:
+                model.put(ATTR_TRIANGLE_ORIENTATION, value)

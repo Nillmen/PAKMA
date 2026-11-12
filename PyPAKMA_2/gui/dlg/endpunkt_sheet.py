@@ -6,6 +6,7 @@ kèm tính năng gắn điểm mút vào tọa độ đối tượng khác qua @
 """
 import math
 import re
+from typing import Optional
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
     QRadioButton, QButtonGroup
@@ -14,6 +15,7 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
 from gui.input.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
+from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
 from util.math_util import format_number
 from util.constants import (
@@ -31,7 +33,9 @@ class EndpunktSheet(PropertyDialogSheet):
     Tab thuộc tính Điểm ngọn / Đích vector (Ánh xạ 1:1 từ EndpunktSheet.java).
     Hỗ trợ chế độ tọa độ Descartes (Cartesian) và Tọa độ cực (Polar) chuẩn JPAKMA.
     """
-    def __init__(self, owner=None, title: str = TAB_VECTOR_TIP, parent=None):
+    def __init__(self, owner=None, title: str = TAB_VECTOR_TIP, parent=None,
+                 cartesian_title: Optional[str] = None, polar_title: Optional[str] = None,
+                 length_label: Optional[str] = None, length_placeholder: Optional[str] = None):
         super().__init__(owner=owner, title=title, parent=parent)
 
         self.angle_is_rad = True  # Mặc định Radian chuẩn Java JPAKMA
@@ -60,7 +64,8 @@ class EndpunktSheet(PropertyDialogSheet):
         layout.addLayout(h_mode)
 
         # 1. Khung Tọa độ Descartes (Cartesian coords)
-        self.box_cartesian = self.create_sub_panel(tr('dialog.grp_cartesian_tip', GRP_CARTESIAN_TIP))
+        cart_title = cartesian_title or tr('dialog.grp_cartesian_tip', GRP_CARTESIAN_TIP)
+        self.box_cartesian = self.create_sub_panel(cart_title)
         self.box_cartesian.setObjectName("cartesianBox")
         grid_cart = QGridLayout(self.box_cartesian)
         grid_cart.setContentsMargins(12, 14, 12, 12)
@@ -88,19 +93,22 @@ class EndpunktSheet(PropertyDialogSheet):
         layout.addWidget(self.box_cartesian)
 
         # 2. Khung Tọa độ cực (Polar coords: Length & Angle)
-        self.box_polar = self.create_sub_panel(tr('dialog.grp_polar_tip', GRP_POLAR_TIP))
+        pol_title = polar_title or tr('dialog.grp_polar_tip', GRP_POLAR_TIP)
+        self.box_polar = self.create_sub_panel(pol_title)
         self.box_polar.setObjectName("polarBox")
         grid_pol = QGridLayout(self.box_polar)
         grid_pol.setContentsMargins(12, 14, 12, 12)
         grid_pol.setHorizontalSpacing(10)
         grid_pol.setVerticalSpacing(8)
 
-        lbl_len = QLabel(tr('dialog.lbl_length', LBL_LENGTH), self.box_polar)
+        lbl_len_txt = length_label or tr('dialog.lbl_length', LBL_LENGTH)
+        self.lbl_length = QLabel(lbl_len_txt, self.box_polar)
         self.edit_length = FormulaLineEdit(self.box_polar, scope="animation")
-        self.edit_length.setPlaceholderText(tr("sheets.ph_length", "Length or expression (e.g. 100, vwind...)"))
+        len_ph = length_placeholder or tr("sheets.ph_length", "Length or expression (e.g. 100, vwind...)")
+        self.edit_length.setPlaceholderText(len_ph)
         self.res_len = QLabel("", self.box_polar)
         self.res_len.setObjectName("formulaResultLabel")
-        grid_pol.addWidget(lbl_len, 0, 0)
+        grid_pol.addWidget(self.lbl_length, 0, 0)
         grid_pol.addWidget(self.edit_length, 0, 1)
         grid_pol.addWidget(self.res_len, 0, 2)
 
@@ -150,6 +158,8 @@ class EndpunktSheet(PropertyDialogSheet):
         # lệ, dời ngay điểm 'to' của widget trên Canvas (không cần bấm OK).
         self.edit_x.validation_changed.connect(self._live_preview_end)
         self.edit_y.validation_changed.connect(self._live_preview_end)
+        self.edit_length.validation_changed.connect(self._live_preview_end)
+        self.edit_angle.validation_changed.connect(self._live_preview_end)
 
         # Nhan ket qua 3 trang thai (Part D) ben canh moi o cong thuc.
         self.edit_x.set_result_label(self.res_x)
@@ -158,12 +168,36 @@ class EndpunktSheet(PropertyDialogSheet):
         self.edit_angle.set_result_label(self.res_ang)
 
     def _live_preview_end(self, *args):
-        """Goi preview dời điểm 'to' trên widget chủ từ văn bản đang gõ (chỉ Cartesian)."""
-        if getattr(self, "rb_polar", None) is not None and self.rb_polar.isChecked():
-            return  # chế độ Cực dùng length/angle -> không dời theo X/Y ở đây
+        """Goi preview dời điểm 'to' trên widget chủ từ văn bản đang gõ (cả Cartesian lẫn Polar)."""
         owner = self.get_owner()
         widget = getattr(owner, "widget", None) if owner else None
         if widget is None or not hasattr(widget, "preview_endpoint_point_from_text"):
+            return
+        if getattr(self, "rb_polar", None) is not None and self.rb_polar.isChecked():
+            tl = self.edit_length.text().strip()
+            ta = self.edit_angle.text().strip()
+            if (tl == getattr(self, "_loaded_len_text", None)
+                    and ta == getattr(self, "_loaded_ang_text", None)):
+                return
+            try:
+                l_val = float(widget._eval_bound_term(tl, {}, is_x=True)) if tl else None
+            except (TypeError, ValueError):
+                l_val = None
+            try:
+                a_val = float(widget._eval_bound_term(ta, {}, is_x=False)) if ta else None
+            except (TypeError, ValueError):
+                a_val = None
+            if l_val is None or a_val is None or not (math.isfinite(l_val) and math.isfinite(a_val)):
+                return
+            ang_rad = a_val if self.angle_is_rad else math.radians(a_val)
+            cur_p1 = widget.scenePos() + widget.p_from
+            to_x = cur_p1.x() + l_val * math.cos(ang_rad)
+            to_y_scene = cur_p1.y() - l_val * math.sin(ang_rad)
+            widget.preview_endpoint_point_from_text("to", str(to_x), str(y_scene_to_user(to_y_scene)))
+            return
+
+        if (self.edit_x.text().strip() == getattr(self, "_loaded_x_text", None)
+                and self.edit_y.text().strip() == getattr(self, "_loaded_y_text", None)):
             return
         widget.preview_endpoint_point_from_text("to", self.edit_x.text(), self.edit_y.text())
 
@@ -254,6 +288,8 @@ class EndpunktSheet(PropertyDialogSheet):
 
         pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
         pt_to = model.get_point(ATTR_TO, (50.0, 0.0))
+        self._loaded_pt_from = (float(pt_from[0]), float(pt_from[1]))
+        self._loaded_pt_to = (float(pt_to[0]), float(pt_to[1]))
 
         dx = pt_to[0] - pt_from[0]
         dy = pt_to[1] - pt_from[1]
@@ -266,7 +302,7 @@ class EndpunktSheet(PropertyDialogSheet):
         # Gia tri HIEN TAI tren workspace (diem TO + chieu dai/goc cuc), dung
         # lam phuong an hien thi khi term UNDETERMINED (tham chieu vat da xoa).
         self.edit_x.set_current_value(pt_to[0])
-        self.edit_y.set_current_value(pt_to[1])
+        self.edit_y.set_current_value(y_scene_to_user(pt_to[1]))
         self.edit_length.set_current_value(length)
         self.edit_angle.set_current_value(
             angle if self.angle_is_rad else math.degrees(angle))
@@ -284,7 +320,11 @@ class EndpunktSheet(PropertyDialogSheet):
         if yterm and not is_pure_number(yterm):
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(format_number(pt_to[1]))
+            try:
+                val = float(yterm.replace(",", ".")) if (yterm and is_pure_number(yterm)) else pt_to[1]
+                self.edit_y.setText(format_number(y_scene_to_user(val)))
+            except ValueError:
+                self.edit_y.setText(format_number(y_scene_to_user(pt_to[1])))
 
         # 2. Nạp dữ liệu Cực (Polar) — cùng nguyên tắc: số literal thì suy ra
         # từ điểm TO/FROM hiện hành (đã kéo thả), chỉ term công thức thật mới giữ.
@@ -292,19 +332,25 @@ class EndpunktSheet(PropertyDialogSheet):
         if lterm and not is_pure_number(lterm):
             self.edit_length.setText(lterm)
         else:
-            self.edit_length.setText(f"{length:.2f}" if not length.is_integer() else str(int(length)))
+            self.edit_length.setText(format_number(length))
 
         aterm = model.get_string(ATTR_TERM_ANGLE, "")
         if aterm and not is_pure_number(aterm):
             self.edit_angle.setText(aterm)
         else:
             p_ang = math.degrees(angle) if not self.angle_is_rad else angle
-            self.edit_angle.setText(f"{p_ang:.2f}" if not p_ang.is_integer() else str(int(p_ang)))
+            self.edit_angle.setText(format_number(p_ang))
 
         # Ep moi tham chieu <chinh-no>.<token> (symbolic vong tron) trong 4 o
         # ve HANG SO hien tai, de khong sup doi tuong luc preview/sim.
         for _edit in (self.edit_x, self.edit_y, self.edit_length, self.edit_angle):
             _edit.normalize_self_refs()
+
+        self._loaded_x_text = self.edit_x.text().strip()
+        self._loaded_y_text = self.edit_y.text().strip()
+        self._loaded_len_text = self.edit_length.text().strip()
+        self._loaded_ang_text = self.edit_angle.text().strip()
+        self._loaded_is_polar = is_polar
 
         # Chọn mode
         if is_polar:
@@ -391,12 +437,32 @@ class EndpunktSheet(PropertyDialogSheet):
                 is_num_x = False
 
             try:
-                val_y = float(ty)
+                val_y = y_user_to_scene(float(ty))
                 is_num_y = True
             except ValueError:
                 is_num_y = False
 
             old_to = model.get_point(ATTR_TO, (50.0, 0.0))
+            loaded_to = getattr(self, "_loaded_pt_to", old_to)
+            loaded_from = getattr(self, "_loaded_pt_from", pt_from)
+            if is_num_x and tx == getattr(self, "_loaded_x_text", None):
+                val_x = float(loaded_to[0])
+            if is_num_y and ty == getattr(self, "_loaded_y_text", None):
+                val_y = float(loaded_to[1])
+
+            owner_w = getattr(getattr(self, "owner", None), "widget", None)
+            is_circle = (getattr(owner_w, "PREFIX", "") == "circle"
+                         or type(owner_w).__name__ == "CircleWidget"
+                         or type(self).__name__ == "CircleRadiusSheet")
+            if (is_circle
+                    and is_num_x and is_num_y
+                    and tx == getattr(self, "_loaded_x_text", None)
+                    and ty == getattr(self, "_loaded_y_text", None)):
+                # Nếu người dùng chỉ sửa Tâm P1 ở CircleCenterSheet mà không đụng tới P2 Cartesian,
+                # tịnh tiến P2 theo cùng độ dời của P1 để bảo toàn bán kính R của hình tròn.
+                val_x = float(loaded_to[0]) + (float(pt_from[0]) - float(loaded_from[0]))
+                val_y = float(loaded_to[1]) + (float(pt_from[1]) - float(loaded_from[1]))
+
             # Cong thuc la nguon duy nhat: luon giai diem ngon theo term
             # (khong con che do attach tether/elastic).
             resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_to[0], companion=ty)
@@ -431,13 +497,14 @@ class EndpunktSheet(PropertyDialogSheet):
                 if v is not None:
                     fv = float(v)
                     if math.isfinite(fv):
-                        return fv
+                        return fv if is_x else y_user_to_scene(fv)
             except (TypeError, ValueError):
                 pass
         if not term:
             return fallback
         try:
-            return float(term)
+            fv = float(term)
+            return fv if is_x else y_user_to_scene(fv)
         except ValueError:
             pass
 

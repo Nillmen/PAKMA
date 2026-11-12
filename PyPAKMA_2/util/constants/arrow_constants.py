@@ -59,6 +59,8 @@ BLOCK_ANCHORS = OBJECT_PROPERTIES
 # tọa độ LUÔN tách thành phần x/y riêng (không có token điểm gộp).
 # middle == tâm vật 2 mút, cũng tách middlex/middley.
 ENDPOINT_ANCHORS = ("startx", "starty", "endx", "endy", "middlex", "middley")
+# Bộ neo mở rộng cho tam giác (3 đỉnh p0, p1, p2 và đỉnh nhọn apex):
+TRIANGLE_ANCHORS = ("p0x", "p0y", "p1x", "p1y", "p2x", "p2y", "apexx", "apexy")
 
 # Map ten property → anchor value (backward compat + moi)
 ANCHOR_TO_PROPERTY = {

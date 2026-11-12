@@ -4,7 +4,9 @@ Các mục đã làm: (1) HTML mode + Alignment cho "Formatted text",
                 (3) bản 0.7.15: TextViewWidget, nhãn số trên trục đồ thị,
                     thông báo lỗi dễ hiểu (mục 8),
                 (4) bản 0.7.16: sửa đường viền đa giác - kéo/chèn đỉnh, đổi số
-                    đỉnh không phá hình (mục 9).
+                    đỉnh không phá hình (mục 9),
+                (5) bản 0.7.17: tab Geometry có hai cách nhập vị trí - Đơn giản
+                    (bám theo vật khác) và Công thức (mục 10).
 Tập tin này viết để người test làm theo từng bước, không cần đọc code.
 
 =====================================================================
@@ -202,17 +204,17 @@ B26. Mở Project Options -> nhóm General.
         (Không còn chữ "tEnde" của bản Đức.)
 
 B27. Menu Help > "Phiên bản...".
-     => ĐÚNG: tiêu đề + dòng đầu "v0.7 [Hiện tại] — Tuần 7 (17 bản)",
-        bấm vào 0.7 thấy danh sách 0.7.0 … 0.7.16 (bản mới nhất in đậm),
+     => ĐÚNG: tiêu đề + dòng đầu "v0.7 [Hiện tại] — Tuần 7 (18 bản)",
+        bấm vào 0.7 thấy danh sách 0.7.0 … 0.7.17 (bản mới nhất in đậm),
         nút "Đóng", tooltip nút A-/A+ là tiếng Việt.
 
 B28. Đổi sang Deutsch, mở lại các chỗ ở B22-B27.
      => ĐÚNG: "Wert bearbeiten...", "Schrift: / Fett / Kursiv",
-        "(Skala: ...)", "[Aktuell] — Woche 7 (17 Versionen)", "Schließen".
+        "(Skala: ...)", "[Aktuell] — Woche 7 (18 Versionen)", "Schließen".
 
 B29. Đổi về English.
      => ĐÚNG: "Edit Value...", "Font: / Bold / Italic", "(Scale: ...)",
-        "[Current] — Week 7 (17 releases)", "Close".
+        "[Current] — Week 7 (18 releases)", "Close".
 
 GHI CHÚ: hộp thoại IN là hộp thoại của Windows nên chữ trong đó theo ngôn
 ngữ hiển thị của Windows, KHÔNG theo ngôn ngữ chọn trong app.
@@ -341,4 +343,70 @@ GHI KẾT QUẢ MỤC 9:
     B47  Lưu + mở lại giữ số đỉnh và vị trí         : ....
     B48  Bấm ra ngoài: thoát sửa, điểm neo hiện lại : ....
     B49  Đổi ngôn ngữ: menu + hộp thoại đổi theo    : ....
+
+=====================================================================
+10. BẢN 0.7.17 - HAI CÁCH NHẬP VỊ TRÍ (ĐƠN GIẢN / CÔNG THỨC)
+=====================================================================
+B50. Vẽ 2 hình chữ nhật cạnh nhau: đặt tên hình thứ nhất là rect1, hình thứ
+     hai là rect2 (chuột phải > Properties > tab chung, ô Tên). Chuột phải
+     rect1 > Properties > tab Geometry.
+     => ĐÚNG: nhóm Position có 2 nút nhỏ "Đơn giản" | "Công thức" ngay trên
+        ô X/Y, nút "Công thức" đang được tô xanh (mặc định như cũ).
+
+B51. Bấm nút "Đơn giản".
+     => ĐÚNG: hai ô X/Y biến thành 2 hàng: "Bám theo" (danh sách vật) +
+        "Điểm neo" + "Khoảng dời"; dòng xám dưới cùng hiện "= ...".
+        Trong danh sách bám theo KHÔNG có rect1 (chính nó) và không có mũi
+        tên/lò xo (vật 2 điểm mút).
+
+B52. Ở hàng X: chọn rect2, điểm neo "Tâm", gõ khoảng dời 10.
+     => ĐÚNG: dòng xám hiện đúng "= <rect2>.centerx + 10".
+     Bấm nút "Công thức".
+     => ĐÚNG: ô X hiện đúng chuỗi <rect2>.centerx + 10, sửa tay được.
+     Bấm lại "Đơn giản": quay về đúng vật/neo/khoảng dời vừa chọn.
+
+B53. Bấm OK, rồi dùng chuột kéo rect2 sang phải.
+     => ĐÚNG: rect1 chạy theo, luôn cách tâm rect2 đúng 10 px theo trục X;
+        trục Y của rect1 đứng yên.
+
+B54. Mở lại Geometry của rect1 (đang ở chế độ Đơn giản), đổi hàng X sang
+     "(không — tuyệt đối)".
+     => ĐÚNG: combo "Điểm neo" bị làm mờ (không chọn được), dòng xám đổi
+        thành một con số duy nhất; rê chuột lên ô khoảng dời thấy tooltip
+        "Không bám vật nào: giá trị này là toạ độ tuyệt đối."
+
+B55. Gõ vào ô X một công thức phức tạp, ví dụ sin(t)*10, rồi bấm "Đơn giản".
+     => ĐÚNG: vẫn ở chế độ Công thức, ô X giữ nguyên sin(t)*10 (không bị
+        sửa), bên cạnh hiện một dòng nhắc màu vàng: "Công thức này không
+        rút gọn được về dạng đơn giản…".
+
+B56. Xoá vật rect2 (chọn rect2 rồi Delete), mở lại Geometry của rect1.
+     => ĐÚNG: hộp thoại mở ở chế độ Công thức với nguyên chuỗi cũ, KHÔNG
+        báo lỗi, KHÔNG tự đổi sang Đơn giản (vì vật bám theo không còn).
+
+B57. Lưu dự án (.pap), đóng app rồi mở lại tệp đó.
+     => ĐÚNG: rect1 vẫn bám đúng rect2 như trước khi lưu (nếu chưa xoá),
+        mở Geometry thấy đúng chế độ Đơn giản và đúng khoảng dời.
+
+B58. Mở tệp .pap bằng Notepad, tìm dòng của rect1.
+     => ĐÚNG: chỉ thấy thuộc tính xterm/yterm như các bản trước, KHÔNG có
+        thuộc tính mới nào (tệp vẫn mở được bằng bản 0.7.16).
+
+B59. Đổi ngôn ngữ sang English rồi Deutsch, mở lại tab Geometry.
+     => ĐÚNG: "Input:" "Simple" "Formula" "Follow" "Point" "Offset";
+        "Eingabe:" "Einfach" "Formel" "Folgen" "Punkt" "Versatz";
+        điểm neo: Left/Center/Right, Top/Middle/Bottom -> Links/Mitte/Rechts,
+        Oben/Mittig/Unten.
+
+GHI KẾT QUẢ MỤC 10:
+    B50  Có 2 nút Đơn giản / Công thức, mặc định Công thức : ....
+    B51  Đơn giản: đủ vật/neo/khoảng dời, không có chính nó : ....
+    B52  Sinh đúng <rect2>.centerx + 10, đổi qua lại giữ nguyên : ....
+    B53  Kéo rect2 -> rect1 chạy theo, trục Y đứng yên        : ....
+    B54  (không) = toạ độ tuyệt đối, combo neo bị khoá       : ....
+    B55  Công thức phức tạp -> giữ Công thức + dòng nhắc     : ....
+    B56  Vật bám theo bị xoá -> mở ở Công thức, không lỗi   : ....
+    B57  Lưu + mở lại giữ đúng chế độ và khoảng dời          : ....
+    B58  .pap chỉ có xterm/yterm, không thêm thuộc tính     : ....
+    B59  Đổi ngôn ngữ: nút, cột, điểm neo đổi theo          : ....
 

@@ -227,3 +227,37 @@ nhật một cách độc lập với nhau".
   hình học đa giác, kéo/chèn đỉnh, đổi số đỉnh và undo).
   Kịch bản test tay: xem mục 9 trong Huong_dan_test.txt.
 ======================================================================
+
+======================================================================
+CẬP NHẬT SAU BẢN 0.7.17 (31/10/2026)
+======================================================================
+Đợt này xử lý góp ý về việc gõ công thức vị trí quá khó với người mới:
+thêm cách nhập "Đơn giản" song song với "Công thức" ở tab Geometry.
+
+* Góp ý "gõ công thức vị trí khó, muốn chọn bằng danh sách": ĐÃ BỔ SUNG
+  - Tab Geometry > nhóm Position có thêm 2 nút [Đơn giản] [Công thức]
+    ngay trên cặp ô X/Y. Mặc định vẫn là Công thức (giống JPAKMA) nên
+    người đã quen không phải làm lại gì.
+  - Chế độ Đơn giản: mỗi trục chọn "bám theo vật nào" + "điểm neo"
+    (X: Trái/Tâm/Phải, Y: Trên/Giữa/Dưới) + "khoảng dời", kết quả hiện
+    ngay ở dòng xám, ví dụ: = <Cau>.centerx + 10.
+  - Chọn "(không)" thay cho tên vật: ô khoảng dời là toạ độ tuyệt đối.
+  - Hai cách ghi vào CÙNG cặp thuộc tính xterm/yterm như bản JPAKMA:
+    file .pap không có thuộc tính mới, vẫn mở được bằng 0.7.16; xem
+    trước trực tiếp khi gõ, Save Guard, chống vòng tham chiếu và bộ sinh
+    script PASCL giữ nguyên.
+  - Đổi qua lại chỉ là đổi cách hiển thị: chuỗi sinh ra hiện y nguyên
+    trong ô công thức và sửa tay tiếp được. Mở hộp thoại thì tự nhận
+    dạng; công thức phức tạp không bị tự sửa, chỉ hiện 1 dòng nhắc và
+    giữ ở chế độ Công thức.
+  - Khác bản gốc PAKMA 2002 (mỗi điểm P1/P2 có 5 kiểu liên kết + hệ số
+    Factor) là có chủ đích: PyPAKMA giữ một nguồn dữ liệu duy nhất là
+    chuỗi công thức, không thêm thuộc tính vào .pap. Hệ số nhân và các
+    kiểu liên kết lại vẫn viết được ở chế độ Công thức (ví dụ
+    <Cau>.centerx*2).
+
+* Kiểm thử đợt này: 338 test tự động đều qua (thêm TC7-77 -> TC7-92 cho
+  bộ chuyển đổi chuỗi <-> dạng đơn giản, panel nhập và việc chọn chế độ
+  khi mở hộp thoại).
+  Kịch bản test tay: xem mục 10 trong Huong_dan_test.txt.
+======================================================================

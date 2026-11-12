@@ -111,8 +111,8 @@ def test_tc7_124_badge_and_dialog_share_one_helper():
     assert (x, y) == (10.0, y_scene_to_user(300.0))
 
 
-def test_tc7_125_simple_follow_offset_flips_only_on_y(qtbot):
-    """Panel Đơn giản bám vật: +50 trên trục Y sinh '- 50', trục X giữ '+ 50'."""
+def test_tc7_125_simple_follow_offset_keeps_sign_in_user_space(qtbot):
+    """Panel Đơn giản bám vật: +50 trên trục Y sinh '+ 50' vì cả centery và offset đều theo hệ Y hướng lên."""
     panel = SimpleLocationPanel()
     qtbot.addWidget(panel)
     panel.set_objects(["A"])
@@ -123,10 +123,10 @@ def test_tc7_125_simple_follow_offset_flips_only_on_y(qtbot):
     panel.row_x.edit_offset.setText("50")
     panel.row_y.edit_offset.setText("50")
     assert panel.term_x() == "<A>.centerx + 50"
-    assert panel.term_y() == "<A>.centery - 50"
+    assert panel.term_y() == "<A>.centery + 50"
 
     # Đọc ngược đúng công thức đã lưu -> ô dời hiện lại dấu theo hệ user.
-    ok = panel.set_terms("<A>.centerx + 50", "<A>.centery - 50", ["A"])
+    ok = panel.set_terms("<A>.centerx + 50", "<A>.centery + 50", ["A"])
     assert ok
     assert panel.row_x.edit_offset.text() == "50"
     assert panel.row_y.edit_offset.text() == "50"

@@ -19,6 +19,7 @@ from gui.dlg.endpunkt_sheet import EndpunktSheet
 from gui.dlg.spring_sheet import SpringSheet
 from gui.dlg.clock_sheet import ClockSheet
 from gui.dlg.triangle_sheet import TriangleSheet
+from gui.dlg.labels_sheet import LabelsSheet
 from gui.dlg.graphen_plotter_sheet import GraphenPlotterSheet
 from gui.dlg.skalen_properties import SkalenProperties
 from gui.dlg.graphen_properties import GraphenProperties
@@ -40,7 +41,7 @@ __all__ = [
     "PropertyDialog", "PropertyDialogSheet",
     "OrtSheet", "FarbSheet", "TextSheet",
     "FusspunktSheet", "EndpunktSheet", "SpringSheet",
-    "ClockSheet", "TriangleSheet",
+    "ClockSheet", "TriangleSheet", "LabelsSheet",
     "SimpleArrowSheet", "ArrowSheet",
     "GraphenPlotterSheet", "SkalenProperties", "GraphenProperties",
     "ProjectOptionsDialog", "ScrollBarDialogSheet", "ButtonGroupSheet",

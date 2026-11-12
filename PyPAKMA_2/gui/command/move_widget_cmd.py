@@ -54,6 +54,8 @@ class MoveWidgetCommand(Command):
             if hasattr(widget, "model") and widget.model:
                 if hasattr(widget, "p_from") and hasattr(widget, "p_to"):
                     mx, my = target_pos.x(), target_pos.y()
+                elif hasattr(widget, "model_xy_from_pos"):
+                    mx, my = widget.model_xy_from_pos(target_pos)
                 else:
                     r_tl = widget.rect().topLeft()
                     mx, my = target_pos.x() + r_tl.x(), target_pos.y() + r_tl.y()

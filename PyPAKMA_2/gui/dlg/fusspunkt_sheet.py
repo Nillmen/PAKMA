@@ -3,6 +3,7 @@
 Tab cấu hình Điểm đuôi/gốc (Vector tail / from) cho Vector, Arrow, Lò xo.
 """
 import math
+from typing import Optional
 from PyQt6.QtWidgets import (
     QVBoxLayout, QGridLayout, QLabel
 )
@@ -10,6 +11,7 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
+from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
 from util.math_util import format_number
 from util.constants import (
@@ -25,15 +27,18 @@ class FusspunktSheet(PropertyDialogSheet):
     Tab thuộc tính Điểm đuôi / Gốc vector (Ánh xạ 1:1 từ FusspunktSheet.java).
     Hỗ trợ @o object-reference autocomplete để gắn điểm mút vào tọa độ đối tượng khác.
     """
-    def __init__(self, owner=None, title: str = TAB_VECTOR_TAIL, parent=None):
+    def __init__(self, owner=None, title: str = TAB_VECTOR_TAIL, parent=None,
+                 panel_title: Optional[str] = None, show_breadth: bool = True):
         super().__init__(owner=owner, title=title, parent=parent)
+        self.show_breadth = show_breadth
 
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setContentsMargins(8, 8, 8, 8)
         self.main_layout.setSpacing(12)
 
         # 1. Khung Tọa độ chi tiết (Coordinates / Terms).
-        box_start = self.create_sub_panel(tr('dialog.vector_tail', TAB_VECTOR_TAIL))
+        box_p_title = panel_title or tr('dialog.vector_tail', TAB_VECTOR_TAIL)
+        box_start = self.create_sub_panel(box_p_title)
         grid = QGridLayout(box_start)
         grid.setContentsMargins(12, 14, 12, 12)
         grid.setHorizontalSpacing(10)
@@ -60,9 +65,18 @@ class FusspunktSheet(PropertyDialogSheet):
         self.lbl_breadth = QLabel(tr("sheets.width", "Width"), box_start)
         self.edit_breadth_tail = FormulaLineEdit(box_start, scope="animation")
         self.edit_breadth_tail.setPlaceholderText(tr("sheets.ph_width_tail", "Arrow width (e.g. 23)"))
+        self.res_breadth = QLabel(box_start)
+        self.res_breadth.setObjectName("formulaResultLabel")
         self.edit_breadth = self.edit_breadth_tail
         grid.addWidget(self.lbl_breadth, 2, 0)
         grid.addWidget(self.edit_breadth_tail, 2, 1)
+        grid.addWidget(self.res_breadth, 2, 2)
+
+        if not self.show_breadth:
+            self.lbl_breadth.setVisible(False)
+            self.edit_breadth_tail.setVisible(False)
+            self.edit_breadth_tail.setEnabled(False)
+            self.res_breadth.setVisible(False)
 
         self.main_layout.addWidget(box_start)
         self.main_layout.addStretch()
@@ -70,7 +84,8 @@ class FusspunktSheet(PropertyDialogSheet):
         # Đăng ký ô nhập để bật Input Assistant (khớp PropertyDialogSheetIA.java)
         self.register_input_target(self.edit_x)
         self.register_input_target(self.edit_y)
-        self.register_input_target(self.edit_breadth_tail)
+        if self.show_breadth:
+            self.register_input_target(self.edit_breadth_tail)
 
         # Xem trước SỐNG: khi ô tọa độ đuôi/gốc được validate hợp lệ, dời ngay
         # điểm 'from' của widget trên Canvas theo biểu thức (không cần bấm OK).
@@ -80,9 +95,13 @@ class FusspunktSheet(PropertyDialogSheet):
         # Nhan ket qua 3 trang thai (Part D) ben canh o cong thuc toa do diem muc.
         self.edit_x.set_result_label(self.res_x)
         self.edit_y.set_result_label(self.res_y)
+        self.edit_breadth_tail.set_result_label(self.res_breadth)
 
     def _live_preview_start(self, *args):
         """Goi preview dời điểm 'from' trên widget chủ từ văn bản đang gõ (chưa lưu)."""
+        if (self.edit_x.text().strip() == getattr(self, "_loaded_x_text", None)
+                and self.edit_y.text().strip() == getattr(self, "_loaded_y_text", None)):
+            return
         owner = self.get_owner()
         widget = getattr(owner, "widget", None) if owner else None
         if widget is None or not hasattr(widget, "preview_endpoint_point_from_text"):
@@ -128,17 +147,18 @@ class FusspunktSheet(PropertyDialogSheet):
                 except AttributeError:
                     pass
         # Bo doc + widget chu cho bo phan loai 3 trang thai (Part D).
-        for _edit in (self.edit_x, self.edit_y):
+        for _edit in (self.edit_x, self.edit_y, self.edit_breadth_tail):
             _edit.set_formula_context(doc=_doc, widget=_owner_widget)
 
         # Điểm FROM luôn được kéo thả trên canvas đồng bộ (set_endpoints/itemChange):
         # term chỉ là số literal (legacy .pap) KHÔNG được tin bằng điểm hiện hành,
         # ưu tiên điểm để tránh tọa độ giật ngược khi OK. Term công thức thật giữ nguyên.
         pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
+        self._loaded_pt_from = (float(pt_from[0]), float(pt_from[1]))
         # Gia tri HIEN TAI tren workspace cua diem 'from' (kha dung khi term
         # UNDETERMINED - vd tham chieu vat da bi xoa).
         self.edit_x.set_current_value(pt_from[0])
-        self.edit_y.set_current_value(pt_from[1])
+        self.edit_y.set_current_value(y_scene_to_user(pt_from[1]))
         xterm = model.get_string(ATTR_START_X_TERM, "")
         if xterm and not is_pure_number(xterm):
             self.edit_x.setText(xterm)
@@ -149,33 +169,57 @@ class FusspunktSheet(PropertyDialogSheet):
         if yterm and not is_pure_number(yterm):
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(format_number(pt_from[1]))
+            try:
+                val = float(yterm.replace(",", ".")) if (yterm and is_pure_number(yterm)) else pt_from[1]
+                self.edit_y.setText(format_number(y_scene_to_user(val)))
+            except ValueError:
+                self.edit_y.setText(format_number(y_scene_to_user(pt_from[1])))
 
         # Ep moi tham chieu <chinh-no>.<token> (symbolic vong tron, vd
         # <spring1>.length trong diem start cua chinh no) ve HANG SO hien tai
         # de khong sup doi tuong luc preview/sim. Doi tuong khac giu symbolic.
         self.edit_x.normalize_self_refs()
         self.edit_y.normalize_self_refs()
+        self._loaded_x_text = self.edit_x.text().strip()
+        self._loaded_y_text = self.edit_y.text().strip()
 
         # Nạp thuộc tính bề rộng (breadth) nếu đối tượng hỗ trợ (Arrow, SimpleArrow).
         # Sheet con định nghĩa ô breadth riêng (rebind self.edit_breadth sang
         # Arrow Width / Coil width / Head Size) thì KHÔNG hiện-điền ô Width của
         # Vector tail, tránh trùng lặp hai ô cùng ánh xạ ATTR_BREADTH.
-        has_own_breadth = getattr(self, "edit_breadth", None) is not getattr(self, "edit_breadth_tail", None)
-        if has_own_breadth:
+        if not getattr(self, "show_breadth", True):
             if hasattr(self, "lbl_breadth"):
                 self.lbl_breadth.setVisible(False)
             if hasattr(self, "edit_breadth_tail"):
                 self.edit_breadth_tail.setVisible(False)
+            if hasattr(self, "res_breadth"):
+                self.res_breadth.setVisible(False)
         else:
-            b_val = model.get(ATTR_BREADTH, None)
-            if b_val is not None:
-                self.edit_breadth.setText(format_number(b_val))
-                self.lbl_breadth.setVisible(True)
-                self.edit_breadth_tail.setVisible(True)
+            has_own_breadth = getattr(self, "edit_breadth", None) is not getattr(self, "edit_breadth_tail", None)
+            if has_own_breadth:
+                if hasattr(self, "lbl_breadth"):
+                    self.lbl_breadth.setVisible(False)
+                if hasattr(self, "edit_breadth_tail"):
+                    self.edit_breadth_tail.setVisible(False)
+                if hasattr(self, "res_breadth"):
+                    self.res_breadth.setVisible(False)
             else:
-                self.lbl_breadth.setVisible(False)
-                self.edit_breadth_tail.setVisible(False)
+                b_val = model.get(ATTR_BREADTH, None)
+                if b_val is not None:
+                    try:
+                        self.edit_breadth_tail.set_current_value(float(b_val))
+                    except (TypeError, ValueError):
+                        pass
+                    self.edit_breadth.setText(format_number(b_val))
+                    self.lbl_breadth.setVisible(True)
+                    self.edit_breadth_tail.setVisible(True)
+                    if hasattr(self, "res_breadth"):
+                        self.res_breadth.setVisible(FormulaLineEdit.SHOW_RESULT_LABELS)
+                else:
+                    self.lbl_breadth.setVisible(False)
+                    self.edit_breadth_tail.setVisible(False)
+                    if hasattr(self, "res_breadth"):
+                        self.res_breadth.setVisible(False)
 
     def save_properties(self, model: WidgetModel):
         # Chan term TU-THAM-CHIEU symbolic ('<spring1>.length' trong Start point
@@ -210,7 +254,7 @@ class FusspunktSheet(PropertyDialogSheet):
             is_num_x = False
 
         try:
-            val_y = float(ty)
+            val_y = y_user_to_scene(float(ty))
             is_num_y = True
         except ValueError:
             is_num_y = False
@@ -218,6 +262,11 @@ class FusspunktSheet(PropertyDialogSheet):
         # Cong thuc la nguon duy nhat: luon giai diem goc theo term
         # (khong con che do attach tether/elastic).
         old_from = model.get_point(ATTR_FROM, (0.0, 0.0))
+        loaded_from = getattr(self, "_loaded_pt_from", old_from)
+        if is_num_x and tx == getattr(self, "_loaded_x_text", None):
+            val_x = float(loaded_from[0])
+        if is_num_y and ty == getattr(self, "_loaded_y_text", None):
+            val_y = float(loaded_from[1])
         resolved_x = val_x if is_num_x else self._resolve_coord(tx, True, model, old_from[0], companion=ty)
         resolved_y = val_y if is_num_y else self._resolve_coord(ty, False, model, old_from[1], companion=tx)
 
@@ -259,13 +308,14 @@ class FusspunktSheet(PropertyDialogSheet):
                 if v is not None:
                     fv = float(v)
                     if math.isfinite(fv):
-                        return fv
+                        return fv if is_x else y_user_to_scene(fv)
             except (TypeError, ValueError):
                 pass
         if not term:
             return fallback
         try:
-            return float(term)
+            fv = float(term)
+            return fv if is_x else y_user_to_scene(fv)
         except ValueError:
             pass
 

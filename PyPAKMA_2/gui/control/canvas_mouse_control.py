@@ -33,6 +33,7 @@ class CanvasMouseControl(ControlStrategy):
     STATE_IDLE = "idle"
     STATE_MARQUEE = "marquee"
     STATE_RUBBERBAND = "rubberband"
+    STATE_POLYGON_DRAWING = "polygon_drawing"
 
     def __init__(self, panel=None):
         super().__init__(panel)
@@ -40,6 +41,7 @@ class CanvasMouseControl(ControlStrategy):
         self.widget_design_control = WidgetDesignControl(panel)
         self.pylon_control = PylonWidgetControl(panel)
         self.rubberband_strategy: Optional[ConnectionRubberbandStrategy] = None
+        self.polygon_strategy = None
         self.marquee_box = MarqueeSelectionBox()
         self.marquee_origin: Optional[QPointF] = None
 
@@ -59,9 +61,15 @@ class CanvasMouseControl(ControlStrategy):
         scene_pos = event.scenePos()
         current_tool = getattr(self.panel, "current_tool", Icons.POINTER)
 
+        # Đang trong trạng thái vẽ đa giác điểm nối tiếp
+        if self.state == self.STATE_POLYGON_DRAWING and self.polygon_strategy:
+            res = self.polygon_strategy.mouse_press(event)
+            event.accept()
+            return res
+
         # Xử lý chuột phải: Hủy công cụ vẽ / hủy nối dây về POINTER
         if event.button() == Qt.MouseButton.RightButton:
-            if current_tool != Icons.POINTER or self.rubberband_strategy is not None:
+            if current_tool != Icons.POINTER or self.rubberband_strategy is not None or self.polygon_strategy is not None:
                 self.cancel_active_tool()
                 event.accept()
                 return True
@@ -69,6 +77,14 @@ class CanvasMouseControl(ControlStrategy):
 
         if event.button() != Qt.MouseButton.LeftButton:
             return False
+
+        # Khởi động vẽ Polygon tương tác nếu đang chọn công cụ Polygon (Ánh xạ EditPolygonControl.java)
+        if current_tool == Icons.SHAPE_POLYGON:
+            from gui.control.polygon_drawing_strategy import PolygonDrawingStrategy
+            self.polygon_strategy = PolygonDrawingStrategy(self.panel, scene_pos)
+            self.state = self.STATE_POLYGON_DRAWING
+            event.accept()
+            return True
 
         # 1. Chế độ tạo Widget (Node Tab Model hoặc Shape/Gauge Tab Animation)
         #    Tạo qua WidgetPanel.create_widget_at: CÙNG một đường tạo dùng chung
@@ -171,6 +187,12 @@ class CanvasMouseControl(ControlStrategy):
             event.accept()
             return res
 
+        # Vẽ đa giác điểm nối tiếp tương tác
+        if self.state == self.STATE_POLYGON_DRAWING and self.polygon_strategy:
+            res = self.polygon_strategy.mouse_move(event)
+            event.accept()
+            return res
+
         # Kéo chốt Pylon
         if self.pylon_control.is_dragging:
             return self.pylon_control.mouse_move(event)
@@ -201,6 +223,12 @@ class CanvasMouseControl(ControlStrategy):
             event.accept()
             return res
 
+        # Nhả chuột khi đang vẽ đa giác
+        if self.state == self.STATE_POLYGON_DRAWING and self.polygon_strategy:
+            res = self.polygon_strategy.mouse_release(event)
+            event.accept()
+            return res
+
         # Kết thúc kéo chốt Pylon
         if self.pylon_control.is_dragging:
             return self.pylon_control.mouse_release(event)
@@ -214,12 +242,23 @@ class CanvasMouseControl(ControlStrategy):
     def mouse_double_click(self, event: QGraphicsSceneMouseEvent) -> bool:
         if not getattr(self.panel, "is_design_mode", True):
             return False
+        # Đang vẽ đa giác -> bấm đúp chuột để chốt và kết thúc đa giác
+        if self.state == self.STATE_POLYGON_DRAWING and self.polygon_strategy:
+            res = self.polygon_strategy.mouse_double_click(event)
+            event.accept()
+            return res
         # Chuyển tiếp cho widget_design_control để mở hộp thoại hoặc bộ soạn thảo
         return self.widget_design_control.mouse_double_click(event)
 
     def key_press(self, event: QKeyEvent) -> bool:
         if not self.panel or not getattr(self.panel, "is_design_mode", True):
             return False
+
+        # Đang vẽ đa giác: xử lý phím Enter (chốt), Esc (hủy), Backspace (xóa đỉnh)
+        if self.state == self.STATE_POLYGON_DRAWING and self.polygon_strategy:
+            if self.polygon_strategy.key_press(event):
+                event.accept()
+                return True
 
         # Phím Delete / Backspace: Xóa các đối tượng đang chọn qua DeleteWidgetCommand
         if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
@@ -253,6 +292,11 @@ class CanvasMouseControl(ControlStrategy):
         if self.rubberband_strategy:
             self.rubberband_strategy.cleanup()
             self.rubberband_strategy = None
+            self.state = self.STATE_IDLE
+
+        if self.polygon_strategy:
+            self.polygon_strategy.cleanup(reset_tool=False)
+            self.polygon_strategy = None
             self.state = self.STATE_IDLE
 
         if self.panel:

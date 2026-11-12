@@ -26,6 +26,7 @@ from util.constants import (
     ATTR_RIGID_CONNECTION, ATTR_TARGET_COUNT, ATTR_TARGET_NAME, ATTR_TARGET_KEY,
     ATTR_FROM, ATTR_TO
 )
+from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
 from util.math_util import format_number
 
@@ -135,10 +136,10 @@ class PinDialogSheet(PropertyDialogSheet):
             val = float(text)
             if self.rb_deg.isChecked():  # Từ Radian sang Degree
                 deg = math.degrees(val)
-                self.edit_angle.setText(f"{deg:.4f}".rstrip("0").rstrip("."))
+                self.edit_angle.setText(format_number(deg, 2))
             else:  # Từ Degree sang Radian
                 rad = math.radians(val)
-                self.edit_angle.setText(f"{rad:.4f}".rstrip("0").rstrip("."))
+                self.edit_angle.setText(format_number(rad, 2))
         except ValueError:
             pass
 
@@ -159,7 +160,7 @@ class PinDialogSheet(PropertyDialogSheet):
         if yterm:
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(format_number(model.get(ATTR_Y, 0)))
+            self.edit_y.setText(format_number(y_scene_to_user(float(model.get(ATTR_Y, 0)))))
 
         # 2. Nạp góc quay
         angle_term = model.get_string(ATTR_TERM_ANGLE, "")
@@ -169,9 +170,9 @@ class PinDialogSheet(PropertyDialogSheet):
             angle_rad = float(model.get(ATTR_ANGLE, 0.0))
             if self.rb_deg.isChecked():
                 deg = math.degrees(angle_rad)
-                self.edit_angle.setText(f"{deg:.4f}".rstrip("0").rstrip("."))
+                self.edit_angle.setText(format_number(deg, 2))
             else:
-                self.edit_angle.setText(f"{angle_rad:.4f}".rstrip("0").rstrip("."))
+                self.edit_angle.setText(format_number(angle_rad, 2))
 
         # 3. Nạp tùy chọn Liên kết cứng (rigidconnection)
         is_rigid = (int(model.get(ATTR_RIGID_CONNECTION, 1)) == 1)
@@ -214,7 +215,7 @@ class PinDialogSheet(PropertyDialogSheet):
 
         ty = self.edit_y.text().strip()
         try:
-            vy = float(ty)
+            vy = y_user_to_scene(float(ty))
             model.put(ATTR_Y, int(vy) if vy.is_integer() else vy)
             model.remove(ATTR_TERM_Y)
         except ValueError:

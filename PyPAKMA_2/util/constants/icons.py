@@ -80,6 +80,7 @@ class Icons:
     # --- 5 linh kien bo sung cho du bo PAKMA Borland Delphi 5.0 ---
     SHAPE_LINE = "line.gif"                         # zLinie
     SHAPE_TRIANGLE = "triangle.gif"                 # zDreieck
+    SHAPE_CIRCLE = "circle.gif"                     # zKreis (TKreis id 6)
     GAUGE_CLOCK = "clock.gif"                       # zUhr
     SHAPE_RESISTOR_CHAIN = "resistorchain.gif"      # zWiderstandskette
     GAUGE_SCALE = "skala.gif"                       # zSkala

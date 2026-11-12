@@ -4,19 +4,22 @@ Tab cấu hình Nội dung chữ và Chế độ kịch bản động (Script mo
 TextAreaSheet (widget TextArea) thêm HTML mode + Alignment như bản Java.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QComboBox, QSpinBox
+    QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QComboBox, QSpinBox,
+    QPushButton, QLineEdit
 )
 from PyQt6.QtGui import QFontDatabase
 from gui.dlg import format_pane
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.dlg.dialog_scroll_fit import fit_fixed_width
 from gui.input.formula_line_edit import FormulaLineEdit
+from gui.util import file_dialog
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_TEXT, LBL_TEXT_CONTENT, LBL_SCRIPT_MODE, LBL_HTML_MODE, LBL_ALIGNMENT,
     ALIGN_LEFT, ALIGN_CENTER, ALIGN_RIGHT,
     ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_HTML, ATTR_ALIGN,
     ATTR_NUMBER_FORMAT, ATTR_FONT_FAMILY, ATTR_FONT_SIZE, ATTR_FONT_STYLE,
+    ATTR_URL, FILE_DIALOG_FILTER_TEXTS,
     SHAPE_FONT_FAMILY,
 )
 from util.i18n import tr
@@ -150,6 +153,23 @@ class TextAreaSheet(TextSheet):
         row_align.addWidget(self.cb_align, 1)
         self.content_layout.addLayout(row_align)
 
+        # URL / File ngoại vi (kế thừa tính năng của TextView)
+        row_url = QHBoxLayout()
+        row_url.setContentsMargins(0, 0, 0, 0)
+        row_url.setSpacing(6)
+        row_url.addWidget(QLabel(tr('dialog.tv_url', "File or address:"), self))
+        self.ed_url = QLineEdit(self)
+        self.ed_url.setPlaceholderText(
+            tr('dialog.tv_url_placeholder', "e.g. resources/help.html"))
+        row_url.addWidget(self.ed_url, 1)
+        self.btn_browse = QPushButton(tr('dialog.tv_browse', "Browse..."), self)
+        self.btn_browse.clicked.connect(self._on_browse_file)
+        row_url.addWidget(self.btn_browse)
+        self.btn_clear = QPushButton(tr('dialog.tv_clear', "Clear link"), self)
+        self.btn_clear.clicked.connect(self._on_clear_file)
+        row_url.addWidget(self.btn_clear)
+        self.content_layout.addLayout(row_url)
+
         # FT-07: Number format (TextFormatPane.java) — pane dung chung.
         box_fmt = self.create_sub_panel(tr('dialog.number_format', "Number format"))
         v_fmt = QVBoxLayout(box_fmt)
@@ -206,6 +226,16 @@ class TextAreaSheet(TextSheet):
         self.chk_html.toggled.connect(self._on_html_toggled)
         self.chk_script.toggled.connect(self._on_script_toggled)
 
+    def _on_browse_file(self):
+        path, _ = file_dialog.get_open_file_name(
+            self, tr("dialog.tv_choose_file", "Choose a file to display"),
+            FILE_DIALOG_FILTER_TEXTS, hint=self.ed_url.text().strip())
+        if path:
+            self.ed_url.setText(path)
+
+    def _on_clear_file(self):
+        self.ed_url.setText("")
+
     def _on_html_toggled(self, checked: bool):
         if checked and self.chk_script.isChecked():
             self.chk_script.setChecked(False)   # khuyen _on_script_toggled tat validate
@@ -221,6 +251,7 @@ class TextAreaSheet(TextSheet):
 
     def load_properties(self, model: WidgetModel):
         super().load_properties(model)
+        self.ed_url.setText(model.get_string(ATTR_URL, ""))
         self.chk_html.setChecked(model.get_bool(ATTR_HTML, False))
         try:
             idx = int(model.get(ATTR_ALIGN, 0) or 0)
@@ -246,6 +277,11 @@ class TextAreaSheet(TextSheet):
 
     def save_properties(self, model: WidgetModel):
         super().save_properties(model)
+        url = self.ed_url.text().strip()
+        if url:
+            model.put(ATTR_URL, url)
+        else:
+            model.remove(ATTR_URL)
         # JPAKMA TextAreaSheet.saveProperties: luon ghi ca 2 thuoc tinh
         # (setBoolean ATTR_HTML + setInt ATTR_ALIGN).
         model.put(ATTR_HTML, self.chk_html.isChecked())

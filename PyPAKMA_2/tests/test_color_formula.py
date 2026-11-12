@@ -180,16 +180,15 @@ def test_expression_survives_a_swatch_click(qtbot):
     assert edit.text() == "127+128*sin(t)"
 
 
-def test_field_keeps_current_channel_value_but_hides_it(qtbot):
-    """0.7.6: bo nhan '= 10' canh o cong thuc, nhung gia tri kenh VAN duoc
-    theo doi ngam (live preview / luu mau van dung so that)."""
+def test_field_keeps_current_channel_value_and_displays_it(qtbot):
+    """0.9.1: hien thi nhan '= 10' canh o cong thuc (SHOW_RESULT_LABELS = True)
+    va gia tri kenh van duoc theo doi de live preview / luu mau."""
     model = make_model(**{ATTR_TERM_COLOR_R: "t*2"})
     sheet = make_sheet(qtbot, model)
     edit = sheet.color_term_edits[ATTR_TERM_COLOR_R]
     label = sheet.color_term_results[ATTR_TERM_COLOR_R]
-    # Khong con con so tinh duoc hien canh o nhap.
-    assert label.text() == ""
-    assert not label.isVisible()
+    assert label.text() == "= 10"
+    assert not label.isHidden()
     # Backend van giu gia tri kenh hien tai.
     assert edit._current_value == 10
     assert sheet.color_term_edits[ATTR_TERM_COLOR_ALPHA]._current_value == 255

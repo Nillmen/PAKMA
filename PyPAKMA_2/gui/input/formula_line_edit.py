@@ -68,10 +68,8 @@ def _is_known_getter(name: str) -> bool:
     key = name.lower().replace("_", "")
     return key in _KNOWN_GETTERS or key.startswith("getattr")
 
-# 0.7.6: tat nhan gia tri tinh duoc ("= 309") canh o cong thuc. Backend van
-# tinh (Formular-Engine, live preview, Save van dung gia tri that) — chi phan
-# HIEN THI bi go, tranh nham lan "da luu gia tri" trong Properties.
-SHOW_RESULT_LABELS = False
+# 0.9.1: Bật nhãn kết quả tính toán và thông báo tính đúng sai cạnh ô công thức.
+SHOW_RESULT_LABELS = True
 
 
 def install_angle_wrap(field: QLineEdit, is_degrees) -> None:
@@ -376,7 +374,7 @@ class FormulaLineEdit(QLineEdit):
                 # voi "khong giai duoc" -> roi xuong chen symbolic gay deadlock.
                 return math.hypot(dx, dy)
             if t == "angle":
-                return math.atan2(dy, dx)
+                return math.atan2(-dy, dx)
 
         # breadth (be rong mui ten / lo xo)
         if t == "breadth" and model is not None:
@@ -582,6 +580,7 @@ class FormulaLineEdit(QLineEdit):
         self._design_state = None
         if self._result_label is not None:
             self._result_label.setText("")
+            self._result_label.setVisible(False)
             if self._result_label.property("state") not in (None, ""):
                 self._result_label.setProperty("state", "")
                 self._result_label.style().polish(self._result_label)
@@ -592,6 +591,7 @@ class FormulaLineEdit(QLineEdit):
         if lbl is None:
             return
         lbl.setText(text)
+        lbl.setVisible(bool(text))
         if lbl.property("state") != state:
             lbl.setProperty("state", state)
             lbl.style().polish(lbl)
@@ -600,19 +600,22 @@ class FormulaLineEdit(QLineEdit):
         """Phan loai 3 trang thai luc thiet ke va cap nhat nhan ket qua (Part D).
 
         Chi chay cho scope animation (o dinh vi tri/kich thuoc/coc). Chuyen:
-          - INVALID   : severity BLOCK (sai cu phap) -> nhan trang (status label
-                        da do len loi).
+          - INVALID   : severity BLOCK (sai cu phap) -> nhan do '⚠ Invalid'.
           - DETERMINED: cong thuc giai ra so huu han -> nhan '= <gia tri>'.
           - UNDETERMINED: cu phap dung nhung can chay mo phong -> bao chua xac dinh.
         """
         if self._result_label is None:
             return
-        if self.scope != "animation":
+        if self.scope != "animation" or not self.isEnabled():
             self._clear_result_label()
             return
         if severity == SEVERITY_BLOCK:
             self._design_state = "invalid"
-            self._result_label.setText("")
+            err = getattr(self, "_last_error_message", "")
+            short_msg = err.split(":")[0].strip() if err else tr("formula.state_invalid", "Invalid")
+            if len(short_msg) > 25:
+                short_msg = tr("formula.state_invalid", "Invalid")
+            self._set_result_text(f"\u26a0 {short_msg}", "invalid")
             return
         from gui.input.formula_state_classifier import (
             classify_formula, FormulaState,
@@ -627,7 +630,8 @@ class FormulaLineEdit(QLineEdit):
         self._design_state = state
         if state == FormulaState.DETERMINED:
             if self._expect_number:
-                shown = f"{value:.6g}"
+                from util.math_util import format_number
+                shown = format_number(value, 2)
             else:
                 shown = str(value)
             self._set_result_text(
@@ -638,9 +642,10 @@ class FormulaLineEdit(QLineEdit):
                 # Cong thuc chua giai duoc luc thiet ke (tham chieu vat da xoa /
                 # can chay mo phong) -> hien GIA TRI HIEN TAI tren workspace,
                 # mau canh bao (phân biệt với xanh = đã tính thật).
+                from util.math_util import format_number
                 self._set_result_text(
                     tr("formula.result_value", "= {value}",
-                       value=f"{self._current_value:.6g}"), "current"
+                       value=format_number(self._current_value, 2)), "current"
                 )
             else:
                 self._set_result_text(
@@ -805,22 +810,25 @@ class FormulaLineEdit(QLineEdit):
                 continue
             if name in MATH_FUNCTIONS or name in MATH_CONSTANTS or name in TIME_VARIABLES:
                 continue
-
-            # Kiểm tra biến trong danh sách biến hợp lệ
+            # 0.8.4: `foo(...)` dang GOI HAM -> bao ham, khong bao bien
+            if name in called:
+                unknown_funcs.append(name)
+                continue
+            # Kiem tra bien trong danh sach bien hop le
             if allowed_vars is not None and name in allowed_vars:
                 recognized_vars.append(name)
-            elif model_vars is not None and name in model_vars:
+                continue
+            if model_vars is not None and name in model_vars:
                 if scope == "animation":
                     unexported_model_vars.append(name)
                 else:
                     unconnected_model_vars.append(name)
-            # 0.8.4: `foo(...)` dang GOI HAM -> bao ham, khong bao bien
-            if name in called:
-                unknown_funcs.append(name)
-            else:
-                # Bất kỳ tên định danh nào không nằm trong tập biến được phép hoặc mô hình
-                # đều là biến chưa định nghĩa!
-                unknown_vars.append(name)
+                continue
+            # 0.9.0: chi ten KHONG thuoc tap nao moi la bien chua dinh nghia.
+            # Loop cu thieu `continue` sau nhanh model_vars nen bien da ton
+            # tai (vd hang so c1) bi khai gian them vao unknown_vars -> bao
+            # oan "c1 isn't defined yet" che mat canh bao noi day that.
+            unknown_vars.append(name)
 
         # Ba truong hop bien/tham chieu chua du dung: cu phap DUNG, chi thieu
         # ket noi co the bo sung NGOAI hop thoai → WARN (vien vang, van cho
@@ -933,6 +941,8 @@ class FormulaLineEdit(QLineEdit):
         super().changeEvent(event)
         if event.type() == QEvent.Type.EnabledChange:
             self._update_pretty_overlay()
+            if self._result_label is not None:
+                self._result_label.setVisible(self.isEnabled() and bool(self._result_label.text()))
 
     def _sync_pretty_overlay_geometry(self):
         """Cho lớp phủ phủ kín phần nội dung bên trong viền ô nhập."""

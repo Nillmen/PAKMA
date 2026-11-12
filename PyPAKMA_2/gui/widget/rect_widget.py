@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QPolygonF
 
 from gui.widget.widget import Widget
+from gui.widget.resize_handle import ALL_HANDLES
 from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
@@ -28,6 +29,8 @@ class RectWidget(Widget):
     supports_fill = True
     # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
     supports_image = True
+    # 8 điểm neo co giãn (4 góc + 4 giữa cạnh) giúp điều chỉnh linh hoạt
+    resize_handle_positions = ALL_HANDLES
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_RECT}1", parent=None,
                  width: float = RECT_DEFAULT_WIDTH, height: float = RECT_DEFAULT_HEIGHT):

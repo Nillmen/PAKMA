@@ -59,6 +59,11 @@ class I18nManager(QObject):
 
     @classmethod
     def get_instance(cls) -> "I18nManager":
+        try:
+            if cls._instance is not None:
+                _ = cls._instance.objectName()
+        except RuntimeError:
+            cls._instance = None
         if cls._instance is None:
             cls._instance = I18nManager()
         return cls._instance

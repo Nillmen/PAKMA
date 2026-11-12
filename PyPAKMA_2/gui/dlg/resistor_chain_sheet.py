@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QGridLayout, QLabel
 
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
 from gui.input.number_line_edit import NumberLineEdit, parse_number
+from gui.input.formula_line_edit import FormulaLineEdit
 from model.widget_model import WidgetModel
 from util.constants import (
     LBL_MORE_PROPERTIES, LBL_SEGMENTS, ATTR_BREADTH, ATTR_COUNT,
@@ -14,7 +15,7 @@ from util.constants import (
     RESISTOR_CHAIN_MIN_COUNT, RESISTOR_CHAIN_MAX_COUNT,
     ATTR_CHAIN_FACTOR_LENGTH, RESISTOR_CHAIN_FACTOR_LENGTH,
     RESISTOR_CHAIN_FACTOR_MIN, RESISTOR_CHAIN_FACTOR_MAX,
-    ATTR_BORDER, RESISTOR_CHAIN_BORDER_WIDTH,
+    ATTR_BORDER, RESISTOR_CHAIN_BORDER_WIDTH, ATTR_TERM_VALUE,
 )
 from util.i18n import tr
 from util.math_util import format_number
@@ -49,9 +50,13 @@ class ResistorChainSheet(FusspunktSheet):
         grid.addWidget(self.edit_breadth, 0, 1)
 
         lbl_c = QLabel(tr("sheets.chain_count", LBL_SEGMENTS), box_more)
-        self.edit_count = NumberLineEdit(box_more, kind="int", allow_empty=True)
-        self.edit_count.setPlaceholderText(tr("sheets.ph_chain_count", "Number of boxes (e.g. 4)"))
-        self.register_validation_target(self.edit_count)
+        # 0.9.0: cho phép hằng số HOẶC tên biến/công thức (PAKMA w_anzahlbez).
+        # FormulaLineEdit scope="animation" cho go @ de goi y bien va kiem tra
+        # bieu thuc; so duoc tinh lai moi buoc mo phong qua valueterm/set_value.
+        self.edit_count = FormulaLineEdit(box_more, scope="animation")
+        self.edit_count.setPlaceholderText(
+            tr("sheets.ph_chain_count", "Number of boxes (e.g. 4) or a variable"))
+        self.register_input_target(self.edit_count)
         grid.addWidget(lbl_c, 1, 0)
         grid.addWidget(self.edit_count, 1, 1)
 
@@ -78,8 +83,18 @@ class ResistorChainSheet(FusspunktSheet):
         super().load_properties(model)
         b = model.get_double(ATTR_BREADTH, RESISTOR_CHAIN_BREADTH)
         self.edit_breadth.setText(format_number(b))
-        c = model.get_int(ATTR_COUNT, RESISTOR_CHAIN_COUNT)
-        self.edit_count.setText(str(c))
+        # "Số ô": uu tien bieu thuc/bien gan qua valueterm; neu khong thi hien
+        # hang so ATTR_COUNT.
+        self.edit_count.set_allowed_variables(
+            self.get_exported_variables(),
+            model_variables=self.get_all_model_variables()
+        )
+        term = model.get_string(ATTR_TERM_VALUE, "")
+        if term:
+            self.edit_count.setText(term)
+        else:
+            c = model.get_int(ATTR_COUNT, RESISTOR_CHAIN_COUNT)
+            self.edit_count.setText(str(c))
         f = model.get_double(ATTR_CHAIN_FACTOR_LENGTH, RESISTOR_CHAIN_FACTOR_LENGTH)
         self.edit_factor.setText(format_number(f))
         lw = model.get_double(ATTR_BORDER, RESISTOR_CHAIN_BORDER_WIDTH)
@@ -92,10 +107,18 @@ class ResistorChainSheet(FusspunktSheet):
             # 0 = tự động (PAKMA W_auto) nên chỉ chặn số âm
             model.put(ATTR_BREADTH, max(0.0, b))
 
-        c = parse_number(self.edit_count.text(), None)
-        if c is not None:
+        c_txt = self.edit_count.text().strip()
+        c_num = parse_number(c_txt, None)
+        if c_num is not None:
+            # Hang so: ghi ATTR_COUNT, xoa valueterm de khong bi coi la "chay bien".
             model.put(ATTR_COUNT, max(RESISTOR_CHAIN_MIN_COUNT,
-                                      min(RESISTOR_CHAIN_MAX_COUNT, int(c))))
+                                      min(RESISTOR_CHAIN_MAX_COUNT, int(c_num))))
+            model.remove(ATTR_TERM_VALUE)
+        elif c_txt:
+            # Ten bien / bieu thuc: de engine tinh lai moi buoc qua valueterm.
+            model.put(ATTR_TERM_VALUE, c_txt)
+        else:
+            model.remove(ATTR_TERM_VALUE)
 
         f = parse_number(self.edit_factor.text(), None)
         if f is not None:

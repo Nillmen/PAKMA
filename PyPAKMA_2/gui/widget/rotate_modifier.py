@@ -202,8 +202,10 @@ class RotateModifier(QGraphicsItem):
         Định nghĩa vùng bắt sự kiện chuột chính xác:
         Bao gồm 2 núm tương tác (Tâm xoay Center và Cần xoay Hand) cùng trục nối giữa chúng.
         Toàn bộ khu vực còn lại trong suốt để nhấp chuột xuyên xuống Widget bên dưới (kéo rê Widget).
+        Dùng WindingFill + simplified() để tránh triệt tiêu giao nhau (OddEvenFill) làm rỗng ruột núm kéo.
         """
         path = QPainterPath()
+        path.setFillRule(Qt.FillRule.WindingFill)
         r_c = max(ROTATE_CENTER_SIZE / 2.0 + 4.0, 16.0)
         path.addEllipse(self.center_pt, r_c, r_c)
         r_h = max(ROTATE_HANDLE_SIZE / 2.0 + 4.0, 16.0)
@@ -216,7 +218,7 @@ class RotateModifier(QGraphicsItem):
         stroker = QPainterPathStroker()
         stroker.setWidth(12.0)
         path.addPath(stroker.createStroke(arm_line))
-        return path
+        return path.simplified()
 
     def boundingRect(self) -> QRectF:
         """Vùng bao quanh toàn bộ cánh tay đòn, tâm và cần xoay."""

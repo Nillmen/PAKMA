@@ -30,14 +30,16 @@ def _render_dark(widget, extra=8):
 
 
 # ----------------------------------------------------------------------------
-# TC7-142 — metrics nhãn số lớn theo chiều cao widget
+# TC7-142 — metrics nhãn số cố định 8pt chuẩn JPAKMA (không phóng to dị dạng khi kéo khung)
 # ----------------------------------------------------------------------------
-def test_axis_text_metrics_grow_with_height():
+def test_axis_text_metrics_fixed_font_like_jpakma():
     g = GraphWidget("g1")
-    _, w0, h0 = g._axis_text_metrics()          # chiều cao mặc định
+    fs0, w0, h0 = g._axis_text_metrics()          # chiều cao mặc định
+    assert fs0 == 8
     g.height = 600.0
-    _, w1, h1 = g._axis_text_metrics()
-    assert w1 > w0 and h1 > h0
+    fs1, w1, h1 = g._axis_text_metrics()
+    assert fs1 == 8
+    assert w1 == w0 and h1 == h0
 
 
 # ----------------------------------------------------------------------------

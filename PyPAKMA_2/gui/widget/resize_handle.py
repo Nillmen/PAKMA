@@ -4,7 +4,7 @@
 Cung cấp 8 điểm neo co giãn kích thước hình chữ nhật nhỏ tại các vị trí biên/góc của Widget.
 """
 from typing import TYPE_CHECKING
-from PyQt6.QtWidgets import QGraphicsRectItem
+from PyQt6.QtWidgets import QGraphicsRectItem, QGraphicsItem
 from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QColor, QPen, QBrush, QCursor
 
@@ -28,6 +28,25 @@ class HandlePosition:
     LEFT = 7
 
 
+# Toan bo 8 diem neo (4 goc + 4 giua canh) - mac dinh cho widget hop/pich thuoc.
+ALL_HANDLES = (HandlePosition.TOP_LEFT, HandlePosition.TOP, HandlePosition.TOP_RIGHT,
+               HandlePosition.RIGHT, HandlePosition.BOTTOM_RIGHT, HandlePosition.BOTTOM,
+               HandlePosition.BOTTOM_LEFT, HandlePosition.LEFT)
+
+# 2 goc doi (cheo nhau) - khop PAKMA Delphi: hinh hop keo gian bang 2 goc (relem.pas
+# s_sR/e_sR), va JPAKMA ResizeModifier.java chi ve 4 goc (khong co giua canh).
+TWO_CORNER_HANDLES = (HandlePosition.TOP_LEFT, HandlePosition.BOTTOM_RIGHT)
+
+# 4 goc - danh cho cac doi tuong can giu ti le dong deu / khong can diem neo giua canh (vd: ClockWidget).
+FOUR_CORNER_HANDLES = (HandlePosition.TOP_LEFT, HandlePosition.TOP_RIGHT,
+                       HandlePosition.BOTTOM_RIGHT, HandlePosition.BOTTOM_LEFT)
+
+# 4 diem tren vanh tiep xuc (tren, phai, duoi, trai) - danh cho OvalWidget / Elip
+# giup cac diem neo nam truc tiep tren duong cong bien, khong bi lo lung o ngoai khoang khong.
+CARDINAL_HANDLES = (HandlePosition.TOP, HandlePosition.RIGHT,
+                    HandlePosition.BOTTOM, HandlePosition.LEFT)
+
+
 class ResizeHandle(QGraphicsRectItem):
     """
     Điểm neo co giãn kích thước hình chữ nhật nhỏ tại 8 vị trí biên/góc của Widget.
@@ -43,6 +62,7 @@ class ResizeHandle(QGraphicsRectItem):
         self.setPen(QPen(QColor(COLOR_HANDLE_BORDER), HANDLE_BORDER_WIDTH))
         self.setZValue(100)
         self.setAcceptHoverEvents(True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         self._set_cursor()
 
     def _set_cursor(self):

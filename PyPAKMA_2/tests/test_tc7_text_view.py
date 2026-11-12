@@ -64,9 +64,10 @@ def test_tc7_61_registered_in_palette_and_loader(qapp):
     assert SHAPE_PREFIX_TEXTVIEW == "textview"
     assert ANIMATION_WIDGET_MAP[Icons.SHAPE_TEXTVIEW] is TextViewWidget
     assert Icons.SHAPE_TEXTVIEW in ANIMATION_WIDGET_LABELS
+    # Ẩn khỏi palette toolbar để hợp nhất tính năng vào TextArea (vẫn giữ trong loader để nạp file cũ)
     in_group = [icon for _key, _default, _collapsed, icons in ANIMATION_WIDGET_GROUPS
                 for icon in icons if icon == Icons.SHAPE_TEXTVIEW]
-    assert in_group == [Icons.SHAPE_TEXTVIEW], "Phải nằm đúng 1 nhóm palette"
+    assert in_group == [], "Đã ẩn khỏi nhóm palette để tinh giản, hợp nhất vào TextArea"
 
     # Nạp từ .pap: tên class Java trỏ thẳng lớp mới (không còn alias TextAreaWidget).
     assert JAVA_CLASS_TO_WIDGET["TextViewWidget"] is TextViewWidget

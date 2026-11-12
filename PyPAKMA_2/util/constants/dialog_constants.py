@@ -166,6 +166,7 @@ TAB_DIGITS = "Digits"
 # 0.7.19: 2 tab rieng cho dong ho kim va tam giac (PAKMA 2002: tsUhr / tsdreieck)
 TAB_CLOCK = "Clock"
 TAB_TRIANGLE = "Triangle"
+TAB_LABELS = "Labels"
 TAB_TEXT = "Text"
 TAB_VECTOR_TAIL = "Vector tail"
 TAB_VECTOR_TIP = "Vector tip"

@@ -54,7 +54,7 @@ class SimpleArrowSheet(FusspunktSheet):
     (Ánh xạ 1:1 từ SimpleArrowSheet.java & DashedVectorSheet.java).
     """
     def __init__(self, owner=None, title: str = "Vector Properties", parent=None):
-        super().__init__(owner=owner, title=title, parent=parent)
+        super().__init__(owner=owner, title=title, parent=parent, show_breadth=False)
         # Tracking gia tri goc cua model de khong them key khi user khong sua.
         self._loaded_foot = None
         self._loaded_head = None
@@ -62,10 +62,6 @@ class SimpleArrowSheet(FusspunktSheet):
         self._loaded_breadth = None
         self._loaded_linewidth = None
         self._loaded_all_dashed = None
-        if hasattr(self, "lbl_breadth"):
-            self.lbl_breadth.setVisible(False)
-        if hasattr(self, "edit_breadth_tail"):
-            self.edit_breadth_tail.setVisible(False)
 
         box_design = self.create_sub_panel(tr("sheets.vector_design", "Vector Design"))
         grid = QGridLayout(box_design)
@@ -102,7 +98,7 @@ class SimpleArrowSheet(FusspunktSheet):
 
         # 4. Kích thước đầu mũi tên (Breadth)
         lbl_breadth = QLabel(tr("sheets.head_size", "Head Size"), box_design)
-        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True)
+        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True, min_value=0.0)
         self.edit_breadth.setPlaceholderText(tr("sheets.ph_head_size", "Head size (e.g. 20)"))
         self.register_validation_target(self.edit_breadth)
         grid.addWidget(lbl_breadth, 3, 0)
@@ -110,7 +106,7 @@ class SimpleArrowSheet(FusspunktSheet):
 
         # 5. Độ dày nét vẽ (Line width)
         lbl_width = QLabel(tr("sheets.line_width", "Line Width"), box_design)
-        self.edit_linewidth = NumberLineEdit(box_design, kind="float", allow_empty=True)
+        self.edit_linewidth = NumberLineEdit(box_design, kind="float", allow_empty=True, min_value=0.1)
         self.edit_linewidth.setPlaceholderText(tr("sheets.ph_line_width", "Line width (e.g. 2.5)"))
         self.register_validation_target(self.edit_linewidth)
         grid.addWidget(lbl_width, 4, 0)
@@ -233,14 +229,10 @@ class ArrowSheet(FusspunktSheet):
         if title is None:
             title = (tr("sheets.bar_properties", "Bar Properties") if self._is_bar
                      else tr("sheets.arrow_properties", "Arrow Properties"))
-        super().__init__(owner=owner, title=title, parent=parent)
+        super().__init__(owner=owner, title=title, parent=parent, show_breadth=False)
         # Tracking gia tri goc cua model (xem SimpleArrowSheet)
         self._loaded_head = None
         self._loaded_breadth = None
-        if hasattr(self, "lbl_breadth"):
-            self.lbl_breadth.setVisible(False)
-        if hasattr(self, "edit_breadth_tail"):
-            self.edit_breadth_tail.setVisible(False)
 
         box_design = self.create_sub_panel(
             tr("sheets.bar_design", "Bar") if self._is_bar
@@ -266,7 +258,7 @@ class ArrowSheet(FusspunktSheet):
         lbl_breadth = QLabel(
             tr("sheets.bar_width", "Bar Width") if self._is_bar
             else tr("sheets.arrow_width", "Arrow Width"), box_design)
-        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True)
+        self.edit_breadth = NumberLineEdit(box_design, kind="float", allow_empty=True, min_value=0.0)
         self.edit_breadth.setPlaceholderText(
             tr("sheets.ph_bar_width", "Bar width (e.g. 36)") if self._is_bar
             else tr("sheets.ph_arrow_width", "Arrow width (e.g. 36)"))

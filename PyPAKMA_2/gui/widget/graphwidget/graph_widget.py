@@ -12,7 +12,6 @@ from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.widget.graphwidget.graph_curve import GraphCurve
-from util.text_scale import scaled_font_size
 from util.scale_ticks import tick_values
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
@@ -268,15 +267,16 @@ class GraphWidget(Widget):
 
         r = self.rect()
 
-        # 1. Khung nền Card bên ngoài
-        bg_col = self.color if self.color else QColor(GRAPH_COLOR_BG)
-        painter.setBrush(QBrush(bg_col))
-        border_col = getattr(self, "border_color", None) or QColor(GRAPH_COLOR_BORDER)
-        border_w = getattr(self, "border_width", 1.2)
-        dash_idx = int(self.model.get("dashes", 0))
-        pen_style = Qt.PenStyle.DashLine if dash_idx == 1 else (Qt.PenStyle.DotLine if dash_idx == 2 else Qt.PenStyle.SolidLine)
-        painter.setPen(QPen(border_col, border_w, pen_style))
-        painter.drawRoundedRect(r, 6.0, 6.0)
+        # 1. Khung nền đồ thị theo chuẩn JPAKMA (GraphWidget.java: không vẽ viền Card kép)
+        if self.color:
+            painter.setBrush(QBrush(self.color))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRect(r)
+        elif self.is_design_mode and not self.isSelected():
+            # Trong chế độ thiết kế: vẽ viền mờ 1px xám để người dùng thấy biên widget (JPAKMA line 482)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0, Qt.PenStyle.DotLine))
+            painter.drawRect(r)
 
         # 2. Khung viền chọn khi đối tượng được chọn
         if self.isSelected():
@@ -284,7 +284,7 @@ class GraphWidget(Widget):
             sel_fill = QColor(COLOR_SELECTION_FILL)
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
-            painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6.0, 6.0)
+            painter.drawRect(r.adjusted(1, 1, -1, -1))
 
         # 3. Vùng vẽ đồ thị bên trong (Plot Viewport)
         plot_rect = self.get_plot_rect()
@@ -297,8 +297,8 @@ class GraphWidget(Widget):
         # 4. Lấy thang đo chính (Primary Scale)
         primary_scale = self.scales[0] if self.scales else GraphScale()
 
-        # 5. Vạch chia, lưới tọa độ và nhãn số (theo GraphScale.java)
-        axis_fs = scaled_font_size(7, r.height(), GRAPH_DEFAULT_HEIGHT)
+        # 5. Vạch chia, lưới tọa độ và nhãn số (theo GraphScale.java: cỡ chữ cố định 8pt chuẩn JPAKMA)
+        axis_fs = 8
         font_axis = QFont("Segoe UI", axis_fs)
         font_bold = QFont("Segoe UI", axis_fs, QFont.Weight.Bold)
         painter.setFont(font_axis)
@@ -587,12 +587,11 @@ class GraphWidget(Widget):
         self.reset_graph()
 
     def _axis_text_metrics(self):
-        """Cỡ chữ và kích thước một nhãn số trục, tính theo chiều cao hiện tại.
+        """Cỡ chữ và kích thước một nhãn số trục theo chuẩn JPAKMA (cố định 8pt).
 
-        Dùng chung cho paint và get_plot_rect để lề vùng vẽ luôn khớp đúng cỡ
-        chữ đang vẽ (một nguồn duy nhất, phóng to không làm số trục bị cắt).
+        Dùng chung cho paint và get_plot_rect để lề vùng vẽ luôn khớp đúng cỡ chữ.
         """
-        fs = scaled_font_size(7, self.rect().height(), GRAPH_DEFAULT_HEIGHT)
+        fs = 8
         fm = QFontMetrics(QFont("Segoe UI", fs))
         return fs, fm.horizontalAdvance("-100.0") + 6, fm.height()
 

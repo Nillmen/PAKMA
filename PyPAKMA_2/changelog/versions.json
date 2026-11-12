@@ -1,17 +1,60 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.8.12",
-  "current_week": 8,
-  "versioning": "0.8.y - giữ nguyên loạt 0.8, y tăng dần qua mỗi bản phát hành (theo yêu cầu của người dùng: không nhảy sang 0.9; tối đa 3 bản/tuần, xem version_policy.md)",
+  "current_version": "0.9.1",
+  "current_week": 9,
+  "versioning": "0.9.y - tuần 9, giữ nguyên loạt 0.9 (tối đa 3 bản/tuần theo version_policy.md)",
   "versions": [
+    {
+      "version": "0.9.1",
+      "week": 9,
+      "release_date": "2026-11-09",
+      "title": "Thuộc tính Hình tròn 2 thẻ, điểm neo Tam giác, dừng Video khi xoá, nhãn công thức và tâm nút xoay",
+      "summary": "Bản hoàn thiện và sửa lỗi tiếp nối 0.9.0: Tách hộp thoại thuộc tính của Hình tròn thành hai thẻ Tâm (P1) và Bán kính / Chu vi (P2) kèm tham chiếu .radius, giữ nguyên bán kính khi dời tâm. Khắc phục hiện tượng Tam giác bị nhảy vị trí khi chọn điểm neo hoặc trôi toạ độ mỗi lần đóng mở hộp thoại, đồng thời bổ sung tham chiếu từng đỉnh. Ngắt tiếng và dừng phát ngay lập tức khi xoá Video khỏi vùng vẽ; khôi phục nhãn kết quả tính toán cạnh các ô công thức; thống nhất toạ độ Y hướng lên giữa chế độ Đơn giản và Công thức; và loại bỏ điểm chết ở chính giữa nút kéo xoay. Định dạng tệp .pap không đổi.",
+      "is_current": true,
+      "file": "releases/0.9.1.md",
+      "highlights": [
+        "Hình tròn: tách thẻ Tâm (P1) và Bán kính / Chu vi (P2), hỗ trợ .radius và bảo toàn bán kính khi dời tâm",
+        "Tam giác: đổi điểm neo không nhảy hình, đóng mở hộp thoại không trôi toạ độ, thêm tham chiếu toạ độ 3 đỉnh",
+        "Video: xoá đối tượng khỏi vùng vẽ ngắt tiếng và dừng giải mã ngay lập tức, khôi phục lại bình thường khi Undo",
+        "Ô công thức: hiện lại nhãn giá trị tính được (= 309) và trạng thái đúng sai trực tiếp cạnh ô nhập",
+        "Nút kéo xoay: loại bỏ điểm chết ở tâm nút tròn, bắt chuột xoay mượt mà trên toàn bộ diện tích tay nắm",
+        "Hệ toạ độ & Giao diện: đồng bộ Y hướng lên ở chế độ Đơn giản, sửa cột số dòng Script và viền dưới ô số tăng giảm"
+      ]
+    },
+    {
+      "version": "0.9.0",
+      "week": 9,
+      "release_date": "2026-11-08",
+      "title": "Live values, toạ độ script Y lên; nâng cấp toàn diện hình học (tam giác, đa giác, rchain, oval, rect) và hợp nhất văn bản",
+      "summary": "Bản phát hành lớn hoàn thiện giao diện và tính năng: Bảng Giá trị chạy hỗ trợ kịch bản, bảng biến kiểu PAKMA 2002 và toạ độ script Y hướng lên. Nâng cấp toàn diện bộ hình khối: tam giác 3 đỉnh tự do, đa giác vẽ tương tác thả điểm kiểu JPAKMA, resistor chain nét liền sạch sẽ, đồ thị và hệ trục cố định cỡ chữ đọc được. Hợp nhất văn bản: chuyển toàn bộ tính năng đọc tệp ngoài và cuộn chuột từ TextView sang Formatted text (TextArea), ẩn icon TextView khỏi palette; bổ sung tab Labels cho hình chữ nhật có nhãn (lrect). Chuẩn hóa tương tác: Rectangle 8 điểm co giãn, Oval 4 điểm trên vành với kích thước elip 100x60, Clock 4 góc, và bổ sung nút Delete ở menu chuột phải cấp gốc. Định dạng tệp .pap không đổi.",
+      "is_current": false,
+      "file": "releases/0.9.0.md",
+      "highlights": [
+        "Mở lại bảng Live values sau khi Close vẫn tiếp tục ghi bước, không nhân đôi dòng",
+        "Chế độ kịch bản ghi một bước mỗi khung hình; hằng số PI/E/G không lên cột",
+        "Lọc dòng vô nghĩa: giá trị không đổi thì không ghi thêm; cột chia đều bề ngang",
+        "Console tab Script hiện sẵn khi mở (sửa lỗi ẩn từ 0.8.12)",
+        "Công thức tham chiếu biến đã tồn tại không còn bị báo oan 'chưa định nghĩa'",
+        "Resistor chain: 'Số ô' gắn được biến/công thức; vẽ nét liền không đâm xuyên ruột hộp",
+        "Tam giác: 3 đỉnh kéo thả độc lập tạo mọi hình dạng; Đa giác: vẽ tương tác thả từng đỉnh kiểu JPAKMA",
+        "Graph & Coordinate: khóa chữ số cỡ cố định (8-9pt); Graph loại bỏ lề trái dư thừa",
+        "Hợp nhất Text: TextArea nhận tính năng nạp tệp và cuộn chuột; ẩn icon TextView khỏi Palette",
+        "Hình chữ nhật có nhãn (lrect): bổ sung tab Labels trực tiếp trong hộp thoại Properties",
+        "Rectangle 8 điểm co giãn linh hoạt; Oval 4 điểm trên vành và kích thước mặc định elip 100x60",
+        "Hình tròn: bổ sung CircleWidget 2 điểm mút (zKreis) chuẩn PAKMA Delphi, co nhỏ về tâm đến R=0",
+        "Khối cảm biến: vẽ lại PMMeasureWidget chuẩn JPAKMA có thước đo, đồng hồ mini và chữ 'mess'",
+        "Đồng hồ kéo 4 góc khóa tỷ lệ 1:1; thêm nút Delete trực tiếp vào menu chuột phải mọi widget",
+        "Toạ độ script Y hướng lên khớp ô toạ độ chuột; toàn bộ suite 589 test đạt"
+      ]
+    },
     {
       "version": "0.8.12",
       "week": 8,
       "release_date": "2026-11-02",
       "title": "Tab Script: chọn font, sáu lệnh còn thiếu, Tìm/Thay thế, tô màu cú pháp",
       "summary": "Tab Script được bù những chỗ còn thiếu so với bản Java: chọn được font cho trình soạn, thêm sáu lệnh dựng sẵn còn thiếu, có Tìm/Thay thế và tô màu cú pháp PASCL. Tìm/Thay thế và tô màu cú pháp là phần vượt bản gốc - JPAKMA không có. Các lệnh mới tái hiện đúng hành vi Java bản 2002 nên kịch bản cũ cho kết quả y hệt; định dạng tệp .pap không đổi, font không ghi vào tệp.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.8.12.md",
       "highlights": [
         "Nút Font... chọn font/kiểu/cỡ cho cả năm ô soạn, ghi nhớ theo máy, không ghi vào .pap",

@@ -26,6 +26,7 @@ from util.constants import (
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y, ATTR_ONCHANGE_SCRIPT,
     EVENT_RULES_HEADER, ANIMATION_SUB, SETUP_SUB, TIDYUP_SUB
 )
+from util.coord_convention import y_scene_to_user
 from util.math_util import format_number
 
 
@@ -139,26 +140,33 @@ class PMScriptGenerator:
             if not name:
                 continue
 
+            has_coordsys = bool(elem.get("coordsys") or elem.get("coordSys"))
+
             # 1. Di chuyển khối theo xterm, yterm (Ánh xạ TransformWidgetBase.java dòng 286-291)
             x_term = elem.get("xterm") or elem.get("x_term") or elem.get("x-term")
             y_term = elem.get("yterm") or elem.get("y_term") or elem.get("y-term")
             if x_term or y_term:
+                from util.constants import ATTR_SELF_ANCHOR, SELF_ANCHOR_DEFAULT, SELF_ANCHOR_GRID
+                anch = str(elem.get(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
+                u, v = SELF_ANCHOR_GRID.get(anch, (0.5, 0.5))
                 default_cx = 0.0
                 default_cy = 0.0
                 if "x" in elem:
-                    default_cx = float(elem.get("x", 0.0) or 0.0) + float(elem.get("width", 0.0) or 0.0) / 2.0
+                    default_cx = float(elem.get("x", 0.0) or 0.0) + u * float(elem.get("width", 0.0) or 0.0)
                 if "y" in elem:
-                    default_cy = float(elem.get("y", 0.0) or 0.0) + float(elem.get("height", 0.0) or 0.0) / 2.0
+                    default_cy = float(elem.get("y", 0.0) or 0.0) + v * float(elem.get("height", 0.0) or 0.0)
+                user_default_cy = default_cy if has_coordsys else y_scene_to_user(default_cy)
                 sx = str(x_term) if x_term else str(round(default_cx, 2))
-                sy = str(y_term) if y_term else str(round(default_cy, 2))
+                sy = str(y_term) if y_term else str(round(user_default_cy, 2))
                 # Che do Delta: xterm/yterm la DO DOI -> cong goc (X0, Y0) vao.
                 if self._is_truthy(elem.get(ATTR_POS_RELATIVE, 0)):
                     base_x = self._to_float(elem.get(ATTR_BASE_X, 0), default_cx)
                     base_y = self._to_float(elem.get(ATTR_BASE_Y, 0), default_cy)
+                    user_base_y = base_y if has_coordsys else y_scene_to_user(base_y)
                     sx = (f"({format_number(base_x)}) + ({x_term})"
                           if x_term else format_number(base_x))
-                    sy = (f"({format_number(base_y)}) + ({y_term})"
-                          if y_term else format_number(base_y))
+                    sy = (f"({format_number(user_base_y)}) + ({y_term})"
+                          if y_term else format_number(user_base_y))
                 update_lines.append(f"<{name}>.moveCenterTo({sx}, {sy});")
 
             # 2. Xoay theo angleterm
@@ -186,23 +194,25 @@ class PMScriptGenerator:
             from_y = float(pt_from[1]) if pt_from and len(pt_from) > 1 else 0.0
             to_x = float(pt_to[0]) if pt_to and len(pt_to) > 0 else 100.0
             to_y = float(pt_to[1]) if pt_to and len(pt_to) > 1 else 100.0
+            user_from_y = from_y if has_coordsys else y_scene_to_user(from_y)
+            user_to_y = to_y if has_coordsys else y_scene_to_user(to_y)
 
             has_start = bool(xs_term or ys_term)
             has_end = bool(xe_term or ye_term)
 
             if has_start and has_end:
                 sx1 = str(xs_term) if xs_term else str(round(from_x, 2))
-                sy1 = str(ys_term) if ys_term else str(round(from_y, 2))
+                sy1 = str(ys_term) if ys_term else str(round(user_from_y, 2))
                 sx2 = str(xe_term) if xe_term else str(round(to_x, 2))
-                sy2 = str(ye_term) if ye_term else str(round(to_y, 2))
+                sy2 = str(ye_term) if ye_term else str(round(user_to_y, 2))
                 update_lines.append(f"<{name}>.moveVector({sx1}, {sy1}, {sx2}, {sy2});")
             elif has_start:
                 sx = str(xs_term) if xs_term else str(round(from_x, 2))
-                sy = str(ys_term) if ys_term else str(round(from_y, 2))
+                sy = str(ys_term) if ys_term else str(round(user_from_y, 2))
                 update_lines.append(f"<{name}>.moveStart({sx}, {sy});")
             elif has_end:
                 sx = str(xe_term) if xe_term else str(round(to_x, 2))
-                sy = str(ye_term) if ye_term else str(round(to_y, 2))
+                sy = str(ye_term) if ye_term else str(round(user_to_y, 2))
                 update_lines.append(f"<{name}>.moveEnd({sx}, {sy});")
 
             # 5. Giá trị đo cho Đồng hồ Gauges / Thanh trượt (valueterm - Ánh xạ AbstractGauge.java dòng 76-88)

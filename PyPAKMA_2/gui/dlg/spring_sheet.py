@@ -21,11 +21,7 @@ class SpringSheet(FusspunktSheet):
     Tab thuộc tính Lò xo (Ánh xạ 1:1 từ SpringSheet.java, kế thừa FusspunktSheet).
     """
     def __init__(self, owner=None, title: str = TAB_SPRING, parent=None):
-        super().__init__(owner=owner, title=title, parent=parent)
-        if hasattr(self, "lbl_breadth"):
-            self.lbl_breadth.setVisible(False)
-        if hasattr(self, "edit_breadth_tail"):
-            self.edit_breadth_tail.setVisible(False)
+        super().__init__(owner=owner, title=title, parent=parent, show_breadth=False)
 
         box_more = self.create_sub_panel(tr('dialog.lbl_more_properties', LBL_MORE_PROPERTIES))
         grid = QGridLayout(box_more)
@@ -34,14 +30,14 @@ class SpringSheet(FusspunktSheet):
         grid.setVerticalSpacing(8)
 
         lbl_b = QLabel(tr('dialog.lbl_coil_width', LBL_COIL_WIDTH), box_more)
-        self.edit_breadth = NumberLineEdit(box_more, kind="float", allow_empty=True)
+        self.edit_breadth = NumberLineEdit(box_more, kind="float", allow_empty=True, min_value=0.0)
         self.edit_breadth.setPlaceholderText(tr('dialog.ph_coil_width', "Coil width (e.g. 20)"))
         self.register_validation_target(self.edit_breadth)
         grid.addWidget(lbl_b, 0, 0)
         grid.addWidget(self.edit_breadth, 0, 1)
 
         lbl_s = QLabel(tr('dialog.lbl_segments', LBL_SEGMENTS), box_more)
-        self.edit_segments = NumberLineEdit(box_more, kind="int", allow_empty=True)
+        self.edit_segments = NumberLineEdit(box_more, kind="int", allow_empty=True, min_value=1)
         self.edit_segments.setPlaceholderText(tr('dialog.ph_segments', "Number of coils (e.g. 12)"))
         self.register_validation_target(self.edit_segments)
         grid.addWidget(lbl_s, 1, 0)

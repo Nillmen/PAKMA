@@ -41,6 +41,7 @@ class ColorPreviewWidget(QFrame):
         painter.setBrush(self.fill_color)
         painter.setPen(self.border_color)
         painter.drawRect(r)
+        painter.end()
 
 
 class ShapePreviewWidget(QFrame):
@@ -86,6 +87,7 @@ class ShapePreviewWidget(QFrame):
         margin = 6.0 + self.border_width / 2.0
         body = r.adjusted(int(margin), int(margin), -int(margin), -int(margin))
         if body.width() <= 0 or body.height() <= 0:
+            painter.end()
             return
 
         path = QPainterPath()
@@ -117,3 +119,4 @@ class ShapePreviewWidget(QFrame):
             painter.setPen(Qt.PenStyle.NoPen)
 
         painter.drawPath(path)
+        painter.end()
