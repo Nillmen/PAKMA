@@ -3,7 +3,7 @@
   "product": "PyPAKMA",
   "current_version": "0.9.1",
   "current_week": 9,
-  "versioning": "0.9.y — tuần 9, giữ nguyên loạt 0.9 (tối đa 3 bản/tuần theo version_policy.md)",
+  "versioning": "0.9.y - tuần 9, giữ nguyên loạt 0.9 (tối đa 3 bản/tuần theo version_policy.md)",
   "versions": [
     {
       "version": "0.9.1",
@@ -53,7 +53,7 @@
       "week": 8,
       "release_date": "2026-11-02",
       "title": "Tab Script: chọn font, sáu lệnh còn thiếu, Tìm/Thay thế, tô màu cú pháp",
-      "summary": "Tab Script được bù những chỗ còn thiếu so với bản Java: chọn được font cho trình soạn, thêm sáu lệnh dựng sẵn còn thiếu, có Tìm/Thay thế và tô màu cú pháp PASCL. Tìm/Thay thế và tô màu cú pháp là phần vượt bản gốc — JPAKMA không có. Các lệnh mới tái hiện đúng hành vi Java bản 2002 nên kịch bản cũ cho kết quả y hệt; định dạng tệp .pap không đổi, font không ghi vào tệp.",
+      "summary": "Tab Script được bù những chỗ còn thiếu so với bản Java: chọn được font cho trình soạn, thêm sáu lệnh dựng sẵn còn thiếu, có Tìm/Thay thế và tô màu cú pháp PASCL. Tìm/Thay thế và tô màu cú pháp là phần vượt bản gốc - JPAKMA không có. Các lệnh mới tái hiện đúng hành vi Java bản 2002 nên kịch bản cũ cho kết quả y hệt; định dạng tệp .pap không đổi, font không ghi vào tệp.",
       "is_current": false,
       "file": "releases/0.8.12.md",
       "highlights": [
@@ -83,7 +83,7 @@
       "week": 8,
       "release_date": "2026-11-02",
       "title": "Kịch bản PASCL tự sinh đọc được số đo cảm biến",
-      "summary": "Thiết bị đo thật (LabPro/Vernier, chuột, nguồn mô phỏng) đã chạy được trong mô hình, nhưng kịch bản PASCL tự sinh thì chưa bao giờ đọc số đo cảm biến — mảnh nối cuối cùng còn thiếu so với bản Java. Nay kịch bản phát sinh mở thiết bị và kênh đo lúc bắt đầu, đọc một mẫu mỗi vòng lặp, rồi dừng và dọn dẹp khi kết thúc. Mô hình không có cảm biến thì kịch bản sinh ra y như trước; định dạng tệp .pap không đổi.",
+      "summary": "Thiết bị đo thật (LabPro/Vernier, chuột, nguồn mô phỏng) đã chạy được trong mô hình, nhưng kịch bản PASCL tự sinh thì chưa bao giờ đọc số đo cảm biến - mảnh nối cuối cùng còn thiếu so với bản Java. Nay kịch bản phát sinh mở thiết bị và kênh đo lúc bắt đầu, đọc một mẫu mỗi vòng lặp, rồi dừng và dọn dẹp khi kết thúc. Mô hình không có cảm biến thì kịch bản sinh ra y như trước; định dạng tệp .pap không đổi.",
       "is_current": false,
       "file": "releases/0.8.10.md",
       "highlights": [
@@ -140,7 +140,7 @@
       "week": 8,
       "release_date": "2026-11-02",
       "title": "Góc xiên (Angle of shear) có tác dụng thật, kể cả khi chạy theo thời gian",
-      "summary": "Góc xiên trước đây chỉ được lưu vào tệp mà không hề được vẽ — gõ bao nhiêu hình vẫn đứng thẳng. Nay nhập góc là hình nghiêng ngay, cả khi mở hộp thoại Thuộc tính lẫn khi nạp tệp .pap, và góc xiên còn chạy được theo công thức thời gian. Xiên và xoay dùng chung được trên một đối tượng. Định dạng .pap không đổi: model vẫn lưu góc theo độ như trước.",
+      "summary": "Góc xiên trước đây chỉ được lưu vào tệp mà không hề được vẽ - gõ bao nhiêu hình vẫn đứng thẳng. Nay nhập góc là hình nghiêng ngay, cả khi mở hộp thoại Thuộc tính lẫn khi nạp tệp .pap, và góc xiên còn chạy được theo công thức thời gian. Xiên và xoay dùng chung được trên một đối tượng. Định dạng .pap không đổi: model vẫn lưu góc theo độ như trước.",
       "is_current": false,
       "file": "releases/0.8.6.md",
       "highlights": [
@@ -168,14 +168,14 @@
       "week": 8,
       "release_date": "2026-11-02",
       "title": "Bộ kiểm tra công thức hết báo nhầm ba trường hợp",
-      "summary": "Bộ kiểm tra công thức thời gian thực không còn báo nhầm ba trường hợp: phép luỹ thừa viết bằng hai dấu sao, hàm không tồn tại bị gọi như biến, và tên thuộc tính không có thật của một vật thể đi qua mà không ai báo. Mức cảnh báo vàng vẫn cho lưu, mức chặn đỏ luôn chặn — trước đây nút OK có thể mở dù công thức bị chặn. Cả ba chỉ ảnh hưởng phản hồi lúc soạn công thức; cách lưu .pap và cách hiểu công thức của mô phỏng không đổi.",
+      "summary": "Bộ kiểm tra công thức thời gian thực không còn báo nhầm ba trường hợp: phép luỹ thừa viết bằng hai dấu sao, hàm không tồn tại bị gọi như biến, và tên thuộc tính không có thật của một vật thể đi qua mà không ai báo. Mức cảnh báo vàng vẫn cho lưu, mức chặn đỏ luôn chặn - trước đây nút OK có thể mở dù công thức bị chặn. Cả ba chỉ ảnh hưởng phản hồi lúc soạn công thức; cách lưu .pap và cách hiểu công thức của mô phỏng không đổi.",
       "is_current": false,
       "file": "releases/0.8.4.md",
       "highlights": [
         "2**3 không còn bị coi là toán tử liên tiếp không hợp lệ",
         "Gọi random() hay foo(3) báo đúng là hàm chưa có, kèm gợi ý",
         "Tên thuộc tính sai trên vật thể (như <oval1>.cccc) được cảnh báo kèm gợi ý tên hợp lệ",
-        "Mức cảnh báo cho lưu, mức chặn luôn chặn — nút OK không mở khi công thức bị chặn"
+        "Mức cảnh báo cho lưu, mức chặn luôn chặn - nút OK không mở khi công thức bị chặn"
       ]
     },
     {
@@ -215,7 +215,7 @@
       "release_date": "2026-11-01",
       "title": "Tab Model: báo khối lạ, giữ nguyên biểu thức hằng số, thêm bảng giá trị chạy",
       "is_current": false,
-      "summary": "Tab Model sửa hai lỗi im lặng khiến người dùng mất dữ liệu mà không hiểu vì sao: khối lạ trong tệp .pap bị đổi thành khối Function, và khối Hằng số nuốt biểu thức rồi ép về 0. Bản này cũng thêm bảng giá trị chạy — cửa sổ chỉ PAKMA 2002 mới có — để xem giá trị từng biến sau mỗi bước tính. Định dạng tệp .pap không đổi.",
+      "summary": "Tab Model sửa hai lỗi im lặng khiến người dùng mất dữ liệu mà không hiểu vì sao: khối lạ trong tệp .pap bị đổi thành khối Function, và khối Hằng số nuốt biểu thức rồi ép về 0. Bản này cũng thêm bảng giá trị chạy - cửa sổ chỉ PAKMA 2002 mới có - để xem giá trị từng biến sau mỗi bước tính. Định dạng tệp .pap không đổi.",
       "file": "releases/0.8.1.md",
       "highlights": [
         "Nạp tệp gặp khối lạ: tên khối gốc hiện trong log và thanh trạng thái, khối thay thế có chú thích",
@@ -274,7 +274,7 @@
       "week": 7,
       "release_date": "2026-10-31",
       "title": "Chuỗi vector: gắn ảnh (bitmap) trên ngọn vector",
-      "summary": "Tab Image mới cho chuỗi vector cho phép gắn một ảnh lên đỉnh mỗi vector, kèm gán/xoá ảnh, lật ngang/dọc, xuất ảnh và chỉnh gốc X/Y — tương đương nhóm điều khiển bitmap của PAKMA 2002. Ảnh dùng lại đúng cơ chế nhúng/đường dẫn của tab Image nên tệp .pap cũ không sinh định dạng lạ, và có thể xem trước ngay trên canvas trước khi bấm OK.",
+      "summary": "Tab Image mới cho chuỗi vector cho phép gắn một ảnh lên đỉnh mỗi vector, kèm gán/xoá ảnh, lật ngang/dọc, xuất ảnh và chỉnh gốc X/Y - tương đương nhóm điều khiển bitmap của PAKMA 2002. Ảnh dùng lại đúng cơ chế nhúng/đường dẫn của tab Image nên tệp .pap cũ không sinh định dạng lạ, và có thể xem trước ngay trên canvas trước khi bấm OK.",
       "is_current": false,
       "file": "releases/0.7.26.md",
       "highlights": [
@@ -439,7 +439,7 @@
       "week": 7,
       "release_date": "2026-10-31",
       "title": "Thêm TextViewWidget, nhãn trục hết trùng số, thông báo dễ hiểu",
-      "summary": "Bổ sung TextViewWidget — khung xem văn bản/HTML chỉ đọc, nạp nội dung từ text hoặc từ tệp và tự nạp lại khi tệp đổi, cuộn bằng lăn chuột (đây là thành phần cuối cùng còn thiếu so với JPAKMA). Nhãn số trên trục đồ thị và đồng hồ tự chọn số chữ số thập phân theo bước chia nên không còn trùng nhau ở thang nhỏ. Thông báo mở/lưu dự án thất bại nay là lời thường kèm nút xem chi tiết kỹ thuật thay vì để lỗi thô bật ra màn hình.",
+      "summary": "Bổ sung TextViewWidget - khung xem văn bản/HTML chỉ đọc, nạp nội dung từ text hoặc từ tệp và tự nạp lại khi tệp đổi, cuộn bằng lăn chuột (đây là thành phần cuối cùng còn thiếu so với JPAKMA). Nhãn số trên trục đồ thị và đồng hồ tự chọn số chữ số thập phân theo bước chia nên không còn trùng nhau ở thang nhỏ. Thông báo mở/lưu dự án thất bại nay là lời thường kèm nút xem chi tiết kỹ thuật thay vì để lỗi thô bật ra màn hình.",
       "is_current": false,
       "file": "releases/0.7.15.md",
       "highlights": [
