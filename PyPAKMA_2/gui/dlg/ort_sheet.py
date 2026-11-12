@@ -273,33 +273,16 @@ class OrtSheet(PropertyDialogSheet):
         # (dam bao file cu + hanh vi JPAKMA khong doi). 9 diem sinh tu
         # tu-vung BLOCK_ANCHORS cua @o: ghep X{left,center,right} x Y{top,center,bottom}.
         self._anchor_buttons = {}
-        # Diem neo rieng cua widget nam ngoai luoi 3x3 (vd p0/p1/p2/apex cua tam giac).
+        # Diem neo rieng cua widget nam ngoai luoi (vd p0/p1/p2/apex cua tam giac).
         self._custom_self_anchor = None
         self._anchor_panel = QWidget(box_loc)
-        _ag = QGridLayout(self._anchor_panel)
-        _ag.setContentsMargins(0, 0, 0, 0)
-        _ag.setHorizontalSpacing(2)
-        _ag.setVerticalSpacing(2)
-        _rows = [("topleft", "top", "topright"),
-                 ("left", "center", "right"),
-                 ("bottomleft", "bottom", "bottomright")]
-        for _r, _names in enumerate(_rows):
-            for _c, _nm in enumerate(_names):
-                _btn = QToolButton(self._anchor_panel)
-                _btn.setCheckable(True)
-                _btn.setAutoExclusive(True)
-                _btn.setFixedSize(17, 17)
-                _btn.setToolTip(_nm)
-                _btn.setStyleSheet(
-                    "QToolButton{border:1px solid #CBD5E1;background:#F8FAFC;"
-                    "border-radius:3px;}"
-                    "QToolButton:hover{background:#E2E8F0;}"
-                    "QToolButton:checked{background:#2563EB;border:1px solid #1D4ED8;}"
-                )
-                _btn.clicked.connect(self._on_anchor_button_clicked)
-                _ag.addWidget(_btn, _r, _c)
-                self._anchor_buttons[_nm] = _btn
-        self._anchor_buttons[SELF_ANCHOR_DEFAULT].setChecked(True)
+        self._anchor_grid = QGridLayout(self._anchor_panel)
+        self._anchor_grid.setContentsMargins(0, 0, 0, 0)
+        self._anchor_grid.setHorizontalSpacing(2)
+        self._anchor_grid.setVerticalSpacing(2)
+        # Bo nut mac dinh (9 diem hop bao); se dung lai theo tung hinh khi mo
+        # Properties (tam giac: 3 dinh + tam; oval: tam + 4 diem giua canh).
+        self._rebuild_anchor_buttons(self._default_anchor_layout())
         # Gom nhan + luoi 3x3 thanh MOT khoi gon (nhan nam ngay tren luoi, khong
         # bi roi ra giua hang X va hang Y nua), can trai o ben phai nhap lieu.
         self._lbl_anchor = QLabel(tr('dialog.anchor', LBL_ANCHOR))
@@ -760,6 +743,59 @@ class OrtSheet(PropertyDialogSheet):
                 pass
         return tuple(SELF_ANCHOR_GRID.keys())
 
+    @staticmethod
+    def _default_anchor_layout() -> tuple:
+        """Luoi 3x3 day du (9 diem hop bao) - mac dinh cho hinh chu nhat/hop."""
+        return (
+            ("topleft", 0, 0), ("top", 0, 1), ("topright", 0, 2),
+            ("left", 1, 0), ("center", 1, 1), ("right", 1, 2),
+            ("bottomleft", 2, 0), ("bottom", 2, 1), ("bottomright", 2, 2),
+        )
+
+    def _anchor_layout_for(self, widget) -> tuple:
+        """Bo nut chon diem neo theo tung hinh do widget khai bao
+        (`anchor_picker_layout`); thieu thi dung luoi 3x3 mac dinh."""
+        fn = getattr(widget, "anchor_picker_layout", None)
+        if callable(fn):
+            try:
+                items = tuple(fn())
+                if items:
+                    return items
+            except Exception:
+                pass
+        return self._default_anchor_layout()
+
+    def _rebuild_anchor_buttons(self, items):
+        """Dung lai bo nut chon diem neo tu danh sach (ten, hang, cot)."""
+        grid = getattr(self, "_anchor_grid", None)
+        if grid is not None:
+            while grid.count():
+                child = grid.takeAt(0)
+                wdg = child.widget()
+                if wdg is not None:
+                    wdg.setParent(None)
+                    wdg.deleteLater()
+        self._anchor_buttons = {}
+        for name, row, col in items:
+            btn = QToolButton(self._anchor_panel)
+            btn.setCheckable(True)
+            btn.setAutoExclusive(True)
+            btn.setFixedSize(17, 17)
+            btn.setToolTip(name)
+            btn.setStyleSheet(
+                "QToolButton{border:1px solid #CBD5E1;background:#F8FAFC;"
+                "border-radius:3px;}"
+                "QToolButton:hover{background:#E2E8F0;}"
+                "QToolButton:checked{background:#2563EB;border:1px solid #1D4ED8;}"
+            )
+            btn.clicked.connect(self._on_anchor_button_clicked)
+            self._anchor_grid.addWidget(btn, row, col)
+            self._anchor_buttons[name] = btn
+        default = SELF_ANCHOR_DEFAULT if SELF_ANCHOR_DEFAULT in self._anchor_buttons \
+            else next(iter(self._anchor_buttons), None)
+        if default is not None:
+            self._anchor_buttons[default].setChecked(True)
+
     def _set_selected_anchor(self, anchor: str):
         """Dat diem neo dang chon. Diem thuoc luoi 3x3 -> bat nut tuong ung;
         diem rieng cua widget (ngoai luoi) -> bo chon ca 9 nut va giu ten neo
@@ -878,6 +914,8 @@ class OrtSheet(PropertyDialogSheet):
         _owner = self.get_owner()
         _w = getattr(_owner, "widget", None) if _owner else None
         _anchor_applies = self._anchor_applies(_w)
+        # Dung lai bo nut theo tung hinh: tam giac 4 nut (3 dinh + tam), oval 5 nut.
+        self._rebuild_anchor_buttons(self._anchor_layout_for(_w))
         _anch = (model.get_string(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
         if not _anchor_applies or _anch not in self._valid_anchors_for(_w):
             _anch = SELF_ANCHOR_DEFAULT

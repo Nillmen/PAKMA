@@ -325,6 +325,15 @@ class TriangleWidget(Widget):
         """Hỗ trợ 9 điểm lưới SELF_ANCHOR_GRID cộng thêm 3 đỉnh p0/p1/p2 và đỉnh nhọn apex."""
         return super().valid_self_anchors() + ("p0", "p1", "p2", "p00", "p01", "p02", "apex")
 
+    def anchor_picker_layout(self) -> tuple:
+        """Tam giac chi co nghia voi 4 diem: 3 dinh + tam (khong dung luoi box 3x3)."""
+        return (
+            ("apex", 0, 1),
+            ("center", 1, 1),
+            ("p2", 2, 0),
+            ("p1", 2, 2),
+        )
+
     def self_anchor_local_point(self, name: Optional[str] = None) -> QPointF:
         """Tọa độ local của điểm neo của chính tam giác."""
         anch = (name or self.self_anchor_name()).strip().lower()

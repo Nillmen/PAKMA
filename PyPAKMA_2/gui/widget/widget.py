@@ -277,6 +277,18 @@ class Widget(QGraphicsItem):
         """Vector độ lệch trên Scene từ tâm pos() tới điểm neo đã chọn (rotation/custom-vertex safe)."""
         return self.mapToScene(self.self_anchor_local_point(name)) - self.pos()
 
+    def anchor_picker_layout(self) -> tuple:
+        """Bo (ten, hang, cot) cac nut chon diem neo hien tren OrtSheet.
+
+        Mac dinh: luoi 3x3 day du (9 diem hop bao) cho hinh chu nhat/hop. Hinh dac
+        biet co the override (tam giac 4 nut, oval 5 nut...).
+        """
+        return (
+            ("topleft", 0, 0), ("top", 0, 1), ("topright", 0, 2),
+            ("left", 1, 0), ("center", 1, 1), ("right", 1, 2),
+            ("bottomleft", 2, 0), ("bottom", 2, 1), ("bottomright", 2, 2),
+        )
+
     def _apply_anchor_position(self, tx: float, ty: float,
                                have_x: bool = True, have_y: bool = True,
                                anchor_name: Optional[str] = None) -> bool:

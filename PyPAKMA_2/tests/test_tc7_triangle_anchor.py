@@ -21,8 +21,10 @@ from util.coord_convention import y_scene_to_user
 
 
 def test_triangle_click_anchor_moves_widget_same_direction(qtbot):
-    """Click đổi điểm neo: vật DỜI CÙNG hướng nút (ấn 'top' -> đi lên, 'bottom' ->
-    đi xuống), đúng bằng vector lệch của điểm neo; X/Y cập nhật theo neo mới."""
+    """Click đổi điểm neo: vật DỜI CÙNG hướng nút (ấn 'apex' -> đi lên, 'p1' ->
+    đi xuống), đúng bằng vector lệch của điểm neo; X/Y giữ nguyên.
+
+    Tam giac co 4 nut neo: apex (dinh tren) + center + p2 (dinh duoi-trai) + p1 (duoi-phai)."""
     scene = QGraphicsScene()
     tri = TriangleWidget("tri1")
     scene.addItem(tri)
@@ -37,8 +39,10 @@ def test_triangle_click_anchor_moves_widget_same_direction(qtbot):
     assert float(ort.edit_x.text()) == pytest.approx(200.0)
     assert float(ort.edit_y.text()) == pytest.approx(-300.0)
 
-    # 'top' -> vật đi LÊN; X/Y KHÔNG đổi.
-    ort._anchor_buttons["top"].click()
+    assert set(ort._anchor_buttons.keys()) == {"apex", "center", "p2", "p1"}
+
+    # 'apex' (đỉnh trên) -> vật đi LÊN; X/Y KHÔNG đổi.
+    ort._anchor_buttons["apex"].click()
     assert tri.pos().y() < 300.0
     assert float(ort.edit_x.text()) == pytest.approx(200.0)
     assert float(ort.edit_y.text()) == pytest.approx(-300.0)
@@ -47,11 +51,11 @@ def test_triangle_click_anchor_moves_widget_same_direction(qtbot):
     ort._anchor_buttons["center"].click()
     assert tri.pos() == QPointF(200.0, 300.0)
 
-    # 'bottom' -> vật đi XUỐNG; ấn lặp cùng nút -> lần 2 không dịch.
-    ort._anchor_buttons["bottom"].click()
+    # 'p1' (đỉnh dưới) -> vật đi XUỐNG; ấn lặp cùng nút -> lần 2 không dịch.
+    ort._anchor_buttons["p1"].click()
     assert tri.pos().y() > 300.0
     pos1 = QPointF(tri.pos())
-    ort._anchor_buttons["bottom"].click()
+    ort._anchor_buttons["p1"].click()
     assert tri.pos() == pos1
 
     # Bấm OK rồi mở lại: không trôi.
@@ -223,8 +227,8 @@ def test_custom_and_rotated_triangle_non_center_anchor_no_shift_on_open_close(qt
     ort = next(s for s in pd.sheets if isinstance(s, OrtSheet))
     tx0 = ort.edit_x.text()
     ty0 = ort.edit_y.text()
-    ort._anchor_buttons["top"].click()
-    # 'top' -> vật dời CÙNG hướng nút (lên); X/Y không đổi.
+    ort._anchor_buttons["apex"].click()
+    # 'apex' -> vật dời CÙNG hướng nút (lên); X/Y không đổi.
     assert tri.pos().y() < pos_before.y()
     assert ort.edit_x.text() == tx0
     assert ort.edit_y.text() == ty0

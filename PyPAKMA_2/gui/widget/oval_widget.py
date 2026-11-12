@@ -45,6 +45,13 @@ class OvalWidget(Widget):
     ATTR_BORDERSTARTANGLE = ATTR_BORDER_START_ANGLE
     ATTR_BORDERARCANGLE = ATTR_BORDER_ARC_ANGLE
 
+    def anchor_picker_layout(self) -> tuple:
+        """Oval khong co goc: 5 diem neo (tam + 4 diem giua canh)."""
+        return (
+            ("top", 0, 1), ("left", 1, 0), ("center", 1, 1),
+            ("right", 1, 2), ("bottom", 2, 1),
+        )
+
     def __init__(self, name: str = f"{SHAPE_PREFIX_OVAL}1", parent=None,
                  width: float = OVAL_DEFAULT_WIDTH, height: float = OVAL_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
