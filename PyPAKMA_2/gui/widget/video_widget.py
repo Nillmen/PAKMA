@@ -30,7 +30,7 @@ from util.i18n import tr
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_VIDEO, VIDEO_DEFAULT_WIDTH, VIDEO_DEFAULT_HEIGHT,
-    ATTR_VIDEO_URL, ATTR_VIDEO_LOOP, ATTR_VIDEO_AUTOPLAY, ATTR_VIDEO_SCALE,
+    ATTR_VIDEO_URL, ATTR_VIDEO_LOOP, ATTR_VIDEO_AUTOPLAY, ATTR_VIDEO_MUTE,
     ATTR_VIDEO_START_FRAME, ATTR_VIDEO_ORIGINAL_SIZE,
     VIDEO_FPS_FALLBACK, VIDEO_MAX_START_FRAME,
     ATTR_WIDTH, ATTR_HEIGHT,
@@ -66,16 +66,23 @@ class VideoWidget(Widget):
         self._invalid = False
         self._autoplay = False
         self._loop = False
+        self._mute = False
         self._resolved_path: Optional[str] = None
         # Original size chua ap dung duoc (kich thuoc goc chi biet sau khi giai
         # ma khung hinh dau tien) -> cho khung hinh roi ep mot lan duy nhat.
         self._original_size_pending = False
 
-        # Seed gia tri mac dinh CHU cho widget MOI (file cu/model da co thi giu nguyen).
-        if hasattr(self, "model") and self.model and ATTR_VIDEO_SCALE not in getattr(self.model, "data", {}):
-            self.model.put(ATTR_VIDEO_SCALE, 1)
-            self.model.put(ATTR_VIDEO_LOOP, 0)
-            self.model.put(ATTR_VIDEO_AUTOPLAY, 1)
+        # Seed mac dinh theo TUNG KHOA cho widget MOI: chi ghi khoa nao con thieu.
+        # (Truoc day gate bang "thieu ATTR_VIDEO_SCALE" nen file .pap cu co loop/
+        #  autoplay nhung thieu scale bi ghi de -> reset tuy chon nguoi dung.)
+        if hasattr(self, "model") and self.model:
+            data = getattr(self.model, "data", {})
+            if ATTR_VIDEO_LOOP not in data:
+                self.model.put(ATTR_VIDEO_LOOP, 0)
+            if ATTR_VIDEO_AUTOPLAY not in data:
+                self.model.put(ATTR_VIDEO_AUTOPLAY, 1)
+            if ATTR_VIDEO_MUTE not in data:
+                self.model.put(ATTR_VIDEO_MUTE, 0)
 
         self._load_from_model()
         self._init_handles()
@@ -125,6 +132,9 @@ class VideoWidget(Widget):
         self._invalid = False
         self._autoplay = bool(int(self.model.get(ATTR_VIDEO_AUTOPLAY, 1)))
         self._loop = bool(int(self.model.get(ATTR_VIDEO_LOOP, 0)))
+        self._mute = bool(int(self.model.get(ATTR_VIDEO_MUTE, 0)))
+        if hasattr(self, "_audio") and self._audio:
+            self._audio.setMuted(self._mute)
 
         if path != self._resolved_path:
             # File MOI / doi file -> nap lai; play/loop ap dung khi LoadedMedia.
@@ -142,7 +152,7 @@ class VideoWidget(Widget):
                 QMediaPlayer.Loops.Infinite if self._loop else QMediaPlayer.Loops.Once)
             if self._autoplay:
                 if hasattr(self, "_audio") and self._audio:
-                    self._audio.setMuted(False)
+                    self._audio.setMuted(self._mute)
                 self._player.play()
             else:
                 self._player.pause()   # giu khung hinh cu, khong ve dau X
@@ -168,7 +178,7 @@ class VideoWidget(Widget):
                 self._player.setPosition(self.frame_to_ms(start))
             if self._autoplay:
                 if hasattr(self, "_audio") and self._audio:
-                    self._audio.setMuted(False)
+                    self._audio.setMuted(self._mute)
                 self._player.play()
             elif start == 0:
                 self._player.setPosition(0)  # xin 1 khung hinh dau lam poster
@@ -186,7 +196,7 @@ class VideoWidget(Widget):
     def play(self):
         """Bắt đầu hoặc tiếp tục phát video."""
         if hasattr(self, "_audio") and self._audio:
-            self._audio.setMuted(False)
+            self._audio.setMuted(self._mute)
         if hasattr(self, "_player") and self._player and self._resolved_path and not self._invalid:
             if not self._player.isPlaying():
                 self._player.play()

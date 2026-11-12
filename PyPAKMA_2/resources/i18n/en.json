@@ -422,6 +422,7 @@
     "choose_video": "Choose video file",
     "video_autoplay": "Autoplay",
     "video_loop": "Loop",
+    "video_mute": "Mute",
     "video_scale_fit": "Scale to fit",
     "video_start_frame": "Start frame:",
     "video_take_over": "Take over",

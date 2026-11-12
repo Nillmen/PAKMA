@@ -143,7 +143,11 @@ VIDEO_DEFAULT_HEIGHT = 180.0
 ATTR_VIDEO_URL = "videofile"
 ATTR_VIDEO_LOOP = "loop"
 ATTR_VIDEO_AUTOPLAY = "autoplay"
+# ATTR_VIDEO_SCALE la khoa CU (nut "Scale to fit" da go bo - khung luon ve kieu
+# stretch). Giu hang de doc duoc file .pap cu, KHONG ghi them nua.
 ATTR_VIDEO_SCALE = "scale"
+# Cong tac tat tieng nguon (1 = tat tieng, 0/khong co = mo tieng nhu cu).
+ATTR_VIDEO_MUTE = "mute"
 # 0.7.25 (C7): anh xa Tvideo cua PAKMA 2002 (elemente.pas:735-749):
 #   StartFrame: Longint -> ATTR_VIDEO_START_FRAME (0 = mac dinh, KHONG ghi model
 #   nen file .pap cu khong them khoa thua)

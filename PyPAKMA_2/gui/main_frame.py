@@ -93,7 +93,27 @@ class MainFrame(QMainWindow):
     def closeEvent(self, event):
         self._remember_window_geometry()
         self._unsubscribe_document()
+        self._cleanup_media()
         super().closeEvent(event)
+
+    def _cleanup_media(self):
+        """Giải phóng nguồn media (VideoWidget) trước khi thoát, tránh log
+        QFFmpeg::Demuxer / QObject::disconnect khi huỷ ứng dụng."""
+        try:
+            from gui.widget.video_widget import VideoWidget
+        except Exception:
+            return
+        views = getattr(getattr(self, "main_view", None), "views", []) or []
+        for v in views:
+            panel = getattr(v, "panel", None)
+            if panel is None or not hasattr(panel, "items"):
+                continue
+            for item in list(panel.items()):
+                if isinstance(item, VideoWidget):
+                    try:
+                        item.cleanup()
+                    except Exception:
+                        pass
 
     # -----------------------------------------------------------------
     # Cau hinh ung dung (SettingsDialog -> AppSettings -> o day)

@@ -625,6 +625,14 @@ class WidgetPanel(QGraphicsScene):
             #     arrow.remove_self() ném lỗi -> except -> continue -> bỏ qua
             #     luôn removeItem, khiến đối tượng (vd. spring) VẪN CÒN trên
             #     canvas mà không báo lỗi (người dùng tưởng đã xóa nhưng chưa).
+            # VideoWidget: giải phóng player/audio/sink vì delete_all là xoá vĩnh
+            # viễn (không qua undo) -> tránh rò nguồn media (log QFFmpeg::Demuxer).
+            if isinstance(item, VideoWidget) and hasattr(item, "cleanup"):
+                try:
+                    item.cleanup()
+                except Exception:
+                    pass
+
             try:
                 self.removeItem(item)
             except Exception:

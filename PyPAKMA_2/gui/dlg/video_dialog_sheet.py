@@ -1,5 +1,5 @@
 """
-VideoDialogSheet - tab Properties cho VideoWidget (chon file video, loop/autoplay/scale).
+VideoDialogSheet - tab Properties cho VideoWidget (chon file video, loop/autoplay/mute).
 
 Anh xa y tuong tab "Video" cua PAKMA goc (feigen.dfm tsVideo + feigen.pas):
   * File name + nut "Assign"      -> ed_path + btn_load/btn_remove
@@ -22,7 +22,7 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.util import file_dialog
 from model.widget_model import WidgetModel
 from util.constants import (
-    ATTR_VIDEO_URL, ATTR_VIDEO_LOOP, ATTR_VIDEO_AUTOPLAY, ATTR_VIDEO_SCALE,
+    ATTR_VIDEO_URL, ATTR_VIDEO_LOOP, ATTR_VIDEO_AUTOPLAY, ATTR_VIDEO_MUTE,
     ATTR_VIDEO_START_FRAME, ATTR_VIDEO_ORIGINAL_SIZE, VIDEO_MAX_START_FRAME,
     ATTR_WIDTH, ATTR_HEIGHT, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
 )
@@ -32,7 +32,7 @@ VIDEO_FILE_FILTER = "Video Files (*.mp4 *.avi *.mov *.mkv *.wmv *.webm);;All Fil
 
 
 class VideoDialogSheet(PropertyDialogSheet):
-    """Tab cau hinh Video: chon file, lap (loop), tu chay (autoplay), co gian (scale)."""
+    """Tab cau hinh Video: chon file, lap (loop), tu chay (autoplay), tat tieng (mute)."""
 
     def __init__(self, owner=None, title: str = "Video", parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
@@ -57,8 +57,9 @@ class VideoDialogSheet(PropertyDialogSheet):
         layout.addWidget(self.cb_autoplay)
         self.cb_loop = QCheckBox(tr("dialog.video_loop", "Loop"), self)
         layout.addWidget(self.cb_loop)
-        self.cb_scale = QCheckBox(tr("dialog.video_scale_fit", "Scale to fit"), self)
-        layout.addWidget(self.cb_scale)
+        # Cong tac tat tieng nguon (tranh tu phat ra tieng khi autoplay).
+        self.cb_mute = QCheckBox(tr("dialog.video_mute", "Mute"), self)
+        layout.addWidget(self.cb_mute)
 
         # --- Start frame + Take over (PAKMA eVideoStartFrame / bVideoStartFrame-
         # Uebernehmen): mo dau phat tu khung hinh nay thay vi frame 0; "Take over"
@@ -192,7 +193,7 @@ class VideoDialogSheet(PropertyDialogSheet):
         self.ed_path.setText(self._orig_url)
         self.cb_autoplay.setChecked(bool(int(model.get(ATTR_VIDEO_AUTOPLAY, 1))))
         self.cb_loop.setChecked(bool(int(model.get(ATTR_VIDEO_LOOP, 0))))
-        self.cb_scale.setChecked(model.get(ATTR_VIDEO_SCALE, 1) in (True, 1, "true", "1"))
+        self.cb_mute.setChecked(bool(int(model.get(ATTR_VIDEO_MUTE, 0))))
         try:
             start = int(model.get(ATTR_VIDEO_START_FRAME, 0) or 0)
         except (TypeError, ValueError):
@@ -210,7 +211,7 @@ class VideoDialogSheet(PropertyDialogSheet):
             model.remove(ATTR_VIDEO_URL)
         model.put(ATTR_VIDEO_AUTOPLAY, 1 if self.cb_autoplay.isChecked() else 0)
         model.put(ATTR_VIDEO_LOOP, 1 if self.cb_loop.isChecked() else 0)
-        model.put(ATTR_VIDEO_SCALE, 1 if self.cb_scale.isChecked() else 0)
+        model.put(ATTR_VIDEO_MUTE, 1 if self.cb_mute.isChecked() else 0)
         # Hai khoa moi chi ghi khi khac mac dinh -> .pap cu khong bi them thuoc
         # tinh thua va hinh gui cua file cu giu nguyen.
         start = int(self.sp_start.value())
