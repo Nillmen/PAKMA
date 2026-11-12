@@ -9,10 +9,10 @@ Nội dung:
            và không in dòng nhân đôi (nối lại signal trong showEvent).
   TC9-02  Chế độ kịch bản: mỗi khung hình (step_executed) phát một bước
            mang biến số của kịch bản; hằng số PASCL (PI, G) bị loại.
-  TC9-03  Biến kịch bản lạ tự mở cột riêng (bảng biến kiểu PAKMA 2002).
-  TC9-04  Dòng chỉ khác nhau mỗi thời gian (giá trị không đổi) bị bỏ qua.
-  TC9-05  Khối PM bỏ trống (không có trong state) KHÔNG chiếm cột.
-  TC9-06  Mọi cột chia đều bề ngang (Stretch) phủ kín bảng.
+  TC9-03  Biến kịch bản lạ tự mở hàng riêng (bảng biến kiểu PAKMA 2002, chiều dọc).
+  TC9-04  Bước chỉ khác nhau mỗi thời gian (giá trị không đổi) bị bỏ qua.
+  TC9-05  Khối PM bỏ trống (không có trong state) KHÔNG tạo thêm điểm dò.
+  TC9-06  Chế độ ngang: mọi cột chia đều bề ngang (Stretch) phủ kín bảng.
   TC9-07  Script Y hướng lên (0.9.0): moveTo(200,100) lưu model y = -100.
   TC9-08  Getter Y trả số dương hướng lên, khớp số đã viết trong script.
   TC9-09  Widget gắn hệ tọa độ (coordsys): chỉ to_screen MỘT lần, không
@@ -61,7 +61,7 @@ def _dialog_for(qtbot, engine):
 # ------------------------------------------------------------- TC9-01
 
 def test_tc9_01_reopen_reconnects_without_duplicates(qtbot):
-    """Close roi mo lai: bang van ghi duoc va moi buoc chi in MOT dong."""
+    """Close roi mo lai: bang van ghi duoc va moi buoc chi ghi MOT cot (khong nhan doi)."""
     engine = _FakeEngine(_fake_doc(_pm_model("c1", "PMConstantWidget")))
     dlg = _dialog_for(qtbot, engine)
     dlg.show()
@@ -70,8 +70,10 @@ def test_tc9_01_reopen_reconnects_without_duplicates(qtbot):
 
     engine.step_dispatched.emit(0.1, {"c1": 1.0})
     engine.step_dispatched.emit(0.2, {"c1": 2.0})
-    assert dlg.table.rowCount() == 2
-    assert dlg.table.item(0, 1).text() == "2"  # tren cung = buoc moi nhat
+    assert dlg.table.rowCount() == 2                 # 2 bien: t, c1
+    assert dlg.table.columnCount() == 4              # 2 co dinh + 2 diem do (khong nhan doi)
+    r_c1 = dlg.var_names.index("c1")
+    assert dlg.table.item(r_c1, dlg.table.columnCount() - 1).text() == "2"  # diem do moi nhat
 
 
 # ------------------------------------------------------------- TC9-02
@@ -100,38 +102,38 @@ def test_tc9_02_script_frame_emits_numeric_vars(qtbot):
 # ------------------------------------------------------------- TC9-03
 
 def test_tc9_03_script_var_opens_own_column(qtbot):
-    """Bien kich ban chua co cot tu truoc (vx) tu mo cot rieng."""
+    """Bien kich ban chua co tu truoc (vx) tu mo hang rieng (chieu doc)."""
     engine = _FakeEngine(_fake_doc(_pm_model("c1", "PMConstantWidget")))
     dlg = _dialog_for(qtbot, engine)
 
     engine.step_dispatched.emit(0.1, {"c1": 1.0, "vx": 5.0})
 
-    headers = [dlg.table.horizontalHeaderItem(i).text()
-               for i in range(dlg.table.columnCount())]
-    assert headers == ["t", "c1", "vx"]
-    assert dlg.table.item(0, 2).text() == "5"
+    assert dlg.var_names[:3] == ["t", "c1", "vx"]
+    assert dlg.table.rowCount() == 3
+    r_vx = dlg.var_names.index("vx")
+    assert dlg.table.item(r_vx, 2).text() == "5"      # cot diem do dau tien (col 2)
 
 
 # ------------------------------------------------------------- TC9-04
 
 def test_tc9_04_rows_without_value_change_are_skipped(qtbot):
-    """Chi thoi gian tang, moi gia tri giong het -> khong them dong."""
+    """Chi thoi gian tang, moi gia tri giong het -> khong ghi them cot diem do."""
     engine = _FakeEngine(_fake_doc(_pm_model("c1", "PMConstantWidget")))
     dlg = _dialog_for(qtbot, engine)
 
     engine.step_dispatched.emit(0.0, {"c1": 9.81})
     engine.step_dispatched.emit(0.1, {"c1": 9.81})
     engine.step_dispatched.emit(0.2, {"c1": 9.81})
-    assert dlg.table.rowCount() == 1  # hai dong vo nghia bi loc
+    assert dlg.table.columnCount() == 3  # 2 cot co dinh + 1 diem do (2 buoc vo nghia bi loc)
 
     engine.step_dispatched.emit(0.3, {"c1": 10.0})
-    assert dlg.table.rowCount() == 2  # co gia tri doi -> duoc ghi
+    assert dlg.table.columnCount() == 4  # co gia tri doi -> ghi them diem do
 
 
 # ------------------------------------------------------------- TC9-05
 
 def test_tc9_05_empty_block_never_occupies_column(qtbot):
-    """Khoi PM bo trong (kanone: F1/C1...) khong choang cot trong bang."""
+    """Khoi PM bo trong (kanone: F1/C1...) khong tao them cot diem do rong."""
     engine = _FakeEngine(_fake_doc(
         _pm_model("c1", "PMConstantWidget"),
         _pm_model("f1", "PMFunctionWidget")))
@@ -139,17 +141,18 @@ def test_tc9_05_empty_block_never_occupies_column(qtbot):
 
     engine.step_dispatched.emit(0.1, {"c1": 2.0})  # f1 khong bao co gia tri
 
-    headers = [dlg.table.horizontalHeaderItem(i).text()
-               for i in range(dlg.table.columnCount())]
-    assert headers == ["t", "c1"]
+    assert dlg.table.columnCount() == 3            # chi 1 cot diem do
+    r_f1 = dlg.var_names.index("f1")
+    assert dlg.table.item(r_f1, 2).text() == ""    # o cua f1 trong
 
 
 # ------------------------------------------------------------- TC9-06
 
 def test_tc9_06_columns_share_width_evenly(qtbot):
-    """Moi cot che do Stretch: keo cua so thi chia deu be ngang."""
+    """Che do ngang: moi cot bien chia deu be ngang (Stretch) phu kin bang."""
     engine = _FakeEngine(_fake_doc(_pm_model("c1", "PMConstantWidget")))
     dlg = _dialog_for(qtbot, engine)
+    dlg.set_orientation("horizontal")
     engine.step_dispatched.emit(0.1, {"c1": 1.0})
 
     header = dlg.table.horizontalHeader()

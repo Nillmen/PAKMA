@@ -12,11 +12,11 @@ Nội dung:
            có cảnh báo nào (không hồi quy đường nạp bình thường).
   TC7-151  Nút "Values..." nằm trên btnbar Tab Model; bấm mở LiveValuesDialog
            nối vào PMEEngine của MainView (cha gần nhất có pme_engine).
-  TC7-152  LiveValuesDialog: mỗi bước step_dispatched thêm một dòng trên đầu,
-           đúng cột t/ten khoi, dinh dang 6 chu so co nghia.
-  TC7-153  Freeze: hết ghi thêm dòng, trang thai doi; bam Play (state_changed
+  TC7-152  LiveValuesDialog (chieu doc): moi bien mot hang, moi buoc step_dispatched
+           ghi them mot cot diem do, dinh dang 6 chu so co nghia.
+  TC7-153  Freeze: hết ghi thêm điểm do, trang thai doi; bam Play (state_changed
            RUNNING) la bang duoc xoa de sang lan chay moi.
-  TC7-154  Export CSV: ghi dung tieu dong va tung dong (monkeypatch hop thoai
+  TC7-154  Export CSV: ghi dung tieu dong va tung hang bien (monkeypatch hop thoai
            chon tep, khong mo cua so that trong mode headless).
   TC7-155  PMConstantDialog: chuoi bieu thuc khong phai so tinh ("2*gm") khong
             con bi ep ve 0 - giu gia tri cu, luu nguyen bieu thuc.
@@ -131,40 +131,42 @@ def test_tc7_151_values_button_opens_dialog(qtbot):
 # ------------------------------------------------------------- TC7-152
 
 def test_tc7_152_rows_append_on_top(qtbot):
-    """Moi buoc chay them mot dong dau bang: cot t + gia tri tung khoi PM."""
+    """Chieu doc: moi bien mot hang; moi buoc chay ghi them mot COT diem do."""
     engine = _FakeEngine(_fake_doc(_pm_model("c1", "PMConstantWidget"),
                                    _pm_model("s1", "PMCumulateWidget")))
     dlg = _dialog_for(qtbot, engine)
     assert [dlg.var_names[i] for i in range(3)] == ["t", "c1", "s1"]
+    assert dlg.table.rowCount() == 3                 # chieu doc: moi bien 1 hang
 
     engine.step_dispatched.emit(0.0, {"c1": 9.81, "s1": 0.0})
     engine.step_dispatched.emit(0.5, {"c1": 9.81, "s1": 4.905})
-    assert dlg.table.rowCount() == 2
-    # Dong tren cung la buoc MOI NHAT.
-    assert dlg.table.item(0, 0).text() == "0.5"
-    assert dlg.table.item(0, 2).text() == "4.905"
-    assert dlg.table.item(1, 2).text() == "0"
+    assert dlg.table.columnCount() == 4              # 2 cot co dinh + 2 diem do
+    r_s1 = dlg.var_names.index("s1")
+    assert dlg.table.item(r_s1, 3).text() == "4.905"  # cot diem do MOI NHAT
+    assert dlg.table.item(r_s1, 2).text() == "0"
     # Bien vang trong state -> o trong, khong ghi "0.0" that la.
     engine.step_dispatched.emit(1.0, {"c1": 9.81})
-    assert dlg.table.item(0, 2).text() == ""
+    assert dlg.table.columnCount() == 5
+    assert dlg.table.item(r_s1, 4).text() == ""
 
 
 # ------------------------------------------------------------- TC7-153
 
 def test_tc7_153_freeze_and_restart(qtbot):
-    """Freeze dinh bang; bam Play (RUNNING) xoa bang cho lan chay moi."""
+    """Freeze dinh bang (khong ghi them cot diem do); Play (RUNNING) xoa bang cho lan moi."""
     engine = _FakeEngine(_fake_doc(_pm_model("c1", "PMConstantWidget")))
     dlg = _dialog_for(qtbot, engine)
     engine.step_dispatched.emit(0.0, {"c1": 1.0})
 
     dlg.btn_freeze.setChecked(True)
     engine.step_dispatched.emit(1.0, {"c1": 2.0})
-    assert dlg.table.rowCount() == 1          # dong moi bi Freeze chan
+    assert dlg.table.columnCount() == 3       # 2 cot co dinh + 1 diem do (bi Freeze chan)
     assert "Frozen" in dlg.lbl_status.text()
 
     dlg.btn_freeze.setChecked(False)
     engine.state_changed.emit(SIM_STATE_RUNNING)
-    assert dlg.table.rowCount() == 0          # Play lai là bang sang
+    assert len(dlg._snapshots) == 0           # Play lai là bảng sạch
+    assert dlg.table.columnCount() == 2
     engine.step_dispatched.emit(0.0, {"c1": 5.0})
     assert "Running" in dlg.lbl_status.text()
 
@@ -184,9 +186,11 @@ def test_tc7_154_export_csv(qtbot, tmp_path, monkeypatch):
                         staticmethod(lambda *a, **k: (str(target), "")))
     dlg.export_csv()
     lines = target.read_text(encoding="utf-8-sig").strip().splitlines()
-    assert lines[0] == "t;c1;s1"
-    assert lines[1] == "0.5;9.81;4.905"
-    assert lines[2] == "0;9.81;0"
+    # Chieu doc: tieu de (Ten bien;Hien tai;diem do...) + mot hang cho moi bien.
+    assert lines[0] == "Variable;Current;0;0.5"
+    assert "t;0.5;0;0.5" in lines
+    assert "c1;9.81;9.81;9.81" in lines
+    assert "s1;4.905;0;4.905" in lines
 
 
 # ------------------------------------------------------------- TC7-155
