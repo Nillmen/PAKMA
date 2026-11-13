@@ -115,17 +115,21 @@ class VideoWidget(Widget):
         path = self._resolve_path(url)
 
         if not path:
-            if hasattr(self, "_audio") and self._audio:
-                self._audio.setMuted(True)
-            if self._resolved_path is not None:
-                self._player.pause()
-                self._player.setSource(QUrl())
+            # DAT CO truoc khi go nguon: neu setSource(QUrl()) phat LoadedMedia/
+            # NoMedia trong khi _autoplay con True thi _on_media_status se goi
+            # _player.play() tren nguon rong -> player ket PlayingState "ao"
+            # (is_playing()==True nhung khong con nguon).
             self._resolved_path = None
-            self._frame_image = None
-            self._original_size_pending = False
             self._invalid = True
             self._autoplay = False
             self._loop = False
+            self._frame_image = None
+            self._original_size_pending = False
+            if hasattr(self, "_audio") and self._audio:
+                self._audio.setMuted(True)
+            if hasattr(self, "_player") and self._player is not None:
+                self._player.pause()
+                self._player.setSource(QUrl())
             self.update()
             return
 
@@ -163,6 +167,8 @@ class VideoWidget(Widget):
         self.update()
 
     def _on_media_status(self, status):
+        if self._resolved_path is None:
+            return  # khong con nguon -> bo qua tin hieu LoadedMedia/NoMedia cu
         name = getattr(status, "name", str(status))
         if name == "InvalidMedia":
             self._invalid = True
@@ -387,6 +393,8 @@ class VideoWidget(Widget):
 
     def _on_frame(self, frame: QVideoFrame):
         """Chuyen khung hinh giai ma thanh QImage (ban sao) va ve lai."""
+        if self._resolved_path is None:
+            return  # da go nguon -> khong nhan khung cu
         if self.scene() is None:
             return
         try:

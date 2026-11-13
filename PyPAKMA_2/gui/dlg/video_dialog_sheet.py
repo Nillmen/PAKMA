@@ -126,6 +126,8 @@ class VideoDialogSheet(PropertyDialogSheet):
         ok = self._has_video()
         self.sp_start.setEnabled(ok)
         self.btn_take_over.setEnabled(ok)
+        # Remove chi co nghia khi dang co video (chua co -> lam mo nut).
+        self.btn_remove.setEnabled(ok)
 
     def _refresh_info(self):
         """Hang chu "x fps - x frames - frame x" tu QMediaPlayer metadata.
