@@ -25,6 +25,7 @@ from util.constants import (
     CIRCLE_COLOR_FILL, CIRCLE_COLOR_BORDER, CIRCLE_BORDER_WIDTH,
     ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR, ATTR_CLASS,
     ATTR_FROM, ATTR_TO, ATTR_BREADTH, ATTR_DESIGN_HEAD,
+    CORNER_ANCHORS,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width, is_filled
@@ -120,7 +121,7 @@ class CircleWidget(ArrowWidget):
         return path
 
     def anchor_names(self) -> tuple:
-        """Hỗ trợ cả điểm neo 2 mút lẫn điểm neo 4 hướng chính (tách x/y và gộp)."""
+        """Hỗ trợ cả điểm neo 2 mút, 4 hướng chính và 4 điểm vành chéo (tách x/y và gộp)."""
         return (
             "center", "centerx", "centery",
             "startx", "starty", "endx", "endy", "middlex", "middley",
@@ -128,7 +129,7 @@ class CircleWidget(ArrowWidget):
             "right", "rightx", "righty",
             "top", "topx", "topy",
             "bottom", "bottomx", "bottomy",
-        )
+        ) + CORNER_ANCHORS
 
     def get_anchor_scene_pos(self, anchor: str) -> Optional[QPointF]:
         """Tọa độ Scene của điểm neo (rotation-safe qua mapToScene)."""
@@ -150,6 +151,18 @@ class CircleWidget(ArrowWidget):
             mid = QPointF((self.p_from.x() + self.p_to.x()) / 2.0,
                           (self.p_from.y() + self.p_to.y()) / 2.0)
             return self.mapToScene(mid)
+        # 4 neo cheo: tren hinh TRON nen nam TREN VANH (goc 45 do), khong phai goc
+        # hop bao nhu vat khoi. d = r/sqrt(2) -> |(d, d)| = r.
+        d = r / math.sqrt(2.0)
+        corners = {
+            "topleftx": (-d, -d), "toplefty": (-d, -d),
+            "toprightx": (d, -d), "toprighty": (d, -d),
+            "bottomleftx": (-d, d), "bottomlefty": (-d, d),
+            "bottomrightx": (d, d), "bottomrighty": (d, d),
+        }
+        if anch in corners:
+            px, py = corners[anch]
+            return self.mapToScene(QPointF(px, py))
         return super().get_anchor_scene_pos(anchor)
 
     # ------------------------------------------------------------------

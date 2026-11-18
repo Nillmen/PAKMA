@@ -10,7 +10,9 @@ Day la bang goi y (autocomplete), KHONG phai hop dong runtime: chi cac anchor
 (elastic/tether) + nhung token da co getter trong WidgetWrapper moi chac chan
 dinh gia duoc luc chay.
 """
-from util.constants.arrow_constants import BLOCK_ANCHORS, ENDPOINT_ANCHORS, TRIANGLE_ANCHORS
+from util.constants.arrow_constants import (
+    BLOCK_ANCHORS, ENDPOINT_ANCHORS, TRIANGLE_ANCHORS, CORNER_ANCHORS,
+)
 from util.constants.shapes_constants import (
     SHAPE_PREFIX_RECT, SHAPE_PREFIX_LABEL_RECT, SHAPE_PREFIX_POLYGON,
     SHAPE_PREFIX_OVAL, SHAPE_PREFIX_BALL, SHAPE_PREFIX_CIRCLE,
@@ -32,6 +34,7 @@ from util.constants.gauges_constants import (
 _ANCHOR_BLOCK = tuple((t, "anchor") for t in BLOCK_ANCHORS)          # 10 neo truc nhat vat khoi
 _ANCHOR_ENDPOINT = tuple((t, "anchor") for t in ENDPOINT_ANCHORS)    # startx/starty/endx/endy/middlex/middley
 _ANCHOR_TRIANGLE = tuple((t, "anchor") for t in TRIANGLE_ANCHORS)    # p0x/p0y/p1x/p1y/p2x/p2y/apexx/apexy
+_ANCHOR_CORNER = tuple((t, "anchor") for t in CORNER_ANCHORS)        # 4 goc hop bao (tach x/y)
 
 # --- Cac nhom toan (geom/size/special/state) ---
 _GEOM_BLOCK = (("x", "geom"), ("y", "geom"), ("width", "geom"), ("height", "geom"))
@@ -43,6 +46,7 @@ _GEOM_BLOCK = (("x", "geom"), ("y", "geom"), ("width", "geom"), ("height", "geom
 # nao) vi wrapper sinh getter theo ten thuoc tinh.
 REF_PROPERTY_TOKENS = frozenset(
     set(BLOCK_ANCHORS) | set(ENDPOINT_ANCHORS) | set(TRIANGLE_ANCHORS)
+    | set(CORNER_ANCHORS)
     | {"x", "y", "w", "h", "width", "height", "pos", "center",
        "top", "bottom", "left", "right",
        "p0", "p1", "p2", "apex",
@@ -63,13 +67,13 @@ REF_GROUP_ORDER = ("anchor", "geom", "size", "state", "special")
 
 # --- Catalog theo loai (noi dung chot, chi token SO) ---
 REF_CATALOG = {
-    "block": _ANCHOR_BLOCK + _GEOM_BLOCK + (("angle", "special"),),
-    "triangle": _ANCHOR_BLOCK + _ANCHOR_TRIANGLE + _GEOM_BLOCK + (("angle", "special"),),
-    "oval": _ANCHOR_BLOCK + _GEOM_BLOCK + (
+    "block": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (("angle", "special"),),
+    "triangle": _ANCHOR_BLOCK + _ANCHOR_CORNER + _ANCHOR_TRIANGLE + _GEOM_BLOCK + (("angle", "special"),),
+    "oval": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (
         ("radius", "size"), ("startAngle", "special"), ("arcAngle", "special"),
         ("angle", "special"),
     ),
-    "circle": _ANCHOR_BLOCK + _ANCHOR_ENDPOINT + _GEOM_BLOCK + (
+    "circle": _ANCHOR_BLOCK + _ANCHOR_CORNER + _ANCHOR_ENDPOINT + _GEOM_BLOCK + (
         ("radius", "size"), ("length", "size"), ("angle", "special"),
     ),
     "endpoint": _ANCHOR_ENDPOINT + (
@@ -79,13 +83,13 @@ REF_CATALOG = {
         ("length", "size"), ("breadth", "size"), ("angle", "special"),
         ("count", "size"),
     ),
-    "text": _ANCHOR_BLOCK + _GEOM_BLOCK + (("angle", "special"),),
-    "image": _ANCHOR_BLOCK + _GEOM_BLOCK,
-    "gauge": _ANCHOR_BLOCK + _GEOM_BLOCK + (
+    "text": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (("angle", "special"),),
+    "image": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK,
+    "gauge": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (
         ("value", "state"), ("min", "state"), ("max", "state"),
         ("xrange", "size"), ("yrange", "size"),
     ),
-    "control": _ANCHOR_BLOCK + _GEOM_BLOCK + (("value", "state"),),
+    "control": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (("value", "state"),),
     # Fallback: dung object cua BLOCK_ANCHORS (10 neo) nhu cu.
     "unknown": _ANCHOR_BLOCK,
 }

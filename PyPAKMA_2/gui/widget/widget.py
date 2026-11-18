@@ -45,7 +45,8 @@ from util.constants import (
     ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
     SHORTCUT_CUT, SHORTCUT_COPY, SHORTCUT_PASTE, SHORTCUT_DUPLICATE, SHORTCUT_DELETE,
     MENU_EXIT_ROTATE,
-    BLOCK_ANCHORS, ENDPOINT_ANCHORS, TRIANGLE_ANCHORS, REF_PROPERTY_TOKENS
+    BLOCK_ANCHORS, ENDPOINT_ANCHORS, TRIANGLE_ANCHORS, CORNER_ANCHORS,
+    REF_PROPERTY_TOKENS
 )
 
 
@@ -68,6 +69,7 @@ _ANCHOR_TOKENS = (
     frozenset(BLOCK_ANCHORS)
     | frozenset(ENDPOINT_ANCHORS)
     | frozenset(TRIANGLE_ANCHORS)
+    | frozenset(CORNER_ANCHORS)
     | frozenset({"p0", "p1", "p2", "apex"})
 )
 _FALLBACK_BALL_NAMES = frozenset(
@@ -240,8 +242,13 @@ class Widget(QGraphicsItem):
         return bool(getattr(self, "is_design_mode", True))
 
     def anchor_names(self) -> tuple:
-        """Bộ tên neo hợp lệ cho loại widget này (mặc định = 10 neo trực nhật vật khối)."""
-        return BLOCK_ANCHORS
+        """Bộ tên neo hợp lệ cho loại widget này.
+
+        Mặc định = 10 neo trực nhật vật khối + 8 neo GÓC hộp bao (topleft*/
+        topright*/bottomleft*/bottomright*). Hình tròn override 4 góc thành
+        điểm TRÊN VÀNH (xem CircleWidget.get_anchor_scene_pos).
+        """
+        return BLOCK_ANCHORS + CORNER_ANCHORS
 
     def get_anchor_scene_pos(self, anchor: str) -> Optional[QPointF]:
         """Tọa độ Scene của điểm neo trực nhật (rotation-safe qua mapToScene).
@@ -255,6 +262,14 @@ class Widget(QGraphicsItem):
         prop = (anchor or "center").strip().lower()
         if prop in ("centerx", "centery", "center", "x", "y"):
             local_pt = QPointF(cx, cy)
+        elif prop in ("topleftx", "toplefty"):
+            local_pt = QPointF(r.left(), r.top())
+        elif prop in ("toprightx", "toprighty"):
+            local_pt = QPointF(r.right(), r.top())
+        elif prop in ("bottomleftx", "bottomlefty"):
+            local_pt = QPointF(r.left(), r.bottom())
+        elif prop in ("bottomrightx", "bottomrighty"):
+            local_pt = QPointF(r.right(), r.bottom())
         elif prop == "leftx":
             local_pt = QPointF(r.left(), cy)
         elif prop == "lefty":
