@@ -226,6 +226,19 @@ class Widget(QGraphicsItem):
         self.model.put(ATTR_X, mx)
         self.model.put(ATTR_Y, my)
 
+    def _is_design_mode_active(self) -> bool:
+        """Chế độ thiết kế đang bật hay không?
+
+        Ưu tiên cờ của SCENE (WidgetPanel.is_design_mode) vì đó là nguồn chuẩn:
+        widget mới tạo có thể chưa được gọi set_design_mode(True), trong khi cờ
+        của scene luôn đúng ở mọi thời điểm. Không có scene (test đơn lẻ) thì
+        lấy cờ của chính widget (mặc định True để không chặn oan).
+        """
+        scene = self.scene()
+        if scene is not None and hasattr(scene, "is_design_mode"):
+            return bool(scene.is_design_mode)
+        return bool(getattr(self, "is_design_mode", True))
+
     def anchor_names(self) -> tuple:
         """Bộ tên neo hợp lệ cho loại widget này (mặc định = 10 neo trực nhật vật khối)."""
         return BLOCK_ANCHORS
@@ -1081,8 +1094,14 @@ class Widget(QGraphicsItem):
             self.connected_arrows.remove(arrow)
 
     def mouseDoubleClickEvent(self, event):
-        """Sự kiện nhấp đúp chuột -> Mở hộp thoại Properties."""
-        self.open_properties_dialog()
+        """Sự kiện nhấp đúp chuột -> Mở hộp thoại Properties (CHỈ ở chế độ Design).
+
+        Khi mô phỏng đang chạy (design_mode=False), phải chặn mở Properties;
+        các widget điều khiển (Button/Scrollbar/Choice/...) tương tác bằng một
+        click/kéo nên không bị ảnh hưởng bởi việc chặn double-click.
+        """
+        if self._is_design_mode_active():
+            self.open_properties_dialog()
         super().mouseDoubleClickEvent(event)
 
     def create_property_dialog(self, parent=None):
@@ -2180,7 +2199,14 @@ class Widget(QGraphicsItem):
         action.deleteLater()
 
     def contextMenuEvent(self, event):
-        """Menu ngữ cảnh khi nhấp chuột phải vào Widget (Ánh xạ getContextMenu() từ Java)."""
+        """Menu ngữ cảnh khi nhấp chuột phải vào Widget (Ánh xạ getContextMenu() từ Java).
+
+        Menu này gồm các thao tác THIẾT KẾ (xoay/xóa/lớp/liên kết...) nên chỉ hiện
+        ở chế độ Design; khi mô phỏng chạy (design_mode=False) thì bỏ qua.
+        """
+        if not self._is_design_mode_active():
+            event.ignore()
+            return
         menu = self.get_context_menu()
         if menu and not menu.isEmpty():
             menu.exec(event.screenPos())
