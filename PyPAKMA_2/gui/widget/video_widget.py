@@ -389,6 +389,11 @@ class VideoWidget(Widget):
             self._layout_handles()
         except (TypeError, ValueError):
             pass
+        # setRect() chi ghi width/height, KHONG dung x/y; ma model luu x/y = goc
+        # tren-trai (Widget.model_xy_from_pos). Neu khong dong bo lai, tam suy ra
+        # tu model (x + w/2) lech khoi pos() -> mo/dong Properties hoac luu/nap
+        # .pap lam video "nhay" vi tri.
+        self.sync_model_position_from_geometry()
         self.update()
 
     def _on_frame(self, frame: QVideoFrame):

@@ -207,6 +207,25 @@ class Widget(QGraphicsItem):
         """Ngược của model_xy_from_pos: (x, y) model -> pos() (TÂM trên Scene)."""
         return QPointF(x - self._rect.left(), y - self._rect.top())
 
+    def sync_model_position_from_geometry(self):
+        """Ghi lại (x, y) trong model theo pos() + _rect HIỆN TẠI.
+
+        Dùng cho các thay đổi KÍCH THƯỚC bằng code (không qua kéo tay): setRect()
+        chỉ ghi width/height mà không đụng x/y, trong khi model lưu x/y = góc
+        trên-trái (model_xy_from_pos). Nếu không đồng bộ, tâm suy ra từ model
+        (x + w/2) sẽ lệch khỏi pos() thực -> mở/đóng Properties hoặc lưu/nạp lại
+        file làm đối tượng "nhảy". Gọi NGAY SAU setRect(...).
+
+        Bỏ qua vật 2 điểm mút (hình học do from/to quyết định, không dùng x/y box).
+        """
+        if not getattr(self, "model", None):
+            return
+        if hasattr(self, "p_from") and hasattr(self, "p_to"):
+            return
+        mx, my = self.model_xy_from_pos(self.pos())
+        self.model.put(ATTR_X, mx)
+        self.model.put(ATTR_Y, my)
+
     def anchor_names(self) -> tuple:
         """Bộ tên neo hợp lệ cho loại widget này (mặc định = 10 neo trực nhật vật khối)."""
         return BLOCK_ANCHORS
