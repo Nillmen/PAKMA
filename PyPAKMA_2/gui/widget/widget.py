@@ -1236,10 +1236,15 @@ class Widget(QGraphicsItem):
                 # Trong Qt: zValue càng lớn càng hiển thị bên trên -> ánh xạ: -float(z)
                 self.setZValue(-float(z))
 
-            # 6. Cập nhật trạng thái ẩn hiện (hidden)
+            # 6. Cập nhật trạng thái ẩn hiện (hidden).
+            # Khi khóa `hidden` bị xóa lúc restore_design_state() (đối tượng gốc vốn
+            # hiển thị bình thường nhưng bị RuleEngine/script ẩn lúc chạy), phải bật
+            # lại setVisible(True) để không bị mất tích ở chế độ Design.
             if self.model.contains(ATTR_HIDDEN):
                 hid = self.model.get_int(ATTR_HIDDEN, 0)
                 self.setVisible(hid == 0)
+            elif not self.isVisible():
+                self.setVisible(True)
 
             # 7. Cập nhật nhãn văn bản nếu có
             if hasattr(self, "update_labels"):
@@ -1952,7 +1957,13 @@ class Widget(QGraphicsItem):
         # Endpunkt) có thể dời widget và ghi ngược vào model ngay lúc gõ/mở -> Cancel
         # phải khôi phục nguyên trạng (cả hình học trên Canvas lẫn dữ liệu model).
         _model_snapshot = dict(self.model.data) if (hasattr(self, "model") and self.model) else None
+        _props_snapshot = (
+            dict(self.model.properties)
+            if (hasattr(self, "model") and self.model and isinstance(getattr(self.model, "properties", None), dict))
+            else None
+        )
         _pos_snapshot = QPointF(self.pos())
+        _name_snapshot = getattr(self, "name", "")
         pd = self.create_property_dialog(parent=parent_view)
         if pd:
             if initial_tab and hasattr(pd, "select_tab_by_title"):
@@ -1966,29 +1977,64 @@ class Widget(QGraphicsItem):
                 self.update_from_model()
                 if hasattr(self.model, "name") and self.model.name:
                     self.name = self.model.name
-                # Xem trước thiết kế: nếu Location là biểu thức HỢP LỆ thì dời
-                # widget tới ngay khi OK (chỉ khi phân giải ra số hữu hạn).
                 self.apply_design_location_preview()
-                # Sau khi luu Location/Size cua doi tuong, dong bo cac loi xo/vector/
-                # mui ten co diem mut duoc dinh vi bang CONG THUC tro den vat the dich
-                # de chung gian theo vat the dich - giong luc keo tha (widget_design_control)
-                # hoac di chuyen (MoveWidgetCommand). Truoc day thieu buoc nay nen sau
-                # OK doi Location thi vat the dich di chuyen nhung loi xo khong gian theo.
-                # Widget khoi PHU THUOC (xterm/yterm tro den vat vua sua) cung phai
-                # bam theo sau OK, giong luc keo di chuyen (truoc day thieu buoc nay).
-                # cascade = refresh (khoi) + sync (mut) lap lai theo tung tang chuoi neo.
                 Widget.cascade_formula_updates(self)
-                if self.scene():
-                    self.scene().update()
+                # Day ChangePropertyCommand len CommandProcessor de Ctrl+Z / Ctrl+Y duoc sau khi sua Properties
+                scene = self.scene()
+                proc = getattr(scene, "command_processor", None) if scene is not None else None
+                if proc is not None and _model_snapshot is not None and hasattr(self, "model") and self.model:
+                    new_data = dict(self.model.data)
+                    new_props = (
+                        dict(self.model.properties)
+                        if isinstance(getattr(self.model, "properties", None), dict)
+                        else None
+                    )
+                    new_pos = QPointF(self.pos())
+                    new_name = getattr(self, "name", "")
+                    if (
+                        new_data != _model_snapshot
+                        or new_props != _props_snapshot
+                        or new_pos != _pos_snapshot
+                        or new_name != _name_snapshot
+                    ):
+                        from gui.command.property_cmd import ChangePropertyCommand
+                        cmd = ChangePropertyCommand(
+                            self,
+                            _model_snapshot,
+                            new_data,
+                            old_props_dict=_props_snapshot,
+                            new_props_dict=new_props,
+                            old_pos=_pos_snapshot,
+                            new_pos=new_pos,
+                            old_name=_name_snapshot,
+                            new_name=new_name,
+                        )
+                        proc.push(cmd)
+                if scene:
+                    scene.update()
             else:
                 # Live preview có thể đã dời widget + ghi ngược model (set_endpoints /
                 # itemChange) nhưng người dùng bấm Cancel -> khôi phục model + hình học.
-                if _pos_snapshot is not None:
-                    self.setPos(_pos_snapshot)
                 if _model_snapshot is not None and hasattr(self, "model") and self.model:
                     self.model.data.clear()
                     self.model.data.update(_model_snapshot)
+                    if _props_snapshot is not None and isinstance(getattr(self.model, "properties", None), dict):
+                        self.model.properties.clear()
+                        self.model.properties.update(_props_snapshot)
+                    for _nk in ("x", "y", "width", "height", "value"):
+                        if _nk in _model_snapshot:
+                            try:
+                                setattr(self.model, _nk, float(_model_snapshot[_nk]))
+                            except (ValueError, TypeError):
+                                pass
                 self.update_from_model()
+                if _pos_snapshot is not None:
+                    prev_ignore = getattr(self, "_ignore_position_change", False)
+                    self._ignore_position_change = True
+                    try:
+                        self.setPos(_pos_snapshot)
+                    finally:
+                        self._ignore_position_change = prev_ignore
                 if self.scene():
                     self.scene().update()
             return

@@ -35,6 +35,7 @@ KEY_LAST_SAVE_DIR = "last_save_dir"      # thu muc dung lan truoc khi LUU tep
 KEY_SHOW_PRINT_DIALOG = "show_print_dialog"
 KEY_REMEMBER_WINDOW = "remember_window_geometry"
 KEY_WINDOW_GEOMETRY = "window_geometry"
+KEY_SHOW_SCRIPT_TAB = "show_script_tab"
 
 # Hộp MO va hop LUU nho rieng, giong FileAction.defaultInDir/defaultOutDir trong
 # JPAKMA (khong pha lan nhau khi luu xong mo tiep tep khac o cho khac).
@@ -48,6 +49,7 @@ UI_FONT_SIZE_MIN = 7
 UI_FONT_SIZE_MAX = 16
 DEFAULT_SHOW_PRINT_DIALOG = True         # vẫn hỏi máy in trước khi in như hiện tại
 DEFAULT_REMEMBER_WINDOW = True
+DEFAULT_SHOW_SCRIPT_TAB = True           # bat mac dinh de giu tuong thich; tat de dung che do no-code gon
 
 
 def _to_bool(value: Any, default: bool = False) -> bool:
@@ -215,3 +217,12 @@ class AppSettings(QObject):
     # ------------------------------------------------------------------
     def language(self) -> str:
         return str(self.get(KEY_LANGUAGE, "") or "").lower()
+
+    # ------------------------------------------------------------------
+    # Chế độ nâng cao: hiện / ẩn tab Script PASCL
+    # ------------------------------------------------------------------
+    def show_script_tab(self) -> bool:
+        return _to_bool(self.get(KEY_SHOW_SCRIPT_TAB), DEFAULT_SHOW_SCRIPT_TAB)
+
+    def set_show_script_tab(self, enabled: bool) -> None:
+        self.set(KEY_SHOW_SCRIPT_TAB, bool(enabled))

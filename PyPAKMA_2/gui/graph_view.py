@@ -183,6 +183,10 @@ class GraphView(QWidget):
         # Chuột phải trên vùng trống -> "Add Component" > "<nhóm palette>" > "<Component>"
         self.canvas_scene.component_menu_enabled = True
         self.canvas_view = WidgetView(self.canvas_scene)
+        from gui.widget.sim_status_badge import SimStatusBadge
+        self.sim_status_badge = SimStatusBadge(self.canvas_view)
+        self.canvas_view.add_floating_control(self.sim_status_badge, margin=12, corner="top-right")
+        self.sim_status_badge.setVisible(False)
 
         # ========== 2. BUTTON BAR (Thanh ngang phía trên) ==========
         self.btnbar = QToolBar("Animation Buttons")
@@ -215,6 +219,12 @@ class GraphView(QWidget):
         bind_tip(act_groups, "ui.btn_groups_tip", "Edit groups")
         act_groups.triggered.connect(self.open_group_frame)
         self.design_buttons.append(act_groups)
+
+        act_events = btnbar.addAction(get_icon(Icons.EVENT_LOG), tr("ui.btn_events", "Events"))
+        bind_text(act_events, "ui.btn_events", "Events")
+        bind_tip(act_events, "ui.btn_events_tip", "Event Board")
+        act_events.triggered.connect(lambda: self.open_event_board())
+        self.design_buttons.append(act_events)
 
         act_clear = btnbar.addAction(get_icon(Icons.CLEAR_CANVAS), tr("ui.btn_clear", "Clear Canvas"))
         bind_text(act_clear, "ui.btn_clear", "Clear Canvas")
@@ -347,6 +357,36 @@ class GraphView(QWidget):
         self._group_frame.raise_()
         self._group_frame.activateWindow()
 
+    def open_event_board(self, owner_filter: str = ""):
+        """Mo cua so Bang Su Kien Khong Code non-modal (EventBoardFrame)."""
+        parent_win = self.window() or self
+        doc = getattr(self, "document", None) or getattr(parent_win, "document", None)
+        engine = getattr(parent_win, "pme_engine", None)
+        if not hasattr(self, "_event_board_frame") or self._event_board_frame is None:
+            from gui.events.event_board_frame import EventBoardFrame
+            self._event_board_frame = EventBoardFrame(
+                doc=doc, panel=self.canvas_scene, pme_engine=engine, parent=parent_win
+            )
+        else:
+            self._event_board_frame.set_document(doc, panel=self.canvas_scene)
+        if owner_filter:
+            self._event_board_frame.set_owner_filter(owner_filter)
+        self._event_board_frame.show()
+        self._event_board_frame.raise_()
+        self._event_board_frame.activateWindow()
+        return self._event_board_frame
+
+    def update_sim_status_badge(self, state: str, t=None):
+        """Cap nhat huy hieu trang thai Chay / Tam dung / Phat lai tren goc canvas."""
+        badge = getattr(self, "sim_status_badge", None)
+        if badge is not None:
+            badge.update_status(state, t=t)
+
+    def update_sim_badge_time(self, t: float):
+        badge = getattr(self, "sim_status_badge", None)
+        if badge is not None:
+            badge.update_time(t)
+
     def clear_canvas_trails(self):
         """Dọn sạch vệt quỹ đạo mô phỏng trên Canvas (ClearCanvasAction - nút clearcanvas.gif)."""
         removed = self.canvas_scene.clear_stamped_canvas()
@@ -417,6 +457,8 @@ class GraphView(QWidget):
                   + ", ".join(sorted(set(unmapped))))
 
         self.canvas_scene.set_design_mode(True)
+        if getattr(self, "_event_board_frame", None) is not None:
+            self._event_board_frame.set_document(doc, panel=self.canvas_scene)
         self.canvas_view.center_on_content()
         from PyQt6.QtCore import QTimer
         QTimer.singleShot(0, self.canvas_view.center_on_content)

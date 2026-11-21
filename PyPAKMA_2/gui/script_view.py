@@ -177,6 +177,11 @@ class ScriptView(QWidget):
 
         bar_layout.addStretch()
 
+        # Nút Chèn mẫu PASCL (Snippet Gallery - P3)
+        self.btn_insert_snippet = QPushButton(tr("script.btn_open_snippets", "Insert Snippet..."))
+        self.btn_insert_snippet.clicked.connect(self.open_snippet_picker)
+        bar_layout.addWidget(self.btn_insert_snippet)
+
         # Nút Compile nhanh (F8)
         self.btn_quick_compile = QPushButton(tr("ui.btn_quick_compile", "Compile (F8)"))
         self.btn_quick_compile.setObjectName("CompileButton")
@@ -262,43 +267,88 @@ class ScriptView(QWidget):
                 "error_count": 0
             })
 
+    def _collect_canvas_widgets_by_kind(self) -> Dict[str, List[str]]:
+        """Gom ten widget that tren canvas theo nhom de tu dien vao mau snippet."""
+        buckets: Dict[str, List[str]] = {
+            "button": [], "scrollbar": [], "text": [], "rect": [], "oval": [],
+        }
+        items = []
+        win = self.window()
+        gv = getattr(win, "graph_view", None) if win is not None else None
+        scene = getattr(gv, "canvas_scene", None) if gv is not None else None
+        if scene is not None:
+            for it in scene.items():
+                name = (getattr(it, "name", "") or "").strip()
+                if name:
+                    items.append((name, it.__class__.__name__.lower()))
+        elif self.document is not None:
+            for elem in getattr(self.document, "animation_elements", []) or []:
+                if hasattr(elem, "get"):
+                    name = str(elem.get("name", "") or "").strip()
+                    cls = str(elem.get("__CLASS__", "") or elem.get("className", "") or "").lower()
+                    if name:
+                        items.append((name, cls))
+
+        for name, cls in items:
+            if "button" in cls:
+                buckets["button"].append(name)
+            elif "scroll" in cls:
+                buckets["scrollbar"].append(name)
+            elif "text" in cls:
+                buckets["text"].append(name)
+            elif "oval" in cls or "circle" in cls:
+                buckets["oval"].append(name)
+            elif "rect" in cls:
+                buckets["rect"].append(name)
+        return buckets
+
+    def open_snippet_picker(self):
+        """Mo thu vien mau PASCL (tu dien ten widget that tren canvas), chen ma va tu them include."""
+        from gui.dlg.snippet_picker_dialog import SnippetPickerDialog
+
+        dlg = SnippetPickerDialog(self, widgets_by_kind=self._collect_canvas_widgets_by_kind())
+        if not dlg.exec() or not dlg.selected_snippet:
+            return
+        self.insert_snippet(dlg.selected_snippet)
+
+    def insert_snippet(self, snippet: dict):
+        """Chen 1 snippet dict vao pane dang mo (uu tien text_pane) va dam bao include."""
+        from gui.dlg.snippet_picker_dialog import ensure_include_line
+
+        code = (snippet.get("code") or "").strip()
+        if not code:
+            return
+        pane = self._active_editor_pane() if hasattr(self, "_active_editor_pane") else self.text_pane
+        if pane is None:
+            pane = self.text_pane
+        cursor = pane.textCursor()
+        cursor.insertText(code + "\n")
+        pane.setTextCursor(cursor)
+
+        req_inc = (snippet.get("requires_include") or "").strip()
+        if req_inc and pane is self.text_pane:
+            full = self.text_pane.toPlainText()
+            updated = ensure_include_line(full, req_inc)
+            if updated != full:
+                self.text_pane.setPlainText(updated)
+
     def _create_script_from_model(self):
         """
         Ánh xạ từ CompileAction.createScript() trong ScriptView.java (dòng 452-462).
-        Nếu auto_script bật, tự động sinh kịch bản PASCL từ ModelTopology
-        và cập nhật vào trình soạn thảo trước khi biên dịch.
+        Dùng chung `pme.execution_mode.auto_generate_script` trước khi biên dịch.
         """
         if not self.document:
-            return
-
-        from util.constants import ATTR_AUTO_SCRIPT
-        settings = getattr(self.document, "settings", None)
-        auto_script = True
-        if settings:
-            auto_script = settings.get_bool(ATTR_AUTO_SCRIPT, True) if hasattr(settings, "get_bool") else True
-
-        if not auto_script:
             return
 
         main_win = self.window()
         if main_win and hasattr(main_win, "sync_document_from_views"):
             main_win.sync_document_from_views()
 
-        # Kiểm tra có PM Widget nào trong model không
-        has_pm_widgets = (
-            hasattr(self.document, "model")
-            and self.document.model
-            and bool(getattr(self.document.model, "widgets", None))
-        )
-        if not has_pm_widgets:
-            return
-
         try:
-            from pme.pms_script_generator import PMScriptGenerator
-            gen = PMScriptGenerator(self.document)
-            script = gen.generate_script()
-            if script and script.strip():
-                self.document.script_content = script
+            from pme.execution_mode import auto_generate_script
+
+            script = auto_generate_script(self.document)
+            if script:
                 self.text_pane.setPlainText(script)
         except Exception as e:
             ts = time.strftime("%Y-%m-%d %H:%M:%S")

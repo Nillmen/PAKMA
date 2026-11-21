@@ -21,6 +21,12 @@ ATTR_STAMP_STEP = "stampStep"
 ATTR_STAMP_CLEAR = "stampClear"
 ATTR_AUTO_SCRIPT = "autoScript"
 ATTR_AUTO_START = "autoRun"
+ATTR_SCRIPT_MODE = "scriptMode"
+
+SCRIPT_MODE_AUTO = "auto"
+SCRIPT_MODE_ODE = "ode"
+SCRIPT_MODE_SCRIPT = "script"
+VALID_SCRIPT_MODES = (SCRIPT_MODE_AUTO, SCRIPT_MODE_ODE, SCRIPT_MODE_SCRIPT)
 
 ATTR_SETUP_SCRIPT = "setupScript"
 ATTR_UPDATE_SCRIPT = "updateScript"
@@ -106,6 +112,10 @@ LBL_AUTO_SCRIPT = "Model-based script generation"
 LBL_LOOPED_EXECUTION = "Looped execution:"
 LOOP_MODE_SINGLE = "single run"
 LOOP_MODE_ENDLESS = "endless"
+LBL_SCRIPT_MODE = "Execution mode:"
+SCRIPT_MODE_LBL_AUTO = "Automatic"
+SCRIPT_MODE_LBL_ODE = "ODE model"
+SCRIPT_MODE_LBL_SCRIPT = "PASCL script"
 
 GRP_STAMPING = "Stamping"
 LBL_EVERY = "every"

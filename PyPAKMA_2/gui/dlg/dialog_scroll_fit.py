@@ -25,7 +25,7 @@ lai, co debounce.
 from PyQt6.QtWidgets import (QScrollArea, QFrame, QApplication, QStyle,
                              QGroupBox, QStyleOptionGroupBox, QDialog,
                              QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit)
-from PyQt6.QtCore import Qt, QEvent, QTimer, QObject
+from PyQt6.QtCore import Qt, QEvent, QTimer, QObject, QPoint, QRect, QSize
 
 
 def make_vscroll_container(content_widget, parent=None, horizontal_off=True):
@@ -395,4 +395,208 @@ def install_input_height_fit(app: QApplication) -> InputHeightFitFilter:
     filt = InputHeightFitFilter(app)
     app.installEventFilter(filt)
     return filt
+
+
+# ---------------------------------------------------------------------------
+# Gioi han kich thuoc & dat vi tri hop thoai ne doi tuong dang chon
+# ---------------------------------------------------------------------------
+
+def dialog_available_bounds(widget_or_dialog=None) -> QRect:
+    """Tra ve vung kha dung (availableGeometry) cua man hinh chua `widget_or_dialog`.
+    Fallback ve primaryScreen() hoac 1280x800 neu chay headless khong co screen."""
+    screen = None
+    if widget_or_dialog is not None:
+        try:
+            screen = widget_or_dialog.screen()
+        except Exception:
+            screen = None
+        if screen is None:
+            try:
+                parent = widget_or_dialog.parentWidget()
+                if parent is not None:
+                    screen = parent.screen()
+            except Exception:
+                screen = None
+    if screen is None:
+        app = QApplication.instance()
+        if app is not None:
+            screen = app.primaryScreen()
+    if screen is not None:
+        geom = screen.availableGeometry()
+        if geom.isValid() and geom.width() > 0 and geom.height() > 0:
+            return QRect(geom)
+    return QRect(0, 0, 1280, 800)
+
+
+def compute_bounded_dialog_size(
+    avail_rect: QRect,
+    preferred: tuple[int, int] = (420, 520),
+    min_size: tuple[int, int] = (320, 360),
+    max_ratio: tuple[float, float] = (0.6, 0.7),
+) -> tuple[QSize, QSize]:
+    """Tinh cap (initial_size, minimum_size) an toan theo vung kha dung cua man hinh.
+
+    - Khong bao gio vuot qua `max_ratio` cua `avail_rect` (hoac `preferred`).
+    - Ha `minimum_size` neu `avail_rect` nho hon de hop thoai khong bi tran o
+      cua so / man hinh nho (vd 600x500).
+    """
+    avail_w = max(1, avail_rect.width())
+    avail_h = max(1, avail_rect.height())
+    cap_w = max(1, int(avail_w * max_ratio[0]))
+    cap_h = max(1, int(avail_h * max_ratio[1]))
+
+    min_w = min(min_size[0], cap_w)
+    min_h = min(min_size[1], cap_h)
+
+    init_w = max(min_w, min(preferred[0], cap_w))
+    init_h = max(min_h, min(preferred[1], cap_h))
+    return QSize(init_w, init_h), QSize(min_w, min_h)
+
+
+def _clamp_pos_in_bounds(x: int, y: int, dlg_w: int, dlg_h: int, bounds: QRect) -> QPoint:
+    max_x = bounds.left() + max(0, bounds.width() - dlg_w)
+    max_y = bounds.top() + max(0, bounds.height() - dlg_h)
+    cx = max(bounds.left(), min(x, max_x))
+    cy = max(bounds.top(), min(y, max_y))
+    return QPoint(cx, cy)
+
+
+def compute_non_overlapping_pos(
+    dlg_size: QSize,
+    anchor_rect: QRect,
+    bounds_rect: QRect,
+    gap: int = 24,
+) -> QPoint:
+    """Tinh toa do top-left de hop thoai (dlg_size) NE doi tuong (anchor_rect)
+    va nam gon trong `bounds_rect`.
+
+    Thu tu uu tien khong chong lan: ben phai -> ben trai -> ben duoi -> ben tren.
+    Neu man hinh qua nho khong co vi tri 0-chong-lan, chon mep trong `bounds_rect`
+    co dien tich chong len `anchor_rect` nho nhat.
+    """
+    w = max(1, dlg_size.width())
+    h = max(1, dlg_size.height())
+
+    # 1. Ben phai doi tuong
+    rx = anchor_rect.right() + 1 + gap
+    if rx + w - 1 <= bounds_rect.right():
+        return _clamp_pos_in_bounds(rx, anchor_rect.top(), w, h, bounds_rect)
+
+    # 2. Ben trai doi tuong
+    lx = anchor_rect.left() - w - gap
+    if lx >= bounds_rect.left():
+        return _clamp_pos_in_bounds(lx, anchor_rect.top(), w, h, bounds_rect)
+
+    # 3. Ben duoi doi tuong
+    by = anchor_rect.bottom() + 1 + gap
+    if by + h - 1 <= bounds_rect.bottom():
+        return _clamp_pos_in_bounds(anchor_rect.left(), by, w, h, bounds_rect)
+
+    # 4. Ben tren doi tuong
+    ty = anchor_rect.top() - h - gap
+    if ty >= bounds_rect.top():
+        return _clamp_pos_in_bounds(anchor_rect.left(), ty, w, h, bounds_rect)
+
+    # 5. Fallback: chon mep trong bounds it che anchor_rect nhat
+    candidates = [
+        _clamp_pos_in_bounds(bounds_rect.right() - w + 1, anchor_rect.top(), w, h, bounds_rect),
+        _clamp_pos_in_bounds(bounds_rect.left(), anchor_rect.top(), w, h, bounds_rect),
+        _clamp_pos_in_bounds(anchor_rect.left(), bounds_rect.bottom() - h + 1, w, h, bounds_rect),
+        _clamp_pos_in_bounds(anchor_rect.left(), bounds_rect.top(), w, h, bounds_rect),
+    ]
+
+    def _overlap_area(pt: QPoint) -> int:
+        inter = QRect(pt, QSize(w, h)).intersected(anchor_rect)
+        return max(0, inter.width()) * max(0, inter.height()) if inter.isValid() else 0
+
+    return min(candidates, key=_overlap_area)
+
+
+def item_global_rect(item, view=None) -> QRect | None:
+    """Quy doi sceneBoundingRect cua mot QGraphicsItem sang toa do global tren man hinh."""
+    if item is None or not hasattr(item, "sceneBoundingRect"):
+        return None
+    try:
+        scene = item.scene() if hasattr(item, "scene") and callable(item.scene) else None
+        if view is None and scene is not None and scene.views():
+            view = scene.views()[0]
+        if view is None or not hasattr(view, "mapFromScene") or not hasattr(view, "viewport"):
+            return None
+        vp_rect = view.mapFromScene(item.sceneBoundingRect()).boundingRect()
+        tl = view.viewport().mapToGlobal(vp_rect.topLeft())
+        br = view.viewport().mapToGlobal(vp_rect.bottomRight())
+        rect = QRect(tl, br).normalized()
+        return rect if rect.isValid() else None
+    except Exception:
+        return None
+
+
+def position_dialog_beside_item(dialog: QDialog, item, gap: int = 24) -> bool:
+    """Dat vi tri `dialog` lech khoi `item` (khong can giua de len doi tuong).
+    Tra ve True neu da dat vi tri thanh cong."""
+    if dialog is None or item is None:
+        return False
+    anchor = item_global_rect(item)
+    if anchor is None:
+        return False
+    bounds = dialog_available_bounds(dialog)
+    pos = compute_non_overlapping_pos(dialog.size(), anchor, bounds, gap=gap)
+    dialog.move(pos)
+    return True
+
+
+def fit_table_cell_widget_columns(
+    table,
+    min_widths: dict[int, int] | None = None,
+    max_col_width: int = 180,
+    stretch_last_min: int = 140,
+    pad: int = 10,
+) -> int:
+    """Do do rong thuc cua `QTableWidget` co `setCellWidget()` (QComboBox/QLineEdit).
+
+    `QHeaderView.ResizeMode.ResizeToContents` cua Qt BO QUA `cellWidget.sizeHint()`
+    va chi do do rong chu tieu de cot -> khien combo bi ep chi con mui ten.
+    Ham nay do truc tiep `max(header_width, cell_widget.sizeHint().width())` cho
+    tung cot, dat chieu cao hang phu hop, va tra ve tong be rong khuyen nghi.
+    """
+    col_count = table.columnCount()
+    if col_count <= 0:
+        return 0
+    min_map = min_widths or {}
+    fm = table.fontMetrics()
+    header = table.horizontalHeader()
+    row_h = 30
+    total_w = 0
+
+    for col in range(col_count):
+        is_last = (col == col_count - 1)
+        hdr_item = table.horizontalHeaderItem(col)
+        hdr_w = (fm.horizontalAdvance(hdr_item.text()) + 24) if hdr_item is not None else 48
+        cell_w = 0
+        for row in range(table.rowCount()):
+            w = table.cellWidget(row, col)
+            if w is not None:
+                sh = w.sizeHint()
+                if not is_last:
+                    cell_w = max(cell_w, sh.width() + pad)
+                row_h = max(row_h, sh.height() + 4)
+
+        floor_w = min_map.get(col, stretch_last_min if is_last else 64)
+        col_w = max(hdr_w, cell_w, floor_w)
+        if not is_last and max_col_width > 0:
+            col_w = min(col_w, max_col_width)
+        table.setColumnWidth(col, col_w)
+        total_w += col_w
+
+    if header is not None:
+        header.setMinimumSectionSize(min(min_map.values()) if min_map else 48)
+        header.setStretchLastSection(True)
+    vheader = table.verticalHeader()
+    if vheader is not None:
+        vheader.setDefaultSectionSize(row_h)
+        for row in range(table.rowCount()):
+            table.setRowHeight(row, row_h)
+    return total_w
+
+
 

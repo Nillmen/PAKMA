@@ -20,11 +20,13 @@ from util.constants import (
     ATTR_IMPLICIT_VARIABLE, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR,
     ATTR_AUTO_SCRIPT, ATTR_AUTO_START, ATTR_RESTORE_FRAME_SIZE,
     ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION, ATTR_NUMBER_FORMAT,
+    ATTR_SCRIPT_MODE, SCRIPT_MODE_AUTO, SCRIPT_MODE_ODE, SCRIPT_MODE_SCRIPT,
     PROJECT_OPTIONS_TITLE, PROJECT_OPTIONS_MIN_WIDTH,
     PROJECT_OPTIONS_TAB_GENERAL, PROJECT_OPTIONS_TAB_CALC,
     GRP_LOADING, LBL_RUN_IMMEDIATELY, LBL_REMEMBER_SIZE,
     GRP_SCRIPT, LBL_AUTO_SCRIPT, LBL_LOOPED_EXECUTION,
     LOOP_MODE_SINGLE, LOOP_MODE_ENDLESS,
+    LBL_SCRIPT_MODE, SCRIPT_MODE_LBL_AUTO, SCRIPT_MODE_LBL_ODE, SCRIPT_MODE_LBL_SCRIPT,
     GRP_STAMPING, LBL_EVERY, LBL_STEPS, LBL_STAMP_CLEAR,
     GRP_MODELING, LBL_MODEL_IN_ANIMATION, TIP_MODEL_IN_ANIMATION,
     GRP_SOLVER_METHOD, SOLVER_EULER, SOLVER_EULER_ENHANCED, SOLVER_RUNGE_KUTTA,
@@ -44,6 +46,7 @@ from util.i18n import I18nManager, tr
 from gui.dlg.dialog_scroll_fit import (
     DialogWidthAutoFitMixin, make_vscroll_container)
 from gui.dlg.format_pane import NumberFormatPane
+from gui.dlg.extensions_editor_widget import ExtensionsEditorWidget
 
 
 class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
@@ -103,6 +106,13 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
             make_vscroll_container(tab_calc, self.tab_widget),
             get_icon(Icons.TAB_MODEL),
             tr('projopt.tab_calc', PROJECT_OPTIONS_TAB_CALC))
+
+        # Tab 3: Extensions (setup/update/tidyup/subs - truy cap duoc ca khi an tab Script)
+        self.extensions_editor = ExtensionsEditorWidget(self.tab_widget)
+        self.tab_widget.addTab(
+            self.extensions_editor,
+            get_icon(Icons.TAB_SCRIPT),
+            tr('ui.extensions', "Extensions"))
 
         main_layout.addWidget(self.tab_widget)
 
@@ -164,6 +174,15 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         self.combo_loop_mode.addItems([tr('projopt.loop_single', LOOP_MODE_SINGLE), tr('projopt.loop_endless', LOOP_MODE_ENDLESS)])
         row_loop.addWidget(self.combo_loop_mode)
         box_script.addLayout(row_loop)
+
+        row_mode = QHBoxLayout()
+        row_mode.addWidget(QLabel(tr('projopt.script_mode', LBL_SCRIPT_MODE)))
+        self.combo_script_mode = QComboBox()
+        self.combo_script_mode.addItem(tr('projopt.script_mode_auto', SCRIPT_MODE_LBL_AUTO), SCRIPT_MODE_AUTO)
+        self.combo_script_mode.addItem(tr('projopt.script_mode_ode', SCRIPT_MODE_LBL_ODE), SCRIPT_MODE_ODE)
+        self.combo_script_mode.addItem(tr('projopt.script_mode_script', SCRIPT_MODE_LBL_SCRIPT), SCRIPT_MODE_SCRIPT)
+        row_mode.addWidget(self.combo_script_mode)
+        box_script.addLayout(row_mode)
 
         # Number format toan cuc (ProjectOptionsDialog.java: TextFormatPane
         # "Number format" trong nhom Script) -> ModelParameters.number_format
@@ -297,6 +316,9 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
 
         loop_val = int(model.get(ATTR_RUN_LOOP, 0))
         self.combo_loop_mode.setCurrentIndex(1 if loop_val == 1 else 0)
+        mode_val = model.script_mode if hasattr(model, "script_mode") else str(model.get(ATTR_SCRIPT_MODE, SCRIPT_MODE_AUTO) or SCRIPT_MODE_AUTO).strip().lower()
+        mode_idx = self.combo_script_mode.findData(mode_val)
+        self.combo_script_mode.setCurrentIndex(mode_idx if mode_idx >= 0 else 0)
         self.pane_number_format.set_pattern(model.get_string(ATTR_NUMBER_FORMAT, ""))
 
         self.txt_stamp_step.setText(str(model.get(ATTR_STAMP_STEP, "0")))
@@ -327,6 +349,8 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
 
         self.txt_break_cond.setText(str(model.get(ATTR_BREAK_CONDITION, "")))
         self.txt_implicit_var.setText(str(model.get(ATTR_IMPLICIT_VARIABLE, "t")))
+        if hasattr(self, "extensions_editor"):
+            self.extensions_editor.load_from_model(model)
 
         # Cap nhat bien toan cuc cho break_cond: toan bo display_name +
         # `d{name}` Variation/Cumulate + PMConstant + `t`/`dt` + ten bien
@@ -367,6 +391,13 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         model.put(ATTR_RESTORE_FRAME_SIZE, self.cb_remember_size.isChecked())
         model.put(ATTR_AUTO_SCRIPT, self.cb_auto_script.isChecked())
         model.put(ATTR_RUN_LOOP, self.combo_loop_mode.currentIndex())
+        selected_mode = self.combo_script_mode.currentData() or SCRIPT_MODE_AUTO
+        if hasattr(model, "script_mode"):
+            model.script_mode = selected_mode
+        elif selected_mode == SCRIPT_MODE_AUTO:
+            model.remove(ATTR_SCRIPT_MODE)
+        else:
+            model.put(ATTR_SCRIPT_MODE, selected_mode)
         # Number format toan cuc: "default" (hoac pattern rong) -> xoa key
         pattern = self.pane_number_format.pattern()
         if pattern:
@@ -394,6 +425,8 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         model.put(ATTR_BREAK_OPTION, 1 if self.rb_break_cond.isChecked() else 0)
         model.put(ATTR_BREAK_CONDITION, self.txt_break_cond.text().strip())
         model.put(ATTR_IMPLICIT_VARIABLE, self.txt_implicit_var.text().strip() or "t")
+        if hasattr(self, "extensions_editor"):
+            self.extensions_editor.save_to_model(model)
 
     def save_and_accept(self):
         """Xử lý khi người dùng nhấn OK."""

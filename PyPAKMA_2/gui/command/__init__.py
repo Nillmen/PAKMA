@@ -17,6 +17,7 @@ from gui.command.pylon_cmd import InsertPylonCommand, RemovePylonCommand, MovePy
 from gui.command.zorder_cmd import ZOrderCommand
 from gui.command.property_cmd import ChangePropertyCommand
 from gui.command.paste_widget_cmd import PasteWidgetCommand
+from gui.command.event_rules_cmd import ChangeEventRulesCommand
 
 __all__ = [
     "Command",
@@ -39,4 +40,5 @@ __all__ = [
     "ZOrderCommand",
     "ChangePropertyCommand",
     "PasteWidgetCommand",
+    "ChangeEventRulesCommand",
 ]

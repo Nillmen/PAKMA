@@ -15,6 +15,8 @@ from util.constants import (
     ATTR_PSEUDO_OPTION, ATTR_STEPS_OPTION, ATTR_STEPS,
     ATTR_BREAK_OPTION, ATTR_BREAK_CONDITION, ATTR_IMPLICIT_VARIABLE,
     ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT, ATTR_AUTO_START,
+    ATTR_SCRIPT_MODE, SCRIPT_MODE_AUTO, VALID_SCRIPT_MODES,
+    ATTR_EVENT_RULES,
     ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT, ATTR_TIDYUP_SCRIPT, ATTR_SUBS_SCRIPT,
     ATTR_CANVAS_SIZE, ATTR_FRAME_SIZE, ATTR_RESTORE_FRAME_SIZE,
     ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION,
@@ -49,6 +51,8 @@ class SettingsModel(WidgetModel):
     ATTR_STAMP_CLEAR = ATTR_STAMP_CLEAR
     ATTR_AUTO_SCRIPT = ATTR_AUTO_SCRIPT
     ATTR_AUTO_START = ATTR_AUTO_START
+    ATTR_SCRIPT_MODE = ATTR_SCRIPT_MODE
+    ATTR_EVENT_RULES = ATTR_EVENT_RULES
 
     ATTR_SETUP_SCRIPT = ATTR_SETUP_SCRIPT
     ATTR_UPDATE_SCRIPT = ATTR_UPDATE_SCRIPT
@@ -227,3 +231,31 @@ class SettingsModel(WidgetModel):
     @subs_script.setter
     def subs_script(self, val: str):
         self.put(self.ATTR_SUBS_SCRIPT, str(val))
+
+    @property
+    def script_mode(self) -> str:
+        """Che do chay mo phong: 'auto' | 'ode' | 'script' (mac dinh 'auto')."""
+        raw = str(self.get(self.ATTR_SCRIPT_MODE, SCRIPT_MODE_AUTO) or "").strip().lower()
+        return raw if raw in VALID_SCRIPT_MODES else SCRIPT_MODE_AUTO
+
+    @script_mode.setter
+    def script_mode(self, val: str):
+        mode = str(val or "").strip().lower()
+        if mode not in VALID_SCRIPT_MODES or mode == SCRIPT_MODE_AUTO:
+            # Giu tep .pap mac dinh sach, khong chen them key thua khi o che do tu dong.
+            self.remove(self.ATTR_SCRIPT_MODE)
+        else:
+            self.put(self.ATTR_SCRIPT_MODE, mode)
+
+    @property
+    def event_rules_json(self) -> str:
+        """Chuoi JSON cac luat su kien khong code (__SETTINGS__.eventRules)."""
+        return str(self.get(self.ATTR_EVENT_RULES, "") or "").strip()
+
+    @event_rules_json.setter
+    def event_rules_json(self, val: str):
+        text = str(val or "").strip()
+        if not text:
+            self.remove(self.ATTR_EVENT_RULES)
+        else:
+            self.put(self.ATTR_EVENT_RULES, text)

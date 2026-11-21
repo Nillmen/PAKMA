@@ -251,6 +251,7 @@ class WidgetPanel(QGraphicsScene):
         # Bộ điều phối trạng thái chuột và bàn phím trung tâm (State Machine)
         self.mouse_control = CanvasMouseControl(self)
         self.is_design_mode: bool = True
+        self._pick_request = None  # (mode: "point"|"widget", callback)
 
     def set_design_mode(self, design: bool):
         """Thiết lập chế độ thiết kế / tương tác cho Scene và toàn bộ các Widget (Ánh xạ từ WidgetPanel.java)."""
@@ -485,8 +486,44 @@ class WidgetPanel(QGraphicsScene):
 
         painter.restore()
 
+    def request_canvas_pick(self, mode: str, callback) -> None:
+        """Bat che do lay 1 diem ('point', Y huong len 0.9.0) hoac 1 widget ('widget') tren canvas."""
+        self._pick_request = (mode, callback)
+        for v in self.views():
+            v.setCursor(Qt.CursorShape.CrossCursor)
+
+    def cancel_canvas_pick(self, notify: bool = False) -> None:
+        """Huy che do pick dang cho va khoi phuc con tro."""
+        pending = self._pick_request
+        self._pick_request = None
+        for v in self.views():
+            if self.current_tool == Icons.POINTER:
+                v.unsetCursor()
+        if notify and pending is not None:
+            _mode, cb = pending
+            if callable(cb):
+                try:
+                    cb(None)
+                except Exception:
+                    pass
+
     def mousePressEvent(self, event):
         """Xử lý sự kiện nhấn chuột thông qua State Machine CanvasMouseControl."""
+        if self._pick_request is not None:
+            mode, callback = self._pick_request
+            self.cancel_canvas_pick(notify=False)
+            if event.button() == Qt.MouseButton.LeftButton and callable(callback):
+                if mode == "point":
+                    from util.coord_convention import y_scene_to_user
+                    sp = event.scenePos()
+                    callback((round(float(sp.x()), 2), round(float(y_scene_to_user(sp.y())), 2)))
+                else:
+                    w = self._find_widget_at(event.scenePos())
+                    callback(getattr(w, "name", "") if w is not None else "")
+            elif callable(callback):
+                callback(None)
+            event.accept()
+            return
         if self.mouse_control and self.mouse_control.mouse_press(event):
             return
         super().mousePressEvent(event)
@@ -511,6 +548,10 @@ class WidgetPanel(QGraphicsScene):
 
     def keyPressEvent(self, event):
         """Xử lý phím tắt thông qua CanvasMouseControl (Delete, Backspace, Escape)."""
+        if self._pick_request is not None and event.key() == Qt.Key.Key_Escape:
+            self.cancel_canvas_pick(notify=True)
+            event.accept()
+            return
         if self.mouse_control and self.mouse_control.key_press(event):
             return
         super().keyPressEvent(event)
@@ -672,7 +713,7 @@ class WidgetPanel(QGraphicsScene):
                 pass
 
     def snapshot_design_state(self) -> dict:
-        """Chụp model.data của mọi Widget để phục hồi trạng thái thiết kế.
+        """Chụp model.data + model.properties của mọi Widget để phục hồi trạng thái thiết kế.
 
         Chuyển từ PMEEngine._snapshot_design_geometry: việc đọc model của Widget
         trên Scene thuộc lớp hiển thị, tầng PME không cần (và không được) biết.
@@ -682,13 +723,17 @@ class WidgetPanel(QGraphicsScene):
             if not (isinstance(item, Widget) and getattr(item, "model", None)):
                 continue
             try:
-                snapshot[id(item)] = dict(item.model.data)
+                props = getattr(item.model, "properties", None)
+                snapshot[id(item)] = {
+                    "__data__": dict(item.model.data),
+                    "__props__": dict(props) if isinstance(props, dict) else {},
+                }
             except Exception:
                 pass
         return snapshot
 
     def restore_design_state(self, snapshot: dict) -> None:
-        """Phục hồi model.data từ snapshot và vẽ lại Widget theo trạng thái thiết kế.
+        """Phục hồi model.data + model.properties từ snapshot và vẽ lại Widget theo trạng thái thiết kế.
 
         Đối xứng với snapshot_design_state(); thay cho
         PMEEngine._restore_design_geometry.
@@ -700,8 +745,22 @@ class WidgetPanel(QGraphicsScene):
             saved = snapshot.get(id(item))
             if saved is not None:
                 try:
+                    if isinstance(saved, dict) and "__data__" in saved:
+                        saved_data = saved["__data__"]
+                        saved_props = saved.get("__props__", {})
+                    else:
+                        saved_data = saved
+                        saved_props = None
                     item.model.data.clear()
-                    item.model.data.update(saved)
+                    item.model.data.update(saved_data)
+                    if hasattr(item.model, "properties") and isinstance(item.model.properties, dict):
+                        item.model.properties.clear()
+                        if saved_props is not None:
+                            item.model.properties.update(saved_props)
+                        else:
+                            for k, v in saved_data.items():
+                                if k not in ("name", "x", "y", "width", "height", "value", "className", "__CLASS__", "formula", "expression"):
+                                    item.model.properties[k] = v
                 except Exception:
                     pass
             # Màu động (colortermr/g/b/alpha) không được giữ lại sau khi dừng.

@@ -19,6 +19,7 @@ from util.constants import (
     SOLVER_OPT_EULER_LN, SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_RK4_LN,
     SOLVER_OPT_EULER_QN, SOLVER_OPT_EULER_ENHANCED_QN, SOLVER_OPT_RK4_QN,
     ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT,
+    ATTR_START_TIME, ATTR_TIME_STEP,
     ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT,
     ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE
 )
@@ -47,6 +48,7 @@ class PMEEngine(QObject):
     trace_replay_progress = pyqtSignal(int, int) # (current_index, total_steps)
     script_error = pyqtSignal(str)               # loi thuc thi PASCL
     script_output = pyqtSignal(str)              # mot dong print/println cua kich ban
+    rule_fired = pyqtSignal(float, str, str)     # (t, rule_id, summary) tu RuleEngine
 
     _instance: Optional['PMEEngine'] = None
 
@@ -75,6 +77,19 @@ class PMEEngine(QObject):
         self._replay_timer = QTimer(self)
         self._replay_timer.setSingleShot(False)
         self._replay_timer.timeout.connect(self._replay_tick)
+        # Dong ho nhip nhe cho che do thuan tuong tac (khong PM, khong PASCL, co eventRules)
+        self._interactive_timer = QTimer(self)
+        self._interactive_timer.setSingleShot(False)
+        self._interactive_timer.timeout.connect(self._interactive_tick)
+        self._interactive_t: float = 0.0
+        self._interactive_dt: float = 0.05
+        self._interactive_active: bool = False
+        self._last_rule_t: float = 0.0
+
+        from pme.rules.rule_engine import RuleEngine
+        self.rule_engine = RuleEngine()
+        self.rule_engine.add_listener(self._on_rule_fired)
+
         self.view = None
         self.script_interpreter = None
         # Snapshot model.data cua moi Widget luc bam Play (de tra ve thiet ke).
@@ -206,41 +221,17 @@ class PMEEngine(QObject):
             self.start_simulation()
 
     def _is_script_driven(self) -> bool:
-        """Kiểm tra xem dự án có phải là kịch bản PASCL hoạt họa hay không."""
-        has_script = bool(self.doc.script_content and self.doc.script_content.strip())
-        if not has_script:
-            return False
-
-        # Nếu autoScript tắt (autoScript == 0 / False), dự án chạy bằng kịch bản PASCL tùy biến (như kanone.pap, mondlandung.pap,...)
-        auto_script = self.doc.settings.get_bool(ATTR_AUTO_SCRIPT, True) if hasattr(self.doc, "settings") and self.doc.settings else True
-        if not auto_script:
-            return True
-
-        # Nếu có setupScript hoặc updateScript tương tác (như gekpendel.pap với nút bấm Starten / scrollbar)
-        if hasattr(self.doc, "settings") and self.doc.settings:
-            setup_s = str(self.doc.settings.get(ATTR_SETUP_SCRIPT, "") or "").strip()
-            update_s = str(self.doc.settings.get(ATTR_UPDATE_SCRIPT, "") or "").strip()
-            if setup_s or update_s:
-                return True
-
-        # Nếu không có widget mô hình ODE nào, bắt buộc chạy theo kịch bản (như sinusbommel.pap, funcplot4.pap,...)
-        has_pm_widgets = bool(self.doc.model.widgets) if hasattr(self.doc, "model") and self.doc.model else False
-        return not has_pm_widgets
+        """Kiểm tra xem dự án có chạy bằng kịch bản PASCL hay không (nguồn sự thật: pme/execution_mode.py)."""
+        from pme.execution_mode import is_script_driven
+        return is_script_driven(self.doc)
 
     def _auto_create_script(self):
         """
         Ánh xạ từ RunScriptAction.createScript() trong Java (dòng 100-109).
-        Nếu auto_script bật, tự động sinh kịch bản PASCL từ ModelTopology và cập nhật doc.script_content.
+        Nếu auto_script bật và có PM widget / onChange / Extensions, tự động sinh
+        kịch bản PASCL và cập nhật doc.script_content + ScriptView.
         """
         if not self.doc:
-            return
-
-        settings = getattr(self.doc, "settings", None)
-        auto_script = True
-        if settings:
-            auto_script = settings.get_bool(ATTR_AUTO_SCRIPT, True)
-
-        if not auto_script:
             return
 
         # Đồng bộ model từ GUI trước khi kiểm tra và sinh script
@@ -248,21 +239,11 @@ class PMEEngine(QObject):
         if callable(sync):
             sync()
 
-        has_pm_widgets = (
-            hasattr(self.doc, "model")
-            and self.doc.model
-            and bool(self.doc.model.widgets)
-        )
-        if not has_pm_widgets:
-            return
-
         try:
-            from pme.pms_script_generator import PMScriptGenerator
+            from pme.execution_mode import auto_generate_script
 
-            gen = PMScriptGenerator(self.doc)
-            script = gen.generate_script()
-            if script and script.strip():
-                self.doc.script_content = script
+            script = auto_generate_script(self.doc)
+            if script:
                 # Cập nhật vào ScriptView nếu đang mở
                 set_script = getattr(self.view, "set_script_text", None)
                 if callable(set_script):
@@ -283,8 +264,15 @@ class PMEEngine(QObject):
         # Ánh xạ từ RunScriptAction.runScript() dòng 52-53: createScript(doc)
         self._auto_create_script()
 
+        # Nap tap luat khong code (__SETTINGS__.eventRules) va reset trang thai runtime
+        self.rule_engine.load_from_doc(self.doc)
+        self._last_rule_t = self._read_start_time()
+
+        from pme.execution_mode import resolve_run_mode, RUN_MODE_SCRIPT, RUN_MODE_INTERACTIVE
+        run_mode = resolve_run_mode(self.doc)
+
         # 1. Chế độ kịch bản hoạt họa PASCL (Script-driven Animation như kanone.pap, sinusbommel.pap)
-        if self._is_script_driven():
+        if run_mode == RUN_MODE_SCRIPT:
             # Tự động chuyển sang Tab Hoạt họa (Animation Tab - index 0) để người dùng theo dõi và tương tác
             show_tab = getattr(self.view, "show_animation_tab", None)
             if callable(show_tab):
@@ -306,6 +294,7 @@ class PMEEngine(QObject):
                     self.state = SIM_STATE_RUNNING
                     self.state_changed.emit(self.state)
                     self.trace_buffer.clear()
+                    self._fire_rule_lifecycle("on_start", self._last_rule_t, {})
                     self.script_interpreter.execute(scene, measle=self._script_measle_manager())
                     # Che do kich ban cung phai ghi duoc buoc tinh: moi lan
                     # kich ban ngat mot khung hinh (ctx.sleep), bang Live
@@ -314,6 +303,22 @@ class PMEEngine(QObject):
                     if ctx is not None:
                         ctx.step_executed.connect(self._on_script_frame)
                     return
+
+        # 1b. Che do thuan tuong tac (KHONG co PM widget, KHONG PASCL, CO eventRules)
+        if run_mode == RUN_MODE_INTERACTIVE:
+            show_tab = getattr(self.view, "show_animation_tab", None)
+            if callable(show_tab):
+                show_tab()
+            self.trace_buffer.clear()
+            self._interactive_t = self._read_start_time()
+            self._interactive_dt = self._read_interactive_dt()
+            self._interactive_active = True
+            self.state = SIM_STATE_RUNNING
+            self.state_changed.emit(self.state)
+            self._fire_rule_lifecycle("on_start", self._interactive_t, {})
+            interval_ms = max(16, min(100, int(round(self._interactive_dt * 1000.0))))
+            self._interactive_timer.start(interval_ms)
+            return
 
         # 2. Chế độ mô hình vi phân ODE thông thường (Model-driven ODE Physics như kanone.pap, gekpendel.pap)
         self.topology = ModelTopology(self.doc)
@@ -344,12 +349,17 @@ class PMEEngine(QObject):
 
         self.state = SIM_STATE_RUNNING
         self.state_changed.emit(self.state)
+        self._fire_rule_lifecycle("on_start", self.solver.time, self.solver.state)
         self.thread.start()
 
     def pause(self):
         """Tạm dừng tính toán mô phỏng (Phím Space)."""
         if self.is_running():
-            if self.script_interpreter and self.script_interpreter.is_running():
+            if self._interactive_active:
+                self._interactive_timer.stop()
+                self.state = SIM_STATE_PAUSED
+                self.state_changed.emit(self.state)
+            elif self.script_interpreter and self.script_interpreter.is_running():
                 self.script_interpreter.pause()
                 self.state = SIM_STATE_PAUSED
                 self.state_changed.emit(self.state)
@@ -361,7 +371,12 @@ class PMEEngine(QObject):
     def resume(self):
         """Tiếp tục tính toán sau khi tạm dừng."""
         if self.is_paused():
-            if self.script_interpreter and self.script_interpreter.is_paused():
+            if self._interactive_active:
+                interval_ms = max(16, min(100, int(round(self._interactive_dt * 1000.0))))
+                self._interactive_timer.start(interval_ms)
+                self.state = SIM_STATE_RUNNING
+                self.state_changed.emit(self.state)
+            elif self.script_interpreter and self.script_interpreter.is_paused():
                 self.script_interpreter.resume()
                 self.state = SIM_STATE_RUNNING
                 self.state_changed.emit(self.state)
@@ -412,7 +427,15 @@ class PMEEngine(QObject):
 
     def stop(self):
         """Dừng hoàn toàn quá trình mô phỏng."""
+        was_active = self.state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED)
+        stop_t = self._interactive_t if self._interactive_active else (
+            self.solver.time if self.solver is not None else self._last_rule_t
+        )
+        stop_state = dict(self.solver.state) if (self.solver is not None and hasattr(self.solver, "state")) else {}
+
         self._replay_timer.stop()
+        self._interactive_timer.stop()
+        self._interactive_active = False
         if self.script_interpreter:
             self.script_interpreter.stop()
             self.script_interpreter = None
@@ -426,25 +449,29 @@ class PMEEngine(QObject):
             self.thread.stop_simulation()
             self.thread.wait(500)
         self._stop_measle()
+        if was_active:
+            self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        self.rule_engine.reset_runtime()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
 
     def reset(self):
         """Dung/Reset: dua solver ve t0 va (ap2 JPAKMA) hoi phuc widget ve
         TRANG THAI THIET KE truoc khi chay animation (khong dung o t0/frame cuoi)."""
+        from pme.execution_mode import has_pm_widgets
+
         self.stop()
         self.clear_canvas_stamps()
         if self._is_script_driven():
             rebuild = getattr(self.view, "rebuild_animation", None)
             if callable(rebuild):
                 rebuild()
-            # KHONG goi _restore_design_geometry() o day. set_document() DA dung
-            # lai TOAN BO widget tu doc thiet ke (pristine) bang cach rebuild.
-            # Sau rebuild, moi widget la object MOI; _design_snapshot van keyed
-            # theo id() cua object CU (da bi GC va id() bi tai su dung), nen
-            # snap.get(id(item)) co the tra ve model cua widget KHAC (vi du Pin
-            # co hidden=1) roi ap nguoc len oval -> oval bi AN + sai vi tri
-            # (trieu chung "bam O vuong/Stop roi chay lai thi mat 1 oval").
+            self.state = SIM_STATE_STOPPED
+            self.state_changed.emit(self.state)
+            return
+
+        if not has_pm_widgets(self.doc):
+            self._restore_design_geometry()
             self.state = SIM_STATE_STOPPED
             self.state_changed.emit(self.state)
             return
@@ -577,6 +604,9 @@ class PMEEngine(QObject):
             if self.state != SIM_STATE_RUNNING:
                 self.dispatch_simulation_step(self.solver.time, self.solver.state)
 
+        if self.state == SIM_STATE_RUNNING:
+            self.rule_engine.notify_widget_changed(var_name)
+
     def get_variable(self, var_name: str, default=None):
         """Lấy giá trị hiện tại của biến số từ solver hoặc user_overrides."""
         if self.solver and hasattr(self.solver, "state") and var_name in self.solver.state:
@@ -589,10 +619,66 @@ class PMEEngine(QObject):
     # PHÂN PHỐI DỮ LIỆU TỨC THỜI (LIVE DATA DISPATCHER)
     # =========================================================================
 
+    def _on_rule_fired(self, t: float, rule_id: str, summary: str):
+        self.rule_fired.emit(t, rule_id, summary)
+
+    def _read_start_time(self) -> float:
+        settings = getattr(self.doc, "settings", None)
+        if settings is None:
+            return 0.0
+        try:
+            return float(settings.get(ATTR_START_TIME, 0.0) or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _read_interactive_dt(self) -> float:
+        settings = getattr(self.doc, "settings", None)
+        if settings is None:
+            return 0.05
+        try:
+            dt = float(settings.get(ATTR_TIME_STEP, 0.05) or 0.05)
+            return max(0.01, min(dt, 0.5))
+        except (TypeError, ValueError):
+            return 0.05
+
+    def _get_rule_scene_and_items(self):
+        get_scene = getattr(self.view, "animation_scene", None)
+        scene = get_scene() if callable(get_scene) else None
+        get_items = getattr(self.view, "animation_items", None)
+        items = get_items() if callable(get_items) else []
+        return scene, items
+
+    def _fire_rule_lifecycle(self, trigger_type: str, t: float, state: dict):
+        if not self.rule_engine.has_enabled_rules():
+            return
+        scene, items = self._get_rule_scene_and_items()
+        self.rule_engine.fire_lifecycle(trigger_type, t, state, scene, items)
+
+    def _tick_rules(self, t: float, state: dict):
+        """Chi cham luat khi mo phong dang o trang thai RUNNING (khong chay luc Pause/Reset/Replay)."""
+        if self.state != SIM_STATE_RUNNING or not self.rule_engine.has_enabled_rules():
+            return
+        dt = max(0.0, float(t) - self._last_rule_t)
+        self._last_rule_t = float(t)
+        scene, items = self._get_rule_scene_and_items()
+        self.rule_engine.tick(float(t), state, scene, items, dt=dt)
+
+    def _interactive_tick(self):
+        """Mot nhip dong ho che do thuan tuong tac (khong PM, khong PASCL)."""
+        if self.state != SIM_STATE_RUNNING or not self._interactive_active:
+            return
+        self._interactive_t += self._interactive_dt
+        state = dict(getattr(self, "user_overrides", {}))
+        state["t"] = self._interactive_t
+        self.trace_buffer.append(self._interactive_t, state)
+        self.step_dispatched.emit(self._interactive_t, state)
+        self._tick_rules(self._interactive_t, state)
+
     def _on_step_computed(self, t: float, state: dict):
         """Xử lý khi luồng nền tính toán xong 1 bước vi phân."""
         self.trace_buffer.append(t, state)
         self.dispatch_simulation_step(t, state)
+        self._tick_rules(t, state)
 
     def _on_script_frame(self):
         """Che do kich ban: phat mot buoc tinh moi khi kich ban ngat khung hinh.
@@ -616,10 +702,17 @@ class PMEEngine(QObject):
         t = state.get("t", 0.0)
         self.trace_buffer.append(t, state)
         self.step_dispatched.emit(t, state)
+        self._tick_rules(t, state)
 
     def _on_simulation_finished(self):
         """Xu ly khi mo phong hoan tat: hoi phuc widget ve thiet ke (ap2 JPAKMA
         RUNTIME_STOP), khong de object dung lai o frame cuoi cua animation."""
+        self._interactive_timer.stop()
+        self._interactive_active = False
+        stop_t = self.solver.time if self.solver is not None else self._last_rule_t
+        stop_state = dict(self.solver.state) if (self.solver is not None and hasattr(self.solver, "state")) else {}
+        self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        self.rule_engine.reset_runtime()
         self._stop_measle()
         self._restore_design_geometry()
         self.state = SIM_STATE_STOPPED

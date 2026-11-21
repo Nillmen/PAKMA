@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from gui.dlg.dialog_scroll_fit import fit_table_cell_widget_columns
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import ATTR_ONCHANGE_SCRIPT, EVENT_RULES_HEADER, TAB_EVENT_SCRIPT
@@ -215,9 +216,11 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         self.table.setSelectionMode(
             QAbstractItemView.SelectionMode.SingleSelection)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(self.COL_PARAMS,
-                                    QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        header.setStretchLastSection(True)
+        self.table.setMinimumHeight(110)
+        self.table.setMaximumHeight(220)
+        self._fit_table_columns()
         v_b.addWidget(self.table, 1)
 
         btns = QWidget(self.page_builder)
@@ -230,12 +233,19 @@ class OnChangeScriptSheet(PropertyDialogSheet):
             tr("dialog.event_remove_rule", "- Remove rule"), btns)
         self.btn_check = QPushButton(
             tr("dialog.event_check_syntax", "Check syntax"), btns)
+        self.btn_open_board = QPushButton(
+            tr("events.btn_open_board", "Event Board..."), btns)
+        self.btn_open_board.setToolTip(
+            tr("events.tip_open_board", "Open Event Board")
+        )
         self.btn_add_rule.clicked.connect(self._on_add_rule)
         self.btn_remove_rule.clicked.connect(self._on_remove_rule)
         self.btn_check.clicked.connect(self._on_check_syntax)
+        self.btn_open_board.clicked.connect(self._on_open_event_board)
         h_btn.addWidget(self.btn_add_rule)
         h_btn.addWidget(self.btn_remove_rule)
         h_btn.addStretch()
+        h_btn.addWidget(self.btn_open_board)
         h_btn.addWidget(self.btn_check)
         v_b.addWidget(btns)
         layout.addWidget(self.page_builder, 1)
@@ -411,9 +421,27 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         self.table.setCellWidget(row, self.COL_PARAMS, edit)
 
         self._on_action_changed(row)
+        self._fit_table_columns()
         if select:
             self.table.selectRow(row)
             edit.setFocus()
+
+    def _fit_table_columns(self):
+        """Do lai cot theo kich thuoc that cua combo ben trong (tranh ep chi con mui ten)."""
+        total = fit_table_cell_widget_columns(
+            self.table,
+            min_widths={
+                self.COL_WIDGET: 68,
+                self.COL_EVENT: 108,
+                self.COL_ACTION: 104,
+                self.COL_TARGET: 84,
+                self.COL_PARAMS: 140,
+            },
+            max_col_width=160,
+            stretch_last_min=140,
+        )
+        # Giu min-width vua du de DialogWidthAutoFitMixin tu noi ngang sach se
+        self.table.setMinimumWidth(min(total + 16, 580))
 
     def _row_of_combo(self, combo: QComboBox) -> int:
         """Tìm dòng hiện tại của combo (dòng đổi khi xoá luật phía trên)."""
@@ -439,6 +467,20 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         edit = self.table.cellWidget(row, self.COL_PARAMS)
         if edit is not None:
             edit.setPlaceholderText(hint)
+
+    def _on_open_event_board(self, *_):
+        """Mo EventBoardFrame non-modal loc san theo doi tuong hien tai."""
+        own = self._own_name()
+        owner = self.get_owner()
+        w = owner
+        while w is not None:
+            if hasattr(w, "open_event_board") and callable(w.open_event_board):
+                w.open_event_board(owner_filter=own)
+                return
+            if hasattr(w, "graph_view") and hasattr(w.graph_view, "open_event_board"):
+                w.graph_view.open_event_board(owner_filter=own)
+                return
+            w = w.parentWidget() if hasattr(w, "parentWidget") else None
 
     def _on_remove_rule(self, *_):
         row = self.table.currentRow()
@@ -524,7 +566,27 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         else:
             self._fill_rules(rules or [])
             self.set_advanced(False)
+        self._refresh_event_board_badge(model)
         self.lbl_status.setText("")
+
+    def _refresh_event_board_badge(self, model: WidgetModel):
+        """Hien so luong luat No-code dang gan voi doi tuong nay tren nut Event Board."""
+        doc = getattr(model, "doc", None)
+        settings = getattr(doc, "settings", None) if doc is not None else None
+        raw = getattr(settings, "event_rules_json", "") if settings is not None else ""
+        own = (self._own_name() or getattr(model, "name", "") or "").strip().lower()
+        count = 0
+        if raw and own:
+            from model.event_rules import parse_event_rules
+            for r in parse_event_rules(raw).rules:
+                if r.owner.lower() == own or any(n.lower() == own for n in r.referenced_widgets()):
+                    count += 1
+        base = tr("events.btn_open_board", "Event Board...")
+        if count > 0:
+            label = base[:-3] if base.endswith("...") else base
+            self.btn_open_board.setText(f"{label} ({count})...")
+        else:
+            self.btn_open_board.setText(base)
 
     def save_properties(self, model: WidgetModel):
         if self.is_advanced():

@@ -1,8 +1,9 @@
 import os
 import time
+from PyQt6 import sip
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QToolBar,
-    QApplication, QSlider, QComboBox, QToolButton
+    QApplication, QSlider, QComboBox, QToolButton, QFrame, QLabel, QPushButton
 )
 from PyQt6.QtCore import QSize, Qt
 
@@ -63,6 +64,7 @@ class MainView(QWidget):
         self.pme_engine = PMEEngine.get_instance(self.document)
         self.pme_engine.attach_view(PMEViewBridge(self))
         self.pme_engine.state_changed.connect(self._on_sim_state_changed)
+        self.pme_engine.step_dispatched.connect(self._on_sim_step_badge)
         self.pme_engine.script_error.connect(self._on_script_error)
         self.pme_engine.script_output.connect(self._on_script_output)
         self.is_presentation_mode = False
@@ -104,6 +106,10 @@ class MainView(QWidget):
         # ---- Thanh phat lai (Reproduktion): chi hien khi engine dang REPLAYING.
         self.replay_bar = self.create_replay_bar()
         layout.addWidget(self.replay_bar)
+
+        # ---- Banner bao loi runtime chung (hien ca khi tab Script dang an - P4).
+        self.runtime_error_bar = self._create_runtime_error_bar()
+        layout.addWidget(self.runtime_error_bar)
 
         # ========== 2. TABBED PANE (3 Tab chính) ==========
         self.tabbed_pane = QTabWidget()
@@ -154,6 +160,47 @@ class MainView(QWidget):
         # Dang ky nhan ban vao I18nManager de toan bo chuoi chrome duoc dich lai
         # truc tiep khi nguoi dung doi ngon ngu (KHONG can khoi dong lai ung dung).
         I18nManager.get_instance().register_retranslate_target(self)
+
+        # Ap dung tuy chon an/hien tab Script theo AppSettings va nghe thay doi live
+        self._apply_script_tab_visibility()
+        AppSettings.get_instance().changed.connect(self._on_app_setting_changed)
+
+    def _create_runtime_error_bar(self) -> QFrame:
+        """Banner bao loi runtime PASCL/mo phong hien ngay tren MainView (khong phu thuoc tab Script)."""
+        bar = QFrame(self)
+        bar.setObjectName("RuntimeErrorBanner")
+        bar.setStyleSheet(
+            "QFrame#RuntimeErrorBanner { background: #FEF2F2; border-bottom: 1px solid #FCA5A5; }"
+            "QLabel { color: #991B1B; }"
+        )
+        hl = QHBoxLayout(bar)
+        hl.setContentsMargins(10, 4, 10, 4)
+        hl.setSpacing(8)
+        self._lbl_runtime_error = QLabel("", bar)
+        self._lbl_runtime_error.setWordWrap(True)
+        btn_close = QPushButton("×", bar)
+        btn_close.setFixedWidth(24)
+        btn_close.clicked.connect(bar.hide)
+        hl.addWidget(self._lbl_runtime_error, 1)
+        hl.addWidget(btn_close)
+        bar.setVisible(False)
+        return bar
+
+    def _on_app_setting_changed(self, key: str):
+        if sip.isdeleted(self):
+            return
+        from util.app_settings import KEY_SHOW_SCRIPT_TAB
+        if key == KEY_SHOW_SCRIPT_TAB:
+            self._apply_script_tab_visibility()
+
+    def _apply_script_tab_visibility(self):
+        if sip.isdeleted(self) or not hasattr(self, "tabbed_pane"):
+            return
+        show = AppSettings.get_instance().show_script_tab()
+        if self.tabbed_pane.count() > 2:
+            if not show and self.tabbed_pane.currentIndex() == 2:
+                self.tabbed_pane.setCurrentIndex(0)
+            self.tabbed_pane.setTabVisible(2, show)
 
     def retranslate_ui(self):
         """Dich lai toan bo chuoi giao dien cua MainView (toolbar + nhan tab) theo ngon ngu hien hanh.
@@ -647,43 +694,22 @@ class MainView(QWidget):
     def _auto_generate_script(self):
         """
         Ánh xạ từ RunScriptAction.createScript() + CompileAction.createScript() trong Java.
-        Nếu auto_script bật (mặc định True) và mô hình ODE có các PM Widget,
-        tự động sinh kịch bản PASCL từ ModelTopology và nạp vào ScriptView.
+        Dùng chung nguồn sự thật `pme.execution_mode.auto_generate_script`: tự động sinh
+        kịch bản PASCL khi có PM Widget, onChange PASCL hoặc Extensions.
         """
         if not hasattr(self, "document") or not self.document:
             return
         if not hasattr(self, "script_view") or not self.script_view:
             return
 
-        # Kiểm tra cờ auto_script (Java: SettingsModel.ATTR_AUTO_SCRIPT, mặc định true)
-        settings = getattr(self.document, "settings", None)
-        auto_script = True
-        if settings:
-            auto_script = settings.get_bool(ATTR_AUTO_SCRIPT, True)
-
-        if not auto_script:
-            # auto_script tắt → giữ nguyên kịch bản thủ công, không ghi đè
-            return
-
-        # Đồng bộ dữ liệu mới nhất từ PMView vào Document trước khi kiểm tra
+        # Đồng bộ dữ liệu mới nhất từ các View vào Document trước khi kiểm tra
         self.sync_document_from_views()
 
-        # Kiểm tra có PM Widget nào trong model không
-        has_pm_widgets = (
-            hasattr(self.document, "model")
-            and self.document.model
-            and bool(self.document.model.widgets)
-        )
-        if not has_pm_widgets:
-            return
-
         try:
-            gen = PMScriptGenerator(self.document)
-            script = gen.generate_script()
-            if script and script.strip():
-                # Cập nhật vào Document
-                self.document.script_content = script
-                # Nạp lại vào ScriptView
+            from pme.execution_mode import auto_generate_script
+
+            script = auto_generate_script(self.document)
+            if script:
                 self.script_view.text_pane.setPlainText(script)
         except Exception as e:
             import traceback
@@ -841,9 +867,24 @@ class MainView(QWidget):
             self.script_view.open_history_dialog()
 
     def _on_project_options_saved(self, settings):
-        """Đồng bộ các thiết lập từ SettingsModel sang các View."""
+        """Đồng bộ các thiết lập từ SettingsModel sang các View (bao gồm 4 ô Extensions)."""
         if hasattr(self, "graph_view") and self.graph_view:
             self.graph_view.set_model_in_animation(settings.model_in_animation)
+        if hasattr(self, "script_view") and self.script_view and settings is not None:
+            from util.constants import (
+                ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT,
+                ATTR_TIDYUP_SCRIPT, ATTR_SUBS_SCRIPT,
+            )
+            mapping = (
+                ("txt_setup", ATTR_SETUP_SCRIPT),
+                ("txt_update", ATTR_UPDATE_SCRIPT),
+                ("txt_tidyup", ATTR_TIDYUP_SCRIPT),
+                ("txt_subroutines", ATTR_SUBS_SCRIPT),
+            )
+            for attr_name, key in mapping:
+                ed = getattr(self.script_view, attr_name, None)
+                if ed is not None:
+                    ed.setPlainText(str(settings.get(key, "") or ""))
 
     def set_document(self, doc: Document, progress=None):
         """Thiết lập tài liệu Document hiện tại và đồng bộ sang tất cả các Tab và PME Engine.
@@ -906,16 +947,67 @@ class MainView(QWidget):
                     panel.set_design_mode(not getattr(self, "is_presentation_mode", False))
         # Dong bo bat/tut cum nut Step/Replay/Reset theo state moi.
         self._refresh_run_controls(state)
+        if hasattr(self, "graph_view") and self.graph_view and hasattr(self.graph_view, "update_sim_status_badge"):
+            self.graph_view.update_sim_status_badge(state)
+        if state == SIM_STATE_RUNNING:
+            if hasattr(self, "runtime_error_bar"):
+                self.runtime_error_bar.hide()
+            self._warn_invalid_event_rules_if_any()
+
+    def _on_sim_step_badge(self, t: float, _state: dict):
+        if sip.isdeleted(self):
+            return
+        gv = getattr(self, "graph_view", None)
+        if gv is not None and not sip.isdeleted(gv) and hasattr(gv, "update_sim_badge_time"):
+            gv.update_sim_badge_time(t)
+
+    def _warn_invalid_event_rules_if_any(self):
+        """Thong bao nhe tren status bar neu co luat su kien thieu doi tuong khi bam Run."""
+        doc = getattr(self, "document", None)
+        settings = getattr(doc, "settings", None) if doc is not None else None
+        raw = getattr(settings, "event_rules_json", "") if settings is not None else ""
+        if not raw:
+            return
+        from model.event_rules import parse_event_rules, validate_ruleset
+
+        w_names = []
+        gv = getattr(self, "graph_view", None)
+        scene = getattr(gv, "canvas_scene", None) if gv is not None else None
+        if scene is not None:
+            for it in scene.items():
+                n = getattr(it, "name", None)
+                if n:
+                    w_names.append(str(n))
+        rs = parse_event_rules(raw)
+        err_rules = {
+            iss.rule_id
+            for iss in validate_ruleset(rs, widget_names=w_names if w_names else None)
+            if iss.severity == "error"
+        }
+        if err_rules:
+            parent_frame = self.window()
+            if parent_frame and hasattr(parent_frame, "statusBar"):
+                parent_frame.statusBar().showMessage(
+                    tr("events.warn_invalid_on_run",
+                       "Skipped {n} event rule(s) with missing widgets — open Events to check."
+                       ).format(n=len(err_rules)),
+                    6000,
+                )
 
     def _on_script_error(self, message: str):
-        """Bao loi thuc thi PASCL ra status bar + console Script + crash log.
+        """Bao loi thuc thi PASCL ra banner chung + status bar + console Script + crash log.
 
-        Anh xa PASCLEvent.RUNTIME_ERROR_EVENT cua JPAKMA: truoc day loi chi bi
-        in ra stdout cua luong nen nen nguoi dung khong thay gi.
+        Anh xa PASCLEvent.RUNTIME_ERROR_EVENT cua JPAKMA: hien ca tren banner
+        chung de nguoi dung van thay loi khi tab Script dang bi an.
         """
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
         if hasattr(self, "script_view") and self.script_view:
             self.script_view.msg_list.appendPlainText(f"[{ts}] SCRIPT RUNTIME ERROR: {message}\n")
+        if hasattr(self, "runtime_error_bar") and hasattr(self, "_lbl_runtime_error"):
+            self._lbl_runtime_error.setText(
+                tr('ui.script_error', "Script error: {message}").format(message=message)
+            )
+            self.runtime_error_bar.show()
         parent_frame = self.window()
         if parent_frame and hasattr(parent_frame, "statusBar"):
             parent_frame.statusBar().showMessage(
@@ -1052,6 +1144,12 @@ class MainView(QWidget):
             self.document = Document()
 
         doc = self.document
+
+        # 0. Day moi chinh sua dang do tren Event Board (neu dang mo) xuong Document
+        gv = getattr(self, "graph_view", None)
+        eb = getattr(gv, "_event_board_frame", None) if gv is not None else None
+        if eb is not None and not sip.isdeleted(eb) and hasattr(eb, "flush_pending_edits"):
+            eb.flush_pending_edits()
 
         # 1. Đồng bộ từ ScriptView
         if hasattr(self, "script_view") and self.script_view:

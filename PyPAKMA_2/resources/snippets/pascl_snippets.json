@@ -1,0 +1,83 @@
+[
+  {
+    "id": "wait_button",
+    "group": "Button",
+    "title": "Wait for Button click",
+    "description": "Pause until ButtonWidget1 is pressed, then continue.",
+    "requires_include": "lib/pakma_events.inc",
+    "code": "waitChanged( <ButtonWidget1> );\n<TextWidget1>.setText( \"Clicked!\" );"
+  },
+  {
+    "id": "wait_widget_value",
+    "group": "Condition",
+    "title": "Wait for widget value condition",
+    "description": "Wait until Scrollbar1 value exceeds 50.",
+    "requires_include": "lib/pakma_events.inc",
+    "code": "waitValue( <Scrollbar1>, \">\", 50 );\n<TextWidget1>.setText( \"Threshold reached\" );"
+  },
+  {
+    "id": "wait_var_cond",
+    "group": "Condition",
+    "title": "Check model variable condition",
+    "description": "React when simulation variable x > 10.",
+    "requires_include": "",
+    "code": "if x > 10 then begin\n  <RectWidget1>.setColor( 255, 0, 0, 255 );\nend;"
+  },
+  {
+    "id": "toggle_text",
+    "group": "Button",
+    "title": "Toggle label text (On / Off)",
+    "description": "Alternate text on TextWidget1 each time called.",
+    "requires_include": "lib/pakma_events.inc",
+    "code": "toggleText( <TextWidget1>, \"ON\", \"OFF\" );"
+  },
+  {
+    "id": "show_hide_cond",
+    "group": "Condition",
+    "title": "Show / hide on condition",
+    "description": "Show only TextWidget1 and hide other widgets in the group.",
+    "requires_include": "lib/pakma_events.inc",
+    "code": "if t > 5 then begin\n  showOnly( <TextWidget1>, { <TextWidget1>, <TextWidget2> } );\nend;"
+  },
+  {
+    "id": "collision_action",
+    "group": "Collision",
+    "title": "Collision A-B -> action",
+    "description": "Hide Rect1 and show Text1 when Rect1 hits Rect2.",
+    "requires_include": "lib/pakma_events.inc",
+    "code": "if collided( <RectWidget1>, <RectWidget2> ) then begin\n  <RectWidget1>.setVisible( 0 );\n  <TextWidget1>.setVisible( 1 );\nend;"
+  },
+  {
+    "id": "near_action",
+    "group": "Collision",
+    "title": "Near threshold (< distance) -> action",
+    "description": "Trigger when centers of Oval1 and Rect1 are closer than 50 px.",
+    "requires_include": "lib/pakma_events.inc",
+    "code": "if near( <OvalWidget1>, <RectWidget1>, 50 ) then begin\n  <TextWidget1>.setText( \"Close!\" );\nend;"
+  },
+  {
+    "id": "fade_text",
+    "group": "Effect",
+    "title": "Fade color over time",
+    "description": "Smoothly fade TextWidget1 red alpha to 0 over 2 seconds.",
+    "requires_include": "lib/pakma_events.inc",
+    "code": "fade( <TextWidget1>, 255, 0, 0, 2.0 );"
+  },
+  {
+    "id": "stamp_periodic",
+    "group": "Time",
+    "title": "Stamp every N seconds",
+    "description": "Stamp trajectory of OvalWidget1 every 0.5 seconds of simulation time.",
+    "requires_include": "lib/pakma_events.inc",
+    "code": "stampEvery( <OvalWidget1>, 0.5 );"
+  },
+  {
+    "id": "pulse_color",
+    "group": "Effect",
+    "title": "Blink / pulse color",
+    "description": "Alternate RectWidget1 between red and green every 0.5 seconds.",
+    "requires_include": "lib/pakma_events.inc",
+    "code": "pulse( <RectWidget1>, 255, 0, 0, 0, 200, 0, 0.5 );"
+  }
+]
+

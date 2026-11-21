@@ -12,7 +12,12 @@ from PyQt6.QtCore import Qt, QPointF
 from model.widget_model import WidgetModel
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.name_line_edit import NameLineEdit
-from gui.dlg.dialog_scroll_fit import DialogWidthAutoFitMixin
+from gui.dlg.dialog_scroll_fit import (
+    DialogWidthAutoFitMixin,
+    compute_bounded_dialog_size,
+    dialog_available_bounds,
+    position_dialog_beside_item,
+)
 from util.constants import (
     TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL,
     PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK
@@ -53,12 +58,14 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self._initial_pos = QPointF(self.widget.pos()) if (self.widget and hasattr(self.widget, "pos") and callable(self.widget.pos)) else None
         self.sheets: List[PropertyDialogSheet] = []
 
-        # 1. Cấu hình cửa sổ
+        # 1. Cấu hình cửa sổ (giới hạn kích thước theo màn hình khả dụng)
         name = model.name if hasattr(model, "name") and model.name else "Widget"
         self.setWindowTitle(f"{tr('dialog.properties_of', TITLE_PROPERTIES_OF)}{name}")
-        self.setMinimumSize(300, 480)
-        self.resize(420, 560)
+        init_size, min_size = compute_bounded_dialog_size(dialog_available_bounds(self))
+        self.setMinimumSize(min_size)
+        self.resize(init_size)
         self.setModal(True)
+        self._positioned_once = False
 
         # Nạp stylesheet từ resources/style/dialog.qss nếu app chưa nạp
         from PyQt6.QtWidgets import QApplication
@@ -252,10 +259,13 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                 ia.activateWindow()
 
     def showEvent(self, event):
-        """Lan dau hien thi: gan nhan status duoi moi o validate cua cac Sheet."""
+        """Lan dau hien thi: gan nhan status va dat vi tri ne doi tuong dang chon."""
         super().showEvent(event)
         from gui.input.status_feedback import install_validation_feedback
         install_validation_feedback(self)
+        if not getattr(self, "_positioned_once", False):
+            self._positioned_once = True
+            position_dialog_beside_item(self, self.widget)
 
     def _on_ok(self):
         """Lưu tên đối tượng và toàn bộ thuộc tính trên các Tab vào WidgetModel.

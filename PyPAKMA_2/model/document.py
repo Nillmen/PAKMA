@@ -191,6 +191,21 @@ class Document:
                         nv = rewrite_object_reference(v, old_name, new_name)
                         if nv != v:
                             elem[k] = nv
+        # Cap nhat tham chieu trong __SETTINGS__.eventRules (No-code Event System)
+        raw_rules = self.settings.event_rules_json if hasattr(self.settings, "event_rules_json") else ""
+        if raw_rules:
+            from model.event_rules import (
+                parse_event_rules,
+                rewrite_ruleset_references,
+                serialize_event_rules,
+            )
+            from util.constants.event_rule_constants import NOTIF_EVENT_RULES_CHANGED
+
+            ruleset = parse_event_rules(raw_rules)
+            updated, changed = rewrite_ruleset_references(ruleset, old_name, new_name)
+            if changed:
+                self.settings.event_rules_json = serialize_event_rules(updated)
+                self.post_notification(NOTIF_EVENT_RULES_CHANGED, self)
         self.mark_dirty()
 
     def get_pm_widgets(self) -> list[WidgetModel]:

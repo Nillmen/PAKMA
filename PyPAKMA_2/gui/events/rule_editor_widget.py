@@ -1,0 +1,771 @@
+"""
+Form soan thao 1 EventRule (When / If / Do / Timing) theo mo ta khai bao.
+Ho tro chon mau truc quan va lay doi tuong / toa do (Y-len 0.9.0) tu canvas.
+"""
+from __future__ import annotations
+
+from typing import Callable, List, Optional
+
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QColor
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QColorDialog,
+    QComboBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QFrame,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from model.event_rules import ActionSpec, ConditionSpec, EventRule, TriggerSpec
+from util.constants.event_rule_constants import (
+    ACTION_MOVE_BY,
+    ACTION_MOVE_TO,
+    ACTION_ROTATE_BY,
+    ACTION_ROTATE_TO,
+    ACTION_SET_ATTR,
+    ACTION_SET_COLOR,
+    ACTION_SET_TEXT,
+    ACTION_SET_VALUE,
+    ACTION_SET_VISIBLE,
+    ACTION_TOGGLE_COLOR,
+    ACTION_TOGGLE_VISIBLE,
+    EDGE_BOTH,
+    EDGE_ENTER,
+    EDGE_EXIT,
+    REPEAT_ONCE,
+    REPEAT_REPEAT,
+    TRIGGER_ON_START,
+    TRIGGER_ON_STOP,
+    TRIGGER_OVERLAP,
+    TRIGGER_SIM_TIME,
+    TRIGGER_TIMER,
+    TRIGGER_VALUE_CHANGED,
+    TRIGGER_VALUE_COND,
+    TRIGGER_VAR_COND,
+    VALID_OPERATORS,
+)
+from util.i18n import tr
+
+TRIGGER_ITEMS = [
+    (TRIGGER_VALUE_CHANGED, "events.trig_value_changed", "Value changed"),
+    (TRIGGER_VALUE_COND, "events.trig_value_cond", "Widget value condition"),
+    (TRIGGER_OVERLAP, "events.trig_overlap", "Overlap"),
+    (TRIGGER_VAR_COND, "events.trig_var_cond", "Model variable condition"),
+    (TRIGGER_SIM_TIME, "events.trig_sim_time", "Simulation time (t)"),
+    (TRIGGER_TIMER, "events.trig_timer", "Repeating timer"),
+    (TRIGGER_ON_START, "events.trig_on_start", "On simulation start"),
+    (TRIGGER_ON_STOP, "events.trig_on_stop", "On simulation stop"),
+]
+
+ACTION_ITEMS = [
+    (ACTION_SET_TEXT, "events.act_set_text", "Set text"),
+    (ACTION_SET_VALUE, "events.act_set_value", "Set value"),
+    (ACTION_SET_VISIBLE, "events.act_set_visible", "Show / hide"),
+    (ACTION_TOGGLE_VISIBLE, "events.act_toggle_visible", "Toggle show/hide"),
+    (ACTION_MOVE_TO, "events.act_move_to", "Move to (x, y)"),
+    (ACTION_MOVE_BY, "events.act_move_by", "Move by (dx, dy)"),
+    (ACTION_SET_COLOR, "events.act_set_color", "Set color"),
+    (ACTION_TOGGLE_COLOR, "events.act_toggle_color", "Toggle color (A↔B)"),
+    (ACTION_ROTATE_TO, "events.act_rotate_to", "Rotate to (deg)"),
+    (ACTION_ROTATE_BY, "events.act_rotate_by", "Rotate by (deg)"),
+    (ACTION_SET_ATTR, "events.act_set_attr", "Set attribute"),
+]
+
+
+class _ActionRowWidget(QWidget):
+    """Mot hang hanh dong trong danh sach 'Do'."""
+
+    def __init__(
+        self,
+        widget_names: List[str],
+        on_remove: Callable[["_ActionRowWidget"], None],
+        request_pick: Optional[Callable[[str, Callable], None]] = None,
+        on_changed: Optional[Callable[[], None]] = None,
+        parent=None,
+    ):
+        super().__init__(parent)
+        self._widget_names = list(widget_names)
+        self._request_pick = request_pick
+        self._on_changed = on_changed
+        self._color = [220, 38, 38, 255]
+        self._color2 = [34, 197, 94, 255]
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 2, 0, 2)
+        row.setSpacing(6)
+
+        self.cmb_action = QComboBox(self)
+        self.cmb_action.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        for key, i18n_k, default_lbl in ACTION_ITEMS:
+            self.cmb_action.addItem(tr(i18n_k, default_lbl), key)
+        self.cmb_action.currentIndexChanged.connect(self._on_action_index_changed)
+        row.addWidget(self.cmb_action)
+
+        self.cmb_target = QComboBox(self)
+        self.cmb_target.setEditable(True)
+        self.cmb_target.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.cmb_target.setMinimumContentsLength(8)
+        self._populate_combo(self.cmb_target, self._widget_names)
+        self.cmb_target.currentTextChanged.connect(lambda _t: self._notify_changed())
+        row.addWidget(self.cmb_target)
+
+        self.btn_pick_tgt = QPushButton(tr("events.btn_pick", "Pick"), self)
+        self.btn_pick_tgt.setToolTip(tr("events.tip_pick_target", "Pick target widget on canvas"))
+        self.btn_pick_tgt.setFixedWidth(44)
+        self.btn_pick_tgt.clicked.connect(self._on_pick_target)
+        self.btn_pick_tgt.setVisible(callable(self._request_pick))
+        row.addWidget(self.btn_pick_tgt)
+
+        # Tham so dong theo loai hanh dong
+        self.edit_val = QLineEdit(self)
+        self.edit_val.setPlaceholderText("value")
+        self.edit_val.textChanged.connect(lambda _t: self._notify_changed())
+        row.addWidget(self.edit_val, 1)
+
+        self.cmb_visible = QComboBox(self)
+        self.cmb_visible.addItem(tr("events.vis_show", "Show"), 1)
+        self.cmb_visible.addItem(tr("events.vis_hide", "Hide"), 0)
+        self.cmb_visible.currentIndexChanged.connect(lambda _i: self._notify_changed())
+        row.addWidget(self.cmb_visible)
+
+        self.edit_attr = QLineEdit(self)
+        self.edit_attr.setPlaceholderText("attr")
+        self.edit_attr.setMaximumWidth(80)
+        self.edit_attr.textChanged.connect(lambda _t: self._notify_changed())
+        row.addWidget(self.edit_attr)
+
+        self.spin_x = QDoubleSpinBox(self)
+        self.spin_x.setRange(-100000.0, 100000.0)
+        self.spin_x.setDecimals(2)
+        self.spin_x.setPrefix("x=")
+        self.spin_x.valueChanged.connect(lambda _v: self._notify_changed())
+        self.spin_y = QDoubleSpinBox(self)
+        self.spin_y.setRange(-100000.0, 100000.0)
+        self.spin_y.setDecimals(2)
+        self.spin_y.setPrefix("y=")
+        self.spin_y.valueChanged.connect(lambda _v: self._notify_changed())
+        self.btn_pick_pt = QPushButton(tr("events.btn_pick_pt", "Pick"), self)
+        self.btn_pick_pt.setMaximumWidth(48)
+        self.btn_pick_pt.clicked.connect(self._on_pick_point)
+        row.addWidget(self.spin_x)
+        row.addWidget(self.spin_y)
+        row.addWidget(self.btn_pick_pt)
+
+        self.btn_color = QPushButton("", self)
+        self.btn_color.setFixedWidth(48)
+        self.btn_color.clicked.connect(lambda: self._on_choose_color(1))
+        self.lbl_color_sep = QLabel("↔", self)
+        self.btn_color2 = QPushButton("", self)
+        self.btn_color2.setFixedWidth(48)
+        self.btn_color2.clicked.connect(lambda: self._on_choose_color(2))
+        self._refresh_color_btns()
+        row.addWidget(self.btn_color)
+        row.addWidget(self.lbl_color_sep)
+        row.addWidget(self.btn_color2)
+
+        # Spacer keo nut 'x' sat mep phai khi khong co edit_val gian ngang (vd toggle_color/toggle_visible/set_visible)
+        self._tail_spacer = QWidget(self)
+        self._tail_spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        row.addWidget(self._tail_spacer, 1)
+
+        self.btn_del = QPushButton("×", self)
+        self.btn_del.setFixedSize(26, 26)
+        self.btn_del.clicked.connect(lambda: on_remove(self))
+        row.addWidget(self.btn_del)
+
+        self._sync_param_visibility()
+
+    def _notify_changed(self) -> None:
+        if callable(self._on_changed):
+            self._on_changed()
+
+    def _on_action_index_changed(self) -> None:
+        self._sync_param_visibility()
+        self._notify_changed()
+
+    def _on_pick_target(self) -> None:
+        if callable(self._request_pick):
+            def _apply(name):
+                if name:
+                    self._populate_combo(self.cmb_target, self._widget_names, name)
+                    self._notify_changed()
+            self._request_pick("widget", _apply)
+
+    @staticmethod
+    def _populate_combo(combo: QComboBox, names: List[str], current: str = "") -> None:
+        cur = current or combo.currentText().strip()
+        combo.clear()
+        combo.addItems(names)
+        if cur:
+            idx = combo.findText(cur)
+            if idx >= 0:
+                combo.setCurrentIndex(idx)
+            else:
+                combo.setEditText(cur)
+
+    def set_widget_names(self, names: List[str]) -> None:
+        self._widget_names = list(names)
+        self._populate_combo(self.cmb_target, self._widget_names)
+
+    def _refresh_color_btns(self) -> None:
+        r, g, b, a = self._color
+        self.btn_color.setStyleSheet(
+            f"background-color: rgba({r},{g},{b},{a}); border: 1px solid #64748B; border-radius: 3px;"
+        )
+        r2, g2, b2, a2 = self._color2
+        self.btn_color2.setStyleSheet(
+            f"background-color: rgba({r2},{g2},{b2},{a2}); border: 1px solid #64748B; border-radius: 3px;"
+        )
+
+    def _on_choose_color(self, which: int = 1) -> None:
+        cur = self._color if which == 1 else self._color2
+        chosen = QColorDialog.getColor(
+            QColor(*cur), self, tr("events.pick_color", "Select color"),
+            QColorDialog.ColorDialogOption.ShowAlphaChannel,
+        )
+        if chosen.isValid():
+            val = [chosen.red(), chosen.green(), chosen.blue(), chosen.alpha()]
+            if which == 1:
+                self._color = val
+            else:
+                self._color2 = val
+            self._refresh_color_btns()
+            self._notify_changed()
+
+    def _on_pick_point(self) -> None:
+        if callable(self._request_pick):
+            self._request_pick("point", self._apply_picked_point)
+
+    def _apply_picked_point(self, pt) -> None:
+        if pt is not None and len(pt) == 2:
+            self.spin_x.setValue(float(pt[0]))
+            self.spin_y.setValue(float(pt[1]))
+            self._notify_changed()
+
+    def _sync_param_visibility(self) -> None:
+        act = self.cmb_action.currentData()
+        is_vis = act == ACTION_SET_VISIBLE
+        is_move = act in (ACTION_MOVE_TO, ACTION_MOVE_BY)
+        is_color = act in (ACTION_SET_COLOR, ACTION_TOGGLE_COLOR)
+        is_toggle_color = act == ACTION_TOGGLE_COLOR
+        is_attr = act == ACTION_SET_ATTR
+        is_scalar = act in (ACTION_SET_TEXT, ACTION_SET_VALUE, ACTION_ROTATE_TO, ACTION_ROTATE_BY, ACTION_SET_ATTR)
+
+        self.cmb_visible.setVisible(is_vis)
+        self.spin_x.setVisible(is_move)
+        self.spin_y.setVisible(is_move)
+        self.btn_pick_pt.setVisible(is_move and callable(self._request_pick))
+        self.btn_color.setVisible(is_color)
+        self.lbl_color_sep.setVisible(is_toggle_color)
+        self.btn_color2.setVisible(is_toggle_color)
+        self.edit_attr.setVisible(is_attr)
+        self.edit_val.setVisible(is_scalar)
+        self._tail_spacer.setVisible(not is_scalar)
+
+    def load_action(self, spec: ActionSpec) -> None:
+        idx = self.cmb_action.findData(spec.action)
+        self.cmb_action.setCurrentIndex(max(0, idx))
+        self._populate_combo(self.cmb_target, self._widget_names, spec.target)
+        if spec.action == ACTION_SET_VISIBLE:
+            vis = 0 if str(spec.value).strip().lower() in ("0", "false", "no") else 1
+            self.cmb_visible.setCurrentIndex(0 if vis else 1)
+        elif spec.action in (ACTION_MOVE_TO, ACTION_MOVE_BY):
+            self.spin_x.setValue(float(spec.x or 0.0))
+            self.spin_y.setValue(float(spec.y or 0.0))
+        elif spec.action in (ACTION_SET_COLOR, ACTION_TOGGLE_COLOR):
+            if spec.color and len(spec.color) >= 3:
+                c = list(spec.color[:4])
+                if len(c) == 3:
+                    c.append(255)
+                self._color = c
+            if spec.color2 and len(spec.color2) >= 3:
+                c2 = list(spec.color2[:4])
+                if len(c2) == 3:
+                    c2.append(255)
+                self._color2 = c2
+            self._refresh_color_btns()
+        elif spec.action == ACTION_SET_ATTR:
+            self.edit_attr.setText(spec.attr)
+            self.edit_val.setText("" if spec.value is None else str(spec.value))
+        else:
+            self.edit_val.setText("" if spec.value is None else str(spec.value))
+        self._sync_param_visibility()
+
+    def build_action(self) -> ActionSpec:
+        act = self.cmb_action.currentData() or ACTION_SET_TEXT
+        target = self.cmb_target.currentText().strip()
+        if act == ACTION_TOGGLE_VISIBLE:
+            return ActionSpec(action=act, target=target)
+        if act == ACTION_SET_VISIBLE:
+            return ActionSpec(action=act, target=target, value=int(self.cmb_visible.currentData()))
+        if act in (ACTION_MOVE_TO, ACTION_MOVE_BY):
+            return ActionSpec(action=act, target=target, x=self.spin_x.value(), y=self.spin_y.value())
+        if act == ACTION_SET_COLOR:
+            return ActionSpec(action=act, target=target, color=list(self._color))
+        if act == ACTION_TOGGLE_COLOR:
+            return ActionSpec(action=act, target=target, color=list(self._color), color2=list(self._color2))
+        if act == ACTION_SET_ATTR:
+            return ActionSpec(action=act, target=target, attr=self.edit_attr.text().strip(), value=self.edit_val.text())
+        return ActionSpec(action=act, target=target, value=self.edit_val.text())
+
+
+class RuleEditorWidget(QWidget):
+    """Trinh soan 1 luat EventRule (When / If / Do / Timing)."""
+
+    modified = pyqtSignal()
+
+    def __init__(
+        self,
+        request_pick: Optional[Callable[[str, Callable], None]] = None,
+        parent=None,
+    ):
+        super().__init__(parent)
+        self._request_pick = request_pick
+        self._widget_names: List[str] = []
+        self._var_names: List[str] = []
+        self._var_entries: List[tuple[str, str]] = []
+        self._current_rule_id: str = ""
+        self._action_rows: List[_ActionRowWidget] = []
+        self._loading: bool = False
+
+        self.setObjectName("ruleEditorWidget")
+        self.setStyleSheet(
+            "QWidget#ruleEditorWidget QGroupBox { margin-top: 8px; padding-top: 10px; }"
+        )
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(10, 8, 10, 8)
+        root.setSpacing(8)
+
+        # --- Thong tin chung + When ---
+        grp_when = QGroupBox(tr("events.grp_when", "When"), self)
+        form_w = QFormLayout(grp_when)
+        form_w.setContentsMargins(10, 6, 10, 8)
+        form_w.setHorizontalSpacing(10)
+        form_w.setVerticalSpacing(6)
+        form_w.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        form_w.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+
+        self.cmb_trigger = QComboBox(grp_when)
+        self.cmb_trigger.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        for key, i18n_k, default_lbl in TRIGGER_ITEMS:
+            self.cmb_trigger.addItem(tr(i18n_k, default_lbl), key)
+        self.cmb_trigger.currentIndexChanged.connect(self._sync_trigger_fields)
+        form_w.addRow(tr("events.lbl_trigger", "Trigger:"), self.cmb_trigger)
+
+        # Widget nguon (value_changed / value_cond) - margin 0 de thang hang tuyet doi voi Trigger
+        self._row_src_w = QWidget(grp_when)
+        row_src = QHBoxLayout(self._row_src_w)
+        row_src.setContentsMargins(0, 0, 0, 0)
+        row_src.setSpacing(6)
+        self.cmb_widget = QComboBox(self._row_src_w)
+        self.cmb_widget.setEditable(True)
+        self.btn_pick_src = QPushButton(tr("events.btn_pick", "Pick"), self._row_src_w)
+        self.btn_pick_src.setFixedWidth(56)
+        self.btn_pick_src.clicked.connect(lambda: self._pick_widget_into(self.cmb_widget))
+        row_src.addWidget(self.cmb_widget, 1)
+        row_src.addWidget(self.btn_pick_src)
+        form_w.addRow(tr("events.lbl_source", "Widget:"), self._row_src_w)
+
+        # Cap A - B (overlap) kem nut Pick nhanh cho ca 2 doi tuong
+        self._row_ov_w = QWidget(grp_when)
+        row_ov = QHBoxLayout(self._row_ov_w)
+        row_ov.setContentsMargins(0, 0, 0, 0)
+        row_ov.setSpacing(6)
+        self.cmb_a = QComboBox(self._row_ov_w)
+        self.cmb_a.setEditable(True)
+        self.btn_pick_a = QPushButton(tr("events.btn_pick", "Pick"), self._row_ov_w)
+        self.btn_pick_a.setToolTip(tr("events.tip_pick_target", "Pick target widget on canvas"))
+        self.btn_pick_a.setFixedWidth(44)
+        self.btn_pick_a.clicked.connect(lambda: self._pick_widget_into(self.cmb_a))
+        self.cmb_b = QComboBox(self._row_ov_w)
+        self.cmb_b.setEditable(True)
+        self.btn_pick_b = QPushButton(tr("events.btn_pick", "Pick"), self._row_ov_w)
+        self.btn_pick_b.setToolTip(tr("events.tip_pick_target", "Pick target widget on canvas"))
+        self.btn_pick_b.setFixedWidth(44)
+        self.btn_pick_b.clicked.connect(lambda: self._pick_widget_into(self.cmb_b))
+        row_ov.addWidget(self.cmb_a, 1)
+        row_ov.addWidget(self.btn_pick_a)
+        row_ov.addWidget(QLabel("↔", self._row_ov_w))
+        row_ov.addWidget(self.cmb_b, 1)
+        row_ov.addWidget(self.btn_pick_b)
+        form_w.addRow(tr("events.lbl_pair", "Objects A / B:"), self._row_ov_w)
+
+        # Bien mo hinh (var_cond)
+        self.cmb_var = QComboBox(grp_when)
+        self.cmb_var.setEditable(True)
+        self.cmb_var.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        form_w.addRow(tr("events.lbl_var", "Variable:"), self.cmb_var)
+
+        # Toan tu + gia tri nguong + suon edge
+        self._row_cmp_w = QWidget(grp_when)
+        row_cmp = QHBoxLayout(self._row_cmp_w)
+        row_cmp.setContentsMargins(0, 0, 0, 0)
+        row_cmp.setSpacing(6)
+        self.cmb_op = QComboBox(self._row_cmp_w)
+        self.cmb_op.addItems(list(VALID_OPERATORS))
+        self.cmb_op.setFixedWidth(58)
+        self.edit_threshold = QLineEdit("0", self._row_cmp_w)
+        self.cmb_edge = QComboBox(self._row_cmp_w)
+        self.cmb_edge.addItem(tr("events.edge_enter", "Enter"), EDGE_ENTER)
+        self.cmb_edge.addItem(tr("events.edge_exit", "Exit"), EDGE_EXIT)
+        self.cmb_edge.addItem(tr("events.edge_both", "Both"), EDGE_BOTH)
+        row_cmp.addWidget(self.cmb_op)
+        row_cmp.addWidget(self.edit_threshold, 1)
+        row_cmp.addWidget(self.cmb_edge)
+        form_w.addRow(tr("events.lbl_cond", "Condition:"), self._row_cmp_w)
+
+        # Chu ky timer (s)
+        self.spin_interval = QDoubleSpinBox(grp_when)
+        self.spin_interval.setRange(0.01, 3600.0)
+        self.spin_interval.setDecimals(2)
+        self.spin_interval.setSingleStep(0.1)
+        self.spin_interval.setValue(0.5)
+        self.spin_interval.setSuffix(" s")
+        form_w.addRow(tr("events.lbl_interval", "Interval:"), self.spin_interval)
+
+        self._form_when = form_w
+        root.addWidget(grp_when)
+
+        # --- If (optional condition) ---
+        if_frame = QFrame(self)
+        if_frame.setFrameShape(QFrame.Shape.NoFrame)
+        row_if = QHBoxLayout(if_frame)
+        row_if.setContentsMargins(2, 2, 2, 2)
+        row_if.setSpacing(6)
+        self.cb_if = QCheckBox(tr("events.lbl_if", "If:"), if_frame)
+        self.cb_if.toggled.connect(self._sync_if_enabled)
+        self.cmb_if_kind = QComboBox(if_frame)
+        self.cmb_if_kind.addItem(tr("events.if_widget", "Widget"), "widget")
+        self.cmb_if_kind.addItem(tr("events.if_var", "Variable"), "var")
+        self.cmb_if_kind.setFixedWidth(92)
+        self.cmb_if_kind.currentIndexChanged.connect(self._on_if_kind_changed)
+        self.cmb_if_name = QComboBox(if_frame)
+        self.cmb_if_name.setEditable(True)
+        self.cmb_if_op = QComboBox(if_frame)
+        self.cmb_if_op.addItems(list(VALID_OPERATORS))
+        self.cmb_if_op.setFixedWidth(56)
+        self.edit_if_val = QLineEdit("0", if_frame)
+        row_if.addWidget(self.cb_if)
+        row_if.addWidget(self.cmb_if_kind)
+        row_if.addWidget(self.cmb_if_name, 2)
+        row_if.addWidget(self.cmb_if_op)
+        row_if.addWidget(self.edit_if_val, 1)
+        root.addWidget(if_frame)
+
+        # --- Do (actions) ---
+        grp_do = QGroupBox(tr("events.grp_do", "Do"), self)
+        v_do = QVBoxLayout(grp_do)
+        v_do.setContentsMargins(10, 6, 10, 8)
+        v_do.setSpacing(6)
+        self._actions_box = QVBoxLayout()
+        self._actions_box.setContentsMargins(0, 0, 0, 0)
+        self._actions_box.setSpacing(4)
+        v_do.addLayout(self._actions_box)
+
+        add_act_row = QHBoxLayout()
+        add_act_row.setContentsMargins(0, 2, 0, 0)
+        btn_add_act = QPushButton(tr("events.btn_add_action", "+ Add action"), grp_do)
+        btn_add_act.clicked.connect(lambda: self.add_action_row())
+        add_act_row.addWidget(btn_add_act)
+        add_act_row.addStretch()
+        v_do.addLayout(add_act_row)
+        root.addWidget(grp_do)
+
+        # --- Timing & Meta ---
+        meta_frame = QFrame(self)
+        meta_frame.setFrameShape(QFrame.Shape.NoFrame)
+        row_meta = QHBoxLayout(meta_frame)
+        row_meta.setContentsMargins(2, 2, 2, 2)
+        row_meta.setSpacing(8)
+        self.cmb_repeat = QComboBox(meta_frame)
+        self.cmb_repeat.addItem(tr("events.rep_repeat", "Repeat"), REPEAT_REPEAT)
+        self.cmb_repeat.addItem(tr("events.rep_once", "Once"), REPEAT_ONCE)
+        self.cmb_repeat.setMinimumWidth(96)
+
+        self.spin_delay = QDoubleSpinBox(meta_frame)
+        self.spin_delay.setRange(0.0, 3600.0)
+        self.spin_delay.setDecimals(2)
+        self.spin_delay.setPrefix(tr("events.lbl_delay", "Delay: "))
+        self.spin_delay.setSuffix(" s")
+        self.spin_delay.setMinimumWidth(124)
+
+        self.spin_cooldown = QDoubleSpinBox(meta_frame)
+        self.spin_cooldown.setRange(0.0, 3600.0)
+        self.spin_cooldown.setDecimals(2)
+        self.spin_cooldown.setPrefix(tr("events.lbl_cooldown", "Cooldown: "))
+        self.spin_cooldown.setSuffix(" s")
+        self.spin_cooldown.setMinimumWidth(142)
+
+        self.cb_enabled = QCheckBox(tr("events.lbl_enabled", "Enabled"), meta_frame)
+        self.cb_enabled.setChecked(True)
+
+        row_meta.addWidget(self.cmb_repeat)
+        row_meta.addWidget(self.spin_delay)
+        row_meta.addWidget(self.spin_cooldown)
+        row_meta.addStretch()
+        row_meta.addWidget(self.cb_enabled)
+        root.addWidget(meta_frame)
+        root.addStretch(1)
+
+        self._sync_trigger_fields()
+        self._sync_if_enabled(False)
+        self._connect_dirty_signals()
+
+    def _emit_modified(self, *_args) -> None:
+        if not self._loading:
+            self.modified.emit()
+
+    def _connect_dirty_signals(self) -> None:
+        for cmb in (
+            self.cmb_trigger, self.cmb_op, self.cmb_edge,
+            self.cmb_if_kind, self.cmb_if_op, self.cmb_repeat,
+        ):
+            cmb.currentIndexChanged.connect(self._emit_modified)
+        for cmb in (self.cmb_widget, self.cmb_a, self.cmb_b, self.cmb_var, self.cmb_if_name):
+            cmb.currentTextChanged.connect(self._emit_modified)
+        for ed in (self.edit_threshold, self.edit_if_val):
+            ed.textChanged.connect(self._emit_modified)
+        for sp in (self.spin_interval, self.spin_delay, self.spin_cooldown):
+            sp.valueChanged.connect(self._emit_modified)
+        for cb in (self.cb_if, self.cb_enabled):
+            cb.toggled.connect(self._emit_modified)
+
+    @staticmethod
+    def _clean_var_name(combo: QComboBox) -> str:
+        """Lay ten bien sach tu combo (uu tien itemData neu chon tu danh sach mo ta)."""
+        text = combo.currentText().strip()
+        idx = combo.currentIndex()
+        if idx >= 0 and combo.itemText(idx) == text:
+            data = combo.itemData(idx)
+            if isinstance(data, str) and data.strip():
+                return data.strip()
+        # Neu user go/sua chuoi dang "x  [Cumulate = 0]" -> tach phan truoc "  ["
+        if "  [" in text:
+            return text.split("  [", 1)[0].strip()
+        return text
+
+    @staticmethod
+    def _populate_var_combo(combo: QComboBox, entries: List[tuple[str, str]], current: str = "") -> None:
+        cur = current or RuleEditorWidget._clean_var_name(combo)
+        combo.clear()
+        for name, label in entries:
+            combo.addItem(label, name)
+        if cur:
+            idx = combo.findData(cur)
+            if idx >= 0:
+                combo.setCurrentIndex(idx)
+            else:
+                combo.setEditText(cur)
+
+    def _on_if_kind_changed(self) -> None:
+        prev = self._loading
+        self._loading = True
+        try:
+            if self.cmb_if_kind.currentData() == "var":
+                self._populate_var_combo(self.cmb_if_name, self._var_entries)
+            else:
+                _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names)
+        finally:
+            self._loading = prev
+
+    def set_choices(
+        self,
+        widget_names: List[str],
+        var_names: List[str],
+        var_entries: Optional[List[tuple[str, str]]] = None,
+    ) -> None:
+        prev_loading = self._loading
+        self._loading = True
+        try:
+            self._widget_names = list(widget_names)
+            self._var_names = list(var_names)
+            self._var_entries = (
+                list(var_entries) if var_entries is not None else [(v, v) for v in self._var_names]
+            )
+            for cmb in (self.cmb_widget, self.cmb_a, self.cmb_b):
+                _ActionRowWidget._populate_combo(cmb, self._widget_names)
+            self._populate_var_combo(self.cmb_var, self._var_entries)
+            if self.cmb_if_kind.currentData() == "var":
+                self._populate_var_combo(self.cmb_if_name, self._var_entries)
+            else:
+                _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names)
+            for row in self._action_rows:
+                row.set_widget_names(self._widget_names)
+        finally:
+            self._loading = prev_loading
+
+    def _pick_widget_into(self, combo: QComboBox) -> None:
+        if callable(self._request_pick):
+            def _apply(name):
+                if name:
+                    _ActionRowWidget._populate_combo(combo, self._widget_names, name)
+            self._request_pick("widget", _apply)
+
+    def _set_form_row_visible(self, widget: QWidget, visible: bool) -> None:
+        widget.setVisible(visible)
+        lbl = self._form_when.labelForField(widget)
+        if lbl is not None:
+            lbl.setVisible(visible)
+
+    def _sync_trigger_fields(self) -> None:
+        t = self.cmb_trigger.currentData()
+        self._set_form_row_visible(self._row_src_w, t in (TRIGGER_VALUE_CHANGED, TRIGGER_VALUE_COND))
+        self._set_form_row_visible(self._row_ov_w, t == TRIGGER_OVERLAP)
+        self._set_form_row_visible(self.cmb_var, t == TRIGGER_VAR_COND)
+        needs_cmp = t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_SIM_TIME, TRIGGER_OVERLAP)
+        self._set_form_row_visible(self._row_cmp_w, needs_cmp)
+        self.cmb_op.setVisible(t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_SIM_TIME))
+        self.edit_threshold.setVisible(t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_SIM_TIME))
+        self.cmb_edge.setVisible(t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_OVERLAP))
+        self._set_form_row_visible(self.spin_interval, t == TRIGGER_TIMER)
+        can_pick = callable(self._request_pick)
+        self.btn_pick_src.setVisible(can_pick)
+        self.btn_pick_a.setVisible(can_pick)
+        self.btn_pick_b.setVisible(can_pick)
+
+    def _sync_if_enabled(self, checked: bool) -> None:
+        for w in (self.cmb_if_kind, self.cmb_if_name, self.cmb_if_op, self.edit_if_val):
+            w.setEnabled(bool(checked))
+
+    def add_action_row(self, spec: Optional[ActionSpec] = None) -> _ActionRowWidget:
+        row = _ActionRowWidget(
+            self._widget_names,
+            on_remove=self._remove_action_row,
+            request_pick=self._request_pick,
+            on_changed=self._emit_modified,
+            parent=self,
+        )
+        if spec is not None:
+            row.load_action(spec)
+        self._action_rows.append(row)
+        self._actions_box.addWidget(row)
+        self._emit_modified()
+        return row
+
+    def _remove_action_row(self, row: _ActionRowWidget) -> None:
+        if row in self._action_rows:
+            self._action_rows.remove(row)
+            self._actions_box.removeWidget(row)
+            row.setParent(None)
+            row.deleteLater()
+            self._emit_modified()
+
+    def clear_actions(self) -> None:
+        prev = self._loading
+        self._loading = True
+        try:
+            for row in list(self._action_rows):
+                self._remove_action_row(row)
+        finally:
+            self._loading = prev
+
+    def load_rule(self, rule: EventRule) -> None:
+        self._loading = True
+        try:
+            self._current_rule_id = rule.id
+            idx = self.cmb_trigger.findData(rule.when.type)
+            self.cmb_trigger.setCurrentIndex(max(0, idx))
+
+            _ActionRowWidget._populate_combo(self.cmb_widget, self._widget_names, rule.when.widget)
+            _ActionRowWidget._populate_combo(self.cmb_a, self._widget_names, rule.when.a)
+            _ActionRowWidget._populate_combo(self.cmb_b, self._widget_names, rule.when.b)
+            self._populate_var_combo(self.cmb_var, self._var_entries, rule.when.var)
+
+            op_idx = self.cmb_op.findText(rule.when.op)
+            self.cmb_op.setCurrentIndex(max(0, op_idx))
+            self.edit_threshold.setText(str(rule.when.value))
+            edge_idx = self.cmb_edge.findData(rule.when.edge)
+            self.cmb_edge.setCurrentIndex(max(0, edge_idx))
+            self.spin_interval.setValue(max(0.01, float(rule.when.interval_s or 0.5)))
+
+            if rule.condition is not None:
+                self.cb_if.setChecked(True)
+                k_idx = self.cmb_if_kind.findData(rule.condition.kind)
+                self.cmb_if_kind.setCurrentIndex(max(0, k_idx))
+                if rule.condition.kind == "var":
+                    self._populate_var_combo(self.cmb_if_name, self._var_entries, rule.condition.name)
+                else:
+                    _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names, rule.condition.name)
+                io_idx = self.cmb_if_op.findText(rule.condition.op)
+                self.cmb_if_op.setCurrentIndex(max(0, io_idx))
+                self.edit_if_val.setText(str(rule.condition.value))
+            else:
+                self.cb_if.setChecked(False)
+
+            self.clear_actions()
+            for act in rule.do:
+                self.add_action_row(act)
+            if not self._action_rows:
+                self.add_action_row()
+
+            r_idx = self.cmb_repeat.findData(rule.repeat)
+            self.cmb_repeat.setCurrentIndex(max(0, r_idx))
+            self.spin_delay.setValue(max(0.0, float(rule.delay_s)))
+            self.spin_cooldown.setValue(max(0.0, float(rule.cooldown_s)))
+            self.cb_enabled.setChecked(bool(rule.enabled))
+            self._sync_trigger_fields()
+        finally:
+            self._loading = False
+
+    def build_rule(self, owner: str = "") -> EventRule:
+        t = self.cmb_trigger.currentData() or TRIGGER_VALUE_CHANGED
+        raw_val = self.edit_threshold.text().strip()
+        try:
+            num_val = float(raw_val)
+        except ValueError:
+            num_val = raw_val
+
+        when = TriggerSpec(
+            type=t,
+            widget=self.cmb_widget.currentText().strip(),
+            a=self.cmb_a.currentText().strip(),
+            b=self.cmb_b.currentText().strip(),
+            var=self._clean_var_name(self.cmb_var),
+            op=self.cmb_op.currentText() or ">",
+            value=num_val,
+            edge=self.cmb_edge.currentData() or EDGE_ENTER,
+            interval_s=self.spin_interval.value(),
+        )
+        cond = None
+        if self.cb_if.isChecked() and self.cmb_if_name.currentText().strip():
+            raw_if = self.edit_if_val.text().strip()
+            try:
+                if_val = float(raw_if)
+            except ValueError:
+                if_val = raw_if
+            if_kind = self.cmb_if_kind.currentData() or "widget"
+            cond_name = self._clean_var_name(self.cmb_if_name) if if_kind == "var" else self.cmb_if_name.currentText().strip()
+            cond = ConditionSpec(
+                kind=if_kind,
+                name=cond_name,
+                op=self.cmb_if_op.currentText() or ">",
+                value=if_val,
+            )
+
+        actions = [row.build_action() for row in self._action_rows]
+        resolved_owner = owner or when.widget or when.a or (actions[0].target if actions else "")
+        kwargs = {}
+        if self._current_rule_id:
+            kwargs["id"] = self._current_rule_id
+        return EventRule(
+            owner=resolved_owner,
+            when=when,
+            condition=cond,
+            do=actions,
+            delay_s=self.spin_delay.value(),
+            repeat=self.cmb_repeat.currentData() or REPEAT_REPEAT,
+            cooldown_s=self.spin_cooldown.value(),
+            enabled=self.cb_enabled.isChecked(),
+            **kwargs,
+        )
+
