@@ -177,6 +177,17 @@ class RectWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRect(r.adjusted(1, 1, -1, -1))
 
+        # 4. Marker P1/P2 (nhu PAKMA) khi duoc chon: hai diem cheo dinh nghia hinh.
+        if self.isSelected() and self.resize_handle_positions == TWO_CORNER_HANDLES:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            font = painter.font()
+            font.setPointSize(8)
+            font.setBold(True)
+            painter.setFont(font)
+            painter.drawText(r.topLeft() + QPointF(3.0, -3.0), "P1")
+            painter.drawText(r.bottomRight() + QPointF(3.0, 11.0), "P2")
+
         painter.restore()
 
     def create_property_dialog(self, parent=None):

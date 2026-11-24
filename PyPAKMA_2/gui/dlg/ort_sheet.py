@@ -29,7 +29,7 @@ from util.constants import (
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ATTR_TERM_ANGLE, ATTR_TERM_SHEAR_ANGLE, ATTR_SHEAR_ANGLE, ATTR_ANGLE,
     LBL_INPUT_MODE, LBL_MODE_SIMPLE, LBL_MODE_FORMULA, LBL_LOCATION_REDUCE_HINT,
-    LOCATION_MODE_SIMPLE, LOCATION_MODE_FORMULA,
+    LOCATION_MODE_SIMPLE, LOCATION_MODE_FORMULA, ATTR_LOCATION_MODE,
 )
 from util import scene_index
 from util.coord_convention import y_scene_to_user, y_user_to_scene
@@ -1025,9 +1025,17 @@ class OrtSheet(PropertyDialogSheet):
             "raw_base_y": base_y,
         }
 
-        # 0.7.17: chon cach HIEN THI theo du lieu vua nap - bieu thuc rut gon
-        # duoc thi mo o che do Don gian, nguoc lai giu Cong thuc (khong bao loi).
-        self._sync_mode_from_terms()
+        # 0.7.17: chon cach HIEN THI theo du lieu vua nap. Neu model da luu
+        # che do (ATTR_LOCATION_MODE) thi uu tien khoi phuc dung che do nguoi
+        # dung da chon; file cu khong co key -> suy dien tu term nhu truoc.
+        saved_mode = (model.get_string(ATTR_LOCATION_MODE, "") or "").strip().lower()
+        if saved_mode == LOCATION_MODE_FORMULA:
+            self.set_input_mode(LOCATION_MODE_FORMULA, show_hint=False)
+        elif saved_mode == LOCATION_MODE_SIMPLE:
+            if not self.set_input_mode(LOCATION_MODE_SIMPLE, show_hint=False):
+                self.set_input_mode(LOCATION_MODE_FORMULA)
+        else:
+            self._sync_mode_from_terms()
 
     def save_properties(self, model: WidgetModel):
         # Chan term TU-THAM-CHIEU symbolic ve HANG SO truoc khi luu (parity
@@ -1035,6 +1043,9 @@ class OrtSheet(PropertyDialogSheet):
         # vong tron -> khong giai duoc luc runtime/preview.
         for _edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):
             _edit.normalize_self_refs()
+        # Luu che do nhap dang chon (Simple/Formula) vao model de mo lai dung
+        # che do; gia tri thuc thi van la xterm/yterm (khong doi .pap schema).
+        model.put(ATTR_LOCATION_MODE, self.current_input_mode())
         if self.angles is not None:
             self.angles.edit_angle.normalize_self_refs()
             if self.angles.edit_shear is not None:

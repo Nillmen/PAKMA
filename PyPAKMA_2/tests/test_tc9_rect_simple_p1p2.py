@@ -19,6 +19,10 @@ from gui.widget.rect_widget import RectWidget  # noqa: E402
 from gui.widget.oval_widget import OvalWidget  # noqa: E402
 from gui.dlg.simple_location_panel import SimpleLocationPanel  # noqa: E402
 from gui.dlg.ort_sheet import OrtSheet  # noqa: E402
+from util.constants import (  # noqa: E402
+    ATTR_LOCATION_MODE, ATTR_TERM_X, ATTR_TERM_Y,
+    LOCATION_MODE_FORMULA, LOCATION_MODE_SIMPLE,
+)
 from util.location_term import AxisTerm, build_axis_term, parse_axis_term  # noqa: E402
 
 
@@ -86,3 +90,30 @@ def test_build_and_parse_corner_anchor():
     assert term is not None
     assert term.prop == "topleftx" and not term.is_absolute
     assert term.offset == pytest.approx(10.0)
+
+
+# ----------------------------------------------------- lưu chế độ vào model
+def test_location_mode_is_persisted(qtbot):
+    """Chế độ nhập (Simple/Formula) được ghi vào model và khôi phục khi mở lại."""
+    rect1 = RectWidget("rect1")
+    rect2 = RectWidget("rect2")
+    put_on_scene(rect1, rect2)
+    rect1.model.put(ATTR_TERM_X, "<rect2>.centerx + 10")
+    rect1.model.put(ATTR_TERM_Y, "50")
+
+    dlg1 = rect1.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg1)
+    sheet1 = _sheet(dlg1)
+    # Term rút gọn được -> mặc định mở ở Simple.
+    assert sheet1.current_input_mode() == LOCATION_MODE_SIMPLE
+
+    # Người dùng chuyển sang Công thức rồi lưu -> model ghi lại chế độ.
+    sheet1.set_input_mode(LOCATION_MODE_FORMULA, show_hint=False)
+    sheet1.save_properties(rect1.model)
+    assert rect1.model.get_string(ATTR_LOCATION_MODE, "") == LOCATION_MODE_FORMULA
+
+    # Mở lại: khôi phục đúng Công thức dù term có thể rút gọn về Simple.
+    dlg2 = rect1.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg2)
+    sheet2 = _sheet(dlg2)
+    assert sheet2.current_input_mode() == LOCATION_MODE_FORMULA

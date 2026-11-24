@@ -16,6 +16,10 @@ centerx/rightx cho X, topy/centery/bottomy cho Y. Các token của vật 2 đi�
 LOCATION_MODE_SIMPLE = "simple"
 LOCATION_MODE_FORMULA = "formula"
 
+# Lưu chế độ nhập vị trí đang chọn vào model (tầng dữ liệu) để mở lại hộp thoại
+# khôi phục đúng chế độ; giá trị thực thi vẫn là xterm/yterm nên .pap không đổi schema.
+ATTR_LOCATION_MODE = "locationmode"
+
 # Token neo hợp lệ cho từng trục (thứ tự = thứ tự trong combo).
 LOCATION_AXIS_ANCHORS = {
     "x": ("leftx", "centerx", "rightx"),
