@@ -21,13 +21,14 @@ from util.math_util import format_number
 _NUMBER_RE = re.compile(r"^[+-]?\d+(?:[.,]\d+)?$")
 
 # Tham chiếu MỘT trục: "<Cau>.centerx", "Cau.leftx - 2.5", "<Cầu>.topy+10".
-# Chỉ nhận đúng bộ token neo trục của engine (BLOCK_ANCHORS trong
-# arrow_constants) - token khác (startx/endx... của vật 2 điểm) không biểu
-# diễn được bằng 3 lựa chọn của chế độ Đơn giản.
+# Nhận bộ token neo trục của engine (BLOCK_ANCHORS) và thêm 2 neo GÓC P1/P2 của
+# vật khối (CORNER_ANCHORS: topleft*/bottomright* - như PAKMA). Token của vật 2
+# điểm (startx/endx...) vẫn không dùng ở chế độ Đơn giản.
 _REF_RE = re.compile(
     r"^(?:<\s*(?P<bracket>[^<>]+?)\s*>|(?P<dotted>[A-Za-z_]\w*))\s*\.\s*"
     r"(?P<prop>centerx|centery|leftx|lefty|rightx|righty|topx|topy|"
-    r"bottomx|bottomy)"
+    r"bottomx|bottomy|topleftx|toplefty|toprightx|toprighty|"
+    r"bottomleftx|bottomlefty|bottomrightx|bottomrighty)"
     r"(?:\s*(?P<sign>[+-])\s*(?P<offset>\d+(?:[.,]\d+)?))?$"
 )
 

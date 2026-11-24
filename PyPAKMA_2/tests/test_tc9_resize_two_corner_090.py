@@ -6,8 +6,8 @@ PAKMA Delphi định nghĩa hình hộp (chữ nhật/oval/tam giác) bằng 2 �
 (ResizeModifier.java). PyPAKMA trước đây luôn sinh 8 tay nắm (4 góc + 4 cạnh).
 
 Bù bằng cách TÁI DÙNG logic resize sẵn có ở lớp Widget: chỉ thay danh sách tay
-nắm được tạo (`resize_handle_positions`), không viết lại phép kéo. Mặc định vẫn
-8 điểm (không phá text area / edit / graph...); riêng hình hộp bật 2 góc đối.
+nắm được tạo (`resize_handle_positions`), không viết lại phép kéo. Hiện áp dụng
+cho RectWidget (2 góc chéo P1/P2); các widget khác vẫn giữ 8 điểm.
 """
 import sys
 from pathlib import Path
@@ -22,7 +22,7 @@ from gui.widget.rect_widget import RectWidget  # noqa: E402
 from gui.widget.oval_widget import OvalWidget  # noqa: E402
 from gui.widget.triangle_widget import TriangleWidget  # noqa: E402
 from gui.widget.text_area_widget import TextAreaWidget  # noqa: E402
-from gui.widget.resize_handle import HandlePosition, ALL_HANDLES  # noqa: E402
+from gui.widget.resize_handle import HandlePosition  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -31,12 +31,12 @@ def qapp():
     yield app
 
 
-# --- RectWidget: 8 tay nắm (4 góc + 4 cạnh) giúp co giãn trực quan và linh hoạt ------------------
-def test_rect_shape_eight_handles(qapp):
+# --- RectWidget: 2 tay nắm chéo P1 (trên-trái) / P2 (dưới-phải) như PAKMA ------------------
+def test_rect_shape_two_corner_handles(qapp):
     w = RectWidget("rect1")
-    assert len(w.handles) == 8
-    positions = sorted(h.position for h in w.handles)
-    assert positions == sorted(ALL_HANDLES)
+    assert len(w.handles) == 2
+    assert {h.position for h in w.handles} == {
+        HandlePosition.TOP_LEFT, HandlePosition.BOTTOM_RIGHT}
 
 
 def test_oval_default_is_ellipse(qapp):
@@ -135,4 +135,21 @@ def test_opposite_corner_anchored(qapp):
     assert abs(br_after.y() - br_before.y()) < 1e-6
     # Kéo ra => hình to lên
     assert r._rect.width() > 0 and r._rect.height() > 0
+
+
+# --- TC9-12d: kéo P2 (dưới-phải) thì P1 (trên-trái) đứng yên, hình to lên ----
+def test_bottom_right_drag_anchors_top_left(qapp):
+    r = RectWidget("rectB")
+    r.setPos(200, 150)
+    tl_before = r.mapToScene(r._rect.topLeft())
+    w0, h0 = r._rect.width(), r._rect.height()
+    br = r.mapToScene(r._rect.bottomRight())
+    r.start_resizing(HandlePosition.BOTTOM_RIGHT, QPointF(br.x(), br.y()))
+    r.continue_resizing(HandlePosition.BOTTOM_RIGHT, QPointF(br.x() + 25, br.y() + 15))
+    r.end_resizing()
+    tl_after = r.mapToScene(r._rect.topLeft())
+    assert abs(tl_after.x() - tl_before.x()) < 1e-6
+    assert abs(tl_after.y() - tl_before.y()) < 1e-6
+    assert r._rect.width() > w0
+    assert r._rect.height() > h0
 

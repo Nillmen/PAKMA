@@ -456,6 +456,8 @@
     "anchor_top": "Trên",
     "anchor_middle": "Giữa",
     "anchor_bottom": "Dưới",
+    "anchor_p1": "P1 (trên-trái)",
+    "anchor_p2": "P2 (dưới-phải)",
     "event_mode_builder": "Tạo luật sự kiện",
     "event_mode_advanced": "Nâng cao (PASCL)",
     "event_builder_hint": "Mỗi dòng là một luật: khi giá trị của đối tượng này thay đổi thì chạy hành động trên đối tượng đích.",

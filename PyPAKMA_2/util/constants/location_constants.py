@@ -27,3 +27,12 @@ LOCATION_DEFAULT_ANCHOR = {
     "x": "centerx",
     "y": "centery",
 }
+
+# Vật khối (RectWidget...): thêm 2 neo GÓC P1 (góc trên-trái) / P2 (góc dưới-phải)
+# như PAKMA. Chỉ dùng khi widget khai báo `uses_corner_location_anchors = True`
+# (xem Widget/RectWidget). Token góc lấy từ CORNER_ANCHORS (arrow_constants) và
+# đã được engine giải trong Widget.get_anchor_scene_pos.
+LOCATION_AXIS_ANCHORS_CORNERS = {
+    "x": ("leftx", "centerx", "rightx", "topleftx", "bottomrightx"),
+    "y": ("topy", "centery", "bottomy", "toplefty", "bottomrighty"),
+}

@@ -1,6 +1,7 @@
 """
 Ánh xạ từ RectWidget.java & ImageWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
-Khối hình chữ nhật đồ họa tùy biến màu sắc, hỗ trợ ảnh nhúng (Embedded GIF / Image) và co giãn 8 chiều.
+Khối hình chữ nhật đồ họa tùy biến màu sắc, hỗ trợ ảnh nhúng (Embedded GIF / Image),
+co giãn bằng 2 điểm chéo P1 (trên-trái) / P2 (dưới-phải) như PAKMA.
 """
 import os
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
@@ -8,7 +9,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QPolygonF
 
 from gui.widget.widget import Widget
-from gui.widget.resize_handle import ALL_HANDLES
+from gui.widget.resize_handle import TWO_CORNER_HANDLES
 from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
@@ -29,8 +30,13 @@ class RectWidget(Widget):
     supports_fill = True
     # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
     supports_image = True
-    # 8 điểm neo co giãn (4 góc + 4 giữa cạnh) giúp điều chỉnh linh hoạt
-    resize_handle_positions = ALL_HANDLES
+    # PAKMA định nghĩa hình hộp bằng 2 điểm chéo P1 (trên-trái) / P2 (dưới-phải)
+    # nên chỉ cần 2 tay nắm kéo. TÁI DÙNG cơ chế chung ở lớp Widget
+    # (resize_handle_positions), không viết lại phép kéo.
+    resize_handle_positions = TWO_CORNER_HANDLES
+    # Dùng chung 2 điểm chéo P1/P2 (góc trên-trái/dưới-phải) cho cả tay nắm kéo
+    # lẫn 2 neo vị trí "Đơn giản" (xem OrtSheet -> SimpleLocationPanel.set_anchors).
+    uses_corner_location_anchors = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_RECT}1", parent=None,
                  width: float = RECT_DEFAULT_WIDTH, height: float = RECT_DEFAULT_HEIGHT):

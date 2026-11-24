@@ -456,6 +456,8 @@
     "anchor_top": "Top",
     "anchor_middle": "Middle",
     "anchor_bottom": "Bottom",
+    "anchor_p1": "P1 (top-left)",
+    "anchor_p2": "P2 (bottom-right)",
     "event_mode_builder": "Event builder",
     "event_mode_advanced": "Advanced (PASCL)",
     "event_builder_hint": "Each row is a rule: when this object's value changes, run the action on the target object.",

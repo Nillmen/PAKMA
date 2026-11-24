@@ -264,6 +264,11 @@ class OrtSheet(PropertyDialogSheet):
 
         self._simple_page = SimpleLocationPanel(self._input_stack)
         self._simple_page.changed.connect(self._on_simple_changed)
+        # Neo vi tri "Don gian": widget khoi (RectWidget) duoc them 2 neo goc
+        # P1/P2 nhu PAKMA; cac widget khac giu 3 neo truc mac dinh.
+        owner_widget = getattr(self.owner, "widget", None) if self.owner else None
+        self._simple_page.set_anchors(
+            bool(getattr(owner_widget, "uses_corner_location_anchors", False)))
         self._input_stack.addWidget(self._formula_page)
         self._input_stack.addWidget(self._simple_page)
         grid_loc.addWidget(self._input_stack, 1, 0, 2, 3)

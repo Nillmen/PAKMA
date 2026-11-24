@@ -21,7 +21,7 @@ from gui.dlg.dialog_scroll_fit import fit_fixed_width
 from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.constants import (
     LBL_ANCHOR_POINT, LBL_FOLLOW_OBJECT, LBL_NO_FOLLOW, LBL_OFFSET,
-    LOCATION_AXIS_ANCHORS, LOCATION_DEFAULT_ANCHOR,
+    LOCATION_AXIS_ANCHORS, LOCATION_AXIS_ANCHORS_CORNERS, LOCATION_DEFAULT_ANCHOR,
 )
 from util.i18n import tr
 from util.resource_manager import scale_css_font_sizes
@@ -42,6 +42,11 @@ _ANCHOR_LABELS = {
     "topy": ("dialog.anchor_top", "Top"),
     "centery": ("dialog.anchor_middle", "Middle"),
     "bottomy": ("dialog.anchor_bottom", "Bottom"),
+    # 2 neo GÓC P1/P2 (vật khối) — như PAKMA: góc trên-trái / dưới-phải.
+    "topleftx": ("dialog.anchor_p1", "P1 (top-left)"),
+    "toplefty": ("dialog.anchor_p1", "P1 (top-left)"),
+    "bottomrightx": ("dialog.anchor_p2", "P2 (bottom-right)"),
+    "bottomrighty": ("dialog.anchor_p2", "P2 (bottom-right)"),
 }
 
 _HEADER_STYLE = "color:#64748B;font-size:11px;"
@@ -72,9 +77,7 @@ class SimpleAxisRow(QWidget):
         self.combo_object.setMinimumWidth(110)
 
         self.combo_anchor = QComboBox(self)
-        for prop in LOCATION_AXIS_ANCHORS[axis]:
-            key, default = _ANCHOR_LABELS[prop]
-            self.combo_anchor.addItem(tr(key, default), prop)
+        self._fill_anchor_combo(LOCATION_AXIS_ANCHORS[axis])
         # Do rong SAU khi da nap du an (Center/Middle/...) de minimumSizeHint
         # tinh theo ten dai nhat, chu khong phai o trong.
         fit_fixed_width(self.combo_anchor, _ANCHOR_WIDTH)
@@ -197,6 +200,27 @@ class SimpleAxisRow(QWidget):
         """Nạp danh sách biến Model chọn được cho chế độ Theo biến (PAKMA 2002)."""
         self._variables = [str(v).strip() for v in var_names if str(v).strip()]
         self._rebuild_source_combo()
+
+    def _fill_anchor_combo(self, tokens: Sequence[str]):
+        """Dựng lại combo điểm neo từ danh sách token (kèm nhãn i18n)."""
+        self.combo_anchor.clear()
+        for prop in tokens:
+            key, default = _ANCHOR_LABELS[prop]
+            self.combo_anchor.addItem(tr(key, default), prop)
+
+    def set_anchor_tokens(self, tokens: Sequence[str]):
+        """Đổi bộ điểm neo hiển thị (giữ lựa chọn cũ nếu còn trong bộ mới)."""
+        if not tokens:
+            return
+        current = self.combo_anchor.currentData()
+        self._syncing = True
+        try:
+            self._fill_anchor_combo(tokens)
+            index = self.combo_anchor.findData(current) if current else -1
+            self.combo_anchor.setCurrentIndex(max(index, 0))
+        finally:
+            self._syncing = False
+        self._update_state()
 
     def set_term(self, term: AxisTerm) -> bool:
         """Điền các ô từ một trục đã phân tích; False nếu không biểu diễn được."""
@@ -368,6 +392,16 @@ class SimpleLocationPanel(QWidget):
         var_names = list(var_names)
         self.row_x.set_variables(var_names)
         self.row_y.set_variables(var_names)
+
+    def set_anchors(self, use_corners: bool):
+        """Bật/tắt 2 neo GÓC P1/P2 cho cả hai trục.
+
+        RectWidget bật (như PAKMA: góc trên-trái/dưới-phải); các hình khác giữ
+        3 neo trục mặc định để không đổi hành vi.
+        """
+        src = LOCATION_AXIS_ANCHORS_CORNERS if use_corners else LOCATION_AXIS_ANCHORS
+        self.row_x.set_anchor_tokens(src["x"])
+        self.row_y.set_anchor_tokens(src["y"])
 
     def set_terms(self, term_x: str, term_y: str, known_names: Iterable[str],
                   known_vars: Iterable[str] = ()) -> bool:

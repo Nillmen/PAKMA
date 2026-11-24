@@ -112,6 +112,11 @@ class Widget(QGraphicsItem):
     # gioi han con 2 goc doi bang cach dat = TWO_CORNER_HANDLES.
     resize_handle_positions: tuple = ALL_HANDLES
 
+    # Vi tri "Don gian" (tab Geometry) co them 2 neo GOC P1/P2 (goc tren-trai /
+    # duoi-phai) nhu PAKMA khi bam theo vat khac. Widget khoi (RectWidget) bat
+    # True; mac dinh False de khong doi hanh vi cac hinh khac.
+    uses_corner_location_anchors: bool = False
+
     # OrtSheet co hien khoi chon diem neo (self-anchor 3x3) cho widget nay khong.
     # Hinh hop / hinh don (rect, oval, tam giac, chu, anh...) dung duoc 9 diem box.
     # Da giac (PolygonWidget) khong co nghia voi 9 diem box -> tat (chi neo tam).

@@ -456,6 +456,8 @@
     "anchor_top": "Oben",
     "anchor_middle": "Mittig",
     "anchor_bottom": "Unten",
+    "anchor_p1": "P1 (oben links)",
+    "anchor_p2": "P2 (unten rechts)",
     "event_mode_builder": "Ereignis-Baukasten",
     "event_mode_advanced": "Erweitert (PASCL)",
     "event_builder_hint": "Jede Zeile ist eine Regel: ändert sich der Wert dieses Objekts, wird die Aktion auf das Zielobjekt ausgeführt.",
