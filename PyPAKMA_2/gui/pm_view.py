@@ -189,7 +189,9 @@ class PMView(QWidget):
         if engine is None:
             return
         if self._live_values_dlg is None:
-            self._live_values_dlg = LiveValuesDialog(engine, self.window())
+            from util.task_progress import wait_cursor
+            with wait_cursor():
+                self._live_values_dlg = LiveValuesDialog(engine, self.window())
         self._live_values_dlg.show()
         self._live_values_dlg.raise_()
         self._live_values_dlg.activateWindow()

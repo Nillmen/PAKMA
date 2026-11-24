@@ -1941,6 +1941,7 @@ class Widget(QGraphicsItem):
         `focus_field`: "angle" | "shear" — đưa con trỏ vào đúng ô góc xoay /
         góc xiên trong tab Geometry (0.7.6: gộp Location + Angle).
         """
+        from util.task_progress import wait_cursor
         parent_view = None
         if self.scene() and self.scene().views():
             parent_view = self.scene().views()[0]
@@ -1948,7 +1949,8 @@ class Widget(QGraphicsItem):
         # 1. Ưu tiên mở qua DIALOG_CLASS chuyên biệt (cho các khối PMWidget thuộc Tab Model)
         dialog_cls = getattr(self, "DIALOG_CLASS", None)
         if dialog_cls:
-            dlg = dialog_cls(self, parent=parent_view)
+            with wait_cursor():
+                dlg = dialog_cls(self, parent=parent_view)
             dlg.exec()
             return
 
@@ -1964,7 +1966,8 @@ class Widget(QGraphicsItem):
         )
         _pos_snapshot = QPointF(self.pos())
         _name_snapshot = getattr(self, "name", "")
-        pd = self.create_property_dialog(parent=parent_view)
+        with wait_cursor():
+            pd = self.create_property_dialog(parent=parent_view)
         if pd:
             if initial_tab and hasattr(pd, "select_tab_by_title"):
                 pd.select_tab_by_title(initial_tab)

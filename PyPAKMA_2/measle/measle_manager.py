@@ -81,16 +81,19 @@ class MeasleManager:
         self._device = device
 
     def set_backend(self, backend: str, port: str = "COM1",
-                    baudrate: int = 9600) -> str:
-        """Chon backend. 'labpro' that bai (khong mo duoc cong) thi TU DONG
+                    baudrate: int = 9600, cancel_event=None) -> str:
+        """Chon backend. 'labpro' that bai (khong mo duoc cong hoac bi huy) thi TU DONG
         fallback sang 'synthetic'. Tra ve ten backend thuc dung."""
         if backend == BACKEND_LABPRO:
             try:
                 from measle.dev.labpro_dev import LabProDev
                 dev = LabProDev(port=port, baudrate=baudrate)
-                if dev.connect():
-                    self._device = dev
-                    return BACKEND_LABPRO
+                if dev.connect(cancel_event=cancel_event):
+                    if cancel_event is not None and cancel_event.is_set():
+                        dev.disconnect()
+                    else:
+                        self._device = dev
+                        return BACKEND_LABPRO
             except Exception:
                 pass
         # Duong rai mac dinh: thiet bi ao (giu nguyen neu dang la synthetic).

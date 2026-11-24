@@ -616,8 +616,15 @@ class WidgetPanel(QGraphicsScene):
             return
 
         from gui.command.delete_widget_cmd import DeleteWidgetCommand
+        from util.task_progress import wait_cursor
         cmd = DeleteWidgetCommand(self, selected)
-        if self.command_processor:
+        if len(selected) >= 50:
+            with wait_cursor():
+                if self.command_processor:
+                    self.command_processor.execute(cmd)
+                else:
+                    cmd.execute(None)
+        elif self.command_processor:
             self.command_processor.execute(cmd)
         else:
             cmd.execute(None)
@@ -625,69 +632,76 @@ class WidgetPanel(QGraphicsScene):
     def delete_all(self):
         """Xóa toàn bộ đối tượng trên Canvas, đồng bộ UI và bảo đảm vùng vẽ
         được cập nhật lại hoàn toàn (tránh đối tượng 'ma' còn sót trên màn hình)."""
+        from util.task_progress import TaskProgress
+        from util.i18n import tr
         self._cancel_rubberband()
         # Gom vùng bao của mọi item TRƯỚC khi xóa để sau đó ép repaint đúng vùng
         # (kể cả khi item nằm ngoài sceneRect hoặc để lại vệt pixel cũ).
         dirty = QRectF()
-        for item in list(self.items()):
-            try:
-                sb = item.sceneBoundingRect()
-                if sb.isValid() and not sb.isEmpty():
-                    dirty = dirty.united(sb) if not dirty.isNull() else QRectF(sb)
-            except Exception:
-                pass
+        all_items = list(self.items())
+        parent_win = self.views()[0].window() if self.views() else None
+        progress = TaskProgress(
+            parent=parent_win,
+            label=tr("ui.deleting", "Clearing canvas..."),
+            total=len(all_items),
+            threshold=150,
+            cancel_text=tr("common.cancel", "Cancel"),
+            title=tr("ui.delete_all", "Clear"),
+        )
+        try:
+            for item in all_items:
+                if progress.tick():
+                    break
+                try:
+                    sb = item.sceneBoundingRect()
+                    if sb.isValid() and not sb.isEmpty():
+                        dirty = dirty.united(sb) if not dirty.isNull() else QRectF(sb)
+                except Exception:
+                    pass
 
-            # --- BƯỚC PHỤ: dọn kết nối / rotation. Những bước này KHÔNG được
-            #     phép chặn việc gỡ item khỏi scene (xem lý giải bên dưới).
-            try:
-                if isinstance(item, Widget):
-                    if hasattr(item, "exit_rotate_mode"):
-                        item.exit_rotate_mode()
-                    if isinstance(item, ConnectionWidget):
-                        item.remove_self()
-                    else:
-                        for arrow in list(getattr(item, "connected_arrows", []) or []):
+                # --- BƯỚC PHỤ: dọn kết nối / rotation. Những bước này KHÔNG được
+                #     phép chặn việc gỡ item khỏi scene (xem lý giải bên dưới).
+                try:
+                    if isinstance(item, Widget):
+                        if hasattr(item, "exit_rotate_mode"):
+                            item.exit_rotate_mode()
+                        if isinstance(item, ConnectionWidget):
+                            item.remove_self()
+                        else:
+                            for arrow in list(getattr(item, "connected_arrows", []) or []):
+                                try:
+                                    arrow.remove_self()
+                                except Exception:
+                                    pass
                             try:
-                                arrow.remove_self()
+                                item.connected_arrows.clear()
                             except Exception:
                                 pass
-                        try:
-                            item.connected_arrows.clear()
-                        except Exception:
-                            pass
-            except Exception:
-                pass
-
-            # --- BƯỚC QUYẾT ĐỊNH: buộc item ra khỏi scene, bất kể bước phụ ở
-            #     trên có ném exception. Trước đây removeItem() nằm CÙNG một
-            #     khối try với dọn mũi tên kết nối: khi một ConnectionWidget
-            #     trong connected_arrows đã bị destroy ở tầng C++ (thường xảy ra
-            #     sau khi nối dây Physical Model / chạy mô phỏng),
-            #     arrow.remove_self() ném lỗi -> except -> continue -> bỏ qua
-            #     luôn removeItem, khiến đối tượng (vd. spring) VẪN CÒN trên
-            #     canvas mà không báo lỗi (người dùng tưởng đã xóa nhưng chưa).
-            # VideoWidget: giải phóng player/audio/sink vì delete_all là xoá vĩnh
-            # viễn (không qua undo) -> tránh rò nguồn media (log QFFmpeg::Demuxer).
-            if isinstance(item, VideoWidget) and hasattr(item, "cleanup"):
-                try:
-                    item.cleanup()
                 except Exception:
                     pass
 
-            try:
-                self.removeItem(item)
-            except Exception:
-                pass
+                # --- BƯỚC QUYẾT ĐỊNH: buộc item ra khỏi scene, bất kể bước phụ ở
+                #     trên có ném exception. VideoWidget cần cleanup() tránh rò media.
+                if isinstance(item, VideoWidget) and hasattr(item, "cleanup"):
+                    try:
+                        item.cleanup()
+                    except Exception:
+                        pass
 
-            # --- Đồng bộ UI đang theo dõi scene (Widget Control Center,
-            #     GroupFrame...). delete_all trước đây BỎ SÓT bước emit này (khác
-            #     với DeleteWidgetCommand của phím Delete) khiến table vẫn giữ
-            #     tham chiếu đối tượng đã xóa.
-            if isinstance(item, Widget) and hasattr(self, "widget_removed"):
                 try:
-                    self.widget_removed.emit(item)
+                    if item.scene() is self:
+                        self.removeItem(item)
                 except Exception:
                     pass
+
+                # --- Đồng bộ UI đang theo dõi scene (Widget Control Center, GroupFrame...)
+                if isinstance(item, Widget) and hasattr(self, "widget_removed"):
+                    try:
+                        self.widget_removed.emit(item)
+                    except Exception:
+                        pass
+        finally:
+            progress.finish()
 
         self.update()
         if not dirty.isNull():

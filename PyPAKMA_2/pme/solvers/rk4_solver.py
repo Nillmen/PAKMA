@@ -22,13 +22,14 @@ class RungeKutta4Solver(BaseSolver):
         var_t = self.params.integrator
         t0 = self.time
         dt = self.dt
+
+        # 0. Doc mau do luong moi cho buoc nay vao self.state (tien provider 1 mau)
+        #    TRUOC khi tao y0_state de k1..k4 giu dung zero-order hold va self.state
+        #    cuoi buoc cung mang gia tri measure moi nhat.
+        self.eval_measures(self.state, advance=True)
+
         y0_state = dict(self.state)
-
         cum_models = self.topology.list_of_cumulates.models
-
-        # 0. Doc mau do luong moi cho buoc nay (tien provider 1 mau). Cac
-        #    giai doan k2/k3/k4 dung lai mau giu nguyen qua ban copy y0_state.
-        self.eval_measures(y0_state, advance=True)
 
         # --- Giai doan 1 (k1) ---
         self.eval_functions_and_variations(y0_state)

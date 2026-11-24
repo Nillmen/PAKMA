@@ -595,11 +595,15 @@ class OrtSheet(PropertyDialogSheet):
             return True
 
         names = self._object_names()
+        exported_vars = self.get_exported_variables() if hasattr(self, "get_exported_variables") else []
+        all_vars = self.get_all_model_variables() if hasattr(self, "get_all_model_variables") else []
+        known_vars = list(dict.fromkeys(list(exported_vars or []) + list(all_vars or [])))
         self._syncing_simple = True
         try:
             self._simple_page.set_objects(names)
+            self._simple_page.set_variables(known_vars)
             converted = self._simple_page.set_terms(
-                self.edit_x.text(), self.edit_y.text(), names)
+                self.edit_x.text(), self.edit_y.text(), names, known_vars=known_vars)
         finally:
             self._syncing_simple = False
 

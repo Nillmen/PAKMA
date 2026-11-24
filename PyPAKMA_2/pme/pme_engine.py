@@ -94,6 +94,10 @@ class PMEEngine(QObject):
         self.script_interpreter = None
         # Snapshot model.data cua moi Widget luc bam Play (de tra ve thiet ke).
         self._design_snapshot: dict = {}
+        # Snapshot thread-safe cho GUI controls (measureType==6, BUG-08).
+        import threading
+        self._gui_control_lock = threading.Lock()
+        self._gui_control_values: dict[str, float] = {}
         # Nha cung cap gia tri kenh do (chi tao khi mo hinh co PM Measure).
         self.measle_manager = None
 
@@ -187,21 +191,60 @@ class PMEEngine(QObject):
             self.measle_manager = None
         return self.measle_manager
 
+    def _refresh_gui_control_snapshot(self):
+        """Doc gia tri ban dau cua cac GUI control tren Tab Animation (GUI thread)."""
+        reader = getattr(self.view, "read_gui_control_values", None)
+        if not callable(reader):
+            return
+        try:
+            vals = reader() or {}
+        except Exception:
+            vals = {}
+        with self._gui_control_lock:
+            self._gui_control_values.update(vals)
+            if hasattr(self, "user_overrides") and self.user_overrides:
+                self._gui_control_values.update(self.user_overrides)
+
+    def set_gui_control_value(self, name: str, val: float):
+        """Cap nhat thread-safe gia tri 1 GUI control de solver doc o measureType==6."""
+        try:
+            num = float(val)
+        except (TypeError, ValueError):
+            return
+        with self._gui_control_lock:
+            self._gui_control_values[str(name)] = num
+
+    def get_gui_control_value(self, name: str, default: float = 0.0) -> float:
+        """Doc thread-safe gia tri GUI control (goi tu PMEThread/BaseSolver)."""
+        with self._gui_control_lock:
+            if name in self._gui_control_values:
+                return float(self._gui_control_values[name])
+        return float(default)
+
     def _create_solver(self) -> BaseSolver:
         """Khởi tạo bộ giải số tương ứng với tùy chọn cấu hình."""
         self.topology = ModelTopology(self.doc)
         opt = self.doc.settings.get_int("coreProgramOption", 0)
+
+        # Nap gia tri GUI control khoi dau (GUI thread) truoc khi khoi chay solver (BUG-08).
+        self._refresh_gui_control_snapshot()
 
         # Chèn provider đo lường (nếu mô hình có PM Measure) vào bộ giải.
         provider = self._build_measle_provider()
 
         # Ánh xạ tùy chọn phương pháp giải số
         if opt in (SOLVER_OPT_RK4_LN, SOLVER_OPT_RK4_QN):
-            solver = RungeKutta4Solver(self.doc, self.topology, provider=provider)
+            solver = RungeKutta4Solver(
+                self.doc, self.topology, provider=provider,
+                gui_control_reader=self.get_gui_control_value)
         elif opt in (SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_EULER_ENHANCED_QN):
-            solver = EulerSolver(self.doc, self.topology, enhanced=True, provider=provider)
+            solver = EulerSolver(
+                self.doc, self.topology, enhanced=True, provider=provider,
+                gui_control_reader=self.get_gui_control_value)
         else:
-            solver = EulerSolver(self.doc, self.topology, enhanced=False, provider=provider)
+            solver = EulerSolver(
+                self.doc, self.topology, enhanced=False, provider=provider,
+                gui_control_reader=self.get_gui_control_value)
 
         if hasattr(self, "user_overrides") and solver and hasattr(solver, "state"):
             solver.state.update(self.user_overrides)
@@ -598,6 +641,7 @@ class PMEEngine(QObject):
         if not hasattr(self, "user_overrides"):
             self.user_overrides = {}
         self.user_overrides[var_name] = num
+        self.set_gui_control_value(var_name, num)
 
         if self.solver and hasattr(self.solver, "state"):
             self.solver.state[var_name] = self.user_overrides[var_name]

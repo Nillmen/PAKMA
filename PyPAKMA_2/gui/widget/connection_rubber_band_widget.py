@@ -32,10 +32,14 @@ class ConnectionRubberBandWidget(QGraphicsPathItem):
         self.setPen(self.pen_searching)
         self._arrow_color = QColor(RUBBERBAND_COLOR_SEARCHING)
 
-    def set_target_pos(self, scene_pos: QPointF, target_widget=None):
+    def set_target_pos(self, scene_pos: QPointF, target_widget=None, is_invalid: bool = False):
         """Cập nhật tọa độ đích và trạng thái kiểm tra tính hợp lệ của liên kết."""
         self.to_widget = target_widget
-        if target_widget and target_widget != self.source:
+        if is_invalid:
+            self.to_pos = target_widget.scenePos() if target_widget else scene_pos
+            self.setPen(self.pen_invalid)
+            arrow_color = QColor(RUBBERBAND_COLOR_INVALID)
+        elif target_widget and target_widget != self.source:
             self.to_pos = target_widget.scenePos()
             self.setPen(self.pen_valid)
             arrow_color = QColor(RUBBERBAND_COLOR_VALID)

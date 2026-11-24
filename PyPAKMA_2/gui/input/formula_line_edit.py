@@ -161,8 +161,9 @@ class FormulaLineEdit(QLineEdit):
             "border:none;padding-left:6px;padding-right:4px;}")
         self._pretty_overlay.hide()
 
-        # Scene reference for @o (animation scope only)
+        # Scene reference for @o (animation scope & static @o snapshot in model scope)
         self._scene_ref = None
+        self._animation_scene_ref = None
         self._excluded_widget = None  # Widget dang bi edit -> loai khoi @o list
         self._pending_object: Optional[str] = None  # "<Ball>" cho coord sub-popup
 
@@ -202,6 +203,64 @@ class FormulaLineEdit(QLineEdit):
                         self._excluded_widget = ow
                 return cand
             w = w.parentWidget()
+        return None
+
+    def set_animation_scene(self, scene):
+        """Giữ reference tới QGraphicsScene của Tab Animation cho @o tĩnh trong scope='model'."""
+        self._animation_scene_ref = scene
+
+    def _get_animation_scene(self):
+        """Tìm scene của Tab Animation: dùng _animation_scene_ref nếu có, hoặc dò lên MainView."""
+        if self._animation_scene_ref is not None:
+            return self._animation_scene_ref
+        if self.scope == "animation":
+            return self._get_scene()
+        w = self.parentWidget()
+        while w is not None:
+            gv = getattr(w, "graph_view", None)
+            if gv is not None:
+                panel = getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)
+                if panel is not None and hasattr(panel, "items"):
+                    self._animation_scene_ref = panel
+                    return panel
+            mv = getattr(w, "main_view", None)
+            if mv is not None:
+                gv = getattr(mv, "graph_view", None)
+                panel = (getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)) if gv is not None else None
+                if panel is not None and hasattr(panel, "items"):
+                    self._animation_scene_ref = panel
+                    return panel
+            # Nếu dialog mở từ PMView -> widget.scene().views()[0].window().main_view
+            ow = getattr(w, "widget", None)
+            if ow is not None and hasattr(ow, "scene") and ow.scene() is not None:
+                for v in (ow.scene().views() or []):
+                    win = v.window() if hasattr(v, "window") else None
+                    mv = getattr(win, "main_view", None) if win is not None else None
+                    gv = getattr(mv, "graph_view", None) if mv is not None else None
+                    panel = (getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)) if gv is not None else None
+                    if panel is not None and hasattr(panel, "items"):
+                        self._animation_scene_ref = panel
+                        return panel
+            w = w.parentWidget()
+        return None
+
+    def _find_widget_in_scene(self, scene, obj_name: str):
+        """Tìm Animation Widget theo tên (không phân biệt hoa/thường) trong scene."""
+        if scene is None or not obj_name:
+            return None
+        from gui.widget.widget import Widget as _WidgetCls
+        name_clean = obj_name.strip().lower()
+        for w in scene.items():
+            if isinstance(w, _WidgetCls) and getattr(w, "name", ""):
+                if getattr(w, "_is_handle", False) or getattr(w, "_is_modifier", False):
+                    continue
+                w_name = getattr(w, "name", "").strip().lower()
+                m_name = (
+                    w.model.name.strip().lower()
+                    if hasattr(w, "model") and w.model and hasattr(w.model, "name") else ""
+                )
+                if w_name == name_clean or m_name == name_clean:
+                    return w
         return None
 
     def set_excluded_widget(self, widget):
@@ -1034,6 +1093,9 @@ class FormulaLineEdit(QLineEdit):
             if self.scope == "animation" and self._get_scene():
                 items.append(("@o", COMPLETER_BADGE_COLORS["obj"], "@o",
                               tr("completer.cat_objects", "Access scene objects"), False))
+            elif self.scope == "model" and self._get_animation_scene():
+                items.append(("@o", COMPLETER_BADGE_COLORS["obj"], "@o",
+                              tr("completer.cat_objects_static", "Animation objects (insert static value)"), False))
             self._completer.set_items(items)
             cursor_rect = self.cursorRect()
             global_pos = self.mapToGlobal(cursor_rect.bottomLeft()) + QPoint(0, 4)
@@ -1072,59 +1134,52 @@ class FormulaLineEdit(QLineEdit):
                     continue
                 items.append(("const", COMPLETER_BADGE_COLORS["const"], const, tr("completer.badge_const"), False))
 
-        # 3. Nếu mode là 'o' (chi scope animation): Chỉ đối tượng scene
-        scene = self._get_scene()
-        if match and trigger_mode == "o" and scene and self.scope == "animation":
+        # 3. Mode 'o':
+        #    - scope="animation": đối tượng trên scene hiện tại (tham chiếu hoặc self-static)
+        #    - scope="model" (Mục 5.4): đối tượng trên Tab Animation -> CHÈN GIÁ TRỊ SỐ TĨNH
+        anim_scene = self._get_scene() if self.scope == "animation" else self._get_animation_scene()
+        if match and trigger_mode == "o" and anim_scene:
             from gui.widget.widget import Widget
-            for w in scene.items():
+            for w in anim_scene.items():
                 if isinstance(w, Widget) and getattr(w, "name", ""):
                     if getattr(w, "_is_handle", False) or getattr(w, "_is_modifier", False):
                         continue
                     cls_name = w.__class__.__name__.replace("Widget", "")
-                    is_self = (self._excluded_widget is not None
-                               and w is self._excluded_widget)
-                    if is_self:
-                        # Cho phep tham chieu CHINH no, nhung gia tri chen vao se
-                        # la HANG SO (toa do/kich thuoc hien tai) de tranh tu
-                        # tham chieu gay deadlock (xem _self_snapshot_value).
+                    if self.scope == "model":
+                        cls_name = f"{cls_name} → " + tr("completer.static_value_hint", "static value")
+                    elif self._excluded_widget is not None and w is self._excluded_widget:
                         cls_name = tr("completer.self_hint",
                                       "this object \u2192 fixed value")
                     items.append(("obj", COMPLETER_BADGE_COLORS["obj"],
                                   f"<{w.name}>", cls_name, False))
 
         # 4. Coord sub-popup (sau `<Name>.`): liet ke thuoc tinh SO theo LOAI doi tuong.
-        #    Tim widget trong scene -> phan loai -> REF_CATALOG[loai] (anchor/geom/size/...
-        #    theo nhom). Khong tim duoc widget/loai -> fallback dung BLOCK_ANCHORS nhu cu.
         if coord_trigger:
             obj_name = coord_trigger.group(1).strip()
-            target_w = None
-            if scene:
-                from gui.widget.widget import Widget as _WidgetCls
-                name_clean = obj_name.strip().lower()
-                for w in scene.items():
-                    if isinstance(w, _WidgetCls) and getattr(w, "name", ""):
-                        if getattr(w, "_is_handle", False) or getattr(w, "_is_modifier", False):
-                            continue
-                        w_name = getattr(w, "name", "").strip().lower()
-                        m_name = (w.model.name.strip().lower()
-                                  if hasattr(w, "model") and w.model and hasattr(w.model, "name") else "")
-                        if w_name == name_clean or m_name == name_clean:
-                            target_w = w
-                            break
+            target_w = self._find_widget_in_scene(anim_scene, obj_name)
             catalog = catalog_for_widget(target_w)  # target_w=None -> fallback 'unknown'
-            # Sap xep theo nhom (anchor/geom/size/state/special) de user thay tach bach.
             ordered = []
             for grp in REF_GROUP_ORDER:
                 ordered.extend([(tok, g) for (tok, g) in catalog if g == grp])
             ordered.extend([(tok, g) for (tok, g) in catalog if g not in REF_GROUP_ORDER])
             seen_tok: Set[str] = set()
+            from gui.util.widget_snapshot import eval_widget_snapshot_value, unit_label_for_token
+            from util.math_util import format_number
             for tok, grp in ordered:
                 if tok in seen_tok:
                     continue
                 seen_tok.add(tok)
                 badge = REF_GROUP_LABELS.get(grp, grp)
-                items.append((badge, COMPLETER_BADGE_COLORS["obj"], tok,
-                              f"<{obj_name}>.{tok}", False))
+                if self.scope == "model" and target_w is not None:
+                    val = eval_widget_snapshot_value(target_w, tok)
+                    if val is None:
+                        continue
+                    unit = unit_label_for_token(tok)
+                    unit_suffix = f" {unit}" if unit else ""
+                    desc = f"= {format_number(val)}{unit_suffix} ({tr('completer.static_value_hint', 'static value')})"
+                else:
+                    desc = f"<{obj_name}>.{tok}"
+                items.append((badge, COMPLETER_BADGE_COLORS["obj"], tok, desc, False))
 
         if not items:
             self._completer.hide()
@@ -1154,9 +1209,22 @@ class FormulaLineEdit(QLineEdit):
                 prefix = text_before_cursor[:coord_match.start()]
                 obj_part = coord_match.group(1)  # "<Ball>."
                 obj_name = (coord_match.group(2) or "").strip()
-                # Neu doi tuong la CHINH widget dang sua -> chen HANG SO hien tai
-                # (giai <self>.<prop> ra so) thay vi <self>.<prop>, tranh tu
-                # tham chieu deadlock. Khong giai duoc so -> giu symbolic.
+                # 1) scope="model" (Muc 5.4 - Phuong an 1): LUON chen THANG CON SO TINH
+                #    tu Tab Animation, TUYET DOI KHONG chen tham chieu song <obj>.prop
+                #    de dam bao 0% deadlock, 0% hong RK4, 100% tuong thich .pap.
+                if self.scope == "model":
+                    from gui.util.widget_snapshot import eval_widget_snapshot_value
+                    from util.math_util import format_number
+                    target_w = self._find_widget_in_scene(self._get_animation_scene(), obj_name)
+                    const_val = eval_widget_snapshot_value(target_w, text)
+                    if const_val is not None:
+                        num_str = format_number(const_val)
+                        new_text = prefix + num_str + text_after_cursor
+                        self.setText(new_text)
+                        self.setCursorPosition(len(prefix + num_str))
+                        self._run_validation()
+                    return
+                # 2) scope="animation": Neu doi tuong la CHINH widget dang sua -> chen HANG SO hien tai
                 const_val = self._self_snapshot_value(obj_name, text)
                 if const_val is not None:
                     from util.math_util import format_number

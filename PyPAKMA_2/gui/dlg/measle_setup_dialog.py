@@ -8,12 +8,13 @@ Toan bo chay duoc KHONG can phan cung: backend LabPro that bai thi
 MeasleManager tu fallback Synthetic (dat trung P30). Cau hinh duoc luu vao
 doc.settings (measle*) de round-trip .pap o muc toi thieu (P32.5).
 """
+import threading
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QFormLayout,
     QLabel, QLineEdit, QComboBox, QCheckBox, QPushButton, QSpinBox,
-    QGroupBox, QDialogButtonBox, QMessageBox,
+    QGroupBox, QDialogButtonBox, QMessageBox, QProgressDialog,
 )
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
 
 from util.i18n import tr
 from util.resource_manager import load_stylesheet
@@ -41,6 +42,29 @@ SET_WAVEFORMS = "measleWaveforms"
 _BAUDRATES = ["9600", "19200", "38400", "57600", "115200"]
 
 
+class _BackendConnectWorker(QThread):
+    """Luong nen ket noi thiet bi serial LabPro co ho tro huy som (BUG-03)."""
+    finished_connect = pyqtSignal(str, bool)  # (backend_used, was_canceled)
+
+    def __init__(self, manager, backend: str, port: str, baudrate: int,
+                 cancel_event: threading.Event, parent=None):
+        super().__init__(parent)
+        self._manager = manager
+        self._backend = backend
+        self._port = port
+        self._baudrate = baudrate
+        self._cancel_event = cancel_event
+
+    def run(self):
+        used = self._manager.set_backend(
+            self._backend,
+            port=self._port,
+            baudrate=self._baudrate,
+            cancel_event=self._cancel_event,
+        )
+        self.finished_connect.emit(used, self._cancel_event.is_set())
+
+
 class MeasleSetupDialog(QDialog):
     """Trung tam dieu khien thiet bi do (anh xa MeasleControlCenter.java)."""
 
@@ -49,6 +73,9 @@ class MeasleSetupDialog(QDialog):
         self.manager = manager or get_shared_measle_manager()
         self.doc = doc
         self._rows = []  # list[(checkbox, combo, channel_name)]
+        self._connect_worker = None
+        self._connect_cancel = None
+        self._connect_progress = None
 
         self.setWindowTitle(tr("measle.setup_title", "Measle Setup"))
         self.setModal(True)
@@ -170,11 +197,78 @@ class MeasleSetupDialog(QDialog):
         self._rebuild_channel_rows()
 
     def _apply_backend(self):
-        """Chon backend; LabPro khong mo duoc cong -> tu fallback Synthetic."""
-        used = self.manager.set_backend(
-            self._backend_key(), port=self.edit_port.text().strip() or "COM1",
-            baudrate=int(self.combo_baud.currentText()))
-        if used == BACKEND_LABPRO:
+        """Chon backend; LabPro ket noi tren luong nen kem WaitCursor + nut Cancel (BUG-03)."""
+        backend = self._backend_key()
+        port = self.edit_port.text().strip() or "COM1"
+        baudrate = int(self.combo_baud.currentText())
+
+        if backend != BACKEND_LABPRO:
+            used = self.manager.set_backend(backend, port=port, baudrate=baudrate)
+            self._on_backend_connect_done(used, False)
+            return
+
+        # Huy worker cu neu dang chay
+        self._cancel_pending_connect()
+
+        cancel_ev = threading.Event()
+        self._connect_cancel = cancel_ev
+        self.btn_connect.setEnabled(False)
+        self.lbl_status.setText(
+            tr("measle.status_connecting", "Connecting to {port}...").format(port=port))
+
+        prog = QProgressDialog(
+            tr("measle.connecting_msg", "Connecting to Vernier LabPro on {port}...").format(port=port),
+            tr("common.cancel", "Cancel"),
+            0, 0, self
+        )
+        prog.setWindowTitle(tr("measle.setup_title", "Measle Setup"))
+        prog.setWindowModality(Qt.WindowModality.WindowModal)
+        prog.setMinimumDuration(0)
+        prog.setAutoClose(False)
+        prog.setAutoReset(False)
+        prog.canceled.connect(self._cancel_pending_connect)
+        self._connect_progress = prog
+
+        app = QApplication_instance()
+        if app is not None:
+            app.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        prog.show()
+
+        worker = _BackendConnectWorker(self.manager, backend, port, baudrate, cancel_ev, self)
+        worker.finished_connect.connect(self._on_backend_connect_done)
+        self._connect_worker = worker
+        worker.start()
+
+    def _cancel_pending_connect(self):
+        if self._connect_cancel is not None:
+            self._connect_cancel.set()
+
+    def _cleanup_connect_ui(self):
+        if self._connect_progress is not None:
+            try:
+                self._connect_progress.canceled.disconnect(self._cancel_pending_connect)
+            except Exception:
+                pass
+            self._connect_progress.close()
+            self._connect_progress.deleteLater()
+            self._connect_progress = None
+            app = QApplication_instance()
+            if app is not None:
+                app.restoreOverrideCursor()
+        self.btn_connect.setEnabled(self._backend_key() == BACKEND_LABPRO)
+
+    def _on_backend_connect_done(self, used: str, canceled: bool):
+        self._cleanup_connect_ui()
+        if self._connect_worker is not None:
+            self._connect_worker.wait(500)
+            self._connect_worker.deleteLater()
+            self._connect_worker = None
+        self._connect_cancel = None
+
+        if canceled:
+            self.lbl_status.setText(
+                tr("measle.status_canceled", "Connection canceled (using synthetic signals)."))
+        elif used == BACKEND_LABPRO:
             self.lbl_status.setText(tr("measle.status_labpro", "LabPro connected."))
         else:
             self.lbl_status.setText(tr(
@@ -345,7 +439,16 @@ class MeasleSetupDialog(QDialog):
                     dev.set_waveform(name, combo.currentData(), enabled=on)
 
     def closeEvent(self, event):
-        """Dong cua so: dung dong ho quet (thiet bi giu trang thai)."""
+        """Dong cua so: dung dong ho quet va huy ket noi dang chay (neu co)."""
+        self._cancel_pending_connect()
+        if self._connect_worker is not None:
+            try:
+                self._connect_worker.finished_connect.disconnect(self._on_backend_connect_done)
+            except Exception:
+                pass
+            self._connect_worker.wait(1000)
+            self._connect_worker = None
+        self._cleanup_connect_ui()
         self.oscilloscope.stop()
         super().closeEvent(event)
 

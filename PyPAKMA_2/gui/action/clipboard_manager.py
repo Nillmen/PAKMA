@@ -105,45 +105,64 @@ class ClipboardManager:
         dx = offset.x() * step
         dy = offset.y() * step
 
-        for item_data in self._items:
-            widget_cls = item_data["class"]
-            prefix = item_data.get("prefix", "w")
+        from util.task_progress import TaskProgress
+        from util.i18n import tr
 
-            # 1. Sinh tên mới duy nhất trong Scene
-            new_name = panel.generate_name(prefix)
+        parent_win = None
+        views = panel.views() if hasattr(panel, "views") else []
+        if views:
+            parent_win = views[0].window()
 
-            # 2. Khởi tạo Widget mới
-            w = widget_cls(name=new_name)
+        total = len(self._items)
+        with TaskProgress(
+            parent=parent_win,
+            label=tr("ui.pasting", "Pasting objects..."),
+            total=total,
+            threshold=80,
+            cancel_text=tr("common.cancel", "Cancel"),
+            title=tr("ui.paste", "Paste"),
+        ) as progress:
+            for item_data in self._items:
+                if progress.tick():
+                    return None
+                widget_cls = item_data["class"]
+                prefix = item_data.get("prefix", "w")
 
-            # 3. Phục hồi kích thước nếu có
-            if hasattr(w, "set_size"):
-                w.set_size(item_data.get("width", 100.0), item_data.get("height", 60.0))
+                # 1. Sinh tên mới duy nhất trong Scene
+                new_name = panel.generate_name(prefix)
 
-            # 4. Thiết lập vị trí mới
-            new_x = item_data["x"] + dx
-            new_y = item_data["y"] + dy
-            w.setPos(new_x, new_y)
+                # 2. Khởi tạo Widget mới
+                w = widget_cls(name=new_name)
 
-            # 5. Phục hồi và cập nhật thuộc tính vào WidgetModel
-            if hasattr(w, "model") and w.model:
-                for k, v in item_data.get("model_attrs", {}).items():
-                    w.model.set(k, v)
-                w.model.set("Name", new_name)
-                w.model.set("x", str(new_x))
-                w.model.set("y", str(new_y))
-                w.model.set("Pos", f"{new_x} {new_y}")
+                # 3. Phục hồi kích thước nếu có
+                if hasattr(w, "set_size"):
+                    w.set_size(item_data.get("width", 100.0), item_data.get("height", 60.0))
 
-            # 6. Phục hồi góc xoay nếu có
-            if "angle" in item_data and hasattr(w, "set_angle"):
-                w.set_angle(item_data["angle"])
+                # 4. Thiết lập vị trí mới
+                new_x = item_data["x"] + dx
+                new_y = item_data["y"] + dy
+                w.setPos(new_x, new_y)
 
-            # 7. Đồng bộ ngược thuộc tính từ model vào widget để hiển thị đúng
-            #    giá trị đã sao chép (text, màu, kích thước, điểm mút...). Nếu bỏ
-            #    bước này, model đã copy đủ nhưng widget vẫn giữ giá trị mặc định.
-            if hasattr(w, "update_from_model"):
-                w.update_from_model()
+                # 5. Phục hồi và cập nhật thuộc tính vào WidgetModel
+                if hasattr(w, "model") and w.model:
+                    for k, v in item_data.get("model_attrs", {}).items():
+                        w.model.set(k, v)
+                    w.model.set("Name", new_name)
+                    w.model.set("x", str(new_x))
+                    w.model.set("y", str(new_y))
+                    w.model.set("Pos", f"{new_x} {new_y}")
 
-            created_widgets.append(w)
+                # 6. Phục hồi góc xoay nếu có
+                if "angle" in item_data and hasattr(w, "set_angle"):
+                    w.set_angle(item_data["angle"])
+
+                # 7. Đồng bộ ngược thuộc tính từ model vào widget để hiển thị đúng
+                #    giá trị đã sao chép (text, màu, kích thước, điểm mút...). Nếu bỏ
+                #    bước này, model đã copy đủ nhưng widget vẫn giữ giá trị mặc định.
+                if hasattr(w, "update_from_model"):
+                    w.update_from_model()
+
+                created_widgets.append(w)
 
         if not created_widgets:
             return None

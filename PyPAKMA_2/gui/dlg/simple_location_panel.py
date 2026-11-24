@@ -26,7 +26,13 @@ from util.constants import (
 from util.i18n import tr
 from util.resource_manager import scale_css_font_sizes
 from util.location_term import AxisTerm, build_axis_term, parse_axis_term
+from util.animation_binding import (
+    AxisBinding, MODE_FIXED, MODE_OBJECT, MODE_VARIABLE,
+    build_axis_binding, parse_axis_binding,
+)
 from util.math_util import format_number
+
+_VAR_DATA_PREFIX = "var:"
 
 # Nhan diem neo theo truc: (khoa i18n, chuoi du phong tieng Anh).
 _ANCHOR_LABELS = {
@@ -57,6 +63,8 @@ class SimpleAxisRow(QWidget):
         # 0.8.5: theo doi lan truoc do row dang "bam vat" hay khong, de phat
         # hien buoc chuyen TUYET DOI -> BAM VAT (phai xoa khoang doi cu).
         self._was_ref = False
+        self._objects: list[str] = []
+        self._variables: list[str] = []
 
         self.combo_object = QComboBox(self)
         self.combo_object.setSizePolicy(
@@ -71,6 +79,19 @@ class SimpleAxisRow(QWidget):
         # tinh theo ten dai nhat, chu khong phai o trong.
         fit_fixed_width(self.combo_anchor, _ANCHOR_WIDTH)
 
+        # He so ti le Factor cho che do "Theo bien Model" (PAKMA 2002 - Muc 5.1)
+        self.edit_factor = QLineEdit(self)
+        self.edit_factor.setFixedWidth(56)
+        self.edit_factor.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.edit_factor.setValidator(
+            make_number_validator(self.edit_factor, "float"))
+        self.edit_factor.setPlaceholderText("×1")
+        self.edit_factor.setText("1")
+        self.edit_factor.setToolTip(
+            tr("dialog.location_factor_tip", "Scale factor multiplying the Model variable (default 1)."))
+        self.edit_factor.setVisible(False)
+
         self.edit_offset = QLineEdit(self)
         self.edit_offset.setFixedWidth(_OFFSET_WIDTH)
         self.edit_offset.setAlignment(
@@ -84,48 +105,98 @@ class SimpleAxisRow(QWidget):
         row.setSpacing(6)
         row.addWidget(self.combo_object, 1)
         row.addWidget(self.combo_anchor)
+        row.addWidget(self.edit_factor)
         row.addWidget(self.edit_offset)
 
         self.combo_object.currentIndexChanged.connect(self._on_changed)
         self.combo_anchor.currentIndexChanged.connect(self._on_changed)
+        self.edit_factor.textEdited.connect(self._on_changed)
         self.edit_offset.textEdited.connect(self._on_changed)
         self._update_state()
 
     # ------------------------------------------------------------- dữ liệu
+    def _current_raw_data(self) -> str:
+        return str(self.combo_object.currentData() or "").strip()
+
+    def variable_name(self) -> str:
+        """Tên biến Model đang gắn ("" nếu không ở chế độ Theo biến Model)."""
+        raw = self._current_raw_data()
+        if raw.startswith(_VAR_DATA_PREFIX):
+            return raw[len(_VAR_DATA_PREFIX):].strip()
+        return ""
+
+    def has_variable(self) -> bool:
+        return bool(self.variable_name())
+
     def object_name(self) -> str:
         """Tên vật đang bám theo ("" = không bám vật nào)."""
-        return str(self.combo_object.currentData() or "").strip()
+        raw = self._current_raw_data()
+        if raw.startswith(_VAR_DATA_PREFIX):
+            return ""
+        return raw
 
     def has_reference(self) -> bool:
         """Trục này có đang bám theo vật khác không."""
         return bool(self.object_name())
 
+    def _factor_value(self) -> float:
+        text = self.edit_factor.text().strip()
+        if not text:
+            return 1.0
+        try:
+            return float(text.replace(",", "."))
+        except ValueError:
+            return 1.0
+
     def term(self) -> str:
         """Chuỗi công thức của trục này (dùng luôn cho ô xterm/yterm).
 
-        Cả ô nhập, token <vat>.centery và công thức yterm đều thống nhất theo
-        quy ước Y-hướng-lên (dương = đi lên), nên giữ nguyên dấu khoảng dời.
+        Ho tro ca 3 che do PAKMA 2002: Co dinh (so), Theo bien Model (var * factor + offset),
+        va Bam vat khac (<vat>.anchor + offset).
         """
+        var = self.variable_name()
+        if var:
+            return build_axis_binding(
+                AxisBinding(
+                    mode=MODE_VARIABLE,
+                    offset=self._offset_value(),
+                    var_name=var,
+                    factor=self._factor_value(),
+                )
+            )
         name = self.object_name()
         prop = (self.combo_anchor.currentData()
                 or LOCATION_DEFAULT_ANCHOR[self.axis]) if name else ""
         offset = self._offset_value()
         return build_axis_term(AxisTerm(name or None, prop, offset))
 
-    def set_objects(self, names: Sequence[str]):
-        """Nạp danh sách vật chọn được (giữ lựa chọn cũ nếu còn)."""
-        current = self.object_name()
+    def _rebuild_source_combo(self):
+        current = self._current_raw_data()
         self._syncing = True
         try:
             self.combo_object.clear()
             self.combo_object.addItem(tr("dialog.location_no_follow", LBL_NO_FOLLOW), "")
-            for name in names:
+            for name in self._objects:
                 self.combo_object.addItem(name, name)
+            if self._variables:
+                var_prefix = tr("dialog.binding_var_prefix", "Var:")
+                for vname in self._variables:
+                    self.combo_object.addItem(f"{var_prefix} {vname}", f"{_VAR_DATA_PREFIX}{vname}")
             index = self.combo_object.findData(current) if current else 0
             self.combo_object.setCurrentIndex(max(index, 0))
         finally:
             self._syncing = False
         self._update_state()
+
+    def set_objects(self, names: Sequence[str]):
+        """Nạp danh sách vật chọn được (giữ lựa chọn cũ nếu còn)."""
+        self._objects = [str(n).strip() for n in names if str(n).strip()]
+        self._rebuild_source_combo()
+
+    def set_variables(self, var_names: Sequence[str]):
+        """Nạp danh sách biến Model chọn được cho chế độ Theo biến (PAKMA 2002)."""
+        self._variables = [str(v).strip() for v in var_names if str(v).strip()]
+        self._rebuild_source_combo()
 
     def set_term(self, term: AxisTerm) -> bool:
         """Điền các ô từ một trục đã phân tích; False nếu không biểu diễn được."""
@@ -137,12 +208,41 @@ class SimpleAxisRow(QWidget):
                 self.combo_object.setCurrentIndex(0)
                 self.combo_anchor.setCurrentIndex(
                     self.combo_anchor.findData(LOCATION_DEFAULT_ANCHOR[self.axis]))
+                self.edit_factor.setText("1")
                 self.edit_offset.setText(format_number(term.offset))
             else:
                 self.combo_object.setCurrentIndex(self._find_object(term.object_name))
                 self.combo_anchor.setCurrentIndex(
                     self.combo_anchor.findData(term.prop))
+                self.edit_factor.setText("1")
                 self.edit_offset.setText(format_number(term.offset))
+        finally:
+            self._syncing = False
+        self._update_state()
+        return True
+
+    def can_show_binding(self, binding: AxisBinding) -> bool:
+        if binding.is_fixed:
+            return True
+        if binding.is_object:
+            return (self._find_object(binding.object_name) >= 0
+                    and self.combo_anchor.findData(binding.prop) >= 0)
+        if binding.is_variable:
+            return self._find_variable(binding.var_name) >= 0
+        return False
+
+    def set_binding(self, binding: AxisBinding) -> bool:
+        """Điền các ô từ AxisBinding (Fixed / Object / Variable)."""
+        if not self.can_show_binding(binding):
+            return False
+        if not binding.is_variable:
+            at = binding.to_axis_term()
+            return self.set_term(at) if at is not None else False
+        self._syncing = True
+        try:
+            self.combo_object.setCurrentIndex(self._find_variable(binding.var_name))
+            self.edit_factor.setText(format_number(binding.factor))
+            self.edit_offset.setText(format_number(binding.offset))
         finally:
             self._syncing = False
         self._update_state()
@@ -160,7 +260,19 @@ class SimpleAxisRow(QWidget):
         """Chỉ số của vật trong combo (không phân biệt hoa/thường); -1 nếu không có."""
         target = (name or "").strip().lower()
         for index in range(self.combo_object.count()):
-            if str(self.combo_object.itemData(index) or "").strip().lower() == target:
+            data = str(self.combo_object.itemData(index) or "").strip()
+            if data.startswith(_VAR_DATA_PREFIX):
+                continue
+            if data.lower() == target:
+                return index
+        return -1
+
+    def _find_variable(self, name: str) -> int:
+        """Chỉ số của biến Model trong combo; -1 nếu không có."""
+        target = f"{_VAR_DATA_PREFIX}{(name or '').strip().lower()}"
+        for index in range(self.combo_object.count()):
+            data = str(self.combo_object.itemData(index) or "").strip().lower()
+            if data == target:
                 return index
         return -1
 
@@ -191,16 +303,25 @@ class SimpleAxisRow(QWidget):
         self.changed.emit()
 
     def _update_state(self):
-        """Khoá combo điểm khi không bám vật nào + đổi tooltip cho đúng nghĩa."""
+        """Chuyen trang thai hien thi theo nguon chon: Co dinh / Bam vat / Bien Model."""
         has_ref = self.has_reference()
+        has_var = self.has_variable()
         self._was_ref = has_ref
+        self.combo_anchor.setVisible(not has_var)
         self.combo_anchor.setEnabled(has_ref)
-        self.edit_offset.setToolTip(
-            tr("dialog.location_offset_rel_tip",
-               "Distance from the anchor of the object above.")
-            if has_ref else
-            tr("dialog.location_offset_abs_tip",
-               "No object followed: this value is the absolute coordinate."))
+        self.edit_factor.setVisible(has_var)
+        if has_var:
+            self.edit_offset.setToolTip(
+                tr("dialog.location_offset_var_tip",
+                   "Base offset (origin) added to Variable × Factor."))
+        elif has_ref:
+            self.edit_offset.setToolTip(
+                tr("dialog.location_offset_rel_tip",
+                   "Distance from the anchor of the object above."))
+        else:
+            self.edit_offset.setToolTip(
+                tr("dialog.location_offset_abs_tip",
+                   "No object followed: this value is the absolute coordinate."))
 
 
 class SimpleLocationPanel(QWidget):
@@ -242,13 +363,34 @@ class SimpleLocationPanel(QWidget):
         self.row_x.set_objects(names)
         self.row_y.set_objects(names)
 
-    def set_terms(self, term_x: str, term_y: str, known_names: Iterable[str]) -> bool:
+    def set_variables(self, var_names: Iterable[str]):
+        """Nạp danh sách biến Model cho cả hai trục (chế độ Theo biến PAKMA 2002)."""
+        var_names = list(var_names)
+        self.row_x.set_variables(var_names)
+        self.row_y.set_variables(var_names)
+
+    def set_terms(self, term_x: str, term_y: str, known_names: Iterable[str],
+                  known_vars: Iterable[str] = ()) -> bool:
         """Điền hai trục từ chuỗi công thức; False nếu có trục không rút gọn được.
 
-        Kiểm tra CẢ HAI trục trước khi ghi để không bao giờ rơi vào trạng thái
-        nửa vời (X đã đổi, Y vẫn là công thức cũ).
+        Hỗ trợ cả 3 dạng PAKMA 2002: số cố định, bám vật khác, và biến Model tuyến tính
+        (var * factor + offset). Kiểm tra CẢ HAI trục trước khi ghi để không bao giờ
+        rơi vào trạng thái nửa vời.
         """
         known = list(known_names)
+        kvars = list(known_vars)
+        if kvars:
+            bx = parse_axis_binding(term_x, known, kvars)
+            by = parse_axis_binding(term_y, known, kvars)
+            if bx is None or by is None:
+                return False
+            if not self.row_x.can_show_binding(bx) or not self.row_y.can_show_binding(by):
+                return False
+            self.row_x.set_binding(bx)
+            self.row_y.set_binding(by)
+            self._update_preview()
+            return True
+
         axis_x = parse_axis_term(term_x, known)
         axis_y = parse_axis_term(term_y, known)
         if axis_x is None or axis_y is None:

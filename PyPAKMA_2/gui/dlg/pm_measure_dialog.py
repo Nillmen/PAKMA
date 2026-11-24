@@ -116,21 +116,59 @@ class PMMeasureDialog(BasePropertyDialog):
         for ch in names:
             self.combo_channel.addItem(ch)
 
-    def _populate_gui_elements(self):
-        """Liệt kê các phần tử Scrollbar và Button trên Scene."""
-        self.combo_gui.clear()
+    _GUI_CONTROL_KEYWORDS = ("Scrollbar", "Button", "Edit", "Choice", "Option", "Touchpad")
+
+    def _find_animation_items(self):
+        """Lay danh sach item tren Tab Animation (BUG-07: khong quet nham Tab Model).
+
+        Thu tim MainView -> graph_view.panel/canvas_scene tu parent/window; neu
+        chay doc lap (test/modelInAnimation) thi fallback sang scene cua widget.
+        """
+        candidates = []
+        p = self.parent()
+        while p is not None:
+            gv = getattr(p, "graph_view", None)
+            if gv is not None:
+                panel = getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)
+                if panel is not None and hasattr(panel, "items"):
+                    return list(panel.items())
+            mv = getattr(p, "main_view", None)
+            if mv is not None:
+                gv = getattr(mv, "graph_view", None)
+                if gv is not None:
+                    panel = getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)
+                    if panel is not None and hasattr(panel, "items"):
+                        return list(panel.items())
+            p = p.parent() if callable(getattr(p, "parent", None)) else None
+
         scene = self.widget.scene() if self.widget else None
-        found_any = False
-        if scene:
-            for it in scene.items():
-                c_name = it.__class__.__name__
-                if "Scrollbar" in c_name or "Button" in c_name:
-                    w_name = getattr(it, "name", "")
-                    if w_name:
-                        self.combo_gui.addItem(w_name)
-                        found_any = True
-        if not found_any:
-            self.combo_gui.addItem(tr('dialog.none_on_canvas', "None (No scrollbar/button on canvas)"))
+        if scene is not None:
+            views = scene.views() if hasattr(scene, "views") else []
+            for v in views:
+                win = v.window() if hasattr(v, "window") else None
+                mv = getattr(win, "main_view", None) if win is not None else None
+                gv = getattr(mv, "graph_view", None) if mv is not None else None
+                panel = (getattr(gv, "panel", None) or getattr(gv, "canvas_scene", None)) if gv is not None else None
+                if panel is not None and hasattr(panel, "items"):
+                    return list(panel.items())
+            candidates = list(scene.items())
+        return candidates
+
+    def _populate_gui_elements(self):
+        """Liệt kê các phần tử điều khiển GUI trên Tab Animation (Scrollbar, Button, Edit, Choice, Option, Touchpad)."""
+        self.combo_gui.clear()
+        self._has_real_gui_controls = False
+        seen = set()
+        for it in self._find_animation_items():
+            c_name = it.__class__.__name__
+            if any(k in c_name for k in self._GUI_CONTROL_KEYWORDS):
+                w_name = getattr(it, "name", "")
+                if w_name and w_name not in seen:
+                    seen.add(w_name)
+                    self.combo_gui.addItem(w_name)
+                    self._has_real_gui_controls = True
+        if not self._has_real_gui_controls:
+            self.combo_gui.addItem(tr('dialog.none_on_canvas', "None (No GUI control on canvas)"), "")
 
     def _update_source_controls(self):
         is_gui = self.rb_gui.isChecked()
@@ -141,7 +179,10 @@ class PMMeasureDialog(BasePropertyDialog):
         is_gui = self.rb_gui.isChecked()
         self.widget.measure_type = 6 if is_gui else 9
         if is_gui:
-            self.widget.gui_element = self.combo_gui.currentText()
+            if not getattr(self, "_has_real_gui_controls", True) and self.combo_gui.currentData() == "":
+                self.widget.gui_element = ""
+            else:
+                self.widget.gui_element = self.combo_gui.currentText().strip()
         else:
             self.widget.channel = self.combo_channel.currentText()
 

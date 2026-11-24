@@ -9,7 +9,10 @@ from model.widget_model import WidgetModel
 from pme.model_parameters import ModelParameters
 from pme.model_topology import ModelTopology
 from util.math_util import eval_math_term
-from util.constants import ATTR_FORMULA, ATTR_START, ATTR_CONDITION, ATTR_TRIGGER_CONDITION, ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE
+from util.constants import (
+    ATTR_FORMULA, ATTR_START, ATTR_CONDITION, ATTR_TRIGGER_CONDITION,
+    ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE, ATTR_GUI_ELEMENT,
+)
 from measle.measle_manager import NoopMeasleProvider
 
 
@@ -18,7 +21,7 @@ class BaseSolver:
     Bộ giải số học cơ sở cho hệ phương trình vi phân mô hình vật lý.
     """
     def __init__(self, doc: Document, topology: Optional[ModelTopology] = None,
-                 provider=None):
+                 provider=None, gui_control_reader=None):
         self.doc: Document = doc
         self.settings: WidgetModel = doc.settings
         self.params: ModelParameters = ModelParameters(self.settings)
@@ -27,6 +30,8 @@ class BaseSolver:
         # Nhà cung cấp giá trị kênh đo (measure). Mặc định Noop -> trả 0.0,
         # nên mọi tài liệu không có PM Measure chạy y hệt như trước.
         self.provider = provider or NoopMeasleProvider()
+        # Ham doc snapshot thread-safe cho PMMeasure measureType == 6 (GUI controls, BUG-08).
+        self.gui_control_reader = gui_control_reader
 
         self.time: float = self.params.t0
         self.dt: float = self.params.dt
@@ -101,8 +106,28 @@ class BaseSolver:
                 except Exception:
                     pass
         for wm in measures.models:
-            # 9 = kênh cảm biến; 6 = phần tử GUI (khong lay tu thiet bi do).
-            if wm.get_int(ATTR_MEASURE_TYPE, 9) != 9:
+            mtype = wm.get_int(ATTR_MEASURE_TYPE, 9)
+            if mtype == 6:
+                # 6 = phan tu GUI (Scrollbar/Button/Edit/Choice/Option/Touchpad - BUG-08).
+                # Doc qua snapshot thread-safe (KHONG cham QGraphicsItem tu worker thread).
+                gui_name = str(wm.get(ATTR_GUI_ELEMENT, "") or "").strip()
+                val = 0.0
+                if gui_name:
+                    if callable(self.gui_control_reader):
+                        try:
+                            val = float(self.gui_control_reader(gui_name, 0.0))
+                        except Exception:
+                            val = 0.0
+                    elif gui_name in state_dict:
+                        try:
+                            val = float(state_dict[gui_name])
+                        except (TypeError, ValueError):
+                            val = 0.0
+                state_dict[wm.display_name] = val
+                state_dict[wm.name] = val
+                continue
+
+            if mtype != 9:
                 continue
             channel = str(wm.get(ATTR_MEASURE_CHANNEL, "") or "")
             if not channel:

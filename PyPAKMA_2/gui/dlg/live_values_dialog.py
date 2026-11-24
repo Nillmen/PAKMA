@@ -632,43 +632,73 @@ class LiveValuesDialog(QDialog):
         if not path.lower().endswith(".csv"):
             path += ".csv"
 
+        from util.task_progress import TaskProgress
         time_var = self._time_var_name()
+        total_rows = (
+            len([n for n in self.var_names if n in self._visible_vars])
+            if self._orientation == "vertical"
+            else len(self._snapshots)
+        )
+        canceled = False
         try:
-            with open(path, "w", encoding="utf-8-sig", newline="") as handle:
-                if self._orientation == "vertical":
-                    # Che do doc: Dong dau la tieu de cot (Bien, Hien tai, snap1, snap2...)
-                    headers = [tr("livevals.col_var", "Variable"), tr("livevals.col_current", "Current")]
-                    for snap in self._snapshots:
-                        headers.append(VALUE_FORMAT.format(snap["ref_val"]))
-                    handle.write(";".join(headers) + "\n")
-
-                    # Cac dong cho tung bien dang hien thi
-                    for name in self.var_names:
-                        if name not in self._visible_vars:
-                            continue
-                        cur_val = self._current_t if name == time_var else self._current_state.get(name)
-                        row = [name, self._format_value(cur_val)]
+            with TaskProgress(
+                parent=self,
+                label=tr("livevals.exporting", "Exporting CSV..."),
+                total=max(total_rows, 1),
+                threshold=2000,
+                cancel_text=tr("common.cancel", "Cancel"),
+                title=tr("livevals.export_title", "Export values"),
+            ) as progress:
+                with open(path, "w", encoding="utf-8-sig", newline="") as handle:
+                    if self._orientation == "vertical":
+                        # Che do doc: Dong dau la tieu de cot (Bien, Hien tai, snap1, snap2...)
+                        headers = [tr("livevals.col_var", "Variable"), tr("livevals.col_current", "Current")]
                         for snap in self._snapshots:
-                            v = snap["t"] if name == time_var else snap["state"].get(name)
-                            row.append(self._format_value(v))
-                        handle.write(";".join(row) + "\n")
+                            headers.append(VALUE_FORMAT.format(snap["ref_val"]))
+                        handle.write(";".join(headers) + "\n")
 
-                else:
-                    # Che do ngang: Dong tieu de la cac bien hien thi
-                    visible_names = [n for n in self.var_names if n in self._visible_vars]
-                    handle.write(";".join(visible_names) + "\n")
-                    # Ghi theo thu tu moi nhat -> cu nhat (nhu tren table)
-                    for snap in reversed(self._snapshots):
-                        row = []
-                        for name in visible_names:
-                            v = snap["t"] if name == time_var else snap["state"].get(name)
-                            row.append(self._format_value(v))
-                        handle.write(";".join(row) + "\n")
+                        # Cac dong cho tung bien dang hien thi
+                        for name in self.var_names:
+                            if name not in self._visible_vars:
+                                continue
+                            if progress.tick():
+                                canceled = True
+                                break
+                            cur_val = self._current_t if name == time_var else self._current_state.get(name)
+                            row = [name, self._format_value(cur_val)]
+                            for snap in self._snapshots:
+                                v = snap["t"] if name == time_var else snap["state"].get(name)
+                                row.append(self._format_value(v))
+                            handle.write(";".join(row) + "\n")
+
+                    else:
+                        # Che do ngang: Dong tieu de la cac bien hien thi
+                        visible_names = [n for n in self.var_names if n in self._visible_vars]
+                        handle.write(";".join(visible_names) + "\n")
+                        # Ghi theo thu tu moi nhat -> cu nhat (nhu tren table)
+                        for snap in reversed(self._snapshots):
+                            if progress.tick():
+                                canceled = True
+                                break
+                            row = []
+                            for name in visible_names:
+                                v = snap["t"] if name == time_var else snap["state"].get(name)
+                                row.append(self._format_value(v))
+                            handle.write(";".join(row) + "\n")
 
         except OSError as exc:
             QMessageBox.warning(
                 self, tr("livevals.export_title", "Export values"),
                 tr("livevals.export_failed", "The file could not be written: {error}").format(error=exc))
+            return
+
+        if canceled:
+            try:
+                import os
+                if os.path.exists(path):
+                    os.remove(path)
+            except OSError:
+                pass
             return
 
         count = len(self.var_names) if self._orientation == "vertical" else len(self._snapshots)

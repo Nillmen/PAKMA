@@ -517,32 +517,35 @@ class MainView(QWidget):
         from PyQt6.QtGui import QPainter
         from PyQt6.QtPrintSupport import QPrinter, QPrintDialog, QPrinterInfo
         from PyQt6.QtWidgets import QDialog
+        from util.task_progress import wait_cursor
         canvas = getattr(self.current_view, "canvas_view", None) if self.current_view else None
         if canvas is None:
             canvas = self.current_view  # tab Script khong co canvas_view -> in ca view
         if canvas is None or canvas.width() <= 0 or canvas.height() <= 0:
             return
         store = AppSettings.get_instance()
-        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        # Nho may in da chon lan truoc (dang PAKMA 2002: in thang, khong hoi lai).
-        remembered = store.printer_name()
-        if remembered and QPrinterInfo.printerInfo(remembered).isValid():
-            printer.setPrinterName(remembered)
-        if store.show_print_dialog():
-            dialog = QPrintDialog(printer, self)
+        with wait_cursor():
+            printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+            # Nho may in da chon lan truoc (dang PAKMA 2002: in thang, khong hoi lai).
+            remembered = store.printer_name()
+            if remembered and QPrinterInfo.printerInfo(remembered).isValid():
+                printer.setPrinterName(remembered)
+            dialog = QPrintDialog(printer, self) if store.show_print_dialog() else None
+        if dialog is not None:
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
             store.set_printer_name(printer.printerName())
-        src = canvas.viewport() if hasattr(canvas, "viewport") else canvas
-        pixmap = src.grab()
-        if pixmap.isNull():
-            return
-        painter = QPainter(printer)
-        target = painter.viewport()
-        scaled = pixmap.scaled(target.size(), Qt.AspectRatioMode.KeepAspectRatio,
-                               Qt.TransformationMode.SmoothTransformation)
-        painter.drawPixmap(0, 0, scaled)
-        painter.end()
+        with wait_cursor():
+            src = canvas.viewport() if hasattr(canvas, "viewport") else canvas
+            pixmap = src.grab()
+            if pixmap.isNull():
+                return
+            painter = QPainter(printer)
+            target = painter.viewport()
+            scaled = pixmap.scaled(target.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
+            painter.drawPixmap(0, 0, scaled)
+            painter.end()
 
     def update_buttons(self):
         """
@@ -718,9 +721,11 @@ class MainView(QWidget):
 
     def open_project_options(self):
         """Mở hộp thoại cấu hình dự án (ProjectOptionsDialog - nút prjoptions.gif)."""
+        from util.task_progress import wait_cursor
         if not hasattr(self, "document") or self.document is None:
             self.document = Document()
-        dlg = ProjectOptionsDialog(self.document.settings, self, on_saved=self._on_project_options_saved)
+        with wait_cursor():
+            dlg = ProjectOptionsDialog(self.document.settings, self, on_saved=self._on_project_options_saved)
         dlg.exec()
 
     def open_settings(self):
@@ -731,7 +736,9 @@ class MainView(QWidget):
         AppSettings.changed mà MainFrame đang nghe.
         """
         from gui.dlg.settings_dialog import SettingsDialog
-        dlg = SettingsDialog(self)
+        from util.task_progress import wait_cursor
+        with wait_cursor():
+            dlg = SettingsDialog(self)
         dlg.exec()
 
     def open_measle_setup(self):
@@ -741,10 +748,12 @@ class MainView(QWidget):
         document hien hanh de cau hinh backend/kenh duoc luu round-trip .pap.
         """
         from measle.measle_manager import get_shared_measle_manager
+        from util.task_progress import wait_cursor
         if not hasattr(self, "document") or self.document is None:
             self.document = Document()
-        dlg = MeasleSetupDialog(
-            manager=get_shared_measle_manager(), doc=self.document, parent=self)
+        with wait_cursor():
+            dlg = MeasleSetupDialog(
+                manager=get_shared_measle_manager(), doc=self.document, parent=self)
         dlg.exec()
 
     def take_snapshot(self):
@@ -756,6 +765,7 @@ class MainView(QWidget):
         che isAvailable() bat/tat nut cua Java).
         """
         from PyQt6.QtWidgets import QMessageBox
+        from util.task_progress import wait_cursor
         panel = self.get_current_panel()  # WidgetPanel (la QGraphicsScene)
         if panel is None:
             QMessageBox.information(
@@ -768,7 +778,8 @@ class MainView(QWidget):
             "SVG file (*.svg);;PNG file (*.png)", hint="snapshot.svg")
         if not path:
             return
-        ok, msg = self.export_scene_to_file(panel, path)
+        with wait_cursor():
+            ok, msg = self.export_scene_to_file(panel, path)
         if ok:
             QMessageBox.information(
                 self, tr("ui.snapshot", "Snapshot"),
@@ -779,6 +790,60 @@ class MainView(QWidget):
                 tr("ui.snapshot_error", "Could not save snapshot") + f": {msg}")
 
     @staticmethod
+    def compute_export_rect(scene, margin: float = 24.0, max_dim: int = 8192):
+        """Tinh vung noi dung an toan de chup anh scene (khong dung sceneRect 40000x40000).
+
+        Tra ve (source_rect, target_width, target_height).
+        Uu tien itemsBoundingRect() + margin; neu scene rong -> lay viewport hien
+        hanh cua view dau tien hoac fallback 800x600. Luon chan kich thuoc toi da
+        <= max_dim de khong bao gio cap phat QImage hang GB (BUG-01).
+        """
+        from PyQt6.QtCore import QRectF
+        source_rect = QRectF()
+        try:
+            if scene is not None and scene.items():
+                ib = scene.itemsBoundingRect()
+                if ib.isValid() and ib.width() > 0 and ib.height() > 0:
+                    source_rect = ib.adjusted(-margin, -margin, margin, margin)
+        except Exception:
+            source_rect = QRectF()
+
+        if source_rect.isEmpty() or source_rect.width() <= 0 or source_rect.height() <= 0:
+            views = scene.views() if (scene is not None and hasattr(scene, "views")) else []
+            if views:
+                try:
+                    vp = views[0].viewport().rect()
+                    mapped = views[0].mapToScene(vp).boundingRect()
+                    if mapped.width() > 0 and mapped.height() > 0:
+                        source_rect = mapped
+                except Exception:
+                    pass
+        if source_rect.isEmpty() or source_rect.width() <= 0 or source_rect.height() <= 0:
+            source_rect = QRectF(0.0, 0.0, 800.0, 600.0)
+
+        w = max(1.0, float(source_rect.width()))
+        h = max(1.0, float(source_rect.height()))
+        if max_dim > 0 and (w > max_dim or h > max_dim):
+            scale = min(max_dim / w, max_dim / h)
+            w = max(1.0, w * scale)
+            h = max(1.0, h * scale)
+        return source_rect, int(round(w)), int(round(h))
+
+    @staticmethod
+    def _render_scene_to_png(scene, source_rect, width: int, height: int, png_path: str) -> bool:
+        from PyQt6.QtCore import QRectF
+        from PyQt6.QtGui import QImage, QPainter
+        img = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
+        if img.isNull():
+            return False
+        img.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(img)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        scene.render(painter, QRectF(0.0, 0.0, float(width), float(height)), source_rect)
+        painter.end()
+        return bool(img.save(png_path))
+
+    @staticmethod
     def export_scene_to_file(scene, path):
         """Render scene (QGraphicsScene) ra file SVG, fallback PNG.
 
@@ -787,10 +852,9 @@ class MainView(QWidget):
         PNG (mo phong SnapshotAction.isAvailable() cua Java). Tac ra thanh
         ham de test headless khong can QFileDialog.
         """
-        from PyQt6.QtCore import QRectF
-        rect = scene.sceneRect()
-        if rect.width() <= 0 or rect.height() <= 0:
-            rect = QRectF(0, 0, 640, 480)
+        from PyQt6.QtCore import QRectF, QSize
+        source_rect, out_w, out_h = MainView.compute_export_rect(scene)
+        target_rect = QRectF(0.0, 0.0, float(out_w), float(out_h))
         want_svg = not path.lower().endswith(".png")
         if want_svg and not path.lower().endswith(".svg"):
             path = path + ".svg"
@@ -800,34 +864,20 @@ class MainView(QWidget):
                 from PyQt6.QtGui import QPainter
                 gen = QSvgGenerator()
                 gen.setFileName(path)
-                gen.setSize(rect.size().toSize())
-                gen.setViewBox(rect)
+                gen.setSize(QSize(out_w, out_h))
+                gen.setViewBox(target_rect)
                 painter = QPainter(gen)
-                scene.render(painter, rect)
+                scene.render(painter, target_rect, source_rect)
                 painter.end()
             else:
-                from PyQt6.QtGui import QImage, QPainter
-                img = QImage(int(rect.width()), int(rect.height()),
-                             QImage.Format.Format_ARGB32_Premultiplied)
-                img.fill(Qt.GlobalColor.transparent)
-                painter = QPainter(img)
-                scene.render(painter, rect)
-                painter.end()
-                if not img.save(path):
+                if not MainView._render_scene_to_png(scene, source_rect, out_w, out_h, path):
                     return False, "image.save failed"
         except Exception as e:
             # Fallback SVG -> PNG neu QtSvg khong san sang.
             if want_svg:
                 png_path = os.path.splitext(path)[0] + ".png"
                 try:
-                    from PyQt6.QtGui import QImage, QPainter
-                    img = QImage(int(rect.width()), int(rect.height()),
-                                 QImage.Format.Format_ARGB32_Premultiplied)
-                    img.fill(Qt.GlobalColor.transparent)
-                    painter = QPainter(img)
-                    scene.render(painter, rect)
-                    painter.end()
-                    if img.save(png_path):
+                    if MainView._render_scene_to_png(scene, source_rect, out_w, out_h, png_path):
                         return True, png_path
                 except Exception as e2:
                     return False, f"{e} / {e2}"
@@ -837,7 +887,9 @@ class MainView(QWidget):
     def open_help(self):
         """Mo hop tho tro giup ve ung dung (nut help.gif)."""
         from gui.dlg.help_dialog import HelpDialog
-        dlg = HelpDialog(self)
+        from util.task_progress import wait_cursor
+        with wait_cursor():
+            dlg = HelpDialog(self)
         dlg.exec()
 
     def choose_font(self):

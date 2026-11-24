@@ -52,15 +52,12 @@ class VideoWidget(Widget):
         self.is_rotatable = True
         self.supports_shear = False
 
-        # Player + audio + sink. Sink phat videoFrameChanged cho MOI khung hinh
-        # (khong can widget nhin thay duoc), ta doi sang QImage va ve trong paint().
-        self._audio = QAudioOutput()
-        self._player = QMediaPlayer()
-        self._player.setAudioOutput(self._audio)
-        self._sink = QVideoSink()
-        self._sink.videoFrameChanged.connect(self._on_frame)
-        self._player.setVideoSink(self._sink)
-        self._player.mediaStatusChanged.connect(self._on_media_status)
+        # Lazy-init media backend (BUG-02): QAudioOutput() ton 1-2.1s lan dau tren
+        # Windows/FFmpeg -> chi khoi tao khi thuc su nap tep video hop le, giup
+        # dat khung VideoWidget trong ra workspace tuc thi (< 2 ms).
+        self._audio = None
+        self._player = None
+        self._sink = None
 
         self._frame_image: Optional[QImage] = None
         self._invalid = False
@@ -86,6 +83,20 @@ class VideoWidget(Widget):
 
         self._load_from_model()
         self._init_handles()
+
+    def _ensure_media_backend(self):
+        """Khoi tao QAudioOutput + QMediaPlayer + QVideoSink khi thuc su can phat video."""
+        if self._player is not None:
+            return
+        from util.task_progress import wait_cursor
+        with wait_cursor():
+            self._audio = QAudioOutput()
+            self._player = QMediaPlayer()
+            self._player.setAudioOutput(self._audio)
+            self._sink = QVideoSink()
+            self._sink.videoFrameChanged.connect(self._on_frame)
+            self._player.setVideoSink(self._sink)
+            self._player.mediaStatusChanged.connect(self._on_media_status)
 
     # ------------------------------------------------------------------
     # Nap / doc nguon video tu model
@@ -133,6 +144,7 @@ class VideoWidget(Widget):
             self.update()
             return
 
+        self._ensure_media_backend()
         self._invalid = False
         self._autoplay = bool(int(self.model.get(ATTR_VIDEO_AUTOPLAY, 1)))
         self._loop = bool(int(self.model.get(ATTR_VIDEO_LOOP, 0)))
@@ -269,6 +281,8 @@ class VideoWidget(Widget):
     # ------------------------------------------------------------------
     def _meta_value(self, key):
         """Doc mot khoa metadata cua nguon video, loi/khong co -> None."""
+        if self._player is None:
+            return None
         try:
             md = self._player.metaData()
             return md.value(key) if md is not None else None
@@ -297,7 +311,7 @@ class VideoWidget(Widget):
 
     def duration_ms(self) -> int:
         """Do dai dong video (ms); duration() chua le -> doc metadata Duration."""
-        if not self._resolved_path:
+        if not self._resolved_path or self._player is None:
             return 0
         try:
             dur = int(self._player.duration())
@@ -320,7 +334,7 @@ class VideoWidget(Widget):
     def current_frame(self) -> int:
         """Frame x (PAKMA lFrame / VideoCounter): khung hinh dang hien thi."""
         fps = self.video_fps()
-        if fps <= 0.0:
+        if fps <= 0.0 or self._player is None:
             return 0
         try:
             pos = int(self._player.position())

@@ -112,19 +112,29 @@ class LabProDev(MeasleDevice):
     # ------------------------------------------------------------------
     # Ket noi / handshake
     # ------------------------------------------------------------------
-    def connect(self) -> bool:
+    def connect(self, cancel_event=None) -> bool:
         """Mo cong serial va chay handshake nhan dien LabPro.
+        Ho tro cancel_event (threading.Event) de ngat som tu luong nen (BUG-03).
         Tra ve False oan (khong ngoai lai) neu khong co pyserial/cong/thiet bi."""
+        if cancel_event is not None and cancel_event.is_set():
+            self.is_connected = False
+            return False
         try:
             import serial  # pyserial; bao tron neu thieu
         except Exception:
             self.is_connected = False
             return False
         try:
+            # Dung slice timeout ngan (<= 0.15s) de vong doc kiem tra cancel_event kip thoi.
+            read_slice = min(max(float(self._timeout_s), 0.05), 0.15)
             self._ser = serial.Serial(port=self.port, baudrate=self.baudrate,
-                                      timeout=self._timeout_s)
+                                      timeout=read_slice)
+            if cancel_event is not None and cancel_event.is_set():
+                self._close_serial()
+                self.is_connected = False
+                return False
             self.setup_measurement()
-            self.is_connected = self._handshake()
+            self.is_connected = self._handshake(cancel_event=cancel_event)
             if not self.is_connected:
                 self._close_serial()
             return self.is_connected
@@ -151,21 +161,27 @@ class LabProDev(MeasleDevice):
         self._close_serial()
         self.is_connected = False
 
-    def _handshake(self) -> bool:
+    def _handshake(self, cancel_event=None) -> bool:
         """Gui 's', '0', '0' roi '7'; nhan du phan hoi bat dau '{' la co LabPro."""
-        if self._ser is None:
+        if self._ser is None or (cancel_event is not None and cancel_event.is_set()):
             return False
         self._write(build_raw("s"))
         time.sleep(0.01)
+        if cancel_event is not None and cancel_event.is_set():
+            return False
         self._write(build_command("0"))
         self._write(build_command("0"))
         time.sleep(0.01)
+        if cancel_event is not None and cancel_event.is_set():
+            return False
         self._drain()
         self._write(build_command("7"))
-        answer = self._read_line()
+        answer = self._read_line(cancel_event=cancel_event)
+        if cancel_event is not None and cancel_event.is_set():
+            return False
         if not is_valid_labor_response(answer):
             self._write(build_command("7"))
-            answer = self._read_line()
+            answer = self._read_line(cancel_event=cancel_event)
         return is_valid_labor_response(answer)
 
     def is_available(self) -> bool:
@@ -277,12 +293,14 @@ class LabProDev(MeasleDevice):
             pass
         self._line_buf = ""
 
-    def _read_line(self) -> Optional[str]:
-        """Doc toi khi gap '\\r' (ket thuc frame) hoac het timeout."""
+    def _read_line(self, cancel_event=None) -> Optional[str]:
+        """Doc toi khi gap '\\r' (ket thuc frame), het timeout, hoac cancel_event duoc bat."""
         if self._ser is None:
             return None
         deadline = time.time() + self._timeout_s
         while time.time() < deadline:
+            if cancel_event is not None and cancel_event.is_set():
+                return None
             try:
                 chunk = self._ser.read(1)
             except Exception:

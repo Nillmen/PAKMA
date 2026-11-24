@@ -9,9 +9,10 @@ class EulerSolver(BaseSolver):
     """
     Bộ giải số Euler trực tiếp (Forward Euler Method & Enhanced Euler).
     """
-    def __init__(self, doc, topology=None, enhanced: bool = False, provider=None):
+    def __init__(self, doc, topology=None, enhanced: bool = False, provider=None,
+                 gui_control_reader=None):
         self.enhanced = enhanced
-        super().__init__(doc, topology, provider=provider)
+        super().__init__(doc, topology, provider=provider, gui_control_reader=gui_control_reader)
 
     def step(self) -> tuple[float, dict[str, float]]:
         """

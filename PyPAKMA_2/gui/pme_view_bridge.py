@@ -72,6 +72,41 @@ class PMEViewBridge:
         panel = self.animation_panel()
         return panel.items() if panel is not None else []
 
+    def read_gui_control_values(self) -> dict:
+        """Doc gia tri hien tai cua cac GUI control tren Tab Animation (chay tren GUI thread).
+
+        Dung de nap snapshot an toan luong cho PMMeasure (measureType == 6) truoc
+        khi khoi chay PMEThread (BUG-08).
+        """
+        values = {}
+        for item in self.animation_items():
+            name = getattr(item, "name", "")
+            if not name:
+                continue
+            val = None
+            if hasattr(item, "get_value") and callable(item.get_value):
+                try:
+                    val = float(item.get_value())
+                except (TypeError, ValueError):
+                    val = None
+            elif hasattr(item, "value"):
+                raw = item.value() if callable(item.value) else item.value
+                try:
+                    val = float(raw)
+                except (TypeError, ValueError):
+                    val = None
+            elif hasattr(item, "model") and item.model is not None:
+                for key in ("value", "Value", "selected", "checked"):
+                    if item.model.contains(key):
+                        try:
+                            val = float(item.model.get(key))
+                            break
+                        except (TypeError, ValueError):
+                            pass
+            if val is not None:
+                values[name] = val
+        return values
+
     def reset_graphs(self):
         """Xóa các đường cong đồ thị của lần chạy trước."""
         for item in self.animation_items():

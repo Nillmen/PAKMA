@@ -68,6 +68,17 @@ class ImageDialogSheet(PropertyDialogSheet):
     Cho phép chọn file ảnh, nhúng (embedded hex) hoặc tham chiếu URL,
     bật/tắt Scale to fit, và xem trước ảnh.
     """
+    # Cache 31 QIcon hinh mau o muc lop (BUG-04): tranh doc lai 31 PNG tu dia
+    # moi lan mo Properties cua Rect/Oval/Image/Pin/Graph.
+    _FIGURE_ICON_CACHE = {}
+
+    @classmethod
+    def _cached_figure_icon(cls, path: str) -> QIcon:
+        icon = cls._FIGURE_ICON_CACHE.get(path)
+        if icon is None:
+            icon = QIcon(path)
+            cls._FIGURE_ICON_CACHE[path] = icon
+        return icon
 
     def is_applicable(self) -> bool:
         """Chỉ hiện tab Image khi widget chủ thật sự nhúng được ảnh (0.7.6).
@@ -165,7 +176,7 @@ class ImageDialogSheet(PropertyDialogSheet):
             btn.setAutoRaise(True)
             btn.setCheckable(True)
             btn.setAutoExclusive(True)
-            btn.setIcon(QIcon(figure_path(figure)))
+            btn.setIcon(self._cached_figure_icon(figure_path(figure)))
             btn.setIconSize(QSize(FIGURE_ICON_SIDE, FIGURE_ICON_SIDE))
             btn.setToolTip(tr(f"figures.{figure.key}", figure.label))
             btn.clicked.connect(
@@ -197,11 +208,13 @@ class ImageDialogSheet(PropertyDialogSheet):
             hint=self._selected_path or self._orig_url
         )
         if file_path:
-            self._selected_path = file_path
-            self._highlight_figure(file_path)
-            pm = QPixmap(file_path)
-            self.preview.preview(pm if not pm.isNull() else None)
-            self.btn_export.setEnabled(True)
+            from util.task_progress import wait_cursor
+            with wait_cursor():
+                self._selected_path = file_path
+                self._highlight_figure(file_path)
+                pm = QPixmap(file_path)
+                self.preview.preview(pm if not pm.isNull() else None)
+                self.btn_export.setEnabled(True)
 
     def _choose_figure(self, figure):
         """Chọn hình mẫu: nạp PNG đi kèm và bật Embed để tệp .pap tự chứa.
@@ -403,10 +416,12 @@ class ImageDialogSheet(PropertyDialogSheet):
 
             # Embed or not
             if embed and effective_path:
+                from util.task_progress import wait_cursor
                 try:
-                    raw = Path(effective_path).read_bytes()
-                    # UPPERCASE hex → tương thích SimpleBinDecoder.java của JPAKMA
-                    model.put(ATTR_IMAGE_DATA, raw.hex().upper())
+                    with wait_cursor():
+                        raw = Path(effective_path).read_bytes()
+                        # UPPERCASE hex → tương thích SimpleBinDecoder.java của JPAKMA
+                        model.put(ATTR_IMAGE_DATA, raw.hex().upper())
                 except (OSError, IOError):
                     # File không đọc được → bỏ embed, giữ URL
                     model.remove(ATTR_IMAGE_DATA)
