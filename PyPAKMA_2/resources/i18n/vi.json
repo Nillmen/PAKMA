@@ -491,7 +491,13 @@
     "format_stock": "Định dạng:",
     "format_pattern": "Mẫu:",
     "format_default": "mặc định",
-    "format_custom": "tùy chỉnh"
+    "format_custom": "tùy chỉnh",
+    "binding_fixed": "(Cố định)",
+    "binding_var_prefix": "Biến:",
+    "binding_offset_tip": "Giá trị gốc cộng thêm vào Biến × Hệ số.",
+    "binding_fixed_tip": "Giá trị số cố định.",
+    "location_factor_tip": "Hệ số tỉ lệ nhân với biến Model (mặc định 1).",
+    "location_offset_var_tip": "Tọa độ gốc cộng thêm vào Biến × Hệ số."
   },
   "tab": {
     "properties": "Thuộc tính",
@@ -641,7 +647,9 @@
     "cat_variables": "Truy cập biến số",
     "cat_functions": "Truy cập hàm số",
     "cat_objects": "Truy cập đối tượng trên canvas",
-    "self_hint": "đối tượng này → giá trị cố định"
+    "self_hint": "đối tượng này → giá trị cố định",
+    "cat_objects_static": "Đối tượng Animation (chèn giá trị tĩnh)",
+    "static_value_hint": "giá trị tĩnh"
   },
   "settings": {
     "language": "Ngôn ngữ giao diện",
@@ -897,7 +905,10 @@
     "btn_events_tip": "Bảng Sự Kiện",
     "sim_badge_running": "Đang chạy{t} (F9: Dừng)",
     "sim_badge_paused": "Tạm dừng{t} (Space / F9)",
-    "sim_badge_replaying": "Đang phát lại{t}"
+    "sim_badge_replaying": "Đang phát lại{t}",
+    "deleting": "Đang xóa khung làm việc...",
+    "delete_all": "Xóa tất cả",
+    "pasting": "Đang dán đối tượng..."
   },
   "livevals": {
     "title": "Giá trị đang chạy",
@@ -926,7 +937,8 @@
     "deselect_all": "Bỏ chọn",
     "col_var": "Biến",
     "col_current": "Hiện tại",
-    "status_running_config": "Đang chạy - Đã ghi {count} điểm (theo {var}, khoảng cách {interval}, offset {offset})."
+    "status_running_config": "Đang chạy - Đã ghi {count} điểm (theo {var}, khoảng cách {interval}, offset {offset}).",
+    "exporting": "Đang xuất CSV..."
   },
   "doc": {
     "title": "Tài liệu",
@@ -1140,7 +1152,10 @@
     "wave_noise": "Nhiễu",
     "wave_ramp": "Dốc tuyến tính",
     "wave_sine": "Hình sin",
-    "wave_step": "Bậc thang"
+    "wave_step": "Bậc thang",
+    "status_connecting": "Đang kết nối {port}...",
+    "connecting_msg": "Đang kết nối Vernier LabPro qua {port}...",
+    "status_canceled": "Đã hủy kết nối (đang dùng tín hiệu giả lập)."
   },
   "help": {
     "about": "Giới thiệu",
@@ -1297,5 +1312,8 @@
     "fmt_when_overlap": "Khi va chạm {a} ↔ {b} ({edge})",
     "fmt_when_time": "Khi t {op} {v}s",
     "fmt_when_timer": "Mỗi {s}s"
+  },
+  "model": {
+    "cycle_blocked": "Phát hiện vòng lặp đại số ({src} -> {dst}). Hãy dùng khối Tích lũy (Cumulate) để ngắt vòng."
   }
 }

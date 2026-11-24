@@ -491,7 +491,13 @@
     "format_stock": "Format:",
     "format_pattern": "Pattern:",
     "format_default": "default",
-    "format_custom": "custom"
+    "format_custom": "custom",
+    "binding_fixed": "(Fixed)",
+    "binding_var_prefix": "Var:",
+    "binding_offset_tip": "Base offset added to Variable × Factor.",
+    "binding_fixed_tip": "Fixed numeric value.",
+    "location_factor_tip": "Scale factor multiplying the Model variable (default 1).",
+    "location_offset_var_tip": "Base offset (origin) added to Variable × Factor."
   },
   "tab": {
     "properties": "Properties",
@@ -641,7 +647,9 @@
     "cat_variables": "Access variables",
     "cat_functions": "Access functions",
     "cat_objects": "Access scene objects",
-    "self_hint": "this object → fixed value"
+    "self_hint": "this object → fixed value",
+    "cat_objects_static": "Animation objects (insert static value)",
+    "static_value_hint": "static value"
   },
   "settings": {
     "language": "UI Language",
@@ -897,7 +905,10 @@
     "btn_events_tip": "Event Board",
     "sim_badge_running": "Running{t} (F9: Stop)",
     "sim_badge_paused": "Paused{t} (Space / F9)",
-    "sim_badge_replaying": "Replaying{t}"
+    "sim_badge_replaying": "Replaying{t}",
+    "deleting": "Clearing canvas...",
+    "delete_all": "Clear",
+    "pasting": "Pasting objects..."
   },
   "livevals": {
     "title": "Live values",
@@ -926,7 +937,8 @@
     "deselect_all": "None",
     "col_var": "Variable",
     "col_current": "Current",
-    "status_running_config": "Running - {count} snapshots recorded (tracking by {var}, interval {interval}, offset {offset})."
+    "status_running_config": "Running - {count} snapshots recorded (tracking by {var}, interval {interval}, offset {offset}).",
+    "exporting": "Exporting CSV..."
   },
   "doc": {
     "title": "Documents",
@@ -1140,7 +1152,10 @@
     "wave_noise": "Noise",
     "wave_ramp": "Ramp",
     "wave_sine": "Sine",
-    "wave_step": "Step"
+    "wave_step": "Step",
+    "status_connecting": "Connecting to {port}...",
+    "connecting_msg": "Connecting to Vernier LabPro on {port}...",
+    "status_canceled": "Connection canceled (using synthetic signals)."
   },
   "help": {
     "about": "About",
@@ -1297,5 +1312,8 @@
     "fmt_when_overlap": "When {a} ↔ {b} ({edge})",
     "fmt_when_time": "When t {op} {v}s",
     "fmt_when_timer": "Every {s}s"
+  },
+  "model": {
+    "cycle_blocked": "Circular algebraic dependency detected ({src} -> {dst}). Use a Cumulate node to break the loop."
   }
 }

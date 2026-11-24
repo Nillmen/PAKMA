@@ -38,6 +38,62 @@ from util.constants import (
 )
 
 
+class _LazyAudioPlaceholder:
+    """Stub nhe thay QAudioOutput() cho den khi nap tep video that (BUG-02).
+
+    QAudioOutput() ton 1-2.1s lan dau tren Windows/FFmpeg -> dung placeholder
+    thuan Python (< 0.01 ms) giu trang thai muted va tuong thich 100% API cu.
+    """
+    __slots__ = ("_muted",)
+
+    def __init__(self):
+        self._muted = False
+
+    def setMuted(self, muted: bool):
+        self._muted = bool(muted)
+
+    def isMuted(self) -> bool:
+        return self._muted
+
+
+class _LazyPlayerPlaceholder:
+    """Stub nhe thay QMediaPlayer() cho den khi nap tep video that (BUG-02)."""
+    __slots__ = ("_source",)
+
+    def __init__(self):
+        self._source = QUrl()
+
+    def isPlaying(self) -> bool:
+        return False
+
+    def play(self):
+        pass
+
+    def pause(self):
+        pass
+
+    def setSource(self, url: QUrl):
+        self._source = QUrl(url) if isinstance(url, QUrl) else QUrl()
+
+    def source(self) -> QUrl:
+        return self._source
+
+    def setLoops(self, _loops):
+        pass
+
+    def setPosition(self, _pos: int):
+        pass
+
+    def duration(self) -> int:
+        return 0
+
+    def position(self) -> int:
+        return 0
+
+    def metaData(self):
+        return None
+
+
 class VideoWidget(Widget):
     """Khung phat video tren Canvas (QMediaPlayer + QVideoSink, tu ve khung hinh)."""
 
@@ -53,10 +109,11 @@ class VideoWidget(Widget):
         self.supports_shear = False
 
         # Lazy-init media backend (BUG-02): QAudioOutput() ton 1-2.1s lan dau tren
-        # Windows/FFmpeg -> chi khoi tao khi thuc su nap tep video hop le, giup
-        # dat khung VideoWidget trong ra workspace tuc thi (< 2 ms).
-        self._audio = None
-        self._player = None
+        # Windows/FFmpeg -> dung placeholder nhe cho den khi nap tep video hop le,
+        # giup dat khung VideoWidget trong ra workspace tuc thi (< 2 ms).
+        self._media_ready = False
+        self._audio = _LazyAudioPlaceholder()
+        self._player = _LazyPlayerPlaceholder()
         self._sink = None
 
         self._frame_image: Optional[QImage] = None
@@ -86,17 +143,20 @@ class VideoWidget(Widget):
 
     def _ensure_media_backend(self):
         """Khoi tao QAudioOutput + QMediaPlayer + QVideoSink khi thuc su can phat video."""
-        if self._player is not None:
+        if self._media_ready:
             return
         from util.task_progress import wait_cursor
+        prev_muted = bool(self._audio.isMuted()) if self._audio is not None else False
         with wait_cursor():
             self._audio = QAudioOutput()
+            self._audio.setMuted(prev_muted)
             self._player = QMediaPlayer()
             self._player.setAudioOutput(self._audio)
             self._sink = QVideoSink()
             self._sink.videoFrameChanged.connect(self._on_frame)
             self._player.setVideoSink(self._sink)
             self._player.mediaStatusChanged.connect(self._on_media_status)
+            self._media_ready = True
 
     # ------------------------------------------------------------------
     # Nap / doc nguon video tu model
