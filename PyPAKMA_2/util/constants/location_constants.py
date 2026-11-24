@@ -20,6 +20,10 @@ LOCATION_MODE_FORMULA = "formula"
 # khôi phục đúng chế độ; giá trị thực thi vẫn là xterm/yterm nên .pap không đổi schema.
 ATTR_LOCATION_MODE = "locationmode"
 
+# Cờ "Display in background" kiểu PAKMA (in_hintergrund_zeichnen): vẽ phần tử
+# phía sau các phần tử khác. Lưu trong property bag, không đổi schema .pap.
+ATTR_DRAW_BACKGROUND = "bgdraw"
+
 # Token neo hợp lệ cho từng trục (thứ tự = thứ tự trong combo).
 LOCATION_AXIS_ANCHORS = {
     "x": ("leftx", "centerx", "rightx"),

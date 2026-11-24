@@ -200,10 +200,14 @@ class RectWidget(Widget):
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        # Tab P1/P2 kieu PAKMA: xac dinh 2 diem cheo cua hinh (5 che do moi tab).
+        pd.add_sheet(PointBindingSheet(pd, "P1"))
+        pd.add_sheet(PointBindingSheet(pd, "P2"))
         # JPAKMA: AnimWidgetBase.createPropertyDialog chen Coordinate system
         # ngay sau Color; ImageDialog cua JPAKMA dat CUOI.
         pd.add_sheet(CoordinateSystemSheet(pd))
