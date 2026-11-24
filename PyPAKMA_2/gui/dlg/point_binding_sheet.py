@@ -12,6 +12,7 @@ Thiết kế:
 """
 from __future__ import annotations
 
+import math
 from typing import List, Optional, Tuple
 
 from PyQt6.QtCore import Qt
@@ -22,6 +23,7 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QLabel,
+    QRadioButton,
     QStackedWidget,
     QToolButton,
     QVBoxLayout,
@@ -100,8 +102,8 @@ class PointBindingSheet(PropertyDialogSheet):
         form_abs.setContentsMargins(0, 6, 0, 0)
         self.edit_x = NumberLineEdit(page_abs, "0")
         self.edit_y = NumberLineEdit(page_abs, "0")
-        form_abs.addRow("X:", self.edit_x)
-        form_abs.addRow("Y:", self.edit_y)
+        form_abs.addRow(QLabel("X (Pixel):"), self.edit_x)
+        form_abs.addRow(QLabel("Y (Pixel):"), self.edit_y)
 
         # Trang Relative / Following
         page_ref = QWidget(self._stack)
@@ -113,10 +115,30 @@ class PointBindingSheet(PropertyDialogSheet):
             self.combo_point.addItem(ref_point, ref_point)
         self.edit_dx = NumberLineEdit(page_ref, "0")
         self.edit_dy = NumberLineEdit(page_ref, "0")
+        self.r_cartesian = QRadioButton("Cartesian (dx, dy)", page_ref)
+        self.r_polar = QRadioButton("Polar (r, phi)", page_ref)
+        self.r_cartesian.setChecked(True)
+        self._coord_group = QButtonGroup(self)
+        self._coord_group.addButton(self.r_cartesian)
+        self._coord_group.addButton(self.r_polar)
+        coord_row = QWidget(page_ref)
+        coord_lay = QHBoxLayout(coord_row)
+        coord_lay.setContentsMargins(0, 0, 0, 0)
+        coord_lay.setSpacing(10)
+        coord_lay.addWidget(self.r_cartesian)
+        coord_lay.addWidget(self.r_polar)
+        coord_lay.addStretch(1)
+        form_ref.addRow("Hệ toạ độ:", coord_row)
+
         form_ref.addRow("Vật", self.combo_object)
         form_ref.addRow("Điểm", self.combo_point)
-        form_ref.addRow("dx:", self.edit_dx)
-        form_ref.addRow("dy:", self.edit_dy)
+        self.lbl_dx = QLabel("dx (Pixel):", page_ref)
+        self.lbl_dy = QLabel("dy (Pixel):", page_ref)
+        form_ref.addRow(self.lbl_dx, self.edit_dx)
+        form_ref.addRow(self.lbl_dy, self.edit_dy)
+        self.r_cartesian.toggled.connect(self._on_coord_changed)
+        self.r_polar.toggled.connect(self._on_coord_changed)
+        self._on_coord_changed()
 
         # Trang Fixed / Const. form
         page_info = QWidget(self._stack)
@@ -160,8 +182,16 @@ class PointBindingSheet(PropertyDialogSheet):
             self._stack.setCurrentIndex(1)
         elif mode in (MODE_FIXED, MODE_CONST_FORM):
             self._stack.setCurrentIndex(2)
+            self.lbl_info.setText(
+                "Không còn tham số." if mode == MODE_CONST_FORM
+                else tr("dialog.point_keep", "Keep current position."))
         else:
             self._stack.setCurrentIndex(0)
+
+    def _on_coord_changed(self):
+        polar = self.r_polar.isChecked()
+        self.lbl_dx.setText("r (Pixel):" if polar else "dx (Pixel):")
+        self.lbl_dy.setText("phi (rad):" if polar else "dy (Pixel):")
 
     def _selected_mode(self) -> str:
         for mode, btn in self._mode_buttons.items():
@@ -216,12 +246,21 @@ class PointBindingSheet(PropertyDialogSheet):
         if mode == MODE_ABSOLUTE:
             return PointBinding(mode=mode, x=self.edit_x.value(0.0), y=self.edit_y.value(0.0))
         if mode in (MODE_RELATIVE, MODE_FOLLOWING):
+            polar = self.r_polar.isChecked()
+            if polar:
+                r = self.edit_dx.value(0.0)
+                phi = self.edit_dy.value(0.0)
+                dx = r * math.cos(phi)
+                dy = r * math.sin(phi)
+            else:
+                r = phi = 0.0
+                dx = self.edit_dx.value(0.0)
+                dy = self.edit_dy.value(0.0)
             return PointBinding(
                 mode=mode,
                 target=str(self.combo_object.currentData() or ""),
                 ref_point=str(self.combo_point.currentData() or "P1"),
-                dx=self.edit_dx.value(0.0),
-                dy=self.edit_dy.value(0.0),
+                dx=dx, dy=dy, polar=polar, r=r, phi=phi,
             )
         return PointBinding(mode=mode)
 
@@ -229,8 +268,15 @@ class PointBindingSheet(PropertyDialogSheet):
         self._set_mode(binding.mode)
         self.edit_x.setText(format_number(binding.x))
         self.edit_y.setText(format_number(binding.y))
-        self.edit_dx.setText(format_number(binding.dx))
-        self.edit_dy.setText(format_number(binding.dy))
+        self.r_polar.setChecked(binding.polar)
+        self.r_cartesian.setChecked(not binding.polar)
+        self._on_coord_changed()
+        if binding.uses_reference and binding.polar:
+            self.edit_dx.setText(format_number(binding.r))
+            self.edit_dy.setText(format_number(binding.phi))
+        else:
+            self.edit_dx.setText(format_number(binding.dx))
+            self.edit_dy.setText(format_number(binding.dy))
         idx = self.combo_object.findData(binding.target)
         if idx >= 0:
             self.combo_object.setCurrentIndex(idx)
@@ -249,6 +295,12 @@ class PointBindingSheet(PropertyDialogSheet):
         binding.ref_point = model.get_string(point_attr(point, "refpoint"), "P1") or "P1"
         binding.dx = float(model.get(point_attr(point, "dx"), 0.0) or 0.0)
         binding.dy = float(model.get(point_attr(point, "dy"), 0.0) or 0.0)
+        binding.polar = bool(model.get_int(point_attr(point, "polar"), 0))
+        binding.r = float(model.get(point_attr(point, "r"), 0.0) or 0.0)
+        binding.phi = float(model.get(point_attr(point, "phi"), 0.0) or 0.0)
+        if binding.polar:
+            binding.dx = binding.r * math.cos(binding.phi)
+            binding.dy = binding.r * math.sin(binding.phi)
         if mode == MODE_ABSOLUTE:
             binding.x = float(model.get(point_attr(point, "x"), current[0]) or current[0])
             binding.y = float(model.get(point_attr(point, "y"), current[1]) or current[1])
@@ -262,6 +314,9 @@ class PointBindingSheet(PropertyDialogSheet):
         model.put(point_attr(point, "refpoint"), binding.ref_point)
         model.put(point_attr(point, "dx"), _clean(binding.dx))
         model.put(point_attr(point, "dy"), _clean(binding.dy))
+        model.put(point_attr(point, "polar"), 1 if binding.polar else 0)
+        model.put(point_attr(point, "r"), _clean(binding.r))
+        model.put(point_attr(point, "phi"), _clean(binding.phi))
 
     # ------------------------------------------------------------ hình học
     def _current_point(self, model, point: str) -> Tuple[float, float]:

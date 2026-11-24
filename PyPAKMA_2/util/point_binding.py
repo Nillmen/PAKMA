@@ -37,6 +37,10 @@ class PointBinding:
     ref_point: str = "P1"
     dx: float = 0.0
     dy: float = 0.0
+    # Hệ toạ độ khi nhập tương đối: Cartesian (dx, dy) hoặc Polar (r, phi).
+    polar: bool = False
+    r: float = 0.0
+    phi: float = 0.0
 
     @property
     def is_absolute(self) -> bool:

@@ -110,6 +110,26 @@ def test_p1_relative_to_other_rect_p1(qtbot):
     assert float(rect1.model.get(ATTR_HEIGHT)) == 80
 
 
+def test_p1_relative_polar_r_phi(qtbot):
+    """Relative hệ Polar (r, phi): r=10, phi=0 -> dx=10, dy=0."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    p1._set_mode(MODE_RELATIVE)
+    p1.combo_object.setCurrentIndex(p1.combo_object.findData("rect2"))
+    p1.combo_point.setCurrentIndex(p1.combo_point.findData("P2"))  # rect2 P2=(250,140)
+    p1.r_polar.setChecked(True)
+    p1._on_coord_changed()
+    p1.edit_dx.setText("10")   # r
+    p1.edit_dy.setText("0")    # phi
+    _set_absolute(p2, 360, 220)
+    p1.save_properties(rect1.model)
+    p2.save_properties(rect1.model)
+
+    assert float(rect1.model.get(ATTR_X)) == 260
+    assert float(rect1.model.get(ATTR_Y)) == 140
+    assert float(rect1.model.get(ATTR_WIDTH)) == 100
+    assert float(rect1.model.get(ATTR_HEIGHT)) == 80
+
+
 # ------------------------------------------------------- lưu property bag
 def test_point_bindings_and_background_persist(qtbot):
     rect1, p1, p2, _dlg = _setup(qtbot)
