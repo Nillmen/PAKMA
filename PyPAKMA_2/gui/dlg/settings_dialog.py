@@ -131,9 +131,16 @@ class SettingsDialog(QDialog):
                   "Show Script tab")
         bind_tip(self.chk_show_script_tab, "settings.tip_show_script_tab",
                  "Hide the Script tab when working without PASCL code.")
+        self.chk_point_binding_live = QCheckBox()
+        bind_text(self.chk_point_binding_live, "settings.chk_point_binding_live",
+                  "Live P1/P2 point binding (experimental)")
+        bind_tip(self.chk_point_binding_live, "settings.tip_point_binding_live",
+                 "Re-evaluate P1/P2 point bindings every frame during simulation "
+                 "(currently for rectangles).")
         box_other.addWidget(self.chk_print_dialog)
         box_other.addWidget(self.chk_remember_window)
         box_other.addWidget(self.chk_show_script_tab)
+        box_other.addWidget(self.chk_point_binding_live)
 
         # --- Ghi chú ---------------------------------------------------
         lbl_hint = QLabel()
@@ -197,6 +204,7 @@ class SettingsDialog(QDialog):
         self.chk_print_dialog.setChecked(store.show_print_dialog())
         self.chk_remember_window.setChecked(store.remember_window_geometry())
         self.chk_show_script_tab.setChecked(store.show_script_tab())
+        self.chk_point_binding_live.setChecked(store.point_binding_live())
 
     def choose_folder(self):
         """Chọn thư mục mặc định bằng hộp thoại chọn thư mục chuẩn của Qt."""
@@ -222,6 +230,7 @@ class SettingsDialog(QDialog):
         store.set_show_print_dialog(self.chk_print_dialog.isChecked())
         store.set_remember_window_geometry(self.chk_remember_window.isChecked())
         store.set_show_script_tab(self.chk_show_script_tab.isChecked())
+        store.set_point_binding_live(self.chk_point_binding_live.isChecked())
 
         chosen = self.combo_language.currentData()
         if chosen:

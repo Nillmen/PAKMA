@@ -717,6 +717,8 @@
     "hint": "Diese Einstellungen gehören zum Programm und bleiben für den nächsten Start erhalten. Projekteinstellungen finden Sie in den Projekt-Optionen.",
     "err_folder": "Dieser Ordner existiert nicht.",
     "chk_show_script_tab": "Skript-Reiter anzeigen",
+    "chk_point_binding_live": "Live-P1/P2-Punktbindung (experimentell)",
+    "tip_point_binding_live": "P1/P2-Punktbindungen während der Simulation in jedem Frame neu auswerten (derzeit für Rechtecke).",
     "tip_show_script_tab": "Skript-Reiter ausblenden, wenn kein PASCL-Code benötigt wird."
   },
   "widget": {

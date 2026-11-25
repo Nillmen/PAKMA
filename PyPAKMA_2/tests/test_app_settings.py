@@ -168,6 +168,18 @@ def test_hop_thoai_ok_luu_du_cau_hinh(store, qtbot, tmp_path, monkeypatch):
     assert applied, "phai goi I18nManager.set_language khi OK"
 
 
+def test_hop_thoai_luu_co_point_binding_live(store, qtbot, tmp_path):
+    """Công tắc 'P1/P2 live' mặc định tắt và được lưu khi OK."""
+    dlg = SettingsDialog(settings=store)
+    qtbot.addWidget(dlg)
+    assert dlg.chk_point_binding_live.isChecked() is False  # mặc định TẮT
+
+    dlg.edit_dir.setText(str(tmp_path))
+    dlg.chk_point_binding_live.setChecked(True)
+    dlg.on_accept()
+    assert store.point_binding_live() is True
+
+
 def test_hop_thoai_tu_choi_thu_muc_khong_ton_tai(store, qtbot, monkeypatch):
     """Thu muc sai bi chan lai: khong duoc ghi vao kho, khong dong hop thoai."""
     dlg = SettingsDialog(settings=store)

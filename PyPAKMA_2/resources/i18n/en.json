@@ -717,6 +717,8 @@
     "hint": "These settings belong to the program and are kept for the next start. Settings of the current project are in Project Options.",
     "err_folder": "That folder does not exist.",
     "chk_show_script_tab": "Show Script tab",
+    "chk_point_binding_live": "Live P1/P2 point binding (experimental)",
+    "tip_point_binding_live": "Re-evaluate P1/P2 point bindings every frame during simulation (currently for rectangles).",
     "tip_show_script_tab": "Hide the Script tab when working without PASCL code."
   },
   "widget": {
