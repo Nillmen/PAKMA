@@ -109,10 +109,24 @@ def test_two_absolute_points_define_bbox(qtbot):
     p1.save_properties(rect1.model)
     p2.save_properties(rect1.model)
 
+    # Ô nhập Y hướng LÊN -> scene Y = -y_user (20 -> -20, 80 -> -80)
     assert float(rect1.model.get(ATTR_X)) == 10
-    assert float(rect1.model.get(ATTR_Y)) == 20
+    assert float(rect1.model.get(ATTR_Y)) == -80
     assert float(rect1.model.get(ATTR_WIDTH)) == 100
     assert float(rect1.model.get(ATTR_HEIGHT)) == 60
+
+
+def test_y_axis_input_is_up_like_pypakma(qtbot):
+    """Quy ước PyPAKMA: ô Y hướng LÊN; model/pap lưu Y-scene (Y xuống)."""
+    from util.coord_convention import y_user_to_scene
+
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    _set_absolute(p1, 0, 50)  # y_user = 50 (phía trên gốc)
+    p1.save_properties(rect1.model)
+    assert float(rect1.model.get(ATTR_Y)) == y_user_to_scene(50) == -50
+
+    p1.load_properties(rect1.model)  # nạp lại -> hiển thị đúng y_user = 50
+    assert p1.edit_y.value(0.0) == 50
 
 
 # ------------------------------------------------------- sheet: relative
@@ -127,11 +141,12 @@ def test_p1_relative_to_other_rect_p1(qtbot):
     p1.save_properties(rect1.model)
     p2.save_properties(rect1.model)
 
-    # rect2 P1 = (200,100) + (5,5) => P1 = (205,105); P2 = (305,185)
+    # rect2 P1 scene = (200,100); dy_user=5 -> dy_scene=-5 => P1 = (205,95).
+    # P2: y_user=185 -> scene -185. Hộp bao: x=205, y=-185, w=100, h=280.
     assert float(rect1.model.get(ATTR_X)) == 205
-    assert float(rect1.model.get(ATTR_Y)) == 105
+    assert float(rect1.model.get(ATTR_Y)) == -185
     assert float(rect1.model.get(ATTR_WIDTH)) == 100
-    assert float(rect1.model.get(ATTR_HEIGHT)) == 80
+    assert float(rect1.model.get(ATTR_HEIGHT)) == 280
 
 
 def test_p1_relative_polar_r_phi(qtbot):
@@ -148,10 +163,12 @@ def test_p1_relative_polar_r_phi(qtbot):
     p1.save_properties(rect1.model)
     p2.save_properties(rect1.model)
 
+    # phi_user=0 -> dx=10, dy=0 => P1 scene = rect2 P2 (250,140)+(10,0) = (260,140).
+    # P2 y_user=220 -> scene -220. Hộp bao: x=260, y=-220, w=100, h=360.
     assert float(rect1.model.get(ATTR_X)) == 260
-    assert float(rect1.model.get(ATTR_Y)) == 140
+    assert float(rect1.model.get(ATTR_Y)) == -220
     assert float(rect1.model.get(ATTR_WIDTH)) == 100
-    assert float(rect1.model.get(ATTR_HEIGHT)) == 80
+    assert float(rect1.model.get(ATTR_HEIGHT)) == 360
 
 
 # ------------------------------------------------------- lưu property bag
@@ -180,9 +197,10 @@ def test_absolute_displace_with_absolute_null(qtbot):
     p1.save_properties(rect1.model)
     p2.save_properties(rect1.model)
 
-    # P1 = (100,100)+(10,20) = (110,120); P2 = (200,200)
+    # scene: null y_user=100 -> -100; dy_user=20 -> -20 => P1=(110,-120).
+    # P2 y_user=200 -> -200. Hộp bao: x=110, y=-200, w=90, h=80.
     assert float(rect1.model.get(ATTR_X)) == 110
-    assert float(rect1.model.get(ATTR_Y)) == 120
+    assert float(rect1.model.get(ATTR_Y)) == -200
     assert float(rect1.model.get(ATTR_WIDTH)) == 90
     assert float(rect1.model.get(ATTR_HEIGHT)) == 80
 
@@ -200,9 +218,10 @@ def test_absolute_polar_with_null(qtbot):
     p1.save_properties(rect1.model)
     p2.save_properties(rect1.model)
 
-    # P1 = (100,100)+(50,0) = (150,100); P2 = (250,180)
+    # scene: null y_user=100 -> -100; phi=0 -> P1=(150,-100). P2 y_user=180 -> -180.
+    # Hộp bao: x=150, y=-180, w=100, h=80.
     assert float(rect1.model.get(ATTR_X)) == 150
-    assert float(rect1.model.get(ATTR_Y)) == 100
+    assert float(rect1.model.get(ATTR_Y)) == -180
     assert float(rect1.model.get(ATTR_WIDTH)) == 100
     assert float(rect1.model.get(ATTR_HEIGHT)) == 80
 
@@ -216,11 +235,12 @@ def test_absolute_displace_null_relative(qtbot):
     p1.save_properties(rect1.model)
     p2.save_properties(rect1.model)
 
-    # P1 = (250,140)+(5,5) = (255,145); P2 = (355,225)
+    # Mốc = rect2 P2 scene (250,140); dy_user=5 -> -5 => P1=(255,135).
+    # P2 y_user=225 -> scene -225. Hộp bao: x=255, y=-225, w=100, h=360.
     assert float(rect1.model.get(ATTR_X)) == 255
-    assert float(rect1.model.get(ATTR_Y)) == 145
+    assert float(rect1.model.get(ATTR_Y)) == -225
     assert float(rect1.model.get(ATTR_WIDTH)) == 100
-    assert float(rect1.model.get(ATTR_HEIGHT)) == 80
+    assert float(rect1.model.get(ATTR_HEIGHT)) == 360
 
 
 def test_displace_and_null_persist(qtbot):
@@ -235,7 +255,8 @@ def test_displace_and_null_persist(qtbot):
     assert int(rect1.model.get_int(point_attr("P1", "displace"), 0)) == 1
     assert rect1.model.get_string(point_attr("P1", "null_mode")) == "absolute"
     assert float(rect1.model.get(point_attr("P1", "null_x"))) == 100
-    assert float(rect1.model.get(point_attr("P1", "null_y"))) == 100
+    # null y_user=100 -> lưu scene -100
+    assert float(rect1.model.get(point_attr("P1", "null_y"))) == -100
 
 
 # ----------------------------------------------------- "Rel. to P2/P1"
@@ -251,9 +272,10 @@ def test_relto_places_point_on_sibling_plus_offset(qtbot):
     p1.edit_relto_y.setText("20")
     p1.save_properties(rect1.model)
 
-    # P2 = (100,100); P1 = (110,120) -> hộp bao (100,100,10,20)
+    # P2 y_user=100 -> scene -100; relto dy_user=20 -> -20 => P1=(110,-120).
+    # Hộp bao: x=100, y=-120, w=10, h=20.
     assert float(rect1.model.get(ATTR_X)) == 100
-    assert float(rect1.model.get(ATTR_Y)) == 100
+    assert float(rect1.model.get(ATTR_Y)) == -120
     assert float(rect1.model.get(ATTR_WIDTH)) == 10
     assert float(rect1.model.get(ATTR_HEIGHT)) == 20
 
@@ -272,8 +294,9 @@ def test_relto_polar_and_persist(qtbot):
     p1.save_properties(rect1.model)
 
     assert rect1.model.get_string(point_attr("P1", "mode")) == MODE_RELTO
+    # P2 y_user=100 -> scene -100; r=10, phi=0 => P1=(110,-100); y=-100
     assert float(rect1.model.get(ATTR_X)) == 100
-    assert float(rect1.model.get(ATTR_Y)) == 100
+    assert float(rect1.model.get(ATTR_Y)) == -100
     assert float(rect1.model.get(ATTR_WIDTH)) == 10
 
 

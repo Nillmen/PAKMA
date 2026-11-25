@@ -46,6 +46,7 @@ from PyQt6.QtWidgets import (
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.number_line_edit import NumberLineEdit
+from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.constants import (
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
@@ -586,12 +587,14 @@ class PointBindingSheet(PropertyDialogSheet):
     def _binding_from_ui(self) -> PointBinding:
         mode = self._selected_mode()
         if mode == MODE_ABSOLUTE:
+            # Ô Y hiển thị theo Y hướng LÊN -> quy về Y-scene (Y xuống) khi lưu.
             if self.r_abs_polar.isChecked():
                 return PointBinding(
                     mode=mode, polar=True,
-                    r=self.edit_x.value(0.0), phi=self.edit_y.value(0.0))
+                    r=self.edit_x.value(0.0),
+                    phi=y_user_to_scene(self.edit_y.value(0.0)))
             vx = self.edit_x.value(0.0)
-            vy = self.edit_y.value(0.0)
+            vy = y_user_to_scene(self.edit_y.value(0.0))
             if self.r_abs_displace.isChecked():
                 # Displace: giá trị là khoảng dời (dx, dy) so với mốc quy chiếu.
                 return PointBinding(
@@ -601,13 +604,13 @@ class PointBindingSheet(PropertyDialogSheet):
             polar = self.r_polar.isChecked()
             if polar:
                 r = self.edit_dx.value(0.0)
-                phi = self.edit_dy.value(0.0)
+                phi = y_user_to_scene(self.edit_dy.value(0.0))
                 dx = r * math.cos(phi)
                 dy = r * math.sin(phi)
             else:
                 r = phi = 0.0
                 dx = self.edit_dx.value(0.0)
-                dy = self.edit_dy.value(0.0)
+                dy = y_user_to_scene(self.edit_dy.value(0.0))
             return PointBinding(
                 mode=mode,
                 target=str(self.combo_object.currentData() or ""),
@@ -619,13 +622,13 @@ class PointBindingSheet(PropertyDialogSheet):
             polar = self.r_relto_polar.isChecked()
             if polar:
                 r = self.edit_relto_x.value(0.0)
-                phi = self.edit_relto_y.value(0.0)
+                phi = y_user_to_scene(self.edit_relto_y.value(0.0))
                 dx = r * math.cos(phi)
                 dy = r * math.sin(phi)
             else:
                 r = phi = 0.0
                 dx = self.edit_relto_x.value(0.0)
-                dy = self.edit_relto_y.value(0.0)
+                dy = y_user_to_scene(self.edit_relto_y.value(0.0))
             return PointBinding(
                 mode=mode, ref_point=other,
                 dx=dx, dy=dy, polar=polar, r=r, phi=phi,
@@ -640,15 +643,16 @@ class PointBindingSheet(PropertyDialogSheet):
             self.r_abs_displace.setChecked(binding.displace and not binding.polar)
             self.r_abs_const.setChecked((not binding.displace) or binding.polar)
             self._on_abs_coord_changed()
+            # Ô Y hiển thị Y hướng LÊN (scene Y xuống -> đảo dấu).
             if binding.polar:
                 self.edit_x.setText(format_number(binding.r))
-                self.edit_y.setText(format_number(binding.phi))
+                self.edit_y.setText(format_number(y_scene_to_user(binding.phi)))
             elif binding.displace:
                 self.edit_x.setText(format_number(binding.dx))
-                self.edit_y.setText(format_number(binding.dy))
+                self.edit_y.setText(format_number(y_scene_to_user(binding.dy)))
             else:
                 self.edit_x.setText(format_number(binding.x))
-                self.edit_y.setText(format_number(binding.y))
+                self.edit_y.setText(format_number(y_scene_to_user(binding.y)))
             return
         if binding.mode == MODE_RELTO:
             self.r_relto_polar.setChecked(binding.polar)
@@ -656,10 +660,10 @@ class PointBindingSheet(PropertyDialogSheet):
             self._on_relto_coord_changed()
             if binding.polar:
                 self.edit_relto_x.setText(format_number(binding.r))
-                self.edit_relto_y.setText(format_number(binding.phi))
+                self.edit_relto_y.setText(format_number(y_scene_to_user(binding.phi)))
             else:
                 self.edit_relto_x.setText(format_number(binding.dx))
-                self.edit_relto_y.setText(format_number(binding.dy))
+                self.edit_relto_y.setText(format_number(y_scene_to_user(binding.dy)))
             return
         self.edit_x.setText(format_number(binding.x))
         self.edit_y.setText(format_number(binding.y))
@@ -668,10 +672,10 @@ class PointBindingSheet(PropertyDialogSheet):
         self._on_coord_changed()
         if binding.uses_reference and binding.polar:
             self.edit_dx.setText(format_number(binding.r))
-            self.edit_dy.setText(format_number(binding.phi))
+            self.edit_dy.setText(format_number(y_scene_to_user(binding.phi)))
         else:
             self.edit_dx.setText(format_number(binding.dx))
-            self.edit_dy.setText(format_number(binding.dy))
+            self.edit_dy.setText(format_number(y_scene_to_user(binding.dy)))
         idx = self.combo_object.findData(binding.target)
         if idx >= 0:
             self.combo_object.setCurrentIndex(idx)
@@ -698,7 +702,7 @@ class PointBindingSheet(PropertyDialogSheet):
         if idx >= 0:
             self.combo_null_mode.setCurrentIndex(idx)
         self.edit_null_x.setText(format_number(nx))
-        self.edit_null_y.setText(format_number(ny))
+        self.edit_null_y.setText(format_number(y_scene_to_user(ny)))
         idx = self.combo_null_object.findData(target)
         if idx >= 0:
             self.combo_null_object.setCurrentIndex(idx)
@@ -710,7 +714,8 @@ class PointBindingSheet(PropertyDialogSheet):
     def _null_from_ui(self):
         mode = self.combo_null_mode.currentData() or NULL_MODE_NONE
         if mode == NULL_MODE_ABSOLUTE:
-            return (mode, self.edit_null_x.value(0.0), self.edit_null_y.value(0.0), "", "P1")
+            return (mode, self.edit_null_x.value(0.0),
+                    y_user_to_scene(self.edit_null_y.value(0.0)), "", "P1")
         if mode == NULL_MODE_RELATIVE:
             return (mode, 0.0, 0.0,
                     str(self.combo_null_object.currentData() or ""),
