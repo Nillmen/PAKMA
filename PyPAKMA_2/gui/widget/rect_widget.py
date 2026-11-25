@@ -37,6 +37,8 @@ class RectWidget(Widget):
     # Dùng chung 2 điểm chéo P1/P2 (góc trên-trái/dưới-phải) cho cả tay nắm kéo
     # lẫn 2 neo vị trí "Đơn giản" (xem OrtSheet -> SimpleLocationPanel.set_anchors).
     uses_corner_location_anchors = True
+    # Phase 3: Rect tham gia ràng buộc P1/P2 live (khi cờ cài đặt bật).
+    supports_point_binding = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_RECT}1", parent=None,
                  width: float = RECT_DEFAULT_WIDTH, height: float = RECT_DEFAULT_HEIGHT):

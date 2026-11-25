@@ -33,6 +33,7 @@ from util.constants import (
     ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY,
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA,
     ATTR_ZORDER, ATTR_HIDDEN, ATTR_FROM, ATTR_TO, ATTR_TEXT, ATTR_BREADTH,
+    ATTR_DRAW_BACKGROUND, BG_ZORDER_OFFSET,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_ANGLE, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS, ATTR_COORDSYS_IDX,
     ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
@@ -116,6 +117,11 @@ class Widget(QGraphicsItem):
     # duoi-phai) nhu PAKMA khi bam theo vat khac. Widget khoi (RectWidget) bat
     # True; mac dinh False de khong doi hanh vi cac hinh khac.
     uses_corner_location_anchors: bool = False
+
+    # Phase 3: widget tham gia ràng buộc P1/P2 live (giải lại mỗi frame khi
+    # chạy mô phỏng). Mặc định False; RectWidget bật True. Chỉ có tác dụng khi
+    # khoá P1/P2 có trong model VÀ cờ AppSettings.point_binding_live() bật.
+    supports_point_binding: bool = False
 
     # OrtSheet co hien khoi chon diem neo (self-anchor 3x3) cho widget nay khong.
     # Hinh hop / hinh don (rect, oval, tam giac, chu, anh...) dung duoc 9 diem box.
@@ -1236,10 +1242,17 @@ class Widget(QGraphicsItem):
 
             # 5. Cập nhật thứ tự lớp (z-order)
             z = self.model.get_int(ATTR_ZORDER, None)
-            if z is not None:
+            # "Display in background" (in_hintergrund_zeichnen của PAKMA): đẩy
+            # phần tử chìm sau các phần tử khác bằng một offset lớn, KHÔNG phá
+            # hệ zorder thường (chỉ dịch thêm).
+            bg = bool(self.model.get_int(ATTR_DRAW_BACKGROUND, 0))
+            if z is not None or bg:
                 # Trong Java Swing: zorder=0 là trên cùng (front), giá trị lớn là nền đáy (back)
                 # Trong Qt: zValue càng lớn càng hiển thị bên trên -> ánh xạ: -float(z)
-                self.setZValue(-float(z))
+                base_z = -float(z) if z is not None else 0.0
+                if bg:
+                    base_z -= BG_ZORDER_OFFSET
+                self.setZValue(base_z)
 
             # 6. Cập nhật trạng thái ẩn hiện (hidden).
             # Khi khóa `hidden` bị xóa lúc restore_design_state() (đối tượng gốc vốn
@@ -1632,9 +1645,67 @@ class Widget(QGraphicsItem):
                     self.add_point(idx, px, py)
                     changed = True
 
+        # 9. Ràng buộc P1/P2 live (Phase 3, sau feature-flag; chỉ widget hỗ trợ).
+        if getattr(self, "supports_point_binding", False):
+            if self._apply_point_binding_live():
+                changed = True
+
         # Chỉ repaint khi thật sự có thay đổi (truoc day luon goi moi khung hinh).
         if changed:
             self.update()
+
+    def _apply_point_binding_live(self) -> bool:
+        """Giải lại P1/P2 mỗi frame (Phase 3, thử nghiệm).
+
+        Bám kiến trúc: logic đọc bag + giải điểm nằm ở ``util/point_binding``;
+        ở đây chỉ tra vật tham chiếu (lookup độ sâu 1 — hình học HIỆN TẠI) rồi
+        áp hình học. Lookup không đệ quy nên không cần cờ chống vòng kiểu PAKMA;
+        resolver vẫn có ``visiting`` phòng vòng nội bộ P1<->P2. Chỉ chạy khi
+        widget khai báo ``supports_point_binding`` và cờ cài đặt bật.
+        """
+        mdl = getattr(self, "model", None)
+        if mdl is None:
+            return False
+        try:
+            if not (mdl.contains("p1_mode") or mdl.contains("p2_mode")):
+                return False
+        except Exception:
+            return False
+        try:
+            from util.app_settings import AppSettings
+            if not AppSettings.get_instance().point_binding_live():
+                return False
+        except Exception:
+            return False
+
+        from util.point_binding import current_point, resolve_rect
+        scene = self.scene()
+
+        def lookup(target, ref):
+            t = (target or "").strip().lower()
+            if not t or scene is None:
+                return None
+            for it in scene.items():
+                if (getattr(it, "name", "") or "").strip().lower() != t:
+                    continue
+                wm = getattr(it, "model", None)
+                if wm is not None:
+                    return current_point(wm, ref)
+            return None
+
+        try:
+            x, y, w, h = resolve_rect(mdl, lookup)
+        except Exception:
+            return False
+        if w < 1.0 or h < 1.0:
+            return False
+        if (abs(self._rect.width() - w) > 1e-6 or abs(self._rect.height() - h) > 1e-6):
+            self.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=False)
+        target_pos = self.pos_from_model_xy(x, y)
+        if (abs(self.pos().x() - target_pos.x()) > 1e-6
+                or abs(self.pos().y() - target_pos.y()) > 1e-6):
+            self.setPos(target_pos)
+        return True
 
     def apply_design_location_preview(self):
         """Xem trước vị trí ngay khi bấm OK (thiết kế), KHÔNG cần Play.

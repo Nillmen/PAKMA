@@ -108,6 +108,9 @@ ATTR_COLOR = "color"
 ATTR_FILL_COLOR = "fill_color"
 ATTR_VALUE = "value"
 ATTR_ZORDER = "zorder"
+# Dịch zValue cho phần tử "Display in background" (in_hintergrund_zeichnen):
+# đủ lớn để chìm sau mọi phần tử không-đặt-phông, không đè lên hệ zorder thường.
+BG_ZORDER_OFFSET = 100000.0
 ATTR_HIDDEN = "hidden"
 ATTR_TARGET_NAME = "targetName"
 ATTR_TARGET_KEY = "targetKey"

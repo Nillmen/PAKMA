@@ -24,6 +24,14 @@ ATTR_LOCATION_MODE = "locationmode"
 # phía sau các phần tử khác. Lưu trong property bag, không đổi schema .pap.
 ATTR_DRAW_BACKGROUND = "bgdraw"
 
+# Mốc quy chiếu (Null point) kiểu PAKMA cho chế độ Displace: phần tử có thể đặt
+# một mốc tuyệt đối hoặc tương đối theo điểm P1/P2 của vật khác.
+ATTR_NULL_MODE = "null_mode"       # "none" | "absolute" | "relative"
+ATTR_NULL_X = "null_x"
+ATTR_NULL_Y = "null_y"
+ATTR_NULL_TARGET = "null_target"
+ATTR_NULL_POINT = "null_point"
+
 # Token neo hợp lệ cho từng trục (thứ tự = thứ tự trong combo).
 LOCATION_AXIS_ANCHORS = {
     "x": ("leftx", "centerx", "rightx"),

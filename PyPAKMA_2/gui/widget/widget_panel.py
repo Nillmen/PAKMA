@@ -233,6 +233,9 @@ class WidgetPanel(QGraphicsScene):
         self.setSceneRect(-half_w, -half_h, half_w * 2, half_h * 2)
         
         self.show_grid = True
+        # Hiển thị tên phần tử trên canvas (nút "Show element names" kiểu PAKMA,
+        # chỉ là lớp phủ tạm thời, không lưu vào model).
+        self.show_names = False
         self.grid_size = DEFAULT_GRID_SIZE
         self.current_tool = Icons.POINTER
         self._arrow_source: Optional[Widget] = None
@@ -484,6 +487,41 @@ class WidgetPanel(QGraphicsScene):
                 painter.setPen(major_pen)
                 painter.drawLines(major_lines)
 
+        painter.restore()
+
+    def toggle_names(self, visible: Optional[bool] = None):
+        """Bật/tắt lớp phủ tên phần tử (kiểu toggle_grid)."""
+        if visible is None:
+            self.show_names = not self.show_names
+        else:
+            self.show_names = bool(visible)
+        self.update()
+
+    def drawForeground(self, painter: QPainter, rect: QRectF):
+        """Vẽ TÊN từng phần tử lên trên (nút 'Show element names' kiểu PAKMA).
+
+        Tên được vẽ ở góc trên-trái hộp bao của vật theo toạ độ scene; bỏ qua
+        tay nắm và modifier để không hiện tên phụ.
+        """
+        super().drawForeground(painter, rect)
+        if not getattr(self, "show_names", False):
+            return
+        painter.save()
+        painter.setPen(QPen(QColor("#7C3AED"), 1.0))
+        font = painter.font()
+        font.setPointSize(8)
+        font.setBold(True)
+        painter.setFont(font)
+        for item in self.items():
+            if not isinstance(item, Widget):
+                continue
+            if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+                continue
+            name = (getattr(item, "name", "") or "").strip()
+            if not name:
+                continue
+            bounds = item.mapRectToScene(item.boundingRect())
+            painter.drawText(QPointF(bounds.left(), bounds.top() - 2.0), name)
         painter.restore()
 
     def request_canvas_pick(self, mode: str, callback) -> None:

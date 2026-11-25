@@ -20,9 +20,11 @@ from util.constants import (  # noqa: E402
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_DRAW_BACKGROUND,
 )
 from util.point_binding import (  # noqa: E402
-    MODE_ABSOLUTE, MODE_RELATIVE, PointBinding, point_attr, rect_from_points,
-    resolve_point,
+    MODE_ABSOLUTE, MODE_FIXED, MODE_RELATIVE, MODE_RELTO, PointBinding,
+    point_attr, rect_from_points, resolve_point, resolve_point_live,
+    resolve_rect, write_binding,
 )
+from model.widget_model import WidgetModel  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -59,8 +61,30 @@ def _setup(qtbot):
 
 def _set_absolute(sheet, x, y):
     sheet._set_mode(MODE_ABSOLUTE)
+    sheet.r_abs_cartesian.setChecked(True)
+    sheet.r_abs_const.setChecked(True)
     sheet.edit_x.setText(str(x))
     sheet.edit_y.setText(str(y))
+
+
+def _set_displace(sheet, dx, dy):
+    sheet._set_mode(MODE_ABSOLUTE)
+    sheet.r_abs_cartesian.setChecked(True)
+    sheet.r_abs_displace.setChecked(True)
+    sheet.edit_x.setText(str(dx))
+    sheet.edit_y.setText(str(dy))
+
+
+def _set_null_absolute(sheet, x, y):
+    sheet.combo_null_mode.setCurrentIndex(sheet.combo_null_mode.findData("absolute"))
+    sheet.edit_null_x.setText(str(x))
+    sheet.edit_null_y.setText(str(y))
+
+
+def _set_null_relative(sheet, target, ref_point):
+    sheet.combo_null_mode.setCurrentIndex(sheet.combo_null_mode.findData("relative"))
+    sheet.combo_null_object.setCurrentIndex(sheet.combo_null_object.findData(target))
+    sheet.combo_null_point.setCurrentIndex(sheet.combo_null_point.findData(ref_point))
 
 
 # ------------------------------------------------------------- module thuần
@@ -144,3 +168,250 @@ def test_point_bindings_and_background_persist(qtbot):
     assert int(rect1.model.get_int(ATTR_DRAW_BACKGROUND, 0)) == 1
     assert float(rect1.model.get(ATTR_WIDTH)) == 40
     assert float(rect1.model.get(ATTR_HEIGHT)) == 30
+
+
+# ------------------------------------------- absolute: Constant / Displace
+def test_absolute_displace_with_absolute_null(qtbot):
+    """Displace: P1 = null_point + (dx, dy)."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    _set_displace(p1, 10, 20)
+    _set_null_absolute(p1, 100, 100)
+    _set_absolute(p2, 200, 200)
+    p1.save_properties(rect1.model)
+    p2.save_properties(rect1.model)
+
+    # P1 = (100,100)+(10,20) = (110,120); P2 = (200,200)
+    assert float(rect1.model.get(ATTR_X)) == 110
+    assert float(rect1.model.get(ATTR_Y)) == 120
+    assert float(rect1.model.get(ATTR_WIDTH)) == 90
+    assert float(rect1.model.get(ATTR_HEIGHT)) == 80
+
+
+def test_absolute_polar_with_null(qtbot):
+    """Polar (r, phi) tuyệt đối: điểm = null_point + (r*cos, r*sin)."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    p1._set_mode(MODE_ABSOLUTE)
+    p1.r_abs_polar.setChecked(True)
+    p1._on_abs_coord_changed()
+    p1.edit_x.setText("50")   # r
+    p1.edit_y.setText("0")    # phi
+    _set_null_absolute(p1, 100, 100)
+    _set_absolute(p2, 250, 180)
+    p1.save_properties(rect1.model)
+    p2.save_properties(rect1.model)
+
+    # P1 = (100,100)+(50,0) = (150,100); P2 = (250,180)
+    assert float(rect1.model.get(ATTR_X)) == 150
+    assert float(rect1.model.get(ATTR_Y)) == 100
+    assert float(rect1.model.get(ATTR_WIDTH)) == 100
+    assert float(rect1.model.get(ATTR_HEIGHT)) == 80
+
+
+def test_absolute_displace_null_relative(qtbot):
+    """Null point tương đối: mốc = điểm P1/P2 của vật khác."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    _set_displace(p1, 5, 5)
+    _set_null_relative(p1, "rect2", "P2")  # rect2 P2 = (250,140)
+    _set_absolute(p2, 355, 225)
+    p1.save_properties(rect1.model)
+    p2.save_properties(rect1.model)
+
+    # P1 = (250,140)+(5,5) = (255,145); P2 = (355,225)
+    assert float(rect1.model.get(ATTR_X)) == 255
+    assert float(rect1.model.get(ATTR_Y)) == 145
+    assert float(rect1.model.get(ATTR_WIDTH)) == 100
+    assert float(rect1.model.get(ATTR_HEIGHT)) == 80
+
+
+def test_displace_and_null_persist(qtbot):
+    """Các khoá p1_displace / p1_null_* được ghi vào property bag."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    _set_displace(p1, 10, 20)
+    _set_null_absolute(p1, 100, 100)
+    _set_absolute(p2, 200, 200)
+    p1.save_properties(rect1.model)
+    p2.save_properties(rect1.model)
+
+    assert int(rect1.model.get_int(point_attr("P1", "displace"), 0)) == 1
+    assert rect1.model.get_string(point_attr("P1", "null_mode")) == "absolute"
+    assert float(rect1.model.get(point_attr("P1", "null_x"))) == 100
+    assert float(rect1.model.get(point_attr("P1", "null_y"))) == 100
+
+
+# ----------------------------------------------------- "Rel. to P2/P1"
+def test_relto_places_point_on_sibling_plus_offset(qtbot):
+    """Rel. to: P1 = P2 của cùng hình + (dx, dy)."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    _set_absolute(p2, 100, 100)
+    p2.save_properties(rect1.model)
+
+    p1._set_mode(MODE_RELTO)
+    p1.r_relto_cartesian.setChecked(True)
+    p1.edit_relto_x.setText("10")
+    p1.edit_relto_y.setText("20")
+    p1.save_properties(rect1.model)
+
+    # P2 = (100,100); P1 = (110,120) -> hộp bao (100,100,10,20)
+    assert float(rect1.model.get(ATTR_X)) == 100
+    assert float(rect1.model.get(ATTR_Y)) == 100
+    assert float(rect1.model.get(ATTR_WIDTH)) == 10
+    assert float(rect1.model.get(ATTR_HEIGHT)) == 20
+
+
+def test_relto_polar_and_persist(qtbot):
+    """Rel. to hệ Polar + lưu key p1_mode='relto'."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    _set_absolute(p2, 100, 100)
+    p2.save_properties(rect1.model)
+
+    p1._set_mode(MODE_RELTO)
+    p1.r_relto_polar.setChecked(True)
+    p1._on_relto_coord_changed()
+    p1.edit_relto_x.setText("10")  # r
+    p1.edit_relto_y.setText("0")   # phi
+    p1.save_properties(rect1.model)
+
+    assert rect1.model.get_string(point_attr("P1", "mode")) == MODE_RELTO
+    assert float(rect1.model.get(ATTR_X)) == 100
+    assert float(rect1.model.get(ATTR_Y)) == 100
+    assert float(rect1.model.get(ATTR_WIDTH)) == 10
+
+
+# ----------------------------------------------------- UI conventions
+def test_link_title_follows_mode(qtbot):
+    """Khung chi tiết đổi tiêu đề 'Link: <chế độ>' (không trùng tên tab P1)."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    p1._set_mode(MODE_FIXED)
+    assert p1._mode_buttons[MODE_FIXED].text() in p1._box.title()
+    p1._set_mode(MODE_ABSOLUTE)
+    assert p1._mode_buttons[MODE_ABSOLUTE].text() in p1._box.title()
+
+
+def test_dependent_fields_follow_object_selection(qtbot):
+    """Chưa chọn vật -> Point/dx/dy bị khoá; chọn vật -> mở khoá."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    p1._set_mode(MODE_RELATIVE)
+    p1.combo_object.setCurrentIndex(0)  # placeholder
+    assert not p1.edit_dx.isEnabled()
+    assert not p1.combo_point.isEnabled()
+    p1.combo_object.setCurrentIndex(p1.combo_object.findData("rect2"))
+    assert p1.edit_dx.isEnabled()
+    assert p1.combo_point.isEnabled()
+
+
+# ----------------------------------------------------- "Show element names"
+def test_show_names_checkbox_toggles_panel(qtbot):
+    """Tick 'Show element names' bật cờ show_names trên WidgetPanel."""
+    from gui.widget.widget_panel import WidgetPanel
+
+    panel = WidgetPanel()
+    rect1 = RectWidget("rect1")
+    panel.addItem(rect1)
+    dlg = rect1.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    p1, _p2 = _sheets(dlg)
+
+    p1.cb_show_names.setChecked(True)
+    assert panel.show_names is True
+    p1.cb_show_names.setChecked(False)
+    assert panel.show_names is False
+
+
+# ------------------------------------- LIVE resolver (Phase 3, util thuần)
+def _model_with_size(w=0.0, h=0.0):
+    m = WidgetModel("m")
+    m.put(ATTR_X, 0)
+    m.put(ATTR_Y, 0)
+    m.put(ATTR_WIDTH, w)
+    m.put(ATTR_HEIGHT, h)
+    return m
+
+
+def test_live_resolve_absolute_displace_with_null():
+    m = _model_with_size()
+    write_binding(m, "P1", PointBinding(
+        mode=MODE_ABSOLUTE, x=10, y=20, dx=10, dy=20, displace=True))
+    m.put(point_attr("P1", "null_mode"), "absolute")
+    m.put(point_attr("P1", "null_x"), 100)
+    m.put(point_attr("P1", "null_y"), 100)
+    write_binding(m, "P2", PointBinding(mode=MODE_ABSOLUTE, x=200, y=200))
+
+    assert resolve_rect(m, lambda t, r: None) == (110, 120, 90, 80)
+
+
+def test_live_resolve_relto_uses_sibling():
+    m = _model_with_size()
+    write_binding(m, "P1", PointBinding(mode=MODE_RELTO, dx=10, dy=20))
+    write_binding(m, "P2", PointBinding(mode=MODE_ABSOLUTE, x=100, y=100))
+    # P1 = P2(100,100) + (10,20) = (110,120) -> hộp bao (100,100,10,20)
+    assert resolve_rect(m, lambda t, r: None) == (100, 100, 10, 20)
+
+
+def test_live_resolver_visited_guard_falls_back():
+    """Gặp lại điểm đang giải -> trả toạ độ hiện tại (thay cờ berechnend)."""
+    m = _model_with_size(5, 6)  # hiện tại: x=0,y=0,w=5,h=6 -> P1=(0,0), P2=(5,6)
+    visiting = {(id(m), "P1")}
+    assert resolve_point_live(m, "P1", lambda t, r: None, visiting) == (0, 0)
+
+
+# ------------------------------------- chặn vòng + engine hook
+def test_cycle_reference_rejected(qtbot):
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    p1._set_mode(MODE_RELATIVE)
+    p1.combo_object.setCurrentIndex(p1.combo_object.findData("rect2"))
+    p1.combo_point.setCurrentIndex(p1.combo_point.findData("P1"))
+    p1.save_properties(rect1.model)  # rect1.P1 -> rect2
+
+    scene = rect1.scene()
+    rect2 = next(it for it in scene.items() if getattr(it, "name", "") == "rect2")
+    dlg2 = rect2.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg2)
+    q1, _q2 = _sheets(dlg2)
+    q1.load_properties(rect2.model)
+    q1._set_mode(MODE_RELATIVE)
+    q1.combo_object.setCurrentIndex(q1.combo_object.findData("rect1"))
+    q1.combo_point.setCurrentIndex(q1.combo_point.findData("P1"))
+
+    ok, _wid, msg = q1.validate_all_inputs()
+    assert ok is False
+    assert "rect1" in msg
+
+
+def test_background_flag_sends_to_back(qtbot):
+    """'Display in background' đẩy zValue chìm sau (in_hintergrund_zeichnen)."""
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    rect1.model.put("zorder", 0)
+    rect1.update_from_model()
+    z_front = rect1.zValue()
+
+    rect1.model.put(ATTR_DRAW_BACKGROUND, 1)
+    rect1.update_from_model()
+    assert rect1.zValue() < z_front - 1000
+
+    rect1.model.put(ATTR_DRAW_BACKGROUND, 0)
+    rect1.update_from_model()
+    assert abs(rect1.zValue() - z_front) < 1e-6
+
+
+def test_engine_applies_point_binding_live(qtbot):
+    from types import SimpleNamespace
+
+    from util.app_settings import AppSettings
+
+    rect1, p1, p2, _dlg = _setup(qtbot)
+    _set_absolute(p1, 100, 100)
+    _set_absolute(p2, 200, 180)
+    p1.save_properties(rect1.model)
+    p2.save_properties(rect1.model)
+
+    old = AppSettings._instance
+    AppSettings._instance = SimpleNamespace(point_binding_live=lambda: True)
+    try:
+        rect1.model.put(ATTR_X, 0)
+        rect1.model.put(ATTR_Y, 0)
+        rect1.apply_simulation_step(0.0, {})
+    finally:
+        AppSettings._instance = old
+
+    assert abs(rect1._rect.width() - 100) < 1e-6
+    assert abs(rect1._rect.height() - 80) < 1e-6
