@@ -48,6 +48,7 @@ class BarWidget(ArrowWidget):
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
+        self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # Thu tu nguoc de ArrowSheet(Bar) nam dau tien (FRONT chen vao vi tri 0).

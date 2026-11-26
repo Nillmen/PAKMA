@@ -112,8 +112,10 @@ def test_tc7_100_tam_giac_co_tab_va_4_huong(qtbot):
     dialog = widget.create_property_dialog()
     qtbot.addWidget(dialog)
 
-    assert isinstance(dialog.sheets[0], TriangleSheet)
-    assert _titles(dialog) == ["Triangle", "Geometry", "Display", "Coordinate system"]
+    assert any(isinstance(s, TriangleSheet) for s in dialog.sheets)
+    # P1/P2/P3 chen truoc Display; Triangle (orientation) dat cuoi.
+    assert _titles(dialog) == ["Geometry", "P1", "P2", "P3", "Display",
+                               "Coordinate system", "Triangle"]
 
     r = widget.rect()
     up = widget.polygon()
@@ -141,7 +143,7 @@ def test_tc7_101_tam_giac_mac_dinh_khong_ghi_model(qtbot):
     widget = TriangleWidget("tamGiac1")
     dialog = widget.create_property_dialog()
     qtbot.addWidget(dialog)
-    sheet = dialog.sheets[0]
+    sheet = next(s for s in dialog.sheets if isinstance(s, TriangleSheet))
     sheet.load_properties(widget.model)
 
     dialog.save_properties()

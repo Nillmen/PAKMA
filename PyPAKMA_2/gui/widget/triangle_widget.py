@@ -83,6 +83,42 @@ class TriangleVertexHandle(QGraphicsEllipseItem):
             self.widget.vertex_handle_released(self.index)
 
 
+class TriangleGeometry:
+    """Adapter P1/P2/P3 cho tam giác (3 đỉnh). kind = "tri3".
+
+    Gắn với widget để quy đổi đúng hệ (pos + xoay): đọc bằng
+    ``get_anchor_scene_pos(p0/p1/p2)``, ghi bằng ``mapFromScene`` + tái tính
+    khung (``_sync_bounds_to_points``). Nhờ vậy P1/P2/P3 là toạ độ SCENE (nhất
+    quán rect/oval/circle) và đúng cả khi tam giác bị xoay.
+    """
+
+    kind = "tri3"
+    point_count = 3
+    _ANCHORS = ("p0", "p1", "p2")
+    _IDX = {"P1": 0, "P2": 1, "P3": 2}
+
+    def __init__(self, widget):
+        self.widget = widget
+
+    def read_point(self, model, point):
+        idx = self._IDX.get((point or "P1").strip().upper())
+        if idx is None:
+            return None
+        p = self.widget.get_anchor_scene_pos(self._ANCHORS[idx])
+        if p is None:
+            return None
+        return float(p.x()), float(p.y())
+
+    def apply(self, model, points):
+        if len(points) < 3:
+            return
+        locals_ = [self.widget.mapFromScene(QPointF(points[i][0], points[i][1]))
+                   for i in range(3)]
+        self.widget._has_custom_points = True
+        self.widget._points = locals_
+        self.widget._sync_bounds_to_points()
+
+
 class TriangleWidget(Widget):
     """
     Tam giác đồ họa 3 đỉnh tự do (Ánh xạ TDreieck của PAKMA Delphi: zDreieck).
@@ -93,6 +129,13 @@ class TriangleWidget(Widget):
     """
     PREFIX = SHAPE_PREFIX_TRIANGLE
     supports_fill = True
+    # Ràng buộc P1/P2/P3: 3 đỉnh của tam giác (adapter tri3, gắn widget).
+    supports_point_binding = True
+    point_geometry_kind = "tri3"
+    point_names = ("P1", "P2", "P3")
+
+    def point_adapter(self):
+        return TriangleGeometry(self)
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_TRIANGLE}1", parent=None,
                  width: float = TRIANGLE_DEFAULT_WIDTH, height: float = TRIANGLE_DEFAULT_HEIGHT):
@@ -488,6 +531,17 @@ class TriangleWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawPolygon(poly)
 
+        # Marker P1/P2/P3 tại 3 đỉnh khi được chọn.
+        if self.isSelected():
+            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            font = painter.font()
+            font.setPointSize(8)
+            font.setBold(True)
+            painter.setFont(font)
+            for i, label in enumerate(("P1", "P2", "P3")):
+                if i < len(poly):
+                    painter.drawText(poly[i] + QPointF(6.0, -6.0), label)
+
         painter.restore()
 
     # ------------------------------------------------------------------
@@ -501,10 +555,19 @@ class TriangleWidget(Widget):
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.triangle_sheet import TriangleSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
+        # P1/P2/P3 = 3 đỉnh tam giác, đặt TRƯỚC Display (như rect/oval/circle).
+        pts = ("P1", "P2", "P3")
+        for name in pts:
+            pd.add_sheet(PointBindingSheet(
+                pd, name, geometry=TriangleGeometry(self), points=pts))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
-        pd.add_sheet(TriangleSheet(pd), PropertyDialog.FRONT)
+        # TriangleSheet (orientation) đặt CUỐI để lưu SAU P1/P2/P3: khi người
+        # dùng đổi hướng đỉnh, nó reset đỉnh tự do (thắng P); còn nếu không đổi
+        # orientation thì nó không đụng (đỉnh P vẫn thắng).
+        pd.add_sheet(TriangleSheet(pd))
         return pd

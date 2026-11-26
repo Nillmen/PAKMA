@@ -20,9 +20,7 @@ from PyQt6.QtGui import QImage, QPainter
 from PyQt6.QtWidgets import QGraphicsItem
 
 from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
-from gui.dlg.endpunkt_sheet import EndpunktSheet
-from gui.dlg.fusspunkt_sheet import FusspunktSheet
-from gui.dlg.circle_sheets import CircleCenterSheet, CircleRadiusSheet
+from gui.dlg.point_binding_sheet import PointBindingSheet
 from gui.dlg.farb_sheet import FarbSheet
 from gui.widget.circle_widget import CircleWidget
 from gui.widget.widget_panel import (
@@ -153,52 +151,46 @@ def test_circle_widget_palette_and_labels_registration():
 
 
 def test_circle_widget_property_dialog(qtbot):
-    """CircleWidget tạo PropertyDialog với CircleCenterSheet, CircleRadiusSheet, FarbSheet, CoordinateSystemSheet."""
+    """CircleWidget: P1 (tâm) + P2 (điểm vành) dùng PointBindingSheet (thay CircleCenter/Radius)."""
     circle = CircleWidget("tron1")
     dialog = circle.create_property_dialog()
     qtbot.addWidget(dialog)
 
     sheet_types = [type(s) for s in dialog.sheets]
-    assert CircleCenterSheet in sheet_types
-    assert CircleRadiusSheet in sheet_types
     assert FarbSheet in sheet_types
     assert CoordinateSystemSheet in sheet_types
 
-    # Tab Center không hiển thị ô bề rộng của mũi tên
-    center_sheet = next(s for s in dialog.sheets if isinstance(s, CircleCenterSheet))
-    assert center_sheet.show_breadth is False
-    assert not center_sheet.edit_breadth_tail.isVisible()
-
-    # Tab Radius có nhãn bán kính Radius (R)
-    radius_sheet = next(s for s in dialog.sheets if isinstance(s, CircleRadiusSheet))
-    assert radius_sheet.lbl_length.text() == "Radius (R)"
+    p1 = next(s for s in dialog.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
+    p2 = next(s for s in dialog.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    # Circle dùng adapter from/to (P1 = from/tâm, P2 = to/điểm vành).
+    assert p1.geometry.kind == "fromto"
+    assert p2.geometry.kind == "fromto"
 
 
 def test_circle_widget_y_up_convention(qtbot):
-    """FusspunktSheet và EndpunktSheet hiển thị và lưu tọa độ Y theo quy ước Y hướng lên."""
+    """P1/P2 hiển thị/lưu Y theo quy ước Y hướng lên (Y_user = -Y_scene)."""
     circle = CircleWidget("tron1")
-    # Đặt tâm tại scene (100, 200) -> Y user là -200
-    # Đặt ngọn tại scene (100, 150) -> Y user là -150 (ở phía trên tâm)
+    # Tâm scene (100,200); điểm vành scene (100,150) -> user Y lần lượt -200, -150.
     circle.set_endpoints(QPointF(100.0, 200.0), QPointF(100.0, 150.0))
 
     dialog = circle.create_property_dialog()
     qtbot.addWidget(dialog)
+    p1 = next(s for s in dialog.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
+    p2 = next(s for s in dialog.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    p1.load_properties(circle.model)
+    p2.load_properties(circle.model)
 
-    sheet_fusspunkt = next(s for s in dialog.sheets if isinstance(s, FusspunktSheet))
-    sheet_endpunkt = next(s for s in dialog.sheets if isinstance(s, EndpunktSheet))
+    assert p1.edit_y.text() == "-200"
+    assert p2.edit_y.text() == "-150"
 
-    sheet_fusspunkt.load_properties(circle.model)
-    sheet_endpunkt.load_properties(circle.model)
-
-    # Nạp vào: Y hiển thị theo hệ user (Y hướng lên = -scene_y)
-    assert sheet_fusspunkt.edit_y.text() == "-200"
-    assert sheet_endpunkt.edit_y.text() == "-150"
-
-    # Nhập giá trị mới: Y = 50 (hướng lên, phía trên gốc 0)
-    sheet_endpunkt.edit_y.setText("50")
+    # Nhập P2 y_user = 50 -> lưu scene y = -50
+    p2.edit_y.setText("50")
     dialog.save_properties()
 
-    # Model lưu scene Y = -50
     pt_to = circle.model.get_point(ATTR_TO)
     assert pt_to[1] == -50.0
 
@@ -254,26 +246,46 @@ def test_circle_radius_token_in_formula_and_wrapper(qtbot):
     wrapper = WidgetWrapper(circle, scene, None)
     assert math.isclose(wrapper.getRadius(), 65.0, rel_tol=1e-4)
 
-    # Kiểm tra CircleCenterSheet và CircleRadiusSheet trả về danh sách Scene Objects
     dlg = circle.create_property_dialog()
     qtbot.addWidget(dlg)
-    center_sheet = next(s for s in dlg.sheets if isinstance(s, CircleCenterSheet))
-    radius_sheet = next(s for s in dlg.sheets if isinstance(s, CircleRadiusSheet))
-    assert ("rect1", "Rect") in center_sheet.get_scene_object_list()
-    assert ("rect1", "Rect") in radius_sheet.get_scene_object_list()
+    assert any(isinstance(s, PointBindingSheet) and s.point_name == "P1" for s in dlg.sheets)
 
 
-def test_circle_move_center_preserves_radius_in_cartesian_mode(qtbot):
-    """Dời Tâm P1 ở CircleCenterSheet mà không sửa P2 Cartesian thì bán kính R được bảo toàn."""
+def test_circle_p1p2_absolute_sets_center_and_perimeter(qtbot):
+    """P1=absolute tâm, P2=absolute điểm vành -> from/to cập nhật, R = khoảng cách."""
     circle = CircleWidget("tron1")
-    circle.set_endpoints(QPointF(100.0, 200.0), QPointF(140.0, 200.0))  # R = 40
-
     dlg = circle.create_property_dialog()
     qtbot.addWidget(dlg)
-    center_sheet = next(s for s in dlg.sheets if isinstance(s, CircleCenterSheet))
-    center_sheet.edit_x.setText("250")
-    center_sheet.edit_y.setText("-300")  # scene Y = +300
+    p1 = next(s for s in dlg.sheets if isinstance(s, PointBindingSheet) and s.point_name == "P1")
+    p2 = next(s for s in dlg.sheets if isinstance(s, PointBindingSheet) and s.point_name == "P2")
 
+    # Tâm user (100, 200) -> scene (100, -200); vành user (140, 200) -> scene (140, -200)
+    for sheet, x in ((p1, "100"), (p2, "140")):
+        sheet._set_mode("absolute")
+        sheet.edit_x.setText(x)
+        sheet.edit_y.setText("200")
+    dlg.save_properties()
+    circle.update_from_model()
+
+    assert circle.scenePos() == QPointF(100.0, -200.0)
+    assert math.isclose(circle.radius(), 40.0, rel_tol=1e-4)
+
+
+def test_circle_p2_relto_p1_keeps_radius_when_center_moves(qtbot):
+    """P2 = 'Rel. to P1' + offset -> dời tâm thì bán kính R giữ nguyên (tiện ích cũ nay là 1 chế độ)."""
+    circle = CircleWidget("tron1")
+    dlg = circle.create_property_dialog()
+    qtbot.addWidget(dlg)
+    p1 = next(s for s in dlg.sheets if isinstance(s, PointBindingSheet) and s.point_name == "P1")
+    p2 = next(s for s in dlg.sheets if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+
+    p1._set_mode("absolute")
+    p1.edit_x.setText("250")
+    p1.edit_y.setText("-300")           # scene tâm (250, 300)
+    p2._set_mode("relto")
+    p2.r_relto_cartesian.setChecked(True)
+    p2.edit_relto_x.setText("40")       # dx = +40 (R)
+    p2.edit_relto_y.setText("0")        # dy = 0
     dlg.save_properties()
     circle.update_from_model()
 

@@ -1,0 +1,100 @@
+# -*- coding: utf-8 -*-
+"""Adapter hình học cho ràng buộc P1/P2 (2 điểm scene) — thuần Python, Qt-free.
+
+P1/P2 là hai điểm điều khiển ở hệ scene (Y hướng xuống). Mỗi loại widget ánh xạ
+hai điểm này sang thuộc tính hình học khác nhau:
+
+  - ``BboxGeometry`` (rect, oval): P1 = góc trên-trái, P2 = góc dưới-phải;
+    lưu bằng ``x/y/width/height``.
+  - ``FromToGeometry`` (circle, arrow/vector...): P1 = ``from``, P2 = ``to``;
+    lưu bằng hai điểm ``from``/``to``.
+
+Nhờ vậy ``PointBindingSheet`` và động cơ live dùng chung, không cần biết widget
+là hình gì. ``model`` là duck-type WidgetModel (get/put/remove/get_point/set_point/
+get_string/get_int...). Module KHÔNG import Qt để test headless được.
+"""
+from util.constants import (
+    ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
+    ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
+    ATTR_FROM, ATTR_TO,
+    ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
+)
+
+GEOMETRY_BBOX = "bbox"
+GEOMETRY_FROMTO = "fromto"
+
+
+def rect_from_points(p1, p2):
+    """Chuẩn hoá 2 điểm chéo thành (x, y, width, height) của hộp bao."""
+    x = min(p1[0], p2[0])
+    y = min(p1[1], p2[1])
+    return x, y, abs(p2[0] - p1[0]), abs(p2[1] - p1[1])
+
+
+def _clean(value):
+    """Số nguyên -> int (đẹp khi lưu), còn lại giữ float."""
+    return int(value) if float(value).is_integer() else float(value)
+
+
+class BboxGeometry:
+    """Hình khối bbox: P1 = góc trên-trái, P2 = góc dưới-phải (x/y/w/h)."""
+
+    kind = GEOMETRY_BBOX
+    point_count = 2
+
+    def read_point(self, model, point):
+        x = float(model.get(ATTR_X, 0.0) or 0.0)
+        y = float(model.get(ATTR_Y, 0.0) or 0.0)
+        w = float(model.get(ATTR_WIDTH, 0.0) or 0.0)
+        h = float(model.get(ATTR_HEIGHT, 0.0) or 0.0)
+        if (point or "P1").strip().upper() == "P1":
+            return x, y
+        return x + w, y + h
+
+    def apply(self, model, points):
+        """Ghi x/y/w/h từ 2 điểm; xoá term vị trí/kích thước để không ghi đè."""
+        p1, p2 = points[0], points[1]
+        x, y, w, h = rect_from_points(p1, p2)
+        model.put(ATTR_X, _clean(x))
+        model.put(ATTR_Y, _clean(y))
+        model.put(ATTR_WIDTH, _clean(w))
+        model.put(ATTR_HEIGHT, _clean(h))
+        for key in (ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT):
+            model.remove(key)
+        return x, y, w, h
+
+
+class FromToGeometry:
+    """Hai điểm điều khiển rời: P1 = from, P2 = to (circle: tâm + điểm vành)."""
+
+    kind = GEOMETRY_FROMTO
+    point_count = 2
+
+    def read_point(self, model, point):
+        key = ATTR_FROM if (point or "P1").strip().upper() == "P1" else ATTR_TO
+        pt = model.get_point(key, None)
+        if pt is None or len(pt) < 2:
+            return None
+        return float(pt[0]), float(pt[1])
+
+    def apply(self, model, points):
+        """Ghi from/to từ 2 điểm; xoá term 2 điểm mút để không ghi đè."""
+        p1, p2 = points[0], points[1]
+        model.set_point(ATTR_FROM, p1[0], p1[1])
+        model.set_point(ATTR_TO, p2[0], p2[1])
+        for key in (ATTR_TERM_X_START, ATTR_TERM_Y_START,
+                    ATTR_TERM_X_END, ATTR_TERM_Y_END):
+            model.remove(key)
+        return (p1[0], p1[1], p2[0], p2[1])
+
+
+_GEOMETRIES = {GEOMETRY_BBOX: BboxGeometry(), GEOMETRY_FROMTO: FromToGeometry()}
+
+# Hai thực thể dùng chung (stateless) — an toàn vì không giữ trạng thái.
+BBOX = _GEOMETRIES[GEOMETRY_BBOX]
+FROMTO = _GEOMETRIES[GEOMETRY_FROMTO]
+
+
+def get_geometry(kind):
+    """Trả adapter theo tên loại; mặc định bbox nếu không rõ."""
+    return _GEOMETRIES.get(kind or GEOMETRY_BBOX, BBOX)

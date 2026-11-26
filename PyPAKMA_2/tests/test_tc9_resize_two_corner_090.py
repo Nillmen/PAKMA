@@ -48,53 +48,38 @@ def test_oval_default_is_ellipse(qapp):
     assert r.height() == 60.0
 
 
-def test_oval_has_four_cardinal_handles(qapp):
-    """Oval có 4 điểm neo tiếp xúc trên vành (trên, phải, dưới, trái) nằm đúng biên elip."""
+def test_oval_shape_two_corner_handles(qapp):
+    """Oval có 2 tay nắm GÓC chéo P1 (trên-trái) / P2 (dưới-phải) như rect."""
     w = OvalWidget("oval1")
-    assert len(w.handles) == 4
+    assert len(w.handles) == 2
     positions = {h.position for h in w.handles}
-    assert positions == {
-        HandlePosition.TOP,
-        HandlePosition.RIGHT,
-        HandlePosition.BOTTOM,
-        HandlePosition.LEFT,
-    }
+    assert positions == {HandlePosition.TOP_LEFT, HandlePosition.BOTTOM_RIGHT}
     r = w.rect()
     for h in w.handles:
-        if h.position == HandlePosition.TOP:
-            assert pytest.approx(h.pos().x()) == r.center().x()
-            assert pytest.approx(h.pos().y()) == r.top()
-        elif h.position == HandlePosition.BOTTOM:
-            assert pytest.approx(h.pos().x()) == r.center().x()
-            assert pytest.approx(h.pos().y()) == r.bottom()
-        elif h.position == HandlePosition.LEFT:
+        if h.position == HandlePosition.TOP_LEFT:
             assert pytest.approx(h.pos().x()) == r.left()
-            assert pytest.approx(h.pos().y()) == r.center().y()
-        elif h.position == HandlePosition.RIGHT:
+            assert pytest.approx(h.pos().y()) == r.top()
+        else:
             assert pytest.approx(h.pos().x()) == r.right()
-            assert pytest.approx(h.pos().y()) == r.center().y()
+            assert pytest.approx(h.pos().y()) == r.bottom()
 
 
-def test_oval_cardinal_drag_resizes(qapp):
-    """Kéo handle RIGHT chỉnh chiều rộng, kéo handle BOTTOM chỉnh chiều cao độc lập."""
+def test_oval_corner_drag_resizes(qapp):
+    """Kéo P2 (dưới-phải) giãn cả rộng lẫn cao; P1 (trên-trái) đứng yên."""
     w = OvalWidget("oval_drag")
     w.setPos(200, 200)
     w.setRect(QRectF(-40, -30, 80, 60))
 
-    # Kéo handle RIGHT sang phải thêm 20px
-    right_pos = w.mapToScene(QPointF(40, 0))
-    w.start_resizing(HandlePosition.RIGHT, right_pos)
-    w.continue_resizing(HandlePosition.RIGHT, QPointF(right_pos.x() + 20, right_pos.y()))
+    tl_before = w.mapToScene(w._rect.topLeft())
+    br = w.mapToScene(w._rect.bottomRight())
+    w.start_resizing(HandlePosition.BOTTOM_RIGHT, br)
+    w.continue_resizing(HandlePosition.BOTTOM_RIGHT, QPointF(br.x() + 20, br.y() + 15))
     w.end_resizing()
     assert pytest.approx(w.rect().width()) == 100
-    assert pytest.approx(w.rect().height()) == 60
-
-    # Kéo handle BOTTOM xuống dưới thêm 15px
-    bottom_pos = w.mapToScene(QPointF(0, 30))
-    w.start_resizing(HandlePosition.BOTTOM, bottom_pos)
-    w.continue_resizing(HandlePosition.BOTTOM, QPointF(bottom_pos.x(), bottom_pos.y() + 15))
-    w.end_resizing()
     assert pytest.approx(w.rect().height()) == 75
+    tl_after = w.mapToScene(w._rect.topLeft())
+    assert abs(tl_after.x() - tl_before.x()) < 1e-6
+    assert abs(tl_after.y() - tl_before.y()) < 1e-6
 
 
 def test_triangle_has_three_vertex_handles(qapp):

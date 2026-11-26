@@ -206,10 +206,11 @@ class RectWidget(Widget):
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(FarbSheet(pd))
         # Tab P1/P2 kieu PAKMA: xac dinh 2 diem cheo cua hinh (5 che do moi tab).
+        # Dat TRUOC tab Display (ben trai Display).
         pd.add_sheet(PointBindingSheet(pd, "P1"))
         pd.add_sheet(PointBindingSheet(pd, "P2"))
+        pd.add_sheet(FarbSheet(pd))
         # JPAKMA: AnimWidgetBase.createPropertyDialog chen Coordinate system
         # ngay sau Color; ImageDialog cua JPAKMA dat CUOI.
         pd.add_sheet(CoordinateSystemSheet(pd))

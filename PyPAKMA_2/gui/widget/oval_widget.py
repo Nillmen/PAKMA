@@ -5,11 +5,11 @@ Khối hình bầu dục / quả cầu tròn đồ họa tùy biến màu sắc,
 import os
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
-from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtCore import Qt, QPointF, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QPainterPath
 
 from gui.widget.widget import Widget
-from gui.widget.resize_handle import CARDINAL_HANDLES
+from gui.widget.resize_handle import TWO_CORNER_HANDLES
 from gui.util.color_codec import get_color
 from util.dash_utils import parse_dash_pattern
 from util.constants import (
@@ -29,15 +29,18 @@ class OvalWidget(Widget):
     Khối hình bầu dục / quả cầu tròn đồ họa (Ánh xạ từ OvalWidget.java).
     """
     PREFIX = SHAPE_PREFIX_OVAL
-    # 4 diem neo tiep xuc (tren, phai, duoi, trai) de cac diem neo nam truc tiep
-    # tren vanh duong cong elip, khong bi lo lung o ngoai khoang khong nhu goc hop.
-    resize_handle_positions = CARDINAL_HANDLES
+    # 2 tay nắm GÓC chéo P1 (trên-trái) / P2 (dưới-phải) như rect và mô hình
+    # ràng buộc P1/P2 (adapter bbox) — nhất quán với marker P1/P2 trên canvas.
+    resize_handle_positions = TWO_CORNER_HANDLES
     # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
     supports_image = True
     DEFAULT_WIDTH = OVAL_DEFAULT_WIDTH
     DEFAULT_HEIGHT = OVAL_DEFAULT_HEIGHT
     # Tab Display hien checkbox 'To nen' cho widget nay (xem farb_sheet.py).
     supports_fill = True
+    # Ràng buộc P1/P2 (Phase 3): oval là hình khối bbox -> dùng adapter bbox
+    # (P1 = góc trên-trái, P2 = góc dưới-phải), giống rect.
+    supports_point_binding = True
 
     # Hằng số thuộc tính XML (Ánh xạ 1:1 từ OvalWidget.java)
     ATTR_STARTANGLE = ATTR_START_ANGLE
@@ -192,6 +195,22 @@ class OvalWidget(Widget):
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
             painter.drawEllipse(r.adjusted(1, 1, -1, -1))
+            # Hộp bao NÉT ĐỨT nối P1 (trên-trái) và P2 (dưới-phải) — giúp hình
+            # dung vùng chữ nhật mà 4 neo góc đang điều khiển.
+            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.0, Qt.PenStyle.DashLine))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(r)
+
+        # 4. Marker P1/P2 khi được chọn: 2 góc hộp bao (giống rect).
+        if self.isSelected():
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            font = painter.font()
+            font.setPointSize(8)
+            font.setBold(True)
+            painter.setFont(font)
+            painter.drawText(r.topLeft() + QPointF(3.0, -3.0), "P1")
+            painter.drawText(r.bottomRight() + QPointF(3.0, 11.0), "P2")
 
         painter.restore()
 
@@ -205,9 +224,13 @@ class OvalWidget(Widget):
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
+        # P1/P2 kieu PAKMA dat TRUOC tab Display (ben trai Display).
+        pd.add_sheet(PointBindingSheet(pd, "P1"))
+        pd.add_sheet(PointBindingSheet(pd, "P2"))
         pd.add_sheet(FarbSheet(pd))
         # JPAKMA: AnimWidgetBase.createPropertyDialog chen Coordinate system
         # ngay sau Color; ImageDialog cua JPAKMA dat CUOI.

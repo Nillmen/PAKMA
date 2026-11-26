@@ -5,7 +5,7 @@ Hộp thoại cấu hình thuộc tính đa tab cho các đối tượng Animati
 from typing import List, Optional
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
-    QPushButton, QWidget, QLabel, QLineEdit, QMessageBox
+    QPushButton, QWidget, QLabel, QLineEdit, QMessageBox, QCheckBox
 )
 from PyQt6.QtCore import Qt, QPointF
 
@@ -20,7 +20,7 @@ from gui.dlg.dialog_scroll_fit import (
 )
 from util.constants import (
     TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL,
-    PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK
+    PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK, ATTR_DRAW_BACKGROUND,
 )
 from util.i18n import tr
 from util.math_util import rewrite_object_reference
@@ -105,6 +105,23 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self.tab_widget.setObjectName("propertyTabWidget")
         self.tab_widget.currentChanged.connect(self._on_tab_changed)
         main_layout.addWidget(self.tab_widget)
+
+        # 3b. Footer "Display" chung (cấp PHẦN TỬ): MỘT checkbox duy nhất, luôn
+        # hiển thị cho mọi tab khi widget hỗ trợ (rect/oval/circle/triangle) —
+        # không còn nằm riêng lẻ trong tab P1 nữa.
+        self.cb_background = None
+        if self.widget is not None and getattr(self.widget, "supports_point_binding", False):
+            self.cb_background = QCheckBox(
+                tr("dialog.point_background", "Display in background"), self)
+            self.cb_background.setToolTip(tr(
+                "dialog.point_tip_background", "Draw this element behind the others."))
+            self.cb_background.setChecked(
+                bool(self.model.get_int(ATTR_DRAW_BACKGROUND, 0)))
+            disp_row = QHBoxLayout()
+            disp_row.setContentsMargins(2, 0, 2, 0)
+            disp_row.addWidget(self.cb_background)
+            disp_row.addStretch(1)
+            main_layout.addLayout(disp_row)
 
         # 4. Hàng nút bấm phía dưới (Input Assistance, Cancel, Ok)
         btn_bar = QHBoxLayout()
@@ -243,11 +260,13 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
     def _update_input_assistance_state(self):
         current = self._get_current_sheet()
-        if current:
-            has_ia = current.get_input_assistance() is not None
-            self.btn_input_ass.setEnabled(has_ia)
-        else:
-            self.btn_input_ass.setEnabled(False)
+        has_ia = bool(current) and current.get_input_assistance() is not None
+        self.btn_input_ass.setEnabled(has_ia)
+        # Giải thích khi nút bị mờ (tab hiện tại không hỗ trợ trợ lý nhập liệu).
+        self.btn_input_ass.setToolTip(
+            "" if has_ia else tr(
+                "dialog.input_assistance_unavailable",
+                "Input assistance is not available for this tab."))
 
     def _on_input_assistance(self):
         current = self._get_current_sheet()
@@ -387,9 +406,12 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                             it.model.properties[k] = nv
 
     def save_properties(self):
-        """Duyệt lưu thuộc tính của toàn bộ các sheets."""
+        """Duyệt lưu thuộc tính của toàn bộ các sheets + footer Display chung."""
         for sheet in self.sheets:
             sheet.save_properties(self.model)
+        if getattr(self, "cb_background", None) is not None:
+            self.model.put(ATTR_DRAW_BACKGROUND,
+                           1 if self.cb_background.isChecked() else 0)
 
     def reject(self):
         """Khi bấm Cancel hoặc đóng cửa sổ (Escape/X): khôi phục lại vị trí gốc của widget nếu live preview đã dời."""

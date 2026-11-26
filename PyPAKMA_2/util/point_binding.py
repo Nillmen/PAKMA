@@ -20,6 +20,7 @@ from util.constants import (
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_NULL_MODE, ATTR_NULL_X, ATTR_NULL_Y, ATTR_NULL_TARGET, ATTR_NULL_POINT,
 )
+from util.point_geometry import BBOX, rect_from_points  # noqa: F401 (re-export)
 
 MODE_ABSOLUTE = "absolute"
 MODE_RELATIVE = "relative"
@@ -114,15 +115,6 @@ def resolve_point(
     return current
 
 
-def rect_from_points(
-    p1: Tuple[float, float], p2: Tuple[float, float]
-) -> Tuple[float, float, float, float]:
-    """Chuẩn hoá 2 điểm chéo thành (x, y, width, height) của hộp bao."""
-    x = min(p1[0], p2[0])
-    y = min(p1[1], p2[1])
-    return x, y, abs(p2[0] - p1[0]), abs(p2[1] - p1[1])
-
-
 def point_attr(point: str, field: str) -> str:
     """Tên khoá property bag cho một trường của P1/P2, vd point_attr('P1','mode') -> 'p1_mode'."""
     return f"{point.strip().lower()}_{field}"
@@ -152,9 +144,14 @@ def current_point(model, point: str) -> Tuple[float, float]:
     return x + w, y + h
 
 
-def read_binding(model, point: str) -> PointBinding:
-    """Đọc cấu hình P1/P2 từ property bag thành ``PointBinding``."""
-    current = current_point(model, point)
+def read_binding(model, point: str, geometry=None) -> PointBinding:
+    """Đọc cấu hình P1/P2 từ property bag thành ``PointBinding``.
+
+    ``geometry`` cung cấp toạ độ hiện tại của điểm (bbox cho rect/oval, from/to
+    cho circle...). Mặc định bbox để tương thích code cũ.
+    """
+    geometry = geometry or BBOX
+    current = geometry.read_point(model, point) or (0.0, 0.0)
     mode = (model.get_string(point_attr(point, "mode"), "") or MODE_ABSOLUTE).strip().lower()
     if mode not in POINT_MODES:
         mode = MODE_ABSOLUTE
@@ -172,8 +169,11 @@ def read_binding(model, point: str) -> PointBinding:
             binding.x = binding.dx
             binding.y = binding.dy
         elif not binding.polar:
-            binding.x = float(model.get(point_attr(point, "x"), current[0]) or current[0])
-            binding.y = float(model.get(point_attr(point, "y"), current[1]) or current[1])
+            # Lưu ý: KHÔNG dùng "or current" vì 0.0 là giá trị hợp lệ (0 falsy).
+            vx = model.get(point_attr(point, "x"), None)
+            vy = model.get(point_attr(point, "y"), None)
+            binding.x = float(vx) if vx is not None else current[0]
+            binding.y = float(vy) if vy is not None else current[1]
     elif binding.polar:
         binding.dx = binding.r * math.cos(binding.phi)
         binding.dy = binding.r * math.sin(binding.phi)
@@ -223,6 +223,7 @@ def resolve_point_live(
     point: str,
     lookup: Callable[[str, str], Optional[Tuple[float, float]]],
     visiting: Optional[set] = None,
+    geometry=None,
 ) -> Tuple[float, float]:
     """Giải toạ độ tuyệt đối của điểm P1/P2 từ property bag (bản LIVE).
 
@@ -231,18 +232,24 @@ def resolve_point_live(
     bằng ``visiting`` (thay cho cờ ``berechnend`` của PAKMA): gặp lại một điểm
     đang giải -> trả toạ độ hiện tại (fallback), không bao giờ lặp vô hạn.
     """
+    geometry = geometry or BBOX
     if visiting is None:
         visiting = set()
     key = (id(model), (point or "P1").strip().upper())
     if key in visiting:
-        return current_point(model, point)
+        return geometry.read_point(model, point) or (0.0, 0.0)
     visiting.add(key)
     try:
-        binding = read_binding(model, point)
-        current = current_point(model, point)
+        binding = read_binding(model, point, geometry)
+        current = geometry.read_point(model, point) or (0.0, 0.0)
         if binding.mode == MODE_RELTO:
-            other = "P2" if (point or "P1").strip().upper() == "P1" else "P1"
-            sibling = resolve_point_live(model, other, lookup, visiting)
+            this = (point or "P1").strip().upper()
+            # Đỉnh mốc lấy từ binding.ref_point (triangle: chọn trong P1/P2/P3);
+            # nếu trống hoặc trùng chính nó thì dùng "điểm kia" mặc định.
+            other = (binding.ref_point or "").strip().upper()
+            if not other or other == this:
+                other = "P2" if this == "P1" else "P1"
+            sibling = resolve_point_live(model, other, lookup, visiting, geometry)
             return resolve_point(binding, lookup, current, sibling_point=sibling)
         return resolve_point(binding, lookup, current,
                              null_point=null_point_value(model, point, lookup))
@@ -250,12 +257,23 @@ def resolve_point_live(
         visiting.discard(key)
 
 
+def resolve_points(
+    model,
+    lookup: Callable[[str, str], Optional[Tuple[float, float]]],
+    geometry=None,
+) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+    """Giải 2 điểm (P1, P2) của model theo adapter ``geometry`` (bản LIVE)."""
+    geometry = geometry or BBOX
+    visiting: set = set()
+    p1 = resolve_point_live(model, "P1", lookup, visiting, geometry)
+    p2 = resolve_point_live(model, "P2", lookup, visiting, geometry)
+    return p1, p2
+
+
 def resolve_rect(
     model,
     lookup: Callable[[str, str], Optional[Tuple[float, float]]],
 ) -> Tuple[float, float, float, float]:
-    """Giải hộp bao (x, y, w, h) từ 2 điểm P1/P2 của model (bản LIVE)."""
-    visiting: set = set()
-    p1 = resolve_point_live(model, "P1", lookup, visiting)
-    p2 = resolve_point_live(model, "P2", lookup, visiting)
+    """Giải hộp bao (x, y, w, h) từ 2 điểm P1/P2 (tương thích code cũ, bbox)."""
+    p1, p2 = resolve_points(model, lookup)
     return rect_from_points(p1, p2)

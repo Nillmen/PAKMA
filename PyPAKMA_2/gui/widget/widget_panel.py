@@ -236,6 +236,9 @@ class WidgetPanel(QGraphicsScene):
         # Hiển thị tên phần tử trên canvas (nút "Show element names" kiểu PAKMA,
         # chỉ là lớp phủ tạm thời, không lưu vào model).
         self.show_names = False
+        # Khi bật "Show element name": chỉ hiện tên của phần tử này (tên widget
+        # đang sửa) thay vì tên của tất cả phần tử. None = hiện tất cả (dự phòng).
+        self.name_owner = None
         self.grid_size = DEFAULT_GRID_SIZE
         self.current_tool = Icons.POINTER
         self._arrow_source: Optional[Widget] = None
@@ -512,6 +515,7 @@ class WidgetPanel(QGraphicsScene):
         font.setPointSize(8)
         font.setBold(True)
         painter.setFont(font)
+        owner = (getattr(self, "name_owner", None) or "").strip().lower()
         for item in self.items():
             if not isinstance(item, Widget):
                 continue
@@ -519,6 +523,9 @@ class WidgetPanel(QGraphicsScene):
                 continue
             name = (getattr(item, "name", "") or "").strip()
             if not name:
+                continue
+            # Có name_owner -> chỉ vẽ tên phần tử đó (nút "Show element name").
+            if owner and name.lower() != owner:
                 continue
             bounds = item.mapRectToScene(item.boundingRect())
             painter.drawText(QPointF(bounds.left(), bounds.top() - 2.0), name)

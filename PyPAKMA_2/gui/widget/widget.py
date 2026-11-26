@@ -123,6 +123,13 @@ class Widget(QGraphicsItem):
     # khoá P1/P2 có trong model VÀ cờ AppSettings.point_binding_live() bật.
     supports_point_binding: bool = False
 
+    # Loại adapter hình học cho P1/P2: "bbox" (rect/oval: x/y/w/h) hoặc
+    # "fromto" (circle/arrow: from/to). Xem util/point_geometry.py.
+    point_geometry_kind: str = "bbox"
+
+    # Danh sách điểm điều khiển của phần tử (2 cho rect/oval/circle, 3 cho triangle).
+    point_names: tuple = ("P1", "P2")
+
     # OrtSheet co hien khoi chon diem neo (self-anchor 3x3) cho widget nay khong.
     # Hinh hop / hinh don (rect, oval, tam giac, chu, anh...) dung duoc 9 diem box.
     # Da giac (PolygonWidget) khong co nghia voi 9 diem box -> tat (chi neo tam).
@@ -1678,8 +1685,11 @@ class Widget(QGraphicsItem):
         except Exception:
             return False
 
-        from util.point_binding import current_point, resolve_rect
+        from util.point_binding import resolve_point_live
+        from util.point_geometry import rect_from_points
         scene = self.scene()
+        geometry = self.point_adapter()
+        points = getattr(self, "point_names", ("P1", "P2"))
 
         def lookup(target, ref):
             t = (target or "").strip().lower()
@@ -1690,13 +1700,29 @@ class Widget(QGraphicsItem):
                     continue
                 wm = getattr(it, "model", None)
                 if wm is not None:
-                    return current_point(wm, ref)
+                    # Dùng adapter CỦA VẬT ĐÍCH (rect: góc bbox; circle: tâm/vành;
+                    # triangle: đỉnh) — nhờ vậy tham chiếu chéo đúng hệ.
+                    return it.point_adapter().read_point(wm, ref)
             return None
 
         try:
-            x, y, w, h = resolve_rect(mdl, lookup)
+            visiting = set()
+            coords = {p: resolve_point_live(mdl, p, lookup, visiting, geometry)
+                      for p in points}
         except Exception:
             return False
+
+        if geometry.kind in ("fromto", "tri3"):
+            # Hình 2/3 điểm: ghi điểm rồi đồng bộ lại widget.
+            try:
+                geometry.apply(mdl, [coords[p] for p in points])
+                self.update_from_model()
+            except Exception:
+                return False
+            return True
+
+        p1, p2 = coords["P1"], coords["P2"]
+        x, y, w, h = rect_from_points(p1, p2)
         if w < 1.0 or h < 1.0:
             return False
         if (abs(self._rect.width() - w) > 1e-6 or abs(self._rect.height() - h) > 1e-6):
@@ -1706,6 +1732,15 @@ class Widget(QGraphicsItem):
                 or abs(self.pos().y() - target_pos.y()) > 1e-6):
             self.setPos(target_pos)
         return True
+
+    def point_adapter(self):
+        """Adapter hình học cho P1/P2 theo ``point_geometry_kind``.
+
+        Mặc định trả adapter **không trạng thái** theo kind (bbox/fromto).
+        Widget biến đổi phức tạp (triangle) ghi đè để trả adapter gắn widget.
+        """
+        from util.point_geometry import get_geometry
+        return get_geometry(self.point_geometry_kind)
 
     def apply_design_location_preview(self):
         """Xem trước vị trí ngay khi bấm OK (thiết kế), KHÔNG cần Play.

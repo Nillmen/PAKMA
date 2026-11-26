@@ -62,7 +62,7 @@ def _setup(qtbot):
 def _set_absolute(sheet, x, y):
     sheet._set_mode(MODE_ABSOLUTE)
     sheet.r_abs_cartesian.setChecked(True)
-    sheet.r_abs_const.setChecked(True)
+    sheet.combo_abs_kind.setCurrentIndex(sheet.combo_abs_kind.findData("const"))
     sheet.edit_x.setText(str(x))
     sheet.edit_y.setText(str(y))
 
@@ -70,7 +70,7 @@ def _set_absolute(sheet, x, y):
 def _set_displace(sheet, dx, dy):
     sheet._set_mode(MODE_ABSOLUTE)
     sheet.r_abs_cartesian.setChecked(True)
-    sheet.r_abs_displace.setChecked(True)
+    sheet.combo_abs_kind.setCurrentIndex(sheet.combo_abs_kind.findData("versatz"))
     sheet.edit_x.setText(str(dx))
     sheet.edit_y.setText(str(dy))
 
@@ -173,12 +173,12 @@ def test_p1_relative_polar_r_phi(qtbot):
 
 # ------------------------------------------------------- lưu property bag
 def test_point_bindings_and_background_persist(qtbot):
-    rect1, p1, p2, _dlg = _setup(qtbot)
+    rect1, p1, p2, dlg = _setup(qtbot)
     _set_absolute(p1, 0, 0)
     _set_absolute(p2, 40, 30)
-    p1.cb_background.setChecked(True)
-    p1.save_properties(rect1.model)
-    p2.save_properties(rect1.model)
+    # "Display in background" giờ là checkbox CHUNG ở footer dialog.
+    dlg.cb_background.setChecked(True)
+    dlg.save_properties()
 
     assert rect1.model.get_string(point_attr("P1", "mode")) == MODE_ABSOLUTE
     assert rect1.model.get_string(point_attr("P2", "mode")) == MODE_ABSOLUTE
@@ -305,9 +305,11 @@ def test_link_title_follows_mode(qtbot):
     """Khung chi tiết đổi tiêu đề 'Link: <chế độ>' (không trùng tên tab P1)."""
     rect1, p1, p2, _dlg = _setup(qtbot)
     p1._set_mode(MODE_FIXED)
-    assert p1._mode_buttons[MODE_FIXED].text() in p1._box.title()
+    assert p1._mode_text[MODE_FIXED] in p1._box.title()
+    assert p1._mode_buttons[MODE_FIXED].text().startswith("\u2713")
     p1._set_mode(MODE_ABSOLUTE)
-    assert p1._mode_buttons[MODE_ABSOLUTE].text() in p1._box.title()
+    assert p1._mode_text[MODE_ABSOLUTE] in p1._box.title()
+    assert p1._mode_buttons[MODE_ABSOLUTE].text().startswith("\u2713")
 
 
 def test_dependent_fields_follow_object_selection(qtbot):
@@ -320,6 +322,146 @@ def test_dependent_fields_follow_object_selection(qtbot):
     p1.combo_object.setCurrentIndex(p1.combo_object.findData("rect2"))
     assert p1.edit_dx.isEnabled()
     assert p1.combo_point.isEnabled()
+
+
+# ----------------------------------------------------- Oval (bbox) + tab order
+def test_oval_supports_point_binding_bbox(qtbot):
+    """Oval dùng chung adapter bbox: P1/P2 là 2 góc hộp bao."""
+    from gui.widget.oval_widget import OvalWidget
+
+    oval = OvalWidget("oval1")
+    put_on_scene(oval)
+    oval.model.put(ATTR_WIDTH, 80)
+    oval.model.put(ATTR_HEIGHT, 40)
+    assert OvalWidget.supports_point_binding is True
+
+    dlg = oval.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    p1 = next(s for s in dlg.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
+    p2 = next(s for s in dlg.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    assert p1.geometry.kind == "bbox"
+
+    _set_absolute(p1, 10, 20)
+    _set_absolute(p2, 90, 60)
+    p1.save_properties(oval.model)
+    p2.save_properties(oval.model)
+    # Y-up: y_user 20/60 -> scene -20/-60 => hộp bao (10,-60,80,40)
+    assert float(oval.model.get(ATTR_X)) == 10
+    assert float(oval.model.get(ATTR_Y)) == -60
+    assert float(oval.model.get(ATTR_WIDTH)) == 80
+    assert float(oval.model.get(ATTR_HEIGHT)) == 40
+
+
+def test_triangle_p1p2p3_absolute(qtbot):
+    """Triangle: 3 tab P1/P2/P3 đặt 3 đỉnh (toạ độ scene, Y-lên khi nhập)."""
+    from gui.widget.triangle_widget import TriangleWidget
+
+    tri = TriangleWidget("tri1")
+    put_on_scene(tri)
+    dlg = tri.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    sheets = {s.point_name: s for s in dlg.sheets
+              if isinstance(s, PointBindingSheet)}
+    assert set(sheets) == {"P1", "P2", "P3"}
+
+    for name, (x, y) in {"P1": (0, 0), "P2": (100, 0), "P3": (50, 80)}.items():
+        sh = sheets[name]
+        sh._set_mode("absolute")
+        sh.edit_x.setText(str(x))
+        sh.edit_y.setText(str(y))
+    dlg.save_properties()
+    tri.update_from_model()
+
+    poly = tri.polygon()
+    sc = [tri.mapToScene(poly[i]) for i in range(3)]
+    # Y-up: P3 user 80 -> scene -80.
+    assert (round(sc[0].x(), 3), round(sc[0].y(), 3)) == (0, 0)
+    assert (round(sc[1].x(), 3), round(sc[1].y(), 3)) == (100, 0)
+    assert (round(sc[2].x(), 3), round(sc[2].y(), 3)) == (50, -80)
+
+
+def test_triangle_relto_picks_reference_vertex(qtbot):
+    """Triangle Rel-to: P3 theo P1 (đỉnh mốc chọn được) + offset."""
+    from gui.widget.triangle_widget import TriangleWidget
+
+    tri = TriangleWidget("tri1")
+    put_on_scene(tri)
+    dlg = tri.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    sheets = {s.point_name: s for s in dlg.sheets
+              if isinstance(s, PointBindingSheet)}
+
+    # P1 user (100,100) -> scene (100,-100); P2 scene (300,-100).
+    sheets["P1"]._set_mode("absolute")
+    sheets["P1"].edit_x.setText("100")
+    sheets["P1"].edit_y.setText("100")
+    sheets["P2"]._set_mode("absolute")
+    sheets["P2"].edit_x.setText("300")
+    sheets["P2"].edit_y.setText("100")
+    # P3 = Rel-to P1, offset (20, +10 user) -> scene (120, -110).
+    p3 = sheets["P3"]
+    p3._set_mode("relto")
+    p3.combo_relto_point.setCurrentIndex(p3.combo_relto_point.findData("P1"))
+    p3.r_relto_cartesian.setChecked(True)
+    p3.edit_relto_x.setText("20")
+    p3.edit_relto_y.setText("10")
+    dlg.save_properties()
+    tri.update_from_model()
+
+    poly = tri.polygon()
+    sc = [tri.mapToScene(poly[i]) for i in range(3)]
+    assert (round(sc[0].x(), 3), round(sc[0].y(), 3)) == (100, -100)
+    assert (round(sc[2].x(), 3), round(sc[2].y(), 3)) == (120, -110)
+
+
+def test_arrow_p1p2_absolute(qtbot):
+    """Arrow (nhóm from/to): P1=đuôi, P2=đầu; tab P1/P2 trước Display."""
+    from gui.widget.arrow_widget import ArrowWidget
+    from gui.dlg.farb_sheet import FarbSheet
+    from util.constants import ATTR_FROM, ATTR_TO
+
+    arrow = ArrowWidget("arrow1")
+    put_on_scene(arrow)
+    dlg = arrow.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    p1 = next(s for s in dlg.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
+    p2 = next(s for s in dlg.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    assert p1.geometry.kind == "fromto"
+    idx_p1 = next(i for i, s in enumerate(dlg.sheets) if s is p1)
+    idx_disp = next(i for i, s in enumerate(dlg.sheets) if isinstance(s, FarbSheet))
+    assert idx_p1 < idx_disp
+
+    _set_absolute(p1, 0, 0)
+    _set_absolute(p2, 100, 0)
+    dlg.save_properties()
+    arrow.update_from_model()
+
+    pf = arrow.model.get_point(ATTR_FROM)
+    pt = arrow.model.get_point(ATTR_TO)
+    assert (round(pf[0], 3), round(pf[1], 3)) == (0, 0)
+    assert (round(pt[0], 3), round(pt[1], 3)) == (100, 0)
+
+
+def test_p1p2_tabs_left_of_display(qtbot):
+    """Tab P1/P2 nằm TRƯỚC tab Display cho rect, oval, circle."""
+    from gui.widget.oval_widget import OvalWidget
+    from gui.widget.circle_widget import CircleWidget
+    from gui.widget.triangle_widget import TriangleWidget
+    from gui.dlg.farb_sheet import FarbSheet
+
+    for w in (RectWidget("r1"), OvalWidget("ov1"), CircleWidget("c1"),
+              TriangleWidget("t1")):
+        put_on_scene(w)
+        dlg = w.create_property_dialog(parent=None)
+        qtbot.addWidget(dlg)
+        idx_p1 = next(i for i, s in enumerate(dlg.sheets)
+                      if isinstance(s, PointBindingSheet) and s.point_name == "P1")
+        idx_disp = next(i for i, s in enumerate(dlg.sheets) if isinstance(s, FarbSheet))
+        assert idx_p1 < idx_disp, f"{type(w).__name__}: P1 phải ở trước Display"
 
 
 # ----------------------------------------------------- "Show element names"
@@ -336,6 +478,8 @@ def test_show_names_checkbox_toggles_panel(qtbot):
 
     p1.cb_show_names.setChecked(True)
     assert panel.show_names is True
+    # Chỉ hiện tên phần tử đang sửa (không hiện tên mọi phần tử).
+    assert panel.name_owner == "rect1"
     p1.cb_show_names.setChecked(False)
     assert panel.show_names is False
 

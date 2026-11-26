@@ -43,6 +43,9 @@ class CircleWidget(ArrowWidget):
     DEFAULT_WIDTH = CIRCLE_DEFAULT_WIDTH
     DEFAULT_HEIGHT = CIRCLE_DEFAULT_HEIGHT
     supports_fill = True
+    # Ràng buộc P1/P2 (Phase 3): circle là 2 điểm from(tâm)/to(vành).
+    supports_point_binding = True
+    point_geometry_kind = "fromto"
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_CIRCLE}1", parent=None,
                  width: float = CIRCLE_DEFAULT_WIDTH, height: float = CIRCLE_DEFAULT_HEIGHT):
@@ -249,6 +252,16 @@ class CircleWidget(ArrowWidget):
                 # Khi R = 0 (hình tròn đã biến mất), hiển thị dấu chấm tròn định vị tâm
                 painter.drawEllipse(center, 4.0, 4.0)
 
+        # Marker P1/P2 khi được chọn: P1 = tâm, P2 = điểm trên vành.
+        if self.isSelected():
+            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            font = painter.font()
+            font.setPointSize(8)
+            font.setBold(True)
+            painter.setFont(font)
+            painter.drawText(self.p_from + QPointF(6.0, -6.0), "P1")
+            painter.drawText(self.p_to + QPointF(6.0, 14.0), "P2")
+
         painter.restore()
 
     # ------------------------------------------------------------------
@@ -257,20 +270,25 @@ class CircleWidget(ArrowWidget):
     def create_property_dialog(self, parent=None):
         """
         Tạo hộp thoại thuộc tính đa tab cho CircleWidget (PAKMA Delphi TKreis):
-        - CircleCenterSheet (Tâm P1: startx/starty theo quy ước Y hướng lên)
-        - CircleRadiusSheet (Bán kính R / Điểm vành tròn P2: endx/endy theo quy ước Y hướng lên)
+        - PointBindingSheet P1 (Tâm = from) và P2 (điểm vành = to), 5 chế độ
+          như PAKMA (adapter from/to).
         - FarbSheet (Màu / Viền / Nét đứt)
         - CoordinateSystemSheet (Hệ tọa độ)
+
+        Thay cho CircleCenterSheet/CircleRadiusSheet cũ: PAKMA định nghĩa Kreis
+        bằng 2 điểm Start/Ende, nên P1/P2 là mô hình đúng và tổng quát hơn.
         """
         from gui.dlg.property_dialog import PropertyDialog
-        from gui.dlg.circle_sheets import CircleCenterSheet, CircleRadiusSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        from util.point_geometry import FROMTO
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
+        # P1/P2 dat TRUOC tab Display (ben trai Display).
+        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=FROMTO))
+        pd.add_sheet(PointBindingSheet(pd, "P2", geometry=FROMTO))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
-        pd.add_sheet(CircleRadiusSheet(pd), PropertyDialog.FRONT)
-        pd.add_sheet(CircleCenterSheet(pd), PropertyDialog.FRONT)
         return pd
 

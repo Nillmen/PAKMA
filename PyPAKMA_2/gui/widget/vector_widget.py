@@ -246,6 +246,7 @@ class VectorWidget(ArrowWidget):
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
+        self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA VectorWidget.java: Fusspunkt + Endpunkt deu gan FRONT.

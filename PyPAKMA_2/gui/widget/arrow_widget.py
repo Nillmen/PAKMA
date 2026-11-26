@@ -34,6 +34,17 @@ class ArrowWidget(Widget):
     Thân dày hình đa giác khối và đầu mũi tên lớn, định hướng tự do 360 độ qua 2 điểm mút.
     """
     PREFIX = SHAPE_PREFIX_ARROW
+    # Ràng buộc P1/P2: mũi tên (và các lớp con Vector/Bar/Line/Spring/
+    # ResistorChain) là 2 điểm from(đuôi)/to(đầu) — dùng adapter from/to.
+    supports_point_binding = True
+    point_geometry_kind = "fromto"
+
+    def _add_point_binding_sheets(self, pd):
+        """Thêm tab P1/P2 (adapter from/to) — đặt TRƯỚC tab Display."""
+        from gui.dlg.point_binding_sheet import PointBindingSheet
+        from util.point_geometry import FROMTO
+        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=FROMTO))
+        pd.add_sheet(PointBindingSheet(pd, "P2", geometry=FROMTO))
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_ARROW}1", parent=None,
                  width: float = ARROW_DEFAULT_WIDTH, height: float = ARROW_DEFAULT_HEIGHT):
@@ -762,6 +773,7 @@ class ArrowWidget(Widget):
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
+        self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA ArrowWidget.java: Fusspunkt + Endpunkt deu gan FRONT.
