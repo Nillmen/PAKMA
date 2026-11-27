@@ -36,6 +36,42 @@ from util.i18n import tr
 from util.shape_style import border_width, is_filled
 
 
+def poly_index_of(point) -> Optional[int]:
+    """'P3' -> 2 (chỉ số 0-based). None nếu không hợp lệ."""
+    s = (point or "").strip().upper()
+    if len(s) >= 2 and s[0] == "P" and s[1:].isdigit():
+        return int(s[1:]) - 1
+    return None
+
+
+class PolyGeometry:
+    """Adapter P1..PN cho Polygon (N đỉnh ĐỘNG). kind = "poly".
+
+    Đỉnh lưu ở toạ độ CỤC BỘ (p00..) và có xoay; adapter gắn widget để quy đổi
+    scene <-> local (mapToScene/mapFromScene) và tái tính khung.
+    """
+
+    kind = "poly"
+
+    def __init__(self, widget):
+        self.widget = widget
+
+    def read_point(self, model, point):
+        idx = poly_index_of(point)
+        if idx is None:
+            return None
+        pts = self.widget._raw_points()
+        if idx >= len(pts):
+            return None
+        p = self.widget.mapToScene(pts[idx])
+        return float(p.x()), float(p.y())
+
+    def apply(self, model, points):
+        locals_ = [self.widget.mapFromScene(QPointF(p[0], p[1])) for p in points]
+        self.widget._write_points(locals_)
+        self.widget._sync_bounds_to_points()
+
+
 class PolygonWidget(Widget):
     """
     Đa giác đồ họa tự do N đỉnh trên Canvas (Ánh xạ từ PolygonWidget.java / poly.gif).
@@ -43,6 +79,9 @@ class PolygonWidget(Widget):
     PREFIX = SHAPE_PREFIX_POLYGON
     # Tab Display hien checkbox 'To nen' cho widget nay (xem farb_sheet.py).
     supports_fill = True
+    # Ràng buộc P1..PN: N đỉnh động; điểm sửa ở MỘT tab "Points" dạng bảng.
+    supports_point_binding = True
+    point_geometry_kind = "poly"
     # Da giac khong co nghia voi luoi neo 3x3 (9 diem box) -> OrtSheet an khoi
     # chon diem neo, X/Y luon tinh theo TAM (mac dinh, backward compatible).
     uses_self_anchor = False
@@ -85,6 +124,12 @@ class PolygonWidget(Widget):
             self.model.put("p00", (0.0, r.top()))
             self.model.put("p01", (r.right(), r.bottom()))
             self.model.put("p02", (r.left(), r.bottom()))
+
+        # Tên điểm động P1..PN (dùng cho tab Points + engine + lookup).
+        self.point_names = tuple(f"P{i + 1}" for i in range(self._point_count()))
+
+    def point_adapter(self):
+        return PolyGeometry(self)
 
     # ------------------------------------------------------------------
     # Đọc / ghi đỉnh
@@ -130,6 +175,7 @@ class PolygonWidget(Widget):
         for i in range(len(points), old_count):
             self.model.remove(f"p{i:02d}")
         self.model.put(ATTR_POINTS_COUNT, len(points))
+        self.point_names = tuple(f"P{i + 1}" for i in range(len(points)))
 
     def _point_tuples(self, points: Optional[List[QPointF]] = None) -> List[pg.Point]:
         """Chuyển danh sách QPointF sang tuple thuần cho util/polygon_geometry."""
@@ -652,11 +698,14 @@ class PolygonWidget(Widget):
         => khong co Image nhung CO Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.polygon_points_sheet import PolygonPointsSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
+        # MỘT tab "Points" chứa TẤT CẢ đỉnh P1..PN (bảng) — trước Display.
+        pd.add_sheet(PolygonPointsSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         return pd

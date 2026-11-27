@@ -446,6 +446,86 @@ def test_arrow_p1p2_absolute(qtbot):
     assert (round(pt[0], 3), round(pt[1], 3)) == (100, 0)
 
 
+def test_multivector_p1p2_absolute(qtbot):
+    """MultiVector (x1/y1→x2/y2): P1/P2 tuyệt đối, Y-lên."""
+    from gui.widget.multi_vector_widget import MultiVectorWidget
+    from util.constants import ATTR_FROM_X, ATTR_FROM_Y, ATTR_TO_X, ATTR_TO_Y
+
+    mv = MultiVectorWidget("mv1")
+    put_on_scene(mv)
+    dlg = mv.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    p1 = next(s for s in dlg.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
+    p2 = next(s for s in dlg.sheets
+              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    assert p1.geometry.kind == "fromto_xy"
+
+    _set_absolute(p1, 10, 20)   # scene (10, -20)
+    _set_absolute(p2, 110, 20)  # scene (110, -20)
+    dlg.save_properties()
+
+    assert float(mv.model.get(ATTR_FROM_X)) == 10
+    assert float(mv.model.get(ATTR_FROM_Y)) == -20
+    assert float(mv.model.get(ATTR_TO_X)) == 110
+    assert float(mv.model.get(ATTR_TO_Y)) == -20
+
+
+def test_polygon_single_points_tab_absolute(qtbot):
+    """Polygon: MỘT tab Points (bảng P1..PN), không có tab P riêng; đặt đỉnh."""
+    from gui.widget.polygon_widget import PolygonWidget
+    from gui.dlg.polygon_points_sheet import PolygonPointsSheet
+
+    poly = PolygonWidget("poly1")
+    put_on_scene(poly)
+    dlg = poly.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    # Không còn tab PointBindingSheet riêng cho polygon.
+    assert not any(isinstance(s, PointBindingSheet) for s in dlg.sheets)
+    sheet = next(s for s in dlg.sheets if isinstance(s, PolygonPointsSheet))
+    sheet.load_properties(poly.model)
+
+    for i, (x, y) in enumerate([(0, 0), (100, 0), (50, 80)]):
+        _point, mode, _ref, xe, ye = sheet._rows[i]
+        mode.setCurrentIndex(mode.findData("absolute"))
+        sheet._sync_row_enabled(i)
+        xe.setText(str(x))
+        ye.setText(str(y))
+    ok, _w, _m = sheet.validate_all_inputs()
+    assert ok
+
+    dlg.save_properties()
+    poly.update_from_model()
+    pts = poly._raw_points()
+    got = [(round(poly.mapToScene(p).x(), 1), round(poly.mapToScene(p).y(), 1))
+           for p in pts]
+    assert got[:3] == [(0.0, 0.0), (100.0, 0.0), (50.0, -80.0)]
+
+
+def test_polygon_points_cycle_guard(qtbot):
+    """Polygon: P1 Rel-to P2 và P2 Rel-to P1 -> Save Guard chặn vòng."""
+    from gui.widget.polygon_widget import PolygonWidget
+    from gui.dlg.polygon_points_sheet import PolygonPointsSheet
+
+    poly = PolygonWidget("poly2")
+    put_on_scene(poly)
+    dlg = poly.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    sheet = next(s for s in dlg.sheets if isinstance(s, PolygonPointsSheet))
+    sheet.load_properties(poly.model)
+
+    for i, ref in ((0, "P2"), (1, "P1")):
+        _point, mode, rc, xe, ye = sheet._rows[i]
+        mode.setCurrentIndex(mode.findData("relto"))
+        sheet._sync_row_enabled(i)
+        rc.setCurrentIndex(rc.findData(ref))
+        xe.setText("10")
+        ye.setText("0")
+
+    ok, _w, _m = sheet.validate_all_inputs()
+    assert ok is False
+
+
 def test_p1p2_tabs_left_of_display(qtbot):
     """Tab P1/P2 nằm TRƯỚC tab Display cho rect, oval, circle."""
     from gui.widget.oval_widget import OvalWidget
@@ -582,3 +662,79 @@ def test_engine_applies_point_binding_live(qtbot):
 
     assert abs(rect1._rect.width() - 100) < 1e-6
     assert abs(rect1._rect.height() - 80) < 1e-6
+
+
+# ------------------------------------- Clock / Scale P1/P2 & dirty-check
+def test_clock_and_scale_p1p2_absolute(qtbot):
+    """Clock & Scale (bbox): P1/P2 đặt hộp bao theo quy ước Y hướng lên."""
+    from gui.widget.clock_widget import ClockWidget
+    from gui.widget.scale_widget import ScaleWidget
+    from gui.dlg.farb_sheet import FarbSheet
+
+    for w in (ClockWidget("clock1"), ScaleWidget("scale1")):
+        put_on_scene(w)
+        dlg = w.create_property_dialog(parent=None)
+        qtbot.addWidget(dlg)
+        p1, p2 = _sheets(dlg)
+        idx_p1 = next(i for i, s in enumerate(dlg.sheets) if s is p1)
+        idx_disp = next(i for i, s in enumerate(dlg.sheets) if isinstance(s, FarbSheet))
+        assert idx_p1 < idx_disp
+
+        _set_absolute(p1, 20, 40)    # scene (20, -40)
+        _set_absolute(p2, 140, 100)  # scene (140, -100)
+        dlg.save_properties()
+        w.update_from_model()
+
+        assert float(w.model.get(ATTR_X)) == 20
+        assert float(w.model.get(ATTR_Y)) == -100
+        assert float(w.model.get(ATTR_WIDTH)) == 120
+        assert float(w.model.get(ATTR_HEIGHT)) == 60
+
+
+def test_geometry_edits_preserved_when_p1p2_untouched(qtbot):
+    """Dirty-check: sửa Position/Size/Formula ở Geometry mà KHÔNG chạm P1/P2
+    -> P1/P2 không ghi đè và không xoá term; đồng bộ lại cache p1_x/p2_x."""
+    from gui.dlg.ort_sheet import OrtSheet
+    from util.constants import ATTR_TERM_X
+
+    rect1, p1, p2, dlg = _setup(qtbot)
+    _set_absolute(p1, 10, 20)
+    _set_absolute(p2, 110, 80)
+    dlg.save_properties()
+    assert float(rect1.model.get(ATTR_X)) == 10
+    assert float(rect1.model.get(ATTR_WIDTH)) == 100
+
+    dlg2 = rect1.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg2)
+    ort = next(s for s in dlg2.sheets if isinstance(s, OrtSheet))
+    p1_b, p2_b = _sheets(dlg2)
+    assert ort.edit_x.isEnabled() is True
+    assert p1_b.is_dirty() is False and p2_b.is_dirty() is False
+
+    ort.edit_w.setText("180")
+    ort.edit_x.setText("<rect2>.centerx + 15")
+    dlg2.save_properties()
+
+    assert float(rect1.model.get(ATTR_WIDTH)) == 180
+    assert rect1.model.get_string(ATTR_TERM_X, "") == "<rect2>.centerx + 15"
+    assert float(rect1.model.get(point_attr("P2", "x"))) == float(rect1.model.get(ATTR_X)) + 180
+
+
+def test_polygon_geometry_preserved_when_points_untouched(qtbot):
+    """Polygon dirty-check: sửa Geometry mà không chạm tab Points -> không ghi đè."""
+    from gui.dlg.ort_sheet import OrtSheet
+    from gui.dlg.polygon_points_sheet import PolygonPointsSheet
+    from gui.widget.polygon_widget import PolygonWidget
+    from util.constants import ATTR_TERM_X
+
+    poly = PolygonWidget("poly_dirty")
+    put_on_scene(poly)
+    dlg = poly.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    pts_sheet = next(s for s in dlg.sheets if isinstance(s, PolygonPointsSheet))
+    assert pts_sheet.is_dirty() is False
+
+    ort.edit_x.setText("123 + 7")
+    dlg.save_properties()
+    assert poly.model.get_string(ATTR_TERM_X, "") == "123 + 7"

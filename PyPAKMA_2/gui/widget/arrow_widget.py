@@ -46,6 +46,20 @@ class ArrowWidget(Widget):
         pd.add_sheet(PointBindingSheet(pd, "P1", geometry=FROMTO))
         pd.add_sheet(PointBindingSheet(pd, "P2", geometry=FROMTO))
 
+    def _draw_p1p2_markers(self, painter: QPainter):
+        """Vẽ nhãn P1/P2 tại 2 điểm mút khi được chọn (giống rect/oval)."""
+        if not self.isSelected():
+            return
+        painter.save()
+        painter.setPen(QPen(QColor("#B45309"), 1.0))
+        font = painter.font()
+        font.setPointSize(8)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.drawText(self.p_from + QPointF(6.0, -6.0), "P1")
+        painter.drawText(self.p_to + QPointF(6.0, 14.0), "P2")
+        painter.restore()
+
     def __init__(self, name: str = f"{SHAPE_PREFIX_ARROW}1", parent=None,
                  width: float = ARROW_DEFAULT_WIDTH, height: float = ARROW_DEFAULT_HEIGHT):
         self._in_init = True
@@ -474,6 +488,7 @@ class ArrowWidget(Widget):
         painter.drawPolygon(poly)
 
         painter.restore()
+        self._draw_p1p2_markers(painter)
 
     def get_attached_target_info(self, spot: str = "to") -> tuple[Optional[str], Optional[str]]:
         """
@@ -768,7 +783,6 @@ class ArrowWidget(Widget):
         """Tạo hộp thoại thuộc tính đa tab cho ArrowWidget (ArrowSheet, EndpunktSheet, FarbSheet, CoordinateSystemSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import ArrowSheet
-        from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
@@ -776,8 +790,6 @@ class ArrowWidget(Widget):
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
-        # JPAKMA ArrowWidget.java: Fusspunkt + Endpunkt deu gan FRONT.
-        # Thu tu them nguoc de Endpunkt nam sau Arrow trong tabs.
-        pd.add_sheet(EndpunktSheet(pd), PropertyDialog.FRONT)
+        # P1/P2 lo 2 điểm; bỏ Endpunkt/Fusspunkt để tránh trùng.
         pd.add_sheet(ArrowSheet(pd), PropertyDialog.FRONT)
         return pd

@@ -21,7 +21,8 @@ class SpringSheet(FusspunktSheet):
     Tab thuộc tính Lò xo (Ánh xạ 1:1 từ SpringSheet.java, kế thừa FusspunktSheet).
     """
     def __init__(self, owner=None, title: str = TAB_SPRING, parent=None):
-        super().__init__(owner=owner, title=title, parent=parent, show_breadth=False)
+        super().__init__(owner=owner, title=title, parent=parent,
+                         show_breadth=False, start_point_enabled=False)
 
         box_more = self.create_sub_panel(tr('dialog.lbl_more_properties', LBL_MORE_PROPERTIES))
         grid = QGridLayout(box_more)

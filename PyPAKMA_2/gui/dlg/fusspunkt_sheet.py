@@ -28,9 +28,13 @@ class FusspunktSheet(PropertyDialogSheet):
     Hỗ trợ @o object-reference autocomplete để gắn điểm mút vào tọa độ đối tượng khác.
     """
     def __init__(self, owner=None, title: str = TAB_VECTOR_TAIL, parent=None,
-                 panel_title: Optional[str] = None, show_breadth: bool = True):
+                 panel_title: Optional[str] = None, show_breadth: bool = True,
+                 start_point_enabled: bool = True):
         super().__init__(owner=owner, title=title, parent=parent)
         self.show_breadth = show_breadth
+        # Khi False: KHÔNG hiển thị/không lưu điểm đầu (from) — điểm đầu do tab
+        # P1/P2 (PointBindingSheet) đảm nhiệm. Vẫn giữ breadth cho shape sheet.
+        self.start_point_enabled = start_point_enabled
 
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setContentsMargins(8, 8, 8, 8)
@@ -62,6 +66,12 @@ class FusspunktSheet(PropertyDialogSheet):
         grid.addWidget(self.edit_y, 1, 1)
         grid.addWidget(self.res_y, 1, 2)
 
+        # Điểm đầu do P1/P2 lo -> ẩn 2 hàng toạ độ start (vẫn giữ breadth).
+        if not self.start_point_enabled:
+            for _w in (lbl_x, self.edit_x, self.res_x,
+                       lbl_y, self.edit_y, self.res_y):
+                _w.setVisible(False)
+
         self.lbl_breadth = QLabel(tr("sheets.width", "Width"), box_start)
         self.edit_breadth_tail = FormulaLineEdit(box_start, scope="animation")
         self.edit_breadth_tail.setPlaceholderText(tr("sheets.ph_width_tail", "Arrow width (e.g. 23)"))
@@ -79,11 +89,16 @@ class FusspunktSheet(PropertyDialogSheet):
             self.res_breadth.setVisible(False)
 
         self.main_layout.addWidget(box_start)
+        # Điểm đầu do P1/P2 lo -> ẩn HẲN groupbox "Vector tail" (tránh còn tiêu
+        # đề/số thừa). Các shape sheet chèn panel riêng của chúng vào layout này.
+        if not self.start_point_enabled:
+            box_start.setVisible(False)
         self.main_layout.addStretch()
 
         # Đăng ký ô nhập để bật Input Assistant (khớp PropertyDialogSheetIA.java)
-        self.register_input_target(self.edit_x)
-        self.register_input_target(self.edit_y)
+        if self.start_point_enabled:
+            self.register_input_target(self.edit_x)
+            self.register_input_target(self.edit_y)
         if self.show_breadth:
             self.register_input_target(self.edit_breadth_tail)
 
@@ -99,6 +114,8 @@ class FusspunktSheet(PropertyDialogSheet):
 
     def _live_preview_start(self, *args):
         """Goi preview dời điểm 'from' trên widget chủ từ văn bản đang gõ (chưa lưu)."""
+        if not self.start_point_enabled:
+            return
         if (self.edit_x.text().strip() == getattr(self, "_loaded_x_text", None)
                 and self.edit_y.text().strip() == getattr(self, "_loaded_y_text", None)):
             return
@@ -222,6 +239,10 @@ class FusspunktSheet(PropertyDialogSheet):
                         self.res_breadth.setVisible(False)
 
     def save_properties(self, model: WidgetModel):
+        if not self.start_point_enabled:
+            # Điểm đầu do P1/P2 lo -> chỉ lưu breadth (nếu sheet này phụ trách).
+            self._save_breadth(model)
+            return
         # Chan term TU-THAM-CHIEU symbolic ('<spring1>.length' trong Start point
         # cua spring1) truoc khi luu: tu tham chieu la vong tron luc runtime
         # (length lai tinh tu chinh diem dang dinh nghia) -> term khong giai
@@ -283,7 +304,10 @@ class FusspunktSheet(PropertyDialogSheet):
         else:
             model.remove(ATTR_START_Y_TERM)
 
-        # Lưu bề rộng (breadth)
+        self._save_breadth(model)
+
+    def _save_breadth(self, model: WidgetModel):
+        """Lưu bề rộng (breadth) nếu sheet này phụ trách ô đó."""
         if hasattr(self, "edit_breadth") and self.edit_breadth.isVisible():
             tb = self.edit_breadth.text().strip()
             if tb:

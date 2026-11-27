@@ -589,9 +589,50 @@ class PointBindingSheet(PropertyDialogSheet):
                 cb.blockSignals(True)
                 cb.setChecked(state)
                 cb.blockSignals(False)
+        # Ghi nhận trạng thái UI lúc nạp để dirty-check (tránh ghi đè Geometry
+        # khi người dùng không chỉnh gì bên các tab P1/P2/P3).
+        self._loaded_snapshot = self._ui_snapshot()
+
+    def _ui_snapshot(self):
+        """Ảnh chụp trạng thái UI hiện tại (binding + null) cho dirty-check."""
+        return (self._binding_from_ui(), self._null_from_ui())
+
+    def is_dirty(self) -> bool:
+        """True nếu người dùng đã thay đổi bất kỳ giá trị nào trên tab P này."""
+        snap = getattr(self, "_loaded_snapshot", None)
+        if snap is None:
+            return True
+        return snap != self._ui_snapshot()
+
+    def _any_point_sheet_dirty(self) -> bool:
+        """True nếu tab P này hoặc bất kỳ tab P cùng hộp thoại nào đã được sửa."""
+        if self.is_dirty():
+            return True
+        owner = self.get_owner()
+        sheets = getattr(owner, "sheets", None) if owner else None
+        if not sheets:
+            return False
+        for sheet in sheets:
+            if isinstance(sheet, PointBindingSheet) and sheet is not self:
+                if sheet.is_dirty():
+                    return True
+        return False
 
     def save_properties(self, model):
         this_point = self.point_name
+
+        # Không có tab P nào bị chỉnh sửa -> KHÔNG ghi đè hình học/term vừa
+        # lưu từ tab Geometry (OrtSheet). Chỉ đồng bộ lại toạ độ cache p*_x/y
+        # nếu model vốn đã lưu trước đó ở chế độ Absolute hằng số.
+        if not self._any_point_sheet_dirty():
+            if model.contains(point_attr(this_point, "x")) or model.contains(point_attr(this_point, "y")):
+                b = self._read_binding(model, this_point)
+                if b.mode == MODE_ABSOLUTE and not b.polar and not b.displace:
+                    cur = self.geometry.read_point(model, this_point)
+                    if cur is not None:
+                        model.put(point_attr(this_point, "x"), _clean(cur[0]))
+                        model.put(point_attr(this_point, "y"), _clean(cur[1]))
+            return
 
         binding = self._binding_from_ui()
         write_binding(model, this_point, binding)

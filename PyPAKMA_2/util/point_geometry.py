@@ -18,10 +18,12 @@ from util.constants import (
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_FROM, ATTR_TO,
     ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
+    ATTR_FROM_X, ATTR_FROM_Y, ATTR_TO_X, ATTR_TO_Y,
 )
 
 GEOMETRY_BBOX = "bbox"
 GEOMETRY_FROMTO = "fromto"
+GEOMETRY_FROMTO_XY = "fromto_xy"  # MultiVector: x1/y1 (P1), x2/y2 (P2)
 
 
 def rect_from_points(p1, p2):
@@ -88,11 +90,42 @@ class FromToGeometry:
         return (p1[0], p1[1], p2[0], p2[1])
 
 
-_GEOMETRIES = {GEOMETRY_BBOX: BboxGeometry(), GEOMETRY_FROMTO: FromToGeometry()}
+class FromToXYGeometry:
+    """Hai điểm rời lưu bằng ``x1/y1`` (P1) và ``x2/y2`` (P2) — MultiVector.
+
+    MultiVector giữ x1..y2 là **toạ độ scene tuyệt đối** (pos luôn 0), nên đọc/
+    ghi trực tiếp, không cần quy đổi.
+    """
+
+    kind = GEOMETRY_FROMTO_XY
+    point_count = 2
+
+    def read_point(self, model, point):
+        if (point or "P1").strip().upper() == "P1":
+            return (float(model.get(ATTR_FROM_X, 0.0) or 0.0),
+                    float(model.get(ATTR_FROM_Y, 0.0) or 0.0))
+        return (float(model.get(ATTR_TO_X, 0.0) or 0.0),
+                float(model.get(ATTR_TO_Y, 0.0) or 0.0))
+
+    def apply(self, model, points):
+        p1, p2 = points[0], points[1]
+        model.put(ATTR_FROM_X, _clean(p1[0]))
+        model.put(ATTR_FROM_Y, _clean(p1[1]))
+        model.put(ATTR_TO_X, _clean(p2[0]))
+        model.put(ATTR_TO_Y, _clean(p2[1]))
+        return (p1[0], p1[1], p2[0], p2[1])
+
+
+_GEOMETRIES = {
+    GEOMETRY_BBOX: BboxGeometry(),
+    GEOMETRY_FROMTO: FromToGeometry(),
+    GEOMETRY_FROMTO_XY: FromToXYGeometry(),
+}
 
 # Hai thực thể dùng chung (stateless) — an toàn vì không giữ trạng thái.
 BBOX = _GEOMETRIES[GEOMETRY_BBOX]
 FROMTO = _GEOMETRIES[GEOMETRY_FROMTO]
+FROMTO_XY = _GEOMETRIES[GEOMETRY_FROMTO_XY]
 
 
 def get_geometry(kind):

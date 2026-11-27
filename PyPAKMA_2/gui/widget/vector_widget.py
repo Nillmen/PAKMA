@@ -236,12 +236,12 @@ class VectorWidget(ArrowWidget):
         self._draw_design_shape(painter, self.head_design, p_tip, ux, uy, nx, ny, is_tip=True)
 
         painter.restore()
+        self._draw_p1p2_markers(painter)
 
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho VectorWidget (SimpleArrowSheet, EndpunktSheet, FarbSheet, CoordinateSystemSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import SimpleArrowSheet
-        from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
@@ -249,7 +249,6 @@ class VectorWidget(ArrowWidget):
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
-        # JPAKMA VectorWidget.java: Fusspunkt + Endpunkt deu gan FRONT.
-        pd.add_sheet(EndpunktSheet(pd), PropertyDialog.FRONT)
+        # P1/P2 lo 2 điểm; bỏ Endpunkt/Fusspunkt để tránh trùng.
         pd.add_sheet(SimpleArrowSheet(pd), PropertyDialog.FRONT)
         return pd

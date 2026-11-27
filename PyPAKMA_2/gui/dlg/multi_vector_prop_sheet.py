@@ -12,12 +12,10 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
 from model.widget_model import WidgetModel
 from util.constants import (
-    TAB_GENERAL, GRP_MV_BASE_LINE, GRP_CV_OPTIONS, GRP_CV_VECTORS_SETUP,
-    LBL_BASE_X1, LBL_BASE_Y1, LBL_BASE_X2, LBL_BASE_Y2,
+    TAB_GENERAL, GRP_CV_OPTIONS, GRP_CV_VECTORS_SETUP,
     LBL_COUNT, LBL_VEC_LENGTH, LBL_ANGLE_SHORT, LBL_WEIGHT,
     LBL_RELATIVE_ANGLES, LBL_FOOTLINE, LBL_HEADLINE,
     LBL_CENTERED_VECTORS, LBL_POINTED_ARROWS,
-    ATTR_FROM_X, ATTR_FROM_Y, ATTR_TO_X, ATTR_TO_Y,
     ATTR_COUNT, ATTR_WEIGHT, PREFIX_LENGTH, PREFIX_ANGLE,
     ATTR_RELATIVE, ATTR_REL_ANGLES,
     ATTR_FOOT_LINE, ATTR_HEAD_LINE, ATTR_ALIGNMENT, ATTR_STYLE,
@@ -37,26 +35,7 @@ class MultiVectorPropSheet(PropertyDialogSheet):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(10)
 
-        # 1. Base line (x1/y1, x2/y2)
-        box_pos = self.create_sub_panel(tr('dialog.grp_mv_base_line', GRP_MV_BASE_LINE))
-        grid_pos = QGridLayout(box_pos)
-        grid_pos.setContentsMargins(12, 16, 12, 12)
-        grid_pos.setHorizontalSpacing(10)
-        grid_pos.setVerticalSpacing(6)
-        self.tf_from_x = FormulaLineEdit(box_pos, scope="animation"); self.tf_from_x.setMinimumHeight(24)
-        self.tf_from_y = FormulaLineEdit(box_pos, scope="animation"); self.tf_from_y.setMinimumHeight(24)
-        self.tf_to_x = FormulaLineEdit(box_pos, scope="animation"); self.tf_to_x.setMinimumHeight(24)
-        self.tf_to_y = FormulaLineEdit(box_pos, scope="animation"); self.tf_to_y.setMinimumHeight(24)
-        grid_pos.addWidget(QLabel(tr('dialog.lbl_base_x1', LBL_BASE_X1) + ":"), 0, 0)
-        grid_pos.addWidget(self.tf_from_x, 0, 1)
-        grid_pos.addWidget(QLabel(tr('dialog.lbl_base_y1', LBL_BASE_Y1) + ":"), 0, 2)
-        grid_pos.addWidget(self.tf_from_y, 0, 3)
-        grid_pos.addWidget(QLabel(tr('dialog.lbl_base_x2', LBL_BASE_X2) + ":"), 1, 0)
-        grid_pos.addWidget(self.tf_to_x, 1, 1)
-        grid_pos.addWidget(QLabel(tr('dialog.lbl_base_y2', LBL_BASE_Y2) + ":"), 1, 2)
-        grid_pos.addWidget(self.tf_to_y, 1, 3)
-        layout.addWidget(box_pos)
-
+        # Base line (x1/y1, x2/y2) đã chuyển sang tab P1/P2 (tránh trùng).
         # 2. Options (ben trai) + Vectors setup (ben phai)
         row = QHBoxLayout()
         row.setSpacing(10)
@@ -97,8 +76,7 @@ class MultiVectorPropSheet(PropertyDialogSheet):
         layout.addLayout(row)
         layout.addStretch()
 
-        for tf in (self.tf_from_x, self.tf_from_y, self.tf_to_x, self.tf_to_y,
-                   self.tf_count, self.tf_length, self.tf_angle, self.tf_weight):
+        for tf in (self.tf_count, self.tf_length, self.tf_angle, self.tf_weight):
             self.register_input_target(tf)
 
         # 0.8.7: goc vector la RADIAN (khong co radio don vi) -> goi [0, 2pi).
@@ -107,10 +85,6 @@ class MultiVectorPropSheet(PropertyDialogSheet):
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
         self.bind_formula_contexts()
-        _load_formula(self.tf_from_x, model, ATTR_FROM_X, 0.0)
-        _load_formula(self.tf_from_y, model, ATTR_FROM_Y, 0.0)
-        _load_formula(self.tf_to_x, model, ATTR_TO_X, 100.0)
-        _load_formula(self.tf_to_y, model, ATTR_TO_Y, 0.0)
         _load_formula(self.tf_count, model, ATTR_COUNT, 5, as_int=True)
         _load_formula(self.tf_length, model, PREFIX_LENGTH, 50.0)
         _load_formula(self.tf_angle, model, PREFIX_ANGLE, 0.0)
@@ -123,10 +97,6 @@ class MultiVectorPropSheet(PropertyDialogSheet):
         self.cb_pointed.setChecked(model.get_int(ATTR_STYLE, MULTI_VECTOR_STYLE_ARROW) != MULTI_VECTOR_STYLE_PLAIN)
 
     def save_properties(self, model: WidgetModel):
-        _apply_formula(model, ATTR_FROM_X, self.tf_from_x.text(), 0.0)
-        _apply_formula(model, ATTR_FROM_Y, self.tf_from_y.text(), 0.0)
-        _apply_formula(model, ATTR_TO_X, self.tf_to_x.text(), 100.0)
-        _apply_formula(model, ATTR_TO_Y, self.tf_to_y.text(), 0.0)
         _apply_formula(model, ATTR_COUNT, self.tf_count.text(), 5, as_int=True, min_v=0)
         _apply_formula(model, PREFIX_LENGTH, self.tf_length.text(), 50.0)
         _apply_formula(model, PREFIX_ANGLE, self.tf_angle.text(), 0.0)

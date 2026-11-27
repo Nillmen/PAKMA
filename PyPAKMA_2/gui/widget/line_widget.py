@@ -122,6 +122,7 @@ class LineWidget(ArrowWidget):
             painter.drawEllipse(p2, 3.0, 3.0)
 
         painter.restore()
+        self._draw_p1p2_markers(painter)
 
     # ------------------------------------------------------------------
     # Thuộc tính
@@ -132,7 +133,6 @@ class LineWidget(ArrowWidget):
         Không dùng ArrowSheet vì đường thẳng không có 'Head Style' / 'Breadth'.
         """
         from gui.dlg.property_dialog import PropertyDialog
-        from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
@@ -140,5 +140,5 @@ class LineWidget(ArrowWidget):
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
-        pd.add_sheet(EndpunktSheet(pd), PropertyDialog.FRONT)
+        # P1/P2 lo 2 điểm; bỏ Endpunkt để tránh trùng.
         return pd

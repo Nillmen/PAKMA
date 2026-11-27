@@ -54,7 +54,8 @@ class SimpleArrowSheet(FusspunktSheet):
     (Ánh xạ 1:1 từ SimpleArrowSheet.java & DashedVectorSheet.java).
     """
     def __init__(self, owner=None, title: str = "Vector Properties", parent=None):
-        super().__init__(owner=owner, title=title, parent=parent, show_breadth=False)
+        super().__init__(owner=owner, title=title, parent=parent,
+                         show_breadth=False, start_point_enabled=False)
         # Tracking gia tri goc cua model de khong them key khi user khong sua.
         self._loaded_foot = None
         self._loaded_head = None
@@ -229,7 +230,8 @@ class ArrowSheet(FusspunktSheet):
         if title is None:
             title = (tr("sheets.bar_properties", "Bar Properties") if self._is_bar
                      else tr("sheets.arrow_properties", "Arrow Properties"))
-        super().__init__(owner=owner, title=title, parent=parent, show_breadth=False)
+        super().__init__(owner=owner, title=title, parent=parent,
+                         show_breadth=False, start_point_enabled=False)
         # Tracking gia tri goc cua model (xem SimpleArrowSheet)
         self._loaded_head = None
         self._loaded_breadth = None

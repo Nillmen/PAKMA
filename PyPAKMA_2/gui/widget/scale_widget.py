@@ -52,6 +52,8 @@ class ScaleWidget(Widget):
       scaleextradiv       : 1 = vẽ thêm một khoảng chia mỗi đầu
     """
     PREFIX = SHAPE_PREFIX_SCALE
+    # P1/P2 (adapter bbox): 2 góc hộp bao — như rect/oval.
+    supports_point_binding = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_SCALE}1", parent=None,
                  width: float = SCALE_DEFAULT_WIDTH, height: float = SCALE_DEFAULT_HEIGHT):
@@ -341,6 +343,15 @@ class ScaleWidget(Widget):
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(sel_fill)
             painter.drawRect(r.adjusted(1, 1, -1, -1))
+            # Marker P1/P2 tại 2 góc chéo hộp bao (như Rect/Oval).
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            mfont = painter.font()
+            mfont.setPointSize(8)
+            mfont.setBold(True)
+            painter.setFont(mfont)
+            painter.drawText(r.topLeft() + QPointF(3.0, -3.0), "P1")
+            painter.drawText(r.bottomRight() + QPointF(3.0, 11.0), "P2")
 
         painter.restore()
 
@@ -420,9 +431,12 @@ class ScaleWidget(Widget):
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.scale_sheet import ScaleSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(PointBindingSheet(pd, "P1"))
+        pd.add_sheet(PointBindingSheet(pd, "P2"))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(ScaleSheet(pd))
         return pd

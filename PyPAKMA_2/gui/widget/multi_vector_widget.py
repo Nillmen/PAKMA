@@ -29,6 +29,9 @@ class MultiVectorWidget(Widget):
     Tọa độ được định vị bởi đường chuẩn (x1, y1) -> (x2, y2).
     """
     PREFIX = SHAPE_PREFIX_MULTI_VECTOR
+    # Ràng buộc P1/P2: 2 điểm x1/y1 (P1) và x2/y2 (P2) — toạ độ scene tuyệt đối.
+    supports_point_binding = True
+    point_geometry_kind = "fromto_xy"
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_MULTI_VECTOR}1", parent=None,
                  width: float = MULTI_VECTOR_DEFAULT_WIDTH, height: float = MULTI_VECTOR_DEFAULT_HEIGHT):
@@ -330,6 +333,15 @@ class MultiVectorWidget(Widget):
                 painter.setPen(pen_guide)
                 painter.drawLine(self._p_from, self._p_to)
 
+            # Marker P1/P2 tại 2 chốt neo.
+            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            _f = painter.font()
+            _f.setPointSize(8)
+            _f.setBold(True)
+            painter.setFont(_f)
+            painter.drawText(self._p_from + QPointF(6.0, -6.0), "P1")
+            painter.drawText(self._p_to + QPointF(6.0, 14.0), "P2")
+
         painter.restore()
 
     def mousePressEvent(self, event):
@@ -402,11 +414,15 @@ class MultiVectorWidget(Widget):
         from gui.dlg.multi_vector_prop_sheet import MultiVectorPropSheet
         from gui.dlg.multi_vector_elements_sheet import MultiVectorElementsSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
+        from util.point_geometry import FROMTO_XY
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        # Thu tu them: Vectors + Coordinate (BACK noi duoi), General (FRONT chen dau)
-        # -> thu tu tab hoan chinh [General, Vectors, Coordinate system].
+        # Thu tu them: Vectors, P1/P2, Coordinate (BACK), General (FRONT chen dau)
+        # -> [General, Vectors, P1, P2, Coordinate system].
         pd.add_sheet(MultiVectorElementsSheet(pd))
+        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=FROMTO_XY))
+        pd.add_sheet(PointBindingSheet(pd, "P2", geometry=FROMTO_XY))
         pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(MultiVectorPropSheet(pd), PropertyDialog.FRONT)
         return pd

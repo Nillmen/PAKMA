@@ -43,7 +43,6 @@ class BarWidget(ArrowWidget):
         va an combo 'Head Style' (vo nghia voi bar)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import ArrowSheet
-        from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
@@ -51,8 +50,7 @@ class BarWidget(ArrowWidget):
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
-        # Thu tu nguoc de ArrowSheet(Bar) nam dau tien (FRONT chen vao vi tri 0).
-        pd.add_sheet(EndpunktSheet(pd), PropertyDialog.FRONT)
+        # P1/P2 lo 2 điểm; bỏ Endpunkt/Fusspunkt để tránh trùng.
         pd.add_sheet(ArrowSheet(pd, term="Bar"), PropertyDialog.FRONT)
         return pd
 
@@ -133,3 +131,4 @@ class BarWidget(ArrowWidget):
             painter.drawPolygon(poly)
 
         painter.restore()
+        self._draw_p1p2_markers(painter)

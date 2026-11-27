@@ -39,7 +39,7 @@ def test_tc7_97_dong_ho_co_tab_clock(qtbot, doi_ngon_ngu):
 
     dialog = _dialog()
     assert isinstance(dialog.sheets[0], ClockSheet)
-    assert _titles(dialog) == ["Clock", "Geometry", "Display"]
+    assert _titles(dialog) == ["Clock", "Geometry", "P1", "P2", "Display"]
 
     # Tiêu đề tab chốt lúc tạo hộp thoại -> tạo lại sau khi đổi ngôn ngữ.
     doi_ngon_ngu.set_language("vi")

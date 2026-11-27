@@ -52,14 +52,14 @@ def test_tc7_94_pin_image_dat_cuoi(qtbot):
 def test_tc7_95_spring_dung_tieu_de_chuan(qtbot, doi_ngon_ngu):
     """Lò xo dùng TAB_SPRING/TAB_VECTOR_TIP nên dịch được, không còn chuỗi cứng."""
     widget = SpringWidget("loXo1")
-    assert _titles(widget, qtbot) == ["Spring", "Vector tip", "P1", "P2",
+    assert _titles(widget, qtbot) == ["Spring", "P1", "P2",
                                       "Display", "Coordinate system"]
 
     doi_ngon_ngu.set_language("vi")
-    assert _titles(widget, qtbot)[:2] == ["Lò xo", "Đầu mũi tên"]
+    assert _titles(widget, qtbot)[0] == "Lò xo"
 
     doi_ngon_ngu.set_language("de")
-    assert _titles(widget, qtbot)[:2] == ["Feder", "Endpunkt"]
+    assert _titles(widget, qtbot)[0] == "Feder"
 
 
 def test_tc7_96_winkel_sheet_da_xoa():

@@ -108,6 +108,7 @@ class SpringWidget(ArrowWidget):
         painter.drawPath(path)
 
         painter.restore()
+        self._draw_p1p2_markers(painter)
 
     def update_from_model(self):
         super().update_from_model()
@@ -127,7 +128,6 @@ class SpringWidget(ArrowWidget):
         """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (Spring, Vector tip, Display, Coordinate system)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.spring_sheet import SpringSheet
-        from gui.dlg.endpunkt_sheet import EndpunktSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
@@ -135,9 +135,6 @@ class SpringWidget(ArrowWidget):
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
-        # JPAKMA SpringWidget.java: Spring + Endpunkt deu gan FRONT.
-        # 0.7.18: dung tieu de chuan (Vector tip / Spring) de dich duoc qua i18n
-        # thay vi chuoi viet cung "End point" / "Start point / Coils".
-        pd.add_sheet(EndpunktSheet(pd), PropertyDialog.FRONT)
+        # P1/P2 lo 2 điểm; bỏ Endpunkt/Fusspunkt để tránh trùng.
         pd.add_sheet(SpringSheet(pd), PropertyDialog.FRONT)
         return pd

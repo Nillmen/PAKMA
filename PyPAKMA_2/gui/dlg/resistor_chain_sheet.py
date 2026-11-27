@@ -29,7 +29,8 @@ class ResistorChainSheet(FusspunktSheet):
     def __init__(self, owner=None, title: str = None, parent=None):
         if title is None:
             title = tr("sheets.resistor_chain", "Resistor chain")
-        super().__init__(owner=owner, title=title, parent=parent)
+        super().__init__(owner=owner, title=title, parent=parent,
+                         start_point_enabled=False)
         # Ẩn ô 'bề rộng đuôi' của FusspunktSheet - không có nghĩa với kết cấu này.
         if hasattr(self, "lbl_breadth"):
             self.lbl_breadth.setVisible(False)

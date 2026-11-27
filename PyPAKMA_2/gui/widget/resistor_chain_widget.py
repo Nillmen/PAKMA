@@ -294,6 +294,7 @@ class ResistorChainWidget(ArrowWidget):
                 painter.drawPolygon(box)
 
         painter.restore()
+        self._draw_p1p2_markers(painter)
 
     # ------------------------------------------------------------------
     # Thuộc tính

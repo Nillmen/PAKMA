@@ -1673,8 +1673,9 @@ class Widget(QGraphicsItem):
         mdl = getattr(self, "model", None)
         if mdl is None:
             return False
+        points = getattr(self, "point_names", ("P1", "P2"))
         try:
-            if not (mdl.contains("p1_mode") or mdl.contains("p2_mode")):
+            if not any(mdl.contains(f"{p.lower()}_mode") for p in points):
                 return False
         except Exception:
             return False
@@ -1689,7 +1690,6 @@ class Widget(QGraphicsItem):
         from util.point_geometry import rect_from_points
         scene = self.scene()
         geometry = self.point_adapter()
-        points = getattr(self, "point_names", ("P1", "P2"))
 
         def lookup(target, ref):
             t = (target or "").strip().lower()
@@ -1712,7 +1712,7 @@ class Widget(QGraphicsItem):
         except Exception:
             return False
 
-        if geometry.kind in ("fromto", "tri3"):
+        if geometry.kind in ("fromto", "fromto_xy", "tri3", "poly"):
             # Hình 2/3 điểm: ghi điểm rồi đồng bộ lại widget.
             try:
                 geometry.apply(mdl, [coords[p] for p in points])
