@@ -24,6 +24,10 @@ class TextWidget(Widget):
     PREFIX = SHAPE_PREFIX_TEXT
     # Giữ tỉ lệ khi kéo góc để chữ và khung nở đều cùng nhau, không bị thừa khoảng trắng dọc
     keep_aspect_ratio = True
+    # P1-only (PAKMA 2002: ed_text): chỉ đặt vị trí, giữ nguyên kích thước khung.
+    supports_point_binding = True
+    point_geometry_kind = "single"
+    point_names = ("P1",)
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_TEXT}1", parent=None,
                  width: float = TEXT_DEFAULT_WIDTH, height: float = TEXT_DEFAULT_HEIGHT,
@@ -121,12 +125,15 @@ class TextWidget(Widget):
         AnimWidgetBase => khong co Image nhung CO Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.text_sheet import TextSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        from util.point_geometry import SINGLE
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE, points=("P1",)))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA TextWidget.java: addSheet(new TextSheet(pd, LT("Text")), PropertyDialog.FRONT)

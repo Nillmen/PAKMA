@@ -33,6 +33,10 @@ class ChainVectorWidget(Widget):
     Mỗi vector tiếp nối từ ngọn của vector trước đó.
     """
     PREFIX = SHAPE_PREFIX_CHAIN_VECTOR
+    # P1-only (gốc posx/posy của chuỗi vector nối tiếp).
+    supports_point_binding = True
+    point_geometry_kind = "single_posxy"
+    point_names = ("P1",)
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_CHAIN_VECTOR}1", parent=None,
                  width: float = CHAIN_VECTOR_DEFAULT_WIDTH, height: float = CHAIN_VECTOR_DEFAULT_HEIGHT):
@@ -373,13 +377,16 @@ class ChainVectorWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.chain_vector_prop_sheet import ChainVectorPropSheet
         from gui.dlg.multi_vector_elements_sheet import MultiVectorElementsSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.chain_vector_bitmap_sheet import ChainVectorBitmapSheet
+        from util.point_geometry import SINGLE_POSXY
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        # Thu tu them: Vectors + Coordinate (BACK noi duoi), General (FRONT chen dau)
-        # -> thu tu tab hoan chinh [General, Vectors, Coordinate system, Image].
+        # Thu tu them: Vectors, P1, Coordinate, Image (BACK), General (FRONT chen dau)
+        # -> thu tu tab hoan chinh [General, Vectors, P1, Coordinate system, Image].
         pd.add_sheet(MultiVectorElementsSheet(pd))
+        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE_POSXY, points=("P1",)))
         pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(ChainVectorBitmapSheet(pd))
         pd.add_sheet(ChainVectorPropSheet(pd), PropertyDialog.FRONT)

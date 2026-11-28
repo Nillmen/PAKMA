@@ -51,7 +51,7 @@ class ArrowWidget(Widget):
         if not self.isSelected():
             return
         painter.save()
-        painter.setPen(QPen(QColor("#B45309"), 1.0))
+        painter.setPen(QPen(self.point_marker_color(), 1.0))
         font = painter.font()
         font.setPointSize(8)
         font.setBold(True)
@@ -249,6 +249,7 @@ class ArrowWidget(Widget):
             self.model.set_point(ATTR_TO, scene_to.x(), scene_to.y())
             self.model.put(ATTR_X, scene_from.x())
             self.model.put(ATTR_Y, scene_from.y())
+            self.sync_point_binding_cache_from_geometry()
 
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
@@ -280,6 +281,7 @@ class ArrowWidget(Widget):
             self.model.set_point(ATTR_TO, scene_to.x(), scene_to.y())
             self.model.put(ATTR_X, scene_from.x())
             self.model.put(ATTR_Y, scene_from.y())
+            self.sync_point_binding_cache_from_geometry()
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self.update()

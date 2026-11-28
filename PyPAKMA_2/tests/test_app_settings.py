@@ -180,6 +180,35 @@ def test_hop_thoai_luu_co_point_binding_live(store, qtbot, tmp_path):
     assert store.point_binding_live() is True
 
 
+def test_hop_thoai_luu_mau_lop_phu_canvas(store, qtbot, tmp_path):
+    """Màu tên phần tử & nhãn điểm P1/P2 có mặc định chuẩn, lưu qua SettingsDialog."""
+    from util.app_settings import DEFAULT_ELEMENT_NAME_COLOR, DEFAULT_POINT_MARKER_COLOR
+    from gui.widget.widget import Widget
+
+    assert store.element_name_color() == DEFAULT_ELEMENT_NAME_COLOR
+    assert store.point_marker_color() == DEFAULT_POINT_MARKER_COLOR
+    # Mã màu sai tự quay về mặc định
+    store.set_element_name_color("not-a-color")
+    assert store.element_name_color() == DEFAULT_ELEMENT_NAME_COLOR
+
+    dlg = SettingsDialog(settings=store)
+    qtbot.addWidget(dlg)
+    dlg.edit_dir.setText(str(tmp_path))
+    dlg._set_overlay_color("element_name", "#0D9488")
+    dlg._set_overlay_color("point_marker", "#DC2626")
+    dlg.on_accept()
+
+    assert store.element_name_color() == "#0D9488"
+    assert store.point_marker_color() == "#DC2626"
+
+    old = AppSettings._instance
+    AppSettings._instance = store
+    try:
+        assert Widget.point_marker_color().name().upper() == "#DC2626"
+    finally:
+        AppSettings._instance = old
+
+
 def test_hop_thoai_tu_choi_thu_muc_khong_ton_tai(store, qtbot, monkeypatch):
     """Thu muc sai bi chan lai: khong duoc ghi vao kho, khong dong hop thoai."""
     dlg = SettingsDialog(settings=store)

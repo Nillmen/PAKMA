@@ -334,7 +334,7 @@ class MultiVectorWidget(Widget):
                 painter.drawLine(self._p_from, self._p_to)
 
             # Marker P1/P2 tại 2 chốt neo.
-            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            painter.setPen(QPen(self.point_marker_color(), 1.0))
             _f = painter.font()
             _f.setPointSize(8)
             _f.setBold(True)

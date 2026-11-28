@@ -10,15 +10,17 @@ Chỉ chứa cấu hình thuộc về MÁY/NGƯỜI DÙNG. Cấu hình thuộc v
 số, script...) vẫn nằm ở Project Options để được lưu chung với file .pap.
 """
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
+    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QComboBox,
     QSpinBox, QLineEdit, QPushButton, QCheckBox, QGroupBox, QMessageBox,
-    QApplication, QFileDialog
+    QApplication, QFileDialog, QColorDialog
 )
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor
 
 from util.i18n import I18nManager, tr, bind_text, bind_tip, bind_title
 from util.app_settings import (
-    AppSettings, UI_FONT_SIZE_MIN, UI_FONT_SIZE_MAX
+    AppSettings, UI_FONT_SIZE_MIN, UI_FONT_SIZE_MAX,
+    DEFAULT_ELEMENT_NAME_COLOR, DEFAULT_POINT_MARKER_COLOR,
 )
 from util.constants import FILE_DIALOG_QSS
 from util.resource_manager import load_stylesheet
@@ -91,6 +93,48 @@ class SettingsDialog(QDialog):
         row_font.addWidget(self.spin_font_size)
         row_font.addStretch()
         box_view.addLayout(row_font)
+
+        # Màu lớp phủ thiết kế trên canvas (tên phần tử & nhãn điểm P1/P2/P3)
+        self._element_name_color = DEFAULT_ELEMENT_NAME_COLOR
+        self._point_marker_color = DEFAULT_POINT_MARKER_COLOR
+        color_grid = QGridLayout()
+        color_grid.setContentsMargins(0, 4, 0, 0)
+        color_grid.setHorizontalSpacing(8)
+        color_grid.setVerticalSpacing(4)
+        color_grid.setColumnStretch(3, 1)
+
+        lbl_name_col = QLabel()
+        bind_text(lbl_name_col, "settings.lbl_element_name_color", "Element name color:")
+        self.btn_element_name_color = self._make_color_swatch()
+        bind_tip(self.btn_element_name_color, "settings.tip_element_name_color",
+                 "Text color for element names shown on the canvas when "
+                 "'Show element names' is enabled.")
+        self.btn_element_name_color.clicked.connect(
+            lambda: self._pick_overlay_color("element_name"))
+        btn_reset_name = QPushButton()
+        bind_text(btn_reset_name, "settings.btn_reset_color", "Reset")
+        btn_reset_name.clicked.connect(
+            lambda: self._set_overlay_color("element_name", DEFAULT_ELEMENT_NAME_COLOR))
+        color_grid.addWidget(lbl_name_col, 0, 0)
+        color_grid.addWidget(self.btn_element_name_color, 0, 1)
+        color_grid.addWidget(btn_reset_name, 0, 2)
+
+        lbl_pt_col = QLabel()
+        bind_text(lbl_pt_col, "settings.lbl_point_marker_color", "Point marker color (P1/P2):")
+        self.btn_point_marker_color = self._make_color_swatch()
+        bind_tip(self.btn_point_marker_color, "settings.tip_point_marker_color",
+                 "Color for P1, P2, P3 labels shown when an element is selected "
+                 "on the canvas.")
+        self.btn_point_marker_color.clicked.connect(
+            lambda: self._pick_overlay_color("point_marker"))
+        btn_reset_pt = QPushButton()
+        bind_text(btn_reset_pt, "settings.btn_reset_color", "Reset")
+        btn_reset_pt.clicked.connect(
+            lambda: self._set_overlay_color("point_marker", DEFAULT_POINT_MARKER_COLOR))
+        color_grid.addWidget(lbl_pt_col, 1, 0)
+        color_grid.addWidget(self.btn_point_marker_color, 1, 1)
+        color_grid.addWidget(btn_reset_pt, 1, 2)
+        box_view.addLayout(color_grid)
 
         # --- Nhóm 3: Tệp ----------------------------------------------
         box_file = self._add_group(layout, "settings.grp_files", "Files")
@@ -185,6 +229,36 @@ class SettingsDialog(QDialog):
         parent_layout.addWidget(grp)
         return box
 
+    def _make_color_swatch(self) -> QPushButton:
+        btn = QPushButton("")
+        btn.setFixedSize(48, 22)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        return btn
+
+    def _set_overlay_color(self, which: str, hex_color: str):
+        col = QColor(hex_color)
+        if not col.isValid():
+            return
+        hx = col.name().upper()
+        if which == "element_name":
+            self._element_name_color = hx
+            btn = self.btn_element_name_color
+        else:
+            self._point_marker_color = hx
+            btn = self.btn_point_marker_color
+        btn.setStyleSheet(
+            f"QPushButton {{ background-color: {hx}; border: 1px solid #94A3B8; "
+            f"border-radius: 4px; }}"
+            f"QPushButton:hover {{ border: 1px solid #1E293B; }}"
+        )
+
+    def _pick_overlay_color(self, which: str):
+        cur = self._element_name_color if which == "element_name" else self._point_marker_color
+        chosen = QColorDialog.getColor(
+            QColor(cur), self, tr("settings.color_caption", "Choose Color"))
+        if chosen.isValid():
+            self._set_overlay_color(which, chosen.name())
+
     def retranslate_ui(self):
         """Dịch lại tiêu đề cửa sổ (các nhãn đã tự cập nhật qua bind_text)."""
         self.setWindowTitle(tr("settings.title", "Settings"))
@@ -200,6 +274,8 @@ class SettingsDialog(QDialog):
                 self.combo_language.setCurrentIndex(idx)
                 break
         self.spin_font_size.setValue(store.ui_font_size())
+        self._set_overlay_color("element_name", store.element_name_color())
+        self._set_overlay_color("point_marker", store.point_marker_color())
         self.edit_dir.setText(store.default_dir())
         self.chk_print_dialog.setChecked(store.show_print_dialog())
         self.chk_remember_window.setChecked(store.remember_window_geometry())
@@ -226,6 +302,8 @@ class SettingsDialog(QDialog):
         # Thứ tự quan trọng: ghi cấu hình TRƯỚC khi đổi ngôn ngữ, để mọi ô
         # vừa sửa đã nằm trong kho trước khi hot-switch kéo retranslate_ui().
         store.set_ui_font_size(self.spin_font_size.value())
+        store.set_element_name_color(self._element_name_color)
+        store.set_point_marker_color(self._point_marker_color)
         store.set_default_dir(folder)
         store.set_show_print_dialog(self.chk_print_dialog.isChecked())
         store.set_remember_window_geometry(self.chk_remember_window.isChecked())

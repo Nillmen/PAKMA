@@ -35,6 +35,10 @@ class ImageWidget(Widget):
     # vertikal_gespiegelt). Rect/Oval/Pin cũng nhận ảnh nhưng chỉ tô kín
     # khung nên không bật cờ này -> hộp thoại ẩn hàng lật cho chúng.
     supports_image_flip = True
+    # P1-only (PAKMA 2002: ed_bitmap / ed_benutzer_bitmap): chỉ đặt vị trí, giữ kích thước.
+    supports_point_binding = True
+    point_geometry_kind = "single"
+    point_names = ("P1",)
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_IMAGE}1", parent=None,
                  width: float = IMAGE_DEFAULT_WIDTH, height: float = IMAGE_DEFAULT_HEIGHT):
@@ -162,12 +166,15 @@ class ImageWidget(Widget):
         du Image + Ort + Winkel + Farb + Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
+        from util.point_geometry import SINGLE
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE, points=("P1",)))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA ImageWidget.java: addSheet(new ImageDialogSheet(pd, LT("Image")), FRONT)
@@ -245,12 +252,15 @@ class MultiImageWidget(ImageWidget):
         MultiImageSheet ke thua ImageDialogSheet va bo sung them ZIP archive URL."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.multi_image_sheet import MultiImageSheet
+        from util.point_geometry import SINGLE
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE, points=("P1",)))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(MultiImageSheet(pd), PropertyDialog.FRONT)

@@ -187,10 +187,16 @@ class Document:
                     elem["name"] = new_name
                 # Quet cong thuc trong dict: moi gia tri chuoi chua ten cu.
                 for k, v in list(elem.items()):
-                    if isinstance(v, str) and low_old in v.lower():
+                    if not isinstance(v, str):
+                        continue
+                    if k.endswith("_target") and v.strip().lower() == low_old:
+                        nv = new_name
+                    elif low_old in v.lower():
                         nv = rewrite_object_reference(v, old_name, new_name)
-                        if nv != v:
-                            elem[k] = nv
+                    else:
+                        continue
+                    if nv != v:
+                        elem[k] = nv
         # Cap nhat tham chieu trong __SETTINGS__.eventRules (No-code Event System)
         raw_rules = self.settings.event_rules_json if hasattr(self.settings, "event_rules_json") else ""
         if raw_rules:

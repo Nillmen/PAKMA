@@ -34,6 +34,7 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QFormLayout,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QRadioButton,
@@ -168,6 +169,10 @@ class PointBindingSheet(PropertyDialogSheet):
             self._mode_buttons[mode] = btn
             self._mode_text[mode] = btn.text()
             mode_lay.addWidget(btn)
+        # Widget 1 điểm (P1-only như Text/Image/Video/ChainVector) không có điểm
+        # đối diện -> ẩn nút 'Rel. to' đúng như PAKMA (feigen.pas:2019).
+        if len(self.points) <= 1 and MODE_RELTO in self._mode_buttons:
+            self._mode_buttons[MODE_RELTO].setVisible(False)
         mode_lay.addStretch(1)
 
         # Đường kẻ dọc ngăn cách cột nút với panel chi tiết (Bevel1 của PAKMA).
@@ -192,11 +197,14 @@ class PointBindingSheet(PropertyDialogSheet):
         abs_desc.setStyleSheet("font-style: italic; color: #64748B;")
         abs_lay.addWidget(abs_desc)
 
+        # Độ rộng thống nhất cho cột nhãn trái trên cả 3 trang (thẳng hàng 1 trục dọc).
+        self._label_col_w = 112
+
         # Hệ toạ độ (Cartesian / Polar) — PAKMA: rKartesisch / rPolar.
         coord_row = QWidget(page_abs)
         coord_lay = QHBoxLayout(coord_row)
         coord_lay.setContentsMargins(0, 0, 0, 0)
-        coord_lay.setSpacing(10)
+        coord_lay.setSpacing(8)
         self.r_abs_cartesian = QRadioButton(
             tr("dialog.point_coord_cartesian", "Cartesian (x, y)"), coord_row)
         self.r_abs_polar = QRadioButton(
@@ -205,8 +213,8 @@ class PointBindingSheet(PropertyDialogSheet):
         self._abs_coord_group = QButtonGroup(self)
         self._abs_coord_group.addButton(self.r_abs_cartesian)
         self._abs_coord_group.addButton(self.r_abs_polar)
-        lbl_coord = QLabel(tr("dialog.point_coord_system", "Input coordinates:"), coord_row)
-        lbl_coord.setMinimumWidth(120)
+        lbl_coord = QLabel(tr("dialog.point_coord_system", "Coordinates:"), coord_row)
+        lbl_coord.setMinimumWidth(self._label_col_w)
         coord_lay.addWidget(lbl_coord)
         coord_lay.addWidget(self.r_abs_cartesian)
         coord_lay.addWidget(self.r_abs_polar)
@@ -218,7 +226,7 @@ class PointBindingSheet(PropertyDialogSheet):
         kind_row = QWidget(page_abs)
         kind_lay = QHBoxLayout(kind_row)
         kind_lay.setContentsMargins(0, 0, 0, 0)
-        kind_lay.setSpacing(10)
+        kind_lay.setSpacing(8)
         self.combo_abs_kind = QComboBox(kind_row)
         self.combo_abs_kind.addItem(tr("dialog.point_abs_const", "Constant"), "const")
         self.combo_abs_kind.addItem(tr("dialog.point_abs_displace", "Displace"), "versatz")
@@ -226,7 +234,7 @@ class PointBindingSheet(PropertyDialogSheet):
             "dialog.point_abs_kind",
             "Constant = absolute coordinate; Displace = offset from null point."))
         lbl_kind = QLabel(tr("dialog.point_abs_kind", "Type:"), kind_row)
-        lbl_kind.setMinimumWidth(120)
+        lbl_kind.setMinimumWidth(self._label_col_w)
         kind_lay.addWidget(lbl_kind)
         kind_lay.addWidget(self.combo_abs_kind)
         kind_lay.addStretch(1)
@@ -236,32 +244,34 @@ class PointBindingSheet(PropertyDialogSheet):
         self.r_abs_polar.toggled.connect(self._on_abs_coord_changed)
         self.combo_abs_kind.currentIndexChanged.connect(self._on_abs_coord_changed)
 
-        form_abs = QFormLayout()
-        form_abs.setContentsMargins(0, 2, 0, 0)
-        self.edit_x = NumberLineEdit(page_abs, "0")
-        self.edit_y = NumberLineEdit(page_abs, "0")
-        self.lbl_abs_x = QLabel("x:", page_abs)
-        self.lbl_abs_y = QLabel("y:", page_abs)
-        form_abs.addRow(self.lbl_abs_x, self.edit_x)
-        form_abs.addRow(self.lbl_abs_y, self.edit_y)
-        abs_lay.addLayout(form_abs)
+        # Bố cục 4 cột thẳng hàng: [Nhãn trục] [Nguồn biến] [Giá trị/Hệ số] [Ô số]
+        (abs_grid, self.lbl_abs_x, self.lbl_abs_y,
+         self.combo_abs_var_x, self.combo_abs_var_y,
+         self._lbl_abs_vx, self._lbl_abs_vy,
+         self._stack_abs_x, self._stack_abs_y,
+         self.edit_x, self.edit_y,
+         self.edit_abs_factor_x, self.edit_abs_factor_y,
+         self._lbl_abs_phi0, self.edit_abs_phi0) = self._build_axis_grid(
+            page_abs, "x:", "y:", self._sync_abs_axis_rows)
+        abs_lay.addLayout(abs_grid)
 
-        # Mốc quy chiếu (Null point) — riêng cho từng điểm. Để PHẲNG trong nhóm
-        # Absolute (không lồng thêm QGroupBox) đúng như PAKMA: các điều khiển
-        # null nằm trực tiếp trong nhóm "Link: absolute", chỉ có 1 lớp viền.
+        # Mốc quy chiếu (Null point) — đường kẻ ngang mảnh + 1 dòng nhãn (không lặp tiêu đề).
         self.null_box = QWidget(page_abs)
         null_lay = QVBoxLayout(self.null_box)
         null_lay.setContentsMargins(0, 4, 0, 0)
         null_lay.setSpacing(6)
-        null_hdr = QLabel(tr("dialog.point_null_group", "Null point"), self.null_box)
-        null_hdr.setStyleSheet("font-weight:bold;")
-        null_lay.addWidget(null_hdr)
+        null_sep = QFrame(self.null_box)
+        null_sep.setFrameShape(QFrame.Shape.HLine)
+        null_sep.setStyleSheet("color: #E2E8F0;")
+        null_lay.addWidget(null_sep)
 
         mode_null_row = QWidget(self.null_box)
         mode_null_lay = QHBoxLayout(mode_null_row)
         mode_null_lay.setContentsMargins(0, 0, 0, 0)
         mode_null_lay.setSpacing(8)
-        mode_null_lay.addWidget(QLabel(tr("dialog.point_null_mode", "Mốc:"), mode_null_row))
+        lbl_null_mode = QLabel(tr("dialog.point_null_mode", "Null point:"), mode_null_row)
+        lbl_null_mode.setMinimumWidth(self._label_col_w)
+        mode_null_lay.addWidget(lbl_null_mode)
         self.combo_null_mode = QComboBox(mode_null_row)
         for value, key, default in _NULL_MODE_LABELS:
             self.combo_null_mode.addItem(tr(key, default), value)
@@ -276,10 +286,13 @@ class PointBindingSheet(PropertyDialogSheet):
         self.null_abs_row = QWidget(self.null_box)
         null_abs_lay = QFormLayout(self.null_abs_row)
         null_abs_lay.setContentsMargins(0, 0, 0, 0)
+        null_abs_lay.setHorizontalSpacing(8)
         self.edit_null_x = NumberLineEdit(self.null_abs_row, "0")
         self.edit_null_y = NumberLineEdit(self.null_abs_row, "0")
         self.lbl_null_x = QLabel("x:", self.null_abs_row)
         self.lbl_null_y = QLabel("y:", self.null_abs_row)
+        self.lbl_null_x.setMinimumWidth(self._label_col_w)
+        self.lbl_null_y.setMinimumWidth(self._label_col_w)
         null_abs_lay.addRow(self.lbl_null_x, self.edit_null_x)
         null_abs_lay.addRow(self.lbl_null_y, self.edit_null_y)
         null_lay.addWidget(self.null_abs_row)
@@ -287,48 +300,41 @@ class PointBindingSheet(PropertyDialogSheet):
         self.null_rel_row = QWidget(self.null_box)
         null_rel_lay = QFormLayout(self.null_rel_row)
         null_rel_lay.setContentsMargins(0, 0, 0, 0)
+        null_rel_lay.setHorizontalSpacing(8)
         self.combo_null_object = QComboBox(self.null_rel_row)
         self.combo_null_point = QComboBox(self.null_rel_row)
-        for ref_point in self.points:
+        _ref_choices = self.points if len(self.points) >= 2 else REF_POINTS
+        for ref_point in _ref_choices:
             self.combo_null_point.addItem(ref_point, ref_point)
-        self.lbl_null_object = QLabel(tr("dialog.point_null_object", "Vật"), self.null_rel_row)
-        self.lbl_null_point = QLabel(tr("dialog.point_null_point", "Điểm"), self.null_rel_row)
+        self.lbl_null_object = QLabel(tr("dialog.point_null_object", "Object"), self.null_rel_row)
+        self.lbl_null_point = QLabel(tr("dialog.point_null_point", "Point"), self.null_rel_row)
+        self.lbl_null_object.setMinimumWidth(self._label_col_w)
+        self.lbl_null_point.setMinimumWidth(self._label_col_w)
         null_rel_lay.addRow(self.lbl_null_object, self.combo_null_object)
         null_rel_lay.addRow(self.lbl_null_point, self.combo_null_point)
         null_lay.addWidget(self.null_rel_row)
 
         self.combo_null_mode.currentIndexChanged.connect(self._on_null_mode_changed)
         abs_lay.addWidget(self.null_box)
-
-        # Nút "Show element names" nằm trong nhóm Absolute như PAKMA
-        # (bAbsolutElementnamenZeigen).
-        self.cb_show_names = QCheckBox(
-            tr("dialog.point_show_names", "Show element name"), page_abs)
-        self.cb_show_names.setToolTip(tr(
-            "dialog.point_tip_show_names",
-            "Temporarily show the name of every element on the canvas."))
-        self.cb_show_names.toggled.connect(self._on_show_names_toggled)
-        abs_lay.addWidget(self.cb_show_names)
+        abs_lay.addStretch(1)
 
         # ------------------------------- Trang Relative / Following
         page_ref = QWidget(self._stack)
-        form_ref = QFormLayout(page_ref)
-        form_ref.setContentsMargins(0, 6, 0, 0)
+        ref_lay = QVBoxLayout(page_ref)
+        ref_lay.setContentsMargins(0, 6, 0, 0)
+        ref_lay.setSpacing(8)
         ref_desc = QLabel(tr(
             "dialog.point_desc_relative",
             "Place the point relative to a point of another object, plus an "
             "offset."), page_ref)
         ref_desc.setWordWrap(True)
         ref_desc.setStyleSheet("font-style: italic; color: #64748B;")
-        form_ref.addRow(ref_desc)
-        self.combo_object = QComboBox(page_ref)
-        self.combo_point = QComboBox(page_ref)
-        for ref_point in self.points:
-            self.combo_point.addItem(ref_point, ref_point)
-        self.edit_dx = NumberLineEdit(page_ref, "0")
-        self.edit_dy = NumberLineEdit(page_ref, "0")
-        self.r_cartesian = QRadioButton("Cartesian (dx, dy)", page_ref)
-        self.r_polar = QRadioButton("Polar (r, phi)", page_ref)
+        ref_lay.addWidget(ref_desc)
+
+        self.r_cartesian = QRadioButton(
+            tr("dialog.point_coord_cartesian_dxdy", "Cartesian (dx, dy)"), page_ref)
+        self.r_polar = QRadioButton(
+            tr("dialog.point_coord_polar", "Polar (r, phi)"), page_ref)
         self.r_cartesian.setChecked(True)
         self._coord_group = QButtonGroup(self)
         self._coord_group.addButton(self.r_cartesian)
@@ -336,18 +342,50 @@ class PointBindingSheet(PropertyDialogSheet):
         coord_row2 = QWidget(page_ref)
         coord_lay2 = QHBoxLayout(coord_row2)
         coord_lay2.setContentsMargins(0, 0, 0, 0)
-        coord_lay2.setSpacing(10)
+        coord_lay2.setSpacing(8)
+        lbl_ref_coord = QLabel(tr("dialog.point_coord_system", "Coordinates:"), coord_row2)
+        lbl_ref_coord.setMinimumWidth(self._label_col_w)
+        coord_lay2.addWidget(lbl_ref_coord)
         coord_lay2.addWidget(self.r_cartesian)
         coord_lay2.addWidget(self.r_polar)
         coord_lay2.addStretch(1)
-        form_ref.addRow(tr("dialog.point_coord_system", "Hệ toạ độ:"), coord_row2)
+        ref_lay.addWidget(coord_row2)
 
-        form_ref.addRow(tr("dialog.point_null_object", "Object") + ":", self.combo_object)
-        form_ref.addRow(tr("dialog.point_null_point", "Point") + ":", self.combo_point)
-        self.lbl_dx = QLabel("dx:", page_ref)
-        self.lbl_dy = QLabel("dy:", page_ref)
-        form_ref.addRow(self.lbl_dx, self.edit_dx)
-        form_ref.addRow(self.lbl_dy, self.edit_dy)
+        self.combo_object = QComboBox(page_ref)
+        self.combo_point = QComboBox(page_ref)
+        for ref_point in _ref_choices:
+            self.combo_point.addItem(ref_point, ref_point)
+        obj_row = QWidget(page_ref)
+        obj_lay = QHBoxLayout(obj_row)
+        obj_lay.setContentsMargins(0, 0, 0, 0)
+        obj_lay.setSpacing(8)
+        lbl_ref_obj = QLabel(tr("dialog.point_null_object", "Object") + ":", obj_row)
+        lbl_ref_obj.setMinimumWidth(self._label_col_w)
+        obj_lay.addWidget(lbl_ref_obj)
+        obj_lay.addWidget(self.combo_object, 1)
+        ref_lay.addWidget(obj_row)
+
+        pt_row = QWidget(page_ref)
+        pt_lay = QHBoxLayout(pt_row)
+        pt_lay.setContentsMargins(0, 0, 0, 0)
+        pt_lay.setSpacing(8)
+        lbl_ref_pt = QLabel(tr("dialog.point_null_point", "Point") + ":", pt_row)
+        lbl_ref_pt.setMinimumWidth(self._label_col_w)
+        pt_lay.addWidget(lbl_ref_pt)
+        pt_lay.addWidget(self.combo_point, 1)
+        ref_lay.addWidget(pt_row)
+
+        (ref_grid, self.lbl_dx, self.lbl_dy,
+         self.combo_ref_var_x, self.combo_ref_var_y,
+         self._lbl_ref_vx, self._lbl_ref_vy,
+         self._stack_ref_x, self._stack_ref_y,
+         self.edit_dx, self.edit_dy,
+         self.edit_ref_factor_x, self.edit_ref_factor_y,
+         self._lbl_ref_phi0, self.edit_ref_phi0) = self._build_axis_grid(
+            page_ref, "dx:", "dy:", self._sync_ref_axis_rows)
+        ref_lay.addLayout(ref_grid)
+        ref_lay.addStretch(1)
+
         self.r_cartesian.toggled.connect(self._on_coord_changed)
         self.r_polar.toggled.connect(self._on_coord_changed)
         self._on_coord_changed()
@@ -376,6 +414,7 @@ class PointBindingSheet(PropertyDialogSheet):
         const_lbl = QLabel(tr("dialog.point_no_param", "No additional parameters."), page_const)
         const_lbl.setWordWrap(True)
         const_lay.addWidget(const_lbl)
+        const_lay.addStretch(1)
 
         # ------------------------------- Trang Rel. to <điểm kia>
         page_relto = QWidget(self._stack)
@@ -391,29 +430,33 @@ class PointBindingSheet(PropertyDialogSheet):
         relto_hint.setStyleSheet("font-style: italic; color: #64748B;")
         relto_lay.addWidget(relto_hint)
 
-        # Chọn ĐỈNH MỐC cho Rel-to (triangle có nhiều lựa chọn P1/P2/P3;
-        # rect/oval/circle chỉ có 1 đỉnh kia nên combo chỉ 1 mục).
+        # Chọn ĐỈNH MỐC cho Rel-to: chỉ hiện khi có >= 2 lựa chọn (Triangle 3 đỉnh);
+        # hình 2 điểm (Rect/Oval/Circle/Arrow) đã nêu rõ trên nút 'Rel. to P2'.
         self.combo_relto_point = QComboBox(page_relto)
         for _p in self.points:
             if _p != point_name:
                 self.combo_relto_point.addItem(_p, _p)
-        relto_ref_row = QWidget(page_relto)
-        relto_ref_lay = QHBoxLayout(relto_ref_row)
+        self._relto_ref_row = QWidget(page_relto)
+        relto_ref_lay = QHBoxLayout(self._relto_ref_row)
         relto_ref_lay.setContentsMargins(0, 0, 0, 0)
         relto_ref_lay.setSpacing(8)
-        relto_ref_lay.addWidget(QLabel(
-            tr("dialog.point_relto_ref", "Reference point:"), relto_ref_row))
+        lbl_relto_ref = QLabel(
+            tr("dialog.point_relto_ref", "Reference point:"), self._relto_ref_row)
+        lbl_relto_ref.setMinimumWidth(self._label_col_w)
+        relto_ref_lay.addWidget(lbl_relto_ref)
         relto_ref_lay.addWidget(self.combo_relto_point)
         relto_ref_lay.addStretch(1)
-        relto_lay.addWidget(relto_ref_row)
+        self._relto_ref_row.setVisible(self.combo_relto_point.count() > 1)
+        relto_lay.addWidget(self._relto_ref_row)
 
-        # Nhãn "Coordinates:" cho đồng bộ với Absolute/Relative.
-        relto_lay.addWidget(QLabel(
-            tr("dialog.point_coord_system", "Coordinates:"), page_relto))
+        # Nhãn "Coordinates:" nằm CÙNG MỘT HÀNG với radio (đồng bộ Absolute/Relative).
         relto_coord_row = QWidget(page_relto)
         relto_coord_lay = QHBoxLayout(relto_coord_row)
         relto_coord_lay.setContentsMargins(0, 0, 0, 0)
-        relto_coord_lay.setSpacing(10)
+        relto_coord_lay.setSpacing(8)
+        lbl_relto_coord = QLabel(
+            tr("dialog.point_coord_system", "Coordinates:"), relto_coord_row)
+        lbl_relto_coord.setMinimumWidth(self._label_col_w)
         # Rel-to là OFFSET (dx/dy) -> nhãn Cartesian (dx, dy) cho khớp Relative.
         self.r_relto_cartesian = QRadioButton(
             tr("dialog.point_coord_cartesian_dxdy", "Cartesian (dx, dy)"), relto_coord_row)
@@ -423,19 +466,21 @@ class PointBindingSheet(PropertyDialogSheet):
         self._relto_coord_group = QButtonGroup(self)
         self._relto_coord_group.addButton(self.r_relto_cartesian)
         self._relto_coord_group.addButton(self.r_relto_polar)
+        relto_coord_lay.addWidget(lbl_relto_coord)
         relto_coord_lay.addWidget(self.r_relto_cartesian)
         relto_coord_lay.addWidget(self.r_relto_polar)
         relto_coord_lay.addStretch(1)
         relto_lay.addWidget(relto_coord_row)
-        form_relto = QFormLayout()
-        form_relto.setContentsMargins(0, 2, 0, 0)
-        self.edit_relto_x = NumberLineEdit(page_relto, "0")
-        self.edit_relto_y = NumberLineEdit(page_relto, "0")
-        self.lbl_relto_x = QLabel("dx:", page_relto)
-        self.lbl_relto_y = QLabel("dy:", page_relto)
-        form_relto.addRow(self.lbl_relto_x, self.edit_relto_x)
-        form_relto.addRow(self.lbl_relto_y, self.edit_relto_y)
-        relto_lay.addLayout(form_relto)
+        (relto_grid, self.lbl_relto_x, self.lbl_relto_y,
+         self.combo_relto_var_x, self.combo_relto_var_y,
+         self._lbl_relto_vx, self._lbl_relto_vy,
+         self._stack_relto_x, self._stack_relto_y,
+         self.edit_relto_x, self.edit_relto_y,
+         self.edit_relto_factor_x, self.edit_relto_factor_y,
+         self._lbl_relto_phi0, self.edit_relto_phi0) = self._build_axis_grid(
+            page_relto, "dx:", "dy:", self._sync_relto_axis_rows)
+        relto_lay.addLayout(relto_grid)
+        relto_lay.addStretch(1)
         self.r_relto_cartesian.toggled.connect(self._on_relto_coord_changed)
         self.r_relto_polar.toggled.connect(self._on_relto_coord_changed)
         self._on_relto_coord_changed()
@@ -467,8 +512,196 @@ class PointBindingSheet(PropertyDialogSheet):
         self._on_null_mode_changed()
 
     # ------------------------------------------------------------------ UI
+    def _build_axis_grid(self, parent, x_text: str, y_text: str, on_change):
+        """Bố cục 4 cột thẳng hàng dùng chung cho 3 trang Absolute/Relative/Rel-to:
+        [Nhãn trục] | [Combo nguồn biến] | [Giá trị:/Hệ số:] | [Ô số (Stacked)].
+        """
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 2, 0, 0)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(6)
+        grid.setColumnStretch(1, 1)
+
+        lbl_x = QLabel(x_text, parent)
+        lbl_y = QLabel(y_text, parent)
+        for lbl in (lbl_x, lbl_y):
+            lbl.setMinimumWidth(self._label_col_w)
+            lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+
+        cb_x = QComboBox(parent)
+        cb_y = QComboBox(parent)
+        const_label = tr("dialog.point_var_const", "Fixed number")
+        for cb in (cb_x, cb_y):
+            cb.setMinimumWidth(115)
+            cb.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            cb.addItem(const_label, "")
+            cb.currentIndexChanged.connect(on_change)
+
+        lbl_vx = QLabel(tr("dialog.point_lbl_value", "Value:"), parent)
+        lbl_vy = QLabel(tr("dialog.point_lbl_value", "Value:"), parent)
+        for lbl in (lbl_vx, lbl_vy):
+            lbl.setMinimumWidth(54)
+            lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+        stack_x = QStackedWidget(parent)
+        stack_y = QStackedWidget(parent)
+        edit_x = NumberLineEdit(stack_x, "0")
+        edit_y = NumberLineEdit(stack_y, "0")
+        fac_x = NumberLineEdit(stack_x, "1")
+        fac_y = NumberLineEdit(stack_y, "1")
+        for st, ed_v, ed_f in ((stack_x, edit_x, fac_x), (stack_y, edit_y, fac_y)):
+            st.setMinimumWidth(92)
+            # Khoá Fixed theo chiều dọc -> ô số không bao giờ bị phình vuông ở Relative/Rel-to.
+            st.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            ed_v.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            ed_f.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            st.addWidget(ed_v)
+            st.addWidget(ed_f)
+            st.setCurrentIndex(0)
+
+        lbl_phi0 = QLabel(tr("dialog.point_lbl_phi0", "Phi0 (°):"), parent)
+        lbl_phi0.setMinimumWidth(54)
+        lbl_phi0.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        phi0_box = QWidget(parent)
+        phi0_lay = QHBoxLayout(phi0_box)
+        phi0_lay.setContentsMargins(0, 0, 0, 0)
+        edit_phi0 = NumberLineEdit(phi0_box, "0")
+        edit_phi0.setMinimumWidth(92)
+        edit_phi0.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        phi0_lay.addWidget(edit_phi0)
+        lbl_phi0.setVisible(False)
+        phi0_box.setVisible(False)
+
+        grid.addWidget(lbl_x, 0, 0)
+        grid.addWidget(cb_x, 0, 1)
+        grid.addWidget(lbl_vx, 0, 2)
+        grid.addWidget(stack_x, 0, 3)
+
+        grid.addWidget(lbl_y, 1, 0)
+        grid.addWidget(cb_y, 1, 1)
+        grid.addWidget(lbl_vy, 1, 2)
+        grid.addWidget(stack_y, 1, 3)
+
+        grid.addWidget(lbl_phi0, 2, 2)
+        grid.addWidget(phi0_box, 2, 3)
+
+        return (grid, lbl_x, lbl_y, cb_x, cb_y, lbl_vx, lbl_vy,
+                stack_x, stack_y, edit_x, edit_y, fac_x, fac_y,
+                lbl_phi0, edit_phi0)
+
+    def _sync_axis_pair(self, cb_x, cb_y, lbl_vx, lbl_vy, stack_x, stack_y,
+                        lbl_phi0, edit_phi0, polar: bool):
+        val_txt = tr("dialog.point_lbl_value", "Value:")
+        fac_txt = tr("dialog.point_lbl_factor", "Factor:")
+        has_vx = bool(cb_x.currentData())
+        has_vy = bool(cb_y.currentData())
+        lbl_vx.setText(fac_txt if has_vx else val_txt)
+        lbl_vy.setText(fac_txt if has_vy else val_txt)
+        stack_x.setCurrentIndex(1 if has_vx else 0)
+        stack_y.setCurrentIndex(1 if has_vy else 0)
+        show_phi0 = bool(polar and has_vy)
+        lbl_phi0.setVisible(show_phi0)
+        if edit_phi0.parentWidget() is not None:
+            edit_phi0.parentWidget().setVisible(show_phi0)
+
+    def _sync_abs_axis_rows(self, *args):
+        self._sync_axis_pair(
+            self.combo_abs_var_x, self.combo_abs_var_y,
+            self._lbl_abs_vx, self._lbl_abs_vy,
+            self._stack_abs_x, self._stack_abs_y,
+            self._lbl_abs_phi0, self.edit_abs_phi0,
+            self.r_abs_polar.isChecked())
+
+    def _sync_ref_axis_rows(self, *args):
+        self._sync_axis_pair(
+            self.combo_ref_var_x, self.combo_ref_var_y,
+            self._lbl_ref_vx, self._lbl_ref_vy,
+            self._stack_ref_x, self._stack_ref_y,
+            self._lbl_ref_phi0, self.edit_ref_phi0,
+            self.r_polar.isChecked())
+
+    def _sync_relto_axis_rows(self, *args):
+        self._sync_axis_pair(
+            self.combo_relto_var_x, self.combo_relto_var_y,
+            self._lbl_relto_vx, self._lbl_relto_vy,
+            self._stack_relto_x, self._stack_relto_y,
+            self._lbl_relto_phi0, self.edit_relto_phi0,
+            self.r_relto_polar.isChecked())
+
+    def _refresh_variables(self, extra_vars=()):
+        """Nạp danh sách biến mô hình (Output in animation) vào 6 combo trục."""
+        try:
+            exported = list(self.get_exported_variables() or [])
+        except Exception:
+            exported = []
+        seen = set()
+        ordered = []
+        for nm in exported + [v for v in extra_vars if v]:
+            s = str(nm or "").strip()
+            if s and s.lower() not in seen:
+                seen.add(s.lower())
+                ordered.append(s)
+        const_label = tr("dialog.point_var_const", "Fixed number")
+        for cb in (self.combo_abs_var_x, self.combo_abs_var_y,
+                   self.combo_ref_var_x, self.combo_ref_var_y,
+                   self.combo_relto_var_x, self.combo_relto_var_y):
+            cur = str(cb.currentData() or "")
+            cb.blockSignals(True)
+            cb.clear()
+            cb.addItem(const_label, "")
+            for nm in ordered:
+                cb.addItem(nm, nm)
+            idx = cb.findData(cur) if cur else 0
+            cb.setCurrentIndex(max(idx, 0))
+            cb.blockSignals(False)
+
+    @staticmethod
+    def _select_var(cb: QComboBox, var_name: str):
+        v = (var_name or "").strip()
+        cb.blockSignals(True)
+        if not v:
+            cb.setCurrentIndex(0)
+        else:
+            idx = cb.findData(v)
+            if idx < 0:
+                cb.addItem(v, v)
+                idx = cb.findData(v)
+            cb.setCurrentIndex(max(idx, 0))
+        cb.blockSignals(False)
+
     def _on_mode_clicked(self):
+        if self._selected_mode() == MODE_RELTO:
+            self._prefill_relto_offset_if_empty()
         self._sync_page()
+
+    def _prefill_relto_offset_if_empty(self):
+        """Học PAKMA: bấm sang Rel. to tự điền khoảng lệch thực tế (this - other)
+        khi 2 ô vẫn đang là 0/trống (và chưa gắn biến) -> tránh hình bị bẹp về 0."""
+        if self.model is None or self.geometry is None:
+            return
+        if self.combo_relto_var_x.currentData() or self.combo_relto_var_y.currentData():
+            return
+        tx = self.edit_relto_x.text().strip()
+        ty = self.edit_relto_y.text().strip()
+        if tx not in ("", "0", "0.0") or ty not in ("", "0", "0.0"):
+            return
+        other = str(self.combo_relto_point.currentData() or "")
+        if not other:
+            other = "P2" if self.point_name == "P1" else "P1"
+        p_this = self.geometry.read_point(self.model, self.point_name)
+        p_other = self.geometry.read_point(self.model, other)
+        if p_this is None or p_other is None:
+            return
+        dx = p_this[0] - p_other[0]
+        dy_scene = p_this[1] - p_other[1]
+        if self.r_relto_polar.isChecked():
+            r = math.hypot(dx, dy_scene)
+            phi_user = y_scene_to_user(math.atan2(dy_scene, dx))
+            self.edit_relto_x.setText(format_number(r))
+            self.edit_relto_y.setText(format_number(phi_user))
+        else:
+            self.edit_relto_x.setText(format_number(dx))
+            self.edit_relto_y.setText(format_number(y_scene_to_user(dy_scene)))
 
     def _sync_page(self):
         mode = self._selected_mode()
@@ -506,8 +739,11 @@ class PointBindingSheet(PropertyDialogSheet):
         on_ref = self._selected_mode() in (MODE_RELATIVE, MODE_FOLLOWING)
         enabled = (not on_ref) or bool(self.combo_object.currentData())
         self.combo_point.setEnabled(enabled)
-        self.edit_dx.setEnabled(enabled)
-        self.edit_dy.setEnabled(enabled)
+        for w in (self.combo_ref_var_x, self.combo_ref_var_y,
+                  self.edit_dx, self.edit_dy,
+                  self.edit_ref_factor_x, self.edit_ref_factor_y,
+                  self.edit_ref_phi0):
+            w.setEnabled(enabled)
 
     def _on_coord_changed(self):
         """Nhãn ô nhập của trang Relative/Following theo hệ toạ độ."""
@@ -516,6 +752,7 @@ class PointBindingSheet(PropertyDialogSheet):
                                "r:" if polar else "dx:"))
         self.lbl_dy.setText(tr("dialog.point_lbl_phi" if polar else "dialog.point_lbl_dy",
                                "phi:" if polar else "dy:"))
+        self._sync_ref_axis_rows()
 
     def _on_relto_coord_changed(self):
         """Nhãn ô nhập của trang Rel. to theo hệ toạ độ."""
@@ -524,6 +761,7 @@ class PointBindingSheet(PropertyDialogSheet):
                                     "r:" if polar else "dx:"))
         self.lbl_relto_y.setText(tr("dialog.point_lbl_phi" if polar else "dialog.point_lbl_dy",
                                     "phi:" if polar else "dy:"))
+        self._sync_relto_axis_rows()
 
     def _on_abs_coord_changed(self):
         """Nhãn ô nhập của trang Absolute theo hệ toạ độ / combo Constant-Displace."""
@@ -538,6 +776,7 @@ class PointBindingSheet(PropertyDialogSheet):
         else:
             self.lbl_abs_x.setText(tr("dialog.point_lbl_x", "x:"))
             self.lbl_abs_y.setText(tr("dialog.point_lbl_y", "y:"))
+        self._sync_abs_axis_rows()
 
     def _on_null_mode_changed(self):
         mode = self.combo_null_mode.currentData() or NULL_MODE_NONE
@@ -546,20 +785,11 @@ class PointBindingSheet(PropertyDialogSheet):
         self.null_abs_row.setVisible(abs_vis)
         self.null_rel_row.setVisible(rel_vis)
 
-    def _on_show_names_toggled(self, checked: bool):
-        panel = self._panel()
-        if panel is not None and hasattr(panel, "show_names"):
-            panel.show_names = bool(checked)
-            # Chỉ hiện tên phần tử đang sửa (không hiện tên mọi phần tử).
-            panel.name_owner = self._owner_name()
-            panel.update()
-        # Đồng bộ hai hộp kiểm (Absolute + Following) mà không phát lại tín hiệu.
-        for cb in (self.cb_show_names, getattr(self, "cb_show_names_ref", None)):
-            if cb is None:
-                continue
-            cb.blockSignals(True)
-            cb.setChecked(bool(checked))
-            cb.blockSignals(False)
+    @property
+    def cb_show_names(self):
+        """Checkbox dùng chung 'Show element names' nằm ở footer PropertyDialog."""
+        owner = self.get_owner()
+        return getattr(owner, "cb_show_names", None) if owner is not None else None
 
     def _selected_mode(self) -> str:
         for mode, btn in self._mode_buttons.items():
@@ -577,18 +807,9 @@ class PointBindingSheet(PropertyDialogSheet):
         self.model = model
         self._refresh_objects()
         binding = self._read_binding(model, self.point_name)
+        self._refresh_variables(extra_vars=(binding.var_x, binding.var_y))
         self._apply_binding(binding)
         self._apply_null(self._read_null(model, self.point_name))
-        panel = self._panel()
-        if panel is not None:
-            panel.name_owner = self._owner_name()
-            state = bool(getattr(panel, "show_names", False))
-            for cb in (self.cb_show_names, getattr(self, "cb_show_names_ref", None)):
-                if cb is None:
-                    continue
-                cb.blockSignals(True)
-                cb.setChecked(state)
-                cb.blockSignals(False)
         # Ghi nhận trạng thái UI lúc nạp để dirty-check (tránh ghi đè Geometry
         # khi người dùng không chỉnh gì bên các tab P1/P2/P3).
         self._loaded_snapshot = self._ui_snapshot()
@@ -655,21 +876,38 @@ class PointBindingSheet(PropertyDialogSheet):
     def _binding_from_ui(self) -> PointBinding:
         mode = self._selected_mode()
         if mode == MODE_ABSOLUTE:
+            var_x = str(self.combo_abs_var_x.currentData() or "")
+            var_y = str(self.combo_abs_var_y.currentData() or "")
+            fac_x = self.edit_abs_factor_x.value(1.0) if var_x else 1.0
+            fac_y = self.edit_abs_factor_y.value(1.0) if var_y else 1.0
+            phi0 = self.edit_abs_phi0.value(0.0) if (var_y and self.r_abs_polar.isChecked()) else 0.0
             # Ô Y hiển thị theo Y hướng LÊN -> quy về Y-scene (Y xuống) khi lưu.
             if self.r_abs_polar.isChecked():
                 return PointBinding(
                     mode=mode, polar=True,
                     r=self.edit_x.value(0.0),
-                    phi=y_user_to_scene(self.edit_y.value(0.0)))
+                    phi=y_user_to_scene(self.edit_y.value(0.0)),
+                    var_x=var_x, var_y=var_y,
+                    factor_x=fac_x, factor_y=fac_y, phi0=phi0)
             vx = self.edit_x.value(0.0)
             vy = y_user_to_scene(self.edit_y.value(0.0))
             if self.combo_abs_kind.currentData() == "versatz":
                 # Displace: giá trị là khoảng dời (dx, dy) so với mốc quy chiếu.
                 return PointBinding(
-                    mode=mode, x=vx, y=vy, dx=vx, dy=vy, displace=True)
-            return PointBinding(mode=mode, x=vx, y=vy)
+                    mode=mode, x=vx, y=vy, dx=vx, dy=vy, displace=True,
+                    var_x=var_x, var_y=var_y,
+                    factor_x=fac_x, factor_y=fac_y)
+            return PointBinding(
+                mode=mode, x=vx, y=vy,
+                var_x=var_x, var_y=var_y,
+                factor_x=fac_x, factor_y=fac_y)
         if mode in (MODE_RELATIVE, MODE_FOLLOWING):
             polar = self.r_polar.isChecked()
+            var_x = str(self.combo_ref_var_x.currentData() or "")
+            var_y = str(self.combo_ref_var_y.currentData() or "")
+            fac_x = self.edit_ref_factor_x.value(1.0) if var_x else 1.0
+            fac_y = self.edit_ref_factor_y.value(1.0) if var_y else 1.0
+            phi0 = self.edit_ref_phi0.value(0.0) if (var_y and polar) else 0.0
             if polar:
                 r = self.edit_dx.value(0.0)
                 phi = y_user_to_scene(self.edit_dy.value(0.0))
@@ -684,6 +922,8 @@ class PointBindingSheet(PropertyDialogSheet):
                 target=str(self.combo_object.currentData() or ""),
                 ref_point=str(self.combo_point.currentData() or "P1"),
                 dx=dx, dy=dy, polar=polar, r=r, phi=phi,
+                var_x=var_x, var_y=var_y,
+                factor_x=fac_x, factor_y=fac_y, phi0=phi0,
             )
         if mode == MODE_RELTO:
             # Đỉnh mốc: chọn trong combo (triangle nhiều lựa chọn); mặc định
@@ -692,6 +932,11 @@ class PointBindingSheet(PropertyDialogSheet):
             if not other:
                 other = "P2" if self.point_name == "P1" else "P1"
             polar = self.r_relto_polar.isChecked()
+            var_x = str(self.combo_relto_var_x.currentData() or "")
+            var_y = str(self.combo_relto_var_y.currentData() or "")
+            fac_x = self.edit_relto_factor_x.value(1.0) if var_x else 1.0
+            fac_y = self.edit_relto_factor_y.value(1.0) if var_y else 1.0
+            phi0 = self.edit_relto_phi0.value(0.0) if (var_y and polar) else 0.0
             if polar:
                 r = self.edit_relto_x.value(0.0)
                 phi = y_user_to_scene(self.edit_relto_y.value(0.0))
@@ -704,6 +949,8 @@ class PointBindingSheet(PropertyDialogSheet):
             return PointBinding(
                 mode=mode, ref_point=other,
                 dx=dx, dy=dy, polar=polar, r=r, phi=phi,
+                var_x=var_x, var_y=var_y,
+                factor_x=fac_x, factor_y=fac_y, phi0=phi0,
             )
         return PointBinding(mode=mode)
 
@@ -722,6 +969,11 @@ class PointBindingSheet(PropertyDialogSheet):
             _idx = self.combo_abs_kind.findData(_kind)
             if _idx >= 0:
                 self.combo_abs_kind.setCurrentIndex(_idx)
+            self._select_var(self.combo_abs_var_x, binding.var_x)
+            self._select_var(self.combo_abs_var_y, binding.var_y)
+            self.edit_abs_factor_x.setText(format_number(binding.factor_x))
+            self.edit_abs_factor_y.setText(format_number(binding.factor_y))
+            self.edit_abs_phi0.setText(format_number(binding.phi0))
             self._on_abs_coord_changed()
             # Ô Y hiển thị Y hướng LÊN (scene Y xuống -> đảo dấu).
             if binding.polar:
@@ -740,6 +992,11 @@ class PointBindingSheet(PropertyDialogSheet):
             idx = self.combo_relto_point.findData(binding.ref_point)
             if idx >= 0:
                 self.combo_relto_point.setCurrentIndex(idx)
+            self._select_var(self.combo_relto_var_x, binding.var_x)
+            self._select_var(self.combo_relto_var_y, binding.var_y)
+            self.edit_relto_factor_x.setText(format_number(binding.factor_x))
+            self.edit_relto_factor_y.setText(format_number(binding.factor_y))
+            self.edit_relto_phi0.setText(format_number(binding.phi0))
             self._on_relto_coord_changed()
             if binding.polar:
                 self.edit_relto_x.setText(format_number(binding.r))
@@ -752,6 +1009,11 @@ class PointBindingSheet(PropertyDialogSheet):
         self.edit_y.setText(format_number(binding.y))
         self.r_polar.setChecked(binding.polar)
         self.r_cartesian.setChecked(not binding.polar)
+        self._select_var(self.combo_ref_var_x, binding.var_x)
+        self._select_var(self.combo_ref_var_y, binding.var_y)
+        self.edit_ref_factor_x.setText(format_number(binding.factor_x))
+        self.edit_ref_factor_y.setText(format_number(binding.factor_y))
+        self.edit_ref_phi0.setText(format_number(binding.phi0))
         self._on_coord_changed()
         if binding.uses_reference and binding.polar:
             self.edit_dx.setText(format_number(binding.r))
@@ -872,8 +1134,12 @@ class PointBindingSheet(PropertyDialogSheet):
             wm = getattr(item, "model", None)
             if wm is None:
                 continue
-            # Dùng đúng adapter của VẬT ĐÍCH (rect: góc bbox; circle: tâm/vành).
-            geom = get_geometry(getattr(item, "point_geometry_kind", "bbox"))
+            # Dùng đúng adapter CỦA VẬT ĐÍCH (rect: bbox; circle: tâm/vành;
+            # triangle/polygon: đỉnh gắn widget; text/image/video: điểm P1).
+            if hasattr(item, "point_adapter") and callable(item.point_adapter):
+                geom = item.point_adapter()
+            else:
+                geom = get_geometry(getattr(item, "point_geometry_kind", "bbox"))
             pt = geom.read_point(wm, ref_point or "P1")
             return pt
         return None

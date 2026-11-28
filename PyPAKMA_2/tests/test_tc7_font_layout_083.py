@@ -331,9 +331,9 @@ def test_tc7_181_khong_ep_le_cua_so_chinh(store, qapp, qtbot):
 # ------------------------------------------------------------- TC7-182
 
 def test_tc7_182_nut_zoom_version_khong_bi_cat_chu(qapp, qtbot):
-    """Mot cho bi cat khong lien quan den co chu he thong: nut A- / A+ tung ep
-    setFixedWidth(34) < sizeHint (~52px vi QSS cho QPushButton padding rong)
-    -> ngay o 9pt da mat chu. Nay doi thanh minimumWidth nen no no ra du."""
+    """0.11.0 đã gỡ 2 nút A- / A+ thừa khỏi VersionHistoryDialog; kiểm tra
+    cửa sổ dựng sạch và các nút tiêu đề còn lại không bị cắt chữ."""
+    from PyQt6.QtWidgets import QPushButton
     from gui.dlg.version_dialog import VersionHistoryDialog
 
     apply_app_stylesheet(qapp)
@@ -342,8 +342,9 @@ def test_tc7_182_nut_zoom_version_khong_bi_cat_chu(qapp, qtbot):
     dlg.show()
     _flush(qapp)
 
-    for btn in (dlg.btn_zoom_out, dlg.btn_zoom_in):
-        assert btn.minimumWidth() == 34              # san nho van giu
+    assert not hasattr(dlg, "btn_zoom_out")
+    assert not hasattr(dlg, "btn_zoom_in")
+    for btn in dlg.findChildren(QPushButton):
         assert btn.width() >= btn.sizeHint().width(), btn.text()
 
 

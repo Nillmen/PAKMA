@@ -345,7 +345,7 @@ class ScaleWidget(Widget):
             painter.drawRect(r.adjusted(1, 1, -1, -1))
             # Marker P1/P2 tại 2 góc chéo hộp bao (như Rect/Oval).
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            painter.setPen(QPen(self.point_marker_color(), 1.0))
             mfont = painter.font()
             mfont.setPointSize(8)
             mfont.setBold(True)

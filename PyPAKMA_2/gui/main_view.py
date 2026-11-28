@@ -189,9 +189,17 @@ class MainView(QWidget):
     def _on_app_setting_changed(self, key: str):
         if sip.isdeleted(self):
             return
-        from util.app_settings import KEY_SHOW_SCRIPT_TAB
+        from util.app_settings import (
+            KEY_SHOW_SCRIPT_TAB, KEY_ELEMENT_NAME_COLOR, KEY_POINT_MARKER_COLOR,
+        )
         if key == KEY_SHOW_SCRIPT_TAB:
             self._apply_script_tab_visibility()
+        elif key in (KEY_ELEMENT_NAME_COLOR, KEY_POINT_MARKER_COLOR):
+            for view_attr in ("graph_view", "pm_view"):
+                v = getattr(self, view_attr, None)
+                sc = getattr(v, "canvas_scene", None) if v is not None else None
+                if sc is not None:
+                    sc.update()
 
     def _apply_script_tab_visibility(self):
         if sip.isdeleted(self) or not hasattr(self, "tabbed_pane"):

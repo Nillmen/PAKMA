@@ -254,7 +254,7 @@ class CircleWidget(ArrowWidget):
 
         # Marker P1/P2 khi được chọn: P1 = tâm, P2 = điểm trên vành.
         if self.isSelected():
-            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            painter.setPen(QPen(self.point_marker_color(), 1.0))
             font = painter.font()
             font.setPointSize(8)
             font.setBold(True)

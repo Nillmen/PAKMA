@@ -56,6 +56,14 @@ class PointBinding:
     # Chế độ absolute kiểu PAKMA: False = Hằng số (x, y tuyệt đối),
     # True = Displace (x, y là khoảng dời so với mốc/null point).
     displace: bool = False
+    # Ràng buộc biến mô hình + Factor kiểu PAKMA 2002 (frpktver / elemente.pas):
+    # rỗng = dùng số cố định như cũ; khác rỗng = lấy giá trị biến * factor.
+    var_x: str = ""
+    var_y: str = ""
+    factor_x: float = 1.0
+    factor_y: float = 1.0
+    # Góc lệch gốc (độ) khi chọn biến cho phi ở hệ Polar (eAbsolutPhiNull).
+    phi0: float = 0.0
 
     @property
     def is_absolute(self) -> bool:
@@ -69,6 +77,49 @@ class PointBinding:
     def keeps_current(self) -> bool:
         return self.mode in (MODE_FIXED, MODE_CONST_FORM)
 
+    @property
+    def has_variable(self) -> bool:
+        return bool((self.var_x or "").strip() or (self.var_y or "").strip())
+
+
+def _eval_var_scaled(
+    var_name: str,
+    factor: float,
+    eval_var: Optional[Callable[[str], Optional[float]]],
+    flip_y: bool = False,
+) -> Optional[float]:
+    """Đánh giá biến mô hình * factor (None nếu không gắn biến hoặc chưa có trị)."""
+    name = (var_name or "").strip()
+    if not name or not callable(eval_var):
+        return None
+    try:
+        val = eval_var(name)
+        if val is None:
+            return None
+        v = float(val)
+        if v != v or abs(v) == float("inf"):
+            return None
+        scaled = v * float(factor)
+        return -scaled if flip_y else scaled
+    except Exception:
+        return None
+
+
+def _polar_delta(
+    binding: PointBinding,
+    eval_var: Optional[Callable[[str], Optional[float]]],
+) -> Tuple[float, float]:
+    """Vector cực (dx, dy) trong hệ scene (Y hướng xuống) có hỗ trợ biến * factor."""
+    r_dyn = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False)
+    r = r_dyn if r_dyn is not None else binding.r
+    phi_dyn = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=False)
+    if phi_dyn is not None:
+        # Biến góc phi theo hệ Y-lên (radian) + Phi0 (độ) -> lật dấu sang scene.
+        phi = -(phi_dyn + math.radians(binding.phi0))
+    else:
+        phi = binding.phi
+    return (r * math.cos(phi), r * math.sin(phi))
+
 
 def resolve_point(
     binding: PointBinding,
@@ -76,6 +127,7 @@ def resolve_point(
     current: Tuple[float, float],
     null_point: Optional[Tuple[float, float]] = None,
     sibling_point: Optional[Tuple[float, float]] = None,
+    eval_var: Optional[Callable[[str], Optional[float]]] = None,
 ) -> Tuple[float, float]:
     """Trả toạ độ tuyệt đối của điểm.
 
@@ -83,11 +135,13 @@ def resolve_point(
     được tham chiếu (hoặc None nếu không tìm thấy). ``current`` là toạ độ hiện
     tại của điểm (dùng cho fixed/const form hoặc khi tham chiếu hỏng).
     ``null_point`` là mốc quy chiếu cho chế độ Displace/Polar tuyệt đối
-    (None = gốc (0, 0)).
+    (None = gốc (0, 0)). ``eval_var(name)`` đánh giá biến mô hình ở bước chạy
+    hiện tại (khi ``var_x``/``var_y`` được gắn kiểu PAKMA 2002).
 
     Chế độ Absolute kiểu PAKMA (hộp thoại "Attributes"):
       - Hằng số (Cartesian, không displace): toạ độ tuyệt đối (x, y).
       - Displace (Cartesian): ``null_point + (dx, dy)`` (khoảng dời so với mốc).
+      - Biến mô hình (Cartesian): ``null_point + (var_x*factor_x, -var_y*factor_y)``.
       - Polar (r, phi): ``null_point + (r*cos(phi), r*sin(phi))``.
 
     ``sibling_point`` là toạ độ điểm ĐỐI DIỆN của CÙNG phần tử, dùng cho chế
@@ -96,22 +150,35 @@ def resolve_point(
     if binding.mode == MODE_RELTO:
         base = sibling_point if sibling_point is not None else current
         if binding.polar:
-            return (base[0] + binding.r * math.cos(binding.phi),
-                    base[1] + binding.r * math.sin(binding.phi))
-        return (base[0] + binding.dx, base[1] + binding.dy)
+            ox, oy = _polar_delta(binding, eval_var)
+            return (base[0] + ox, base[1] + oy)
+        vx = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False)
+        vy = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=True)
+        return (base[0] + (vx if vx is not None else binding.dx),
+                base[1] + (vy if vy is not None else binding.dy))
     if binding.is_absolute:
         base = null_point if null_point is not None else (0.0, 0.0)
         if binding.polar:
-            return (base[0] + binding.r * math.cos(binding.phi),
-                    base[1] + binding.r * math.sin(binding.phi))
-        if binding.displace:
-            return (base[0] + binding.dx, base[1] + binding.dy)
-        return (binding.x, binding.y)
+            ox, oy = _polar_delta(binding, eval_var)
+            return (base[0] + ox, base[1] + oy)
+        vx = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False)
+        vy = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=True)
+        rx = (base[0] + vx) if vx is not None else (
+            (base[0] + binding.dx) if binding.displace else binding.x)
+        ry = (base[1] + vy) if vy is not None else (
+            (base[1] + binding.dy) if binding.displace else binding.y)
+        return (rx, ry)
     if binding.uses_reference:
         base = lookup(binding.target, binding.ref_point)
         if base is None:
             return current
-        return (base[0] + binding.dx, base[1] + binding.dy)
+        if binding.polar and binding.has_variable:
+            ox, oy = _polar_delta(binding, eval_var)
+            return (base[0] + ox, base[1] + oy)
+        vx = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False)
+        vy = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=True)
+        return (base[0] + (vx if vx is not None else binding.dx),
+                base[1] + (vy if vy is not None else binding.dy))
     return current
 
 
@@ -164,6 +231,13 @@ def read_binding(model, point: str, geometry=None) -> PointBinding:
     binding.r = float(model.get(point_attr(point, "r"), 0.0) or 0.0)
     binding.phi = float(model.get(point_attr(point, "phi"), 0.0) or 0.0)
     binding.displace = bool(model.get_int(point_attr(point, "displace"), 0))
+    binding.var_x = (model.get_string(point_attr(point, "var_x"), "") or "").strip()
+    binding.var_y = (model.get_string(point_attr(point, "var_y"), "") or "").strip()
+    fx = model.get(point_attr(point, "factor_x"), None)
+    fy = model.get(point_attr(point, "factor_y"), None)
+    binding.factor_x = float(fx) if fx is not None else 1.0
+    binding.factor_y = float(fy) if fy is not None else 1.0
+    binding.phi0 = float(model.get(point_attr(point, "phi0"), 0.0) or 0.0)
     if mode == MODE_ABSOLUTE:
         if binding.displace and not binding.polar:
             binding.x = binding.dx
@@ -193,6 +267,70 @@ def write_binding(model, point: str, binding: PointBinding):
     model.put(point_attr(point, "r"), _clean(binding.r))
     model.put(point_attr(point, "phi"), _clean(binding.phi))
     model.put(point_attr(point, "displace"), 1 if binding.displace else 0)
+    vx = (binding.var_x or "").strip()
+    vy = (binding.var_y or "").strip()
+    if vx:
+        model.put(point_attr(point, "var_x"), vx)
+        model.put(point_attr(point, "factor_x"), _clean(binding.factor_x))
+    else:
+        model.remove(point_attr(point, "var_x"))
+        model.remove(point_attr(point, "factor_x"))
+    if vy:
+        model.put(point_attr(point, "var_y"), vy)
+        model.put(point_attr(point, "factor_y"), _clean(binding.factor_y))
+    else:
+        model.remove(point_attr(point, "var_y"))
+        model.remove(point_attr(point, "factor_y"))
+    if vy and binding.polar and abs(float(binding.phi0)) > 1e-12:
+        model.put(point_attr(point, "phi0"), _clean(binding.phi0))
+    else:
+        model.remove(point_attr(point, "phi0"))
+
+
+def has_bound_variables(model, points=REF_POINTS) -> bool:
+    """True nếu bất kỳ điểm nào của model có gắn biến mô hình (var_x / var_y)."""
+    for p in points:
+        if (model.get_string(point_attr(p, "var_x"), "") or "").strip():
+            return True
+        if (model.get_string(point_attr(p, "var_y"), "") or "").strip():
+            return True
+    return False
+
+
+def point_binding_targets(model, points=REF_POINTS) -> set:
+    """Tập tên (chữ thường) các vật đích được tham chiếu bởi P1/P2/P3/...
+
+    Gồm:
+      - ``p*_target`` khi chế độ là Relative / Following.
+      - ``p*_null_target`` khi chế độ là Absolute và ``p*_null_mode == 'relative'``.
+    Dùng chung cho runtime live và BFS kéo-thả thiết kế (cascade_formula_updates).
+    """
+    targets = set()
+    if model is None:
+        return targets
+    for p in points:
+        mode = (model.get_string(point_attr(p, "mode"), "") or "").strip().lower()
+        if mode in (MODE_RELATIVE, MODE_FOLLOWING):
+            tgt = (model.get_string(point_attr(p, "target"), "") or "").strip().lower()
+            if tgt:
+                targets.add(tgt)
+        elif mode == MODE_ABSOLUTE:
+            nmode = (model.get_string(point_attr(p, ATTR_NULL_MODE), "") or "").strip().lower()
+            if nmode == NULL_MODE_RELATIVE:
+                ntgt = (model.get_string(point_attr(p, ATTR_NULL_TARGET), "") or "").strip().lower()
+                if ntgt:
+                    targets.add(ntgt)
+    return targets
+
+
+def has_target_reference(model, points=REF_POINTS) -> bool:
+    """True nếu bất kỳ điểm nào tham chiếu sang vật khác (Relative / Null point)."""
+    return bool(point_binding_targets(model, points))
+
+
+def has_live_point_binding(model, points=REF_POINTS) -> bool:
+    """True nếu model cần tự giải P1/P2/... mỗi frame khi Play (có biến hoặc bám vật khác)."""
+    return has_bound_variables(model, points) or has_target_reference(model, points)
 
 
 def read_null(model, point: str):
@@ -224,6 +362,7 @@ def resolve_point_live(
     lookup: Callable[[str, str], Optional[Tuple[float, float]]],
     visiting: Optional[set] = None,
     geometry=None,
+    eval_var: Optional[Callable[[str], Optional[float]]] = None,
 ) -> Tuple[float, float]:
     """Giải toạ độ tuyệt đối của điểm P1/P2 từ property bag (bản LIVE).
 
@@ -249,10 +388,11 @@ def resolve_point_live(
             other = (binding.ref_point or "").strip().upper()
             if not other or other == this:
                 other = "P2" if this == "P1" else "P1"
-            sibling = resolve_point_live(model, other, lookup, visiting, geometry)
-            return resolve_point(binding, lookup, current, sibling_point=sibling)
+            sibling = resolve_point_live(model, other, lookup, visiting, geometry, eval_var=eval_var)
+            return resolve_point(binding, lookup, current, sibling_point=sibling, eval_var=eval_var)
         return resolve_point(binding, lookup, current,
-                             null_point=null_point_value(model, point, lookup))
+                             null_point=null_point_value(model, point, lookup),
+                             eval_var=eval_var)
     finally:
         visiting.discard(key)
 
@@ -261,12 +401,13 @@ def resolve_points(
     model,
     lookup: Callable[[str, str], Optional[Tuple[float, float]]],
     geometry=None,
+    eval_var: Optional[Callable[[str], Optional[float]]] = None,
 ) -> Tuple[Tuple[float, float], Tuple[float, float]]:
     """Giải 2 điểm (P1, P2) của model theo adapter ``geometry`` (bản LIVE)."""
     geometry = geometry or BBOX
     visiting: set = set()
-    p1 = resolve_point_live(model, "P1", lookup, visiting, geometry)
-    p2 = resolve_point_live(model, "P2", lookup, visiting, geometry)
+    p1 = resolve_point_live(model, "P1", lookup, visiting, geometry, eval_var=eval_var)
+    p2 = resolve_point_live(model, "P2", lookup, visiting, geometry, eval_var=eval_var)
     return p1, p2
 
 

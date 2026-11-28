@@ -35,6 +35,10 @@ class TextAreaWidget(Widget):
     Khung ghi chú văn bản đa dòng phong phú trên Canvas (Ánh xạ từ TextAreaWidget.java / textarea.gif).
     """
     PREFIX = SHAPE_PREFIX_TEXTAREA
+    # P1-only (giống TextWidget): đặt vị trí, giữ nguyên kích thước khung.
+    supports_point_binding = True
+    point_geometry_kind = "single"
+    point_names = ("P1",)
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_TEXTAREA}1", parent=None,
                  width: float = TEXTAREA_DEFAULT_WIDTH, height: float = TEXTAREA_DEFAULT_HEIGHT):
@@ -337,12 +341,15 @@ class TextAreaWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.text_sheet import TextAreaSheet
         from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
+        from util.point_geometry import SINGLE
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE, points=("P1",)))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA TextAreaWidget.java: addSheet(new TextAreaSheet(pd, LT("Text")), FRONT).

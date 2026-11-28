@@ -556,11 +556,13 @@ def test_show_names_checkbox_toggles_panel(qtbot):
     qtbot.addWidget(dlg)
     p1, _p2 = _sheets(dlg)
 
-    p1.cb_show_names.setChecked(True)
+    assert dlg.cb_show_names is not None
+    assert p1.cb_show_names is dlg.cb_show_names
+    dlg.cb_show_names.setChecked(True)
     assert panel.show_names is True
-    # Chỉ hiện tên phần tử đang sửa (không hiện tên mọi phần tử).
-    assert panel.name_owner == "rect1"
-    p1.cb_show_names.setChecked(False)
+    # Hiện tên TẤT CẢ phần tử trên canvas (name_owner=None) để dễ chọn vật tham chiếu.
+    assert panel.name_owner is None
+    dlg.cb_show_names.setChecked(False)
     assert panel.show_names is False
 
 
@@ -738,3 +740,327 @@ def test_polygon_geometry_preserved_when_points_untouched(qtbot):
     ort.edit_x.setText("123 + 7")
     dlg.save_properties()
     assert poly.model.get_string(ATTR_TERM_X, "") == "123 + 7"
+
+
+# ------------------------------------- Biến mô hình + Factor + Phi0 (PAKMA)
+def test_resolve_point_variable_with_factor_cartesian_and_polar():
+    """Biến mô hình * Factor (Cartesian Y-up + Polar kèm Phi0)."""
+    import math
+
+    # Cartesian Absolute: x = 50 + 20*3 = 110; y = 100 - 10*4 = 60 (Y-up -> trừ scene)
+    b = PointBinding(mode=MODE_ABSOLUTE, var_x="vx", var_y="vy",
+                     factor_x=20.0, factor_y=10.0)
+    pt = resolve_point(b, lambda t, r: None, (0, 0),
+                       null_point=(50.0, 100.0),
+                       eval_var=lambda nm: {"vx": 3.0, "vy": 4.0}.get(nm))
+    assert pt == pytest.approx((110.0, 60.0))
+
+    # Polar Rel-to: r = 2 * 50 = 100; phi = 0 rad + Phi0=90 deg -> lên trên (0, -100)
+    bp = PointBinding(mode=MODE_RELTO, polar=True,
+                      var_x="L", var_y="theta",
+                      factor_x=50.0, factor_y=1.0, phi0=90.0)
+    pt2 = resolve_point(bp, lambda t, r: None, (0, 0),
+                        sibling_point=(10.0, 20.0),
+                        eval_var=lambda nm: {"L": 2.0, "theta": 0.0}.get(nm))
+    assert pt2[0] == pytest.approx(10.0, abs=1e-6)
+    assert pt2[1] == pytest.approx(-80.0, abs=1e-6)
+
+
+def test_arrow_variable_factor_drives_force_vector_auto_live(qtbot):
+    """Kịch bản PAKMA: Arrow P1 bám rect2.P1, P2 = Rel-to P1 + (Fx*20, Fy*20)
+    -> tự chạy live khi bấm Play (không cần bật cờ point_binding_live)."""
+    from gui.widget.arrow_widget import ArrowWidget
+    from util.constants import ATTR_FROM, ATTR_TO
+
+    rect2 = RectWidget("rect2")
+    arrow = ArrowWidget("force1")
+    put_on_scene(rect2, arrow)
+    rect2.model.put(ATTR_X, 100)
+    rect2.model.put(ATTR_Y, 200)
+    rect2.model.put(ATTR_WIDTH, 40)
+    rect2.model.put(ATTR_HEIGHT, 40)
+
+    dlg = arrow.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    p1, p2 = _sheets(dlg)
+
+    # P1 bám rect2.P1 (Relative, offset 0,0)
+    p1._set_mode(MODE_RELATIVE)
+    p1.combo_object.setCurrentIndex(p1.combo_object.findData("rect2"))
+    p1.combo_point.setCurrentIndex(p1.combo_point.findData("P1"))
+    p1.edit_dx.setText("0")
+    p1.edit_dy.setText("0")
+
+    # P2 = Rel-to P1 với biến Fx * 20, Fy * 20
+    p2._set_mode(MODE_RELTO)
+    p2.r_relto_cartesian.setChecked(True)
+    p2._select_var(p2.combo_relto_var_x, "Fx")
+    p2._select_var(p2.combo_relto_var_y, "Fy")
+    p2._sync_relto_axis_rows()
+    assert p2._stack_relto_x.currentIndex() == 1
+    p2.edit_relto_factor_x.setText("20")
+    p2.edit_relto_factor_y.setText("20")
+    dlg.save_properties()
+
+    assert arrow.model.get_string(point_attr("P2", "var_x")) == "Fx"
+    assert float(arrow.model.get(point_attr("P2", "factor_x"))) == 20
+
+    # Chạy 1 bước mô phỏng với Fx=3, Fy=2 (Y-up -> dy scene = -40)
+    arrow.apply_simulation_step(0.1, {"Fx": 3.0, "Fy": 2.0})
+    pf = arrow.model.get_point(ATTR_FROM)
+    pt = arrow.model.get_point(ATTR_TO)
+    assert (round(pf[0], 3), round(pf[1], 3)) == (100.0, 200.0)
+    assert (round(pt[0], 3), round(pt[1], 3)) == (160.0, 160.0)
+
+
+def test_canvas_drag_syncs_p1p2_cache_and_rename_updates_target(qtbot):
+    """Kéo hình trên Canvas cập nhật cache p1_x/p1_y; đổi tên vật đích cập nhật p1_target."""
+    rect1, p1, p2, dlg = _setup(qtbot)
+    _set_absolute(p1, 10, 20)    # scene (10, -20)
+    _set_absolute(p2, 110, 80)   # scene (110, -80) -> bbox (10, -80, 100, 60)
+    dlg.save_properties()
+    rect1.update_from_model()
+
+    # Kéo rect1 sang vị trí mới trên scene
+    rect1.setPos(rect1.pos_from_model_xy(300.0, 150.0))
+    assert float(rect1.model.get(point_attr("P1", "x"))) == pytest.approx(300.0)
+    assert float(rect1.model.get(point_attr("P1", "y"))) == pytest.approx(150.0)
+    assert float(rect1.model.get(point_attr("P2", "x"))) == pytest.approx(400.0)
+    assert float(rect1.model.get(point_attr("P2", "y"))) == pytest.approx(210.0)
+
+    # Gắn rect1.P1 Relative -> rect2, rồi đổi tên rect2 -> target_box
+    rect1.model.put(point_attr("P1", "target"), "rect2")
+    rect1.model.put(point_attr("P1", "null_target"), "rect2")
+    scene = rect1.scene()
+    rect2 = next(it for it in scene.items() if getattr(it, "name", "") == "rect2")
+    dlg2 = rect2.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg2)
+    dlg2._rewrite_scene_references("rect2", "target_box")
+    assert rect1.model.get_string(point_attr("P1", "target")) == "target_box"
+    assert rect1.model.get_string(point_attr("P1", "null_target")) == "target_box"
+
+
+def test_lookup_targets_triangle_vertex_accurately(qtbot):
+    """_lookup dùng point_adapter() của vật đích -> bám đúng đỉnh P3 của Triangle."""
+    from gui.widget.triangle_widget import TriangleWidget
+
+    tri = TriangleWidget("tri_ref")
+    rect = RectWidget("r_follow")
+    put_on_scene(tri, rect)
+    # Đặt 3 đỉnh tam giác rõ ràng
+    tdlg = tri.create_property_dialog(parent=None)
+    qtbot.addWidget(tdlg)
+    tsheets = {s.point_name: s for s in tdlg.sheets if isinstance(s, PointBindingSheet)}
+    for nm, (x, y) in {"P1": (0, 0), "P2": (100, 0), "P3": (50, 90)}.items():
+        _set_absolute(tsheets[nm], x, y)
+    tdlg.save_properties()
+    tri.update_from_model()
+
+    rdlg = rect.create_property_dialog(parent=None)
+    qtbot.addWidget(rdlg)
+    rp1, _rp2 = _sheets(rdlg)
+    got = rp1._lookup("tri_ref", "P3")
+    assert got is not None
+    assert (round(got[0], 1), round(got[1], 1)) == (50.0, -90.0)
+
+
+def test_single_point_widgets_p1_only(qtbot):
+    """Nhóm 1-điểm (Text, TextArea, Image, MultiImage, Video, ChainVector):
+    chỉ có 1 tab P1, ẩn nút Rel. to, đặt P1 giữ nguyên kích thước w/h."""
+    from gui.widget.text_widget import TextWidget
+    from gui.widget.text_area_widget import TextAreaWidget
+    from gui.widget.image_widget import ImageWidget, MultiImageWidget
+    from gui.widget.video_widget import VideoWidget
+    from gui.widget.chain_vector_widget import ChainVectorWidget
+
+    for w in (TextWidget("txt1"), TextAreaWidget("ta1"), ImageWidget("img1"),
+              MultiImageWidget("mimg1"), VideoWidget("vid1")):
+        put_on_scene(w)
+        orig_w = float(w.model.get(ATTR_WIDTH, w._rect.width()))
+        orig_h = float(w.model.get(ATTR_HEIGHT, w._rect.height()))
+        dlg = w.create_property_dialog(parent=None)
+        qtbot.addWidget(dlg)
+        psheets = [s for s in dlg.sheets if isinstance(s, PointBindingSheet)]
+        assert [s.point_name for s in psheets] == ["P1"], type(w).__name__
+        p1 = psheets[0]
+        assert p1._mode_buttons[MODE_RELTO].isHidden() is True
+
+        _set_absolute(p1, 75, 45)  # scene (75, -45)
+        dlg.save_properties()
+        assert float(w.model.get(ATTR_X)) == 75
+        assert float(w.model.get(ATTR_Y)) == -45
+        assert float(w.model.get(ATTR_WIDTH, orig_w)) == pytest.approx(orig_w)
+        assert float(w.model.get(ATTR_HEIGHT, orig_h)) == pytest.approx(orig_h)
+
+    # ChainVectorWidget: lưu posx/posy qua SinglePosXYGeometry
+    cv = ChainVectorWidget("cv1")
+    put_on_scene(cv)
+    dlg_cv = cv.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg_cv)
+    psheets = [s for s in dlg_cv.sheets if isinstance(s, PointBindingSheet)]
+    assert [s.point_name for s in psheets] == ["P1"]
+    _set_absolute(psheets[0], 130, 60)  # scene (130, -60)
+    dlg_cv.save_properties()
+    assert float(cv.model.get("posx")) == 130
+    assert float(cv.model.get("posy")) == -60
+
+
+def test_relto_prefill_and_relative_show_names_ui(qtbot):
+    """Bấm sang Rel. to tự điền khoảng lệch thực tế (tránh bẹp hình);
+    Show element names nằm dùng chung ở footer dialog; hình 2 điểm ẩn Reference point."""
+    rect1, p1, _p2, dlg = _setup(qtbot)
+    # rect1: x=0, y=0, w=100, h=60 -> P1=(0,0), P2=(100,60) -> P1-P2=(-100,-60 scene) -> user=(-100,+60)
+    assert p1._relto_ref_row.isHidden() is True
+    assert dlg.cb_show_names is not None
+    assert p1.cb_show_names is dlg.cb_show_names
+
+    p1._mode_buttons[MODE_RELTO].click()
+    assert float(p1.edit_relto_x.text()) == pytest.approx(-100.0)
+    assert float(p1.edit_relto_y.text()) == pytest.approx(60.0)
+
+
+def test_relative_auto_live_follows_moving_bbox_during_play(qtbot):
+    """Mục 1: Vật Relative tự bám live khi bấm Play (kể cả khi point_binding_live=False)
+    và đọc đúng toạ độ LIVE trên scene khi vật đích chạy bằng công thức Geometry."""
+    from util.constants import ATTR_TERM_X, ATTR_TERM_Y
+
+    leader = RectWidget("leader")
+    follower = RectWidget("follower")
+    put_on_scene(leader, follower)
+
+    leader.model.put(ATTR_X, 0)
+    leader.model.put(ATTR_Y, 0)
+    leader.model.put(ATTR_WIDTH, 40)
+    leader.model.put(ATTR_HEIGHT, 40)
+    leader.model.put(ATTR_TERM_X, "20 + 50 * t")
+    leader.model.put(ATTR_TERM_Y, "0")
+    leader.update_from_model()
+
+    dlg = follower.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    p1, p2 = _sheets(dlg)
+    p1._set_mode(MODE_RELATIVE)
+    p1.combo_object.setCurrentIndex(p1.combo_object.findData("leader"))
+    p1.combo_point.setCurrentIndex(p1.combo_point.findData("P1"))
+    p1.edit_dx.setText("25")
+    p1.edit_dy.setText("0")
+    p2._set_mode(MODE_RELTO)
+    p2.r_relto_cartesian.setChecked(True)
+    p2.edit_relto_x.setText("60")
+    p2.edit_relto_y.setText("-30")  # user -30 -> scene +30
+    dlg.save_properties()
+    follower.update_from_model()
+
+    # Giả lập 1 bước Play tại t=2.0 -> leader center x=120 => P1_x = 120 - 20 = 100
+    leader.apply_simulation_step(2.0, {"t": 2.0})
+    follower.apply_simulation_step(2.0, {"t": 2.0})
+
+    lead_p1 = leader.read_point_live("P1")
+    foll_p1 = follower.read_point_live("P1")
+    assert foll_p1[0] == pytest.approx(lead_p1[0] + 25.0, abs=1e-4)
+    assert foll_p1[1] == pytest.approx(lead_p1[1], abs=1e-4)
+    assert follower._rect.width() == pytest.approx(60.0, abs=1e-4)
+    assert follower._rect.height() == pytest.approx(30.0, abs=1e-4)
+
+    # Reset về chế độ thiết kế xoá cờ runtime geometry
+    leader.update_from_model()
+    assert getattr(leader, "_has_runtime_geometry", False) is False
+
+
+def test_design_drag_cascade_moves_relative_chain(qtbot):
+    """Mục 2a: Kéo vật A lúc thiết kế -> chuỗi B (Relative A) -> C (Relative B)
+    tự trượt theo ngay lập tức qua Widget.cascade_formula_updates."""
+    from gui.widget.widget import Widget
+
+    a = RectWidget("boxA")
+    b = RectWidget("boxB")
+    c = RectWidget("boxC")
+    put_on_scene(a, b, c)
+    for w, x in ((a, 0), (b, 50), (c, 100)):
+        w.model.put(ATTR_X, x)
+        w.model.put(ATTR_Y, 0)
+        w.model.put(ATTR_WIDTH, 40)
+        w.model.put(ATTR_HEIGHT, 40)
+        w.update_from_model()
+
+    for child, target_name, dx in ((b, "boxA", 50), (c, "boxB", 50)):
+        dlg = child.create_property_dialog(parent=None)
+        qtbot.addWidget(dlg)
+        p1, p2 = _sheets(dlg)
+        p1._set_mode(MODE_RELATIVE)
+        p1.combo_object.setCurrentIndex(p1.combo_object.findData(target_name))
+        p1.combo_point.setCurrentIndex(p1.combo_point.findData("P1"))
+        p1.edit_dx.setText(str(dx))
+        p1.edit_dy.setText("0")
+        p2._set_mode(MODE_RELTO)
+        p2.r_relto_cartesian.setChecked(True)
+        p2.edit_relto_x.setText("40")
+        p2.edit_relto_y.setText("-40")
+        dlg.save_properties()
+        child.update_from_model()
+
+    # Kéo boxA sang (200, 100) và lan cascade thiết kế
+    a.setPos(a.pos_from_model_xy(200.0, 100.0))
+    Widget.cascade_formula_updates(a)
+
+    assert float(b.model.get(ATTR_X)) == pytest.approx(250.0)
+    assert float(b.model.get(ATTR_Y)) == pytest.approx(100.0)
+    assert float(c.model.get(ATTR_X)) == pytest.approx(300.0)
+    assert float(c.model.get(ATTR_Y)) == pytest.approx(100.0)
+
+
+def test_polygon_points_variable_and_factor_live(qtbot):
+    """Mục 2b: Polygon tab Points hỗ trợ gắn biến mô hình * Factor và chạy live."""
+    from gui.widget.polygon_widget import PolygonWidget
+    from gui.dlg.polygon_points_sheet import PolygonPointsSheet
+
+    poly = PolygonWidget("poly_var")
+    put_on_scene(poly)
+    dlg = poly.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    sheet = next(s for s in dlg.sheets if isinstance(s, PolygonPointsSheet))
+    sheet.load_properties(poly.model)
+
+    # Đặt P1=(0,0), P2=(100,0), P3 gắn biến vx*15 và vy*10
+    for i, (x, y) in enumerate([(0, 0), (100, 0)]):
+        _pt, mode, _ref, xe, ye = sheet._rows[i]
+        mode.setCurrentIndex(mode.findData("absolute"))
+        sheet._sync_row_enabled(i)
+        xe.setText(str(x))
+        ye.setText(str(y))
+
+    _pt3, mode3, _ref3, xe3, ye3 = sheet._rows[2]
+    vx_cb, vy_cb = sheet._var_rows[2]
+    mode3.setCurrentIndex(mode3.findData("absolute"))
+    sheet._sync_row_enabled(2)
+    vx_cb.addItem("vx", "vx")
+    vy_cb.addItem("vy", "vy")
+    vx_cb.setCurrentIndex(vx_cb.findData("vx"))
+    vy_cb.setCurrentIndex(vy_cb.findData("vy"))
+    assert xe3.text() == "1"
+    assert ye3.text() == "1"
+    xe3.setText("15")
+    ye3.setText("10")
+
+    ok, _w, _m = sheet.validate_all_inputs()
+    assert ok
+    dlg.save_properties()
+
+    # Mở lại dialog: giữ đúng biến và Factor
+    dlg2 = poly.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg2)
+    sheet2 = next(s for s in dlg2.sheets if isinstance(s, PolygonPointsSheet))
+    sheet2.load_properties(poly.model)
+    vx2, vy2 = sheet2._var_rows[2]
+    _, _, _, xe2, ye2 = sheet2._rows[2]
+    assert vx2.currentData() == "vx"
+    assert vy2.currentData() == "vy"
+    assert float(xe2.text()) == pytest.approx(15.0)
+    assert float(ye2.text()) == pytest.approx(10.0)
+
+    # Chạy 1 bước Play với vx=4, vy=6 -> P3 = (60, -60 scene)
+    poly.apply_simulation_step(0.1, {"vx": 4.0, "vy": 6.0})
+    pts = poly._raw_points()
+    p3_scene = poly.mapToScene(pts[2])
+    assert p3_scene.x() == pytest.approx(60.0, abs=1e-3)
+    assert p3_scene.y() == pytest.approx(-60.0, abs=1e-3)

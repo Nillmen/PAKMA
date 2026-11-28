@@ -24,6 +24,8 @@ from util.constants import (
 GEOMETRY_BBOX = "bbox"
 GEOMETRY_FROMTO = "fromto"
 GEOMETRY_FROMTO_XY = "fromto_xy"  # MultiVector: x1/y1 (P1), x2/y2 (P2)
+GEOMETRY_SINGLE = "single"        # 1 điểm (Text, Image, Video): chỉ đặt x/y, giữ w/h
+GEOMETRY_SINGLE_POSXY = "single_posxy"  # 1 điểm (ChainVector): đặt posx/posy
 
 
 def rect_from_points(p1, p2):
@@ -116,16 +118,66 @@ class FromToXYGeometry:
         return (p1[0], p1[1], p2[0], p2[1])
 
 
+class SinglePointGeometry:
+    """Một điểm neo vị trí (P1): chỉ đặt x/y, GIỮ NGUYÊN kích thước w/h.
+
+    Dùng cho nhóm 1-điểm kiểu PAKMA 2002: Text, TextArea, Image, MultiImage, Video.
+    """
+
+    kind = GEOMETRY_SINGLE
+    point_count = 1
+
+    def read_point(self, model, point="P1"):
+        return (float(model.get(ATTR_X, 0.0) or 0.0),
+                float(model.get(ATTR_Y, 0.0) or 0.0))
+
+    def apply(self, model, points):
+        p1 = points[0]
+        model.put(ATTR_X, _clean(p1[0]))
+        model.put(ATTR_Y, _clean(p1[1]))
+        for key in (ATTR_TERM_X, ATTR_TERM_Y):
+            model.remove(key)
+        return (p1[0], p1[1])
+
+
+class SinglePosXYGeometry:
+    """Một điểm neo gốc lưu bằng ``posx/posy`` — ChainVectorWidget."""
+
+    kind = GEOMETRY_SINGLE_POSXY
+    point_count = 1
+
+    def read_point(self, model, point="P1"):
+        x = model.get("posx", None)
+        if x is None:
+            x = model.get(ATTR_X, 0.0)
+        y = model.get("posy", None)
+        if y is None:
+            y = model.get(ATTR_Y, 0.0)
+        return float(x or 0.0), float(y or 0.0)
+
+    def apply(self, model, points):
+        p1 = points[0]
+        model.put("posx", _clean(p1[0]))
+        model.put("posy", _clean(p1[1]))
+        for key in (ATTR_TERM_X, ATTR_TERM_Y):
+            model.remove(key)
+        return (p1[0], p1[1])
+
+
 _GEOMETRIES = {
     GEOMETRY_BBOX: BboxGeometry(),
     GEOMETRY_FROMTO: FromToGeometry(),
     GEOMETRY_FROMTO_XY: FromToXYGeometry(),
+    GEOMETRY_SINGLE: SinglePointGeometry(),
+    GEOMETRY_SINGLE_POSXY: SinglePosXYGeometry(),
 }
 
-# Hai thực thể dùng chung (stateless) — an toàn vì không giữ trạng thái.
+# Các thực thể dùng chung (stateless) — an toàn vì không giữ trạng thái.
 BBOX = _GEOMETRIES[GEOMETRY_BBOX]
 FROMTO = _GEOMETRIES[GEOMETRY_FROMTO]
 FROMTO_XY = _GEOMETRIES[GEOMETRY_FROMTO_XY]
+SINGLE = _GEOMETRIES[GEOMETRY_SINGLE]
+SINGLE_POSXY = _GEOMETRIES[GEOMETRY_SINGLE_POSXY]
 
 
 def get_geometry(kind):

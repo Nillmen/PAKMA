@@ -1,29 +1,61 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.9.2",
-  "current_week": 9,
-  "versioning": "0.9.y - tuần 9, giữ nguyên loạt 0.9 (tối đa 3 bản/tuần theo version_policy.md)",
+  "current_version": "0.11.0",
+  "current_week": 12,
+  "versioning": "0.11.y - tuần 12 (26/11 - 02/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12",
   "versions": [
     {
-      "version": "0.9.2",
-      "week": 9,
-      "release_date": "2026-11-18",
-      "title": "Video hết nhảy vị trí; khoá Properties khi đang chạy; thêm neo góc Hình tròn",
-      "summary": "Bản 0.9.2 sửa ba điểm khi thao tác. Bật Original size cho Video không còn làm khung nhảy vị trí khi mở/đóng hộp thoại thuộc tính hay lưu rồi mở lại dự án. Khi mô phỏng đang chạy hoặc tạm dừng, nhấp đúp và chuột phải không còn mở hộp thoại thuộc tính hay menu thiết kế; bấm Dừng/Đặt lại thì mở lại bình thường (trừ chế độ Trình chiếu). Hình tròn có thêm bốn điểm neo ở bốn góc trên vành để dùng trong công thức; vật khối có thêm bốn neo góc hộp bao. Định dạng tệp .pap/.pm không đổi.",
+      "version": "0.11.0",
+      "week": 12,
+      "release_date": "2026-11-27",
+      "title": "Hoàn thiện P1/P2 cho 20 phần tử, biến mô hình × Factor, bám sống & màu nhãn Cài đặt",
+      "summary": "Bản 0.11.0 mở rộng hệ liên kết điểm P1/P2/P3/Points ra đủ 20/20 phần tử hoạt hình (gồm Đa giác và nhóm 1-điểm chữ/ảnh/video). Mỗi trục cho phép chọn biến mô hình nhân hệ số (Factor) kèm góc lệch Phi0, tự bám sống vật đích cả khi chạy mô phỏng lẫn kéo-thả lúc thiết kế mà không ghi đè công thức ở thẻ Vị trí. Hộp thoại Thuộc tính gom Vẽ ở nền và Hiện tên các phần tử xuống chân hộp thoại, đồng thời bổ sung chỉnh màu nhãn lớp phủ trong Cài đặt. Định dạng tệp .pap/.pm tương thích ngược.",
       "is_current": true,
+      "file": "releases/0.11.0.md",
+      "highlights": [
+        "Đủ 20/20 phần tử hoạt hình hỗ trợ P1/P2/P3/Points (gồm bảng đỉnh Đa giác và 6 phần tử 1-điểm)",
+        "Chọn trực tiếp biến mô hình × Hệ số (Factor) và góc lệch Phi0 (°) trên mọi chế độ liên kết",
+        "Vật bám Relative tự chạy sống khi Play và trượt theo ngay khi kéo-thả/co giãn lúc thiết kế",
+        "Tinh gọn giao diện P1/P2, gom Vẽ ở nền + Hiện tên các phần tử (căn giữa phía trên) xuống chân hộp thoại",
+        "Thêm 2 ô chọn màu tên phần tử & nhãn điểm P1/P2 (kèm nút Reset) trong Cài đặt -> Hiển thị"
+      ]
+    },
+    {
+      "version": "0.10.0",
+      "week": 11,
+      "release_date": "2026-11-26",
+      "title": "Liên kết điểm P1/P2 cho Hình chữ nhật, chặn vòng tham chiếu & ổn định hệ thống",
+      "summary": "Bản 0.10.0 khắc phục loạt lỗi hiệu năng và thao tác trên bảng Giá trị chạy, cấu hình đo lường và sao chép/dán, đồng thời chặn sớm vòng lặp đại số trên thẻ Model lẫn vòng tham chiếu điểm trên vùng vẽ. Hình chữ nhật được trang bị hệ liên kết điểm P1/P2 kiểu PAKMA 2002 với hai tay nắm góc chéo, năm chế độ liên kết, hệ toạ độ Đề-các/Cực theo trục Y hướng lên, mốc quy chiếu, tuỳ chọn vẽ ở nền và công tắc thử nghiệm P1/P2 động trong Cài đặt. Định dạng tệp .pap/.pm không đổi.",
+      "is_current": false,
+      "file": "releases/0.10.0.md",
+      "highlights": [
+        "Hình chữ nhật: 2 tay nắm góc chéo kèm thẻ P1/P2 đủ 5 chế độ (Fixed, Absolute, Relative, Const. form, Rel. to)",
+        "Hỗ trợ toạ độ Đề-các/Cực Y hướng lên, mốc quy chiếu (Null point) và lớp vẽ ở nền",
+        "Chặn vòng lặp đại số khi nối dây Model và vòng tham chiếu điểm trên vùng hoạt hình",
+        "Khắc phục loạt lỗi UX/hiệu năng Live Values, Measle Setup, Video và bổ sung chuỗi đa ngôn ngữ",
+        "Thêm công tắc thử nghiệm P1/P2 động trong Cài đặt (mặc định tắt để giữ nguyên dự án cũ)"
+      ]
+    },
+    {
+      "version": "0.9.2",
+      "week": 10,
+      "release_date": "2026-11-21",
+      "title": "Bảng Sự Kiện No-code P0-P4, khoá Properties khi chạy, Video & neo góc Hình tròn",
+      "summary": "Bản 0.9.2 bổ sung trọn bộ Hệ thống Sự kiện Không Cần Viết Mã (Event Board với 6 mẫu hành vi, chọn trực tiếp trên vùng vẽ, thử nghiệm & hoàn tác, thư viện PASCL + 10 mẫu chèn nhanh, chế độ thực thi Auto/ODE/Script, thanh báo lỗi chạy và ẩn/hiện thẻ Script). Đồng thời sửa Video nhảy vị trí khi bật Original size, khoá Properties khi đang chạy, thêm bốn neo góc trên vành Hình tròn, huy hiệu trạng thái nổi và hoàn tác cho hộp thoại Thuộc tính. Định dạng tệp .pap/.pm tương thích ngược.",
+      "is_current": false,
       "file": "releases/0.9.2.md",
       "highlights": [
-        "Video bật Original size: mở/đóng Properties, lưu/mở lại không còn nhảy vị trí",
-        "Đang chạy/tạm dừng: không mở được Properties hay menu chuột phải; Dừng thì mở lại",
-        "Hình tròn có thêm 4 neo góc trên vành, dùng được trong công thức @o",
-        "Vật khối có thêm 4 neo góc hộp bao; tệp .pap/.pm không đổi định dạng"
+        "Bảng Sự Kiện No-code: 6 mẫu hành vi, 8 kích hoạt, 11 hành động, chọn trực tiếp trên Canvas & Undo/Redo",
+        "Thư viện sự kiện PASCL + 10 mẫu Insert Snippet, quản lý Extensions, thanh báo lỗi & ẩn/hiện thẻ Script",
+        "Huy hiệu trạng thái mô phỏng nổi góc trên-phải và hoàn tác/làm lại trọn vẹn sau khi sửa Properties",
+        "Video Original size hết nhảy vị trí; khoá Properties/menu khi đang chạy; thêm 4 neo góc Hình tròn"
       ]
     },
     {
       "version": "0.9.1",
-      "week": 9,
-      "release_date": "2026-11-09",
+      "week": 10,
+      "release_date": "2026-11-13",
       "title": "Thuộc tính Hình tròn 2 thẻ, điểm neo Tam giác, dừng Video khi xoá, nhãn công thức và tâm nút xoay",
       "summary": "Bản hoàn thiện và sửa lỗi tiếp nối 0.9.0: Tách hộp thoại thuộc tính của Hình tròn thành hai thẻ Tâm (P1) và Bán kính / Chu vi (P2) kèm tham chiếu .radius, giữ nguyên bán kính khi dời tâm. Khắc phục hiện tượng Tam giác bị nhảy vị trí khi chọn điểm neo hoặc trôi toạ độ mỗi lần đóng mở hộp thoại, đồng thời bổ sung tham chiếu từng đỉnh. Ngắt tiếng và dừng phát ngay lập tức khi xoá Video khỏi vùng vẽ; khôi phục nhãn kết quả tính toán cạnh các ô công thức; thống nhất toạ độ Y hướng lên giữa chế độ Đơn giản và Công thức; và loại bỏ điểm chết ở chính giữa nút kéo xoay. Định dạng tệp .pap không đổi.",
       "is_current": false,

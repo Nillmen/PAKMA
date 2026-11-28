@@ -50,7 +50,6 @@ class VersionHistoryDialog(QDialog):
 
         self.changelog_dir = self._resolve_changelog_dir()
         self.versions_data = self._load_versions_json()
-        self.font_zoom = 0
 
         self._build_ui()
         self._populate_tree()
@@ -133,20 +132,6 @@ class VersionHistoryDialog(QDialog):
 
         header_bar.addStretch()
 
-        # Nút zoom chữ A- / A+ (34px là sàn gọn; KHÔNG đặtFixedWidth vì QSS cho
-        # QPushButton padding rộng -> chữ "A-" cần ~52px, ép 34px là bị cắt).
-        self.btn_zoom_out = QPushButton("A-", self)
-        self.btn_zoom_out.setToolTip(tr("version.zoom_out_tip", "Decrease text size"))
-        self.btn_zoom_out.setMinimumWidth(34)
-        self.btn_zoom_out.clicked.connect(lambda: self._adjust_font(-1))
-        header_bar.addWidget(self.btn_zoom_out)
-
-        self.btn_zoom_in = QPushButton("A+", self)
-        self.btn_zoom_in.setToolTip(tr("version.zoom_in_tip", "Increase text size"))
-        self.btn_zoom_in.setMinimumWidth(34)
-        self.btn_zoom_in.clicked.connect(lambda: self._adjust_font(1))
-        header_bar.addWidget(self.btn_zoom_in)
-
         # Nút Đóng
         btn_close = QPushButton(tr("common.close", "Close"), self)
         btn_close.clicked.connect(self.close)
@@ -216,6 +201,19 @@ class VersionHistoryDialog(QDialog):
             group["releases"].append(ver_info)
         return groups
 
+    @staticmethod
+    def _group_week_text(releases: List[Dict[str, Any]]) -> str:
+        """Nhãn tuần cho một nhóm phiên bản: '9' nếu cùng tuần, '9–10' nếu trải nhiều tuần."""
+        weeks = []
+        for r in releases:
+            w = r.get("week")
+            if isinstance(w, int) and w not in weeks:
+                weeks.append(w)
+        if not weeks:
+            return str(releases[0].get("week", ""))
+        lo, hi = min(weeks), max(weeks)
+        return str(lo) if lo == hi else f"{lo}\u2013{hi}"
+
     def _populate_tree(self):
         """Điền danh sách phiên bản theo nhóm bản lớn vào TreeWidget."""
         self.tree_widget.clear()
@@ -229,7 +227,7 @@ class VersionHistoryDialog(QDialog):
             releases = group["releases"]
             major = group["major"]
             newest = releases[0]
-            week = newest.get("week", 0)
+            week = self._group_week_text(releases)
             newest_ver = str(newest.get("version", ""))
             major_is_current = any(v.get("is_current", False) for v in releases)
             tag_current = f" {tr('version.current', '[Current]')}" if major_is_current else ""
@@ -377,7 +375,7 @@ class VersionHistoryDialog(QDialog):
 
         newest, oldest = releases[0], releases[-1]
         count = len(releases)
-        week = newest.get("week", "")
+        week = self._group_week_text(releases)
         date_new = newest.get("release_date", "")
         date_old = oldest.get("release_date", "")
         date_span = date_new if date_old == date_new else f"{date_old} → {date_new}"
@@ -543,11 +541,3 @@ class VersionHistoryDialog(QDialog):
             '<ul style="margin: 0 0 0 18px; padding-left: 0; font-size: 12.5px; color: #334155; line-height: 1.55;">'
             f'{items}</ul></div>'
         )
-
-    def _adjust_font(self, delta: int):
-        """Phóng to hoặc thu nhỏ cỡ chữ."""
-        self.font_zoom += delta
-        font = self.browser.font()
-        new_size = max(9, min(22, font.pointSize() + delta))
-        font.setPointSize(new_size)
-        self.browser.setFont(font)

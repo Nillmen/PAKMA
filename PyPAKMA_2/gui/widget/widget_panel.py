@@ -503,18 +503,24 @@ class WidgetPanel(QGraphicsScene):
     def drawForeground(self, painter: QPainter, rect: QRectF):
         """Vẽ TÊN từng phần tử lên trên (nút 'Show element names' kiểu PAKMA).
 
-        Tên được vẽ ở góc trên-trái hộp bao của vật theo toạ độ scene; bỏ qua
-        tay nắm và modifier để không hiện tên phụ.
+        Tên được vẽ căn giữa ngay phía trên hộp bao của vật theo toạ độ scene;
+        bỏ qua tay nắm và modifier để không hiện tên phụ.
         """
         super().drawForeground(painter, rect)
         if not getattr(self, "show_names", False):
             return
         painter.save()
-        painter.setPen(QPen(QColor("#7C3AED"), 1.0))
+        from util.app_settings import AppSettings, DEFAULT_ELEMENT_NAME_COLOR
+        try:
+            name_col = QColor(AppSettings.get_instance().element_name_color())
+        except Exception:
+            name_col = QColor(DEFAULT_ELEMENT_NAME_COLOR)
+        painter.setPen(QPen(name_col, 1.0))
         font = painter.font()
         font.setPointSize(8)
         font.setBold(True)
         painter.setFont(font)
+        fm = painter.fontMetrics()
         owner = (getattr(self, "name_owner", None) or "").strip().lower()
         for item in self.items():
             if not isinstance(item, Widget):
@@ -528,7 +534,8 @@ class WidgetPanel(QGraphicsScene):
             if owner and name.lower() != owner:
                 continue
             bounds = item.mapRectToScene(item.boundingRect())
-            painter.drawText(QPointF(bounds.left(), bounds.top() - 2.0), name)
+            tx = bounds.center().x() - fm.horizontalAdvance(name) / 2.0
+            painter.drawText(QPointF(tx, bounds.top() - 4.0), name)
         painter.restore()
 
     def request_canvas_pick(self, mode: str, callback) -> None:

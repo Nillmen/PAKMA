@@ -819,8 +819,12 @@ class PMEEngine(QObject):
         try:
             data = getattr(model, "data", {})
             for key, val in dict(data).items():
-                if isinstance(key, str) and "term" in key.lower() \
-                        and isinstance(val, str) and "<" in val:
+                if not isinstance(key, str) or not isinstance(val, str):
+                    continue
+                if "term" in key.lower() and "<" in val:
+                    return True
+                # Liên kết điểm P1/P2 (Relative / Null point) cũng phụ thuộc hình vật đích.
+                if key.endswith("_target") and val.strip():
                     return True
         except Exception:
             pass

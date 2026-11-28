@@ -46,7 +46,9 @@ class PolygonPointsSheet(PropertyDialogSheet):
         self.widget = getattr(owner, "widget", None)
         self.geometry = self.widget.point_adapter() if self.widget else None
         self.model = None
-        self._rows = []  # [(point_name, mode_combo, ref_combo, x_edit, y_edit)]
+        self._rows = []       # [(point_name, mode_combo, ref_combo, x_edit, y_edit)]
+        self._var_rows = []   # [(var_x_combo, var_y_combo)]
+        self._saved_nums = [] # [(orig_x_scene, orig_y_scene)]
 
         root = QVBoxLayout(self)
         root.setContentsMargins(8, 8, 8, 8)
@@ -59,13 +61,15 @@ class PolygonPointsSheet(PropertyDialogSheet):
         self._desc.setStyleSheet("font-style: italic; color: #64748B;")
         root.addWidget(self._desc)
 
-        self.table = QTableWidget(0, 5, self)
+        self.table = QTableWidget(0, 7, self)
         self.table.setHorizontalHeaderLabels([
             tr("dialog.point_col_point", "Point"),
             tr("dialog.point_col_mode", "Mode"),
             tr("dialog.point_col_ref", "Ref"),
-            tr("dialog.point_col_x", "X"),
-            tr("dialog.point_col_y", "Y"),
+            tr("dialog.point_col_var_x", "X var"),
+            tr("dialog.point_col_x_val", "X / Factor"),
+            tr("dialog.point_col_var_y", "Y var"),
+            tr("dialog.point_col_y_val", "Y / Factor"),
         ])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
@@ -73,7 +77,10 @@ class PolygonPointsSheet(PropertyDialogSheet):
         hh.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        hh.setStretchLastSection(True)
+        hh.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        hh.setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
         root.addWidget(self.table, 1)
 
     # ------------------------------------------------------------------
@@ -99,7 +106,52 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 return it.point_adapter().read_point(wm, ref_point)
         return None
 
-    def _make_row(self, row: int, point: str, others, binding):
+    def _available_variables(self, extra_vars=()):
+        try:
+            exported = list(self.get_exported_variables() or [])
+        except Exception:
+            exported = []
+        seen = set()
+        ordered = []
+        for nm in exported + [v for v in extra_vars if v]:
+            s = str(nm or "").strip()
+            if s and s.lower() not in seen:
+                seen.add(s.lower())
+                ordered.append(s)
+        return ordered
+
+    def _build_var_combo(self, available_vars, selected: str) -> QComboBox:
+        cb = QComboBox(self.table)
+        cb.addItem(tr("dialog.point_var_const", "Fixed number"), "")
+        for nm in available_vars:
+            cb.addItem(nm, nm)
+        sel = (selected or "").strip()
+        if sel:
+            idx = cb.findData(sel)
+            if idx < 0:
+                cb.addItem(sel, sel)
+                idx = cb.findData(sel)
+            cb.setCurrentIndex(max(idx, 0))
+        else:
+            cb.setCurrentIndex(0)
+        cb.setProperty("_was_var", bool(sel))
+        return cb
+
+    def _on_var_changed(self, cb: QComboBox, edit: QLineEdit):
+        is_var = bool(cb.currentData())
+        was_var = bool(cb.property("_was_var"))
+        if is_var == was_var:
+            return
+        if is_var:
+            cb.setProperty("_saved_val_text", edit.text())
+            edit.setText("1")
+        else:
+            saved = cb.property("_saved_val_text")
+            if saved is not None and str(saved).strip() != "":
+                edit.setText(str(saved))
+        cb.setProperty("_was_var", is_var)
+
+    def _make_row(self, row: int, point: str, others, binding, available_vars):
         self.table.setItem(row, 0, QTableWidgetItem(point))
 
         mode_combo = QComboBox(self.table)
@@ -112,10 +164,14 @@ class PolygonPointsSheet(PropertyDialogSheet):
             ref_combo.addItem(p, p)
         self.table.setCellWidget(row, 2, ref_combo)
 
+        var_x_combo = self._build_var_combo(available_vars, binding.var_x)
         x_edit = QLineEdit(self.table)
+        var_y_combo = self._build_var_combo(available_vars, binding.var_y)
         y_edit = QLineEdit(self.table)
-        self.table.setCellWidget(row, 3, x_edit)
-        self.table.setCellWidget(row, 4, y_edit)
+        self.table.setCellWidget(row, 3, var_x_combo)
+        self.table.setCellWidget(row, 4, x_edit)
+        self.table.setCellWidget(row, 5, var_y_combo)
+        self.table.setCellWidget(row, 6, y_edit)
 
         mode = binding.mode if binding.mode in (MODE_FIXED, MODE_ABSOLUTE, MODE_RELTO) \
             else MODE_ABSOLUTE
@@ -126,22 +182,36 @@ class PolygonPointsSheet(PropertyDialogSheet):
             ridx = ref_combo.findData(binding.ref_point)
             if ridx >= 0:
                 ref_combo.setCurrentIndex(ridx)
-        if mode == MODE_RELTO:
-            x_edit.setText(format_number(binding.dx))
-            y_edit.setText(format_number(y_scene_to_user(binding.dy)))
-        elif mode == MODE_ABSOLUTE:
-            x_edit.setText(format_number(binding.x))
-            y_edit.setText(format_number(y_scene_to_user(binding.y)))
+
+        orig_x = binding.dx if mode == MODE_RELTO else binding.x
+        orig_y = binding.dy if mode == MODE_RELTO else binding.y
+        if mode in (MODE_RELTO, MODE_ABSOLUTE):
+            x_edit.setText(format_number(binding.factor_x if binding.var_x else orig_x))
+            y_edit.setText(format_number(
+                binding.factor_y if binding.var_y else y_scene_to_user(orig_y)))
+            if binding.var_x:
+                var_x_combo.setProperty("_saved_val_text", format_number(orig_x))
+            if binding.var_y:
+                var_y_combo.setProperty("_saved_val_text", format_number(y_scene_to_user(orig_y)))
 
         mode_combo.currentIndexChanged.connect(
             lambda _i, r=row: self._sync_row_enabled(r))
+        var_x_combo.currentIndexChanged.connect(
+            lambda _i, cb=var_x_combo, ed=x_edit: self._on_var_changed(cb, ed))
+        var_y_combo.currentIndexChanged.connect(
+            lambda _i, cb=var_y_combo, ed=y_edit: self._on_var_changed(cb, ed))
         self._rows.append((point, mode_combo, ref_combo, x_edit, y_edit))
+        self._var_rows.append((var_x_combo, var_y_combo))
+        self._saved_nums.append((orig_x, orig_y))
         self._sync_row_enabled(row)
 
     def _sync_row_enabled(self, row: int):
         _, mode_combo, ref_combo, x_edit, y_edit = self._rows[row]
+        var_x_combo, var_y_combo = self._var_rows[row]
         mode = mode_combo.currentData()
         active = mode in (MODE_ABSOLUTE, MODE_RELTO)
+        var_x_combo.setEnabled(active)
+        var_y_combo.setEnabled(active)
         x_edit.setEnabled(active)
         y_edit.setEnabled(active)
         ref_combo.setEnabled(mode == MODE_RELTO)
@@ -155,12 +225,17 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 f"P{i + 1}" for i in range(self.widget._point_count()))
             points = self.widget.point_names
 
+        bindings = [read_binding(model, p, self.geometry) for p in points]
+        extra = [v for b in bindings for v in (b.var_x, b.var_y) if v]
+        available_vars = self._available_variables(extra_vars=extra)
+
         self.table.setRowCount(len(points))
         self._rows = []
-        for i, point in enumerate(points):
+        self._var_rows = []
+        self._saved_nums = []
+        for i, (point, binding) in enumerate(zip(points, bindings)):
             others = [p for p in points if p != point]
-            binding = read_binding(model, point, self.geometry)
-            self._make_row(i, point, others, binding)
+            self._make_row(i, point, others, binding, available_vars)
         # Lưu ảnh chụp bảng lúc nạp để dirty-check (tránh ghi đè Geometry khi
         # người dùng không sửa tab Points).
         self._loaded_snapshot = self._ui_snapshot()
@@ -168,8 +243,10 @@ class PolygonPointsSheet(PropertyDialogSheet):
     def _ui_snapshot(self):
         return tuple(
             (point, mode_combo.currentData(), ref_combo.currentData(),
-             x_edit.text().strip(), y_edit.text().strip())
-            for point, mode_combo, ref_combo, x_edit, y_edit in self._rows
+             var_x_cb.currentData(), x_edit.text().strip(),
+             var_y_cb.currentData(), y_edit.text().strip())
+            for (point, mode_combo, ref_combo, x_edit, y_edit), (var_x_cb, var_y_cb)
+            in zip(self._rows, self._var_rows)
         )
 
     def is_dirty(self) -> bool:
@@ -185,7 +262,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 for p in points:
                     if model.contains(point_attr(p, "x")) or model.contains(point_attr(p, "y")):
                         b = read_binding(model, p, self.geometry)
-                        if b.mode == MODE_ABSOLUTE and not b.polar and not b.displace:
+                        if (b.mode == MODE_ABSOLUTE and not b.polar
+                                and not b.displace and not b.has_variable):
                             cur = self.geometry.read_point(model, p)
                             if cur is not None:
                                 model.put(point_attr(p, "x"), _clean(cur[0]))
@@ -193,20 +271,32 @@ class PolygonPointsSheet(PropertyDialogSheet):
             return
 
         for i, (point, mode_combo, ref_combo, x_edit, y_edit) in enumerate(self._rows):
+            var_x_cb, var_y_cb = self._var_rows[i]
+            orig_x, orig_y = self._saved_nums[i]
             mode = mode_combo.currentData() or MODE_ABSOLUTE
+            vx = str(var_x_cb.currentData() or "").strip()
+            vy = str(var_y_cb.currentData() or "").strip()
             if mode == MODE_FIXED:
                 binding = PointBinding(mode=MODE_FIXED)
             elif mode == MODE_RELTO:
                 binding = PointBinding(
                     mode=MODE_RELTO,
                     ref_point=str(ref_combo.currentData() or ""),
-                    dx=self._num(x_edit, 0.0),
-                    dy=y_user_to_scene(self._num(y_edit, 0.0)))
+                    dx=orig_x if vx else self._num(x_edit, 0.0),
+                    dy=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+                    var_x=vx, var_y=vy,
+                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
+                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
+                )
             else:
                 binding = PointBinding(
                     mode=MODE_ABSOLUTE,
-                    x=self._num(x_edit, 0.0),
-                    y=y_user_to_scene(self._num(y_edit, 0.0)))
+                    x=orig_x if vx else self._num(x_edit, 0.0),
+                    y=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+                    var_x=vx, var_y=vy,
+                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
+                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
+                )
             write_binding(model, point, binding)
 
         if self.geometry is not None and points:

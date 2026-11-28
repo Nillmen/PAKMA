@@ -106,20 +106,33 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self.tab_widget.currentChanged.connect(self._on_tab_changed)
         main_layout.addWidget(self.tab_widget)
 
-        # 3b. Footer "Display" chung (cấp PHẦN TỬ): MỘT checkbox duy nhất, luôn
-        # hiển thị cho mọi tab khi widget hỗ trợ (rect/oval/circle/triangle) —
-        # không còn nằm riêng lẻ trong tab P1 nữa.
+        # 3b. Footer chung (cấp PHẦN TỬ / CANVAS): "Draw in background" +
+        # "Show element names" nằm gọn cùng một hàng ngang, dùng được ở mọi tab.
         self.cb_background = None
+        self.cb_show_names = None
         if self.widget is not None and getattr(self.widget, "supports_point_binding", False):
             self.cb_background = QCheckBox(
-                tr("dialog.point_background", "Display in background"), self)
+                tr("dialog.point_background", "Draw in background"), self)
             self.cb_background.setToolTip(tr(
                 "dialog.point_tip_background", "Draw this element behind the others."))
             self.cb_background.setChecked(
                 bool(self.model.get_int(ATTR_DRAW_BACKGROUND, 0)))
+
+            self.cb_show_names = QCheckBox(
+                tr("dialog.point_show_names", "Show element names"), self)
+            self.cb_show_names.setToolTip(tr(
+                "dialog.point_tip_show_names",
+                "Temporarily show the name of every element on the canvas."))
+            panel = self._canvas_panel()
+            if panel is not None:
+                self.cb_show_names.setChecked(bool(getattr(panel, "show_names", False)))
+            self.cb_show_names.toggled.connect(self._on_show_names_toggled)
+
             disp_row = QHBoxLayout()
             disp_row.setContentsMargins(2, 0, 2, 0)
+            disp_row.setSpacing(16)
             disp_row.addWidget(self.cb_background)
+            disp_row.addWidget(self.cb_show_names)
             disp_row.addStretch(1)
             main_layout.addLayout(disp_row)
 
@@ -154,6 +167,30 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
     def get_model(self) -> WidgetModel:
         return self.model
+
+    def _canvas_panel(self):
+        """WidgetPanel (scene) chứa widget đang sửa để bật/tắt nhãn tên phần tử."""
+        scene = self.scene
+        if self.widget is not None and hasattr(self.widget, "scene"):
+            try:
+                scene = self.widget.scene() or scene
+            except Exception:
+                pass
+        if scene is None:
+            return None
+        if hasattr(scene, "show_names"):
+            return scene
+        views = scene.views() if hasattr(scene, "views") else []
+        return views[0] if views else None
+
+    def _on_show_names_toggled(self, checked: bool):
+        panel = self._canvas_panel()
+        if panel is not None and hasattr(panel, "show_names"):
+            # Hiện tên TẤT CẢ phần tử trên canvas (như PAKMA 'Display element names')
+            # để dễ nhìn tên vật đích khi gõ công thức hay chọn Relative / Null point.
+            panel.name_owner = None
+            panel.show_names = bool(checked)
+            panel.update()
 
     def _doc_name_taken(self, name: str) -> bool:
         """NameLineEdit uniqueness_provider: tra True neu `name` da ton tai
@@ -398,12 +435,19 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             if not isinstance(it, Widget) or getattr(it, "model", None) is None:
                 continue
             for k, v in list(it.model.data.items()):
-                if isinstance(v, str) and low_old in v.lower():
+                if not isinstance(v, str):
+                    continue
+                # Khoá target của P1/P2 lưu tên trần (vd p1_target='rect2').
+                if k.endswith("_target") and v.strip().lower() == low_old:
+                    nv = new_name
+                elif low_old in v.lower():
                     nv = rewrite_object_reference(v, old_name, new_name)
-                    if nv != v:
-                        it.model.data[k] = nv
-                        if k in it.model.properties:
-                            it.model.properties[k] = nv
+                else:
+                    continue
+                if nv != v:
+                    it.model.data[k] = nv
+                    if k in it.model.properties:
+                        it.model.properties[k] = nv
 
     def save_properties(self):
         """Duyệt lưu thuộc tính của toàn bộ các sheets + footer Display chung."""

@@ -182,7 +182,7 @@ class RectWidget(Widget):
         # 4. Marker P1/P2 (nhu PAKMA) khi duoc chon: hai diem cheo dinh nghia hinh.
         if self.isSelected() and self.resize_handle_positions == TWO_CORNER_HANDLES:
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor("#B45309"), 1.0))
+            painter.setPen(QPen(self.point_marker_color(), 1.0))
             font = painter.font()
             font.setPointSize(8)
             font.setBold(True)

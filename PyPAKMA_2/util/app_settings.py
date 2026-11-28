@@ -16,6 +16,7 @@ Test có thể thay kho lưu bằng object giả qua AppSettings(store=...), nh�
 không đụng tới registry thật của người dùng.
 """
 import os
+import re
 from typing import Any, Optional
 
 from PyQt6.QtCore import QObject, pyqtSignal, QSettings
@@ -39,6 +40,9 @@ KEY_SHOW_SCRIPT_TAB = "show_script_tab"
 # Phase 3 (thử nghiệm): giải lại ràng buộc P1/P2 mỗi frame khi chạy mô phỏng.
 # Mặc định TẮT để giữ hành vi snapshot cũ; bật mới có "Following/Rel-to live".
 KEY_POINT_BINDING_LIVE = "point_binding_live"
+# Màu lớp phủ thiết kế trên canvas (tên phần tử & nhãn điểm P1/P2/P3).
+KEY_ELEMENT_NAME_COLOR = "element_name_color"
+KEY_POINT_MARKER_COLOR = "point_marker_color"
 
 # Hộp MO va hop LUU nho rieng, giong FileAction.defaultInDir/defaultOutDir trong
 # JPAKMA (khong pha lan nhau khi luu xong mo tiep tep khac o cho khac).
@@ -54,6 +58,18 @@ DEFAULT_SHOW_PRINT_DIALOG = True         # vẫn hỏi máy in trước khi in n
 DEFAULT_REMEMBER_WINDOW = True
 DEFAULT_SHOW_SCRIPT_TAB = True           # bat mac dinh de giu tuong thich; tat de dung che do no-code gon
 DEFAULT_POINT_BINDING_LIVE = False       # P1/P2 live: thu nghiem, mac dinh tat
+DEFAULT_ELEMENT_NAME_COLOR = "#7C3AED"   # màu tím cho tên phần tử trên canvas
+DEFAULT_POINT_MARKER_COLOR = "#B45309"   # màu cam nâu cho nhãn điểm P1/P2/P3
+
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _normalize_hex_color(value: Any, default: str) -> str:
+    """Chuẩn hoá mã màu hex '#RRGGBB'; sai định dạng trả về mặc định."""
+    text = str(value or "").strip()
+    if _HEX_COLOR_RE.match(text):
+        return text.upper()
+    return default.upper()
 
 
 def _to_bool(value: Any, default: bool = False) -> bool:
@@ -239,3 +255,24 @@ class AppSettings(QObject):
 
     def set_point_binding_live(self, enabled: bool) -> None:
         self.set(KEY_POINT_BINDING_LIVE, bool(enabled))
+
+    # ------------------------------------------------------------------
+    # Màu lớp phủ thiết kế trên canvas (tên phần tử & nhãn điểm P1/P2/P3)
+    # ------------------------------------------------------------------
+    def element_name_color(self) -> str:
+        return _normalize_hex_color(self.get(KEY_ELEMENT_NAME_COLOR), DEFAULT_ELEMENT_NAME_COLOR)
+
+    def set_element_name_color(self, hex_color: str) -> None:
+        norm = _normalize_hex_color(hex_color, DEFAULT_ELEMENT_NAME_COLOR)
+        if norm == self.element_name_color() and self.get(KEY_ELEMENT_NAME_COLOR) is not None:
+            return
+        self.set(KEY_ELEMENT_NAME_COLOR, norm)
+
+    def point_marker_color(self) -> str:
+        return _normalize_hex_color(self.get(KEY_POINT_MARKER_COLOR), DEFAULT_POINT_MARKER_COLOR)
+
+    def set_point_marker_color(self, hex_color: str) -> None:
+        norm = _normalize_hex_color(hex_color, DEFAULT_POINT_MARKER_COLOR)
+        if norm == self.point_marker_color() and self.get(KEY_POINT_MARKER_COLOR) is not None:
+            return
+        self.set(KEY_POINT_MARKER_COLOR, norm)
