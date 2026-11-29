@@ -80,11 +80,16 @@ class PakmaApplication(QApplication):
             # 2. Khởi tạo trước AST parser và cache biến
             FormulaLineEdit.validate_formula("t", {"t"})
 
-            # 3. Khởi tạo trước bộ nhớ đệm font glyph cho các ký tự Unicode (tránh Windows font fallback blocking)
-            dummy = QLabel("✓ ⚠ •")
-            dummy.ensurePolished()
-            dummy.fontMetrics().boundingRect("✓ ⚠ •")
-            dummy.deleteLater()
+            # 3. Rasterize thật các ký tự Unicode biểu tượng lên QPixmap nhỏ để Windows
+            # DirectWrite cache font fallback (Segoe UI Symbol) ngay lúc khởi động nền,
+            # tránh cú khựng ~1.2s khi mở hộp thoại Properties lần đầu tiên.
+            from PyQt6.QtGui import QPixmap, QPainter
+            pm = QPixmap(32, 20)
+            pm.fill()
+            p = QPainter(pm)
+            p.setFont(self.font())
+            p.drawText(0, 14, "✓ ⚠ • Δ X₀ Y₀ ° —")
+            p.end()
         except Exception:
             pass
 

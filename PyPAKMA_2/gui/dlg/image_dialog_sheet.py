@@ -165,25 +165,11 @@ class ImageDialogSheet(PropertyDialogSheet):
         self.figure_scroll.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.figure_scroll.setFixedHeight(FIGURE_VISIBLE_ROWS * (FIGURE_ICON_SIDE + 8))
-        holder = QWidget(self.figure_scroll)
-        grid = QGridLayout(holder)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setSpacing(2)
-        # (Figure, QToolButton) — giữ cả hai để đánh dấu lại khi mở hộp thoại.
-        self.figure_buttons = []
-        for index, figure in enumerate(FIGURES):
-            btn = QToolButton(holder)
-            btn.setAutoRaise(True)
-            btn.setCheckable(True)
-            btn.setAutoExclusive(True)
-            btn.setIcon(self._cached_figure_icon(figure_path(figure)))
-            btn.setIconSize(QSize(FIGURE_ICON_SIDE, FIGURE_ICON_SIDE))
-            btn.setToolTip(tr(f"figures.{figure.key}", figure.label))
-            btn.clicked.connect(
-                lambda _checked=False, f=figure: self._choose_figure(f))
-            grid.addWidget(btn, index // FIGURE_COLUMNS, index % FIGURE_COLUMNS)
-            self.figure_buttons.append((figure, btn))
-        self.figure_scroll.setWidget(holder)
+        # Lazy-build lưới 31 nút hình mẫu: chỉ dựng khi mở tab Image (sheet_enter/showEvent)
+        # hoặc khi truy cập thuộc tính `figure_buttons`, tránh tạo 31 QToolButton khi tab ẩn.
+        self._figures_built: bool = False
+        self._figure_buttons: list = []
+        self._pending_highlight_path: str = ""
         grp_layout.addWidget(self.figure_scroll)
         layout.addWidget(self.grp_figures)
 
@@ -196,6 +182,44 @@ class ImageDialogSheet(PropertyDialogSheet):
         self._selected_path: str = ""
         self._orig_embed: bool = False
         self._orig_url: str = ""
+
+    @property
+    def figure_buttons(self):
+        """Danh sách (Figure, QToolButton); tự động dựng lưới khi truy cập lần đầu."""
+        self._ensure_figures_built()
+        return self._figure_buttons
+
+    def _ensure_figures_built(self):
+        if self._figures_built:
+            return
+        self._figures_built = True
+        holder = QWidget(self.figure_scroll)
+        grid = QGridLayout(holder)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(2)
+        for index, figure in enumerate(FIGURES):
+            btn = QToolButton(holder)
+            btn.setAutoRaise(True)
+            btn.setCheckable(True)
+            btn.setAutoExclusive(True)
+            btn.setIcon(self._cached_figure_icon(figure_path(figure)))
+            btn.setIconSize(QSize(FIGURE_ICON_SIDE, FIGURE_ICON_SIDE))
+            btn.setToolTip(tr(f"figures.{figure.key}", figure.label))
+            btn.clicked.connect(
+                lambda _checked=False, f=figure: self._choose_figure(f))
+            grid.addWidget(btn, index // FIGURE_COLUMNS, index % FIGURE_COLUMNS)
+            self._figure_buttons.append((figure, btn))
+        self.figure_scroll.setWidget(holder)
+        if self._pending_highlight_path:
+            self._highlight_figure(self._pending_highlight_path)
+
+    def sheet_enter(self) -> bool:
+        self._ensure_figures_built()
+        return super().sheet_enter()
+
+    def showEvent(self, event):
+        self._ensure_figures_built()
+        super().showEvent(event)
 
     # ------------------------------------------------------------------
     # Slots
@@ -235,11 +259,14 @@ class ImageDialogSheet(PropertyDialogSheet):
         Nút dùng autoExclusive nên setChecked(False) trên nút đang chọn là
         no-op; phải tạm tắt cờ loại trừ để xoá hết dấu cũ rồi bật lại.
         """
+        self._pending_highlight_path = path or ""
+        if not self._figures_built:
+            return
         target = os.path.normcase(os.path.abspath(path)) if path else ""
-        for _figure, btn in self.figure_buttons:
+        for _figure, btn in self._figure_buttons:
             btn.setAutoExclusive(False)
             btn.setChecked(False)
-        for figure, btn in self.figure_buttons:
+        for figure, btn in self._figure_buttons:
             btn.setAutoExclusive(True)
             if target and target == os.path.normcase(os.path.abspath(figure_path(figure))):
                 btn.setChecked(True)
