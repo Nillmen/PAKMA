@@ -48,6 +48,24 @@ def test_compute_non_overlapping_pos_prefers_right_then_left():
     assert dlg_rect_l.right() <= anchor_right.left() - 24
     assert bounds.contains(dlg_rect_l)
 
+    # Vat o nua phai man hinh nhung ben phai VAN du cho cho hop thoai:
+    # phai chon ben TRAI vi vung trong ben trai rong hon ben phai!
+    anchor_mid_right = QRect(760, 300, 60, 60)  # left_space=760 > right_space=460 (>= 420+24)
+    pos_widest = compute_non_overlapping_pos(dlg_size, anchor_mid_right, bounds, gap=24)
+    dlg_rect_w = QRect(pos_widest, dlg_size)
+    assert not dlg_rect_w.intersects(anchor_mid_right)
+    assert dlg_rect_w.right() <= anchor_mid_right.left() - 24
+    assert bounds.contains(dlg_rect_w)
+
+    # Vat o nua trai -> chon ben PHAI (vung trong rong hon) va can giua doc quanh vat
+    anchor_mid_left = QRect(320, 380, 60, 40)  # right_space=900 > left_space=320
+    pos_r2 = compute_non_overlapping_pos(dlg_size, anchor_mid_left, bounds, gap=24)
+    dlg_rect_r2 = QRect(pos_r2, dlg_size)
+    assert not dlg_rect_r2.intersects(anchor_mid_left)
+    assert pos_r2.x() >= anchor_mid_left.right() + 24
+    assert abs(dlg_rect_r2.center().y() - anchor_mid_left.center().y()) <= 2
+    assert bounds.contains(dlg_rect_r2)
+
 
 def test_compute_non_overlapping_pos_uses_vertical_or_clamped_fallback():
     # Man hinh nho 600x500: hop thoai 360x350 luon nam gon trong bounds

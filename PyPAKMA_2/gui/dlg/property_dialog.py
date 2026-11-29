@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
     QPushButton, QWidget, QLabel, QLineEdit, QMessageBox, QCheckBox
 )
-from PyQt6.QtCore import Qt, QPointF
+from PyQt6.QtCore import Qt, QPointF, QTimer
 
 from model.widget_model import WidgetModel
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
@@ -339,12 +339,21 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                 ia.activateWindow()
 
     def showEvent(self, event):
-        """Lan dau hien thi: gan nhan status va dat vi tri ne doi tuong dang chon."""
+        """Lan dau hien thi: gan nhan status va dat vi tri ne vat trong vung trong rong nhat."""
         super().showEvent(event)
         from gui.input.status_feedback import install_validation_feedback
         install_validation_feedback(self)
         if not getattr(self, "_positioned_once", False):
             self._positioned_once = True
+            self._autofit_width_to_content()
+            position_dialog_beside_item(self, self.widget)
+            # Sau khi Windows gắn khung tiêu đề & layout hoàn tất, căn lại 1 lần
+            # nữa theo kích thước khung thực để đảm bảo không tràn mép màn hình.
+            QTimer.singleShot(0, self._reposition_initial_beside_item)
+
+    def _reposition_initial_beside_item(self):
+        if self.isVisible():
+            self._autofit_width_to_content()
             position_dialog_beside_item(self, self.widget)
 
     def _on_ok(self):

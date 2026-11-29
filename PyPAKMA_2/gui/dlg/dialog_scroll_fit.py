@@ -208,6 +208,10 @@ class DialogWidthAutoFitMixin:
         # khi layout son lan dau luc show).
         if getattr(self, "_height_fit_enabled", False):
             self._autofit_height_to_content()
+        # Sau khi nong/thu kich thuoc (vd chuyen tab), kep lai vao man hinh de
+        # khong bao gio tran ra ngoai mep phai/duoi man hinh.
+        if self.isVisible():
+            clamp_dialog_to_bounds(self)
 
 
 # ---------------------------------------------------------------------------
@@ -461,6 +465,27 @@ def _clamp_pos_in_bounds(x: int, y: int, dlg_w: int, dlg_h: int, bounds: QRect) 
     return QPoint(cx, cy)
 
 
+def _dialog_outer_size(dialog: QDialog) -> QSize:
+    """Kích thước phủ cả khung cửa sổ (title bar + viền) để kẹp gọn không tràn màn hình."""
+    fg = dialog.frameGeometry().size()
+    sz = dialog.size()
+    w = max(1, fg.width(), sz.width())
+    h = max(1, fg.height(), sz.height())
+    return QSize(w, h)
+
+
+def clamp_dialog_to_bounds(dialog: QDialog, bounds: QRect | None = None) -> None:
+    """Kẹp hộp thoại đang hiển thị nằm gọn 100% trong vùng khả dụng của màn hình."""
+    if dialog is None:
+        return
+    rect = bounds if bounds is not None else dialog_available_bounds(dialog)
+    outer = _dialog_outer_size(dialog)
+    cur = dialog.frameGeometry().topLeft()
+    clamped = _clamp_pos_in_bounds(cur.x(), cur.y(), outer.width(), outer.height(), rect)
+    if clamped != cur:
+        dialog.move(clamped)
+
+
 def compute_non_overlapping_pos(
     dlg_size: QSize,
     anchor_rect: QRect,
@@ -470,46 +495,64 @@ def compute_non_overlapping_pos(
     """Tinh toa do top-left de hop thoai (dlg_size) NE doi tuong (anchor_rect)
     va nam gon trong `bounds_rect`.
 
-    Thu tu uu tien khong chong lan: ben phai -> ben trai -> ben duoi -> ben tren.
-    Neu man hinh qua nho khong co vi tri 0-chong-lan, chon mep trong `bounds_rect`
-    co dien tich chong len `anchor_rect` nho nhat.
+    - Uu tien dat mot ben (trai / phai) so voi vat va CHON VUNG TRONG RONG NHAT
+      (so sanh khoang trong ben trai va ben phai trong `bounds_rect`; bang nhau
+      uu tien ben phai). Theo chieu doc can giua theo tam vat va kep trong man hinh.
+    - Chi khi ca hai ben trai/phai deu khong du cho moi thu ben duoi/tren (cung
+      chon ben co khoang trong rong hon).
+    - Fallback man hinh qua nho: chon mep trong `bounds_rect` it che vat nhat
+      (hoa thi chon phia co vung trong lon hon).
     """
     w = max(1, dlg_size.width())
     h = max(1, dlg_size.height())
 
-    # 1. Ben phai doi tuong
-    rx = anchor_rect.right() + 1 + gap
-    if rx + w - 1 <= bounds_rect.right():
-        return _clamp_pos_in_bounds(rx, anchor_rect.top(), w, h, bounds_rect)
+    right_space = bounds_rect.right() - anchor_rect.right()
+    left_space = anchor_rect.left() - bounds_rect.left()
+    bottom_space = bounds_rect.bottom() - anchor_rect.bottom()
+    top_space = anchor_rect.top() - bounds_rect.top()
 
-    # 2. Ben trai doi tuong
-    lx = anchor_rect.left() - w - gap
-    if lx >= bounds_rect.left():
-        return _clamp_pos_in_bounds(lx, anchor_rect.top(), w, h, bounds_rect)
+    ideal_y = anchor_rect.center().y() - h // 2
+    ideal_x = anchor_rect.center().x() - w // 2
 
-    # 3. Ben duoi doi tuong
-    by = anchor_rect.bottom() + 1 + gap
-    if by + h - 1 <= bounds_rect.bottom():
-        return _clamp_pos_in_bounds(anchor_rect.left(), by, w, h, bounds_rect)
+    # 1-2. Uu tien dat mot ben (trai/phai) trong vung trong rong nhat
+    horiz_order = ("left", "right") if left_space > right_space else ("right", "left")
+    for side in horiz_order:
+        if side == "right":
+            rx = anchor_rect.right() + 1 + gap
+            if rx + w - 1 <= bounds_rect.right():
+                return _clamp_pos_in_bounds(rx, ideal_y, w, h, bounds_rect)
+        else:
+            lx = anchor_rect.left() - w - gap
+            if lx >= bounds_rect.left():
+                return _clamp_pos_in_bounds(lx, ideal_y, w, h, bounds_rect)
 
-    # 4. Ben tren doi tuong
-    ty = anchor_rect.top() - h - gap
-    if ty >= bounds_rect.top():
-        return _clamp_pos_in_bounds(anchor_rect.left(), ty, w, h, bounds_rect)
+    # 3-4. Ca hai ben trai/phai deu hep -> chon ben duoi/tren rong hon
+    vert_order = ("top", "bottom") if top_space > bottom_space else ("bottom", "top")
+    for side in vert_order:
+        if side == "bottom":
+            by = anchor_rect.bottom() + 1 + gap
+            if by + h - 1 <= bounds_rect.bottom():
+                return _clamp_pos_in_bounds(ideal_x, by, w, h, bounds_rect)
+        else:
+            ty = anchor_rect.top() - h - gap
+            if ty >= bounds_rect.top():
+                return _clamp_pos_in_bounds(ideal_x, ty, w, h, bounds_rect)
 
-    # 5. Fallback: chon mep trong bounds it che anchor_rect nhat
+    # 5. Fallback: chon mep trong bounds it che anchor_rect nhat (hoa -> vung trong lon hon)
     candidates = [
-        _clamp_pos_in_bounds(bounds_rect.right() - w + 1, anchor_rect.top(), w, h, bounds_rect),
-        _clamp_pos_in_bounds(bounds_rect.left(), anchor_rect.top(), w, h, bounds_rect),
-        _clamp_pos_in_bounds(anchor_rect.left(), bounds_rect.bottom() - h + 1, w, h, bounds_rect),
-        _clamp_pos_in_bounds(anchor_rect.left(), bounds_rect.top(), w, h, bounds_rect),
+        (_clamp_pos_in_bounds(bounds_rect.right() - w + 1, ideal_y, w, h, bounds_rect), right_space),
+        (_clamp_pos_in_bounds(bounds_rect.left(), ideal_y, w, h, bounds_rect), left_space),
+        (_clamp_pos_in_bounds(ideal_x, bounds_rect.bottom() - h + 1, w, h, bounds_rect), bottom_space),
+        (_clamp_pos_in_bounds(ideal_x, bounds_rect.top(), w, h, bounds_rect), top_space),
     ]
 
-    def _overlap_area(pt: QPoint) -> int:
+    def _score(entry: tuple[QPoint, int]) -> tuple[int, int]:
+        pt, space = entry
         inter = QRect(pt, QSize(w, h)).intersected(anchor_rect)
-        return max(0, inter.width()) * max(0, inter.height()) if inter.isValid() else 0
+        area = max(0, inter.width()) * max(0, inter.height()) if inter.isValid() else 0
+        return (area, -space)
 
-    return min(candidates, key=_overlap_area)
+    return min(candidates, key=_score)[0]
 
 
 def item_global_rect(item, view=None) -> QRect | None:
@@ -532,15 +575,16 @@ def item_global_rect(item, view=None) -> QRect | None:
 
 
 def position_dialog_beside_item(dialog: QDialog, item, gap: int = 24) -> bool:
-    """Dat vi tri `dialog` lech khoi `item` (khong can giua de len doi tuong).
-    Tra ve True neu da dat vi tri thanh cong."""
+    """Dat vi tri `dialog` nam mot ben so voi `item` trong vung trong rong nhat
+    va luon nam gon trong man hinh may tinh. Tra ve True neu da dat thanh cong."""
     if dialog is None or item is None:
         return False
     anchor = item_global_rect(item)
     if anchor is None:
         return False
     bounds = dialog_available_bounds(dialog)
-    pos = compute_non_overlapping_pos(dialog.size(), anchor, bounds, gap=gap)
+    outer = _dialog_outer_size(dialog)
+    pos = compute_non_overlapping_pos(outer, anchor, bounds, gap=gap)
     dialog.move(pos)
     return True
 
