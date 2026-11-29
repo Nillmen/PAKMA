@@ -48,7 +48,7 @@ def test_tc7_102_scale_tab_has_pakma_fields(qtbot):
     dialog = scale.create_property_dialog()
     qtbot.addWidget(dialog)
 
-    assert _titles(dialog) == ["Geometry", "P1", "P2", "Display", "Scale"]
+    assert _titles(dialog) == ["Geometry", "Display", "Scale"]
     sheet = dialog.sheets[-1]
     assert isinstance(sheet, ScaleSheet)
 

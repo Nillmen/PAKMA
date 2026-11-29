@@ -48,12 +48,17 @@ QPlainTextEdit#ConsoleOutput {
     background-color: #f1f5f9;
     color: #0f172a;
     border: 1px solid #e2e8f0;
+    border-radius: 0px;
+    padding: 4px 6px;
 }
 
-/* Trình soạn thảo Script */
+/* Trình soạn thảo Script (giữ padding: 0px để cột số dòng khớp tuyệt đối) */
 QPlainTextEdit#ScriptEditor {
     background-color: #ffffff;
     color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-radius: 0px;
+    padding: 0px;
 }
 
 /* ====================================================================
@@ -257,6 +262,13 @@ QSpinBox#ZoomPercentEdit {
     color: #0f172a;
     font-size: 11px;
     padding: 1px 2px;
+    min-height: 0px;
+}
+
+QSpinBox#ZoomPercentEdit::up-button,
+QSpinBox#ZoomPercentEdit::down-button {
+    width: 0px;
+    border: none;
 }
 
 QSpinBox#ZoomPercentEdit:focus {
@@ -282,6 +294,292 @@ QPushButton#ZoomResetButton:hover {
 QPushButton#ZoomFitButton:pressed,
 QPushButton#ZoomResetButton:pressed {
     background-color: #cbd5e1;
+}
+
+/* Banner báo lỗi runtime PASCL / mô phỏng trên MainView */
+QFrame#RuntimeErrorBanner {
+    background-color: #FEF2F2;
+    border-bottom: 1px solid #FCA5A5;
+}
+
+QFrame#RuntimeErrorBanner QLabel {
+    color: #991B1B;
+}
+
+/* Thanh tua thời gian Replay trên MainView */
+QWidget#replayBar QToolButton {
+    border: none;
+}
+
+/* ====================================================================
+ * Thành phần khung ứng dụng chung (Menu, Toolbar, StatusBar, ScrollBar,
+ * Splitter, Table/Tree, ProgressBar) — đồng bộ bảng màu Slate/Blue sáng,
+ * không rơi về Fusion thô trên mọi cửa sổ & HĐH.
+ * ==================================================================== */
+
+/* Thanh menu chính (QMenuBar) */
+QMenuBar {
+    background-color: #f8fafc;
+    color: #0f172a;
+    border-bottom: 1px solid #e2e8f0;
+    spacing: 2px;
+    padding: 2px 4px;
+}
+
+QMenuBar::item {
+    background: transparent;
+    color: #0f172a;
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+
+QMenuBar::item:selected {
+    background-color: #e2e8f0;
+    color: #0f172a;
+}
+
+QMenuBar::item:pressed {
+    background-color: #cbd5e1;
+    color: #0f172a;
+}
+
+/* Menu xổ xuống & menu chuột phải (QMenu) */
+QMenu {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 4px;
+}
+
+QMenu::item {
+    padding: 5px 24px 5px 12px;
+    border-radius: 4px;
+    color: #0f172a;
+}
+
+QMenu::item:selected {
+    background-color: #dbeafe;
+    color: #1e3a8a;
+}
+
+QMenu::item:disabled {
+    color: #94a3b8;
+    background: transparent;
+}
+
+QMenu::separator {
+    height: 1px;
+    background-color: #e2e8f0;
+    margin: 4px 8px;
+}
+
+QMenu::icon {
+    padding-left: 6px;
+}
+
+/* Thanh công cụ (QToolBar) & nút công cụ chung */
+QToolBar {
+    background-color: #f8fafc;
+    border: none;
+    border-bottom: 1px solid #e2e8f0;
+    spacing: 2px;
+    padding: 2px 4px;
+}
+
+QToolBar::separator {
+    width: 1px;
+    height: 1px;
+    background-color: #cbd5e1;
+    margin: 4px 4px;
+}
+
+QToolBar QToolButton {
+    background-color: transparent;
+    color: #0f172a;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 3px;
+}
+
+QToolBar QToolButton:hover {
+    background-color: #e2e8f0;
+    border-color: #cbd5e1;
+}
+
+QToolBar QToolButton:pressed {
+    background-color: #cbd5e1;
+    border-color: #94a3b8;
+}
+
+QToolBar QToolButton:checked {
+    background-color: #dbeafe;
+    border-color: #2563eb;
+}
+
+QToolBar QToolButton:disabled {
+    color: #94a3b8;
+}
+
+/* Thanh trạng thái dưới cùng (QStatusBar) */
+QStatusBar {
+    background-color: #f8fafc;
+    color: #475569;
+    border-top: 1px solid #e2e8f0;
+}
+
+QStatusBar::item {
+    border: none;
+}
+
+/* Thanh cuộn hiện đại gọn mảnh (QScrollBar dọc & ngang) */
+QScrollBar:vertical {
+    background: #f8fafc;
+    width: 10px;
+    margin: 0px;
+    border: none;
+}
+
+QScrollBar::handle:vertical {
+    background: #cbd5e1;
+    min-height: 28px;
+    border-radius: 4px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #94a3b8;
+}
+
+QScrollBar::handle:vertical:pressed {
+    background: #64748b;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0px;
+    background: none;
+    border: none;
+}
+
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: none;
+}
+
+QScrollBar:horizontal {
+    background: #f8fafc;
+    height: 10px;
+    margin: 0px;
+    border: none;
+}
+
+QScrollBar::handle:horizontal {
+    background: #cbd5e1;
+    min-width: 28px;
+    border-radius: 4px;
+    margin: 2px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background: #94a3b8;
+}
+
+QScrollBar::handle:horizontal:pressed {
+    background: #64748b;
+}
+
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {
+    width: 0px;
+    background: none;
+    border: none;
+}
+
+QScrollBar::add-page:horizontal,
+QScrollBar::sub-page:horizontal {
+    background: none;
+}
+
+/* Thanh kéo chia khung (QSplitter) */
+QSplitter::handle {
+    background-color: #e2e8f0;
+}
+
+QSplitter::handle:horizontal {
+    width: 3px;
+}
+
+QSplitter::handle:vertical {
+    height: 3px;
+}
+
+QSplitter::handle:hover {
+    background-color: #93c5fd;
+}
+
+/* Bảng & cây dữ liệu chung (EventBoard, HelpViewer, Inspector, Version, LiveValues) */
+QTableWidget,
+QTableView,
+QTreeWidget,
+QTreeView {
+    background-color: #ffffff;
+    alternate-background-color: #f8fafc;
+    color: #0f172a;
+    gridline-color: #e2e8f0;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    selection-background-color: #dbeafe;
+    selection-color: #0f172a;
+    outline: none;
+}
+
+QTreeWidget::item,
+QTreeView::item {
+    padding: 3px 4px;
+}
+
+QTreeWidget::item:hover:!selected,
+QTreeView::item:hover:!selected {
+    background-color: #f1f5f9;
+}
+
+QTreeWidget::item:selected,
+QTreeView::item:selected {
+    background-color: #dbeafe;
+    color: #1e3a8a;
+}
+
+QHeaderView::section {
+    background-color: #f8fafc;
+    color: #334155;
+    font-weight: 600;
+    border: none;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 4px 6px;
+}
+
+QTableCornerButton::section {
+    background-color: #f8fafc;
+    border: none;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #cbd5e1;
+}
+
+/* Thanh tiến độ (QProgressDialog / QProgressBar) */
+QProgressBar {
+    background-color: #e2e8f0;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    text-align: center;
+    min-height: 16px;
+}
+
+QProgressBar::chunk {
+    background-color: #2563eb;
+    border-radius: 3px;
 }
 
 

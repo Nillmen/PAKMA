@@ -20,7 +20,9 @@ from gui.control.control_strategy import ControlStrategy
 from gui.command.create_widget_cmd import CreateWidgetCommand
 from gui.widget.polygon_widget import PolygonWidget
 from util.constants import (
-    Icons, ATTR_POINTS_COUNT, ATTR_IS_CLOSED, ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT
+    Icons, ATTR_POINTS_COUNT, ATTR_IS_CLOSED, ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
+    COLOR_POLY_DRAW_LINE, COLOR_POLY_DRAW_RUBBER,
+    COLOR_POLY_DRAW_CLOSE, COLOR_POLY_DRAW_WHITE,
 )
 
 
@@ -68,7 +70,7 @@ class PolygonRubberBandItem(QGraphicsItem):
             painter.drawPolygon(QPolygonF(preview_pts))
 
         # 2. Vẽ các cạnh đã chốt (đường nét liền xanh đậm)
-        pen_solid = QPen(QColor("#0066CC"), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+        pen_solid = QPen(QColor(COLOR_POLY_DRAW_LINE), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         painter.setPen(pen_solid)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for i in range(len(pts) - 1):
@@ -77,7 +79,7 @@ class PolygonRubberBandItem(QGraphicsItem):
         # 3. Vẽ đoạn dây chun đang kéo bám theo con trỏ chuột
         if preview_pos is not None and len(pts) > 0:
             target_pt = pts[0] if is_closing else preview_pos
-            pen_rubber = QPen(QColor("#2563EB"), 1.5, Qt.PenStyle.DashLine)
+            pen_rubber = QPen(QColor(COLOR_POLY_DRAW_RUBBER), 1.5, Qt.PenStyle.DashLine)
             painter.setPen(pen_rubber)
             painter.drawLine(pts[-1], target_pt)
 
@@ -86,16 +88,16 @@ class PolygonRubberBandItem(QGraphicsItem):
             if i == 0:
                 # Đỉnh xuất phát P0: viền xanh lá, nếu rê chuột lại gần thì phát sáng báo hiệu "bấm để đóng"
                 if is_closing:
-                    painter.setBrush(QBrush(QColor("#10B981")))
-                    painter.setPen(QPen(QColor("#FFFFFF"), 2.0))
+                    painter.setBrush(QBrush(QColor(COLOR_POLY_DRAW_CLOSE)))
+                    painter.setPen(QPen(QColor(COLOR_POLY_DRAW_WHITE), 2.0))
                     painter.drawEllipse(pt, 6.0, 6.0)
                 else:
-                    painter.setBrush(QBrush(QColor("#FFFFFF")))
-                    painter.setPen(QPen(QColor("#10B981"), 2.0))
+                    painter.setBrush(QBrush(QColor(COLOR_POLY_DRAW_WHITE)))
+                    painter.setPen(QPen(QColor(COLOR_POLY_DRAW_CLOSE), 2.0))
                     painter.drawEllipse(pt, 4.5, 4.5)
             else:
-                painter.setBrush(QBrush(QColor("#FFFFFF")))
-                painter.setPen(QPen(QColor("#0066CC"), 1.5))
+                painter.setBrush(QBrush(QColor(COLOR_POLY_DRAW_WHITE)))
+                painter.setPen(QPen(QColor(COLOR_POLY_DRAW_LINE), 1.5))
                 painter.drawEllipse(pt, 3.5, 3.5)
 
         painter.restore()

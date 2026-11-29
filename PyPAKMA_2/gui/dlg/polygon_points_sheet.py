@@ -57,8 +57,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
             "dialog.point_poly_desc",
             "Each row is one vertex. Absolute = coordinate; Rel-to = offset "
             "from another vertex."), self)
+        self._desc.setObjectName("pointPolyDesc")
         self._desc.setWordWrap(True)
-        self._desc.setStyleSheet("font-style: italic; color: #64748B;")
         root.addWidget(self._desc)
 
         self.table = QTableWidget(0, 7, self)
@@ -255,9 +255,9 @@ class PolygonPointsSheet(PropertyDialogSheet):
             return True
         return snap != self._ui_snapshot()
 
-    def save_properties(self, model):
+    def save_properties(self, model, force: bool = False):
         points = self._points()
-        if not self.is_dirty():
+        if not force and not self.is_dirty():
             if self.geometry is not None:
                 for p in points:
                     if model.contains(point_attr(p, "x")) or model.contains(point_attr(p, "y")):
@@ -269,6 +269,9 @@ class PolygonPointsSheet(PropertyDialogSheet):
                                 model.put(point_attr(p, "x"), _clean(cur[0]))
                                 model.put(point_attr(p, "y"), _clean(cur[1]))
             return
+
+        from util.constants import ATTR_POS_SOURCE, POS_SOURCE_POINTS
+        model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
 
         for i, (point, mode_combo, ref_combo, x_edit, y_edit) in enumerate(self._rows):
             var_x_cb, var_y_cb = self._var_rows[i]

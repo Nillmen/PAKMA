@@ -4,6 +4,7 @@ Mở hộp thoại chọn màu QColorDialog và áp dụng lên các Widget đan
 """
 from typing import Optional, Callable
 from PyQt6.QtWidgets import QColorDialog
+from PyQt6.QtGui import QColor
 from PyQt6.QtCore import QObject
 from gui.action.action_strategy import ActionStrategy
 from gui.command.color_widget_cmd import ColorWidgetCommand
@@ -30,7 +31,12 @@ class ChangeColorAction(ActionStrategy):
         if panel.views():
             parent_widget = panel.views()[0]
 
-        color = QColorDialog.getColor(initial_color if initial_color else None, parent_widget, ACTION_CHANGE_COLOR)
+        color = QColorDialog.getColor(
+            initial_color if initial_color else QColor(),
+            parent_widget,
+            ACTION_CHANGE_COLOR,
+            QColorDialog.ColorDialogOption.DontUseNativeDialog,
+        )
         if color.isValid():
             cmd = ColorWidgetCommand(selected, color)
             processor = self.get_command_processor()

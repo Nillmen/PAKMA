@@ -12,7 +12,7 @@ from gui.dlg.point_binding_sheet import PointBindingSheet
 
 
 def _p1p2(dlg):
-    return [s for s in dlg.sheets if isinstance(s, PointBindingSheet)]
+    return dlg.all_point_sheets()
 
 
 def test_arrow_no_endpoint_has_p1p2(qtbot):

@@ -35,12 +35,14 @@ from conftest import FakeOwner
 # ---------------------------------------------------------------- helpers
 
 def _sheet_for(qtbot, model):
-    """OrtSheet thật gắn trên RectWidget đã có model chỉ định sẵn."""
+    """OrtSheet thật gắn trên RectWidget đã có model chỉ định sẵn (ở chế độ Location)."""
+    from util.constants import POS_SOURCE_LOCATION
     widget = RectWidget("Rechteck1")
     widget.model = model
     sheet = OrtSheet(owner=FakeOwner(model=model, widget=widget))
     qtbot.addWidget(sheet)
     sheet.load_properties(model)
+    sheet.set_pos_source(POS_SOURCE_LOCATION, sync_refit=False)
     return widget, sheet
 
 

@@ -168,6 +168,38 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
     def get_model(self) -> WidgetModel:
         return self.model
 
+    def all_point_sheets(self) -> list:
+        """Trả về tất cả PointBindingSheet thuộc hộp thoại này (kể cả khi nhúng trong OrtSheet)."""
+        from gui.dlg.point_binding_sheet import PointBindingSheet
+        found = []
+        for sheet in self.sheets:
+            if isinstance(sheet, PointBindingSheet):
+                found.append(sheet)
+            elif hasattr(sheet, "point_sheets") and getattr(sheet, "point_sheets", None):
+                for ps in sheet.point_sheets.values():
+                    if isinstance(ps, PointBindingSheet) and ps not in found:
+                        found.append(ps)
+        return found
+
+    def find_point_sheet(self, point_name: str):
+        """Tìm PointBindingSheet theo tên điểm ('P1', 'P2', 'P3') kể cả khi nhúng trong Geometry."""
+        target = (point_name or "P1").strip().upper()
+        for ps in self.all_point_sheets():
+            if (getattr(ps, "point_name", "") or "").strip().upper() == target:
+                return ps
+        return None
+
+    def find_polygon_points_sheet(self):
+        """Tìm PolygonPointsSheet (trực tiếp hoặc nhúng bên trong Geometry)."""
+        from gui.dlg.polygon_points_sheet import PolygonPointsSheet
+        for sheet in self.sheets:
+            if isinstance(sheet, PolygonPointsSheet):
+                return sheet
+            embedded = getattr(sheet, "polygon_points_sheet", None)
+            if isinstance(embedded, PolygonPointsSheet):
+                return embedded
+        return None
+
     def _canvas_panel(self):
         """WidgetPanel (scene) chứa widget đang sửa để bật/tắt nhãn tên phần tử."""
         scene = self.scene

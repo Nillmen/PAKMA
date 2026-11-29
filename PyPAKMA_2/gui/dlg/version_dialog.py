@@ -165,17 +165,8 @@ class VersionHistoryDialog(QDialog):
         right_layout.setSpacing(0)
 
         self.browser = QTextBrowser(right_widget)
+        self.browser.setObjectName("versionContentBrowser")
         self.browser.setOpenLinks(False)
-        self.browser.setStyleSheet("""
-            QTextBrowser {
-                background-color: #ffffff;
-                color: #0f172a;
-                border: 1px solid #cbd5e1;
-                border-radius: 6px;
-                padding: 18px 24px;
-                font-family: 'Segoe UI', Arial, sans-serif;
-            }
-        """)
         right_layout.addWidget(self.browser)
 
         splitter.addWidget(right_widget)

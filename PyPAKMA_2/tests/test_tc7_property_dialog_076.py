@@ -118,9 +118,11 @@ def test_tc7_27_no_success_message_on_open(qtbot):
 
 def test_tc7_28_result_labels_shown_and_backend_kept(qtbot):
     """0.9.1: nhãn kết quả và tính đúng sai hiển thị cạnh ô công thức."""
+    from util.constants import POS_SOURCE_LOCATION
     assert SHOW_RESULT_LABELS is True
     widget, dlg = _rect_dialog(qtbot)
     sheet = _sheet(dlg, OrtSheet)
+    sheet.set_pos_source(POS_SOURCE_LOCATION)
     sheet._input_stack.setCurrentWidget(sheet._formula_page)
     assert sheet.edit_x._result_label is not None
     assert sheet.edit_y._result_label is not None
@@ -150,10 +152,10 @@ def test_tc7_29_error_only_after_leaving_the_field(qtbot):
 
 
 def test_tc7_30_arm_on_ok_marks_every_field(qtbot):
-    """OK -> mọi ô nhập được bật báo lỗi (kể cả ô chưa từng được rời)."""
+    """OK -> mọi ô nhập ĐANG HOẠT ĐỘNG được bật báo lỗi (kể cả ô chưa từng được rời)."""
     _widget, dlg = _rect_dialog(qtbot)
     install_validation_feedback(dlg)
-    labels = _status_labels(dlg)
+    labels = [lbl for lbl in _status_labels(dlg) if lbl._field.isEnabled()]
     assert labels and all(not getattr(lbl._field, "_errors_visible", False)
                           for lbl in labels)
     armed = arm_validation_errors(dlg)
@@ -181,8 +183,10 @@ def test_tc7_31_geometry_tab_merges_location_and_angle(qtbot):
 
 def test_tc7_32_advanced_section_hidden_but_backend_alive(qtbot):
     """Δ + góc xiên bị ẩn sau mục Advanced nhưng vẫn lưu được."""
+    from util.constants import POS_SOURCE_LOCATION
     widget, dlg = _rect_dialog(qtbot)
     sheet = _sheet(dlg, OrtSheet)
+    sheet.set_pos_source(POS_SOURCE_LOCATION)
     assert sheet._adv_panel.isHidden()
     assert sheet._rel_row.parent() is sheet._adv_panel
     assert sheet.angles.shear_row.parent() is sheet._adv_panel
@@ -495,8 +499,10 @@ def test_tc7_49_shear_field_gets_inline_feedback(qtbot):
 
 def test_tc7_50_arm_validation_errors_renders_message(qtbot):
     """Bấm OK: nhãn lỗi hiện ngay, không phải đợi người dùng sửa ô."""
+    from util.constants import POS_SOURCE_LOCATION
     _w, dlg = _rect_dialog(qtbot)
     sheet = _sheet(dlg, OrtSheet)
+    sheet.set_pos_source(POS_SOURCE_LOCATION)
     field = sheet.edit_x
     lbl = next(l for l in _status_labels(dlg) if l._field is field)
 

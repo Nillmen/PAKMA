@@ -11,10 +11,12 @@ from typing import Optional
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
-    QToolButton, QWidget, QCheckBox, QRadioButton, QButtonGroup, QStackedWidget
+    QToolButton, QWidget, QCheckBox, QRadioButton, QButtonGroup, QStackedWidget,
+    QSizePolicy,
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.dlg.simple_location_panel import SimpleLocationPanel
+from gui.dlg.point_picker_widget import PointPickerWidget
 from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
 from gui.input.number_line_edit import make_number_validator
 from model.widget_model import WidgetModel
@@ -30,13 +32,51 @@ from util.constants import (
     ATTR_TERM_ANGLE, ATTR_TERM_SHEAR_ANGLE, ATTR_SHEAR_ANGLE, ATTR_ANGLE,
     LBL_INPUT_MODE, LBL_MODE_SIMPLE, LBL_MODE_FORMULA, LBL_LOCATION_REDUCE_HINT,
     LOCATION_MODE_SIMPLE, LOCATION_MODE_FORMULA, ATTR_LOCATION_MODE,
+    ATTR_POS_SOURCE, POS_SOURCE_POINTS, POS_SOURCE_LOCATION,
+    LBL_POS_SOURCE, LBL_POS_SOURCE_POINTS, LBL_POS_SOURCE_POINTS_TRI,
+    LBL_POS_SOURCE_POINTS_POLY, LBL_POS_SOURCE_POINT_SINGLE,
+    LBL_POS_SOURCE_LOCATION, LBL_SELECT_POINT,
 )
 from util import scene_index
 from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
-from util.resource_manager import scale_css_font_sizes
 from util.math_util import format_number, wrap_shear_deg
 from util.ref_graph import extract_refs, find_cycle
+
+
+_ANCHOR_TOOLTIPS = {
+    "topleft": ("dialog.self_anchor_topleft", "Top-left"),
+    "top": ("dialog.self_anchor_top", "Top center"),
+    "topright": ("dialog.self_anchor_topright", "Top-right"),
+    "left": ("dialog.self_anchor_left", "Middle-left"),
+    "center": ("dialog.self_anchor_center", "Center"),
+    "right": ("dialog.self_anchor_right", "Middle-right"),
+    "bottomleft": ("dialog.self_anchor_bottomleft", "Bottom-left"),
+    "bottom": ("dialog.self_anchor_bottom", "Bottom center"),
+    "bottomright": ("dialog.self_anchor_bottomright", "Bottom-right"),
+    "apex": ("dialog.self_anchor_apex", "Apex"),
+    "p0": ("dialog.self_anchor_p0", "Vertex P1"),
+    "p1": ("dialog.self_anchor_p1", "Vertex P2"),
+    "p2": ("dialog.self_anchor_p2", "Vertex P3"),
+}
+
+
+def _anchor_tooltip(name: str) -> str:
+    entry = _ANCHOR_TOOLTIPS.get((name or "").strip().lower())
+    if entry:
+        return tr(entry[0], entry[1])
+    return str(name)
+
+
+def _is_static_number(text: str) -> bool:
+    s = (text or "").strip().replace(",", ".")
+    if not s:
+        return False
+    try:
+        v = float(s)
+        return math.isfinite(v)
+    except ValueError:
+        return False
 
 
 class AngleControls(QWidget):
@@ -206,23 +246,255 @@ class AngleControls(QWidget):
 
 class OrtSheet(PropertyDialogSheet):
     """
-    Tab "Geometry": Position (X, Y + anchor) · Size (W, H) · Rotation (angle).
-    Mục "Advanced" thu gọn chứa vị trí tương đối (Δ) và góc xiên.
+    Tab "Geometry" thống nhất:
+    - Với hình hỗ trợ cả hai (Rect/Oval/Clock/Scale/Triangle/Polygon/Text/Image/Video):
+      chuyển đổi rõ ràng giữa "Đa điểm (P1/P2)" (kiểu PAKMA, mặc định) và
+      "1 điểm & Kích thước (Công thức)" (kiểu JPAKMA).
+    - Với hình 2 điểm mút thuần túy (Bar/Line/Arrow/Spring/Circle/...): chỉ hiện
+      trang Đa điểm (P1/P2) kèm sơ đồ chọn nhanh.
+    - Với điều khiển UI / đồng hồ đo: chỉ hiện trang 1 điểm & Kích thước.
     """
     def __init__(self, owner=None, title: Optional[str] = None, parent=None,
-                 with_rotation: bool = True, with_shear: bool = True):
+                 with_rotation: bool = True, with_shear: bool = True,
+                 points_only: bool = False):
         super().__init__(
             owner=owner,
             title=title or tr('dialog.tab_geometry', TAB_GEOMETRY),
             parent=parent)
 
+        owner_widget = getattr(self.owner, "widget", None) if self.owner else None
+        self._supports_points = bool(getattr(owner_widget, "supports_point_binding", False))
+        self.is_points_only = bool(
+            points_only
+            or (owner_widget is not None
+                and hasattr(owner_widget, "is_point_only_widget")
+                and owner_widget.is_point_only_widget())
+        )
+        self._dual_mode = self._supports_points and not self.is_points_only
+        self._initial_pos_source = POS_SOURCE_POINTS if self._supports_points else POS_SOURCE_LOCATION
+
+        self.point_sheets = {}
+        self.polygon_points_sheet = None
+        self.point_picker = None
+        self._point_stack = None
+        self._points_page = None
+        self._location_page = None
+        self._pos_source_row = None
+        self._pos_source_group = None
+        self.btn_source_points = None
+        self.btn_source_location = None
+        self.edit_x = None
+        self.edit_y = None
+        self.edit_w = None
+        self.edit_h = None
+        self.res_x = None
+        self.res_y = None
+        self.res_w = None
+        self.res_h = None
+        self._simple_page = None
+        self._input_stack = None
+        self._formula_page = None
+        self._anchor_buttons = {}
+        self._custom_self_anchor = None
+        self._anchor_panel = None
+        self._anchor_grid = None
+        self._anchor_box = None
+        self._lbl_anchor = None
+        self.chk_delta = None
+        self.edit_x0 = None
+        self.edit_y0 = None
+        self._rel_row = None
+        self.angles = None
+        self.btn_advanced = None
+        self._adv_panel = None
+        self._syncing_simple = False
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(12)
+        layout.setSpacing(10)
 
-        # Chặn vòng lặp khi đồng bộ Đơn giản -> xterm/yterm (ô công thức bị
-        # ghi đè sẽ phát textChanged, không được quay lại ghi tiếp).
-        self._syncing_simple = False
+        # Thanh chuyển chế độ nguồn điều khiển duy nhất (chỉ hiện với widget hỗ trợ cả 2)
+        if self._dual_mode:
+            self._pos_source_row = self._build_pos_source_row(self, owner_widget)
+            layout.addWidget(self._pos_source_row)
+
+        self._pos_source_stack = QStackedWidget(self)
+        if self._supports_points:
+            self._points_page = self._build_points_page(owner_widget)
+            self._pos_source_stack.addWidget(self._points_page)
+
+        if not self.is_points_only:
+            self._location_page = self._build_location_page(owner_widget)
+            self._pos_source_stack.addWidget(self._location_page)
+
+        layout.addWidget(self._pos_source_stack)
+
+        # Khung Góc xoay + mục "Advanced" thu gọn (giữ nguyên 100% cho widget khối)
+        if not self.is_points_only:
+            if with_rotation:
+                box_rot = self.create_sub_panel(tr('dialog.grp_rotation', GRP_ROTATION))
+                v_rot = QVBoxLayout(box_rot)
+                v_rot.setContentsMargins(12, 16, 12, 12)
+                self.angles = AngleControls(box_rot, with_shear=with_shear)
+                v_rot.addWidget(self.angles)
+                layout.addWidget(box_rot)
+
+            self._adv_panel = QWidget(self)
+            _adv_v = QVBoxLayout(self._adv_panel)
+            _adv_v.setContentsMargins(0, 0, 0, 0)
+            _adv_v.setSpacing(8)
+            _adv_v.addWidget(self._rel_row)
+            if self.angles is not None and self.angles.shear_row is not None:
+                _adv_v.addWidget(self.angles.shear_row)
+            _adv_v.addWidget(QLabel(tr(
+                "dialog.advanced_tip",
+                "Relative position (Δ) and shear angle — rarely needed, hidden by default."),
+                self._adv_panel))
+
+            self.btn_advanced = QToolButton(self)
+            self.btn_advanced.setCheckable(True)
+            self.btn_advanced.setChecked(False)
+            self.btn_advanced.setArrowType(Qt.ArrowType.RightArrow)
+            self.btn_advanced.setToolButtonStyle(
+                Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            self.btn_advanced.setText(tr('dialog.grp_advanced', GRP_ADVANCED))
+            self.btn_advanced.setAutoRaise(True)
+            self.btn_advanced.clicked.connect(self._on_advanced_toggled)
+
+            layout.addWidget(self.btn_advanced)
+            self._adv_panel.setVisible(False)
+            layout.addWidget(self._adv_panel)
+
+            # Đăng ký các ô nhập liệu vào PropertyDialogSheet để hỗ trợ Input Assistant & Save Guard
+            self.register_input_target(self.edit_x)
+            self.register_input_target(self.edit_y)
+            self.register_input_target(self.edit_w)
+            self.register_input_target(self.edit_h)
+            if self.angles is not None:
+                self.register_input_target(self.angles.edit_angle)
+                if self.angles.edit_shear is not None:
+                    self.register_input_target(self.angles.edit_shear)
+
+            self.edit_x.validation_changed.connect(self._live_preview_location)
+            self.edit_y.validation_changed.connect(self._live_preview_location)
+
+            self.edit_x.set_result_label(self.res_x)
+            self.edit_y.set_result_label(self.res_y)
+            self.edit_w.set_result_label(self.res_w)
+            self.edit_h.set_result_label(self.res_h)
+
+        layout.addStretch()
+        self._update_stack_policies()
+
+    def _build_pos_source_row(self, parent, owner_widget) -> QWidget:
+        """Hàng chọn nguồn điều khiển hình học ở đầu tab Geometry."""
+        row = QWidget(parent)
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(0, 0, 0, 2)
+        lay.setSpacing(6)
+
+        lbl = QLabel(tr("dialog.pos_source_label", LBL_POS_SOURCE), row)
+        lbl.setObjectName("geometryModeLabel")
+        lay.addWidget(lbl)
+
+        kind = getattr(owner_widget, "point_geometry_kind", "bbox") if owner_widget else "bbox"
+        pts = tuple(getattr(owner_widget, "point_names", ("P1", "P2")) or ("P1", "P2"))
+        if kind == "poly":
+            pts_label = tr("dialog.pos_source_points_poly", LBL_POS_SOURCE_POINTS_POLY)
+        elif len(pts) == 1:
+            pts_label = tr("dialog.pos_source_point_single", LBL_POS_SOURCE_POINT_SINGLE)
+        elif len(pts) == 3:
+            pts_label = tr("dialog.pos_source_points_tri", LBL_POS_SOURCE_POINTS_TRI)
+        else:
+            pts_label = tr("dialog.pos_source_points", LBL_POS_SOURCE_POINTS)
+
+        self._pos_source_group = QButtonGroup(self)
+        self.btn_source_points = self._mode_button(pts_label, row)
+        self.btn_source_location = self._mode_button(
+            tr("dialog.pos_source_location", LBL_POS_SOURCE_LOCATION), row)
+        self._pos_source_group.addButton(self.btn_source_points)
+        self._pos_source_group.addButton(self.btn_source_location)
+        self.btn_source_points.setChecked(True)
+        self.btn_source_points.clicked.connect(
+            lambda: self.set_pos_source(POS_SOURCE_POINTS))
+        self.btn_source_location.clicked.connect(
+            lambda: self.set_pos_source(POS_SOURCE_LOCATION))
+        lay.addWidget(self.btn_source_points)
+        lay.addWidget(self.btn_source_location)
+        lay.addStretch(1)
+        return row
+
+    def _picker_shape_kind(self, owner_widget) -> str:
+        if owner_widget is None:
+            return "bbox"
+        cls_name = owner_widget.__class__.__name__.lower()
+        if "circle" in cls_name:
+            return "circle"
+        if "oval" in cls_name:
+            return "oval"
+        return getattr(owner_widget, "point_geometry_kind", "bbox")
+
+    def _build_points_page(self, owner_widget) -> QWidget:
+        """Trang Đa điểm (P1/P2/P3 hoặc bảng Points của Polygon)."""
+        page = QWidget(self._pos_source_stack)
+        lay = QHBoxLayout(page)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
+
+        kind = getattr(owner_widget, "point_geometry_kind", "bbox") if owner_widget else "bbox"
+        if kind == "poly":
+            from gui.dlg.polygon_points_sheet import PolygonPointsSheet
+            self.polygon_points_sheet = PolygonPointsSheet(owner=self.owner, parent=page)
+            lay.addWidget(self.polygon_points_sheet, 1)
+            return page
+
+        from gui.dlg.point_binding_sheet import PointBindingSheet
+        pts = tuple(getattr(owner_widget, "point_names", ("P1", "P2")) or ("P1", "P2"))
+        geom = owner_widget.point_adapter() if (owner_widget is not None and hasattr(owner_widget, "point_adapter")) else None
+
+        self._point_stack = QStackedWidget(page)
+        for p_name in pts:
+            ps = PointBindingSheet(
+                owner=self.owner,
+                point_name=p_name,
+                geometry=geom,
+                points=pts,
+                parent=self._point_stack,
+            )
+            # Bỏ lề ngoài thừa vì OrtSheet đã có lề chung.
+            if ps.layout() is not None:
+                ps.layout().setContentsMargins(0, 0, 0, 0)
+            self.point_sheets[p_name] = ps
+            self._point_stack.addWidget(ps)
+        lay.addWidget(self._point_stack, 1)
+
+        if len(pts) > 1:
+            picker_box = QWidget(page)
+            pv = QVBoxLayout(picker_box)
+            pv.setContentsMargins(0, 4, 0, 0)
+            pv.setSpacing(4)
+            lbl_pick = QLabel(tr("dialog.select_point", LBL_SELECT_POINT), picker_box)
+            lbl_pick.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            lbl_pick.setObjectName("geometryModeLabel")
+            self.point_picker = PointPickerWidget(
+                points=pts,
+                shape_kind=self._picker_shape_kind(owner_widget),
+                parent=picker_box,
+            )
+            self.point_picker.point_selected.connect(self.select_point)
+            pv.addWidget(lbl_pick)
+            pv.addWidget(self.point_picker, 0, Qt.AlignmentFlag.AlignHCenter)
+            pv.addStretch(1)
+            lay.addWidget(picker_box, 0, Qt.AlignmentFlag.AlignTop)
+
+        return page
+
+    def _build_location_page(self, owner_widget) -> QWidget:
+        """Trang 1 điểm & Kích thước (Position + Anchor 3x3 + Size)."""
+        page = QWidget(self._pos_source_stack)
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(12)
 
         # 1. Khung Vị trí (Position: X, Y + neo 3x3)
         box_loc = self.create_sub_panel(tr('dialog.grp_position', GRP_POSITION))
@@ -231,12 +503,8 @@ class OrtSheet(PropertyDialogSheet):
         grid_loc.setHorizontalSpacing(10)
         grid_loc.setVerticalSpacing(8)
 
-        # Hàng 0: cách nhập (0.7.17). Hai trang bên dưới cùng ghi vào cặp
-        # xterm/yterm nên file .pap không đổi định dạng.
         grid_loc.addWidget(self._build_mode_row(box_loc), 0, 0, 1, 3)
 
-        # Hai trang nhập chồng nhau: Công thức (như JPAKMA) | Đơn giản
-        # (chọn vật + điểm neo + khoảng dời).
         self._input_stack = QStackedWidget(box_loc)
         self._formula_page = QWidget(self._input_stack)
         grid_f = QGridLayout(self._formula_page)
@@ -264,32 +532,19 @@ class OrtSheet(PropertyDialogSheet):
 
         self._simple_page = SimpleLocationPanel(self._input_stack)
         self._simple_page.changed.connect(self._on_simple_changed)
-        # Neo vi tri "Don gian": widget khoi (RectWidget) duoc them 2 neo goc
-        # P1/P2 nhu PAKMA; cac widget khac giu 3 neo truc mac dinh.
-        owner_widget = getattr(self.owner, "widget", None) if self.owner else None
         self._simple_page.set_anchors(
             bool(getattr(owner_widget, "uses_corner_location_anchors", False)))
         self._input_stack.addWidget(self._formula_page)
         self._input_stack.addWidget(self._simple_page)
         grid_loc.addWidget(self._input_stack, 1, 0, 2, 3)
 
-        # --- Self-anchor picker (F): luoi 3x3 = chon DIEM CUA CHINH widget
-        # (vhat khoi) ma gia tri X/Y o ben trai tro toi. Mac dinh 'center'
-        # (dam bao file cu + hanh vi JPAKMA khong doi). 9 diem sinh tu
-        # tu-vung BLOCK_ANCHORS cua @o: ghep X{left,center,right} x Y{top,center,bottom}.
-        self._anchor_buttons = {}
-        # Diem neo rieng cua widget nam ngoai luoi (vd p0/p1/p2/apex cua tam giac).
-        self._custom_self_anchor = None
+        # --- Self-anchor picker: lưới 3x3 chọn điểm đại diện cho X/Y ---
         self._anchor_panel = QWidget(box_loc)
         self._anchor_grid = QGridLayout(self._anchor_panel)
         self._anchor_grid.setContentsMargins(0, 0, 0, 0)
         self._anchor_grid.setHorizontalSpacing(2)
         self._anchor_grid.setVerticalSpacing(2)
-        # Bo nut mac dinh (9 diem hop bao); se dung lai theo tung hinh khi mo
-        # Properties (tam giac: 3 dinh + tam; oval: tam + 4 diem giua canh).
         self._rebuild_anchor_buttons(self._default_anchor_layout())
-        # Gom nhan + luoi 3x3 thanh MOT khoi gon (nhan nam ngay tren luoi, khong
-        # bi roi ra giua hang X va hang Y nua), can trai o ben phai nhap lieu.
         self._lbl_anchor = QLabel(tr('dialog.anchor', LBL_ANCHOR))
         self._lbl_anchor.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom)
         self._anchor_box = QWidget(box_loc)
@@ -301,9 +556,7 @@ class OrtSheet(PropertyDialogSheet):
         grid_loc.addWidget(self._anchor_box, 1, 3, 2, 1,
                            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
 
-        # --- Che do Delta (vi tri tuong doi): X/Y = DO DOI so voi goc (X0, Y0) ---
-        # Mac dinh TAT -> hanh vi JPAKMA cu (toa do tuyet doi). Khi bat, x0/y0
-        # tu dien bang vi tri neo hien tai -> do doi 0 = vat dung yen tai cho.
+        # --- Chế độ Delta (vị trí tương đối) ---
         self.chk_delta = QCheckBox(tr("dialog.pos_relative", "Vị trí tương đối (Δ)"), box_loc)
         self.chk_delta.setToolTip(tr(
             "dialog.pos_relative_tip",
@@ -315,7 +568,6 @@ class OrtSheet(PropertyDialogSheet):
         self.edit_y0 = QLineEdit(box_loc)
         for _edit0 in (self.edit_x0, self.edit_y0):
             _edit0.setFixedWidth(72)
-            # Validator regex (khong phu thuoc locale): QDoubleValidator se nuot "."
             _edit0.setValidator(make_number_validator(_edit0, "float"))
             _edit0.setEnabled(False)
             _edit0.setPlaceholderText("0")
@@ -331,10 +583,8 @@ class OrtSheet(PropertyDialogSheet):
         _rel_layout.addWidget(QLabel("Y₀", self._rel_row))
         _rel_layout.addWidget(self.edit_y0)
         _rel_layout.addStretch()
-        # 0.7.6: KHONG con nam trong nhom Position — chuyen xuong muc
-        # "Advanced" (thu gon) o cuoi sheet.
 
-        layout.addWidget(box_loc)
+        v.addWidget(box_loc)
 
         # 2. Khung Kích thước (Size: Width, Height)
         box_dim = self.create_sub_panel(tr('dialog.size', LBL_SIZE))
@@ -361,69 +611,128 @@ class OrtSheet(PropertyDialogSheet):
         grid_dim.addWidget(self.edit_h, 1, 1)
         grid_dim.addWidget(self.res_h, 1, 2)
 
-        layout.addWidget(box_dim)
+        v.addWidget(box_dim)
+        return page
 
-        # 3. Khung Góc xoay (Rotation: angle + deg/rad) — gop tu tab Angle cu
-        self.angles = None
-        if with_rotation:
-            box_rot = self.create_sub_panel(tr('dialog.grp_rotation', GRP_ROTATION))
-            v_rot = QVBoxLayout(box_rot)
-            v_rot.setContentsMargins(12, 16, 12, 12)
-            self.angles = AngleControls(box_rot, with_shear=with_shear)
-            v_rot.addWidget(self.angles)
-            layout.addWidget(box_rot)
+    # ---------------------------------------- nguồn điều khiển (points | location)
+    def current_pos_source(self) -> str:
+        """Nguồn hình học đang hiển thị: 'points' hoặc 'location'."""
+        if self.is_points_only:
+            return POS_SOURCE_POINTS
+        if not self._dual_mode:
+            return POS_SOURCE_LOCATION
+        if self.btn_source_points is not None and self.btn_source_points.isChecked():
+            return POS_SOURCE_POINTS
+        return POS_SOURCE_LOCATION
 
-        # 4. Muc "Advanced" (thu gon): vi tri tuong doi (Δ) + goc xien.
-        #    Chi hien khi nguoi dung mo ra -> giao dien mac dinh gon, dung
-        #    trong tam Position/Size/Rotation; backend giu nguyen hoan toan.
-        self._adv_panel = QWidget(self)
-        _adv_v = QVBoxLayout(self._adv_panel)
-        _adv_v.setContentsMargins(0, 0, 0, 0)
-        _adv_v.setSpacing(8)
-        _adv_v.addWidget(self._rel_row)
-        if self.angles is not None and self.angles.shear_row is not None:
-            _adv_v.addWidget(self.angles.shear_row)
-        _adv_v.addWidget(QLabel(tr(
-            "dialog.advanced_tip",
-            "Relative position (Δ) and shear angle — rarely needed, hidden by default."),
-            self._adv_panel))
+    def set_pos_source(self, source: str, sync_refit: bool = True):
+        """Chuyển giữa trang Đa điểm (P1/P2) và trang 1 điểm & Kích thước (Công thức)."""
+        if self.is_points_only:
+            target = POS_SOURCE_POINTS
+        elif not self._dual_mode:
+            target = POS_SOURCE_LOCATION
+        else:
+            target = POS_SOURCE_POINTS if source == POS_SOURCE_POINTS else POS_SOURCE_LOCATION
 
-        self.btn_advanced = QToolButton(self)
-        self.btn_advanced.setCheckable(True)
-        self.btn_advanced.setChecked(False)
-        self.btn_advanced.setArrowType(Qt.ArrowType.RightArrow)
-        self.btn_advanced.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.btn_advanced.setText(tr('dialog.grp_advanced', GRP_ADVANCED))
-        self.btn_advanced.setAutoRaise(True)
-        self.btn_advanced.clicked.connect(self._on_advanced_toggled)
+        if self.btn_source_points is not None and self.btn_source_location is not None:
+            self.btn_source_points.setChecked(target == POS_SOURCE_POINTS)
+            self.btn_source_location.setChecked(target == POS_SOURCE_LOCATION)
 
-        layout.addWidget(self.btn_advanced)
-        self._adv_panel.setVisible(False)
-        layout.addWidget(self._adv_panel)
-        layout.addStretch()
+        is_pts = (target == POS_SOURCE_POINTS)
+        if is_pts and self._points_page is not None:
+            self._pos_source_stack.setCurrentWidget(self._points_page)
+        elif not is_pts and self._location_page is not None:
+            self._pos_source_stack.setCurrentWidget(self._location_page)
 
-        # Đăng ký các ô nhập liệu vào PropertyDialogSheet để hỗ trợ Input Assistant & Save Guard
-        self.register_input_target(self.edit_x)
-        self.register_input_target(self.edit_y)
-        self.register_input_target(self.edit_w)
-        self.register_input_target(self.edit_h)
-        if self.angles is not None:
-            self.register_input_target(self.angles.edit_angle)
-            if self.angles.edit_shear is not None:
-                self.register_input_target(self.angles.edit_shear)
+        if self._points_page is not None:
+            self._points_page.setEnabled(is_pts)
+        if self._location_page is not None:
+            self._location_page.setEnabled(not is_pts)
 
-        # Xem trước SỐNG: khi một ô Location được định vị hợp lệ (đã validate xong),
-        # dời ngay widget trên Canvas tới vị trí biểu thức trỏ tới (không cần bấm OK).
-        self.edit_x.validation_changed.connect(self._live_preview_location)
-        self.edit_y.validation_changed.connect(self._live_preview_location)
+        # Mục Advanced: Delta chỉ có nghĩa ở chế độ Location; Shear dùng được ở cả hai.
+        if self._rel_row is not None:
+            self._rel_row.setVisible(not is_pts)
+        if self.btn_advanced is not None:
+            has_shear = self.angles is not None and self.angles.shear_row is not None
+            adv_available = (not is_pts) or has_shear
+            self.btn_advanced.setVisible(adv_available)
+            if not adv_available and self._adv_panel is not None:
+                self._adv_panel.setVisible(False)
 
-        # Nhan ket qua 3 trang thai (Part D): hien gia tri DETERMINED / bao
-        # chua xac dinh khi UNDETERMINED, cap nhat qua validation_changed.
-        self.edit_x.set_result_label(self.res_x)
-        self.edit_y.set_result_label(self.res_y)
-        self.edit_w.set_result_label(self.res_w)
-        self.edit_h.set_result_label(self.res_h)
+        self._update_stack_policies()
+        if sync_refit:
+            owner = self.get_owner()
+            if owner is not None:
+                if hasattr(owner, "_update_input_assistance_state"):
+                    owner._update_input_assistance_state()
+                if hasattr(owner, "_refit_width_to_content"):
+                    owner._refit_width_to_content()
+
+    def select_point(self, point_name: str):
+        """Chuyển nhanh tới điểm P1/P2/P3 trong trang Đa điểm."""
+        if self._point_stack is None or not self.point_sheets:
+            return
+        ps = self.point_sheets.get(point_name)
+        if ps is None:
+            return
+        prev = self._point_stack.currentWidget()
+        if prev is not None and prev is not ps and hasattr(prev, "sheet_leave"):
+            prev.sheet_leave()
+        self._point_stack.setCurrentWidget(ps)
+        if self.point_picker is not None:
+            self.point_picker.set_current_point(point_name)
+        if hasattr(ps, "sheet_enter"):
+            ps.sheet_enter()
+        self._update_stack_policies()
+
+    def _update_stack_policies(self):
+        """Chỉ giữ size policy Preferred cho trang đang hiện để dialog không bị phình thừa."""
+        for stack in (self._pos_source_stack, self._point_stack):
+            if stack is None:
+                continue
+            cur = stack.currentWidget()
+            for i in range(stack.count()):
+                w = stack.widget(i)
+                if w is cur:
+                    w.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+                else:
+                    w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+            stack.adjustSize()
+
+    def bind_formula_contexts(self):
+        super().bind_formula_contexts()
+        for ps in self.point_sheets.values():
+            if hasattr(ps, "bind_formula_contexts"):
+                ps.bind_formula_contexts()
+        if self.polygon_points_sheet is not None and hasattr(self.polygon_points_sheet, "bind_formula_contexts"):
+            self.polygon_points_sheet.bind_formula_contexts()
+
+    def sheet_enter(self):
+        if self.current_pos_source() == POS_SOURCE_POINTS and self._point_stack is not None:
+            cur = self._point_stack.currentWidget()
+            if cur is not None and hasattr(cur, "sheet_enter"):
+                cur.sheet_enter()
+
+    def sheet_leave(self):
+        if self._point_stack is not None:
+            cur = self._point_stack.currentWidget()
+            if cur is not None and hasattr(cur, "sheet_leave"):
+                cur.sheet_leave()
+
+    def get_input_assistance(self):
+        if self.current_pos_source() == POS_SOURCE_POINTS:
+            # Nếu con trỏ đang đứng ở ô góc xoay/xiên của OrtSheet thì dùng IA của OrtSheet.
+            if self.angles is not None and self.angles.hasFocus():
+                return super().get_input_assistance()
+            if self._point_stack is not None:
+                cur = self._point_stack.currentWidget()
+                if cur is not None and hasattr(cur, "get_input_assistance"):
+                    ia = cur.get_input_assistance()
+                    if ia is not None:
+                        return ia
+            if self.is_points_only:
+                return None
+        return super().get_input_assistance()
 
     @staticmethod
     def _anchor_offset_scene(widget, anchor: str, w: float, h: float):
@@ -497,23 +806,60 @@ class OrtSheet(PropertyDialogSheet):
                                           base_x=base_x, base_y=base_y)
 
     def _on_anchor_button_clicked(self):
-        """Bấm một điểm neo trong lưới 3x3: GIỮ NGUYÊN giá trị X/Y và DỜI vật để
-        điểm neo (đối diện qua tâm) rơi đúng giá trị toạ độ đó.
-
-        Nhờ đổi dấu vector lệch neo trong `Widget._apply_anchor_position`, vật dịch
-        CÙNG hướng với nút: ấn `top` -> đi LÊN, `bottom` -> đi XUỐNG, `left` ->
-        sang TRÁI, `right` -> sang PHẢI; ấn `center` -> quay về vị trí giữa; ấn
-        lặp cùng một nút -> lần 2 không dịch (vì neo đã ghim đúng toạ độ).
-
-        Áp cho cả số thuần lẫn công thức; KHÔNG ghi lại X/Y. Model chỉ đổi khi bấm
-        OK (live preview không ghi), nên Cancel khôi phục nguyên vị trí.
+        """Bấm một điểm neo trong lưới 3x3:
+        - Nếu X/Y là số tĩnh: GIỮ NGUYÊN vị trí vật trên canvas, cập nhật 2 ô X/Y
+          hiển thị đúng tọa độ của điểm neo mới (chuẩn Figma/Illustrator).
+        - Nếu X/Y là công thức động: giữ nguyên công thức, xem trước vật dời để
+          điểm neo mới bám đúng tọa độ công thức.
+        Model chỉ đổi khi bấm OK, nên Cancel luôn khôi phục nguyên vị trí.
         """
-        # Nguoi dung chu dong chon nut luoi -> bo neo rieng (p0/p1/p2/apex) neu co.
+        if self.edit_x is None or self.edit_y is None:
+            return
         self._custom_self_anchor = None
         new_anchor = self._selected_anchor()
-        self._preview_location(force=True)
-        if getattr(self, "_loaded_state", None) is not None:
-            self._loaded_state["anchor"] = new_anchor
+        widget = self._resolve_owner_widget()
+        st = getattr(self, "_loaded_state", None)
+
+        x_static = _is_static_number(self.edit_x.text())
+        y_static = _is_static_number(self.edit_y.text())
+
+        if (x_static or y_static) and widget is not None and hasattr(widget, "self_anchor_local_point"):
+            try:
+                pt = widget.mapToScene(widget.self_anchor_local_point(new_anchor))
+                new_ax, new_ay = float(pt.x()), float(pt.y())
+            except Exception:
+                new_ax = new_ay = None
+            if new_ax is not None and new_ay is not None:
+                rel = self._delta_enabled()
+                base_x = self._parse_float(self.edit_x0.text(), 0.0) if rel else 0.0
+                base_y = y_user_to_scene(self._parse_float(self.edit_y0.text(), 0.0)) if rel else 0.0
+                self._syncing_simple = True
+                try:
+                    if x_static:
+                        disp_x = self._fmt(new_ax - base_x if rel else new_ax)
+                        self.edit_x.setText(disp_x)
+                        self.edit_x.set_current_value(new_ax - base_x if rel else new_ax)
+                        if st is not None:
+                            st["x"] = disp_x
+                            st["raw_ax"] = new_ax
+                    if y_static:
+                        disp_y = self._fmt(y_scene_to_user(new_ay - base_y if rel else new_ay))
+                        self.edit_y.setText(disp_y)
+                        self.edit_y.set_current_value(y_scene_to_user(new_ay - base_y if rel else new_ay))
+                        if st is not None:
+                            st["y"] = disp_y
+                            st["raw_ay"] = new_ay
+                finally:
+                    self._syncing_simple = False
+                if st is not None:
+                    st["anchor"] = new_anchor
+                if self._simple_page is not None and self.current_input_mode() == LOCATION_MODE_SIMPLE:
+                    self.set_input_mode(LOCATION_MODE_SIMPLE, show_hint=False)
+
+        if not (x_static and y_static):
+            self._preview_location(force=True)
+            if st is not None:
+                st["anchor"] = new_anchor
 
     def _delta_enabled(self) -> bool:
         """Che do vi tri tuong doi (Delta) co dang bat khong."""
@@ -633,7 +979,7 @@ class OrtSheet(PropertyDialogSheet):
         lay.setSpacing(6)
 
         lbl = QLabel(tr('dialog.location_input_mode', LBL_INPUT_MODE), row)
-        lbl.setStyleSheet("color:#475569;")
+        lbl.setObjectName("geometryModeLabel")
         lay.addWidget(lbl)
 
         self._mode_group = QButtonGroup(self)
@@ -653,25 +999,20 @@ class OrtSheet(PropertyDialogSheet):
         lay.addWidget(self.btn_mode_formula)
 
         self.lbl_mode_hint = QLabel("", row)
-        self.lbl_mode_hint.setStyleSheet(scale_css_font_sizes("color:#B45309;font-size:11px;"))
+        self.lbl_mode_hint.setObjectName("geometryModeHint")
         self.lbl_mode_hint.setWordWrap(True)
         lay.addWidget(self.lbl_mode_hint, 1)
         return row
 
     @staticmethod
     def _mode_button(text: str, parent) -> QToolButton:
-        """Nút chọn cách nhập dạng viên thuốc, cùng họ màu với lưới neo 3x3."""
+        """Nút chọn chế độ dạng viên thuốc (style tập trung ở dialog.qss)."""
         btn = QToolButton(parent)
+        btn.setObjectName("geometryModeBtn")
         btn.setText(text)
         btn.setCheckable(True)
         btn.setAutoExclusive(True)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.setStyleSheet(
-            "QToolButton{border:1px solid #CBD5E1;background:#F8FAFC;"
-            "border-radius:4px;padding:3px 12px;color:#0F172A;}"
-            "QToolButton:hover{background:#E2E8F0;}"
-            "QToolButton:checked{background:#2563EB;"
-            "border:1px solid #1D4ED8;color:#FFFFFF;}")
         return btn
 
     def _on_simple_changed(self):
@@ -787,16 +1128,11 @@ class OrtSheet(PropertyDialogSheet):
         self._anchor_buttons = {}
         for name, row, col in items:
             btn = QToolButton(self._anchor_panel)
+            btn.setObjectName("anchorDotBtn")
             btn.setCheckable(True)
             btn.setAutoExclusive(True)
             btn.setFixedSize(17, 17)
-            btn.setToolTip(name)
-            btn.setStyleSheet(
-                "QToolButton{border:1px solid #CBD5E1;background:#F8FAFC;"
-                "border-radius:3px;}"
-                "QToolButton:hover{background:#E2E8F0;}"
-                "QToolButton:checked{background:#2563EB;border:1px solid #1D4ED8;}"
-            )
+            btn.setToolTip(_anchor_tooltip(name))
             btn.clicked.connect(self._on_anchor_button_clicked)
             self._anchor_grid.addWidget(btn, row, col)
             self._anchor_buttons[name] = btn
@@ -880,8 +1216,23 @@ class OrtSheet(PropertyDialogSheet):
         return find_cycle(edges, my_name)
 
     def validate_all_inputs(self):
-        """Mo rong Save Guard: ngoai cu phap tung o, con chan VONG tham chieu vi
-        tri cross-object (G). Neu khep vong -> bao loi + tu choi luu (kieu Excel)."""
+        """Mo rong Save Guard theo nguon hinh hoc dang hoat dong."""
+        if self.current_pos_source() == POS_SOURCE_POINTS:
+            if self.polygon_points_sheet is not None:
+                ok, wid, msg = self.polygon_points_sheet.validate_all_inputs()
+                if not ok:
+                    return ok, wid, msg
+            for p_name, ps in self.point_sheets.items():
+                ok, wid, msg = ps.validate_all_inputs()
+                if not ok:
+                    self.select_point(p_name)
+                    return ok, wid, msg
+            if self.angles is not None:
+                for ed in (self.angles.edit_angle, self.angles.edit_shear):
+                    if ed is not None and ed.isEnabled() and hasattr(ed, "is_valid") and not ed.is_valid():
+                        return False, ed, ed.get_error_message()
+            return True, None, ""
+
         ok, wid, msg = super().validate_all_inputs()
         if not ok:
             return ok, wid, msg
@@ -900,6 +1251,17 @@ class OrtSheet(PropertyDialogSheet):
         return format_number(v)
 
     def load_properties(self, model: WidgetModel):
+        # Nạp các sheet Đa điểm nhúng (nếu có)
+        for ps in self.point_sheets.values():
+            ps.load_properties(model)
+        if self.polygon_points_sheet is not None:
+            self.polygon_points_sheet.load_properties(model)
+
+        if self.is_points_only:
+            self._initial_pos_source = POS_SOURCE_POINTS
+            self.set_pos_source(POS_SOURCE_POINTS, sync_refit=False)
+            return
+
         exported_vars = self.get_exported_variables()
         all_vars = self.get_all_model_variables()
         for edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):
@@ -907,39 +1269,25 @@ class OrtSheet(PropertyDialogSheet):
         if self.angles is not None:
             self.angles.set_allowed_variables(exported_vars, all_vars)
 
-        # Model luu ATTR_X/Y = goc TREN-TRAI (dung dinh dang .pap cua Java), dong co
-        # update_from_model quy tam = x + w/2. Nhung theo OrtSheet.java (JPAKMA), o
-        # Location HIEN VA LAP THEO TAM (center): getCenterFromModel = (x + w/2,
-        # y + h/2), save dung getMoveCenterCommand + getResizeCommand nen DOI CHIEU
-        # DIEN RA QUANH TAM (giu tam co dinh). Ban porttruong day hien top-left ->
-        # khi doi Width/Height thi tam DI DONG (hinh 'nhay vi tri'). Sua: hien TAM.
         w0 = float(model.get(ATTR_WIDTH, 50))
         h0 = float(model.get(ATTR_HEIGHT, 50))
 
-        # F: diem neo dang luu (center = mac dinh = hanh vi cu). Ap vao cong
-        # thuc quy doi top-left -> vi tri diem neo de Hien thi o Location.
-        # Tap neo hop le lay tu chinh widget (tam giac co them p0/p1/p2/apex)
-        # de neo ngoai luoi 3x3 khong bi ep ve center roi xoa khi luu.
         _owner = self.get_owner()
         _w = getattr(_owner, "widget", None) if _owner else None
         _anchor_applies = self._anchor_applies(_w)
-        # Dung lai bo nut theo tung hinh: tam giac 4 nut (3 dinh + tam), oval 5 nut.
         self._rebuild_anchor_buttons(self._anchor_layout_for(_w))
         _anch = (model.get_string(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
         if not _anchor_applies or _anch not in self._valid_anchors_for(_w):
             _anch = SELF_ANCHOR_DEFAULT
         self._set_selected_anchor(_anch)
-        # An bo chon anchor khi widget khong dung (2 diem mut / da giac).
         self._set_anchor_visible(_anchor_applies)
 
-        # Vi tri DIEM NEO dang dat tren workspace: dung de HIEN THI va lam goc Delta.
+        # Vị trí CHÍNH ĐIỂM NEO trên Scene: anchor = center + off (thống nhất 1 dấu toàn hệ thống).
         cx0 = float(model.get(ATTR_X, 0)) + 0.5 * w0
         cy0 = float(model.get(ATTR_Y, 0)) + 0.5 * h0
         off_x0, off_y0 = self._anchor_offset_scene(_w, _anch, w0, h0)
-        # X/Y = điểm ĐỐI DIỆN điểm neo qua tâm (nút neo hành xử như bàn di chuyển:
-        # ấn trên-trái -> vật đi lên-trái). center -> off=0 -> giữ nguyên như cũ.
-        design_ax = cx0 - off_x0
-        design_ay = cy0 - off_y0
+        design_ax = cx0 + off_x0
+        design_ay = cy0 + off_y0
 
         # Che do Delta (vi tri tuong doi): goc (X0, Y0) nam trong model, con hai o
         # X/Y chi hien DO DOI so voi goc -> khong bi "nhay" khi chay mo phong.
@@ -1025,9 +1373,7 @@ class OrtSheet(PropertyDialogSheet):
             "raw_base_y": base_y,
         }
 
-        # 0.7.17: chon cach HIEN THI theo du lieu vua nap. Neu model da luu
-        # che do (ATTR_LOCATION_MODE) thi uu tien khoi phuc dung che do nguoi
-        # dung da chon; file cu khong co key -> suy dien tu term nhu truoc.
+        # 0.7.17: chon cach HIEN THI trong trang Location theo du lieu vua nap.
         saved_mode = (model.get_string(ATTR_LOCATION_MODE, "") or "").strip().lower()
         if saved_mode == LOCATION_MODE_FORMULA:
             self.set_input_mode(LOCATION_MODE_FORMULA, show_hint=False)
@@ -1037,32 +1383,86 @@ class OrtSheet(PropertyDialogSheet):
         else:
             self._sync_mode_from_terms()
 
+        # Nguồn hình học ban đầu (Single Source of Truth): file .pap cũ có công thức
+        # tự mở ở 'location'; hình vẽ mới / đã dùng P1/P2 mở thẳng ở 'points' (PAKMA).
+        if self._dual_mode and _w is not None and hasattr(_w, "effective_pos_source"):
+            initial_source = _w.effective_pos_source()
+        elif self._supports_points:
+            initial_source = POS_SOURCE_POINTS
+        else:
+            initial_source = POS_SOURCE_LOCATION
+        self._initial_pos_source = initial_source
+        self.set_pos_source(initial_source, sync_refit=False)
+
+    def _save_embedded_points(self, model: WidgetModel, force: bool = False):
+        """Lưu toàn bộ cấu hình Đa điểm nhúng (PointBindingSheet / PolygonPointsSheet)."""
+        if self.polygon_points_sheet is not None:
+            self.polygon_points_sheet.save_properties(model, force=force)
+            return
+        if not self.point_sheets:
+            return
+        any_dirty = force or any(ps.is_dirty() for ps in self.point_sheets.values())
+        if not any_dirty:
+            # Không có gì thay đổi: chỉ giữ cache đồng bộ, không ghi đè hình học (0px drift).
+            for ps in self.point_sheets.values():
+                ps.save_properties(model, force=False)
+            return
+
+        from util.point_binding import (
+            MODE_ABSOLUTE, point_attr, resolve_point_live, write_binding,
+        )
+        model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
+        sheets_list = list(self.point_sheets.values())
+        first = sheets_list[0]
+        # 1. Ghi toàn bộ binding + null point của mọi điểm trước để Rel-to đọc đúng điểm kia.
+        for ps in sheets_list:
+            binding = ps._binding_from_ui()
+            write_binding(model, ps.point_name, binding)
+            ps._write_null(model, ps.point_name, binding.mode == MODE_ABSOLUTE)
+
+        # 2. Giải tất cả điểm MỘT LẦN và áp vào hình học widget.
+        visiting = set()
+        coords = {
+            p: resolve_point_live(model, p, first._lookup, visiting, first.geometry)
+            for p in first.points
+        }
+        first.geometry.apply(model, [coords[p] for p in first.points])
+        for p in first.points:
+            vx, vy = coords[p]
+            model.put(point_attr(p, "x"), int(vx) if float(vx).is_integer() else float(vx))
+            model.put(point_attr(p, "y"), int(vy) if float(vy).is_integer() else float(vy))
+
     def save_properties(self, model: WidgetModel):
-        # Chan term TU-THAM-CHIEU symbolic ve HANG SO truoc khi luu (parity
-        # fusspunkt/endpunkt sheet): '<rect1>.width' trong Width cua rect1 la
-        # vong tron -> khong giai duoc luc runtime/preview.
+        active_source = self.current_pos_source()
+        switched = (active_source != getattr(self, "_initial_pos_source", active_source))
+
+        # --- Chế độ Đa điểm (P1/P2/P3/Points) ---
+        if active_source == POS_SOURCE_POINTS:
+            if self.angles is not None:
+                self.angles.edit_angle.normalize_self_refs()
+                if self.angles.edit_shear is not None:
+                    self.angles.edit_shear.normalize_self_refs()
+                self.angles.save(model)
+            self._save_embedded_points(model, force=switched)
+            return
+
+        # --- Chế độ 1 điểm & Kích thước (Location + Anchor + Công thức) ---
+        if self._dual_mode:
+            model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
         for _edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):
             _edit.normalize_self_refs()
-        # Luu che do nhap dang chon (Simple/Formula) vao model de mo lai dung
-        # che do; gia tri thuc thi van la xterm/yterm (khong doi .pap schema).
         model.put(ATTR_LOCATION_MODE, self.current_input_mode())
         if self.angles is not None:
             self.angles.edit_angle.normalize_self_refs()
             if self.angles.edit_shear is not None:
                 self.angles.edit_shear.normalize_self_refs()
             self.angles.save(model)
-        # F: luu diem neo (chi khi khac center de file cu / mac dinh khong lan
-        # thuoc tinh thua). center -> u=v=0.5 -> cong thuc duoi quy ve cx-w/2 nhu cu.
         _anch = self._selected_anchor()
         if _anch and _anch != SELF_ANCHOR_DEFAULT:
             model.put(ATTR_SELF_ANCHOR, _anch)
         else:
             model.remove(ATTR_SELF_ANCHOR)
         st = getattr(self, "_loaded_state", None) or {}
-        # XU LY Width/Height TRUOC de co kich thuoc dang dung cho quy doi TAM ->
-        # top-left, va de DOI CHIEU GIU CO DINH TAM (parity getResizeCommand):
-        # khi chi thay doi chieu rong/cao ma tam (o X/Y) khong doi -> goc top-left
-        # tu dong tinh lai = center - moi_size/2 nen tam standing yen.
         tw = self.edit_w.text().strip()
         try:
             w_val = float(tw)
@@ -1093,8 +1493,6 @@ class OrtSheet(PropertyDialogSheet):
                 model.remove(ATTR_TERM_HEIGHT)
             h_used = float(model.get(ATTR_HEIGHT, 50))
 
-        # Dong bo kich thuoc / goc xoay / huong tam giac tren widget chu truoc khi
-        # tinh offset diem neo de save_properties khop 100% voi update_from_model.
         _owner = self.get_owner()
         _w = getattr(_owner, "widget", None) if _owner else None
         if _w is not None and not (hasattr(_w, "p_from") and hasattr(_w, "p_to")):
@@ -1112,16 +1510,14 @@ class OrtSheet(PropertyDialogSheet):
 
         off_x, off_y = self._anchor_offset_scene(_w, _anch, w_used, h_used)
 
-        # --- Goc Delta (X0, Y0): doc o nhap; trong -> vi tri neo hien tai ---
+        # --- Gốc Delta (X0, Y0): anchor = center + off ---
         rel = self._delta_enabled()
-        fallback_ax = float(model.get(ATTR_X, 0)) + 0.5 * w_used - off_x
-        fallback_ay = float(model.get(ATTR_Y, 0)) + 0.5 * h_used - off_y
+        fallback_ax = float(model.get(ATTR_X, 0)) + 0.5 * w_used + off_x
+        fallback_ay = float(model.get(ATTR_Y, 0)) + 0.5 * h_used + off_y
         if rel and self.edit_x0.text().strip() == st.get("x0") and st.get("rel") and "raw_base_x" in st:
             base_x = float(st["raw_base_x"])
         else:
             base_x = self._parse_float(self.edit_x0.text(), fallback_ax) if rel else 0.0
-        # 0.8.11: ô Y₀ người dùng nhập theo Y-hướng-lên -> lật sang scene trước
-        # khi lưu/trừ; ô trống thì gốc lấy bằng vị trí neo hiện tại (scene).
         if rel and self.edit_y0.text().strip() == st.get("y0") and st.get("rel") and "raw_base_y" in st:
             base_y = float(st["raw_base_y"])
         else:
@@ -1137,8 +1533,7 @@ class OrtSheet(PropertyDialogSheet):
             model.remove(ATTR_BASE_X)
             model.remove(ATTR_BASE_Y)
 
-        # Luu X: X/Y = điểm ĐỐI DIỆN neo qua tâm -> goc tren-trai = (x + off_x) - w/2
-        # (Delta: tri tuyet doi = X0 + do doi).
+        # Lưu X: X = tọa độ CHÍNH điểm neo -> center = ax - off_x -> tl_x = (ax - off_x) - w/2
         tx = self.edit_x.text().strip()
         try:
             delta_x = float(tx)
@@ -1147,7 +1542,7 @@ class OrtSheet(PropertyDialogSheet):
                 ax = float(st["raw_ax"])
             else:
                 ax = base_x + delta_x if rel else delta_x
-            tl_x = (ax + off_x) - 0.5 * w_used
+            tl_x = (ax - off_x) - 0.5 * w_used
             model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
             model.remove(ATTR_TERM_X)
         except ValueError:
@@ -1156,11 +1551,10 @@ class OrtSheet(PropertyDialogSheet):
             else:
                 model.remove(ATTR_TERM_X)
             if rel:
-                tl_x = (base_x + off_x) - 0.5 * w_used
+                tl_x = (base_x - off_x) - 0.5 * w_used
                 model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
 
-        # Luu Y: nhu X nhưng ô hiển thị theo Y-hướng-lên (0.8.11): số thuần thì
-        # lật dấu truoc khi quy ve goc tren-trai = (ay + off_y) - h/2; công thức lưu nguyên.
+        # Lưu Y: tương tự X (quy đổi Y hướng lên -> Scene trước khi trừ off_y)
         ty = self.edit_y.text().strip()
         try:
             delta_y = float(ty)
@@ -1169,7 +1563,7 @@ class OrtSheet(PropertyDialogSheet):
                 ay = float(st["raw_ay"])
             else:
                 ay = base_y - delta_y if rel else y_user_to_scene(delta_y)
-            tl_y = (ay + off_y) - 0.5 * h_used
+            tl_y = (ay - off_y) - 0.5 * h_used
             model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
             model.remove(ATTR_TERM_Y)
         except ValueError:
@@ -1178,5 +1572,12 @@ class OrtSheet(PropertyDialogSheet):
             else:
                 model.remove(ATTR_TERM_Y)
             if rel:
-                tl_y = (base_y + off_y) - 0.5 * h_used
+                tl_y = (base_y - off_y) - 0.5 * h_used
                 model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
+
+        # Đồng bộ cache p*_x/y (nếu model từng có ở chế độ tĩnh) để chuyển sang Points không bị lệch
+        if self.point_sheets:
+            for ps in self.point_sheets.values():
+                ps.save_properties(model, force=False)
+        elif self.polygon_points_sheet is not None:
+            self.polygon_points_sheet.save_properties(model, force=False)

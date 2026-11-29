@@ -156,14 +156,8 @@ class PointBindingSheet(PropertyDialogSheet):
             # Mọi nút cùng bề rộng (lấp đầy cột) -> hàng nút đều nhau như PAKMA.
             btn.setSizePolicy(QSizePolicy.Policy.Expanding,
                               QSizePolicy.Policy.Fixed)
+            btn.setObjectName("pointModeBtn")
             btn.setToolTip(tip)
-            btn.setStyleSheet(
-                "QToolButton{border:1px solid #CBD5E1;background:#F8FAFC;"
-                "border-radius:3px;padding:2px 8px;text-align:left;color:#0F172A;}"
-                "QToolButton:hover{background:#E2E8F0;}"
-                "QToolButton:checked{background:#2563EB;border:1px solid #1D4ED8;"
-                "border-left:4px solid #F59E0B;color:#FFFFFF;font-weight:bold;}"
-            )
             btn.clicked.connect(self._on_mode_clicked)
             self._mode_group.addButton(btn)
             self._mode_buttons[mode] = btn
@@ -193,8 +187,8 @@ class PointBindingSheet(PropertyDialogSheet):
             "dialog.point_desc_absolute",
             "Place the point at an absolute coordinate (constant, or an offset "
             "from a null point)."), page_abs)
+        abs_desc.setObjectName("pointModeDesc")
         abs_desc.setWordWrap(True)
-        abs_desc.setStyleSheet("font-style: italic; color: #64748B;")
         abs_lay.addWidget(abs_desc)
 
         # Độ rộng thống nhất cho cột nhãn trái trên cả 3 trang (thẳng hàng 1 trục dọc).
@@ -261,8 +255,8 @@ class PointBindingSheet(PropertyDialogSheet):
         null_lay.setContentsMargins(0, 4, 0, 0)
         null_lay.setSpacing(6)
         null_sep = QFrame(self.null_box)
+        null_sep.setObjectName("pointSectionSep")
         null_sep.setFrameShape(QFrame.Shape.HLine)
-        null_sep.setStyleSheet("color: #E2E8F0;")
         null_lay.addWidget(null_sep)
 
         mode_null_row = QWidget(self.null_box)
@@ -327,8 +321,8 @@ class PointBindingSheet(PropertyDialogSheet):
             "dialog.point_desc_relative",
             "Place the point relative to a point of another object, plus an "
             "offset."), page_ref)
+        ref_desc.setObjectName("pointModeDesc")
         ref_desc.setWordWrap(True)
-        ref_desc.setStyleSheet("font-style: italic; color: #64748B;")
         ref_lay.addWidget(ref_desc)
 
         self.r_cartesian = QRadioButton(
@@ -400,8 +394,8 @@ class PointBindingSheet(PropertyDialogSheet):
         fixed_desc = QLabel(tr(
             "dialog.point_fixed_hint",
             "The point stays at its current position."), page_fixed)
+        fixed_desc.setObjectName("pointModeDesc")
         fixed_desc.setWordWrap(True)
-        fixed_desc.setStyleSheet("font-style: italic; color: #64748B;")
         fixed_lay.addWidget(fixed_desc)
         # "Display in background" đã chuyển ra FOOTER chung của PropertyDialog
         # (một checkbox duy nhất, hiển thị cho mọi tab) — không còn ở đây.
@@ -426,8 +420,8 @@ class PointBindingSheet(PropertyDialogSheet):
             "dialog.point_relto_hint",
             "Place this point relative to {point} of this element, plus an offset.",
             point=_other), page_relto)
+        relto_hint.setObjectName("pointModeDesc")
         relto_hint.setWordWrap(True)
-        relto_hint.setStyleSheet("font-style: italic; color: #64748B;")
         relto_lay.addWidget(relto_hint)
 
         # Chọn ĐỈNH MỐC cho Rel-to: chỉ hiện khi có >= 2 lựa chọn (Triangle 3 đỉnh);
@@ -826,26 +820,29 @@ class PointBindingSheet(PropertyDialogSheet):
         return snap != self._ui_snapshot()
 
     def _any_point_sheet_dirty(self) -> bool:
-        """True nếu tab P này hoặc bất kỳ tab P cùng hộp thoại nào đã được sửa."""
+        """True nếu tab P này hoặc bất kỳ sheet P cùng hộp thoại nào đã được sửa."""
         if self.is_dirty():
             return True
         owner = self.get_owner()
-        sheets = getattr(owner, "sheets", None) if owner else None
-        if not sheets:
+        if owner is None:
             return False
-        for sheet in sheets:
+        if hasattr(owner, "all_point_sheets") and callable(owner.all_point_sheets):
+            siblings = owner.all_point_sheets()
+        else:
+            siblings = getattr(owner, "sheets", None) or []
+        for sheet in siblings:
             if isinstance(sheet, PointBindingSheet) and sheet is not self:
                 if sheet.is_dirty():
                     return True
         return False
 
-    def save_properties(self, model):
+    def save_properties(self, model, force: bool = False):
         this_point = self.point_name
 
-        # Không có tab P nào bị chỉnh sửa -> KHÔNG ghi đè hình học/term vừa
-        # lưu từ tab Geometry (OrtSheet). Chỉ đồng bộ lại toạ độ cache p*_x/y
-        # nếu model vốn đã lưu trước đó ở chế độ Absolute hằng số.
-        if not self._any_point_sheet_dirty():
+        # Không có sheet P nào bị chỉnh sửa (và không bị ép lưu khi chuyển chế độ)
+        # -> KHÔNG ghi đè hình học/term đang có. Chỉ đồng bộ lại cache p*_x/y nếu
+        # model vốn đang ở chế độ Absolute hằng số.
+        if not force and not self._any_point_sheet_dirty():
             if model.contains(point_attr(this_point, "x")) or model.contains(point_attr(this_point, "y")):
                 b = self._read_binding(model, this_point)
                 if b.mode == MODE_ABSOLUTE and not b.polar and not b.displace:
@@ -854,6 +851,9 @@ class PointBindingSheet(PropertyDialogSheet):
                         model.put(point_attr(this_point, "x"), _clean(cur[0]))
                         model.put(point_attr(this_point, "y"), _clean(cur[1]))
             return
+
+        from util.constants import ATTR_POS_SOURCE, POS_SOURCE_POINTS
+        model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
 
         binding = self._binding_from_ui()
         write_binding(model, this_point, binding)

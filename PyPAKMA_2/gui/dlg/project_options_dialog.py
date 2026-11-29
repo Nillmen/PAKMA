@@ -26,7 +26,7 @@ from util.constants import (
     GRP_LOADING, LBL_RUN_IMMEDIATELY, LBL_REMEMBER_SIZE,
     GRP_SCRIPT, LBL_AUTO_SCRIPT, LBL_LOOPED_EXECUTION,
     LOOP_MODE_SINGLE, LOOP_MODE_ENDLESS,
-    LBL_SCRIPT_MODE, SCRIPT_MODE_LBL_AUTO, SCRIPT_MODE_LBL_ODE, SCRIPT_MODE_LBL_SCRIPT,
+    LBL_EXECUTION_MODE, SCRIPT_MODE_LBL_AUTO, SCRIPT_MODE_LBL_ODE, SCRIPT_MODE_LBL_SCRIPT,
     GRP_STAMPING, LBL_EVERY, LBL_STEPS, LBL_STAMP_CLEAR,
     GRP_MODELING, LBL_MODEL_IN_ANIMATION, TIP_MODEL_IN_ANIMATION,
     GRP_SOLVER_METHOD, SOLVER_EULER, SOLVER_EULER_ENHANCED, SOLVER_RUNGE_KUTTA,
@@ -176,7 +176,7 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         box_script.addLayout(row_loop)
 
         row_mode = QHBoxLayout()
-        row_mode.addWidget(QLabel(tr('projopt.script_mode', LBL_SCRIPT_MODE)))
+        row_mode.addWidget(QLabel(tr('projopt.script_mode', LBL_EXECUTION_MODE)))
         self.combo_script_mode = QComboBox()
         self.combo_script_mode.addItem(tr('projopt.script_mode_auto', SCRIPT_MODE_LBL_AUTO), SCRIPT_MODE_AUTO)
         self.combo_script_mode.addItem(tr('projopt.script_mode_ode', SCRIPT_MODE_LBL_ODE), SCRIPT_MODE_ODE)

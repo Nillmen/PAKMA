@@ -20,6 +20,7 @@ from util.constants import (
     SHAPE_PREFIX_LINE, LINE_DEFAULT_WIDTH, LINE_DEFAULT_HEIGHT,
     LINE_COLOR, LINE_WIDTH, LINE_BREADTH,
     ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR,
+    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR, POINT_MARKER_MARGIN,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -62,6 +63,10 @@ class LineWidget(ArrowWidget):
         if math.isnan(p2.x()) or math.isnan(p2.y()):
             p2 = p1
         half_b = max(self._line_thickness(), getattr(self, "breadth", LINE_BREADTH)) / 2.0 + 6.0
+        half_b = max(
+            max(self._line_thickness(), getattr(self, "breadth", LINE_BREADTH)) / 2.0 + 6.0,
+            POINT_MARKER_MARGIN,
+        )
         min_x = min(p1.x(), p2.x()) - half_b
         min_y = min(p1.y(), p2.y()) - half_b
         max_x = max(p1.x(), p2.x()) + half_b

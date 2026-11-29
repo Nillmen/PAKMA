@@ -19,7 +19,7 @@ from util.constants import (
     ATTR_FOOT_LINE, ATTR_HEAD_LINE, ATTR_FOOT_COLOR, ATTR_HEAD_COLOR,
     MULTI_VECTOR_FOOT_COLOR, MULTI_VECTOR_HEAD_COLOR,
     MULTI_VECTOR_STYLE_PLAIN, MULTI_VECTOR_STYLE_ARROW, MULTI_VECTOR_STYLE_BALL,
-    ATTR_COLOR, ATTR_ZORDER
+    ATTR_COLOR, ATTR_ZORDER, POINT_MARKER_MARGIN
 )
 
 
@@ -225,7 +225,7 @@ class MultiVectorWidget(Widget):
         self._in_init = False
 
         # Khung bao quanh động kèm lề an toàn cho nét vẽ và đầu mũi tên
-        margin = max(float(weight) * 6.0, 14.0)
+        margin = max(float(weight) * 6.0, POINT_MARKER_MARGIN)
         self._bounding_rect = QRectF(
             min_x - margin,
             min_y - margin,
@@ -414,15 +414,12 @@ class MultiVectorWidget(Widget):
         from gui.dlg.multi_vector_prop_sheet import MultiVectorPropSheet
         from gui.dlg.multi_vector_elements_sheet import MultiVectorElementsSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
-        from util.point_geometry import FROMTO_XY
+        from gui.dlg.ort_sheet import OrtSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        # Thu tu them: Vectors, P1/P2, Coordinate (BACK), General (FRONT chen dau)
-        # -> [General, Vectors, P1, P2, Coordinate system].
+        # Thu tu them: Vectors, Geometry (P1/P2), Coordinate (BACK), General (FRONT chen dau)
         pd.add_sheet(MultiVectorElementsSheet(pd))
-        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=FROMTO_XY))
-        pd.add_sheet(PointBindingSheet(pd, "P2", geometry=FROMTO_XY))
+        pd.add_sheet(OrtSheet(pd, points_only=True))
         pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(MultiVectorPropSheet(pd), PropertyDialog.FRONT)
         return pd

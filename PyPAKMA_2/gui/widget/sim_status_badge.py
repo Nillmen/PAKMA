@@ -17,23 +17,7 @@ from util.constants import (
 )
 from util.i18n import tr
 
-_STYLE_BY_STATE = {
-    SIM_STATE_RUNNING: (
-        "QLabel#SimStatusBadge { background-color: rgba(21, 128, 61, 225); color: #FFFFFF;"
-        " border: 1px solid #166534; border-radius: 11px; padding: 3px 10px;"
-        " font-size: 11px; font-weight: 600; }"
-    ),
-    SIM_STATE_PAUSED: (
-        "QLabel#SimStatusBadge { background-color: rgba(180, 83, 9, 230); color: #FFFFFF;"
-        " border: 1px solid #92400E; border-radius: 11px; padding: 3px 10px;"
-        " font-size: 11px; font-weight: 600; }"
-    ),
-    SIM_STATE_REPLAYING: (
-        "QLabel#SimStatusBadge { background-color: rgba(37, 99, 235, 225); color: #FFFFFF;"
-        " border: 1px solid #1D4ED8; border-radius: 11px; padding: 3px 10px;"
-        " font-size: 11px; font-weight: 600; }"
-    ),
-}
+_VISIBLE_STATES = (SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING)
 
 
 class SimStatusBadge(QLabel):
@@ -54,7 +38,7 @@ class SimStatusBadge(QLabel):
         elif self._state == SIM_STATE_STOPPED:
             self._time = None
 
-        if self._state not in _STYLE_BY_STATE:
+        if self._state not in _VISIBLE_STATES:
             self.setVisible(False)
             return
 
@@ -69,7 +53,9 @@ class SimStatusBadge(QLabel):
             txt = tr("ui.sim_badge_replaying", "Replaying{t}").format(t=t_str)
             prefix = "> "
 
-        self.setStyleSheet(_STYLE_BY_STATE[self._state])
+        self.setProperty("simState", self._state)
+        self.style().unpolish(self)
+        self.style().polish(self)
         self.setText(prefix + txt)
         self.adjustSize()
         self.setVisible(True)
@@ -79,6 +65,6 @@ class SimStatusBadge(QLabel):
             parent._reposition_floating()
 
     def update_time(self, t: float) -> None:
-        if self._state in _STYLE_BY_STATE:
+        if self._state in _VISIBLE_STATES:
             self.update_status(self._state, t=t)
 

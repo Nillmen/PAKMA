@@ -169,10 +169,6 @@ class MainView(QWidget):
         """Banner bao loi runtime PASCL/mo phong hien ngay tren MainView (khong phu thuoc tab Script)."""
         bar = QFrame(self)
         bar.setObjectName("RuntimeErrorBanner")
-        bar.setStyleSheet(
-            "QFrame#RuntimeErrorBanner { background: #FEF2F2; border-bottom: 1px solid #FCA5A5; }"
-            "QLabel { color: #991B1B; }"
-        )
         hl = QHBoxLayout(bar)
         hl.setContentsMargins(10, 4, 10, 4)
         hl.setSpacing(8)
@@ -444,12 +440,10 @@ class MainView(QWidget):
         lay = QHBoxLayout(bar)
         lay.setContentsMargins(6, 2, 6, 2)
         lay.setSpacing(4)
-        flat = "QToolButton { border: none; }"
 
         self.replay_toggle_btn = QToolButton(bar)
         self.replay_toggle_btn.setIcon(get_icon(Icons.RUN))
         self.replay_toggle_btn.setAutoRaise(True)
-        self.replay_toggle_btn.setStyleSheet(flat)
         self.replay_toggle_btn.clicked.connect(self.pme_engine.toggle_replay)
         bind_tip(self.replay_toggle_btn, "ui.replay_toggle", "Play / Pause replay")
         lay.addWidget(self.replay_toggle_btn)
@@ -457,7 +451,6 @@ class MainView(QWidget):
         self.replay_back_btn = QToolButton(bar)
         self.replay_back_btn.setIcon(get_icon(Icons.REPLAY))
         self.replay_back_btn.setAutoRaise(True)
-        self.replay_back_btn.setStyleSheet(flat)
         self.replay_back_btn.clicked.connect(lambda: self.pme_engine.step_replay(-1))
         bind_tip(self.replay_back_btn, "ui.replay_step_back", "Previous frame")
         lay.addWidget(self.replay_back_btn)
@@ -465,7 +458,6 @@ class MainView(QWidget):
         self.replay_fwd_btn = QToolButton(bar)
         self.replay_fwd_btn.setIcon(get_icon(Icons.STEP))
         self.replay_fwd_btn.setAutoRaise(True)
-        self.replay_fwd_btn.setStyleSheet(flat)
         self.replay_fwd_btn.clicked.connect(lambda: self.pme_engine.step_replay(1))
         bind_tip(self.replay_fwd_btn, "ui.replay_step_fwd", "Next frame")
         lay.addWidget(self.replay_fwd_btn)
@@ -911,8 +903,10 @@ class MainView(QWidget):
             return
         editor = self.script_view.text_pane
         current = editor.font()
-        font, ok = QFontDialog.getFont(current, self,
-                                       tr("ui.font", "Font"))
+        font, ok = QFontDialog.getFont(
+            current, self, tr("ui.font", "Font"),
+            QFontDialog.FontDialogOption.DontUseNativeDialog,
+        )
         if ok:
             editor.setFont(font)
 

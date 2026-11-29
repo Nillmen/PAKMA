@@ -178,7 +178,7 @@ PREFIX_LENGTH = "length"
 PREFIX_ANGLE = "angle"
 PREFIX_COLOR = "color"
 PREFIX_RELATIVE = "relative"
-ATTR_ZIP_URL = "archive"
+# (ATTR_ZIP_URL đã khai báo tập trung tại gauges_constants.py = "ziparchive")
 
 # TextAreaWidget
 TEXTAREA_DEFAULT_WIDTH = 140.0
@@ -374,6 +374,7 @@ SCALE_TICKS = 10
 SCALE_COLOR_LINE = "#0F172A"
 SCALE_COLOR_TICK = "#334155"
 SCALE_COLOR_TEXT = "#0F172A"
+SCALE_COLOR_POINTER = "#DC2626"
 SCALE_LINE_WIDTH = 1.6
 SCALE_FONT_SIZE = 7
 # Thuoc tinh model
@@ -402,3 +403,15 @@ SCALE_UNIT_POSITIONS = (SCALE_UNIT_POS_ABOVE_LEFT, SCALE_UNIT_POS_UNDER_RIGHT)
 SCALE_MIN_TICK_DISTANCE = 40.0
 # Buoc nhay dep: 1 / 2 / 5 / 10 x 10^n (PAKMA Get_autobreite cua TSkala)
 SCALE_NICE_STEPS = (1.0, 2.0, 5.0, 10.0)
+
+# --- Polygon drawing rubberband colors (PolygonDrawingStrategy) ---
+COLOR_POLY_DRAW_LINE = "#0066CC"
+COLOR_POLY_DRAW_RUBBER = "#2563EB"
+COLOR_POLY_DRAW_CLOSE = "#10B981"
+COLOR_POLY_DRAW_WHITE = "#FFFFFF"
+
+# --- Triangle vertex handle colors (TriangleVertexHandle) ---
+COLOR_TRI_VERTEX_FILL = "#FFFFFF"
+COLOR_TRI_VERTEX_BORDER = "#0066CC"
+COLOR_TRI_VERTEX_HOVER_BORDER = "#2563EB"
+COLOR_TRI_VERTEX_HOVER_FILL = "#60A5FA"

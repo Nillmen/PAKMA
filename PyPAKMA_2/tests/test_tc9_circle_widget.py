@@ -160,13 +160,11 @@ def test_circle_widget_property_dialog(qtbot):
     assert FarbSheet in sheet_types
     assert CoordinateSystemSheet in sheet_types
 
-    p1 = next(s for s in dialog.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
-    p2 = next(s for s in dialog.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    p1 = dialog.find_point_sheet("P1")
+    p2 = dialog.find_point_sheet("P2")
     # Circle dùng adapter from/to (P1 = from/tâm, P2 = to/điểm vành).
-    assert p1.geometry.kind == "fromto"
-    assert p2.geometry.kind == "fromto"
+    assert p1 is not None and p1.geometry.kind == "fromto"
+    assert p2 is not None and p2.geometry.kind == "fromto"
 
 
 def test_circle_widget_y_up_convention(qtbot):
@@ -177,10 +175,8 @@ def test_circle_widget_y_up_convention(qtbot):
 
     dialog = circle.create_property_dialog()
     qtbot.addWidget(dialog)
-    p1 = next(s for s in dialog.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
-    p2 = next(s for s in dialog.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    p1 = dialog.find_point_sheet("P1")
+    p2 = dialog.find_point_sheet("P2")
     p1.load_properties(circle.model)
     p2.load_properties(circle.model)
 
@@ -248,7 +244,7 @@ def test_circle_radius_token_in_formula_and_wrapper(qtbot):
 
     dlg = circle.create_property_dialog()
     qtbot.addWidget(dlg)
-    assert any(isinstance(s, PointBindingSheet) and s.point_name == "P1" for s in dlg.sheets)
+    assert dlg.find_point_sheet("P1") is not None
 
 
 def test_circle_p1p2_absolute_sets_center_and_perimeter(qtbot):
@@ -256,8 +252,8 @@ def test_circle_p1p2_absolute_sets_center_and_perimeter(qtbot):
     circle = CircleWidget("tron1")
     dlg = circle.create_property_dialog()
     qtbot.addWidget(dlg)
-    p1 = next(s for s in dlg.sheets if isinstance(s, PointBindingSheet) and s.point_name == "P1")
-    p2 = next(s for s in dlg.sheets if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    p1 = dlg.find_point_sheet("P1")
+    p2 = dlg.find_point_sheet("P2")
 
     # Tâm user (100, 200) -> scene (100, -200); vành user (140, 200) -> scene (140, -200)
     for sheet, x in ((p1, "100"), (p2, "140")):
@@ -276,8 +272,8 @@ def test_circle_p2_relto_p1_keeps_radius_when_center_moves(qtbot):
     circle = CircleWidget("tron1")
     dlg = circle.create_property_dialog()
     qtbot.addWidget(dlg)
-    p1 = next(s for s in dlg.sheets if isinstance(s, PointBindingSheet) and s.point_name == "P1")
-    p2 = next(s for s in dlg.sheets if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    p1 = dlg.find_point_sheet("P1")
+    p2 = dlg.find_point_sheet("P2")
 
     p1._set_mode("absolute")
     p1.edit_x.setText("250")

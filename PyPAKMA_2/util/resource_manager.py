@@ -18,6 +18,8 @@ from util.constants import (
     PALETTE_BUTTON, PALETTE_BUTTON_TEXT, PALETTE_HIGHLIGHT, PALETTE_HIGHLIGHTED_TEXT,
     PALETTE_TOOLTIP_BASE, PALETTE_TOOLTIP_TEXT, PALETTE_PLACEHOLDER_TEXT,
     PALETTE_DISABLED_TEXT, PALETTE_DISABLED_HIGHLIGHT, PALETTE_TOOLTIP_BORDER,
+    PALETTE_LIGHT, PALETTE_MIDLIGHT, PALETTE_MID, PALETTE_DARK, PALETTE_SHADOW,
+    PALETTE_LINK, PALETTE_LINK_VISITED, PALETTE_BRIGHT_TEXT,
 )
 
 # Re-export Icons để các module tiện sử dụng
@@ -230,25 +232,42 @@ def apply_app_stylesheet(app: QApplication, filename: str = None):
 
 def apply_light_palette(app: QApplication):
     """
-    Ep mot palette SANG co dinh (hard-code mau) cho toan ung dung.
+    Ep mot palette SANG co dinh (hard-code mau) va khoa ColorScheme.Light cho toan ung dung.
 
-    Ly do: Fusion tren Qt 6.5+ co the doc theo dark-mode cua Windows va tra ve
-    palette TOI (style().standardPalette() cung co the toi), khien toolbar/menu
-    bi 'toi thui'. Dung bang mau sang co dinh giup giao dien dong nhat tuyet doi
-    tren moi may, bat chu theme OS. Cac widget da duoc QSS dinh danh rieng van
-    giu mau cua QSS (QSS co uu tien cao hon palette).
+    Ly do: Fusion tren Qt 6.5+ doc theo dark-mode cua Windows va tra ve palette TOI
+    cung thanh tieu de toi (DWM). Khoa ColorScheme.Light + ghi de DU cac role QPalette
+    (ke ca Light/Midlight/Mid/Dark/Shadow/Link) giup giao dien dong nhat tuyet doi
+    tren moi may, bat chap theme OS.
     """
+    try:
+        if hasattr(Qt, "ColorScheme") and hasattr(app, "styleHints"):
+            hints = app.styleHints()
+            if hints is not None and hasattr(hints, "setColorScheme"):
+                hints.setColorScheme(Qt.ColorScheme.Light)
+    except Exception:
+        pass
+
     pal = QPalette()
 
     def set_group(group, window, base, button, text, btn_text, highlight, hl_text):
         pal.setColor(group, QPalette.ColorRole.Window, QColor(window))
         pal.setColor(group, QPalette.ColorRole.WindowText, QColor(text))
         pal.setColor(group, QPalette.ColorRole.Base, QColor(base))
+        pal.setColor(group, QPalette.ColorRole.AlternateBase, QColor(PALETTE_ALTERNATE_BASE))
         pal.setColor(group, QPalette.ColorRole.Text, QColor(text))
         pal.setColor(group, QPalette.ColorRole.Button, QColor(button))
         pal.setColor(group, QPalette.ColorRole.ButtonText, QColor(btn_text))
+        pal.setColor(group, QPalette.ColorRole.BrightText, QColor(PALETTE_BRIGHT_TEXT))
         pal.setColor(group, QPalette.ColorRole.Highlight, QColor(highlight))
         pal.setColor(group, QPalette.ColorRole.HighlightedText, QColor(hl_text))
+        pal.setColor(group, QPalette.ColorRole.Light, QColor(PALETTE_LIGHT))
+        pal.setColor(group, QPalette.ColorRole.Midlight, QColor(PALETTE_MIDLIGHT))
+        pal.setColor(group, QPalette.ColorRole.Mid, QColor(PALETTE_MID))
+        pal.setColor(group, QPalette.ColorRole.Dark, QColor(PALETTE_DARK))
+        pal.setColor(group, QPalette.ColorRole.Shadow, QColor(PALETTE_SHADOW))
+        pal.setColor(group, QPalette.ColorRole.Link, QColor(PALETTE_LINK))
+        pal.setColor(group, QPalette.ColorRole.LinkVisited, QColor(PALETTE_LINK_VISITED))
+        pal.setColor(group, QPalette.ColorRole.PlaceholderText, QColor(PALETTE_PLACEHOLDER_TEXT))
 
     Active = QPalette.ColorGroup.Active
     Inactive = QPalette.ColorGroup.Inactive
@@ -263,13 +282,6 @@ def apply_light_palette(app: QApplication):
 
     pal.setColor(QPalette.ColorRole.ToolTipBase, QColor(PALETTE_TOOLTIP_BASE))
     pal.setColor(QPalette.ColorRole.ToolTipText, QColor(PALETTE_TOOLTIP_TEXT))
-    pal.setColor(QPalette.ColorRole.PlaceholderText, QColor(PALETTE_PLACEHOLDER_TEXT))
-
-    # QPalette() o tren chụp lại palette mac dinh cua style (Fusion doc theo
-    # dark-mode Windows -> AlternateBase TOI). Nen dong chan le cua QTableWidget
-    # (setAlternatingRowColors) dung role nay -> phai ep SANG tuong minh de
-    # tat dinh moi may, khong bi dong toi khi Windows bat dark-mode.
-    pal.setColor(QPalette.ColorRole.AlternateBase, QColor(PALETTE_ALTERNATE_BASE))
 
     app.setPalette(pal)
 

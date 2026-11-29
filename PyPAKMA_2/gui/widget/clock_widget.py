@@ -27,7 +27,7 @@ from util.constants import (
     ATTR_SHOW_SECONDS, ATTR_CLOCK_HOUR, ATTR_CLOCK_MINUTE,
     ATTR_CLOCK_FULL_CIRCLE, CLOCK_FULL_CIRCLE, ATTR_TERM_VALUE,
     ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS,
-    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN,
+    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, POINT_MARKER_MARGIN,
 )
 
 
@@ -169,7 +169,7 @@ class ClockWidget(Widget):
     # Hình học
     # ------------------------------------------------------------------
     def boundingRect(self) -> QRectF:
-        margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
+        margin = max(RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0, POINT_MARKER_MARGIN)
         return self._rect.adjusted(-margin, -margin, margin, margin)
 
     def shape(self):
@@ -294,12 +294,9 @@ class ClockWidget(Widget):
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.clock_sheet import ClockSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(PointBindingSheet(pd, "P1"))
-        pd.add_sheet(PointBindingSheet(pd, "P2"))
         pd.add_sheet(FarbSheet(pd))
         # 0.7.19: tab rieng "Clock" (PAKMA 2002: tsUhr) - Linked to / Full circle /
         # kim giây / giờ cố định.

@@ -34,10 +34,9 @@ def qapp():
 
 
 def _sheets(dlg):
-    p1 = next(s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
-    p2 = next(s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    p1 = dlg.find_point_sheet("P1")
+    p2 = dlg.find_point_sheet("P2")
+    assert p1 is not None and p2 is not None
     return p1, p2
 
 
@@ -337,10 +336,8 @@ def test_oval_supports_point_binding_bbox(qtbot):
 
     dlg = oval.create_property_dialog(parent=None)
     qtbot.addWidget(dlg)
-    p1 = next(s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
-    p2 = next(s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    p1 = dlg.find_point_sheet("P1")
+    p2 = dlg.find_point_sheet("P2")
     assert p1.geometry.kind == "bbox"
 
     _set_absolute(p1, 10, 20)
@@ -355,15 +352,14 @@ def test_oval_supports_point_binding_bbox(qtbot):
 
 
 def test_triangle_p1p2p3_absolute(qtbot):
-    """Triangle: 3 tab P1/P2/P3 đặt 3 đỉnh (toạ độ scene, Y-lên khi nhập)."""
+    """Triangle: P1/P2/P3 nhúng trong Geometry đặt 3 đỉnh (toạ độ scene, Y-lên khi nhập)."""
     from gui.widget.triangle_widget import TriangleWidget
 
     tri = TriangleWidget("tri1")
     put_on_scene(tri)
     dlg = tri.create_property_dialog(parent=None)
     qtbot.addWidget(dlg)
-    sheets = {s.point_name: s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet)}
+    sheets = {s.point_name: s for s in dlg.all_point_sheets()}
     assert set(sheets) == {"P1", "P2", "P3"}
 
     for name, (x, y) in {"P1": (0, 0), "P2": (100, 0), "P3": (50, 80)}.items():
@@ -390,8 +386,7 @@ def test_triangle_relto_picks_reference_vertex(qtbot):
     put_on_scene(tri)
     dlg = tri.create_property_dialog(parent=None)
     qtbot.addWidget(dlg)
-    sheets = {s.point_name: s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet)}
+    sheets = {s.point_name: s for s in dlg.all_point_sheets()}
 
     # P1 user (100,100) -> scene (100,-100); P2 scene (300,-100).
     sheets["P1"]._set_mode("absolute")
@@ -417,23 +412,22 @@ def test_triangle_relto_picks_reference_vertex(qtbot):
 
 
 def test_arrow_p1p2_absolute(qtbot):
-    """Arrow (nhóm from/to): P1=đuôi, P2=đầu; tab P1/P2 trước Display."""
+    """Arrow (nhóm from/to): P1=đuôi, P2=đầu trong tab Geometry nằm trước Display."""
     from gui.widget.arrow_widget import ArrowWidget
     from gui.dlg.farb_sheet import FarbSheet
+    from gui.dlg.ort_sheet import OrtSheet
     from util.constants import ATTR_FROM, ATTR_TO
 
     arrow = ArrowWidget("arrow1")
     put_on_scene(arrow)
     dlg = arrow.create_property_dialog(parent=None)
     qtbot.addWidget(dlg)
-    p1 = next(s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
-    p2 = next(s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    p1 = dlg.find_point_sheet("P1")
+    p2 = dlg.find_point_sheet("P2")
     assert p1.geometry.kind == "fromto"
-    idx_p1 = next(i for i, s in enumerate(dlg.sheets) if s is p1)
+    idx_geom = next(i for i, s in enumerate(dlg.sheets) if isinstance(s, OrtSheet))
     idx_disp = next(i for i, s in enumerate(dlg.sheets) if isinstance(s, FarbSheet))
-    assert idx_p1 < idx_disp
+    assert idx_geom < idx_disp
 
     _set_absolute(p1, 0, 0)
     _set_absolute(p2, 100, 0)
@@ -455,10 +449,8 @@ def test_multivector_p1p2_absolute(qtbot):
     put_on_scene(mv)
     dlg = mv.create_property_dialog(parent=None)
     qtbot.addWidget(dlg)
-    p1 = next(s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P1")
-    p2 = next(s for s in dlg.sheets
-              if isinstance(s, PointBindingSheet) and s.point_name == "P2")
+    p1 = dlg.find_point_sheet("P1")
+    p2 = dlg.find_point_sheet("P2")
     assert p1.geometry.kind == "fromto_xy"
 
     _set_absolute(p1, 10, 20)   # scene (10, -20)
@@ -472,9 +464,8 @@ def test_multivector_p1p2_absolute(qtbot):
 
 
 def test_polygon_single_points_tab_absolute(qtbot):
-    """Polygon: MỘT tab Points (bảng P1..PN), không có tab P riêng; đặt đỉnh."""
+    """Polygon: bảng Points (P1..PN) nhúng trong tab Geometry, không có tab P rời; đặt đỉnh."""
     from gui.widget.polygon_widget import PolygonWidget
-    from gui.dlg.polygon_points_sheet import PolygonPointsSheet
 
     poly = PolygonWidget("poly1")
     put_on_scene(poly)
@@ -482,7 +473,8 @@ def test_polygon_single_points_tab_absolute(qtbot):
     qtbot.addWidget(dlg)
     # Không còn tab PointBindingSheet riêng cho polygon.
     assert not any(isinstance(s, PointBindingSheet) for s in dlg.sheets)
-    sheet = next(s for s in dlg.sheets if isinstance(s, PolygonPointsSheet))
+    sheet = dlg.find_polygon_points_sheet()
+    assert sheet is not None
     sheet.load_properties(poly.model)
 
     for i, (x, y) in enumerate([(0, 0), (100, 0), (50, 80)]):
@@ -505,13 +497,13 @@ def test_polygon_single_points_tab_absolute(qtbot):
 def test_polygon_points_cycle_guard(qtbot):
     """Polygon: P1 Rel-to P2 và P2 Rel-to P1 -> Save Guard chặn vòng."""
     from gui.widget.polygon_widget import PolygonWidget
-    from gui.dlg.polygon_points_sheet import PolygonPointsSheet
 
     poly = PolygonWidget("poly2")
     put_on_scene(poly)
     dlg = poly.create_property_dialog(parent=None)
     qtbot.addWidget(dlg)
-    sheet = next(s for s in dlg.sheets if isinstance(s, PolygonPointsSheet))
+    sheet = dlg.find_polygon_points_sheet()
+    assert sheet is not None
     sheet.load_properties(poly.model)
 
     for i, ref in ((0, "P2"), (1, "P1")):
@@ -527,21 +519,22 @@ def test_polygon_points_cycle_guard(qtbot):
 
 
 def test_p1p2_tabs_left_of_display(qtbot):
-    """Tab P1/P2 nằm TRƯỚC tab Display cho rect, oval, circle."""
+    """Tab Geometry (chứa P1/P2) nằm TRƯỚC tab Display cho rect, oval, circle, triangle."""
     from gui.widget.oval_widget import OvalWidget
     from gui.widget.circle_widget import CircleWidget
     from gui.widget.triangle_widget import TriangleWidget
     from gui.dlg.farb_sheet import FarbSheet
+    from gui.dlg.ort_sheet import OrtSheet
 
     for w in (RectWidget("r1"), OvalWidget("ov1"), CircleWidget("c1"),
               TriangleWidget("t1")):
         put_on_scene(w)
         dlg = w.create_property_dialog(parent=None)
         qtbot.addWidget(dlg)
-        idx_p1 = next(i for i, s in enumerate(dlg.sheets)
-                      if isinstance(s, PointBindingSheet) and s.point_name == "P1")
+        assert dlg.find_point_sheet("P1") is not None
+        idx_geom = next(i for i, s in enumerate(dlg.sheets) if isinstance(s, OrtSheet))
         idx_disp = next(i for i, s in enumerate(dlg.sheets) if isinstance(s, FarbSheet))
-        assert idx_p1 < idx_disp, f"{type(w).__name__}: P1 phải ở trước Display"
+        assert idx_geom < idx_disp, f"{type(w).__name__}: Geometry (P1/P2) phải ở trước Display"
 
 
 # ----------------------------------------------------- "Show element names"
@@ -678,9 +671,10 @@ def test_clock_and_scale_p1p2_absolute(qtbot):
         dlg = w.create_property_dialog(parent=None)
         qtbot.addWidget(dlg)
         p1, p2 = _sheets(dlg)
-        idx_p1 = next(i for i, s in enumerate(dlg.sheets) if s is p1)
+        from gui.dlg.ort_sheet import OrtSheet
+        idx_geom = next(i for i, s in enumerate(dlg.sheets) if isinstance(s, OrtSheet))
         idx_disp = next(i for i, s in enumerate(dlg.sheets) if isinstance(s, FarbSheet))
-        assert idx_p1 < idx_disp
+        assert idx_geom < idx_disp
 
         _set_absolute(p1, 20, 40)    # scene (20, -40)
         _set_absolute(p2, 140, 100)  # scene (140, -100)
@@ -694,10 +688,10 @@ def test_clock_and_scale_p1p2_absolute(qtbot):
 
 
 def test_geometry_edits_preserved_when_p1p2_untouched(qtbot):
-    """Dirty-check: sửa Position/Size/Formula ở Geometry mà KHÔNG chạm P1/P2
+    """Chuyển sang Location & Size (Công thức) để sửa Position/Size/Formula
     -> P1/P2 không ghi đè và không xoá term; đồng bộ lại cache p1_x/p2_x."""
     from gui.dlg.ort_sheet import OrtSheet
-    from util.constants import ATTR_TERM_X
+    from util.constants import ATTR_TERM_X, POS_SOURCE_LOCATION
 
     rect1, p1, p2, dlg = _setup(qtbot)
     _set_absolute(p1, 10, 20)
@@ -709,6 +703,7 @@ def test_geometry_edits_preserved_when_p1p2_untouched(qtbot):
     dlg2 = rect1.create_property_dialog(parent=None)
     qtbot.addWidget(dlg2)
     ort = next(s for s in dlg2.sheets if isinstance(s, OrtSheet))
+    ort.set_pos_source(POS_SOURCE_LOCATION)
     p1_b, p2_b = _sheets(dlg2)
     assert ort.edit_x.isEnabled() is True
     assert p1_b.is_dirty() is False and p2_b.is_dirty() is False
@@ -723,20 +718,20 @@ def test_geometry_edits_preserved_when_p1p2_untouched(qtbot):
 
 
 def test_polygon_geometry_preserved_when_points_untouched(qtbot):
-    """Polygon dirty-check: sửa Geometry mà không chạm tab Points -> không ghi đè."""
+    """Polygon: chuyển sang Location & Size (Công thức) để sửa xterm -> lưu chuẩn không bị Points ghi đè."""
     from gui.dlg.ort_sheet import OrtSheet
-    from gui.dlg.polygon_points_sheet import PolygonPointsSheet
     from gui.widget.polygon_widget import PolygonWidget
-    from util.constants import ATTR_TERM_X
+    from util.constants import ATTR_TERM_X, POS_SOURCE_LOCATION
 
     poly = PolygonWidget("poly_dirty")
     put_on_scene(poly)
     dlg = poly.create_property_dialog(parent=None)
     qtbot.addWidget(dlg)
     ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
-    pts_sheet = next(s for s in dlg.sheets if isinstance(s, PolygonPointsSheet))
-    assert pts_sheet.is_dirty() is False
+    pts_sheet = dlg.find_polygon_points_sheet()
+    assert pts_sheet is not None and pts_sheet.is_dirty() is False
 
+    ort.set_pos_source(POS_SOURCE_LOCATION)
     ort.edit_x.setText("123 + 7")
     dlg.save_properties()
     assert poly.model.get_string(ATTR_TERM_X, "") == "123 + 7"
@@ -850,7 +845,7 @@ def test_lookup_targets_triangle_vertex_accurately(qtbot):
     # Đặt 3 đỉnh tam giác rõ ràng
     tdlg = tri.create_property_dialog(parent=None)
     qtbot.addWidget(tdlg)
-    tsheets = {s.point_name: s for s in tdlg.sheets if isinstance(s, PointBindingSheet)}
+    tsheets = {s.point_name: s for s in tdlg.all_point_sheets()}
     for nm, (x, y) in {"P1": (0, 0), "P2": (100, 0), "P3": (50, 90)}.items():
         _set_absolute(tsheets[nm], x, y)
     tdlg.save_properties()
@@ -866,7 +861,7 @@ def test_lookup_targets_triangle_vertex_accurately(qtbot):
 
 def test_single_point_widgets_p1_only(qtbot):
     """Nhóm 1-điểm (Text, TextArea, Image, MultiImage, Video, ChainVector):
-    chỉ có 1 tab P1, ẩn nút Rel. to, đặt P1 giữ nguyên kích thước w/h."""
+    chỉ có 1 điểm P1 nhúng trong Geometry, ẩn nút Rel. to, đặt P1 giữ nguyên kích thước w/h."""
     from gui.widget.text_widget import TextWidget
     from gui.widget.text_area_widget import TextAreaWidget
     from gui.widget.image_widget import ImageWidget, MultiImageWidget
@@ -880,7 +875,7 @@ def test_single_point_widgets_p1_only(qtbot):
         orig_h = float(w.model.get(ATTR_HEIGHT, w._rect.height()))
         dlg = w.create_property_dialog(parent=None)
         qtbot.addWidget(dlg)
-        psheets = [s for s in dlg.sheets if isinstance(s, PointBindingSheet)]
+        psheets = dlg.all_point_sheets()
         assert [s.point_name for s in psheets] == ["P1"], type(w).__name__
         p1 = psheets[0]
         assert p1._mode_buttons[MODE_RELTO].isHidden() is True
@@ -897,7 +892,7 @@ def test_single_point_widgets_p1_only(qtbot):
     put_on_scene(cv)
     dlg_cv = cv.create_property_dialog(parent=None)
     qtbot.addWidget(dlg_cv)
-    psheets = [s for s in dlg_cv.sheets if isinstance(s, PointBindingSheet)]
+    psheets = dlg_cv.all_point_sheets()
     assert [s.point_name for s in psheets] == ["P1"]
     _set_absolute(psheets[0], 130, 60)  # scene (130, -60)
     dlg_cv.save_properties()
@@ -1018,7 +1013,8 @@ def test_polygon_points_variable_and_factor_live(qtbot):
     put_on_scene(poly)
     dlg = poly.create_property_dialog(parent=None)
     qtbot.addWidget(dlg)
-    sheet = next(s for s in dlg.sheets if isinstance(s, PolygonPointsSheet))
+    sheet = dlg.find_polygon_points_sheet()
+    assert sheet is not None
     sheet.load_properties(poly.model)
 
     # Đặt P1=(0,0), P2=(100,0), P3 gắn biến vx*15 và vy*10
@@ -1049,7 +1045,8 @@ def test_polygon_points_variable_and_factor_live(qtbot):
     # Mở lại dialog: giữ đúng biến và Factor
     dlg2 = poly.create_property_dialog(parent=None)
     qtbot.addWidget(dlg2)
-    sheet2 = next(s for s in dlg2.sheets if isinstance(s, PolygonPointsSheet))
+    sheet2 = dlg2.find_polygon_points_sheet()
+    assert sheet2 is not None
     sheet2.load_properties(poly.model)
     vx2, vy2 = sheet2._var_rows[2]
     _, _, _, xe2, ye2 = sheet2._rows[2]

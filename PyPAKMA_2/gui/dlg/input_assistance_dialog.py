@@ -131,7 +131,7 @@ class InputAssistanceDialog(QDialog):
             grid.addWidget(btn, row, col)
 
         btn_equals = IAButton("=", box)
-        btn_equals.setStyleSheet("font-weight: bold;")
+        btn_equals.setObjectName("iaEqualsBtn")
         btn_equals.clicked.connect(self._on_calc_equals)
         grid.addWidget(btn_equals, 5, 0, 1, 4)
         layout.addLayout(grid)

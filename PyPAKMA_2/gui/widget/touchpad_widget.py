@@ -15,6 +15,10 @@ from util.constants import (
     INPUT_PREFIX_TOUCHPAD, TOUCHPAD_DEFAULT_WIDTH, TOUCHPAD_DEFAULT_HEIGHT,
     TOUCHPAD_MIN_X, TOUCHPAD_MAX_X, TOUCHPAD_MIN_Y, TOUCHPAD_MAX_Y,
     TOUCHPAD_COLOR_BG, TOUCHPAD_COLOR_BORDER, TOUCHPAD_COLOR_GRID, TOUCHPAD_COLOR_CROSS,
+    TOUCHPAD_COLOR_FRAME_BORDER, TOUCHPAD_COLOR_PAD_WHITE, TOUCHPAD_COLOR_PAD_DEFAULT,
+    TOUCHPAD_COLOR_SB_BORDER, TOUCHPAD_COLOR_SB_CORNER, TOUCHPAD_COLOR_SB_TRACK,
+    TOUCHPAD_COLOR_SB_BTN_BORDER, TOUCHPAD_COLOR_SB_ARROW,
+    TOUCHPAD_COLOR_SB_THUMB_BG, TOUCHPAD_COLOR_SB_THUMB_GRIP,
     ATTR_XMIN, ATTR_XMAX, ATTR_YMIN, ATTR_YMAX, ATTR_GRID, ATTR_FETCHED,
     ATTR_VALUE_0, ATTR_VALUE_1, ATTR_TARGET_0, ATTR_TARGET_1,
     MENU_DRAW_GRID
@@ -95,7 +99,7 @@ class TouchpadWidget(Widget):
         pad_r = self.get_pad_rect()
 
         # 1. Khung viền ngoài toàn bộ Touchpad (Góc vuông chuẩn Java Swing)
-        painter.setPen(QPen(QColor("#808080"), 1.0))
+        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_FRAME_BORDER), 1.0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(r)
 
@@ -107,10 +111,10 @@ class TouchpadWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRect(r.adjusted(1, 1, -1, -1))
 
-        # 2. Mặt Pad cảm ứng (Tông màu hồng nhạt #ECCFCF hoặc pha từ thuộc tính color của model)
-        painter.setPen(QPen(QColor("#808080"), 1.0))
+        # 2. Mặt Pad cảm ứng (Tông màu hồng nhạt hoặc pha từ thuộc tính color của model)
+        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_FRAME_BORDER), 1.0))
         # Màu nền pad
-        pad_bg = QColor("#FFFFFF")
+        pad_bg = QColor(TOUCHPAD_COLOR_PAD_WHITE)
         if self.color:
             # Pha màu color lên nền trắng
             r_c, g_c, b_c, a_c = self.color.red(), self.color.green(), self.color.blue(), self.color.alpha()
@@ -121,7 +125,7 @@ class TouchpadWidget(Widget):
                 int(255 * (1 - alpha_f) + b_c * alpha_f)
             )
         else:
-            pad_bg = QColor("#ECCFCF")
+            pad_bg = QColor(TOUCHPAD_COLOR_PAD_DEFAULT)
 
         painter.setBrush(QBrush(pad_bg))
         painter.drawRect(pad_r)
@@ -144,8 +148,8 @@ class TouchpadWidget(Widget):
 
         # 6. Khối vuông góc nối ở góc dưới - phải
         corner_rect = QRectF(pad_r.right(), pad_r.bottom(), sb, sb)
-        painter.setPen(QPen(QColor("#A0A0A0"), 1.0))
-        painter.setBrush(QBrush(QColor("#D4D0C8")))
+        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_SB_BORDER), 1.0))
+        painter.setBrush(QBrush(QColor(TOUCHPAD_COLOR_SB_CORNER)))
         painter.drawRect(corner_rect)
 
         # 7. Vẽ điểm con trỏ chữ thập (Crosshair Point) trên mặt Pad
@@ -163,8 +167,8 @@ class TouchpadWidget(Widget):
     def _paint_scrollbar_v(self, painter: QPainter, track: QRectF):
         """Vẽ thanh cuộn dọc phong cách Java Swing cổ điển."""
         # Nền rãnh trượt
-        painter.setPen(QPen(QColor("#A0A0A0"), 1.0))
-        painter.setBrush(QBrush(QColor("#ECE9D8")))
+        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_SB_BORDER), 1.0))
+        painter.setBrush(QBrush(QColor(TOUCHPAD_COLOR_SB_TRACK)))
         painter.drawRect(track)
 
         btn_size = track.width()
@@ -193,8 +197,8 @@ class TouchpadWidget(Widget):
     def _paint_scrollbar_h(self, painter: QPainter, track: QRectF):
         """Vẽ thanh cuộn ngang phong cách Java Swing cổ điển."""
         # Nền rãnh trượt
-        painter.setPen(QPen(QColor("#A0A0A0"), 1.0))
-        painter.setBrush(QBrush(QColor("#ECE9D8")))
+        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_SB_BORDER), 1.0))
+        painter.setBrush(QBrush(QColor(TOUCHPAD_COLOR_SB_TRACK)))
         painter.drawRect(track)
 
         btn_size = track.height()
@@ -220,15 +224,15 @@ class TouchpadWidget(Widget):
 
     def _paint_button(self, painter: QPainter, r: QRectF, direction: str):
         """Vẽ nút bấm đầu thanh cuộn kèm mũi tên chỉ hướng."""
-        painter.setPen(QPen(QColor("#707070"), 1.0))
-        painter.setBrush(QBrush(QColor("#D4D0C8")))
+        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_SB_BTN_BORDER), 1.0))
+        painter.setBrush(QBrush(QColor(TOUCHPAD_COLOR_SB_CORNER)))
         painter.drawRect(r)
 
         # Mũi tên nhỏ 3 điểm
         cx = r.center().x()
         cy = r.center().y()
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(QColor("#333333")))
+        painter.setBrush(QBrush(QColor(TOUCHPAD_COLOR_SB_ARROW)))
         if direction == "up":
             poly = QPolygonF([QPointF(cx, cy - 2), QPointF(cx - 3, cy + 2), QPointF(cx + 3, cy + 2)])
         elif direction == "down":
@@ -241,12 +245,12 @@ class TouchpadWidget(Widget):
 
     def _paint_thumb(self, painter: QPainter, r: QRectF, horizontal: bool):
         """Vẽ con trượt thanh cuộn với 2 vạch gân nhỏ ở giữa."""
-        painter.setPen(QPen(QColor("#707070"), 1.0))
-        painter.setBrush(QBrush(QColor("#C8D8E8")))
+        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_SB_BTN_BORDER), 1.0))
+        painter.setBrush(QBrush(QColor(TOUCHPAD_COLOR_SB_THUMB_BG)))
         painter.drawRect(r)
 
         # Vẽ 2 vạch gân nhỏ
-        painter.setPen(QPen(QColor("#8090A0"), 1.0))
+        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_SB_THUMB_GRIP), 1.0))
         cx = r.center().x()
         cy = r.center().y()
         if horizontal:

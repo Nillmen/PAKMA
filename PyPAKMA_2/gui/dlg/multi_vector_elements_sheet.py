@@ -217,7 +217,10 @@ class MultiVectorElementsSheet(PropertyDialogSheet):
         model = self._model
         key = PREFIX_COLOR + str(row)
         current = get_color(model, key, None) or get_color(model, ATTR_COLOR, None) or QColor(0, 0, 255)
-        chosen = QColorDialog.getColor(current, self, tr("dialog.lbl_col_color", LBL_COL_COLOR))
+        chosen = QColorDialog.getColor(
+            current, self, tr("dialog.lbl_col_color", LBL_COL_COLOR),
+            QColorDialog.ColorDialogOption.DontUseNativeDialog,
+        )
         if not chosen.isValid():
             return
         model.set_color(key, chosen)

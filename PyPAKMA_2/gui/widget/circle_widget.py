@@ -25,7 +25,7 @@ from util.constants import (
     CIRCLE_COLOR_FILL, CIRCLE_COLOR_BORDER, CIRCLE_BORDER_WIDTH,
     ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR, ATTR_CLASS,
     ATTR_FROM, ATTR_TO, ATTR_BREADTH, ATTR_DESIGN_HEAD,
-    CORNER_ANCHORS,
+    CORNER_ANCHORS, POINT_MARKER_MARGIN,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width, is_filled
@@ -110,7 +110,7 @@ class CircleWidget(ArrowWidget):
         r = self.radius()
         if math.isnan(r) or not math.isfinite(r):
             r = 0.0
-        margin = max(self._border_thickness(), 12.0) + 4.0
+        margin = max(self._border_thickness() + 4.0, POINT_MARKER_MARGIN)
         return QRectF(-r - margin, -r - margin, 2.0 * (r + margin), 2.0 * (r + margin))
 
     def shape(self) -> QPainterPath:
@@ -279,15 +279,13 @@ class CircleWidget(ArrowWidget):
         bằng 2 điểm Start/Ende, nên P1/P2 là mô hình đúng và tổng quát hơn.
         """
         from gui.dlg.property_dialog import PropertyDialog
-        from gui.dlg.point_binding_sheet import PointBindingSheet
+        from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
-        from util.point_geometry import FROMTO
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        # P1/P2 dat TRUOC tab Display (ben trai Display).
-        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=FROMTO))
-        pd.add_sheet(PointBindingSheet(pd, "P2", geometry=FROMTO))
+        # Tab Geometry thống nhất (P1 tâm + P2 vành kèm sơ đồ chọn nhanh) đặt TRƯỚC Display.
+        pd.add_sheet(OrtSheet(pd, points_only=True))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         return pd

@@ -40,11 +40,9 @@ class ArrowWidget(Widget):
     point_geometry_kind = "fromto"
 
     def _add_point_binding_sheets(self, pd):
-        """Thêm tab P1/P2 (adapter from/to) — đặt TRƯỚC tab Display."""
-        from gui.dlg.point_binding_sheet import PointBindingSheet
-        from util.point_geometry import FROMTO
-        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=FROMTO))
-        pd.add_sheet(PointBindingSheet(pd, "P2", geometry=FROMTO))
+        """Thêm tab Geometry thống nhất (chỉ trang Đa điểm P1/P2) — đặt TRƯỚC Display."""
+        from gui.dlg.ort_sheet import OrtSheet
+        pd.add_sheet(OrtSheet(pd, points_only=True))
 
     def _draw_p1p2_markers(self, painter: QPainter):
         """Vẽ nhãn P1/P2 tại 2 điểm mút khi được chọn (giống rect/oval)."""
@@ -203,6 +201,7 @@ class ArrowWidget(Widget):
 
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
+        self._sync_name_tag()
         self.update()
 
         # Dinh vi lan cuoi sau khi tha diem mut (dam bao vat phu thuoc nam dung
@@ -253,6 +252,7 @@ class ArrowWidget(Widget):
 
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
+        self._sync_name_tag()
 
     def set_endpoints(self, scene_from: QPointF, scene_to: QPointF, commit_model: bool = True):
         """Cập nhật tọa độ 2 điểm mút (Gốc & Ngọn) từ Scene Coordinates.
@@ -284,6 +284,7 @@ class ArrowWidget(Widget):
             self.sync_point_binding_cache_from_geometry()
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
+        self._sync_name_tag()
         self.update()
 
     def set_polar(self, length: float, angle_rad: float):

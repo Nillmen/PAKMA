@@ -116,6 +116,12 @@ class CanvasMouseControl(ControlStrategy):
                 return True
 
         # 3. Chế độ POINTER (Mặc định): Phân tích đối tượng dưới con trỏ chuột
+        name_tag = self._find_name_tag_at(scene_pos)
+        if name_tag:
+            # Ưu tiên kéo thả trực tiếp hộp nhãn tên (Show element names), không kích hoạt marquee hay kéo vật.
+            self.widget_design_control.is_dragging = False
+            return False
+
         rotate_mod = self._find_rotate_modifier_at(scene_pos)
         if rotate_mod:
             # Ưu tiên cao nhất cho bộ điều khiển xoay: Giữ nguyên chọn widget và giao quyền cho RotateModifier
@@ -247,6 +253,9 @@ class CanvasMouseControl(ControlStrategy):
             res = self.polygon_strategy.mouse_double_click(event)
             event.accept()
             return res
+        # Nhấp đúp lên nhãn tên -> để ElementNameTagItem tự đưa nhãn về vị trí mặc định
+        if self._find_name_tag_at(event.scenePos()):
+            return False
         # Chuyển tiếp cho widget_design_control để mở hộp thoại hoặc bộ soạn thảo
         return self.widget_design_control.mouse_double_click(event)
 
@@ -331,6 +340,15 @@ class CanvasMouseControl(ControlStrategy):
             return None
         for item in self.panel.items(scene_pos):
             if isinstance(item, PylonWidget):
+                return item
+        return None
+
+    def _find_name_tag_at(self, scene_pos: QPointF):
+        """Tìm nhãn tên nổi ElementNameTagItem dưới con trỏ chuột."""
+        if not self.panel:
+            return None
+        for item in self.panel.items(scene_pos):
+            if getattr(item, "_is_name_tag", False) and item.isVisible():
                 return item
         return None
 

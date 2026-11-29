@@ -160,6 +160,29 @@ TAB_GEOMETRY = "Geometry"
 GRP_POSITION = "Position"
 GRP_ROTATION = "Rotation"
 GRP_ADVANCED = "Advanced"
+LBL_POS_SOURCE = "Positioning:"
+LBL_POS_SOURCE_POINTS = "Points (P1/P2)"
+LBL_POS_SOURCE_POINTS_TRI = "Points (P1/P2/P3)"
+LBL_POS_SOURCE_POINTS_POLY = "Points (P1..PN)"
+LBL_POS_SOURCE_POINT_SINGLE = "Point (P1)"
+LBL_POS_SOURCE_LOCATION = "Location & Size (Formula)"
+LBL_SELECT_POINT = "Select point"
+
+# Sơ đồ chọn nhanh điểm P1/P2/P3 trong tab Geometry (PointPickerWidget)
+POINT_PICKER_WIDTH = 112
+POINT_PICKER_HEIGHT = 92
+POINT_PICKER_BTN_WIDTH = 28
+POINT_PICKER_BTN_HEIGHT = 22
+COLOR_POINT_PICKER_STROKE = "#94A3B8"
+POINT_PICKER_STROKE_WIDTH = 1.5
+POINT_PICKER_LAYOUTS = {
+    "bbox": {"P1": (0.18, 0.22), "P2": (0.82, 0.78)},
+    "oval": {"P1": (0.18, 0.22), "P2": (0.82, 0.78)},
+    "fromto": {"P1": (0.20, 0.76), "P2": (0.80, 0.24)},
+    "fromto_xy": {"P1": (0.20, 0.76), "P2": (0.80, 0.24)},
+    "circle": {"P1": (0.50, 0.50), "P2": (0.84, 0.30)},
+    "tri3": {"P1": (0.50, 0.18), "P2": (0.82, 0.80), "P3": (0.18, 0.80)},
+}
 TAB_DISPLAY = "Display"
 # 0.7.18: tab dinh dang so cua DigitGauge tach khoi "Display" (truoc day trung ten)
 TAB_DIGITS = "Digits"
@@ -241,8 +264,7 @@ LBL_ANCHOR = "Anchor"
 LBL_ANGLE_ROTATION = "Angle of rotation"
 LBL_ANGLE_SHEAR = "Angle of shear"
 LBL_SCALE_UNIT = "Scale Unit"
-LBL_DEGREES = "Degrees"
-LBL_RADIANS = "Radians"
+# (LBL_DEGREES / LBL_RADIANS đã khai báo ở đầu file này)
 LBL_FILL_COLOR = "Fill Color"
 LBL_BORDER_COLOR = "Border Color"
 LBL_OPACITY = "Opacity (Alpha)"
@@ -422,3 +444,10 @@ LBL_LOCATION_REDUCE_HINT = (
     "This formula cannot be reduced to the simple form; "
     "the dialog stays in Formula mode."
 )
+
+# --- Status & code history log foreground colors ---
+COLOR_STATUS_ERROR = "#B91C1C"
+COLOR_STATUS_WARN = "#B45309"
+COLOR_STATUS_OK = "#15803D"
+COLOR_HISTORY_ERR = "#cb2431"
+COLOR_HISTORY_NORMAL = "#24292f"

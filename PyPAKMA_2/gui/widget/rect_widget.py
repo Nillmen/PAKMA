@@ -16,7 +16,7 @@ from util.constants import (
     SHAPE_PREFIX_RECT, RECT_DEFAULT_WIDTH, RECT_DEFAULT_HEIGHT,
     RECT_COLOR_FILL, RECT_COLOR_BORDER, RECT_BORDER_WIDTH, RECT_CORNER_RADIUS,
     ATTR_IMAGE_DATA, ATTR_IMAGE_URL, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_COLOR,
-    ATTR_CLASS, RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
+    ATTR_CLASS, RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, POINT_MARKER_MARGIN
 )
 from util.shape_style import border_width, is_filled
 
@@ -105,7 +105,7 @@ class RectWidget(Widget):
 
     def boundingRect(self) -> QRectF:
         """Khu vực bao quanh trong hệ tọa độ cục bộ (Qt tự tính toán affine transform trên scene)."""
-        margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
+        margin = max(RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0, POINT_MARKER_MARGIN)
         return self._rect.adjusted(-margin, -margin, margin, margin)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
@@ -202,14 +202,10 @@ class RectWidget(Widget):
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
+        # Tab Geometry thống nhất: Đa điểm (P1/P2) mặc định + 1 điểm & Kích thước (Công thức).
         pd.add_sheet(OrtSheet(pd))
-        # Tab P1/P2 kieu PAKMA: xac dinh 2 diem cheo cua hinh (5 che do moi tab).
-        # Dat TRUOC tab Display (ben trai Display).
-        pd.add_sheet(PointBindingSheet(pd, "P1"))
-        pd.add_sheet(PointBindingSheet(pd, "P2"))
         pd.add_sheet(FarbSheet(pd))
         # JPAKMA: AnimWidgetBase.createPropertyDialog chen Coordinate system
         # ngay sau Color; ImageDialog cua JPAKMA dat CUOI.

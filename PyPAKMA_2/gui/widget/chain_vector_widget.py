@@ -377,16 +377,14 @@ class ChainVectorWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.chain_vector_prop_sheet import ChainVectorPropSheet
         from gui.dlg.multi_vector_elements_sheet import MultiVectorElementsSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
+        from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.chain_vector_bitmap_sheet import ChainVectorBitmapSheet
-        from util.point_geometry import SINGLE_POSXY
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        # Thu tu them: Vectors, P1, Coordinate, Image (BACK), General (FRONT chen dau)
-        # -> thu tu tab hoan chinh [General, Vectors, P1, Coordinate system, Image].
+        # Thu tu them: Vectors, Geometry (P1), Coordinate, Image (BACK), General (FRONT chen dau)
         pd.add_sheet(MultiVectorElementsSheet(pd))
-        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE_POSXY, points=("P1",)))
+        pd.add_sheet(OrtSheet(pd, points_only=True))
         pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(ChainVectorBitmapSheet(pd))
         pd.add_sheet(ChainVectorPropSheet(pd), PropertyDialog.FRONT)

@@ -39,7 +39,7 @@ def test_tc7_97_dong_ho_co_tab_clock(qtbot, doi_ngon_ngu):
 
     dialog = _dialog()
     assert isinstance(dialog.sheets[0], ClockSheet)
-    assert _titles(dialog) == ["Clock", "Geometry", "P1", "P2", "Display"]
+    assert _titles(dialog) == ["Clock", "Geometry", "Display"]
 
     # Tiêu đề tab chốt lúc tạo hộp thoại -> tạo lại sau khi đổi ngôn ngữ.
     doi_ngon_ngu.set_language("vi")
@@ -113,9 +113,8 @@ def test_tc7_100_tam_giac_co_tab_va_4_huong(qtbot):
     qtbot.addWidget(dialog)
 
     assert any(isinstance(s, TriangleSheet) for s in dialog.sheets)
-    # P1/P2/P3 chen truoc Display; Triangle (orientation) dat cuoi.
-    assert _titles(dialog) == ["Geometry", "P1", "P2", "P3", "Display",
-                               "Coordinate system", "Triangle"]
+    # P1/P2/P3 nay gộp trong Geometry; Triangle (orientation) đặt cuối.
+    assert _titles(dialog) == ["Geometry", "Display", "Coordinate system", "Triangle"]
 
     r = widget.rect()
     up = widget.polygon()

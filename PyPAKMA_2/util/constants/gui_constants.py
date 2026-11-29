@@ -37,6 +37,14 @@ PALETTE_TOOLTIP_BORDER = "#cbd5e1"   # 0.8.9: viền hint — cùng nguồn vớ
 PALETTE_PLACEHOLDER_TEXT = "#64748b"
 PALETTE_DISABLED_TEXT = "#94a3b8"
 PALETTE_DISABLED_HIGHLIGHT = "#cbd5e1"
+PALETTE_LIGHT = "#ffffff"            # Vien sang 3D
+PALETTE_MIDLIGHT = "#e2e8f0"         # Vien trung sang
+PALETTE_MID = "#cbd5e1"              # Vien trung binh (splitter, separator)
+PALETTE_DARK = "#94a3b8"             # Vien dam
+PALETTE_SHADOW = "#64748b"           # Bong nhe (tranh den tuyen OS dark mode)
+PALETTE_LINK = "#2563eb"             # Lien ket
+PALETTE_LINK_VISITED = "#7c3aed"     # Lien ket da bam
+PALETTE_BRIGHT_TEXT = "#ffffff"      # Chu sang tren nen nhan
 
 # --- Nạp dự án (.pap/.xml): ngưỡng phản hồi tiến độ ---
 # Số đối tượng (anim widgets + PM nodes + connections) vượt mức này mới hiện
@@ -111,3 +119,11 @@ GROUP_BTN_SELECT_MEMBERS = "Select Members"
 GROUP_TIP_ADD = "Create a new group from the selected objects on the Canvas"
 GROUP_TIP_REMOVE = "Delete the selected group (without deleting objects)"
 GROUP_TIP_SELECT_MEMBERS = "Select all objects in this group on the Canvas"
+
+# --- PASCL syntax highlighter colors (PasclHighlighter) ---
+COLOR_PASCL_COMMENT = "#7f8c8d"
+COLOR_PASCL_STRING = "#27ae60"
+COLOR_PASCL_NUMBER = "#e67e22"
+COLOR_PASCL_WIDGET = "#e74c3c"
+COLOR_PASCL_KEYWORD = "#2980b9"
+COLOR_PASCL_FUNCTION = "#8e44ad"

@@ -156,9 +156,6 @@ class FormulaLineEdit(QLineEdit):
         self._pretty_overlay.setAttribute(
             Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._pretty_overlay.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._pretty_overlay.setStyleSheet(
-            "QLabel#formulaPrettyOverlay{background-color:#ffffff;color:#0f172a;"
-            "border:none;padding-left:6px;padding-right:4px;}")
         self._pretty_overlay.hide()
 
         # Scene reference for @o (animation scope & static @o snapshot in model scope)

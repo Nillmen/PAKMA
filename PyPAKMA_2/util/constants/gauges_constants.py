@@ -230,7 +230,7 @@ ATTR_YMIN = "ymin"
 ATTR_YMAX = "ymax"
 ATTR_XINC = "xinc"
 ATTR_YINC = "yinc"
-ATTR_GRID = "grid"
+# (ATTR_GRID đã khai báo tập trung tại action_constants.py = "grid")
 ATTR_FETCHED = "fetched"
 
 # --- Graph & Plotter3D Specs ---
@@ -393,3 +393,19 @@ ATTR_MAX = "max"
 ATTR_TICKSTEP = "tickstep"
 ATTR_TICKRATIO = "tickratio"
 ATTR_GAUGE_TEXT = "text"
+
+# --- Image / Video empty placeholder colors ---
+COLOR_MEDIA_PLACEHOLDER_BORDER = "#94A3B8"
+COLOR_MEDIA_PLACEHOLDER_TEXT = "#64748B"
+
+# --- Touchpad classic scrollbar & pad chrome colors ---
+TOUCHPAD_COLOR_FRAME_BORDER = "#808080"
+TOUCHPAD_COLOR_PAD_WHITE = "#FFFFFF"
+TOUCHPAD_COLOR_PAD_DEFAULT = "#ECCFCF"
+TOUCHPAD_COLOR_SB_BORDER = "#A0A0A0"
+TOUCHPAD_COLOR_SB_CORNER = "#D4D0C8"
+TOUCHPAD_COLOR_SB_TRACK = "#ECE9D8"
+TOUCHPAD_COLOR_SB_BTN_BORDER = "#707070"
+TOUCHPAD_COLOR_SB_ARROW = "#333333"
+TOUCHPAD_COLOR_SB_THUMB_BG = "#C8D8E8"
+TOUCHPAD_COLOR_SB_THUMB_GRIP = "#8090A0"

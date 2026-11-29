@@ -15,6 +15,7 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_IMAGE, IMAGE_DEFAULT_WIDTH, IMAGE_DEFAULT_HEIGHT,
     IMAGE_COLOR_DUMMY_BG,
+    COLOR_MEDIA_PLACEHOLDER_BORDER, COLOR_MEDIA_PLACEHOLDER_TEXT,
     ATTR_IMAGE_URL, ATTR_IMAGE_DATA, ATTR_ZIP_URL, ATTR_IMAGE_SIG_INDEX,
     ATTR_IMAGE_FLIP_H, ATTR_IMAGE_FLIP_V
 )
@@ -78,12 +79,12 @@ class ImageWidget(Widget):
     def _draw_dummy_pattern(self, painter: QPainter, r: QRectF):
         """Khung net duc + dong chu bao khi chua co anh (giong VideoWidget, bo dau X do)."""
         painter.setBrush(QBrush(QColor(IMAGE_COLOR_DUMMY_BG)))
-        painter.setPen(QPen(QColor("#94A3B8"), 1.0, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(QColor(COLOR_MEDIA_PLACEHOLDER_BORDER), 1.0, Qt.PenStyle.DashLine))
         painter.drawRect(r)
         font = painter.font()
         font.setPointSizeF(max(6.0, min(r.width(), r.height()) * 0.08))
         painter.setFont(font)
-        painter.setPen(QPen(QColor("#64748B")))
+        painter.setPen(QPen(QColor(COLOR_MEDIA_PLACEHOLDER_TEXT)))
         painter.drawText(r, Qt.AlignmentFlag.AlignCenter,
                          tr("ui.image_placeholder", "No image to display"))
 
@@ -166,15 +167,12 @@ class ImageWidget(Widget):
         du Image + Ort + Winkel + Farb + Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.image_dialog_sheet import ImageDialogSheet
-        from util.point_geometry import SINGLE
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE, points=("P1",)))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA ImageWidget.java: addSheet(new ImageDialogSheet(pd, LT("Image")), FRONT)
@@ -252,15 +250,12 @@ class MultiImageWidget(ImageWidget):
         MultiImageSheet ke thua ImageDialogSheet va bo sung them ZIP archive URL."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.multi_image_sheet import MultiImageSheet
-        from util.point_geometry import SINGLE
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE, points=("P1",)))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(MultiImageSheet(pd), PropertyDialog.FRONT)

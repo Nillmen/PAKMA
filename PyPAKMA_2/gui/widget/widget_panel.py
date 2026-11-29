@@ -234,11 +234,10 @@ class WidgetPanel(QGraphicsScene):
         
         self.show_grid = True
         # Hiển thị tên phần tử trên canvas (nút "Show element names" kiểu PAKMA,
-        # chỉ là lớp phủ tạm thời, không lưu vào model).
-        self.show_names = False
-        # Khi bật "Show element name": chỉ hiện tên của phần tử này (tên widget
-        # đang sửa) thay vì tên của tất cả phần tử. None = hiện tất cả (dự phòng).
-        self.name_owner = None
+        # dùng lớp phủ ElementNameTagItem kéo thả được + đường nối, 0 vết hằn).
+        self._show_names = False
+        self._name_owner = None
+        self._name_tags = {}
         self.grid_size = DEFAULT_GRID_SIZE
         self.current_tool = Icons.POINTER
         self._arrow_source: Optional[Widget] = None
@@ -492,6 +491,25 @@ class WidgetPanel(QGraphicsScene):
 
         painter.restore()
 
+    @property
+    def show_names(self) -> bool:
+        return bool(getattr(self, "_show_names", False))
+
+    @show_names.setter
+    def show_names(self, value: bool):
+        self._show_names = bool(value)
+        self.sync_name_tags()
+
+    @property
+    def name_owner(self):
+        return getattr(self, "_name_owner", None)
+
+    @name_owner.setter
+    def name_owner(self, value):
+        self._name_owner = value
+        if self._show_names:
+            self.sync_name_tags()
+
     def toggle_names(self, visible: Optional[bool] = None):
         """Bật/tắt lớp phủ tên phần tử (kiểu toggle_grid)."""
         if visible is None:
@@ -500,29 +518,57 @@ class WidgetPanel(QGraphicsScene):
             self.show_names = bool(visible)
         self.update()
 
-    def drawForeground(self, painter: QPainter, rect: QRectF):
-        """Vẽ TÊN từng phần tử lên trên (nút 'Show element names' kiểu PAKMA).
-
-        Tên được vẽ căn giữa ngay phía trên hộp bao của vật theo toạ độ scene;
-        bỏ qua tay nắm và modifier để không hiện tên phụ.
-        """
-        super().drawForeground(painter, rect)
-        if not getattr(self, "show_names", False):
+    def _clear_name_tags(self):
+        tags = getattr(self, "_name_tags", None)
+        if not tags:
             return
-        painter.save()
-        from util.app_settings import AppSettings, DEFAULT_ELEMENT_NAME_COLOR
-        try:
-            name_col = QColor(AppSettings.get_instance().element_name_color())
-        except Exception:
-            name_col = QColor(DEFAULT_ELEMENT_NAME_COLOR)
-        painter.setPen(QPen(name_col, 1.0))
-        font = painter.font()
-        font.setPointSize(8)
-        font.setBold(True)
-        painter.setFont(font)
-        fm = painter.fontMetrics()
-        owner = (getattr(self, "name_owner", None) or "").strip().lower()
-        for item in self.items():
+        for tag in list(tags.values()):
+            try:
+                if tag.scene() is self:
+                    self.removeItem(tag)
+            except RuntimeError:
+                pass
+        tags.clear()
+
+    def remove_name_tag_for(self, widget):
+        """Gỡ nhãn tên của một widget khi widget rời khỏi scene."""
+        tags = getattr(self, "_name_tags", None)
+        if not tags:
+            return
+        tag = tags.pop(widget, None)
+        if tag is not None:
+            try:
+                if tag.scene() is self:
+                    self.removeItem(tag)
+            except RuntimeError:
+                pass
+
+    def sync_name_tag_for(self, widget):
+        """Cập nhật tức thì 1 nhãn tên khi widget di chuyển / đổi cỡ / đổi tên (O(1))."""
+        if not getattr(self, "_show_names", False):
+            return
+        tags = getattr(self, "_name_tags", None)
+        if tags is None:
+            return
+        tag = tags.get(widget)
+        if tag is not None:
+            tag.sync_from_owner()
+        else:
+            self.sync_name_tags()
+
+    def sync_name_tags(self):
+        """Đồng bộ tập hợp ElementNameTagItem trên scene theo show_names & name_owner."""
+        if not hasattr(self, "_name_tags"):
+            self._name_tags = {}
+        if not getattr(self, "_show_names", False):
+            self._clear_name_tags()
+            return
+
+        from gui.widget.element_name_tag import ElementNameTagItem
+
+        owner_filter = (getattr(self, "_name_owner", None) or "").strip().lower()
+        eligible = set()
+        for item in list(self.items()):
             if not isinstance(item, Widget):
                 continue
             if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
@@ -530,13 +576,30 @@ class WidgetPanel(QGraphicsScene):
             name = (getattr(item, "name", "") or "").strip()
             if not name:
                 continue
-            # Có name_owner -> chỉ vẽ tên phần tử đó (nút "Show element name").
-            if owner and name.lower() != owner:
+            if owner_filter and name.lower() != owner_filter:
                 continue
-            bounds = item.mapRectToScene(item.boundingRect())
-            tx = bounds.center().x() - fm.horizontalAdvance(name) / 2.0
-            painter.drawText(QPointF(tx, bounds.top() - 4.0), name)
-        painter.restore()
+            eligible.add(item)
+
+        # Gỡ nhãn thừa (widget đã xóa hoặc không còn khớp name_owner)
+        for w in list(self._name_tags.keys()):
+            if w not in eligible:
+                self.remove_name_tag_for(w)
+
+        # Tạo mới hoặc đồng bộ các nhãn đang hoạt động
+        for w in eligible:
+            tag = self._name_tags.get(w)
+            if tag is None:
+                tag = ElementNameTagItem(w)
+                self._name_tags[w] = tag
+                self.addItem(tag)
+            else:
+                if tag.scene() is not self:
+                    self.addItem(tag)
+                tag.sync_from_owner()
+
+    def drawForeground(self, painter: QPainter, rect: QRectF):
+        """Nhãn tên phần tử nay dùng ElementNameTagItem (QGraphicsItem riêng -> 0 vết hằn)."""
+        super().drawForeground(painter, rect)
 
     def request_canvas_pick(self, mode: str, callback) -> None:
         """Bat che do lay 1 diem ('point', Y huong len 0.9.0) hoac 1 widget ('widget') tren canvas."""

@@ -189,18 +189,9 @@ class DocumentViewerDialog(QDialog):
         right_layout.setSpacing(0)
 
         self.browser = QTextBrowser(right_panel)
+        self.browser.setObjectName("helpContentBrowser")
         self.browser.setOpenLinks(False)
         self.browser.anchorClicked.connect(self._on_anchor_clicked)
-        self.browser.setStyleSheet("""
-            QTextBrowser {
-                background-color: #ffffff;
-                color: #0f172a;
-                border: 1px solid #cbd5e1;
-                border-radius: 6px;
-                padding: 16px 20px;
-                font-family: 'Segoe UI', Arial, sans-serif;
-            }
-        """)
         right_layout.addWidget(self.browser, 1)
 
         splitter.addWidget(right_panel)

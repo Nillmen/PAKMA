@@ -19,6 +19,8 @@ from util.constants import (
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_NULL_MODE, ATTR_NULL_X, ATTR_NULL_Y, ATTR_NULL_TARGET, ATTR_NULL_POINT,
+    ATTR_POS_SOURCE, POS_SOURCE_POINTS, POS_SOURCE_LOCATION,
+    ATTR_POS_RELATIVE, ATTR_SELF_ANCHOR, SELF_ANCHOR_DEFAULT, ATTR_LOCATION_MODE,
 )
 from util.point_geometry import BBOX, rect_from_points  # noqa: F401 (re-export)
 
@@ -331,6 +333,52 @@ def has_target_reference(model, points=REF_POINTS) -> bool:
 def has_live_point_binding(model, points=REF_POINTS) -> bool:
     """True nếu model cần tự giải P1/P2/... mỗi frame khi Play (có biến hoặc bám vật khác)."""
     return has_bound_variables(model, points) or has_target_reference(model, points)
+
+
+def resolve_pos_source(
+    model,
+    supports_point_binding: bool,
+    is_point_only: bool = False,
+    points=REF_POINTS,
+) -> str:
+    """Xác định nguồn điều khiển hình học duy nhất của widget ('points' | 'location').
+
+    - Widget không hỗ trợ point binding (control UI / gauge) -> luôn 'location'.
+    - Widget thuần điểm mút (Bar/Line/Arrow/Spring/Circle/...) -> luôn 'points'.
+    - Widget hỗ trợ cả hai: ưu tiên key tường minh `ATTR_POS_SOURCE`; nếu file cũ
+      chưa có key thì tự suy luận giữ tương thích ngược:
+        + Có công thức vị trí/kích thước, Delta, self-anchor khác center, hoặc
+          locationmode đã lưu -> 'location' (bảo toàn 100% file .pap JPAKMA cũ).
+        + Ngược lại (hình vẽ mới hoặc đã cấu hình P1/P2) -> 'points' (chuẩn PAKMA).
+    """
+    if not supports_point_binding:
+        return POS_SOURCE_LOCATION
+    if is_point_only:
+        return POS_SOURCE_POINTS
+    if model is None:
+        return POS_SOURCE_POINTS
+    try:
+        raw = (model.get_string(ATTR_POS_SOURCE, "") or "").strip().lower()
+    except Exception:
+        raw = ""
+    if raw in (POS_SOURCE_POINTS, POS_SOURCE_LOCATION):
+        return raw
+
+    # Suy luận tương thích ngược cho file/model chưa ghi ATTR_POS_SOURCE.
+    try:
+        for key in (ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT):
+            if (model.get_string(key, "") or "").strip():
+                return POS_SOURCE_LOCATION
+        if model.get_int(ATTR_POS_RELATIVE, 0):
+            return POS_SOURCE_LOCATION
+        anch = (model.get_string(ATTR_SELF_ANCHOR, "") or "").strip().lower()
+        if anch and anch != SELF_ANCHOR_DEFAULT:
+            return POS_SOURCE_LOCATION
+        if (model.get_string(ATTR_LOCATION_MODE, "") or "").strip():
+            return POS_SOURCE_LOCATION
+    except Exception:
+        pass
+    return POS_SOURCE_POINTS
 
 
 def read_null(model, point: str):

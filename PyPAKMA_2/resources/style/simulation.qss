@@ -84,3 +84,27 @@ QPushButton.simControlBtn:disabled {
     background-color: #f8fafc;
     border-color: #e2e8f0;
 }
+
+/* Huy hiệu nổi góc trên-phải Canvas báo trạng thái mô phỏng (SimStatusBadge) */
+QLabel#SimStatusBadge {
+    color: #FFFFFF;
+    border-radius: 11px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QLabel#SimStatusBadge[simState="running"] {
+    background-color: rgba(21, 128, 61, 225);
+    border: 1px solid #166534;
+}
+
+QLabel#SimStatusBadge[simState="paused"] {
+    background-color: rgba(180, 83, 9, 230);
+    border: 1px solid #92400E;
+}
+
+QLabel#SimStatusBadge[simState="replaying"] {
+    background-color: rgba(37, 99, 235, 225);
+    border: 1px solid #1D4ED8;
+}

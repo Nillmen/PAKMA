@@ -222,7 +222,10 @@ class ConnectionWidget(QGraphicsPathItem):
         if action == color_action:
             from PyQt6.QtWidgets import QColorDialog
             cur_col = self.pen_normal.color()
-            col = QColorDialog.getColor(cur_col, None, tr("dialog.color_select_title", "Select Connection Color"))
+            col = QColorDialog.getColor(
+                cur_col, None, tr("dialog.color_select_title", "Select Connection Color"),
+                QColorDialog.ColorDialogOption.DontUseNativeDialog,
+            )
             if col.isValid():
                 self.pen_normal.setColor(col)
                 self.model.put("color", col.name())

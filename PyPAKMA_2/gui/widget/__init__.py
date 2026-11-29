@@ -35,6 +35,7 @@ from gui.widget.plotter3d import Plotter3DWidget
 from gui.widget.video_widget import VideoWidget
 from gui.widget.axis_hint_overlay import AxisHintOverlay
 from gui.widget.cursor_coord_overlay import CursorCoordOverlay
+from gui.widget.element_name_tag import ElementNameTagItem
 
 __all__ = [
     "Widget", "HandlePosition", "ResizeHandle",
@@ -43,6 +44,7 @@ __all__ = [
     "WidgetView",
     "AxisHintOverlay",
     "CursorCoordOverlay",
+    "ElementNameTagItem",
     "ConnectionWidget", "ConnectionRubberBandWidget", "PylonWidget",
     "PMWidget", "PMLabelItem", "PMConstantWidget", "PMFunctionWidget",
     "PMCumulateWidget", "PMVariationWidget", "PMMeasureWidget",

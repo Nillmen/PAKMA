@@ -24,7 +24,9 @@ from util.constants import (
     ATTR_TRIANGLE_ORIENTATION, TRIANGLE_ORIENTATION_UP,
     TRIANGLE_ORIENTATION_DOWN, TRIANGLE_ORIENTATION_LEFT,
     TRIANGLE_ORIENTATION_RIGHT,
-    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN,
+    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, POINT_MARKER_MARGIN,
+    COLOR_TRI_VERTEX_FILL, COLOR_TRI_VERTEX_BORDER,
+    COLOR_TRI_VERTEX_HOVER_BORDER, COLOR_TRI_VERTEX_HOVER_FILL,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width, is_filled
@@ -40,8 +42,8 @@ class TriangleVertexHandle(QGraphicsEllipseItem):
         self.position = index
         self.widget = parent_widget
 
-        self.setBrush(QBrush(QColor("#FFFFFF")))
-        self.setPen(QPen(QColor("#0066CC"), 1.5))
+        self.setBrush(QBrush(QColor(COLOR_TRI_VERTEX_FILL)))
+        self.setPen(QPen(QColor(COLOR_TRI_VERTEX_BORDER), 1.5))
         self.setZValue(50)
         self.setCursor(QCursor(Qt.CursorShape.CrossCursor))
         self.setAcceptHoverEvents(True)
@@ -57,14 +59,14 @@ class TriangleVertexHandle(QGraphicsEllipseItem):
 
     def hoverEnterEvent(self, event):
         self._is_hovered = True
-        self.setPen(QPen(QColor("#2563EB"), 2.0))
-        self.setBrush(QBrush(QColor("#60A5FA")))
+        self.setPen(QPen(QColor(COLOR_TRI_VERTEX_HOVER_BORDER), 2.0))
+        self.setBrush(QBrush(QColor(COLOR_TRI_VERTEX_HOVER_FILL)))
         super().hoverEnterEvent(event)
 
     def hoverLeaveEvent(self, event):
         self._is_hovered = False
-        self.setPen(QPen(QColor("#0066CC"), 1.5))
-        self.setBrush(QBrush(QColor("#FFFFFF")))
+        self.setPen(QPen(QColor(COLOR_TRI_VERTEX_BORDER), 1.5))
+        self.setBrush(QBrush(QColor(COLOR_TRI_VERTEX_FILL)))
         super().hoverLeaveEvent(event)
 
     def mousePressEvent(self, event):
@@ -218,7 +220,7 @@ class TriangleWidget(Widget):
     def boundingRect(self) -> QRectF:
         poly = self.polygon()
         r = poly.boundingRect()
-        margin = RESIZE_HANDLE_SIZE + 10.0
+        margin = max(RESIZE_HANDLE_SIZE + 10.0, POINT_MARKER_MARGIN)
         return r.adjusted(-margin, -margin, margin, margin)
 
     def shape(self):
@@ -555,15 +557,10 @@ class TriangleWidget(Widget):
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.triangle_sheet import TriangleSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
+        # Tab Geometry thống nhất: P1/P2/P3 (mặc định) và 1 điểm & Kích thước (Công thức).
         pd.add_sheet(OrtSheet(pd))
-        # P1/P2/P3 = 3 đỉnh tam giác, đặt TRƯỚC Display (như rect/oval/circle).
-        pts = ("P1", "P2", "P3")
-        for name in pts:
-            pd.add_sheet(PointBindingSheet(
-                pd, name, geometry=TriangleGeometry(self), points=pts))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # TriangleSheet (orientation) đặt CUỐI để lưu SAU P1/P2/P3: khi người

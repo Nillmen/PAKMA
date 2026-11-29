@@ -255,7 +255,8 @@ class SettingsDialog(QDialog):
     def _pick_overlay_color(self, which: str):
         cur = self._element_name_color if which == "element_name" else self._point_marker_color
         chosen = QColorDialog.getColor(
-            QColor(cur), self, tr("settings.color_caption", "Choose Color"))
+            QColor(cur), self, tr("settings.color_caption", "Choose Color"),
+            QColorDialog.ColorDialogOption.DontUseNativeDialog)
         if chosen.isValid():
             self._set_overlay_color(which, chosen.name())
 

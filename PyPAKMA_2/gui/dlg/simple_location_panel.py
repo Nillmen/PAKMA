@@ -24,7 +24,6 @@ from util.constants import (
     LOCATION_AXIS_ANCHORS, LOCATION_AXIS_ANCHORS_CORNERS, LOCATION_DEFAULT_ANCHOR,
 )
 from util.i18n import tr
-from util.resource_manager import scale_css_font_sizes
 from util.location_term import AxisTerm, build_axis_term, parse_axis_term
 from util.animation_binding import (
     AxisBinding, MODE_FIXED, MODE_OBJECT, MODE_VARIABLE,
@@ -48,9 +47,6 @@ _ANCHOR_LABELS = {
     "bottomrightx": ("dialog.anchor_p2", "P2 (bottom-right)"),
     "bottomrighty": ("dialog.anchor_p2", "P2 (bottom-right)"),
 }
-
-_HEADER_STYLE = "color:#64748B;font-size:11px;"
-_PREVIEW_STYLE = "color:#475569;font-size:11px;"
 
 _ANCHOR_WIDTH = 104
 _OFFSET_WIDTH = 78
@@ -370,7 +366,7 @@ class SimpleLocationPanel(QWidget):
         layout.addWidget(self.row_y, 2, 1)
 
         self.lbl_preview = QLabel(self)
-        self.lbl_preview.setStyleSheet(scale_css_font_sizes(_PREVIEW_STYLE))
+        self.lbl_preview.setObjectName("simpleLocPreview")
         self.lbl_preview.setWordWrap(True)
         # Cột 1: thẳng hàng với các ô nhập ở trên, không thò ra dưới nhãn trục.
         layout.addWidget(self.lbl_preview, 3, 1)
@@ -466,13 +462,13 @@ class SimpleLocationPanel(QWidget):
     @staticmethod
     def _header_label(text: str) -> QLabel:
         label = QLabel(text)
-        label.setStyleSheet(scale_css_font_sizes(_HEADER_STYLE))
+        label.setObjectName("simpleLocHeader")
         return label
 
     @staticmethod
     def _axis_label(text: str) -> QLabel:
         label = QLabel(text)
-        label.setStyleSheet("color:#334155;")
+        label.setObjectName("simpleLocAxis")
         label.setAlignment(
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         return label

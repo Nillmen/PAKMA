@@ -59,8 +59,8 @@ QDialog#settingsDialog QGroupBox {
     padding-top: 7px;
 }
 
-/* Hộp nhập liệu văn bản trong Dialog */
-QDialog QLineEdit {
+/* Hộp nhập liệu văn bản dùng chung toàn ứng dụng (Dialog, EventBoard, ScriptView...) */
+QLineEdit {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     padding: 4px 8px;
@@ -70,22 +70,22 @@ QDialog QLineEdit {
     selection-color: #ffffff;
 }
 
-QDialog QLineEdit:focus {
+QLineEdit:focus {
     border: 1px solid #2563eb;
     background-color: #ffffff;
 }
 
-/* Hộp nhập liệu chỉ đọc hoặc bị vô hiệu hóa trong Dialog */
-QDialog QLineEdit:read-only,
-QDialog QLineEdit:disabled {
+/* Hộp nhập liệu chỉ đọc hoặc bị vô hiệu hóa */
+QLineEdit:read-only,
+QLineEdit:disabled {
     background-color: #f1f5f9;
     color: #64748b;
     border-color: #e2e8f0;
 }
 
-/* Khung nhập văn bản nhiều dòng trong Dialog */
-QDialog QTextEdit,
-QDialog QPlainTextEdit {
+/* Khung nhập văn bản nhiều dòng dùng chung */
+QTextEdit,
+QPlainTextEdit {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     background-color: #ffffff;
@@ -95,34 +95,37 @@ QDialog QPlainTextEdit {
     padding: 4px 8px;
 }
 
-QDialog QTextEdit:focus,
-QDialog QPlainTextEdit:focus {
+QTextEdit:focus,
+QPlainTextEdit:focus {
     border: 1px solid #2563eb;
     background-color: #ffffff;
 }
 
-/* Hộp chọn QComboBox (Khắc phục hoàn toàn lỗi chữ bị cắt phía trên) */
-QDialog QComboBox {
+/* Hộp chọn QComboBox dùng chung (Khắc phục hoàn toàn lỗi chữ bị cắt phía trên) */
+QComboBox {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     padding: 2px 24px 2px 8px;
-    min-height: 26px;
     background-color: #ffffff;
     color: #0f172a;
     font-size: 12px;
 }
 
-QDialog QComboBox:focus {
+QDialog QComboBox {
+    min-height: 26px;
+}
+
+QComboBox:focus {
     border: 1px solid #2563eb;
 }
 
-QDialog QComboBox:disabled {
+QComboBox:disabled {
     background-color: #f1f5f9;
     color: #94a3b8;
     border-color: #e2e8f0;
 }
 
-QDialog QComboBox::drop-down {
+QComboBox::drop-down {
     subcontrol-origin: padding;
     subcontrol-position: top right;
     width: 22px;
@@ -132,17 +135,17 @@ QDialog QComboBox::drop-down {
     background-color: #f8fafc;
 }
 
-QDialog QComboBox::drop-down:hover {
+QComboBox::drop-down:hover {
     background-color: #e2e8f0;
 }
 
-QDialog QComboBox::down-arrow {
+QComboBox::down-arrow {
     image: url("@IMAGES_DIR@/combo_arrow.svg");
     width: 9px;
     height: 6px;
 }
 
-QDialog QComboBox QAbstractItemView {
+QComboBox QAbstractItemView {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     background-color: #ffffff;
@@ -152,11 +155,83 @@ QDialog QComboBox QAbstractItemView {
     padding: 2px;
 }
 
+/* Hộp nhập số QSpinBox / QDoubleSpinBox dùng chung */
+QSpinBox,
+QDoubleSpinBox {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 1px 20px 1px 6px;
+    background-color: #ffffff;
+    color: #0f172a;
+    selection-background-color: #3b82f6;
+    selection-color: #ffffff;
+}
+
+QSpinBox:focus,
+QDoubleSpinBox:focus {
+    border: 1px solid #2563eb;
+}
+
+QSpinBox:disabled,
+QDoubleSpinBox:disabled {
+    background-color: #f1f5f9;
+    color: #94a3b8;
+    border-color: #e2e8f0;
+}
+
+QSpinBox::up-button,
+QDoubleSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 18px;
+    border-left: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    border-top-right-radius: 4px;
+    background-color: #f8fafc;
+}
+
+QSpinBox::down-button,
+QDoubleSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 18px;
+    border-left: 1px solid #e2e8f0;
+    border-bottom-right-radius: 4px;
+    background-color: #f8fafc;
+}
+
+QSpinBox::up-button:hover,
+QSpinBox::down-button:hover,
+QDoubleSpinBox::up-button:hover,
+QDoubleSpinBox::down-button:hover {
+    background-color: #e2e8f0;
+}
+
+QSpinBox::up-button:pressed,
+QSpinBox::down-button:pressed,
+QDoubleSpinBox::up-button:pressed,
+QDoubleSpinBox::down-button:pressed {
+    background-color: #cbd5e1;
+}
+
+QSpinBox::up-arrow,
+QDoubleSpinBox::up-arrow {
+    image: url("@IMAGES_DIR@/spin_up.svg");
+    width: 8px;
+    height: 5px;
+}
+
+QSpinBox::down-arrow,
+QDoubleSpinBox::down-arrow {
+    image: url("@IMAGES_DIR@/spin_down.svg");
+    width: 8px;
+    height: 5px;
+}
+
 /* QLineEdit nội bộ bên trong QSpinBox/QDoubleSpinBox/QComboBox không được nhận
-   border và padding của QDialog QLineEdit (nếu nhận sẽ tràn xuống che mất
-   cạnh viền dưới của QSpinBox mà vẫn giữ nguyên mũi tên gốc của Fusion). */
-QDialog QAbstractSpinBox QLineEdit,
-QDialog QComboBox QLineEdit {
+   border và padding của QLineEdit chung. */
+QAbstractSpinBox QLineEdit,
+QComboBox QLineEdit {
     border: none;
     border-radius: 0px;
     padding: 0px;
@@ -419,47 +494,49 @@ QTabBar::tab:hover:!selected {
     color: #1e293b;
 }
 
-/* Radio buttons & Checkboxes in PropertyDialog */
-QDialog QRadioButton, QDialog QCheckBox {
+/* Radio buttons & Checkboxes dùng chung toàn ứng dụng */
+QRadioButton, QCheckBox {
     color: #1e293b;
     font-weight: 500;
     spacing: 6px;
 }
 
-/* Checkbox & Radio trong Dialog: Fusion ve vien indicator qua nhat (~#94a3b8)
-   nen 'lan' vao nen trang (o check 'Scale to fit'/'Embed image' kho nhin).
-   Ve lai chi dinh: vien ro + nen trang, :checked to nen accent + dau tick trang
-   (SVG qua token @IMAGES_DIR@) -> de thay va dong nhat moi may. */
-QDialog QCheckBox::indicator, QDialog QRadioButton::indicator {
+/* Checkbox & Radio: vẽ viền rõ + nền trắng, :checked tô nền accent + dấu tick SVG */
+QCheckBox::indicator, QRadioButton::indicator {
     width: 16px;
     height: 16px;
     border: 1px solid #64748b;
     background-color: #ffffff;
 }
 
-QDialog QCheckBox::indicator {
+QCheckBox::indicator {
     border-radius: 3px;
 }
 
-QDialog QRadioButton::indicator {
+QRadioButton::indicator {
     border-radius: 8px;
 }
 
-QDialog QCheckBox::indicator:hover, QDialog QRadioButton::indicator:hover {
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {
     border: 1px solid #2563eb;
 }
 
-QDialog QCheckBox::indicator:checked, QDialog QRadioButton::indicator:checked {
+QCheckBox::indicator:checked, QRadioButton::indicator:checked {
     background-color: #2563eb;
     border: 1px solid #2563eb;
 }
 
-QDialog QCheckBox::indicator:checked {
+QCheckBox::indicator:checked {
     image: url("@IMAGES_DIR@/checkbox_checked.svg");
 }
 
-QDialog QRadioButton::indicator:checked {
+QRadioButton::indicator:checked {
     image: url("@IMAGES_DIR@/radio_checked.svg");
+}
+
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {
+    background-color: #f1f5f9;
+    border-color: #cbd5e1;
 }
 
 QCheckBox#pinRigidCheckBox {
@@ -467,19 +544,19 @@ QCheckBox#pinRigidCheckBox {
     margin-left: 4px;
 }
 
-/* QSlider for Alpha / Opacity */
-QDialog QSlider::groove:horizontal {
+/* QSlider dùng chung (Alpha / Opacity / thanh trượt) */
+QSlider::groove:horizontal {
     height: 6px;
     background: #e2e8f0;
     border-radius: 3px;
 }
 
-QDialog QSlider::sub-page:horizontal {
+QSlider::sub-page:horizontal {
     background: #3b82f6;
     border-radius: 3px;
 }
 
-QDialog QSlider::handle:horizontal {
+QSlider::handle:horizontal {
     background: #2563eb;
     border: 2px solid #ffffff;
     width: 16px;
@@ -488,7 +565,7 @@ QDialog QSlider::handle:horizontal {
     border-radius: 8px;
 }
 
-QDialog QSlider::handle:horizontal:hover {
+QSlider::handle:horizontal:hover {
     background: #1d4ed8;
 }
 
@@ -542,8 +619,8 @@ QPushButton#swatchButton:pressed {
     background-color: #e2e8f0;
 }
 
-/* Danh sách QListWidget trong GraphenPlotterSheet */
-QDialog QListWidget {
+/* Danh sách QListWidget dùng chung */
+QListWidget {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     background-color: #ffffff;
@@ -551,23 +628,23 @@ QDialog QListWidget {
     color: #0f172a;
 }
 
-QDialog QListWidget::item {
+QListWidget::item {
     padding: 6px 8px;
     border-radius: 3px;
     color: #0f172a;
 }
 
-QDialog QListWidget::item:hover:!selected {
+QListWidget::item:hover:!selected {
     background-color: #f1f5f9;
     color: #0f172a;
 }
 
-QDialog QListWidget::item:selected {
+QListWidget::item:selected {
     background-color: #2563eb;
     color: #ffffff;
 }
 
-QDialog QListWidget::item:selected:hover {
+QListWidget::item:selected:hover {
     background-color: #1d4ed8;
     color: #ffffff;
 }
@@ -897,7 +974,187 @@ QLabel#formulaPrettyOverlay {
     background-color: #ffffff;
     color: #0f172a;
     border: none;
+    padding-left: 6px;
+    padding-right: 4px;
     font-size: 13px;
+}
+
+/* Tab Geometry thống nhất: nút chuyển chế độ, lưới Anchor 3x3 & sơ đồ chọn điểm P1/P2/P3 */
+QLabel#geometryModeLabel {
+    color: #475569;
+    font-weight: 500;
+}
+
+QLabel#geometryModeHint {
+    color: #B45309;
+    font-size: 11px;
+}
+
+QToolButton#geometryModeBtn {
+    border: 1px solid #CBD5E1;
+    background-color: #F8FAFC;
+    border-radius: 4px;
+    padding: 3px 12px;
+    color: #0F172A;
+}
+
+QToolButton#geometryModeBtn:hover {
+    background-color: #E2E8F0;
+}
+
+QToolButton#geometryModeBtn:checked {
+    background-color: #2563EB;
+    border: 1px solid #1D4ED8;
+    color: #FFFFFF;
+}
+
+QToolButton#anchorDotBtn {
+    border: 1px solid #CBD5E1;
+    background-color: #F8FAFC;
+    border-radius: 3px;
+}
+
+QToolButton#anchorDotBtn:hover {
+    background-color: #E2E8F0;
+}
+
+QToolButton#anchorDotBtn:checked {
+    background-color: #2563EB;
+    border: 1px solid #1D4ED8;
+}
+
+QToolButton#pointPickerBtn {
+    border: 1px solid #94A3B8;
+    background-color: #FFFFFF;
+    border-radius: 10px;
+    color: #0F172A;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 0px;
+}
+
+QToolButton#pointPickerBtn:hover {
+    background-color: #EFF6FF;
+    border-color: #3B82F6;
+}
+
+QToolButton#pointPickerBtn:checked {
+    background-color: #2563EB;
+    border: 1px solid #1D4ED8;
+    color: #FFFFFF;
+}
+
+QLabel#pointPolyDesc,
+QLabel#pointModeDesc {
+    font-style: italic;
+    color: #64748B;
+}
+
+QToolButton#pointModeBtn {
+    border: 1px solid #CBD5E1;
+    background-color: #F8FAFC;
+    border-radius: 3px;
+    padding: 2px 8px;
+    text-align: left;
+    color: #0F172A;
+}
+
+QToolButton#pointModeBtn:hover {
+    background-color: #E2E8F0;
+}
+
+QToolButton#pointModeBtn:checked {
+    background-color: #2563EB;
+    border: 1px solid #1D4ED8;
+    border-left: 4px solid #F59E0B;
+    color: #FFFFFF;
+    font-weight: bold;
+}
+
+QFrame#pointSectionSep {
+    color: #E2E8F0;
+}
+
+/* SimpleLocationPanel (nhãn cột, nhãn trục, dòng xem trước) */
+QLabel#simpleLocHeader {
+    color: #64748B;
+    font-size: 11px;
+}
+
+QLabel#simpleLocAxis {
+    color: #334155;
+}
+
+QLabel#simpleLocPreview {
+    color: #475569;
+    font-size: 11px;
+}
+
+/* Input Assistance: nút '=' in đậm */
+QPushButton#iaEqualsBtn,
+QToolButton#iaEqualsBtn {
+    font-weight: bold;
+}
+
+/* Document Viewer & Version Dialog QTextBrowser */
+QTextBrowser#helpContentBrowser {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 16px 20px;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+QTextBrowser#versionContentBrowser {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 18px 24px;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* OnChangeScriptSheet & EventBoardFrame trạng thái kiểm tra */
+QLabel#eventScriptStatus[statusState="ok"] {
+    color: #15803D;
+}
+
+QLabel#eventScriptStatus[statusState="error"] {
+    color: #B91C1C;
+}
+
+QLabel#eventScriptStatus[statusState="warn"] {
+    color: #B45309;
+}
+
+QLabel#eventScriptStatus[statusState="neutral"] {
+    color: #334155;
+}
+
+/* EventBoardFrame & RuleEditorWidget */
+QPushButton#eventApplyBtn {
+    background-color: #2563EB;
+    color: #FFFFFF;
+    border: 1px solid #1D4ED8;
+    border-radius: 4px;
+    padding: 5px 14px;
+    font-weight: 600;
+}
+
+QPushButton#eventApplyBtn:hover {
+    background-color: #1D4ED8;
+}
+
+QPushButton#eventApplyBtn:disabled {
+    background-color: #CBD5E1;
+    color: #64748B;
+    border-color: #CBD5E1;
+}
+
+QWidget#ruleEditorWidget QGroupBox {
+    margin-top: 8px;
+    padding-top: 10px;
 }
 
 

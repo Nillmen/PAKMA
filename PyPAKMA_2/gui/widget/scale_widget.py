@@ -17,7 +17,7 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_SCALE, SCALE_DEFAULT_WIDTH, SCALE_DEFAULT_HEIGHT,
     SCALE_MIN, SCALE_MAX, SCALE_TICKS,
-    SCALE_COLOR_LINE, SCALE_COLOR_TICK, SCALE_COLOR_TEXT,
+    SCALE_COLOR_LINE, SCALE_COLOR_TICK, SCALE_COLOR_TEXT, SCALE_COLOR_POINTER,
     SCALE_LINE_WIDTH, SCALE_FONT_SIZE, SHAPE_FONT_FAMILY,
     ATTR_SCALE_MIN, ATTR_SCALE_MAX, ATTR_SCALE_TICKS, ATTR_SCALE_VERTICAL,
     ATTR_SCALE_VALUE, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS,
@@ -26,7 +26,7 @@ from util.constants import (
     ATTR_SCALE_KEEP_ZERO, ATTR_SCALE_EXTRA_DIV,
     SCALE_UNIT_POS_ABOVE_LEFT, SCALE_MIN_TICK_DISTANCE,
     ATTR_COORDSYS,
-    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN,
+    RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, POINT_MARKER_MARGIN,
 )
 from util.math_util import format_number
 from util import scale_ticks
@@ -249,7 +249,7 @@ class ScaleWidget(Widget):
     # Hình học
     # ------------------------------------------------------------------
     def boundingRect(self) -> QRectF:
-        margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
+        margin = max(RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0, POINT_MARKER_MARGIN)
         return self._rect.adjusted(-margin, -margin, margin, margin)
 
     def _geometry(self):
@@ -328,7 +328,7 @@ class ScaleWidget(Widget):
         if value is not None:
             frac = (value - vmin) / (vmax - vmin)
             frac = max(0.0, min(1.0, frac))
-            painter.setPen(QPen(QColor("#DC2626"), 2.0, Qt.PenStyle.SolidLine,
+            painter.setPen(QPen(QColor(SCALE_COLOR_POINTER), 2.0, Qt.PenStyle.SolidLine,
                                 Qt.PenCapStyle.RoundCap))
             if vertical:
                 y = p0.y() + (p1.y() - p0.y()) * frac
@@ -431,12 +431,9 @@ class ScaleWidget(Widget):
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.scale_sheet import ScaleSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(PointBindingSheet(pd, "P1"))
-        pd.add_sheet(PointBindingSheet(pd, "P2"))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(ScaleSheet(pd))
         return pd

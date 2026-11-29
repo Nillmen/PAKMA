@@ -37,6 +37,7 @@ from util.constants import (
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_ANGLE, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS, ATTR_COORDSYS_IDX,
     ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
+    ATTR_POS_SOURCE, POS_SOURCE_POINTS, POS_SOURCE_LOCATION,
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ATTR_TERM_X_START, ATTR_TERM_Y_START, ATTR_TERM_X_END, ATTR_TERM_Y_END,
     ATTR_IS_POLAR, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM, ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM,
@@ -357,29 +358,41 @@ class Widget(QGraphicsItem):
     def _apply_anchor_position(self, tx: float, ty: float,
                                have_x: bool = True, have_y: bool = True,
                                anchor_name: Optional[str] = None) -> bool:
-        """Doi widget de DIEM DOI DIEN diem neo (qua tam) dap xuong (tx, ty) scene.
+        """Dời widget để CHÍNH điểm neo đã chọn rơi đúng tọa độ (tx, ty) trên Scene.
 
-        Nho vay nut chon neo hanh xu nhu ban di chuyen: an neo 'top-left' -> vat di
-        len-trai (vat dich CUNG huong voi nut), trong khi (tx, ty) van la toa do
-        cua X/Y khong doi. Rotation-safe: tinh DELTA tren mapToScene
-        (anchor_scene - pos) nen khong bi anh huong boi xoay. Truc thieu term
-        (have_*=False) GIU nguyen vi tri. anchor='center' -> off=0 -> y het
-        setPos(tx, ty) (hanh vi cu, tuong thich nguoc).
-        Tra ve True neu widget THUC SU di chuyen (dung de bo qua repaint).
+        Chuẩn toán học thống nhất toàn hệ thống (khớp WidgetWrapper.moveCenterTo,
+        pms_script_generator và Delta X0/Y0):
+            anchor_scene = mapToScene(self_anchor_local_point(anchor_name))
+            new_pos = pos + (target - anchor_scene)
+        Ví dụ: chọn neo 'bottom' và đặt Y=0 -> cạnh đáy nằm đúng trên đường Y=0.
+        Rotation-safe vì tính trực tiếp từ mapToScene; anchor='center' -> y hệt
+        setPos(tx, ty). Trả về True nếu widget thực sự di chuyển.
         """
-        # Dat DIEM DOI DIEN diem neo (qua tam) tai (tx, ty) -> tam vat dich CUNG
-        # huong voi nut neo (an tren-trai -> vat di len-trai). center -> off=0 nên
-        # giu nguyen hanh vi setPos(tx, ty).
         anchor_scene = self.mapToScene(self.self_anchor_local_point(anchor_name))
-        off = anchor_scene - self.pos()
-        ref_x = self.x() - off.x()
-        ref_y = self.y() - off.y()
-        dx = (tx - ref_x) if have_x else 0.0
-        dy = (ty - ref_y) if have_y else 0.0
+        dx = (tx - anchor_scene.x()) if have_x else 0.0
+        dy = (ty - anchor_scene.y()) if have_y else 0.0
         if abs(dx) < 1e-9 and abs(dy) < 1e-9:
             return False
         self.setPos(self.x() + dx, self.y() + dy)
         return True
+
+    def is_point_only_widget(self) -> bool:
+        """True với widget định vị thuần theo điểm mút (Bar/Line/Arrow/Spring/Circle/MultiVector/ChainVector)."""
+        if hasattr(self, "p_from") and hasattr(self, "p_to"):
+            return True
+        return getattr(self, "point_geometry_kind", "bbox") in (
+            "fromto", "fromto_xy", "single_posxy",
+        )
+
+    def effective_pos_source(self) -> str:
+        """Nguồn điều khiển hình học duy nhất của widget: 'points' hoặc 'location'."""
+        from util.point_binding import resolve_pos_source
+        return resolve_pos_source(
+            getattr(self, "model", None),
+            bool(getattr(self, "supports_point_binding", False)),
+            is_point_only=self.is_point_only_widget(),
+            points=getattr(self, "point_names", ("P1", "P2")),
+        )
 
     def is_relative_position(self) -> bool:
         """X/Y có đang ở chế độ TƯƠNG ĐỐI (Delta) hay không (đọc từ model)."""
@@ -630,6 +643,7 @@ class Widget(QGraphicsItem):
                 # để giữ cố định điểm neo (anchor). update_transform_origin() được gọi trong end_resizing().
 
         self._layout_handles()
+        self._sync_name_tag()
         self.notify_connections_changed()
         self.update()
 
@@ -1099,13 +1113,22 @@ class Widget(QGraphicsItem):
                 for h in self.handles:
                     h.setVisible(show)
         elif change == QGraphicsItem.GraphicsItemChange.ItemSceneChange:
-            # Widget đang bị gỡ khỏi Scene (value is None) -> Dọn dẹp RotateModifier ngay lập tức
+            # Widget đang bị gỡ khỏi Scene (value is None) -> Dọn dẹp RotateModifier & nhãn tên
+            old_sc = self.scene()
+            if old_sc is not None and hasattr(old_sc, "remove_name_tag_for"):
+                old_sc.remove_name_tag_for(self)
             if value is None and self._rotate_modifier is not None:
                 self.exit_rotate_mode()
             # Thành phần của Scene đổi -> bỏ chỉ mục tên đã cache (tra cứu @o/<Ten>).
             from util import scene_index
-            scene_index.invalidate(self.scene())
+            scene_index.invalidate(old_sc)
             scene_index.invalidate(value)
+        elif change == QGraphicsItem.GraphicsItemChange.ItemSceneHasChanged:
+            sc = self.scene()
+            if sc is not None and getattr(sc, "_show_names", False) and hasattr(sc, "sync_name_tags"):
+                sc.sync_name_tags()
+        elif change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged:
+            self._sync_name_tag()
         elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
             new_pos = value
             if getattr(self, "_ignore_position_change", False):
@@ -1126,7 +1149,8 @@ class Widget(QGraphicsItem):
                     mx, my = self.model_xy_from_pos(new_pos)
                     self.model.put("x", mx)
                     self.model.put("y", my)
-                    self.sync_point_binding_cache_from_geometry()
+                    if not getattr(self, "_in_simulation_step", False):
+                        self.sync_point_binding_cache_from_geometry()
                 if not getattr(self, "_ignore_rotate_point_shift", False):
                     pt = self.model.get_point(ATTR_ROTATE_POINT, None)
                     if pt is not None:
@@ -1145,6 +1169,12 @@ class Widget(QGraphicsItem):
             return new_pos
 
         return super().itemChange(change, value)
+
+    def _sync_name_tag(self):
+        """Đồng bộ hộp nhãn tên (Show element names) nếu scene đang bật cờ show_names."""
+        sc = self.scene()
+        if sc is not None and getattr(sc, "_show_names", False) and hasattr(sc, "sync_name_tag_for"):
+            sc.sync_name_tag_for(self)
 
     def notify_connections_changed(self):
         """Thông báo cho toàn bộ các đường dây kết nối vẽ lại theo tọa độ mới."""
@@ -1311,6 +1341,7 @@ class Widget(QGraphicsItem):
             # 7. Cập nhật nhãn văn bản nếu có
             if hasattr(self, "update_labels"):
                 self.update_labels()
+            self._sync_name_tag()
 
             self.update()
 
@@ -1535,51 +1566,57 @@ class Widget(QGraphicsItem):
             return self._finite_term_value(term, ctx, is_x) if term else None
 
         # 1. Đánh giá đối tượng 2 điểm mút (ArrowWidget, VectorWidget, BarWidget, SpringWidget...)
-        if hasattr(self, "p_from") and hasattr(self, "p_to"):
-            pts = self._endpoint_targets_scene(
-                _val(ATTR_TERM_X_START, True), _val(ATTR_TERM_Y_START, False),
-                _val(ATTR_TERM_X_END, True), _val(ATTR_TERM_Y_END, False),
-                length=_val(ATTR_TERM_LENGTH, True), angle=_val(ATTR_TERM_ANGLE, False),
-                polar=self._endpoint_polar_mode(), coord_w=coord_w)
-            if pts is not None:
-                self._set_endpoints_runtime(*pts)
-                changed = True
-        else:
-            # 2. Đánh giá vị trí (xterm, yterm) cho hình khối và chốt ghim
-            nx = _val(ATTR_TERM_X, True)
-            ny = _val(ATTR_TERM_Y, False)
-            # Che do Delta: (xterm, yterm) = DO DOI so voi goc (X0, Y0)
-            base_x, base_y = self.location_base_offset()
-            target = self._location_target_scene(nx, ny, coord_w, base_x, base_y)
-            # F: term = vi tri DIEM NEO da chon (center = hanh vi cu y het)
-            if target is not None and self._apply_anchor_position(
-                    target[0], target[1], have_x=nx is not None, have_y=ny is not None):
-                changed = True
-
-            # 3. Đánh giá góc quay (angleterm)
-            ang_term = self.model.get(ATTR_TERM_ANGLE)
-            if ang_term and (getattr(self, "is_rotatable", False) or hasattr(self, "set_angle_rad")):
-                new_ang = eval_math_term(str(ang_term), ctx)
-                if new_ang is not None:
-                    old_ang = getattr(self, "angle_rad", None)
-                    if old_ang is None or abs(float(new_ang) - float(old_ang)) > 1e-9:
-                        self.set_angle_rad(new_ang)
+        self._in_simulation_step = True
+        try:
+            pos_source = self.effective_pos_source()
+            if hasattr(self, "p_from") and hasattr(self, "p_to"):
+                pts = self._endpoint_targets_scene(
+                    _val(ATTR_TERM_X_START, True), _val(ATTR_TERM_Y_START, False),
+                    _val(ATTR_TERM_X_END, True), _val(ATTR_TERM_Y_END, False),
+                    length=_val(ATTR_TERM_LENGTH, True), angle=_val(ATTR_TERM_ANGLE, False),
+                    polar=self._endpoint_polar_mode(), coord_w=coord_w)
+                if pts is not None:
+                    self._set_endpoints_runtime(*pts)
+                    changed = True
+            else:
+                # 2. Đánh giá vị trí (xterm, yterm) — CHỈ chạy khi pos_source == "location"
+                if pos_source == POS_SOURCE_LOCATION:
+                    nx = _val(ATTR_TERM_X, True)
+                    ny = _val(ATTR_TERM_Y, False)
+                    # Che do Delta: (xterm, yterm) = DO DOI so voi goc (X0, Y0)
+                    base_x, base_y = self.location_base_offset()
+                    target = self._location_target_scene(nx, ny, coord_w, base_x, base_y)
+                    # F: term = vi tri DIEM NEO da chon (center = hanh vi cu y het)
+                    if target is not None and self._apply_anchor_position(
+                            target[0], target[1], have_x=nx is not None, have_y=ny is not None):
                         changed = True
 
-            # 3b. 0.8.6: đánh giá góc xiên (shearterm) — kết quả hiểu theo ĐỘ,
-            # nhất quán với ô số trong Advanced. Chỉ widget supports_shear.
-            sh_term = self.model.get(ATTR_TERM_SHEAR_ANGLE)
-            if sh_term and getattr(self, "supports_shear", False):
-                new_sh = eval_math_term(str(sh_term), ctx)
-                if new_sh is not None:
-                    old_sh = getattr(self, "_shear_deg", 0.0)
-                    if abs(float(new_sh) - float(old_sh)) > 1e-9:
-                        self.set_shear_deg(new_sh)
-                        changed = True
+                # 3. Đánh giá góc quay (angleterm) — chạy được ở cả 2 chế độ
+                ang_term = self.model.get(ATTR_TERM_ANGLE)
+                if ang_term and (getattr(self, "is_rotatable", False) or hasattr(self, "set_angle_rad")):
+                    new_ang = eval_math_term(str(ang_term), ctx)
+                    if new_ang is not None:
+                        old_ang = getattr(self, "angle_rad", None)
+                        if old_ang is None or abs(float(new_ang) - float(old_ang)) > 1e-9:
+                            self.set_angle_rad(new_ang)
+                            changed = True
 
-        # 4. Đánh giá kích thước (widthterm, heightterm)
-        w_term = self.model.get(ATTR_TERM_WIDTH)
-        h_term = self.model.get(ATTR_TERM_HEIGHT)
+                # 3b. 0.8.6: đánh giá góc xiên (shearterm) — kết quả hiểu theo ĐỘ,
+                # nhất quán với ô số trong Advanced. Chỉ widget supports_shear.
+                sh_term = self.model.get(ATTR_TERM_SHEAR_ANGLE)
+                if sh_term and getattr(self, "supports_shear", False):
+                    new_sh = eval_math_term(str(sh_term), ctx)
+                    if new_sh is not None:
+                        old_sh = getattr(self, "_shear_deg", 0.0)
+                        if abs(float(new_sh) - float(old_sh)) > 1e-9:
+                            self.set_shear_deg(new_sh)
+                            changed = True
+        finally:
+            self._in_simulation_step = False
+
+        # 4. Đánh giá kích thước (widthterm, heightterm) — CHỈ chạy khi pos_source == "location"
+        w_term = self.model.get(ATTR_TERM_WIDTH) if pos_source == POS_SOURCE_LOCATION else None
+        h_term = self.model.get(ATTR_TERM_HEIGHT) if pos_source == POS_SOURCE_LOCATION else None
         if w_term or h_term:
             cur_w = self._rect.width()
             cur_h = self._rect.height()
@@ -1689,9 +1726,9 @@ class Widget(QGraphicsItem):
                     self.add_point(idx, px, py)
                     changed = True
 
-        # 9. Ràng buộc P1/P2/P3/Points live: tự chạy khi có gắn biến mô hình
-        #    hoặc bám vật khác (Relative/Null target), hoặc khi bật point_binding_live().
-        if getattr(self, "supports_point_binding", False):
+        # 9. Ràng buộc P1/P2/P3/Points live: CHỈ chạy khi pos_source == "points"
+        #    (không còn xung đột với Location & Size / công thức xterm/yterm).
+        if getattr(self, "supports_point_binding", False) and pos_source == POS_SOURCE_POINTS:
             if self._apply_point_binding_live(ctx):
                 changed = True
 
@@ -1739,6 +1776,8 @@ class Widget(QGraphicsItem):
         """
         mdl = getattr(self, "model", None)
         if mdl is None:
+            return False
+        if self.effective_pos_source() != POS_SOURCE_POINTS:
             return False
         points = getattr(self, "point_names", ("P1", "P2"))
         try:

@@ -16,6 +16,13 @@ centerx/rightx cho X, topy/centery/bottomy cho Y. Các token của vật 2 đi�
 LOCATION_MODE_SIMPLE = "simple"
 LOCATION_MODE_FORMULA = "formula"
 
+# Nguon dieu khien hinh hoc duy nhat (Single Source of Truth) giua:
+#   - "points"   : da diem P1/P2/P3/Points kieu PAKMA (mac dinh cho hinh animation moi)
+#   - "location" : 1 diem neo + kich thuoc W/H + cong thuc kieu JPAKMA
+ATTR_POS_SOURCE = "possource"
+POS_SOURCE_POINTS = "points"
+POS_SOURCE_LOCATION = "location"
+
 # Lưu chế độ nhập vị trí đang chọn vào model (tầng dữ liệu) để mở lại hộp thoại
 # khôi phục đúng chế độ; giá trị thực thi vẫn là xterm/yterm nên .pap không đổi schema.
 ATTR_LOCATION_MODE = "locationmode"

@@ -311,7 +311,8 @@ class FarbSheet(PropertyDialogSheet):
     def _choose_custom_fill(self):
         col = QColorDialog.getColor(
             self.current_fill, self,
-            tr('dialog.dlg_choose_fill_color', DLG_TITLE_CHOOSE_FILL_COLOR))
+            tr('dialog.dlg_choose_fill_color', DLG_TITLE_CHOOSE_FILL_COLOR),
+            QColorDialog.ColorDialogOption.DontUseNativeDialog)
         if col.isValid():
             self.current_fill = col
             self.current_fill.setAlpha(self.current_alpha)
@@ -320,7 +321,8 @@ class FarbSheet(PropertyDialogSheet):
     def _choose_border_color(self):
         col = QColorDialog.getColor(
             self.current_border, self,
-            tr('dialog.dlg_choose_border_color', DLG_TITLE_CHOOSE_BORDER_COLOR))
+            tr('dialog.dlg_choose_border_color', DLG_TITLE_CHOOSE_BORDER_COLOR),
+            QColorDialog.ColorDialogOption.DontUseNativeDialog)
         if col.isValid():
             self.current_border = col
             self._refresh_preview()

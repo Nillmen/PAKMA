@@ -23,7 +23,7 @@ from util.constants import (
     RESISTOR_CHAIN_FACTOR_MIN, RESISTOR_CHAIN_FACTOR_MAX,
     RESISTOR_CHAIN_AUTO_WIDTH_FACTOR, RESISTOR_CHAIN_MIN_WIDTH,
     ATTR_BREADTH, ATTR_COUNT, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_DASHES,
-    ATTR_TERM_VALUE,
+    ATTR_TERM_VALUE, POINT_MARKER_MARGIN,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -232,7 +232,7 @@ class ResistorChainWidget(ArrowWidget):
             p1 = QPointF(0.0, 0.0)
         if math.isnan(p2.x()) or math.isnan(p2.y()):
             p2 = p1
-        margin = self.chain_breadth() / 2.0 + 8.0
+        margin = max(self.chain_breadth() / 2.0 + self.line_width() + 8.0, POINT_MARKER_MARGIN)
         min_x = min(p1.x(), p2.x()) - margin
         min_y = min(p1.y(), p2.y()) - margin
         max_x = max(p1.x(), p2.x()) + margin

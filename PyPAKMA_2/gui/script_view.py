@@ -593,7 +593,10 @@ class ScriptView(QWidget):
         'lineList.fontChanged()' bên Java không cần sao chép thực.
         """
         start = self.text_pane.font()
-        font, ok = QFontDialog.getFont(start, self, tr("ui.font_title", "Font"))
+        font, ok = QFontDialog.getFont(
+            start, self, tr("ui.font_title", "Font"),
+            QFontDialog.FontDialogOption.DontUseNativeDialog,
+        )
         if not ok:
             return  # người dùng hủy: giữ nguyên font cũ, không lưu gì cả
         # Kiểm tra font thật sự hợp lệ (family không rỗng) trước khi áp -

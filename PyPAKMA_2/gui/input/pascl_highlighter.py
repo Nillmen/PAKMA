@@ -40,6 +40,10 @@ def _rx(pattern: str) -> QRegularExpression:
 
 
 from pme.script.pascl_scanner import PASCLScanner
+from util.constants import (
+    COLOR_PASCL_COMMENT, COLOR_PASCL_STRING, COLOR_PASCL_NUMBER,
+    COLOR_PASCL_WIDGET, COLOR_PASCL_KEYWORD, COLOR_PASCL_FUNCTION,
+)
 
 # Ma block: dang nam giua khoi nhan xet nhieu dong /* ... */ (QSyntaxHighlighter
 # tu goi lai highlightBlock cho moi dong ke tiep cho toi khi gan state = -1).
@@ -63,12 +67,12 @@ class PasclHighlighter(QSyntaxHighlighter):
         super().__init__(document)
 
         # --- Cac dinh dang mau ---
-        self._comment_fmt = _fmt("#7f8c8d", italic=True)   # xam
-        self._string_fmt = _fmt("#27ae60")                 # luc nhat
-        self._number_fmt = _fmt("#e67e22")                 # hoi/cam
-        self._widget_fmt = _fmt("#e74c3c", bold=True)      # do tuong
-        self._keyword_fmt = _fmt("#2980b9", bold=True)     # xanh IN DAM
-        self._function_fmt = _fmt("#8e44ad")               # vang/tim nhat
+        self._comment_fmt = _fmt(COLOR_PASCL_COMMENT, italic=True)   # xam
+        self._string_fmt = _fmt(COLOR_PASCL_STRING)                  # luc nhat
+        self._number_fmt = _fmt(COLOR_PASCL_NUMBER)                  # hoi/cam
+        self._widget_fmt = _fmt(COLOR_PASCL_WIDGET, bold=True)       # do tuong
+        self._keyword_fmt = _fmt(COLOR_PASCL_KEYWORD, bold=True)     # xanh IN DAM
+        self._function_fmt = _fmt(COLOR_PASCL_FUNCTION)              # vang/tim nhat
 
         # --- Tu khoat: lay tu PASCLScanner.KEYWORDS (ngu duy nhat) ---
         # Sap xep theo chieu dai giam dan de regex uu tien tu dai hon khi co

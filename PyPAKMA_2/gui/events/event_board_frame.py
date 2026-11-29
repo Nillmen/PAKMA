@@ -44,6 +44,7 @@ from model.event_rules import (
     validate_ruleset,
 )
 from model.notification_center import NotificationCenter
+from util.constants import COLOR_STATUS_ERROR, COLOR_STATUS_WARN, COLOR_STATUS_OK
 from util.constants.event_rule_constants import (
     ACTION_MOVE_BY,
     ACTION_MOVE_TO,
@@ -266,15 +267,10 @@ class EventBoardFrame(QWidget):
         apply_row.setContentsMargins(10, 6, 10, 8)
         apply_row.setSpacing(8)
         self.lbl_status = QLabel("", footer)
-        self.lbl_status.setObjectName("dialogTypeLabel")
+        self.lbl_status.setObjectName("eventScriptStatus")
+        self.lbl_status.setProperty("statusState", "neutral")
         self.btn_apply = QPushButton(tr("events.btn_apply", "Apply changes"), footer)
-        self.btn_apply.setObjectName("btnOk")
-        self.btn_apply.setStyleSheet(
-            "QPushButton#btnOk { background-color: #2563EB; color: #FFFFFF; border: 1px solid #1D4ED8;"
-            " border-radius: 4px; padding: 5px 14px; font-weight: 600; }"
-            "QPushButton#btnOk:hover { background-color: #1D4ED8; }"
-            "QPushButton#btnOk:disabled { background-color: #CBD5E1; color: #64748B; border-color: #CBD5E1; }"
-        )
+        self.btn_apply.setObjectName("eventApplyBtn")
         self.btn_apply.clicked.connect(self.apply_editor_to_selected_rule)
         apply_row.addWidget(self.lbl_status, 1)
         apply_row.addWidget(self.btn_apply)
@@ -561,13 +557,13 @@ class EventBoardFrame(QWidget):
                 rule_issues = issues_by_id.get(rule.id, [])
                 if any(i.severity == "error" for i in rule_issues):
                     st_txt = tr("events.status_err", "Error")
-                    st_col = QColor("#B91C1C")
+                    st_col = QColor(COLOR_STATUS_ERROR)
                 elif rule_issues:
                     st_txt = tr("events.status_warn", "Warn")
-                    st_col = QColor("#B45309")
+                    st_col = QColor(COLOR_STATUS_WARN)
                 else:
                     st_txt = tr("events.status_ok", "OK")
-                    st_col = QColor("#15803D")
+                    st_col = QColor(COLOR_STATUS_OK)
                 it_st = QTableWidgetItem(st_txt)
                 it_st.setFlags(it_st.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 it_st.setForeground(st_col)
@@ -604,9 +600,11 @@ class EventBoardFrame(QWidget):
         self.btn_apply.setText(f"{base} *" if self._editor_dirty else base)
         if self._editor_dirty:
             self.lbl_status.setText(tr("events.unsaved", "Unsaved changes"))
-            self.lbl_status.setStyleSheet("color: #B45309;")
+            self.lbl_status.setProperty("statusState", "warn")
         else:
-            self.lbl_status.setStyleSheet("")
+            self.lbl_status.setProperty("statusState", "neutral")
+        self.lbl_status.style().unpolish(self.lbl_status)
+        self.lbl_status.style().polish(self.lbl_status)
 
     def _on_editor_modified(self) -> None:
         if not self._syncing and self._loaded_rule_index >= 0:
@@ -693,7 +691,9 @@ class EventBoardFrame(QWidget):
         self._set_editor_dirty(False)
         self._commit_ruleset(new_rs, tr("events.cmd_edit", "Edit event rule"))
         self.refresh_table(select_rule_id=updated.id)
-        self.lbl_status.setStyleSheet("color: #15803D;")
+        self.lbl_status.setProperty("statusState", "ok")
+        self.lbl_status.style().unpolish(self.lbl_status)
+        self.lbl_status.style().polish(self.lbl_status)
         self.lbl_status.setText(tr("events.saved", "Saved"))
 
     def duplicate_selected_rule(self) -> Optional[EventRule]:

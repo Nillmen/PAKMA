@@ -42,7 +42,10 @@ class ColorButton(QPushButton):
         self.setIcon(QIcon(pix))
 
     def _on_clicked(self):
-        col = QColorDialog.getColor(QColor(self.color_hex), self, self.dialog_title)
+        col = QColorDialog.getColor(
+            QColor(self.color_hex), self, self.dialog_title,
+            QColorDialog.ColorDialogOption.DontUseNativeDialog,
+        )
         if col.isValid():
             self.set_color(col.name())
             self.colorChanged.emit(self.color_hex)

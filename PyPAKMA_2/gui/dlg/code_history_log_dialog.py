@@ -19,7 +19,10 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont, QColor
 
 from gui.util import file_dialog
-from util.constants import Icons, Colors, Fonts, DiffColors
+from util.constants import (
+    Icons, Colors, Fonts, DiffColors,
+    COLOR_HISTORY_ERR, COLOR_HISTORY_NORMAL,
+)
 from util.resource_manager import get_icon
 from util.i18n import tr
 
@@ -179,9 +182,9 @@ class CodeHistoryLogDialog(QDialog):
             item_text = f"{status_icon}[{ts}] {label}"
             item = QListWidgetItem(item_text)
             if not success:
-                item.setForeground(QColor("#cb2431"))
+                item.setForeground(QColor(COLOR_HISTORY_ERR))
             else:
-                item.setForeground(QColor("#24292f"))
+                item.setForeground(QColor(COLOR_HISTORY_NORMAL))
             self.list_snapshots.addItem(item)
 
         # Chọn snapshot gần nhất (cuối cùng)

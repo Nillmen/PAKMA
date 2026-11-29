@@ -276,7 +276,7 @@ def test_tc7_219_font_chooser_applies_and_persists(qtbot, monkeypatch):
         # Gia lap nguoi dung chon Arial 14 va OK.
         chosen = QFont("Arial", 14)
         monkeypatch.setattr(QFontDialog, "getFont",
-                            staticmethod(lambda start, parent, title: (chosen, True)))
+                            staticmethod(lambda start, parent, title, *_a, **_kw: (chosen, True)))
         view.open_font_chooser()
 
         for pane in (view.text_pane, view.txt_setup, view.txt_update,
@@ -296,7 +296,7 @@ def test_tc7_219b_font_cancel_keeps_current(qtbot, monkeypatch):
     before = view.text_pane.font().family()
     # Gia lap Huy (ok=False): khong doi, khong luu.
     monkeypatch.setattr(QFontDialog, "getFont",
-                        staticmethod(lambda start, parent, title: (QFont("Impact", 9), False)))
+                        staticmethod(lambda start, parent, title, *_a, **_kw: (QFont("Impact", 9), False)))
     view.open_font_chooser()
     assert view.text_pane.font().family() == before
 

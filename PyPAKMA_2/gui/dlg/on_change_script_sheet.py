@@ -306,11 +306,10 @@ class OnChangeScriptSheet(PropertyDialogSheet):
                 # Mã viết tay không có header luật: bảng sẽ ghi đè mất mã,
                 # nên giữ nguyên chế độ Advanced và báo cho người dùng.
                 self.rb_advanced.setChecked(True)      # slot chạy lại với True
-                self.lbl_status.setText(tr(
+                self._show_status(tr(
                     "dialog.event_builder_unavailable",
                     "This script was written by hand, so it cannot be edited as "
-                    "a table. Clear it first to use the Event builder."))
-                self.lbl_status.setStyleSheet("color:#B91C1C;")
+                    "a table. Clear it first to use the Event builder."), ok=False)
                 return
         self.page_builder.setVisible(not advanced)
         self.page_advanced.setVisible(advanced)
@@ -548,9 +547,12 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         return tr("dialog.event_syntax_error", "Error: {err}", err=detail)
 
     def _show_status(self, text: str, ok: Optional[bool] = None):
+        self.lbl_status.setObjectName("eventScriptStatus")
         self.lbl_status.setText(text)
-        color = "#15803D" if ok else ("#B91C1C" if ok is False else "#334155")
-        self.lbl_status.setStyleSheet(f"color:{color};")
+        state = "ok" if ok else ("error" if ok is False else "neutral")
+        self.lbl_status.setProperty("statusState", state)
+        self.lbl_status.style().unpolish(self.lbl_status)
+        self.lbl_status.style().polish(self.lbl_status)
 
     # ------------------------------------------------------------------
     # Nạp / lưu

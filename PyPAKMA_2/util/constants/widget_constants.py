@@ -70,6 +70,7 @@ COLOR_CHECK_ACTIVE = "#2563EB"
 # Điểm neo resize (Resize Handles)
 RESIZE_HANDLE_SIZE = 7.0           # Kích thước ô vuông điểm neo resize
 RESIZE_HANDLE_MARGIN = 4.0         # Khoảng lề mở rộng boundingRect chống bóng vệt mờ
+POINT_MARKER_MARGIN = 26.0         # Lề tối thiểu bao trọn nhãn điểm P1/P2/P3 (offset + chữ in đậm) chống vệt hằn khi kéo/xoay
 COLOR_HANDLE_FILL = "#ffffff"      # Màu tô nền điểm neo
 COLOR_HANDLE_BORDER = "#0055cc"    # Màu viền điểm neo
 HANDLE_BORDER_WIDTH = 1.2          # Độ dày viền điểm neo
@@ -111,6 +112,26 @@ ATTR_ZORDER = "zorder"
 # Dịch zValue cho phần tử "Display in background" (in_hintergrund_zeichnen):
 # đủ lớn để chìm sau mọi phần tử không-đặt-phông, không đè lên hệ zorder thường.
 BG_ZORDER_OFFSET = 100000.0
+
+# Lớp phủ nhãn tên đối tượng nổi trên Canvas (ElementNameTagItem - Show element names)
+NAME_TAG_PAD_X = 6.0
+NAME_TAG_PAD_Y = 3.0
+NAME_TAG_CORNER_RADIUS = 4.0
+NAME_TAG_DEFAULT_GAP = 14.0
+NAME_TAG_DOT_RADIUS_ACTIVE = 3.5
+NAME_TAG_DOT_RADIUS_IDLE = 2.5
+NAME_TAG_Z_VALUE = 99990.0
+NAME_TAG_FONT_SIZE = 8
+NAME_TAG_LEADER_WIDTH_ACTIVE = 1.6
+NAME_TAG_LEADER_WIDTH_IDLE = 1.1
+NAME_TAG_LEADER_IDLE_ALPHA = 170
+COLOR_NAME_TAG_ACCENT = "#2563EB"
+COLOR_NAME_TAG_ACTIVE_BG = "#EFF6FF"
+COLOR_NAME_TAG_WHITE = "#FFFFFF"
+COLOR_NAME_TAG_IDLE_BG = (255, 255, 255, 225)
+COLOR_NAME_TAG_IDLE_BORDER = (148, 163, 184, 190)
+DEFAULT_ELEMENT_NAME_COLOR = "#7C3AED"   # màu tím cho tên phần tử trên canvas
+DEFAULT_POINT_MARKER_COLOR = "#B45309"   # màu cam nâu cho nhãn điểm P1/P2/P3
 ATTR_HIDDEN = "hidden"
 ATTR_TARGET_NAME = "targetName"
 ATTR_TARGET_KEY = "targetKey"

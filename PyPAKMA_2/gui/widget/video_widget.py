@@ -35,6 +35,7 @@ from util.constants import (
     VIDEO_FPS_FALLBACK, VIDEO_MAX_START_FRAME,
     ATTR_WIDTH, ATTR_HEIGHT,
     IMAGE_COLOR_DUMMY_BG,
+    COLOR_MEDIA_PLACEHOLDER_BORDER, COLOR_MEDIA_PLACEHOLDER_TEXT,
 )
 
 
@@ -517,12 +518,12 @@ class VideoWidget(Widget):
             painter.drawImage(r, self._frame_image)
         else:
             painter.setBrush(QBrush(QColor(IMAGE_COLOR_DUMMY_BG)))
-            painter.setPen(QPen(QColor("#94A3B8"), 1.0, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(QColor(COLOR_MEDIA_PLACEHOLDER_BORDER), 1.0, Qt.PenStyle.DashLine))
             painter.drawRect(r)
             font = painter.font()
             font.setPointSizeF(max(6.0, min(r.width(), r.height()) * 0.08))
             painter.setFont(font)
-            painter.setPen(QPen(QColor("#64748B")))
+            painter.setPen(QPen(QColor(COLOR_MEDIA_PLACEHOLDER_TEXT)))
             painter.drawText(r, Qt.AlignmentFlag.AlignCenter,
                              tr("ui.video_placeholder", "No video to display"))
 
@@ -541,12 +542,9 @@ class VideoWidget(Widget):
     def create_property_dialog(self, parent=None):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.video_dialog_sheet import VideoDialogSheet
-        from util.point_geometry import SINGLE
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE, points=("P1",)))
         pd.add_sheet(VideoDialogSheet(pd), PropertyDialog.FRONT)
         return pd

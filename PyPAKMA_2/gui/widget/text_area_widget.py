@@ -341,15 +341,12 @@ class TextAreaWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.text_sheet import TextAreaSheet
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.point_binding_sheet import PointBindingSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
-        from util.point_geometry import SINGLE
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
-        pd.add_sheet(PointBindingSheet(pd, "P1", geometry=SINGLE, points=("P1",)))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA TextAreaWidget.java: addSheet(new TextAreaSheet(pd, LT("Text")), FRONT).

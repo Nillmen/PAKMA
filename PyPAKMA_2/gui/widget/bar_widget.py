@@ -10,7 +10,7 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_BAR, BAR_DEFAULT_WIDTH, BAR_DEFAULT_HEIGHT,
     BAR_COLOR_FILL, BAR_COLOR_BORDER, BAR_BORDER_WIDTH,
-    ATTR_BREADTH, ATTR_BORDER_COLOR, ATTR_DASHES
+    ATTR_BREADTH, ATTR_BORDER_COLOR, ATTR_DASHES, POINT_MARKER_MARGIN
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -62,7 +62,10 @@ class BarWidget(ArrowWidget):
             p1 = QPointF(0.0, 0.0)
         if math.isnan(p2.x()) or math.isnan(p2.y()):
             p2 = p1
-        half_b = (getattr(self, "breadth", 20.0) or 20.0) / 2.0 + 4.0
+        b_w = (border_width(self.model, BAR_BORDER_WIDTH)
+               if (hasattr(self, "model") and self.model) else BAR_BORDER_WIDTH)
+        half_b = max((getattr(self, "breadth", 20.0) or 20.0) / 2.0 + b_w + 4.0,
+                     POINT_MARKER_MARGIN)
         min_x = min(p1.x(), p2.x()) - half_b
         min_y = min(p1.y(), p2.y()) - half_b
         max_x = max(p1.x(), p2.x()) + half_b

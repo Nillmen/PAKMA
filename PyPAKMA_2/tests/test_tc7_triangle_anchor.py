@@ -20,11 +20,13 @@ from gui.widget.triangle_widget import TriangleWidget
 from util.coord_convention import y_scene_to_user
 
 
-def test_triangle_click_anchor_moves_widget_same_direction(qtbot):
-    """Click đổi điểm neo: vật DỜI CÙNG hướng nút (ấn 'apex' -> đi lên, 'p1' ->
-    đi xuống), đúng bằng vector lệch của điểm neo; X/Y giữ nguyên.
+def test_triangle_click_anchor_keeps_widget_stationary_and_updates_xy(qtbot):
+    """Click đổi điểm neo khi X/Y là số tĩnh: tam giác ĐỨNG YÊN trên canvas,
+    2 ô X/Y cập nhật sang đúng tọa độ của điểm neo mới (chuẩn Figma/CAD).
 
-    Tam giac co 4 nut neo: apex (dinh tren) + center + p2 (dinh duoi-trai) + p1 (duoi-phai)."""
+    Tam giác có 4 nút neo: apex (đỉnh trên) + center + p2 (đỉnh dưới-trái) + p1 (dưới-phải)."""
+    from util.constants import POS_SOURCE_LOCATION
+
     scene = QGraphicsScene()
     tri = TriangleWidget("tri1")
     scene.addItem(tri)
@@ -33,6 +35,7 @@ def test_triangle_click_anchor_moves_widget_same_direction(qtbot):
     pd = tri.create_property_dialog()
     qtbot.addWidget(pd)
     ort = next(s for s in pd.sheets if isinstance(s, OrtSheet))
+    ort.set_pos_source(POS_SOURCE_LOCATION)
 
     # Ban đầu anchor là center -> X=200, Y=-300 (Y-up)
     assert tri.pos() == QPointF(200.0, 300.0)
@@ -41,30 +44,35 @@ def test_triangle_click_anchor_moves_widget_same_direction(qtbot):
 
     assert set(ort._anchor_buttons.keys()) == {"apex", "center", "p2", "p1"}
 
-    # 'apex' (đỉnh trên) -> vật đi LÊN; X/Y KHÔNG đổi.
+    # 'apex' (đỉnh trên) -> vật ĐỨNG YÊN; ô Y hiển thị đúng tọa độ đỉnh trên (cao hơn tâm -> Y-up lớn hơn -300).
+    apex_scene = tri.mapToScene(tri.self_anchor_local_point("apex"))
     ort._anchor_buttons["apex"].click()
-    assert tri.pos().y() < 300.0
+    assert tri.pos() == QPointF(200.0, 300.0)
+    assert float(ort.edit_x.text()) == pytest.approx(apex_scene.x(), abs=1e-2)
+    assert float(ort.edit_y.text()) == pytest.approx(y_scene_to_user(apex_scene.y()), abs=1e-2)
+
+    # 'center' -> vẫn đứng yên, X/Y quay về (200, -300).
+    ort._anchor_buttons["center"].click()
+    assert tri.pos() == QPointF(200.0, 300.0)
     assert float(ort.edit_x.text()) == pytest.approx(200.0)
     assert float(ort.edit_y.text()) == pytest.approx(-300.0)
 
-    # 'center' -> quay về giữa.
-    ort._anchor_buttons["center"].click()
+    # 'p1' (đỉnh dưới-phải) -> vật đứng yên, X/Y cập nhật đúng tọa độ đỉnh p1.
+    p1_scene = tri.mapToScene(tri.self_anchor_local_point("p1"))
+    ort._anchor_buttons["p1"].click()
     assert tri.pos() == QPointF(200.0, 300.0)
+    assert float(ort.edit_x.text()) == pytest.approx(p1_scene.x(), abs=1e-2)
+    assert float(ort.edit_y.text()) == pytest.approx(y_scene_to_user(p1_scene.y()), abs=1e-2)
 
-    # 'p1' (đỉnh dưới) -> vật đi XUỐNG; ấn lặp cùng nút -> lần 2 không dịch.
-    ort._anchor_buttons["p1"].click()
-    assert tri.pos().y() > 300.0
-    pos1 = QPointF(tri.pos())
-    ort._anchor_buttons["p1"].click()
-    assert tri.pos() == pos1
-
-    # Bấm OK rồi mở lại: không trôi.
+    # Bấm OK rồi mở lại: không trôi dù chỉ 0.001px.
     pd.save_properties()
     tri.update_from_model()
-    pos_after = QPointF(tri.pos())
+    assert tri.pos().x() == pytest.approx(200.0, abs=1e-3)
+    assert tri.pos().y() == pytest.approx(300.0, abs=1e-3)
     pd2 = tri.create_property_dialog()
     qtbot.addWidget(pd2)
-    assert tri.pos() == pos_after
+    assert tri.pos().x() == pytest.approx(200.0, abs=1e-3)
+    assert tri.pos().y() == pytest.approx(300.0, abs=1e-3)
 
 
 def test_triangle_open_close_properties_stable_position(qtbot):
@@ -224,14 +232,16 @@ def test_custom_and_rotated_triangle_non_center_anchor_no_shift_on_open_close(qt
     assert tri.pos().x() == pytest.approx(pos_before.x(), abs=1e-4)
     assert tri.pos().y() == pytest.approx(pos_before.y(), abs=1e-4)
 
+    from util.constants import POS_SOURCE_LOCATION
     ort = next(s for s in pd.sheets if isinstance(s, OrtSheet))
-    tx0 = ort.edit_x.text()
-    ty0 = ort.edit_y.text()
+    ort.set_pos_source(POS_SOURCE_LOCATION)
+    apex_scene = tri.mapToScene(tri.self_anchor_local_point("apex"))
     ort._anchor_buttons["apex"].click()
-    # 'apex' -> vật dời CÙNG hướng nút (lên); X/Y không đổi.
-    assert tri.pos().y() < pos_before.y()
-    assert ort.edit_x.text() == tx0
-    assert ort.edit_y.text() == ty0
+    # 'apex' trên số tĩnh -> vật ĐỨNG YÊN; ô X/Y cập nhật đúng tọa độ đỉnh apex.
+    assert tri.pos().x() == pytest.approx(pos_before.x(), abs=1e-4)
+    assert tri.pos().y() == pytest.approx(pos_before.y(), abs=1e-4)
+    assert float(ort.edit_x.text()) == pytest.approx(apex_scene.x(), abs=1e-2)
+    assert float(ort.edit_y.text()) == pytest.approx(y_scene_to_user(apex_scene.y()), abs=1e-2)
     pd.save_properties()
     tri.update_from_model()
 

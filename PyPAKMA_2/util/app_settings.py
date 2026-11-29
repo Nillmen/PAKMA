@@ -21,7 +21,11 @@ from typing import Any, Optional
 
 from PyQt6.QtCore import QObject, pyqtSignal, QSettings
 
-from util.constants import APP_FONT_SIZE
+from util.constants import (
+    APP_FONT_SIZE,
+    DEFAULT_ELEMENT_NAME_COLOR,
+    DEFAULT_POINT_MARKER_COLOR,
+)
 
 # Tổ chức/ứng dụng dùng chung với util/i18n.py (đừng để lệch tên, sẽ thành 2 hồ sơ).
 ORG_NAME = "PAKMA"
@@ -58,8 +62,7 @@ DEFAULT_SHOW_PRINT_DIALOG = True         # vẫn hỏi máy in trước khi in n
 DEFAULT_REMEMBER_WINDOW = True
 DEFAULT_SHOW_SCRIPT_TAB = True           # bat mac dinh de giu tuong thich; tat de dung che do no-code gon
 DEFAULT_POINT_BINDING_LIVE = False       # P1/P2 live: thu nghiem, mac dinh tat
-DEFAULT_ELEMENT_NAME_COLOR = "#7C3AED"   # màu tím cho tên phần tử trên canvas
-DEFAULT_POINT_MARKER_COLOR = "#B45309"   # màu cam nâu cho nhãn điểm P1/P2/P3
+# DEFAULT_ELEMENT_NAME_COLOR & DEFAULT_POINT_MARKER_COLOR imported from util.constants
 
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 

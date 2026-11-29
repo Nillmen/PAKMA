@@ -127,7 +127,7 @@ class _ActionRowWidget(QWidget):
 
         # Tham so dong theo loai hanh dong
         self.edit_val = QLineEdit(self)
-        self.edit_val.setPlaceholderText("value")
+        self.edit_val.setPlaceholderText(tr("events.ph_value", "value"))
         self.edit_val.textChanged.connect(lambda _t: self._notify_changed())
         row.addWidget(self.edit_val, 1)
 
@@ -138,7 +138,7 @@ class _ActionRowWidget(QWidget):
         row.addWidget(self.cmb_visible)
 
         self.edit_attr = QLineEdit(self)
-        self.edit_attr.setPlaceholderText("attr")
+        self.edit_attr.setPlaceholderText(tr("events.ph_attr", "attr"))
         self.edit_attr.setMaximumWidth(80)
         self.edit_attr.textChanged.connect(lambda _t: self._notify_changed())
         row.addWidget(self.edit_attr)
@@ -230,7 +230,8 @@ class _ActionRowWidget(QWidget):
         cur = self._color if which == 1 else self._color2
         chosen = QColorDialog.getColor(
             QColor(*cur), self, tr("events.pick_color", "Select color"),
-            QColorDialog.ColorDialogOption.ShowAlphaChannel,
+            QColorDialog.ColorDialogOption.ShowAlphaChannel
+            | QColorDialog.ColorDialogOption.DontUseNativeDialog,
         )
         if chosen.isValid():
             val = [chosen.red(), chosen.green(), chosen.blue(), chosen.alpha()]
@@ -338,9 +339,6 @@ class RuleEditorWidget(QWidget):
         self._loading: bool = False
 
         self.setObjectName("ruleEditorWidget")
-        self.setStyleSheet(
-            "QWidget#ruleEditorWidget QGroupBox { margin-top: 8px; padding-top: 10px; }"
-        )
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 8, 10, 8)

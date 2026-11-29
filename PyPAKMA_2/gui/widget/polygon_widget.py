@@ -698,14 +698,12 @@ class PolygonWidget(Widget):
         => khong co Image nhung CO Coordinate system."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
-        from gui.dlg.polygon_points_sheet import PolygonPointsSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
+        # Tab Geometry thống nhất: bảng Points (P1..PN) mặc định + 1 điểm & Kích thước.
         pd.add_sheet(OrtSheet(pd))
-        # MỘT tab "Points" chứa TẤT CẢ đỉnh P1..PN (bảng) — trước Display.
-        pd.add_sheet(PolygonPointsSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         return pd
