@@ -140,12 +140,17 @@ class PropertyDialogSheet(QWidget):
         return True
 
     def get_document(self):
-        """Tìm đối tượng Document của phiên làm việc hiện tại qua model, widget hoặc MainView."""
-        doc = getattr(self.owner.model, "doc", None) if self.owner and self.owner.model else None
+        """Tìm đối tượng Document của phiên làm việc hiện tại qua model, widget hoặc MainView.
+        Cache kết quả trên owner (PropertyDialog) để tránh quét topLevelWidgets() lặp lại."""
+        owner = self.owner
+        if owner is not None and getattr(owner, "_doc_cache_ready", False):
+            return getattr(owner, "_doc_cache_value", None)
+
+        doc = getattr(owner.model, "doc", None) if owner and owner.model else None
         if not doc and hasattr(self, "model") and hasattr(self.model, "doc"):
             doc = self.model.doc
-        if not doc and self.owner and hasattr(self.owner, "widget") and self.owner.widget:
-            w = self.owner.widget
+        if not doc and owner and hasattr(owner, "widget") and owner.widget:
+            w = owner.widget
             doc = getattr(w, "doc", None)
             if not doc and hasattr(w, "scene") and callable(w.scene):
                 scene = w.scene()
@@ -156,9 +161,18 @@ class PropertyDialogSheet(QWidget):
             from PyQt6.QtWidgets import QApplication
             for top in QApplication.topLevelWidgets():
                 if hasattr(top, "main_view") and hasattr(top.main_view, "document"):
-                    return top.main_view.document
+                    doc = top.main_view.document
+                    break
                 if hasattr(top, "document"):
-                    return top.document
+                    doc = top.document
+                    break
+
+        if owner is not None:
+            try:
+                owner._doc_cache_value = doc
+                owner._doc_cache_ready = True
+            except Exception:
+                pass
         return doc
 
     def _model_var_label(self, name: str, wm) -> str:
@@ -174,6 +188,9 @@ class PropertyDialogSheet(QWidget):
 
     def get_exported_variables(self) -> List[str]:
         """Lấy danh sách các biến từ Model có output_in_animation = True."""
+        owner = self.owner
+        if owner is not None and getattr(owner, "_exported_vars_cache", None) is not None:
+            return list(owner._exported_vars_cache)
         vars_list = []
         doc = self.get_document()
         if doc and hasattr(doc, "model") and doc.model:
@@ -187,10 +204,19 @@ class PropertyDialogSheet(QWidget):
                             vars_list.append(self._model_var_label(name, wm))
                     except (ValueError, TypeError):
                         vars_list.append(self._model_var_label(name, wm))
-        return sorted(vars_list)
+        result = sorted(vars_list)
+        if owner is not None:
+            try:
+                owner._exported_vars_cache = result
+            except Exception:
+                pass
+        return list(result)
 
     def get_all_model_variables(self) -> List[str]:
         """Lấy toàn bộ danh sách biến trong Model."""
+        owner = self.owner
+        if owner is not None and getattr(owner, "_all_model_vars_cache", None) is not None:
+            return list(owner._all_model_vars_cache)
         vars_list = []
         doc = self.get_document()
         if doc and hasattr(doc, "model") and doc.model:
@@ -199,7 +225,13 @@ class PropertyDialogSheet(QWidget):
                 cls_name = str(wm.get("__CLASS__", ""))
                 if pid == "PM" or "PM" in cls_name or getattr(wm, "IS_PM_WIDGET", False):
                     vars_list.append(self._model_var_label(name, wm))
-        return sorted(vars_list)
+        result = sorted(vars_list)
+        if owner is not None:
+            try:
+                owner._all_model_vars_cache = result
+            except Exception:
+                pass
+        return list(result)
 
     def get_scene_object_list(self):
         """Section 7.2: Liệt kê (widget_name, class_short_name) cho Animation scope.
@@ -247,6 +279,10 @@ class PropertyDialogSheet(QWidget):
                 scene = p.canvas_scene
         return scene
 
+    def has_input_assistance(self) -> bool:
+        """Kiểm tra nhanh sheet có hỗ trợ Input Assistance hay không mà KHÔNG khởi tạo dialog."""
+        return bool(self.input_targets)
+
     def get_input_assistance(self) -> Optional[QWidget]:
         """Trả về cửa sổ trợ giúp nhập liệu toán học / cú pháp nếu có."""
         if not self.input_targets:
@@ -273,19 +309,28 @@ class PropertyDialogSheet(QWidget):
     def bind_formula_contexts(self):
         """Tự động truyền allowed_variables, model_variables, scene, excluded_widget và doc
         cho mọi FormulaLineEdit trên sheet này để kiểm tra công thức đồng nhất."""
+        targets = []
+        seen_ids = set()
+        for target in list(self.input_targets) + list(self.findChildren(FormulaLineEdit)):
+            if isinstance(target, FormulaLineEdit) and id(target) not in seen_ids:
+                seen_ids.add(id(target))
+                targets.append(target)
+        if not targets:
+            return
         exported_vars = self.get_exported_variables()
         all_vars = self.get_all_model_variables()
         scene = self._resolve_scene_for_owner()
         owner_widget = getattr(self.owner, "widget", None) if self.owner else None
         doc = self.get_document()
-        for target in list(self.input_targets) + list(self.findChildren(FormulaLineEdit)):
-            if isinstance(target, FormulaLineEdit):
-                target.set_allowed_variables(exported_vars, model_variables=all_vars)
-                if scene is not None:
-                    target.set_scene(scene)
-                if owner_widget is not None:
-                    target.set_excluded_widget(owner_widget)
-                target.set_formula_context(doc=doc, widget=owner_widget)
+        for target in targets:
+            target.configure_context(
+                exported_vars,
+                model_variables=all_vars,
+                scene=scene,
+                excluded_widget=owner_widget,
+                doc=doc,
+                widget=owner_widget,
+            )
 
     def validate_all_inputs(self) -> Tuple[bool, Optional[QWidget], str]:
         """

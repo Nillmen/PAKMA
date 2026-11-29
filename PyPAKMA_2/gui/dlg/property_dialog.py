@@ -250,11 +250,21 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         sheet.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        scroll.setWidget(sheet)
         sheet._scroll_wrapper = scroll
 
         icon = sheet.get_icon()
         title = sheet.get_title()
+        is_active_tab = (location == self.FRONT or self.tab_widget.count() == 0)
+
+        # Chỉ gắn ngay vào QScrollArea cho tab đang hiện; các tab ẩn giữ
+        # pending để tránh Qt polish hàng trăm widget ẩn ngay lúc mở dialog.
+        if is_active_tab:
+            scroll.setWidget(sheet)
+        else:
+            sheet.hide()
+            if sheet.parent() is None:
+                sheet.setParent(self)
+            scroll._pending_sheet = sheet
 
         if location == self.FRONT:
             self.sheets.insert(0, sheet)
@@ -263,7 +273,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             else:
                 self.tab_widget.insertTab(0, scroll, title)
             # Qt giu vung sang theo WIDGET khi chen tab o vi tri 0, khong theo
-            # chi so: neu khong ep ve  thi hop thoai mo ra se dung o tab thu 2
+            # chi so: neu khong ep ve 0 thi hop thoai mo ra se dung o tab thu 2
             # (tab cu), trai y "tab dau tien = tab hien khi mo".
             self.tab_widget.setCurrentIndex(0)
         else:
@@ -278,14 +288,24 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         if hasattr(sheet, "bind_formula_contexts"):
             sheet.bind_formula_contexts()
 
-        # Cập nhật trạng thái nút Trợ giúp nhập liệu
-        self._update_input_assistance_state()
-
         # Do chieu ngang dialog theo noi dung sheet moi chen: QScrollArea khong
         # lan chieu rong widget con, nen tu do va dang ky LayoutRequest cua no.
         self._autofit_containers.append(sheet)
         sheet.installEventFilter(self)
-        self._autofit_width_to_content()
+        if self.isVisible():
+            self._update_input_assistance_state()
+            self._autofit_width_to_content()
+
+    def _ensure_tab_attached(self, index: int):
+        """Gắn sheet vào QScrollArea khi người dùng lần đầu chuyển sang tab này."""
+        if index < 0 or index >= self.tab_widget.count():
+            return
+        scroll = self.tab_widget.widget(index)
+        pending = getattr(scroll, "_pending_sheet", None)
+        if pending is not None:
+            scroll._pending_sheet = None
+            scroll.setWidget(pending)
+            pending.show()
 
     def select_tab_by_title(self, title: str) -> bool:
         """Chọn tab theo tiêu đề (không phân biệt hoa thường)."""
@@ -299,6 +319,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         return False
 
     def _on_tab_changed(self, index: int):
+        self._ensure_tab_attached(index)
         prev_sheet = getattr(self, "_active_sheet", None)
         cur_sheet = self._get_current_sheet()
         if prev_sheet is not None and prev_sheet is not cur_sheet:
@@ -307,12 +328,16 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self._active_sheet = cur_sheet
         if cur_sheet is not None and hasattr(cur_sheet, "sheet_enter"):
             cur_sheet.sheet_enter()
-        self._update_input_assistance_state()
-        # Do lai chieu ngang dialog theo sheet vua chuyen (moi sheet dai/ngan khac).
-        self._refit_width_to_content()
+        if self.isVisible():
+            self._update_input_assistance_state()
+            # Do lai chieu ngang dialog theo sheet vua chuyen (moi sheet dai/ngan khac).
+            self._refit_width_to_content()
 
     def _get_current_sheet(self) -> Optional[PropertyDialogSheet]:
         current = self.tab_widget.currentWidget()
+        pending = getattr(current, "_pending_sheet", None)
+        if isinstance(pending, PropertyDialogSheet):
+            return pending
         if hasattr(current, "widget") and callable(current.widget):
             current = current.widget()
         if isinstance(current, PropertyDialogSheet):
@@ -321,7 +346,12 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
     def _update_input_assistance_state(self):
         current = self._get_current_sheet()
-        has_ia = bool(current) and current.get_input_assistance() is not None
+        if current is None:
+            has_ia = False
+        elif hasattr(current, "has_input_assistance") and callable(current.has_input_assistance):
+            has_ia = bool(current.has_input_assistance())
+        else:
+            has_ia = current.get_input_assistance() is not None
         self.btn_input_ass.setEnabled(has_ia)
         # Giải thích khi nút bị mờ (tab hiện tại không hỗ trợ trợ lý nhập liệu).
         self.btn_input_ass.setToolTip(
@@ -340,9 +370,11 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
     def showEvent(self, event):
         """Lan dau hien thi: gan nhan status va dat vi tri ne vat trong vung trong rong nhat."""
+        self._ensure_tab_attached(self.tab_widget.currentIndex())
         super().showEvent(event)
         from gui.input.status_feedback import install_validation_feedback
         install_validation_feedback(self)
+        self._update_input_assistance_state()
         if not getattr(self, "_positioned_once", False):
             self._positioned_once = True
             self._autofit_width_to_content()

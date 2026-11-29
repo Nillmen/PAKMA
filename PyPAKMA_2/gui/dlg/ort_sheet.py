@@ -240,6 +240,58 @@ class AngleControls(QWidget):
                 model.remove(ATTR_TERM_SHEAR_ANGLE)
 
 
+class _LazyPointSheetDict(dict):
+    """Dict tương thích ngược cho `ort.point_sheets`: chỉ dựng sẵn P1 lúc mở
+    hộp thoại; P2/P3 tự động khởi tạo khi người dùng bấm chọn hoặc test truy cập."""
+
+    def __init__(self, ort_sheet: "OrtSheet"):
+        super().__init__()
+        self._ort = ort_sheet
+
+    def _known_names(self) -> tuple:
+        return getattr(self._ort, "_point_names_tuple", ()) or ()
+
+    def __contains__(self, key):
+        return dict.__contains__(self, key) or key in self._known_names()
+
+    def __len__(self):
+        return len(self._known_names()) or dict.__len__(self)
+
+    def __bool__(self):
+        return bool(self._known_names()) or bool(dict.__len__(self))
+
+    def __getitem__(self, key):
+        if not dict.__contains__(self, key) and key in self._known_names():
+            self._ort._ensure_point_sheet(key)
+        return dict.__getitem__(self, key)
+
+    def get(self, key, default=None):
+        if not dict.__contains__(self, key) and key in self._known_names():
+            self._ort._ensure_point_sheet(key)
+        return dict.get(self, key, default)
+
+    def _materialize_all(self):
+        for p in self._known_names():
+            if not dict.__contains__(self, p):
+                self._ort._ensure_point_sheet(p)
+
+    def values(self):
+        self._materialize_all()
+        return dict.values(self)
+
+    def items(self):
+        self._materialize_all()
+        return dict.items(self)
+
+    def keys(self):
+        self._materialize_all()
+        return dict.keys(self)
+
+    def __iter__(self):
+        self._materialize_all()
+        return dict.__iter__(self)
+
+
 class OrtSheet(PropertyDialogSheet):
     """
     Tab "Geometry" thống nhất:
@@ -269,7 +321,11 @@ class OrtSheet(PropertyDialogSheet):
         self._dual_mode = self._supports_points and not self.is_points_only
         self._initial_pos_source = POS_SOURCE_POINTS if self._supports_points else POS_SOURCE_LOCATION
 
-        self.point_sheets = {}
+        self._point_names_tuple = ()
+        self._point_geom = None
+        self._loaded_model = None
+        self._contexts_bound = False
+        self.point_sheets = _LazyPointSheetDict(self)
         self.polygon_points_sheet = None
         self.point_picker = None
         self._point_stack = None
@@ -440,24 +496,16 @@ class OrtSheet(PropertyDialogSheet):
             lay.addWidget(self.polygon_points_sheet, 1)
             return page
 
-        from gui.dlg.point_binding_sheet import PointBindingSheet
         pts = tuple(getattr(owner_widget, "point_names", ("P1", "P2")) or ("P1", "P2"))
         geom = owner_widget.point_adapter() if (owner_widget is not None and hasattr(owner_widget, "point_adapter")) else None
+        self._point_names_tuple = pts
+        self._point_geom = geom
 
         self._point_stack = QStackedWidget(page)
-        for p_name in pts:
-            ps = PointBindingSheet(
-                owner=self.owner,
-                point_name=p_name,
-                geometry=geom,
-                points=pts,
-                parent=self._point_stack,
-            )
-            # Bỏ lề ngoài thừa vì OrtSheet đã có lề chung.
-            if ps.layout() is not None:
-                ps.layout().setContentsMargins(0, 0, 0, 0)
-            self.point_sheets[p_name] = ps
-            self._point_stack.addWidget(ps)
+        # Chỉ dựng trước điểm đầu tiên (P1) khi mở dialog để giảm 50-65% số widget
+        # cần polish; P2/P3 khởi tạo tức thì khi bấm trên sơ đồ hoặc truy cập.
+        if pts:
+            self._ensure_point_sheet(pts[0])
         lay.addWidget(self._point_stack, 1)
 
         if len(pts) > 1:
@@ -644,11 +692,39 @@ class OrtSheet(PropertyDialogSheet):
                 if hasattr(owner, "_refit_width_to_content"):
                     owner._refit_width_to_content()
 
+    def _built_point_sheets(self) -> list:
+        """Trả về các PointBindingSheet ĐÃ khởi tạo (không kích hoạt lazy-build P2/P3)."""
+        return list(dict.values(self.point_sheets))
+
+    def _ensure_point_sheet(self, point_name: str):
+        """Khởi tạo PointBindingSheet cho `point_name` nếu chưa có (lazy-build P2/P3)."""
+        if dict.__contains__(self.point_sheets, point_name):
+            return dict.__getitem__(self.point_sheets, point_name)
+        if self._point_stack is None or point_name not in self._point_names_tuple:
+            return None
+        from gui.dlg.point_binding_sheet import PointBindingSheet
+        ps = PointBindingSheet(
+            owner=self.owner,
+            point_name=point_name,
+            geometry=self._point_geom,
+            points=self._point_names_tuple,
+            parent=self._point_stack,
+        )
+        if ps.layout() is not None:
+            ps.layout().setContentsMargins(0, 0, 0, 0)
+        dict.__setitem__(self.point_sheets, point_name, ps)
+        self._point_stack.addWidget(ps)
+        if self._loaded_model is not None:
+            ps.load_properties(self._loaded_model)
+        if self._contexts_bound and hasattr(ps, "bind_formula_contexts"):
+            ps.bind_formula_contexts()
+        return ps
+
     def select_point(self, point_name: str):
         """Chuyển nhanh tới điểm P1/P2/P3 trong trang Đa điểm."""
-        if self._point_stack is None or not self.point_sheets:
+        if self._point_stack is None or not self._point_names_tuple:
             return
-        ps = self.point_sheets.get(point_name)
+        ps = self._ensure_point_sheet(point_name)
         if ps is None:
             return
         prev = self._point_stack.currentWidget()
@@ -676,8 +752,9 @@ class OrtSheet(PropertyDialogSheet):
             stack.adjustSize()
 
     def bind_formula_contexts(self):
+        self._contexts_bound = True
         super().bind_formula_contexts()
-        for ps in self.point_sheets.values():
+        for ps in self._built_point_sheets():
             if hasattr(ps, "bind_formula_contexts"):
                 ps.bind_formula_contexts()
         if self.polygon_points_sheet is not None and hasattr(self.polygon_points_sheet, "bind_formula_contexts"):
@@ -694,6 +771,20 @@ class OrtSheet(PropertyDialogSheet):
             cur = self._point_stack.currentWidget()
             if cur is not None and hasattr(cur, "sheet_leave"):
                 cur.sheet_leave()
+
+    def has_input_assistance(self) -> bool:
+        """Kiểm tra nhanh hỗ trợ Input Assistance mà KHÔNG khởi tạo dialog ẩn."""
+        if self.current_pos_source() == POS_SOURCE_POINTS:
+            if self.angles is not None and self.angles.hasFocus():
+                return super().has_input_assistance()
+            if self._point_stack is not None:
+                cur = self._point_stack.currentWidget()
+                if cur is not None and hasattr(cur, "has_input_assistance"):
+                    if cur.has_input_assistance():
+                        return True
+            if self.is_points_only:
+                return False
+        return super().has_input_assistance()
 
     def get_input_assistance(self):
         if self.current_pos_source() == POS_SOURCE_POINTS:
@@ -1069,7 +1160,7 @@ class OrtSheet(PropertyDialogSheet):
                 ok, wid, msg = self.polygon_points_sheet.validate_all_inputs()
                 if not ok:
                     return ok, wid, msg
-            for p_name, ps in self.point_sheets.items():
+            for p_name, ps in dict.items(self.point_sheets):
                 ok, wid, msg = ps.validate_all_inputs()
                 if not ok:
                     self.select_point(p_name)
@@ -1098,8 +1189,9 @@ class OrtSheet(PropertyDialogSheet):
         return format_number(v)
 
     def load_properties(self, model: WidgetModel):
-        # Nạp các sheet Đa điểm nhúng (nếu có)
-        for ps in self.point_sheets.values():
+        self._loaded_model = model
+        # Nạp các sheet Đa điểm đã khởi tạo (P2/P3 sẽ tự nạp khi được mở)
+        for ps in self._built_point_sheets():
             ps.load_properties(model)
         if self.polygon_points_sheet is not None:
             self.polygon_points_sheet.load_properties(model)
@@ -1236,12 +1328,13 @@ class OrtSheet(PropertyDialogSheet):
         if self.polygon_points_sheet is not None:
             self.polygon_points_sheet.save_properties(model, force=force)
             return
-        if not self.point_sheets:
+        if not self._point_names_tuple:
             return
-        any_dirty = force or any(ps.is_dirty() for ps in self.point_sheets.values())
+        built = self._built_point_sheets()
+        any_dirty = force or any(ps.is_dirty() for ps in built)
         if not any_dirty:
             # Không có gì thay đổi: chỉ giữ cache đồng bộ, không ghi đè hình học (0px drift).
-            for ps in self.point_sheets.values():
+            for ps in built:
                 ps.save_properties(model, force=False)
             return
 
@@ -1249,6 +1342,7 @@ class OrtSheet(PropertyDialogSheet):
             MODE_ABSOLUTE, point_attr, resolve_point_live, write_binding,
         )
         model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
+        # Khi thực sự lưu thay đổi: đảm bảo đủ mọi điểm để resolver đọc đồng bộ.
         sheets_list = list(self.point_sheets.values())
         first = sheets_list[0]
         # 1. Ghi toàn bộ binding + null point của mọi điểm trước để Rel-to đọc đúng điểm kia.
@@ -1412,8 +1506,8 @@ class OrtSheet(PropertyDialogSheet):
                 model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
 
         # Đồng bộ cache p*_x/y (nếu model từng có ở chế độ tĩnh) để chuyển sang Points không bị lệch
-        if self.point_sheets:
-            for ps in self.point_sheets.values():
+        if self._built_point_sheets():
+            for ps in self._built_point_sheets():
                 ps.save_properties(model, force=False)
         elif self.polygon_points_sheet is not None:
             self.polygon_points_sheet.save_properties(model, force=False)

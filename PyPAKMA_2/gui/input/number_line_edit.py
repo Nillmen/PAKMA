@@ -155,10 +155,14 @@ class NumberLineEdit(QLineEdit):
         """
         self._is_valid = ok
         self._last_error_message = "" if ok else msg
-        self.setProperty("formulaState", "neutral" if ok else "invalid")
-        self.style().unpolish(self)
-        self.style().polish(self)
-        self.setToolTip("" if ok else f"\u26a0 {msg}")
+        new_state = "neutral" if ok else "invalid"
+        if self.property("formulaState") != new_state:
+            self.setProperty("formulaState", new_state)
+            self.style().unpolish(self)
+            self.style().polish(self)
+        tip = "" if ok else f"\u26a0 {msg}"
+        if self.toolTip() != tip:
+            self.setToolTip(tip)
         self.validation_changed.emit(ok, "" if ok else msg, "ok" if ok else "block")
 
 

@@ -314,6 +314,25 @@ class FormulaLineEdit(QLineEdit):
             self._owner_widget = widget
         self._run_validation()
 
+    def configure_context(self, allowed_variables: List[str],
+                          model_variables: Optional[List[str]] = None,
+                          scene=None, excluded_widget=None,
+                          doc=None, widget=None):
+        """Gộp thiết lập toàn bộ ngữ cảnh công thức và chỉ validate ĐÚNG 1 LẦN
+        (thay vì gọi lẻ từng setter kích hoạt 2-3 lần validate + polish)."""
+        self.allowed_variables = set(allowed_variables)
+        if model_variables is not None:
+            self.model_variables = set(model_variables)
+        if scene is not None:
+            self._scene = scene
+        if excluded_widget is not None:
+            self._excluded_widget = excluded_widget
+        if doc is not None:
+            self._doc = doc
+        if widget is not None:
+            self._owner_widget = widget
+        self._run_validation()
+
     def set_number_expected(self, expect_number: bool):
         """Dat cach phan loai gia tri: True = chi so huu han la DETERMINED (o vi
         tri/kich thuoc/goc); False = moi gia tri phase ra duoc (so/bool/chuoi)
@@ -946,24 +965,28 @@ class FormulaLineEdit(QLineEdit):
         """
         if state == "valid":
             state = "neutral"
-        # Thiết lập dynamic property và buộc Qt re-polish để áp dụng selector QSS mới
-        self.setProperty("formulaState", state)
-        self.style().unpolish(self)
-        self.style().polish(self)
+        # Chỉ unpolish/polish khi formulaState thật sự đổi (tránh hàng trăm lần re-polish vô ích lúc mở dialog).
+        if self.property("formulaState") != state:
+            self.setProperty("formulaState", state)
+            self.style().unpolish(self)
+            self.style().polish(self)
 
         if state in ("invalid", "warning"):
             self.setToolTip(f"⚠ {message}")
         else:  # neutral
-            self.setToolTip("")
+            if self.toolTip():
+                self.setToolTip("")
 
         if self.status_label:
-            self.status_label.setProperty("status", state)
-            self.status_label.style().unpolish(self.status_label)
-            self.status_label.style().polish(self.status_label)
+            if self.status_label.property("status") != state:
+                self.status_label.setProperty("status", state)
+                self.status_label.style().unpolish(self.status_label)
+                self.status_label.style().polish(self.status_label)
             if state in ("invalid", "warning"):
                 self.status_label.setText(f"⚠ {message}")
             else:
-                self.status_label.setText("")
+                if self.status_label.text():
+                    self.status_label.setText("")
 
     # ========== BỘ XỬ LÝ QUICK-TRIGGER (@f, @v, @) ==========
 
