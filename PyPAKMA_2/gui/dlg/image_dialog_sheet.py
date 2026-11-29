@@ -69,7 +69,7 @@ class ImageDialogSheet(PropertyDialogSheet):
     bật/tắt Scale to fit, và xem trước ảnh.
     """
     # Cache 31 QIcon hinh mau o muc lop (BUG-04): tranh doc lai 31 PNG tu dia
-    # moi lan mo Properties cua Rect/Oval/Image/Pin/Graph.
+    # moi lan mo Properties cua Image/MultiImage.
     _FIGURE_ICON_CACHE = {}
 
     @classmethod
@@ -81,11 +81,10 @@ class ImageDialogSheet(PropertyDialogSheet):
         return icon
 
     def is_applicable(self) -> bool:
-        """Chỉ hiện tab Image khi widget chủ thật sự nhúng được ảnh (0.7.6).
+        """Chỉ hiện tab Image cho đối tượng ảnh chuyên biệt (`supports_image = True`).
 
-        Widget khai báo capability `supports_image = True` (Rect/Oval/Image/
-        MultiImage/Pin/Graph). Hiển thị tab ảnh cho tam giác/đa giác/text sẽ
-        chỉ tạo tab rỗng gây nhiễu -> bỏ hẳn.
+        Các đối tượng hình học / đồ thị / chốt ghim (Rect/Oval/Pin/Graph/...)
+        không mang tab Image để tránh trùng lặp với ImageWidget/MultiImageWidget.
         """
         owner = self.owner
         widget = getattr(owner, "widget", None) if owner else None

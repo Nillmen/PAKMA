@@ -41,12 +41,12 @@ def test_tc7_93_digit_gauge_tab_khong_trung_display(qtbot):
     assert len(titles) == len(set(titles)), f"trùng tiêu đề tab: {titles}"
 
 
-def test_tc7_94_pin_image_dat_cuoi(qtbot):
-    """Pin: Coordinate system đứng trước Image, Pin luôn ở đầu."""
+def test_tc7_94_pin_khong_mang_tab_image(qtbot):
+    """Pin: tách chức năng ảnh sang ImageWidget; Pin giữ [Pin, Geometry, Display, Coordinate system]."""
     widget = PinWidget("diemNeo1")
     titles = _titles(widget, qtbot)
 
-    assert titles == ["Pin", "Geometry", "Display", "Coordinate system", "Image"]
+    assert titles == ["Pin", "Geometry", "Display", "Coordinate system"]
 
 
 def test_tc7_95_spring_dung_tieu_de_chuan(qtbot, doi_ngon_ngu):

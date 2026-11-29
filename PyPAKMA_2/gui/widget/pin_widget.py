@@ -26,8 +26,6 @@ class PinWidget(Widget):
     """
     PREFIX = GAUGE_PREFIX_PIN
     IS_DESIGN_TOOL = True
-    # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
-    supports_image = True
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_PIN}1", parent=None,
                  width: float = PIN_DIAMETER, height: float = PIN_DIAMETER):
@@ -248,22 +246,17 @@ class PinWidget(Widget):
         return menu
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính chuẩn cho PinWidget (PinDialog, Ort, Winkel, Farb, CoordinateSystem, Image).
-        Khop JPAKMA: PinWidget extends AnimWidgetBase => day du chuoi ImageWidget + CoordinateSystem."""
+        """Tạo hộp thoại thuộc tính chuẩn cho PinWidget (Pin, Geometry, Display, Coordinate system)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.pin_dialog_sheet import PinDialogSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
-        from gui.dlg.image_dialog_sheet import ImageDialogSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
-        # 0.7.18: Coordinate system dung TRUOC Image cho dong bo voi cac widget khac
-        # (truoc day Image chen giua Display va Coordinate system).
         pd.add_sheet(CoordinateSystemSheet(pd))
-        pd.add_sheet(ImageDialogSheet(pd))
         # JPAKMA PinWidget.java: addSheet(new PinDialogSheet(pd, ...), FRONT).
         # Title co dinh "Pin" (nhat quan voi cac sheet khac, dich duoc qua i18n).
         pd.add_sheet(PinDialogSheet(pd), PropertyDialog.FRONT)

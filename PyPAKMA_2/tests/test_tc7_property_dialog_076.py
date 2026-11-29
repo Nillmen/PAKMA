@@ -57,6 +57,10 @@ from gui.input.status_feedback import (
     SHOW_SUCCESS_MESSAGES, arm_validation_errors, field_display_label,
     install_validation_feedback,
 )
+from gui.widget.image_widget import ImageWidget, MultiImageWidget
+from gui.widget.oval_widget import OvalWidget
+from gui.widget.pin_widget import PinWidget
+from gui.widget.graphwidget.graph_widget import GraphWidget
 from gui.widget.rect_widget import RectWidget
 from model.document import Document
 from model.widget_model import WidgetModel
@@ -231,11 +235,26 @@ def test_tc7_35_image_tab_hidden_without_capability(qtbot):
     dlg.add_sheet(sheet)
     assert dlg.sheets == []
 
-    # Rect khai báo supports_image -> tab Image vẫn được giữ.
-    _widget, rect_dlg = _rect_dialog(qtbot)
-    titles = [rect_dlg.tab_widget.tabText(i)
-              for i in range(rect_dlg.tab_widget.count())]
-    assert TAB_IMAGE in titles
+    # Rect / Oval / Pin / Graph đã tách chức năng ảnh sang ImageWidget -> không có tab Image.
+    for cls, name in (
+        (RectWidget, "rect1"),
+        (OvalWidget, "oval1"),
+        (PinWidget, "pin1"),
+        (GraphWidget, "graph1"),
+    ):
+        w = cls(name)
+        d = w.create_property_dialog()
+        qtbot.addWidget(d)
+        titles = [d.tab_widget.tabText(i) for i in range(d.tab_widget.count())]
+        assert TAB_IMAGE not in titles, f"{cls.__name__} không nên mang tab Image: {titles}"
+
+    # ImageWidget và MultiImageWidget vẫn khai báo supports_image -> tab Image giữ ở đầu.
+    for cls, name in ((ImageWidget, "img1"), (MultiImageWidget, "mimg1")):
+        w = cls(name)
+        d = w.create_property_dialog()
+        qtbot.addWidget(d)
+        titles = [d.tab_widget.tabText(i) for i in range(d.tab_widget.count())]
+        assert TAB_IMAGE in titles, f"{cls.__name__} phải có tab Image: {titles}"
 
 
 def test_tc7_36_base_sheet_is_applicable_by_default(qtbot):

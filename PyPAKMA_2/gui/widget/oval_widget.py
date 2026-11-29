@@ -32,8 +32,6 @@ class OvalWidget(Widget):
     # 2 tay nắm GÓC chéo P1 (trên-trái) / P2 (dưới-phải) như rect và mô hình
     # ràng buộc P1/P2 (adapter bbox) — nhất quán với marker P1/P2 trên canvas.
     resize_handle_positions = TWO_CORNER_HANDLES
-    # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
-    supports_image = True
     DEFAULT_WIDTH = OVAL_DEFAULT_WIDTH
     DEFAULT_HEIGHT = OVAL_DEFAULT_HEIGHT
     # Tab Display hien checkbox 'To nen' cho widget nay (xem farb_sheet.py).
@@ -215,23 +213,16 @@ class OvalWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (Ort, Winkel, Farb,
-        Coordinate system, Image).
-        Khop JPAKMA: OvalWidget extends ImageWidget -> BorderWidget ->
-        TransformWidgetBase -> AnimWidgetBase => CO tab Coordinate system."""
+        """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (Geometry, Display, Coordinate system).
+        Ảnh được tách riêng sang đối tượng ImageWidget; OvalWidget vẫn giữ
+        render `_image_pixmap` để tương thích ngược khi mở file JPAKMA cũ."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
-        from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
-        # JPAKMA: AnimWidgetBase.createPropertyDialog chen Coordinate system
-        # ngay sau Color; ImageDialog cua JPAKMA dat CUOI.
         pd.add_sheet(CoordinateSystemSheet(pd))
-        # Anh xa ImageDialog cua JPAKMA dat CUOI: voi hinh ellipse, anh chi la
-        # hoa tiet trang tri -> kem quan trong hon vi tri/goc/mau.
-        pd.add_sheet(ImageDialogSheet(pd))
         return pd

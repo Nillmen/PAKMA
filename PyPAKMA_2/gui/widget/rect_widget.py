@@ -28,8 +28,6 @@ class RectWidget(Widget):
     PREFIX = SHAPE_PREFIX_RECT
     # Tab Display hien checkbox 'To nen' cho widget nay (xem farb_sheet.py).
     supports_fill = True
-    # Capability 0.7.6: có tab Image trong Properties (xem ImageDialogSheet).
-    supports_image = True
     # PAKMA định nghĩa hình hộp bằng 2 điểm chéo P1 (trên-trái) / P2 (dưới-phải)
     # nên chỉ cần 2 tay nắm kéo. TÁI DÙNG cơ chế chung ở lớp Widget
     # (resize_handle_positions), không viết lại phép kéo.
@@ -190,24 +188,17 @@ class RectWidget(Widget):
         painter.restore()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho RectWidget (Ort, Winkel, Farb,
-        Coordinate system, Image).
-        Khop JPAKMA: RectWidget extends ImageWidget -> BorderWidget ->
-        TransformWidgetBase -> AnimWidgetBase => CO tab Coordinate system."""
+        """Tạo hộp thoại thuộc tính đa tab cho RectWidget (Geometry, Display, Coordinate system).
+        Ảnh được tách riêng sang đối tượng ImageWidget; RectWidget vẫn giữ
+        render `_image_pixmap` để tương thích ngược khi mở file JPAKMA cũ."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
-        from gui.dlg.image_dialog_sheet import ImageDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         # Tab Geometry thống nhất: Đa điểm (P1/P2) mặc định + 1 điểm & Kích thước (Công thức).
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
-        # JPAKMA: AnimWidgetBase.createPropertyDialog chen Coordinate system
-        # ngay sau Color; ImageDialog cua JPAKMA dat CUOI.
         pd.add_sheet(CoordinateSystemSheet(pd))
-        # Anh xa ImageDialog cua JPAKMA dat CUOI: voi hinh chu nhat, anh chi la
-        # hoa tiet trang tri -> kem quan trong hon vi tri/goc/mau.
-        pd.add_sheet(ImageDialogSheet(pd))
         return pd
