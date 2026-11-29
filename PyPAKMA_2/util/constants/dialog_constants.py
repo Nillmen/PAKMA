@@ -165,7 +165,7 @@ LBL_POS_SOURCE_POINTS = "Points (P1/P2)"
 LBL_POS_SOURCE_POINTS_TRI = "Points (P1/P2/P3)"
 LBL_POS_SOURCE_POINTS_POLY = "Points (P1..PN)"
 LBL_POS_SOURCE_POINT_SINGLE = "Point (P1)"
-LBL_POS_SOURCE_LOCATION = "Location & Size (Formula)"
+LBL_POS_SOURCE_LOCATION = "Location (Formula)"
 LBL_SELECT_POINT = "Select point"
 
 # Sơ đồ chọn nhanh điểm P1/P2/P3 trong tab Geometry (PointPickerWidget)

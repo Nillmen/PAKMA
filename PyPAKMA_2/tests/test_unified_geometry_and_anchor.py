@@ -253,3 +253,45 @@ def test_i18n_parity_and_no_inline_qss():
         src = (root / rel).read_text(encoding="utf-8")
         assert "setStyleSheet(" not in src, f"Inline setStyleSheet found in {rel}"
         assert not re.findall(r"#[0-9A-Fa-f]{6}", src), f"Hardcoded hex color found in {rel}"
+
+
+def test_point_binding_value_fields_readonly_and_factor_editable(qtbot):
+    """Trong Points (P1/P2), mọi ô Value (Fixed number) đều read-only;
+    khi chọn biến Model thì ô Factor/Phi0 vẫn cho phép chỉnh sửa bình thường."""
+    rect = RectWidget("rect1")
+    put_on_scene(rect)
+    dlg = rect.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    assert "&" not in ort.btn_source_location.text()
+    p1 = ort.point_sheets["P1"]
+
+    for ed in (p1.edit_x, p1.edit_y, p1.edit_dx, p1.edit_dy,
+               p1.edit_relto_x, p1.edit_relto_y):
+        assert ed.isReadOnly() is True
+
+    for fac in (p1.edit_abs_factor_x, p1.edit_abs_factor_y,
+                p1.edit_ref_factor_x, p1.edit_ref_factor_y,
+                p1.edit_relto_factor_x, p1.edit_relto_factor_y,
+                p1.edit_abs_phi0, p1.edit_ref_phi0, p1.edit_relto_phi0):
+        assert fac.isReadOnly() is False
+
+
+def test_polygon_points_sheet_readonly_when_fixed_editable_when_var(qtbot):
+    """PolygonPointsSheet: cột X/Y read-only khi Fixed number, mở chỉnh Factor khi chọn biến."""
+    from gui.widget.polygon_widget import PolygonWidget
+    poly = PolygonWidget("poly1")
+    put_on_scene(poly)
+    dlg = poly.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    ps = ort.polygon_points_sheet
+    assert ps is not None and len(ps._rows) >= 3
+    _, _, _, x_edit, y_edit = ps._rows[0]
+    var_x_cb, var_y_cb = ps._var_rows[0]
+    assert x_edit.isReadOnly() is True
+    assert y_edit.isReadOnly() is True
+    var_x_cb.addItem("t_var", "t_var")
+    var_x_cb.setCurrentIndex(var_x_cb.findData("t_var"))
+    assert x_edit.isReadOnly() is False

@@ -289,6 +289,15 @@ NumberLineEdit, NameLineEdit {
     background-color: #ffffff;
 }
 
+NumberLineEdit:read-only,
+NumberLineEdit:disabled,
+NameLineEdit:read-only,
+NameLineEdit:disabled {
+    background-color: #f1f5f9;
+    color: #64748b;
+    border-color: #e2e8f0;
+}
+
 NumberLineEdit[formulaState="valid"],
 NameLineEdit[formulaState="valid"] {
     border: 1.5px solid #16a34a;

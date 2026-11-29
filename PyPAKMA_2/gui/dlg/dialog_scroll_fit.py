@@ -115,7 +115,7 @@ class DialogWidthAutoFitMixin:
         for c in getattr(self, "_autofit_containers", []):
             try:
                 w = max(c.sizeHint().width(),
-                        c.minimumSizeHint().width()) + chrome_w + sb_w + 4
+                        c.minimumSizeHint().width()) + chrome_w + sb_w + 18
             except Exception:
                 w = 0
             needed = max(needed, w)

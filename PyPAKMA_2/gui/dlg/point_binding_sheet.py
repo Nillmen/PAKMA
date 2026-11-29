@@ -127,7 +127,7 @@ class PointBindingSheet(PropertyDialogSheet):
         # Fixed/Relative/Absolute/... nằm dọc, panel chi tiết ở bên phải, ngăn
         # cách bằng một đường kẻ dọc).
         mode_col = QWidget(box)
-        mode_col.setFixedWidth(150)
+        mode_col.setFixedWidth(122)
         mode_lay = QVBoxLayout(mode_col)
         mode_lay.setContentsMargins(0, 0, 0, 0)
         mode_lay.setSpacing(4)
@@ -188,10 +188,12 @@ class PointBindingSheet(PropertyDialogSheet):
             "from a null point)."), page_abs)
         abs_desc.setObjectName("pointModeDesc")
         abs_desc.setWordWrap(True)
+        abs_desc.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        abs_desc.setMinimumWidth(260)
         abs_lay.addWidget(abs_desc)
 
         # Độ rộng thống nhất cho cột nhãn trái trên cả 3 trang (thẳng hàng 1 trục dọc).
-        self._label_col_w = 112
+        self._label_col_w = 88
 
         # Hệ toạ độ (Cartesian / Polar) — PAKMA: rKartesisch / rPolar.
         coord_row = QWidget(page_abs)
@@ -322,6 +324,8 @@ class PointBindingSheet(PropertyDialogSheet):
             "offset."), page_ref)
         ref_desc.setObjectName("pointModeDesc")
         ref_desc.setWordWrap(True)
+        ref_desc.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        ref_desc.setMinimumWidth(260)
         ref_lay.addWidget(ref_desc)
 
         self.r_cartesian = QRadioButton(
@@ -395,6 +399,8 @@ class PointBindingSheet(PropertyDialogSheet):
             "The point stays at its current position."), page_fixed)
         fixed_desc.setObjectName("pointModeDesc")
         fixed_desc.setWordWrap(True)
+        fixed_desc.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        fixed_desc.setMinimumWidth(260)
         fixed_lay.addWidget(fixed_desc)
         # "Display in background" đã chuyển ra FOOTER chung của PropertyDialog
         # (một checkbox duy nhất, hiển thị cho mọi tab) — không còn ở đây.
@@ -421,6 +427,8 @@ class PointBindingSheet(PropertyDialogSheet):
             point=_other), page_relto)
         relto_hint.setObjectName("pointModeDesc")
         relto_hint.setWordWrap(True)
+        relto_hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        relto_hint.setMinimumWidth(260)
         relto_lay.addWidget(relto_hint)
 
         # Chọn ĐỈNH MỐC cho Rel-to: chỉ hiện khi có >= 2 lựa chọn (Triangle 3 đỉnh);
@@ -525,7 +533,7 @@ class PointBindingSheet(PropertyDialogSheet):
         cb_y = QComboBox(parent)
         const_label = tr("dialog.point_var_const", "Fixed number")
         for cb in (cb_x, cb_y):
-            cb.setMinimumWidth(115)
+            cb.setMinimumWidth(104)
             cb.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             cb.addItem(const_label, "")
             cb.currentIndexChanged.connect(on_change)
@@ -533,7 +541,7 @@ class PointBindingSheet(PropertyDialogSheet):
         lbl_vx = QLabel(tr("dialog.point_lbl_value", "Value:"), parent)
         lbl_vy = QLabel(tr("dialog.point_lbl_value", "Value:"), parent)
         for lbl in (lbl_vx, lbl_vy):
-            lbl.setMinimumWidth(54)
+            lbl.setMinimumWidth(48)
             lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
         stack_x = QStackedWidget(parent)
@@ -542,24 +550,33 @@ class PointBindingSheet(PropertyDialogSheet):
         edit_y = NumberLineEdit(stack_y, "0")
         fac_x = NumberLineEdit(stack_x, "1")
         fac_y = NumberLineEdit(stack_y, "1")
+        ro_tip = tr(
+            "dialog.point_value_readonly_tip",
+            "Read-only in Points mode — drag on canvas, choose a Model variable, "
+            "or switch to Formula mode.",
+        )
         for st, ed_v, ed_f in ((stack_x, edit_x, fac_x), (stack_y, edit_y, fac_y)):
-            st.setMinimumWidth(92)
+            st.setMinimumWidth(78)
             # Khoá Fixed theo chiều dọc -> ô số không bao giờ bị phình vuông ở Relative/Rel-to.
             st.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             ed_v.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             ed_f.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            # Giá trị điểm cố định chỉ đọc (muốn đổi vị trí thì kéo trên canvas,
+            # chọn biến Model từ combo, hoặc chuyển sang chế độ Công thức).
+            ed_v.setReadOnly(True)
+            ed_v.setToolTip(ro_tip)
             st.addWidget(ed_v)
             st.addWidget(ed_f)
             st.setCurrentIndex(0)
 
         lbl_phi0 = QLabel(tr("dialog.point_lbl_phi0", "Phi0 (°):"), parent)
-        lbl_phi0.setMinimumWidth(54)
+        lbl_phi0.setMinimumWidth(48)
         lbl_phi0.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         phi0_box = QWidget(parent)
         phi0_lay = QHBoxLayout(phi0_box)
         phi0_lay.setContentsMargins(0, 0, 0, 0)
         edit_phi0 = NumberLineEdit(phi0_box, "0")
-        edit_phi0.setMinimumWidth(92)
+        edit_phi0.setMinimumWidth(78)
         edit_phi0.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         phi0_lay.addWidget(edit_phi0)
         lbl_phi0.setVisible(False)

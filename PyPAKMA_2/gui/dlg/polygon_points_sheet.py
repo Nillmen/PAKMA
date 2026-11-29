@@ -140,6 +140,7 @@ class PolygonPointsSheet(PropertyDialogSheet):
     def _on_var_changed(self, cb: QComboBox, edit: QLineEdit):
         is_var = bool(cb.currentData())
         was_var = bool(cb.property("_was_var"))
+        edit.setReadOnly(not is_var)
         if is_var == was_var:
             return
         if is_var:
@@ -214,6 +215,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
         var_y_combo.setEnabled(active)
         x_edit.setEnabled(active)
         y_edit.setEnabled(active)
+        x_edit.setReadOnly(not bool(var_x_combo.currentData()))
+        y_edit.setReadOnly(not bool(var_y_combo.currentData()))
         ref_combo.setEnabled(mode == MODE_RELTO)
 
     # ------------------------------------------------------------------
