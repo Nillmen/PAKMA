@@ -34,9 +34,6 @@ class RectWidget(Widget):
     # nên chỉ cần 2 tay nắm kéo. TÁI DÙNG cơ chế chung ở lớp Widget
     # (resize_handle_positions), không viết lại phép kéo.
     resize_handle_positions = TWO_CORNER_HANDLES
-    # Dùng chung 2 điểm chéo P1/P2 (góc trên-trái/dưới-phải) cho cả tay nắm kéo
-    # lẫn 2 neo vị trí "Đơn giản" (xem OrtSheet -> SimpleLocationPanel.set_anchors).
-    uses_corner_location_anchors = True
     # Phase 3: Rect tham gia ràng buộc P1/P2 live (khi cờ cài đặt bật).
     supports_point_binding = True
 

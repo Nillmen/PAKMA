@@ -17,7 +17,7 @@ from conftest import put_on_scene  # noqa: E402
 from gui.widget.rect_widget import RectWidget  # noqa: E402
 from gui.dlg.point_binding_sheet import PointBindingSheet  # noqa: E402
 from util.constants import (  # noqa: E402
-    ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_DRAW_BACKGROUND,
+    ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
 )
 from util.point_binding import (  # noqa: E402
     MODE_ABSOLUTE, MODE_FIXED, MODE_RELATIVE, MODE_RELTO, PointBinding,
@@ -171,17 +171,15 @@ def test_p1_relative_polar_r_phi(qtbot):
 
 
 # ------------------------------------------------------- lưu property bag
-def test_point_bindings_and_background_persist(qtbot):
+def test_point_bindings_persist(qtbot):
     rect1, p1, p2, dlg = _setup(qtbot)
     _set_absolute(p1, 0, 0)
     _set_absolute(p2, 40, 30)
-    # "Display in background" giờ là checkbox CHUNG ở footer dialog.
-    dlg.cb_background.setChecked(True)
     dlg.save_properties()
 
+    assert not hasattr(dlg, "cb_background")
     assert rect1.model.get_string(point_attr("P1", "mode")) == MODE_ABSOLUTE
     assert rect1.model.get_string(point_attr("P2", "mode")) == MODE_ABSOLUTE
-    assert int(rect1.model.get_int(ATTR_DRAW_BACKGROUND, 0)) == 1
     assert float(rect1.model.get(ATTR_WIDTH)) == 40
     assert float(rect1.model.get(ATTR_HEIGHT)) == 30
 
@@ -617,22 +615,6 @@ def test_cycle_reference_rejected(qtbot):
     ok, _wid, msg = q1.validate_all_inputs()
     assert ok is False
     assert "rect1" in msg
-
-
-def test_background_flag_sends_to_back(qtbot):
-    """'Display in background' đẩy zValue chìm sau (in_hintergrund_zeichnen)."""
-    rect1, p1, p2, _dlg = _setup(qtbot)
-    rect1.model.put("zorder", 0)
-    rect1.update_from_model()
-    z_front = rect1.zValue()
-
-    rect1.model.put(ATTR_DRAW_BACKGROUND, 1)
-    rect1.update_from_model()
-    assert rect1.zValue() < z_front - 1000
-
-    rect1.model.put(ATTR_DRAW_BACKGROUND, 0)
-    rect1.update_from_model()
-    assert abs(rect1.zValue() - z_front) < 1e-6
 
 
 def test_engine_applies_point_binding_live(qtbot):

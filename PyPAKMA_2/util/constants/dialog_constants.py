@@ -432,19 +432,6 @@ ATTR_ONCHANGE_SCRIPT = "script"
 # de boc tach). GUI dung de doc/ghi, bo sinh ma dung de loai khoi ma chay.
 EVENT_RULES_HEADER = "// EVENT-RULES:"
 
-# --- Cach nhap vi tri (0.7.17): Don gian (chon vat + khoang doi) | Cong thuc ---
-LBL_INPUT_MODE = "Input:"
-LBL_MODE_SIMPLE = "Simple"
-LBL_MODE_FORMULA = "Formula"
-LBL_FOLLOW_OBJECT = "Follow"
-LBL_ANCHOR_POINT = "Point"
-LBL_OFFSET = "Offset"
-LBL_NO_FOLLOW = "(none - absolute)"
-LBL_LOCATION_REDUCE_HINT = (
-    "This formula cannot be reduced to the simple form; "
-    "the dialog stays in Formula mode."
-)
-
 # --- Status & code history log foreground colors ---
 COLOR_STATUS_ERROR = "#B91C1C"
 COLOR_STATUS_WARN = "#B45309"

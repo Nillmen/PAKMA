@@ -2,7 +2,7 @@
 Quy ước trục Y thống nhất toàn hệ thống (Y hướng LÊN, số dương = đi lên).
 
 Toàn bộ lớp giao tiếp với người dùng — bao gồm:
-  - Ô nhập tọa độ (OrtSheet, FusspunktSheet, EndpunktSheet, PinDialogSheet, SimpleLocationPanel)
+  - Ô nhập tọa độ (OrtSheet, FusspunktSheet, EndpunktSheet, PinDialogSheet)
   - Dòng tọa độ bám chuột trên thanh trạng thái
   - Biểu thức công thức trục Y (yterm, ystartterm, yendterm)
   - Token tham chiếu đối tượng trên trục Y (<vat>.centery, .topy, .bottomy, .starty, .endy, .y...)

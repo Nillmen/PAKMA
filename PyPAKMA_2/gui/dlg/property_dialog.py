@@ -20,7 +20,7 @@ from gui.dlg.dialog_scroll_fit import (
 )
 from util.constants import (
     TITLE_PROPERTIES_OF, BTN_INPUT_ASSISTANCE, BTN_OK, BTN_CANCEL,
-    PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK, ATTR_DRAW_BACKGROUND,
+    PROPERTY_DIALOG_FRONT, PROPERTY_DIALOG_BACK,
 )
 from util.i18n import tr
 from util.math_util import rewrite_object_reference
@@ -107,17 +107,10 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         main_layout.addWidget(self.tab_widget)
 
         # 3b. Footer chung (cấp PHẦN TỬ / CANVAS): "Draw in background" +
-        # "Show element names" nằm gọn cùng một hàng ngang, dùng được ở mọi tab.
-        self.cb_background = None
+        # Thanh hiển thị chung cho mọi widget có P1/P2/Points:
+        # "Show element names" nằm gọn ở footer, dùng được ở mọi tab.
         self.cb_show_names = None
         if self.widget is not None and getattr(self.widget, "supports_point_binding", False):
-            self.cb_background = QCheckBox(
-                tr("dialog.point_background", "Draw in background"), self)
-            self.cb_background.setToolTip(tr(
-                "dialog.point_tip_background", "Draw this element behind the others."))
-            self.cb_background.setChecked(
-                bool(self.model.get_int(ATTR_DRAW_BACKGROUND, 0)))
-
             self.cb_show_names = QCheckBox(
                 tr("dialog.point_show_names", "Show element names"), self)
             self.cb_show_names.setToolTip(tr(
@@ -131,7 +124,6 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             disp_row = QHBoxLayout()
             disp_row.setContentsMargins(2, 0, 2, 0)
             disp_row.setSpacing(16)
-            disp_row.addWidget(self.cb_background)
             disp_row.addWidget(self.cb_show_names)
             disp_row.addStretch(1)
             main_layout.addLayout(disp_row)
@@ -482,12 +474,9 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                         it.model.properties[k] = nv
 
     def save_properties(self):
-        """Duyệt lưu thuộc tính của toàn bộ các sheets + footer Display chung."""
+        """Duyệt lưu thuộc tính của toàn bộ các sheets."""
         for sheet in self.sheets:
             sheet.save_properties(self.model)
-        if getattr(self, "cb_background", None) is not None:
-            self.model.put(ATTR_DRAW_BACKGROUND,
-                           1 if self.cb_background.isChecked() else 0)
 
     def reject(self):
         """Khi bấm Cancel hoặc đóng cửa sổ (Escape/X): khôi phục lại vị trí gốc của widget nếu live preview đã dời."""

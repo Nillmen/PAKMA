@@ -51,7 +51,6 @@ from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.constants import (
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
-    ATTR_DRAW_BACKGROUND,
     ATTR_NULL_MODE, ATTR_NULL_X, ATTR_NULL_Y, ATTR_NULL_TARGET, ATTR_NULL_POINT,
 )
 from util.i18n import tr

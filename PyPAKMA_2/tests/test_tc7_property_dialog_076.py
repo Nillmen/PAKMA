@@ -123,7 +123,6 @@ def test_tc7_28_result_labels_shown_and_backend_kept(qtbot):
     widget, dlg = _rect_dialog(qtbot)
     sheet = _sheet(dlg, OrtSheet)
     sheet.set_pos_source(POS_SOURCE_LOCATION)
-    sheet._input_stack.setCurrentWidget(sheet._formula_page)
     assert sheet.edit_x._result_label is not None
     assert sheet.edit_y._result_label is not None
     sheet.edit_x.setText("309")

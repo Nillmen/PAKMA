@@ -985,11 +985,6 @@ QLabel#geometryModeLabel {
     font-weight: 500;
 }
 
-QLabel#geometryModeHint {
-    color: #B45309;
-    font-size: 11px;
-}
-
 QToolButton#geometryModeBtn {
     border: 1px solid #CBD5E1;
     background-color: #F8FAFC;
@@ -1073,21 +1068,6 @@ QToolButton#pointModeBtn:checked {
 
 QFrame#pointSectionSep {
     color: #E2E8F0;
-}
-
-/* SimpleLocationPanel (nhãn cột, nhãn trục, dòng xem trước) */
-QLabel#simpleLocHeader {
-    color: #64748B;
-    font-size: 11px;
-}
-
-QLabel#simpleLocAxis {
-    color: #334155;
-}
-
-QLabel#simpleLocPreview {
-    color: #475569;
-    font-size: 11px;
 }
 
 /* Input Assistance: nút '=' in đậm */

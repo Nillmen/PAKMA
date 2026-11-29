@@ -33,7 +33,6 @@ from util.constants import (
     ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY,
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA,
     ATTR_ZORDER, ATTR_HIDDEN, ATTR_FROM, ATTR_TO, ATTR_TEXT, ATTR_BREADTH,
-    ATTR_DRAW_BACKGROUND, BG_ZORDER_OFFSET,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_ANGLE, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     ATTR_TERM_LENGTH, ATTR_TERM_VALUE, ATTR_COORDSYS, ATTR_COORDSYS_IDX,
     ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
@@ -113,11 +112,6 @@ class Widget(QGraphicsItem):
     # giua canh). Widget hinh hop theo chuan PAKMA (chunhat/oval/tam giac) co the
     # gioi han con 2 goc doi bang cach dat = TWO_CORNER_HANDLES.
     resize_handle_positions: tuple = ALL_HANDLES
-
-    # Vi tri "Don gian" (tab Geometry) co them 2 neo GOC P1/P2 (goc tren-trai /
-    # duoi-phai) nhu PAKMA khi bam theo vat khac. Widget khoi (RectWidget) bat
-    # True; mac dinh False de khong doi hanh vi cac hinh khac.
-    uses_corner_location_anchors: bool = False
 
     # Phase 3: widget tham gia ràng buộc P1/P2 live (giải lại mỗi frame khi
     # chạy mô phỏng). Mặc định False; RectWidget bật True. Chỉ có tác dụng khi
@@ -1316,17 +1310,10 @@ class Widget(QGraphicsItem):
 
             # 5. Cập nhật thứ tự lớp (z-order)
             z = self.model.get_int(ATTR_ZORDER, None)
-            # "Display in background" (in_hintergrund_zeichnen của PAKMA): đẩy
-            # phần tử chìm sau các phần tử khác bằng một offset lớn, KHÔNG phá
-            # hệ zorder thường (chỉ dịch thêm).
-            bg = bool(self.model.get_int(ATTR_DRAW_BACKGROUND, 0))
-            if z is not None or bg:
+            if z is not None:
                 # Trong Java Swing: zorder=0 là trên cùng (front), giá trị lớn là nền đáy (back)
                 # Trong Qt: zValue càng lớn càng hiển thị bên trên -> ánh xạ: -float(z)
-                base_z = -float(z) if z is not None else 0.0
-                if bg:
-                    base_z -= BG_ZORDER_OFFSET
-                self.setZValue(base_z)
+                self.setZValue(-float(z))
 
             # 6. Cập nhật trạng thái ẩn hiện (hidden).
             # Khi khóa `hidden` bị xóa lúc restore_design_state() (đối tượng gốc vốn

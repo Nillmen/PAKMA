@@ -9,8 +9,7 @@
   - Phase 3: BUG-06 (vong Variation bac cau), GAP-01 (chan som luc noi day),
              GAP-02 (hop nhat day noi U bien trong formula + Constant cycle),
              Muc 5.4 (@o chen gia tri so tinh trong scope="model").
-  - Phase 4: Muc 5.1 (util/animation_binding + SimpleLocationPanel bien Model
-             + SimpleScalarBindingRow).
+  - Phase 4: Muc 5.1 (util/animation_binding + SimpleScalarBindingRow).
 """
 import os
 import threading
@@ -25,7 +24,6 @@ from gui.main_view import MainView
 from gui.widget.rect_widget import RectWidget
 from gui.widget.video_widget import VideoWidget
 from gui.dlg.image_dialog_sheet import ImageDialogSheet
-from gui.dlg.simple_location_panel import SimpleLocationPanel
 from gui.dlg.simple_binding_row import SimpleScalarBindingRow
 from gui.input.formula_line_edit import FormulaLineEdit
 from util.task_progress import TaskProgress, wait_cursor
@@ -293,7 +291,7 @@ def test_section54_model_scope_at_o_inserts_static_number(qtbot):
 
 
 # =============================================================================
-# PHASE 4: MUC 5.1 (animation_binding + SimpleLocationPanel + SimpleScalarBindingRow)
+# PHASE 4: MUC 5.1 (animation_binding + SimpleScalarBindingRow)
 # =============================================================================
 
 @pytest.mark.parametrize("expr, expected_var, expected_factor, expected_offset", [
@@ -333,20 +331,6 @@ def test_phase4_relative_point_cartesian_and_polar():
     assert ty == "r * 10 * sin(phi)"
     parsed = parse_relative_point_terms(tx, ty, vars_list)
     assert parsed == polar
-
-
-def test_phase4_simple_location_panel_with_model_variables(qtbot):
-    """SimpleLocationPanel nhan dien & sinh dung bien Model + Factor + Goc."""
-    panel = SimpleLocationPanel()
-    qtbot.addWidget(panel)
-    panel.set_objects(["Ban", "Cau"])
-    panel.set_variables(["x", "U", "v"])
-
-    assert panel.set_terms("181 + U * 10", "-v * 0.5", ["Ban", "Cau"], known_vars=["x", "U", "v"])
-    assert panel.row_x.variable_name() == "U"
-    assert panel.row_y.variable_name() == "v"
-    assert panel.term_x() == "181 + U * 10"
-    assert panel.term_y() == "-v * 0.5"
 
 
 def test_phase4_simple_scalar_binding_row(qtbot):
