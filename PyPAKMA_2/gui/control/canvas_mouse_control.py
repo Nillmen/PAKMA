@@ -157,11 +157,16 @@ class CanvasMouseControl(ControlStrategy):
         if widget:
             return self.widget_design_control.mouse_press(event)
 
-        # 4. Nhấp vào vùng trống Canvas -> Kích hoạt Hộp chọn vùng chữ nhật (Marquee Selection Box)
+        # 4. Nhấp vào vùng trống Canvas -> Hộp chọn vùng chữ nhật (Marquee Selection Box)
+        #    Chỉ kích hoạt Marquee khi giữ Shift hoặc Ctrl (khớp quy ước WidgetView:
+        #    nhấp/kéo vùng trống không giữ phím là bỏ chọn/Pan, tránh lỗi tự bật
+        #    chọn nhiều khi nhấp sát mép nhãn tên hoặc tay nắm).
         modifiers = event.modifiers()
         multi_select = bool(modifiers & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier))
         if not multi_select:
             self.panel.clearSelection()
+            event.accept()
+            return True
 
         self.state = self.STATE_MARQUEE
         self.marquee_origin = scene_pos
@@ -344,10 +349,12 @@ class CanvasMouseControl(ControlStrategy):
         return None
 
     def _find_name_tag_at(self, scene_pos: QPointF):
-        """Tìm nhãn tên nổi ElementNameTagItem dưới con trỏ chuột."""
+        """Tìm nhãn tên nổi ElementNameTagItem dưới con trỏ chuột (có vùng đệm nhỏ 2px)."""
         if not self.panel:
             return None
-        for item in self.panel.items(scene_pos):
+        from PyQt6.QtCore import QRectF
+        hit_rect = QRectF(scene_pos.x() - 2.0, scene_pos.y() - 2.0, 4.0, 4.0)
+        for item in self.panel.items(hit_rect):
             if getattr(item, "_is_name_tag", False) and item.isVisible():
                 return item
         return None

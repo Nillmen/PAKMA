@@ -38,10 +38,14 @@ class ElementNameTagItem(QGraphicsItem):
         self._pressed = False
         self._hovered = False
         self._syncing = False
+        self._drag_start_scene: Optional[QPointF] = None
+        self._drag_start_pos: Optional[QPointF] = None
         self._text = ""
         self._pill_rect = QRectF(-20.0, -10.0, 40.0, 20.0)
 
-        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        # KHÔNG bật ItemIsMovable của Qt: QGraphicsItem::mouseMoveEvent mặc định
+        # sẽ kéo theo TẤT CẢ widget đang được chọn trong scene khi kéo nhãn!
+        # Thay vào đó, tự xử lý kéo riêng nhãn trong mousePress/Move/Release.
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
         self.setAcceptHoverEvents(True)
         self.setZValue(NAME_TAG_Z_VALUE)
@@ -259,20 +263,33 @@ class ElementNameTagItem(QGraphicsItem):
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             self._pressed = True
+            self._drag_start_scene = QPointF(event.scenePos())
+            self._drag_start_pos = QPointF(self.pos())
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             self.prepareGeometryChange()
             self.update()
             event.accept()
-            super().mousePressEvent(event)
             return
         super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._pressed and self._drag_start_scene is not None and self._drag_start_pos is not None:
+            delta = event.scenePos() - self._drag_start_scene
+            self.setPos(self._drag_start_pos + delta)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
         if self._pressed:
             self._pressed = False
+            self._drag_start_scene = None
+            self._drag_start_pos = None
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             self.prepareGeometryChange()
             self.update()
+            event.accept()
+            return
         super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event):
