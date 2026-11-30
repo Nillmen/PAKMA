@@ -481,7 +481,7 @@
     "point_null_object": "Objekt",
     "point_null_point": "Punkt",
     "point_no_param": "Keine weiteren Parameter.",
-    "point_show_names": "Elementnamen zeigen",
+    "point_show_names": "Alle Elementnamen zeigen",
     "point_tab_points": "Punkte",
     "point_poly_desc": "Jede Zeile ist ein Eckpunkt. Absolute = Koordinate; Rel-to = Versatz zu einem anderen Eckpunkt.",
     "point_col_point": "Punkt",

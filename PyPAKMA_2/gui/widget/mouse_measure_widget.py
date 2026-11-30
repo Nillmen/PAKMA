@@ -29,6 +29,7 @@ class MouseMeasureWidget(Widget):
                  width: float = MOUSE_MEASURE_DEFAULT_SIZE, height: float = MOUSE_MEASURE_DEFAULT_SIZE):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = False  # Kích thước cố định của icon đo chuột
+        self.has_labels = True
 
         # Cấu hình thuộc tính đo chuột mặc định
         if not self.model.contains("active"):
@@ -99,4 +100,5 @@ class MouseMeasureWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRect(r.adjusted(1, 1, -1, -1))
 
+        self._paint_border_labels(painter)
         painter.restore()

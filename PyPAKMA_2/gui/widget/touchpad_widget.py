@@ -162,6 +162,7 @@ class TouchpadWidget(Widget):
         painter.setBrush(QBrush(Qt.GlobalColor.black))
         painter.drawEllipse(cross_pt, 2.5, 2.5)
 
+        self._paint_border_labels(painter)
         painter.restore()
 
     def _paint_scrollbar_v(self, painter: QPainter, track: QRectF):

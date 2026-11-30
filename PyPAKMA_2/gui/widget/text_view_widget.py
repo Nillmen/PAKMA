@@ -54,6 +54,7 @@ class TextViewWidget(Widget):
         self.is_resizable = True
         self.is_rotatable = True
         self.supports_shear = False
+        self.has_labels = True
         self._init_handles()
 
         # Trạng thái xem: chỉ là vị trí cuộn tạm thời, KHÔNG lưu vào .pap.
@@ -203,6 +204,7 @@ class TextViewWidget(Widget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(r)
 
+        self._paint_border_labels(painter)
         painter.restore()
 
     def update_from_model(self):

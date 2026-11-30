@@ -95,6 +95,7 @@ class ButtonWidget(Widget):
             painter.setPen(QPen(QColor(BUTTON_COLOR_TEXT)))
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, str(text))
 
+        self._paint_border_labels(painter)
         painter.restore()
 
     def mousePressEvent(self, event):

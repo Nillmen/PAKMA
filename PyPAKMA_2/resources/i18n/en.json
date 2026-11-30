@@ -481,7 +481,7 @@
     "point_null_object": "Object",
     "point_null_point": "Point",
     "point_no_param": "No additional parameters.",
-    "point_show_names": "Show element names",
+    "point_show_names": "Show all element names",
     "point_tab_points": "Points",
     "point_poly_desc": "Each row is one vertex. Absolute = coordinate; Rel-to = offset from another vertex.",
     "point_col_point": "Point",

@@ -70,13 +70,14 @@ class ScrollbarWidget(Widget):
         self._init_handles()
 
     def boundingRect(self) -> QRectF:
-        """Mở rộng boundingRect để bao phủ nhãn biên (Min, Max, Value) nếu được bật."""
+        """Mở rộng boundingRect để bao phủ nhãn Min/Max/Value và 4 nhãn biên."""
         r = super().boundingRect()
-        is_vertical = r.height() >= r.width()
+        is_vertical = self.rect().height() >= self.rect().width()
         if is_vertical:
-            return r.adjusted(-25.0, -25.0, 120.0, 25.0)
+            base = r.adjusted(-25.0, -25.0, 120.0, 25.0)
         else:
-            return r.adjusted(-60.0, -25.0, 60.0, 35.0)
+            base = r.adjusted(-60.0, -25.0, 60.0, 35.0)
+        return self._expand_bounding_rect_for_labels(base)
 
     def set_value(self, val: float):
         """Thiết lập giá trị hiện tại của thanh trượt (Ánh xạ setValue từ ScrollbarWidget.java)."""
@@ -360,6 +361,7 @@ class ScrollbarWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRect(r.adjusted(1, 1, -1, -1))
 
+        self._paint_border_labels(painter)
         painter.restore()
 
     def mousePressEvent(self, event):

@@ -41,6 +41,7 @@ class RectWidget(Widget):
         self.is_resizable = True
         self.is_rotatable = True
         self.supports_shear = True
+        self.has_labels = True
 
         # Thuộc tính thẩm mỹ
         self.fill_color = QColor(RECT_COLOR_FILL)
@@ -184,6 +185,9 @@ class RectWidget(Widget):
             painter.setFont(font)
             painter.drawText(r.topLeft() + QPointF(3.0, -3.0), "P1")
             painter.drawText(r.bottomRight() + QPointF(3.0, 11.0), "P2")
+
+        # 5. Vẽ 4 nhãn biên (Top / Bottom / Left / Right) nếu có
+        self._paint_border_labels(painter)
 
         painter.restore()
 

@@ -9,12 +9,13 @@ import re
 from typing import Optional, List, Any, Tuple
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QStyleOptionGraphicsItem, QWidget, QMenu
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPixmap, QCursor, QTransform
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QPixmap, QCursor, QTransform
 
 from util.resource_manager import get_image_path, get_icon
 from util.constants.icons import Icons
 from util.i18n import tr
 from util.math_util import color_channel, format_decimal, wrap_shear_deg
+from util.text_scale import scaled_font_size
 from gui.util.color_codec import get_color
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
@@ -30,6 +31,7 @@ from util.constants import (
     ACTION_BRING_FORWARD, ACTION_SEND_BACKWARD, ACTION_LABELS,
     ATTR_STAMP, TAB_ANGLE, TAB_GEOMETRY,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL,
+    SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD, LABEL_RECT_DEFAULT_HEIGHT, TEXT_COLOR_TEXT,
     ATTR_ANGLE, ATTR_ROTATE_POINT, COLOR_FALLBACK_GRAY,
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA,
     ATTR_ZORDER, ATTR_HIDDEN, ATTR_FROM, ATTR_TO, ATTR_TEXT, ATTR_BREADTH,
@@ -1049,6 +1051,105 @@ class Widget(QGraphicsItem):
             self._pixmap = QPixmap(full_path)
         return self._pixmap
 
+    def _border_label_texts(self) -> Tuple[str, str, str, str]:
+        """Trả về 4 chuỗi nhãn biên (top, bottom, left, right) nếu widget hỗ trợ nhãn."""
+        if not getattr(self, "has_labels", False) or not getattr(self, "model", None):
+            return ("", "", "", "")
+        m = self.model
+        return (
+            str(m.get(ATTR_TOP_LABEL, "") or ""),
+            str(m.get(ATTR_BOTTOM_LABEL, "") or ""),
+            str(m.get(ATTR_LEFT_LABEL, "") or ""),
+            str(m.get(ATTR_RIGHT_LABEL, "") or ""),
+        )
+
+    def _has_any_border_label(self) -> bool:
+        """True nếu widget có bật has_labels và có ít nhất 1 nhãn biên khác rỗng."""
+        return any(self._border_label_texts())
+
+    def _border_label_font(self) -> QFont:
+        """Font cho 4 nhãn biên (tối thiểu 9pt để các điều khiển nhỏ vẫn đọc rõ)."""
+        size = scaled_font_size(
+            SHAPE_FONT_SIZE_BOLD,
+            self.rect().height(),
+            LABEL_RECT_DEFAULT_HEIGHT,
+            min_size=9.0,
+        )
+        return QFont(SHAPE_FONT_FAMILY, size)
+
+    def _expand_bounding_rect_for_labels(self, base_rect: QRectF) -> QRectF:
+        """Mở rộng boundingRect bao trọn 4 nhãn biên CHỈ khi có nhãn khác rỗng (0 vết hằn)."""
+        top_txt, bot_txt, left_txt, right_txt = self._border_label_texts()
+        if not (top_txt or bot_txt or left_txt or right_txt):
+            return base_rect
+
+        r = self.rect()
+        fm = QFontMetrics(self._border_label_font())
+        lh = fm.height()
+
+        left = base_rect.left()
+        top = base_rect.top()
+        right = base_rect.right()
+        bottom = base_rect.bottom()
+
+        if top_txt:
+            top = min(top, r.top() - max(20.0, lh + 8.0))
+            tw = fm.horizontalAdvance(top_txt) + 12.0
+            if tw > r.width():
+                extra = (tw - r.width()) * 0.5
+                left = min(left, r.left() - extra)
+                right = max(right, r.right() + extra)
+        if bot_txt:
+            bottom = max(bottom, r.bottom() + max(20.0, lh + 8.0))
+            bw = fm.horizontalAdvance(bot_txt) + 12.0
+            if bw > r.width():
+                extra = (bw - r.width()) * 0.5
+                left = min(left, r.left() - extra)
+                right = max(right, r.right() + extra)
+        if left_txt:
+            lw = fm.horizontalAdvance(left_txt) + 14.0
+            left = min(left, r.left() - lw)
+        if right_txt:
+            rw = fm.horizontalAdvance(right_txt) + 14.0
+            right = max(right, r.right() + rw)
+
+        return QRectF(left, top, right - left, bottom - top)
+
+    def _paint_border_labels(self, painter: QPainter):
+        """Vẽ 4 nhãn biên (trên, dưới, trái, phải) ngoài 4 cạnh của self.rect()."""
+        top_txt, bot_txt, left_txt, right_txt = self._border_label_texts()
+        if not (top_txt or bot_txt or left_txt or right_txt):
+            return
+
+        r = self.rect()
+        painter.save()
+        painter.setFont(self._border_label_font())
+        painter.setPen(QPen(QColor(TEXT_COLOR_TEXT)))
+        fm = painter.fontMetrics()
+        lh = fm.height()
+
+        if top_txt:
+            tw = max(r.width(), fm.horizontalAdvance(top_txt) + 8.0)
+            top_rect = QRectF(r.center().x() - tw / 2.0, r.top() - lh - 2.0, tw, lh)
+            painter.drawText(top_rect, Qt.AlignmentFlag.AlignCenter, top_txt)
+
+        if bot_txt:
+            bw = max(r.width(), fm.horizontalAdvance(bot_txt) + 8.0)
+            bot_rect = QRectF(r.center().x() - bw / 2.0, r.bottom() + 2.0, bw, lh)
+            painter.drawText(bot_rect, Qt.AlignmentFlag.AlignCenter, bot_txt)
+
+        if left_txt:
+            lw = fm.horizontalAdvance(left_txt) + 6.0
+            left_rect = QRectF(r.left() - lw - 4.0, r.top(), lw, r.height())
+            painter.drawText(left_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, left_txt)
+
+        if right_txt:
+            rw = fm.horizontalAdvance(right_txt) + 6.0
+            right_rect = QRectF(r.right() + 4.0, r.top(), rw, r.height())
+            painter.drawText(right_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, right_txt)
+
+        painter.restore()
+
     def boundingRect(self) -> QRectF:
         """
         Khu vực bao quanh bao gồm nội dung, nhãn và lề cho các điểm neo Resize.
@@ -1056,11 +1157,12 @@ class Widget(QGraphicsItem):
         """
         if self.is_resizable:
             margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
-            return self._rect.adjusted(-margin, -margin, margin, margin)
+            base = self._rect.adjusted(-margin, -margin, margin, margin)
         else:
             w = max(self.ICON_WIDTH + self.PADDING * 2, WIDGET_MIN_WIDTH)
             h = self.ICON_HEIGHT + self.LABEL_HEIGHT + self.PADDING * 2
-            return QRectF(-w / 2, -h / 2, w, h)
+            base = QRectF(-w / 2, -h / 2, w, h)
+        return self._expand_bounding_rect_for_labels(base)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         """Vẽ Icon, nhãn tên và viền chọn (Selection Box) cho các Node chuẩn."""
@@ -1326,6 +1428,8 @@ class Widget(QGraphicsItem):
                 self.setVisible(True)
 
             # 7. Cập nhật nhãn văn bản nếu có
+            if getattr(self, "has_labels", False):
+                self.prepareGeometryChange()
             if hasattr(self, "update_labels"):
                 self.update_labels()
             self._sync_name_tag()
@@ -2721,6 +2825,7 @@ class Widget(QGraphicsItem):
         parent_view = self.scene().views()[0] if (self.scene() and self.scene().views()) else None
         text, ok = QInputDialog.getText(parent_view, tr("menu.edit_label_title", "Edit {t}", t=label_title), tr("menu.edit_label_prompt", "Please enter a label text:"), text=cur_val)
         if ok:
+            self.prepareGeometryChange()
             self.model.put(attr_name, text)
             self.update()
 

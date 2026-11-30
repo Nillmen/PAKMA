@@ -137,6 +137,7 @@ class EditWidget(Widget):
             text_rect = r.adjusted(6.0, 2.0, -6.0, -2.0)
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, val_str)
 
+        self._paint_border_labels(painter)
         painter.restore()
 
     def start_inline_editing(self):

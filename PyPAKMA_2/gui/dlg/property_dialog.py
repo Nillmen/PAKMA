@@ -112,7 +112,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self.cb_show_names = None
         if self.widget is not None and getattr(self.widget, "supports_point_binding", False):
             self.cb_show_names = QCheckBox(
-                tr("dialog.point_show_names", "Show element names"), self)
+                tr("dialog.point_show_names", "Show all element names"), self)
             self.cb_show_names.setToolTip(tr(
                 "dialog.point_tip_show_names",
                 "Temporarily show the name of every element on the canvas."))

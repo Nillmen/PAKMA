@@ -146,7 +146,8 @@ ANIMATION_WIDGET_GROUPS = [
         Icons.SHAPE_RECT,
         Icons.SHAPE_OVAL,
         Icons.SHAPE_CIRCLE,
-        Icons.SHAPE_LABEL_RECT,
+        # Icons.SHAPE_LABEL_RECT đã gộp 4 nhãn biên vào RectWidget (vẫn giữ trong
+        # ANIMATION_WIDGET_MAP & JAVA_CLASS_TO_WIDGET để nạp file .pap cũ).
         Icons.SHAPE_BAR,
         Icons.SHAPE_SPRING,
         Icons.SHAPE_ARROW,

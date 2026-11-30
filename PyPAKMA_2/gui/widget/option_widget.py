@@ -117,6 +117,7 @@ class OptionWidget(Widget):
                                r.width() - (cx + box_size + 14.0), row_height)
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, opt_label)
 
+        self._paint_border_labels(painter)
         painter.restore()
 
     def mousePressEvent(self, event):

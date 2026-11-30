@@ -481,7 +481,7 @@
     "point_null_object": "Vật",
     "point_null_point": "Điểm",
     "point_no_param": "Không có tham số bổ sung.",
-    "point_show_names": "Hiện tên các phần tử",
+    "point_show_names": "Hiện tên tất cả phần tử",
     "point_tab_points": "Điểm",
     "point_poly_desc": "Mỗi dòng là một đỉnh. Absolute = toạ độ; Rel-to = khoảng dời so với đỉnh khác.",
     "point_col_point": "Điểm",

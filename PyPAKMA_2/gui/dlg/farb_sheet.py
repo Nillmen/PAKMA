@@ -9,7 +9,7 @@ Line width (0..20 px) và bảng màu nhanh 1 click.
 """
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QPushButton, QCheckBox,
-    QColorDialog, QSlider, QComboBox, QSpinBox, QGroupBox
+    QColorDialog, QSlider, QComboBox, QSpinBox, QGroupBox, QLineEdit,
 )
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtCore import Qt, QSize
@@ -28,6 +28,7 @@ from util.constants import (
     GRP_COLOR_FORMULA, LBL_COLOR_RED, LBL_COLOR_GREEN, LBL_COLOR_BLUE,
     LBL_COLOR_OPACITY, TIP_COLOR_FORMULA,
     ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA, ATTR_DASHES, ATTR_BORDER, ATTR_FILLED,
+    ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL,
     ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT,
     ATTR_COLOR_TERM, ATTR_COLOR_SCRIPT,
@@ -103,6 +104,9 @@ class FarbSheet(PropertyDialogSheet):
         self._initial_filled = None     # bool hoac None (widget khong ho tro)
         self._preview_shape = "rect"
         self._supports_fill = self._detect_supports_fill()
+        self._supports_border_labels = self._detect_supports_border_labels()
+        self.border_label_edits = {}
+        self._loaded_border_labels = {}
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -111,6 +115,8 @@ class FarbSheet(PropertyDialogSheet):
         layout.addWidget(self._build_opacity_group())
         layout.addWidget(self._build_color_formula_group())
         layout.addWidget(self._build_border_group())
+        if self._supports_border_labels:
+            layout.addWidget(self._build_border_labels_group())
         layout.addWidget(self._build_preview_group())
         layout.addStretch()
 
@@ -290,6 +296,40 @@ class FarbSheet(PropertyDialogSheet):
         """Widget nay co ve duoc hinh rong khong (Rect/Oval/Polygon)."""
         widget = getattr(self.owner, "widget", None) if self.owner else None
         return bool(getattr(widget, "supports_fill", False))
+
+    def _detect_supports_border_labels(self) -> bool:
+        """True nếu widget hỗ trợ 4 nhãn biên nhưng không có tab LabelsSheet riêng."""
+        widget = getattr(self.owner, "widget", None) if self.owner else None
+        if widget is None or not getattr(widget, "has_labels", False):
+            return False
+        # LabeledWidget cũ đã có tab LabelsSheet riêng ở đầu hộp thoại -> tránh lặp 2 lần.
+        return type(widget).__name__ != "LabeledWidget"
+
+    def _build_border_labels_group(self) -> QGroupBox:
+        """Nhóm 4 nhãn biên gọn dạng lưới 2x2 (Top / Bottom / Left / Right) trong tab Display."""
+        box = self.create_sub_panel(tr("sheets.border_labels", "Border labels"))
+        grid = QGridLayout(box)
+        grid.setContentsMargins(12, 14, 12, 10)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(6)
+
+        specs = (
+            (ATTR_TOP_LABEL, "menu.top_label_title", "Top label", 0, 0),
+            (ATTR_BOTTOM_LABEL, "menu.bottom_label_title", "Bottom label", 0, 2),
+            (ATTR_LEFT_LABEL, "menu.left_label_title", "Left label", 1, 0),
+            (ATTR_RIGHT_LABEL, "menu.right_label_title", "Right label", 1, 2),
+        )
+        for attr, tr_key, fallback, r, c in specs:
+            lbl = QLabel(f"{tr(tr_key, fallback)}:", box)
+            edit = QLineEdit(box)
+            edit.setClearButtonEnabled(True)
+            grid.addWidget(lbl, r, c)
+            grid.addWidget(edit, r, c + 1)
+            self.border_label_edits[attr] = edit
+            self.register_input_target(edit)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
+        return box
 
     def _detect_preview_shape(self) -> str:
         widget = getattr(self.owner, "widget", None) if self.owner else None
@@ -522,6 +562,8 @@ class FarbSheet(PropertyDialogSheet):
         self._load_color_terms(model, widget)
         self._load_border(model, widget)
         self._load_nets(model)
+        if self._supports_border_labels:
+            self._load_border_labels(model)
         self._refresh_preview()
 
     def save_properties(self, model: WidgetModel):
@@ -530,6 +572,8 @@ class FarbSheet(PropertyDialogSheet):
         self._save_color_terms(model)
         self._save_border(model)
         self._save_nets(model)
+        if self._supports_border_labels:
+            self._save_border_labels(model)
 
     def _load_fill(self, model: WidgetModel, widget):
         raw_color = model.get(ATTR_COLOR, None)
@@ -737,3 +781,20 @@ class FarbSheet(PropertyDialogSheet):
             model.put(ATTR_DASHES, DASHES_DOT)
         else:
             model.remove(ATTR_DASHES)
+
+    def _load_border_labels(self, model: WidgetModel):
+        self._loaded_border_labels = {}
+        for attr, edit in self.border_label_edits.items():
+            val = str(model.get(attr, "") or "")
+            self._loaded_border_labels[attr] = val
+            edit.setText(val)
+
+    def _save_border_labels(self, model: WidgetModel):
+        for attr, edit in self.border_label_edits.items():
+            val = edit.text()
+            if val == self._loaded_border_labels.get(attr, "") and not model.contains(attr):
+                continue
+            if val:
+                model.put(attr, val)
+            else:
+                model.remove(attr)
