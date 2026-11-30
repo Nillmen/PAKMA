@@ -3,8 +3,8 @@
 Hộp văn bản / Ghi chú trên Canvas hoạt họa.
 """
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
-from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
+from PyQt6.QtCore import Qt, QRect, QRectF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QFontMetrics
 
 from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
@@ -13,8 +13,10 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     SHAPE_PREFIX_TEXT, TEXT_DEFAULT_WIDTH, TEXT_DEFAULT_HEIGHT,
     TEXT_COLOR_BG, TEXT_COLOR_BORDER, TEXT_COLOR_TEXT, TEXT_DEFAULT_CONTENT,
-    ATTR_BORDER
+    TEXT_MIN_FONT_SIZE, TEXT_SCROLLBAR_COLOR,
+    ATTR_BORDER, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM,
 )
+from util.i18n import tr
 
 
 class TextWidget(Widget):
@@ -38,6 +40,11 @@ class TextWidget(Widget):
         self.supports_shear = True
         self.content = str(text) if text is not None else TEXT_DEFAULT_CONTENT
         self.text_color = QColor(TEXT_COLOR_TEXT)
+        # Đồng bộ nội dung mặc định vào WidgetModel (giống TextAreaWidget / TextViewWidget)
+        # để khi mở Properties thì ô Text hiển thị đúng chữ trên canvas thay vì trống.
+        if hasattr(self, "model") and self.model is not None:
+            if text is not None or not self.model.contains(ATTR_TEXT):
+                self.model.put(ATTR_TEXT, self.content)
 
         self._init_handles()
 
@@ -75,39 +82,90 @@ class TextWidget(Widget):
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRect(r)
 
-        # 2. Cỡ chữ co giãn tỷ lệ theo chiều cao khung và tự động vừa vặn (Chuẩn BorderWidget của Java JPAKMA)
-        from PyQt6.QtGui import QFontMetrics
-        display_text = self.content
-        # Tăng hệ số chiếm dụng lên 0.80 (thay vì 0.55) để chữ vừa khít khung, không dư thừa khoảng trống trên dưới
-        font_size = max(10, int(r.height() * 0.80))
-        font = QFont(SHAPE_FONT_FAMILY, font_size, QFont.Weight.Normal)
+        # 2. Cỡ chữ co giãn theo khung:
+        # - Chữ 1 dòng ngắn: giữ nguyên co giãn vừa khít khung như JPAKMA.
+        # - Chữ dài vượt khung hoặc có nhiều dòng (\n): tự động xuống dòng
+        #   (TextWordWrap) và co chữ xuống tối thiểu TEXT_MIN_FONT_SIZE để
+        #   tránh bị cắt cụt 2 bên; đồng thời clip gọn trong khung.
+        display_text = self.content or ""
+        avail_w = max(4.0, r.width() - 6.0)
+        avail_h = max(4.0, r.height() - 2.0)
+        base_size = max(10, int(r.height() * 0.80))
+        font = QFont(SHAPE_FONT_FAMILY, base_size, QFont.Weight.Normal)
         fm = QFontMetrics(font)
-        while font_size > 10 and fm.horizontalAdvance(display_text) > max(1.0, r.width() - 4.0):
-            font_size -= 1
+
+        use_wrap = "\n" in display_text
+        if not use_wrap:
+            font_size = base_size
+            while font_size > 10 and fm.horizontalAdvance(display_text) > avail_w:
+                font_size -= 1
+                font.setPointSize(font_size)
+                fm = QFontMetrics(font)
+            if fm.horizontalAdvance(display_text) > avail_w:
+                use_wrap = True
+
+        overflow_vertical = False
+        if use_wrap:
+            wrap_flags = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
+            font_size = min(base_size, max(TEXT_MIN_FONT_SIZE, int(r.height() * 0.45)))
             font.setPointSize(font_size)
             fm = QFontMetrics(font)
+            measure_rect = QRect(0, 0, int(avail_w), 100000)
+            br = fm.boundingRect(measure_rect, wrap_flags, display_text)
+            while font_size > TEXT_MIN_FONT_SIZE and (
+                br.height() > avail_h or br.width() > avail_w + 1.0
+            ):
+                font_size -= 1
+                font.setPointSize(font_size)
+                fm = QFontMetrics(font)
+                br = fm.boundingRect(measure_rect, wrap_flags, display_text)
+            overflow_vertical = br.height() > avail_h + 1.0
 
         painter.setFont(font)
 
-        # 3. Màu chữ từ thuộc tính color trong model
+        # 3. Màu chữ từ thuộc tính color trong model (clip gọn trong khung)
         col = self.color if self.color else self.text_color
         painter.setPen(QPen(col))
-        painter.drawText(r, Qt.AlignmentFlag.AlignCenter, display_text)
+        painter.save()
+        painter.setClipRect(r)
+        text_rect = r.adjusted(2.0, 1.0, -2.0, -1.0)
+        if use_wrap:
+            align_v = Qt.AlignmentFlag.AlignTop if overflow_vertical else Qt.AlignmentFlag.AlignVCenter
+            painter.drawText(
+                text_rect,
+                Qt.AlignmentFlag.AlignHCenter | align_v | Qt.TextFlag.TextWordWrap,
+                display_text,
+            )
+            if overflow_vertical and getattr(self, "is_design_mode", False):
+                hint_font = QFont(SHAPE_FONT_FAMILY, TEXT_MIN_FONT_SIZE, QFont.Weight.Bold)
+                painter.setFont(hint_font)
+                painter.setPen(QPen(QColor(TEXT_SCROLLBAR_COLOR)))
+                painter.drawText(
+                    r.adjusted(2.0, 0.0, -3.0, -1.0),
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom,
+                    "\u2026",
+                )
+        else:
+            painter.drawText(r, Qt.AlignmentFlag.AlignCenter, display_text)
+        painter.restore()
 
         painter.restore()
 
     def fit_to_content(self):
-        """Thu gọn khung vừa khít với kích thước nội dung chữ (triệt tiêu khoảng trống thừa)."""
-        from PyQt6.QtGui import QFont, QFontMetrics
+        """Thu gọn/mở rộng khung vừa khít với kích thước nội dung chữ (hỗ trợ cả đa dòng)."""
         r = self.rect()
         display_text = self.content or "Text"
-        font_size = max(10, int(r.height() * 0.80))
+        lines = display_text.splitlines() or [display_text]
+        if len(lines) == 1:
+            font_size = max(10, int(r.height() * 0.80))
+        else:
+            font_size = max(10, min(14, int(r.height() / max(1, len(lines)) * 0.75)))
         font = QFont(SHAPE_FONT_FAMILY, font_size, QFont.Weight.Normal)
         fm = QFontMetrics(font)
-        text_w = fm.horizontalAdvance(display_text)
-        text_h = fm.height()
-        new_w = max(20.0, float(text_w + 12.0))
-        new_h = max(15.0, float(text_h + 4.0))
+        text_w = max((fm.horizontalAdvance(line) for line in lines), default=0)
+        text_h = fm.lineSpacing() * len(lines)
+        new_w = max(24.0, float(text_w + 14.0))
+        new_h = max(18.0, float(text_h + 6.0))
         cx, cy = r.center().x(), r.center().y()
         self.setRect(QRectF(cx - new_w / 2.0, cy - new_h / 2.0, new_w, new_h))
 
@@ -140,9 +198,10 @@ class TextWidget(Widget):
     def update_from_model(self):
         super().update_from_model()
         if hasattr(self, "model") and self.model:
-            script_txt = self.model.get_string("text-script", "")
+            script_txt = (self.model.get_string(ATTR_TEXT_SCRIPT, "")
+                          or self.model.get_string(ATTR_TEXT_TERM, ""))
             if script_txt:
                 self.content = script_txt
-            else:
-                self.content = self.model.get_string("text", self.content)
+            elif self.model.contains(ATTR_TEXT):
+                self.content = self.model.get_string(ATTR_TEXT, "")
             self.update()

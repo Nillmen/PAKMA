@@ -16,6 +16,7 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     SHAPE_PREFIX_TEXTAREA, TEXTAREA_DEFAULT_WIDTH, TEXTAREA_DEFAULT_HEIGHT,
     TEXTAREA_COLOR_BG, TEXTAREA_COLOR_BORDER, TEXTAREA_COLOR_TEXT,
+    TEXT_SCROLLBAR_COLOR, TEXT_SCROLLBAR_ALPHA, TEXT_SCROLLBAR_WIDTH,
     ATTR_HTML, ATTR_ALIGN, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM,
     ATTR_FONT_FAMILY, ATTR_FONT_SIZE, ATTR_FONT_STYLE,
     ATTR_URL, TEXTVIEW_HTML_SUFFIXES, TEXTVIEW_SCROLL_STEP
@@ -268,13 +269,36 @@ class TextAreaWidget(Widget):
                            offset: float = 0.0):
         """Ve QTextDocument vao khung chu, cat phan tran ra ngoai (FT-05).
 
-        `offset` day noi dung len tren (pixel) — TextViewWidget dung khi cuon.
+        `offset` day noi dung len tren (pixel) — TextAreaWidget & TextViewWidget
+        dung khi cuon. Khi noi dung dai hon khung, ve them thanh cuon manh o mep
+        phai de nguoi dung nhan biet ngay co the lan chuot cuon xem tiep.
         """
         painter.save()
         painter.setClipRect(content_rect)
         painter.translate(content_rect.left(), content_rect.top() - offset)
         doc.drawContents(painter)
         painter.restore()
+
+        doc_h = doc.size().height()
+        view_h = content_rect.height()
+        if doc_h > view_h + 1.0 and view_h >= 16.0 and content_rect.width() >= 24.0:
+            margin = 2.0
+            track_h = max(8.0, view_h - margin * 2.0)
+            thumb_h = max(14.0, min(track_h, track_h * (view_h / doc_h)))
+            max_off = max(1.0, doc_h - view_h)
+            ratio = min(1.0, max(0.0, offset / max_off))
+            thumb_y = content_rect.top() + margin + (track_h - thumb_h) * ratio
+            thumb_x = content_rect.right() - TEXT_SCROLLBAR_WIDTH - 1.0
+            thumb_rect = QRectF(thumb_x, thumb_y, TEXT_SCROLLBAR_WIDTH, thumb_h)
+            thumb_col = QColor(TEXT_SCROLLBAR_COLOR)
+            thumb_col.setAlpha(TEXT_SCROLLBAR_ALPHA)
+            painter.save()
+            painter.setClipRect(content_rect)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(thumb_col))
+            radius = TEXT_SCROLLBAR_WIDTH / 2.0
+            painter.drawRoundedRect(thumb_rect, radius, radius)
+            painter.restore()
 
     @staticmethod
     def _apply_text_color(doc, cursor: QTextCursor, text_color: QColor):

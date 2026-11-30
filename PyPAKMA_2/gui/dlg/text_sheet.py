@@ -5,8 +5,9 @@ TextAreaSheet (widget TextArea) thêm HTML mode + Alignment như bản Java.
 """
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QComboBox, QSpinBox,
-    QPushButton, QLineEdit
+    QPushButton, QLineEdit, QPlainTextEdit, QStackedWidget, QSizePolicy, QWidget,
 )
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFontDatabase
 from gui.dlg import format_pane
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
@@ -41,32 +42,59 @@ class TextSheet(PropertyDialogSheet):
         v_box.setContentsMargins(12, 16, 12, 12)
         v_box.setSpacing(10)
 
+        self._syncing_text = False
+
         lbl = QLabel(tr('dialog.text_content', LBL_TEXT_CONTENT), box_text)
         v_box.addWidget(lbl)
 
-        self.edit_text = FormulaLineEdit(box_text, scope="animation")
+        # Khung soạn văn bản thích ứng theo chế độ:
+        # - Tắt Script mode (văn bản thường / HTML): QPlainTextEdit tự xuống dòng
+        #   & có thanh cuộn dọc để văn bản dài không bị khuất ngang.
+        # - Bật Script mode (công thức động): FormulaLineEdit + nhãn kết quả 3 trạng thái.
+        self._text_stack = QStackedWidget(box_text)
+
+        self.edit_multiline = QPlainTextEdit(self._text_stack)
+        self.edit_multiline.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        self.edit_multiline.setTabChangesFocus(True)
+        self.edit_multiline.setMinimumHeight(80)
+        self.edit_multiline.setMaximumHeight(150)
+        self.edit_multiline.setPlaceholderText(
+            tr('dialog.ph_text', "Enter text or expression..."))
+
+        self._script_page = QWidget(self._text_stack)
+        self.edit_text = FormulaLineEdit(self._script_page, scope="animation")
         self.edit_text.setPlaceholderText(tr('dialog.ph_text', "Enter text or expression..."))
         # Van bang Script/Text: bat ky gia tri phase ra duoc (so/bool/chuoi) deu
         # coi la DETERMINED -> dung chung bo phan loai 3 trang thai voi o vi tri.
         self.edit_text.set_number_expected(False)
-        self.res_text = QLabel("", box_text)
+        self.res_text = QLabel("", self._script_page)
         self.res_text.setObjectName("formulaResultLabel")
-        row_text = QHBoxLayout()
+        row_text = QHBoxLayout(self._script_page)
         row_text.setContentsMargins(0, 0, 0, 0)
         row_text.setSpacing(8)
-        row_text.addWidget(self.edit_text, 1)
-        row_text.addWidget(self.res_text, 0)
-        v_box.addLayout(row_text)
+        row_text.addWidget(self.edit_text, 1, Qt.AlignmentFlag.AlignTop)
+        row_text.addWidget(self.res_text, 0, Qt.AlignmentFlag.AlignTop)
+
+        self._text_stack.addWidget(self.edit_multiline)   # index 0: văn bản thường / HTML
+        self._text_stack.addWidget(self._script_page)     # index 1: Script mode (công thức)
+        v_box.addWidget(self._text_stack)
 
         self.chk_script = QCheckBox(tr('dialog.script_mode', LBL_SCRIPT_MODE), box_text)
         v_box.addWidget(self.chk_script)
         # TextAreaSheet (lop con) chen them HTML mode + Alignment ngay duoi day.
         self.content_layout = v_box
 
-        # Bật/tắt kiểm tra công thức theo chế độ Script:
-        # tắt = text thô (không validate), bật = biểu thức (validate + @ + Save Guard)
+        # Đồng bộ 2 chiều giữa ô nhiều dòng và ô FormulaLineEdit (giữ tương thích
+        # với mọi code/test thao tác trực tiếp qua `sheet.edit_text`).
+        self.edit_text.textChanged.connect(self._on_formula_text_changed)
+        self.edit_multiline.textChanged.connect(self._on_multiline_text_changed)
+
+        # Bật/tắt kiểm tra công thức + chuyển ô nhập theo chế độ Script:
+        # tắt = text nhiều dòng tự xuống dòng (không validate),
+        # bật = biểu thức (validate + @ + Save Guard)
         self.edit_text.set_validation_enabled(self.chk_script.isChecked())
-        self.chk_script.toggled.connect(self.edit_text.set_validation_enabled)
+        self.chk_script.toggled.connect(self._on_script_mode_toggled)
+        self._apply_editor_mode(self.chk_script.isChecked())
 
         # Nhan ket qua 3 trang thai (Part F) ben canh o van bang Script.
         self.edit_text.set_result_label(self.res_text)
@@ -76,18 +104,87 @@ class TextSheet(PropertyDialogSheet):
         self.body_layout = layout
         layout.addStretch()
 
-        # Đăng ký ô nhập để bật Input Assistant (khớp PropertyDialogSheetIA.java)
+        # Đăng ký cả hai ô nhập để bật Input Assistant (hỗ trợ cả QLineEdit & QPlainTextEdit)
         self.register_input_target(self.edit_text)
+        self.register_input_target(self.edit_multiline)
+
+    def _apply_editor_mode(self, is_script: bool):
+        """Chuyển trang nhập liệu và co kích thước QStackedWidget theo trang đang hiện."""
+        self._text_stack.setCurrentIndex(1 if is_script else 0)
+        for idx in range(self._text_stack.count()):
+            page = self._text_stack.widget(idx)
+            if idx == self._text_stack.currentIndex():
+                page.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+            else:
+                page.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self._text_stack.updateGeometry()
+
+    def _on_formula_text_changed(self, text: str):
+        if self._syncing_text:
+            return
+        self._syncing_text = True
+        try:
+            if self.edit_multiline.toPlainText() != text:
+                self.edit_multiline.setPlainText(text)
+        finally:
+            self._syncing_text = False
+
+    def _on_multiline_text_changed(self):
+        if self._syncing_text:
+            return
+        plain = self.edit_multiline.toPlainText()
+        if "\n" not in plain:
+            self._syncing_text = True
+            try:
+                if self.edit_text.text() != plain:
+                    self.edit_text.setText(plain)
+            finally:
+                self._syncing_text = False
+
+    def _on_script_mode_toggled(self, checked: bool):
+        self.edit_text.set_validation_enabled(checked)
+        self._syncing_text = True
+        try:
+            if checked:
+                plain = self.edit_multiline.toPlainText()
+                single = plain.replace("\n", " ")
+                if self.edit_text.text() != single:
+                    self.edit_text.setText(single)
+            else:
+                cur_formula = self.edit_text.text()
+                cur_multi = self.edit_multiline.toPlainText()
+                if "\n" not in cur_multi and cur_multi != cur_formula:
+                    self.edit_multiline.setPlainText(cur_formula)
+        finally:
+            self._syncing_text = False
+        self._apply_editor_mode(checked)
+
+    def get_standard_input_target(self):
+        return self.edit_text if self.chk_script.isChecked() else self.edit_multiline
 
     def load_properties(self, model: WidgetModel):
+        _owner_widget = getattr(getattr(self, "owner", None), "widget", None)
         script_text = model.get_string(ATTR_TEXT_SCRIPT, "") or model.get_string(ATTR_TEXT_TERM, "")
-        if script_text:
-            self.edit_text.setText(script_text)
-            self.chk_script.setChecked(True)
-        else:
-            normal_text = model.get_string(ATTR_TEXT, "")
-            self.edit_text.setText(normal_text)
-            self.chk_script.setChecked(False)
+        self._syncing_text = True
+        try:
+            if script_text:
+                self.edit_text.setText(script_text)
+                self.edit_multiline.setPlainText(script_text)
+                self.chk_script.setChecked(True)
+            else:
+                if model.contains(ATTR_TEXT):
+                    normal_text = model.get_string(ATTR_TEXT, "")
+                elif _owner_widget is not None and getattr(_owner_widget, "content", None) is not None:
+                    normal_text = str(_owner_widget.content)
+                else:
+                    normal_text = ""
+                self.edit_multiline.setPlainText(normal_text)
+                self.edit_text.setText(normal_text.replace("\n", " "))
+                self.chk_script.setChecked(False)
+        finally:
+            self._syncing_text = False
+        self.edit_text.set_validation_enabled(self.chk_script.isChecked())
+        self._apply_editor_mode(self.chk_script.isChecked())
 
         # Cập nhật danh sách biến hợp lệ (state validate đã tự sync qua toggled)
         exported_vars = self.get_exported_variables()
@@ -96,13 +193,12 @@ class TextSheet(PropertyDialogSheet):
 
         # Bo doc + widget chu cho bo phan loai 3 trang thai (Part F):
         # trang thai chi can thiet khi Script mode bat (validation enabled).
-        _owner_widget = getattr(getattr(self, "owner", None), "widget", None)
         self.edit_text.set_formula_context(
             doc=self.get_document(), widget=_owner_widget
         )
 
     def save_properties(self, model: WidgetModel):
-        val = self.edit_text.text()
+        val = self.edit_text.text() if self.chk_script.isChecked() else self.edit_multiline.toPlainText()
         # JPAKMA TextSheet.saveProperties: LUON dong bo ATTR_TEXT = noi dung o
         # (thong qua EditTextWidgetCommand) bat ke che do, roi moi bat/tat Script.
         # Ban port cu them guard `if not model.get(ATTR_TEXT)` nen khi o Script
@@ -134,6 +230,8 @@ class TextAreaSheet(TextSheet):
 
     def __init__(self, owner=None, title: str = TAB_TEXT, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
+        # Khung văn bản định dạng (nhiều dòng / HTML) rộng rãi hơn một chút.
+        self.edit_multiline.setMinimumHeight(104)
 
         row_mode = QHBoxLayout()
         row_mode.setContentsMargins(0, 0, 0, 0)

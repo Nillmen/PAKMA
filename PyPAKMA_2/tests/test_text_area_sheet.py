@@ -357,3 +357,80 @@ def test_text_area_widget_file_source_and_scroll(tmp_path, qapp):
     assert widget.scroll_by_wheel(_Wheel(1)) is True
 
 
+def test_text_widget_default_text_shown_in_property_dialog(qtbot):
+    """TextWidget tạo mới đồng bộ 'Text Note' vào model -> mở Properties không bị rỗng."""
+    from util.constants import TEXT_DEFAULT_CONTENT
+    w = TextWidget("text1")
+    assert w.model.get_string(ATTR_TEXT, "") == TEXT_DEFAULT_CONTENT
+
+    dlg = w.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    sheet = [s for s in dlg.sheets if type(s) is TextSheet][0]
+    assert sheet.edit_multiline.toPlainText() == TEXT_DEFAULT_CONTENT
+    assert sheet.edit_text.text() == TEXT_DEFAULT_CONTENT
+
+
+def test_text_sheet_preserves_multiline_and_switches_script_mode(qtbot):
+    """TextSheet / TextAreaSheet giữ nguyên nhiều dòng khi tắt Script mode, chuyển FormulaLineEdit khi bật."""
+    multiline = "Dòng 1: giải thích dài\nDòng 2: mô tả chi tiết"
+    model = make_model(**{ATTR_TEXT: multiline})
+    sheet = make_sheet(qtbot, model)
+    sheet.load_properties(model)
+
+    assert sheet._text_stack.currentWidget() is sheet.edit_multiline
+    assert sheet.edit_multiline.toPlainText() == multiline
+    assert sheet.get_standard_input_target() is sheet.edit_multiline
+
+    saved = WidgetModel("textarea1")
+    sheet.save_properties(saved)
+    assert saved.get_string(ATTR_TEXT) == multiline
+
+    # Bật Script mode -> chuyển sang FormulaLineEdit
+    sheet.chk_script.setChecked(True)
+    assert sheet._text_stack.currentWidget() is sheet._script_page
+    assert sheet.get_standard_input_target() is sheet.edit_text
+    sheet.edit_text.setText("2*t + 1")
+    sheet.save_properties(saved)
+    assert saved.get_string(ATTR_TEXT_SCRIPT) == "2*t + 1"
+
+
+def test_text_widget_wraps_long_text_without_crashing(qapp):
+    """TextWidget tự xuống dòng cho chuỗi dài hoặc đa dòng và fit_to_content tính đủ dòng."""
+    from PyQt6.QtGui import QColor, QImage, QPainter
+    w = TextWidget("tw_long", width=120.0, height=48.0,
+                   text="Đây là một dòng ghi chú rất dài cần tự xuống dòng trong khung")
+    img = QImage(160, 80, QImage.Format.Format_ARGB32)
+    img.fill(QColor(255, 255, 255))
+    p = QPainter(img)
+    p.translate(80.0, 40.0)
+    w.paint(p, None)
+    p.end()
+    # Phải vẽ ra pixel chữ bên trong khung
+    has_ink = any(img.pixelColor(x, y).lightness() < 128
+                  for x in range(25, 135) for y in range(20, 60))
+    assert has_ink
+
+    w2 = TextWidget("tw_multi", width=120.0, height=40.0, text="Line 1\nLine 2\nLine 3")
+    w2.fit_to_content()
+    assert w2.rect().height() >= 36.0
+
+
+def test_ort_position_xy_rows_stay_compact_beside_anchor(qtbot):
+    """OrtSheet Location (Formula): khoảng cách dọc giữa X và Y không bị Anchor kéo giãn."""
+    from gui.dlg.ort_sheet import OrtSheet
+    from gui.widget.rect_widget import RectWidget
+    from util.constants import POS_SOURCE_LOCATION
+
+    rect = RectWidget("rect1")
+    dlg = rect.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    ort = [s for s in dlg.sheets if isinstance(s, OrtSheet)][0]
+    ort.set_pos_source(POS_SOURCE_LOCATION)
+    dlg.show()
+    qtbot.wait(50)
+
+    gap = ort.edit_y.geometry().top() - ort.edit_x.geometry().bottom()
+    assert gap <= 14, f"Khoảng cách dọc giữa X và Y quá lớn ({gap}px)"
+
+
+

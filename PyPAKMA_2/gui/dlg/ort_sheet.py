@@ -537,30 +537,39 @@ class OrtSheet(PropertyDialogSheet):
         v.setSpacing(12)
 
         # 1. Khung Vị trí (Position: X, Y + neo 3x3)
+        # Tách lưới X/Y vào widget con căn giữa dọc cạnh Anchor để chiều cao
+        # của lưới Anchor 3x3 không kéo giãn khoảng cách giữa hàng X và hàng Y.
         box_loc = self.create_sub_panel(tr('dialog.grp_position', GRP_POSITION))
-        grid_loc = QGridLayout(box_loc)
-        grid_loc.setContentsMargins(12, 16, 12, 12)
+        loc_row = QHBoxLayout(box_loc)
+        loc_row.setContentsMargins(12, 16, 12, 12)
+        loc_row.setSpacing(12)
+
+        xy_wrap = QWidget(box_loc)
+        grid_loc = QGridLayout(xy_wrap)
+        grid_loc.setContentsMargins(0, 0, 0, 0)
         grid_loc.setHorizontalSpacing(10)
         grid_loc.setVerticalSpacing(8)
 
-        lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), box_loc)
-        self.edit_x = FormulaLineEdit(box_loc, scope="animation")
+        lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), xy_wrap)
+        self.edit_x = FormulaLineEdit(xy_wrap, scope="animation")
         self.edit_x.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="100, x(t)..."))
-        self.res_x = QLabel("", box_loc)
+        self.res_x = QLabel("", xy_wrap)
         self.res_x.setObjectName("formulaResultLabel")
         grid_loc.addWidget(lbl_x, 0, 0)
         grid_loc.addWidget(self.edit_x, 0, 1)
         grid_loc.addWidget(self.res_x, 0, 2)
 
-        lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), box_loc)
-        self.edit_y = FormulaLineEdit(box_loc, scope="animation")
+        lbl_y = QLabel(tr('dialog.coord_y', LBL_COORD_Y), xy_wrap)
+        self.edit_y = FormulaLineEdit(xy_wrap, scope="animation")
         self.edit_y.setPlaceholderText(tr("formula.placeholder_num_or_formula", example="150, y(t)..."))
-        self.res_y = QLabel("", box_loc)
+        self.res_y = QLabel("", xy_wrap)
         self.res_y.setObjectName("formulaResultLabel")
         grid_loc.addWidget(lbl_y, 1, 0)
         grid_loc.addWidget(self.edit_y, 1, 1)
         grid_loc.addWidget(self.res_y, 1, 2)
         grid_loc.setColumnStretch(1, 1)
+
+        loc_row.addWidget(xy_wrap, 1, Qt.AlignmentFlag.AlignVCenter)
 
         # --- Self-anchor picker: lưới 3x3 chọn điểm đại diện cho X/Y ---
         self._anchor_panel = QWidget(box_loc)
@@ -577,8 +586,7 @@ class OrtSheet(PropertyDialogSheet):
         _abox.setSpacing(3)
         _abox.addWidget(self._lbl_anchor)
         _abox.addWidget(self._anchor_panel, 0, Qt.AlignmentFlag.AlignHCenter)
-        grid_loc.addWidget(self._anchor_box, 0, 3, 2, 1,
-                           Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        loc_row.addWidget(self._anchor_box, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # --- Chế độ Delta (vị trí tương đối) ---
         self.chk_delta = QCheckBox(tr("dialog.pos_relative", "Vị trí tương đối (Δ)"), box_loc)
