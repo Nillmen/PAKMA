@@ -49,6 +49,7 @@ class PMEEngine(QObject):
     script_error = pyqtSignal(str)               # loi thuc thi PASCL
     script_output = pyqtSignal(str)              # mot dong print/println cua kich ban
     rule_fired = pyqtSignal(float, str, str)     # (t, rule_id, summary) tu RuleEngine
+    rule_message = pyqtSignal(str, float)        # (text, duration_s) tu ACTION_SHOW_MESSAGE
 
     _instance: Optional['PMEEngine'] = None
 
@@ -89,6 +90,14 @@ class PMEEngine(QObject):
         from pme.rules.rule_engine import RuleEngine
         self.rule_engine = RuleEngine()
         self.rule_engine.add_listener(self._on_rule_fired)
+        # Theo dõi các biến Model bị RuleEngine gán trong phiên chạy để dọn sạch khi Stop/Reset/Restart
+        # (giữ nguyên giá trị thanh trượt/ô nhập do người dùng tự đặt tay).
+        self._rule_var_overrides: set[str] = set()
+        self.rule_engine.set_action_hooks(
+            set_var=self.set_rule_variable,
+            sim_control=self._handle_rule_sim_control,
+            show_message=self._handle_rule_message,
+        )
 
         self.view = None
         self.script_interpreter = None
@@ -494,9 +503,51 @@ class PMEEngine(QObject):
         self._stop_measle()
         if was_active:
             self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        self._clear_rule_var_overrides()
         self.rule_engine.reset_runtime()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
+
+    def _clear_rule_var_overrides(self):
+        """Gỡ các giá trị biến do RuleEngine gán tạm trong phiên chạy trước (không đụng thanh trượt user)."""
+        overrides = getattr(self, "user_overrides", None)
+        rule_keys = getattr(self, "_rule_var_overrides", None)
+        if overrides and rule_keys:
+            for k in list(rule_keys):
+                overrides.pop(k, None)
+        if rule_keys is not None:
+            rule_keys.clear()
+
+    def set_rule_variable(self, var_name: str, val: float):
+        """Gán biến Model từ hành động ACTION_SET_VAR của Event Board (an toàn theo phiên chạy)."""
+        if not var_name:
+            return
+        self._rule_var_overrides.add(var_name)
+        self.update_variable(var_name, val)
+
+    def restart_simulation(self):
+        """Đưa toàn bộ trạng thái Model & đối tượng về ban đầu rồi chạy lại ngay (ACTION_SIM_CONTROL='restart')."""
+        self.reset()
+        self.start_simulation()
+
+    def _handle_rule_sim_control(self, cmd: str):
+        """Điều khiển vòng đời mô phỏng từ Event Board (hoãn sang cuối tick để tránh đệ quy)."""
+        from util.constants.event_rule_constants import (
+            SIM_CMD_PAUSE, SIM_CMD_STOP, SIM_CMD_RESET, SIM_CMD_RESTART,
+        )
+        action_map = {
+            SIM_CMD_PAUSE: self.pause,
+            SIM_CMD_STOP: self.stop,
+            SIM_CMD_RESET: self.reset,
+            SIM_CMD_RESTART: self.restart_simulation,
+        }
+        fn = action_map.get((cmd or "").strip().lower())
+        if fn is not None:
+            QTimer.singleShot(0, fn)
+
+    def _handle_rule_message(self, text: str, duration_s: float):
+        """Phát thông báo nổi cho MainView hiển thị (ACTION_SHOW_MESSAGE)."""
+        self.rule_message.emit(str(text or ""), float(duration_s))
 
     def reset(self):
         """Dung/Reset: dua solver ve t0 va (ap2 JPAKMA) hoi phuc widget ve
@@ -756,6 +807,7 @@ class PMEEngine(QObject):
         stop_t = self.solver.time if self.solver is not None else self._last_rule_t
         stop_state = dict(self.solver.state) if (self.solver is not None and hasattr(self.solver, "state")) else {}
         self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        self._clear_rule_var_overrides()
         self.rule_engine.reset_runtime()
         self._stop_measle()
         self._restore_design_geometry()

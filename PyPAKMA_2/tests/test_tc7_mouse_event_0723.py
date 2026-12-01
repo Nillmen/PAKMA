@@ -42,50 +42,51 @@ def _event_sheet(dlg):
 
 
 # ----------------------------------------------------------------------------
-# TC7-120 — tab Event nam cuoi
+# TC7-120 — đối tượng mới ẩn tab Event script; đối tượng có script cũ tự hiện ở cuối
 # ----------------------------------------------------------------------------
 def test_tc7_120_mouse_measure_dialog_has_event_tab(qtbot):
-    dlg = _dialog(qtbot, MouseMeasureWidget("mouse1"))
+    # Tạo mới (chưa có script) -> ẩn tab Event script, quy về Event Board
+    fresh = MouseMeasureWidget("mouse1")
+    dlg_fresh = _dialog(qtbot, fresh)
+    assert _titles(dlg_fresh) == ["Geometry", "Display"]
+    assert isinstance(dlg_fresh.sheets[0], OrtSheet)
+    assert isinstance(dlg_fresh.sheets[1], FarbSheet)
+    assert dlg_fresh.tab_widget.count() == len(dlg_fresh.sheets)
 
+    # Mở file .pap cũ đã có sẵn script -> tự hiện tab Event script ở cuối kèm banner Legacy
+    legacy = MouseMeasureWidget("mouse1")
+    legacy.model.put(ATTR_ONCHANGE_SCRIPT, "<Anzeige1>.setVisible(0);")
+    dlg = _dialog(qtbot, legacy)
     assert _titles(dlg) == ["Geometry", "Display", TAB_EVENT_SCRIPT]
-    assert isinstance(dlg.sheets[0], OrtSheet)
-    assert isinstance(dlg.sheets[1], FarbSheet)
     assert isinstance(dlg.sheets[-1], OnChangeScriptSheet)
-    # So tab va so sheet khop nhau: khong co tab trung hay tab rong
+    assert dlg.sheets[-1].legacy_banner.isHidden() is False
     assert dlg.tab_widget.count() == len(dlg.sheets)
 
 
 # ----------------------------------------------------------------------------
-# TC7-121 — luu / nap kich ban qua thuoc tinh `script`
+# TC7-121 — luu / nap / xoa kich ban legacy qua thuoc tinh `script`
 # ----------------------------------------------------------------------------
 def test_tc7_121_script_round_trip_and_save_guard(qtbot):
     widget = MouseMeasureWidget("mouse1")
+    manual = "<Anzeige1>.setText(format(\"0.0\", mouse1Value));"
+    widget.model.put(ATTR_ONCHANGE_SCRIPT, manual)
+
+    # Mo hop thoai: kich ban tay -> tab tu mo che do Advanced, dung noi dung
     dlg = _dialog(qtbot, widget)
     sheet = _event_sheet(dlg)
-
-    # Mac dinh: che do Builder, chua co kich ban -> model khong bi them khoa
-    assert sheet.is_advanced() is False
-    dlg.save_properties()
-    assert not widget.model.contains(ATTR_ONCHANGE_SCRIPT)
-
-    # Viet kich ban che do Advanced -> luu vao `script`
-    manual = "<Anzeige1>.setText(format(\"0.0\", mouse1Value));"
-    sheet.set_advanced(True)
-    sheet.edit_script.setPlainText(manual)
+    assert sheet.is_advanced() is True
+    assert sheet.edit_script.toPlainText() == manual
     assert sheet.validate_all_inputs()[0] is True
     dlg.save_properties()
     assert widget.model.get_string(ATTR_ONCHANGE_SCRIPT) == manual
 
-    # Mo lai hop thoai: kich ban tay -> tab tu mo che do Advanced, dung noi dung
-    dlg2 = _dialog(qtbot, widget)
-    sheet2 = _event_sheet(dlg2)
-    assert sheet2.is_advanced() is True
-    assert sheet2.edit_script.toPlainText() == manual
-
-    # Xoa kich ban thi khoa bi go bo (khong de lai chuoi rong trong .pap)
-    sheet2.edit_script.setPlainText("")
-    dlg2.save_properties()
+    # Bam nut "Clear legacy script" -> xoa sach khoa khoi .pap va lan mo sau an tab
+    sheet._on_clear_legacy_script()
+    dlg.save_properties()
     assert not widget.model.contains(ATTR_ONCHANGE_SCRIPT)
+
+    dlg_after = _dialog(qtbot, widget)
+    assert TAB_EVENT_SCRIPT not in _titles(dlg_after)
 
 
 # ----------------------------------------------------------------------------
@@ -93,6 +94,7 @@ def test_tc7_121_script_round_trip_and_save_guard(qtbot):
 # ----------------------------------------------------------------------------
 def test_tc7_122_generator_emits_onchange_for_mouse_measure(qtbot):
     widget = MouseMeasureWidget("mouse1")
+    widget.model.put(ATTR_ONCHANGE_SCRIPT, "<Anzeige1>.setVisible(0);")
     dlg = _dialog(qtbot, widget)
     sheet = _event_sheet(dlg)
     sheet.set_advanced(True)
@@ -116,11 +118,16 @@ def test_tc7_122_generator_emits_onchange_for_mouse_measure(qtbot):
 
 
 # ----------------------------------------------------------------------------
-# TC7-123 — thu tu tab cua widget tuong tac khac khong doi
+# TC7-123 — thu tu tab cua widget tuong tac: an mac dinh, hien cuoi khi co script cu
 # ----------------------------------------------------------------------------
 def test_tc7_123_other_interactive_widget_order_unchanged(qtbot):
-    dlg = _dialog(qtbot, ButtonWidget("Knopf1"))
-    titles = _titles(dlg)
+    btn_fresh = ButtonWidget("Knopf1")
+    titles_fresh = _titles(_dialog(qtbot, btn_fresh))
+    assert TAB_EVENT_SCRIPT not in titles_fresh
+    assert "Display" in titles_fresh and "Geometry" in titles_fresh
 
-    assert titles[-1] == TAB_EVENT_SCRIPT
-    assert "Display" in titles and "Geometry" in titles
+    btn_legacy = ButtonWidget("Knopf1")
+    btn_legacy.model.put(ATTR_ONCHANGE_SCRIPT, "beep();")
+    titles_legacy = _titles(_dialog(qtbot, btn_legacy))
+    assert titles_legacy[-1] == TAB_EVENT_SCRIPT
+    assert "Display" in titles_legacy and "Geometry" in titles_legacy

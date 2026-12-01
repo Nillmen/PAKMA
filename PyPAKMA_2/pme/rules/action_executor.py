@@ -9,7 +9,7 @@ thread -> bao dam doi mau / doi thuoc tinh hien thi ngay lap tuc.
 from __future__ import annotations
 
 import math
-from typing import Any, Iterable, Optional, Set
+from typing import Any, Callable, Dict, Iterable, Optional, Set
 
 from model.event_rules import ActionSpec
 from pme.script.widget_wrapper import WidgetWrapper, _java_rgb
@@ -22,10 +22,15 @@ from util.constants.event_rule_constants import (
     ACTION_SET_COLOR,
     ACTION_SET_TEXT,
     ACTION_SET_VALUE,
+    ACTION_SET_VAR,
     ACTION_SET_VISIBLE,
+    ACTION_SHOW_MESSAGE,
+    ACTION_SIM_CONTROL,
     ACTION_TOGGLE_COLOR,
     ACTION_TOGGLE_VISIBLE,
+    VALID_SIM_COMMANDS,
 )
+from util.math_util import eval_math_term
 
 
 def _parse_bool_flag(val: Any) -> int:
@@ -56,11 +61,42 @@ def _parse_value_arg(val: Any) -> Any:
         return s
 
 
+def _eval_var_value(raw_val: Any, state: Optional[Dict[str, float]] = None) -> Optional[float]:
+    """Đánh giá số tĩnh hoặc biểu thức toán học an toàn cho ACTION_SET_VAR."""
+    if isinstance(raw_val, bool):
+        return 1.0 if raw_val else 0.0
+    if isinstance(raw_val, (int, float)):
+        return float(raw_val)
+    text = str(raw_val if raw_val is not None else "").strip()
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    res = eval_math_term(text, state or {})
+    if isinstance(res, bool):
+        return 1.0 if res else 0.0
+    if isinstance(res, (int, float)) and not math.isnan(res) and not math.isinf(res):
+        return float(res)
+    return None
+
+
 class RuleActionContext:
     """Ngu canh thuc thi truc tiep tren GUI thread cho WidgetWrapper (khong queued signal)."""
 
-    def __init__(self):
+    def __init__(
+        self,
+        set_var: Optional[Callable[[str, float], None]] = None,
+        sim_control: Optional[Callable[[str], None]] = None,
+        show_message: Optional[Callable[[str, float], None]] = None,
+        state: Optional[Dict[str, float]] = None,
+    ):
         self._dirty: Set[Any] = set()
+        self.set_var = set_var
+        self.sim_control = sim_control
+        self.show_message = show_message
+        self.state: Optional[Dict[str, float]] = state
 
     def mark_widget_dirty(self, widget: Any) -> None:
         if widget is not None:
@@ -218,6 +254,41 @@ def execute_actions(
     ctx = context if context is not None else RuleActionContext()
     executed = 0
     for act in actions:
+        if act.action == ACTION_SET_VAR:
+            var_name = (act.target or "").strip()
+            if var_name and callable(ctx.set_var):
+                val = _eval_var_value(act.value, ctx.state)
+                if val is not None:
+                    try:
+                        ctx.set_var(var_name, val)
+                        if isinstance(ctx.state, dict):
+                            ctx.state[var_name] = val
+                        executed += 1
+                    except Exception:
+                        pass
+            continue
+
+        if act.action == ACTION_SIM_CONTROL:
+            cmd = str(act.value or "").strip().lower()
+            if cmd in VALID_SIM_COMMANDS and callable(ctx.sim_control):
+                try:
+                    ctx.sim_control(cmd)
+                    executed += 1
+                except Exception:
+                    pass
+            continue
+
+        if act.action == ACTION_SHOW_MESSAGE:
+            msg = "" if act.value is None else str(act.value)
+            dur = max(0.0, _parse_number(act.attr, 2.5))
+            if msg and callable(ctx.show_message):
+                try:
+                    ctx.show_message(msg, dur)
+                    executed += 1
+                except Exception:
+                    pass
+            continue
+
         handler = ACTION_HANDLERS.get(act.action)
         if handler is None:
             continue

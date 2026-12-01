@@ -527,6 +527,9 @@
     "point_lbl_factor": "Faktor:",
     "point_lbl_phi0": "Phi0 (°):",
     "event_mode_builder": "Ereignis-Baukasten",
+    "event_legacy_warning": "Älteres PASCL-Skript (aus einer .pap-Datei). Verwenden Sie stattdessen das Ereignisboard, um Laufzeitkonflikte zu vermeiden.",
+    "event_clear_legacy": "Altes Skript löschen",
+    "event_legacy_cleared": "Altes Skript gelöscht. Zum Speichern OK klicken.",
     "event_mode_advanced": "Erweitert (PASCL)",
     "event_builder_hint": "Jede Zeile ist eine Regel: ändert sich der Wert dieses Objekts, wird die Aktion auf das Zielobjekt ausgeführt.",
     "event_col_when": "Wenn",
@@ -1038,6 +1041,7 @@
   "menu": {
     "fit_to_text": "Rahmen an Text anpassen",
     "properties": "Eigenschaften...",
+    "events": "Ereignisse...",
     "widget_document": "Dokumentation...",
     "copy_paste": "Kopieren & Einfügen",
     "z_order": "Z-Reihenfolge",
@@ -1337,6 +1341,7 @@
     "preset_click_text": "Klick -> Text ändern",
     "preset_click_hide": "Klick -> Sichtbarkeit umschalten",
     "preset_overlap_swap": "Kollision A-B -> A ausblenden, B zeigen",
+    "preset_hit_notify_restart": "Zieltreffer (Kollision) -> ausblenden, melden & neu starten",
     "preset_time_show": "Nach t > 5s -> Text zeigen",
     "preset_blink_color": "Alle 0.5s -> Farbe blinken",
     "preset_var_color": "Wenn Variable x > 10 -> Farbe ändern",
@@ -1389,7 +1394,17 @@
     "fmt_when_time": "Wenn t {op} {v}s",
     "fmt_when_timer": "Alle {s}s",
     "ph_value": "Wert",
-    "ph_attr": "Attribut"
+    "ph_attr": "Attribut",
+    "act_set_var": "Modellvariable setzen",
+    "act_sim_control": "Simulation steuern",
+    "act_show_message": "Meldung anzeigen",
+    "sim_pause": "Pausieren",
+    "sim_stop": "Stoppen",
+    "sim_reset": "Zurücksetzen",
+    "sim_restart": "Neu starten",
+    "tip_msg_duration": "Anzeigedauer in Sekunden (0 = bis zum Schließen)",
+    "ph_message": "Meldungstext...",
+    "ph_var_value": "0, 1, v0*cos(phi)..."
   },
   "model": {
     "cycle_blocked": "Algebraischer Zirkelschluss erkannt ({src} -> {dst}). Verwenden Sie ein Akkumulator-Element (Cumulate), um die Schleife aufzubrechen."

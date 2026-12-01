@@ -24,14 +24,19 @@ from util.constants.event_rule_constants import (
     ACTION_SET_COLOR,
     ACTION_SET_TEXT,
     ACTION_SET_VALUE,
+    ACTION_SET_VAR,
     ACTION_SET_VISIBLE,
+    ACTION_SHOW_MESSAGE,
+    ACTION_SIM_CONTROL,
     ACTION_TOGGLE_COLOR,
     ACTION_TOGGLE_VISIBLE,
     EDGE_ENTER,
     EVENT_RULES_SCHEMA_VERSION,
+    NON_WIDGET_ACTIONS,
     OP_GT,
     REPEAT_ONCE,
     REPEAT_REPEAT,
+    SIM_CMD_PAUSE,
     TRIGGER_ON_START,
     TRIGGER_ON_STOP,
     TRIGGER_OVERLAP,
@@ -44,6 +49,7 @@ from util.constants.event_rule_constants import (
     VALID_EDGES,
     VALID_OPERATORS,
     VALID_REPEATS,
+    VALID_SIM_COMMANDS,
     VALID_TRIGGERS,
 )
 
@@ -214,6 +220,15 @@ class ActionSpec:
         elif self.action == ACTION_SET_ATTR:
             d["attr"] = self.attr
             d["value"] = self.value
+        elif self.action == ACTION_SIM_CONTROL:
+            cmd = str(self.value or SIM_CMD_PAUSE).strip().lower()
+            d["target"] = ""
+            d["value"] = cmd if cmd in VALID_SIM_COMMANDS else SIM_CMD_PAUSE
+        elif self.action == ACTION_SHOW_MESSAGE:
+            d["target"] = ""
+            d["value"] = "" if self.value is None else str(self.value)
+            dur = str(self.attr or "").strip()
+            d["attr"] = dur if dur else "2.5"
         else:
             d["value"] = self.value
         return d
@@ -320,7 +335,8 @@ class EventRule:
         if self.condition and self.condition.kind == "widget":
             _add(self.condition.name)
         for act in self.do:
-            _add(act.target)
+            if act.action not in NON_WIDGET_ACTIONS:
+                _add(act.target)
         return names
 
 
@@ -437,6 +453,21 @@ def validate_ruleset(
             if act.action not in VALID_ACTIONS:
                 issues.append(RuleIssue(rule.id, "error", "invalid_action", f"Action #{idx}: unsupported action '{act.action}'."))
                 continue
+            if act.action == ACTION_SET_VAR:
+                if not act.target:
+                    issues.append(RuleIssue(rule.id, "error", "missing_var", f"Action #{idx}: model variable name is required."))
+                elif known_vars is not None and act.target.lower() not in known_vars:
+                    issues.append(RuleIssue(rule.id, "warning", "unknown_var", f"Action #{idx}: variable '{act.target}' not found in model."))
+                continue
+            if act.action == ACTION_SIM_CONTROL:
+                cmd = str(act.value or "").strip().lower()
+                if cmd not in VALID_SIM_COMMANDS:
+                    issues.append(RuleIssue(rule.id, "error", "invalid_sim_cmd", f"Action #{idx}: unsupported simulation command '{act.value}'."))
+                continue
+            if act.action == ACTION_SHOW_MESSAGE:
+                if not str(act.value or "").strip():
+                    issues.append(RuleIssue(rule.id, "warning", "empty_message", f"Action #{idx}: message text is empty."))
+                continue
             if not act.target:
                 issues.append(RuleIssue(rule.id, "error", "missing_target", f"Action #{idx}: target widget is required."))
             elif known_widgets is not None and act.target.lower() not in known_widgets:
@@ -478,7 +509,8 @@ def rewrite_ruleset_references(
         if nr.condition is not None and nr.condition.kind == "widget":
             nr.condition.name = _sub(nr.condition.name)
         for act in nr.do:
-            act.target = _sub(act.target)
+            if act.action not in NON_WIDGET_ACTIONS:
+                act.target = _sub(act.target)
         new_rules.append(nr)
 
     return EventRuleSet(version=ruleset.version, rules=new_rules), changed

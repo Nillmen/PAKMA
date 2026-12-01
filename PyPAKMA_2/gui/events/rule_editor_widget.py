@@ -35,7 +35,10 @@ from util.constants.event_rule_constants import (
     ACTION_SET_COLOR,
     ACTION_SET_TEXT,
     ACTION_SET_VALUE,
+    ACTION_SET_VAR,
     ACTION_SET_VISIBLE,
+    ACTION_SHOW_MESSAGE,
+    ACTION_SIM_CONTROL,
     ACTION_TOGGLE_COLOR,
     ACTION_TOGGLE_VISIBLE,
     EDGE_BOTH,
@@ -43,6 +46,10 @@ from util.constants.event_rule_constants import (
     EDGE_EXIT,
     REPEAT_ONCE,
     REPEAT_REPEAT,
+    SIM_CMD_PAUSE,
+    SIM_CMD_RESET,
+    SIM_CMD_RESTART,
+    SIM_CMD_STOP,
     TRIGGER_ON_START,
     TRIGGER_ON_STOP,
     TRIGGER_OVERLAP,
@@ -78,6 +85,16 @@ ACTION_ITEMS = [
     (ACTION_ROTATE_TO, "events.act_rotate_to", "Rotate to (deg)"),
     (ACTION_ROTATE_BY, "events.act_rotate_by", "Rotate by (deg)"),
     (ACTION_SET_ATTR, "events.act_set_attr", "Set attribute"),
+    (ACTION_SET_VAR, "events.act_set_var", "Set model variable"),
+    (ACTION_SIM_CONTROL, "events.act_sim_control", "Simulation control"),
+    (ACTION_SHOW_MESSAGE, "events.act_show_message", "Show message"),
+]
+
+SIM_CMD_ITEMS = [
+    (SIM_CMD_PAUSE, "events.sim_pause", "Pause"),
+    (SIM_CMD_STOP, "events.sim_stop", "Stop"),
+    (SIM_CMD_RESET, "events.sim_reset", "Reset"),
+    (SIM_CMD_RESTART, "events.sim_restart", "Restart (reset & play)"),
 ]
 
 
@@ -90,10 +107,13 @@ class _ActionRowWidget(QWidget):
         on_remove: Callable[["_ActionRowWidget"], None],
         request_pick: Optional[Callable[[str, Callable], None]] = None,
         on_changed: Optional[Callable[[], None]] = None,
+        var_names: Optional[List[str]] = None,
         parent=None,
     ):
         super().__init__(parent)
         self._widget_names = list(widget_names)
+        self._var_names = list(var_names or [])
+        self._target_mode = "widget"
         self._request_pick = request_pick
         self._on_changed = on_changed
         self._color = [220, 38, 38, 255]
@@ -136,6 +156,23 @@ class _ActionRowWidget(QWidget):
         self.cmb_visible.addItem(tr("events.vis_hide", "Hide"), 0)
         self.cmb_visible.currentIndexChanged.connect(lambda _i: self._notify_changed())
         row.addWidget(self.cmb_visible)
+
+        self.cmb_sim_cmd = QComboBox(self)
+        for cmd_key, i18n_k, default_lbl in SIM_CMD_ITEMS:
+            self.cmb_sim_cmd.addItem(tr(i18n_k, default_lbl), cmd_key)
+        self.cmb_sim_cmd.currentIndexChanged.connect(lambda _i: self._notify_changed())
+        row.addWidget(self.cmb_sim_cmd)
+
+        self.spin_msg_dur = QDoubleSpinBox(self)
+        self.spin_msg_dur.setRange(0.0, 60.0)
+        self.spin_msg_dur.setDecimals(1)
+        self.spin_msg_dur.setSingleStep(0.5)
+        self.spin_msg_dur.setValue(2.5)
+        self.spin_msg_dur.setSuffix(" s")
+        self.spin_msg_dur.setToolTip(
+            tr("events.tip_msg_duration", "Auto-hide duration in seconds (0 = stay until closed)"))
+        self.spin_msg_dur.valueChanged.connect(lambda _v: self._notify_changed())
+        row.addWidget(self.spin_msg_dur)
 
         self.edit_attr = QLineEdit(self)
         self.edit_attr.setPlaceholderText(tr("events.ph_attr", "attr"))
@@ -214,7 +251,13 @@ class _ActionRowWidget(QWidget):
 
     def set_widget_names(self, names: List[str]) -> None:
         self._widget_names = list(names)
-        self._populate_combo(self.cmb_target, self._widget_names)
+        if self._target_mode == "widget":
+            self._populate_combo(self.cmb_target, self._widget_names)
+
+    def set_var_names(self, names: List[str]) -> None:
+        self._var_names = list(names)
+        if self._target_mode == "var":
+            self._populate_combo(self.cmb_target, self._var_names)
 
     def _refresh_color_btns(self) -> None:
         r, g, b, a = self._color
@@ -259,9 +302,35 @@ class _ActionRowWidget(QWidget):
         is_color = act in (ACTION_SET_COLOR, ACTION_TOGGLE_COLOR)
         is_toggle_color = act == ACTION_TOGGLE_COLOR
         is_attr = act == ACTION_SET_ATTR
-        is_scalar = act in (ACTION_SET_TEXT, ACTION_SET_VALUE, ACTION_ROTATE_TO, ACTION_ROTATE_BY, ACTION_SET_ATTR)
+        is_set_var = act == ACTION_SET_VAR
+        is_sim_ctrl = act == ACTION_SIM_CONTROL
+        is_show_msg = act == ACTION_SHOW_MESSAGE
+        is_scalar = act in (
+            ACTION_SET_TEXT, ACTION_SET_VALUE, ACTION_ROTATE_TO, ACTION_ROTATE_BY,
+            ACTION_SET_ATTR, ACTION_SET_VAR, ACTION_SHOW_MESSAGE,
+        )
 
+        # Chuyển danh sách lựa chọn giữa tên Widget và tên Biến Model khi đổi loại hành động
+        desired_mode = "var" if is_set_var else "widget"
+        if desired_mode != self._target_mode:
+            self._target_mode = desired_mode
+            self.cmb_target.blockSignals(True)
+            try:
+                self._populate_combo(
+                    self.cmb_target,
+                    self._var_names if desired_mode == "var" else self._widget_names,
+                    "",
+                )
+            finally:
+                self.cmb_target.blockSignals(False)
+
+        self.cmb_target.setVisible(not (is_sim_ctrl or is_show_msg))
+        self.btn_pick_tgt.setVisible(
+            not (is_set_var or is_sim_ctrl or is_show_msg) and callable(self._request_pick)
+        )
         self.cmb_visible.setVisible(is_vis)
+        self.cmb_sim_cmd.setVisible(is_sim_ctrl)
+        self.spin_msg_dur.setVisible(is_show_msg)
         self.spin_x.setVisible(is_move)
         self.spin_y.setVisible(is_move)
         self.btn_pick_pt.setVisible(is_move and callable(self._request_pick))
@@ -270,40 +339,74 @@ class _ActionRowWidget(QWidget):
         self.btn_color2.setVisible(is_toggle_color)
         self.edit_attr.setVisible(is_attr)
         self.edit_val.setVisible(is_scalar)
+        if is_show_msg:
+            self.edit_val.setPlaceholderText(tr("events.ph_message", "Notification text..."))
+        elif is_set_var:
+            self.edit_val.setPlaceholderText(tr("events.ph_var_value", "0, 1, v0*cos(phi)..."))
+        else:
+            self.edit_val.setPlaceholderText(tr("events.ph_value", "value"))
         self._tail_spacer.setVisible(not is_scalar)
 
     def load_action(self, spec: ActionSpec) -> None:
         idx = self.cmb_action.findData(spec.action)
         self.cmb_action.setCurrentIndex(max(0, idx))
-        self._populate_combo(self.cmb_target, self._widget_names, spec.target)
-        if spec.action == ACTION_SET_VISIBLE:
-            vis = 0 if str(spec.value).strip().lower() in ("0", "false", "no") else 1
-            self.cmb_visible.setCurrentIndex(0 if vis else 1)
-        elif spec.action in (ACTION_MOVE_TO, ACTION_MOVE_BY):
-            self.spin_x.setValue(float(spec.x or 0.0))
-            self.spin_y.setValue(float(spec.y or 0.0))
-        elif spec.action in (ACTION_SET_COLOR, ACTION_TOGGLE_COLOR):
-            if spec.color and len(spec.color) >= 3:
-                c = list(spec.color[:4])
-                if len(c) == 3:
-                    c.append(255)
-                self._color = c
-            if spec.color2 and len(spec.color2) >= 3:
-                c2 = list(spec.color2[:4])
-                if len(c2) == 3:
-                    c2.append(255)
-                self._color2 = c2
-            self._refresh_color_btns()
-        elif spec.action == ACTION_SET_ATTR:
-            self.edit_attr.setText(spec.attr)
+        if spec.action == ACTION_SET_VAR:
+            self._target_mode = "var"
+            self._populate_combo(self.cmb_target, self._var_names, spec.target)
             self.edit_val.setText("" if spec.value is None else str(spec.value))
+        elif spec.action == ACTION_SIM_CONTROL:
+            cmd = str(spec.value or SIM_CMD_PAUSE).strip().lower()
+            c_idx = self.cmb_sim_cmd.findData(cmd)
+            self.cmb_sim_cmd.setCurrentIndex(max(0, c_idx))
+        elif spec.action == ACTION_SHOW_MESSAGE:
+            self.edit_val.setText("" if spec.value is None else str(spec.value))
+            try:
+                dur = float(spec.attr) if str(spec.attr or "").strip() else 2.5
+            except (TypeError, ValueError):
+                dur = 2.5
+            self.spin_msg_dur.setValue(max(0.0, min(60.0, dur)))
         else:
-            self.edit_val.setText("" if spec.value is None else str(spec.value))
+            self._target_mode = "widget"
+            self._populate_combo(self.cmb_target, self._widget_names, spec.target)
+            if spec.action == ACTION_SET_VISIBLE:
+                vis = 0 if str(spec.value).strip().lower() in ("0", "false", "no") else 1
+                self.cmb_visible.setCurrentIndex(0 if vis else 1)
+            elif spec.action in (ACTION_MOVE_TO, ACTION_MOVE_BY):
+                self.spin_x.setValue(float(spec.x or 0.0))
+                self.spin_y.setValue(float(spec.y or 0.0))
+            elif spec.action in (ACTION_SET_COLOR, ACTION_TOGGLE_COLOR):
+                if spec.color and len(spec.color) >= 3:
+                    c = list(spec.color[:4])
+                    if len(c) == 3:
+                        c.append(255)
+                    self._color = c
+                if spec.color2 and len(spec.color2) >= 3:
+                    c2 = list(spec.color2[:4])
+                    if len(c2) == 3:
+                        c2.append(255)
+                    self._color2 = c2
+                self._refresh_color_btns()
+            elif spec.action == ACTION_SET_ATTR:
+                self.edit_attr.setText(spec.attr)
+                self.edit_val.setText("" if spec.value is None else str(spec.value))
+            else:
+                self.edit_val.setText("" if spec.value is None else str(spec.value))
         self._sync_param_visibility()
 
     def build_action(self) -> ActionSpec:
         act = self.cmb_action.currentData() or ACTION_SET_TEXT
         target = self.cmb_target.currentText().strip()
+        if act == ACTION_SET_VAR:
+            return ActionSpec(action=act, target=target, value=self.edit_val.text().strip())
+        if act == ACTION_SIM_CONTROL:
+            return ActionSpec(action=act, target="", value=self.cmb_sim_cmd.currentData() or SIM_CMD_PAUSE)
+        if act == ACTION_SHOW_MESSAGE:
+            return ActionSpec(
+                action=act,
+                target="",
+                value=self.edit_val.text(),
+                attr=f"{self.spin_msg_dur.value():g}",
+            )
         if act == ACTION_TOGGLE_VISIBLE:
             return ActionSpec(action=act, target=target)
         if act == ACTION_SET_VISIBLE:
@@ -599,6 +702,7 @@ class RuleEditorWidget(QWidget):
                 _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names)
             for row in self._action_rows:
                 row.set_widget_names(self._widget_names)
+                row.set_var_names(self._var_names)
         finally:
             self._loading = prev_loading
 
@@ -641,6 +745,7 @@ class RuleEditorWidget(QWidget):
             on_remove=self._remove_action_row,
             request_pick=self._request_pick,
             on_changed=self._emit_modified,
+            var_names=self._var_names,
             parent=self,
         )
         if spec is not None:

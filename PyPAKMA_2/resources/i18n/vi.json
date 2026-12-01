@@ -527,6 +527,9 @@
     "point_lbl_factor": "Hệ số:",
     "point_lbl_phi0": "Phi0 (°):",
     "event_mode_builder": "Tạo luật sự kiện",
+    "event_legacy_warning": "Kịch bản PASCL cũ (từ file .pap đời trước). Nên chuyển sang Bảng Sự Kiện để tránh xung đột chế độ chạy.",
+    "event_clear_legacy": "Xóa kịch bản cũ",
+    "event_legacy_cleared": "Đã xóa kịch bản cũ. Bấm OK để lưu.",
     "event_mode_advanced": "Nâng cao (PASCL)",
     "event_builder_hint": "Mỗi dòng là một luật: khi giá trị của đối tượng này thay đổi thì chạy hành động trên đối tượng đích.",
     "event_col_when": "Khi",
@@ -1038,6 +1041,7 @@
   "menu": {
     "fit_to_text": "Vừa khít văn bản",
     "properties": "Thuộc tính...",
+    "events": "Sự kiện...",
     "widget_document": "Tài liệu...",
     "copy_paste": "Sao chép&Dán",
     "z_order": "Thứ tự Z",
@@ -1337,6 +1341,7 @@
     "preset_click_text": "Bấm nút -> đổi chữ",
     "preset_click_hide": "Bấm nút -> đảo ẩn / hiện",
     "preset_overlap_swap": "Va chạm A-B -> ẩn A, hiện B",
+    "preset_hit_notify_restart": "Trúng mục tiêu (Va chạm) -> ẩn, báo & chạy lại",
     "preset_time_show": "Sau t > 5s -> hiện chữ",
     "preset_blink_color": "Mỗi 0.5s -> nhấp nháy màu",
     "preset_var_color": "Khi biến x > 10 -> đổi màu",
@@ -1389,7 +1394,17 @@
     "fmt_when_time": "Khi t {op} {v}s",
     "fmt_when_timer": "Mỗi {s}s",
     "ph_value": "giá trị",
-    "ph_attr": "thuộc tính"
+    "ph_attr": "thuộc tính",
+    "act_set_var": "Gán biến mô hình",
+    "act_sim_control": "Điều khiển mô phỏng",
+    "act_show_message": "Hiện thông báo",
+    "sim_pause": "Tạm dừng",
+    "sim_stop": "Dừng hẳn",
+    "sim_reset": "Đặt lại ban đầu",
+    "sim_restart": "Chạy lại từ đầu",
+    "tip_msg_duration": "Tự ẩn sau số giây (0 = giữ đến khi đóng)",
+    "ph_message": "Nội dung thông báo...",
+    "ph_var_value": "0, 1, v0*cos(phi)..."
   },
   "model": {
     "cycle_blocked": "Phát hiện vòng lặp đại số ({src} -> {dst}). Hãy dùng khối Tích lũy (Cumulate) để ngắt vòng."

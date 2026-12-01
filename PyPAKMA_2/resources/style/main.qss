@@ -306,6 +306,16 @@ QFrame#RuntimeErrorBanner QLabel {
     color: #991B1B;
 }
 
+QFrame#RuleMessageBanner {
+    background-color: #ECFDF5;
+    border-bottom: 1px solid #6EE7B7;
+}
+
+QFrame#RuleMessageBanner QLabel {
+    color: #065F46;
+    font-weight: 600;
+}
+
 /* Thanh tua thời gian Replay trên MainView */
 QWidget#replayBar QToolButton {
     border: none;

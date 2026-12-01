@@ -1146,5 +1146,16 @@ QWidget#ruleEditorWidget QGroupBox {
     padding-top: 10px;
 }
 
+QFrame#LegacyScriptBanner {
+    background-color: #FFFBEB;
+    border: 1px solid #FCD34D;
+    border-radius: 5px;
+}
+
+QFrame#LegacyScriptBanner QLabel {
+    color: #92400E;
+    font-weight: 500;
+}
+
 
 

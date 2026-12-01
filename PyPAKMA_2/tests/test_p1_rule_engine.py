@@ -288,3 +288,89 @@ def test_pme_engine_interactive_mode_lifecycle_and_no_spurious_fire_on_reset_rep
     assert txt.model.get(ATTR_TEXT) == "Init"
     # Kiem tra JSON goc khong bi mutate
     assert all(r.enabled for r in parse_event_rules(doc.settings.event_rules_json).rules)
+
+
+def test_cannonball_e2e_set_var_overlap_hide_message_and_restart(qtbot):
+    """Kịch bản bắn pháo trọn vẹn không cần code:
+    Play -> nhấn nút bắn (Set model variable) -> quả cầu va chạm mục tiêu (Overlap)
+    -> ẩn vật dư + hiện thông báo 'Chính xác!' + hẹn trễ Restart quay lại ban đầu.
+    """
+    from util.constants.event_rule_constants import (
+        ACTION_SET_VAR, ACTION_SHOW_MESSAGE, ACTION_SIM_CONTROL,
+        SIM_CMD_RESTART,
+    )
+
+    panel, btn_fire, lbl_extra, ball, target = _make_panel_with_widgets()
+    ball.setPos(0.0, 0.0)
+    target.setPos(250.0, 0.0)
+
+    rs = EventRuleSet(
+        rules=[
+            # 1. Bấm nút bắn -> đặt biến Model firing=1 và vx=10*2 (=20)
+            EventRule(
+                id="r_fire",
+                when=TriggerSpec(type=TRIGGER_VALUE_CHANGED, widget="Btn1"),
+                do=[
+                    ActionSpec(action=ACTION_SET_VAR, target="firing", value="1"),
+                    ActionSpec(action=ACTION_SET_VAR, target="vx", value="v0 * 2"),
+                ],
+                repeat=REPEAT_REPEAT,
+            ),
+            # 2. Quả cầu chạm mục tiêu -> ẩn vật dư + báo "Chính xác!"
+            EventRule(
+                id="r_hit",
+                when=TriggerSpec(type=TRIGGER_OVERLAP, a="Rect1", b="Rect2", edge=EDGE_ENTER),
+                do=[
+                    ActionSpec(action=ACTION_SET_VISIBLE, target="Txt1", value=0),
+                    ActionSpec(action=ACTION_SET_VISIBLE, target="Rect1", value=0),
+                    ActionSpec(action=ACTION_SHOW_MESSAGE, value="Chính xác!", attr="2.5"),
+                ],
+                repeat=REPEAT_ONCE,
+            ),
+            # 3. Sau 1.0s kể từ khi chạm -> Restart quay lại trạng thái ban đầu bắn tiếp
+            EventRule(
+                id="r_restart",
+                when=TriggerSpec(type=TRIGGER_OVERLAP, a="Rect1", b="Rect2", edge=EDGE_ENTER),
+                do=[ActionSpec(action=ACTION_SIM_CONTROL, value=SIM_CMD_RESTART)],
+                delay_s=1.0,
+                repeat=REPEAT_ONCE,
+            ),
+        ]
+    )
+
+    assigned_vars = {}
+    sim_cmds = []
+    messages = []
+
+    eng = RuleEngine()
+    eng.set_action_hooks(
+        set_var=lambda name, val: assigned_vars.__setitem__(name, val),
+        sim_control=lambda cmd: sim_cmds.append(cmd),
+        show_message=lambda msg, dur: messages.append((msg, dur)),
+    )
+    eng.load_ruleset(rs)
+    items = list(panel.items())
+    state = {"v0": 10.0, "firing": 0.0, "vx": 0.0}
+
+    # t=0.0: chưa bấm, chưa chạm
+    eng.tick(0.0, state, panel, items)
+    assert assigned_vars == {}
+    assert messages == []
+
+    # t=0.2: người dùng bấm nút bắn -> gán biến Model firing=1, vx=20
+    eng.notify_widget_changed("Btn1")
+    eng.tick(0.2, state, panel, items)
+    assert assigned_vars["firing"] == 1.0
+    assert assigned_vars["vx"] == 20.0
+
+    # t=0.8: quả cầu bay trúng mục tiêu (chồng lên Rect2)
+    ball.setPos(250.0, 0.0)
+    eng.tick(0.8, state, panel, items)
+    assert lbl_extra.isVisible() is False
+    assert ball.isVisible() is False
+    assert messages == [("Chính xác!", 2.5)]
+    assert sim_cmds == []  # chưa restart ngay vì có delay 1.0s
+
+    # t=1.8: hết delay 1.0s -> phát lệnh restart để quay về ban đầu bắn tiếp
+    eng.tick(1.8, state, panel, items)
+    assert sim_cmds == [SIM_CMD_RESTART]

@@ -11,12 +11,15 @@ from util.constants.event_rule_constants import (
     ACTION_SET_COLOR,
     ACTION_SET_TEXT,
     ACTION_SET_VISIBLE,
+    ACTION_SHOW_MESSAGE,
+    ACTION_SIM_CONTROL,
     ACTION_TOGGLE_COLOR,
     ACTION_TOGGLE_VISIBLE,
     EDGE_ENTER,
     OP_GT,
     REPEAT_ONCE,
     REPEAT_REPEAT,
+    SIM_CMD_RESTART,
     TRIGGER_OVERLAP,
     TRIGGER_SIM_TIME,
     TRIGGER_TIMER,
@@ -29,6 +32,7 @@ BEHAVIOR_PRESETS: List[Tuple[str, str, str]] = [
     ("click_text", "events.preset_click_text", "Button click -> change text"),
     ("click_hide", "events.preset_click_hide", "Button click -> toggle show/hide"),
     ("overlap_swap", "events.preset_overlap_swap", "Overlap A-B -> hide A, show B"),
+    ("hit_notify_restart", "events.preset_hit_notify_restart", "Hit target (Overlap) -> hide, notify & restart"),
     ("time_show", "events.preset_time_show", "After t > 5s -> show text"),
     ("blink_color", "events.preset_blink_color", "Every 0.5s -> blink color"),
     ("var_color", "events.preset_var_color", "When variable x > 10 -> change color"),
@@ -79,6 +83,19 @@ def create_preset_rule(
             do=[
                 ActionSpec(action=ACTION_SET_VISIBLE, target=w0, value=0),
                 ActionSpec(action=ACTION_SET_VISIBLE, target=w2, value=1),
+            ],
+            repeat=REPEAT_ONCE,
+            cooldown_s=0.3,
+        )
+    if preset_key == "hit_notify_restart":
+        return EventRule(
+            name="",
+            owner=w0,
+            when=TriggerSpec(type=TRIGGER_OVERLAP, a=w0, b=w1, edge=EDGE_ENTER),
+            do=[
+                ActionSpec(action=ACTION_SET_VISIBLE, target=w0, value=0),
+                ActionSpec(action=ACTION_SHOW_MESSAGE, value="Target hit!", attr="2.5"),
+                ActionSpec(action=ACTION_SIM_CONTROL, value=SIM_CMD_RESTART),
             ],
             repeat=REPEAT_ONCE,
             cooldown_s=0.3,

@@ -67,6 +67,7 @@ class MainView(QWidget):
         self.pme_engine.step_dispatched.connect(self._on_sim_step_badge)
         self.pme_engine.script_error.connect(self._on_script_error)
         self.pme_engine.script_output.connect(self._on_script_output)
+        self.pme_engine.rule_message.connect(self._on_rule_message)
         self.is_presentation_mode = False
         self.mode_action = None
 
@@ -110,6 +111,10 @@ class MainView(QWidget):
         # ---- Banner bao loi runtime chung (hien ca khi tab Script dang an - P4).
         self.runtime_error_bar = self._create_runtime_error_bar()
         layout.addWidget(self.runtime_error_bar)
+
+        # ---- Banner thong bao su kien tu Event Board (ACTION_SHOW_MESSAGE).
+        self.rule_message_bar = self._create_rule_message_bar()
+        layout.addWidget(self.rule_message_bar)
 
         # ========== 2. TABBED PANE (3 Tab chính) ==========
         self.tabbed_pane = QTabWidget()
@@ -181,6 +186,45 @@ class MainView(QWidget):
         hl.addWidget(btn_close)
         bar.setVisible(False)
         return bar
+
+    def _create_rule_message_bar(self) -> QFrame:
+        """Banner thông báo nổi từ hành động Show message của Event Board."""
+        from PyQt6.QtCore import QTimer
+        bar = QFrame(self)
+        bar.setObjectName("RuleMessageBanner")
+        hl = QHBoxLayout(bar)
+        hl.setContentsMargins(10, 5, 10, 5)
+        hl.setSpacing(8)
+        self._lbl_rule_message = QLabel("", bar)
+        self._lbl_rule_message.setWordWrap(True)
+        btn_close = QPushButton("×", bar)
+        btn_close.setFixedWidth(24)
+        btn_close.clicked.connect(bar.hide)
+        hl.addWidget(self._lbl_rule_message, 1)
+        hl.addWidget(btn_close)
+        bar.setVisible(False)
+        self._rule_msg_timer = QTimer(self)
+        self._rule_msg_timer.setSingleShot(True)
+        self._rule_msg_timer.timeout.connect(bar.hide)
+        return bar
+
+    def _on_rule_message(self, text: str, duration_s: float = 2.5):
+        """Hiển thị thông báo nổi trên khung chính khi Event Board chạy ACTION_SHOW_MESSAGE."""
+        bar = getattr(self, "rule_message_bar", None)
+        lbl = getattr(self, "_lbl_rule_message", None)
+        if bar is None or lbl is None:
+            return
+        msg = str(text or "").strip()
+        if not msg:
+            bar.hide()
+            return
+        lbl.setText(msg)
+        bar.setVisible(True)
+        timer = getattr(self, "_rule_msg_timer", None)
+        if timer is not None:
+            timer.stop()
+            if duration_s and duration_s > 0.0:
+                timer.start(int(round(duration_s * 1000.0)))
 
     def _on_app_setting_changed(self, key: str):
         if sip.isdeleted(self):

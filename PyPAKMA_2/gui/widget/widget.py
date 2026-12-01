@@ -2526,6 +2526,9 @@ class Widget(QGraphicsItem):
         if hasattr(self, "open_properties_dialog"):
             act_props = menu.addAction(tr("menu.properties", MENU_PROPERTIES))
             act_props.triggered.connect(lambda: self.open_properties_dialog())
+            if self.is_design_mode and not getattr(self, "IS_PM_WIDGET", False):
+                act_events = menu.addAction(tr("menu.events", "Events..."))
+                act_events.triggered.connect(self.open_event_board_for_self)
             menu.addSeparator()
 
         # 2. Nhãn 4 phía (Labels...) nếu Widget hỗ trợ nhãn biên (Ánh xạ LabeledWidget.java)
@@ -2802,6 +2805,18 @@ class Widget(QGraphicsItem):
         else:
             cmd.execute(None)
         return True
+
+    def open_event_board_for_self(self):
+        """Mở cửa sổ Event Board lọc sẵn theo tên đối tượng này."""
+        scene = self.scene()
+        views = scene.views() if scene is not None else []
+        for view in views:
+            p = view
+            while p is not None:
+                if hasattr(p, "open_event_board") and callable(p.open_event_board):
+                    p.open_event_board(owner_filter=getattr(self, "name", "") or "")
+                    return
+                p = p.parent() if callable(getattr(p, "parent", None)) else None
 
     def _append_label_submenu(self, menu: QMenu):
         """Thêm menu con Labels... để chỉnh sửa nhãn 4 phía (Ánh xạ LabeledWidget.java)."""

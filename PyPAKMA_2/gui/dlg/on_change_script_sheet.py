@@ -20,7 +20,7 @@ from typing import List, Optional
 
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QAbstractItemView, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QPlainTextEdit, QPushButton, QRadioButton, QButtonGroup, QTableWidget,
     QVBoxLayout, QWidget,
 )
@@ -160,9 +160,21 @@ def parse_rules(script: str) -> Optional[List[dict]]:
 
 
 class OnChangeScriptSheet(PropertyDialogSheet):
-    """Tab Event script: Event builder (mặc định) + Advanced PASCL."""
+    """Tab Event script (Legacy PASCL cho file .pap cũ; đối tượng mới dùng Event Board)."""
 
     COL_WIDGET, COL_EVENT, COL_ACTION, COL_TARGET, COL_PARAMS = range(5)
+
+    def is_applicable(self) -> bool:
+        """Ẩn mặc định trên đối tượng mới; chỉ tự hiện khi mở file cũ đã có sẵn `script`."""
+        owner = self.owner
+        if owner is None:
+            return True
+        widget = getattr(owner, "widget", None)
+        model = getattr(owner, "model", None)
+        if widget is None or model is None:
+            return True
+        raw = model.get_string(ATTR_ONCHANGE_SCRIPT, "") or model.get_string("onChangeScript", "")
+        return bool((raw or "").strip())
 
     def __init__(self, owner=None, title: str = TAB_EVENT_SCRIPT, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
@@ -170,6 +182,29 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
+
+        # --- Banner cảnh báo Legacy (chỉ hiện khi đối tượng chứa kịch bản PASCL cũ) ---
+        self.legacy_banner = QFrame(self)
+        self.legacy_banner.setObjectName("LegacyScriptBanner")
+        hl_leg = QHBoxLayout(self.legacy_banner)
+        hl_leg.setContentsMargins(8, 6, 8, 6)
+        hl_leg.setSpacing(8)
+        self.lbl_legacy_warn = QLabel(
+            tr(
+                "dialog.event_legacy_warning",
+                "Legacy PASCL script (from an older .pap file). Use Event Board instead to avoid run-mode conflicts.",
+            ),
+            self.legacy_banner,
+        )
+        self.lbl_legacy_warn.setWordWrap(True)
+        self.btn_clear_legacy = QPushButton(
+            tr("dialog.event_clear_legacy", "Clear legacy script"), self.legacy_banner
+        )
+        self.btn_clear_legacy.clicked.connect(self._on_clear_legacy_script)
+        hl_leg.addWidget(self.lbl_legacy_warn, 1)
+        hl_leg.addWidget(self.btn_clear_legacy, 0)
+        self.legacy_banner.setVisible(False)
+        layout.addWidget(self.legacy_banner)
 
         # --- Chọn chế độ: Builder (mặc định) / Advanced ---
         mode_row = QWidget(self)
@@ -554,11 +589,22 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         self.lbl_status.style().unpolish(self.lbl_status)
         self.lbl_status.style().polish(self.lbl_status)
 
+    def _on_clear_legacy_script(self):
+        """Xóa sạch kịch bản PASCL cũ để chuyển hẳn sang Event Board (lưu khi bấm OK)."""
+        self.table.setRowCount(0)
+        self.edit_script.setPlainText("")
+        self.legacy_banner.setVisible(False)
+        self._show_status(
+            tr("dialog.event_legacy_cleared", "Legacy script cleared. Click OK to save."),
+            ok=True,
+        )
+
     # ------------------------------------------------------------------
     # Nạp / lưu
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
-        script_val = model.get_string(ATTR_ONCHANGE_SCRIPT, "")
+        script_val = model.get_string(ATTR_ONCHANGE_SCRIPT, "") or model.get_string("onChangeScript", "")
+        self.legacy_banner.setVisible(bool((script_val or "").strip()))
         self.edit_script.setPlainText(script_val)
         rules = parse_rules(script_val)
         if rules is None and script_val.strip():
@@ -599,6 +645,7 @@ class OnChangeScriptSheet(PropertyDialogSheet):
             model.put(ATTR_ONCHANGE_SCRIPT, s)
         else:
             model.remove(ATTR_ONCHANGE_SCRIPT)
+            model.remove("onChangeScript")
 
     def validate_all_inputs(self):
         """Save Guard: mỗi luật phải đủ tham số cho hành động đã chọn."""

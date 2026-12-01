@@ -54,7 +54,10 @@ from util.constants.event_rule_constants import (
     ACTION_SET_COLOR,
     ACTION_SET_TEXT,
     ACTION_SET_VALUE,
+    ACTION_SET_VAR,
     ACTION_SET_VISIBLE,
+    ACTION_SHOW_MESSAGE,
+    ACTION_SIM_CONTROL,
     ACTION_TOGGLE_COLOR,
     ACTION_TOGGLE_VISIBLE,
     NOTIF_EVENT_RULES_CHANGED,
@@ -121,6 +124,14 @@ def format_rule_human(rule: EventRule) -> str:
             act_parts.append(f"{lbl} {tgt} {a.value}°")
         elif a.action == ACTION_SET_ATTR:
             act_parts.append(f"{tgt}.{a.attr}={a.value}")
+        elif a.action == ACTION_SET_VAR:
+            act_parts.append(f'{tr("events.act_set_var", "Set model variable")} {tgt}={a.value}')
+        elif a.action == ACTION_SIM_CONTROL:
+            cmd = str(a.value or "pause").strip().lower()
+            cmd_lbl = tr(f"events.sim_{cmd}", cmd.capitalize())
+            act_parts.append(f'{tr("events.act_sim_control", "Simulation")}: {cmd_lbl}')
+        elif a.action == ACTION_SHOW_MESSAGE:
+            act_parts.append(f'{tr("events.act_show_message", "Show message")} "{a.value}"')
         else:
             act_parts.append(f"{a.action}({tgt})")
 

@@ -32,7 +32,7 @@ def _setup_board(qtbot):
 
 
 def test_all_6_behavior_presets_create_valid_rules():
-    assert len(BEHAVIOR_PRESETS) == 6
+    assert len(BEHAVIOR_PRESETS) == 7
     for key, _i18n_k, _lbl in BEHAVIOR_PRESETS:
         rule = create_preset_rule(key, widget_names=["Btn1", "Rect1", "Txt1"], var_names=["x"])
         assert rule.id
@@ -205,11 +205,69 @@ def test_ux_on_change_sheet_shows_event_board_count_badge(qtbot):
 
     btn = ButtonWidget("btn1")
     btn.model.doc = doc
+    btn.model.put("script", "beep();")  # Legacy script -> tab Event script hiện ra
     dlg = PropertyDialog(btn.model, widget=btn)
     sheet = OnChangeScriptSheet(owner=dlg)
     dlg.add_sheet(sheet)
     qtbot.addWidget(dlg)
 
     assert "(2)" in sheet.btn_open_board.text()
+
+
+def test_event_board_ui_new_actions_round_trip_and_preset(qtbot):
+    """RuleEditorWidget + EventBoardFrame hỗ trợ round-trip đủ 3 hành động mới + preset hit_notify_restart."""
+    from model.event_rules import (
+        ActionSpec, EventRule, EventRuleSet, TriggerSpec,
+        parse_event_rules, serialize_event_rules, validate_ruleset,
+    )
+    from util.constants.event_rule_constants import (
+        ACTION_SET_VAR, ACTION_SHOW_MESSAGE, ACTION_SIM_CONTROL,
+        SIM_CMD_RESTART, TRIGGER_OVERLAP,
+    )
+
+    panel = WidgetPanel()
+    ball = RectWidget("ball")
+    target = RectWidget("target")
+    panel.addItem(ball)
+    panel.addItem(target)
+
+    doc = Document()
+    board = EventBoardFrame(doc=doc, panel=panel)
+    qtbot.addWidget(board)
+
+    # 1. Tạo luật từ preset "hit_notify_restart"
+    preset = create_preset_rule("hit_notify_restart", widget_names=["ball", "target"], owner="ball")
+    assert any(a.action == ACTION_SHOW_MESSAGE for a in preset.do)
+    assert any(a.action == ACTION_SIM_CONTROL and a.value == SIM_CMD_RESTART for a in preset.do)
+
+    # 2. Nạp luật chứa cả 3 hành động mới vào RuleEditorWidget -> build lại khớp 100%
+    rule = EventRule(
+        id="r_cannon",
+        owner="ball",
+        when=TriggerSpec(type=TRIGGER_OVERLAP, a="ball", b="target"),
+        do=[
+            ActionSpec(action=ACTION_SET_VAR, target="firing", value="0"),
+            ActionSpec(action=ACTION_SHOW_MESSAGE, value="Chính xác!", attr="3"),
+            ActionSpec(action=ACTION_SIM_CONTROL, value=SIM_CMD_RESTART),
+        ],
+    )
+    board.editor.set_choices(["ball", "target"], ["firing", "vx"])
+    board.editor.load_rule(rule)
+    built = board.editor.build_rule()
+    assert len(built.do) == 3
+    assert built.do[0].action == ACTION_SET_VAR and built.do[0].target == "firing" and built.do[0].value == "0"
+    assert built.do[1].action == ACTION_SHOW_MESSAGE and built.do[1].value == "Chính xác!" and built.do[1].attr == "3"
+    assert built.do[2].action == ACTION_SIM_CONTROL and built.do[2].value == SIM_CMD_RESTART
+
+    # 3. Validate không báo thiếu widget cho 3 hành động non-widget
+    issues = validate_ruleset(EventRuleSet(rules=[built]), widget_names=["ball", "target"], var_names=["firing", "vx"])
+    assert issues == []
+
+    # 4. JSON round-trip sạch sẽ
+    raw = serialize_event_rules(EventRuleSet(rules=[built]))
+    reparsed = parse_event_rules(raw)
+    assert len(reparsed.rules) == 1
+    assert [a.action for a in reparsed.rules[0].do] == [ACTION_SET_VAR, ACTION_SHOW_MESSAGE, ACTION_SIM_CONTROL]
+
 
 

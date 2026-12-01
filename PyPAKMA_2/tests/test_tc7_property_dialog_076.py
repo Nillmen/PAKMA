@@ -416,11 +416,18 @@ def test_tc7_43_action_toggles_target_column(qtbot):
 # ------------------------------------------------- TC7-44 -> TC7-46 (PMScript)
 
 def test_tc7_44_event_sheet_attached_to_button_dialog(qtbot):
-    """Event script vẫn là một tab Properties (dùng được từ UI)."""
+    """Event script ẩn trên đối tượng mới và tự hiện ở chế độ Legacy khi có sẵn script cũ."""
     from gui.widget.button_widget import ButtonWidget
 
-    widget = ButtonWidget(name="Knopf1")
-    dlg = widget.create_property_dialog(parent=None)
+    fresh = ButtonWidget(name="Knopf1")
+    dlg_fresh = fresh.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg_fresh)
+    titles_fresh = [dlg_fresh.tab_widget.tabText(i) for i in range(dlg_fresh.tab_widget.count())]
+    assert TAB_EVENT_SCRIPT not in titles_fresh
+
+    legacy = ButtonWidget(name="Knopf1")
+    legacy.model.put(ATTR_ONCHANGE_SCRIPT, "beep();")
+    dlg = legacy.create_property_dialog(parent=None)
     qtbot.addWidget(dlg)
     titles = [dlg.tab_widget.tabText(i) for i in range(dlg.tab_widget.count())]
     assert TAB_EVENT_SCRIPT in titles

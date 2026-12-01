@@ -527,6 +527,9 @@
     "point_lbl_factor": "Factor:",
     "point_lbl_phi0": "Phi0 (°):",
     "event_mode_builder": "Event builder",
+    "event_legacy_warning": "Legacy PASCL script (from an older .pap file). Use Event Board instead to avoid run-mode conflicts.",
+    "event_clear_legacy": "Clear legacy script",
+    "event_legacy_cleared": "Legacy script cleared. Click OK to save.",
     "event_mode_advanced": "Advanced (PASCL)",
     "event_builder_hint": "Each row is a rule: when this object's value changes, run the action on the target object.",
     "event_col_when": "When",
@@ -1038,6 +1041,7 @@
   "menu": {
     "fit_to_text": "Fit frame to text",
     "properties": "Properties...",
+    "events": "Events...",
     "widget_document": "Document...",
     "copy_paste": "Copy&Paste",
     "z_order": "Z-Order",
@@ -1337,6 +1341,7 @@
     "preset_click_text": "Button click -> change text",
     "preset_click_hide": "Button click -> toggle show/hide",
     "preset_overlap_swap": "Overlap A-B -> hide A, show B",
+    "preset_hit_notify_restart": "Hit target (Overlap) -> hide, notify & restart",
     "preset_time_show": "After t > 5s -> show text",
     "preset_blink_color": "Every 0.5s -> blink color",
     "preset_var_color": "When variable x > 10 -> change color",
@@ -1389,7 +1394,17 @@
     "fmt_when_time": "When t {op} {v}s",
     "fmt_when_timer": "Every {s}s",
     "ph_value": "value",
-    "ph_attr": "attr"
+    "ph_attr": "attr",
+    "act_set_var": "Set model variable",
+    "act_sim_control": "Simulation control",
+    "act_show_message": "Show message",
+    "sim_pause": "Pause",
+    "sim_stop": "Stop",
+    "sim_reset": "Reset",
+    "sim_restart": "Restart (reset & play)",
+    "tip_msg_duration": "Auto-hide duration in seconds (0 = stay until closed)",
+    "ph_message": "Notification text...",
+    "ph_var_value": "0, 1, v0*cos(phi)..."
   },
   "model": {
     "cycle_blocked": "Circular algebraic dependency detected ({src} -> {dst}). Use a Cumulate node to break the loop."

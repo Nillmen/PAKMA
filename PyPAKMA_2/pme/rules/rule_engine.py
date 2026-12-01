@@ -28,6 +28,9 @@ from pme.rules.triggers import (
     read_widget_value_tuple,
 )
 from util.constants.event_rule_constants import (
+    ACTION_SET_VAR,
+    ACTION_SHOW_MESSAGE,
+    ACTION_SIM_CONTROL,
     ATTR_EVENT_RULES,
     EDGE_ENTER,
     REPEAT_ONCE,
@@ -40,6 +43,19 @@ from util.constants.event_rule_constants import (
     TRIGGER_VALUE_COND,
     TRIGGER_VAR_COND,
 )
+
+
+def _format_action_short(act) -> str:
+    if act.action == ACTION_SET_VAR:
+        return f"set_var({act.target}={act.value})"
+    if act.action == ACTION_SIM_CONTROL:
+        return f"sim({act.value})"
+    if act.action == ACTION_SHOW_MESSAGE:
+        msg = str(act.value or "")
+        if len(msg) > 28:
+            msg = msg[:25] + "..."
+        return f'msg("{msg}")'
+    return f"{act.action}({act.target})"
 
 
 def _format_rule_summary(rule: EventRule) -> str:
@@ -60,7 +76,7 @@ def _format_rule_summary(rule: EventRule) -> str:
         src = f"every {w.interval_s}s"
     else:
         src = w.type
-    acts = ", ".join(f"{a.action}({a.target})" for a in rule.do)
+    acts = ", ".join(_format_action_short(a) for a in rule.do)
     return f"{src} -> {acts}" if acts else src
 
 
@@ -78,6 +94,30 @@ class RuleEngine:
         self._prev_truth: Dict[str, bool] = {}
         self._dirty_changed_widgets: Set[str] = set()
         self._snapshots_seeded: bool = False
+
+        # Hook thực thi cho hành động ngoài widget (set_var, sim_control, show_message)
+        self._hook_set_var: Optional[Callable[[str, float], None]] = None
+        self._hook_sim_control: Optional[Callable[[str], None]] = None
+        self._hook_show_message: Optional[Callable[[str, float], None]] = None
+
+    def set_action_hooks(
+        self,
+        set_var: Optional[Callable[[str, float], None]] = None,
+        sim_control: Optional[Callable[[str], None]] = None,
+        show_message: Optional[Callable[[str, float], None]] = None,
+    ) -> None:
+        """Gắn callback của PMEEngine cho các hành động Model / vòng đời / thông báo."""
+        self._hook_set_var = set_var
+        self._hook_sim_control = sim_control
+        self._hook_show_message = show_message
+
+    def _make_context(self, state: Optional[Dict[str, float]] = None) -> RuleActionContext:
+        return RuleActionContext(
+            set_var=self._hook_set_var,
+            sim_control=self._hook_sim_control,
+            show_message=self._hook_show_message,
+            state=state,
+        )
 
     # ------------------------------------------------------------------
     # Nap luat & quan ly listener
@@ -163,7 +203,7 @@ class RuleEngine:
         item_map = build_item_map(items)
         if trigger_type == TRIGGER_ON_START and not self._snapshots_seeded:
             self._seed_initial_snapshots(item_map, scene)
-        ctx = RuleActionContext()
+        ctx = self._make_context(state)
         fired_count = 0
         for rule in self._ruleset.rules:
             if not rule.enabled or rule.when.type != trigger_type:
@@ -201,7 +241,7 @@ class RuleEngine:
         if not self._snapshots_seeded:
             self._seed_initial_snapshots(item_map, scene)
 
-        ctx = RuleActionContext()
+        ctx = self._make_context(state)
         fired_count = 0
 
         # 1. Thuc thi cac hanh dong delay da den han theo t
@@ -231,6 +271,10 @@ class RuleEngine:
             changed_widgets_this_tick[key] = changed
             return changed
 
+        # 2a. Đánh giá điều kiện kích hoạt của TẤT CẢ luật trên cùng snapshot khung hình
+        #     trước khi chạy hành động, để luật trước (vd: ẩn quả cầu khi va chạm)
+        #     không làm mất trigger Overlap của luật sau (vd: hẹn trễ Restart) ở cùng tick.
+        matched_rules = []
         for rule in self._ruleset.rules:
             if not rule.enabled or rule.id in self._fired_once_ids:
                 continue
@@ -277,7 +321,10 @@ class RuleEngine:
                 continue
             if not self._scheduler.can_fire_cooldown(rule.id, t, rule.cooldown_s):
                 continue
+            matched_rules.append(rule)
 
+        # 2b. Thực thi hoặc hẹn trễ hành động của các luật đã khớp
+        for rule in matched_rules:
             summary = _format_rule_summary(rule)
             self._scheduler.mark_fired(rule.id, t)
             if rule.repeat == REPEAT_ONCE:
@@ -297,7 +344,7 @@ class RuleEngine:
     def test_rule_actions(self, rule: EventRule, scene: Any, items: Iterable[Any]) -> int:
         """Chay thu danh sach `do` cua 1 luat ngay lap tuc (nut 'Thu' tren Event Board)."""
         item_map = build_item_map(items)
-        ctx = RuleActionContext()
+        ctx = self._make_context()
         count = execute_actions(rule.do, scene, item_map, context=ctx)
         ctx.flush_dirty(scene)
         if count:
