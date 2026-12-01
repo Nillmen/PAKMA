@@ -344,6 +344,7 @@ def test_tc7_220b_find_case_and_word_flags(qtbot):
 def test_tc7_221_replace_one_and_all(qtbot):
     view = ScriptView()
     qtbot.addWidget(view)
+    view.set_editing_enabled(True)
     view.text_pane.setPlainText("foo bar foo baz foo")
     view.find_bar.edit_find.setText("foo")
     view.find_bar.edit_replace.setText("X")
@@ -357,6 +358,7 @@ def test_tc7_221_replace_one_and_all(qtbot):
 def test_tc7_221b_replace_all_no_infinite_loop_when_repl_contains_term(qtbot):
     view = ScriptView()
     qtbot.addWidget(view)
+    view.set_editing_enabled(True)
     view.text_pane.setPlainText("aaa")
     view.find_bar.edit_find.setText("a")
     view.find_bar.edit_replace.setText("aa")  # repl chua term -> de vong lap
@@ -368,6 +370,7 @@ def test_tc7_221b_replace_all_no_infinite_loop_when_repl_contains_term(qtbot):
 def test_tc7_221c_replace_one_replaces_selection_then_advances(qtbot):
     view = ScriptView()
     qtbot.addWidget(view)
+    view.set_editing_enabled(True)
     view.text_pane.setPlainText("one two one")
     view.find_bar.edit_find.setText("one")
     view.find_bar.edit_replace.setText("1")

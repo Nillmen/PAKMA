@@ -316,6 +316,32 @@ QFrame#RuleMessageBanner QLabel {
     font-weight: 600;
 }
 
+/* Banner khóa chỉ đọc / mở khóa chỉnh sửa trên Tab Script */
+QFrame#ScriptLockBanner {
+    background-color: #F8FAFC;
+    border-bottom: 1px solid #CBD5E1;
+}
+
+QFrame#ScriptLockBanner QLabel {
+    color: #334155;
+    font-weight: 500;
+}
+
+QFrame#ScriptLockBanner[lockState="unlocked"] {
+    background-color: #FFFBEB;
+    border-bottom: 1px solid #FCD34D;
+}
+
+QFrame#ScriptLockBanner[lockState="unlocked"] QLabel {
+    color: #92400E;
+}
+
+QPushButton#ScriptUnlockButton {
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
 /* Thanh tua thời gian Replay trên MainView */
 QWidget#replayBar QToolButton {
     border: none;

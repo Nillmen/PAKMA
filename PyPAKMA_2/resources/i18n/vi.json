@@ -1295,7 +1295,14 @@
     "snippet_title": "Chèn mẫu mã PASCL",
     "snippet_group": "Nhóm:",
     "snippet_all": "Tất cả",
-    "btn_insert_snippet": "Chèn"
+    "btn_insert_snippet": "Chèn",
+    "lock_banner_locked": "Chế độ chỉ xem — khóa chỉnh sửa để tránh làm hỏng mã PASCL tự sinh.",
+    "lock_banner_unlocked": "Đang bật chỉnh sửa thủ công (Nâng cao). Nếu đang bật tự sinh script, mã tự sinh có thể ghi đè phần sửa ở tab Script.",
+    "lock_banner_presentation": "Chế độ trình chiếu — đã khóa chỉnh sửa kịch bản.",
+    "btn_enable_edit": "Mở khóa sửa",
+    "btn_lock_edit": "Khóa lại (Chỉ xem)",
+    "unlock_title": "Mở khóa chỉnh sửa Script",
+    "unlock_confirm": "Chỉnh sửa trực tiếp mã PASCL là tính năng nâng cao.\n\n• Lỗi cú pháp có thể khiến mô phỏng không chạy được.\n• Nếu đang bật 'Tự sinh kịch bản', mã sinh tự động có thể ghi đè phần sửa tay ở tab Script chính.\n• Với các tương tác thông thường, bạn nên dùng Bảng Sự Kiện (Event Board).\n\nBạn có chắc chắn muốn mở khóa chỉnh sửa kịch bản không?"
   },
   "events": {
     "board_title": "Bảng Sự Kiện",

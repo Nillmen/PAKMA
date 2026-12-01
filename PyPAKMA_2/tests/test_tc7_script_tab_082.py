@@ -157,17 +157,79 @@ def test_tc7_161_line_number_column_and_dblclick_jump(qtbot):
 # ------------------------------------------------------------- TC7-162
 
 def test_tc7_162_presentation_mode_locks_editors(qtbot):
-    """Vao Presentation Mode: 5 trinh so tab Script chi doc; thoat mode mo lai."""
+    """Mặc định ScriptView khóa chỉ đọc; mở khóa rồi vào Presentation Mode vẫn bị khóa và phục hồi khi thoát."""
     view = ScriptView()
     qtbot.addWidget(view)
 
+    # Mặc định khóa chỉ đọc
+    for pane in (view.text_pane, view.txt_setup, view.txt_update,
+                 view.txt_tidyup, view.txt_subroutines):
+        assert pane.isReadOnly() is True
+    assert view.btn_insert_snippet.isEnabled() is False
+    assert view.find_bar.btn_replace.isEnabled() is False
+
+    # Mở khóa rồi bật Presentation Mode -> phải khóa và vô hiệu hóa nút mở khóa
+    view.set_editing_enabled(True)
+    assert view.text_pane.isReadOnly() is False
     view.set_presentation_mode(True)
     for pane in (view.text_pane, view.txt_setup, view.txt_update,
                  view.txt_tidyup, view.txt_subroutines):
         assert pane.isReadOnly() is True
+    assert view.btn_toggle_edit.isEnabled() is False
 
     view.set_presentation_mode(False)
     assert view.text_pane.isReadOnly() is False
+    assert view.btn_toggle_edit.isEnabled() is True
+
+
+def test_script_view_unlock_confirmation_dialog_and_relock(qtbot, monkeypatch):
+    """Bấm Enable editing hiện hộp thoại cảnh báo: Cancel giữ khóa, Enable mở khóa, nạp doc mới tự khóa lại."""
+    from PyQt6.QtWidgets import QMessageBox
+    from model.document import Document
+
+    view = ScriptView()
+    qtbot.addWidget(view)
+    view.text_pane.setPlainText("foo bar")
+
+    # Đang khóa -> Replace bị chặn, không sửa nội dung
+    view.find_bar.edit_find.setText("foo")
+    view.find_bar.edit_replace.setText("X")
+    view._do_replace_all()
+    assert view.text_pane.toPlainText() == "foo bar"
+
+    # Giả lập bấm Cancel trong QMessageBox -> vẫn khóa
+    def _fake_exec_cancel(box_self):
+        box_self.setProperty("_test_clicked", "cancel")
+        return int(QMessageBox.StandardButton.Cancel)
+
+    monkeypatch.setattr(QMessageBox, "exec", _fake_exec_cancel)
+    monkeypatch.setattr(QMessageBox, "clickedButton", lambda box_self: box_self.defaultButton())
+    assert view.request_enable_editing() is False
+    assert view.is_editing_enabled() is False
+    assert view.text_pane.isReadOnly() is True
+
+    # Giả lập bấm Enable editing (AcceptRole) -> mở khóa toàn bộ 5 pane + Snippet + Replace
+    def _accept_btn(box_self):
+        for b in box_self.buttons():
+            if box_self.buttonRole(b) == QMessageBox.ButtonRole.AcceptRole:
+                return b
+        return None
+
+    monkeypatch.setattr(QMessageBox, "clickedButton", _accept_btn)
+    assert view.request_enable_editing() is True
+    assert view.is_editing_enabled() is True
+    for pane in (view.text_pane, view.txt_setup, view.txt_update,
+                 view.txt_tidyup, view.txt_subroutines):
+        assert pane.isReadOnly() is False
+    assert view.btn_insert_snippet.isEnabled() is True
+    assert view.find_bar.btn_replace.isEnabled() is True
+    assert view.lock_banner.property("lockState") == "unlocked"
+
+    # Nạp tài liệu mới -> tự động khóa lại chỉ đọc
+    view.set_document(Document())
+    assert view.is_editing_enabled() is False
+    assert view.text_pane.isReadOnly() is True
+    assert view.lock_banner.property("lockState") == "locked"
 
 
 # ------------------------------------------------------------- TC7-163

@@ -249,6 +249,9 @@ class MainView(QWidget):
             if not show and self.tabbed_pane.currentIndex() == 2:
                 self.tabbed_pane.setCurrentIndex(0)
             self.tabbed_pane.setTabVisible(2, show)
+            if show and hasattr(self, "script_view") and hasattr(self.script_view, "set_editing_enabled"):
+                # Mỗi lần bật hiển thị tab Script -> mặc định khóa chỉ đọc để an toàn
+                self.script_view.set_editing_enabled(False)
 
     def retranslate_ui(self):
         """Dich lai toan bo chuoi giao dien cua MainView (toolbar + nhan tab) theo ngon ngu hien hanh.

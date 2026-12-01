@@ -1295,7 +1295,14 @@
     "snippet_title": "PASCL-Vorlage einfügen",
     "snippet_group": "Kategorie:",
     "snippet_all": "Alle",
-    "btn_insert_snippet": "Einfügen"
+    "btn_insert_snippet": "Einfügen",
+    "lock_banner_locked": "Schreibgeschützt — Bearbeitung ist gesperrt, um automatisch erzeugtes PASCL-Skript zu schützen.",
+    "lock_banner_unlocked": "Manuelle Skriptbearbeitung aktiv (Erweitert). Automatisch erzeugter Code kann Änderungen überschreiben.",
+    "lock_banner_presentation": "Präsentationsmodus — Skriptbearbeitung ist deaktiviert.",
+    "btn_enable_edit": "Bearbeiten aktivieren",
+    "btn_lock_edit": "Sperren (Schreibgeschützt)",
+    "unlock_title": "Skriptbearbeitung aktivieren",
+    "unlock_confirm": "Das direkte Bearbeiten von PASCL-Skripten ist eine fortgeschrittene Funktion.\n\n• Syntaxfehler können die Simulation am Start hindern.\n• Bei aktiviertem 'Skript automatisch erzeugen' können manuelle Änderungen im Haupt-Tab überschrieben werden.\n• Für normale Interaktionen nutzen Sie bitte das Ereignisboard.\n\nMöchten Sie die Skriptbearbeitung wirklich aktivieren?"
   },
   "events": {
     "board_title": "Ereignisboard",

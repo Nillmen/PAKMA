@@ -17,7 +17,7 @@ from typing import List, Dict, Any, Optional
 
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QTabWidget,
-    QPlainTextEdit, QPushButton, QLabel, QFrame, QFontDialog
+    QPlainTextEdit, QPushButton, QLabel, QFrame, QFontDialog, QMessageBox
 )
 from PyQt6.QtCore import Qt, QEvent, QSettings
 from PyQt6.QtGui import QFont, QTextCursor, QTextDocument, QKeySequence, QShortcut
@@ -55,6 +55,11 @@ class ScriptView(QWidget):
         super().__init__(parent)
         self.document = None
         self.snapshots: List[Dict[str, Any]] = []
+        # Mặc định KHÓA chỉnh sửa (Read-only) để người dùng bật Tab Script xem mã
+        # không vô tình gõ nhầm làm hỏng kịch bản tự sinh; phải chủ động bấm
+        # "Enable editing" và xác nhận hộp thoại cảnh báo mới sửa được.
+        self._edit_unlocked: bool = False
+        self._presentation_mode: bool = False
         self.init_ui()
         # Dang ky hot-switch: nhan tab / nut / placeholder cua ScriptView doi theo ngon ngu.
         I18nManager.get_instance().register_retranslate_target(self)
@@ -63,6 +68,21 @@ class ScriptView(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+
+        # ========== BANNER KHÓA CHỈ ĐỌC / MỞ KHÓA SỬA ==========
+        self.lock_banner = QFrame(self)
+        self.lock_banner.setObjectName("ScriptLockBanner")
+        lock_lay = QHBoxLayout(self.lock_banner)
+        lock_lay.setContentsMargins(10, 5, 10, 5)
+        lock_lay.setSpacing(8)
+        self.lbl_lock_info = QLabel("", self.lock_banner)
+        self.lbl_lock_info.setWordWrap(True)
+        self.btn_toggle_edit = QPushButton("", self.lock_banner)
+        self.btn_toggle_edit.setObjectName("ScriptUnlockButton")
+        self.btn_toggle_edit.clicked.connect(self._on_toggle_edit_clicked)
+        lock_lay.addWidget(self.lbl_lock_info, 1)
+        lock_lay.addWidget(self.btn_toggle_edit, 0)
+        layout.addWidget(self.lock_banner)
 
         splitter = QSplitter(Qt.Orientation.Vertical)
         layout.addWidget(splitter)
@@ -237,9 +257,104 @@ class ScriptView(QWidget):
         splitter.addWidget(console_container)
         splitter.setSizes(SCRIPT_SPLITTER_SIZES)
 
+        # Áp trạng thái khóa chỉ đọc mặc định sau khi dựng xong toàn bộ widget con
+        self._apply_lock_state()
+
+    def _editor_panes(self):
+        return (self.text_pane, self.txt_setup, self.txt_update,
+                self.txt_tidyup, self.txt_subroutines)
+
+    def is_editing_enabled(self) -> bool:
+        """True nếu người dùng đã mở khóa sửa script và không ở Presentation Mode."""
+        return bool(self._edit_unlocked and not self._presentation_mode)
+
+    def set_editing_enabled(self, enabled: bool) -> None:
+        """Bật / tắt quyền sửa script trực tiếp (không hiện popup xác nhận)."""
+        self._edit_unlocked = bool(enabled)
+        self._apply_lock_state()
+
+    def _apply_lock_state(self) -> None:
+        """Đồng bộ Read-only trên cả 5 trình soạn thảo, nút Snippet, FindReplace và banner."""
+        editable = self.is_editing_enabled()
+        read_only = not editable
+        for pane in self._editor_panes():
+            pane.setReadOnly(read_only)
+        if hasattr(self, "btn_insert_snippet"):
+            self.btn_insert_snippet.setEnabled(editable)
+        if hasattr(self, "find_bar"):
+            self.find_bar.set_replace_enabled(editable)
+        if hasattr(self, "lock_banner"):
+            if self._presentation_mode:
+                state = "locked"
+                self.lbl_lock_info.setText(tr(
+                    "script.lock_banner_presentation",
+                    "Presentation mode — script editing is disabled.",
+                ))
+                self.btn_toggle_edit.setText(tr("script.btn_enable_edit", "Enable editing"))
+                self.btn_toggle_edit.setEnabled(False)
+            elif editable:
+                state = "unlocked"
+                self.lbl_lock_info.setText(tr(
+                    "script.lock_banner_unlocked",
+                    "Manual script editing enabled (Advanced). Auto-generated code may overwrite edits when Auto-generate script is on.",
+                ))
+                self.btn_toggle_edit.setText(tr("script.btn_lock_edit", "Lock (Read-only)"))
+                self.btn_toggle_edit.setEnabled(True)
+            else:
+                state = "locked"
+                self.lbl_lock_info.setText(tr(
+                    "script.lock_banner_locked",
+                    "Read-only mode — editing is locked to protect auto-generated PASCL script.",
+                ))
+                self.btn_toggle_edit.setText(tr("script.btn_enable_edit", "Enable editing"))
+                self.btn_toggle_edit.setEnabled(True)
+            if self.lock_banner.property("lockState") != state:
+                self.lock_banner.setProperty("lockState", state)
+                st = self.lock_banner.style()
+                if st is not None:
+                    st.unpolish(self.lock_banner)
+                    st.polish(self.lock_banner)
+
+    def request_enable_editing(self) -> bool:
+        """Hiển thị hộp thoại cảnh báo xác nhận trước khi mở khóa chỉnh sửa script."""
+        if self._presentation_mode:
+            return False
+        if self._edit_unlocked:
+            return True
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(tr("script.unlock_title", "Enable Script Editing"))
+        box.setText(tr(
+            "script.unlock_confirm",
+            "Editing PASCL scripts directly is an advanced feature.\n\n"
+            "• Syntax errors can prevent the simulation from running.\n"
+            "• If 'Auto-generate script' is enabled, generated code may overwrite manual edits in the main Script tab.\n"
+            "• For most interactive behaviors, use the Event Board instead.\n\n"
+            "Are you sure you want to enable script editing?",
+        ))
+        btn_enable = box.addButton(
+            tr("script.btn_enable_edit", "Enable editing"),
+            QMessageBox.ButtonRole.AcceptRole,
+        )
+        btn_cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(btn_cancel)
+        box.exec()
+        if box.clickedButton() is btn_enable:
+            self.set_editing_enabled(True)
+            return True
+        return False
+
+    def _on_toggle_edit_clicked(self):
+        if self._edit_unlocked:
+            self.set_editing_enabled(False)
+        else:
+            self.request_enable_editing()
+
     def set_document(self, doc):
         """Nạp nội dung kịch bản PASCL và các tab mở rộng Extensions từ Document."""
         self.document = doc
+        # Luôn khóa lại chế độ chỉ đọc khi nạp tài liệu mới để tránh sửa nhầm
+        self.set_editing_enabled(False)
         if not doc:
             self.text_pane.setPlainText("")
             self.txt_setup.setPlainText("")
@@ -304,6 +419,8 @@ class ScriptView(QWidget):
 
     def open_snippet_picker(self):
         """Mo thu vien mau PASCL (tu dien ten widget that tren canvas), chen ma va tu them include."""
+        if not self.is_editing_enabled():
+            return
         from gui.dlg.snippet_picker_dialog import SnippetPickerDialog
 
         dlg = SnippetPickerDialog(self, widgets_by_kind=self._collect_canvas_widgets_by_kind())
@@ -514,6 +631,8 @@ class ScriptView(QWidget):
         tiep, nen vong lap nut Replace khong bo sot/dem doi mot ket qua.
         """
         pane = self._active_editor()
+        if pane.isReadOnly():
+            return
         term = self.find_bar.edit_find.text()
         if not term:
             return
@@ -537,6 +656,8 @@ class ScriptView(QWidget):
         dam bao tien ve phia truoc va khong bo sot/khong double-count ket qua.
         """
         pane = self._active_editor()
+        if pane.isReadOnly():
+            return
         term = self.find_bar.edit_find.text()
         if not term:
             return
@@ -661,9 +782,8 @@ class ScriptView(QWidget):
         """Khoa trinh so khi vao Presentation Mode (ap setPresentationMode
         cua ScriptView.java: textPane.setEditable(!mode)). Nguoi xem khong vo
         tinh sua kich ban; cac nut Compile/History van dung duoc nhu JPAKMA."""
-        for pane in (self.text_pane, self.txt_setup, self.txt_update,
-                     self.txt_tidyup, self.txt_subroutines):
-            pane.setReadOnly(mode)
+        self._presentation_mode = bool(mode)
+        self._apply_lock_state()
 
     def retranslate_ui(self):
         """Dich lai toan bo chuoi cua ScriptView khi ngon ngu thay doi (hot-switch).
@@ -699,6 +819,8 @@ class ScriptView(QWidget):
         self.btn_font.setToolTip(tr("ui.btn_font_tip", "Choose font, style and size for the script editors"))
         self.btn_clear_console.setText(tr("ui.btn_clear_console", "Clear"))
         self.btn_clear_console.setToolTip(tr("ui.btn_clear_console_tip", "Clear the message console"))
+        self.btn_insert_snippet.setText(tr("script.btn_open_snippets", "Insert Snippet..."))
+        self._apply_lock_state()
         # 0.8.12: thanh find/replace là con của ScriptView, I18nManager không
         # tự quét tới - phải nối tay retranslate mỗi khi ngôn ngữ đổi.
         self.find_bar.retranslate_ui()

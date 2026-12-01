@@ -122,6 +122,14 @@ class FindReplaceBar(QWidget):
         sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         sc.activated.connect(self.close_requested)
 
+    def set_replace_enabled(self, enabled: bool) -> None:
+        """Khóa / mở cụm Thay thế khi trình soạn Script đang ở chế độ chỉ đọc."""
+        flag = bool(enabled)
+        self.label_replace.setEnabled(flag)
+        self.edit_replace.setEnabled(flag)
+        self.btn_replace.setEnabled(flag)
+        self.btn_replace_all.setEnabled(flag)
+
     # ------------------------------------------------------------- i18n hot-switch
 
     def retranslate_ui(self):

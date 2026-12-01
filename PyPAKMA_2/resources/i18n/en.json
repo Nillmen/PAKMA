@@ -1295,7 +1295,14 @@
     "snippet_title": "Insert PASCL Snippet",
     "snippet_group": "Category:",
     "snippet_all": "All",
-    "btn_insert_snippet": "Insert"
+    "btn_insert_snippet": "Insert",
+    "lock_banner_locked": "Read-only mode — editing is locked to protect auto-generated PASCL script.",
+    "lock_banner_unlocked": "Manual script editing enabled (Advanced). Auto-generated code may overwrite edits when Auto-generate script is on.",
+    "lock_banner_presentation": "Presentation mode — script editing is disabled.",
+    "btn_enable_edit": "Enable editing",
+    "btn_lock_edit": "Lock (Read-only)",
+    "unlock_title": "Enable Script Editing",
+    "unlock_confirm": "Editing PASCL scripts directly is an advanced feature.\n\n• Syntax errors can prevent the simulation from running.\n• If 'Auto-generate script' is enabled, generated code may overwrite manual edits in the main Script tab.\n• For most interactive behaviors, use the Event Board instead.\n\nAre you sure you want to enable script editing?"
   },
   "events": {
     "board_title": "Event Board",
