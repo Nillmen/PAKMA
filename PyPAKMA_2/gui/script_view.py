@@ -137,6 +137,9 @@ class ScriptView(QWidget):
         self.extensions_tabs.addTab(self.txt_subroutines, tr("ui.ext_subs", "Subroutines"))
 
         self.script_tab_pane.addTab(self.extensions_tabs, tr("ui.extensions", "Extensions"))
+        # Khi chuyển từ tab con Extensions về tab con Script -> đồng bộ mã Extensions
+        # vào preview của tab Script (nếu Auto-generate script đang bật).
+        self.script_tab_pane.currentChanged.connect(self._on_inner_tab_changed)
         splitter.addWidget(self.script_tab_pane)
 
         # 0.8.12: To mau cú phap PASCL cho ca 5 trinh so (JPAKMA khong co -
@@ -349,6 +352,18 @@ class ScriptView(QWidget):
             self.set_editing_enabled(False)
         else:
             self.request_enable_editing()
+
+    def _on_inner_tab_changed(self, idx: int):
+        """Chuyển từ tab con Extensions (1) về tab Script (0): cập nhật bản sinh tự động nếu đang bật autoScript."""
+        if idx != 0 or self.document is None:
+            return
+        settings = getattr(self.document, "settings", None)
+        if settings is not None:
+            settings.setup_script = self.txt_setup.toPlainText()
+            settings.update_script = self.txt_update.toPlainText()
+            settings.tidyup_script = self.txt_tidyup.toPlainText()
+            settings.subs_script = self.txt_subroutines.toPlainText()
+        self._create_script_from_model()
 
     def set_document(self, doc):
         """Nạp nội dung kịch bản PASCL và các tab mở rộng Extensions từ Document."""

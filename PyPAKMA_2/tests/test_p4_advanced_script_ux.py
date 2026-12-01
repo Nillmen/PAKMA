@@ -60,27 +60,31 @@ def test_settings_dialog_and_main_view_toggle_script_tab_and_error_banner(qtbot)
     try:
         mv = MainView()
         qtbot.addWidget(mv)
-        assert mv.tabbed_pane.isTabVisible(2) is True
-
-        # Tat tab Script qua SettingsDialog -> tab 2 an ngay va khong mat bao loi runtime
-        sdlg = SettingsDialog(settings=app_settings)
-        qtbot.addWidget(sdlg)
-        assert sdlg.chk_show_script_tab.isChecked() is True
-        sdlg.chk_show_script_tab.setChecked(False)
-        sdlg.on_accept()
-
+        # Mặc định ẩn tab Script (chế độ no-code gọn)
         assert app_settings.show_script_tab() is False
         assert mv.tabbed_pane.isTabVisible(2) is False
-        assert mv.tabbed_pane.currentIndex() == 0
 
-        # Loi runtime van hien ro qua runtime_error_bar du tab Script dang an
+        # Lỗi runtime vẫn hiện rõ qua runtime_error_bar dù tab Script đang ẩn
         mv._on_script_error("Undefined variable foo")
         assert mv.runtime_error_bar.isHidden() is False
         assert "Undefined variable foo" in mv._lbl_runtime_error.text()
 
-        # Bat lai tab Script -> tab 2 hien lai
-        app_settings.set_show_script_tab(True)
+        # Bật tab Script qua SettingsDialog -> tab 2 hiện ra và vẫn khóa chỉ đọc mặc định
+        sdlg = SettingsDialog(settings=app_settings)
+        qtbot.addWidget(sdlg)
+        assert sdlg.chk_show_script_tab.isChecked() is False
+        sdlg.chk_show_script_tab.setChecked(True)
+        sdlg.on_accept()
+
+        assert app_settings.show_script_tab() is True
         assert mv.tabbed_pane.isTabVisible(2) is True
+        assert mv.script_view.is_editing_enabled() is False
+
+        # Tắt lại tab Script -> tab 2 ẩn và tự quay về tab Animation
+        mv.tabbed_pane.setCurrentIndex(2)
+        app_settings.set_show_script_tab(False)
+        assert mv.tabbed_pane.isTabVisible(2) is False
+        assert mv.tabbed_pane.currentIndex() == 0
     finally:
         AppSettings.reset_instance()
 

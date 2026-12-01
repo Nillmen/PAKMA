@@ -244,7 +244,7 @@ def test_tc7_163_console_jump_hint_key_in_all_catalogs():
 
 def test_tc7_164_line_number_paint_no_error(qtbot):
     """LineNumberedPlainTextEdit: ve cot so dong khong nem AttributeError va painter duoc dong trong finally."""
-    from PyQt6.QtGui import QPaintEvent
+    from PyQt6.QtGui import QFont, QPaintEvent
     from PyQt6.QtCore import QRect
     editor = LineNumberedPlainTextEdit()
     qtbot.addWidget(editor)
@@ -254,3 +254,31 @@ def test_tc7_164_line_number_paint_no_error(qtbot):
     qtbot.wait(20)
     ev = QPaintEvent(QRect(0, 0, editor.line_number_area_width(), editor.height()))
     editor.line_number_area_paint_event(ev)
+
+    # Doi font lon -> viewportMargins().left() phai cap nhat lon hon be rong cot so dong
+    # de thanh con tro nhap nhay (|) tai cot 0 khong bao gio bi che khuat.
+    editor.setFont(QFont("Consolas", 14))
+    qtbot.wait(10)
+    assert editor.viewportMargins().left() >= editor.line_number_area_width() + 4
+    cur_in_editor = editor.cursorRect().translated(editor.viewport().geometry().topLeft())
+    assert cur_in_editor.left() > editor._line_number_area.geometry().right()
+
+
+def test_script_view_extensions_to_script_sync_on_inner_tab_switch(qtbot):
+    """Chuyen tu tab con Extensions (1) ve tab con Script (0) phai dong bo ma Extensions vao preview Script."""
+    from model.document import Document
+
+    doc = Document()
+    view = ScriptView()
+    qtbot.addWidget(view)
+    view.set_document(doc)
+    view.set_editing_enabled(True)
+
+    # Chuyen sang Extensions (index 1) va sua SetupAnimation
+    view.script_tab_pane.setCurrentIndex(1)
+    view.txt_setup.setPlainText('println("from_setup_ext");')
+
+    # Quay lai tab con Script (index 0) -> tu dong sinh lai script chua ma SetupAnimation
+    view.script_tab_pane.setCurrentIndex(0)
+    assert doc.settings.setup_script == 'println("from_setup_ext");'
+    assert 'println("from_setup_ext");' in view.text_pane.toPlainText()

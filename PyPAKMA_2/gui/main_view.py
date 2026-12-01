@@ -771,6 +771,8 @@ class MainView(QWidget):
         from util.task_progress import wait_cursor
         if not hasattr(self, "document") or self.document is None:
             self.document = Document()
+        else:
+            self.sync_document_from_views()
         with wait_cursor():
             dlg = ProjectOptionsDialog(self.document.settings, self, on_saved=self._on_project_options_saved)
         dlg.exec()
@@ -986,6 +988,8 @@ class MainView(QWidget):
                 ed = getattr(self.script_view, attr_name, None)
                 if ed is not None:
                     ed.setPlainText(str(settings.get(key, "") or ""))
+            # Đồng bộ bản sinh tự động ở tab Script ngay sau khi lưu Extensions/Options
+            self._auto_generate_script()
 
     def set_document(self, doc: Document, progress=None):
         """Thiết lập tài liệu Document hiện tại và đồng bộ sang tất cả các Tab và PME Engine.

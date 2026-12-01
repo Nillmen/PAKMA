@@ -60,7 +60,7 @@ UI_FONT_SIZE_MIN = 7
 UI_FONT_SIZE_MAX = 16
 DEFAULT_SHOW_PRINT_DIALOG = True         # vẫn hỏi máy in trước khi in như hiện tại
 DEFAULT_REMEMBER_WINDOW = True
-DEFAULT_SHOW_SCRIPT_TAB = True           # bat mac dinh de giu tuong thich; tat de dung che do no-code gon
+DEFAULT_SHOW_SCRIPT_TAB = False          # an mac dinh cho che do no-code gon; bat trong Settings khi can xem/sua PASCL
 DEFAULT_POINT_BINDING_LIVE = False       # P1/P2 live: thu nghiem, mac dinh tat
 # DEFAULT_ELEMENT_NAME_COLOR & DEFAULT_POINT_MARKER_COLOR imported from util.constants
 
