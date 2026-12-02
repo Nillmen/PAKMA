@@ -19,6 +19,7 @@ from PyQt6.QtGui import (
 )
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util import polygon_geometry as pg
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
@@ -29,6 +30,7 @@ from util.constants import (
     POLYGON_MIN_POINTS, POLYGON_MAX_POINTS,
     POLYGON_VERTEX_HANDLE_SIZE, POLYGON_VERTEX_HIT_RADIUS,
     POLYGON_EDGE_HIT_DIST, POLYGON_COLLINEAR_TOL, POLYGON_VERTEX_HOT_COLOR,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS,
     ATTR_POINTS_COUNT, ATTR_IS_CLOSED,
     MENU_EDIT_PATH, MENU_POLYGON_POINTS,
 )
@@ -109,11 +111,18 @@ class PolygonWidget(Widget):
         loaded_points = bool(getattr(self, "model", None)) and self.model.contains(ATTR_POINTS_COUNT)
         self._geometry_ready = not loaded_points
 
-        if hasattr(self, "model") and self.model:
-            if "color" not in self.model.data:
-                self.model.set_color("color", QColor(POLYGON_COLOR_FILL))
-            if "bordercolor" not in self.model.data:
-                self.model.set_color("bordercolor", QColor(POLYGON_COLOR_BORDER))
+        self.fill_color = QColor(POLYGON_COLOR_FILL)
+        self.border_color = QColor(POLYGON_COLOR_BORDER)
+        self.border_width = POLYGON_BORDER_WIDTH
+
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+                self.model.set_color("bordercolor", self.border_color)
+            if ATTR_BORDER not in self.model.data:
+                self.model.put(ATTR_BORDER, self.border_width)
 
         # Khởi tạo mặc định đa giác 3 đỉnh (tam giác cân) vừa khít self.rect().
         if not self.model.contains(ATTR_POINTS_COUNT):
@@ -645,12 +654,16 @@ class PolygonWidget(Widget):
         # 1. Vẽ thân đa giác
         fill_col = self.color if self.color else QColor(POLYGON_COLOR_FILL)
         painter.setBrush(QBrush(fill_col) if is_filled(self.model) else Qt.BrushStyle.NoBrush)
-        border_col = self.model.get("bordercolor", POLYGON_COLOR_BORDER)
+        border_col = (
+            get_color(self.model, ATTR_BORDER_COLOR, None)
+            or get_color(self.model, "bordercolor", None)
+            or QColor(POLYGON_COLOR_BORDER)
+        )
         pen_w = border_width(self.model, POLYGON_BORDER_WIDTH)
         if pen_w > 0:
             from util.dash_utils import parse_dash_pattern
             from util.constants import ATTR_DASHES
-            poly_pen = QPen(QColor(border_col), pen_w)
+            poly_pen = QPen(border_col, pen_w)
             dashes_str = self.model.get_string(ATTR_DASHES, "") if hasattr(self, "model") and self.model else ""
             if dashes_str:
                 dp = parse_dash_pattern(dashes_str)

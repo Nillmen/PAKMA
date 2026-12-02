@@ -629,6 +629,7 @@ class FarbSheet(PropertyDialogSheet):
             color = (getattr(widget, "spring_color", None)
                      or getattr(widget, "line_color", None)
                      or getattr(widget, "fill_color", None)
+                     or getattr(widget, "text_color", None)
                      or getattr(widget, "color", None))
             if not color and hasattr(widget, "curves"):  # GraphWidget
                 from util.constants import GRAPH_COLOR_BG

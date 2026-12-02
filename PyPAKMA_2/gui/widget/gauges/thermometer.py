@@ -20,7 +20,7 @@ from util.constants import (
     THERM_COLOR_TICK, THERM_COLOR_TICK_TEXT, THERM_COLOR_HEADER,
     THERM_TUBE_WIDTH, THERM_BULB_RADIUS, THERM_NUM_TICKS,
     THERM_FONT_FAMILY, THERM_FONT_SIZE_TICK, THERM_FONT_SIZE_HEADER,
-    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_TICKSTEP, ATTR_TICKRATIO,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES, ATTR_TICKSTEP, ATTR_TICKRATIO,
 )
 from util.dash_utils import parse_dash_pattern
 from util.math_util import format_axis_label
@@ -43,6 +43,18 @@ class ThermometerWidget(AbstractGaugeWidget):
         )
         # Bau tron + ong -> keo goc phai gi ti le (khong bi méo bau/bong ong).
         self.keep_aspect_ratio = True
+        self.fill_color = QColor(THERM_COLOR_BG)
+        self.border_color = QColor(THERM_COLOR_BORDER)
+        self.border_width = 1.2
+
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if ATTR_BORDER not in self.model.data:
+                self.model.put(ATTR_BORDER, self.border_width)
+
         self._init_handles()
 
     def create_property_dialog(self, parent=None):

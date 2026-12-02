@@ -17,7 +17,7 @@ from util.constants import (
     LINEAR_GAUGE_COLOR_BG, LINEAR_GAUGE_COLOR_BORDER, LINEAR_GAUGE_COLOR_NEEDLE,
     LINEAR_GAUGE_COLOR_TICK_MAJOR, LINEAR_GAUGE_COLOR_TICK_MINOR,
     LINEAR_GAUGE_COLOR_VALUE_BAR, LINEAR_GAUGE_COLOR_TEXT,
-    ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -38,6 +38,18 @@ class LinearGaugeWidget(AbstractGaugeWidget):
         super().__init__(name=name, parent=parent, width=width, height=height,
                          min_val=min_val, max_val=max_val, default_val=default_val, unit=unit)
         self.is_resizable = True
+        self.fill_color = QColor(LINEAR_GAUGE_COLOR_BG)
+        self.border_color = QColor(LINEAR_GAUGE_COLOR_BORDER)
+        self.border_width = 1.5
+
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if ATTR_BORDER not in self.model.data:
+                self.model.put(ATTR_BORDER, self.border_width)
+
         self._init_handles()
 
         # Cấu hình thang đo trong WidgetModel

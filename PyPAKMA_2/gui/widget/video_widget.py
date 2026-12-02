@@ -112,6 +112,8 @@ class VideoWidget(Widget):
         self.is_resizable = True
         self.is_rotatable = True
         self.supports_shear = False
+        self.fill_color = QColor(IMAGE_COLOR_DUMMY_BG)
+        self.border_color = QColor(COLOR_MEDIA_PLACEHOLDER_BORDER)
 
         # Lazy-init media backend (BUG-02): QAudioOutput() ton 1-2.1s lan dau tren
         # Windows/FFmpeg -> dung placeholder nhe cho den khi nap tep video hop le,

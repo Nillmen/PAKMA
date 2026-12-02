@@ -21,7 +21,8 @@ from gui.widget.text_area_widget import TextAreaWidget
 from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
 from util.constants import (
-    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_HTML, ATTR_TEXT, ATTR_URL,
+    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_COLOR, ATTR_DASHES,
+    ATTR_HTML, ATTR_TEXT, ATTR_URL,
     COLOR_SELECTION_BORDER, SHAPE_FONT_FAMILY, SHAPE_PREFIX_TEXTVIEW,
     TEXTVIEW_COLOR_BG, TEXTVIEW_COLOR_BORDER, TEXTVIEW_COLOR_TEXT,
     TEXTVIEW_DEFAULT_BORDER, TEXTVIEW_DEFAULT_CONTENT, TEXTVIEW_DEFAULT_HEIGHT,
@@ -59,6 +60,8 @@ class TextViewWidget(Widget):
         self.is_rotatable = True
         self.supports_shear = False
         self.has_labels = True
+        self.fill_color = QColor(TEXTVIEW_COLOR_BG)
+        self.border_color = QColor(TEXTVIEW_COLOR_BORDER)
         self._init_handles()
 
         # Trạng thái xem: chỉ là vị trí cuộn tạm thời, KHÔNG lưu vào .pap.
@@ -74,6 +77,11 @@ class TextViewWidget(Widget):
             self.model.put(ATTR_TEXT, TEXTVIEW_DEFAULT_CONTENT)
             self.model.put(ATTR_HTML, True)
             self.model.put(ATTR_BORDER, TEXTVIEW_DEFAULT_BORDER)
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
 
     # ------------------------------------------------------------------ nguồn
     def source_spec(self) -> SourceSpec:

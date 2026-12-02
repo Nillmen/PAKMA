@@ -26,7 +26,7 @@ from util.constants import (
     SHAPE_FONT_FAMILY,
     ATTR_SHOW_SECONDS, ATTR_CLOCK_HOUR, ATTR_CLOCK_MINUTE,
     ATTR_CLOCK_FULL_CIRCLE, CLOCK_FULL_CIRCLE, ATTR_TERM_VALUE,
-    ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS, ATTR_DASHES,
+    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS, ATTR_DASHES,
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, POINT_MARKER_MARGIN,
 )
 from util.dash_utils import parse_dash_pattern
@@ -76,6 +76,7 @@ class ClockWidget(Widget):
         if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
             self.model.set_color(ATTR_COLOR, self.fill_color)
             self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            self.model.put(ATTR_BORDER, self.border_width)
             self.model.put(ATTR_SHOW_SECONDS, 1)
 
         self._load_from_model()

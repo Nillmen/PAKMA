@@ -18,7 +18,7 @@ from util.constants import (
     DIGIT_COLOR_SCREEN, DIGIT_COLOR_TEXT, DIGIT_FONT_FAMILY, DIGIT_FONT_SIZE,
     DIGIT_COLOR_INNER_BORDER, DIGIT_COLOR_LABEL,
     DIGIT_FONT_FAMILY_LABEL, DIGIT_FONT_SIZE_LABEL,
-    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -40,6 +40,18 @@ class DigitGaugeWidget(AbstractGaugeWidget):
             min_val=-999999.0, max_val=999999.0,
             default_val=DIGIT_DEFAULT_VALUE, unit=init_unit
         )
+        self.fill_color = QColor(DIGIT_COLOR_BG)
+        self.border_color = QColor(DIGIT_COLOR_BORDER)
+        self.border_width = 1.5
+
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if ATTR_BORDER not in self.model.data:
+                self.model.put(ATTR_BORDER, self.border_width)
+
         self._init_handles()
 
     def update_from_model(self):

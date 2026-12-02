@@ -10,7 +10,7 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_BAR, BAR_DEFAULT_WIDTH, BAR_DEFAULT_HEIGHT,
     BAR_COLOR_FILL, BAR_COLOR_BORDER, BAR_BORDER_WIDTH,
-    ATTR_BREADTH, ATTR_BORDER_COLOR, ATTR_DASHES, POINT_MARKER_MARGIN
+    ATTR_BREADTH, ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES, POINT_MARKER_MARGIN
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -31,11 +31,14 @@ class BarWidget(ArrowWidget):
         self.border_width = BAR_BORDER_WIDTH
         self.breadth = max(20.0, height)
 
-        if hasattr(self, "model") and self.model:
-            if "color" not in self.model.data:
-                self.model.set_color("color", self.fill_color)
-            if "bordercolor" not in self.model.data:
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
                 self.model.set_color("bordercolor", self.border_color)
+            if ATTR_BORDER not in self.model.data:
+                self.model.put(ATTR_BORDER, self.border_width)
 
     def create_property_dialog(self, parent=None):
         """Bar ve hinh chu nhat thuan (khong dau mui ten) -> khong dung nguyên

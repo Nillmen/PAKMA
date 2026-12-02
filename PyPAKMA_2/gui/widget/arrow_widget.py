@@ -20,7 +20,7 @@ from util.constants import (
     SHAPE_PREFIX_ARROW, ARROW_DEFAULT_WIDTH, ARROW_DEFAULT_HEIGHT,
     ARROW_SHAPE_COLOR_FILL, ARROW_SHAPE_COLOR_BORDER, ARROW_SHAPE_BORDER_WIDTH,
     HOTSPOT_FROM, HOTSPOT_TO, ATTR_FROM, ATTR_TO, ATTR_BREADTH,
-    ATTR_X, ATTR_Y, ATTR_COLOR, ATTR_BORDER_COLOR,
+    ATTR_X, ATTR_Y, ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS,
     ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT, DESIGN_HEAD_HAT,
     ATTR_ATTACH_TARGET_END, ATTR_ATTACH_TARGET_START, ATTR_ATTACH_ANCHOR_END, ATTR_ATTACH_ANCHOR_START,
     ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
@@ -97,13 +97,15 @@ class ArrowWidget(Widget):
                 self.model.put(ATTR_X, sp.x())
                 self.model.put(ATTR_Y, sp.y())
                 self.model.put(ATTR_BREADTH, self.breadth)
-            # KHONG tu dong seed model['color'] / model['border_color'] o day nua.
-            # Ly do: cac subclass (SpringWidget, VectorWidget) dat mau rieng SAU
-            # super().__init__(). Neu parent da seed model.color = ARROW default
-            # thi check 'if color not in model' cua subclass se TRUE -> subclass
-            # giu nguyen gia tri dung cua no. Nhung neu parent seed truoc thi
-            # subclass bo qua, model.color van la ARROW default -> Sai mau.
-            # Cach an toan: de subclass tu seed, parent khong seed.
+            # Chi seed mau/vien cho CHINH ArrowWidget moi tao (khong seed cho subclass
+            # nhu SpringWidget/VectorWidget/BarWidget/LineWidget vi chung dat mau rieng sau super().__init__()).
+            if type(self) is ArrowWidget and ATTR_CLASS not in self.model.data:
+                if ATTR_COLOR not in self.model.data:
+                    self.model.set_color(ATTR_COLOR, self.fill_color)
+                if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                    self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+                if ATTR_BORDER not in self.model.data:
+                    self.model.put(ATTR_BORDER, self.border_width)
         self._in_init = False
 
 

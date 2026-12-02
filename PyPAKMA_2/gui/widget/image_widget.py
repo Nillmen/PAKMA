@@ -99,6 +99,8 @@ class ImageWidget(Widget):
         self.is_resizable = True
         self.is_rotatable = True
         self.supports_shear = True
+        self.fill_color = QColor(IMAGE_COLOR_DUMMY_BG)
+        self.border_color = QColor(COLOR_MEDIA_PLACEHOLDER_BORDER)
         self._pixmap: Optional[QPixmap] = None
         self._init_handles()
 

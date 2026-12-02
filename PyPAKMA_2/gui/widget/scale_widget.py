@@ -20,7 +20,7 @@ from util.constants import (
     SCALE_COLOR_LINE, SCALE_COLOR_TICK, SCALE_COLOR_TEXT, SCALE_COLOR_POINTER,
     SCALE_LINE_WIDTH, SCALE_FONT_SIZE, SHAPE_FONT_FAMILY,
     ATTR_SCALE_MIN, ATTR_SCALE_MAX, ATTR_SCALE_TICKS, ATTR_SCALE_VERTICAL,
-    ATTR_SCALE_VALUE, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS, ATTR_DASHES,
+    ATTR_SCALE_VALUE, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS, ATTR_DASHES,
     ATTR_SCALE_REFERENCE, ATTR_SCALE_REF_POINT, ATTR_SCALE_SHOW_NAME, ATTR_SCALE_SPACING,
     ATTR_SCALE_AUTO_DIVISION, ATTR_SCALE_UNIT, ATTR_SCALE_UNIT_POS,
     ATTR_SCALE_KEEP_ZERO, ATTR_SCALE_EXTRA_DIV,
@@ -66,10 +66,14 @@ class ScaleWidget(Widget):
         self.supports_shear = False
         self.line_color = QColor(SCALE_COLOR_LINE)
         self.tick_color = QColor(SCALE_COLOR_TICK)
+        self.border_color = QColor(SCALE_COLOR_TICK)
+        self.border_width = SCALE_LINE_WIDTH
         self._runtime_value: Optional[float] = None
 
         if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
             self.model.set_color(ATTR_COLOR, self.line_color)
+            self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            self.model.put(ATTR_BORDER, self.border_width)
             self.model.put(ATTR_SCALE_MIN, SCALE_MIN)
             self.model.put(ATTR_SCALE_MAX, SCALE_MAX)
             self.model.put(ATTR_SCALE_TICKS, SCALE_TICKS)

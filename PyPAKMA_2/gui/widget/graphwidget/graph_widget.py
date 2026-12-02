@@ -39,6 +39,8 @@ class GraphWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
         self.supports_shear = True
+        self.fill_color = QColor(GRAPH_COLOR_BG)
+        self.border_color = QColor(GRAPH_COLOR_BORDER)
         self._init_handles()
         self.color = get_color(self.model, "color", QColor(GRAPH_COLOR_BG))
 

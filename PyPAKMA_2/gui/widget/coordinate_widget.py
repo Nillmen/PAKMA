@@ -16,7 +16,7 @@ from util.constants import (
     COORD_COLOR_AXIS, COORD_COLOR_BG, COORD_COLOR_BORDER,
     TEXT_COLOR_TEXT,
     ATTR_XRANGE, ATTR_YRANGE, ATTR_XDIRECTION, ATTR_YDIRECTION,
-    ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -35,7 +35,18 @@ class CoordinateWidget(Widget):
                  width: float = COORD_DEFAULT_WIDTH, height: float = COORD_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
+        self.fill_color = QColor(COORD_COLOR_AXIS)
+        self.border_color = QColor(Qt.GlobalColor.black)
+        self.border_width = 1.0
         self._init_handles()
+
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if ATTR_BORDER not in self.model.data:
+                self.model.put(ATTR_BORDER, 1)
 
         # Thiết lập dải tọa độ mặc định trong WidgetModel
         if not self.model.contains(ATTR_XRANGE):

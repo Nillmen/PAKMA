@@ -36,6 +36,8 @@ class MouseMeasureWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = False  # Kích thước cố định của icon đo chuột
         self.has_labels = True
+        self.fill_color = QColor(MOUSE_MEASURE_COLOR_BG)
+        self.border_color = QColor(MOUSE_MEASURE_COLOR_BORDER)
         self._last_sample_ts: float = 0.0
 
         # Cấu hình thuộc tính đo chuột mặc định

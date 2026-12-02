@@ -22,7 +22,7 @@ from util.constants import (
     ANALOG_COLOR_TICK_MAJOR, ANALOG_COLOR_TICK_MINOR,
     ANALOG_COLOR_TEXT, ANALOG_COLOR_LABEL,
     ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_TICK, ANALOG_FONT_SIZE_LABEL,
-    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -48,6 +48,17 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
         self.major_ticks = ANALOG_DEFAULT_MAJOR_TICKS
         # Mat dong ho TRON -> keo goc phai gi ti le (khong bi elip).
         self.keep_aspect_ratio = True
+        self.fill_color = QColor(ANALOG_COLOR_BG)
+        self.border_color = QColor(ANALOG_COLOR_BORDER)
+        self.border_width = 1.5
+
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if ATTR_BORDER not in self.model.data:
+                self.model.put(ATTR_BORDER, self.border_width)
 
         self._init_handles()
 

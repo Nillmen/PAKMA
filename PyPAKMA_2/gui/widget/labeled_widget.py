@@ -8,14 +8,18 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QFontMetrics
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, SHAPE_FONT_SIZE_BOLD,
     SHAPE_PREFIX_LABEL_RECT, LABEL_RECT_DEFAULT_WIDTH, LABEL_RECT_DEFAULT_HEIGHT,
     RECT_COLOR_FILL, RECT_COLOR_BORDER, RECT_BORDER_WIDTH, RECT_CORNER_RADIUS,
     TEXT_COLOR_TEXT,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL
 )
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width
 from util.text_scale import scaled_font_size
 
 
@@ -32,7 +36,17 @@ class LabeledWidget(Widget):
         self.is_rotatable = True
         self.supports_shear = True
         self.has_labels = True
+        self.fill_color = QColor(RECT_COLOR_FILL)
+        self.border_color = QColor(RECT_COLOR_BORDER)
+        self.border_width = RECT_BORDER_WIDTH
         self._init_handles()
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if ATTR_BORDER not in self.model.data:
+                self.model.put(ATTR_BORDER, self.border_width)
         # Khởi tạo 4 nhãn mặc định đều là rỗng (chuẩn 1:1 JPAKMA)
         if not self.model.contains(ATTR_TOP_LABEL):
             self.model.put(ATTR_TOP_LABEL, "")
@@ -61,8 +75,22 @@ class LabeledWidget(Widget):
         # 1. Vẽ thân hình chữ nhật
         fill_color = self.color
         painter.setBrush(QBrush(fill_color if fill_color else QColor(RECT_COLOR_FILL)))
-        border_col = self.model.get("bordercolor", RECT_COLOR_BORDER)
-        painter.setPen(QPen(QColor(border_col), RECT_BORDER_WIDTH))
+        border_col = (
+            get_color(self.model, ATTR_BORDER_COLOR, None)
+            or get_color(self.model, "bordercolor", None)
+            or QColor(RECT_COLOR_BORDER)
+        )
+        pen_w = border_width(self.model, RECT_BORDER_WIDTH)
+        if pen_w > 0:
+            pen = QPen(border_col, pen_w)
+            dashes = self.model.get_string(ATTR_DASHES, "") if (hasattr(self, "model") and self.model) else ""
+            if dashes:
+                dp = parse_dash_pattern(dashes)
+                if dp:
+                    pen.setDashPattern(dp)
+            painter.setPen(pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRoundedRect(r, RECT_CORNER_RADIUS, RECT_CORNER_RADIUS)
 
         # Viền chọn khi đối tượng được chọn

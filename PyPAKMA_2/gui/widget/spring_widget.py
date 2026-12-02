@@ -16,7 +16,7 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
     SHAPE_PREFIX_SPRING, SPRING_DEFAULT_WIDTH, SPRING_DEFAULT_HEIGHT,
     SPRING_COLOR, SPRING_WIDTH, SPRING_DEFAULT_COILS, SPRING_LEAD_OFFSET,
-    ATTR_SEGMENTS, ATTR_BREADTH, ATTR_DASHES
+    ATTR_COLOR, ATTR_BORDER, ATTR_CLASS, ATTR_SEGMENTS, ATTR_BREADTH, ATTR_DASHES
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -39,13 +39,18 @@ class SpringWidget(ArrowWidget):
         self.lead_offset = SPRING_LEAD_OFFSET
         self.breadth = max(24.0, height)
 
-        self.fill_color = self.spring_color
+        self.fill_color = QColor(self.spring_color)
+        self.border_color = QColor(self.spring_color)
+        self.border_width = self.spring_width
 
         if hasattr(self, "model") and self.model:
             if ATTR_SEGMENTS not in self.model.data:
                 self.model.put(ATTR_SEGMENTS, self.num_coils)
-            if "color" not in self.model.data:
-                self.model.set_color("color", self.spring_color)
+            if ATTR_CLASS not in self.model.data:
+                if ATTR_COLOR not in self.model.data:
+                    self.model.set_color(ATTR_COLOR, self.spring_color)
+                if ATTR_BORDER not in self.model.data:
+                    self.model.put(ATTR_BORDER, self.spring_width)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         """Vẽ đường zigzag / harmonic của lò xo 360 độ từ p_from đến p_to."""
@@ -129,6 +134,8 @@ class SpringWidget(ArrowWidget):
             c = get_color(self.model, "color", None)
             if c:
                 self.spring_color = c
+                self.fill_color = QColor(c)
+                self.border_color = QColor(c)
             self.update()
 
     def create_property_dialog(self, parent=None):

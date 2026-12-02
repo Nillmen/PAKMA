@@ -19,6 +19,7 @@ from util.constants import (
     TEXT_SCROLLBAR_COLOR, TEXT_SCROLLBAR_ALPHA, TEXT_SCROLLBAR_WIDTH,
     ATTR_HTML, ATTR_ALIGN, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM,
     ATTR_FONT_FAMILY, ATTR_FONT_SIZE, ATTR_FONT_STYLE,
+    ATTR_COLOR, ATTR_CLASS,
     ATTR_URL, TEXTVIEW_HTML_SUFFIXES, TEXTVIEW_SCROLL_STEP
 )
 from util.i18n import tr
@@ -51,6 +52,8 @@ class TextAreaWidget(Widget):
 
         # FT-04: Text dong (apply_simulation_step ghi vao self.content).
         self.content = None
+        self.text_color = QColor(0, 0, 0)
+        self.border_color = QColor(180, 180, 180)
         self._scroll = 0.0
         self._file_signature = None
         self._file_text = ""
@@ -63,6 +66,9 @@ class TextAreaWidget(Widget):
             self.model.put(ATTR_ALIGN, 0)  # 0: Trai, 1: Giua, 2: Phai
             self.model.put(ATTR_FONT_SIZE, 10)
             self.model.put(ATTR_FONT_FAMILY, SHAPE_FONT_FAMILY)
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.text_color)
 
     def source_spec(self) -> Tuple[str, bool, tuple]:
         """(nội dung, là HTML?, khoá nhận dạng) của văn bản hiển thị.

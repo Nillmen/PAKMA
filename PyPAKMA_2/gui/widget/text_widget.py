@@ -14,7 +14,8 @@ from util.constants import (
     SHAPE_PREFIX_TEXT, TEXT_DEFAULT_WIDTH, TEXT_DEFAULT_HEIGHT,
     TEXT_COLOR_BG, TEXT_COLOR_BORDER, TEXT_COLOR_TEXT, TEXT_DEFAULT_CONTENT,
     TEXT_MIN_FONT_SIZE, TEXT_SCROLLBAR_COLOR,
-    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
+    ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM,
 )
 from util.dash_utils import parse_dash_pattern
 from util.i18n import tr
@@ -41,11 +42,14 @@ class TextWidget(Widget):
         self.supports_shear = True
         self.content = str(text) if text is not None else TEXT_DEFAULT_CONTENT
         self.text_color = QColor(TEXT_COLOR_TEXT)
-        # Đồng bộ nội dung mặc định vào WidgetModel (giống TextAreaWidget / TextViewWidget)
-        # để khi mở Properties thì ô Text hiển thị đúng chữ trên canvas thay vì trống.
+        self.border_color = QColor(Qt.GlobalColor.black)
+        # Đồng bộ nội dung và màu chữ mặc định vào WidgetModel (giống TextAreaWidget / TextViewWidget)
+        # để khi mở Properties thì ô Text và tab Display khớp đúng hiển thị trên canvas.
         if hasattr(self, "model") and self.model is not None:
             if text is not None or not self.model.contains(ATTR_TEXT):
                 self.model.put(ATTR_TEXT, self.content)
+            if ATTR_CLASS not in self.model.data and ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.text_color)
 
         self._init_handles()
 

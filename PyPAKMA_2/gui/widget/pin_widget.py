@@ -16,7 +16,7 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_PIN, PIN_DIAMETER, PIN_COLOR_DEFAULT, PIN_COLOR_BORDER, PIN_COLOR_CENTER,
     ATTR_RIGID_CONNECTION, ATTR_ANGLE, ATTR_TARGET_COUNT, ATTR_TARGET_NAME, ATTR_TARGET_KEY,
-    ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
     TARGET_CENTER, ATTR_FROM, ATTR_TO, ATTR_X, ATTR_Y
 )
 
@@ -38,6 +38,17 @@ class PinWidget(Widget):
                  width: float = PIN_DIAMETER, height: float = PIN_DIAMETER):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = False  # Chốt ghim có kích thước cố định chuẩn 18px
+        self.fill_color = QColor(PIN_COLOR_DEFAULT)
+        self.border_color = QColor(PIN_COLOR_BORDER)
+        self.border_width = 1.2
+
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if ATTR_COLOR not in self.model.data:
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if ATTR_BORDER_COLOR not in self.model.data and "bordercolor" not in self.model.data:
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if ATTR_BORDER not in self.model.data:
+                self.model.put(ATTR_BORDER, self.border_width)
 
         # Cấu hình mặc định trong WidgetModel
         if not self.model.contains(ATTR_RIGID_CONNECTION):

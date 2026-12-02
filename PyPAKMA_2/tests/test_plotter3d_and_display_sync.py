@@ -1,0 +1,307 @@
+# -*- coding: utf-8 -*-
+"""Kiểm thử Wave 1 (màu Plotter3DWidget & Plotter3DSheet) và Wave 2 (đồng bộ Preview tab Display cho toàn bộ 37 đối tượng Animation)."""
+import pytest
+from PyQt6.QtGui import QColor, QImage, QPainter
+
+from conftest import put_on_scene
+from gui.dlg.farb_sheet import FarbSheet
+from gui.dlg.plotter3d_sheet import Plotter3DSheet
+from gui.util.color_codec import get_color
+from gui.widget.arrow_widget import ArrowWidget
+from gui.widget.bar_widget import BarWidget
+from gui.widget.button_widget import ButtonWidget
+from gui.widget.chain_vector_widget import ChainVectorWidget
+from gui.widget.choice_widget import ChoiceWidget
+from gui.widget.circle_widget import CircleWidget
+from gui.widget.clock_widget import ClockWidget
+from gui.widget.coordinate_widget import CoordinateWidget
+from gui.widget.edit_widget import EditWidget
+from gui.widget.gauges.analog_gauge import AnalogGaugeWidget
+from gui.widget.gauges.digit_gauge import DigitGaugeWidget
+from gui.widget.gauges.linear_gauge_widget import LinearGaugeWidget
+from gui.widget.gauges.thermometer import ThermometerWidget
+from gui.widget.graphwidget.graph_widget import GraphWidget
+from gui.widget.image_widget import ImageWidget, MultiImageWidget
+from gui.widget.labeled_widget import LabeledWidget
+from gui.widget.line_widget import LineWidget
+from gui.widget.mouse_measure_widget import MouseMeasureWidget
+from gui.widget.multi_vector_widget import MultiVectorWidget
+from gui.widget.option_widget import OptionWidget
+from gui.widget.oval_widget import OvalWidget
+from gui.widget.pin_widget import PinWidget
+from gui.widget.plotter3d.plotter3d_widget import Plotter3DWidget
+from gui.widget.polygon_widget import PolygonWidget
+from gui.widget.rect_widget import RectWidget
+from gui.widget.resistor_chain_widget import ResistorChainWidget
+from gui.widget.scale_widget import ScaleWidget
+from gui.widget.scrollbar_widget import ScrollbarWidget
+from gui.widget.spring_widget import SpringWidget
+from gui.widget.text_area_widget import TextAreaWidget
+from gui.widget.text_view_widget import TextViewWidget
+from gui.widget.text_widget import TextWidget
+from gui.widget.touchpad_widget import TouchpadWidget
+from gui.widget.triangle_widget import TriangleWidget
+from gui.widget.vector_widget import VectorWidget
+from gui.widget.video_widget import VideoWidget
+from model.widget_model import WidgetModel
+from util.constants import (
+    ATTR_BORDER,
+    ATTR_BORDER_COLOR,
+    ATTR_CLASS,
+    ATTR_COLOR,
+    ATTR_PLOT3D_DRAW_MODE,
+    DEFAULT_BORDER_COLOR,
+    DEFAULT_FILL_COLOR,
+    ENGINE3D_FLAT_SHADING,
+    ENGINE3D_HIDDEN_LINE_REMOVAL,
+    ENGINE3D_WIREFRAME,
+    PLOTTER3D_COLOR_BG,
+    PLOTTER3D_COLOR_BORDER,
+)
+
+ALL_37_ANIMATION_WIDGETS = [
+    RectWidget, OvalWidget, CircleWidget, TriangleWidget, PolygonWidget,
+    LineWidget, ArrowWidget, BarWidget, SpringWidget, ResistorChainWidget,
+    VectorWidget, MultiVectorWidget, ChainVectorWidget, ClockWidget, ScaleWidget,
+    TextWidget, TextAreaWidget, TextViewWidget, LabeledWidget,
+    ButtonWidget, ChoiceWidget, OptionWidget, ScrollbarWidget, EditWidget, TouchpadWidget,
+    AnalogGaugeWidget, LinearGaugeWidget, DigitGaugeWidget, ThermometerWidget,
+    GraphWidget, Plotter3DWidget, CoordinateWidget, PinWidget, MouseMeasureWidget,
+    ImageWidget, MultiImageWidget, VideoWidget,
+]
+
+
+def _render_widget(widget, size=(220, 180)) -> QImage:
+    w, h = size
+    img = QImage(w, h, QImage.Format.Format_ARGB32)
+    img.fill(QColor(255, 255, 255))
+    painter = QPainter(img)
+    painter.translate(w / 2.0, h / 2.0)
+    widget.paint(painter, None)
+    painter.end()
+    return img
+
+
+# ============================================================================
+# WAVE 1: PLOTTER3D COLOR ARCHITECTURE
+# ============================================================================
+
+def test_plotter3d_display_preview_matches_defaults_and_saves_blue(qtbot):
+    p3d = Plotter3DWidget("p3d_disp")
+    put_on_scene(p3d)
+    dlg = p3d.create_property_dialog()
+    qtbot.addWidget(dlg)
+
+    farb = next(s for s in dlg.sheets if isinstance(s, FarbSheet))
+    assert farb.current_fill.name().upper() == QColor(PLOTTER3D_COLOR_BG).name().upper()
+    assert farb.current_border.name().upper() == QColor(PLOTTER3D_COLOR_BORDER).name().upper()
+    assert farb.cb_border.isChecked() is True
+    assert farb.spin_width.value() == 1
+
+    # Chọn màu xanh dương mặc định #3B82F6 ở Display phải lưu thành công
+    farb._set_fill_from_preset("#3B82F6")
+    dlg.save_properties()
+    saved = get_color(p3d.model, ATTR_COLOR, None)
+    assert saved is not None and saved.name().upper() == "#3B82F6"
+
+
+def test_plotter3d_surface_and_grid_colors_in_sheet_and_all_modes(qtbot):
+    p3d = Plotter3DWidget("p3d_surf")
+    put_on_scene(p3d)
+    dlg = p3d.create_property_dialog()
+    qtbot.addWidget(dlg)
+
+    sheet = next(s for s in dlg.sheets if isinstance(s, Plotter3DSheet))
+    # Không còn nút bgcolor trùng với Display
+    assert not hasattr(sheet, "btn_bgcolor")
+    assert hasattr(sheet, "btn_surface_color")
+    assert hasattr(sheet, "btn_scale_color")
+    assert hasattr(sheet, "btn_scale_auto")
+    assert sheet.btn_scale_auto.isEnabled() is False
+
+    # Đổi màu bề mặt 3D + màu lưới 3D
+    sheet._surface_color = QColor("#E11D48")
+    sheet._scale_color = QColor("#16A34A")
+    dlg.save_properties()
+    p3d.update_from_model()
+
+    assert get_color(p3d.model, "surfacecolor").name().upper() == "#E11D48"
+    assert get_color(p3d.model, "scalecolor").name().upper() == "#16A34A"
+    assert p3d.engine.surface_color.name().upper() == "#E11D48"
+    assert p3d.scale_color is not None and p3d.scale_color.name().upper() == "#16A34A"
+
+    # Kiểm tra cả 3 chế độ vẽ (Flat Shading, HLR, Wireframe) đều phản hồi đổi màu bề mặt
+    for mode in (ENGINE3D_FLAT_SHADING, ENGINE3D_HIDDEN_LINE_REMOVAL, ENGINE3D_WIREFRAME):
+        p3d.model.put(ATTR_PLOT3D_DRAW_MODE, mode)
+        p3d.model.set_color("surfacecolor", QColor("#E11D48"))
+        p3d.update_from_model()
+        img_red = _render_widget(p3d)
+
+        p3d.model.set_color("surfacecolor", QColor("#16A34A"))
+        p3d.update_from_model()
+        img_green = _render_widget(p3d)
+
+        assert img_red != img_green, f"Surface color did not affect render in mode {mode}"
+
+    # Nút Auto xóa scalecolor để quay về tự tương phản nền sáng/tối
+    dlg2 = p3d.create_property_dialog()
+    qtbot.addWidget(dlg2)
+    sheet2 = next(s for s in dlg2.sheets if isinstance(s, Plotter3DSheet))
+    assert sheet2.btn_scale_auto.isEnabled() is True
+    sheet2.btn_scale_auto.click()
+    assert sheet2.btn_scale_auto.isEnabled() is False
+    dlg2.save_properties()
+    p3d.update_from_model()
+    assert not p3d.model.contains("scalecolor")
+    assert p3d.scale_color is None
+
+
+def test_plotter3d_display_overrides_legacy_bgcolor_and_hlr_tracks_bg(qtbot):
+    # Mô phỏng file .pap cũ có bgcolor tối nhưng không có ATTR_COLOR
+    m = WidgetModel("p3d_legacy")
+    m.put(ATTR_CLASS, "de.uniwuerzburg.physik.pakma.gui.widget.plotter3d.Plotter3DWidget")
+    m.set_color("bgcolor", QColor("#0F172A"))
+    p3d = Plotter3DWidget(model=m)
+    put_on_scene(p3d)
+
+    # Preview tab Display phải phản ánh nền tối cũ (không bị fallback #3B82F6)
+    dlg = p3d.create_property_dialog()
+    qtbot.addWidget(dlg)
+    farb = next(s for s in dlg.sheets if isinstance(s, FarbSheet))
+    assert farb.current_fill.name().upper() == "#0F172A"
+
+    # Vẽ HLR trên nền tối -> engine.hlr_fill_color theo đúng nền tối
+    p3d.model.put(ATTR_PLOT3D_DRAW_MODE, ENGINE3D_HIDDEN_LINE_REMOVAL)
+    p3d.update_from_model()
+    _render_widget(p3d)
+    assert p3d.engine.hlr_fill_color.name().upper() == "#0F172A"
+
+    # Đổi màu nền ở Display -> ghi đè nền cũ (kể cả khi bgcolor vẫn còn trong model)
+    farb._set_fill_from_preset("#FEF08A")
+    dlg.save_properties()
+    p3d.update_from_model()
+    _render_widget(p3d)
+    assert p3d.engine.hlr_fill_color.name().upper() == "#FEF08A"
+
+    # Màu động (_anim_color) vẫn ưu tiên khi mô phỏng
+    p3d._anim_color = QColor("#1E293B")
+    _render_widget(p3d)
+    assert p3d.engine.hlr_fill_color.name().upper() == "#1E293B"
+
+
+# ============================================================================
+# WAVE 2: DISPLAY PREVIEW SYNC ACROSS ALL 37 ANIMATION WIDGETS
+# ============================================================================
+
+@pytest.mark.parametrize("widget_cls", ALL_37_ANIMATION_WIDGETS, ids=lambda c: c.__name__)
+def test_all_37_animation_widgets_display_preview_and_blue_save(qtbot, widget_cls):
+    w = widget_cls(f"{widget_cls.__name__.lower()}_test")
+    put_on_scene(w)
+    dlg = w.create_property_dialog()
+    qtbot.addWidget(dlg)
+
+    farb = next((s for s in dlg.sheets if isinstance(s, FarbSheet)), None)
+    if farb is None:
+        return
+
+    raw_color = w.model.get(ATTR_COLOR, None)
+    # Không bao giờ để Preview rơi vào fallback xanh #3B82F6 khi model chưa có màu
+    assert not (
+        raw_color is None and farb.current_fill.name().upper() == DEFAULT_FILL_COLOR.upper()
+    ), f"{widget_cls.__name__} fell back to unseeded DEFAULT_FILL_COLOR (#3B82F6)"
+
+    if farb._supports_fill_color:
+        farb._set_fill_from_preset("#3B82F6")
+        dlg.save_properties()
+        saved = get_color(w.model, ATTR_COLOR, None)
+        assert saved is not None and saved.name().upper() == "#3B82F6", (
+            f"{widget_cls.__name__} failed to save #3B82F6 preset"
+        )
+
+    if farb._supports_border:
+        raw_b = w.model.get(ATTR_BORDER_COLOR, None) or w.model.get("bordercolor", None)
+        assert not (
+            raw_b is None and farb.current_border.name().upper() == DEFAULT_BORDER_COLOR.upper()
+        ), f"{widget_cls.__name__} fell back to unseeded DEFAULT_BORDER_COLOR (#1D4ED8)"
+
+
+@pytest.mark.parametrize("widget_cls", [
+    Plotter3DWidget, AnalogGaugeWidget, LinearGaugeWidget, DigitGaugeWidget,
+    ThermometerWidget, CoordinateWidget, PinWidget, ArrowWidget, BarWidget,
+    ClockWidget, PolygonWidget, ScaleWidget, SpringWidget, LabeledWidget,
+    TextViewWidget,
+], ids=lambda c: c.__name__)
+def test_framed_widgets_show_border_enabled_in_display(qtbot, widget_cls):
+    w = widget_cls(f"{widget_cls.__name__.lower()}_bdr")
+    put_on_scene(w)
+    dlg = w.create_property_dialog()
+    qtbot.addWidget(dlg)
+    farb = next(s for s in dlg.sheets if isinstance(s, FarbSheet))
+    assert farb._effective_width() > 0, (
+        f"{widget_cls.__name__} draws a border/stroke by default but Display shows 0 px"
+    )
+
+
+@pytest.mark.parametrize("widget_cls", [
+    ImageWidget, MultiImageWidget, MouseMeasureWidget,
+], ids=lambda c: c.__name__)
+def test_transparent_media_and_icon_widgets_stay_transparent_on_noop_ok(qtbot, widget_cls):
+    w = widget_cls(f"{widget_cls.__name__.lower()}_noop")
+    put_on_scene(w)
+    assert not w.model.contains(ATTR_COLOR)
+    assert not w.model.contains(ATTR_BORDER)
+
+    dlg = w.create_property_dialog()
+    qtbot.addWidget(dlg)
+    farb = next(s for s in dlg.sheets if isinstance(s, FarbSheet))
+    assert farb.cb_border.isChecked() is False
+    assert farb.spin_width.value() == 0
+
+    # Bấm OK không đổi màu -> KHÔNG ghi đè ATTR_COLOR vào model (giữ nền ảnh/icon trong suốt)
+    dlg.save_properties()
+    assert not w.model.contains(ATTR_COLOR)
+    assert not w.model.contains(ATTR_BORDER)
+
+
+@pytest.mark.parametrize("widget_cls", [PolygonWidget, LabeledWidget], ids=lambda c: c.__name__)
+def test_polygon_and_labeled_border_color_renders_after_farb_save(qtbot, widget_cls):
+    w = widget_cls(f"{widget_cls.__name__.lower()}_bcol")
+    put_on_scene(w)
+    dlg = w.create_property_dialog()
+    qtbot.addWidget(dlg)
+
+    farb = next(s for s in dlg.sheets if isinstance(s, FarbSheet))
+    farb._set_border_from_preset("#DC2626")
+    farb.spin_width.setValue(4)
+    dlg.save_properties()
+    w.update_from_model()
+
+    img = _render_widget(w, (160, 120))
+    # Xác nhận thực sự có pixel viền đỏ (trước đây QColor(int âm) làm viền sai/lỗi)
+    has_red = False
+    for x in range(img.width()):
+        for y in range(img.height()):
+            c = img.pixelColor(x, y)
+            if c.red() > 190 and c.green() < 60 and c.blue() < 60:
+                has_red = True
+                break
+        if has_red:
+            break
+    assert has_red, f"{widget_cls.__name__} did not render saved red border color"
+
+
+def test_legacy_pap_text_widgets_preview_text_color_not_blue(qtbot):
+    for cls, expected_hex in ((TextWidget, "#0F172A"), (TextAreaWidget, "#000000")):
+        w = cls(f"legacy_{cls.__name__.lower()}")
+        # Giả lập file .pap cũ không có key ATTR_COLOR
+        w.model.put(ATTR_CLASS, f"legacy.{cls.__name__}")
+        w.model.remove(ATTR_COLOR)
+        w.update_from_model()
+
+        dlg = w.create_property_dialog()
+        qtbot.addWidget(dlg)
+        farb = next(s for s in dlg.sheets if isinstance(s, FarbSheet))
+        assert farb.current_fill.name().upper() == expected_hex
+        # OK mà không chỉnh -> giữ nguyên file cũ không thêm ATTR_COLOR
+        dlg.save_properties()
+        assert not w.model.contains(ATTR_COLOR)
