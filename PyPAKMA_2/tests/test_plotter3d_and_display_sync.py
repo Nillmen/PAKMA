@@ -603,4 +603,201 @@ def test_polygon_master_detail_layout_picker_sync_and_shape_bar(qtbot):
     assert poly2.is_vertex_editing() is True
 
 
+def test_polygon_drawn_open_close_and_mode_toggle_zero_drift(qtbot):
+    """Vẽ đa giác lõm 6 đỉnh bằng PolygonDrawingStrategy: mở/tắt Properties và đổi qua lại
+    Points <-> Location (Formula) không bao giờ làm nhảy vị trí hay tách rời khung bao xanh."""
+    from PyQt6.QtCore import QPointF, Qt
+    from gui.control.polygon_drawing_strategy import PolygonDrawingStrategy
+    from gui.dlg.ort_sheet import OrtSheet
+    from gui.widget.polygon_widget import PolygonWidget
+    from gui.widget.widget_panel import WidgetPanel
+    from util.constants import ATTR_X, ATTR_Y, POS_SOURCE_LOCATION, POS_SOURCE_POINTS
+
+    class _Ev:
+        def __init__(self, pt, btn=Qt.MouseButton.LeftButton):
+            self._pt = pt
+            self._btn = btn
+        def scenePos(self):
+            return self._pt
+        def button(self):
+            return self._btn
+
+    panel = WidgetPanel()
+    raw_verts = [
+        QPointF(436.0, -352.0),
+        QPointF(516.0, -327.0),
+        QPointF(418.0, -245.0),
+        QPointF(320.0, -295.0),
+        QPointF(340.0, -380.0),
+        QPointF(500.0, -400.0),
+    ]
+    strat = PolygonDrawingStrategy(panel, raw_verts[0])
+    for pt in raw_verts[1:]:
+        strat.mouse_press(_Ev(pt))
+    strat.mouse_press(_Ev(raw_verts[-1], btn=Qt.MouseButton.RightButton))
+
+    polys = [it for it in panel.items() if isinstance(it, PolygonWidget)]
+    assert len(polys) == 1
+    poly = polys[0]
+    poly.end_vertex_edit()
+
+    def _scene_verts():
+        return [(poly.mapToScene(p).x(), poly.mapToScene(p).y()) for p in poly.get_points()]
+
+    def _assert_bbox_wraps_poly(tol=1e-4):
+        br = poly.get_points().boundingRect()
+        r = poly.rect()
+        assert br.left() == pytest.approx(r.left(), abs=tol)
+        assert br.right() == pytest.approx(r.right(), abs=tol)
+        assert br.top() == pytest.approx(r.top(), abs=tol)
+        assert br.bottom() == pytest.approx(r.bottom(), abs=tol)
+
+    # 1. model['x'/'y'] ngay sau khi vẽ phải khớp góc trên-trái (không phải tâm cx/cy)
+    mx, my = poly.model_xy_from_pos(poly.pos())
+    assert float(poly.model.get(ATTR_X)) == pytest.approx(mx, abs=1e-5)
+    assert float(poly.model.get(ATTR_Y)) == pytest.approx(my, abs=1e-5)
+    _assert_bbox_wraps_poly()
+
+    init_pos = QPointF(poly.pos())
+    init_rect = poly.rect()
+    init_verts = _scene_verts()
+    init_data = dict(poly.model.data)
+
+    # 2. Mở Properties và bấm đổi qua lại Location <-> Points nhiều lần: 0px trôi + khung luôn ôm sát
+    dlg = poly.create_property_dialog()
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    for mode in (POS_SOURCE_LOCATION, POS_SOURCE_POINTS, POS_SOURCE_LOCATION, POS_SOURCE_POINTS):
+        ort.set_pos_source(mode)
+        assert poly.pos().x() == pytest.approx(init_pos.x(), abs=1e-4)
+        assert poly.pos().y() == pytest.approx(init_pos.y(), abs=1e-4)
+        assert poly.rect().width() == pytest.approx(init_rect.width(), abs=1e-4)
+        assert poly.rect().height() == pytest.approx(init_rect.height(), abs=1e-4)
+        _assert_bbox_wraps_poly()
+        for (ax, ay), (bx, by) in zip(_scene_verts(), init_verts):
+            assert ax == pytest.approx(bx, abs=1e-4)
+            assert ay == pytest.approx(by, abs=1e-4)
+
+    # 3. Cancel giữ nguyên 100% vị trí, khung, đỉnh và model
+    dlg.reject()
+    assert poly.pos().x() == pytest.approx(init_pos.x(), abs=1e-4)
+    assert poly.pos().y() == pytest.approx(init_pos.y(), abs=1e-4)
+    assert dict(poly.model.data) == init_data
+    _assert_bbox_wraps_poly()
+
+    # 4. Mở lại rồi bấm OK không sửa gì -> vẫn đứng yên tuyệt đối
+    dlg2 = poly.create_property_dialog()
+    qtbot.addWidget(dlg2)
+    dlg2._on_ok()
+    poly.update_from_model()
+    assert poly.pos().x() == pytest.approx(init_pos.x(), abs=1e-4)
+    assert poly.pos().y() == pytest.approx(init_pos.y(), abs=1e-4)
+    _assert_bbox_wraps_poly()
+
+
+def test_polygon_live_preview_location_points_edit_and_bbox_alignment(qtbot):
+    """Sửa X/Width/Height ở tab Formula, đổi qua Points, tăng số đỉnh/tắt Closed rồi lưu ở Formula:
+    khung bao luôn bám chặt hình, Cancel không làm bẩn model, OK không scale kép hay ghi đè pos_source."""
+    from PyQt6.QtCore import QPointF
+    from gui.dlg.ort_sheet import OrtSheet
+    from gui.widget.polygon_widget import PolygonWidget
+    from util.constants import (
+        ATTR_IS_CLOSED, ATTR_POINTS_COUNT, ATTR_POS_SOURCE,
+        POS_SOURCE_LOCATION, POS_SOURCE_POINTS,
+    )
+
+    poly = PolygonWidget("poly_sync_edit", width=100.0, height=80.0)
+    put_on_scene(poly)
+    poly.setPos(250.0, 180.0)
+
+    def _assert_bbox_wraps_poly(tol=1e-3):
+        br = poly.get_points().boundingRect()
+        r = poly.rect()
+        assert br.left() == pytest.approx(r.left(), abs=tol)
+        assert br.right() == pytest.approx(r.right(), abs=tol)
+        assert br.top() == pytest.approx(r.top(), abs=tol)
+        assert br.bottom() == pytest.approx(r.bottom(), abs=tol)
+
+    orig_pos = QPointF(poly.pos())
+    orig_data = dict(poly.model.data)
+
+    # 1. Live preview đổi X, Width, Height ở Formula -> quay về Points -> quay lại Formula -> Cancel
+    dlg = poly.create_property_dialog()
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    ort.set_pos_source(POS_SOURCE_LOCATION)
+    ort.edit_x.setText("360")
+    ort.edit_w.setText("200")
+    ort.edit_h.setText("120")
+    ort._preview_location(force=True)
+    ort._live_preview_size(force=True)
+    assert poly.pos().x() == pytest.approx(360.0, abs=1e-3)
+    assert poly.rect().width() == pytest.approx(200.0, abs=1e-3)
+    assert poly.rect().height() == pytest.approx(120.0, abs=1e-3)
+    _assert_bbox_wraps_poly()
+    assert dict(poly.model.data) == orig_data  # live preview không ghi bẩn model
+
+    # Quay về Points: cả hình LẪN khung bao phải về đúng vị trí Points (không tách rời)
+    ort.set_pos_source(POS_SOURCE_POINTS)
+    assert poly.pos().x() == pytest.approx(orig_pos.x(), abs=1e-3)
+    assert poly.rect().width() == pytest.approx(100.0, abs=1e-3)
+    _assert_bbox_wraps_poly()
+
+    # Tăng số đỉnh 3 -> 5 & tắt Closed trong live preview vẫn giữ model sạch
+    ort.spin_poly_vertices.setValue(5)
+    ort.polygon_points_sheet.chk_closed.setChecked(False)
+    assert len(poly._raw_points()) == 5
+    assert poly._is_closed() is False
+    _assert_bbox_wraps_poly()
+    assert dict(poly.model.data) == orig_data
+
+    # Cancel khôi phục 100% (không bị double-scale trong update_from_model)
+    dlg.reject()
+    assert poly.pos().x() == pytest.approx(orig_pos.x(), abs=1e-3)
+    assert poly.rect().width() == pytest.approx(100.0, abs=1e-3)
+    assert poly.rect().height() == pytest.approx(80.0, abs=1e-3)
+    assert len(poly._raw_points()) == 3
+    assert poly._is_closed() is True
+    assert dict(poly.model.data) == orig_data
+    _assert_bbox_wraps_poly()
+
+    # 2. Mở lại: đổi X=360, W=200, H=120 ở Formula + tăng đỉnh 3 -> 5 + tắt Closed rồi OK
+    dlg2 = poly.create_property_dialog()
+    qtbot.addWidget(dlg2)
+    ort2 = next(s for s in dlg2.sheets if isinstance(s, OrtSheet))
+    ort2.set_pos_source(POS_SOURCE_LOCATION)
+    ort2.edit_x.setText("360")
+    ort2.edit_w.setText("200")
+    ort2.edit_h.setText("120")
+    ort2._preview_location(force=True)
+    ort2._live_preview_size(force=True)
+    ort2.spin_poly_vertices.setValue(5)
+    ort2.polygon_points_sheet.chk_closed.setChecked(False)
+    dlg2._on_ok()
+    poly.update_from_model()
+
+    assert poly.model.get(ATTR_POS_SOURCE) == POS_SOURCE_LOCATION
+    assert poly.model.get_int(ATTR_POINTS_COUNT, 0) == 5
+    assert poly.model.get_int(ATTR_IS_CLOSED, 1) == 0
+    assert poly.pos().x() == pytest.approx(360.0, abs=1e-3)
+    assert poly.rect().width() == pytest.approx(200.0, abs=1e-3)
+    assert poly.rect().height() == pytest.approx(120.0, abs=1e-3)
+    _assert_bbox_wraps_poly()
+
+    # 3. Mở lại Properties lần 3: đổi qua lại Points <-> Location phải khớp 100%, 0px nhảy
+    dlg3 = poly.create_property_dialog()
+    qtbot.addWidget(dlg3)
+    ort3 = next(s for s in dlg3.sheets if isinstance(s, OrtSheet))
+    ort3.set_pos_source(POS_SOURCE_POINTS)
+    assert poly.pos().x() == pytest.approx(360.0, abs=1e-3)
+    assert poly.rect().width() == pytest.approx(200.0, abs=1e-3)
+    _assert_bbox_wraps_poly()
+    ort3.set_pos_source(POS_SOURCE_LOCATION)
+    assert poly.pos().x() == pytest.approx(360.0, abs=1e-3)
+    assert poly.rect().width() == pytest.approx(200.0, abs=1e-3)
+    _assert_bbox_wraps_poly()
+    dlg3.reject()
+
+
+
 

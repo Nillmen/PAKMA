@@ -550,6 +550,8 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             try:
                 if hasattr(w, "_preview_points"):
                     w._preview_points = None
+                if hasattr(w, "_preview_is_closed"):
+                    w._preview_is_closed = None
                 if hasattr(w, "update_from_model"):
                     w.update_from_model()
                 if getattr(self, "_initial_pos", None) is not None and hasattr(w, "setPos"):

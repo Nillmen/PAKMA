@@ -152,6 +152,9 @@ class PolygonWidget(Widget):
 
     def _is_closed(self) -> bool:
         """Đa giác kín (vẽ thêm cạnh nối đỉnh cuối về đỉnh đầu) hay đường hở."""
+        preview_closed = getattr(self, "_preview_is_closed", None)
+        if preview_closed is not None:
+            return bool(preview_closed)
         try:
             return bool(self.model.get_int(ATTR_IS_CLOSED, 1))
         except Exception:
@@ -281,22 +284,31 @@ class PolygonWidget(Widget):
                             r.top() + (p.y() - old_r.top()) / old_r.height() * r.height())
                     for p in pts
                 ]
-                self._write_points(scaled)
+                if getattr(self, "_preview_no_model_write", False):
+                    self._preview_points = scaled
+                else:
+                    self._write_points(scaled)
         super().setRect(r, update_pivot=update_pivot)
 
     def update_from_model(self):
-        """Nạp hình học từ model; lần đầu không co giãn đỉnh đã lưu."""
-        if not self._geometry_ready and hasattr(self, "model") and self.model:
+        """Nạp hình học từ model; luôn giữ nguyên đỉnh đã lưu (không tự co giãn kép theo khung tạm)."""
+        self._preview_points = None
+        self._preview_is_closed = None
+        if hasattr(self, "model") and self.model:
             self._scaling_points = True
             try:
                 super().update_from_model()
             finally:
                 self._scaling_points = False
-            self._geometry_ready = True
-            self._normalize_legacy_points()
+            if not self._geometry_ready:
+                self._geometry_ready = True
+                self._normalize_legacy_points()
+            self.point_names = tuple(f"P{i + 1}" for i in range(self._point_count()))
         else:
             super().update_from_model()
         self._layout_handles()
+        self.prepareGeometryChange()
+        self.update()
 
     def _sync_bounds_to_points(self):
         """Đặt lại khung = bao ngoài các đỉnh, giữ nguyên vị trí nhìn thấy.
@@ -329,6 +341,50 @@ class PolygonWidget(Widget):
         delta = target - self.mapToScene(QPointF(0.0, 0.0))
         if abs(delta.x()) > 1e-9 or abs(delta.y()) > 1e-9:
             self.setPos(self.pos() + delta)
+        if not getattr(self, "_preview_no_model_write", False):
+            self.sync_model_position_from_geometry()
+            if not getattr(self, "_in_simulation_step", False):
+                self.sync_point_binding_cache_from_geometry()
+        self._layout_handles()
+        self.prepareGeometryChange()
+        self.update()
+
+    def preview_polygon_scene_points(self, scene_points, closed: Optional[bool] = None):
+        """Xem trước SỐNG danh sách đỉnh (toạ độ Scene) kèm khung bao & 8 tay nắm mà KHÔNG ghi model."""
+        if not scene_points:
+            return
+        local_pts = [self.mapFromScene(QPointF(float(p[0]), float(p[1]))) for p in scene_points]
+        bounds = pg.points_bounds([(p.x(), p.y()) for p in local_pts])
+        if bounds is None:
+            return
+        min_x, min_y, max_x, max_y = bounds
+        w = max(max_x - min_x, SHAPE_MIN_WIDTH)
+        h = max(max_y - min_y, SHAPE_MIN_HEIGHT)
+        cx = (min_x + max_x) / 2.0
+        cy = (min_y + max_y) / 2.0
+
+        target = self.mapToScene(QPointF(cx, cy))
+        shifted = [QPointF(p.x() - cx, p.y() - cy) for p in local_pts]
+
+        prev_no_write = getattr(self, "_preview_no_model_write", False)
+        prev_ign = getattr(self, "_ignore_position_change", False)
+        prev_scale = getattr(self, "_scaling_points", False)
+        self._preview_no_model_write = True
+        self._ignore_position_change = True
+        self._scaling_points = True
+        try:
+            self._preview_points = shifted
+            if closed is not None:
+                self._preview_is_closed = bool(closed)
+            self.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=False)
+            delta = target - self.mapToScene(QPointF(0.0, 0.0))
+            if abs(delta.x()) > 1e-9 or abs(delta.y()) > 1e-9:
+                self.setPos(self.pos() + delta)
+        finally:
+            self._scaling_points = prev_scale
+            self._ignore_position_change = prev_ign
+            self._preview_no_model_write = prev_no_write
+        self._layout_handles()
         self.prepareGeometryChange()
         self.update()
 
@@ -461,6 +517,8 @@ class PolygonWidget(Widget):
             self._scaling_points = False
         pos = state["pos"]
         self.setPos(pos.x(), pos.y())
+        self.sync_model_position_from_geometry()
+        self._layout_handles()
         self.prepareGeometryChange()
         self.update()
 

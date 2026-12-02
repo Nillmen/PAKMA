@@ -217,17 +217,22 @@ class PolygonDrawingStrategy(ControlStrategy):
 
         name = self.panel.generate_name(PolygonWidget.PREFIX)
         widget = PolygonWidget(name=name, parent=None, width=w, height=h)
-        widget.setPos(cx, cy)
-        widget.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=True)
-        widget._write_points(local_pts)
+        widget._scaling_points = True
+        try:
+            widget.setPos(cx, cy)
+            widget.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=True)
+            widget._write_points(local_pts)
+        finally:
+            widget._scaling_points = False
 
         if hasattr(widget, "model") and widget.model:
             widget.model.put(ATTR_POINTS_COUNT, len(local_pts))
             widget.model.put(ATTR_IS_CLOSED, 1 if is_closed else 0)
-            widget.model.put(ATTR_X, cx)
-            widget.model.put(ATTR_Y, cy)
             widget.model.put(ATTR_WIDTH, w)
             widget.model.put(ATTR_HEIGHT, h)
+            # Lưu x/y theo quy ước chung (góc trên-trái = pos + rect.topLeft),
+            # tránh ghi nhầm tâm (cx, cy) gây nhảy (w/2, h/2) khi mở/đóng Properties.
+            widget.sync_model_position_from_geometry()
 
         cmd = CreateWidgetCommand(self.panel, widget)
         processor = self.get_command_processor()

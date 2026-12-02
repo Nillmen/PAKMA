@@ -89,6 +89,23 @@ def _clean(value: float):
     return int(value) if float(value).is_integer() else float(value)
 
 
+class _ReadOnlyPolyGeometry:
+    """Adapter chỉ-đọc từ ảnh chụp toạ độ Scene các đỉnh, tránh bị lệch bởi live preview của widget."""
+
+    kind = "poly"
+
+    def __init__(self, scene_points: Sequence[Tuple[float, float]]):
+        self._pts = [(float(x), float(y)) for x, y in scene_points]
+
+    def read_point(self, model, point):
+        s = (point or "").strip().upper()
+        if len(s) >= 2 and s[0] == "P" and s[1:].isdigit():
+            idx = int(s[1:]) - 1
+            if 0 <= idx < len(self._pts):
+                return self._pts[idx]
+        return None
+
+
 class PolygonVertexPicker(QFrame):
     """Sơ đồ đa giác thu nhỏ tương tác: vẽ đúng hình hiện tại với nhãn P1..PN và cho bấm chọn đỉnh."""
 
@@ -129,7 +146,7 @@ class PolygonVertexPicker(QFrame):
 
     def _draw_area(self) -> QRectF:
         r = QRectF(self.rect())
-        return r.adjusted(24.0, 17.0, -24.0, -24.0)
+        return r.adjusted(24.0, 19.0, -24.0, -30.0)
 
     def _recompute_screen_points(self):
         self._screen_pts = []
@@ -271,7 +288,7 @@ class PolygonVertexPicker(QFrame):
                 else:
                     ux, uy = vx / dist, vy / dist
                 lx = max(r.left() + 14.0, min(r.right() - 14.0, pt.x() + ux * 14.0))
-                ly = max(r.top() + 9.0, min(r.bottom() - 22.0, pt.y() + uy * 13.0))
+                ly = max(r.top() + 9.0, min(r.bottom() - 20.0, pt.y() + uy * 13.0))
                 lbl_font.setBold(is_sel)
                 painter.setFont(lbl_font)
                 painter.setPen(QPen(QColor(COLOR_POLY_PICKER_LABEL_SEL if is_sel else COLOR_POLY_PICKER_LABEL)))
@@ -304,6 +321,7 @@ class PolygonPointsSheet(PropertyDialogSheet):
         self._loading = False
         self._loaded_once = False
         self._vertex_count_changed = False
+        self._initial_scene_points: List[Tuple[float, float]] = []
         self._pending_scene_points: Optional[List[Tuple[float, float]]] = None
 
         root = QVBoxLayout(self)
@@ -475,6 +493,12 @@ class PolygonPointsSheet(PropertyDialogSheet):
 
     def _on_closed_toggled(self, checked: bool):
         self.vertex_picker.set_closed(checked)
+        if not getattr(self, "_loading", False) and self.widget is not None:
+            self.widget._preview_is_closed = bool(checked)
+            self.widget.update()
+            sc = self.widget.scene() if hasattr(self.widget, "scene") else None
+            if sc is not None:
+                sc.update()
 
     def _on_table_row_changed(self, row: int, _col: int, _prev_row: int, _prev_col: int):
         if row >= 0 and row < len(self._rows):
@@ -657,10 +681,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
             return
         self.preview_live()
 
-    def _current_scene_points(self) -> List[Tuple[float, float]]:
-        """Lấy tọa độ scene hiện tại của tất cả các đỉnh (ưu tiên danh sách đang chờ đổi số đỉnh)."""
-        if self._pending_scene_points is not None:
-            return list(self._pending_scene_points)
+    def _read_widget_scene_points(self) -> List[Tuple[float, float]]:
+        """Đọc trực tiếp toạ độ Scene hiện tại của các đỉnh trên widget (trước khi preview dời)."""
         if self.widget is not None and hasattr(self.widget, "_raw_points"):
             pts = self.widget._raw_points()
             if pts:
@@ -676,6 +698,55 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 return out
         return [(float(x), float(y)) for x, y in self._saved_nums]
 
+    def _base_scene_points(self) -> List[Tuple[float, float]]:
+        """Ảnh chụp toạ độ Scene bất biến cho live preview & đổi số đỉnh (không bị lệch bởi tab Location)."""
+        if self._pending_scene_points is not None:
+            return list(self._pending_scene_points)
+        if self._initial_scene_points:
+            return list(self._initial_scene_points)
+        return self._read_widget_scene_points()
+
+    def _current_scene_points(self) -> List[Tuple[float, float]]:
+        """Lấy tọa độ scene hiện tại của tất cả các đỉnh (ưu tiên ảnh chụp chuẩn thay vì trạng thái preview tạm)."""
+        return self._base_scene_points()
+
+    def restore_location_preview_base(self):
+        """Khôi phục hình dạng cơ sở (đỉnh & khung bao gốc, hoặc _pending_scene_points nếu đã đổi số đỉnh)
+        trước khi áp live preview chế độ Location (Formula), tránh sót biến dạng từ tab Points."""
+        if self.widget is None or self.model is None:
+            return
+        if self._pending_scene_points is not None:
+            if hasattr(self.widget, "preview_polygon_scene_points"):
+                self.widget.preview_polygon_scene_points(
+                    self._pending_scene_points,
+                    closed=self.chk_closed.isChecked(),
+                )
+            return
+        prev_no_write = getattr(self.widget, "_preview_no_model_write", False)
+        prev_ign = getattr(self.widget, "_ignore_position_change", False)
+        prev_scale = getattr(self.widget, "_scaling_points", False)
+        self.widget._preview_no_model_write = True
+        self.widget._ignore_position_change = True
+        self.widget._scaling_points = True
+        try:
+            self.widget._preview_points = None
+            self.widget._preview_is_closed = bool(self.chk_closed.isChecked())
+            w0 = float(self.model.get("width", self.widget._rect.width()))
+            h0 = float(self.model.get("height", self.widget._rect.height()))
+            self.widget.setRect(QRectF(-w0 / 2.0, -h0 / 2.0, w0, h0), update_pivot=False)
+            if self.model.contains("x") and self.model.contains("y"):
+                self.widget.setPos(self.widget.pos_from_model_xy(
+                    float(self.model.get("x")), float(self.model.get("y"))
+                ))
+        finally:
+            self.widget._scaling_points = prev_scale
+            self.widget._ignore_position_change = prev_ign
+            self.widget._preview_no_model_write = prev_no_write
+        if hasattr(self.widget, "_layout_handles"):
+            self.widget._layout_handles()
+        self.widget.prepareGeometryChange()
+        self.widget.update()
+
     def _refresh_picker(self, coords: Optional[dict] = None):
         points = self._points()
         if coords:
@@ -688,13 +759,13 @@ class PolygonPointsSheet(PropertyDialogSheet):
             closed=self.chk_closed.isChecked(),
         )
 
-    def change_vertex_count(self, new_count: int) -> bool:
+    def change_vertex_count(self, new_count: int, preview: bool = True) -> bool:
         """Đổi số đỉnh đa giác mà không phá hình (giống PolygonWidget.set_vertex_count).
         Giữ model sạch cho tới khi bấm OK; Cancel khôi phục nguyên vẹn."""
         new_count = int(new_count)
         if new_count < POLYGON_MIN_POINTS or new_count > POLYGON_MAX_POINTS:
             return False
-        cur_pts = self._current_scene_points()
+        cur_pts = self._base_scene_points()
         cur_count = len(cur_pts)
         if cur_count == 0 or new_count == cur_count:
             return True
@@ -772,11 +843,14 @@ class PolygonPointsSheet(PropertyDialogSheet):
         finally:
             self._loading = False
 
-        self.preview_live()
+        if preview:
+            self.preview_live()
+        else:
+            self._refresh_picker()
         return True
 
     def preview_live(self):
-        """Xem trước SỐNG hình học các đỉnh Polygon trên Canvas và sơ đồ mini mà không ghi model."""
+        """Xem trước SỐNG hình học các đỉnh Polygon trên Canvas và sơ đồ mini mà KHÔNG ghi model."""
         if self.model is None or self.geometry is None or self.widget is None:
             self._refresh_picker()
             return
@@ -789,27 +863,34 @@ class PolygonPointsSheet(PropertyDialogSheet):
         from model.widget_model import WidgetModel
         tmp = WidgetModel(getattr(self.model, "name", ""))
         tmp.data = dict(self.model.data)
+        base_pts = self._base_scene_points()
         if self._pending_scene_points is not None:
             tmp.put(ATTR_POINTS_COUNT, len(self._pending_scene_points))
-            self.geometry.apply(tmp, self._pending_scene_points)
         self._write_rows_to_model(tmp)
-        prev_pts = getattr(self.widget, "_preview_points", None)
-        self.widget._preview_points = None
+        ro_geom = _ReadOnlyPolyGeometry(base_pts) if base_pts else self.geometry
         try:
             visiting = set()
             coords = {
                 p: resolve_point_live(
-                    tmp, p, self._lookup, visiting, self.geometry,
+                    tmp, p, self._lookup, visiting, ro_geom,
                     eval_var=self._eval_var_design,
                 )
                 for p in points
             }
         except Exception:
-            self.widget._preview_points = prev_pts
             self._refresh_picker()
             return
         self._refresh_picker(coords)
-        self.widget.preview_points_visual(coords)
+        if hasattr(self.widget, "preview_polygon_scene_points"):
+            pts_list = [coords[p] for p in points if p in coords and coords[p] is not None]
+            if pts_list:
+                self.widget.preview_polygon_scene_points(
+                    pts_list, closed=self.chk_closed.isChecked()
+                )
+                if self.widget.scene():
+                    self.widget.scene().update()
+        else:
+            self.widget.preview_points_visual(coords)
 
     def _write_rows_to_model(self, target_model):
         for i, (point, mode_combo, ref_combo, x_edit, y_edit) in enumerate(self._rows):
@@ -869,6 +950,7 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 self.widget.point_names = tuple(
                     f"P{i + 1}" for i in range(self.widget._point_count()))
                 points = self.widget.point_names
+            self._initial_scene_points = self._read_widget_scene_points()
 
             bindings = [read_binding(model, p, self.geometry) for p in points]
             extra = [v for b in bindings for v in (b.var_x, b.var_y) if v]
@@ -928,13 +1010,20 @@ class PolygonPointsSheet(PropertyDialogSheet):
         self.save_shape_options(model)
         points = self._points()
         if not force and not self.is_dirty():
-            if self.geometry is not None:
+            if self.widget is not None:
+                if hasattr(self.widget, "_preview_points"):
+                    self.widget._preview_points = None
+                if hasattr(self.widget, "_preview_is_closed"):
+                    self.widget._preview_is_closed = None
+            base_pts = self._base_scene_points()
+            ro_geom = _ReadOnlyPolyGeometry(base_pts) if base_pts else self.geometry
+            if ro_geom is not None:
                 for p in points:
                     if model.contains(point_attr(p, "x")) or model.contains(point_attr(p, "y")):
-                        b = read_binding(model, p, self.geometry)
+                        b = read_binding(model, p, ro_geom)
                         if (b.mode == MODE_ABSOLUTE and not b.polar
                                 and not b.displace and not b.has_variable):
-                            cur = self.geometry.read_point(model, p)
+                            cur = ro_geom.read_point(model, p)
                             if cur is not None:
                                 model.put(point_attr(p, "x"), _clean(cur[0]))
                                 model.put(point_attr(p, "y"), _clean(cur[1]))
@@ -945,12 +1034,17 @@ class PolygonPointsSheet(PropertyDialogSheet):
         self._write_rows_to_model(model)
 
         if self.geometry is not None and points:
-            if self.widget is not None and hasattr(self.widget, "_preview_points"):
-                self.widget._preview_points = None
+            if self.widget is not None:
+                if hasattr(self.widget, "_preview_points"):
+                    self.widget._preview_points = None
+                if hasattr(self.widget, "_preview_is_closed"):
+                    self.widget._preview_is_closed = None
+            base_pts = self._base_scene_points()
+            ro_geom = _ReadOnlyPolyGeometry(base_pts) if base_pts else self.geometry
             visiting = set()
             coords = {
                 p: resolve_point_live(
-                    model, p, self._lookup, visiting, self.geometry,
+                    model, p, self._lookup, visiting, ro_geom,
                     eval_var=self._eval_var_design,
                 )
                 for p in points

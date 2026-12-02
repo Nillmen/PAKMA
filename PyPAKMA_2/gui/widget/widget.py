@@ -1496,6 +1496,8 @@ class Widget(QGraphicsItem):
             self._has_runtime_geometry = False
         if hasattr(self, "_preview_points"):
             self._preview_points = None
+        if hasattr(self, "_preview_is_closed"):
+            self._preview_is_closed = None
         if hasattr(self, "model") and self.model:
             if hasattr(self.model, "name") and self.model.name and self.model.name != self.name:
                 self.name = self.model.name
@@ -2586,12 +2588,20 @@ class Widget(QGraphicsItem):
                         self._layout_handles()
                     self.update()
             elif geom.kind == "poly":
-                pts_names = getattr(self, "point_names", ())
-                pts = [coords.get(p) for p in pts_names]
-                if pts and all(p is not None for p in pts):
-                    self.prepareGeometryChange()
-                    self._preview_points = [self.mapFromScene(QPointF(p[0], p[1])) for p in pts]
-                    self.update()
+                from gui.widget.polygon_widget import poly_index_of
+                ordered = sorted(
+                    ((poly_index_of(k), v) for k, v in coords.items()
+                     if poly_index_of(k) is not None and v is not None),
+                    key=lambda kv: kv[0],
+                )
+                pts = [v for _, v in ordered]
+                if pts:
+                    if hasattr(self, "preview_polygon_scene_points"):
+                        self.preview_polygon_scene_points(pts)
+                    else:
+                        self.prepareGeometryChange()
+                        self._preview_points = [self.mapFromScene(QPointF(p[0], p[1])) for p in pts]
+                        self.update()
         finally:
             self._preview_no_model_write = prev_no_write
             self._ignore_position_change = prev_ign

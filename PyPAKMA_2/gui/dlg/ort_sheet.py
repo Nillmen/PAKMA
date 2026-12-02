@@ -654,7 +654,7 @@ class OrtSheet(PropertyDialogSheet):
         cur_n = len(self.polygon_points_sheet._rows)
         if value == cur_n:
             return
-        if not self.polygon_points_sheet.change_vertex_count(value):
+        if not self.polygon_points_sheet.change_vertex_count(value, preview=False):
             self.spin_poly_vertices.blockSignals(True)
             self.spin_poly_vertices.setValue(cur_n)
             self.spin_poly_vertices.blockSignals(False)
@@ -666,6 +666,8 @@ class OrtSheet(PropertyDialogSheet):
                    "only vertices lying on a straight edge can be removed. Use "
                    "\"Edit path\" to drag or insert vertices."),
             )
+            return
+        self._sync_live_preview_for_active_mode()
 
     def _on_poly_edit_on_canvas(self):
         widget = self._resolve_owner_widget()
@@ -1097,6 +1099,8 @@ class OrtSheet(PropertyDialogSheet):
         if self._is_fromto:
             self._live_preview_fromto(force=True)
         else:
+            if self.polygon_points_sheet is not None:
+                self.polygon_points_sheet.restore_location_preview_base()
             self._preview_location(force=True)
             self._live_preview_size(force=True)
 
@@ -1951,6 +1955,23 @@ class OrtSheet(PropertyDialogSheet):
         _w = getattr(_owner, "widget", None) if _owner else None
         if _w is not None and not (hasattr(_w, "p_from") and hasattr(_w, "p_to")):
             from PyQt6.QtCore import QRectF
+            if self.polygon_points_sheet is not None:
+                # Khôi phục _rect về kích thước thật khớp với model["p00.."] trước khi co giãn
+                # sang (w_used, h_used), tránh live preview trước đó làm bỏ qua bước scale đỉnh.
+                _w._preview_points = None
+                _w._preview_is_closed = None
+                if not getattr(self.polygon_points_sheet, "_vertex_count_changed", False):
+                    _base_w = float(st.get("raw_w", _w._rect.width()))
+                    _base_h = float(st.get("raw_h", _w._rect.height()))
+                    _prev_sc = getattr(_w, "_scaling_points", False)
+                    _prev_nw = getattr(_w, "_preview_no_model_write", False)
+                    _w._scaling_points = True
+                    _w._preview_no_model_write = True
+                    try:
+                        _w.setRect(QRectF(-_base_w / 2.0, -_base_h / 2.0, _base_w, _base_h), update_pivot=False)
+                    finally:
+                        _w._scaling_points = _prev_sc
+                        _w._preview_no_model_write = _prev_nw
             if hasattr(_w, "_rect") and (abs(_w._rect.width() - w_used) > 1e-9 or abs(_w._rect.height() - h_used) > 1e-9):
                 _w.setRect(QRectF(-w_used / 2.0, -h_used / 2.0, w_used, h_used), update_pivot=False)
             if hasattr(_w, "_has_custom_points") and not model.get_bool("is_custom_triangle", False) and hasattr(_w, "_calc_orientation_points"):
@@ -2034,7 +2055,16 @@ class OrtSheet(PropertyDialogSheet):
             for ps in self._built_point_sheets():
                 ps.save_properties(model, force=False)
         elif self.polygon_points_sheet is not None:
-            self.polygon_points_sheet.save_properties(model, force=False)
+            if _w is not None and hasattr(_w, "setPos") and hasattr(_w, "pos_from_model_xy"):
+                if model.contains(ATTR_X) and model.contains(ATTR_Y):
+                    _prev_ign = getattr(_w, "_ignore_position_change", False)
+                    _w._ignore_position_change = True
+                    try:
+                        _w.setPos(_w.pos_from_model_xy(float(model.get(ATTR_X)), float(model.get(ATTR_Y))))
+                    finally:
+                        _w._ignore_position_change = _prev_ign
+            if _w is not None and hasattr(_w, "sync_point_binding_cache_from_geometry"):
+                _w.sync_point_binding_cache_from_geometry()
 
     def _load_fromto_formula(self, model: WidgetModel):
         """Nạp toàn bộ công thức & toạ độ cho vật 2 điểm mút trên trang Formula."""
