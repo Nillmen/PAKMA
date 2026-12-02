@@ -23,6 +23,7 @@ from util.constants import (
     ANALOG_COLOR_TEXT, ANALOG_COLOR_LABEL,
     ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_TICK, ANALOG_FONT_SIZE_LABEL,
     ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
+    ATTR_MIN, ATTR_MAX, ATTR_VALUE, ATTR_TICKSTEP,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -59,6 +60,14 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
                 self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
             if ATTR_BORDER not in self.model.data:
                 self.model.put(ATTR_BORDER, self.border_width)
+            if ATTR_MIN not in self.model.data:
+                self.model.put(ATTR_MIN, ANALOG_DEFAULT_MIN)
+            if ATTR_MAX not in self.model.data:
+                self.model.put(ATTR_MAX, ANALOG_DEFAULT_MAX)
+            if ATTR_VALUE not in self.model.data:
+                self.model.put(ATTR_VALUE, ANALOG_DEFAULT_VALUE)
+            if ATTR_TICKSTEP not in self.model.data:
+                self.model.put(ATTR_TICKSTEP, ANALOG_DEFAULT_TICK_SPACING)
 
         self._init_handles()
 

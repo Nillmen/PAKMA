@@ -72,6 +72,10 @@ class Plotter3DWidget(Widget):
                 self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
             if not self.model.contains(ATTR_BORDER):
                 self.model.put(ATTR_BORDER, 1)
+            if ATTR_PLOT3D_NUM_X not in self.model.data:
+                self.model.put(ATTR_PLOT3D_NUM_X, 10)
+            if ATTR_PLOT3D_NUM_Y not in self.model.data:
+                self.model.put(ATTR_PLOT3D_NUM_Y, 10)
 
         self._init_handles()
 

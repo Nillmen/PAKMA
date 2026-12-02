@@ -108,7 +108,9 @@ class ScaleWidget(Widget):
             if self._runtime_value is not None:
                 value = self._runtime_value
             else:
-                raw = self.model.get(ATTR_SCALE_VALUE, None)
+                # Chỉ đọc ATTR_SCALE_VALUE khi thực sự có trong model.data (tránh rò WidgetModel.value == 0.0).
+                has_val = any(k.lower() == ATTR_SCALE_VALUE for k in getattr(self.model, "data", ()))
+                raw = self.model.get(ATTR_SCALE_VALUE, None) if has_val else None
                 if raw not in (None, ""):
                     try:
                         value = float(raw)

@@ -71,16 +71,20 @@ class AbstractGaugeWidget(Widget):
             self.max_val = self.min_val + 1.0
         elif self.max_val < self.min_val:
             self.min_val, self.max_val = self.max_val, self.min_val
-        self.value = float(model.get("value", self.value))
+        # Tránh rơi vào thuộc tính mặc định WidgetModel.value == 0.0 khi model.data chưa có khoá "value".
+        if any(k.lower() == "value" for k in getattr(model, "data", ())):
+            self.value = float(model.get("value", self.value))
 
-        # Vạch chia: chỉ áp dụng cho widget có trường tương ứng (Analog).
+        # Vạch chia: chỉ áp dụng cho widget có trường tương ứng (Analog/Linear/Thermometer).
         if hasattr(self, "tick_spacing"):
-            default_step = (self.max_val - self.min_val) / 10.0
+            default_step = getattr(self, "tick_spacing", (self.max_val - self.min_val) / 10.0)
+            if not default_step or default_step <= 0:
+                default_step = (self.max_val - self.min_val) / 10.0
             # Key chuẩn JPAKMA là "tickstep"; đọc "tickSpacing" để tương thích file cũ.
             step = float(model.get("tickstep", model.get("tickSpacing", default_step)))
             self.tick_spacing = step if step > 0 else default_step
         if hasattr(self, "major_ticks"):
-            ratio = int(model.get("tickratio", model.get("majorTicks", self.major_ticks)))
+            ratio = int(float(model.get("tickratio", model.get("majorTicks", self.major_ticks))))
             self.major_ticks = ratio if ratio > 0 else 1
 
         self.update()

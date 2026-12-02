@@ -124,16 +124,30 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
             self.get_exported_variables(),
             model_variables=self.get_all_model_variables()
         )
-        self.edit_min.setText(str(model.get(ATTR_MIN, "-100.0")))
-        self.edit_max.setText(str(model.get(ATTR_MAX, "100.0")))
-        self.edit_step.setText(str(model.get(ATTR_TICKSTEP, "10.0")))
+        widget = getattr(self.owner, "widget", None) if self.owner else None
+        def_min = getattr(widget, "min_val", -100.0) if widget is not None else -100.0
+        def_max = getattr(widget, "max_val", 100.0) if widget is not None else 100.0
+        def_step = getattr(widget, "tick_spacing", 10.0) if widget is not None else 10.0
+        def_val = getattr(widget, "value", 0.0) if widget is not None else 0.0
+
+        self.edit_min.setText(str(model.get(ATTR_MIN, def_min)))
+        self.edit_max.setText(str(model.get(ATTR_MAX, def_max)))
+        self.edit_step.setText(str(model.get(ATTR_TICKSTEP, def_step)))
         self._ratio_hien_tai = self._current_ratio(model)
         self.edit_spacing.setText(str(self._ratio_hien_tai))
-        self.edit_txt.setText(str(model.get(ATTR_GAUGE_TEXT, "")))
+
+        raw_txt = str(model.get(ATTR_GAUGE_TEXT, "") or "")
+        has_unit_key = "unit" in getattr(model, "data", {})
+        raw_unit = str(model.get("unit", "") or "") if has_unit_key else ""
+        self._loaded_unit_only = (not raw_txt) and has_unit_key
+        self.edit_txt.setText(raw_txt if raw_txt else raw_unit)
 
         val_term = model.get_string(ATTR_TERM_VALUE, "")
         if not val_term:
-            val_term = str(model.get(ATTR_VALUE, "0.0"))
+            if any(k.lower() == ATTR_VALUE for k in getattr(model, "data", ())):
+                val_term = str(model.get(ATTR_VALUE, def_val))
+            else:
+                val_term = str(def_val)
         self.edit_val.setText(val_term)
 
     def save_properties(self, model: WidgetModel):
@@ -156,7 +170,12 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
                 and v_ratio != getattr(self, "_ratio_hien_tai", v_ratio)):
             model.put(ATTR_TICKRATIO, int(v_ratio))
 
-        model.put(ATTR_GAUGE_TEXT, self.edit_txt.text().strip())
+        txt = self.edit_txt.text().strip()
+        if getattr(self, "_loaded_unit_only", False):
+            model.put("unit", txt)
+            model.remove(ATTR_GAUGE_TEXT)
+        else:
+            model.put(ATTR_GAUGE_TEXT, txt)
 
         val_str = self.edit_val.text().strip()
         if val_str:

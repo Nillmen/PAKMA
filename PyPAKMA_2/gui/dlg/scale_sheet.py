@@ -237,7 +237,8 @@ class ScaleSheet(PropertyDialogSheet):
         if vterm:
             self.edit_value.setText(vterm)
         else:
-            raw_val = model.get(ATTR_SCALE_VALUE, None)
+            has_val = any(k.lower() == ATTR_SCALE_VALUE for k in getattr(model, "data", ()))
+            raw_val = model.get(ATTR_SCALE_VALUE, None) if has_val else None
             if raw_val not in (None, ""):
                 try:
                     self.edit_value.setText(format_number(float(raw_val)))

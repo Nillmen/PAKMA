@@ -38,6 +38,8 @@ class LinearGaugeWidget(AbstractGaugeWidget):
         super().__init__(name=name, parent=parent, width=width, height=height,
                          min_val=min_val, max_val=max_val, default_val=default_val, unit=unit)
         self.is_resizable = True
+        self.tick_spacing = 10.0
+        self.major_ticks = 2
         self.fill_color = QColor(LINEAR_GAUGE_COLOR_BG)
         self.border_color = QColor(LINEAR_GAUGE_COLOR_BORDER)
         self.border_width = 1.5
@@ -52,14 +54,14 @@ class LinearGaugeWidget(AbstractGaugeWidget):
 
         self._init_handles()
 
-        # Cấu hình thang đo trong WidgetModel
-        if not self.model.contains("min"):
+        # Cấu hình thang đo trong WidgetModel (chỉ seed khi chưa có khoá min)
+        if ATTR_CLASS not in self.model.data and not self.model.contains("min"):
             self.model.put("min", min_val)
             self.model.put("max", max_val)
             self.model.put("value", default_val)
             self.model.put("unit", unit)
-            self.model.put("tickstep", 10.0)
-            self.model.put("majorTicks", 2)
+            self.model.put("tickstep", self.tick_spacing)
+            self.model.put("majorTicks", self.major_ticks)
 
     def create_property_dialog(self, parent=None):
         if not hasattr(self, "model") or not self.model:
@@ -127,7 +129,8 @@ class LinearGaugeWidget(AbstractGaugeWidget):
 
             min_v = float(self.model.get("min", self.min_val))
             max_v = float(self.model.get("max", self.max_val))
-            curr_v = float(self.model.get("value", self.value))
+            has_val = any(k.lower() == "value" for k in getattr(self.model, "data", ()))
+            curr_v = float(self.model.get("value", self.value)) if has_val else float(self.value)
             # JPAKMA (ScaledGaugeWidget.update): key chuan la "tickstep";
             # con doc "tickSpacing" de tuong thich file .pap cu.
             tick_spacing = float(self.model.get("tickstep", self.model.get("tickSpacing", (max_v - min_v) / 10.0)))
@@ -192,7 +195,10 @@ class LinearGaugeWidget(AbstractGaugeWidget):
 
         # 4. Tiêu đề mô tả & đơn vị (hiển thị nếu người dùng cấu hình trong model)
         text = str(self.model.get("text", "") or "")
-        unit_str = str(self.model.get("unit", self.unit) or "").strip()
+        if "unit" in self.model.data:
+            unit_str = str(self.model.get("unit", "") or "").strip()
+        else:
+            unit_str = str(self.unit or "").strip()
         if text or unit_str:
             painter.setFont(QFont(SHAPE_FONT_FAMILY, scaled_font_size(SHAPE_FONT_SIZE_BOLD, r.height(), LINEAR_GAUGE_DEFAULT_HEIGHT)))
             painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TEXT)))

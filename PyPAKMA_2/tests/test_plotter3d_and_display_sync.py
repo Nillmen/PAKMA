@@ -413,3 +413,117 @@ def test_non_rect_widgets_use_matching_preview_shape(qtbot, widget_cls, expected
             f"{widget_cls.__name__} ({expected_shape}) preview filled too much of the box"
         )
 
+
+# ============================================================================
+# GROUP 3: INITIAL CANVAS STATE VS PROPERTIES PARITY (OK & CANCEL NO-OP)
+# ============================================================================
+
+def test_group3_all_13_widgets_zero_drift_on_ok_and_cancel(qtbot):
+    """Mọi đối tượng Nhóm 3 (Gauges & measurement) khi mở Properties rồi bấm OK
+    hoặc Cancel (không sửa gì) phải giữ nguyên 100% pixel và vị trí trên Canvas."""
+    from PyQt6.QtCore import QPointF, QTime
+    from gui.widget.widget_panel import ANIMATION_WIDGET_GROUPS, WidgetPanel
+
+    group3_tools = ANIMATION_WIDGET_GROUPS[2][3]
+    assert len(group3_tools) == 13
+
+    for tid in group3_tools:
+        # 1. Đường OK
+        panel = WidgetPanel()
+        w = panel.create_widget_at(tid, QPointF(120.0, 80.0))
+        if isinstance(w, ClockWidget):
+            w.now_provider = lambda: QTime(10, 10, 30)
+        w.setSelected(False)
+        img_before = _render_widget(w, (240, 180))
+        pos_before = (w.x(), w.y())
+
+        dlg = w.create_property_dialog()
+        qtbot.addWidget(dlg)
+        dlg._on_ok()
+        w.update_from_model()
+        img_after_ok = _render_widget(w, (240, 180))
+        assert (w.x(), w.y()) == pytest.approx(pos_before)
+        assert img_before == img_after_ok, f"{w.__class__.__name__} drifted visually after no-op OK"
+
+        # 2. Đường Cancel / X (reject)
+        panel2 = WidgetPanel()
+        w2 = panel2.create_widget_at(tid, QPointF(120.0, 80.0))
+        if isinstance(w2, ClockWidget):
+            w2.now_provider = lambda: QTime(10, 10, 30)
+        w2.setSelected(False)
+        img_before_c = _render_widget(w2, (240, 180))
+
+        dlg2 = w2.create_property_dialog()
+        qtbot.addWidget(dlg2)
+        dlg2.reject()
+        img_after_c = _render_widget(w2, (240, 180))
+        assert img_before_c == img_after_c, f"{w2.__class__.__name__} drifted visually after Cancel/X"
+
+
+def test_group3_gauges_properties_match_initial_values_and_linear_unit_editable(qtbot):
+    from gui.dlg.digit_gauge_dialog_sheet import DigitGaugeDialogSheet
+    from gui.dlg.scaled_gauge_dialog_sheet import ScaledGaugeDialogSheet
+    from gui.dlg.scale_sheet import ScaleSheet
+
+    # 1. AnalogGaugeWidget: 0..100, value=25.0, step=10.0, spacing=2
+    ag = AnalogGaugeWidget("ag_init")
+    put_on_scene(ag)
+    dlg_ag = ag.create_property_dialog()
+    qtbot.addWidget(dlg_ag)
+    s_ag = next(s for s in dlg_ag.sheets if isinstance(s, ScaledGaugeDialogSheet))
+    assert float(s_ag.edit_min.text()) == pytest.approx(0.0)
+    assert float(s_ag.edit_max.text()) == pytest.approx(100.0)
+    assert float(s_ag.edit_val.text()) == pytest.approx(25.0)
+    assert float(s_ag.edit_step.text()) == pytest.approx(10.0)
+    assert int(s_ag.edit_spacing.text()) == 2
+
+    # 2. ThermometerWidget: 0..100, value=37.0, step=20.0, spacing=1
+    th = ThermometerWidget("th_init")
+    put_on_scene(th)
+    dlg_th = th.create_property_dialog()
+    qtbot.addWidget(dlg_th)
+    s_th = next(s for s in dlg_th.sheets if isinstance(s, ScaledGaugeDialogSheet))
+    assert float(s_th.edit_min.text()) == pytest.approx(0.0)
+    assert float(s_th.edit_max.text()) == pytest.approx(100.0)
+    assert float(s_th.edit_val.text()) == pytest.approx(37.0)
+    assert float(s_th.edit_step.text()) == pytest.approx(20.0)
+    assert int(s_th.edit_spacing.text()) == 1
+
+    # 3. DigitGaugeWidget: value=24.5, pre=3, post=2
+    dg = DigitGaugeWidget("dg_init")
+    put_on_scene(dg)
+    dlg_dg = dg.create_property_dialog()
+    qtbot.addWidget(dlg_dg)
+    s_dg = next(s for s in dlg_dg.sheets if isinstance(s, DigitGaugeDialogSheet))
+    assert float(s_dg.edit_val.text()) == pytest.approx(24.5)
+    assert int(s_dg.edit_pre.text()) == 3
+    assert int(s_dg.edit_post.text()) == 2
+
+    # 4. LinearGaugeWidget: Label / Unit hiển thị đúng "V", sửa sang "A" và xóa được
+    lg = LinearGaugeWidget("lg_init")
+    put_on_scene(lg)
+    dlg_lg = lg.create_property_dialog()
+    qtbot.addWidget(dlg_lg)
+    s_lg = next(s for s in dlg_lg.sheets if isinstance(s, ScaledGaugeDialogSheet))
+    assert s_lg.edit_txt.text() == "V"
+    s_lg.edit_txt.setText("A")
+    dlg_lg.save_properties()
+    assert lg.model.get_string("unit", "") == "A"
+    assert not lg.model.contains("text")
+    s_lg.edit_txt.setText("")
+    dlg_lg.save_properties()
+    assert lg.model.get_string("unit", "") == ""
+
+    # 5. ScaleWidget: không tự điền Pointer value = "0" do rò WidgetModel.value == 0.0
+    sc = ScaleWidget("sc_init")
+    put_on_scene(sc)
+    assert sc.scale_params()[4] is None
+    dlg_sc = sc.create_property_dialog()
+    qtbot.addWidget(dlg_sc)
+    s_sc = next(s for s in dlg_sc.sheets if isinstance(s, ScaleSheet))
+    assert s_sc.edit_value.text() == ""
+    dlg_sc.save_properties()
+    assert "value" not in sc.model.data
+    assert sc.scale_params()[4] is None
+
+

@@ -20,7 +20,8 @@ from util.constants import (
     THERM_COLOR_TICK, THERM_COLOR_TICK_TEXT, THERM_COLOR_HEADER,
     THERM_TUBE_WIDTH, THERM_BULB_RADIUS, THERM_NUM_TICKS,
     THERM_FONT_FAMILY, THERM_FONT_SIZE_TICK, THERM_FONT_SIZE_HEADER,
-    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES, ATTR_TICKSTEP, ATTR_TICKRATIO,
+    ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
+    ATTR_MIN, ATTR_MAX, ATTR_VALUE, ATTR_TICKSTEP, ATTR_TICKRATIO,
 )
 from util.dash_utils import parse_dash_pattern
 from util.math_util import format_axis_label
@@ -43,6 +44,8 @@ class ThermometerWidget(AbstractGaugeWidget):
         )
         # Bau tron + ong -> keo goc phai gi ti le (khong bi méo bau/bong ong).
         self.keep_aspect_ratio = True
+        self.tick_spacing = (THERM_DEFAULT_MAX - THERM_DEFAULT_MIN) / float(THERM_NUM_TICKS)
+        self.major_ticks = 1
         self.fill_color = QColor(THERM_COLOR_BG)
         self.border_color = QColor(THERM_COLOR_BORDER)
         self.border_width = 1.2
@@ -54,6 +57,14 @@ class ThermometerWidget(AbstractGaugeWidget):
                 self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
             if ATTR_BORDER not in self.model.data:
                 self.model.put(ATTR_BORDER, self.border_width)
+            if ATTR_MIN not in self.model.data:
+                self.model.put(ATTR_MIN, THERM_DEFAULT_MIN)
+            if ATTR_MAX not in self.model.data:
+                self.model.put(ATTR_MAX, THERM_DEFAULT_MAX)
+            if ATTR_VALUE not in self.model.data:
+                self.model.put(ATTR_VALUE, THERM_DEFAULT_VALUE)
+            if ATTR_TICKSTEP not in self.model.data:
+                self.model.put(ATTR_TICKSTEP, self.tick_spacing)
 
         self._init_handles()
 

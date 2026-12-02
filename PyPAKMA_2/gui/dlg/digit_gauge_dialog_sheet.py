@@ -94,7 +94,12 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
 
         val_term = model.get_string(ATTR_TERM_VALUE, "")
         if not val_term:
-            val_term = str(model.get(ATTR_VALUE, "0.0"))
+            widget = getattr(self.owner, "widget", None) if self.owner else None
+            def_val = getattr(widget, "value", 0.0) if widget is not None else 0.0
+            if any(k.lower() == ATTR_VALUE for k in getattr(model, "data", ())):
+                val_term = str(model.get(ATTR_VALUE, def_val))
+            else:
+                val_term = str(def_val)
         self.edit_val.setText(val_term)
 
         self.edit_unit.setText(model.get_string("unit", ""))
