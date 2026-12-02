@@ -908,6 +908,8 @@ class Widget(QGraphicsItem):
             try:
                 from util.point_binding import (
                     find_broken_point_links,
+                    find_dangling_point_targets,
+                    detach_point_bindings_for_targets,
                     update_point_binding_offsets,
                     detach_point_bindings_to_fixed,
                 )
@@ -917,8 +919,13 @@ class Widget(QGraphicsItem):
                     mdl.put(ATTR_X, mx)
                     mdl.put(ATTR_Y, my)
                 geom = self.point_adapter()
+                pts_all = getattr(self, "point_names", ("P1", "P2"))
+                alive_names = Widget.scene_widget_names(self.scene())
+                dangling = find_dangling_point_targets(mdl, pts_all, alive_names) if alive_names is not None else set()
+                if dangling:
+                    detach_point_bindings_for_targets(mdl, pts_all, dangling, geometry=geom)
                 broken_all = []
-                for pt in getattr(self, "point_names", ("P1", "P2")):
+                for pt in pts_all:
                     pt_u = pt.strip().upper()
                     old_xy = start_pts.get(pt_u)
                     cur_xy = geom.read_point(mdl, pt_u)
@@ -935,6 +942,7 @@ class Widget(QGraphicsItem):
                         self_name=getattr(self, "name", ""),
                         own_delta=dpt,
                         geometry=geom,
+                        existing_targets=alive_names,
                     ))
                 if broken_all:
                     action = self._ask_point_link_change_for_self(broken_all)
@@ -1117,6 +1125,23 @@ class Widget(QGraphicsItem):
         box.setDefaultButton(cancel)
         box.exec()
         return box.clickedButton() is keep
+
+    @staticmethod
+    def scene_widget_names(scene) -> Optional[set]:
+        """Tập tên (chữ thường) các Widget đang thực sự tồn tại trên scene (None nếu chưa gắn scene)."""
+        if scene is None:
+            return None
+        names = set()
+        for it in scene.items():
+            if not isinstance(it, Widget):
+                continue
+            if getattr(it, "_is_handle", False) or getattr(it, "_is_modifier", False):
+                continue
+            for nm in (getattr(it, "name", ""), getattr(getattr(it, "model", None), "name", "")):
+                s = (nm or "").strip().lower()
+                if s:
+                    names.add(s)
+        return names
 
     @staticmethod
     def ask_point_link_change(parent, affected: list) -> str:

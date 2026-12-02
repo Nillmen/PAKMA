@@ -669,4 +669,111 @@ def test_drag_circle_over_selected_spring_follows_immediately_on_first_drag():
     view.close()
 
 
+def test_delete_referenced_circle_detaches_spring_bindings_and_undo_restores(monkeypatch):
+    """Xóa circle1 tự gỡ liên kết P1/P2 của spring1 trỏ vào circle1 (giữ trục trỏ tới vật còn sống),
+    kéo spring1 không bị báo chặn vô lý, và Ctrl+Z (Undo) khôi phục nguyên vẹn cả 2."""
+    from gui.command.delete_widget_cmd import DeleteWidgetCommand
+    from gui.widget.widget_panel import WidgetPanel
+
+    panel = WidgetPanel()
+    circle = CircleWidget(name="circle1")
+    rect2 = RectWidget(name="rect2")
+    spring = SpringWidget(name="spring1")
+    panel.addItem(circle)
+    panel.addItem(rect2)
+    panel.addItem(spring)
+    circle.set_endpoints(QPointF(200.0, 260.0), QPointF(230.0, 260.0))
+    rect2.setPos(300.0, 120.0)
+    spring.set_endpoints(QPointF(200.0, 120.0), QPointF(200.0, 260.0))
+    spring.model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
+    write_binding(spring.model, "P1", PointBinding(
+        mode=MODE_ABSOLUTE, var_x="<circle1>.centerx", var_y="<rect2>.centery",
+    ))
+    write_binding(spring.model, "P2", PointBinding(
+        mode=MODE_RELATIVE, target="circle1", ref_point="P1", dx=0.0, dy=0.0,
+    ))
+
+    # 1. Xóa circle1 qua DeleteWidgetCommand
+    cmd = DeleteWidgetCommand(panel, [circle])
+    cmd.do_it()
+    assert circle not in panel.items()
+
+    b1 = read_binding(spring.model, "P1", spring.point_adapter())
+    b2 = read_binding(spring.model, "P2", spring.point_adapter())
+    assert b1.var_x == ""                    # đã gỡ tham chiếu chết tới circle1
+    assert b1.var_y == "<rect2>.centery"     # vẫn giữ nguyên tham chiếu tới rect2 còn sống
+    assert b2.mode == MODE_FIXED             # P2 chuyển sang Fixed sạch sẽ
+    assert b2.target == ""
+
+    # Xóa luôn rect2 -> kéo spring1 hoàn toàn tự do, KHÔNG hiện hộp thoại chặn
+    cmd2 = DeleteWidgetCommand(panel, [rect2])
+    cmd2.do_it()
+    asked = []
+    monkeypatch.setattr(Widget, "ask_point_link_change", staticmethod(lambda _p, aff: asked.append(aff) or "cancel"))
+    ctrl = WidgetDesignControl(panel=panel)
+    old_pos = QPointF(spring.scenePos())
+    ctrl.is_dragging = True
+    ctrl.start_positions = {spring: old_pos}
+    ctrl._press_positions = {spring: old_pos}
+    spring.setPos(old_pos + QPointF(50.0, 20.0))
+    ctrl.mouse_release(None)
+    assert asked == []
+
+    # 2. Undo (Ctrl+Z) cả 2 lệnh xóa -> khôi phục nguyên vẹn circle1, rect2 và liên kết spring1
+    cmd2.undo_it()
+    cmd.undo_it()
+    assert circle in panel.items()
+    b1_u = read_binding(spring.model, "P1", spring.point_adapter())
+    b2_u = read_binding(spring.model, "P2", spring.point_adapter())
+    assert b1_u.var_x == "<circle1>.centerx"
+    assert b1_u.var_y == "<rect2>.centery"
+    assert b2_u.mode == MODE_RELATIVE and b2_u.target == "circle1"
+
+    # Kéo circle1 sau Undo -> spring1 lại bám theo như cũ!
+    circle.set_endpoints(QPointF(280.0, 260.0), QPointF(310.0, 260.0))
+    Widget.cascade_formula_updates(circle)
+    assert spring.mapToScene(spring.p_to).x() == pytest.approx(280.0, abs=1e-2)
+    assert spring.mapToScene(spring.p_from).x() == pytest.approx(280.0, abs=1e-2)
+
+    # 3. Redo xóa circle1 -> gỡ sạch lại một lần nữa
+    cmd.do_it()
+    assert read_binding(spring.model, "P2", spring.point_adapter()).mode == MODE_FIXED
+
+
+def test_dangling_point_link_from_missing_target_never_blocks_drag_and_self_heals(monkeypatch):
+    """Lưới an toàn lớp 2: vật có liên kết chết (vd mở file .pap thiếu vật đích) kéo cả thân
+    hoặc kéo 1 đầu mút KHÔNG báo chặn và tự dọn sạch liên kết chết."""
+    spring = SpringWidget(name="spring_orphan")
+    put_on_scene(spring)
+    spring.set_endpoints(QPointF(100.0, 100.0), QPointF(100.0, 220.0))
+    spring.model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
+    write_binding(spring.model, "P1", PointBinding(mode=MODE_ABSOLUTE, var_x="<ghost_circle>.centerx"))
+    write_binding(spring.model, "P2", PointBinding(mode=MODE_RELATIVE, target="ghost_circle", ref_point="P1"))
+
+    asked = []
+    monkeypatch.setattr(Widget, "ask_point_link_change", staticmethod(lambda _p, aff: asked.append(aff) or "cancel"))
+
+    # Kéo thân qua WidgetDesignControl -> không báo chặn và tự dọn liên kết chết
+    ctrl = WidgetDesignControl(panel=spring.scene())
+    old_pos = QPointF(spring.scenePos())
+    ctrl.is_dragging = True
+    ctrl.start_positions = {spring: old_pos}
+    ctrl._press_positions = {spring: old_pos}
+    spring.setPos(old_pos + QPointF(40.0, 0.0))
+    ctrl.mouse_release(None)
+    assert asked == []
+    assert read_binding(spring.model, "P1", spring.point_adapter()).var_x == ""
+    assert read_binding(spring.model, "P2", spring.point_adapter()).mode == MODE_FIXED
+
+    # Gắn lại liên kết chết rồi thử kéo riêng đầu mút P2 -> cũng không báo chặn và tự dọn
+    write_binding(spring.model, "P2", PointBinding(mode=MODE_RELATIVE, target="ghost_circle", ref_point="P1"))
+    p2_start = spring.mapToScene(spring.p_to)
+    spring.start_dragging_endpoint(HOTSPOT_TO, p2_start)
+    spring.continue_dragging_endpoint(HOTSPOT_TO, p2_start + QPointF(30.0, 10.0))
+    spring.end_dragging_endpoint(HOTSPOT_TO, p2_start + QPointF(30.0, 10.0))
+    assert asked == []
+    assert read_binding(spring.model, "P2", spring.point_adapter()).mode == MODE_FIXED
+
+
+
 

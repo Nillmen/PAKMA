@@ -18,6 +18,8 @@ from util.constants import (
 from util.i18n import tr
 from util.point_binding import (
     find_broken_point_links,
+    find_dangling_point_targets,
+    detach_point_bindings_for_targets,
     update_point_binding_offsets,
     detach_point_bindings_to_fixed,
 )
@@ -226,6 +228,9 @@ class WidgetDesignControl(ControlStrategy):
             # Delta THỰC TẾ của mọi vật trong scene (gồm cả vật neo bám theo chứ
             # không được chọn) -> rigid-group nhận đúng "cùng dịch 1 delta".
             deltas = self._press_deltas(moves)
+            sample_scene = self.panel or next((w.scene() for w in moves if w.scene() is not None), None)
+            alive_names = Widget.scene_widget_names(sample_scene)
+            dangling_to_clean = []
             for widget in moves:
                 eff_src = (
                     widget.effective_pos_source()
@@ -236,6 +241,10 @@ class WidgetDesignControl(ControlStrategy):
                     mdl = getattr(widget, "model", None)
                     if mdl is not None:
                         pts = getattr(widget, "point_names", ("P1", "P2"))
+                        if alive_names is not None:
+                            dangling = find_dangling_point_targets(mdl, pts, alive_names)
+                            if dangling:
+                                dangling_to_clean.append((widget, pts, dangling))
                         own = moves[widget]
                         own_delta = (own[1].x() - own[0].x(), own[1].y() - own[0].y())
                         broken = find_broken_point_links(
@@ -246,6 +255,7 @@ class WidgetDesignControl(ControlStrategy):
                             self_name=getattr(widget, "name", ""),
                             own_delta=own_delta,
                             geometry=widget.point_adapter(),
+                            existing_targets=alive_names,
                         )
                         if broken:
                             affected_pts.append((widget, broken))
@@ -300,6 +310,14 @@ class WidgetDesignControl(ControlStrategy):
                     model = getattr(widget, "model", None)
                     if model is not None:
                         detach_point_bindings_to_fixed(model, entries, geometry=widget.point_adapter())
+
+            # Dọn sạch các liên kết chết (vật đích không còn trên scene, vd mở file .pap cũ)
+            for widget, pts, dangling in dangling_to_clean:
+                model = getattr(widget, "model", None)
+                if model is not None:
+                    detach_point_bindings_for_targets(
+                        model, pts, dangling, geometry=widget.point_adapter()
+                    )
 
             # Dong bo cache P1/P2 tinh (Absolute hang so) cho moi widget vua dich chuyen.
             for widget in moves:

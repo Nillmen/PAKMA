@@ -30,6 +30,8 @@ class DeleteWidgetCommand(Command):
         # Lưu lại danh sách các mũi tên liên quan bị ảnh hưởng
         self.associated_arrows: list[ConnectionWidget] = []
         self._record_associated_arrows()
+        # Snapshot model của các widget có liên kết điểm P1/P2 bị gỡ khi xóa vật đích (phục vụ Undo)
+        self._detached_point_snapshots: list = []
 
     def _record_associated_arrows(self):
         seen_arrows = set()
@@ -63,8 +65,14 @@ class DeleteWidgetCommand(Command):
                 item.connection.remove_pylon(item)
 
         # 4. Gỡ các Widget khỏi Canvas
+        deleted_names = set()
+        deleting_set = set(self.items)
         for item in self.items:
             if isinstance(item, Widget):
+                for nm in (getattr(item, "name", ""), getattr(getattr(item, "model", None), "name", "")):
+                    s = (nm or "").strip().lower()
+                    if s:
+                        deleted_names.add(s)
                 if hasattr(item, "exit_rotate_mode"):
                     item.exit_rotate_mode()
                 if item in self.panel.items():
@@ -72,18 +80,65 @@ class DeleteWidgetCommand(Command):
                 if hasattr(self.panel, "widget_removed"):
                     self.panel.widget_removed.emit(item)
 
+        # 5. Tự động gỡ liên kết điểm P1/P2/... của các vật còn lại đang trỏ vào vật vừa xóa
+        #    (lưu snapshot để Ctrl+Z khôi phục nguyên vẹn cả vật bị xóa lẫn liên kết cũ).
+        self._detached_point_snapshots = []
+        if deleted_names:
+            from util.point_binding import (
+                detach_point_bindings_for_targets,
+                point_binding_targets,
+            )
+            for other in list(self.panel.items()):
+                if other in deleting_set or not isinstance(other, Widget):
+                    continue
+                if getattr(other, "_is_handle", False) or getattr(other, "_is_modifier", False):
+                    continue
+                if not getattr(other, "supports_point_binding", False):
+                    continue
+                mdl = getattr(other, "model", None)
+                if mdl is None:
+                    continue
+                pts = getattr(other, "point_names", ("P1", "P2"))
+                if not (point_binding_targets(mdl, pts) & deleted_names):
+                    continue
+                old_data = dict(mdl.data)
+                old_props = (
+                    dict(mdl.properties)
+                    if isinstance(getattr(mdl, "properties", None), dict)
+                    else None
+                )
+                if detach_point_bindings_for_targets(
+                    mdl, pts, deleted_names, geometry=other.point_adapter()
+                ):
+                    self._detached_point_snapshots.append((other, old_data, old_props))
+
         self.panel.clearSelection()
         self.panel.update()
         return True
 
     def undo_it(self) -> bool:
         # 1. Khôi phục lại các Widget vào Scene
+        restored_widgets = []
         for item in self.items:
             if isinstance(item, Widget):
                 if item not in self.panel.items():
                     self.panel.addItem(item)
                 if hasattr(self.panel, "widget_added"):
                     self.panel.widget_added.emit(item)
+                restored_widgets.append(item)
+
+        # 1b. Khôi phục nguyên vẹn các liên kết điểm P1/P2 đã tự gỡ ở bước xóa
+        for other, old_data, old_props in getattr(self, "_detached_point_snapshots", []):
+            mdl = getattr(other, "model", None)
+            if mdl is None:
+                continue
+            mdl.data.clear()
+            mdl.data.update(old_data)
+            if old_props is not None and isinstance(getattr(mdl, "properties", None), dict):
+                mdl.properties.clear()
+                mdl.properties.update(old_props)
+        if restored_widgets:
+            Widget.cascade_formula_updates(*restored_widgets)
 
         # 2. Khôi phục lại các mũi tên liên kết
         for arrow in self.associated_arrows:

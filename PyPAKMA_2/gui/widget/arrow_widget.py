@@ -223,18 +223,26 @@ class ArrowWidget(Widget):
                     try:
                         from util.point_binding import (
                             find_broken_point_links,
+                            find_dangling_point_targets,
+                            detach_point_bindings_for_targets,
                             update_point_binding_offsets,
                             detach_point_bindings_to_fixed,
                         )
                         geom = self.point_adapter()
+                        pts_all = getattr(self, "point_names", ("P1", "P2"))
+                        alive_names = Widget.scene_widget_names(self.scene())
+                        dangling = find_dangling_point_targets(mdl, pts_all, alive_names) if alive_names is not None else set()
+                        if dangling:
+                            detach_point_bindings_for_targets(mdl, pts_all, dangling, geometry=geom)
                         broken = find_broken_point_links(
                             mdl,
-                            points=getattr(self, "point_names", ("P1", "P2")),
+                            points=pts_all,
                             moved_points=[pt],
                             deltas={},
                             self_name=getattr(self, "name", ""),
                             own_delta=own_delta,
                             geometry=geom,
+                            existing_targets=alive_names,
                         )
                         if broken:
                             action = self._ask_point_link_change_for_self(broken)

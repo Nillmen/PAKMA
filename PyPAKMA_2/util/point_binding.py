@@ -516,11 +516,13 @@ def find_broken_point_links(
     self_name: str,
     own_delta: Optional[Tuple[float, float]] = None,
     geometry=None,
+    existing_targets: Optional[Iterable[str]] = None,
 ) -> List[dict]:
     """Phát hiện các liên kết P1/P2/... bị phá vỡ khi kéo thân hoặc kéo riêng tay nắm.
 
     - Không cảnh báo với: Fixed, Absolute hằng số / chỉ gắn biến Model thuần,
-      Const. form, Rel. to khi kéo cả thân, hoặc khi kéo nhóm rigid-group
+      Const. form, Rel. to khi kéo cả thân, liên kết chết trỏ tới vật không còn
+      tồn tại trong ``existing_targets``, hoặc khi kéo nhóm rigid-group
       (vật đích dịch cùng delta với vật đang xét).
     - Trả danh sách entry mô tả từng điểm bị phá liên kết để UI hỏi xác nhận
       (Cập nhật độ lệch / Gỡ liên kết -> Fixed / Hủy).
@@ -532,6 +534,10 @@ def find_broken_point_links(
         own_delta = deltas.get(self_low)
     if own_delta is None or (abs(own_delta[0]) < 0.5 and abs(own_delta[1]) < 0.5):
         return []
+
+    alive: Optional[set] = None
+    if existing_targets is not None:
+        alive = {str(t or "").strip().lower() for t in existing_targets if str(t or "").strip()}
 
     moved_set = {p.strip().upper() for p in moved_points}
     broken: List[dict] = []
@@ -547,6 +553,8 @@ def find_broken_point_links(
         if binding.uses_reference and (binding.target or "").strip():
             tgt = binding.target.strip()
             tgt_low = tgt.lower()
+            if alive is not None and tgt_low not in alive:
+                continue  # vật đích đã bị xóa -> liên kết chết, không báo chặn
             ref_low = (binding.ref_point or "P1").strip().lower()
             tgt_delta_opt = deltas.get(f"{tgt_low}.{ref_low}", deltas.get(tgt_low))
             if tgt_low != self_low and not _same_delta(own_delta, tgt_delta_opt):
@@ -568,26 +576,29 @@ def find_broken_point_links(
             ntgt_s = (ntgt or "").strip()
             if nmode == NULL_MODE_RELATIVE and ntgt_s:
                 ntgt_low = ntgt_s.lower()
-                nref_low = (nref or "P1").strip().lower()
-                ntgt_delta_opt = deltas.get(f"{ntgt_low}.{nref_low}", deltas.get(ntgt_low))
-                if ntgt_low != self_low and not _same_delta(own_delta, ntgt_delta_opt):
-                    tgt_delta = ntgt_delta_opt or (0.0, 0.0)
-                    rel_shift = (own_delta[0] - tgt_delta[0], own_delta[1] - tgt_delta[1])
-                    broken.append({
-                        "point": pt_u,
-                        "kind": "null_relative",
-                        "targets": [ntgt_s],
-                        "rel_shift": rel_shift,
-                        "can_update_offset": bool((binding.displace or binding.polar) and not binding.has_variable),
-                        "label": f"{pt_u} (null → {ntgt_s}.{nref or 'P1'})",
-                    })
-                    continue
+                if alive is None or ntgt_low in alive:
+                    nref_low = (nref or "P1").strip().lower()
+                    ntgt_delta_opt = deltas.get(f"{ntgt_low}.{nref_low}", deltas.get(ntgt_low))
+                    if ntgt_low != self_low and not _same_delta(own_delta, ntgt_delta_opt):
+                        tgt_delta = ntgt_delta_opt or (0.0, 0.0)
+                        rel_shift = (own_delta[0] - tgt_delta[0], own_delta[1] - tgt_delta[1])
+                        broken.append({
+                            "point": pt_u,
+                            "kind": "null_relative",
+                            "targets": [ntgt_s],
+                            "rel_shift": rel_shift,
+                            "can_update_offset": bool((binding.displace or binding.polar) and not binding.has_variable),
+                            "label": f"{pt_u} (null → {ntgt_s}.{nref or 'P1'})",
+                        })
+                        continue
 
         # 3. Trục var_x / var_y gắn trực tiếp thuộc tính vật Animation (<Obj>.prop)
         axis_targets = set()
         axis_exprs = []
         for axis_key, vexpr in (("x", binding.var_x), ("y", binding.var_y)):
             tgts = extract_anim_ref_targets(vexpr)
+            if alive is not None:
+                tgts = {t for t in tgts if t in alive}
             if tgts:
                 axis_targets.update(tgts)
                 axis_exprs.append(f"{axis_key}={vexpr}")
@@ -607,6 +618,87 @@ def find_broken_point_links(
                 })
 
     return broken
+
+
+def find_dangling_point_targets(
+    model,
+    points: Iterable[str],
+    existing_targets: Iterable[str],
+) -> set:
+    """Trả về tập tên (chữ thường) các vật đích bị tham chiếu bởi P1/P2 nhưng không còn trên scene."""
+    if model is None:
+        return set()
+    alive = {str(t or "").strip().lower() for t in existing_targets if str(t or "").strip()}
+    return point_binding_targets(model, points) - alive
+
+
+def detach_point_bindings_for_targets(
+    model,
+    points: Iterable[str],
+    deleted_targets: Iterable[str],
+    geometry=None,
+) -> bool:
+    """Gỡ sạch các liên kết P1/P2/... đang trỏ vào bất kỳ vật nào trong ``deleted_targets``.
+
+    Giữ nguyên hình học hiện tại của vật phụ thuộc:
+      - Relative / Following trỏ tới vật bị xóa -> chuyển sang Fixed tại toạ độ hiện tại.
+      - Absolute có Null point Relative trỏ tới vật bị xóa -> bỏ Null point, tắt displace/polar.
+      - Trục var_x / var_y chứa '<DeletedObj>.prop' -> chỉ gỡ trục tham chiếu vật bị xóa về số cố định.
+    """
+    if model is None:
+        return False
+    dead = {str(t or "").strip().lower() for t in deleted_targets if str(t or "").strip()}
+    if not dead:
+        return False
+    geom = geometry or BBOX
+    changed = False
+    for pt in points:
+        pt_u = pt.strip().upper()
+        if not model.contains(point_attr(pt_u, "mode")):
+            continue
+        binding = read_binding(model, pt_u, geometry=geom)
+        cur = geom.read_point(model, pt_u)
+        pt_changed = False
+
+        # 1. Relative / Following trỏ tới vật bị xóa -> Fixed
+        if binding.uses_reference and (binding.target or "").strip().lower() in dead:
+            binding.mode = MODE_FIXED
+            binding.target = ""
+            if cur is not None:
+                binding.x, binding.y = cur
+            pt_changed = True
+
+        # 2. Absolute có Null point Relative trỏ tới vật bị xóa -> gỡ Null point
+        if binding.is_absolute:
+            nmode, _nx, _ny, ntgt, _nref = read_null(model, pt_u)
+            if nmode == NULL_MODE_RELATIVE and (ntgt or "").strip().lower() in dead:
+                model.put(point_attr(pt_u, ATTR_NULL_MODE), NULL_MODE_NONE)
+                model.remove(point_attr(pt_u, ATTR_NULL_TARGET))
+                model.remove(point_attr(pt_u, ATTR_NULL_POINT))
+                binding.displace = False
+                binding.polar = False
+                if cur is not None:
+                    binding.x, binding.y = cur
+                pt_changed = True
+
+        # 3. Trục var_x / var_y chứa '<DeletedObj>.prop' -> chỉ gỡ trục bị ảnh hưởng
+        if extract_anim_ref_targets(binding.var_x) & dead:
+            binding.var_x = ""
+            binding.factor_x = 1.0
+            if cur is not None:
+                binding.x = cur[0]
+            pt_changed = True
+        if extract_anim_ref_targets(binding.var_y) & dead:
+            binding.var_y = ""
+            binding.factor_y = 1.0
+            if cur is not None:
+                binding.y = cur[1]
+            pt_changed = True
+
+        if pt_changed:
+            write_binding(model, pt_u, binding)
+            changed = True
+    return changed
 
 
 def update_point_binding_offsets(model, broken_entries: List[dict], geometry=None) -> bool:
