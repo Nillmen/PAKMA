@@ -7,6 +7,8 @@ Tab Display: màu tô, độ trong suốt, công thức màu R/G/B/Opacity, màu
 Bố cục giữ như JPAKMA; thêm 3 thứ của PAKMA 2002: tick Fill (hình rỗng),
 Line width (0..20 px) và bảng màu nhanh 1 click.
 """
+import re
+
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QPushButton, QCheckBox,
     QColorDialog, QSlider, QComboBox, QSpinBox, QGroupBox, QLineEdit,
@@ -29,6 +31,8 @@ from util.constants import (
     LBL_COLOR_OPACITY, TIP_COLOR_FORMULA,
     ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_ALPHA, ATTR_DASHES, ATTR_BORDER, ATTR_FILLED,
     ATTR_TOP_LABEL, ATTR_BOTTOM_LABEL, ATTR_LEFT_LABEL, ATTR_RIGHT_LABEL,
+    ATTR_TEXT, ATTR_FONT_FAMILY, ATTR_FONT_STYLE,
+    SHAPE_FONT_FAMILY, TEXT_DEFAULT_CONTENT,
     ATTR_TERM_COLOR_R, ATTR_TERM_COLOR_G, ATTR_TERM_COLOR_B, ATTR_TERM_COLOR_ALPHA,
     ATTR_COLOR_R_SCRIPT, ATTR_COLOR_G_SCRIPT, ATTR_COLOR_B_SCRIPT,
     ATTR_COLOR_TERM, ATTR_COLOR_SCRIPT,
@@ -107,7 +111,8 @@ class FarbSheet(PropertyDialogSheet):
         self._initial_border = None
         self._initial_width = 0.0       # do day NET dang hien thi khi load
         self._initial_filled = None     # bool hoac None (widget khong ho tro)
-        self._preview_shape = "rect"
+        self._loaded_model = None
+        self._preview_shape = self._detect_preview_shape()
         widget = getattr(self.owner, "widget", None) if self.owner else None
         self._supports_fill = self._detect_supports_fill()
         self._supports_fill_color = (
@@ -157,8 +162,28 @@ class FarbSheet(PropertyDialogSheet):
 
     # ---------------- Dung giao dien ----------------
 
+    def _fill_group_title(self) -> str:
+        """Tiêu đề nhóm màu chính khớp bản chất đối tượng (chữ / đường / trục / nền)."""
+        if self._preview_shape == "text":
+            return tr('dialog.lbl_text_color', 'Text color')
+        if self._preview_shape in ("line", "spring", "scale", "vector"):
+            return tr('dialog.lbl_line_color', 'Line Color')
+        if self._preview_shape == "axes":
+            return tr('dialog.lbl_axes_color', 'Axes color')
+        return tr('dialog.lbl_fill_color', LBL_FILL_COLOR)
+
+    def _fill_dialog_title(self) -> str:
+        """Tiêu đề hộp thoại chọn màu tùy chỉnh tương ứng với nhóm màu chính."""
+        if self._preview_shape == "text":
+            return tr('dialog.dlg_choose_text_color', 'Choose Text Color')
+        if self._preview_shape in ("line", "spring", "scale", "vector"):
+            return tr('dialog.dlg_choose_line_color', 'Choose Line Color')
+        if self._preview_shape == "axes":
+            return tr('dialog.dlg_choose_axes_color', 'Choose Axes Color')
+        return tr('dialog.dlg_choose_fill_color', DLG_TITLE_CHOOSE_FILL_COLOR)
+
     def _build_fill_group(self) -> QGroupBox:
-        box = self.create_sub_panel(tr('dialog.lbl_fill_color', LBL_FILL_COLOR))
+        box = self.create_sub_panel(self._fill_group_title())
         v_box = QVBoxLayout(box)
         v_box.setContentsMargins(12, 14, 12, 10)
         v_box.setSpacing(8)
@@ -374,7 +399,88 @@ class FarbSheet(PropertyDialogSheet):
     def _detect_preview_shape(self) -> str:
         widget = getattr(self.owner, "widget", None) if self.owner else None
         name = type(widget).__name__.lower() if widget is not None else ""
-        return "oval" if "oval" in name else "rect"
+        if name in ("textwidget", "textareawidget"):
+            return "text"
+        if name == "linewidget":
+            return "line"
+        if name == "springwidget":
+            return "spring"
+        if name == "scalewidget":
+            return "scale"
+        if name == "coordinatewidget":
+            return "axes"
+        if name == "vectorwidget":
+            return "vector"
+        if name in ("ovalwidget", "circlewidget", "clockwidget", "analoggaugewidget", "pinwidget") or "oval" in name:
+            return "oval"
+        if name == "trianglewidget":
+            return "triangle"
+        if name == "arrowwidget":
+            return "arrow"
+        return "rect"
+
+    def _text_preview_context(self) -> dict:
+        """Lấy nội dung chữ, nền (bgcolor) và kiểu chữ hiện hành cho khung Preview dạng chữ."""
+        widget = getattr(self.owner, "widget", None) if self.owner else None
+        model = self._loaded_model or (getattr(widget, "model", None) if widget is not None else None)
+        raw_text = ""
+        bg_col = None
+        font_family = SHAPE_FONT_FAMILY
+        bold = False
+        italic = False
+
+        # Đọc trực tiếp từ tab Text/TextArea cùng hộp thoại (nếu người dùng vừa sửa trước khi sang tab Display)
+        sheets = getattr(self.owner, "sheets", None) if self.owner else None
+        if sheets:
+            for sheet in sheets:
+                if hasattr(sheet, "edit_multiline"):
+                    raw_text = sheet.edit_multiline.toPlainText()
+                    if hasattr(sheet, "chk_bgcolor") and hasattr(sheet, "_bg_color"):
+                        bg_col = QColor(sheet._bg_color) if sheet.chk_bgcolor.isChecked() else None
+                    if hasattr(sheet, "cb_font_family"):
+                        font_family = sheet.cb_font_family.currentText() or SHAPE_FONT_FAMILY
+                    if hasattr(sheet, "chk_bold"):
+                        bold = bool(sheet.chk_bold.isChecked())
+                    if hasattr(sheet, "chk_italic"):
+                        italic = bool(sheet.chk_italic.isChecked())
+                    break
+
+        if not raw_text and model is not None:
+            raw_text = model.get_string(ATTR_TEXT, "")
+        if not raw_text and widget is not None:
+            raw_text = str(getattr(widget, "content", "") or "")
+
+        if bg_col is None and model is not None and not (
+            sheets and any(hasattr(s, "chk_bgcolor") for s in sheets)
+        ):
+            bg_col = get_color(model, "bgcolor", None) or get_color(model, "bgColor", None)
+
+        if model is not None and not (sheets and any(hasattr(s, "cb_font_family") for s in sheets)):
+            fam = model.get_string(ATTR_FONT_FAMILY, "")
+            if fam:
+                font_family = fam
+            try:
+                style = int(model.get(ATTR_FONT_STYLE, 0) or 0)
+                bold = bool(style & 1)
+                italic = bool(style & 2)
+            except (TypeError, ValueError):
+                pass
+
+        # Rút gọn về dòng đầu tiên dễ đọc (gỡ thẻ HTML cơ bản nếu có)
+        cleaned = re.sub(r"<[^>]+>", " ", str(raw_text or ""))
+        first_line = next((ln.strip() for ln in cleaned.splitlines() if ln.strip()), "")
+        return {
+            "preview_text": first_line or TEXT_DEFAULT_CONTENT,
+            "preview_bg": bg_col,
+            "preview_font_family": font_family,
+            "preview_bold": bold,
+            "preview_italic": italic,
+        }
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._preview_shape == "text":
+            self._refresh_preview()
 
     def _set_fill_from_preset(self, hex_color: str):
         self.current_fill = QColor(hex_color)
@@ -391,7 +497,7 @@ class FarbSheet(PropertyDialogSheet):
     def _choose_custom_fill(self):
         col = QColorDialog.getColor(
             self.current_fill, self,
-            tr('dialog.dlg_choose_fill_color', DLG_TITLE_CHOOSE_FILL_COLOR),
+            self._fill_dialog_title(),
             QColorDialog.ColorDialogOption.DontUseNativeDialog)
         if col.isValid():
             self.current_fill = col
@@ -591,19 +697,24 @@ class FarbSheet(PropertyDialogSheet):
             fill = QColor(self.current_fill)
             fill.setAlpha(self.current_alpha)
         self._set_terms_from_color()
+        extra = self._text_preview_context() if self._preview_shape == "text" else {}
         self.shape_preview.set_state(
             fill, self.current_border,
             width=self._effective_width(),
             dash_pattern=self._current_dash_pattern(),
             filled=self.cb_fill.isChecked(),
             shape=self._preview_shape,
+            **extra,
         )
 
     # ---------------- Nap / luu thuoc tinh ----------------
 
     def load_properties(self, model: WidgetModel):
         widget = getattr(self.owner, "widget", None) if self.owner else None
+        self._loaded_model = model
         self._preview_shape = self._detect_preview_shape()
+        if hasattr(self, "_box_fill"):
+            self._box_fill.setTitle(self._fill_group_title())
         self._load_fill(model, widget)
         self._load_alpha(model)
         self._load_color_terms(model, widget)

@@ -305,3 +305,111 @@ def test_legacy_pap_text_widgets_preview_text_color_not_blue(qtbot):
         # OK mà không chỉnh -> giữ nguyên file cũ không thêm ATTR_COLOR
         dlg.save_properties()
         assert not w.model.contains(ATTR_COLOR)
+
+
+def _render_preview(preview_widget, w: int = 280, h: int = 64) -> QImage:
+    preview_widget.resize(w, h)
+    img = QImage(w, h, QImage.Format.Format_ARGB32)
+    img.fill(QColor(255, 255, 255))
+    preview_widget.render(img)
+    return img
+
+
+def _count_light_and_dark_interior(img: QImage):
+    light = 0
+    dark = 0
+    total = 0
+    for x in range(14, img.width() - 14):
+        for y in range(12, img.height() - 12):
+            c = img.pixelColor(x, y)
+            luma = 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
+            if luma > 220:
+                light += 1
+            elif luma < 100:
+                dark += 1
+            total += 1
+    return light, dark, total
+
+
+@pytest.mark.parametrize("widget_cls", [TextWidget, TextAreaWidget], ids=lambda c: c.__name__)
+def test_text_widgets_display_preview_renders_text_not_solid_black_box(qtbot, widget_cls):
+    from util.i18n import tr
+
+    w = widget_cls(f"prev_{widget_cls.__name__.lower()}")
+    put_on_scene(w)
+    dlg = w.create_property_dialog()
+    qtbot.addWidget(dlg)
+
+    farb = next(s for s in dlg.sheets if isinstance(s, FarbSheet))
+    assert farb.shape_preview._shape == "text"
+    assert farb._box_fill.title() == tr("dialog.lbl_text_color", "Text color")
+
+    # Preview phải hiển thị chữ trên nền sáng, KHÔNG bị tô thành khối đen đặc
+    img = _render_preview(farb.shape_preview)
+    light, dark, total = _count_light_and_dark_interior(img)
+    assert light / total > 0.65, f"{widget_cls.__name__} preview looks filled instead of text on light bg"
+    assert dark > 20, f"{widget_cls.__name__} preview did not render visible dark text"
+
+    # Đổi màu chữ sang đỏ -> xuất hiện pixel chữ đỏ trên nền trắng
+    farb._set_fill_from_preset("#EF4444")
+    img_red = _render_preview(farb.shape_preview)
+    has_red = any(
+        img_red.pixelColor(x, y).red() > 200
+        and img_red.pixelColor(x, y).green() < 110
+        and img_red.pixelColor(x, y).blue() < 110
+        for x in range(14, img_red.width() - 14)
+        for y in range(12, img_red.height() - 12)
+    )
+    assert has_red, f"{widget_cls.__name__} preview did not tint text red"
+
+
+def test_textarea_display_preview_reflects_bgcolor_from_text_tab(qtbot):
+    ta = TextAreaWidget("ta_bg_prev")
+    put_on_scene(ta)
+    dlg = ta.create_property_dialog()
+    qtbot.addWidget(dlg)
+
+    text_sheet = dlg.sheets[0]
+    farb = next(s for s in dlg.sheets if isinstance(s, FarbSheet))
+    text_sheet.chk_bgcolor.setChecked(True)
+    text_sheet._bg_color = QColor("#FEF08A")
+    farb._refresh_preview()
+
+    assert farb.shape_preview.preview_bg is not None
+    assert farb.shape_preview.preview_bg.name().upper() == "#FEF08A"
+    img = _render_preview(farb.shape_preview)
+    # Góc trong hộp Preview phải mang đúng màu nền vàng nhạt #FEF08A
+    corner = img.pixelColor(16, 16)
+    assert corner.name().upper() == "#FEF08A"
+
+
+@pytest.mark.parametrize("widget_cls,expected_shape", [
+    (LineWidget, "line"),
+    (SpringWidget, "spring"),
+    (ScaleWidget, "scale"),
+    (CoordinateWidget, "axes"),
+    (VectorWidget, "vector"),
+    (CircleWidget, "oval"),
+    (ClockWidget, "oval"),
+    (AnalogGaugeWidget, "oval"),
+    (PinWidget, "oval"),
+    (TriangleWidget, "triangle"),
+    (ArrowWidget, "arrow"),
+], ids=lambda v: v.__name__ if isinstance(v, type) else str(v))
+def test_non_rect_widgets_use_matching_preview_shape(qtbot, widget_cls, expected_shape):
+    w = widget_cls(f"shape_{widget_cls.__name__.lower()}")
+    put_on_scene(w)
+    dlg = w.create_property_dialog()
+    qtbot.addWidget(dlg)
+
+    farb = next(s for s in dlg.sheets if isinstance(s, FarbSheet))
+    assert farb.shape_preview._shape == expected_shape
+    img = _render_preview(farb.shape_preview)
+
+    # Nhóm nét/trục/lò xo/thang/vector phải vẽ trên nền sáng chứ không tô kín hộp bằng 1 màu đặc
+    if expected_shape in ("line", "spring", "scale", "axes", "vector"):
+        light, _dark, total = _count_light_and_dark_interior(img)
+        assert light / total > 0.60, (
+            f"{widget_cls.__name__} ({expected_shape}) preview filled too much of the box"
+        )
+
