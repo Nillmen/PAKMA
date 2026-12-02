@@ -23,7 +23,7 @@ Danh mục (mọi bản từ 0.7.5 đến 0.11.2 đều có dev log riêng, mớ
 
 | Bản | Dev log | Release notes |
 | --- | --- | --- |
-| 0.12.0 | [`0.12.0-devlog.md`](0.12.0-devlog.md) | [`../releases/0.12.0.md`](../releases/0.12.0.md) |
+| 0.11.3 | [`0.11.3-devlog.md`](0.11.3-devlog.md) | [`../releases/0.11.3.md`](../releases/0.11.3.md) |
 | 0.11.2 | [`0.11.2-devlog.md`](0.11.2-devlog.md) | [`../releases/0.11.2.md`](../releases/0.11.2.md) |
 | 0.11.1 | [`0.11.1-devlog.md`](0.11.1-devlog.md) | [`../releases/0.11.1.md`](../releases/0.11.1.md) |
 | 0.11.0 | [`0.11.0-devlog.md`](0.11.0-devlog.md) | [`../releases/0.11.0.md`](../releases/0.11.0.md) |

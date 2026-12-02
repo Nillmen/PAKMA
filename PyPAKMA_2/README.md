@@ -1,6 +1,6 @@
 # PyPAKMA (Version 2)
 
-> ✅ **TRẠNG THÁI: HOÀN THIỆN CÁC PHÂN HỆ LÕI & ĐANG TỐI ƯU HÓA NGHIỆM THU (v0.12.0)**  
+> ✅ **TRẠNG THÁI: HOÀN THIỆN CÁC PHÂN HỆ LÕI & ĐANG TỐI ƯU HÓA NGHIỆM THU (v0.11.3)**  
 > Toàn bộ 5 phân hệ cốt lõi gồm **Giao diện PyQt6 thuần Code**, **Canvas 2D/3D & Hệ thống Widget (20/20 liên kết điểm P1/P2/P3/Points)**, **Tầng Dữ liệu XML/GZIP `.pap`/`.pm`**, **Động cơ Giải số PME (Euler/RK4) & Máy ảo Kịch bản PASCL**, **Bảng Sự Kiện No-code (Event Board)** và **Phân hệ Đo lường Measle** đã vận hành đồng bộ và vượt qua **770+ test tự động**.
 
 ---

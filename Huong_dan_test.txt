@@ -5,7 +5,7 @@ Các mục đã làm: (1) HTML mode + Alignment cho "Formatted text",
                     thông báo lỗi dễ hiểu (mục 8),
                 (4) bản 0.7.16: sửa đường viền đa giác - kéo/chèn đỉnh, đổi số
                     đỉnh không phá hình (mục 9),
-                (5) bản 0.11.x - 0.12.0: thẻ Hình học hợp nhất (Points P1/P2
+                (5) bản 0.11.x: thẻ Hình học hợp nhất (Points P1/P2
                     & Công thức), Bảng Sự Kiện, thẻ Script khoá/ẩn (mục 10).
 Tập tin này viết để người test làm theo từng bước, không cần đọc code.
 
@@ -345,7 +345,7 @@ GHI KẾT QUẢ MỤC 9:
     B49  Đổi ngôn ngữ: menu + hộp thoại đổi theo    : ....
 
 =====================================================================
-10. BẢN 0.11.x - 0.12.0 - THẺ HÌNH HỌC HỢP NHẤT, EVENT BOARD & SCRIPT
+10. BẢN 0.11.x - THẺ HÌNH HỌC HỢP NHẤT, EVENT BOARD & SCRIPT
 =====================================================================
 (Ghi chú: chế độ Đơn giản trùng lặp cũ ở 0.7.17 đã được thay thế từ 0.11.2
  bằng thẻ Hình học hợp nhất với hai nguồn tách bạch: Điểm (Points) và Công thức.)
