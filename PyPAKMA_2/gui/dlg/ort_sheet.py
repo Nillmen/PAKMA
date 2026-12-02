@@ -1453,7 +1453,7 @@ class OrtSheet(PropertyDialogSheet):
                 ok, wid, msg = self.polygon_points_sheet.validate_all_inputs()
                 if not ok:
                     return ok, wid, msg
-            for p_name, ps in dict.items(self.point_sheets):
+            for p_name, ps in list(dict.items(self.point_sheets)):
                 ok, wid, msg = ps.validate_all_inputs()
                 if not ok:
                     self.select_point(p_name)

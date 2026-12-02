@@ -1016,7 +1016,10 @@ class PointBindingSheet(PropertyDialogSheet):
         if owner is None:
             return False
         if hasattr(owner, "all_point_sheets") and callable(owner.all_point_sheets):
-            siblings = owner.all_point_sheets()
+            try:
+                siblings = owner.all_point_sheets(built_only=True)
+            except TypeError:
+                siblings = owner.all_point_sheets()
         else:
             siblings = getattr(owner, "sheets", None) or []
         for sheet in siblings:
@@ -1393,7 +1396,10 @@ class PointBindingSheet(PropertyDialogSheet):
         siblings = []
         if owner is not None:
             if hasattr(owner, "all_point_sheets") and callable(owner.all_point_sheets):
-                siblings = list(owner.all_point_sheets())
+                try:
+                    siblings = list(owner.all_point_sheets(built_only=True))
+                except TypeError:
+                    siblings = list(owner.all_point_sheets())
             else:
                 siblings = list(getattr(owner, "sheets", None) or [])
         sheet_by_pt = {self.point_name.strip().upper(): self}

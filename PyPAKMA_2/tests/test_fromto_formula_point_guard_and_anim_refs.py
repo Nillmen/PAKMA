@@ -555,3 +555,18 @@ def test_polygon_points_sheet_supports_anim_ref_and_cycle_guard():
     ok2, _w2, msg2 = sheet.validate_all_inputs()
     assert not ok2
     assert "poly1" in msg2.lower() or "ballp" in msg2.lower()
+
+
+@pytest.mark.parametrize("widget_cls", [RectWidget, SpringWidget, CircleWidget])
+def test_property_dialog_on_ok_with_lazy_p2_does_not_raise_dict_changed_error(widget_cls):
+    """Mở Properties (chỉ dựng P1 lazy, chưa bấm sang P2) rồi bấm OK ngay không được lỗi RuntimeError."""
+    w = widget_cls(name="ObjLazy")
+    put_on_scene(w)
+    dlg = w.create_property_dialog()
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    # Xác nhận P2 chưa bị dựng sẵn trước khi bấm OK
+    assert len(ort._built_point_sheets()) == 1
+    dlg._on_ok()
+    assert dlg.result() == PropertyDialog.DialogCode.Accepted
+    assert len(ort._built_point_sheets()) == 1
+

@@ -160,13 +160,20 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
     def get_model(self) -> WidgetModel:
         return self.model
 
-    def all_point_sheets(self) -> list:
-        """Trả về tất cả PointBindingSheet thuộc hộp thoại này (kể cả khi nhúng trong OrtSheet)."""
+    def all_point_sheets(self, built_only: bool = False) -> list:
+        """Trả về tất cả PointBindingSheet thuộc hộp thoại này (kể cả khi nhúng trong OrtSheet).
+
+        ``built_only=True`` chỉ lấy các sheet đã dựng sẵn (không kích hoạt lazy-build P2/P3).
+        """
         from gui.dlg.point_binding_sheet import PointBindingSheet
         found = []
         for sheet in self.sheets:
             if isinstance(sheet, PointBindingSheet):
                 found.append(sheet)
+            elif built_only and hasattr(sheet, "_built_point_sheets") and callable(sheet._built_point_sheets):
+                for ps in sheet._built_point_sheets():
+                    if isinstance(ps, PointBindingSheet) and ps not in found:
+                        found.append(ps)
             elif hasattr(sheet, "point_sheets") and getattr(sheet, "point_sheets", None):
                 for ps in sheet.point_sheets.values():
                     if isinstance(ps, PointBindingSheet) and ps not in found:
