@@ -470,13 +470,20 @@ class LiveValuesDialog(QDialog):
     # ------------------------------------------------------------- Engine Signals
 
     def _on_state_changed(self, state: str):
-        from util.constants import SIM_STATE_RUNNING
+        from util.constants import SIM_STATE_RUNNING, SIM_STATE_PAUSED
+        prev_state = getattr(self, "_last_engine_state", None)
+        self._last_engine_state = state
         self._sim_running = (state == SIM_STATE_RUNNING)
-        if self._sim_running:
+        # Chỉ dọn bảng khi BẮT ĐẦU phiên chạy mới (từ STOPPED/REPLAYING -> RUNNING hoặc Single Step mới),
+        # KHÔNG xóa khi bấm Resume từ PAUSED và KHÔNG xóa khi Replay!
+        if state == SIM_STATE_RUNNING and prev_state != SIM_STATE_PAUSED:
             if not self._frozen:
                 self.clear_values(keep_columns=True)
             if self._frozen:
                 self.btn_freeze.setChecked(False)
+        elif state == SIM_STATE_PAUSED and prev_state not in (SIM_STATE_RUNNING, SIM_STATE_PAUSED):
+            if not self._frozen:
+                self.clear_values(keep_columns=True)
         self._update_status()
 
     def _on_finished(self):
@@ -508,6 +515,11 @@ class LiveValuesDialog(QDialog):
                 item = self.table.item(r, 1)
                 if item is not None:
                     item.setText(self._format_value(val))
+
+        # Trong che do Replay Trace: chi cap nhat cot "Hien tai", KHONG ghi trung lap snapshot moi!
+        is_rep = getattr(self.engine, "is_replaying", None)
+        if callable(is_rep) and is_rep():
+            return
 
         # 2. Xac dinh gia tri bien quy chieu (tracking variable)
         ref_raw = t if self._tracking_var == time_var else state.get(self._tracking_var)

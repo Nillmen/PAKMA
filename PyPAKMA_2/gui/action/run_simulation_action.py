@@ -9,7 +9,7 @@ from util.i18n import tr, bind_call
 from util.constants import (
     Icons, ACTION_SIM_RUN, ACTION_SIM_STOP,
     TOOLTIP_SIM_RUN, TOOLTIP_SIM_STOP,
-    SHORTCUT_SIM_RUN, SIM_STATE_RUNNING, SIM_STATE_PAUSED
+    SHORTCUT_SIM_RUN, SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING
 )
 
 
@@ -40,7 +40,7 @@ class RunSimulationAction(QAction):
 
     def _on_state_changed(self, state: str):
         was_running = self._running
-        self._running = (state == SIM_STATE_RUNNING or state == SIM_STATE_PAUSED)
+        self._running = (state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING))
         if self._running != was_running:
             self.setIcon(get_icon(Icons.STOP if self._running else Icons.RUN))
         self._apply_text()

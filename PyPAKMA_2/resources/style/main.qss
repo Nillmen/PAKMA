@@ -343,8 +343,37 @@ QPushButton#ScriptUnlockButton {
 }
 
 /* Thanh tua thời gian Replay trên MainView */
+QWidget#replayBar {
+    background-color: #f1f5f9;
+    border-bottom: 1px solid #cbd5e1;
+}
 QWidget#replayBar QToolButton {
     border: none;
+    padding: 3px 6px;
+    border-radius: 4px;
+    color: #0f172a;
+}
+QWidget#replayBar QToolButton:hover {
+    background-color: #e2e8f0;
+}
+QLabel#replayTimeLabel {
+    color: #334155;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0px 4px;
+}
+QPushButton#replayExitButton {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 3px 10px;
+    color: #0f172a;
+    font-weight: 600;
+}
+QPushButton#replayExitButton:hover {
+    background-color: #fee2e2;
+    border-color: #fca5a5;
+    color: #991b1b;
 }
 
 /* ====================================================================
