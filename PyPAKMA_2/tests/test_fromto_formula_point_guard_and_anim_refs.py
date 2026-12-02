@@ -613,3 +613,60 @@ def test_spring_p2_absolute_circle_centerx_via_full_property_dialog_aligns_on_ok
     assert (p2_after.x(), p2_after.y()) == pytest.approx((260.0, 200.0), abs=1e-2)
 
 
+def test_drag_circle_over_selected_spring_follows_immediately_on_first_drag():
+    """Hồi quy Z-order split-brain: spring đang được chọn (nằm dưới), circle nằm trên;
+    click vùng chồng lấn trên circle và kéo lần đầu tiên phải bám ngay (không tách ra)."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QApplication
+    from gui.widget.widget_panel import WidgetPanel
+    from gui.widget.widget_view import WidgetView
+
+    panel = WidgetPanel()
+    panel.setSceneRect(-500, -500, 1000, 1000)
+    view = WidgetView(panel)
+    view.resize(800, 600)
+    view.show()
+    QTest.qWaitForWindowExposed(view)
+    view.centerOn(200, 200)
+    QApplication.processEvents()
+
+    # spring thêm trước -> circle có Z-order cao hơn spring
+    spring = SpringWidget(name="spring1")
+    circle = CircleWidget(name="circle1")
+    panel.addItem(spring)
+    panel.addItem(circle)
+    circle.set_endpoints(QPointF(200.0, 220.0), QPointF(230.0, 220.0))
+    spring.set_endpoints(QPointF(200.0, 100.0), QPointF(200.0, 220.0))
+    spring.model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
+    write_binding(spring.model, "P1", PointBinding(mode=MODE_FIXED))
+    write_binding(spring.model, "P2", PointBinding(
+        mode=MODE_RELATIVE, target="circle1", ref_point="P1", dx=0.0, dy=0.0,
+    ))
+
+    # Trạng thái ngay sau khi vừa kéo thử spring và bấm Cancel: spring vẫn đang được chọn
+    spring.setSelected(True)
+    circle.setSelected(False)
+
+    vp = view.viewport()
+    vp1 = view.mapFromScene(QPointF(215.0, 220.0))  # nằm trong cả circle lẫn vùng shape của spring
+    vp2 = view.mapFromScene(QPointF(340.0, 220.0))
+    QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, vp1)
+    QApplication.processEvents()
+    assert not getattr(spring, "_body_drag_suspend_pin", False)
+    QTest.mouseMove(vp, vp2)
+    QApplication.processEvents()
+    # Ngay trong lúc đang kéo (0-frame lag), spring.P2 đã bám dính tâm circle1
+    c_mid = circle.mapToScene(circle.p_from)
+    s_mid = spring.mapToScene(spring.p_to)
+    assert (s_mid.x(), s_mid.y()) == pytest.approx((c_mid.x(), c_mid.y()), abs=1e-2)
+    QTest.mouseRelease(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, vp2)
+    QApplication.processEvents()
+    c_end = circle.mapToScene(circle.p_from)
+    s_end = spring.mapToScene(spring.p_to)
+    assert (s_end.x(), s_end.y()) == pytest.approx((c_end.x(), c_end.y()), abs=1e-2)
+    assert c_end.x() == pytest.approx(325.0, abs=2.0)
+    view.close()
+
+
+

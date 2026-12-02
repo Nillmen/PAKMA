@@ -643,12 +643,16 @@ class WidgetPanel(QGraphicsScene):
         if self.mouse_control and self.mouse_control.mouse_press(event):
             return
         super().mousePressEvent(event)
+        if self.mouse_control and hasattr(self.mouse_control, "after_mouse_press"):
+            self.mouse_control.after_mouse_press(event)
 
     def mouseMoveEvent(self, event):
         """Xử lý sự kiện rê chuột thông qua State Machine CanvasMouseControl."""
         if self.mouse_control and self.mouse_control.mouse_move(event):
             return
         super().mouseMoveEvent(event)
+        if self.mouse_control and hasattr(self.mouse_control, "after_mouse_move"):
+            self.mouse_control.after_mouse_move(event)
 
     def mouseReleaseEvent(self, event):
         """Xử lý sự kiện nhả chuột thông qua State Machine CanvasMouseControl."""

@@ -60,6 +60,9 @@ class WidgetDesignControl(ControlStrategy):
         multi_select = bool(modifiers & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier))
         is_alt = bool(modifiers & Qt.KeyboardModifier.AltModifier)
 
+        # Dọn sạch cờ treo từ phiên kéo trước (nếu có) trước khi mở phiên kéo mới.
+        self._end_drag_cleanup()
+
         if is_alt and len(found_widgets) > 1:
             # Nhấn giữ Alt + Click để duyệt xoay vòng (cycle) qua các widget chồng lên nhau
             selected_idx = -1
@@ -73,7 +76,10 @@ class WidgetDesignControl(ControlStrategy):
                 self.panel.clearSelection()
             clicked_widget.setSelected(True)
         else:
-            clicked_widget = self._find_widget_at(scene_pos)
+            # Chọn đúng widget trên cùng theo Z-order (khớp QGraphicsScene.mousePressEvent):
+            # tránh lệch giữa widget mà WidgetDesignControl gắn _body_drag_suspend_pin
+            # với widget mà Qt thực sự kéo (vd circle nằm trên spring đang chọn).
+            clicked_widget = found_widgets[0]
             if clicked_widget is None:
                 return False
 
@@ -86,6 +92,12 @@ class WidgetDesignControl(ControlStrategy):
 
         # Ghi nhận tọa độ ban đầu của toàn bộ các Widget đang được chọn
         self.origin = scene_pos
+        self._capture_press_state()
+        self.is_dragging = True
+        return False  # Để Qt tiếp tục xử lý kéo thả mặc định của QGraphicsItem
+
+    def _capture_press_state(self):
+        """Chụp vị trí, điểm P1/P2 và snapshot model cho tập widget đang được chọn."""
         self.start_positions = {}
         if self.panel:
             for item in self.panel.selectedItems():
@@ -135,8 +147,49 @@ class WidgetDesignControl(ControlStrategy):
                 except Exception:
                     pass
 
-        self.is_dragging = True
-        return False  # Để Qt tiếp tục xử lý kéo thả mặc định của QGraphicsItem
+    def cancel_drag(self):
+        """Hủy trạng thái kéo thân hiện tại và nhả sạch cờ _body_drag_suspend_pin."""
+        self.is_dragging = False
+        self._end_drag_cleanup()
+
+    def after_mouse_press(self, event: QGraphicsSceneMouseEvent):
+        """Đồng bộ lại tập kéo với kết quả chọn/grab THỰC TẾ của QGraphicsScene.mousePressEvent."""
+        if not self.is_dragging or not self.panel:
+            return
+        grabber = self.panel.mouseGrabberItem()
+        if grabber is not None and not isinstance(grabber, Widget):
+            # Qt vừa giao chuột cho tay nắm (ArrowHandle / ResizeHandle / RotateModifier)
+            # -> hủy kéo thân để không giữ cờ _body_drag_suspend_pin trên ArrowWidget.
+            self.cancel_drag()
+            return
+        actual_selected = {
+            item for item in self.panel.selectedItems()
+            if isinstance(item, Widget)
+        }
+        if actual_selected != set(self.start_positions.keys()):
+            self._end_drag_cleanup()
+            if not actual_selected:
+                self.is_dragging = False
+                return
+            self._capture_press_state()
+
+    def after_mouse_move(self, event: QGraphicsSceneMouseEvent):
+        """Cập nhật tức thì các vật phụ thuộc NGAY SAU khi Qt vừa dời vị trí (0-frame lag)."""
+        if not self.is_dragging or not self.panel:
+            return
+        self._sync_drag_dependents()
+
+    def _sync_drag_dependents(self):
+        for item in self.panel.selectedItems():
+            if isinstance(item, Widget):
+                for arrow in getattr(item, "connected_arrows", []):
+                    if hasattr(arrow, "update_position"):
+                        arrow.update_position()
+                    elif hasattr(arrow, "update_path"):
+                        arrow.update_path()
+                if getattr(item, "_rotate_modifier", None):
+                    item._rotate_modifier.update_from_widget()
+                Widget.cascade_formula_updates(item)
 
     def mouse_move(self, event: QGraphicsSceneMouseEvent) -> bool:
         if not self.is_dragging:
@@ -144,21 +197,7 @@ class WidgetDesignControl(ControlStrategy):
 
         # Khi đang kéo rê chuột, đồng bộ vị trí các mũi tên liên kết và bộ điều khiển xoay theo thời gian thực
         if self.panel:
-            for item in self.panel.selectedItems():
-                if isinstance(item, Widget):
-                    for arrow in getattr(item, "connected_arrows", []):
-                        if hasattr(arrow, "update_position"):
-                            arrow.update_position()
-                        elif hasattr(arrow, "update_path"):
-                            arrow.update_path()
-                    if getattr(item, "_rotate_modifier", None):
-                        item._rotate_modifier.update_from_widget()
-                    # Widget khoi (Rect/Oval/...) dinh vi bang xterm/yterm tro den
-                    # vat vua keo, va mut cua loi xo/vector neo vao no -> cung phan
-                    # boi song trong luc keo (truoc day chi cap nhat khi mo
-                    # Properties). cascade lan tiep tuc qua widget 2 diem mut nen
-                    # chuoi neo dai A -> spring B -> khoi C bam theo tron ven.
-                    Widget.cascade_formula_updates(item)
+            self._sync_drag_dependents()
         return False
 
     def mouse_release(self, event: QGraphicsSceneMouseEvent) -> bool:

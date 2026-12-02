@@ -119,7 +119,7 @@ class CanvasMouseControl(ControlStrategy):
         name_tag = self._find_name_tag_at(scene_pos)
         if name_tag:
             # Ưu tiên kéo thả trực tiếp hộp nhãn tên (Show element names), không kích hoạt marquee hay kéo vật.
-            self.widget_design_control.is_dragging = False
+            self.widget_design_control.cancel_drag()
             return False
 
         rotate_mod = self._find_rotate_modifier_at(scene_pos)
@@ -127,7 +127,7 @@ class CanvasMouseControl(ControlStrategy):
             # Ưu tiên cao nhất cho bộ điều khiển xoay: Giữ nguyên chọn widget và giao quyền cho RotateModifier
             if rotate_mod.widget:
                 rotate_mod.widget.setSelected(True)
-            self.widget_design_control.is_dragging = False
+            self.widget_design_control.cancel_drag()
             return False
 
         arrow_handle = self._find_arrow_handle_at(scene_pos)
@@ -135,7 +135,7 @@ class CanvasMouseControl(ControlStrategy):
             # Giao quyền điều khiển 2 điểm mút cho ArrowHandle, ngăn WidgetDesignControl kéo thân
             if hasattr(arrow_handle, "widget") and arrow_handle.widget:
                 arrow_handle.widget.setSelected(True)
-            self.widget_design_control.is_dragging = False
+            self.widget_design_control.cancel_drag()
             return False
 
         resize_handle = self._find_resize_handle_at(scene_pos)
@@ -146,7 +146,7 @@ class CanvasMouseControl(ControlStrategy):
             # resize doi pos (giu canh doi lap co dinh) se danh danh la DI CHUYEN
             # va bam nham hop thoai "Formula will be removed" cua vi tri
             # (xterm/yterm) - resize khong he cham vao location.
-            self.widget_design_control.is_dragging = False
+            self.widget_design_control.cancel_drag()
             return False
 
         pylon = self._find_pylon_at(scene_pos)
@@ -213,6 +213,14 @@ class CanvasMouseControl(ControlStrategy):
             return self.widget_design_control.mouse_move(event)
 
         return False
+
+    def after_mouse_press(self, event: QGraphicsSceneMouseEvent):
+        if self.widget_design_control.is_dragging:
+            self.widget_design_control.after_mouse_press(event)
+
+    def after_mouse_move(self, event: QGraphicsSceneMouseEvent):
+        if self.widget_design_control.is_dragging:
+            self.widget_design_control.after_mouse_move(event)
 
     def mouse_release(self, event: QGraphicsSceneMouseEvent) -> bool:
         # Kết thúc kéo hộp chọn vùng chữ nhật Marquee
