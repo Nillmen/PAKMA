@@ -287,3 +287,42 @@ def test_edit_widget_single_click_in_run_and_ignored_in_design(monkeypatch):
     ed.mousePressEvent(ev2)
     assert called == [True]
     assert ev2.accepted is True
+
+
+def test_show_all_element_names_visible_on_all_group1_dialogs_and_button_label_synced(qtbot):
+    from gui.dlg.button_dialog_sheet import ButtonDialogSheet
+    from util.constants import ATTR_TEXT
+
+    # Mọi đối tượng Nhóm 1 (không có P1/P2) đều phải có checkbox "Show all element names" ở footer
+    for cls, name in (
+        (ButtonWidget, "btn_chk"),
+        (ChoiceWidget, "ch_chk"),
+        (OptionWidget, "opt_chk"),
+        (ScrollbarWidget, "sb_chk"),
+        (EditWidget, "ed_chk"),
+    ):
+        w = cls(name)
+        dlg = w.create_property_dialog()
+        qtbot.addWidget(dlg)
+        assert dlg.cb_show_names is not None
+
+    # ButtonWidget mới tạo: ô Label trong Properties phải khớp với chữ vẽ trên nút (btn1)
+    btn = ButtonWidget("btn1")
+    assert btn.model.get_string(ATTR_TEXT, "") == "btn1"
+    dlg_btn = btn.create_property_dialog()
+    qtbot.addWidget(dlg_btn)
+    bsheet = next(s for s in dlg_btn.sheets if isinstance(s, ButtonDialogSheet))
+    assert bsheet.edit_text.text() == "btn1"
+
+    # Nếu người dùng xóa trống Label và bấm OK -> lưu rỗng và KHÔNG tự vẽ lại tên nút khi render
+    bsheet.edit_text.setText("")
+    dlg_btn.save_properties()
+    btn.update_from_model()
+    assert btn.model.get_string(ATTR_TEXT, "") == ""
+    scene = put_on_scene(btn)
+    scene.is_design_mode = True
+    img_empty = _render_widget(btn)
+    btn.model.put(ATTR_TEXT, "btn1")
+    img_labeled = _render_widget(btn)
+    assert img_empty != img_labeled
+

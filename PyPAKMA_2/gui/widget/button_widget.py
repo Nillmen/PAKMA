@@ -46,6 +46,8 @@ class ButtonWidget(Widget):
         self.border_color = QColor(BUTTON_COLOR_BORDER)
         self.border_width = 1.0
         if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if not self.model.contains(ATTR_TEXT):
+                self.model.put(ATTR_TEXT, self.name)
             if not self.model.contains(ATTR_COLOR):
                 self.model.set_color(ATTR_COLOR, self.fill_color)
             if not self.model.contains(ATTR_BORDER_COLOR):
@@ -168,10 +170,8 @@ class ButtonWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), BUTTON_CORNER_RADIUS, BUTTON_CORNER_RADIUS)
 
-        # 4. Biểu tượng (iconfile) + Nhãn văn bản (Hơi thụt xuống 1px khi nút bị nhấn chìm)
-        text = self.model.get(ATTR_TEXT, "")
-        if not text and self._is_design_mode_active():
-            text = self.name
+        # 4. Biểu tượng (iconfile) + Nhãn văn bản (đồng nhất giữa ô Label và mặt nút ở cả Design lẫn Run)
+        text = str(self.model.get(ATTR_TEXT, "") or "")
         bg_ref = user_col if (isinstance(user_col, QColor) and user_col.isValid()) else self.fill_color
         luma = 0.299 * bg_ref.red() + 0.587 * bg_ref.green() + 0.114 * bg_ref.blue()
         text_col = QColor("#F8FAFC") if luma < 128.0 else QColor(BUTTON_COLOR_TEXT)

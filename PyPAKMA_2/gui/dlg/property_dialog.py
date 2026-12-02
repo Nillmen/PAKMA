@@ -114,10 +114,10 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self.tab_widget.currentChanged.connect(self._on_tab_changed)
         main_layout.addWidget(self.tab_widget)
 
-        # 3b. Thanh hiển thị chung ở footer cho mọi widget có P1/P2/Points:
-        # "Show element names" nằm gọn ở footer, dùng được ở mọi tab.
+        # 3b. Thanh hiển thị chung ở footer cho mọi đối tượng Animation:
+        # "Show all element names" nằm gọn ở footer, dùng được ở mọi tab.
         self.cb_show_names = None
-        if self.widget is not None and getattr(self.widget, "supports_point_binding", False):
+        if self.widget is not None:
             self.cb_show_names = QCheckBox(
                 tr("dialog.point_show_names", "Show all element names"), self)
             self.cb_show_names.setToolTip(tr(
