@@ -40,17 +40,21 @@ def test_point_binding_live_preview_spring_and_cancel_restores_cleanly():
     # Mở dialog không làm dịch hình
     assert (spring.mapToScene(spring.p_to).x(), spring.mapToScene(spring.p_to).y()) == pytest.approx((240.0, 220.0))
 
-    # Chọn P2 -> Relative -> circle1.P1 => lò xo nhảy ngay tới tâm circle1 TRƯỚC KHI bấm OK
+    # Chọn P2 -> Relative -> circle1.P1 => tự giữ khoảng lệch hiện tại (không nhảy bất ngờ)
     ort.select_point("P2")
     ps2 = ort.point_sheets["P2"]
     ps2._mode_buttons[MODE_RELATIVE].click()
     ps2.combo_object.setCurrentIndex(ps2.combo_object.findData("circle1"))
     ps2.combo_point.setCurrentIndex(ps2.combo_point.findData("P1"))
+    assert (spring.mapToScene(spring.p_to).x(), spring.mapToScene(spring.p_to).y()) == pytest.approx((240.0, 220.0), abs=1e-2)
+
+    # Bấm Snap (0, 0) => lò xo nhảy ngay tới tâm circle1 (150, 300) TRƯỚC KHI bấm OK
+    ps2.btn_ref_snap_zero.click()
     p2_live = spring.mapToScene(spring.p_to)
     assert (p2_live.x(), p2_live.y()) == pytest.approx((150.0, 300.0), abs=1e-2)
     assert dict(spring.model.data) == orig_model  # KHÔNG ghi bẩn model!
 
-    # Đổi điểm neo sang Top => nhảy ngay lên đỉnh vành (150, 260)
+    # Đổi điểm neo sang Top (vẫn giữ Snap 0) => nhảy ngay lên đỉnh vành (150, 260)
     ps2.combo_point.setCurrentIndex(ps2.combo_point.findData("Top"))
     p2_top = spring.mapToScene(spring.p_to)
     assert (p2_top.x(), p2_top.y()) == pytest.approx((150.0, 260.0), abs=1e-2)

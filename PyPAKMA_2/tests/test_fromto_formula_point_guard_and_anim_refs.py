@@ -430,10 +430,11 @@ def test_extended_anchor_ref_points_in_relative_and_null_point():
     assert "P1" in spr_pts and "P2" in spr_pts and "Center" in spr_pts
     assert "Left" not in spr_pts
 
-    # Gắn Box.P1 Relative -> Ball.Bottom và Box.P2 Rel. to P1 (60, 40)
+    # Gắn Box.P1 Relative -> Ball.Bottom (bấm Snap 0 để gắn sát điểm neo) và Box.P2 Rel. to P1 (60, 40)
     ps._set_mode(MODE_RELATIVE)
     ps.combo_object.setCurrentIndex(ps.combo_object.findData("Ball"))
     ps.combo_point.setCurrentIndex(ps.combo_point.findData("Bottom"))
+    ps.btn_ref_snap_zero.click()
     write_binding(box.model, "P2", PointBinding(mode=MODE_RELTO, ref_point="P1", dx=60.0, dy=40.0))
     ps.save_properties(box.model, force=True)
     box.update_from_model()

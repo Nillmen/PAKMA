@@ -295,3 +295,46 @@ def test_polygon_points_sheet_readonly_when_fixed_editable_when_var(qtbot):
     var_x_cb.addItem("t_var", "t_var")
     var_x_cb.setCurrentIndex(var_x_cb.findData("t_var"))
     assert x_edit.isReadOnly() is False
+
+
+def test_relative_mode_prefills_actual_offset_when_target_chosen(qtbot):
+    """Relative: khi ô Value read-only và đang là 0, chọn vật đích tự điền
+    khoảng lệch thực tế giữa hai điểm để không làm vật nhảy dính về (0, 0)."""
+    from util.constants import ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT
+    from util.point_binding import MODE_RELATIVE
+
+    leader = RectWidget("leader")
+    leader.model.put(ATTR_X, 50)
+    leader.model.put(ATTR_Y, 100)
+    leader.model.put(ATTR_WIDTH, 40)
+    leader.model.put(ATTR_HEIGHT, 40)
+    leader.update_from_model()
+
+    follower = RectWidget("follower")
+    follower.model.put(ATTR_X, 200)
+    follower.model.put(ATTR_Y, 60)
+    follower.model.put(ATTR_WIDTH, 40)
+    follower.model.put(ATTR_HEIGHT, 40)
+    follower.update_from_model()
+
+    put_on_scene(leader, follower)
+
+    dlg = follower.create_property_dialog(parent=None)
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    p1 = ort.point_sheets["P1"]
+
+    p1._mode_buttons[MODE_RELATIVE].click()
+    idx = p1.combo_object.findData("leader")
+    assert idx > 0
+    p1.combo_object.setCurrentIndex(idx)
+
+    # P1(follower)=(200, 60), P1(leader)=(50, 100) -> dx = +150, dy_scene = -40 -> dy_user = +40
+    assert float(p1.edit_dx.text()) == pytest.approx(150.0)
+    assert float(p1.edit_dy.text()) == pytest.approx(40.0)
+
+    dlg.save_properties()
+    follower.update_from_model()
+    assert float(follower.model.get(ATTR_X)) == pytest.approx(200.0)
+    assert float(follower.model.get(ATTR_Y)) == pytest.approx(60.0)
+

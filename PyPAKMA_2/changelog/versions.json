@@ -1,17 +1,32 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.11.2",
+  "current_version": "0.11.3",
   "current_week": 12,
   "versioning": "0.11.y - tuần 12 (26/11 - 02/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12",
   "versions": [
+    {
+      "version": "0.11.3",
+      "week": 12,
+      "release_date": "2026-12-02",
+      "title": "Sửa lệch điểm bám Relative, phủ 100% tài liệu hướng dẫn & đồng bộ kế hoạch Tuần 12",
+      "summary": "Bản 0.11.3 khắc phục lỗi mất khoảng lệch thực tế khi chọn vật đích ở chế độ bám tương đối (Relative/Following) lúc ô giá trị đang chỉ đọc, giúp phần tử giữ đúng vị trí trên vùng vẽ. Hệ thống tài liệu hướng dẫn trong ứng dụng được bổ sung đầy đủ cho Bảng Sự Kiện và toàn bộ các phần tử hoạt họa bằng cả ba ngôn ngữ, đồng thời cập nhật tài liệu tổng quan và hướng dẫn kiểm thử theo giao diện mới. Tệp .pap/.pm tương thích ngược.",
+      "is_current": true,
+      "file": "releases/0.11.3.md",
+      "highlights": [
+        "Tự điền khoảng lệch thực tế khi chọn vật đích ở chế độ Relative/Following, hết lỗi nhảy dính về 0",
+        "Phủ 100% ánh xạ tài liệu hướng dẫn cho toàn bộ phần tử hoạt họa bằng 3 ngôn ngữ Việt/Anh/Đức",
+        "Bổ sung chủ đề Event Board, Văn bản, Hình ảnh/Video, Đoạn thẳng/Thanh và cập nhật thẻ Hình học mới",
+        "Cập nhật tài liệu dự án, hướng dẫn kiểm thử thủ công và đồng bộ tiến độ WBS/Dashboard Tuần 12"
+      ]
+    },
     {
       "version": "0.11.2",
       "week": 12,
       "release_date": "2026-12-02",
       "title": "Nâng cấp Event Board, tối ưu Properties 2-3x, khoá/ẩn thẻ Script & sửa lỗi Hình tròn",
       "summary": "Bản 0.11.2 tăng tốc mở Hộp thoại Thuộc tính 2-3 lần kèm tự đặt gọn vào vùng trống cạnh vật, tinh gọn thẻ Hình học/Hình ảnh và hợp nhất 4 nhãn cạnh vào thẻ Hiển thị. Bảng Sự Kiện bổ sung hành động gán biến mô hình, điều khiển mô phỏng và hiện thông báo nổi, đồng thời thẻ Script được ẩn mặc định, khoá chỉ đọc kèm cảnh báo xác nhận, sửa con trỏ bị khuất và đồng bộ Extensions -> Script. Bản này cũng sửa lỗi văng khi chạy dự án có Hình tròn. Tệp .pap/.pm tương thích ngược.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.11.2.md",
       "highlights": [
         "Mở Hộp thoại Thuộc tính nhanh hơn 2-3 lần, tự đặt lệch sang vùng trống rộng nhất và tinh gọn thẻ Hình học/Ảnh",

@@ -174,6 +174,7 @@ class PointBindingSheet(PropertyDialogSheet):
         self._objects: List[str] = []
         self._loading = False
         self._loaded_once = False
+        self._user_snapped_zero = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(8, 8, 8, 8)
@@ -431,8 +432,17 @@ class PointBindingSheet(PropertyDialogSheet):
         pt_lay.setSpacing(8)
         lbl_ref_pt = QLabel(tr("dialog.point_null_point", "Point") + ":", pt_row)
         lbl_ref_pt.setMinimumWidth(self._label_col_w)
+        self.btn_ref_snap_zero = QToolButton(pt_row)
+        self.btn_ref_snap_zero.setText(tr("dialog.point_snap_zero", "Snap (0, 0)"))
+        self.btn_ref_snap_zero.setToolTip(tr(
+            "dialog.point_snap_zero_tip",
+            "Set offset to (0, 0) to snap directly onto the reference point.",
+        ))
+        self.btn_ref_snap_zero.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_ref_snap_zero.clicked.connect(self._on_snap_zero_clicked)
         pt_lay.addWidget(lbl_ref_pt)
         pt_lay.addWidget(self.combo_point, 1)
+        pt_lay.addWidget(self.btn_ref_snap_zero)
         ref_lay.addWidget(pt_row)
 
         (ref_grid, self.lbl_dx, self.lbl_dy,
@@ -450,7 +460,7 @@ class PointBindingSheet(PropertyDialogSheet):
         self.r_polar.toggled.connect(self._on_coord_changed)
         self._on_coord_changed()
         self.combo_object.currentIndexChanged.connect(self._on_object_changed)
-        self.combo_point.currentIndexChanged.connect(self._on_live_preview_trigger)
+        self.combo_point.currentIndexChanged.connect(self._on_ref_point_changed)
 
         # ------------------------------- Trang Fixed
         page_fixed = QWidget(self._stack)
@@ -784,6 +794,8 @@ class PointBindingSheet(PropertyDialogSheet):
     def _on_mode_clicked(self):
         if self._selected_mode() == MODE_RELTO:
             self._prefill_relto_offset_if_empty()
+        elif self._selected_mode() in (MODE_RELATIVE, MODE_FOLLOWING):
+            self._prefill_relative_offset_if_empty()
         self._sync_page()
         self._on_live_preview_trigger()
 
@@ -845,6 +857,59 @@ class PointBindingSheet(PropertyDialogSheet):
             return
         widget.preview_points_visual(coords)
 
+    def _on_snap_zero_clicked(self):
+        """Đặt khoảng lệch dx/dy (hoặc r/phi) về (0, 0) để gắn sát ngay vào điểm mốc."""
+        self._user_snapped_zero = True
+        self.combo_ref_var_x.blockSignals(True)
+        self.combo_ref_var_y.blockSignals(True)
+        self.combo_ref_var_x.setCurrentIndex(0)
+        self.combo_ref_var_y.setCurrentIndex(0)
+        self.combo_ref_var_x.blockSignals(False)
+        self.combo_ref_var_y.blockSignals(False)
+        self.edit_dx.setText("0")
+        self.edit_dy.setText("0")
+        self._sync_ref_axis_rows()
+
+    def _on_ref_point_changed(self, *args):
+        """Đổi điểm mốc (P1/P2/Center/Top/...): tự điền khoảng lệch nếu trống (trừ khi đã Snap 0), rồi preview."""
+        self._prefill_relative_offset_if_empty()
+        self._on_live_preview_trigger()
+
+    def _prefill_relative_offset_if_empty(self, *args):
+        """Relative/Following: ô dx/dy chỉ đọc nên tự điền khoảng lệch thực tế
+        (điểm này - điểm mốc của vật đích) khi 2 ô vẫn đang là 0/trống và chưa
+        gắn biến -> giữ nguyên vị trí hiện tại thay vì nhảy dính vào vật đích.
+        Không chạy trong lúc nạp dữ liệu hoặc khi người dùng vừa chủ động bấm Snap (0, 0)."""
+        if getattr(self, "_loading", False) or getattr(self, "_user_snapped_zero", False):
+            return
+        if self.model is None or self.geometry is None:
+            return
+        if self._selected_mode() not in (MODE_RELATIVE, MODE_FOLLOWING):
+            return
+        target = str(self.combo_object.currentData() or "")
+        if not target:
+            return
+        if self.combo_ref_var_x.currentData() or self.combo_ref_var_y.currentData():
+            return
+        tx = self.edit_dx.text().strip()
+        ty = self.edit_dy.text().strip()
+        if tx not in ("", "0", "0.0", "-0", "-0.0") or ty not in ("", "0", "0.0", "-0", "-0.0"):
+            return
+        ref = str(self.combo_point.currentData() or "P1")
+        p_this = self.geometry.read_point(self.model, self.point_name)
+        p_ref = self._lookup(target, ref)
+        if p_this is None or p_ref is None:
+            return
+        dx = p_this[0] - p_ref[0]
+        dy_scene = p_this[1] - p_ref[1]
+        if self.r_polar.isChecked():
+            self.edit_dx.setText(format_number(math.hypot(dx, dy_scene)))
+            self.edit_dy.setText(format_number(
+                y_scene_to_user(math.atan2(dy_scene, dx))))
+        else:
+            self.edit_dx.setText(format_number(dx))
+            self.edit_dy.setText(format_number(y_scene_to_user(dy_scene)))
+
     def _prefill_relto_offset_if_empty(self):
         """Học PAKMA: bấm sang Rel. to tự điền khoảng lệch thực tế (this - other)
         khi 2 ô vẫn đang là 0/trống (và chưa gắn biến) -> tránh hình bị bẹp về 0."""
@@ -854,7 +919,7 @@ class PointBindingSheet(PropertyDialogSheet):
             return
         tx = self.edit_relto_x.text().strip()
         ty = self.edit_relto_y.text().strip()
-        if tx not in ("", "0", "0.0") or ty not in ("", "0", "0.0"):
+        if tx not in ("", "0", "0.0", "-0", "-0.0") or ty not in ("", "0", "0.0", "-0", "-0.0"):
             return
         other = str(self.combo_relto_point.currentData() or "")
         if not other:
@@ -996,15 +1061,20 @@ class PointBindingSheet(PropertyDialogSheet):
         không dùng nên để nguyên (tránh ảnh hưởng Save Guard/validation).
         """
         target_name = str(self.combo_object.currentData() or "")
+        if not target_name:
+            self._user_snapped_zero = False
         self._populate_ref_point_combo(self.combo_point, target_name)
         on_ref = self._selected_mode() in (MODE_RELATIVE, MODE_FOLLOWING)
         enabled = (not on_ref) or bool(target_name)
         self.combo_point.setEnabled(enabled)
+        if hasattr(self, "btn_ref_snap_zero"):
+            self.btn_ref_snap_zero.setEnabled(enabled and bool(target_name))
         for w in (self.combo_ref_var_x, self.combo_ref_var_y,
                   self.edit_dx, self.edit_dy,
                   self.edit_ref_factor_x, self.edit_ref_factor_y,
                   self.edit_ref_phi0):
             w.setEnabled(enabled)
+        self._prefill_relative_offset_if_empty()
         self._on_live_preview_trigger()
 
     def _on_coord_changed(self):
@@ -1067,9 +1137,10 @@ class PointBindingSheet(PropertyDialogSheet):
 
     # --------------------------------------------------------------- dữ liệu
     def load_properties(self, model):
+        self.model = model
         self._loading = True
+        self._user_snapped_zero = False
         try:
-            self.model = model
             self._refresh_objects()
             binding = self._read_binding(model, self.point_name)
             self._refresh_variables(extra_vars=(binding.var_x, binding.var_y))

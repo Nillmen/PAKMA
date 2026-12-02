@@ -123,7 +123,7 @@ def format_number(value: Any, precision: int = 6) -> str:
     except (TypeError, ValueError):
         return str(value)
     s = f"{f:.{precision}f}".rstrip("0").rstrip(".")
-    return s if s not in ("", "-") else "0"
+    return "0" if s in ("", "-", "-0") else s
 
 
 # Giới hạn góc xiên (shear) để hệ số tan() hữu hạn, tránh suy biến gần 90°.
