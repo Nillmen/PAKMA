@@ -35,11 +35,28 @@ class Engine3D:
             self.light = Point3D(1.0, 0.0, 1.0)
         self.light.norm()
 
+        self.surface_color: QColor = QColor("#4F86C6")
+        self.hlr_fill_color: QColor = QColor("#FFFFFF")
         self.dark_color: QColor = QColor(26, 26, 26)     # ~ 0.1 * 255
         self.light_color: QColor = QColor(230, 230, 230) # ~ 0.9 * 255
         self.r_diff: int = self.light_color.red() - self.dark_color.red()
         self.g_diff: int = self.light_color.green() - self.dark_color.green()
         self.b_diff: int = self.light_color.blue() - self.dark_color.blue()
+        self.set_surface_color(self.surface_color)
+
+    def set_surface_color(self, c: QColor):
+        """Đặt màu chủ đạo cho bề mặt 3D và tự sinh cặp màu tối/sáng cho Flat Shading."""
+        col = QColor(c) if (isinstance(c, QColor) and c.isValid()) else QColor("#4F86C6")
+        self.surface_color = col
+        r, g, b = col.red(), col.green(), col.blue()
+        dark = QColor(int(r * 0.22), int(g * 0.22), int(b * 0.22))
+        light = QColor(
+            min(255, int(r * 1.15 + 35)),
+            min(255, int(g * 1.15 + 35)),
+            min(255, int(b * 1.15 + 35)),
+        )
+        self.set_dark_color(dark)
+        self.set_light_color(light)
 
     def set_dark_color(self, c: QColor):
         self.dark_color = QColor(c)

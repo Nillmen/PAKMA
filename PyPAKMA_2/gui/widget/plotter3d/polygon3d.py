@@ -47,18 +47,28 @@ class Polygon3D(AbstractObject3D):
         if self.draw_mode == ENGINE3D_FLAT_SHADING:
             # Tô màu bóng đổ phẳng (Flat Shading)
             painter.setBrush(QBrush(self.shade_col))
-            painter.setPen(QPen(self.shade_col, 0.6))
+            pen = QPen(self.shade_col, 0.8)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
             painter.drawPolygon(p2d)
 
         elif self.draw_mode == ENGINE3D_HIDDEN_LINE_REMOVAL:
-            # Khử nét khuất: tô nền trắng và vẽ viền đen
-            painter.setBrush(QBrush(QColor(Qt.GlobalColor.white)))
-            painter.setPen(QPen(QColor(Qt.GlobalColor.black), 1.0))
+            # Khử nét khuất: tô mặt theo màu nền để che nét sau và vẽ viền theo màu bề mặt
+            fill_c = getattr(self.e, "hlr_fill_color", QColor(Qt.GlobalColor.white))
+            line_c = getattr(self.e, "surface_color", QColor(Qt.GlobalColor.black))
+            painter.setBrush(QBrush(fill_c))
+            pen = QPen(line_c, 1.1)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
             painter.drawPolygon(p2d)
 
         elif self.draw_mode == ENGINE3D_WIREFRAME:
-            # Khung dây: chỉ vẽ đường viền
+            # Khung dây: chỉ vẽ đường viền theo màu bề mặt
             painter.setBrush(Qt.BrushStyle.NoBrush)
+            line_c = getattr(self.e, "surface_color", QColor(Qt.GlobalColor.darkBlue))
+            pen = QPen(line_c, 1.1)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
             painter.drawPolygon(p2d)
 
     def get_polygon_points(self) -> List[Point3D]:

@@ -29,7 +29,7 @@ from util.constants import (
     PLOTTER3D_ORBIT_BTN_BG_INACTIVE, PLOTTER3D_ORBIT_BTN_TEXT_INACTIVE, PLOTTER3D_ORBIT_BTN_BORDER_INACTIVE,
     ENGINE3D_FLAT_SHADING, ENGINE3D_WIREFRAME,
     ATTR_PLOT3D_NUM_X, ATTR_PLOT3D_NUM_Y, ATTR_PLOT3D_PTARRAY_PREFIX,
-    ATTR_PLOT3D_DRAW_MODE, ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_PLOT3D_DRAW_MODE, ATTR_CLASS, ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width as _border_width
@@ -57,6 +57,22 @@ class Plotter3DWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height, model=model)
         self.is_resizable = True
         self.supports_shear = True
+
+        # Màu/viền khung mặc định khớp 100% giữa canvas và Preview ở tab Display (FarbSheet)
+        self.fill_color = QColor(PLOTTER3D_COLOR_BG)
+        self.border_color = QColor(PLOTTER3D_COLOR_BORDER)
+        self.border_width = 1.0
+        self.surface_color = QColor("#4F86C6")
+        self.scale_color: Optional[QColor] = None
+
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if not self.model.contains(ATTR_COLOR):
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if not self.model.contains(ATTR_BORDER_COLOR):
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if not self.model.contains(ATTR_BORDER):
+                self.model.put(ATTR_BORDER, 1)
+
         self._init_handles()
 
         self.aperture: float = aperture
@@ -105,6 +121,23 @@ class Plotter3DWidget(Widget):
         """
         if not hasattr(self, "model") or not self.model:
             return
+
+        # 0. Đồng bộ màu khung (Display), màu bề mặt 3D (surfacecolor) và màu lưới trục 3D (scalecolor)
+        c = get_color(self.model, ATTR_COLOR, None) or get_color(self.model, "bgcolor", None)
+        if c:
+            self.fill_color = QColor(c)
+        bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+              or get_color(self.model, "bordercolor", None))
+        if bc:
+            self.border_color = QColor(bc)
+        self.border_width = _border_width(self.model, 1.0)
+
+        sc = get_color(self.model, "surfacecolor", None)
+        self.surface_color = QColor(sc) if sc else QColor("#4F86C6")
+        self.engine.set_surface_color(self.surface_color)
+
+        grid_c = get_color(self.model, "scalecolor", None)
+        self.scale_color = QColor(grid_c) if grid_c else None
 
         # 1. Chế độ vẽ, khẩu độ phối cảnh và vector nguồn sáng
         new_mode = self.model.get_int(ATTR_PLOT3D_DRAW_MODE, self.draw_mode)
@@ -339,17 +372,17 @@ class Plotter3DWidget(Widget):
 
         r = self.rect()
 
-        # 1. Nền & viền widget (tôn trọng bgcolor / Display)
+        # 1. Nền & viền widget (ưu tiên màu từ Display / màu động; fallback bgcolor cũ nếu có)
         bg_col = (
-            get_color(self.model, "bgcolor", None)
-            or self.color
-            or QColor(PLOTTER3D_COLOR_BG)
+            self.color
+            or get_color(self.model, "bgcolor", None)
+            or QColor(self.fill_color)
         )
         painter.setBrush(QBrush(bg_col))
         b_col = (
             get_color(self.model, ATTR_BORDER_COLOR, None)
             or get_color(self.model, "bordercolor", None)
-            or QColor(PLOTTER3D_COLOR_BORDER)
+            or QColor(self.border_color)
         )
         b_w = _border_width(self.model, 1.0)
         if b_w > 0:
@@ -387,13 +420,17 @@ class Plotter3DWidget(Widget):
         # 6. Đẩy đối tượng ra xa vào trường nhìn (Khớp dòng 204 Plotter3DWidget.java: translate(0, MESH_SIZE, 0))
         self.world_transform.translate(0.0, PLOTTER3D_MESH_SIZE, 0.0)
 
-        # 7. Vẽ hệ tọa độ 3D trước (Khớp dòng 207-208 Plotter3DWidget.java: scale.draw)
+        # 7. Vẽ hệ tọa độ 3D trước (tự tương phản nền sáng/tối nếu người dùng không chọn màu lưới riêng)
+        luma = 0.299 * bg_col.red() + 0.587 * bg_col.green() + 0.114 * bg_col.blue()
+        if self.scale_color is not None and self.scale_color.isValid():
+            grid_col = self.scale_color
+        else:
+            grid_col = QColor(203, 213, 225, 165) if luma < 128.0 else QColor(148, 163, 184, 185)
         self.scale.transform(self.world_transform)
-        self.scale.draw(painter)
+        self.scale.draw(painter, color=grid_col)
 
-        # 8. Vẽ bề mặt đồ thị 3D với Flat Shading / HLR / Wireframe
-        if self.draw_mode == ENGINE3D_WIREFRAME:
-            painter.setPen(QPen(QColor(Qt.GlobalColor.darkBlue), 1.0))
+        # 8. Vẽ bề mặt đồ thị 3D với Flat Shading / HLR / Wireframe theo màu bề mặt đã chọn
+        self.engine.hlr_fill_color = QColor(bg_col)
         self.graph.transform(self.world_transform)
         self.graph.draw(painter)
 

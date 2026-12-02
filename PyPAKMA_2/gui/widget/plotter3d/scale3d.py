@@ -54,9 +54,11 @@ class Scale3D(AbstractObject3D):
             Face3D(self.e, [sp[1], sp[5], sp[6], sp[2]], y_ticks, z_ticks),  # Rechts (Phải)
         ]
 
-    def draw(self, painter: QPainter):
+    def draw(self, painter: QPainter, color: QColor = None):
         """Vẽ các vách lưới phía sau của hộp tọa độ (khớp 1:1 Scale3D.java)."""
-        pen = QPen(QColor(PLOTTER3D_COLOR_SCALE_DEFAULT), 1.0, Qt.PenStyle.SolidLine)
+        pen_col = QColor(color) if (isinstance(color, QColor) and color.isValid()) else QColor(PLOTTER3D_COLOR_SCALE_DEFAULT)
+        pen = QPen(pen_col, 1.0, Qt.PenStyle.SolidLine)
+        pen.setCosmetic(True)
         painter.setPen(pen)
 
         for f in self.scale_faces:

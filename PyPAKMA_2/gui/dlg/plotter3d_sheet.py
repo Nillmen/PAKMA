@@ -2,7 +2,8 @@
 Tab cấu hình thuộc tính không gian 3 chiều (Plotter3DSheet) cho Plotter3DWidget.
 Quản lý lưới dữ liệu (numx, numy), công thức bề mặt z = f(x, y), chế độ vẽ 3D
 (Flat Shading / Hidden-Line Removal / Wireframe), khẩu độ phối cảnh (aperture),
-vector nguồn sáng (light) và màu nền (bgcolor).
+vector nguồn sáng (light), màu bề mặt 3D (surfacecolor) và màu lưới trục 3D (scalecolor).
+(Màu nền và viền khung hộp được quản lý tập trung tại tab Display.)
 """
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QSpinBox,
@@ -18,15 +19,17 @@ from model.widget_model import WidgetModel
 from util.constants import (
     ATTR_PLOT3D_NUM_X, ATTR_PLOT3D_NUM_Y, ATTR_PLOT3D_DRAW_MODE,
     ENGINE3D_WIREFRAME, ENGINE3D_HIDDEN_LINE_REMOVAL, ENGINE3D_FLAT_SHADING,
-    PLOTTER3D_DEFAULT_APERTURE, PLOTTER3D_COLOR_BG,
+    PLOTTER3D_DEFAULT_APERTURE, PLOTTER3D_COLOR_SCALE_DEFAULT,
 )
 from util.i18n import tr
 from util.math_util import format_number
 
+_DEFAULT_SURFACE_COLOR = "#4F86C6"
+
 
 def _color_swatch_icon(color: QColor, size: int = 16) -> QIcon:
     pix = QPixmap(size, size)
-    pix.fill(color if (color and color.isValid()) else QColor(PLOTTER3D_COLOR_BG))
+    pix.fill(color if (color and color.isValid()) else QColor(_DEFAULT_SURFACE_COLOR))
     return QIcon(pix)
 
 
@@ -39,8 +42,10 @@ class Plotter3DSheet(PropertyDialogSheet):
             title=title or tr("sheets.plotter3d", "3D Surface"),
             parent=parent,
         )
-        self._bg_color = QColor(PLOTTER3D_COLOR_BG)
-        self._loaded_bg = None
+        self._surface_color = QColor(_DEFAULT_SURFACE_COLOR)
+        self._loaded_surface = None
+        self._scale_color = None
+        self._loaded_scale = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -130,12 +135,26 @@ class Plotter3DSheet(PropertyDialogSheet):
         gv.addWidget(lbl_light, 2, 0)
         gv.addLayout(h_light, 2, 1, 1, 3)
 
-        lbl_bg = QLabel(tr("sheets.p3d_bgcolor", "Background:"), box_view)
-        self.btn_bgcolor = QPushButton(tr("dialog.btn_custom_color", "Custom color..."), box_view)
-        self.btn_bgcolor.setIcon(_color_swatch_icon(self._bg_color))
-        self.btn_bgcolor.clicked.connect(self._choose_bgcolor)
-        gv.addWidget(lbl_bg, 3, 0)
-        gv.addWidget(self.btn_bgcolor, 3, 1, 1, 3)
+        lbl_surf = QLabel(tr("sheets.p3d_surface_color", "Surface color:"), box_view)
+        self.btn_surface_color = QPushButton(tr("dialog.btn_custom_color", "Custom color..."), box_view)
+        self.btn_surface_color.setIcon(_color_swatch_icon(self._surface_color))
+        self.btn_surface_color.clicked.connect(self._choose_surface_color)
+        gv.addWidget(lbl_surf, 3, 0)
+        gv.addWidget(self.btn_surface_color, 3, 1, 1, 3)
+
+        lbl_sc = QLabel(tr("sheets.p3d_scale_color", "3D grid color:"), box_view)
+        h_sc = QHBoxLayout()
+        h_sc.setContentsMargins(0, 0, 0, 0)
+        h_sc.setSpacing(6)
+        self.btn_scale_color = QPushButton(tr("dialog.btn_custom_color", "Custom color..."), box_view)
+        self.btn_scale_color.setIcon(_color_swatch_icon(QColor(PLOTTER3D_COLOR_SCALE_DEFAULT)))
+        self.btn_scale_color.clicked.connect(self._choose_scale_color)
+        self.btn_scale_auto = QPushButton(tr("sheets.p3d_scale_auto", "Auto"), box_view)
+        self.btn_scale_auto.clicked.connect(self._reset_scale_color)
+        h_sc.addWidget(self.btn_scale_color, 1)
+        h_sc.addWidget(self.btn_scale_auto)
+        gv.addWidget(lbl_sc, 4, 0)
+        gv.addLayout(h_sc, 4, 1, 1, 3)
 
         layout.addWidget(box_view)
         layout.addStretch()
@@ -148,15 +167,32 @@ class Plotter3DSheet(PropertyDialogSheet):
         ):
             self.register_validation_target(ed)
 
-    def _choose_bgcolor(self):
+    def _choose_surface_color(self):
         col = QColorDialog.getColor(
-            self._bg_color, self,
-            tr("sheets.p3d_choose_bg", "Choose 3D background color"),
+            self._surface_color, self,
+            tr("sheets.p3d_choose_surface", "Choose 3D surface color"),
             QColorDialog.ColorDialogOption.DontUseNativeDialog,
         )
         if col.isValid():
-            self._bg_color = col
-            self.btn_bgcolor.setIcon(_color_swatch_icon(col))
+            self._surface_color = col
+            self.btn_surface_color.setIcon(_color_swatch_icon(col))
+
+    def _choose_scale_color(self):
+        base = self._scale_color if (self._scale_color and self._scale_color.isValid()) else QColor(PLOTTER3D_COLOR_SCALE_DEFAULT)
+        col = QColorDialog.getColor(
+            base, self,
+            tr("sheets.p3d_choose_scale", "Choose 3D grid color"),
+            QColorDialog.ColorDialogOption.DontUseNativeDialog,
+        )
+        if col.isValid():
+            self._scale_color = col
+            self.btn_scale_color.setIcon(_color_swatch_icon(col))
+            self.btn_scale_auto.setEnabled(True)
+
+    def _reset_scale_color(self):
+        self._scale_color = None
+        self.btn_scale_color.setIcon(_color_swatch_icon(QColor(PLOTTER3D_COLOR_SCALE_DEFAULT)))
+        self.btn_scale_auto.setEnabled(False)
 
     def load_properties(self, model: WidgetModel):
         self.bind_formula_contexts()
@@ -186,11 +222,19 @@ class Plotter3DSheet(PropertyDialogSheet):
         self.edit_ly.setText(format_number(model.get_double("lighty", 0.0)))
         self.edit_lz.setText(format_number(model.get_double("lightz", 1.0)))
 
-        raw_bg = model.get("bgcolor", None)
-        col = get_color(model, "bgcolor", QColor(PLOTTER3D_COLOR_BG))
-        self._bg_color = QColor(col) if col else QColor(PLOTTER3D_COLOR_BG)
-        self._loaded_bg = QColor(self._bg_color) if raw_bg is not None else None
-        self.btn_bgcolor.setIcon(_color_swatch_icon(self._bg_color))
+        raw_surf = model.get("surfacecolor", None)
+        sc = get_color(model, "surfacecolor", QColor(_DEFAULT_SURFACE_COLOR))
+        self._surface_color = QColor(sc) if sc else QColor(_DEFAULT_SURFACE_COLOR)
+        self._loaded_surface = QColor(self._surface_color) if raw_surf is not None else None
+        self.btn_surface_color.setIcon(_color_swatch_icon(self._surface_color))
+
+        gc = get_color(model, "scalecolor", None)
+        self._scale_color = QColor(gc) if gc else None
+        self._loaded_scale = QColor(gc) if gc else None
+        self.btn_scale_color.setIcon(
+            _color_swatch_icon(self._scale_color or QColor(PLOTTER3D_COLOR_SCALE_DEFAULT))
+        )
+        self.btn_scale_auto.setEnabled(self._scale_color is not None)
 
     def save_properties(self, model: WidgetModel):
         zf = self.edit_zformula.text().strip()
@@ -230,6 +274,11 @@ class Plotter3DSheet(PropertyDialogSheet):
         model.put("lighty", float(ly))
         model.put("lightz", float(lz))
 
-        if self._loaded_bg is not None or self._bg_color != QColor(PLOTTER3D_COLOR_BG):
-            model.set_color("bgcolor", self._bg_color)
+        if self._loaded_surface is not None or self._surface_color != QColor(_DEFAULT_SURFACE_COLOR):
+            model.set_color("surfacecolor", self._surface_color)
+
+        if self._scale_color is not None and self._scale_color.isValid():
+            model.set_color("scalecolor", self._scale_color)
+        elif self._loaded_scale is not None:
+            model.remove("scalecolor")
 
