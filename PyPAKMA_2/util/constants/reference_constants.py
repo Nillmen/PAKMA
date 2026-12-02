@@ -50,7 +50,7 @@ REF_PROPERTY_TOKENS = frozenset(
     | {"x", "y", "w", "h", "width", "height", "pos", "center",
        "top", "bottom", "left", "right",
        "p0", "p1", "p2", "apex",
-       "radius", "length", "breadth", "angle", "value", "count"}
+       "radius", "length", "breadth", "angle", "value", "valuex", "valuey", "count"}
 )
 
 # Dau de nhom hien thi (string English -> khong them key i18n moi).
@@ -90,6 +90,9 @@ REF_CATALOG = {
         ("xrange", "size"), ("yrange", "size"),
     ),
     "control": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (("value", "state"),),
+    "touchpad": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (
+        ("value", "state"), ("valuex", "state"), ("valuey", "state"),
+    ),
     # Fallback: dung object cua BLOCK_ANCHORS (10 neo) nhu cu.
     "unknown": _ANCHOR_BLOCK,
 }
@@ -125,7 +128,7 @@ _PREFIX_TO_CATEGORY = {
     INPUT_PREFIX_SCROLLBAR: "control",
     INPUT_PREFIX_CHOICE: "control",
     INPUT_PREFIX_OPTION: "control",
-    INPUT_PREFIX_TOUCHPAD: "control",
+    INPUT_PREFIX_TOUCHPAD: "touchpad",
     INPUT_PREFIX_EDIT: "control",
 }
 

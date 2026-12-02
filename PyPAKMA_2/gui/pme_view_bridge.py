@@ -105,7 +105,44 @@ class PMEViewBridge:
                             pass
             if val is not None:
                 values[name] = val
+            # Touchpad 2 truc (value0/value1 + target0/target1): nap du 2 truc vao snapshot
+            mdl = getattr(item, "model", None)
+            if mdl is not None and (mdl.contains("value0") or mdl.contains("value1")):
+                try:
+                    vx = float(item.get_value(0)) if hasattr(item, "get_value") else float(mdl.get_double("value0", 0.0))
+                    vy = float(item.get_value(1)) if hasattr(item, "get_value") else float(mdl.get_double("value1", 0.0))
+                    values[f"{name}_x"] = vx
+                    values[f"{name}_y"] = vy
+                    t0 = (mdl.get_string("target0", "") or "").strip()
+                    t1 = (mdl.get_string("target1", "") or "").strip()
+                    if t0:
+                        values[t0] = vx
+                    if t1:
+                        values[t1] = vy
+                except (TypeError, ValueError):
+                    pass
         return values
+
+    def read_gui_target_values(self) -> dict:
+        """Doc gia tri ban dau cua cac bien dich duoc gan ro rang (vd Touchpad target0/target1)."""
+        targets = {}
+        for item in self.animation_items():
+            mdl = getattr(item, "model", None)
+            if mdl is None:
+                continue
+            if mdl.contains("target0") or mdl.contains("target1"):
+                try:
+                    t0 = (mdl.get_string("target0", "") or "").strip()
+                    t1 = (mdl.get_string("target1", "") or "").strip()
+                    if t0:
+                        vx = float(item.get_value(0)) if hasattr(item, "get_value") else float(mdl.get_double("value0", 0.0))
+                        targets[t0] = vx
+                    if t1:
+                        vy = float(item.get_value(1)) if hasattr(item, "get_value") else float(mdl.get_double("value1", 0.0))
+                        targets[t1] = vy
+                except (TypeError, ValueError):
+                    pass
+        return targets
 
     def reset_graphs(self):
         """Xóa các đường cong đồ thị của lần chạy trước."""

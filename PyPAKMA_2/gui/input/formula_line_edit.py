@@ -57,6 +57,7 @@ _BARE_DOT_RE = re.compile(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)")
 _KNOWN_GETTERS = frozenset({
     "getattr", "getcenterx", "getcentery", "getendx", "getendy", "getheight",
     "getpointx", "getpointy", "getstartx", "getstarty", "gettext", "getvalue",
+    "getvaluex", "getvaluey",
     "getwidth", "getx", "gety", "isvisible",
 })
 # Nhãn gọn cho gợi ý trong thông báo lỗi

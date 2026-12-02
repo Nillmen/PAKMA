@@ -259,8 +259,18 @@ class PMEEngine(QObject):
                 self.doc, self.topology, enhanced=False, provider=provider,
                 gui_control_reader=self.get_gui_control_value)
 
-        if hasattr(self, "user_overrides") and solver and hasattr(solver, "state"):
-            solver.state.update(self.user_overrides)
+        if solver and hasattr(solver, "state"):
+            # Nap gia tri khoi tao cho cac bien dich ro rang (vd Touchpad target0/target1) tai t=0
+            target_reader = getattr(self.view, "read_gui_target_values", None)
+            if callable(target_reader):
+                try:
+                    for tname, tval in (target_reader() or {}).items():
+                        if tname in solver.state:
+                            solver.state[tname] = float(tval)
+                except Exception:
+                    pass
+            if hasattr(self, "user_overrides"):
+                solver.state.update(self.user_overrides)
         return solver
 
     # =========================================================================

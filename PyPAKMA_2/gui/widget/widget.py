@@ -1754,6 +1754,24 @@ class Widget(QGraphicsItem):
                 if hasattr(target_item, "model") and target_item.model:
                     return str(float(target_item.model.get_double("value", 0.0)))
                 return "0.0"
+            if canon_prop == "valuex":
+                if hasattr(target_item, "get_value") and callable(target_item.get_value):
+                    try:
+                        return str(float(target_item.get_value(0)))
+                    except TypeError:
+                        return str(float(target_item.get_value()))
+                if hasattr(target_item, "model") and target_item.model:
+                    return str(float(target_item.model.get_double("value0", 0.0)))
+                return "0.0"
+            if canon_prop == "valuey":
+                if hasattr(target_item, "get_value") and callable(target_item.get_value):
+                    try:
+                        return str(float(target_item.get_value(1)))
+                    except TypeError:
+                        return str(float(target_item.get_value()))
+                if hasattr(target_item, "model") and target_item.model:
+                    return str(float(target_item.model.get_double("value1", 0.0)))
+                return "0.0"
             if canon_prop == "count":
                 if hasattr(target_item, "model") and target_item.model:
                     return str(int(target_item.model.get_int("count", 0)))

@@ -85,6 +85,32 @@ def eval_widget_scalar_value(widget, token: str) -> Optional[float]:
             if v is not None:
                 return v
 
+    if t == "valuex":
+        if hasattr(widget, "get_value") and callable(widget.get_value):
+            try:
+                v = _finite_float(widget.get_value(0))
+            except TypeError:
+                v = _finite_float(widget.get_value())
+            if v is not None:
+                return v
+        if model is not None:
+            v = _finite_float(model.get("value0", None))
+            if v is not None:
+                return v
+
+    if t == "valuey":
+        if hasattr(widget, "get_value") and callable(widget.get_value):
+            try:
+                v = _finite_float(widget.get_value(1))
+            except TypeError:
+                v = _finite_float(widget.get_value())
+            if v is not None:
+                return v
+        if model is not None:
+            v = _finite_float(model.get("value1", None))
+            if v is not None:
+                return v
+
     return None
 
 

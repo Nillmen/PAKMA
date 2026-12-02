@@ -248,6 +248,14 @@ class WidgetWrapper:
             return self.getAttr("value", 0)
         return self.getAttr("value", 0)
 
+    def getValueX(self) -> Any:
+        """Lấy giá trị trục X (value0) của bàn rê cảm ứng Touchpad."""
+        return self.getValue(0)
+
+    def getValueY(self) -> Any:
+        """Lấy giá trị trục Y (value1) của bàn rê cảm ứng Touchpad."""
+        return self.getValue(1)
+
     def setValue(self, *args):
         """Đặt giá trị value (hỗ trợ cả giá trị đơn và đa trục)."""
         if len(args) == 1:

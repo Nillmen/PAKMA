@@ -49,7 +49,13 @@ class TouchpadDialogSheet(PropertyDialogSheet):
         g_rng.addWidget(QLabel(tr("sheets.tp_ymax", "Y maximum:"), box_range), 1, 2)
         g_rng.addWidget(self.edit_ymax, 1, 3)
 
-        self.chk_grid = QCheckBox(tr("sheets.tp_grid", "Show center grid"), box_range)
+        self.chk_grid = QCheckBox(tr("sheets.tp_grid", "Show coordinate grid"), box_range)
+        self.chk_grid.setToolTip(
+            tr(
+                "sheets.tp_grid_tip",
+                "Draw the (0, 0) coordinate axes and grid lines on the touchpad surface.",
+            )
+        )
         g_rng.addWidget(self.chk_grid, 2, 0, 1, 4)
 
         layout.addWidget(box_range)
