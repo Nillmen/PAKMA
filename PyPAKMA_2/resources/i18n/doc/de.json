@@ -8,14 +8,25 @@
       "title": "1. Überblick & Erste Schritte",
       "icon": "help.gif",
       "summary": "Die Philosophie der Physik-Sandbox, die vier Kernpfeiler und eine Schnellstart-Anleitung.",
-      "topics": ["intro", "doc_viewer", "quickstart", "architecture"]
+      "topics": [
+        "intro",
+        "doc_viewer",
+        "quickstart",
+        "architecture"
+      ]
     },
     {
       "id": "workspaces",
       "title": "2. Tabs & Arbeitsbereiche",
       "icon": "modelview.gif",
       "summary": "Details der drei zentralen Tabs (Animation, Modell, Skript) und der Hauptwerkzeugleiste.",
-      "topics": ["tab_animation", "tab_model", "tab_script", "toolbar_actions"]
+      "topics": [
+        "tab_animation",
+        "tab_model",
+        "tab_script",
+        "toolbar_actions",
+        "event_board"
+      ]
     },
     {
       "id": "components",
@@ -23,11 +34,29 @@
       "icon": "rect.gif",
       "summary": "Alle visuellen, mechanischen, messtechnischen und PME-Modellkomponenten.",
       "topics": [
-        "widget_rect", "widget_oval", "widget_polygon", "widget_spring",
-        "widget_arrow", "widget_angle", "widget_graph", "widget_gauges",
-        "widget_controls", "pm_constant", "pm_function", "pm_cumulate",
-        "pm_variation", "pm_measure", "pm_adopt", "pm_steer",
-        "pm_trigger", "widget_connection", "widget_plotter3d", "widget_ref_graph"
+        "widget_rect",
+        "widget_oval",
+        "widget_polygon",
+        "widget_spring",
+        "widget_arrow",
+        "widget_angle",
+        "widget_graph",
+        "widget_gauges",
+        "widget_controls",
+        "pm_constant",
+        "pm_function",
+        "pm_cumulate",
+        "pm_variation",
+        "pm_measure",
+        "pm_adopt",
+        "pm_steer",
+        "pm_trigger",
+        "widget_connection",
+        "widget_plotter3d",
+        "widget_ref_graph",
+        "widget_lines_bars",
+        "widget_text",
+        "widget_media"
       ]
     },
     {
@@ -35,28 +64,49 @@
       "title": "4. Eigenschaftsdialoge & Konfiguration",
       "icon": "editfield.gif",
       "summary": "OrtSheet-Positionsraster, Diagrammkonfiguration, Projektoptionen und Messaufbau.",
-      "topics": ["dialog_properties", "dialog_input_assistance", "dialog_ort_sheet", "dialog_graphen_properties", "dialog_skalen_properties", "dialog_project_options", "dialog_measle_setup", "dialog_script_history", "dialog_version_history", "dialog_inspector"]
+      "topics": [
+        "dialog_properties",
+        "dialog_input_assistance",
+        "dialog_ort_sheet",
+        "dialog_graphen_properties",
+        "dialog_skalen_properties",
+        "dialog_project_options",
+        "dialog_measle_setup",
+        "dialog_script_history",
+        "dialog_version_history",
+        "dialog_inspector"
+      ]
     },
     {
       "id": "pme_simulation",
       "title": "5. PME-Engine & PASCL-Skripte",
       "icon": "run.gif",
       "summary": "Codegenerierung der Simulation, PASCL-Syntax und numerische Differentiallöser.",
-      "topics": ["pme_pipeline", "pascl_syntax", "numerical_solvers"]
+      "topics": [
+        "pme_pipeline",
+        "pascl_syntax",
+        "numerical_solvers"
+      ]
     },
     {
       "id": "measle",
       "title": "6. Datenerfassung & Messgeräte",
       "icon": "measlesetup.gif",
       "summary": "Periphere Messkanäle, synthetische Signale und das Oszilloskop.",
-      "topics": ["measle_overview", "measle_synthetic", "oscilloscope"]
+      "topics": [
+        "measle_overview",
+        "measle_synthetic",
+        "oscilloscope"
+      ]
     },
     {
       "id": "shortcuts",
       "title": "7. Tastenkürzel & Bedientipps",
       "icon": "ed_Redo.gif",
       "summary": "Referenz der Tastenkürzel und Techniken zur Canvas-Navigation.",
-      "topics": ["shortcuts_table"]
+      "topics": [
+        "shortcuts_table"
+      ]
     }
   ],
   "topics": {
@@ -65,13 +115,20 @@
       "title": "Einführung in PyPAKMA & die Vier-Pfeiler-Philosophie",
       "summary": "PyPAKMA ist eine interaktive grafische Physik-Simulationsumgebung (Physics Sandbox), die originalgetreu von JPAKMA (Universität Würzburg) portiert wurde.",
       "icon": "help.gif",
-      "tags": ["einfuehrung", "ueberblick", "pakma", "philosophie"],
+      "tags": [
+        "einfuehrung",
+        "ueberblick",
+        "pakma",
+        "philosophie"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Hilfe öffnen:</b> die Schaltfläche <b>Help</b> in der Werkzeugleiste drücken und im Hilfe-Fenster <b>Documents...</b> wählen.</li><li><b>Lesepfad wählen:</b> Einsteiger folgen der Reihenfolge <i>Quick Start</i> → <i>Animation-Tab</i> → <i>Model-Tab</i> → <i>Skript-Tab</i> → <i>PME-Engine</i>.</li><li><b>Direkt ausprobieren:</b> <b>New</b> drücken, ein Bauteil in der linken Palette wählen und einmal auf die Canvas klicken, um es zu platzieren.</li><li><b>Starten:</b> mit <b>Run</b> (F9) die Simulation starten, mit <b>Space</b> anhalten und mit <b>F10</b> zum Anfangszustand zurückspulen.</li><li><b>Nachschlagen:</b> einen Begriff in das Feld <i>Suchen...</i> des Dokumentfensters eingeben; die Treffer werden nach Titel, Tag und Textinhalt gewichtet.</li></ol>",
-          "tips": ["Häufiger Fehler: Bauteile zuerst im Animation-Tab platzieren und erst danach nach einer Möglichkeit suchen, eine Formel zu binden. Zuerst das Modell im Model-Tab aufbauen und anschließend seine Variablen an die Widget-Koordinaten binden."]
+          "tips": [
+            "Häufiger Fehler: Bauteile zuerst im Animation-Tab platzieren und erst danach nach einer Möglichkeit suchen, eine Formel zu binden. Zuerst das Modell im Model-Tab aufbauen und anschließend seine Variablen an die Widget-Koordinaten binden."
+          ]
         },
         {
           "heading": "Die vier Kernpfeiler",
@@ -82,20 +139,31 @@
           "content_html": "<p>Version 2.0 ist vollständig mit <b>reinem PyQt6 (Pure Python Code UI)</b> umgesetzt, verzichtet auf schwerfällige XML-.ui-Dateien, optimiert Echtzeitdiagramme mit <b>PyQtGraph</b> auf der GPU und rechnet Matrizen mit <b>NumPy</b> – bei 100%iger Kompatibilität mit historischen <code>.pap</code>- und <code>.pm</code>-Projektdateien.</p>"
         }
       ],
-      "related_topics": ["quickstart", "architecture", "tab_animation"]
+      "related_topics": [
+        "quickstart",
+        "architecture",
+        "tab_animation"
+      ]
     },
     "quickstart": {
       "category_id": "overview",
       "title": "Schnellstart-Anleitung",
       "summary": "Ein schrittweiser Ablauf, um ein vollständiges Physikexperiment in PyPAKMA aufzubauen und auszuführen.",
       "icon": "run.gif",
-      "tags": ["schnellstart", "erste_schritte", "anleitung"],
+      "tags": [
+        "schnellstart",
+        "erste_schritte",
+        "anleitung"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Reihenfolge einhalten:</b> erst zum nächsten Schritt gehen, wenn der vorige auf der Canvas korrekt zu sehen ist.</li><li><b>Kontrolle nach Schritt 3:</b> bewegt sich die Masse beim Start nicht, die Eigenschaften öffnen und prüfen, ob die Positionsvariable des Modells im Feld X eingetragen ist.</li><li><b>Speichern:</b> sofort nach der ersten laufenden Simulation <b>Save</b> (Ctrl+S) drücken, um die funktionierende Version zu sichern.</li></ol>",
-          "tips": ["Häufiger Fehler: die Simulation nach einer Modelländerung ohne erneutes Kompilieren starten - die virtuelle Maschine führt weiterhin den alten Code aus, daher ändert sich nichts.", "Mit <b>Snapshot</b> das schönste Bild des Experiments für den Bericht sichern."]
+          "tips": [
+            "Häufiger Fehler: die Simulation nach einer Modelländerung ohne erneutes Kompilieren starten - die virtuelle Maschine führt weiterhin den alten Code aus, daher ändert sich nichts.",
+            "Mit <b>Snapshot</b> das schönste Bild des Experiments für den Bericht sichern."
+          ]
         },
         {
           "heading": "Fünf-Schritte-Ablauf für ein Experiment",
@@ -106,95 +174,188 @@
           ]
         }
       ],
-      "related_topics": ["tab_model", "tab_animation", "pme_pipeline"]
+      "related_topics": [
+        "tab_model",
+        "tab_animation",
+        "pme_pipeline"
+      ]
     },
     "architecture": {
       "category_id": "overview",
       "title": "Technische Systemarchitektur",
       "summary": "Eine hybride Schichtenarchitektur mit 1:1-Parität von Java nach Python.",
       "icon": "prjoptions.gif",
-      "tags": ["architektur", "schichten", "pme", "java_migration"],
+      "tags": [
+        "architektur",
+        "schichten",
+        "pme",
+        "java_migration"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Fehlerschicht bestimmen:</b> falsche Darstellung oder Interaktion liegt in <code>gui/</code>; falsche Zahlen in <code>pme/</code>; fehlerhaftes Lesen oder Schreiben von <code>.pap</code> in <code>model/</code>; fehlende Übersetzungen in <code>resources/i18n/</code>.</li><li><b>Datenfluss verfolgen:</b> Datei <code>.pap</code> → <code>Document</code> → <code>WidgetPanel</code> (Anzeige) und <code>PMEEngine</code> (Berechnung) → PASCL-Code → Simulation.</li><li><b>Mit der Java-Fassung vergleichen:</b> jede Python-Klasse nennt im Modul-Docstring ihr Java-Gegenstück; bei Bedarf <code>JPAKMA/</code> parallel öffnen.</li></ol>",
-          "tips": ["Häufiger Fehler: Farbe oder Position direkt am Qt-Objekt setzen und danach das Projekt speichern. Nur die Daten im <b>WidgetModel</b> werden in die Datei geschrieben, solche Änderungen gehen beim erneuten Laden verloren."]
+          "tips": [
+            "Häufiger Fehler: Farbe oder Position direkt am Qt-Objekt setzen und danach das Projekt speichern. Nur die Daten im <b>WidgetModel</b> werden in die Datei geschrieben, solche Änderungen gehen beim erneuten Laden verloren."
+          ]
         },
         {
           "heading": "Schichtenarchitektur (Layered Architecture)",
           "content_html": "<p>Das System gliedert sich in fünf unabhängige Teilsysteme:</p><ul><li><b>gui/</b>: Verwaltet Hauptfenster, Werkzeugleiste, die QGraphicsScene/QGraphicsView-Canvas und die Eigenschaftsdialoge.</li><li><b>model/</b>: Der Datenbaum aus Document, Model und WidgetModel verwaltet den Zustand und speichert als XML / gepacktes .pap.</li><li><b>pme/</b>: Die Physical Model Engine analysiert die Topologie, erzeugt PASCL-Code und führt die numerische Lösung aus.</li><li><b>measle/</b>: Der Mehrkanal-Manager für die Datenerfassung von Peripheriesensoren oder die interpolierte Simulation.</li><li><b>document/</b>: Das Datenbanksystem des Benutzerhandbuchs und sein visuelles Nachschlagefenster.</li></ul>"
         }
       ],
-      "related_topics": ["pme_pipeline", "measle_overview"]
+      "related_topics": [
+        "pme_pipeline",
+        "measle_overview"
+      ]
     },
     "tab_animation": {
       "category_id": "workspaces",
       "title": "Animation-Tab (GraphView)",
       "summary": "Der Gestaltungsbereich für physikalische Szenen, der Bewegung und mechanische Interaktion visuell darstellt.",
       "icon": "graphview.gif",
-      "tags": ["animation", "graphview", "canvas", "palette"],
-      "widget_classes": ["GraphView"],
+      "tags": [
+        "animation",
+        "graphview",
+        "canvas",
+        "palette"
+      ],
+      "widget_classes": [
+        "GraphView"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Bauteil wählen:</b> in der linken Palette die Gruppe <i>Input controls</i>, <i>Shapes &amp; drawing</i> oder <i>Gauges &amp; measurement</i> aufklappen und das Symbol anklicken.</li><li><b>Platzieren:</b> einmal an die gewünschte Stelle auf die Canvas klicken; das Werkzeug bleibt aktiv, sodass weitere Bauteile derselben Art gesetzt werden können.</li><li><b>Werkzeug verlassen:</b> <b>Esc</b> drücken, mit der rechten Maustaste auf die Canvas klicken oder das Werkzeug <i>Pointer</i> am Kopf der Palette wählen.</li><li><b>Anpassen:</b> am Körper ziehen, um zu verschieben; an den Ankerpunkten ziehen, um die Größe zu ändern; doppelklicken, um den Eigenschaftsdialog zu öffnen.</li><li><b>Navigieren:</b> mit dem Mausrad um den Cursor zoomen, im leeren Bereich oder mit der mittleren Maustaste ziehen, um zu verschieben; <b>Ctrl+0</b> setzt auf 100 % zurück.</li></ol>",
-          "tips": ["Häufiger Fehler: mit der linken Maustaste über leere Fläche ziehen, um auszuwählen - diese Geste verschiebt die Ansicht. Für eine Mehrfachauswahl <b>Shift</b> oder <b>Ctrl</b> beim Ziehen halten.", "Die Schaltflächenleiste über der Canvas enthält <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b> und <b>Clear Canvas</b> (löscht Stempelspuren)."]
+          "tips": [
+            "Häufiger Fehler: mit der linken Maustaste über leere Fläche ziehen, um auszuwählen - diese Geste verschiebt die Ansicht. Für eine Mehrfachauswahl <b>Shift</b> oder <b>Ctrl</b> beim Ziehen halten.",
+            "Die Schaltflächenleiste über der Canvas enthält <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b> und <b>Clear Canvas</b> (löscht Stempelspuren)."
+          ]
         },
         {
           "heading": "Layout des Animation-Tabs",
-          "content_html": "<p>Der Animation-Tab besteht aus drei Hauptbereichen:</p><ul><li><b>Obere Schaltflächenleiste (ButtonBar)</b>: <b>Delete All</b> (alle Objekte löschen), <b>Toggle Grid</b> (Ausrichtungsraster), <b>Widget Control Center</b>, <b>Groups</b> (Gruppenverwaltung) und <b>Clear Canvas</b> (Stempelspuren löschen). Zoom und Snapshots liegen in der Hauptwerkzeugleiste.</li><li><b>Linke einklappbare Palette</b>: Vier Gruppen:<br>1. <i>Input controls</i>: Button, Radiobuttons, Checkboxes, Scrollbar, 2D Input, Input field.<br>2. <i>Shapes &amp; drawing</i>: Rectangle, Oval, Rectangle with labels, Bar, Spring, Arrow, Vector, Chain vector, Multi vector, Polygon, Text, Formatted text.<br>3. <i>Gauges &amp; measurement</i>: Pin widget, Graph, Analog gauge, Linear gauge, Digital gauge, Thermometer, Mouse measurement, Coordinates, 3D Graph, Image matrix.<br>4. <i>Model widgets</i>: die PME-Blöcke, die auch im Model-Tab liegen (nur sichtbar, wenn Modellblöcke im Animation-Tab eingeblendet sind).</li><li><b>Zeichenfläche (Canvas)</b>: Eine unendliche Arbeitsfläche mit Drag &amp; Drop, Mausrad-Zoom, Verschieben per Mittelmaustaste oder Ziehen im leeren Bereich und Doppelklick zum Öffnen der Eigenschaften.</li></ul>"
+          "content_html": "<p>Der Animation-Tab besteht aus 3 Bereichen:</p><ul><li><b>Obere Symbolleiste (ButtonBar)</b>: <b>Alles löschen</b>, <b>Raster</b>, <b>Widget Control Center</b>, <b>Gruppen</b>, <b>Fläche leeren</b> und <b>Event Board</b> (No-Code-Regeln).</li><li><b>Linke Palette</b>: 4 einklappbare Gruppen:<br>1. <i>Input controls</i>: Button, Radiobuttons, Checkboxes, Scrollbar, 2D Input, Input field.<br>2. <i>Shapes &amp; drawing</i>: Rechteck (mit 4 Seitenbeschriftungen), Oval, Kreis, Stab, Linie, Feder, Pfeil, Vektor, Kettenvektor, Multivektor, Dreieck, Polygon, Widerstandskette, Text, Formatierter Text, Textansicht, Bild, Mehrfachbild, Video.<br>3. <i>Gauges &amp; measurement</i>: Pin, Graph, Analoganzeige, Linearanzeige, Digitalanzeige, Thermometer, Uhr, Skala, Mausmessung, Koordinaten, 3D-Graph, Referenzgraph.<br>4. <i>Model widgets</i>: PME-Blöcke auf der Animationsfläche.</li><li><b>Zeichenfläche (Canvas)</b>: Leeren Bereich/Mittelmaus zum Verschieben ziehen, Mausrad zum Zoomen, <b>Umschalt + Ziehen</b> für Mehrfachauswahl, Elementnamen-Etiketten frei verschiebbar (Doppelklick zum Zurücksetzen).</li></ul>"
         }
       ],
-      "related_topics": ["tab_model", "widget_spring", "widget_rect"]
+      "related_topics": [
+        "tab_model",
+        "widget_spring",
+        "widget_rect"
+      ]
     },
     "tab_model": {
       "category_id": "workspaces",
       "title": "Mathematik-Modell-Tab (PMView)",
       "summary": "Der Arbeitsbereich zum Aufbau physikalischer Blöcke, Zustandsvariablen und kinematischer Beziehungen.",
       "icon": "modelview.gif",
-      "tags": ["modell", "pmview", "pme", "konstante", "funktion", "cumulate"],
-      "widget_classes": ["PMView"],
+      "tags": [
+        "modell",
+        "pmview",
+        "pme",
+        "konstante",
+        "funktion",
+        "cumulate"
+      ],
+      "widget_classes": [
+        "PMView"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Block wählen:</b> in den Tab <b>Model</b> wechseln und in der senkrechten Palette links eine Blockart wählen: <i>Constant</i>, <i>Function</i>, <i>Cumulate</i>, <i>Variation</i>, <i>Measure</i>, <i>Adopt</i>, <i>Steer</i>, <i>Trigger</i>.</li><li><b>Platzieren:</b> einmal auf die Canvas klicken; der neue Block wird nach der Konvention automatisch benannt (c1, f1, k1, ...).</li><li><b>Konfigurieren:</b> den Block doppelklicken und im eigenen Dialog die Konstante, den Ausdruck oder die Variable eintragen.</li><li><b>Verbinden:</b> das Werkzeug <b>Effect Arrow</b> wählen und vom Quellblock zum Zielblock ziehen, um eine Verbindung herzustellen.</li><li><b>Abschließen:</b> <b>Esc</b> drücken oder <b>Pointer</b> wählen; in den Tab <b>Skript</b> wechseln, damit der PASCL-Code erzeugt wird.</li></ol>",
-          "tips": ["Häufiger Fehler: eine Verbindung ziehen, während das Werkzeug <b>Effect Arrow</b> ausgeschaltet ist - eine Verbindung entsteht nur bei aktivem Werkzeug."]
+          "tips": [
+            "Häufiger Fehler: eine Verbindung ziehen, während das Werkzeug <b>Effect Arrow</b> ausgeschaltet ist - eine Verbindung entsteht nur bei aktivem Werkzeug."
+          ]
         },
         {
           "heading": "10 Werkzeuge der Seitenleiste (PM Tools)",
           "content_html": "<p>PMView bietet zehn Werkzeuge zur Modellierung kinematischer Systeme:</p>",
           "items": [
-            {"name": "Select Tool", "description": "Blöcke auswählen, verschieben und bearbeiten."},
-            {"name": "Constant (Konstante)", "description": "Einen festen Zahlenwert definieren (z. B. g=9.81, m=2.0).", "item_type": "Node"},
-            {"name": "Function (Funktion)", "description": "Einen mathematischen Ausdruck festlegen, der von verbundenen Variablen abhängt (z. B. F = -k*x).", "item_type": "Node"},
-            {"name": "Cumulate (Integrator/Zustand)", "description": "Eine Größe, die sich über die Zeit durch Integration ihrer Ableitung ändert (z. B. x = Integral von v dt).", "item_type": "Node"},
-            {"name": "Variation (Ableitung/Änderungsrate)", "description": "Stellt das Differential oder die Änderungsrate erster Ordnung einer Größe dar.", "item_type": "Node"},
-            {"name": "Measure (Messen)", "description": "Werte aus Hardware-Messkanälen oder der Simulation in das Modell übernehmen.", "item_type": "Node"},
-            {"name": "Adopt (Übernehmen/Zuweisen)", "description": "Einen Wert innerhalb des Simulationszyklus von einer Quelle auf eine andere zuweisen.", "item_type": "Node"},
-            {"name": "Steer (Externe Steuerung)", "description": "Eine Größe, die der Benutzer während des Laufs direkt per Schieberegler beeinflussen kann.", "item_type": "Node"},
-            {"name": "Trigger (Ereignis/Interrupt)", "description": "Ein Interrupt-Ereignis auslösen oder den Zustand umschalten, wenn eine logische Schwelle erreicht wird.", "item_type": "Node"},
-            {"name": "Connection (Leitung)", "description": "Eine Leitung vom Quellblock zum Zielblock ziehen, um eine Abhängigkeit herzustellen.", "item_type": "Link"}
+            {
+              "name": "Select Tool",
+              "description": "Blöcke auswählen, verschieben und bearbeiten."
+            },
+            {
+              "name": "Constant (Konstante)",
+              "description": "Einen festen Zahlenwert definieren (z. B. g=9.81, m=2.0).",
+              "item_type": "Node"
+            },
+            {
+              "name": "Function (Funktion)",
+              "description": "Einen mathematischen Ausdruck festlegen, der von verbundenen Variablen abhängt (z. B. F = -k*x).",
+              "item_type": "Node"
+            },
+            {
+              "name": "Cumulate (Integrator/Zustand)",
+              "description": "Eine Größe, die sich über die Zeit durch Integration ihrer Ableitung ändert (z. B. x = Integral von v dt).",
+              "item_type": "Node"
+            },
+            {
+              "name": "Variation (Ableitung/Änderungsrate)",
+              "description": "Stellt das Differential oder die Änderungsrate erster Ordnung einer Größe dar.",
+              "item_type": "Node"
+            },
+            {
+              "name": "Measure (Messen)",
+              "description": "Werte aus Hardware-Messkanälen oder der Simulation in das Modell übernehmen.",
+              "item_type": "Node"
+            },
+            {
+              "name": "Adopt (Übernehmen/Zuweisen)",
+              "description": "Einen Wert innerhalb des Simulationszyklus von einer Quelle auf eine andere zuweisen.",
+              "item_type": "Node"
+            },
+            {
+              "name": "Steer (Externe Steuerung)",
+              "description": "Eine Größe, die der Benutzer während des Laufs direkt per Schieberegler beeinflussen kann.",
+              "item_type": "Node"
+            },
+            {
+              "name": "Trigger (Ereignis/Interrupt)",
+              "description": "Ein Interrupt-Ereignis auslösen oder den Zustand umschalten, wenn eine logische Schwelle erreicht wird.",
+              "item_type": "Node"
+            },
+            {
+              "name": "Connection (Leitung)",
+              "description": "Eine Leitung vom Quellblock zum Zielblock ziehen, um eine Abhängigkeit herzustellen.",
+              "item_type": "Link"
+            }
           ],
           "tips": [
             "Für Cumulate- und Function-Blöcke muss die Option 'Output in animation' aktiviert sein, wenn ihre Variable Koordinaten oder Größen im Animation-Tab steuern soll."
           ]
         }
       ],
-      "related_topics": ["pm_constant", "pm_function", "pm_cumulate", "widget_connection"]
+      "related_topics": [
+        "pm_constant",
+        "pm_function",
+        "pm_cumulate",
+        "widget_connection"
+      ]
     },
     "tab_script": {
       "category_id": "workspaces",
       "title": "Skript-Tab (ScriptView)",
       "summary": "Die PASCL-Skriptumgebung mit Extensions-Untertabs und einer Fehlerkonsole.",
       "icon": "scriptview.gif",
-      "tags": ["skript", "scriptview", "pascl", "editor", "compiler"],
-      "widget_classes": ["ScriptView"],
+      "tags": [
+        "skript",
+        "scriptview",
+        "pascl",
+        "editor",
+        "compiler"
+      ],
+      "widget_classes": [
+        "ScriptView"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Skript-Tab öffnen:</b> beim Öffnen erzeugt PyPAKMA aus dem Blockdiagramm des Model-Tabs automatisch den PASCL-Code.</li><li><b>Bearbeiten:</b> Ergänzungen im Editor <i>Script</i> schreiben; eigene Teile gehören in den Untertab <i>Extensions</i> (<i>SetupAnimation</i>, <i>UpdateAnimation</i>, <i>TidyupAnimation</i>, <i>Subroutines</i>).</li><li><b>Kompilieren:</b> in der Konsolenleiste <b>Compile (F8)</b> drücken; Syntaxfehler erscheinen direkt im Konsolenfeld.</li><li><b>Verlauf ansehen:</b> <b>History &amp; Log...</b> drücken, um kompilierte Versionen zu vergleichen und älteren Code wiederherzustellen.</li><li><b>Konsole leeren:</b> <b>Clear</b> drücken, wenn das Meldungsfeld zu lang wird.</li></ol>",
-          "tips": ["Häufiger Fehler: den erzeugten Code von Hand ändern und danach das Modell bearbeiten - die nächste Codeerzeugung überschreibt diesen Teil. Eigener Code gehört in den Tab <i>Extensions</i>."]
+          "content_html": "<ol><li><b>Sichtbarkeit:</b> der Reiter <b>Skript</b> ist für No-Code-Nutzer standardmäßig ausgeblendet und kann jederzeit in den <b>Einstellungen</b> aktiviert werden.</li><li><b>Standard-Schreibschutz:</b> alle 5 Editoren starten schreibgeschützt; zum manuellen Bearbeiten auf dem Banner <b>Bearbeitung aktivieren</b> klicken und bestätigen.</li><li><b>Extensions → Skript:</b> Änderungen in <i>Extensions</i> werden beim Wechsel zurück oder beim Speichern der <i>Projektoptionen</i> automatisch übernommen.</li><li><b>Editierhilfen:</b> <b>Snippet einfügen...</b> (10 Vorlagen), <b>Strg+F</b> zum Suchen/Ersetzen und <b>F8</b> zum Kompilieren.</li></ol>",
+          "tips": [
+            "Häufiger Fehler: den erzeugten Code von Hand ändern und danach das Modell bearbeiten - die nächste Codeerzeugung überschreibt diesen Teil. Eigener Code gehört in den Tab <i>Extensions</i>."
+          ]
         },
         {
           "heading": "Layout des Skript-Tabs",
@@ -203,68 +364,153 @@
         {
           "heading": "Spezifische Aktionsschaltflächen",
           "items": [
-            {"name": "Compile (F8)", "description": "Das gesamte Skript kompilieren und in die lauffähige PME-Virtualmaschine laden."},
-            {"name": "Font", "description": "Schriftart und Schriftgröße des Editorbereichs ändern."},
-            {"name": "History / Diff", "description": "Einen Dialog zum Vergleich der Skript-Revisionshistorie öffnen."}
+            {
+              "name": "Compile (F8)",
+              "description": "Das gesamte Skript kompilieren und in die lauffähige PME-Virtualmaschine laden."
+            },
+            {
+              "name": "Font",
+              "description": "Schriftart und Schriftgröße des Editorbereichs ändern."
+            },
+            {
+              "name": "History / Diff",
+              "description": "Einen Dialog zum Vergleich der Skript-Revisionshistorie öffnen."
+            }
           ]
         }
       ],
-      "related_topics": ["pascl_syntax", "pme_pipeline"]
+      "related_topics": [
+        "pascl_syntax",
+        "pme_pipeline"
+      ]
     },
     "toolbar_actions": {
       "category_id": "workspaces",
       "title": "Hauptwerkzeugleiste (Main Toolbar)",
       "summary": "Katalog der Aktionen auf der zentralen Werkzeugleiste von PyPAKMA.",
       "icon": "save.gif",
-      "tags": ["werkzeugleiste", "aktionen", "menue", "schaltflaechen"],
+      "tags": [
+        "werkzeugleiste",
+        "aktionen",
+        "menue",
+        "schaltflaechen"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Projekt beginnen:</b> <b>New</b> legt ein leeres Dokument an, <b>Open</b> lädt eine <code>.pap</code>- oder <code>.xml</code>-Datei, <b>Save</b> (Ctrl+S) speichert.</li><li><b>Inhalt aufbauen:</b> auf den drei Tabs Animation, Model und Skript arbeiten; Copy, Cut, Paste, Undo und Redo wirken auf die aktuelle Auswahl.</li><li><b>Konfigurieren:</b> <b>Project Options</b> enthält die numerischen Einstellungen, <b>Measle Setup</b> die Messquelle, <b>Event Log</b> den Skriptverlauf.</li><li><b>Ausführen:</b> <b>Run</b> (F9), <b>Pause</b> (Space), <b>Step</b> (F11), <b>Reset</b> (Ctrl+R); <b>Toggle Mode</b> wechselt in den Präsentationsmodus und blendet die Palette aus.</li><li><b>Ausgeben:</b> <b>Snapshot</b> schreibt die aktuelle Ansicht als SVG; <b>Help</b> öffnet das Hilfe-Fenster.</li></ol>",
-          "tips": ["Häufiger Fehler: die Schaltfläche <b>Compile</b> im Model-Tab suchen. Sie gehört zum Skript-Tab; in den anderen Tabs wird der Code beim Wechsel automatisch erzeugt."]
+          "tips": [
+            "Häufiger Fehler: die Schaltfläche <b>Compile</b> im Model-Tab suchen. Sie gehört zum Skript-Tab; in den anderen Tabs wird der Code beim Wechsel automatisch erzeugt."
+          ]
         },
         {
           "heading": "Katalog der Funktionsschaltflächen",
           "items": [
-            {"name": "New", "description": "Ein neues leeres Projektdokument anlegen (kein Tastenkürzel belegt)."},
-            {"name": "Open", "description": "Eine PAKMA-Projektdatei im gepackten .pap- oder .xml-Format öffnen (kein Tastenkürzel belegt)."},
-            {"name": "Save (Ctrl+S)", "description": "Das aktuelle Projekt in eine .pap-Datei speichern."},
-            {"name": "Project Options", "description": "Den Dialog für den Zeitschritt dt und den numerischen Algorithmus öffnen."},
-            {"name": "Measle Setup", "description": "Den Dialog für Messkanäle und Datenerfassungshardware öffnen."},
-            {"name": "Snapshot", "description": "Die gesamte Canvas als Vektor-SVG oder PNG-Bild exportieren."},
-            {"name": "Undo (Ctrl+Z) / Redo (Ctrl+Y)", "description": "Bearbeitungsschritte rückgängig machen oder wiederholen."},
-            {"name": "Compile (F8)", "description": "Das PASCL-Skript kompilieren (erscheint nur im Skript-Tab)."},
-            {"name": "Run (F9) / Pause (Space)", "description": "Die Simulation starten oder die Zeitschleife anhalten."},
-            {"name": "Replay (F10)", "description": "Die Simulation auf t=0 zurückspulen."},
-            {"name": "Step (F11)", "description": "Die Simulation um einen Schritt weiterführen (t = t + dt)."},
-            {"name": "Help (F1)", "description": "Die Hilfedokumentation und das Benutzerhandbuch öffnen."}
+            {
+              "name": "New",
+              "description": "Ein neues leeres Projektdokument anlegen (kein Tastenkürzel belegt)."
+            },
+            {
+              "name": "Open",
+              "description": "Eine PAKMA-Projektdatei im gepackten .pap- oder .xml-Format öffnen (kein Tastenkürzel belegt)."
+            },
+            {
+              "name": "Save (Ctrl+S)",
+              "description": "Das aktuelle Projekt in eine .pap-Datei speichern."
+            },
+            {
+              "name": "Project Options",
+              "description": "Den Dialog für den Zeitschritt dt und den numerischen Algorithmus öffnen."
+            },
+            {
+              "name": "Measle Setup",
+              "description": "Den Dialog für Messkanäle und Datenerfassungshardware öffnen."
+            },
+            {
+              "name": "Snapshot",
+              "description": "Die gesamte Canvas als Vektor-SVG oder PNG-Bild exportieren."
+            },
+            {
+              "name": "Undo (Ctrl+Z) / Redo (Ctrl+Y)",
+              "description": "Bearbeitungsschritte rückgängig machen oder wiederholen."
+            },
+            {
+              "name": "Compile (F8)",
+              "description": "Das PASCL-Skript kompilieren (erscheint nur im Skript-Tab)."
+            },
+            {
+              "name": "Run (F9) / Pause (Space)",
+              "description": "Die Simulation starten oder die Zeitschleife anhalten."
+            },
+            {
+              "name": "Replay (F10)",
+              "description": "Die Simulation auf t=0 zurückspulen."
+            },
+            {
+              "name": "Step (F11)",
+              "description": "Die Simulation um einen Schritt weiterführen (t = t + dt)."
+            },
+            {
+              "name": "Help (F1)",
+              "description": "Die Hilfedokumentation und das Benutzerhandbuch öffnen."
+            }
           ]
         }
       ],
-      "related_topics": ["shortcuts_table", "dialog_project_options"]
+      "related_topics": [
+        "shortcuts_table",
+        "dialog_project_options"
+      ]
     },
     "widget_rect": {
       "category_id": "components",
       "title": "Rechteck-Block (RectWidget)",
       "summary": "Eine Komponente für einen starren Körper, eine Auflagefläche oder eine geometrische Barriere im 2D-Raum.",
       "icon": "rect.gif",
-      "tags": ["rechteck", "rect", "form", "koerper"],
-      "widget_classes": ["RectWidget"],
+      "tags": [
+        "rechteck",
+        "rect",
+        "form",
+        "koerper"
+      ],
+      "widget_classes": [
+        "RectWidget",
+        "LabeledWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Erzeugen:</b> in der Gruppe <i>Shapes &amp; drawing</i> das Symbol <i>Rectangle</i> wählen und einmal auf die Canvas klicken.</li><li><b>Größe und Lage:</b> an den Ankerpunkten ziehen, um die Größe zu ändern; am Körper ziehen, um zu verschieben; exakte Zahlen im Eigenschaftsdialog eintragen.</li><li><b>Farbe:</b> doppelklicken, um die Eigenschaften zu öffnen, und im Farb-Tab Füll- und Rahmenfarbe ändern.</li><li><b>Beschriftung an vier Seiten:</b> wenn Beschriftungen oben, unten, links und rechts gebraucht werden, <i>Rectangle with labels</i> statt des einfachen Rechtecks verwenden.</li><li><b>Bewegung:</b> Rechtsklick → <b>Stempeln</b> hält die Spur fest; eine Modellvariable im Eigenschaftsdialog auf X/Y legen, damit sich der Block selbst bewegt.</li></ol>",
-          "tips": ["Häufiger Fehler: eine Formel in X/Y eintragen und dabei übersehen, dass der Wert die absolute Koordinate des Mittelpunkts ist. Für Bewegungen mit eigenem Ursprung <b>Relative Position (Δ)</b> einschalten und X₀, Y₀ eintragen."]
+          "content_html": "<ol><li><b>Erzeugen:</b> <i>Rechteck</i> unter <i>Shapes &amp; drawing</i> wählen und auf die Zeichenfläche klicken.</li><li><b>Position &amp; Größe:</b> die zwei diagonalen Anfasser P1/P2 ziehen oder im vereinten Reiter <b>Geometrie</b> Punktbindungen bzw. Formeln festlegen.</li><li><b>Farben &amp; 4 Seitenbeschriftungen:</b> im Reiter <b>Darstellung (Display)</b> Füll-/Randfarben und Beschriftungen (Links / Rechts / Oben / Unten) einstellen (<i>Rechteck mit Beschriftung</i> ist integriert).</li><li><b>Bewegung:</b> Rechtsklick → <b>Stempeln</b> für Bahnspuren oder P1/P2 bzw. X/Y an Modellvariablen binden.</li></ol>",
+          "tips": [
+            "Häufiger Fehler: eine Formel in X/Y eintragen und dabei übersehen, dass der Wert die absolute Koordinate des Mittelpunkts ist. Für Bewegungen mit eigenem Ursprung <b>Relative Position (Δ)</b> einschalten und X₀, Y₀ eintragen."
+          ]
         },
         {
           "heading": "Eigenschaften & Verwendung",
           "content_html": "<p><b>RectWidget</b> ist die grundlegendste Komponente für ein Pendelgewicht, einen fahrenden Wagen oder eine feste Halterung. Füllfarbe, Randdicke und Beschriftungen an allen vier Seiten lassen sich ändern.</p>",
           "items": [
-            {"name": "x, y", "description": "Koordinaten der linken oberen Ecke oder des Mittelpunkts. Akzeptiert dynamische Formeln (z. B. o1.x + 10).", "item_type": "float"},
-            {"name": "width, height", "description": "Breite und Höhe des Rechtecks.", "item_type": "float", "default_val": "60 x 40"},
-            {"name": "Display", "description": "Füll- und Randfarbe des Blocks.", "item_type": "color"},
-            {"name": "Rotation (Phi)", "description": "Drehwinkel um den Mittelpunkt (Grad oder Bogenmaß).", "item_type": "float"}
+            {
+              "name": "x, y",
+              "description": "Koordinaten der linken oberen Ecke oder des Mittelpunkts. Akzeptiert dynamische Formeln (z. B. o1.x + 10).",
+              "item_type": "float"
+            },
+            {
+              "name": "width, height",
+              "description": "Breite und Höhe des Rechtecks.",
+              "item_type": "float",
+              "default_val": "60 x 40"
+            },
+            {
+              "name": "Display",
+              "description": "Füll- und Randfarbe des Blocks.",
+              "item_type": "color"
+            },
+            {
+              "name": "Rotation (Phi)",
+              "description": "Drehwinkel um den Mittelpunkt (Grad oder Bogenmaß).",
+              "item_type": "float"
+            }
           ],
           "tips": [
             "Mit Rechtsklick auf den Block und 'Rotate' lässt er sich direkt mit der Maus auf der Canvas drehen.",
@@ -272,142 +518,260 @@
           ]
         }
       ],
-      "related_topics": ["dialog_ort_sheet", "widget_spring", "widget_oval"]
+      "related_topics": [
+        "dialog_ort_sheet",
+        "widget_spring",
+        "widget_oval"
+      ]
     },
     "widget_oval": {
       "category_id": "components",
-      "title": "Kreis-/Ellipsen-Block (OvalWidget)",
+      "title": "Oval & Kreis (OvalWidget / CircleWidget)",
       "summary": "Eine Komponente, die einen Kreis oder eine Ellipse zeichnet – häufig als Pendelkugel oder Rad verwendet.",
       "icon": "oval.gif",
-      "tags": ["oval", "kreis", "kugel", "ellipse"],
-      "widget_classes": ["OvalWidget"],
+      "tags": [
+        "oval",
+        "kreis",
+        "kugel",
+        "ellipse"
+      ],
+      "widget_classes": [
+        "OvalWidget",
+        "CircleWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Erzeugen:</b> <i>Oval</i> in der Gruppe <i>Shapes &amp; drawing</i> wählen und einmal auf die Canvas klicken.</li><li><b>Größe:</b> an den Ankerpunkten ziehen; die Ellipse übernimmt Breite und Höhe getrennt.</li><li><b>Farbe:</b> Eigenschaften → Farb-Tab für Füllfarbe, Rahmenfarbe und Rahmenbreite.</li><li><b>Typisch:</b> Räder, Kugeln und Kontrollleuchten; <b>Stempeln</b> einschalten, um beim Lauf eine kreisförmige Spur zu zeichnen.</li></ol>",
-          "tips": ["Häufiger Fehler: für einen exakten Kreis im Eigenschaftsdialog gleiche Breite und Höhe eintragen, weil Ziehen nur eine ungefähre Größe liefert."]
+          "content_html": "<ol><li><b>Erzeugen:</b> <i>Oval</i> (Hüllbox P1/P2) oder <i>Kreis</i> (Mittelpunkt P1 &amp; Randpunkt P2) wählen.</li><li><b>Geometrie &amp; Bindung:</b> Anfasser auf der Zeichenfläche ziehen oder P1/P2 im Reiter <b>Geometrie</b> binden (beim Kreis bleibt der Radius beim Verschieben des Zentrums erhalten).</li><li><b>Darstellung:</b> Farben, Liniendicke und 4 Seitenbeschriftungen im Reiter <b>Darstellung</b> anpassen.</li></ol>",
+          "tips": [
+            "Häufiger Fehler: für einen exakten Kreis im Eigenschaftsdialog gleiche Breite und Höhe eintragen, weil Ziehen nur eine ungefähre Größe liefert."
+          ]
         },
         {
           "heading": "Eigenschaften & Verwendung",
           "content_html": "<p>Ähnlich wie RectWidget, aber als glatter Kreis/eine Ellipse gerendert. Im OrtSheet-Dialog kann der Koordinatenmodus <b>Zentrum (Center X, Center Y)</b> gewählt werden, was das Anhängen eines Pendelfadens erleichtert.</p>"
         }
       ],
-      "related_topics": ["widget_rect", "dialog_ort_sheet"]
+      "related_topics": [
+        "widget_rect",
+        "dialog_ort_sheet"
+      ]
     },
     "widget_polygon": {
       "category_id": "components",
-      "title": "Freies Vieleck (PolygonWidget)",
+      "title": "Polygon & Dreieck (PolygonWidget / TriangleWidget)",
       "summary": "Eine Komponente zum Zeichnen beliebiger Vieleckformen mit frei wählbarer Eckenzahl.",
       "icon": "poly.gif",
-      "tags": ["vieleck", "polygon", "ecken", "form"],
-      "widget_classes": ["PolygonWidget"],
+      "tags": [
+        "vieleck",
+        "polygon",
+        "ecken",
+        "form"
+      ],
+      "widget_classes": [
+        "PolygonWidget",
+        "TriangleWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Erzeugen:</b> <i>Polygon</i> in der Gruppe <i>Shapes &amp; drawing</i> wählen und einmal auf die Canvas klicken.</li><li><b>Eckenzahl:</b> Rechtsklick → <b>Pfad bearbeiten...</b> und eine Eckenzahl zwischen 3 und 30 eingeben; die Ecken werden gleichmäßig auf einer einbeschriebenen Ellipse verteilt.</li><li><b>Form geben:</b> einzelne Ecken ziehen; Lage, Größe und Drehwinkel im Eigenschaftsdialog einstellen.</li><li><b>Farbe:</b> Eigenschaften → Farb-Tab für Füll- und Rahmenfarbe.</li></ol>",
-          "tips": ["Häufiger Fehler: das Ändern der Eckenzahl baut alle Ecken auf der Ellipse neu auf. Zuerst die Eckenzahl festlegen und danach die Ecken ziehen."]
+          "content_html": "<ol><li><b>Polygon:</b> Rechtsklick → <b>Pfad bearbeiten</b> zum Ziehen/Einfügen von Ecken oder <b>Eckenzahl...</b> (3–30 Ecken); im Reiter <b>Geometrie</b> bietet die Tabelle <i>Punkte</i> Variablenbindung × Faktor.</li><li><b>Dreieck:</b> unterstützt 3 freie Eckpunkte <b>P1 / P2 / P3</b> im Punktwähler des Reiters <b>Geometrie</b> sowie den Orientierungs-Tab.</li></ol>",
+          "tips": [
+            "Häufiger Fehler: das Ändern der Eckenzahl baut alle Ecken auf der Ellipse neu auf. Zuerst die Eckenzahl festlegen und danach die Ecken ziehen."
+          ]
         },
         {
           "heading": "Eckenbearbeitung (Vertex Editing)",
           "content_html": "<p>Ecken hinzufügen, einzelne Ecken verschieben und die Koordinaten jedes Eckpunkts ersetzen, um realistische Objekte wie schiefe Keile, Boote oder Hebelarme zu formen.</p>"
         }
       ],
-      "related_topics": ["widget_rect"]
+      "related_topics": [
+        "widget_rect"
+      ]
     },
     "widget_spring": {
       "category_id": "components",
       "title": "Physikalische Feder (SpringWidget)",
       "summary": "Eine elastische Federkomponente, die sich automatisch zwischen ihren beiden verbundenen Endpunkten dehnt.",
       "icon": "spring.gif",
-      "tags": ["feder", "elastisch", "schwingung"],
-      "widget_classes": ["SpringWidget"],
+      "tags": [
+        "feder",
+        "elastisch",
+        "schwingung"
+      ],
+      "widget_classes": [
+        "SpringWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Erzeugen:</b> <i>Spring</i> in der Gruppe <i>Shapes &amp; drawing</i> wählen und einmal auf die Canvas klicken.</li><li><b>Beide Enden setzen:</b> den ersten und den zweiten Endpunkt auf die beiden zu verbindenden Objekte ziehen (Wand und Masse).</li><li><b>An Objekten hängen:</b> im Eigenschaftsdialog auf den Blättern <i>Start point / Coils</i> und <i>End point</i> eine Referenz auf den Mittelpunkt des Objekts eintragen; die <i>Eingabehilfe</i> fügt eine Referenz der Form <code>&lt;Name&gt;.</code> ein.</li><li><b>Aussehen:</b> das Blatt <i>Display</i> ändert Farbe und Linienstärke; das Feld für die Windungszahl macht die Feder enger oder weiter.</li></ol>",
-          "tips": ["Häufiger Fehler: die Feder dehnt sich im Lauf nicht - prüfen, ob beide Endpunkte wirklich auf den Objekten sitzen und ob die Referenz auf ihren Mittelpunkt eingetragen ist."]
+          "tips": [
+            "Häufiger Fehler: die Feder dehnt sich im Lauf nicht - prüfen, ob beide Endpunkte wirklich auf den Objekten sitzen und ob die Referenz auf ihren Mittelpunkt eingetragen ist."
+          ]
         },
         {
           "heading": "Dynamischer Selbstdehnungsmechanismus",
           "content_html": "<p><b>SpringWidget</b> berechnet automatisch die Anzahl der Zickzack-Windungen zwischen Startpunkt (Point A) und Endpunkt (Point B). Bewegt sich das am Endpunkt befestigte Gewicht, zieht sich die Feder in Echtzeit weich zusammen oder dehnt sich aus.</p>",
           "items": [
-            {"name": "coils", "description": "Anzahl der Federwindungen.", "item_type": "int", "default_val": "8"},
-            {"name": "thickness", "description": "Linienstärke der Federzeichnung.", "item_type": "float", "default_val": "2.0"},
-            {"name": "width", "description": "Amplitudenradius der Windungswelle.", "item_type": "float", "default_val": "14.0"},
-            {"name": "start_point / end_point", "description": "Koordinaten (x1, y1) und (x2, y2). Der Endpunkt ist meist direkt mit dem Zentrum eines RectWidget-Gewichts verbunden.", "item_type": "coord"}
+            {
+              "name": "coils",
+              "description": "Anzahl der Federwindungen.",
+              "item_type": "int",
+              "default_val": "8"
+            },
+            {
+              "name": "thickness",
+              "description": "Linienstärke der Federzeichnung.",
+              "item_type": "float",
+              "default_val": "2.0"
+            },
+            {
+              "name": "width",
+              "description": "Amplitudenradius der Windungswelle.",
+              "item_type": "float",
+              "default_val": "14.0"
+            },
+            {
+              "name": "start_point / end_point",
+              "description": "Koordinaten (x1, y1) und (x2, y2). Der Endpunkt ist meist direkt mit dem Zentrum eines RectWidget-Gewichts verbunden.",
+              "item_type": "coord"
+            }
           ],
           "tips": [
             "Setzen Sie im OrtSheet des SpringWidget für EndX 'weight.centerx' und für EndY 'weight.centery', damit die Feder immer am bewegten Körper haftet."
           ]
         }
       ],
-      "related_topics": ["widget_rect", "pm_cumulate", "dialog_ort_sheet"]
+      "related_topics": [
+        "widget_rect",
+        "pm_cumulate",
+        "dialog_ort_sheet"
+      ]
     },
     "widget_arrow": {
       "category_id": "components",
       "title": "Vektor- & Pfeilsystem",
       "summary": "Komponententypen für Geschwindigkeits-, Beschleunigungs- und Kraftvektoren sowie Vektorketten.",
       "icon": "multiarrow.gif",
-      "tags": ["pfeil", "vektor", "kraft", "geschwindigkeit", "beschleunigung"],
-      "widget_classes": ["ArrowWidget", "SimpleArrowWidget", "VectorWidget", "ChainVectorWidget", "MultiVectorWidget"],
+      "tags": [
+        "pfeil",
+        "vektor",
+        "kraft",
+        "geschwindigkeit",
+        "beschleunigung"
+      ],
+      "widget_classes": [
+        "ArrowWidget",
+        "SimpleArrowWidget",
+        "VectorWidget",
+        "ChainVectorWidget",
+        "MultiVectorWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Variante wählen:</b> <i>Arrow</i> (kompakter Pfeil), <i>Vector</i> (dünner Pfeil), <i>Chain vector</i> (Pfeilkette) oder <i>Multi vector</i> (mehrere Pfeile) in der Gruppe <i>Shapes &amp; drawing</i>.</li><li><b>Platzieren:</b> einmal auf die Canvas klicken; der Pfeil entsteht mit zwei voreingestellten Endpunkten.</li><li><b>Ausrichten:</b> Spitze und Fuß auf die gewünschten Punkte ziehen; diese beiden Punkte bestimmen Richtung und Länge.</li><li><b>Daten binden:</b> im Eigenschaftsdialog Ausdrücke für Anfangs- und Endpunkt eintragen, damit der Pfeil einem bewegten Objekt folgt.</li><li><b>Aussehen:</b> im Farb-Tab Farbe, Linienstärke und Form der Pfeilspitze einstellen.</li></ol>",
-          "tips": ["Häufiger Fehler: am Pfeilkörper statt an einem Endpunkt ziehen - das verschiebt nur den ganzen Pfeil und ändert die Richtung nicht."]
+          "tips": [
+            "Häufiger Fehler: am Pfeilkörper statt an einem Endpunkt ziehen - das verschiebt nur den ganzen Pfeil und ändert die Richtung nicht."
+          ]
         },
         {
           "heading": "Vektorfamilien",
           "items": [
-            {"name": "SimpleArrowWidget", "description": "Ein einfacher Pfeil, definiert durch feste Start- und Endpunkte."},
-            {"name": "ArrowWidget", "description": "Ein erweiterter Pfeil mit Dicke, Pfeilspitzenfarbe und flexibler Drehung."},
-            {"name": "VectorWidget", "description": "Ein physikalischer Vektor mit Betrag und Richtung (übernimmt Variablen aus dem Modell, um Richtung und Länge mit Kraft/Geschwindigkeit zu ändern)."},
-            {"name": "ChainVectorWidget", "description": "Eine Pfeilkette (Spitze an Fuß), die eine resultierende Kraft oder ein Vektorpolygon darstellt."}
+            {
+              "name": "SimpleArrowWidget",
+              "description": "Ein einfacher Pfeil, definiert durch feste Start- und Endpunkte."
+            },
+            {
+              "name": "ArrowWidget",
+              "description": "Ein erweiterter Pfeil mit Dicke, Pfeilspitzenfarbe und flexibler Drehung."
+            },
+            {
+              "name": "VectorWidget",
+              "description": "Ein physikalischer Vektor mit Betrag und Richtung (übernimmt Variablen aus dem Modell, um Richtung und Länge mit Kraft/Geschwindigkeit zu ändern)."
+            },
+            {
+              "name": "ChainVectorWidget",
+              "description": "Eine Pfeilkette (Spitze an Fuß), die eine resultierende Kraft oder ein Vektorpolygon darstellt."
+            }
           ]
         }
       ],
-      "related_topics": ["widget_angle", "dialog_ort_sheet"]
+      "related_topics": [
+        "widget_angle",
+        "dialog_ort_sheet"
+      ]
     },
     "widget_angle": {
       "category_id": "components",
-      "title": "Drehwinkel & Scherwinkel (Winkel-Tab)",
+      "title": "Drehwinkel & Scherwinkel (im Reiter Geometrie)",
       "summary": "Eigenschaftsblatt, das den Dreh- und Scherwinkel eines Widgets steuert und Zahlen oder zeitabhängige Ausdrücke akzeptiert.",
       "icon": "arrowdesignangle.gif",
-      "tags": ["drehung", "scherung", "bogenmass", "winkel"],
+      "tags": [
+        "drehung",
+        "scherung",
+        "bogenmass",
+        "winkel"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Winkel-Blatt öffnen:</b> das zu drehende Bauteil doppelklicken und im Eigenschaftsdialog den Tab <b>Winkel</b> wählen.</li><li><b>Drehwinkel eintragen:</b> im Feld <i>Drehwinkel</i> eine Zahl (zum Beispiel 45) oder einen zeitabhängigen Ausdruck (zum Beispiel <code>theta(t)</code>) eingeben.</li><li><b>Einheit wählen:</b> zwischen <i>Grad</i> und <i>Bogenmaß</i> wechseln; Zahlenwerte werden umgerechnet, Ausdrücke bleiben unverändert.</li><li><b>Scherung:</b> im Feld <i>Scherwinkel</i> einen Wert eintragen, wenn das Bauteil verzerrt werden soll, danach <b>OK</b> drücken.</li><li><b>Mit der Maus drehen:</b> Rechtsklick → <b>Drehen</b>, den Drehgriff um das Objekt ziehen und anschließend <b>Drehen beenden</b> wählen.</li></ol>",
-          "tips": ["Häufiger Fehler: den Winkel im Bogenmaß eintragen, während die Einheit auf Grad steht (oder umgekehrt). Vor der Eingabe die Einheiten-Auswahl prüfen."]
+          "content_html": "<ol><li><b>Drehung öffnen:</b> Bauteil doppelklicken und den Reiter <b>Geometrie</b> öffnen; <b>Drehung</b> liegt unter der Positionierung (<i>Scherung</i> unter <i>Erweitert</i>).</li><li><b>Winkel eingeben:</b> Zahl oder Formel (z. B. <code>theta(t)</code>) eingeben und zwischen <i>Grad</i> und <i>Bogenmaß</i> wählen.</li><li><b>Interaktiv drehen:</b> Rechtsklick → <b>Drehen</b>, Anfasser ziehen und mit <b>Drehen beenden</b> abschließen.</li></ol>",
+          "tips": [
+            "Häufiger Fehler: den Winkel im Bogenmaß eintragen, während die Einheit auf Grad steht (oder umgekehrt). Vor der Eingabe die Einheiten-Auswahl prüfen."
+          ]
         },
         {
           "heading": "Drehwinkel eines Widgets steuern",
           "content_html": "<p>Jedes drehbare Widget (Rectangle, Oval, Polygon, Text, ...) hat im Eigenschaftsdialog den Tab <b>Winkel</b>. Er akzeptiert eine Zahl oder einen Ausdruck (zum Beispiel <code>theta(t)</code>, <code>0.5*sin(2*t)</code>) für den Drehwinkel und den Scherwinkel, erlaubt den Wechsel zwischen Grad und Bogenmaß und speichert den Wert im Modell immer im Bogenmaß.</p>"
         }
       ],
-      "related_topics": ["widget_arrow", "dialog_ort_sheet"]
+      "related_topics": [
+        "widget_arrow",
+        "dialog_ort_sheet"
+      ]
     },
     "widget_graph": {
       "category_id": "components",
       "title": "Echtzeit-2D-Diagramm (GraphWidget)",
       "summary": "Ein leistungsfähiges Diagramm für zeitliche Analyse kurven oder x-y-Phasendiagramme.",
       "icon": "graph.gif",
-      "tags": ["diagramm", "graph", "pyqtgraph", "kurven", "skalen"],
-      "widget_classes": ["GraphWidget"],
+      "tags": [
+        "diagramm",
+        "graph",
+        "pyqtgraph",
+        "kurven",
+        "skalen"
+      ],
+      "widget_classes": [
+        "GraphWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Diagramm setzen:</b> <i>Graph</i> in der Gruppe <i>Gauges &amp; measurement</i> wählen und einmal auf die Canvas klicken.</li><li><b>Kurve anlegen:</b> Rechtsklick auf das Diagramm → <b>Kurve erzeugen...</b> und die Skala wählen, zu der die Kurve gehört.</li><li><b>Variable binden:</b> Rechtsklick auf die Kurve → <b>Eigenschaften...</b>, um Variable, Farbe und Linienstärke zu wählen.</li><li><b>Skalen:</b> Rechtsklick → <b>Skala erzeugen</b>, danach <i>Skalen Properties</i> öffnen und den Achsenbereich setzen.</li><li><b>Starten:</b> <b>Run</b> (F9) drücken; das Diagramm aktualisiert sich mit fortschreitender Zeit selbst.</li></ol>",
-          "tips": ["Häufiger Fehler: das Diagramm bleibt leer, weil die Kurve auf keine Variable zeigt; <i>Graphen Properties</i> öffnen und die Variable wählen."]
+          "tips": [
+            "Häufiger Fehler: das Diagramm bleibt leer, weil die Kurve auf keine Variable zeigt; <i>Graphen Properties</i> öffnen und die Variable wählen."
+          ]
         },
         {
           "heading": "Optimierte Darstellung mit PyQtGraph",
           "content_html": "<p>In PyPAKMA 2.0 nutzt <b>GraphWidget</b> die direkt auf der GPU laufende PyQtGraph-Bibliothek. Hunderttausende Datenpunkte werden mit 60 FPS flüssig gezeichnet, ohne die Anwendung zu blockieren.</p>",
           "items": [
-            {"name": "Scales", "description": "Verwaltet die horizontale (X-Achse) und vertikale (Y-Achse) Achse, Min/Max-Grenzen und die Rasterschrittweite."},
-            {"name": "Curves", "description": "Definiert das zu zeichnende Variablenpaar (X, Y), Linienfarbe, Linienstärke und durchgezogenen/gestrichelten Stil."},
-            {"name": "Auto Range", "description": "Passt den sichtbaren Bereich automatisch an neu erzeugte Daten während der Simulation an."}
+            {
+              "name": "Scales",
+              "description": "Verwaltet die horizontale (X-Achse) und vertikale (Y-Achse) Achse, Min/Max-Grenzen und die Rasterschrittweite."
+            },
+            {
+              "name": "Curves",
+              "description": "Definiert das zu zeichnende Variablenpaar (X, Y), Linienfarbe, Linienstärke und durchgezogenen/gestrichelten Stil."
+            },
+            {
+              "name": "Auto Range",
+              "description": "Passt den sichtbaren Bereich automatisch an neu erzeugte Daten während der Simulation an."
+            }
           ],
           "tips": [
             "Doppelklicken Sie auf ein GraphWidget, um den Skalen- (Achsen) oder Graphen-Dialog (Kurven) zu öffnen.",
@@ -415,237 +779,443 @@
           ]
         }
       ],
-      "related_topics": ["dialog_graphen_properties", "dialog_skalen_properties", "widget_ref_graph"]
+      "related_topics": [
+        "dialog_graphen_properties",
+        "dialog_skalen_properties",
+        "widget_ref_graph"
+      ]
     },
     "widget_gauges": {
       "category_id": "components",
       "title": "Anzeige- & Messgerätesystem",
       "summary": "Visuelle Anzeigekomponenten: Zeigerinstrument, digitale LED-Anzeige, Linearmaßstab und Thermometer.",
       "icon": "anagauge.gif",
-      "tags": ["anzeige", "messgeraet", "zeiger", "thermometer", "lineal"],
-      "widget_classes": ["AnalogGaugeWidget", "DigitGaugeWidget", "LinearGaugeWidget", "ThermometerWidget"],
+      "tags": [
+        "anzeige",
+        "messgeraet",
+        "zeiger",
+        "thermometer",
+        "lineal"
+      ],
+      "widget_classes": [
+        "AnalogGaugeWidget",
+        "DigitGaugeWidget",
+        "LinearGaugeWidget",
+        "ThermometerWidget",
+        "PinWidget",
+        "ClockWidget",
+        "ScaleWidget",
+        "MouseMeasureWidget",
+        "CoordinateWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Typ wählen:</b> <i>Pin widget</i> (Drehzeiger), <i>Analog gauge</i> (Zeigerinstrument), <i>Linear gauge</i>, <i>Digital gauge</i>, <i>Thermometer</i> oder <i>Coordinates</i>.</li><li><b>Setzen und skalieren:</b> einmal auf die Canvas klicken, dann an den Ankerpunkten ziehen.</li><li><b>Variable binden:</b> doppelklicken → Eigenschaften, die anzuzeigende Variable (zum Beispiel <code>v</code> oder <code>x</code>) sowie Minimum und Maximum eintragen.</li><li><b>Starten:</b> beim Lauf folgen Zeiger, Ziffern und Thermometerstand der Variable.</li></ol>",
-          "tips": ["Häufiger Fehler: der Zeiger bewegt sich nicht, weil die eingetragene Variable nicht zum Modell gehört; mit der <b>Eingabehilfe</b> den richtigen Variablennamen wählen."]
+          "tips": [
+            "Häufiger Fehler: der Zeiger bewegt sich nicht, weil die eingetragene Variable nicht zum Modell gehört; mit der <b>Eingabehilfe</b> den richtigen Variablennamen wählen."
+          ]
         },
         {
           "heading": "Unterstützte Anzeigetypen",
           "items": [
-            {"name": "AnalogGaugeWidget", "description": "Ein klassisches rundes Zeigerinstrument mit Skalenstrichen, drehendem Zeiger und Grenzwerten."},
-            {"name": "DigitGaugeWidget", "description": "Eine Anzeige mit Sieben-Segment- oder modernen LED-Ziffern."},
-            {"name": "LinearGaugeWidget", "description": "Ein senkrechter oder waagerechter linearer Füllstandsbalken."},
-            {"name": "ThermometerWidget", "description": "Ein Quecksilberthermometer, dessen Flüssigkeitssäule mit Temperatur oder Energie steigt und fällt."}
+            {
+              "name": "AnalogGaugeWidget",
+              "description": "Ein klassisches rundes Zeigerinstrument mit Skalenstrichen, drehendem Zeiger und Grenzwerten."
+            },
+            {
+              "name": "DigitGaugeWidget",
+              "description": "Eine Anzeige mit Sieben-Segment- oder modernen LED-Ziffern."
+            },
+            {
+              "name": "LinearGaugeWidget",
+              "description": "Ein senkrechter oder waagerechter linearer Füllstandsbalken."
+            },
+            {
+              "name": "ThermometerWidget",
+              "description": "Ein Quecksilberthermometer, dessen Flüssigkeitssäule mit Temperatur oder Energie steigt und fällt."
+            },
+            {
+              "name": "PinWidget",
+              "description": "Stecknadel-/Richtungszeiger zur Positions- oder Winkelmarkierung."
+            },
+            {
+              "name": "ClockWidget",
+              "description": "Analoge Uhr für Simulationszeit oder zugeordnete Winkelvariablen."
+            },
+            {
+              "name": "ScaleWidget",
+              "description": "Maßstab mit Skala zwischen zwei Endpunkten P1–P2."
+            },
+            {
+              "name": "MouseMeasureWidget",
+              "description": "Erfasst Mauskoordinaten live während der interaktiven Simulation."
+            },
+            {
+              "name": "CoordinateWidget",
+              "description": "2D-Koordinatengitter als räumliches Bezugssystem."
+            }
           ]
         }
       ],
-      "related_topics": ["pm_measure", "widget_graph"]
+      "related_topics": [
+        "pm_measure",
+        "widget_graph"
+      ]
     },
     "widget_controls": {
       "category_id": "components",
       "title": "Interaktive Steuerblöcke (User Controls)",
       "summary": "Tasten, Schieberegler, Eingabefelder und Touchpads, mit denen Benutzer während der Simulation interagieren.",
       "icon": "button.gif",
-      "tags": ["steuerung", "taste", "schieberegler", "scrollbar", "touchpad"],
-      "widget_classes": ["ButtonWidget", "EditWidget", "ChoiceWidget", "OptionWidget", "ScrollbarWidget", "TouchpadWidget"],
+      "tags": [
+        "steuerung",
+        "taste",
+        "schieberegler",
+        "scrollbar",
+        "touchpad"
+      ],
+      "widget_classes": [
+        "ButtonWidget",
+        "EditWidget",
+        "ChoiceWidget",
+        "OptionWidget",
+        "ScrollbarWidget",
+        "TouchpadWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Typ wählen:</b> <i>Button</i>, <i>Radiobuttons</i>, <i>Checkboxes</i>, <i>Scrollbar</i>, <i>Input field</i> oder <i>2D Input</i>.</li><li><b>Platzieren:</b> einmal auf die Canvas klicken, dann an den Ankerpunkten ziehen, um die Größe anzupassen.</li><li><b>Konfigurieren:</b> doppelklicken → Eigenschaften, die sichtbare Beschriftung und die Zielvariable eintragen, in die das Element schreibt.</li><li><b>Bedienen:</b> die Simulation starten oder <b>Toggle Mode</b> einschalten, dann Schieberegler ziehen, Taste drücken oder eine Zahl eingeben.</li></ol>",
-          "tips": ["Häufiger Fehler: das Bedienelement reagiert im Entwurfsmodus nicht - die Simulation starten oder <b>Toggle Mode</b> einschalten, um es zu bedienen."]
+          "tips": [
+            "Häufiger Fehler: das Bedienelement reagiert im Entwurfsmodus nicht - die Simulation starten oder <b>Toggle Mode</b> einschalten, um es zu bedienen."
+          ]
         },
         {
           "heading": "Echtzeit-Interaktion während der Simulation",
           "content_html": "<p>Benutzer können Tasten oder Schieberegler (ScrollbarWidget) auf dem Bildschirm platzieren, um Dämpfung, Masse oder Anfangsgeschwindigkeit direkt zu ändern, ohne die Simulation anzuhalten.</p>"
         }
       ],
-      "related_topics": ["pm_steer", "tab_animation"]
+      "related_topics": [
+        "pm_steer",
+        "tab_animation"
+      ]
     },
     "pm_constant": {
       "category_id": "components",
       "title": "Konstanten-Block (PMConstantWidget)",
       "summary": "Ein mathematischer Block, der im physikalischen Modell konstante Größen definiert.",
       "icon": "pm_constant.gif",
-      "tags": ["konstante", "parameter", "wert"],
-      "widget_classes": ["PMConstantWidget"],
+      "tags": [
+        "konstante",
+        "parameter",
+        "wert"
+      ],
+      "widget_classes": [
+        "PMConstantWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Block setzen:</b> <i>Constant Widget</i> in der Palette des Model-Tabs wählen und einmal auf die Canvas klicken.</li><li><b>Wert eintragen:</b> doppelklicken, um den Dialog zu öffnen, und Name sowie Wert eingeben.</li><li><b>Verbinden:</b> <b>Effect Arrow</b> wählen und vom Konstantenblock zu dem Block ziehen, der den Wert nutzt.</li><li><b>Ändern:</b> den Dialog erneut öffnen und den Wert bearbeiten; der neue Wert gilt ab dem nächsten Lauf.</li></ol>",
-          "tips": ["Häufiger Fehler: einen Namen verwenden, der bereits zu einer anderen Variablen gehört. Sprechende Namen wie g, m1 oder k_feder erleichtern das erneute Lesen des Diagramms."]
+          "tips": [
+            "Häufiger Fehler: einen Namen verwenden, der bereits zu einer anderen Variablen gehört. Sprechende Namen wie g, m1 oder k_feder erleichtern das erneute Lesen des Diagramms."
+          ]
         },
         {
           "heading": "Eigenschaften des Konstanten-Blocks",
           "content_html": "<p>Dient zum Deklarieren von Naturkonstanten oder physikalischen Systemparametern (z. B. Masse <code>m = 1.5</code>, Reibungskoeffizient <code>mu = 0.05</code>, Erdbeschleunigung <code>g = 9.81</code>).</p>",
           "items": [
-            {"name": "Name", "description": "Name der Konstanten (nur Buchstaben, keine Dopplungen).", "item_type": "string"},
-            {"name": "Value", "description": "Der feste reelle Zahlenwert.", "item_type": "float", "default_val": "1.0"},
-            {"name": "Output in animation", "description": "Aktivieren, um diese Variable in Koordinatenformeln des Animation-Tabs zu verwenden.", "item_type": "bool", "default_val": "false"}
+            {
+              "name": "Name",
+              "description": "Name der Konstanten (nur Buchstaben, keine Dopplungen).",
+              "item_type": "string"
+            },
+            {
+              "name": "Value",
+              "description": "Der feste reelle Zahlenwert.",
+              "item_type": "float",
+              "default_val": "1.0"
+            },
+            {
+              "name": "Output in animation",
+              "description": "Aktivieren, um diese Variable in Koordinatenformeln des Animation-Tabs zu verwenden.",
+              "item_type": "bool",
+              "default_val": "false"
+            }
           ]
         }
       ],
-      "related_topics": ["tab_model", "pm_function", "pm_cumulate"]
+      "related_topics": [
+        "tab_model",
+        "pm_function",
+        "pm_cumulate"
+      ]
     },
     "pm_function": {
       "category_id": "components",
       "title": "Funktions-Block (PMFunctionWidget)",
       "summary": "Ein mathematischer Ausdrucksblock, der algebraische Beziehungen zwischen Größen definiert.",
       "icon": "pm_function.gif",
-      "tags": ["funktion", "formel", "ausdruck"],
-      "widget_classes": ["PMFunctionWidget"],
+      "tags": [
+        "funktion",
+        "formel",
+        "ausdruck"
+      ],
+      "widget_classes": [
+        "PMFunctionWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Block setzen:</b> <i>Function Widget</i> in der Palette des Model-Tabs wählen und einmal auf die Canvas klicken.</li><li><b>Ausdruck eintragen:</b> den Dialog öffnen und den Ausdruck (zum Beispiel <code>-k*x</code>) sowie den Namen des Ergebnisses eingeben.</li><li><b>Variablen einfügen:</b> die <b>Eingabehilfe</b> nutzen, um verbundene Variablen und mathematische Funktionen einzufügen, statt sie zu tippen.</li><li><b>Verbinden:</b> eine Verbindung zu einem Zielblock wie <i>Cumulate</i>, <i>Variation</i> oder <i>Adopt</i> ziehen.</li></ol>",
-          "tips": ["Häufiger Fehler: ein Ausdruck mit einer nicht verbundenen Variablen scheitert bei der Codeerzeugung; vor dem Kompilieren alle Eingänge verbinden."]
+          "tips": [
+            "Häufiger Fehler: ein Ausdruck mit einer nicht verbundenen Variablen scheitert bei der Codeerzeugung; vor dem Kompilieren alle Eingänge verbinden."
+          ]
         },
         {
           "heading": "Abhängiger mathematischer Ausdruck",
           "content_html": "<p>Der Block erhält Eingabevariablen über die auf ihn zeigenden Connection-Pfeile. Ausdrücke können die Grundoperatoren <code>+ - * / ^</code> und Standardfunktionen wie <code>sin, cos, sqrt, exp, ln, abs</code> verwenden.</p>",
           "items": [
-            {"name": "Formula", "description": "Der mathematische Ausdruck (z. B. <code>-k * x - b * v</code> oder <code>m * g * sin(alpha)</code>).", "item_type": "expression"}
+            {
+              "name": "Formula",
+              "description": "Der mathematische Ausdruck (z. B. <code>-k * x - b * v</code> oder <code>m * g * sin(alpha)</code>).",
+              "item_type": "expression"
+            }
           ]
         }
       ],
-      "related_topics": ["pm_constant", "pm_cumulate", "pascl_syntax"]
+      "related_topics": [
+        "pm_constant",
+        "pm_cumulate",
+        "pascl_syntax"
+      ]
     },
     "pm_cumulate": {
       "category_id": "components",
       "title": "Integrator-/Zustands-Block (PMCumulateWidget)",
       "summary": "Der wichtigste Block eines kinematischen Modells: akkumuliert eine Größe über die Zeit mit einem numerischen Verfahren.",
       "icon": "pm_accumulate.gif",
-      "tags": ["cumulate", "integral", "ableitung", "zustand", "geschwindigkeit"],
-      "widget_classes": ["PMCumulateWidget"],
+      "tags": [
+        "cumulate",
+        "integral",
+        "ableitung",
+        "zustand",
+        "geschwindigkeit"
+      ],
+      "widget_classes": [
+        "PMCumulateWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Block setzen:</b> <i>Cumulate Widget</i> wählen; das ist eine Zustandsvariable (ein Integral) des Systems.</li><li><b>Anfangswert:</b> den Dialog öffnen und den Startwert eingeben (zum Beispiel x0 = 5, v0 = 0).</li><li><b>Ableitung verbinden:</b> eine Verbindung vom Block <i>Variation</i> oder <i>Function</i> in diesen Block ziehen.</li><li><b>Beobachten:</b> die Simulation starten und den Wert auf einer Anzeige oder in einem Diagramm verfolgen.</li></ol>",
-          "tips": ["Häufiger Fehler: das System braucht zwei Zustandsvariablen (Ort und Geschwindigkeit), es wurde aber nur ein Cumulate-Block angelegt - so viele Blöcke anlegen, wie das System Zustandsvariablen hat."]
+          "tips": [
+            "Häufiger Fehler: das System braucht zwei Zustandsvariablen (Ort und Geschwindigkeit), es wurde aber nur ein Cumulate-Block angelegt - so viele Blöcke anlegen, wie das System Zustandsvariablen hat."
+          ]
         },
         {
           "heading": "Wesen der Zustandsakkumulation",
           "content_html": "<p>In der Differentialphysik gilt für die Geschwindigkeit <code>v = Integral von a dt</code> und für die Position <code>x = Integral von v dt</code>. PMCumulateWidget ist genau dieses Integral im numerischen Modell.</p>",
           "items": [
-            {"name": "Initial Value (Start)", "description": "Der Startwert zum Zeitpunkt t = 0 (z. B. Anfangsposition x0 = 10).", "item_type": "float", "default_val": "0.0"},
-            {"name": "Input Rate (dx/dt)", "description": "Die von einem anderen Block zugeführte Ableitungsgröße (z. B. Beschleunigung a in den Geschwindigkeitsblock v einspeisen).", "item_type": "link"}
+            {
+              "name": "Initial Value (Start)",
+              "description": "Der Startwert zum Zeitpunkt t = 0 (z. B. Anfangsposition x0 = 10).",
+              "item_type": "float",
+              "default_val": "0.0"
+            },
+            {
+              "name": "Input Rate (dx/dt)",
+              "description": "Die von einem anderen Block zugeführte Ableitungsgröße (z. B. Beschleunigung a in den Geschwindigkeitsblock v einspeisen).",
+              "item_type": "link"
+            }
           ]
         }
       ],
-      "related_topics": ["pm_variation", "pme_pipeline", "numerical_solvers"]
+      "related_topics": [
+        "pm_variation",
+        "pme_pipeline",
+        "numerical_solvers"
+      ]
     },
     "pm_variation": {
       "category_id": "components",
       "title": "Ableitungs-/Änderungs-Block (PMVariationWidget)",
       "summary": "Ein Zwischenblock, der eine Ableitung erster Ordnung für einen Cumulate-Block bereitstellt.",
       "icon": "pm_variation.gif",
-      "tags": ["variation", "ableitung", "aenderung"],
-      "widget_classes": ["PMVariationWidget"],
+      "tags": [
+        "variation",
+        "ableitung",
+        "aenderung"
+      ],
+      "widget_classes": [
+        "PMVariationWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Block setzen:</b> <i>Variation Widget</i> wählen und direkt hinter den zugehörigen Cumulate-Block legen.</li><li><b>Quelle wählen:</b> den Dialog öffnen und die Zustandsvariable auswählen, die dieser Block ableitet.</li><li><b>Ergebnis verbinden:</b> das Ableitungsergebnis in den Kraft- oder Beschleunigungsausdruck ziehen.</li><li><b>Kreis schließen:</b> Variation → Function → Cumulate → Variation muss geschlossen sein, damit sich das System selbst entwickeln kann.</li></ol>",
-          "tips": ["Häufiger Fehler: ein falsch gerichteter geschlossener Kreis erzeugt beim Kompilieren einen Zyklusfehler; die Richtung aller Verbindungen prüfen."]
+          "tips": [
+            "Häufiger Fehler: ein falsch gerichteter geschlossener Kreis erzeugt beim Kompilieren einen Zyklusfehler; die Richtung aller Verbindungen prüfen."
+          ]
         },
         {
           "heading": "Rolle im geschlossenen Regelkreis",
           "content_html": "<p>Wird üblicherweise zwischen dem Kraftberechnungsblock F und dem Geschwindigkeitsintegrator v platziert, um die Beziehung <code>dv/dt = F/m</code> auszudrücken.</p>"
         }
       ],
-      "related_topics": ["pm_cumulate", "pme_pipeline"]
+      "related_topics": [
+        "pm_cumulate",
+        "pme_pipeline"
+      ]
     },
     "pm_measure": {
       "category_id": "components",
       "title": "Messsignal-Block (PMMeasureWidget)",
       "summary": "Ein Block, der Echtzeitdaten von Hardware oder einer simulierten Quelle empfängt.",
       "icon": "pm_measure.gif",
-      "tags": ["messung", "measure", "kanal", "measle"],
-      "widget_classes": ["PMMeasureWidget"],
+      "tags": [
+        "messung",
+        "measure",
+        "kanal",
+        "measle"
+      ],
+      "widget_classes": [
+        "PMMeasureWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Block setzen:</b> <i>Measure Widget</i> wählen, den Dialog öffnen und den Messkanal oder die Variable für das Modell auswählen.</li><li><b>Zuordnen:</b> den Messwert einer Modellvariablen zuweisen, um ihn mit dem Simulationsergebnis zu vergleichen.</li><li><b>Verbinden:</b> eine Verbindung zu dem Block ziehen, der den Messwert nutzt.</li></ol>",
-          "tips": ["Häufiger Fehler: der Messblock bleibt leer, weil in Measle Setup nie <b>Start</b> gedrückt wurde."]
+          "tips": [
+            "Häufiger Fehler: der Messblock bleibt leer, weil in Measle Setup nie <b>Start</b> gedrückt wurde."
+          ]
         },
         {
           "heading": "Experimentelle Daten ins Modell bringen",
           "content_html": "<p>Ermöglicht den direkten Vergleich eines realen Sensorsignals mit dem parallel laufenden theoretischen Modell.</p>"
         }
       ],
-      "related_topics": ["measle_overview", "measle_synthetic"]
+      "related_topics": [
+        "measle_overview",
+        "measle_synthetic"
+      ]
     },
     "pm_adopt": {
       "category_id": "components",
       "title": "Übernahme-/Zuweisungs-Block (PMAdoptWidget)",
       "summary": "Ein Block, der Variablenwerte an Ereigniszeitpunkten zuweist.",
       "icon": "pm_adopt.gif",
-      "tags": ["adopt", "zuweisen", "variable"],
-      "widget_classes": ["PMAdoptWidget"],
+      "tags": [
+        "adopt",
+        "zuweisen",
+        "variable"
+      ],
+      "widget_classes": [
+        "PMAdoptWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Block setzen:</b> <i>Adopt Widget</i> in der Palette des Model-Tabs wählen.</li><li><b>Variablen wählen:</b> den Dialog öffnen und Quell- sowie Zielvariable auswählen, die den Wert übernimmt.</li><li><b>Verbinden:</b> eine Verbindung von der Quelle in diesen Block ziehen; der Wert wird im passenden Moment der Simulationsschleife übernommen.</li></ol>",
-          "tips": ["Häufiger Fehler: Adopt statt einer direkten Verbindung im Ausdruck verwenden. Adopt schreibt einen Wert in eine Zustandsvariable und ersetzt keine Verbindung."]
+          "tips": [
+            "Häufiger Fehler: Adopt statt einer direkten Verbindung im Ausdruck verwenden. Adopt schreibt einen Wert in eine Zustandsvariable und ersetzt keine Verbindung."
+          ]
         },
         {
           "heading": "Übernahmemechanismus",
           "content_html": "<p>Weist bei Eintreffen eines Auslösesignals sofort einen berechneten Wert von einem Datenstrom einer anderen Variablen zu.</p>"
         }
       ],
-      "related_topics": ["pm_trigger", "pm_steer"]
+      "related_topics": [
+        "pm_trigger",
+        "pm_steer"
+      ]
     },
     "pm_steer": {
       "category_id": "components",
       "title": "Externer Steuerblock (PMSteerWidget)",
       "summary": "Ein Block, der Benutzerinteraktionen von externen Tasten oder Schiebereglern empfängt.",
       "icon": "pm_steer.gif",
-      "tags": ["steuerung", "steer", "schieberegler"],
-      "widget_classes": ["PMSteerWidget"],
+      "tags": [
+        "steuerung",
+        "steer",
+        "schieberegler"
+      ],
+      "widget_classes": [
+        "PMSteerWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Block setzen:</b> <i>Steer Widget</i> wählen und einmal auf die Canvas klicken.</li><li><b>Parameter wählen:</b> den Dialog öffnen und den zu steuernden Parameter sowie die Steuerquelle (Schieberegler im Animation-Tab oder Ausdruck) wählen.</li><li><b>Experimentieren:</b> die Simulation starten und den Wert ändern, um die unmittelbare Reaktion des Systems zu beobachten.</li></ol>",
-          "tips": ["Häufiger Fehler: Steer wirkt nur auf Parameter, die über ihn deklariert sind; Parameter in Ausdrücken ohne diese Deklaration ändern sich nicht."]
+          "tips": [
+            "Häufiger Fehler: Steer wirkt nur auf Parameter, die über ihn deklariert sind; Parameter in Ausdrücken ohne diese Deklaration ändern sich nicht."
+          ]
         },
         {
           "heading": "Dynamische Parametersteuerung",
           "content_html": "<p>Zieht der Benutzer einen Schieberegler im Animation-Tab, wird der Wert im PMSteerWidget sofort im PME-Modell aktualisiert.</p>"
         }
       ],
-      "related_topics": ["widget_controls", "tab_model"]
+      "related_topics": [
+        "widget_controls",
+        "tab_model"
+      ]
     },
     "pm_trigger": {
       "category_id": "components",
       "title": "Schwellwert-Trigger-Block (PMTriggerWidget)",
       "summary": "Ein Block, der Schwellwertbedingungen erkennt (z. B. Kollision, überschrittene Amplitude), um umzukehren oder zu stoppen.",
       "icon": "pm_trigger.gif",
-      "tags": ["trigger", "ereignis", "schwelle", "kollision"],
-      "widget_classes": ["PMTriggerWidget"],
+      "tags": [
+        "trigger",
+        "ereignis",
+        "schwelle",
+        "kollision"
+      ],
+      "widget_classes": [
+        "PMTriggerWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Block setzen:</b> <i>Trigger Widget</i> wählen und einmal auf die Canvas klicken.</li><li><b>Schwelle setzen:</b> den Dialog öffnen und Schwelle, Vergleichsrichtung sowie die Aktion beim Überschreiten eingeben.</li><li><b>Verbinden:</b> eine Verbindung zu der zu ändernden Zustandsvariablen ziehen (zum Beispiel das Vorzeichen der Geschwindigkeit beim Aufprall umkehren).</li></ol>",
-          "tips": ["Häufiger Fehler: die Vergleichsrichtung der Schwelle ist vertauscht, dadurch löst das Ereignis dauernd aus; das Vorzeichen der Bedingung prüfen."]
+          "tips": [
+            "Häufiger Fehler: die Vergleichsrichtung der Schwelle ist vertauscht, dadurch löst das Ereignis dauernd aus; das Vorzeichen der Bedingung prüfen."
+          ]
         },
         {
           "heading": "Behandlung elastischer Stoßereignisse",
           "content_html": "<p>Dient zur Simulation eines Balls, der von einer Wand abprallt (Vorzeichen der Geschwindigkeit umkehren, wenn die Position x die Wandschwelle erreicht).</p>"
         }
       ],
-      "related_topics": ["pm_adopt", "pme_pipeline"]
+      "related_topics": [
+        "pm_adopt",
+        "pme_pipeline"
+      ]
     },
     "widget_connection": {
       "category_id": "components",
       "title": "Datenverbindungsleitung (ConnectionWidget)",
       "summary": "Die logische Verbindung und Signalrichtung zwischen Blöcken im Modell-Tab.",
       "icon": "multiarrow.gif",
-      "tags": ["verbindung", "leitung", "link", "pfeil"],
-      "widget_classes": ["ConnectionWidget"],
+      "tags": [
+        "verbindung",
+        "leitung",
+        "link",
+        "pfeil"
+      ],
+      "widget_classes": [
+        "ConnectionWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Werkzeug einschalten:</b> <b>Effect Arrow</b> in der Palette des Model- oder des Animation-Tabs wählen.</li><li><b>Verbindung ziehen:</b> die Maustaste auf dem Quellblock drücken, zum Zielblock ziehen und loslassen.</li><li><b>Weitere Verbindungen:</b> das Werkzeug bleibt aktiv; <b>Esc</b>, ein Rechtsklick oder <b>Pointer</b> beendet den Modus.</li><li><b>Verbindung bearbeiten:</b> ein Doppelklick fügt einen Knickpunkt ein; das Kontextmenü bietet <b>Pylon einfügen</b>, <b>Pylon entfernen</b> und <b>Verbindungen löschen</b>.</li></ol>",
-          "tips": ["Häufiger Fehler: eine Verbindung doppelklicken, um ihre Eigenschaften zu öffnen - hier fügt ein Doppelklick einen Knickpunkt ein. Zum Bearbeiten das Kontextmenü verwenden."]
+          "tips": [
+            "Häufiger Fehler: eine Verbindung doppelklicken, um ihre Eigenschaften zu öffnen - hier fügt ein Doppelklick einen Knickpunkt ein. Zum Bearbeiten das Kontextmenü verwenden."
+          ]
         },
         {
           "heading": "Verdrahtungsprinzipien im Modell-Tab",
@@ -656,194 +1226,331 @@
           ]
         }
       ],
-      "related_topics": ["tab_model", "pme_pipeline"]
+      "related_topics": [
+        "tab_model",
+        "pme_pipeline"
+      ]
     },
     "widget_plotter3d": {
       "category_id": "components",
       "title": "3D-Darstellungsraum (Plotter3DWidget)",
       "summary": "Eine Komponente zur Darstellung von Oberflächen und Trajektorien im dreidimensionalen Raum.",
       "icon": "plotter3d.gif",
-      "tags": ["3d", "plotter3d", "raum", "trajektorie"],
-      "widget_classes": ["Plotter3DWidget"],
+      "tags": [
+        "3d",
+        "plotter3d",
+        "raum",
+        "trajektorie"
+      ],
+      "widget_classes": [
+        "Plotter3DWidget"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>3D-Rahmen setzen:</b> <i>3D Graph</i> in der Gruppe <i>Gauges &amp; measurement</i> wählen und einmal auf die Canvas klicken.</li><li><b>Drei Variablen binden:</b> doppelklicken → Eigenschaften und für x, y und z je eine Variable wählen.</li><li><b>Ansehen:</b> die Simulation starten und im Rahmen ziehen, um die Ansicht zu drehen.</li></ol>",
-          "tips": ["Häufiger Fehler: mit weniger als drei Variablen lässt sich nur eine Gerade zeichnen; die Spur braucht x, y und z aus dem Modell."]
+          "tips": [
+            "Häufiger Fehler: mit weniger als drei Variablen lässt sich nur eine Gerade zeichnen; die Spur braucht x, y und z aus dem Modell."
+          ]
         },
         {
           "heading": "Bewegung im Raum untersuchen",
           "content_html": "<p>Zeichnen Sie die schraubenförmige Bahn eines geladenen Teilchens im Magnetfeld oder eine 3D-Potenzialfläche <code>z = f(x, y)</code>.</p>"
         }
       ],
-      "related_topics": ["widget_graph"]
+      "related_topics": [
+        "widget_graph"
+      ]
     },
     "widget_ref_graph": {
       "category_id": "components",
       "title": "Referenzdiagramm (RefGraph)",
       "summary": "Lädt Beispieldaten aus Experimenten ins Diagramm, um sie mit theoretischen Simulationsergebnissen zu vergleichen.",
       "icon": "graph.gif",
-      "tags": ["ref_graph", "referenz", "vergleich", "experiment"],
-      "widget_classes": ["RefGraph"],
+      "tags": [
+        "ref_graph",
+        "referenz",
+        "vergleich",
+        "experiment"
+      ],
+      "widget_classes": [
+        "RefGraph"
+      ],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Diagramm setzen:</b> <i>Reference graph</i> in der Gruppe <i>Gauges &amp; measurement</i> wählen.</li><li><b>Daten eintragen:</b> die Eigenschaften öffnen und die Messpunkte in die Datentabelle eintragen.</li><li><b>Vergleichen:</b> die passende Modellvariable wählen, damit sie neben der Messkurve gezeichnet wird.</li></ol>",
-          "tips": ["Häufiger Fehler: unterschiedliche Einheiten auf beiden Achsen verschieben die Kurven gegeneinander; vor Schlussfolgerungen über den Fehler die Skalen prüfen."]
+          "tips": [
+            "Häufiger Fehler: unterschiedliche Einheiten auf beiden Achsen verschieben die Kurven gegeneinander; vor Schlussfolgerungen über den Fehler die Skalen prüfen."
+          ]
         },
         {
           "heading": "Abweichung zwischen Modell und Realität bewerten",
           "content_html": "<p>Laden Sie eine Tabelle mit Beispieldaten aus einer Textdatei oder einem früheren Experiment und legen Sie sie über das laufende Diagramm, um Dämpfungs- und Steifigkeitskoeffizienten an die Realität anzupassen.</p>"
         }
       ],
-      "related_topics": ["widget_graph", "measle_overview"]
+      "related_topics": [
+        "widget_graph",
+        "measle_overview"
+      ]
     },
     "dialog_ort_sheet": {
       "category_id": "dialogs",
-      "title": "Positions- & Koordinatendialog (OrtSheet)",
-      "summary": "Der zentrale Dialog zum Festlegen statischer Koordinaten, dynamischer Formeln, des Drehwinkels und des Drehpunkts für jedes Widget.",
+      "title": "Vereinter Geometrie-Tab (Punkte & Formel)",
+      "summary": "Vereintes Geometrie-Blatt für Mehrpunktbindung (P1/P2/P3/Punkte) und Formelpositionierung ohne Überschreibungs-Konflikte.",
       "icon": "editfield.gif",
-      "tags": ["ort_sheet", "koordinaten", "eigenschaften", "position", "formel"],
+      "tags": [
+        "ort_sheet",
+        "koordinaten",
+        "eigenschaften",
+        "position",
+        "formel"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Öffnen:</b> ein Bauteil doppelklicken (oder Rechtsklick → <b>Eigenschaften...</b>) und das Positions-Blatt wählen.</li><li><b>Koordinaten eintragen:</b> Zahlen oder Ausdrücke in die Felder X und Y schreiben; das Formularfeld schlägt beim Tippen Variablennamen vor.</li><li><b>Größe:</b> Width/Height eintragen; der Drehwinkel liegt auf dem Blatt <i>Winkel</i>.</li><li><b>Delta-Modus:</b> <b>Relative Position (Δ)</b> einschalten und X₀, Y₀ eintragen; dann gelten X/Y als Verschiebung gegenüber diesem Ursprung.</li><li><b>Speichern:</b> die Hinweiszeile direkt unter dem Eingabefeld lesen (grün bedeutet gültig, rot bedeutet Fehler) und <b>OK</b> drücken.</li></ol>",
-          "tips": ["Häufiger Fehler: eine Formel in X eintragen, ohne zu prüfen, welcher Ankerpunkt gewählt ist; die Koordinate bezieht sich auf diesen Anker, nicht auf die linke obere Ecke."]
+          "content_html": "<ol><li><b>Quelle wählen:</b> oben im Reiter <b>Geometrie</b> zwischen <b>Punkte</b> (PAKMA-Punktbindung, Standard für neue Formen) und <b>Formel</b> (X/Y/Breite/Höhe) umschalten.</li><li><b>Punkte-Modus (P1/P2/P3/Punkte):</b> Punkt im Schema wählen; 5 Modi (<i>Fixed, Absolute, Relative, Const. form, Rel. to</i>), Y-aufwärts Kartesisch/Polar, <i>Nullpunkt</i> und <i>Modellvariable × Faktor + Phi0</i>.</li><li><b>Formel-Modus:</b> X, Y, Breite, Höhe eingeben, <b>Ankerpunkt</b> wählen und unter <i>Erweitert</i> Delta (Δ) oder Scherwinkel festlegen.</li></ol>",
+          "tips": [
+            "Häufiger Fehler: eine Formel in X eintragen, ohne zu prüfen, welcher Ankerpunkt gewählt ist; die Koordinate bezieht sich auf diesen Anker, nicht auf die linke obere Ecke."
+          ]
         },
         {
           "heading": "Parameter im Positions-Tab (Ort)",
           "items": [
-            {"name": "Coordinate Mode", "description": "Koordinatenmodus: Oben-links (Top-Left) oder Zentrum (Center).", "item_type": "choice"},
-            {"name": "X, Y (Koordinaten)", "description": "Festen Zahlenwert oder verknüpfte Formel eingeben (z. B. <code>200 + 50*sin(t)</code> oder <code>o1.centerx</code>).", "item_type": "expression"},
-            {"name": "Width, Height", "description": "Horizontale und vertikale Größe der Komponente.", "item_type": "expression"},
-            {"name": "Rotation Phi (phi)", "description": "Drehwinkel des Objekts um seinen Drehpunkt.", "item_type": "expression"},
-            {"name": "Pivot", "description": "Relative Drehpunktkoordinaten als Angelpunkt beim Drehen des Objekts.", "item_type": "point"}
+            {
+              "name": "Coordinate Mode",
+              "description": "Koordinatenmodus: Oben-links (Top-Left) oder Zentrum (Center).",
+              "item_type": "choice"
+            },
+            {
+              "name": "X, Y (Koordinaten)",
+              "description": "Festen Zahlenwert oder verknüpfte Formel eingeben (z. B. <code>200 + 50*sin(t)</code> oder <code>o1.centerx</code>).",
+              "item_type": "expression"
+            },
+            {
+              "name": "Width, Height",
+              "description": "Horizontale und vertikale Größe der Komponente.",
+              "item_type": "expression"
+            },
+            {
+              "name": "Rotation Phi (phi)",
+              "description": "Drehwinkel des Objekts um seinen Drehpunkt.",
+              "item_type": "expression"
+            },
+            {
+              "name": "Pivot",
+              "description": "Relative Drehpunktkoordinaten als Angelpunkt beim Drehen des Objekts.",
+              "item_type": "point"
+            }
           ],
           "tips": [
             "Das System prüft Formeln in Echtzeit: Eine grüne Zeile 'gültige Syntax' bedeutet eine korrekte Formel; eine rote Zeile weist auf eine fehlende Klammer oder eine nicht deklarierte Variable hin."
           ]
         }
       ],
-      "related_topics": ["widget_rect", "widget_spring"]
+      "related_topics": [
+        "widget_rect",
+        "widget_spring"
+      ]
     },
     "dialog_graphen_properties": {
       "category_id": "dialogs",
       "title": "Diagramm-Kurvendialog (Graphen Properties)",
       "summary": "Liste der angezeigten Kurven, X/Y-Quellvariablen, Farben und Linienstile konfigurieren.",
       "icon": "graph.gif",
-      "tags": ["graphen", "kurven", "farbe", "linienstil"],
+      "tags": [
+        "graphen",
+        "kurven",
+        "farbe",
+        "linienstil"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Öffnen:</b> Rechtsklick auf eine Kurve im Diagramm → <b>Eigenschaften...</b>.</li><li><b>Variable wählen:</b> die zu zeichnende Variable und die zugehörige Skala auswählen.</li><li><b>Aussehen:</b> Farbe, Linienstärke und Linienstil (durchgezogen oder gestrichelt) einstellen.</li><li><b>Anwenden:</b> <b>OK</b> drücken; das Diagramm wird sofort aktualisiert.</li></ol>",
-          "tips": ["Häufiger Fehler: eine nicht vorhandene Skala wählen, dadurch bleibt die Kurve unsichtbar; die Skala zuerst in <i>Skalen Properties</i> anlegen."]
+          "tips": [
+            "Häufiger Fehler: eine nicht vorhandene Skala wählen, dadurch bleibt die Kurve unsichtbar; die Skala zuerst in <i>Skalen Properties</i> anlegen."
+          ]
         },
         {
           "heading": "Kurvenkonfiguration (Curve Setup)",
           "content_html": "<p>Mehrere Kurven auf demselben Achsensystem hinzufügen (z. B. gleichzeitig die Auslenkung <code>x(t)</code> in Rot und die Geschwindigkeit <code>v(t)</code> in Blau zeichnen).</p>"
         }
       ],
-      "related_topics": ["widget_graph", "dialog_skalen_properties"]
+      "related_topics": [
+        "widget_graph",
+        "dialog_skalen_properties"
+      ]
     },
     "dialog_skalen_properties": {
       "category_id": "dialogs",
       "title": "Achsen-Skalendialog (Skalen Properties)",
       "summary": "Minimal-/Maximalgrenzen, Einheiten und Teilstriche für die Koordinatenachsen festlegen.",
       "icon": "graph.gif",
-      "tags": ["skalen", "achsen", "bereich", "einheiten"],
+      "tags": [
+        "skalen",
+        "achsen",
+        "bereich",
+        "einheiten"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Öffnen:</b> Rechtsklick auf das Diagramm → <b>Skala erzeugen</b>, oder die Eigenschaften einer vorhandenen Skala öffnen.</li><li><b>Bereich:</b> Minimalwert, Maximalwert und Anzahl der Teilstriche eingeben.</li><li><b>Achsenbeschriftung:</b> Beschriftung und Einheit eingeben.</li><li><b>Anwenden:</b> <b>OK</b> drücken.</li></ol>",
-          "tips": ["Häufiger Fehler: ein zu enger Bereich schneidet das Diagramm ab; etwa 10 bis 20 Prozent mehr einplanen als erwartet."]
+          "tips": [
+            "Häufiger Fehler: ein zu enger Bereich schneidet das Diagramm ab; etwa 10 bis 20 Prozent mehr einplanen als erwartet."
+          ]
         },
         {
           "heading": "Sichtbereich des Diagramms festlegen",
           "content_html": "<p>Ermöglicht es, den beobachteten Bereich zu fixieren oder einen linearen/logarithmischen Skalenmodus passend zur Aufgabe zu wählen.</p>"
         }
       ],
-      "related_topics": ["widget_graph", "dialog_graphen_properties"]
+      "related_topics": [
+        "widget_graph",
+        "dialog_graphen_properties"
+      ]
     },
     "dialog_project_options": {
       "category_id": "dialogs",
       "title": "Projektoptionen-Dialog (Project Options)",
       "summary": "Zeitschritt dt, numerischen Integrationsalgorithmus und Startoptionen der Simulation festlegen.",
       "icon": "prjoptions.gif",
-      "tags": ["projektoptionen", "dt", "rk4", "euler", "einstellungen"],
+      "tags": [
+        "projektoptionen",
+        "dt",
+        "rk4",
+        "euler",
+        "einstellungen"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Öffnen:</b> die Schaltfläche <b>Project Options</b> in der Werkzeugleiste drücken.</li><li><b>Blatt General:</b> Projektangaben, Skriptdatei und Anzeigeoptionen einstellen.</li><li><b>Blatt Calculation:</b> das numerische Verfahren (Euler, verbessertes Euler, Runge-Kutta), den Zeitschritt dt, t0, tEnd und die Abbruchbedingung wählen.</li><li><b>Anwenden:</b> <b>OK</b> drücken; die neuen Parameter gelten ab dem nächsten Lauf.</li></ol>",
-          "tips": ["Häufiger Fehler: ein zu kleiner Zeitschritt dt bremst die Simulation deutlich; dt erst verkleinern, wenn das Ergebnis noch nicht stabil ist."]
+          "tips": [
+            "Häufiger Fehler: ein zu kleiner Zeitschritt dt bremst die Simulation deutlich; dt erst verkleinern, wenn das Ergebnis noch nicht stabil ist."
+          ]
         },
         {
           "heading": "Numerische Berechnungsparameter",
           "items": [
-            {"name": "dt (Zeitschritt)", "description": "Integrationsschrittweite (üblicherweise 0.001 bis 0.05 s). Ein kleinerer Schritt ist genauer, kostet aber mehr CPU-Leistung.", "item_type": "float", "default_val": "0.01"},
-            {"name": "Integration Algorithm", "description": "Löser: Euler (1. Ordnung – schnell) oder Runge-Kutta 4 (RK4 – hohe Genauigkeit).", "item_type": "choice", "default_val": "Runge-Kutta 4"},
-            {"name": "Auto Start", "description": "Simulation automatisch starten, sobald eine Projektdatei geladen wird.", "item_type": "bool", "default_val": "false"},
-            {"name": "Show Model in Animation", "description": "Ein blasses Blockdiagramm des physikalischen Modells hinter dem Animation-Tab zeichnen.", "item_type": "bool", "default_val": "false"}
+            {
+              "name": "dt (Zeitschritt)",
+              "description": "Integrationsschrittweite (üblicherweise 0.001 bis 0.05 s). Ein kleinerer Schritt ist genauer, kostet aber mehr CPU-Leistung.",
+              "item_type": "float",
+              "default_val": "0.01"
+            },
+            {
+              "name": "Integration Algorithm",
+              "description": "Löser: Euler (1. Ordnung – schnell) oder Runge-Kutta 4 (RK4 – hohe Genauigkeit).",
+              "item_type": "choice",
+              "default_val": "Runge-Kutta 4"
+            },
+            {
+              "name": "Auto Start",
+              "description": "Simulation automatisch starten, sobald eine Projektdatei geladen wird.",
+              "item_type": "bool",
+              "default_val": "false"
+            },
+            {
+              "name": "Show Model in Animation",
+              "description": "Ein blasses Blockdiagramm des physikalischen Modells hinter dem Animation-Tab zeichnen.",
+              "item_type": "bool",
+              "default_val": "false"
+            }
           ]
         }
       ],
-      "related_topics": ["numerical_solvers", "pme_pipeline"]
+      "related_topics": [
+        "numerical_solvers",
+        "pme_pipeline"
+      ]
     },
     "dialog_measle_setup": {
       "category_id": "dialogs",
       "title": "Messkonfigurations-Dialog (Measle Setup)",
       "summary": "Sensoranschlusskanäle, Abtastrate und künstliche Signalquellen verwalten.",
       "icon": "measlesetup.gif",
-      "tags": ["measle_setup", "kanaele", "synthetic", "labpro"],
+      "tags": [
+        "measle_setup",
+        "kanaele",
+        "synthetic",
+        "labpro"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Öffnen:</b> die Schaltfläche <b>Measle Setup</b> in der Werkzeugleiste drücken.</li><li><b>Gerät:</b> <i>Synthetic (no hardware)</i> für einen Test ohne Hardware oder <i>Vernier LabPro (serial)</i> wählen; COM-Port und Baudrate eingeben, dann <b>Connect</b> drücken.</li><li><b>Kanäle:</b> die aufzuzeichnenden Kanäle einschalten und das Abtastintervall (ms) setzen.</li><li><b>Aufzeichnen:</b> <b>Start</b> drücken, um zu beginnen, und erneut drücken, um zu stoppen.</li><li><b>Oszilloskop:</b> Anzeigekanal und Zeitfenster wählen, um den Signalverlauf zu betrachten.</li></ol>",
-          "tips": ["Häufiger Fehler: das Fenster während der Aufzeichnung schließen beendet den Erfassungsthread; vorher <b>Stop</b> drücken."]
+          "tips": [
+            "Häufiger Fehler: das Fenster während der Aufzeichnung schließen beendet den Erfassungsthread; vorher <b>Stop</b> drücken."
+          ]
         },
         {
           "heading": "Messquelle wählen (Measurement Source)",
           "content_html": "<p>Flexibel zwischen Hardwarequellen (LabPro über seriell/USB) und der simulierten <b>Synthetic</b>-Signalquelle wechseln (keine externe Hardware nötig – ideal für Unterricht und Selbststudium).</p>"
         }
       ],
-      "related_topics": ["measle_overview", "measle_synthetic", "oscilloscope"]
+      "related_topics": [
+        "measle_overview",
+        "measle_synthetic",
+        "oscilloscope"
+      ]
     },
     "pme_pipeline": {
       "category_id": "pme_simulation",
       "title": "Funktionsweise der PME-Engine",
       "summary": "Die Verarbeitungskette vom Topologie-Blockdiagramm zum PASCL-Skript und die Echtzeit-Simulationsschleife.",
       "icon": "run.gif",
-      "tags": ["pme", "pipeline", "topologie", "codegenerator"],
+      "tags": [
+        "pme",
+        "pipeline",
+        "topologie",
+        "codegenerator"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Diagramm aufbauen:</b> alle Blöcke im Model-Tab fertigstellen und vollständig verdrahten, bevor gestartet wird.</li><li><b>Code erzeugen:</b> in den Skript-Tab wechseln; der PASCL-Code wird automatisch aus dem Diagramm erzeugt.</li><li><b>Kompilieren:</b> <b>Compile (F8)</b> drücken; fehlende Variablen oder Syntaxfehler erscheinen im Konsolenfeld.</li><li><b>Starten:</b> <b>Run (F9)</b> drücken; mit <b>F11</b> schrittweise weitergehen und mit <b>Ctrl+R</b> den Zustand zurücksetzen.</li></ol>",
-          "tips": ["Häufiger Fehler: das Modell ändern, aber vor dem Start nicht neu kompilieren - die virtuelle Maschine arbeitet weiter mit dem alten Code."]
+          "tips": [
+            "Häufiger Fehler: das Modell ändern, aber vor dem Start nicht neu kompilieren - die virtuelle Maschine arbeitet weiter mit dem alten Code."
+          ]
         },
         {
           "heading": "Verarbeitungskette (Processing Pipeline)",
           "content_html": "<p>Beim Drücken von <b>Compile (F8)</b> oder <b>Run (F9)</b> führt das System nacheinander aus:</p><ol><li><b>Topologieanalyse (ModelTopology)</b>: Den gerichteten Graphen der Blöcke im Modell-Tab durchlaufen und die Berechnungsreihenfolge zur Auflösung logischer Abhängigkeiten bestimmen.</li><li><b>Skripterzeugung (PMScriptGenerator)</b>: Automatisch standardisierten PASCL-Quellcode mit den Differentialgleichungen und der Integrationsschleife erzeugen.</li><li><b>Syntaxanalyse (Lexer &amp; Parser)</b>: Das Skript in einen abstrakten Syntaxbaum (AST) überführen.</li><li><b>Ausführungs-VM (PMEThread &amp; Solvers)</b>: Eine Endlosschleife berechnet die Werte bei <code>t = t + dt</code>, schreibt sie in den TraceBuffer und synchronisiert die Animation-Canvas mit stabilen 60 Bildern pro Sekunde.</li></ol>"
         }
       ],
-      "related_topics": ["pascl_syntax", "numerical_solvers", "tab_script"]
+      "related_topics": [
+        "pascl_syntax",
+        "numerical_solvers",
+        "tab_script"
+      ]
     },
     "pascl_syntax": {
       "category_id": "pme_simulation",
       "title": "Syntax der PASCL-Skriptsprache",
       "summary": "PAKMAs eigene Programmiersprache, angelehnt an den Pascal-Standard.",
       "icon": "scriptview.gif",
-      "tags": ["pascl", "syntax", "programmierung", "pascal"],
+      "tags": [
+        "pascl",
+        "syntax",
+        "programmierung",
+        "pascal"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Beispiel ansehen:</b> nach dem Aufbau eines Modells den Skript-Tab öffnen, um die erzeugte Struktur zu sehen.</li><li><b>Code bearbeiten:</b> im Tab <i>Script</i> ergänzen; eigener Code gehört in den Tab <i>Extensions</i>, damit er bei der Neuerzeugung nicht überschrieben wird.</li><li><b>Funktionen nutzen:</b> die eingebauten mathematischen Funktionen (sin, cos, sqrt, log, exp, ...) und die Zeitvariable <code>t</code> verwenden.</li><li><b>Prüfen:</b> <b>Compile (F8)</b> drücken und die Meldungen der Konsole lesen, um Zeile für Zeile zu korrigieren.</li></ol>",
-          "tips": ["Häufiger Fehler: <code>^</code> für Potenzen verwenden; in PASCL <code>**</code> oder die Funktion <code>pow</code> nutzen."]
+          "tips": [
+            "Häufiger Fehler: <code>^</code> für Potenzen verwenden; in PASCL <code>**</code> oder die Funktion <code>pow</code> nutzen."
+          ]
         },
         {
           "heading": "Aufbau eines Beispielskripts",
@@ -855,239 +1562,553 @@
           "content_html": "<p>Das System stellt fertige Funktionen für reelle Zahlen bereit:</p><ul><li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>: Trigonometrie (Winkel im Bogenmaß).</li><li><code>exp(x)</code>, <code>ln(x)</code>: Exponentialfunktion zur Basis e und natürlicher Logarithmus.</li><li><code>sqrt(x)</code>: Quadratwurzel.</li><li><code>abs(x)</code>: Absolutwert.</li><li><code>rnd()</code>: Zufallszahl im Bereich [0, 1].</li></ul>"
         }
       ],
-      "related_topics": ["pme_pipeline", "tab_script"]
+      "related_topics": [
+        "pme_pipeline",
+        "tab_script"
+      ]
     },
     "numerical_solvers": {
       "category_id": "pme_simulation",
       "title": "Numerische Differentiallöser",
       "summary": "Vergleich des Euler-Verfahrens erster Ordnung mit Runge-Kutta vierter Ordnung (RK4).",
       "icon": "prjoptions.gif",
-      "tags": ["loeser", "euler", "runge_kutta", "rk4", "numerik"],
+      "tags": [
+        "loeser",
+        "euler",
+        "runge_kutta",
+        "rk4",
+        "numerik"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Optionen öffnen:</b> <b>Project Options</b> drücken und das Blatt <i>Calculation</i> wählen.</li><li><b>Verfahren wählen:</b> Euler (schnell, ungenau), verbessertes Euler oder Runge-Kutta (genauer).</li><li><b>Parameter setzen:</b> Zeitschritt dt, t0, tEnd und bei Bedarf die Abbruchbedingung eingeben.</li><li><b>Gegenprobe:</b> die Simulation mit zwei verschiedenen Werten für dt laufen lassen, um den numerischen Fehler abzuschätzen.</li></ol>",
-          "tips": ["Häufiger Fehler: Euler mit großem dt bei einem schwingenden System lässt die Amplitude anwachsen (Divergenz); dt verkleinern oder auf Runge-Kutta wechseln."]
+          "tips": [
+            "Häufiger Fehler: Euler mit großem dt bei einem schwingenden System lässt die Amplitude anwachsen (Divergenz); dt verkleinern oder auf Runge-Kutta wechseln."
+          ]
         },
         {
           "heading": "Den passenden Löser wählen",
           "items": [
-            {"name": "Euler Scripter (1. Ordnung)", "description": "Ein einfaches Verfahren: x(t+dt) = x(t) + v(t)*dt. Sehr schnell, doch bei langen harmonischen Schwingungen kann sich der Fehler aufsummieren und die Amplitude nach oben driften.", "item_type": "Algorithm"},
-            {"name": "Runge-Kutta 4 (RK4 – empfohlen)", "description": "Berechnet vier Koeffizienten k1, k2, k3, k4 pro Schritt dt. Erhält die Energie sehr genau und vermeidet Phasendrift bei Pendel- und Planetensystemen.", "item_type": "Algorithm"}
+            {
+              "name": "Euler Scripter (1. Ordnung)",
+              "description": "Ein einfaches Verfahren: x(t+dt) = x(t) + v(t)*dt. Sehr schnell, doch bei langen harmonischen Schwingungen kann sich der Fehler aufsummieren und die Amplitude nach oben driften.",
+              "item_type": "Algorithm"
+            },
+            {
+              "name": "Runge-Kutta 4 (RK4 – empfohlen)",
+              "description": "Berechnet vier Koeffizienten k1, k2, k3, k4 pro Schritt dt. Erhält die Energie sehr genau und vermeidet Phasendrift bei Pendel- und Planetensystemen.",
+              "item_type": "Algorithm"
+            }
           ]
         }
       ],
-      "related_topics": ["dialog_project_options", "pme_pipeline"]
+      "related_topics": [
+        "dialog_project_options",
+        "pme_pipeline"
+      ]
     },
     "measle_overview": {
       "category_id": "measle",
       "title": "Architektur der experimentellen Messtechnik (Measle)",
       "summary": "Das System zur Verwaltung von Messkanälen, Datenpuffern und der Sensor-Hardwareintegration.",
       "icon": "measlesetup.gif",
-      "tags": ["measle", "messung", "kanal", "puffer"],
+      "tags": [
+        "measle",
+        "messung",
+        "kanal",
+        "puffer"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Quelle konfigurieren:</b> <b>Measle Setup</b> öffnen und Gerät, Kanäle und Abtastintervall wählen.</li><li><b>Daten aufzeichnen:</b> <b>Start</b> drücken und den Signalverlauf im Oszilloskop beobachten.</li><li><b>Ins Modell geben:</b> im Model-Tab ein <i>Measure Widget</i> setzen und ihm den Messkanal zuweisen.</li><li><b>Vergleichen:</b> die Simulation starten und das Messsignal mit dem Simulationsergebnis vergleichen.</li></ol>",
-          "tips": ["Häufiger Fehler: einen Kanal wählen, den das Gerät nicht anbietet; die Kanalliste hängt vom gewählten Gerät ab."]
+          "tips": [
+            "Häufiger Fehler: einen Kanal wählen, den das Gerät nicht anbietet; die Kanalliste hängt vom gewählten Gerät ab."
+          ]
         },
         {
           "heading": "Aufbau des Measle-Teilsystems",
           "content_html": "<p>Es umfasst einen <b>MeasleManager</b>, der eine Liste von <b>Channel</b>-Objekten koordiniert, Daten periodisch in einen <b>MeasurementBuffer</b> liest und das Speichern/Laden realer Messdatendateien ermöglicht.</p>"
         }
       ],
-      "related_topics": ["measle_synthetic", "oscilloscope", "pm_measure"]
+      "related_topics": [
+        "measle_synthetic",
+        "oscilloscope",
+        "pm_measure"
+      ]
     },
     "measle_synthetic": {
       "category_id": "measle",
       "title": "Synthetische Messquelle (Synthetic Generator)",
       "summary": "Ein integrierter virtueller Signalgenerator, der keine Hardware benötigt.",
       "icon": "measlesetup.gif",
-      "tags": ["synthetic", "sinus", "rechteck", "kuenstlich"],
+      "tags": [
+        "synthetic",
+        "sinus",
+        "rechteck",
+        "kuenstlich"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Quelle wählen:</b> Measle Setup öffnen und das Gerät <i>Synthetic (no hardware)</i> wählen.</li><li><b>Welle konfigurieren:</b> je Kanal eine Wellenform wählen und Amplitude sowie Frequenz setzen.</li><li><b>Abtasten:</b> das Abtastintervall einstellen und <b>Start</b> drücken.</li><li><b>Beobachten:</b> den Signalverlauf im Oszilloskop ansehen.</li></ol>",
-          "tips": ["Häufiger Fehler: ein Abtastintervall länger als die Wellenperiode erzeugt Aliasing; das Abtastintervall verkleinern."]
+          "tips": [
+            "Häufiger Fehler: ein Abtastintervall länger als die Wellenperiode erzeugt Aliasing; das Abtastintervall verkleinern."
+          ]
         },
         {
           "heading": "Unterstützte Wellenformen",
           "content_html": "<p>Wahlweise Sinuswelle, Rechteckwelle, Dreieckswelle oder zufällige weiße Rauschimpulse mit einfach anpassbarer Amplitude und Periode ausgeben.</p>"
         }
       ],
-      "related_topics": ["measle_overview", "oscilloscope"]
+      "related_topics": [
+        "measle_overview",
+        "oscilloscope"
+      ]
     },
     "oscilloscope": {
       "category_id": "measle",
       "title": "Oszilloskop",
       "summary": "Ein Werkzeug zum Messen und Anzeigen schwingender Spannungssignale über die Zeit oder als Lissajous-Figuren.",
       "icon": "anagauge.gif",
-      "tags": ["oszilloskop", "wellenform", "signal"],
+      "tags": [
+        "oszilloskop",
+        "wellenform",
+        "signal"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Öffnen:</b> <b>Measle Setup</b> öffnen; das Oszilloskop liegt in der unteren Hälfte des Fensters.</li><li><b>Kanal wählen:</b> den anzuzeigenden Kanal im Feld <i>Display channel</i> auswählen.</li><li><b>Zeitfenster setzen:</b> die <i>Time span</i> in Sekunden eintragen.</li><li><b>Starten:</b> <b>Start</b> drücken, um Daten auf den Bildschirm zu laden.</li></ol>",
-          "tips": ["Häufiger Fehler: ein zu kurzes Zeitfenster lässt die Welle über den Bildschirm rasen; für eine volle Periode das Zeitfenster vergrößern."]
+          "tips": [
+            "Häufiger Fehler: ein zu kurzes Zeitfenster lässt die Welle über den Bildschirm rasen; für eine volle Periode das Zeitfenster vergrößern."
+          ]
         },
         {
           "heading": "Wellensignale untersuchen",
           "content_html": "<p>Bietet Time/Div- und Volts/Div-Regler wie ein echtes Oszilloskop im Physiklabor.</p>"
         }
       ],
-      "related_topics": ["measle_overview", "widget_graph"]
+      "related_topics": [
+        "measle_overview",
+        "widget_graph"
+      ]
     },
     "shortcuts_table": {
       "category_id": "shortcuts",
       "title": "Referenz der Tastenkürzel & Canvas-Navigation",
       "summary": "Eine vollständige Übersicht der Tastenkürzel und Maus-Techniken auf der Canvas.",
       "icon": "ed_Redo.gif",
-      "tags": ["tastenkuerzel", "tastatur", "maus", "canvas", "zoom"],
+      "tags": [
+        "tastenkuerzel",
+        "tastatur",
+        "maus",
+        "canvas",
+        "zoom"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Auf der Canvas arbeiten:</b> zuerst mit dem Pointer arbeiten, am Objektkörper ziehen oder <b>Shift</b>/<b>Ctrl</b> halten, um mehrere Objekte auszuwählen.</li><li><b>Simulation steuern:</b> <b>F9</b> startet, <b>Space</b> hält an, <b>F11</b> geht schrittweise, <b>F10</b> spult zurück, <b>Ctrl+R</b> setzt zurück.</li><li><b>Wenn ein Kürzel nicht reagiert:</b> einmal auf die Canvas klicken, damit die Ansicht den Tastaturfokus hat, und erneut versuchen.</li></ol>",
-          "tips": ["Nur die in dieser Tabelle genannten Tastenkürzel sind belegt; die Schaltflächen New, Open und Toggle Grid haben kein Kürzel."]
+          "tips": [
+            "Nur die in dieser Tabelle genannten Tastenkürzel sind belegt; die Schaltflächen New, Open und Toggle Grid haben kein Kürzel."
+          ]
         },
         {
           "heading": "Tastenkürzel für Datei & Bearbeitung",
           "items": [
-            {"name": "New (Schaltfläche)", "description": "Ein neues leeres Projekt über die Werkzeugleiste anlegen; für diese Schaltfläche ist kein Tastenkürzel belegt."},
-            {"name": "Open (Schaltfläche)", "description": "Eine vorhandene Projektdatei (.pap, .xml) über die Werkzeugleiste öffnen; für diese Schaltfläche ist kein Tastenkürzel belegt."},
-            {"name": "Ctrl + S", "description": "Die aktuelle Projektdatei speichern."},
-            {"name": "Ctrl + Z", "description": "Rückgängig (Undo)."},
-            {"name": "Ctrl + Y", "description": "Die letzte Rückgängig-Aktion wiederholen (Redo)."},
-            {"name": "Ctrl + C / Ctrl + X / Ctrl + V", "description": "Objekte kopieren, ausschneiden und einfügen."},
-            {"name": "Ctrl + D", "description": "Ein Objekt schnell um +10px versetzt duplizieren."},
-            {"name": "Ctrl + A", "description": "Alle Widgets auf der Canvas auswählen."},
-            {"name": "Toggle Grid (Schaltfläche)", "description": "Das Ausrichtungsraster über die Schaltfläche Toggle Grid oberhalb der Canvas ein- oder ausblenden; es ist kein Tastenkürzel belegt."},
-            {"name": "Delete", "description": "Das/die ausgewählte(n) Objekt(e) löschen."}
+            {
+              "name": "New (Schaltfläche)",
+              "description": "Ein neues leeres Projekt über die Werkzeugleiste anlegen; für diese Schaltfläche ist kein Tastenkürzel belegt."
+            },
+            {
+              "name": "Open (Schaltfläche)",
+              "description": "Eine vorhandene Projektdatei (.pap, .xml) über die Werkzeugleiste öffnen; für diese Schaltfläche ist kein Tastenkürzel belegt."
+            },
+            {
+              "name": "Ctrl + S",
+              "description": "Die aktuelle Projektdatei speichern."
+            },
+            {
+              "name": "Ctrl + Z",
+              "description": "Rückgängig (Undo)."
+            },
+            {
+              "name": "Ctrl + Y",
+              "description": "Die letzte Rückgängig-Aktion wiederholen (Redo)."
+            },
+            {
+              "name": "Ctrl + C / Ctrl + X / Ctrl + V",
+              "description": "Objekte kopieren, ausschneiden und einfügen."
+            },
+            {
+              "name": "Ctrl + D",
+              "description": "Ein Objekt schnell um +10px versetzt duplizieren."
+            },
+            {
+              "name": "Ctrl + A",
+              "description": "Alle Widgets auf der Canvas auswählen."
+            },
+            {
+              "name": "Toggle Grid (Schaltfläche)",
+              "description": "Das Ausrichtungsraster über die Schaltfläche Toggle Grid oberhalb der Canvas ein- oder ausblenden; es ist kein Tastenkürzel belegt."
+            },
+            {
+              "name": "Delete",
+              "description": "Das/die ausgewählte(n) Objekt(e) löschen."
+            }
           ]
         },
         {
           "heading": "Tastenkürzel zur Simulationssteuerung",
           "items": [
-            {"name": "F8", "description": "Das Skript kompilieren (Compile script)."},
-            {"name": "F9", "description": "Die Simulation starten (Run)."},
-            {"name": "F10", "description": "Die Simulation von Anfang an wiederholen (Replay t=0)."},
-            {"name": "F11", "description": "Einen Zeitschritt weiterführen (Step dt)."},
-            {"name": "Space (Leertaste)", "description": "Die Simulation anhalten oder fortsetzen."},
-            {"name": "Ctrl + R", "description": "Die Simulation in den Anfangszustand zurücksetzen (Reset)."}
+            {
+              "name": "F8",
+              "description": "Das Skript kompilieren (Compile script)."
+            },
+            {
+              "name": "F9",
+              "description": "Die Simulation starten (Run)."
+            },
+            {
+              "name": "F10",
+              "description": "Die Simulation von Anfang an wiederholen (Replay t=0)."
+            },
+            {
+              "name": "F11",
+              "description": "Einen Zeitschritt weiterführen (Step dt)."
+            },
+            {
+              "name": "Space (Leertaste)",
+              "description": "Die Simulation anhalten oder fortsetzen."
+            },
+            {
+              "name": "Ctrl + R",
+              "description": "Die Simulation in den Anfangszustand zurücksetzen (Reset)."
+            }
           ]
         },
         {
           "heading": "Mausaktionen auf der Zeichenfläche (Canvas)",
           "items": [
-            {"name": "Mausrad", "description": "Die Canvas um den Mauszeiger herum vergrößern oder verkleinern."},
-            {"name": "Ctrl + 0", "description": "Den Zoom auf die Standardgröße 100% zurücksetzen."},
-            {"name": "Ziehen im leeren Bereich / Mittlere Maustaste", "description": "Den Arbeitsbereich verschieben (Pan Canvas)."},
-            {"name": "Shift / Ctrl + Ziehen", "description": "Ein Auswahlrechteck (Rubber-band) zum gleichzeitigen Auswählen mehrerer Objekte aufziehen."},
-            {"name": "Doppelklick auf ein Widget", "description": "Den detaillierten Eigenschaftsdialog dieses Widgets öffnen."},
-            {"name": "Rechtsklick auf ein Widget", "description": "Das Kontextmenü öffnen: Drehen, Scheren, Z-Order, Stamp-Spur, Benutzerhandbuch öffnen."}
+            {
+              "name": "Mausrad",
+              "description": "Die Canvas um den Mauszeiger herum vergrößern oder verkleinern."
+            },
+            {
+              "name": "Ctrl + 0",
+              "description": "Den Zoom auf die Standardgröße 100% zurücksetzen."
+            },
+            {
+              "name": "Ziehen im leeren Bereich / Mittlere Maustaste",
+              "description": "Den Arbeitsbereich verschieben (Pan Canvas)."
+            },
+            {
+              "name": "Shift / Ctrl + Ziehen",
+              "description": "Ein Auswahlrechteck (Rubber-band) zum gleichzeitigen Auswählen mehrerer Objekte aufziehen."
+            },
+            {
+              "name": "Doppelklick auf ein Widget",
+              "description": "Den detaillierten Eigenschaftsdialog dieses Widgets öffnen."
+            },
+            {
+              "name": "Rechtsklick auf ein Widget",
+              "description": "Das Kontextmenü öffnen: Drehen, Scheren, Z-Order, Stamp-Spur, Benutzerhandbuch öffnen."
+            }
           ]
         }
       ],
-      "related_topics": ["toolbar_actions", "tab_animation"]
+      "related_topics": [
+        "toolbar_actions",
+        "tab_animation"
+      ]
     },
     "doc_viewer": {
       "category_id": "overview",
       "title": "Dokumentationsfenster (Document Viewer)",
       "summary": "Nachschlagefenster mit Themenbaum, Volltextsuche, Vor- und Zurück-Navigation und Schriftvergrößerung.",
       "icon": "help.gif",
-      "tags": ["dokumentation", "handbuch", "suche", "viewer"],
+      "tags": [
+        "dokumentation",
+        "handbuch",
+        "suche",
+        "viewer"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Dokumentation öffnen:</b> <b>Help</b> in der Werkzeugleiste drücken und im Hilfe-Fenster <b>Documents...</b> wählen.</li><li><b>Direkt zur Bauteilseite:</b> Rechtsklick auf ein Bauteil → <b>Dokumentation...</b>.</li><li><b>Suchen:</b> einen Begriff in das Feld <i>Suchen...</i> eingeben; der Themenbaum links filtert nach Titel, Tag und Textinhalt.</li><li><b>Lesen und Links folgen:</b> einen Eintrag im Baum wählen; der Block <i>Siehe auch</i> am Seitenende springt zu verwandten Themen.</li><li><b>Navigieren:</b> <b>Zurück</b> / <b>Vor</b> blättern, <b>Startseite</b> kehrt zur Übersicht zurück, <b>A-</b> / <b>A+</b> verkleinern oder vergrößern die Schrift.</li></ol>",
-          "tips": ["Die Dokumentation folgt der aktuell gewählten Sprache der Anwendung; beim Sprachwechsel lädt das Dokumentfenster die passenden Inhalte neu."]
+          "tips": [
+            "Die Dokumentation folgt der aktuell gewählten Sprache der Anwendung; beim Sprachwechsel lädt das Dokumentfenster die passenden Inhalte neu."
+          ]
         }
       ],
-      "related_topics": ["intro", "dialog_properties", "shortcuts_table"]
+      "related_topics": [
+        "intro",
+        "dialog_properties",
+        "shortcuts_table"
+      ]
     },
     "dialog_properties": {
       "category_id": "dialogs",
       "title": "Eigenschaftsdialog (Properties)",
       "summary": "Zentrales Fenster zum Umbenennen eines Objekts sowie zum Setzen von Koordinaten, Größe, Farbe und Winkel.",
       "icon": "editfield.gif",
-      "tags": ["eigenschaften", "dialog", "einstellungen"],
+      "tags": [
+        "eigenschaften",
+        "dialog",
+        "einstellungen"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Öffnen:</b> ein Bauteil doppelklicken oder Rechtsklick → <b>Eigenschaften...</b>.</li><li><b>Umbenennen:</b> den Objektnamen ganz oben ändern; der Dialog meldet einen Fehler, wenn der Name bereits vergeben ist.</li><li><b>Blatt wählen:</b> Position, Drehwinkel (<i>Winkel</i>), Farbe (<i>Farb</i>), Endpunkte, Koordinatensystem und weitere Blätter je nach Bauteil.</li><li><b>Formel eingeben:</b> die <b>Eingabehilfe</b> drücken, um Variablen, Funktionen oder Objektreferenzen in das gerade bearbeitete Feld einzufügen.</li><li><b>Speichern:</b> <b>OK</b> übernimmt die Eingaben, <b>Cancel</b> verwirft sie; die Hinweiszeile unter jedem Feld zeigt, ob die Syntax gültig ist.</li></ol>",
-          "tips": ["Häufiger Fehler: den Dialog mit der Schaltfläche X oder Esc schließen verwirft alle Änderungen, die nicht mit OK bestätigt wurden."]
+          "content_html": "<ol><li><b>Öffnen &amp; intelligente Platzierung:</b> Doppelklick oder Rechtsklick → <b>Eigenschaften...</b>; der Dialog erscheint im größten freien Bereich neben dem Objekt.</li><li><b>Geometrie-Tab:</b> vereint P1/P2/P3/Punkte, Formelposition, Anker und Drehung/Scherung.</li><li><b>Darstellungs-Tab:</b> Füll-/Randfarben, R/G/B/Deckkraft-Formeln und 4 Seitenbeschriftungen (Links/Rechts/Oben/Unten).</li><li><b>Spezial-Tabs &amp; Fußzeile:</b> <i>Bild</i>-Tab nur bei Image/MultiImage; <i>Event-Skript</i> standardmäßig verborgen; Fußzeile mit <b>Elementnamen anzeigen</b> (frei verschiebbare Etiketten).</li></ol>",
+          "tips": [
+            "Häufiger Fehler: den Dialog mit der Schaltfläche X oder Esc schließen verwirft alle Änderungen, die nicht mit OK bestätigt wurden."
+          ]
         }
       ],
-      "related_topics": ["dialog_ort_sheet", "dialog_input_assistance", "doc_viewer"]
+      "related_topics": [
+        "dialog_ort_sheet",
+        "dialog_input_assistance",
+        "doc_viewer"
+      ]
     },
     "dialog_input_assistance": {
       "category_id": "dialogs",
       "title": "Eingabehilfe - Rechner & Modellvariablen",
       "summary": "Fenster für schnelle Berechnungen, das Ergebnisse, Variablen, Konstanten oder Objektreferenzen in das bearbeitete Formelfeld einfügt.",
       "icon": "editfield.gif",
-      "tags": ["eingabehilfe", "rechner", "variablen", "formel"],
+      "tags": [
+        "eingabehilfe",
+        "rechner",
+        "variablen",
+        "formel"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Öffnen:</b> im Eigenschaftsdialog die Schaltfläche <b>Eingabehilfe</b> in der unteren Knopfreihe drücken (sie ist aktiv, wenn das aktuelle Blatt ein Formelfeld enthält).</li><li><b>Rechnen:</b> im Feld des Rechners einen Ausdruck eingeben (zum Beispiel <code>2*pi*3</code>) und <b>=</b> drücken; das Ergebnis erscheint direkt darunter.</li><li><b>Zahl einfügen:</b> <b>Ergebnis einfügen</b> trägt den berechneten Wert ein, <b>Ausdruck einfügen</b> den Ausdruck selbst.</li><li><b>Variablen und Funktionen einfügen:</b> einen Eintrag in den Listen <i>Verbundene Eingaben</i>, <i>Funktionen</i> oder <i>Objekte</i> doppelklicken.</li><li><b>Abschließen:</b> das Assistentenfenster schließen und im Eigenschaftsdialog <b>OK</b> drücken.</li></ol>",
-          "tips": ["Der Rechner akzeptiert mathematische Schreibweisen und wandelt sie beim Drücken des Gleichheitszeichens in rechenbare Syntax um.", "Häufiger Fehler: Funktionsnamen aus Gewohnheit tippen (arcsin, ln, PI) führt zu einem Fehler - die Namen aus der Liste <i>Funktionen</i> verwenden (asin, log, pi)."]
+          "tips": [
+            "Der Rechner akzeptiert mathematische Schreibweisen und wandelt sie beim Drücken des Gleichheitszeichens in rechenbare Syntax um.",
+            "Häufiger Fehler: Funktionsnamen aus Gewohnheit tippen (arcsin, ln, PI) führt zu einem Fehler - die Namen aus der Liste <i>Funktionen</i> verwenden (asin, log, pi)."
+          ]
         }
       ],
-      "related_topics": ["dialog_properties", "dialog_ort_sheet", "pm_function"]
+      "related_topics": [
+        "dialog_properties",
+        "dialog_ort_sheet",
+        "pm_function"
+      ]
     },
     "dialog_script_history": {
       "category_id": "dialogs",
       "title": "Skriptverlauf & Kompilierungsprotokoll",
       "summary": "Kompilierte Skriptversionen im Diff vergleichen, Rohcode ansehen und eine ältere Version in den Editor zurückholen.",
       "icon": "eventlog.gif",
-      "tags": ["verlauf", "diff", "protokoll", "wiederherstellen"],
+      "tags": [
+        "verlauf",
+        "diff",
+        "protokoll",
+        "wiederherstellen"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Öffnen:</b> in der Konsolenleiste des Skript-Tabs <b>History &amp; Log...</b> drücken oder die Schaltfläche <b>Event Log</b> in der Werkzeugleiste.</li><li><b>Snapshot wählen:</b> in der Liste <i>Snapshots:</i> einen Zeitpunkt auswählen.</li><li><b>Ansehen:</b> zwischen <b>Rohcode anzeigen</b> und <b>Diff anzeigen</b> zum aktuell geöffneten Code wechseln.</li><li><b>Wiederherstellen:</b> <b>Diese Version im Editor wiederherstellen</b> drücken und im Dialog bestätigen.</li><li><b>Exportieren:</b> <b>Protokoll exportieren (.txt)...</b> drücken, um den Verlauf in eine Textdatei zu schreiben.</li></ol>",
-          "tips": ["Häufiger Fehler: das Wiederherstellen einer alten Version überschreibt die ungesicherten Änderungen im Editor; vorher kopieren, was erhalten bleiben soll."]
+          "tips": [
+            "Häufiger Fehler: das Wiederherstellen einer alten Version überschreibt die ungesicherten Änderungen im Editor; vorher kopieren, was erhalten bleiben soll."
+          ]
         }
       ],
-      "related_topics": ["tab_script", "pascl_syntax", "pme_pipeline"]
+      "related_topics": [
+        "tab_script",
+        "pascl_syntax",
+        "pme_pipeline"
+      ]
     },
     "dialog_version_history": {
       "category_id": "dialogs",
       "title": "Versionsfenster",
       "summary": "Übersicht jeder 0.x-Versionsgruppe und die detaillierten Änderungen jeder Unterversion 0.x.y lesen.",
       "icon": "help.gif",
-      "tags": ["versionen", "changelog", "release"],
+      "tags": [
+        "versionen",
+        "changelog",
+        "release"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Öffnen:</b> <b>Help</b> in der Werkzeugleiste drücken und <b>Versions...</b> wählen.</li><li><b>Übersicht lesen:</b> das Fenster öffnet auf der Übersichtsseite der aktuellen Versionsgruppe und listet jede Unterversion der Woche.</li><li><b>Details ansehen:</b> im Baum links auf eine Unterversion <b>0.x.y</b> klicken, um Added / Changed / Fixed / Known Issues vollständig zu sehen.</li><li><b>Zurück:</b> auf den übergeordneten Eintrag <b>0.x</b> klicken, um zur Gruppenübersicht zurückzukehren.</li><li><b>Version prüfen:</b> die aktuelle Versionsnummer steht auch im Hilfe-Fenster und im Dialog Über.</li></ol>",
-          "tips": ["Jede Gruppe <b>0.x</b> ist eine Hauptversion; die Unterversionen <b>0.x.y</b> innerhalb einer Gruppe sind die einzelnen Aktualisierungsschritte."]
+          "tips": [
+            "Jede Gruppe <b>0.x</b> ist eine Hauptversion; die Unterversionen <b>0.x.y</b> innerhalb einer Gruppe sind die einzelnen Aktualisierungsschritte."
+          ]
         }
       ],
-      "related_topics": ["doc_viewer", "intro"]
+      "related_topics": [
+        "doc_viewer",
+        "intro"
+      ]
     },
     "dialog_inspector": {
       "category_id": "dialogs",
       "title": "Inspektor",
       "summary": "Tabelle aller Objekte auf der Canvas mit Klasse und Position, um Objekte schnell zu finden.",
       "icon": "inspect.gif",
-      "tags": ["inspektor", "objekte", "liste"],
+      "tags": [
+        "inspektor",
+        "objekte",
+        "liste"
+      ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Öffnen:</b> Rechtsklick auf ein beliebiges Bauteil → <b>Inspektor</b>.</li><li><b>Tabelle lesen:</b> jede Zeile zeigt Name, Klasse und Position eines Objekts auf der aktuellen Canvas.</li><li><b>Objekt finden:</b> eine Zeile auswählen; das zugehörige Objekt wird ausgewählt und in die Mitte der Ansicht geholt.</li><li><b>Aktualisieren:</b> nach dem Hinzufügen oder Löschen von Objekten <b>Aktualisieren</b> drücken.</li></ol>",
-          "tips": ["Häufiger Fehler: die Liste bleibt nach dem Hinzufügen eines Objekts unverändert, weil <b>Aktualisieren</b> nicht gedrückt wurde."]
+          "tips": [
+            "Häufiger Fehler: die Liste bleibt nach dem Hinzufügen eines Objekts unverändert, weil <b>Aktualisieren</b> nicht gedrückt wurde."
+          ]
         }
       ],
-      "related_topics": ["tab_animation", "dialog_properties"]
+      "related_topics": [
+        "tab_animation",
+        "dialog_properties"
+      ]
+    },
+    "event_board": {
+      "category_id": "workspaces",
+      "title": "No-Code Event Board",
+      "summary": "Interaktive Schaltflächen, Zielkollisionen, Variablenzuweisungen und Simulationssteuerung ganz ohne PASCL-Code erstellen.",
+      "icon": "eventlog.gif",
+      "tags": [
+        "event_board",
+        "no_code",
+        "ereignisse",
+        "kollision",
+        "regel"
+      ],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Schritt-für-Schritt-Anleitung",
+          "content_html": "<ol><li><b>Event Board öffnen:</b> auf der Animation-Symbolleiste (oder Hauptleiste) auf <b>Event Board</b> klicken.</li><li><b>Vorlage oder neue Regel wählen:</b> eine der 6 Vorlagen (z. B. <i>Klick wechselt Farbe</i>, <i>Zieltreffer</i>) nutzen oder <b>Add Rule</b> klicken.</li><li><b>Objekte direkt wählen:</b> mit der Canvas-Auswahl Objekte anklicken oder Y-aufwärts-Koordinaten direkt übernehmen.</li><li><b>Testen &amp; Rückgängig:</b> mit <b>Test</b> sofort prüfen, mit <b>Reset</b> zurücksetzen und mit <b>Strg+Z/Strg+Y</b> widerrufen.</li></ol>",
+          "tips": [
+            "Unterstützte Aktionen umfassen Farb-/Sichtbarkeits-/Positionsänderungen, Set variable, Simulationssteuerung (Pause/Stop/Reset/Restart) und Hinweisbanner.",
+            "Der veraltete Event-Script-Tab in den Eigenschaften ist standardmäßig ausgeblendet und erscheint nur bei älteren Projekten mit vorhandenem onChange-Code."
+          ]
+        }
+      ],
+      "related_topics": [
+        "tab_animation",
+        "widget_controls",
+        "dialog_project_options"
+      ]
+    },
+    "widget_text": {
+      "category_id": "components",
+      "title": "Text, Formatierter Text & Textansicht (Text / TextArea / TextView)",
+      "summary": "Komponenten für einfache/mehrzeilige Beschriftungen, HTML-Textblöcke und scrollbare Dateiansichten.",
+      "icon": "text.gif",
+      "tags": [
+        "text",
+        "textarea",
+        "textview",
+        "html",
+        "beschriftung"
+      ],
+      "widget_classes": [
+        "TextWidget",
+        "TextAreaWidget",
+        "TextViewWidget"
+      ],
+      "sections": [
+        {
+          "heading": "Schritt-für-Schritt-Anleitung",
+          "content_html": "<ol><li><b>Text:</b> unterstützt mehrzeilige Eingabe, interne Notizen sowie Schrift- und Farbauswahl.</li><li><b>Formatierter Text (TextArea):</b> unterstützt <b>HTML-Modus</b>, Ausrichtung Links/Mitte/Rechts, Zahlenformat und externe Dateien.</li><li><b>Textansicht (TextView):</b> schreibgeschützter HTML/Text-Betrachter mit Mausrad-Scrolling und automatischer Aktualisierung bei Dateiänderung.</li></ol>",
+          "tips": [
+            "Alle drei Widgets unterstützen sowohl 1-Punkt-Bindung (P1) als auch Formelpositionierung im vereinten Geometrie-Tab."
+          ]
+        }
+      ],
+      "related_topics": [
+        "dialog_ort_sheet",
+        "dialog_properties",
+        "tab_animation"
+      ]
+    },
+    "widget_media": {
+      "category_id": "components",
+      "title": "Bild, Mehrfachbild & Video (Image / MultiImage / Video)",
+      "summary": "Statische Abbildungen, zustandsgesteuerte Bildfolgen oder Videoclips direkt auf der Animationsfläche anzeigen.",
+      "icon": "image.gif",
+      "tags": [
+        "image",
+        "multiimage",
+        "video",
+        "medien",
+        "bild"
+      ],
+      "widget_classes": [
+        "ImageWidget",
+        "MultiImageWidget",
+        "VideoWidget"
+      ],
+      "sections": [
+        {
+          "heading": "Schritt-für-Schritt-Anleitung",
+          "content_html": "<ol><li><b>Bild (Image):</b> im Reiter <b>Bild</b> eine der 31 integrierten Vorlagen wählen oder eine eigene Bilddatei laden.</li><li><b>Mehrfachbild (MultiImage):</b> mehrere Bilder verwalten und den aktiven Index über eine Modellvariable umschalten.</li><li><b>Video:</b> Mediendatei im Reiter <b>Video</b> wählen und <b>Autoplay</b>, <b>Loop</b>, <b>Stumm</b> oder <b>Originalgröße</b> einstellen.</li></ol>",
+          "tips": [
+            "Seit Version 0.11.2 erscheint der Reiter Bild ausschließlich bei ImageWidget und MultiImageWidget."
+          ]
+        }
+      ],
+      "related_topics": [
+        "dialog_properties",
+        "dialog_ort_sheet"
+      ]
+    },
+    "widget_lines_bars": {
+      "category_id": "components",
+      "title": "Linie, Starrer Stab & Widerstandskette (Line / Bar / ResistorChain)",
+      "summary": "Zweipunkt-Komponenten (P1–P2) für Seile, starre Stäbe, Verbindungen und Widerstandsketten.",
+      "icon": "bar.gif",
+      "tags": [
+        "linie",
+        "stab",
+        "widerstand",
+        "2_punkte"
+      ],
+      "widget_classes": [
+        "LineWidget",
+        "BarWidget",
+        "ResistorChainWidget"
+      ],
+      "sections": [
+        {
+          "heading": "Schritt-für-Schritt-Anleitung",
+          "content_html": "<ol><li><b>Platzieren:</b> <i>Linie</i>, <i>Stab</i> oder <i>Widerstandskette</i> aus der Palette wählen und auf der Zeichenfläche platzieren.</li><li><b>Endpunkte P1/P2 verknüpfen:</b> im Reiter <b>Geometrie</b> über den Punktwähler zwischen <b>P1</b> und <b>P2</b> wechseln und fest, per Modellvariable (<i>Var × Faktor</i>) oder relativ zu einem Objekt binden.</li><li><b>Elementanzahl:</b> bei der Widerstandskette akzeptiert die Elementzahl Zahlen oder Modellformeln.</li></ol>",
+          "tips": [
+            "Ziehen Sie die P1/P2-Anfasser direkt auf der Zeichenfläche, um Länge und Winkel ohne Grafikspuren anzupassen."
+          ]
+        }
+      ],
+      "related_topics": [
+        "widget_spring",
+        "widget_arrow",
+        "dialog_ort_sheet"
+      ]
     }
   }
 }

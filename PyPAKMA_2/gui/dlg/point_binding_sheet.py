@@ -387,6 +387,10 @@ class PointBindingSheet(PropertyDialogSheet):
         self.r_polar.toggled.connect(self._on_coord_changed)
         self._on_coord_changed()
         self.combo_object.currentIndexChanged.connect(self._on_object_changed)
+        # Ô Value (dx/dy) chỉ đọc từ 0.11.2 -> khi người dùng chọn vật/điểm mốc
+        # phải tự điền khoảng lệch thực tế, nếu không điểm sẽ nhảy dính vào vật.
+        self.combo_object.currentIndexChanged.connect(self._prefill_relative_offset_if_empty)
+        self.combo_point.currentIndexChanged.connect(self._prefill_relative_offset_if_empty)
 
         # ------------------------------- Trang Fixed
         page_fixed = QWidget(self._stack)
@@ -682,7 +686,44 @@ class PointBindingSheet(PropertyDialogSheet):
     def _on_mode_clicked(self):
         if self._selected_mode() == MODE_RELTO:
             self._prefill_relto_offset_if_empty()
+        elif self._selected_mode() in (MODE_RELATIVE, MODE_FOLLOWING):
+            self._prefill_relative_offset_if_empty()
         self._sync_page()
+
+    def _prefill_relative_offset_if_empty(self, *args):
+        """Relative/Following: ô dx/dy chỉ đọc nên tự điền khoảng lệch thực tế
+        (điểm này - điểm mốc của vật đích) khi 2 ô vẫn đang là 0/trống và chưa
+        gắn biến -> giữ nguyên vị trí hiện tại thay vì nhảy dính vào vật đích.
+        Không chạy trong lúc nạp dữ liệu (giữ nguyên offset đã lưu)."""
+        if getattr(self, "_loading", False):
+            return
+        if self.model is None or self.geometry is None:
+            return
+        if self._selected_mode() not in (MODE_RELATIVE, MODE_FOLLOWING):
+            return
+        target = str(self.combo_object.currentData() or "")
+        if not target:
+            return
+        if self.combo_ref_var_x.currentData() or self.combo_ref_var_y.currentData():
+            return
+        tx = self.edit_dx.text().strip()
+        ty = self.edit_dy.text().strip()
+        if tx not in ("", "0", "0.0") or ty not in ("", "0", "0.0"):
+            return
+        ref = str(self.combo_point.currentData() or "P1")
+        p_this = self.geometry.read_point(self.model, self.point_name)
+        p_ref = self._lookup(target, ref)
+        if p_this is None or p_ref is None:
+            return
+        dx = p_this[0] - p_ref[0]
+        dy_scene = p_this[1] - p_ref[1]
+        if self.r_polar.isChecked():
+            self.edit_dx.setText(format_number(math.hypot(dx, dy_scene)))
+            self.edit_dy.setText(format_number(
+                y_scene_to_user(math.atan2(dy_scene, dx))))
+        else:
+            self.edit_dx.setText(format_number(dx))
+            self.edit_dy.setText(format_number(y_scene_to_user(dy_scene)))
 
     def _prefill_relto_offset_if_empty(self):
         """Học PAKMA: bấm sang Rel. to tự điền khoảng lệch thực tế (this - other)
@@ -815,11 +856,15 @@ class PointBindingSheet(PropertyDialogSheet):
     # --------------------------------------------------------------- dữ liệu
     def load_properties(self, model):
         self.model = model
-        self._refresh_objects()
-        binding = self._read_binding(model, self.point_name)
-        self._refresh_variables(extra_vars=(binding.var_x, binding.var_y))
-        self._apply_binding(binding)
-        self._apply_null(self._read_null(model, self.point_name))
+        self._loading = True
+        try:
+            self._refresh_objects()
+            binding = self._read_binding(model, self.point_name)
+            self._refresh_variables(extra_vars=(binding.var_x, binding.var_y))
+            self._apply_binding(binding)
+            self._apply_null(self._read_null(model, self.point_name))
+        finally:
+            self._loading = False
         # Ghi nhận trạng thái UI lúc nạp để dirty-check (tránh ghi đè Geometry
         # khi người dùng không chỉnh gì bên các tab P1/P2/P3).
         self._loaded_snapshot = self._ui_snapshot()

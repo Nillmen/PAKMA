@@ -1,7 +1,7 @@
 # PyPAKMA (Version 2)
 
-> 🚧 **TRẠNG THÁI: ĐANG PHÁT TRIỂN (UNDER ACTIVE DEVELOPMENT - WORK IN PROGRESS)**  
-> Dự án hiện **chưa hoàn thành toàn bộ**. Các tính năng cốt lõi về Giao diện thuần Code (Giai đoạn 1) và Hệ thống Canvas tương tác đồ họa (Giai đoạn 2) đã hoàn thiện và kiểm thử thành công. Các giai đoạn tiếp theo (Tầng dữ liệu Model, Động cơ tính toán vi phân PME, Script PASCL và Cảm biến phần cứng) đang được tích cực phát triển.
+> ✅ **TRẠNG THÁI: HOÀN THIỆN CÁC PHÂN HỆ LÕI & ĐANG TỐI ƯU HÓA NGHIỆM THU (v0.12.0)**  
+> Toàn bộ 5 phân hệ cốt lõi gồm **Giao diện PyQt6 thuần Code**, **Canvas 2D/3D & Hệ thống Widget (20/20 liên kết điểm P1/P2/P3/Points)**, **Tầng Dữ liệu XML/GZIP `.pap`/`.pm`**, **Động cơ Giải số PME (Euler/RK4) & Máy ảo Kịch bản PASCL**, **Bảng Sự Kiện No-code (Event Board)** và **Phân hệ Đo lường Measle** đã vận hành đồng bộ và vượt qua **770+ test tự động**.
 
 ---
 
@@ -51,20 +51,23 @@ PyPAKMA_2/
 │   │   ├── connection_rubberband_strategy.py # Dây chun nối dây (<-> ConnectionRubberbandStrategy.java)
 │   │   └── widget_control.py  # WidgetControl (<-> WidgetControl.java)
 │   ├── dlg/                   # Hộp thoại cấu hình thuộc tính (<-> gui.dlg)
-│   │   ├── base_dialog.py     # BasePropertyDialog (<-> AbstractDialog.java, PropertyDialog.java)
-│   │   └── pm_dialogs.py      # PMConstantDialog, PMFunctionDialog, PMCumulateDialog...
+│   │   ├── property_dialog.py # PropertyDialog thông minh (đặt cạnh vật, lazy-load tab)
+│   │   ├── ort_sheet.py       # Thẻ Hình học hợp nhất (Points P1/P2/P3/Points & Formula)
+│   │   ├── point_binding_sheet.py # Liên kết điểm P1/P2/P3 (5 chế độ, Y-up, var × Factor + Phi0)
+│   │   └── ...                # HelpDialog, DocumentViewerDialog, VersionHistoryDialog, SettingsDialog...
+│   ├── events/                # Bảng Sự Kiện No-code (EventBoardFrame, presets, RuleEditorWidget)
 │   ├── util/                  # Tiện ích giao diện (<-> gui.util)
 │   │   └── gui_util.py        # GUIUtil, DashStroke (<-> DashStroke.java, EventUtil.java)
 │   │
 │   └── widget/                # Các thành phần Canvas & Đối tượng đồ họa (<-> gui.widget)
-│       ├── widget.py          # Widget cơ sở & ResizeHandle 8 điểm (<-> Widget.java, ResizeModifier.java)
+│       ├── widget.py          # Widget cơ sở, ResizeHandle 8/2 điểm & ElementNameTagItem kéo thả
 │       ├── widget_panel.py    # WidgetPanel (Scene, Lưới thông minh vô cực, sinh tên c1, f1, rect1...)
 │       ├── widget_view.py     # WidgetView (Camera Viewport, Pan, Zoom, Selection)
 │       ├── connection.py      # ConnectionWidget & ConnectionRubberBandWidget (Nối dây quan hệ)
 │       ├── pm_widgets.py      # PMConstantWidget, PMFunctionWidget, PMCumulateWidget...
-│       ├── shapes.py          # RectWidget, OvalWidget, SpringWidget, ArrowWidget, VectorWidget, BarWidget, TextWidget, ButtonWidget, ScrollbarWidget
+│       ├── rect_widget.py     # RectWidget (gộp 4 nhãn cạnh), OvalWidget, CircleWidget, TriangleWidget...
 │       ├── text_area_widget.py # Formatted Text (HTML mode, Alignment, màu chữ)
-│       ├── text_view_widget.py # TextViewWidget: khung XEM văn bản/HTML chỉ đọc (cuộn được)
+│       └── text_view_widget.py # TextViewWidget: khung XEM văn bản/HTML chỉ đọc (cuộn được)
 │       │
 │       ├── gauges/            # Đồng hồ đo lường (<-> gui.widget.gauges)
 │       │   ├── abstract_gauge.py # AbstractGaugeWidget (<-> AbstractGauge.java)
@@ -112,7 +115,7 @@ PyPAKMA_2/
 │   └── svg_renderer.py        # SVGRenderer (<-> SVGRenderer.java)
 │
 ├── util/                      # Tiện ích dùng chung (<-> de.uniwuerzburg.physik.pakma.util)
-│   ├── constants.py           # Single Source of Truth chứa 100% hằng số của toàn dự án
+│   ├── constants/             # Single Source of Truth phân nhóm hằng số toàn dự án
 │   ├── resource_manager.py    # Quản lý nạp ảnh, cache RAM, nạp stylesheet QSS
 │   ├── app_version.py         # Đọc phiên bản từ changelog/versions.json (không hard-code)
 │   ├── path_util.py           # Đổi url/file:// thành đường dẫn cục bộ (thuần Python)
@@ -122,8 +125,9 @@ PyPAKMA_2/
 │   └── xml/                   # Bộ xử lý XML (<-> util.xml)
 │
 └── resources/                 # Tài nguyên tĩnh
-    ├── images/                # Bộ icon .gif gốc từ JPAKMA
-    └── style/                 # File định dạng giao diện main.qss
+    ├── images/                # Bộ icon .gif gốc từ JPAKMA & biểu tượng SVG
+    ├── i18n/                  # Chuỗi đa ngôn ngữ (vi/en/de.json) & tài liệu hướng dẫn (doc/)
+    └── style/                 # 3 tệp định kiểu QSS ngoài (main.qss, dialog.qss, simulation.qss)
 ```
 
 ---
@@ -202,7 +206,7 @@ cd PyPAKMA_2
 python -m pytest tests -q
 ```
 
-- Bộ kiểm thử hiện có **299 test** (pytest + pytest-qt), phủ: i18n (đủ khoá ba ngôn ngữ, chặn chuỗi viết cứng), đọc/ghi `.pap`, widget & hộp thoại thuộc tính, PME/PASCL, và các hồi quy TC7.
+- Bộ kiểm thử hiện có **770+ test** (pytest + pytest-qt), phủ: i18n (đủ khoá ba ngôn ngữ, chặn chuỗi viết cứng), đọc/ghi `.pap`, widget & hộp thoại thuộc tính, hệ liên kết điểm P1/P2/P3/Points, Bảng Sự Kiện No-code, PME/PASCL và các bộ hồi quy TC7/TC8/TC9/TC10/TC11.
 - Kiểm thử theo kịch bản tay dành cho người test: xem [Huong_dan_test.txt](../Huong_dan_test.txt).
 
 ---
@@ -211,22 +215,15 @@ python -m pytest tests -q
 
 - [x] **Giai đoạn 1: Bộ khung Giao diện UI Skeleton (100% Pure PyQt6 Code)** - *[HOÀN TẤT]*
 - [x] **Giai đoạn 2: Canvas & Hệ thống Widget (`gui/widget/`), Lưới vô cực & Hộp thoại (`gui/dlg/`)** - *[HOÀN TẤT]*
-- [ ] **Giai đoạn 3: Hệ thống Document & Tầng Dữ liệu Model (`model/`)** - ⏳ *[ĐANG PHÁT TRIỂN]*
-  - Khôi phục `Document.java`, `Model.java`, `WidgetModel.java`.
-  - Cơ chế Observer / Data Binding kết nối dữ liệu Model sang Widget UI.
-  - Bộ đọc/ghi cấu trúc dự án file `.pm` (XML Schema chuẩn JPAKMA gốc).
-- [ ] **Giai đoạn 4: Động cơ Mô phỏng Vật lý PME (`pme/`)** - ⏳ *[KẾ HOẠCH TIẾP THEO]*
-  - Vòng lặp mô phỏng thời gian thực theo tần số $dt$.
-  - Thuật toán giải số phương trình vi phân: Euler và Runge-Kutta bậc 4 (RK4).
-- [ ] **Giai đoạn 5: Trình Thông dịch Script (PASCL Engine)** - ⏳ *[KẾ HOẠCH]*
-  - Trình phân tích từ vựng (Lexer) và cú pháp (Parser) cho ngôn ngữ PASCL.
-- [ ] **Giai đoạn 6: Giao tiếp Cảm biến Phần cứng (Measle Interface)** - ⏳ *[KẾ HOẠCH]*
-  - Giao tiếp cổng COM kết nối cảm biến Vernier LabPro qua `pyserial`.
-- [ ] **Giai đoạn 7: Trợ lý AI Đa phương thức Thông minh (Multimodal AI Copilot / SLM & VLM 2B - 4B)** - ⏳ *[KẾ HOẠCH]*
-  - Tự động sinh Synthetic Multimodal Dataset (Ảnh Canvas + Q&A bài toán vật lý, code PASCL) bằng LLM lớn (Claude/GPT-4o).
-  - Tinh chỉnh QLoRA cho mô hình thị giác/ngôn ngữ nhỏ (2B - 4B như Qwen2-VL-2B, SmolVLM-2.2B, Qwen2.5-3B) trên Google Colab T4 hoặc GPU cục bộ.
-  - Triển khai suy luận Offline bằng GGUF 4-bit (llama.cpp mmproj, ngốn < 3GB VRAM) hoặc Cloud Web Server.
-  - Tích hợp Dock/Panel Chatbot hỗ trợ nút "Chụp nhanh Canvas" để AI nhìn và hướng dẫn trực quan ngay trong PyPAKMA_2.
+- [x] **Giai đoạn 3: Hệ thống Document & Tầng Dữ liệu Model (`model/`)** - *[HOÀN TẤT]*
+  - Khôi phục `Document`, `Model`, `WidgetModel`, Observer / Transaction và đọc/ghi tương thích ngược 54 tệp `.pap` / `.pm`.
+- [x] **Giai đoạn 4: Động cơ Mô phỏng Vật lý PME (`pme/`)** - *[HOÀN TẤT]*
+  - `ModelTopology` (DAG chặn vòng lặp đại số), giải số Euler và Runge-Kutta bậc 4 (RK4), Live Values & Replay.
+- [x] **Giai đoạn 5: Trình Thông dịch Script (PASCL Engine) & Event Board No-code** - *[HOÀN TẤT]*
+  - Lexer/Parser/AST In-Memory VM cho PASCL, thư viện `lib/pakma_events.inc`, và `EventBoardFrame` không cần viết mã.
+- [x] **Giai đoạn 6: Giao tiếp Cảm biến Phần cứng (Measle Interface)** - *[HOÀN TẤT]*
+  - Cảm biến Vernier LabPro qua `pyserial`, cảm biến chuột, nguồn giả lập Synthetic và dao động ký Oscilloscope.
+- [ ] **Giai đoạn 7: Đóng gói & Hướng mở rộng (AI Copilot)** - ⏳ *[ĐANG TRIỂN KHAI / MỞ RỘNG]*
 
 
 

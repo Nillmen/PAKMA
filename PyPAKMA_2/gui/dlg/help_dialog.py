@@ -46,8 +46,9 @@ def _help_html() -> str:
         "help.tips",
         "<h3>Tips</h3>"
         "<ul>"
-        "<li>Double-click a widget to open its property dialog.</li>"
-        "<li>The Script tab is the only place the <b>Compile</b> and <b>Font</b> buttons appear.</li>"
+        "<li>Double-click a widget to open its property dialog (the unified <b>Geometry</b> tab combines P1/P2 points and Formulas).</li>"
+        "<li>Use the <b>Event Board</b> on the Animation toolbar to create interactive rules without writing code.</li>"
+        "<li>The <b>Script</b> tab is hidden by default in <b>Settings</b> (and locked read-only); when enabled, it holds the <b>Compile</b> and <b>Font</b> buttons.</li>"
         "<li>Press <b>Ctrl+S</b> to save quickly.</li>"
         "</ul>")
     shortcuts = tr(
