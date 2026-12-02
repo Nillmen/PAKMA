@@ -121,10 +121,15 @@ class PMEViewBridge:
                         values[t1] = vy
                 except (TypeError, ValueError):
                     pass
+            # Scrollbar targetVar: dong bo bien dich ro rang vao snapshot
+            if mdl is not None and mdl.contains("targetVar") and val is not None:
+                tvar = (mdl.get_string("targetVar", "") or "").strip()
+                if tvar:
+                    values[tvar] = val
         return values
 
     def read_gui_target_values(self) -> dict:
-        """Doc gia tri ban dau cua cac bien dich duoc gan ro rang (vd Touchpad target0/target1)."""
+        """Doc gia tri ban dau cua cac bien dich duoc gan ro rang (Touchpad target0/1, Scrollbar targetVar)."""
         targets = {}
         for item in self.animation_items():
             mdl = getattr(item, "model", None)
@@ -140,6 +145,14 @@ class PMEViewBridge:
                     if t1:
                         vy = float(item.get_value(1)) if hasattr(item, "get_value") else float(mdl.get_double("value1", 0.0))
                         targets[t1] = vy
+                except (TypeError, ValueError):
+                    pass
+            if mdl.contains("targetVar"):
+                try:
+                    tvar = (mdl.get_string("targetVar", "") or "").strip()
+                    if tvar:
+                        v = float(item.get_value()) if hasattr(item, "get_value") else float(mdl.get_double("value", 0.0))
+                        targets[tvar] = v
                 except (TypeError, ValueError):
                     pass
         return targets

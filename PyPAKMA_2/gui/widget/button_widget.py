@@ -14,11 +14,11 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_BUTTON, BUTTON_DEFAULT_WIDTH, BUTTON_DEFAULT_HEIGHT,
-    BUTTON_COLOR_BORDER, BUTTON_COLOR_TEXT,
+    BUTTON_COLOR_BG, BUTTON_COLOR_BORDER, BUTTON_COLOR_TEXT,
     BUTTON_GRADIENT_TOP, BUTTON_GRADIENT_MID, BUTTON_GRADIENT_BOT,
     BUTTON_PRESSED_TOP, BUTTON_PRESSED_BOT,
     BUTTON_BEVEL_LIGHT, BUTTON_BEVEL_SHADOW, BUTTON_CORNER_RADIUS,
-    ATTR_TEXT, ATTR_VALUE, ATTR_ICON, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_CLASS, ATTR_TEXT, ATTR_VALUE, ATTR_ICON, ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -40,6 +40,19 @@ class ButtonWidget(Widget):
         self._is_pressed = False
         self._icon_path_cached = None
         self._icon_pixmap: QPixmap = None
+
+        # Màu/viền khởi tạo khớp 100% với Preview ở tab Display (FarbSheet)
+        self.fill_color = QColor(BUTTON_COLOR_BG)
+        self.border_color = QColor(BUTTON_COLOR_BORDER)
+        self.border_width = 1.0
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if not self.model.contains(ATTR_COLOR):
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if not self.model.contains(ATTR_BORDER_COLOR):
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if not self.model.contains(ATTR_BORDER):
+                self.model.put(ATTR_BORDER, 1)
+
         self._init_handles()
 
     def _resolve_icon_pixmap(self):
@@ -67,6 +80,15 @@ class ButtonWidget(Widget):
         self._icon_path_cached = None
         self._icon_pixmap = None
         super().update_from_model()
+        if hasattr(self, "model") and self.model:
+            c = get_color(self.model, ATTR_COLOR, None)
+            if c:
+                self.fill_color = QColor(c)
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                self.border_color = QColor(bc)
+            self.border_width = border_width(self.model, 1.2)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
@@ -148,8 +170,11 @@ class ButtonWidget(Widget):
 
         # 4. Biểu tượng (iconfile) + Nhãn văn bản (Hơi thụt xuống 1px khi nút bị nhấn chìm)
         text = self.model.get(ATTR_TEXT, "")
-        if not text and getattr(self, "is_design_mode", False):
+        if not text and self._is_design_mode_active():
             text = self.name
+        bg_ref = user_col if (isinstance(user_col, QColor) and user_col.isValid()) else self.fill_color
+        luma = 0.299 * bg_ref.red() + 0.587 * bg_ref.green() + 0.114 * bg_ref.blue()
+        text_col = QColor("#F8FAFC") if luma < 128.0 else QColor(BUTTON_COLOR_TEXT)
         icon_pm = self._resolve_icon_pixmap()
         content_rect = r.adjusted(4, 3, -4, -3)
         if self._is_pressed:
@@ -174,7 +199,7 @@ class ButtonWidget(Widget):
                 txt_r = QRectF(sx + scaled_icon.width() + gap, content_rect.top(),
                                max(1.0, content_rect.right() - (sx + scaled_icon.width() + gap)),
                                content_rect.height())
-                painter.setPen(QPen(QColor(BUTTON_COLOR_TEXT)))
+                painter.setPen(QPen(text_col))
                 painter.drawText(txt_r, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, str(text))
             else:
                 ix = content_rect.center().x() - scaled_icon.width() / 2.0
@@ -183,21 +208,37 @@ class ButtonWidget(Widget):
         elif text:
             text_rect = r.adjusted(1, 1, 1, 1) if self._is_pressed else r
             painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, QFont.Weight.Bold))
-            painter.setPen(QPen(QColor(BUTTON_COLOR_TEXT)))
+            painter.setPen(QPen(text_col))
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignCenter, str(text))
 
         self._paint_border_labels(painter)
         painter.restore()
 
+    def get_value(self) -> int:
+        """Lấy giá trị đếm lần nhấn hiện tại của nút bấm."""
+        return int(self.model.get_int(ATTR_VALUE, 0))
+
+    def set_value(self, val):
+        """Thiết lập giá trị số của nút bấm (hỗ trợ PASCL / Event Board)."""
+        try:
+            num = int(round(float(val)))
+        except (TypeError, ValueError):
+            return
+        self.model.put(ATTR_VALUE, num)
+        self.update()
+
     def mousePressEvent(self, event):
         """Xử lý lún nút khi nhấn chuột."""
         if event.button() == Qt.MouseButton.LeftButton:
-            if not getattr(self, "is_design_mode", False):
+            if not self._is_design_mode_active():
                 self._is_pressed = True
                 self.update()
                 event.accept()
                 return
-        super().mousePressEvent(event)
+        try:
+            super().mousePressEvent(event)
+        except TypeError:
+            pass
 
     def click(self):
         """Kích hoạt hành vi bấm nút theo chương trình hoặc kiểm thử."""

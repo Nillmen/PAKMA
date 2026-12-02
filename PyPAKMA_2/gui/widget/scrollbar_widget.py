@@ -19,7 +19,7 @@ from util.constants import (
     ATTR_SB_VALUE_LABEL, ATTR_SB_MIN_LABEL_PRE, ATTR_SB_MIN_LABEL_POST,
     ATTR_SB_MAX_LABEL_PRE, ATTR_SB_MAX_LABEL_POST, ATTR_SB_VALUE_LABEL_PRE,
     ATTR_SB_VALUE_LABEL_POST, ATTR_SB_RANGE_FORMAT, ATTR_SB_INTVALUE,
-    ATTR_VALUE, ATTR_TARGET_VAR, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_VALUE, ATTR_TARGET_VAR, ATTR_CLASS, ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD, TEXT_COLOR_TEXT
 )
 from util.dash_utils import parse_dash_pattern
@@ -54,6 +54,18 @@ class ScrollbarWidget(Widget):
         self.has_labels = True
         self._is_dragging_thumb = False
         self._thumb_rect = QRectF()
+
+        # Màu/viền khởi tạo khớp 100% với Preview ở tab Display (FarbSheet)
+        self.fill_color = QColor(SCROLLBAR_COLOR_TRACK)
+        self.border_color = QColor(SCROLLBAR_COLOR_BORDER)
+        self.border_width = 1.0
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if not self.model.contains(ATTR_COLOR):
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if not self.model.contains(ATTR_BORDER_COLOR):
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if not self.model.contains(ATTR_BORDER):
+                self.model.put(ATTR_BORDER, 1)
 
         # Khởi tạo mặc định chuẩn Java JPAKMA
         if not self.model.contains(ATTR_SB_MIN):
@@ -104,6 +116,14 @@ class ScrollbarWidget(Widget):
         """Đồng bộ kích thước, màu sắc và kẹp lại giá trị hiện tại trong dải [min, max]."""
         super().update_from_model()
         if hasattr(self, "model") and self.model:
+            c = get_color(self.model, ATTR_COLOR, None)
+            if c:
+                self.fill_color = QColor(c)
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                self.border_color = QColor(bc)
+            self.border_width = border_width(self.model, 1.0)
             cur = float(self.model.get(ATTR_VALUE, self.current_value))
             self.set_value(cur)
 
@@ -192,6 +212,9 @@ class ScrollbarWidget(Widget):
             painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRect(r)
 
+        luma = 0.299 * track_col.red() + 0.587 * track_col.green() + 0.114 * track_col.blue()
+        arrow_col = QColor("#F8FAFC") if luma < 128.0 else QColor(SCROLLBAR_COLOR_ARROW)
+
         if is_vertical:
             # === CHẾ ĐỘ THANH TRƯỢT DỌC (VERTICAL) ===
             btn_h = min(14.0, max(8.0, r.height() * 0.22))
@@ -210,7 +233,7 @@ class ScrollbarWidget(Widget):
                 QPointF(cx - arrow_w / 2.0, top_cy + arrow_h / 2.0),
                 QPointF(cx + arrow_w / 2.0, top_cy + arrow_h / 2.0)
             ])
-            painter.setBrush(QBrush(QColor(SCROLLBAR_COLOR_ARROW)))
+            painter.setBrush(QBrush(arrow_col))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawPolygon(up_arrow)
 
@@ -225,7 +248,7 @@ class ScrollbarWidget(Widget):
                 QPointF(cx - arrow_w / 2.0, bot_cy - arrow_h / 2.0),
                 QPointF(cx + arrow_w / 2.0, bot_cy - arrow_h / 2.0)
             ])
-            painter.setBrush(QBrush(QColor(SCROLLBAR_COLOR_ARROW)))
+            painter.setBrush(QBrush(arrow_col))
             painter.drawPolygon(down_arrow)
 
             # Con trượt động (Thumb Elevator) - di chuyển theo ratio (TOP = 1.0 / Max, BOTTOM = 0.0 / Min)
@@ -276,7 +299,7 @@ class ScrollbarWidget(Widget):
                 QPointF(left_cx + arrow_w / 2.0, cy - arrow_h / 2.0),
                 QPointF(left_cx + arrow_w / 2.0, cy + arrow_h / 2.0)
             ])
-            painter.setBrush(QBrush(QColor(SCROLLBAR_COLOR_ARROW)))
+            painter.setBrush(QBrush(arrow_col))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawPolygon(left_arrow)
 
@@ -291,7 +314,7 @@ class ScrollbarWidget(Widget):
                 QPointF(right_cx - arrow_w / 2.0, cy - arrow_h / 2.0),
                 QPointF(right_cx - arrow_w / 2.0, cy + arrow_h / 2.0)
             ])
-            painter.setBrush(QBrush(QColor(SCROLLBAR_COLOR_ARROW)))
+            painter.setBrush(QBrush(arrow_col))
             painter.drawPolygon(right_arrow)
 
             # Con trượt động (Thumb Elevator) - di chuyển theo ratio (LEFT = 0.0 / Min, RIGHT = 1.0 / Max)
@@ -340,7 +363,7 @@ class ScrollbarWidget(Widget):
             return range_label(val, fmt_pattern)
 
         if is_vertical:
-            if bool(self.model.get(ATTR_SB_MAX_LABEL, False)):
+            if self.model.get_bool(ATTR_SB_MAX_LABEL, False):
                 pre = str(self.model.get(ATTR_SB_MAX_LABEL_PRE, ""))
                 post = str(self.model.get(ATTR_SB_MAX_LABEL_POST, ""))
                 txt = f"{pre}{_fmt(sb_max)}{post}"
@@ -348,7 +371,7 @@ class ScrollbarWidget(Widget):
                 top_rect = QRectF(r.center().x() - w_txt / 2.0, r.top() - 16.0, w_txt, 14.0)
                 painter.drawText(top_rect, Qt.AlignmentFlag.AlignCenter, txt)
 
-            if bool(self.model.get(ATTR_SB_MIN_LABEL, False)):
+            if self.model.get_bool(ATTR_SB_MIN_LABEL, False):
                 pre = str(self.model.get(ATTR_SB_MIN_LABEL_PRE, ""))
                 post = str(self.model.get(ATTR_SB_MIN_LABEL_POST, ""))
                 txt = f"{pre}{_fmt(sb_min)}{post}"
@@ -356,7 +379,7 @@ class ScrollbarWidget(Widget):
                 bot_rect = QRectF(r.center().x() - w_txt / 2.0, r.bottom() + 2.0, w_txt, 14.0)
                 painter.drawText(bot_rect, Qt.AlignmentFlag.AlignCenter, txt)
 
-            if bool(self.model.get(ATTR_SB_VALUE_LABEL, False)):
+            if self.model.get_bool(ATTR_SB_VALUE_LABEL, False):
                 pre = str(self.model.get(ATTR_SB_VALUE_LABEL_PRE, ""))
                 post = str(self.model.get(ATTR_SB_VALUE_LABEL_POST, ""))
                 txt = f"{pre}{_fmt(cur_val)}{post}"
@@ -364,7 +387,7 @@ class ScrollbarWidget(Widget):
                 val_rect = QRectF(r.right() + 4.0, r.top(), w_txt, r.height())
                 painter.drawText(val_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, txt)
         else:
-            if bool(self.model.get(ATTR_SB_MIN_LABEL, False)):
+            if self.model.get_bool(ATTR_SB_MIN_LABEL, False):
                 pre = str(self.model.get(ATTR_SB_MIN_LABEL_PRE, ""))
                 post = str(self.model.get(ATTR_SB_MIN_LABEL_POST, ""))
                 txt = f"{pre}{_fmt(sb_min)}{post}"
@@ -372,7 +395,7 @@ class ScrollbarWidget(Widget):
                 left_rect = QRectF(r.left() - w_txt - 4.0, r.top(), w_txt, r.height())
                 painter.drawText(left_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, txt)
 
-            if bool(self.model.get(ATTR_SB_MAX_LABEL, False)):
+            if self.model.get_bool(ATTR_SB_MAX_LABEL, False):
                 pre = str(self.model.get(ATTR_SB_MAX_LABEL_PRE, ""))
                 post = str(self.model.get(ATTR_SB_MAX_LABEL_POST, ""))
                 txt = f"{pre}{_fmt(sb_max)}{post}"
@@ -380,7 +403,7 @@ class ScrollbarWidget(Widget):
                 right_rect = QRectF(r.right() + 4.0, r.top(), w_txt, r.height())
                 painter.drawText(right_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, txt)
 
-            if bool(self.model.get(ATTR_SB_VALUE_LABEL, False)):
+            if self.model.get_bool(ATTR_SB_VALUE_LABEL, False):
                 pre = str(self.model.get(ATTR_SB_VALUE_LABEL_PRE, ""))
                 post = str(self.model.get(ATTR_SB_VALUE_LABEL_POST, ""))
                 txt = f"{pre}{_fmt(cur_val)}{post}"
@@ -400,15 +423,56 @@ class ScrollbarWidget(Widget):
         self._paint_border_labels(painter)
         painter.restore()
 
+    def _step_delta(self) -> float:
+        """Bước tăng/giảm một nấc khi bấm nút mũi tên đầu thanh trượt."""
+        sb_min = float(self.model.get(ATTR_SB_MIN, 0.0))
+        sb_max = float(self.model.get(ATTR_SB_MAX, 100.0))
+        sb_inc = float(self.model.get(ATTR_SB_INC, 1.0))
+        mag = sb_inc if sb_inc > 0 else max(1e-6, abs(sb_max - sb_min) * 0.05)
+        return mag if sb_max >= sb_min else -mag
+
     def mousePressEvent(self, event):
-        """Nhấp chuột kéo hoặc nhảy vị trí con trượt trên Scrollbar."""
-        if event.button() == Qt.MouseButton.LeftButton and not getattr(self, "is_design_mode", False):
+        """Nhấp chuột vào nút mũi tên (±inc) hoặc rãnh/con trượt trên Scrollbar (chế độ Run)."""
+        if event.button() == Qt.MouseButton.LeftButton and not self._is_design_mode_active():
             r = self.rect()
-            if r.contains(event.pos()):
+            pos = event.pos()
+            if r.contains(pos):
+                is_vertical = r.height() >= r.width()
+                cur = self.get_value()
+                step = self._step_delta()
+                if is_vertical:
+                    btn_h = min(14.0, max(8.0, r.height() * 0.22))
+                    top_btn_r = QRectF(r.left(), r.top(), r.width(), btn_h)
+                    bot_btn_r = QRectF(r.left(), r.bottom() - btn_h, r.width(), btn_h)
+                    if top_btn_r.contains(pos):
+                        self.set_value(cur + step)
+                        self._dispatch_to_engine(self.current_value)
+                        event.accept()
+                        return
+                    if bot_btn_r.contains(pos):
+                        self.set_value(cur - step)
+                        self._dispatch_to_engine(self.current_value)
+                        event.accept()
+                        return
+                else:
+                    btn_w = min(14.0, max(8.0, r.width() * 0.22))
+                    left_btn_r = QRectF(r.left(), r.top(), btn_w, r.height())
+                    right_btn_r = QRectF(r.right() - btn_w, r.top(), btn_w, r.height())
+                    if left_btn_r.contains(pos):
+                        self.set_value(cur - step)
+                        self._dispatch_to_engine(self.current_value)
+                        event.accept()
+                        return
+                    if right_btn_r.contains(pos):
+                        self.set_value(cur + step)
+                        self._dispatch_to_engine(self.current_value)
+                        event.accept()
+                        return
+
                 self._is_dragging_thumb = True
-                new_val = self._value_from_pos(event.pos())
+                new_val = self._value_from_pos(pos)
                 self.set_value(new_val)
-                self._dispatch_to_engine(new_val)
+                self._dispatch_to_engine(self.current_value)
                 event.accept()
                 return
         try:
@@ -418,10 +482,10 @@ class ScrollbarWidget(Widget):
 
     def mouseMoveEvent(self, event):
         """Kéo con trượt cập nhật giá trị thời gian thực."""
-        if self._is_dragging_thumb and not getattr(self, "is_design_mode", False):
+        if self._is_dragging_thumb and not self._is_design_mode_active():
             new_val = self._value_from_pos(event.pos())
             self.set_value(new_val)
-            self._dispatch_to_engine(new_val)
+            self._dispatch_to_engine(self.current_value)
             event.accept()
             return
         try:
@@ -445,13 +509,16 @@ class ScrollbarWidget(Widget):
         return float(self.model.get(ATTR_VALUE, self.current_value))
 
     def _dispatch_to_engine(self, new_val: float):
-        """Lan truyền giá trị mới vào PMEEngine thời gian thực (Interactive Steering)."""
+        """Lan truyền giá trị mới vào PMEEngine thời gian thực (PMMeasure, Event Board & biến đích)."""
         try:
             from pme.pme_engine import PMEEngine
             engine = PMEEngine.get_instance()
             if engine:
-                target_var = self.model.get(ATTR_TARGET_VAR) or self.name
+                target_var = (self.model.get_string(ATTR_TARGET_VAR, "") or "").strip() or self.name
+                engine.set_gui_control_value(self.name, new_val)
                 engine.update_variable(target_var, new_val)
+                if engine.is_running() and hasattr(engine, "rule_engine") and target_var != self.name:
+                    engine.rule_engine.notify_widget_changed(self.name)
         except Exception:
             pass
 

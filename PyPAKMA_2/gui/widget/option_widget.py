@@ -15,7 +15,7 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_OPTION, OPTION_DEFAULT_WIDTH, OPTION_DEFAULT_HEIGHT,
     OPTION_COLOR_BG, OPTION_COLOR_BORDER, OPTION_COLOR_TEXT,
-    ATTR_BUTTON, ATTR_VALUE, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_CLASS, ATTR_BUTTON, ATTR_VALUE, ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
@@ -32,6 +32,19 @@ class OptionWidget(Widget):
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
         self.has_labels = True
+
+        # Màu/viền khởi tạo khớp 100% với Preview ở tab Display (FarbSheet)
+        self.fill_color = QColor(OPTION_COLOR_BG)
+        self.border_color = QColor(OPTION_COLOR_BORDER)
+        self.border_width = 1.0
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if not self.model.contains(ATTR_COLOR):
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if not self.model.contains(ATTR_BORDER_COLOR):
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if not self.model.contains(ATTR_BORDER):
+                self.model.put(ATTR_BORDER, 1)
+
         self._init_handles()
 
         # Khởi tạo mặc định 3 tùy chọn nếu model chưa có
@@ -40,6 +53,31 @@ class OptionWidget(Widget):
             self.model.put(f"{ATTR_BUTTON}1", "Option 2")
             self.model.put(f"{ATTR_BUTTON}2", "Option 3")
             self.model.put(ATTR_VALUE, 1)  # Bit 0 bật mặc định (Option 1 bật)
+
+    def update_from_model(self):
+        super().update_from_model()
+        if hasattr(self, "model") and self.model:
+            c = get_color(self.model, ATTR_COLOR, None)
+            if c:
+                self.fill_color = QColor(c)
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                self.border_color = QColor(bc)
+            self.border_width = border_width(self.model, 1.5)
+
+    def get_value(self) -> int:
+        """Lấy giá trị bitmask hiện tại của nhóm hộp kiểm."""
+        return int(self.model.get_int(ATTR_VALUE, 0))
+
+    def set_value(self, val):
+        """Thiết lập giá trị bitmask cho nhóm hộp kiểm."""
+        try:
+            num = max(0, int(round(float(val))))
+        except (TypeError, ValueError):
+            return
+        self.model.put(ATTR_VALUE, num)
+        self.update()
 
     def get_options(self) -> List[str]:
         """Lấy danh sách nhãn các tùy chọn từ model."""
@@ -140,8 +178,10 @@ class OptionWidget(Widget):
                 painter.drawLine(QPointF(cx + 2.5, cy), QPointF(cx + 4.5, cy + 3.0))
                 painter.drawLine(QPointF(cx + 4.5, cy + 3.0), QPointF(cx + 8.5, cy - 3.0))
 
-            # Vẽ nhãn văn bản (hỗ trợ màu chữ từng mục color<i> chuẩn JPAKMA)
-            item_col = get_color(self.model, f"color{i}", QColor(OPTION_COLOR_TEXT)) if (hasattr(self, "model") and self.model) else QColor(OPTION_COLOR_TEXT)
+            # Vẽ nhãn văn bản (ưu tiên màu chữ từng mục color<i>, tự thích ứng nền tối nếu chưa đặt màu riêng)
+            luma = 0.299 * bg_col.red() + 0.587 * bg_col.green() + 0.114 * bg_col.blue()
+            default_txt = QColor("#F8FAFC") if luma < 128.0 else QColor(OPTION_COLOR_TEXT)
+            item_col = get_color(self.model, f"color{i}", default_txt) if (hasattr(self, "model") and self.model) else default_txt
             painter.setPen(QPen(item_col))
             text_rect = QRectF(cx + box_size + 8.0, cy - row_height / 2.0,
                                r.width() - (cx + box_size + 14.0), row_height)
@@ -152,7 +192,7 @@ class OptionWidget(Widget):
 
     def mousePressEvent(self, event):
         """Xử lý nhấp chuột lật bit của tùy chọn tương ứng."""
-        if event.button() == Qt.MouseButton.LeftButton and not getattr(self, "is_design_mode", False):
+        if event.button() == Qt.MouseButton.LeftButton and not self._is_design_mode_active():
             options = self.get_options()
             count = len(options)
             if count > 0:
@@ -173,7 +213,12 @@ class OptionWidget(Widget):
                             engine.update_variable(self.name, new_val)
                     except Exception:
                         pass
-        super().mousePressEvent(event)
+                    event.accept()
+                    return
+        try:
+            super().mousePressEvent(event)
+        except TypeError:
+            pass
 
     def create_property_dialog(self, parent=None):
         """Hộp thoại thuộc tính cho OptionWidget (ButtonGroupSheet, OnChangeScriptSheet, OrtSheet, FarbSheet)."""

@@ -25,7 +25,7 @@ from util.constants import (
     INPUT_PREFIX_EDIT, EDIT_DEFAULT_WIDTH, EDIT_DEFAULT_HEIGHT,
     EDIT_COLOR_BG, EDIT_COLOR_BORDER, EDIT_COLOR_TEXT,
     MENU_PROPERTIES, MENU_DELETE,
-    ATTR_VALUE, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
+    ATTR_CLASS, ATTR_VALUE, ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES,
     ERR_NUMERIC_NOT_NUMBER
 )
 
@@ -109,10 +109,35 @@ class EditWidget(Widget):
         self.is_resizable = True
         self.has_labels = True
         self._active_editor: Optional[InlineEditor] = None
+
+        # Màu/viền khởi tạo khớp 100% với Preview ở tab Display (FarbSheet)
+        self.fill_color = QColor(EDIT_COLOR_BG)
+        self.border_color = QColor(EDIT_COLOR_BORDER)
+        self.border_width = 1.0
+        if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
+            if not self.model.contains(ATTR_COLOR):
+                self.model.set_color(ATTR_COLOR, self.fill_color)
+            if not self.model.contains(ATTR_BORDER_COLOR):
+                self.model.set_color(ATTR_BORDER_COLOR, self.border_color)
+            if not self.model.contains(ATTR_BORDER):
+                self.model.put(ATTR_BORDER, 1)
+
         self._init_handles()
 
         if not self.model.contains(ATTR_VALUE):
             self.model.put(ATTR_VALUE, "0.0")
+
+    def update_from_model(self):
+        super().update_from_model()
+        if hasattr(self, "model") and self.model:
+            c = get_color(self.model, ATTR_COLOR, None)
+            if c:
+                self.fill_color = QColor(c)
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                self.border_color = QColor(bc)
+            self.border_width = border_width(self.model, 1.5)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
@@ -159,10 +184,12 @@ class EditWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 4.0, 4.0)
 
-        # 3. Vẽ văn bản giá trị nếu không có editor đang mở đè lên
+        # 3. Vẽ văn bản giá trị nếu không có editor đang mở đè lên (tự tương phản nền tối/sáng)
         if not self._active_editor:
+            luma = 0.299 * bg_col.red() + 0.587 * bg_col.green() + 0.114 * bg_col.blue()
+            text_col = QColor("#F8FAFC") if luma < 128.0 else QColor(EDIT_COLOR_TEXT)
             painter.setFont(QFont(SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE, QFont.Weight.Normal))
-            painter.setPen(QPen(QColor(EDIT_COLOR_TEXT)))
+            painter.setPen(QPen(text_col))
             val_str = str(self.model.get(ATTR_VALUE, "0.0"))
             text_rect = r.adjusted(6.0, 2.0, -6.0, -2.0)
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, val_str)
@@ -256,6 +283,17 @@ class EditWidget(Widget):
             if self._active_editor:
                 self.commit_inline_editing()
         return super().itemChange(change, value)
+
+    def mousePressEvent(self, event):
+        """Ở chế độ Run: nhấp 1 lần vào ô nhập liệu mở ngay bộ gõ số trực tiếp."""
+        if event.button() == Qt.MouseButton.LeftButton and not self._is_design_mode_active():
+            self.start_inline_editing()
+            event.accept()
+            return
+        try:
+            super().mousePressEvent(event)
+        except TypeError:
+            pass
 
     def mouseDoubleClickEvent(self, event):
         """Ở chế độ thiết kế: mở hộp thoại Properties (giống mọi widget khác);
