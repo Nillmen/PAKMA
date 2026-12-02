@@ -1376,9 +1376,17 @@ class MainView(QWidget):
                     wm.set_point(ATTR_FROM, p1_tuple[0], p1_tuple[1])
                     wm.set_point(ATTR_TO, p2_tuple[0], p2_tuple[1])
 
-                    if hasattr(item, "breadth"):
-                        anim_dict["breadth"] = round(float(item.breadth), 4)
-                        wm.put(ATTR_BREADTH, anim_dict["breadth"])
+                    breadth_val = getattr(item, "breadth", None)
+                    if breadth_val is not None:
+                        try:
+                            anim_dict["breadth"] = round(float(breadth_val), 4)
+                            wm.put(ATTR_BREADTH, anim_dict["breadth"])
+                        except (TypeError, ValueError):
+                            pass
+                    elif hasattr(item, "breadth"):
+                        # Widget 2 điểm không dùng breadth (vd CircleWidget đặt breadth = None)
+                        anim_dict.pop("breadth", None)
+                        wm.remove(ATTR_BREADTH)
 
                     # Loại bỏ các khóa bounding-box tránh xung đột tọa độ mút
                     anim_dict.pop("x", None)

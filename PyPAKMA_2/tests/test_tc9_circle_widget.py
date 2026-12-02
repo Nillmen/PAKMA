@@ -288,3 +288,32 @@ def test_circle_p2_relto_p1_keeps_radius_when_center_moves(qtbot):
     assert circle.scenePos() == QPointF(250.0, 300.0)
     assert math.isclose(circle.radius(), 40.0, rel_tol=1e-4)
 
+
+def test_sync_document_and_start_simulation_with_circle_widget_no_breadth_crash(qtbot):
+    """Regression: CircleWidget đặt breadth = None -> sync_document_from_views / nhấn Play không được ném TypeError."""
+    from gui.main_view import MainView
+    from gui.widget.arrow_widget import ArrowWidget
+    from util.constants import ATTR_BREADTH
+
+    mv = MainView()
+    qtbot.addWidget(mv)
+    circle = CircleWidget("Circle1")
+    arrow = ArrowWidget("Arrow1")
+    for w in (circle, arrow):
+        mv.graph_view.canvas_scene.addItem(w)
+        mv.graph_view.animation_widgets.append(w)
+
+    mv.sync_document_from_views()
+    by_name = {el.get("name"): el for el in mv.document.animation_elements}
+    assert "Circle1" in by_name
+    assert "breadth" not in by_name["Circle1"]
+    assert circle.model.get(ATTR_BREADTH) is None
+    assert "from" in by_name["Circle1"] and "to" in by_name["Circle1"]
+    assert isinstance(by_name["Arrow1"].get("breadth"), float)
+
+    # Nhấn Play (start_simulation -> _auto_create_script -> sync_document_from_views) chạy sạch
+    mv.pme_engine.start_simulation()
+    if mv.pme_engine.is_running:
+        mv.pme_engine.run_or_stop()
+
+

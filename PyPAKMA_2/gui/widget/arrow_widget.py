@@ -117,7 +117,7 @@ class ArrowWidget(Widget):
             p1 = QPointF(0.0, 0.0)
         if math.isnan(p2.x()) or math.isnan(p2.y()):
             p2 = p1
-        margin = max(getattr(self, "breadth", 24.0), getattr(self, "head_size", 20.0), 24.0) + 12.0
+        margin = max(getattr(self, "breadth", 24.0) or 24.0, getattr(self, "head_size", 20.0) or 20.0, 24.0) + 12.0
         min_x = min(p1.x(), p2.x()) - margin
         min_y = min(p1.y(), p2.y()) - margin
         max_x = max(p1.x(), p2.x()) + margin
@@ -134,7 +134,7 @@ class ArrowWidget(Widget):
         path.moveTo(p1)
         path.lineTo(p2)
         stroker = QPainterPathStroker()
-        stroke_w = max(getattr(self, "breadth", 24.0), getattr(self, "head_size", 20.0), 24.0) + 6.0
+        stroke_w = max(getattr(self, "breadth", 24.0) or 24.0, getattr(self, "head_size", 20.0) or 20.0, 24.0) + 6.0
         stroker.setWidth(stroke_w)
         stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
         stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
