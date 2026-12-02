@@ -570,3 +570,46 @@ def test_property_dialog_on_ok_with_lazy_p2_does_not_raise_dict_changed_error(wi
     assert dlg.result() == PropertyDialog.DialogCode.Accepted
     assert len(ort._built_point_sheets()) == 1
 
+
+def test_spring_p2_absolute_circle_centerx_via_full_property_dialog_aligns_on_ok():
+    """Kịch bản thực tế: mở Properties của spring1 -> chọn P2 -> Absolute -> x=<circle1>.centerx -> OK.
+    P2 phải lập tức dịch sang thẳng hàng với tâm circle1 mà giữ nguyên cao độ Y (không lật dấu)."""
+    circle = CircleWidget(name="circle1")
+    spring = SpringWidget(name="spring1")
+    put_on_scene(circle, spring)
+    circle.set_endpoints(QPointF(120.0, 320.0), QPointF(160.0, 320.0))
+    spring.set_endpoints(QPointF(120.0, 320.0), QPointF(180.0, 200.0))
+    # Ban đầu P2 đang ở chế độ Fixed (mặc định hay gặp) -> kiểm tra luôn chuyển Fixed -> Absolute
+    write_binding(spring.model, "P1", PointBinding(mode=MODE_RELATIVE, target="circle1", ref_point="P1"))
+    write_binding(spring.model, "P2", PointBinding(mode=MODE_FIXED))
+
+    dlg = spring.create_property_dialog()
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    ort.select_point("P2")
+    ps2 = ort.point_sheets["P2"]
+    ps2._set_mode(MODE_ABSOLUTE)
+    # edit_y phải hiển thị -200 (Y-lên của scene_y=200), không bị ngược dấu thành +200
+    assert ps2.edit_y.value(0.0) == pytest.approx(-200.0, abs=1e-2)
+    idx = ps2.combo_abs_var_x.findData("<circle1>.centerx")
+    assert idx >= 0
+    ps2.combo_abs_var_x.setCurrentIndex(idx)
+
+    dlg._on_ok()
+    assert dlg.result() == PropertyDialog.DialogCode.Accepted
+    spring.update_from_model()
+    spring.apply_design_location_preview()
+
+    p1 = spring.mapToScene(spring.p_from)
+    p2 = spring.mapToScene(spring.p_to)
+    assert (p1.x(), p1.y()) == pytest.approx((120.0, 320.0), abs=1e-2)
+    assert (p2.x(), p2.y()) == pytest.approx((120.0, 200.0), abs=1e-2)
+
+    # Kéo circle1 sang phải -> cả P1 (Relative) lẫn P2 (x=<circle1>.centerx) cùng thẳng hàng theo
+    circle.set_endpoints(QPointF(260.0, 320.0), QPointF(300.0, 320.0))
+    Widget.cascade_formula_updates(circle)
+    p1_after = spring.mapToScene(spring.p_from)
+    p2_after = spring.mapToScene(spring.p_to)
+    assert (p1_after.x(), p1_after.y()) == pytest.approx((260.0, 320.0), abs=1e-2)
+    assert (p2_after.x(), p2_after.y()) == pytest.approx((260.0, 200.0), abs=1e-2)
+
+

@@ -1666,10 +1666,13 @@ class OrtSheet(PropertyDialogSheet):
             write_binding(model, ps.point_name, binding)
             ps._write_null(model, ps.point_name, binding.mode == MODE_ABSOLUTE)
 
-        # 2. Giải tất cả điểm MỘT LẦN và áp vào hình học widget.
+        # 2. Giải tất cả điểm MỘT LẦN và áp vào hình học widget (kèm eval_var cho <Obj>.prop).
         visiting = set()
         coords = {
-            p: resolve_point_live(model, p, first._lookup, visiting, first.geometry)
+            p: resolve_point_live(
+                model, p, first._lookup, visiting, first.geometry,
+                eval_var=first._eval_var_design,
+            )
             for p in first.points
         }
         first.geometry.apply(model, [coords[p] for p in first.points])

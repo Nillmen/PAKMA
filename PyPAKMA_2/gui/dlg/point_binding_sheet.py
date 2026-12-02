@@ -1184,6 +1184,8 @@ class PointBindingSheet(PropertyDialogSheet):
                 self.edit_y.setText(format_number(y_scene_to_user(binding.y)))
             return
         if mode == MODE_RELTO:
+            self.edit_x.setText(format_number(binding.x))
+            self.edit_y.setText(format_number(y_scene_to_user(binding.y)))
             self.r_relto_polar.setChecked(binding.polar)
             self.r_relto_cartesian.setChecked(not binding.polar)
             idx = self.combo_relto_point.findData(binding.ref_point)
@@ -1203,7 +1205,7 @@ class PointBindingSheet(PropertyDialogSheet):
                 self.edit_relto_y.setText(format_number(y_scene_to_user(binding.dy)))
             return
         self.edit_x.setText(format_number(binding.x))
-        self.edit_y.setText(format_number(binding.y))
+        self.edit_y.setText(format_number(y_scene_to_user(binding.y)))
         self.r_polar.setChecked(binding.polar)
         self.r_cartesian.setChecked(not binding.polar)
         self._select_var(self.combo_ref_var_x, binding.var_x)

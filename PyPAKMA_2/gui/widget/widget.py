@@ -2167,6 +2167,8 @@ class Widget(QGraphicsItem):
         """
         if not (hasattr(self, "model") and self.model):
             return
+        if self.effective_pos_source() == POS_SOURCE_POINTS:
+            return
         coord_w = self._resolve_coord_widget()
 
         def _val(key, is_x):
