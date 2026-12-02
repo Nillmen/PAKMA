@@ -603,7 +603,7 @@ class Widget(QGraphicsItem):
         self.prepareGeometryChange()
         old_rect = QRectF(self._rect)
         self._rect = r
-        if hasattr(self, "model") and self.model:
+        if hasattr(self, "model") and self.model and not getattr(self, "_preview_no_model_write", False):
             self.model.put("width", r.width())
             self.model.put("height", r.height())
 
@@ -1494,6 +1494,8 @@ class Widget(QGraphicsItem):
         """Cập nhật lại hình học và màu sắc của Widget từ WidgetModel sau khi lưu PropertyDialog hoặc nạp từ file .pap."""
         if not getattr(self, "_in_point_binding_live", False):
             self._has_runtime_geometry = False
+        if hasattr(self, "_preview_points"):
+            self._preview_points = None
         if hasattr(self, "model") and self.model:
             if hasattr(self.model, "name") and self.model.name and self.model.name != self.name:
                 self.name = self.model.name
@@ -2459,6 +2461,115 @@ class Widget(QGraphicsItem):
         if self.scene():
             self.scene().update()
 
+    def preview_size_from_text(self, w_term: str, h_term: str):
+        """Xem trước SỐNG kích thước (Width/Height) trên Canvas mà không ghi model."""
+        if not (hasattr(self, "model") and self.model):
+            return
+        if hasattr(self, "p_from") and hasattr(self, "p_to"):
+            return
+        nw = self._finite_term_value(w_term, {}, True)
+        nh = self._finite_term_value(h_term, {}, True)
+        cur_w = self._rect.width()
+        cur_h = self._rect.height()
+        use_w = max(SHAPE_MIN_WIDTH, float(nw)) if (nw is not None and nw > 0.0) else cur_w
+        use_h = max(SHAPE_MIN_HEIGHT, float(nh)) if (nh is not None and nh > 0.0) else cur_h
+        if abs(use_w - cur_w) < 1e-6 and abs(use_h - cur_h) < 1e-6:
+            return
+        self._preview_no_model_write = True
+        try:
+            self.setRect(QRectF(-use_w / 2.0, -use_h / 2.0, use_w, use_h), update_pivot=False)
+        finally:
+            self._preview_no_model_write = False
+        if self.scene():
+            self.scene().update()
+
+    def preview_angle_from_text(self, angle_term: str, in_deg: bool = True):
+        """Xem trước SỐNG góc xoay (Rotation) trên Canvas mà không ghi model."""
+        if not (hasattr(self, "model") and self.model):
+            return
+        if not (getattr(self, "is_rotatable", False) or hasattr(self, "set_angle_rad")):
+            return
+        val = self._finite_term_value(angle_term, {}, True)
+        if val is None:
+            return
+        rad = math.radians(val) if in_deg else val
+        self._preview_no_model_write = True
+        try:
+            self.set_angle_rad(rad)
+        finally:
+            self._preview_no_model_write = False
+        if self.scene():
+            self.scene().update()
+
+    def preview_shear_from_text(self, shear_term: str):
+        """Xem trước SỐNG góc xiên (Shear) trên Canvas mà không ghi model."""
+        if not (hasattr(self, "model") and self.model):
+            return
+        if not getattr(self, "supports_shear", False):
+            return
+        val = self._finite_term_value(shear_term, {}, True)
+        if val is None:
+            return
+        self._preview_no_model_write = True
+        try:
+            self.set_shear_deg(val)
+        finally:
+            self._preview_no_model_write = False
+        if self.scene():
+            self.scene().update()
+
+    def preview_points_visual(self, coords: dict):
+        """Xem trước SỐNG vị trí hình học theo từ điển điểm {P1: (x, y), P2: ...} mà KHÔNG ghi model."""
+        if not coords:
+            return
+        for xy in coords.values():
+            if xy is None or not (math.isfinite(xy[0]) and math.isfinite(xy[1])):
+                return
+        from util.point_geometry import rect_from_points
+        geom = self.point_adapter()
+        prev_no_write = getattr(self, "_preview_no_model_write", False)
+        prev_ign = getattr(self, "_ignore_position_change", False)
+        self._preview_no_model_write = True
+        self._ignore_position_change = True
+        try:
+            if geom.kind == "fromto" and hasattr(self, "set_endpoints"):
+                p1, p2 = coords.get("P1"), coords.get("P2")
+                if p1 is not None and p2 is not None:
+                    self.set_endpoints(QPointF(p1[0], p1[1]), QPointF(p2[0], p2[1]), commit_model=False)
+            elif geom.kind == "bbox":
+                p1, p2 = coords.get("P1"), coords.get("P2")
+                if p1 is not None and p2 is not None:
+                    x, y, w, h = rect_from_points(p1, p2)
+                    if w >= 1.0 and h >= 1.0:
+                        self.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=False)
+                        self.setPos(self.pos_from_model_xy(x, y))
+            elif geom.kind == "single":
+                pts = getattr(self, "point_names", ("P1",))
+                p1 = coords.get(pts[0])
+                if p1 is not None:
+                    self.setPos(self.pos_from_model_xy(p1[0], p1[1]))
+            elif geom.kind == "tri3" and hasattr(self, "_points"):
+                pts = [coords.get(p) for p in ("P1", "P2", "P3")]
+                if all(p is not None for p in pts):
+                    self.prepareGeometryChange()
+                    self._has_custom_points = True
+                    self._points = [self.mapFromScene(QPointF(p[0], p[1])) for p in pts]
+                    if hasattr(self, "_layout_handles"):
+                        self._layout_handles()
+                    self.update()
+            elif geom.kind == "poly":
+                pts_names = getattr(self, "point_names", ())
+                pts = [coords.get(p) for p in pts_names]
+                if pts and all(p is not None for p in pts):
+                    self.prepareGeometryChange()
+                    self._preview_points = [self.mapFromScene(QPointF(p[0], p[1])) for p in pts]
+                    self.update()
+        finally:
+            self._preview_no_model_write = prev_no_write
+            self._ignore_position_change = prev_ign
+        if self.scene():
+            self.scene().update()
+
     def preview_endpoint_point_from_text(self, which: str, x_term: str, y_term: str):
         """Xem trước SỐNG một điểm mút ('from' = đuôi/gốc, 'to' = ngọn/đích) của
         widget 2 điểm (Arrow/Vector/Spring/Bar) khi đang gõ ở Fusspunkt/EndpunktSheet.
@@ -2678,7 +2789,7 @@ class Widget(QGraphicsItem):
     def set_angle_rad(self, angle_rad: float):
         """Thiết lập góc quay theo Radian sử dụng cơ chế transform gốc của Qt."""
         self.prepareGeometryChange()
-        if hasattr(self, "model") and self.model:
+        if hasattr(self, "model") and self.model and not getattr(self, "_preview_no_model_write", False):
             self.model.set_double(ATTR_ANGLE, angle_rad)
 
         self.setRotation(math.degrees(angle_rad))

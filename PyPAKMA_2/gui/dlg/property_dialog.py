@@ -56,6 +56,14 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                     break
 
         self._initial_pos = QPointF(self.widget.pos()) if (self.widget and hasattr(self.widget, "pos") and callable(self.widget.pos)) else None
+        self._initial_model_data = dict(self.model.data) if self.model is not None else None
+        self._initial_model_props = (
+            dict(self.model.properties)
+            if (self.model is not None and isinstance(getattr(self.model, "properties", None), dict))
+            else None
+        )
+        self._initial_rotation = float(self.widget.rotation()) if (self.widget and hasattr(self.widget, "rotation")) else 0.0
+        self._initial_shear = float(getattr(self.widget, "_shear_deg", 0.0)) if self.widget else 0.0
         self.sheets: List[PropertyDialogSheet] = []
 
         # 1. Cấu hình cửa sổ (giới hạn kích thước theo màn hình khả dụng)
@@ -527,9 +535,43 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             sheet.save_properties(self.model)
 
     def reject(self):
-        """Khi bấm Cancel hoặc đóng cửa sổ (Escape/X): khôi phục lại vị trí gốc của widget nếu live preview đã dời."""
-        if hasattr(self, "widget") and self.widget and getattr(self, "_initial_pos", None) is not None:
-            self.widget.setPos(self._initial_pos)
-            if hasattr(self.widget, "update_from_model"):
-                self.widget.update_from_model()
+        """Khi bấm Cancel hoặc đóng cửa sổ (Escape/X): khôi phục nguyên vẹn hình học & model nếu live preview đã dời."""
+        w = getattr(self, "widget", None)
+        if w is not None:
+            if getattr(self, "_initial_model_data", None) is not None and getattr(self, "model", None) is not None:
+                self.model.data.clear()
+                self.model.data.update(self._initial_model_data)
+                if self._initial_model_props is not None and isinstance(getattr(self.model, "properties", None), dict):
+                    self.model.properties.clear()
+                    self.model.properties.update(self._initial_model_props)
+            prev_ign = getattr(w, "_ignore_position_change", False)
+            prev_no_write = getattr(w, "_preview_no_model_write", False)
+            w._ignore_position_change = True
+            w._preview_no_model_write = True
+            try:
+                if hasattr(w, "_preview_points"):
+                    w._preview_points = None
+                if hasattr(w, "update_from_model"):
+                    w.update_from_model()
+                if getattr(self, "_initial_pos", None) is not None and hasattr(w, "setPos"):
+                    w.setPos(self._initial_pos)
+                if getattr(w, "is_rotatable", False) and hasattr(w, "setRotation"):
+                    if not (self.model is not None and self.model.contains("angle")):
+                        w.setRotation(self._initial_rotation)
+                if getattr(w, "supports_shear", False) and hasattr(w, "set_shear_deg"):
+                    if not (self.model is not None and self.model.contains("shearangle")):
+                        w.set_shear_deg(self._initial_shear)
+            finally:
+                w._ignore_position_change = prev_ign
+                w._preview_no_model_write = prev_no_write
+            # Khôi phục lại snapshot model sau update_from_model() (tránh setter color ghi QColor đè hex).
+            if getattr(self, "_initial_model_data", None) is not None and getattr(self, "model", None) is not None:
+                self.model.data.clear()
+                self.model.data.update(self._initial_model_data)
+                if self._initial_model_props is not None and isinstance(getattr(self.model, "properties", None), dict):
+                    self.model.properties.clear()
+                    self.model.properties.update(self._initial_model_props)
+            sc = w.scene() if hasattr(w, "scene") else None
+            if sc is not None:
+                sc.update()
         super().reject()

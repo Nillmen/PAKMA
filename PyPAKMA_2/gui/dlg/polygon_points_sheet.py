@@ -54,6 +54,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
         self._rows = []       # [(point_name, mode_combo, ref_combo, x_edit, y_edit)]
         self._var_rows = []   # [(var_x_combo, var_y_combo)]
         self._saved_nums = [] # [(orig_x_scene, orig_y_scene)]
+        self._loading = False
+        self._loaded_once = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(8, 8, 8, 8)
@@ -239,15 +241,83 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 var_y_combo.setProperty("_saved_val_text", format_number(y_scene_to_user(orig_y)))
 
         mode_combo.currentIndexChanged.connect(
-            lambda _i, r=row: self._sync_row_enabled(r))
+            lambda _i, r=row: (self._sync_row_enabled(r), self._on_live_preview_trigger()))
+        ref_combo.currentIndexChanged.connect(self._on_live_preview_trigger)
         var_x_combo.currentIndexChanged.connect(
-            lambda _i, cb=var_x_combo, ed=x_edit: self._on_var_changed(cb, ed))
+            lambda _i, cb=var_x_combo, ed=x_edit: (self._on_var_changed(cb, ed), self._on_live_preview_trigger()))
         var_y_combo.currentIndexChanged.connect(
-            lambda _i, cb=var_y_combo, ed=y_edit: self._on_var_changed(cb, ed))
+            lambda _i, cb=var_y_combo, ed=y_edit: (self._on_var_changed(cb, ed), self._on_live_preview_trigger()))
+        x_edit.textChanged.connect(self._on_live_preview_trigger)
+        y_edit.textChanged.connect(self._on_live_preview_trigger)
         self._rows.append((point, mode_combo, ref_combo, x_edit, y_edit))
         self._var_rows.append((var_x_combo, var_y_combo))
         self._saved_nums.append((orig_x, orig_y))
         self._sync_row_enabled(row)
+
+    def _on_live_preview_trigger(self, *_args):
+        if getattr(self, "_loading", False) or not getattr(self, "_loaded_once", False):
+            return
+        self.preview_live()
+
+    def preview_live(self):
+        """Xem trước SỐNG hình học các đỉnh Polygon trên Canvas mà không ghi model."""
+        if self.model is None or self.geometry is None or self.widget is None:
+            return
+        if not hasattr(self.widget, "preview_points_visual"):
+            return
+        points = self._points()
+        if not points:
+            return
+        from model.widget_model import WidgetModel
+        tmp = WidgetModel(getattr(self.model, "name", ""))
+        tmp.data = dict(self.model.data)
+        self._write_rows_to_model(tmp)
+        # Đọc tọa độ gốc từ model (bỏ qua _preview_points tạm) để đỉnh Fixed không trôi khi preview lặp.
+        prev_pts = getattr(self.widget, "_preview_points", None)
+        self.widget._preview_points = None
+        try:
+            visiting = set()
+            coords = {
+                p: resolve_point_live(
+                    tmp, p, self._lookup, visiting, self.geometry,
+                    eval_var=self._eval_var_design,
+                )
+                for p in points
+            }
+        except Exception:
+            self.widget._preview_points = prev_pts
+            return
+        self.widget.preview_points_visual(coords)
+
+    def _write_rows_to_model(self, target_model):
+        for i, (point, mode_combo, ref_combo, x_edit, y_edit) in enumerate(self._rows):
+            var_x_cb, var_y_cb = self._var_rows[i]
+            orig_x, orig_y = self._saved_nums[i]
+            mode = mode_combo.currentData() or MODE_ABSOLUTE
+            vx = str(var_x_cb.currentData() or "").strip()
+            vy = str(var_y_cb.currentData() or "").strip()
+            if mode == MODE_FIXED:
+                binding = PointBinding(mode=MODE_FIXED)
+            elif mode == MODE_RELTO:
+                binding = PointBinding(
+                    mode=MODE_RELTO,
+                    ref_point=str(ref_combo.currentData() or ""),
+                    dx=orig_x if vx else self._num(x_edit, 0.0),
+                    dy=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+                    var_x=vx, var_y=vy,
+                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
+                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
+                )
+            else:
+                binding = PointBinding(
+                    mode=MODE_ABSOLUTE,
+                    x=orig_x if vx else self._num(x_edit, 0.0),
+                    y=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+                    var_x=vx, var_y=vy,
+                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
+                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
+                )
+            write_binding(target_model, point, binding)
 
     def _sync_row_enabled(self, row: int):
         _, mode_combo, ref_combo, x_edit, y_edit = self._rows[row]
@@ -264,27 +334,32 @@ class PolygonPointsSheet(PropertyDialogSheet):
 
     # ------------------------------------------------------------------
     def load_properties(self, model):
-        self.model = model
-        points = self._points()
-        if not points and self.widget is not None:
-            self.widget.point_names = tuple(
-                f"P{i + 1}" for i in range(self.widget._point_count()))
-            points = self.widget.point_names
+        self._loading = True
+        try:
+            self.model = model
+            points = self._points()
+            if not points and self.widget is not None:
+                self.widget.point_names = tuple(
+                    f"P{i + 1}" for i in range(self.widget._point_count()))
+                points = self.widget.point_names
 
-        bindings = [read_binding(model, p, self.geometry) for p in points]
-        extra = [v for b in bindings for v in (b.var_x, b.var_y) if v]
-        available_vars = self._available_variables(extra_vars=extra)
+            bindings = [read_binding(model, p, self.geometry) for p in points]
+            extra = [v for b in bindings for v in (b.var_x, b.var_y) if v]
+            available_vars = self._available_variables(extra_vars=extra)
 
-        self.table.setRowCount(len(points))
-        self._rows = []
-        self._var_rows = []
-        self._saved_nums = []
-        for i, (point, binding) in enumerate(zip(points, bindings)):
-            others = [p for p in points if p != point]
-            self._make_row(i, point, others, binding, available_vars)
-        # Lưu ảnh chụp bảng lúc nạp để dirty-check (tránh ghi đè Geometry khi
-        # người dùng không sửa tab Points).
-        self._loaded_snapshot = self._ui_snapshot()
+            self.table.setRowCount(len(points))
+            self._rows = []
+            self._var_rows = []
+            self._saved_nums = []
+            for i, (point, binding) in enumerate(zip(points, bindings)):
+                others = [p for p in points if p != point]
+                self._make_row(i, point, others, binding, available_vars)
+            # Lưu ảnh chụp bảng lúc nạp để dirty-check (tránh ghi đè Geometry khi
+            # người dùng không sửa tab Points).
+            self._loaded_snapshot = self._ui_snapshot()
+            self._loaded_once = True
+        finally:
+            self._loading = False
 
     def _ui_snapshot(self):
         return tuple(
@@ -318,37 +393,11 @@ class PolygonPointsSheet(PropertyDialogSheet):
 
         from util.constants import ATTR_POS_SOURCE, POS_SOURCE_POINTS
         model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
-
-        for i, (point, mode_combo, ref_combo, x_edit, y_edit) in enumerate(self._rows):
-            var_x_cb, var_y_cb = self._var_rows[i]
-            orig_x, orig_y = self._saved_nums[i]
-            mode = mode_combo.currentData() or MODE_ABSOLUTE
-            vx = str(var_x_cb.currentData() or "").strip()
-            vy = str(var_y_cb.currentData() or "").strip()
-            if mode == MODE_FIXED:
-                binding = PointBinding(mode=MODE_FIXED)
-            elif mode == MODE_RELTO:
-                binding = PointBinding(
-                    mode=MODE_RELTO,
-                    ref_point=str(ref_combo.currentData() or ""),
-                    dx=orig_x if vx else self._num(x_edit, 0.0),
-                    dy=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
-                    var_x=vx, var_y=vy,
-                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
-                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
-                )
-            else:
-                binding = PointBinding(
-                    mode=MODE_ABSOLUTE,
-                    x=orig_x if vx else self._num(x_edit, 0.0),
-                    y=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
-                    var_x=vx, var_y=vy,
-                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
-                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
-                )
-            write_binding(model, point, binding)
+        self._write_rows_to_model(model)
 
         if self.geometry is not None and points:
+            if self.widget is not None and hasattr(self.widget, "_preview_points"):
+                self.widget._preview_points = None
             visiting = set()
             coords = {
                 p: resolve_point_live(

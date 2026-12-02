@@ -172,6 +172,8 @@ class PointBindingSheet(PropertyDialogSheet):
         self.geometry = geometry or BBOX
         self.model = None
         self._objects: List[str] = []
+        self._loading = False
+        self._loaded_once = False
 
         root = QVBoxLayout(self)
         root.setContentsMargins(8, 8, 8, 8)
@@ -368,6 +370,9 @@ class PointBindingSheet(PropertyDialogSheet):
 
         self.combo_null_mode.currentIndexChanged.connect(self._on_null_mode_changed)
         self.combo_null_object.currentIndexChanged.connect(self._on_null_object_changed)
+        self.combo_null_point.currentIndexChanged.connect(self._on_live_preview_trigger)
+        self.edit_null_x.textChanged.connect(self._on_live_preview_trigger)
+        self.edit_null_y.textChanged.connect(self._on_live_preview_trigger)
         abs_lay.addWidget(self.null_box)
         abs_lay.addStretch(1)
 
@@ -445,6 +450,7 @@ class PointBindingSheet(PropertyDialogSheet):
         self.r_polar.toggled.connect(self._on_coord_changed)
         self._on_coord_changed()
         self.combo_object.currentIndexChanged.connect(self._on_object_changed)
+        self.combo_point.currentIndexChanged.connect(self._on_live_preview_trigger)
 
         # ------------------------------- Trang Fixed
         page_fixed = QWidget(self._stack)
@@ -542,7 +548,16 @@ class PointBindingSheet(PropertyDialogSheet):
         relto_lay.addStretch(1)
         self.r_relto_cartesian.toggled.connect(self._on_relto_coord_changed)
         self.r_relto_polar.toggled.connect(self._on_relto_coord_changed)
+        self.combo_relto_point.currentIndexChanged.connect(self._on_live_preview_trigger)
         self._on_relto_coord_changed()
+
+        # Kết nối live preview cho các ô Factor / Phi0 của cả 3 trang Absolute / Relative / Rel. to
+        for _ed in (
+            self.edit_abs_factor_x, self.edit_abs_factor_y, self.edit_abs_phi0,
+            self.edit_ref_factor_x, self.edit_ref_factor_y, self.edit_ref_phi0,
+            self.edit_relto_factor_x, self.edit_relto_factor_y, self.edit_relto_phi0,
+        ):
+            _ed.textChanged.connect(self._on_live_preview_trigger)
 
         self._stack.addWidget(page_abs)     # 0
         self._stack.addWidget(page_ref)     # 1
@@ -679,6 +694,7 @@ class PointBindingSheet(PropertyDialogSheet):
             self._stack_abs_x, self._stack_abs_y,
             self._lbl_abs_phi0, self.edit_abs_phi0,
             self.r_abs_polar.isChecked())
+        self._on_live_preview_trigger()
 
     def _sync_ref_axis_rows(self, *args):
         self._sync_axis_pair(
@@ -687,6 +703,7 @@ class PointBindingSheet(PropertyDialogSheet):
             self._stack_ref_x, self._stack_ref_y,
             self._lbl_ref_phi0, self.edit_ref_phi0,
             self.r_polar.isChecked())
+        self._on_live_preview_trigger()
 
     def _sync_relto_axis_rows(self, *args):
         self._sync_axis_pair(
@@ -695,6 +712,7 @@ class PointBindingSheet(PropertyDialogSheet):
             self._stack_relto_x, self._stack_relto_y,
             self._lbl_relto_phi0, self.edit_relto_phi0,
             self.r_relto_polar.isChecked())
+        self._on_live_preview_trigger()
 
     def _refresh_variables(self, extra_vars=()):
         """Nạp biến mô hình và thuộc tính trực tiếp vật Animation (<Obj>.prop) vào 6 combo trục."""
@@ -767,6 +785,65 @@ class PointBindingSheet(PropertyDialogSheet):
         if self._selected_mode() == MODE_RELTO:
             self._prefill_relto_offset_if_empty()
         self._sync_page()
+        self._on_live_preview_trigger()
+
+    def _on_live_preview_trigger(self, *_args):
+        """Gọi live preview chỉ-hiển-thị khi người dùng tương tác UI (bỏ qua lúc đang nạp)."""
+        if getattr(self, "_loading", False) or not getattr(self, "_loaded_once", False):
+            return
+        self.preview_live()
+
+    def preview_live(self):
+        """Xem trước SỐNG hình học theo cấu hình P1/P2/P3 hiện tại mà KHÔNG ghi ngược vào model."""
+        if self.model is None or self.geometry is None:
+            return
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner else None
+        if widget is None or not hasattr(widget, "preview_points_visual"):
+            return
+        # Nếu đang nhúng trong OrtSheet và người dùng đang ở trang Formula thì không preview Points.
+        if owner is not None:
+            from util.constants import POS_SOURCE_POINTS
+            for sh in getattr(owner, "sheets", []) or []:
+                if hasattr(sh, "current_pos_source") and hasattr(sh, "point_sheets"):
+                    if sh.current_pos_source() != POS_SOURCE_POINTS:
+                        return
+                    break
+
+        from model.widget_model import WidgetModel
+        tmp = WidgetModel(getattr(self.model, "name", ""))
+        tmp.data = dict(self.model.data)
+
+        siblings = []
+        if owner is not None:
+            if hasattr(owner, "all_point_sheets") and callable(owner.all_point_sheets):
+                try:
+                    siblings = list(owner.all_point_sheets(built_only=True))
+                except TypeError:
+                    siblings = list(owner.all_point_sheets())
+            else:
+                siblings = list(getattr(owner, "sheets", None) or [])
+        if self not in siblings:
+            siblings.append(self)
+
+        for ps in siblings:
+            if isinstance(ps, PointBindingSheet):
+                b = ps._binding_from_ui()
+                write_binding(tmp, ps.point_name, b)
+                ps._write_null(tmp, ps.point_name, b.mode == MODE_ABSOLUTE)
+
+        try:
+            visiting = set()
+            coords = {
+                p: resolve_point_live(
+                    tmp, p, self._lookup, visiting, self.geometry,
+                    eval_var=self._eval_var_design,
+                )
+                for p in self.points
+            }
+        except Exception:
+            return
+        widget.preview_points_visual(coords)
 
     def _prefill_relto_offset_if_empty(self):
         """Học PAKMA: bấm sang Rel. to tự điền khoảng lệch thực tế (this - other)
@@ -910,6 +987,7 @@ class PointBindingSheet(PropertyDialogSheet):
         self._populate_ref_point_combo(
             self.combo_null_point, str(self.combo_null_object.currentData() or "")
         )
+        self._on_live_preview_trigger()
 
     def _on_object_changed(self, *args):
         """Ở Relative/Following mà chưa chọn vật -> khoá Point/dx/dy.
@@ -927,6 +1005,7 @@ class PointBindingSheet(PropertyDialogSheet):
                   self.edit_ref_factor_x, self.edit_ref_factor_y,
                   self.edit_ref_phi0):
             w.setEnabled(enabled)
+        self._on_live_preview_trigger()
 
     def _on_coord_changed(self):
         """Nhãn ô nhập của trang Relative/Following theo hệ toạ độ."""
@@ -967,6 +1046,7 @@ class PointBindingSheet(PropertyDialogSheet):
         rel_vis = mode == NULL_MODE_RELATIVE
         self.null_abs_row.setVisible(abs_vis)
         self.null_rel_row.setVisible(rel_vis)
+        self._on_live_preview_trigger()
 
     @property
     def cb_show_names(self):
@@ -987,15 +1067,20 @@ class PointBindingSheet(PropertyDialogSheet):
 
     # --------------------------------------------------------------- dữ liệu
     def load_properties(self, model):
-        self.model = model
-        self._refresh_objects()
-        binding = self._read_binding(model, self.point_name)
-        self._refresh_variables(extra_vars=(binding.var_x, binding.var_y))
-        self._apply_binding(binding)
-        self._apply_null(self._read_null(model, self.point_name))
-        # Ghi nhận trạng thái UI lúc nạp để dirty-check (tránh ghi đè Geometry
-        # khi người dùng không chỉnh gì bên các tab P1/P2/P3).
-        self._loaded_snapshot = self._ui_snapshot()
+        self._loading = True
+        try:
+            self.model = model
+            self._refresh_objects()
+            binding = self._read_binding(model, self.point_name)
+            self._refresh_variables(extra_vars=(binding.var_x, binding.var_y))
+            self._apply_binding(binding)
+            self._apply_null(self._read_null(model, self.point_name))
+            # Ghi nhận trạng thái UI lúc nạp để dirty-check (tránh ghi đè Geometry
+            # khi người dùng không chỉnh gì bên các tab P1/P2/P3).
+            self._loaded_snapshot = self._ui_snapshot()
+            self._loaded_once = True
+        finally:
+            self._loading = False
 
     def _ui_snapshot(self):
         """Ảnh chụp trạng thái UI hiện tại (binding + null) cho dirty-check."""

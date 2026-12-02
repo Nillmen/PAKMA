@@ -149,7 +149,10 @@ class PolygonWidget(Widget):
             return True
 
     def _raw_points(self) -> List[QPointF]:
-        """Toạ độ cục bộ của các đỉnh, đọc thẳng từ model (không sửa gì)."""
+        """Toạ độ cục bộ của các đỉnh, đọc thẳng từ model (ưu tiên _preview_points nếu đang live preview)."""
+        preview_pts = getattr(self, "_preview_points", None)
+        if preview_pts is not None:
+            return [QPointF(p) for p in preview_pts]
         pts: List[QPointF] = []
         for i in range(self._point_count()):
             data = self.model.get(f"p{i:02d}")
@@ -169,6 +172,7 @@ class PolygonWidget(Widget):
 
     def _write_points(self, points: List[QPointF]):
         """Ghi toàn bộ đỉnh vào model và dọn các khóa pNN còn thừa."""
+        self._preview_points = None
         old_count = self._point_count()
         for i, p in enumerate(points):
             self.model.put(f"p{i:02d}", (float(p.x()), float(p.y())))

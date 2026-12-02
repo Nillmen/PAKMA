@@ -456,6 +456,13 @@ class OrtSheet(PropertyDialogSheet):
 
             self.edit_x.validation_changed.connect(self._live_preview_location)
             self.edit_y.validation_changed.connect(self._live_preview_location)
+            self.edit_w.validation_changed.connect(self._live_preview_size)
+            self.edit_h.validation_changed.connect(self._live_preview_size)
+            if self.angles is not None:
+                self.angles.edit_angle.validation_changed.connect(self._live_preview_angle)
+                self.angles.rad_deg.toggled.connect(self._live_preview_angle)
+                if self.angles.edit_shear is not None:
+                    self.angles.edit_shear.validation_changed.connect(self._live_preview_shear)
 
             self.edit_x.set_result_label(self.res_x)
             self.edit_y.set_result_label(self.res_y)
@@ -747,12 +754,14 @@ class OrtSheet(PropertyDialogSheet):
             pass
         self._fromto_angle_is_rad = to_rad
 
-    def _live_preview_fromto(self, *_args):
+    def _live_preview_fromto(self, *args, force: bool = False):
         """Xem trước sống vị trí 2 đầu mút khi gõ công thức trên trang Formula 2 điểm."""
+        if getattr(self, "_loading_sheet", False):
+            return
         if not self._is_fromto or self.current_pos_source() != POS_SOURCE_LOCATION:
             return
         st = getattr(self, "_loaded_fromto_state", None)
-        if st is not None:
+        if st is not None and not force:
             if (self.edit_start_x.text().strip() == st.get("x1")
                     and self.edit_start_y.text().strip() == st.get("y1")
                     and self.edit_end_x.text().strip() == st.get("x2")
@@ -960,12 +969,31 @@ class OrtSheet(PropertyDialogSheet):
 
         self._update_stack_policies()
         if sync_refit:
+            self._sync_live_preview_for_active_mode()
             owner = self.get_owner()
             if owner is not None:
                 if hasattr(owner, "_update_input_assistance_state"):
                     owner._update_input_assistance_state()
                 if hasattr(owner, "_refit_width_to_content"):
                     owner._refit_width_to_content()
+
+    def _sync_live_preview_for_active_mode(self):
+        """Đồng bộ tức thì xem trước trên Canvas khi người dùng bấm đổi giữa Points ↔ Formula."""
+        if getattr(self, "_loading_sheet", False):
+            return
+        if self.current_pos_source() == POS_SOURCE_POINTS:
+            if self.polygon_points_sheet is not None:
+                self.polygon_points_sheet.preview_live()
+            else:
+                built = self._built_point_sheets()
+                if built:
+                    built[0].preview_live()
+            return
+        if self._is_fromto:
+            self._live_preview_fromto(force=True)
+        else:
+            self._preview_location(force=True)
+            self._live_preview_size(force=True)
 
     def _built_point_sheets(self) -> list:
         """Trả về các PointBindingSheet ĐÃ khởi tạo (không kích hoạt lazy-build P2/P3)."""
@@ -1127,6 +1155,10 @@ class OrtSheet(PropertyDialogSheet):
         cho widget (vẫn tính theo scene) phải lật lại: số thuần thì đổi dấu,
         công thức giữ nguyên vì engine đánh giá trực tiếp theo hệ scene.
         """
+        if getattr(self, "_loading_sheet", False):
+            return
+        if self.current_pos_source() != POS_SOURCE_LOCATION:
+            return
         st = getattr(self, "_loaded_state", None)
         if st is not None and not force:
             if (self.edit_x.text().strip() == st.get("x")
@@ -1146,6 +1178,48 @@ class OrtSheet(PropertyDialogSheet):
         widget.preview_location_from_text(self.edit_x.text(), self.edit_y.text(),
                                           anchor_name=self._selected_anchor(),
                                           base_x=base_x, base_y=base_y)
+
+    def _live_preview_size(self, *args, force: bool = False):
+        """Xem trước SỐNG Width / Height ở trang Formula (không ghi model)."""
+        if getattr(self, "_loading_sheet", False):
+            return
+        if self.current_pos_source() != POS_SOURCE_LOCATION or self._is_fromto:
+            return
+        if self.edit_w is None or self.edit_h is None:
+            return
+        st = getattr(self, "_loaded_state", None)
+        if st is not None and not force:
+            if (self.edit_w.text().strip() == st.get("w")
+                    and self.edit_h.text().strip() == st.get("h")):
+                return
+        widget = self._resolve_owner_widget()
+        if widget is not None and hasattr(widget, "preview_size_from_text"):
+            widget.preview_size_from_text(self.edit_w.text(), self.edit_h.text())
+
+    def _live_preview_angle(self, *args):
+        """Xem trước SỐNG góc xoay (Rotation) trên Canvas (dùng cho cả Points & Formula)."""
+        if getattr(self, "_loading_sheet", False) or self.angles is None:
+            return
+        st = getattr(self, "_loaded_state", None)
+        cur_txt = self.angles.edit_angle.text().strip()
+        cur_deg = bool(self.angles.rad_deg.isChecked())
+        if st is not None and cur_txt == st.get("angle") and cur_deg == st.get("angle_deg"):
+            return
+        widget = self._resolve_owner_widget()
+        if widget is not None and hasattr(widget, "preview_angle_from_text"):
+            widget.preview_angle_from_text(cur_txt, in_deg=cur_deg)
+
+    def _live_preview_shear(self, *args):
+        """Xem trước SỐNG góc xiên (Shear) trên Canvas (dùng cho cả Points & Formula)."""
+        if getattr(self, "_loading_sheet", False) or self.angles is None or self.angles.edit_shear is None:
+            return
+        st = getattr(self, "_loaded_state", None)
+        cur_txt = self.angles.edit_shear.text().strip()
+        if st is not None and cur_txt == st.get("shear"):
+            return
+        widget = self._resolve_owner_widget()
+        if widget is not None and hasattr(widget, "preview_shear_from_text"):
+            widget.preview_shear_from_text(cur_txt)
 
     def _on_anchor_button_clicked(self):
         """Bấm một điểm neo trong lưới 3x3:
@@ -1500,6 +1574,13 @@ class OrtSheet(PropertyDialogSheet):
         return format_number(v)
 
     def load_properties(self, model: WidgetModel):
+        self._loading_sheet = True
+        try:
+            self._load_properties_body(model)
+        finally:
+            self._loading_sheet = False
+
+    def _load_properties_body(self, model: WidgetModel):
         self._loaded_model = model
         # Nạp các sheet Đa điểm đã khởi tạo (P2/P3 sẽ tự nạp khi được mở)
         for ps in self._built_point_sheets():
@@ -1619,6 +1700,10 @@ class OrtSheet(PropertyDialogSheet):
             "y0": self.edit_y0.text().strip(),
             "rel": rel,
             "anchor": _anch,
+            "angle": self.angles.edit_angle.text().strip() if self.angles is not None else "",
+            "angle_deg": bool(self.angles.rad_deg.isChecked()) if self.angles is not None else True,
+            "shear": (self.angles.edit_shear.text().strip()
+                      if (self.angles is not None and self.angles.edit_shear is not None) else ""),
             "raw_w": w0,
             "raw_h": h0,
             "raw_ax": design_ax if not xterm else None,
