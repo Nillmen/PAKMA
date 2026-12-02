@@ -121,3 +121,59 @@ def test_tc7_212_bam_than_widget_khi_dang_ve_uu_tien_di_chuyen(qapp, qtbot):
     assert scene.current_tool == Icons.POINTER           # tu dong ve mui ten
     so_luong_sau = len([i for i in scene.items() if isinstance(i, RectWidget)])
     assert so_luong_sau == so_luong_truoc               # khong them rect moi
+
+
+def test_switching_tool_mid_polygon_does_not_block_widget_placement(qapp, qtbot):
+    """Đang vẽ dở Polygon mà đổi sang công cụ khác (Rect) -> huỷ polygon dở và đặt được Rect bình thường."""
+    scene, view, r = _mo_view(qtbot)
+    scene.set_tool(Icons.SHAPE_POLYGON)
+    _nhan_trai(view, QPoint(60, 60))
+    assert scene.mouse_control.state == scene.mouse_control.STATE_POLYGON_DRAWING
+
+    scene.set_tool(Icons.SHAPE_RECT)
+    assert scene.mouse_control.state == scene.mouse_control.STATE_IDLE
+    assert scene.mouse_control.polygon_strategy is None
+
+    so_luong_truoc = len([i for i in scene.items() if isinstance(i, RectWidget)])
+    _nhan_trai(view, QPoint(80, 80))
+    so_luong_sau = len([i for i in scene.items() if isinstance(i, RectWidget)])
+    assert so_luong_sau == so_luong_truoc + 1
+
+
+def test_point_marker_margin_around_rect_does_not_block_placement(qapp, qtbot):
+    """Nhấp ở mép ngoài 10px quanh Rect (nằm trong POINT_MARKER_MARGIN 26px nhưng ngoài thân rect)
+    vẫn tạo được widget mới, không bị _widget_body_at hiểu nhầm là bấm lên thân."""
+    scene, view, r = _mo_view(qtbot)
+    r.setSelected(False)
+    scene.set_tool(Icons.SHAPE_RECT)
+    so_luong_truoc = len([i for i in scene.items() if isinstance(i, RectWidget)])
+
+    # r ở (300,300), rect = 100x60 (x in 250..350) -> x=240 cách mép trái 10px (vẫn trong boundingRect 224..376)
+    outside_margin_pt = view.mapFromScene(QPointF(240, 300))
+    assert view._widget_body_at(outside_margin_pt) is None
+    _nhan_trai(view, outside_margin_pt)
+    so_luong_sau = len([i for i in scene.items() if isinstance(i, RectWidget)])
+    assert so_luong_sau == so_luong_truoc + 1
+
+
+def test_delete_all_and_design_mode_clear_polygon_drawing_state(qapp, qtbot):
+    """delete_all() hoặc rời Design mode khi đang vẽ dở Polygon đều phải dọn sạch STATE_POLYGON_DRAWING."""
+    scene, view, r = _mo_view(qtbot)
+    scene.set_tool(Icons.SHAPE_POLYGON)
+    _nhan_trai(view, QPoint(60, 60))
+    assert scene.mouse_control.state == scene.mouse_control.STATE_POLYGON_DRAWING
+
+    scene.set_design_mode(False)
+    assert scene.mouse_control.state == scene.mouse_control.STATE_IDLE
+    assert scene.mouse_control.polygon_strategy is None
+
+    scene.set_design_mode(True)
+    scene.set_tool(Icons.SHAPE_POLYGON)
+    _nhan_trai(view, QPoint(60, 60))
+    assert scene.mouse_control.state == scene.mouse_control.STATE_POLYGON_DRAWING
+
+    scene.delete_all()
+    assert scene.mouse_control.state == scene.mouse_control.STATE_IDLE
+    assert scene.mouse_control.polygon_strategy is None
+
+

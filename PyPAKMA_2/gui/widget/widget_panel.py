@@ -259,10 +259,27 @@ class WidgetPanel(QGraphicsScene):
         self.is_design_mode: bool = True
         self._pick_request = None  # (mode: "point"|"widget", callback)
 
+    def cancel_active_interaction(self):
+        """Dọn dẹp thao tác tương tác đang dở trên Canvas (vẽ đa giác, dây nối, hộp chọn)."""
+        mc = getattr(self, "mouse_control", None)
+        if mc is not None:
+            if getattr(mc, "polygon_strategy", None) is not None:
+                mc.polygon_strategy.cleanup(reset_tool=False)
+            if getattr(mc, "rubberband_strategy", None) is not None:
+                mc.rubberband_strategy.cleanup()
+                mc.rubberband_strategy = None
+                mc.state = mc.STATE_IDLE
+            if getattr(mc, "state", None) == mc.STATE_MARQUEE:
+                mc.state = mc.STATE_IDLE
+                if mc.marquee_box in self.items():
+                    self.removeItem(mc.marquee_box)
+                mc.marquee_origin = None
+
     def set_design_mode(self, design: bool):
         """Thiết lập chế độ thiết kế / tương tác cho Scene và toàn bộ các Widget (Ánh xạ từ WidgetPanel.java)."""
         self.is_design_mode = bool(design)
         if not design:
+            self.cancel_active_interaction()
             self.clearSelection()
         for item in self.items():
             if isinstance(item, Widget):
@@ -270,7 +287,10 @@ class WidgetPanel(QGraphicsScene):
 
     def set_tool(self, tool_id: str):
         """Thiết lập công cụ vẽ đang được chọn."""
+        prev_tool = self.current_tool
         self.current_tool = tool_id
+        if prev_tool != tool_id:
+            self.cancel_active_interaction()
         if tool_id == Icons.POINTER:
             self._cancel_rubberband()
             for v in self.views():
@@ -604,6 +624,7 @@ class WidgetPanel(QGraphicsScene):
 
     def request_canvas_pick(self, mode: str, callback) -> None:
         """Bat che do lay 1 diem ('point', Y huong len 0.9.0) hoac 1 widget ('widget') tren canvas."""
+        self.cancel_active_interaction()
         self._pick_request = (mode, callback)
         for v in self.views():
             v.setCursor(Qt.CursorShape.CrossCursor)
@@ -750,6 +771,7 @@ class WidgetPanel(QGraphicsScene):
         được cập nhật lại hoàn toàn (tránh đối tượng 'ma' còn sót trên màn hình)."""
         from util.task_progress import TaskProgress
         from util.i18n import tr
+        self.cancel_active_interaction()
         self._cancel_rubberband()
         # Gom vùng bao của mọi item TRƯỚC khi xóa để sau đó ép repaint đúng vùng
         # (kể cả khi item nằm ngoài sceneRect hoặc để lại vệt pixel cũ).

@@ -401,7 +401,23 @@ class WidgetView(QGraphicsView):
                 continue
             if not (item.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable):
                 continue
-            if item.boundingRect().contains(item.mapFromScene(sp)):
+            local_pt = item.mapFromScene(sp)
+            # boundingRect() của nhiều widget được mở rộng thêm POINT_MARKER_MARGIN (26px)
+            # để tránh vết hằn khi kéo; kiểm tra thân thực (shape() nếu widget có
+            # override, ngược lại rect()) để vùng lề 26px quanh vật không nuốt click tạo mới.
+            has_custom_shape = any(
+                "shape" in cls.__dict__
+                for cls in type(item).__mro__
+                if cls not in (Widget, QGraphicsItem, object)
+            )
+            if has_custom_shape:
+                if item.shape().contains(local_pt):
+                    return item
+            elif callable(getattr(item, "rect", None)) and not (hasattr(item, "p_from") and hasattr(item, "p_to")):
+                body = item.rect()
+                if body is not None and not body.isEmpty() and body.contains(local_pt):
+                    return item
+            elif item.boundingRect().contains(local_pt):
                 return item
         return None
 
