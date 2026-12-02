@@ -183,6 +183,20 @@ POINT_PICKER_LAYOUTS = {
     "circle": {"P1": (0.50, 0.50), "P2": (0.84, 0.30)},
     "tri3": {"P1": (0.50, 0.18), "P2": (0.82, 0.80), "P3": (0.18, 0.80)},
 }
+
+# Sơ đồ chọn nhanh đỉnh P1..PN trong tab Geometry (PolygonVertexPicker)
+POLY_PICKER_WIDTH = 164
+POLY_PICKER_HEIGHT = 116
+COLOR_POLY_PICKER_BG = "#F8FAFC"
+COLOR_POLY_PICKER_BORDER = "#CBD5E1"
+COLOR_POLY_PICKER_TIP = "#64748B"
+COLOR_POLY_PICKER_FILL = "#EFF6FF"
+COLOR_POLY_PICKER_STROKE = "#3B82F6"
+COLOR_POLY_PICKER_HALO = "#93C5FD"
+COLOR_POLY_PICKER_SELECTED = "#2563EB"
+COLOR_POLY_PICKER_HOVER_FILL = "#DBEAFE"
+COLOR_POLY_PICKER_LABEL_SEL = "#1D4ED8"
+COLOR_POLY_PICKER_LABEL = "#334155"
 TAB_DISPLAY = "Display"
 # 0.7.18: tab dinh dang so cua DigitGauge tach khoi "Display" (truoc day trung ten)
 TAB_DIGITS = "Digits"

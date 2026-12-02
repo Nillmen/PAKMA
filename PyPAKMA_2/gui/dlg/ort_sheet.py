@@ -12,7 +12,7 @@ from PyQt6.QtCore import Qt, QPointF
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
     QToolButton, QWidget, QCheckBox, QRadioButton, QButtonGroup, QStackedWidget,
-    QSizePolicy,
+    QSizePolicy, QSpinBox, QPushButton, QMessageBox,
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.dlg.point_picker_widget import PointPickerWidget
@@ -405,20 +405,29 @@ class OrtSheet(PropertyDialogSheet):
         self.angles = None
         self.btn_advanced = None
         self._adv_panel = None
+        self._poly_shape_box = None
+        self.spin_poly_vertices = None
+        self.btn_poly_edit_path = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(10)
 
-        # Thanh chuyển chế độ nguồn điều khiển duy nhất (chỉ hiện với widget hỗ trợ cả 2)
-        if self._dual_mode:
-            self._pos_source_row = self._build_pos_source_row(self, owner_widget)
-            layout.addWidget(self._pos_source_row)
-
         self._pos_source_stack = QStackedWidget(self)
         if self._supports_points:
             self._points_page = self._build_points_page(owner_widget)
             self._pos_source_stack.addWidget(self._points_page)
+
+        # Thanh thuộc tính hình dạng Polygon (Số đỉnh / Khép kín / Sửa trên canvas)
+        # luôn nằm ở đầu tab Geometry để dùng được ở cả 2 chế độ Points & 1 point & Size.
+        if self.polygon_points_sheet is not None:
+            self._poly_shape_box = self._build_polygon_shape_bar(owner_widget)
+            layout.addWidget(self._poly_shape_box)
+
+        # Thanh chuyển chế độ nguồn điều khiển duy nhất (chỉ hiện với widget hỗ trợ cả 2)
+        if self._dual_mode:
+            self._pos_source_row = self._build_pos_source_row(self, owner_widget)
+            layout.addWidget(self._pos_source_row)
 
         if not self.is_points_only:
             if self._is_fromto:
@@ -564,7 +573,9 @@ class OrtSheet(PropertyDialogSheet):
         kind = getattr(owner_widget, "point_geometry_kind", "bbox") if owner_widget else "bbox"
         if kind == "poly":
             from gui.dlg.polygon_points_sheet import PolygonPointsSheet
-            self.polygon_points_sheet = PolygonPointsSheet(owner=self.owner, parent=page)
+            self.polygon_points_sheet = PolygonPointsSheet(
+                owner=self.owner, parent=page, show_closed_checkbox=False,
+            )
             lay.addWidget(self.polygon_points_sheet, 1)
             return page
 
@@ -600,6 +611,72 @@ class OrtSheet(PropertyDialogSheet):
             lay.addWidget(picker_box, 0, Qt.AlignmentFlag.AlignTop)
 
         return page
+
+    def _build_polygon_shape_bar(self, owner_widget) -> QGroupBox:
+        """Khung gọn phía trên cùng cho Polygon: Số đỉnh, Đa giác khép kín và nút sửa đỉnh trên canvas."""
+        from util.constants import POLYGON_MIN_POINTS, POLYGON_MAX_POINTS
+        from gui.dlg.dialog_scroll_fit import fit_fixed_width
+
+        box = self.create_sub_panel(tr("sheets.polygon_shape_group", "Polygon"))
+        row = QHBoxLayout(box)
+        row.setContentsMargins(10, 8, 10, 6)
+        row.setSpacing(10)
+
+        lbl_v = QLabel(tr("sheets.polygon_vertices", "Vertices:"), box)
+        self.spin_poly_vertices = QSpinBox(box)
+        self.spin_poly_vertices.setRange(POLYGON_MIN_POINTS, POLYGON_MAX_POINTS)
+        self.spin_poly_vertices.setValue(POLYGON_MIN_POINTS)
+        fit_fixed_width(self.spin_poly_vertices, 58)
+        self.spin_poly_vertices.valueChanged.connect(self._on_poly_vertices_changed)
+        row.addWidget(lbl_v)
+        row.addWidget(self.spin_poly_vertices)
+
+        # Dùng chung trực tiếp chk_closed của PolygonPointsSheet để giữ tương thích 100% API/test.
+        chk = self.polygon_points_sheet.chk_closed
+        chk.setParent(box)
+        row.addWidget(chk)
+
+        row.addStretch(1)
+
+        self.btn_poly_edit_path = QPushButton(
+            tr("menu.edit_path", "Edit path"), box
+        )
+        self.btn_poly_edit_path.setToolTip(
+            tr("sheets.polygon_edit_on_canvas", "Edit vertices on canvas")
+        )
+        self.btn_poly_edit_path.clicked.connect(self._on_poly_edit_on_canvas)
+        row.addWidget(self.btn_poly_edit_path)
+        return box
+
+    def _on_poly_vertices_changed(self, value: int):
+        if getattr(self, "_loading_sheet", False) or self.polygon_points_sheet is None:
+            return
+        cur_n = len(self.polygon_points_sheet._rows)
+        if value == cur_n:
+            return
+        if not self.polygon_points_sheet.change_vertex_count(value):
+            self.spin_poly_vertices.blockSignals(True)
+            self.spin_poly_vertices.setValue(cur_n)
+            self.spin_poly_vertices.blockSignals(False)
+            QMessageBox.information(
+                self,
+                tr("dialog.polygon_points_title", "Vertex count"),
+                tr("dialog.polygon_points_keep_shape",
+                   "Cannot reduce the number of vertices without changing the shape: "
+                   "only vertices lying on a straight edge can be removed. Use "
+                   "\"Edit path\" to drag or insert vertices."),
+            )
+
+    def _on_poly_edit_on_canvas(self):
+        widget = self._resolve_owner_widget()
+        owner = self.get_owner()
+        if owner is not None and hasattr(owner, "_on_ok"):
+            owner._on_ok()
+            if hasattr(owner, "result") and owner.result() != owner.DialogCode.Accepted:
+                return
+        if widget is not None and hasattr(widget, "begin_vertex_edit"):
+            widget.setSelected(True)
+            widget.begin_vertex_edit()
 
     def _build_fromto_formula_page(self, owner_widget) -> QWidget:
         """Trang Công thức chuyên biệt cho vật 2 điểm mút (Spring, Arrow, Vector, Bar, Line, Resistor, Circle)."""
@@ -1615,6 +1692,11 @@ class OrtSheet(PropertyDialogSheet):
             ps.load_properties(model)
         if self.polygon_points_sheet is not None:
             self.polygon_points_sheet.load_properties(model)
+            if self.spin_poly_vertices is not None:
+                n_pts = max(3, len(self.polygon_points_sheet._rows))
+                self.spin_poly_vertices.blockSignals(True)
+                self.spin_poly_vertices.setValue(n_pts)
+                self.spin_poly_vertices.blockSignals(False)
 
         if self.is_points_only:
             self._initial_pos_source = POS_SOURCE_POINTS
@@ -1814,6 +1896,8 @@ class OrtSheet(PropertyDialogSheet):
             return
 
         # --- Chế độ 1 điểm & Kích thước (Location + Anchor + Công thức) ---
+        if self.polygon_points_sheet is not None:
+            self.polygon_points_sheet.save_shape_options(model)
         if self._dual_mode:
             model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
         for _edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):

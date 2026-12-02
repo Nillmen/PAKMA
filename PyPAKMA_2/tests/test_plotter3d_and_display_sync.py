@@ -527,3 +527,80 @@ def test_group3_gauges_properties_match_initial_values_and_linear_unit_editable(
     assert sc.scale_params()[4] is None
 
 
+# ============================================================================
+# POLYGON PROPERTIES MASTER-DETAIL REDESIGN
+# ============================================================================
+
+def test_polygon_master_detail_layout_picker_sync_and_shape_bar(qtbot):
+    from PyQt6.QtCore import Qt
+    from gui.dlg.ort_sheet import OrtSheet
+    from util.constants import ATTR_IS_CLOSED, ATTR_POINTS_COUNT, POS_SOURCE_LOCATION
+
+    poly = PolygonWidget("poly_redesign")
+    put_on_scene(poly)
+    dlg = poly.create_property_dialog()
+    qtbot.addWidget(dlg)
+
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    ps = ort.polygon_points_sheet
+    assert ps is not None
+
+    # 1. Bảng tóm tắt 3 cột gọn (không thanh cuộn ngang) + sơ đồ PolygonVertexPicker
+    assert ps.table.columnCount() == 3
+    assert ps.table.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    assert ps.vertex_picker is not None
+    assert len(ps.vertex_picker._screen_pts) == 3
+
+    # 2. Chọn đỉnh P2 từ sơ đồ -> đồng bộ bảng, stack chi tiết và tiêu đề khung
+    ps.vertex_picker.vertex_selected.emit(1)
+    assert ps._selected_index == 1
+    assert ps._detail_stack.currentIndex() == 1
+    assert "P2" in ps._detail_box.title()
+
+    # 3. Thanh Polygon (Vertices / Closed / Edit path) vẫn hiển thị khi đổi sang 1 point & Size
+    assert ort._poly_shape_box is not None
+    assert ort.spin_poly_vertices.value() == 3
+    ort.set_pos_source(POS_SOURCE_LOCATION)
+    assert not ort._poly_shape_box.isHidden()
+
+    # 4. Bỏ tick Closed polygon ngay trong chế độ 1 point & Size -> vẫn được lưu đúng
+    ps.chk_closed.setChecked(False)
+    dlg.save_properties()
+    assert poly.model.get_int(ATTR_IS_CLOSED, 1) == 0
+
+    # 5. Đổi số đỉnh 3 -> 5 bằng spin_poly_vertices: xem trước & lưu thành công; Cancel khôi phục nguyên
+    poly2 = PolygonWidget("poly_vcount")
+    put_on_scene(poly2)
+    orig_data = dict(poly2.model.data)
+    dlg2 = poly2.create_property_dialog()
+    qtbot.addWidget(dlg2)
+    ort2 = next(s for s in dlg2.sheets if isinstance(s, OrtSheet))
+    ps2 = ort2.polygon_points_sheet
+    ort2.spin_poly_vertices.setValue(5)
+    assert len(ps2._rows) == 5
+    assert ps2.table.rowCount() == 5
+    assert len(ps2.vertex_picker._screen_pts) == 5
+    # Cancel không ghi bẩn model
+    dlg2.reject()
+    assert poly2.model.get_int(ATTR_POINTS_COUNT, 3) == 3
+    assert dict(poly2.model.data) == orig_data
+
+    # OK thì lưu 5 đỉnh thật
+    dlg3 = poly2.create_property_dialog()
+    qtbot.addWidget(dlg3)
+    ort3 = next(s for s in dlg3.sheets if isinstance(s, OrtSheet))
+    ort3.spin_poly_vertices.setValue(5)
+    dlg3._on_ok()
+    poly2.update_from_model()
+    assert poly2.model.get_int(ATTR_POINTS_COUNT, 0) == 5
+    assert len(poly2._raw_points()) == 5
+
+    # 6. Nút Edit path kích hoạt chế độ sửa đỉnh trực tiếp trên canvas
+    dlg4 = poly2.create_property_dialog()
+    qtbot.addWidget(dlg4)
+    ort4 = next(s for s in dlg4.sheets if isinstance(s, OrtSheet))
+    ort4.btn_poly_edit_path.click()
+    assert poly2.is_vertex_editing() is True
+
+
+
