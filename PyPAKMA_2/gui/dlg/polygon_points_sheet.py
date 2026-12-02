@@ -22,7 +22,12 @@ from util.math_util import format_number
 from util.constants import POLYGON_MIN_POINTS, POLYGON_MAX_POINTS
 from util.point_binding import (
     MODE_ABSOLUTE, MODE_FIXED, MODE_RELTO, PointBinding,
-    point_attr, read_binding, resolve_point_live, write_binding,
+    extract_anim_ref_targets, is_anim_ref_expr, point_attr,
+    point_binding_targets, read_binding, resolve_point_live, write_binding,
+)
+from util.ref_graph import find_cycle
+from gui.dlg.point_binding_sheet import (
+    add_combo_section_header, collect_anim_ref_entries,
 )
 
 _MODES = (
@@ -101,9 +106,24 @@ class PolygonPointsSheet(PropertyDialogSheet):
         for it in scene.items():
             if (getattr(it, "name", "") or "").strip().lower() != t:
                 continue
+            if hasattr(it, "read_point_live") and callable(it.read_point_live):
+                pt = it.read_point_live(ref_point or "P1")
+                if pt is not None:
+                    return pt
             wm = getattr(it, "model", None)
             if wm is not None:
                 return it.point_adapter().read_point(wm, ref_point)
+        return None
+
+    def _eval_var_design(self, expr: str):
+        if not expr or not is_anim_ref_expr(expr):
+            return None
+        w = self._owner_widget()
+        if w is not None and hasattr(w, "_eval_bound_term"):
+            try:
+                return w._eval_bound_term(str(expr).strip(), {}, is_x=True)
+            except Exception:
+                return None
         return None
 
     def _available_variables(self, extra_vars=()):
@@ -111,20 +131,43 @@ class PolygonPointsSheet(PropertyDialogSheet):
             exported = list(self.get_exported_variables() or [])
         except Exception:
             exported = []
-        seen = set()
-        ordered = []
-        for nm in exported + [v for v in extra_vars if v]:
+        anim_refs = collect_anim_ref_entries(self._owner_widget())
+        model_vars = []
+        seen_model = set()
+        for nm in exported:
             s = str(nm or "").strip()
-            if s and s.lower() not in seen:
-                seen.add(s.lower())
-                ordered.append(s)
-        return ordered
+            if s and s.lower() not in seen_model:
+                seen_model.add(s.lower())
+                model_vars.append(s)
+        seen_anim = {s.lower() for s in anim_refs}
+        for v in extra_vars:
+            s = str(v or "").strip()
+            if not s:
+                continue
+            if is_anim_ref_expr(s):
+                if s.lower() not in seen_anim:
+                    seen_anim.add(s.lower())
+                    anim_refs.append(s)
+            elif s.lower() not in seen_model:
+                seen_model.add(s.lower())
+                model_vars.append(s)
+        return model_vars, anim_refs
 
     def _build_var_combo(self, available_vars, selected: str) -> QComboBox:
         cb = QComboBox(self.table)
         cb.addItem(tr("dialog.point_var_const", "Fixed number"), "")
-        for nm in available_vars:
-            cb.addItem(nm, nm)
+        if isinstance(available_vars, tuple) and len(available_vars) == 2:
+            model_vars, anim_refs = available_vars
+        else:
+            model_vars, anim_refs = list(available_vars), []
+        if model_vars:
+            add_combo_section_header(cb, tr("dialog.point_var_group_model", "— Model variables —"))
+            for nm in model_vars:
+                cb.addItem(nm, nm)
+        if anim_refs:
+            add_combo_section_header(cb, tr("dialog.point_var_group_anim", "— Animation objects —"))
+            for ref in anim_refs:
+                cb.addItem(ref, ref)
         sel = (selected or "").strip()
         if sel:
             idx = cb.findData(sel)
@@ -307,8 +350,13 @@ class PolygonPointsSheet(PropertyDialogSheet):
 
         if self.geometry is not None and points:
             visiting = set()
-            coords = {p: resolve_point_live(model, p, self._lookup, visiting, self.geometry)
-                      for p in points}
+            coords = {
+                p: resolve_point_live(
+                    model, p, self._lookup, visiting, self.geometry,
+                    eval_var=self._eval_var_design,
+                )
+                for p in points
+            }
             self.geometry.apply(model, [coords[p] for p in points])
             for p in points:
                 model.put(point_attr(p, "x"), _clean(coords[p][0]))
@@ -362,7 +410,52 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 "dialog.point_cycle_ref",
                 "Circular P1/P2 reference: {path}. Two elements cannot "
                 "reference each other's points.", path=" -> ".join(cycle))
+
+        # Chặn vòng tham chiếu chéo đối tượng qua <Obj>.prop trong X var / Y var.
+        cross_cycle = self._detect_cross_object_cycle()
+        if cross_cycle:
+            return False, self.table, tr(
+                "dialog.point_cycle_ref",
+                "Circular P1/P2 reference: {path}. Two elements cannot "
+                "reference each other's points.", path=" -> ".join(cross_cycle))
         return True, None, ""
+
+    def _detect_cross_object_cycle(self):
+        w = self._owner_widget()
+        if w is None or not hasattr(w, "scene"):
+            return None
+        scene = w.scene()
+        if scene is None:
+            return None
+        from gui.widget.widget import Widget
+        my_name = (getattr(w, "name", "") or "").strip().lower()
+        if not my_name:
+            return None
+        my_refs = set()
+        for (point, mode_combo, _ref_c, _xe, _ye), (vxc, vyc) in zip(self._rows, self._var_rows):
+            if mode_combo.currentData() == MODE_FIXED:
+                continue
+            my_refs.update(extract_anim_ref_targets(str(vxc.currentData() or "")))
+            my_refs.update(extract_anim_ref_targets(str(vyc.currentData() or "")))
+        if not my_refs:
+            return None
+        names, graph = {my_name}, {my_name: my_refs}
+        for it in scene.items():
+            if it is w or not isinstance(it, Widget):
+                continue
+            if getattr(it, "_is_handle", False) or getattr(it, "_is_modifier", False):
+                continue
+            wm = getattr(it, "model", None)
+            if wm is None:
+                continue
+            nm = (getattr(it, "name", "") or getattr(wm, "name", "") or "").strip().lower()
+            if not nm:
+                continue
+            names.add(nm)
+            graph[nm] = point_binding_targets(wm, getattr(it, "point_names", ("P1", "P2")))
+        for nm in list(graph):
+            graph[nm] = (graph[nm] & names) - {nm}
+        return find_cycle(graph, my_name)
 
     @staticmethod
     def _is_number(text: str) -> bool:

@@ -13,8 +13,14 @@ from gui.widget.arrow_widget import ArrowWidget
 from util.constants import (
     ATTR_TERM_X, ATTR_TERM_Y,
     ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
+    POS_SOURCE_LOCATION, POS_SOURCE_POINTS,
 )
 from util.i18n import tr
+from util.point_binding import (
+    find_broken_point_links,
+    update_point_binding_offsets,
+    detach_point_bindings_to_fixed,
+)
 
 # Ten doi tuong scene duoc tham chieu trong term: <Ten>.prop ( cung dinh dang
 # ma arrow_widget/formula_line_edit dung de trich ten vat duoc tro toi).
@@ -38,6 +44,7 @@ class WidgetDesignControl(ControlStrategy):
         # Vi tri luc BAM chuot cua moi widget trong scene (ke ca vat khong duoc
         # chon) -> do delta THUC TE luc tha, xem _press_deltas.
         self._press_positions: Dict[Widget, QPointF] = {}
+        self._press_point_positions: Dict[Widget, dict] = {}
         self.is_dragging = False
 
     def mouse_press(self, event: QGraphicsSceneMouseEvent) -> bool:
@@ -90,6 +97,7 @@ class WidgetDesignControl(ControlStrategy):
         # vẫn bám theo vật được kéo qua refresh_formula_dependents -> lúc thả
         # phải biết nó có dịch CÙNG delta hay không (xem _press_deltas).
         self._press_positions = {}
+        self._press_point_positions = {}
         if self.panel:
             for item in self.panel.items():
                 if not isinstance(item, Widget):
@@ -97,6 +105,17 @@ class WidgetDesignControl(ControlStrategy):
                 if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
                     continue
                 self._press_positions[item] = QPointF(item.scenePos())
+                if getattr(item, "supports_point_binding", False) and hasattr(item, "read_point_live"):
+                    pts_snap = {}
+                    for pt in getattr(item, "point_names", ("P1", "P2")):
+                        try:
+                            val = item.read_point_live(pt)
+                        except Exception:
+                            val = None
+                        if val is not None:
+                            pts_snap[pt.strip().lower()] = val
+                    if pts_snap:
+                        self._press_point_positions[item] = pts_snap
 
         # Chot baseline tinh do lech tuy doi cho ArrowWidget co dau goc (from)
         # bi neo elastic, de itemChange khong cong don delta gay bung no hinh hoc
@@ -161,27 +180,49 @@ class WidgetDesignControl(ControlStrategy):
 
         if moves:
             # Part E (tap trung, gop ca selection nhieu doi tuong): doi chieu
-            # ket qua cong thuc cua MOI widget bi dich. Chi term DETERMINED can
-            # hoi ("Formula will be removed" - mat lien ket); term UNDETERMINED
-            # duoc GIU LAI va KHONG hoi (popup vang da bo theo yeu cau).
-            # Cancel hop thoai DETERMINED -> khoi phuc TOAN BO ve vi tri cu (mot
-            # lan keo ghi de dong thoi moi term vi tri nen khong the chap nhan bo
-            # phan). Accept -> chay lenh dich + xoa cac term DETERMINED lien quan.
+            # ket qua cong thuc cua MOI widget bi dich (che do Formula) va
+            # lien ket diem P1/P2 (che do Points).
             affected_det = []
+            affected_pts = []
             # Delta THỰC TẾ của mọi vật trong scene (gồm cả vật neo bám theo chứ
             # không được chọn) -> rigid-group nhận đúng "cùng dịch 1 delta".
             deltas = self._press_deltas(moves)
             for widget in moves:
-                det, _undet = self._move_affected_terms(widget, moves, deltas)
-                if det:
-                    affected_det.append((widget, det))
+                eff_src = (
+                    widget.effective_pos_source()
+                    if hasattr(widget, "effective_pos_source")
+                    else POS_SOURCE_LOCATION
+                )
+                if eff_src == POS_SOURCE_POINTS and getattr(widget, "supports_point_binding", False):
+                    mdl = getattr(widget, "model", None)
+                    if mdl is not None:
+                        pts = getattr(widget, "point_names", ("P1", "P2"))
+                        own = moves[widget]
+                        own_delta = (own[1].x() - own[0].x(), own[1].y() - own[0].y())
+                        broken = find_broken_point_links(
+                            mdl,
+                            points=pts,
+                            moved_points=pts,
+                            deltas=deltas,
+                            self_name=getattr(widget, "name", ""),
+                            own_delta=own_delta,
+                            geometry=widget.point_adapter(),
+                        )
+                        if broken:
+                            affected_pts.append((widget, broken))
+                else:
+                    det, _undet = self._move_affected_terms(widget, moves, deltas)
+                    if det:
+                        affected_det.append((widget, det))
 
             proceed = True
             if affected_det and not self._ask_formula_overwrite_multi(affected_det):
                 proceed = False
-            # UNDETERMINED khong can hoi: term UNDETERMINED duoc GIU LAI o buoc
-            # sau nen khong mat gi; chi DETERMINED (mat lien ket that) moi can
-            # hop thoai xac nhan.
+            pt_action = None
+            if proceed and affected_pts:
+                pt_action = self._ask_point_link_change_multi(affected_pts)
+                if pt_action == "cancel":
+                    proceed = False
             if not proceed:
                 self._restore_moves(moves)
                 self._end_drag_cleanup()
@@ -198,10 +239,7 @@ class WidgetDesignControl(ControlStrategy):
             else:
                 cmd.execute(None)
 
-            # Accept: chi XOA cac term DETERMINED (dong vang lien ket). Term
-            # UNDETERMINED duoc GIU LAI: phep keo chi la tam thoi, cong thuc van
-            # con -> luc chay animation vat nhay ve gia tri cong thuc (chi anh
-            # huong trai nghiem, nen chi can bao, KHONG pha cong thuc).
+            # Accept (Formula): chi XOA cac term DETERMINED (dong vang lien ket).
             for widget, terms in affected_det:
                 model = getattr(widget, "model", None)
                 if not model:
@@ -211,6 +249,23 @@ class WidgetDesignControl(ControlStrategy):
                         model.remove(attr)
                     except Exception:
                         pass
+
+            # Accept (Point Binding): cap nhat do lech (giu lien ket) hoac go sang Fixed.
+            if pt_action == "update_offset":
+                for widget, entries in affected_pts:
+                    model = getattr(widget, "model", None)
+                    if model is not None:
+                        update_point_binding_offsets(model, entries, geometry=widget.point_adapter())
+            elif pt_action == "detach":
+                for widget, entries in affected_pts:
+                    model = getattr(widget, "model", None)
+                    if model is not None:
+                        detach_point_bindings_to_fixed(model, entries, geometry=widget.point_adapter())
+
+            # Dong bo cache P1/P2 tinh (Absolute hang so) cho moi widget vua dich chuyen.
+            for widget in moves:
+                if hasattr(widget, "sync_point_binding_cache_from_geometry"):
+                    widget.sync_point_binding_cache_from_geometry()
 
             # Dinh vi cuoi cung: dam bao widget phu thuoc (moi tang trong chuoi neo,
             # gom ca widget 2 diem mut) deu nam dung o vi tri moi (phong khi khong
@@ -228,6 +283,7 @@ class WidgetDesignControl(ControlStrategy):
                 widget._body_drag_suspend_pin = False
         self._move_model_snapshots.clear()
         self._press_positions.clear()
+        self._press_point_positions.clear()
         self.start_positions.clear()
         self.origin = None
 
@@ -284,6 +340,18 @@ class WidgetDesignControl(ControlStrategy):
             except RuntimeError:  # vật đã bị xóa trong lúc kéo
                 continue
             deltas[nm] = (new_pos.x() - old_pos.x(), new_pos.y() - old_pos.y())
+        # Ghi nhận thêm delta từng điểm P1/P2 (phân biệt đầu đứng yên vs đầu giãn trên Spring/Arrow).
+        for widget, pts_snap in list(getattr(self, "_press_point_positions", {}).items()):
+            nm = (getattr(widget, "name", "") or "").strip().lower()
+            if not nm:
+                continue
+            for pt_low, (ox, oy) in pts_snap.items():
+                try:
+                    cur = widget.read_point_live(pt_low.upper())
+                except Exception:
+                    cur = None
+                if cur is not None:
+                    deltas[f"{nm}.{pt_low}"] = (cur[0] - ox, cur[1] - oy)
         # Bổ sung vật không có trong snapshot (test gọi trực tiếp, không qua press).
         for nm, delta in self._moves_deltas(moves).items():
             deltas.setdefault(nm, delta)
@@ -416,6 +484,17 @@ class WidgetDesignControl(ControlStrategy):
         box.setDefaultButton(cancel)
         box.exec()
         return box.clickedButton() is keep
+
+    def _ask_point_link_change_multi(self, affected) -> str:
+        """1 hộp thoại gộp cho các widget chế độ Points bị phá liên kết P1/P2 khi kéo."""
+        parent = None
+        try:
+            views = self.panel.views() if self.panel else None
+            if views:
+                parent = views[0]
+        except Exception:
+            parent = None
+        return Widget.ask_point_link_change(parent, affected)
 
     def mouse_double_click(self, event: QGraphicsSceneMouseEvent) -> bool:
         """Nhấp đúp chuột để mở hộp thoại thuộc tính hoặc bộ soạn thảo trực tiếp."""

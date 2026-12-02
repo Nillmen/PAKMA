@@ -25,6 +25,7 @@ from util.constants import (
     ATTR_ATTACH_TARGET_END, ATTR_ATTACH_TARGET_START, ATTR_ATTACH_ANCHOR_END, ATTR_ATTACH_ANCHOR_START,
     ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
     ANCHOR_TO_PROPERTY, OBJECT_PROPERTIES, ENDPOINT_ANCHORS,
+    POS_SOURCE_LOCATION, POS_SOURCE_POINTS,
 )
 
 
@@ -40,9 +41,9 @@ class ArrowWidget(Widget):
     point_geometry_kind = "fromto"
 
     def _add_point_binding_sheets(self, pd):
-        """Thêm tab Geometry thống nhất (chỉ trang Đa điểm P1/P2) — đặt TRƯỚC Display."""
+        """Thêm tab Geometry thống nhất (song song Đa điểm P1/P2 và Công thức 2 điểm) — đặt TRƯỚC Display."""
         from gui.dlg.ort_sheet import OrtSheet
-        pd.add_sheet(OrtSheet(pd, points_only=True))
+        pd.add_sheet(OrtSheet(pd))
 
     def _draw_p1p2_markers(self, painter: QPainter):
         """Vẽ nhãn P1/P2 tại 2 điểm mút khi được chọn (giống rect/oval)."""
@@ -150,22 +151,27 @@ class ArrowWidget(Widget):
             self._drag_fixed_tip_scene = self.mapToScene(self.p_to)
         elif spot_type == HOTSPOT_TO:
             self._drag_fixed_tail_scene = self.mapToScene(self.p_from)
-        # Part E: bao ve term cua diem muc bi keo (from -> start terms,
-        # to -> end terms). restore = dat lai 2 diem muc ban dau.
+        # Snapshot toàn bộ model.data trước khi kéo để khôi phục sạch nếu Cancel guard P1/P2.
+        mdl = getattr(self, "model", None)
+        self._drag_model_snapshot = dict(mdl.data) if mdl is not None else None
+        # Part E: bao ve term cua diem muc bi keo (chi khi dang o che do Formula).
         spot_terms = ([ATTR_START_X_TERM, ATTR_START_Y_TERM]
                       if spot_type == HOTSPOT_FROM
                       else [ATTR_END_X_TERM, ATTR_END_Y_TERM])
         sf = QPointF(self._drag_start_from)
         st = QPointF(self._drag_start_to)
-        self._begin_formula_guard(
-            spot_terms,
-            snapshot=(sf, st),
-            changed=lambda: (
-                (self.mapToScene(self.p_from) - sf).manhattanLength() > 0.5
-                or (self.mapToScene(self.p_to) - st).manhattanLength() > 0.5
-            ),
-            restore=lambda: self.set_endpoints(sf, st),
-        )
+        if self.effective_pos_source() == POS_SOURCE_LOCATION:
+            self._begin_formula_guard(
+                spot_terms,
+                snapshot=(sf, st),
+                changed=lambda: (
+                    (self.mapToScene(self.p_from) - sf).manhattanLength() > 0.5
+                    or (self.mapToScene(self.p_to) - st).manhattanLength() > 0.5
+                ),
+                restore=lambda: self.set_endpoints(sf, st),
+            )
+        else:
+            self._formula_guard = None
 
     def continue_dragging_endpoint(self, spot_type: int, scene_pos: QPointF):
         """Kéo rê điểm mút -> Vừa xoay 360 độ vừa thay đổi chiều dài theo thời gian thực."""
@@ -198,6 +204,52 @@ class ArrowWidget(Widget):
         # Part E: hoi bao ve cong thuc TRUOC khi day undo command. Neu Cancel,
         # restore() dua diem muc ve cu -> cur == old -> khong push undo.
         self._finish_formula_guard()
+
+        # Guard liên kết điểm P1/P2 khi kéo 1 đầu mút ở chế độ Points.
+        mdl = getattr(self, "model", None)
+        model_snap = getattr(self, "_drag_model_snapshot", None)
+        self._drag_model_snapshot = None
+        if (mdl is not None
+                and getattr(self, "supports_point_binding", False)
+                and self.effective_pos_source() == POS_SOURCE_POINTS):
+            old_from = getattr(self, "_drag_start_from", None)
+            old_to = getattr(self, "_drag_start_to", None)
+            if old_from is not None and old_to is not None:
+                pt = "P1" if spot_type == HOTSPOT_FROM else "P2"
+                old_pt = old_from if spot_type == HOTSPOT_FROM else old_to
+                cur_pt = self.mapToScene(self.p_from if spot_type == HOTSPOT_FROM else self.p_to)
+                own_delta = (cur_pt.x() - old_pt.x(), cur_pt.y() - old_pt.y())
+                if abs(own_delta[0]) >= 0.5 or abs(own_delta[1]) >= 0.5:
+                    try:
+                        from util.point_binding import (
+                            find_broken_point_links,
+                            update_point_binding_offsets,
+                            detach_point_bindings_to_fixed,
+                        )
+                        geom = self.point_adapter()
+                        broken = find_broken_point_links(
+                            mdl,
+                            points=getattr(self, "point_names", ("P1", "P2")),
+                            moved_points=[pt],
+                            deltas={},
+                            self_name=getattr(self, "name", ""),
+                            own_delta=own_delta,
+                            geometry=geom,
+                        )
+                        if broken:
+                            action = self._ask_point_link_change_for_self(broken)
+                            if action == "cancel":
+                                if model_snap is not None:
+                                    mdl.data.clear()
+                                    mdl.data.update(model_snap)
+                                self.set_endpoints(old_from, old_to)
+                            elif action == "update_offset":
+                                update_point_binding_offsets(mdl, broken, geometry=geom)
+                            elif action == "detach":
+                                detach_point_bindings_to_fixed(mdl, broken, geometry=geom)
+                    except Exception:
+                        pass
+            self.sync_point_binding_cache_from_geometry()
 
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
@@ -339,10 +391,11 @@ class ArrowWidget(Widget):
                 # mot vat, ca 2 mut keo ve TRUNG TAM vat do (length = 0) luc
                 # keo than, va Cancel cung khong hoi duc (term van giai ve
                 # diem trung tam). Attach thuan (khong co term) giu nguyen.
-                has_term_to = bool(
+                is_points_mode = (self.effective_pos_source() == POS_SOURCE_POINTS)
+                has_term_to = (not is_points_mode) and bool(
                     (self.model.get_string(ATTR_END_X_TERM, "") or "").strip()
                     or (self.model.get_string(ATTR_END_Y_TERM, "") or "").strip())
-                has_term_from = bool(
+                has_term_from = (not is_points_mode) and bool(
                     (self.model.get_string(ATTR_START_X_TERM, "") or "").strip()
                     or (self.model.get_string(ATTR_START_Y_TERM, "") or "").strip())
                 # KEO THAN TRUC TIEP (body drag) cua vat dinh vi bang CONG THUC
@@ -594,7 +647,7 @@ class ArrowWidget(Widget):
             return self.mapToScene(self.p_from)
         if prop in ("endx", "endy"):
             return self.mapToScene(self.p_to)
-        if prop in ("middlex", "middley"):
+        if prop in ("center", "middlex", "middley"):
             mid = QPointF((self.p_from.x() + self.p_to.x()) / 2.0,
                           (self.p_from.y() + self.p_to.y()) / 2.0)
             return self.mapToScene(mid)

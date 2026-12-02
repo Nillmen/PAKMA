@@ -8,7 +8,7 @@ mục "Advanced" thu gọn — cơ chế backend giữ nguyên, chỉ đổi ch�
 """
 import math
 from typing import Optional
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QPointF
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
     QToolButton, QWidget, QCheckBox, QRadioButton, QButtonGroup, QStackedWidget,
@@ -25,6 +25,8 @@ from util.constants import (
     LBL_COORD_X, LBL_COORD_Y, LBL_WIDTH, LBL_HEIGHT, LBL_ANCHOR,
     LBL_ANGLE_ROTATION, LBL_ANGLE_SHEAR, LBL_DEGREES, LBL_RADIANS,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
+    ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
+    ATTR_FROM, ATTR_TO, ATTR_IS_POLAR, ATTR_TERM_LENGTH,
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
     ATTR_SELF_ANCHOR, SELF_ANCHOR_GRID, SELF_ANCHOR_DEFAULT,
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
@@ -33,6 +35,7 @@ from util.constants import (
     LBL_POS_SOURCE, LBL_POS_SOURCE_POINTS, LBL_POS_SOURCE_POINTS_TRI,
     LBL_POS_SOURCE_POINTS_POLY, LBL_POS_SOURCE_POINT_SINGLE,
     LBL_POS_SOURCE_LOCATION, LBL_SELECT_POINT,
+    LBL_CARTESIAN_COORDS, LBL_POLAR_COORDS, LBL_LENGTH, LBL_ANGLE_ROT,
 )
 from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
@@ -312,6 +315,11 @@ class OrtSheet(PropertyDialogSheet):
 
         owner_widget = getattr(self.owner, "widget", None) if self.owner else None
         self._supports_points = bool(getattr(owner_widget, "supports_point_binding", False))
+        self._is_fromto = bool(
+            owner_widget is not None
+            and hasattr(owner_widget, "p_from")
+            and hasattr(owner_widget, "p_to")
+        )
         self.is_points_only = bool(
             points_only
             or (owner_widget is not None
@@ -343,6 +351,26 @@ class OrtSheet(PropertyDialogSheet):
         self.res_y = None
         self.res_w = None
         self.res_h = None
+        # Ô công thức riêng cho vật 2 điểm mút (Arrow/Spring/Vector/Bar/Line/Resistor/Circle)
+        self.edit_start_x = None
+        self.edit_start_y = None
+        self.edit_end_x = None
+        self.edit_end_y = None
+        self.edit_length = None
+        self.edit_end_angle = None
+        self.res_start_x = None
+        self.res_start_y = None
+        self.res_end_x = None
+        self.res_end_y = None
+        self.res_length = None
+        self.res_end_angle = None
+        self.rb_fromto_cart = None
+        self.rb_fromto_polar = None
+        self.rb_fromto_deg = None
+        self.rb_fromto_rad = None
+        self._fromto_angle_is_rad = True
+        self._fromto_cart_box = None
+        self._fromto_polar_box = None
         self._anchor_buttons = {}
         self._custom_self_anchor = None
         self._anchor_panel = None
@@ -372,13 +400,16 @@ class OrtSheet(PropertyDialogSheet):
             self._pos_source_stack.addWidget(self._points_page)
 
         if not self.is_points_only:
-            self._location_page = self._build_location_page(owner_widget)
+            if self._is_fromto:
+                self._location_page = self._build_fromto_formula_page(owner_widget)
+            else:
+                self._location_page = self._build_location_page(owner_widget)
             self._pos_source_stack.addWidget(self._location_page)
 
         layout.addWidget(self._pos_source_stack)
 
-        # Khung Góc xoay + mục "Advanced" thu gọn (giữ nguyên 100% cho widget khối)
-        if not self.is_points_only:
+        # Khung Góc xoay + mục "Advanced" thu gọn (chỉ dành cho widget khối, không áp cho 2 điểm mút)
+        if not self.is_points_only and not self._is_fromto:
             if with_rotation:
                 box_rot = self.create_sub_panel(tr('dialog.grp_rotation', GRP_ROTATION))
                 v_rot = QVBoxLayout(box_rot)
@@ -430,6 +461,18 @@ class OrtSheet(PropertyDialogSheet):
             self.edit_y.set_result_label(self.res_y)
             self.edit_w.set_result_label(self.res_w)
             self.edit_h.set_result_label(self.res_h)
+        elif self._is_fromto and not self.is_points_only:
+            for ed, res in (
+                (self.edit_start_x, self.res_start_x),
+                (self.edit_start_y, self.res_start_y),
+                (self.edit_end_x, self.res_end_x),
+                (self.edit_end_y, self.res_end_y),
+                (self.edit_length, self.res_length),
+                (self.edit_end_angle, self.res_end_angle),
+            ):
+                self.register_input_target(ed)
+                ed.set_result_label(res)
+                ed.validation_changed.connect(self._live_preview_fromto)
 
         layout.addStretch()
         self._update_stack_policies()
@@ -528,6 +571,230 @@ class OrtSheet(PropertyDialogSheet):
             lay.addWidget(picker_box, 0, Qt.AlignmentFlag.AlignTop)
 
         return page
+
+    def _build_fromto_formula_page(self, owner_widget) -> QWidget:
+        """Trang Công thức chuyên biệt cho vật 2 điểm mút (Spring, Arrow, Vector, Bar, Line, Resistor, Circle)."""
+        page = QWidget(self._pos_source_stack)
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(10)
+
+        is_circle = bool(owner_widget is not None and "circle" in owner_widget.__class__.__name__.lower())
+
+        # 1. Khung Điểm đầu P1 (hoặc Tâm P1 cho Circle)
+        p1_title = (
+            tr("dialog.fromto_p1_circle", "Center (P1)")
+            if is_circle
+            else tr("dialog.fromto_p1_start", "Start point (P1)")
+        )
+        box_p1 = self.create_sub_panel(p1_title)
+        g1 = QGridLayout(box_p1)
+        g1.setContentsMargins(12, 16, 12, 12)
+        g1.setHorizontalSpacing(10)
+        g1.setVerticalSpacing(8)
+
+        lbl_x1 = QLabel(tr("dialog.coord_x", LBL_COORD_X), box_p1)
+        self.edit_start_x = FormulaLineEdit(box_p1, scope="animation")
+        self.edit_start_x.setPlaceholderText(
+            tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Ball>.centerx"))
+        self.res_start_x = QLabel("", box_p1)
+        self.res_start_x.setObjectName("formulaResultLabel")
+        g1.addWidget(lbl_x1, 0, 0)
+        g1.addWidget(self.edit_start_x, 0, 1)
+        g1.addWidget(self.res_start_x, 0, 2)
+
+        lbl_y1 = QLabel(tr("dialog.coord_y", LBL_COORD_Y), box_p1)
+        self.edit_start_y = FormulaLineEdit(box_p1, scope="animation")
+        self.edit_start_y.setPlaceholderText(
+            tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Ball>.centery"))
+        self.res_start_y = QLabel("", box_p1)
+        self.res_start_y.setObjectName("formulaResultLabel")
+        g1.addWidget(lbl_y1, 1, 0)
+        g1.addWidget(self.edit_start_y, 1, 1)
+        g1.addWidget(self.res_start_y, 1, 2)
+        g1.setColumnStretch(1, 1)
+        v.addWidget(box_p1)
+
+        # 2. Khung Điểm cuối P2 (hoặc Chu vi / Bán kính P2 cho Circle): chọn Cartesian hoặc Polar
+        p2_title = (
+            tr("dialog.fromto_p2_circle", "Perimeter / Radius (P2)")
+            if is_circle
+            else tr("dialog.fromto_p2_end", "End point (P2)")
+        )
+        box_p2 = self.create_sub_panel(p2_title)
+        v2 = QVBoxLayout(box_p2)
+        v2.setContentsMargins(12, 16, 12, 12)
+        v2.setSpacing(8)
+
+        mode_row = QHBoxLayout()
+        mode_row.setContentsMargins(0, 0, 0, 0)
+        mode_row.setSpacing(16)
+        self.rb_fromto_cart = QRadioButton(tr("dialog.cartesian_coords", LBL_CARTESIAN_COORDS), box_p2)
+        self.rb_fromto_polar = QRadioButton(tr("dialog.polar_coords", LBL_POLAR_COORDS), box_p2)
+        self.rb_fromto_cart.setChecked(True)
+        self._fromto_coord_group = QButtonGroup(box_p2)
+        self._fromto_coord_group.addButton(self.rb_fromto_cart, 0)
+        self._fromto_coord_group.addButton(self.rb_fromto_polar, 1)
+        mode_row.addWidget(self.rb_fromto_cart)
+        mode_row.addWidget(self.rb_fromto_polar)
+        mode_row.addStretch(1)
+        v2.addLayout(mode_row)
+
+        # 2a. Descartes (X2, Y2)
+        self._fromto_cart_box = QWidget(box_p2)
+        gc = QGridLayout(self._fromto_cart_box)
+        gc.setContentsMargins(0, 2, 0, 0)
+        gc.setHorizontalSpacing(10)
+        gc.setVerticalSpacing(8)
+        lbl_x2 = QLabel(tr("dialog.coord_x", LBL_COORD_X), self._fromto_cart_box)
+        self.edit_end_x = FormulaLineEdit(self._fromto_cart_box, scope="animation")
+        self.edit_end_x.setPlaceholderText(
+            tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Target>.centerx"))
+        self.res_end_x = QLabel("", self._fromto_cart_box)
+        self.res_end_x.setObjectName("formulaResultLabel")
+        gc.addWidget(lbl_x2, 0, 0)
+        gc.addWidget(self.edit_end_x, 0, 1)
+        gc.addWidget(self.res_end_x, 0, 2)
+
+        lbl_y2 = QLabel(tr("dialog.coord_y", LBL_COORD_Y), self._fromto_cart_box)
+        self.edit_end_y = FormulaLineEdit(self._fromto_cart_box, scope="animation")
+        self.edit_end_y.setPlaceholderText(
+            tr("formula.placeholder_at_object", "Number, formula, or @o (e.g. {example})", example="<Target>.top"))
+        self.res_end_y = QLabel("", self._fromto_cart_box)
+        self.res_end_y.setObjectName("formulaResultLabel")
+        gc.addWidget(lbl_y2, 1, 0)
+        gc.addWidget(self.edit_end_y, 1, 1)
+        gc.addWidget(self.res_end_y, 1, 2)
+        gc.setColumnStretch(1, 1)
+        v2.addWidget(self._fromto_cart_box)
+
+        # 2b. Cực (Length / Radius & Angle)
+        self._fromto_polar_box = QWidget(box_p2)
+        gp = QGridLayout(self._fromto_polar_box)
+        gp.setContentsMargins(0, 2, 0, 0)
+        gp.setHorizontalSpacing(10)
+        gp.setVerticalSpacing(8)
+        len_lbl_txt = (
+            tr("dialog.circle_radius_lbl", "Radius:")
+            if is_circle
+            else tr("dialog.lbl_length", LBL_LENGTH)
+        )
+        lbl_len = QLabel(len_lbl_txt, self._fromto_polar_box)
+        self.edit_length = FormulaLineEdit(self._fromto_polar_box, scope="animation")
+        self.edit_length.setPlaceholderText(
+            tr("sheets.ph_length", "Length or expression (e.g. 100, sqrt(vx^2+vy^2)...)"))
+        self.res_length = QLabel("", self._fromto_polar_box)
+        self.res_length.setObjectName("formulaResultLabel")
+        gp.addWidget(lbl_len, 0, 0)
+        gp.addWidget(self.edit_length, 0, 1)
+        gp.addWidget(self.res_length, 0, 2)
+
+        lbl_ang = QLabel(tr("dialog.lbl_angle_rot", LBL_ANGLE_ROT), self._fromto_polar_box)
+        self.edit_end_angle = FormulaLineEdit(self._fromto_polar_box, scope="animation")
+        self.edit_end_angle.setPlaceholderText(
+            tr("formula.placeholder_num_or_formula", example="0, atan2(vy, vx)..."))
+        install_angle_wrap(self.edit_end_angle, lambda: self.rb_fromto_deg.isChecked())
+        self.res_end_angle = QLabel("", self._fromto_polar_box)
+        self.res_end_angle.setObjectName("formulaResultLabel")
+        gp.addWidget(lbl_ang, 1, 0)
+        gp.addWidget(self.edit_end_angle, 1, 1)
+        gp.addWidget(self.res_end_angle, 1, 2)
+
+        unit_row = QWidget(self._fromto_polar_box)
+        hu = QHBoxLayout(unit_row)
+        hu.setContentsMargins(0, 0, 0, 0)
+        hu.setSpacing(14)
+        hu.addWidget(QLabel(tr("dialog.grp_scale_unit", LBL_SCALE_UNIT), unit_row))
+        self.rb_fromto_rad = QRadioButton(tr("dialog.radians", LBL_RADIANS), unit_row)
+        self.rb_fromto_deg = QRadioButton(tr("dialog.degrees", LBL_DEGREES), unit_row)
+        self.rb_fromto_rad.setChecked(True)
+        self._fromto_unit_group = QButtonGroup(unit_row)
+        self._fromto_unit_group.addButton(self.rb_fromto_rad, 0)
+        self._fromto_unit_group.addButton(self.rb_fromto_deg, 1)
+        hu.addWidget(self.rb_fromto_rad)
+        hu.addWidget(self.rb_fromto_deg)
+        hu.addStretch(1)
+        gp.addWidget(unit_row, 2, 0, 1, 3)
+        gp.setColumnStretch(1, 1)
+        v2.addWidget(self._fromto_polar_box)
+        self._fromto_polar_box.setVisible(False)
+
+        self.rb_fromto_cart.toggled.connect(self._on_fromto_coord_toggled)
+        self.rb_fromto_rad.toggled.connect(self._on_fromto_unit_toggled)
+        v.addWidget(box_p2)
+        return page
+
+    def _on_fromto_coord_toggled(self, *_args):
+        if self._fromto_cart_box is None or self._fromto_polar_box is None:
+            return
+        is_cart = self.rb_fromto_cart.isChecked()
+        self._fromto_cart_box.setVisible(is_cart)
+        self._fromto_polar_box.setVisible(not is_cart)
+        self._live_preview_fromto()
+
+    def _on_fromto_unit_toggled(self, *_args):
+        if self.edit_end_angle is None or self.rb_fromto_rad is None:
+            return
+        to_rad = self.rb_fromto_rad.isChecked()
+        if to_rad == self._fromto_angle_is_rad:
+            return
+        text = self.edit_end_angle.text().strip().replace(",", ".")
+        try:
+            val = float(text)
+            converted = math.radians(val) if to_rad else math.degrees(val)
+            self.edit_end_angle.setText(self._fmt(converted))
+        except ValueError:
+            pass
+        self._fromto_angle_is_rad = to_rad
+
+    def _live_preview_fromto(self, *_args):
+        """Xem trước sống vị trí 2 đầu mút khi gõ công thức trên trang Formula 2 điểm."""
+        if not self._is_fromto or self.current_pos_source() != POS_SOURCE_LOCATION:
+            return
+        st = getattr(self, "_loaded_fromto_state", None)
+        if st is not None:
+            if (self.edit_start_x.text().strip() == st.get("x1")
+                    and self.edit_start_y.text().strip() == st.get("y1")
+                    and self.edit_end_x.text().strip() == st.get("x2")
+                    and self.edit_end_y.text().strip() == st.get("y2")
+                    and self.edit_length.text().strip() == st.get("len")
+                    and self.edit_end_angle.text().strip() == st.get("ang")
+                    and self.rb_fromto_polar.isChecked() == st.get("polar")):
+                return
+        widget = self._resolve_owner_widget()
+        if widget is None or not hasattr(widget, "_endpoint_targets_scene") or not hasattr(widget, "set_endpoints"):
+            return
+        is_polar = bool(self.rb_fromto_polar.isChecked())
+        x1 = widget._finite_term_value(self.edit_start_x.text(), {}, True)
+        y1 = widget._finite_term_value(self.edit_start_y.text(), {}, False)
+        x2 = y2 = length = angle = None
+        if is_polar:
+            length = widget._finite_term_value(self.edit_length.text(), {}, True)
+            ang_txt = self.edit_end_angle.text().strip()
+            if ang_txt:
+                if self.rb_fromto_deg.isChecked():
+                    try:
+                        angle = math.radians(float(ang_txt.replace(",", ".")))
+                    except ValueError:
+                        angle = widget._finite_term_value(f"({ang_txt})*pi/180", {}, False)
+                else:
+                    angle = widget._finite_term_value(ang_txt, {}, False)
+        else:
+            x2 = widget._finite_term_value(self.edit_end_x.text(), {}, True)
+            y2 = widget._finite_term_value(self.edit_end_y.text(), {}, False)
+        pts = widget._endpoint_targets_scene(
+            x1, y1, x2, y2, length=length, angle=angle,
+            polar=is_polar, coord_w=widget._resolve_coord_widget(),
+        )
+        if pts is None:
+            return
+        widget._preview_no_model_write = True
+        try:
+            widget.set_endpoints(pts[0], pts[1], commit_model=False)
+        finally:
+            widget._preview_no_model_write = False
+        if widget.scene():
+            widget.scene().update()
 
     def _build_location_page(self, owner_widget) -> QWidget:
         """Trang 1 điểm & Kích thước (Position + Anchor 3x3 + Size)."""
@@ -1114,15 +1381,23 @@ class OrtSheet(PropertyDialogSheet):
                 self._lbl_anchor.setVisible(visible)
 
     def _location_terms(self) -> str:
-        """Noi 4 term vi tri/kich thuoc HIEN TAI trong o nhap (pending, chua luu)."""
+        """Noi cac term vi tri/kich thuoc HIEN TAI trong o nhap (pending, chua luu)."""
+        if self._is_fromto:
+            if self.rb_fromto_polar is not None and self.rb_fromto_polar.isChecked():
+                return " ".join([
+                    self.edit_start_x.text(), self.edit_start_y.text(),
+                    self.edit_length.text(), self.edit_end_angle.text(),
+                ])
+            return " ".join([
+                self.edit_start_x.text(), self.edit_start_y.text(),
+                self.edit_end_x.text(), self.edit_end_y.text(),
+            ])
         return " ".join([self.edit_x.text(), self.edit_y.text(),
                          self.edit_w.text(), self.edit_h.text()])
 
     def _detect_location_cycle(self) -> Optional[list]:
-        """G: dung do thi phthuoc term cua cac vhat khoi trong scene va kiem tra
-        viec luu term cua widget dang sua co KHEP VONG cross-object (A<->B) khong.
-        Tra duong di [A, B, A] neu co, nguoc lai None. Gia tri so va ty-quy
-        (A->A, do normalize_self_refs dong bang) khong bi tinh la vong."""
+        """G: dung do thi phu thuoc term cua moi widget (ca vat khoi lan 2 diem mut)
+        va kiem tra viec luu term cua widget dang sua co KHEP VONG cross-object (A<->B) khong."""
         owner = self.get_owner()
         widget = getattr(owner, "widget", None) if owner else None
         if widget is None:
@@ -1136,13 +1411,18 @@ class OrtSheet(PropertyDialogSheet):
         if not my_name:
             return None
         names, nodes = set(), {}
+        all_term_keys = (
+            ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
+            ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM, ATTR_END_Y_TERM,
+            ATTR_TERM_LENGTH, ATTR_TERM_ANGLE,
+        )
+        from util.point_binding import point_binding_targets
+        extra_edges = {}
         for it in scene.items():
             if not isinstance(it, Widget):
                 continue
             if getattr(it, "_is_handle", False) or getattr(it, "_is_modifier", False):
                 continue
-            if hasattr(it, "p_from") and hasattr(it, "p_to"):
-                continue  # widget 2 diem mut: khong dinh vi tri bang OrtSheet
             if not (hasattr(it, "model") and it.model):
                 continue
             nm = (getattr(it, "name", "") or getattr(it.model, "name", "") or "").strip().lower()
@@ -1151,14 +1431,19 @@ class OrtSheet(PropertyDialogSheet):
             names.add(nm)
             if it is widget:
                 nodes[nm] = self._location_terms()  # van ban dang go (pending)
+            elif hasattr(it, "effective_pos_source") and it.effective_pos_source() == POS_SOURCE_POINTS:
+                nodes[nm] = ""
+                extra_edges[nm] = point_binding_targets(
+                    it.model, getattr(it, "point_names", ("P1", "P2"))
+                )
             else:
-                nodes[nm] = " ".join(str(it.model.get_string(k, "") or "") for k in
-                                     (ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT))
+                nodes[nm] = " ".join(str(it.model.get_string(k, "") or "") for k in all_term_keys)
         names.add(my_name)
         nodes[my_name] = self._location_terms()  # bao dam dung term dang so
         edges = {}
         for nm, text in nodes.items():
-            edges[nm] = extract_refs(text, names) - {nm}  # loai ty-quy (normalize xu ly)
+            refs = extract_refs(text, names) | (extra_edges.get(nm, set()) & names)
+            edges[nm] = refs - {nm}  # loai ty-quy (normalize xu ly)
         return find_cycle(edges, my_name)
 
     def validate_all_inputs(self):
@@ -1177,6 +1462,24 @@ class OrtSheet(PropertyDialogSheet):
                 for ed in (self.angles.edit_angle, self.angles.edit_shear):
                     if ed is not None and ed.isEnabled() and hasattr(ed, "is_valid") and not ed.is_valid():
                         return False, ed, ed.get_error_message()
+            return True, None, ""
+
+        if self._is_fromto:
+            active_edits = [self.edit_start_x, self.edit_start_y]
+            if self.rb_fromto_polar is not None and self.rb_fromto_polar.isChecked():
+                active_edits.extend([self.edit_length, self.edit_end_angle])
+            else:
+                active_edits.extend([self.edit_end_x, self.edit_end_y])
+            for ed in active_edits:
+                if ed is not None and ed.isEnabled() and hasattr(ed, "is_valid") and not ed.is_valid():
+                    return False, ed, ed.get_error_message()
+            cycle = self._detect_location_cycle()
+            if cycle:
+                path = " -> ".join(cycle)
+                return False, self.edit_start_x, tr(
+                    'dialog.cycle_ref',
+                    "Circular location reference: {path}. Two objects cannot both "
+                    "position each other.", path=path)
             return True, None, ""
 
         ok, wid, msg = super().validate_all_inputs()
@@ -1207,6 +1510,10 @@ class OrtSheet(PropertyDialogSheet):
         if self.is_points_only:
             self._initial_pos_source = POS_SOURCE_POINTS
             self.set_pos_source(POS_SOURCE_POINTS, sync_refit=False)
+            return
+
+        if self._is_fromto:
+            self._load_fromto_formula(model)
             return
 
         exported_vars = self.get_exported_variables()
@@ -1385,6 +1692,11 @@ class OrtSheet(PropertyDialogSheet):
             self._save_embedded_points(model, force=switched)
             return
 
+        # --- Chế độ Công thức cho vật 2 điểm mút ---
+        if self._is_fromto:
+            self._save_fromto_formula(model)
+            return
+
         # --- Chế độ 1 điểm & Kích thước (Location + Anchor + Công thức) ---
         if self._dual_mode:
             model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
@@ -1519,3 +1831,224 @@ class OrtSheet(PropertyDialogSheet):
                 ps.save_properties(model, force=False)
         elif self.polygon_points_sheet is not None:
             self.polygon_points_sheet.save_properties(model, force=False)
+
+    def _load_fromto_formula(self, model: WidgetModel):
+        """Nạp toàn bộ công thức & toạ độ cho vật 2 điểm mút trên trang Formula."""
+        exported_vars = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        edits = (
+            self.edit_start_x, self.edit_start_y,
+            self.edit_end_x, self.edit_end_y,
+            self.edit_length, self.edit_end_angle,
+        )
+        for ed in edits:
+            ed.set_allowed_variables(exported_vars, model_variables=all_vars)
+
+        pt_from = model.get_point(ATTR_FROM, (0.0, 0.0)) or (0.0, 0.0)
+        pt_to = model.get_point(ATTR_TO, (100.0, 0.0)) or (100.0, 0.0)
+        fx, fy = float(pt_from[0]), float(pt_from[1])
+        tx, ty = float(pt_to[0]), float(pt_to[1])
+        length = math.hypot(tx - fx, ty - fy)
+        ang_rad = math.atan2(-(ty - fy), tx - fx)
+
+        self.rb_fromto_rad.blockSignals(True)
+        self.rb_fromto_deg.blockSignals(True)
+        self.rb_fromto_rad.setChecked(True)
+        self._fromto_angle_is_rad = True
+        self.rb_fromto_rad.blockSignals(False)
+        self.rb_fromto_deg.blockSignals(False)
+
+        self.edit_start_x.set_current_value(fx)
+        self.edit_start_y.set_current_value(y_scene_to_user(fy))
+        self.edit_end_x.set_current_value(tx)
+        self.edit_end_y.set_current_value(y_scene_to_user(ty))
+        self.edit_length.set_current_value(length)
+        self.edit_end_angle.set_current_value(ang_rad)
+
+        sx_term = model.get_string(ATTR_START_X_TERM, "")
+        sy_term = model.get_string(ATTR_START_Y_TERM, "")
+        ex_term = model.get_string(ATTR_END_X_TERM, "")
+        ey_term = model.get_string(ATTR_END_Y_TERM, "")
+        len_term = model.get_string(ATTR_TERM_LENGTH, "")
+        ang_term = model.get_string(ATTR_TERM_ANGLE, "")
+
+        self.edit_start_x.setText(sx_term if sx_term else self._fmt(fx))
+        self.edit_start_y.setText(sy_term if sy_term else self._fmt(y_scene_to_user(fy)))
+        self.edit_end_x.setText(ex_term if ex_term else self._fmt(tx))
+        self.edit_end_y.setText(ey_term if ey_term else self._fmt(y_scene_to_user(ty)))
+        self.edit_length.setText(len_term if len_term else self._fmt(length))
+        self.edit_end_angle.setText(ang_term if ang_term else self._fmt(ang_rad))
+
+        for ed in edits:
+            ed.normalize_self_refs()
+
+        is_polar = bool(
+            model.get_int(ATTR_IS_POLAR, 0)
+            or (bool(len_term or ang_term) and not (ex_term or ey_term))
+        )
+        self.rb_fromto_cart.blockSignals(True)
+        self.rb_fromto_polar.blockSignals(True)
+        self.rb_fromto_polar.setChecked(is_polar)
+        self.rb_fromto_cart.setChecked(not is_polar)
+        self.rb_fromto_cart.blockSignals(False)
+        self.rb_fromto_polar.blockSignals(False)
+        self._fromto_cart_box.setVisible(not is_polar)
+        self._fromto_polar_box.setVisible(is_polar)
+
+        self._loaded_fromto_state = {
+            "x1": self.edit_start_x.text().strip(),
+            "y1": self.edit_start_y.text().strip(),
+            "x2": self.edit_end_x.text().strip(),
+            "y2": self.edit_end_y.text().strip(),
+            "len": self.edit_length.text().strip(),
+            "ang": self.edit_end_angle.text().strip(),
+            "polar": is_polar,
+            "raw_fx": fx, "raw_fy": fy,
+            "raw_tx": tx, "raw_ty": ty,
+            "raw_len": length, "raw_ang": ang_rad,
+        }
+
+        _owner = self.get_owner()
+        _w = getattr(_owner, "widget", None) if _owner else None
+        if self._dual_mode and _w is not None and hasattr(_w, "effective_pos_source"):
+            initial_source = _w.effective_pos_source()
+        else:
+            initial_source = POS_SOURCE_POINTS
+        self._initial_pos_source = initial_source
+        self.set_pos_source(initial_source, sync_refit=False)
+
+    def _save_fromto_formula(self, model: WidgetModel):
+        """Lưu công thức & toạ độ từ trang Formula của vật 2 điểm mút."""
+        model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
+        for ed in (
+            self.edit_start_x, self.edit_start_y,
+            self.edit_end_x, self.edit_end_y,
+            self.edit_length, self.edit_end_angle,
+        ):
+            ed.normalize_self_refs()
+
+        st = getattr(self, "_loaded_fromto_state", None) or {}
+        pt_from = model.get_point(ATTR_FROM, (0.0, 0.0)) or (0.0, 0.0)
+        pt_to = model.get_point(ATTR_TO, (100.0, 0.0)) or (100.0, 0.0)
+        fx, fy = float(pt_from[0]), float(pt_from[1])
+        tx, ty = float(pt_to[0]), float(pt_to[1])
+
+        # 1. Điểm đầu P1 (X1, Y1)
+        s_x1 = self.edit_start_x.text().strip()
+        try:
+            v = float(s_x1.replace(",", "."))
+            fx = float(st["raw_fx"]) if (s_x1 == st.get("x1") and "raw_fx" in st) else v
+            model.remove(ATTR_START_X_TERM)
+        except ValueError:
+            if s_x1:
+                model.put(ATTR_START_X_TERM, s_x1)
+            else:
+                model.remove(ATTR_START_X_TERM)
+
+        s_y1 = self.edit_start_y.text().strip()
+        try:
+            v = float(s_y1.replace(",", "."))
+            fy = float(st["raw_fy"]) if (s_y1 == st.get("y1") and "raw_fy" in st) else y_user_to_scene(v)
+            model.remove(ATTR_START_Y_TERM)
+        except ValueError:
+            if s_y1:
+                model.put(ATTR_START_Y_TERM, s_y1)
+            else:
+                model.remove(ATTR_START_Y_TERM)
+
+        # 2. Điểm cuối P2 (Cartesian hoặc Polar)
+        is_polar = bool(self.rb_fromto_polar is not None and self.rb_fromto_polar.isChecked())
+        if not is_polar:
+            model.put(ATTR_IS_POLAR, 0)
+            model.remove(ATTR_TERM_LENGTH)
+            model.remove(ATTR_TERM_ANGLE)
+
+            s_x2 = self.edit_end_x.text().strip()
+            try:
+                v = float(s_x2.replace(",", "."))
+                tx = float(st["raw_tx"]) if (s_x2 == st.get("x2") and "raw_tx" in st) else v
+                model.remove(ATTR_END_X_TERM)
+            except ValueError:
+                if s_x2:
+                    model.put(ATTR_END_X_TERM, s_x2)
+                else:
+                    model.remove(ATTR_END_X_TERM)
+
+            s_y2 = self.edit_end_y.text().strip()
+            try:
+                v = float(s_y2.replace(",", "."))
+                ty = float(st["raw_ty"]) if (s_y2 == st.get("y2") and "raw_ty" in st) else y_user_to_scene(v)
+                model.remove(ATTR_END_Y_TERM)
+            except ValueError:
+                if s_y2:
+                    model.put(ATTR_END_Y_TERM, s_y2)
+                else:
+                    model.remove(ATTR_END_Y_TERM)
+        else:
+            model.put(ATTR_IS_POLAR, 1)
+            model.remove(ATTR_END_X_TERM)
+            model.remove(ATTR_END_Y_TERM)
+
+            use_len = math.hypot(tx - fx, ty - fy)
+            s_len = self.edit_length.text().strip()
+            try:
+                v = float(s_len.replace(",", "."))
+                use_len = float(st["raw_len"]) if (s_len == st.get("len") and "raw_len" in st) else v
+                model.remove(ATTR_TERM_LENGTH)
+            except ValueError:
+                if s_len:
+                    model.put(ATTR_TERM_LENGTH, s_len)
+                else:
+                    model.remove(ATTR_TERM_LENGTH)
+
+            use_ang = math.atan2(-(ty - fy), tx - fx)
+            s_ang = self.edit_end_angle.text().strip()
+            in_deg = bool(self.rb_fromto_deg is not None and self.rb_fromto_deg.isChecked())
+            try:
+                v = float(s_ang.replace(",", "."))
+                if s_ang == st.get("ang") and not in_deg and "raw_ang" in st:
+                    use_ang = float(st["raw_ang"])
+                else:
+                    use_ang = math.radians(v) if in_deg else v
+                model.remove(ATTR_TERM_ANGLE)
+            except ValueError:
+                if s_ang:
+                    model.put(ATTR_TERM_ANGLE, f"({s_ang})*pi/180" if in_deg else s_ang)
+                else:
+                    model.remove(ATTR_TERM_ANGLE)
+
+            tx = fx + use_len * math.cos(use_ang)
+            ty = fy - use_len * math.sin(use_ang)
+
+        model.set_point(ATTR_FROM, fx, fy)
+        model.set_point(ATTR_TO, tx, ty)
+        model.put(ATTR_X, fx)
+        model.put(ATTR_Y, fy)
+
+        # Nếu có công thức XÁC ĐỊNH (vd '<Ball>.centerx'), cập nhật ngay ATTR_FROM/ATTR_TO
+        # theo giá trị giải được để widget nhảy đúng vị trí ngay khi lưu (không chờ Play).
+        widget = self._resolve_owner_widget()
+        if widget is not None and hasattr(widget, "_finite_term_value") and hasattr(widget, "_endpoint_targets_scene"):
+            coord_w = widget._resolve_coord_widget() if hasattr(widget, "_resolve_coord_widget") else None
+            ex1 = widget._finite_term_value(model.get_string(ATTR_START_X_TERM, ""), {}, True)
+            ey1 = widget._finite_term_value(model.get_string(ATTR_START_Y_TERM, ""), {}, False)
+            ex2 = widget._finite_term_value(model.get_string(ATTR_END_X_TERM, ""), {}, True)
+            ey2 = widget._finite_term_value(model.get_string(ATTR_END_Y_TERM, ""), {}, False)
+            elen = widget._finite_term_value(model.get_string(ATTR_TERM_LENGTH, ""), {}, True)
+            eang = widget._finite_term_value(model.get_string(ATTR_TERM_ANGLE, ""), {}, False)
+            # Đảm bảo endpoint hiện tại trùng (fx, fy)/(tx, ty) vừa nhập cho các trục hằng số.
+            if hasattr(widget, "set_endpoints"):
+                widget.set_endpoints(QPointF(fx, fy), QPointF(tx, ty), commit_model=False)
+            pts = widget._endpoint_targets_scene(
+                ex1, ey1, ex2, ey2, length=elen, angle=eang,
+                polar=is_polar, coord_w=coord_w,
+            )
+            if pts is not None:
+                model.set_point(ATTR_FROM, pts[0].x(), pts[0].y())
+                model.set_point(ATTR_TO, pts[1].x(), pts[1].y())
+                model.put(ATTR_X, pts[0].x())
+                model.put(ATTR_Y, pts[0].y())
+
+        if self._built_point_sheets():
+            for ps in self._built_point_sheets():
+                ps.save_properties(model, force=False)

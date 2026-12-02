@@ -57,12 +57,69 @@ from util.i18n import tr
 from util.math_util import format_number
 from util.ref_graph import find_cycle
 from util.point_binding import (
+    ANCHOR_REF_POINTS, ANCHOR_REF_POINTS_LOWER,
     MODE_ABSOLUTE, MODE_RELATIVE, MODE_FIXED, MODE_CONST_FORM, MODE_FOLLOWING,
     MODE_RELTO, NULL_MODE_ABSOLUTE, NULL_MODE_NONE, NULL_MODE_RELATIVE,
-    REF_POINTS, PointBinding, null_point_value, point_attr, read_binding,
+    REF_POINTS, PointBinding, extract_anim_ref_targets, is_anim_ref_expr,
+    null_point_value, point_attr, point_binding_targets, read_binding,
     read_null, resolve_point_live, write_binding,
 )
 from util.point_geometry import BBOX, get_geometry
+
+
+def add_combo_section_header(cb: QComboBox, title: str):
+    """Thêm dòng tiêu đề phân nhóm (không cho chọn) vào QComboBox."""
+    cb.addItem(title, None)
+    idx = cb.count() - 1
+    model = cb.model()
+    item = model.item(idx) if hasattr(model, "item") else None
+    if item is not None:
+        item.setFlags(
+            item.flags() & ~Qt.ItemFlag.ItemIsEnabled & ~Qt.ItemFlag.ItemIsSelectable
+        )
+
+
+def collect_anim_ref_entries(owner_widget) -> List[str]:
+    """Liệt kê thuộc tính trực tiếp dạng '<Obj>.prop' của các vật Animation khác trên scene."""
+    if owner_widget is None or not hasattr(owner_widget, "scene"):
+        return []
+    scene = owner_widget.scene()
+    if scene is None:
+        return []
+    own_name = (getattr(owner_widget, "name", "") or "").strip().lower()
+    widgets = []
+    seen_names = set()
+    for item in scene.items():
+        if item is owner_widget:
+            continue
+        if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+            continue
+        cls_name = item.__class__.__name__
+        if cls_name in ("ConnectionWidget", "PylonWidget", "ResizeHandle",
+                        "RotateModifier", "ArrowWidgetModifier"):
+            continue
+        if getattr(item, "model", None) is None:
+            continue
+        nm = (getattr(item, "name", "") or "").strip()
+        if not nm or nm.lower() == own_name or nm.lower() in seen_names:
+            continue
+        seen_names.add(nm.lower())
+        widgets.append((nm, item))
+    widgets.sort(key=lambda pair: pair[0].lower())
+    entries: List[str] = []
+    for nm, item in widgets:
+        if hasattr(item, "p_from") and hasattr(item, "p_to"):
+            if hasattr(item, "radius") and callable(item.radius):
+                props = ("centerx", "centery", "leftx", "rightx", "topy", "bottomy", "radius")
+            else:
+                props = ("startx", "starty", "endx", "endy", "middlex", "middley", "length", "angle")
+        else:
+            props = ["centerx", "centery", "leftx", "rightx", "topy", "bottomy", "width", "height"]
+            if hasattr(item, "get_value") and callable(item.get_value):
+                props.append("value")
+        for prop in props:
+            entries.append(f"<{nm}>.{prop}")
+    return entries
 
 _MODE_LABELS = {
     MODE_ABSOLUTE: ("dialog.point_mode_abs", "Absolute"),
@@ -310,6 +367,7 @@ class PointBindingSheet(PropertyDialogSheet):
         null_lay.addWidget(self.null_rel_row)
 
         self.combo_null_mode.currentIndexChanged.connect(self._on_null_mode_changed)
+        self.combo_null_object.currentIndexChanged.connect(self._on_null_object_changed)
         abs_lay.addWidget(self.null_box)
         abs_lay.addStretch(1)
 
@@ -639,19 +697,39 @@ class PointBindingSheet(PropertyDialogSheet):
             self.r_relto_polar.isChecked())
 
     def _refresh_variables(self, extra_vars=()):
-        """Nạp danh sách biến mô hình (Output in animation) vào 6 combo trục."""
+        """Nạp biến mô hình và thuộc tính trực tiếp vật Animation (<Obj>.prop) vào 6 combo trục."""
         try:
             exported = list(self.get_exported_variables() or [])
         except Exception:
             exported = []
-        seen = set()
-        ordered = []
-        for nm in exported + [v for v in extra_vars if v]:
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner else None
+        anim_refs = collect_anim_ref_entries(widget)
+
+        model_vars: List[str] = []
+        seen_model = set()
+        for nm in exported:
             s = str(nm or "").strip()
-            if s and s.lower() not in seen:
-                seen.add(s.lower())
-                ordered.append(s)
+            if s and s.lower() not in seen_model:
+                seen_model.add(s.lower())
+                model_vars.append(s)
+
+        seen_anim = {s.lower() for s in anim_refs}
+        for v in extra_vars:
+            s = str(v or "").strip()
+            if not s:
+                continue
+            if is_anim_ref_expr(s):
+                if s.lower() not in seen_anim:
+                    seen_anim.add(s.lower())
+                    anim_refs.append(s)
+            elif s.lower() not in seen_model:
+                seen_model.add(s.lower())
+                model_vars.append(s)
+
         const_label = tr("dialog.point_var_const", "Fixed number")
+        hdr_model = tr("dialog.point_var_group_model", "— Model variables —")
+        hdr_anim = tr("dialog.point_var_group_anim", "— Animation objects —")
         for cb in (self.combo_abs_var_x, self.combo_abs_var_y,
                    self.combo_ref_var_x, self.combo_ref_var_y,
                    self.combo_relto_var_x, self.combo_relto_var_y):
@@ -659,8 +737,14 @@ class PointBindingSheet(PropertyDialogSheet):
             cb.blockSignals(True)
             cb.clear()
             cb.addItem(const_label, "")
-            for nm in ordered:
-                cb.addItem(nm, nm)
+            if model_vars:
+                add_combo_section_header(cb, hdr_model)
+                for nm in model_vars:
+                    cb.addItem(nm, nm)
+            if anim_refs:
+                add_combo_section_header(cb, hdr_anim)
+                for ref in anim_refs:
+                    cb.addItem(ref, ref)
             idx = cb.findData(cur) if cur else 0
             cb.setCurrentIndex(max(idx, 0))
             cb.blockSignals(False)
@@ -740,14 +824,103 @@ class PointBindingSheet(PropertyDialogSheet):
         label = getattr(self, "_mode_text", {}).get(mode, mode)
         return f"{tr('dialog.point_link_prefix', 'Link')}: {label}"
 
+    def _find_scene_widget(self, target_name: str):
+        """Tìm widget đích trên scene theo tên (bỏ qua chính widget đang sửa và handle)."""
+        target = (target_name or "").strip().lower()
+        if not target:
+            return None
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner else None
+        scene = widget.scene() if widget and hasattr(widget, "scene") else None
+        if scene is None:
+            return None
+        for item in scene.items():
+            if item is widget:
+                continue
+            if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
+                continue
+            if (getattr(item, "name", "") or "").strip().lower() == target:
+                return item
+        return None
+
+    def _ref_points_for_target(self, target_name: str) -> List[str]:
+        """Danh sách điểm mốc hợp lệ (P1/P2/P3 + neo Center/Top/Bottom/Left/Right) của vật đích."""
+        target_w = self._find_scene_widget(target_name)
+        choices: List[str] = []
+        seen = set()
+
+        def _add(label: str):
+            low = label.strip().lower()
+            if low and low not in seen:
+                seen.add(low)
+                choices.append(label)
+
+        if target_w is None:
+            for p in (self.points if len(self.points) >= 2 else REF_POINTS):
+                _add(p)
+            for a in ANCHOR_REF_POINTS:
+                _add(a)
+            return choices
+
+        if getattr(target_w, "supports_point_binding", False):
+            for p in getattr(target_w, "point_names", REF_POINTS):
+                _add(p)
+        if hasattr(target_w, "get_anchor_scene_pos"):
+            is_1d_arrow = (
+                hasattr(target_w, "p_from")
+                and hasattr(target_w, "p_to")
+                and not (hasattr(target_w, "radius") and callable(target_w.radius))
+            )
+            for a in ANCHOR_REF_POINTS:
+                alow = a.lower()
+                if is_1d_arrow and alow != "center":
+                    continue
+                try:
+                    if target_w.get_anchor_scene_pos(alow) is not None:
+                        _add(a)
+                except Exception:
+                    pass
+        if not choices:
+            for p in REF_POINTS:
+                _add(p)
+        return choices
+
+    def _populate_ref_point_combo(self, combo: QComboBox, target_name: str, preferred: Optional[str] = None):
+        """Cập nhật danh sách điểm mốc (P1/P2/Center/Top/...) theo vật đích được chọn."""
+        keep = preferred if preferred is not None else str(combo.currentData() or "P1")
+        choices = self._ref_points_for_target(target_name)
+        combo.blockSignals(True)
+        combo.clear()
+        for ch in choices:
+            combo.addItem(ch, ch)
+        sel_idx = -1
+        keep_low = (keep or "").strip().lower()
+        for i in range(combo.count()):
+            if str(combo.itemData(i) or "").strip().lower() == keep_low:
+                sel_idx = i
+                break
+        if sel_idx < 0 and keep and preferred is not None:
+            combo.addItem(keep, keep)
+            sel_idx = combo.count() - 1
+        combo.setCurrentIndex(max(sel_idx, 0))
+        combo.blockSignals(False)
+
+    def _on_null_object_changed(self, *args):
+        """Khi đổi vật mốc Null point -> nạp lại danh sách điểm mốc của vật đó."""
+        self._populate_ref_point_combo(
+            self.combo_null_point, str(self.combo_null_object.currentData() or "")
+        )
+
     def _on_object_changed(self, *args):
         """Ở Relative/Following mà chưa chọn vật -> khoá Point/dx/dy.
 
         Các trường này chỉ có nghĩa khi bám theo vật khác; ở Absolute chúng
         không dùng nên để nguyên (tránh ảnh hưởng Save Guard/validation).
         """
+        target_name = str(self.combo_object.currentData() or "")
+        self._populate_ref_point_combo(self.combo_point, target_name)
         on_ref = self._selected_mode() in (MODE_RELATIVE, MODE_FOLLOWING)
-        enabled = (not on_ref) or bool(self.combo_object.currentData())
+        enabled = (not on_ref) or bool(target_name)
         self.combo_point.setEnabled(enabled)
         for w in (self.combo_ref_var_x, self.combo_ref_var_y,
                   self.edit_dx, self.edit_dy,
@@ -877,10 +1050,15 @@ class PointBindingSheet(PropertyDialogSheet):
         self._write_null(model, this_point, is_abs)
 
         # Giải TẤT CẢ điểm từ property bag (đọc lại sau khi ghi). Resolver tự
-        # xử lý "Rel. to" (đỉnh mốc) và mốc quy chiếu/null point.
+        # xử lý "Rel. to" (đỉnh mốc), mốc quy chiếu/null point, và trục <Obj>.prop.
         visiting = set()
-        coords = {p: resolve_point_live(model, p, self._lookup, visiting, self.geometry)
-                  for p in self.points}
+        coords = {
+            p: resolve_point_live(
+                model, p, self._lookup, visiting, self.geometry,
+                eval_var=self._eval_var_design,
+            )
+            for p in self.points
+        }
         # Adapter ghi hình học theo loại widget (bbox -> x/y/w/h; from/to ->
         # from/to; tri3 -> 3 đỉnh) và xoá term vị trí tương ứng.
         self.geometry.apply(model, [coords[p] for p in self.points])
@@ -1040,9 +1218,10 @@ class PointBindingSheet(PropertyDialogSheet):
         idx = self.combo_object.findData(binding.target)
         if idx >= 0:
             self.combo_object.setCurrentIndex(idx)
-        idx = self.combo_point.findData(binding.ref_point)
-        if idx >= 0:
-            self.combo_point.setCurrentIndex(idx)
+        self._populate_ref_point_combo(
+            self.combo_point, str(self.combo_object.currentData() or ""),
+            preferred=binding.ref_point or "P1",
+        )
 
     # ------------------------------------------------------- property bag
     # Đọc/ghi property bag + giải điểm: logic nằm ở util/point_binding.py
@@ -1067,9 +1246,10 @@ class PointBindingSheet(PropertyDialogSheet):
         idx = self.combo_null_object.findData(target)
         if idx >= 0:
             self.combo_null_object.setCurrentIndex(idx)
-        idx = self.combo_null_point.findData(ref)
-        if idx >= 0:
-            self.combo_null_point.setCurrentIndex(idx)
+        self._populate_ref_point_combo(
+            self.combo_null_point, str(self.combo_null_object.currentData() or ""),
+            preferred=ref or "P1",
+        )
         self._on_null_mode_changed()
 
     def _null_from_ui(self):
@@ -1133,53 +1313,101 @@ class PointBindingSheet(PropertyDialogSheet):
         widget = getattr(owner, "widget", None) if owner else None
         return (getattr(widget, "name", "") or "").strip()
 
-    def _lookup(self, target: str, ref_point: str) -> Optional[Tuple[float, float]]:
-        """Toạ độ tuyệt đối của điểm P1/P2 của vật tham chiếu (None nếu không có)."""
-        target = (target or "").strip().lower()
-        if not target:
+    def _eval_var_design(self, expr: str) -> Optional[float]:
+        """Đánh giá tức thì tham chiếu thuộc tính vật Animation (<Obj>.prop) khi lưu."""
+        if not expr or not is_anim_ref_expr(expr):
             return None
         owner = self.get_owner()
         widget = getattr(owner, "widget", None) if owner else None
-        scene = widget.scene() if widget and hasattr(widget, "scene") else None
-        if scene is None:
-            return None
-        for item in scene.items():
-            name = (getattr(item, "name", "") or "").strip().lower()
-            if name != target or item is widget:
-                continue
-            wm = getattr(item, "model", None)
-            if wm is None:
-                continue
-            # Dùng đúng adapter CỦA VẬT ĐÍCH (rect: bbox; circle: tâm/vành;
-            # triangle/polygon: đỉnh gắn widget; text/image/video: điểm P1).
-            if hasattr(item, "point_adapter") and callable(item.point_adapter):
-                geom = item.point_adapter()
-            else:
-                geom = get_geometry(getattr(item, "point_geometry_kind", "bbox"))
-            pt = geom.read_point(wm, ref_point or "P1")
-            return pt
+        if widget is not None and hasattr(widget, "_eval_bound_term"):
+            try:
+                return widget._eval_bound_term(str(expr).strip(), {}, is_x=True)
+            except Exception:
+                return None
         return None
 
+    def _lookup(self, target: str, ref_point: str) -> Optional[Tuple[float, float]]:
+        """Toạ độ tuyệt đối của điểm P1/P2/P3 hoặc điểm neo (Center/Top/Bottom/Left/Right) của vật đích."""
+        item = self._find_scene_widget(target)
+        if item is None:
+            return None
+        ref = (ref_point or "P1").strip() or "P1"
+        if hasattr(item, "read_point_live") and callable(item.read_point_live):
+            pt = item.read_point_live(ref)
+            if pt is not None:
+                return pt
+        wm = getattr(item, "model", None)
+        if wm is None:
+            return None
+        if hasattr(item, "point_adapter") and callable(item.point_adapter):
+            geom = item.point_adapter()
+        else:
+            geom = get_geometry(getattr(item, "point_geometry_kind", "bbox"))
+        return geom.read_point(wm, ref)
+
     # --------------------------------------------------- chặn vòng (Save Guard)
-    def _point_refs(self, wm, is_self: bool) -> set:
-        """Tập tên vật mà một widget tham chiếu qua P1/P2 (target + null target)."""
+    def _ui_point_refs(self) -> set:
+        """Tập tên vật (chữ thường) đang được chọn trên UI của chính sheet điểm này."""
         refs = set()
-        if wm is not None:
-            for pt in self.points:
-                for key in (point_attr(pt, "target"), point_attr(pt, ATTR_NULL_TARGET)):
-                    v = (wm.get_string(key, "") or "").strip().lower()
-                    if v:
-                        refs.add(v)
-        if is_self:
-            mode = self._selected_mode()
-            if mode in (MODE_RELATIVE, MODE_FOLLOWING):
-                v = str(self.combo_object.currentData() or "").strip().lower()
-                if v:
-                    refs.add(v)
+        mode = self._selected_mode()
+        if mode in (MODE_RELATIVE, MODE_FOLLOWING):
+            v = str(self.combo_object.currentData() or "").strip().lower()
+            if v:
+                refs.add(v)
+            for cb in (self.combo_ref_var_x, self.combo_ref_var_y):
+                refs.update(extract_anim_ref_targets(str(cb.currentData() or "")))
+        elif mode == MODE_ABSOLUTE:
             if self.combo_null_mode.currentData() == NULL_MODE_RELATIVE:
                 v = str(self.combo_null_object.currentData() or "").strip().lower()
                 if v:
                     refs.add(v)
+            for cb in (self.combo_abs_var_x, self.combo_abs_var_y):
+                refs.update(extract_anim_ref_targets(str(cb.currentData() or "")))
+        elif mode == MODE_RELTO:
+            for cb in (self.combo_relto_var_x, self.combo_relto_var_y):
+                refs.update(extract_anim_ref_targets(str(cb.currentData() or "")))
+        return refs
+
+    def _point_refs(self, wm, is_self: bool, item=None) -> set:
+        """Tập tên vật mà một widget tham chiếu qua P1/P2 (target, null target, var_x/y <Obj>.prop)."""
+        pts = getattr(item, "point_names", self.points) if item is not None else self.points
+        if not is_self:
+            refs = point_binding_targets(wm, pts) if wm is not None else set()
+            # Nếu vật đích đang ở chế độ Formula -> gom luôn tham chiếu <Obj> của nó để chặn vòng chéo chế độ.
+            if item is not None and wm is not None and hasattr(item, "effective_pos_source"):
+                from util.constants import (
+                    POS_SOURCE_LOCATION, ATTR_START_X_TERM, ATTR_START_Y_TERM,
+                    ATTR_END_X_TERM, ATTR_END_Y_TERM, ATTR_TERM_LENGTH, ATTR_TERM_ANGLE,
+                )
+                if item.effective_pos_source() == POS_SOURCE_LOCATION:
+                    for key in (ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
+                                ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM,
+                                ATTR_END_Y_TERM, ATTR_TERM_LENGTH, ATTR_TERM_ANGLE):
+                        val = wm.get_string(key, "") or ""
+                        if "<" in val:
+                            refs.update(extract_anim_ref_targets(val))
+            return refs
+
+        # Chính widget đang sửa: lấy UI hiện tại của các sheet điểm đã mở, phần chưa mở đọc từ model.
+        owner = self.get_owner()
+        siblings = []
+        if owner is not None:
+            if hasattr(owner, "all_point_sheets") and callable(owner.all_point_sheets):
+                siblings = list(owner.all_point_sheets())
+            else:
+                siblings = list(getattr(owner, "sheets", None) or [])
+        sheet_by_pt = {self.point_name.strip().upper(): self}
+        for sh in siblings:
+            if isinstance(sh, PointBindingSheet):
+                sheet_by_pt[sh.point_name.strip().upper()] = sh
+
+        refs = set()
+        for pt in pts:
+            pt_u = pt.strip().upper()
+            if pt_u in sheet_by_pt:
+                refs.update(sheet_by_pt[pt_u]._ui_point_refs())
+            elif wm is not None:
+                refs.update(point_binding_targets(wm, [pt_u]))
         return refs
 
     def _detect_point_cycle(self):
@@ -1213,9 +1441,9 @@ class PointBindingSheet(PropertyDialogSheet):
             if not nm:
                 continue
             names.add(nm)
-            edges[nm] = self._point_refs(wm, it is widget)
+            edges[nm] = self._point_refs(wm, it is widget, item=it)
         names.add(my_name)
-        edges[my_name] = self._point_refs(getattr(widget, "model", None), True)
+        edges[my_name] = self._point_refs(getattr(widget, "model", None), True, item=widget)
         for nm in list(edges):
             edges[nm] = (edges[nm] & names) - {nm}
         return find_cycle(edges, my_name)
@@ -1253,6 +1481,7 @@ class PointBindingSheet(PropertyDialogSheet):
         idx = self.combo_null_object.findData(current_null) if current_null else 0
         self.combo_null_object.setCurrentIndex(max(idx, 0))
         self._on_object_changed()
+        self._on_null_object_changed()
 
     def _object_names(self) -> List[str]:
         owner = self.get_owner()

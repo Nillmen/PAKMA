@@ -285,21 +285,13 @@ class Widget(QGraphicsItem):
             local_pt = QPointF(r.left(), r.bottom())
         elif prop in ("bottomrightx", "bottomrighty"):
             local_pt = QPointF(r.right(), r.bottom())
-        elif prop == "leftx":
+        elif prop in ("left", "leftx", "lefty"):
             local_pt = QPointF(r.left(), cy)
-        elif prop == "lefty":
-            local_pt = QPointF(r.left(), cy)
-        elif prop == "rightx":
+        elif prop in ("right", "rightx", "righty"):
             local_pt = QPointF(r.right(), cy)
-        elif prop == "righty":
-            local_pt = QPointF(r.right(), cy)
-        elif prop == "topx":
+        elif prop in ("top", "topx", "topy"):
             local_pt = QPointF(cx, r.top())
-        elif prop == "topy":
-            local_pt = QPointF(cx, r.top())
-        elif prop == "bottomx":
-            local_pt = QPointF(cx, r.bottom())
-        elif prop == "bottomy":
+        elif prop in ("bottom", "bottomx", "bottomy"):
             local_pt = QPointF(cx, r.bottom())
         else:
             # Token không thuộc neo trực nhật của loại này -> để caller fallback.
@@ -373,11 +365,9 @@ class Widget(QGraphicsItem):
         return True
 
     def is_point_only_widget(self) -> bool:
-        """True với widget định vị thuần theo điểm mút (Bar/Line/Arrow/Spring/Circle/MultiVector/ChainVector)."""
-        if hasattr(self, "p_from") and hasattr(self, "p_to"):
-            return True
+        """True với widget thuần điểm không có trang Formula (MultiVector/ChainVector)."""
         return getattr(self, "point_geometry_kind", "bbox") in (
-            "fromto", "fromto_xy", "single_posxy",
+            "fromto_xy", "single_posxy",
         )
 
     def effective_pos_source(self) -> str:
@@ -705,15 +695,31 @@ class Widget(QGraphicsItem):
         # -> pos/model.x/y cu -> vat nhay lech).
         self._resize_undo_old_rect = start_rect
         self._resize_undo_old_center = start_pos
-        self._begin_formula_guard(
-            [ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT],
-            snapshot=start_rect,
-            changed=lambda: (
-                abs(self._rect.width() - start_rect.width()) > 0.5
-                or abs(self._rect.height() - start_rect.height()) > 0.5
-            ),
-            restore=lambda: (self.setRect(start_rect), self.setPos(start_pos)),
-        )
+        # Snapshot model & toạ độ P1/P2 ban đầu để guard liên kết Point Binding khi thả.
+        mdl = getattr(self, "model", None)
+        self._resize_model_snapshot = dict(mdl.data) if mdl is not None else None
+        self._resize_start_points = {}
+        if getattr(self, "supports_point_binding", False) and mdl is not None:
+            try:
+                geom = self.point_adapter()
+                for pt in getattr(self, "point_names", ("P1", "P2")):
+                    val = geom.read_point(mdl, pt)
+                    if val is not None:
+                        self._resize_start_points[pt.strip().upper()] = val
+            except Exception:
+                self._resize_start_points = {}
+        if self.effective_pos_source() == POS_SOURCE_LOCATION:
+            self._begin_formula_guard(
+                [ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT],
+                snapshot=start_rect,
+                changed=lambda: (
+                    abs(self._rect.width() - start_rect.width()) > 0.5
+                    or abs(self._rect.height() - start_rect.height()) > 0.5
+                ),
+                restore=lambda: (self.setRect(start_rect), self.setPos(start_pos)),
+            )
+        else:
+            self._formula_guard = None
 
     def continue_resizing(self, handle_pos: int, scene_pos: QPointF):
         """Tính toán biến thiên chuột và áp dụng kích thước mới với ràng buộc tối thiểu."""
@@ -818,7 +824,9 @@ class Widget(QGraphicsItem):
         # tham chieu width/height de neo CANH): sau khi doi kich thuoc, dinh lai
         # theo term de DIEM NEO co dinh (term-la-chuan, ap2 JPAKMA).
         _mdl = getattr(self, "model", None)
-        if _mdl is not None and (_mdl.get(ATTR_TERM_X) or _mdl.get(ATTR_TERM_Y)):
+        if (_mdl is not None
+                and self.effective_pos_source() == POS_SOURCE_LOCATION
+                and (_mdl.get(ATTR_TERM_X) or _mdl.get(ATTR_TERM_Y))):
             self.apply_design_location_preview()
 
         # Nguon vua doi kich thuoc -> widget khoi PHU THUOC (xterm/yterm tro den no)
@@ -829,11 +837,11 @@ class Widget(QGraphicsItem):
         Widget.cascade_formula_updates(self)
 
     def sync_point_binding_cache_from_geometry(self):
-        """Đồng bộ lại cache p*_x/p*_y theo hình học mới sau kéo thả / resize.
+        """Đồng bộ lại cache p*_x/p*_y (và dx/dy tĩnh của Rel. to) theo hình học mới.
 
-        Chỉ cập nhật những điểm ĐÃ từng lưu p*_x/p*_y ở chế độ Absolute hằng số
-        (không polar, không displace, không gắn biến) để kéo hình trên Canvas
-        xong mở lại Properties luôn thấy toạ độ mới nhất, không làm bẩn .pap.
+        - Điểm Absolute hằng số (không polar, không displace, không gắn biến): cập nhật p*_x/p*_y.
+        - Điểm Rel. to không gắn biến: cập nhật độ lệch tương đối (dx, dy) / (r, phi) khi
+          1 đầu mút / góc bị kéo co giãn; kéo cả thân giữ nguyên hiệu nên không đổi gì.
         """
         if not getattr(self, "supports_point_binding", False):
             return
@@ -843,21 +851,43 @@ class Widget(QGraphicsItem):
         if mdl is None:
             return
         try:
-            from util.point_binding import MODE_ABSOLUTE, point_attr, read_binding
+            from util.point_binding import (
+                MODE_ABSOLUTE, MODE_RELTO, point_attr, read_binding, write_binding,
+            )
             geom = self.point_adapter()
             points = getattr(self, "point_names", ("P1", "P2"))
             for p in points:
                 kx, ky = point_attr(p, "x"), point_attr(p, "y")
-                if not (mdl.contains(kx) or mdl.contains(ky)):
+                has_mode = mdl.contains(point_attr(p, "mode"))
+                if not (mdl.contains(kx) or mdl.contains(ky) or has_mode):
                     continue
                 b = read_binding(mdl, p, geom)
                 if b.mode == MODE_ABSOLUTE and not b.polar and not b.displace and not b.has_variable:
+                    if not (mdl.contains(kx) or mdl.contains(ky)):
+                        continue
                     cur = geom.read_point(mdl, p)
                     if cur is not None:
                         vx = int(cur[0]) if float(cur[0]).is_integer() else float(cur[0])
                         vy = int(cur[1]) if float(cur[1]).is_integer() else float(cur[1])
                         mdl.put(kx, vx)
                         mdl.put(ky, vy)
+                elif b.mode == MODE_RELTO and has_mode and not b.has_variable:
+                    this_u = p.strip().upper()
+                    other = (b.ref_point or "").strip().upper()
+                    if not other or other == this_u:
+                        other = "P2" if this_u == "P1" else "P1"
+                    cur_p = geom.read_point(mdl, this_u)
+                    cur_other = geom.read_point(mdl, other)
+                    if cur_p is not None and cur_other is not None:
+                        ndx = cur_p[0] - cur_other[0]
+                        ndy = cur_p[1] - cur_other[1]
+                        if abs(ndx - b.dx) > 1e-6 or abs(ndy - b.dy) > 1e-6:
+                            b.dx = ndx
+                            b.dy = ndy
+                            if b.polar:
+                                b.r = math.hypot(ndx, ndy)
+                                b.phi = math.atan2(ndy, ndx)
+                            write_binding(mdl, this_u, b)
         except Exception:
             pass
 
@@ -865,13 +895,72 @@ class Widget(QGraphicsItem):
         """Kết thúc thao tác kéo thả co giãn."""
         old_rect = getattr(self, "_resize_undo_old_rect", None)
         old_center = getattr(self, "_resize_undo_old_center", None)
+        start_pts = getattr(self, "_resize_start_points", None) or {}
+        model_snap = getattr(self, "_resize_model_snapshot", None)
         self._finish_formula_guard()
+
+        # Guard liên kết điểm P1/P2 khi co giãn ở chế độ Points.
+        mdl = getattr(self, "model", None)
+        if (mdl is not None
+                and start_pts
+                and getattr(self, "supports_point_binding", False)
+                and self.effective_pos_source() == POS_SOURCE_POINTS):
+            try:
+                from util.point_binding import (
+                    find_broken_point_links,
+                    update_point_binding_offsets,
+                    detach_point_bindings_to_fixed,
+                )
+                # Đảm bảo x/y trong model phản ánh đúng tâm mới trước khi đọc điểm.
+                if hasattr(self, "model_xy_from_pos"):
+                    mx, my = self.model_xy_from_pos(self.pos())
+                    mdl.put(ATTR_X, mx)
+                    mdl.put(ATTR_Y, my)
+                geom = self.point_adapter()
+                broken_all = []
+                for pt in getattr(self, "point_names", ("P1", "P2")):
+                    pt_u = pt.strip().upper()
+                    old_xy = start_pts.get(pt_u)
+                    cur_xy = geom.read_point(mdl, pt_u)
+                    if old_xy is None or cur_xy is None:
+                        continue
+                    dpt = (cur_xy[0] - old_xy[0], cur_xy[1] - old_xy[1])
+                    if abs(dpt[0]) < 0.5 and abs(dpt[1]) < 0.5:
+                        continue
+                    broken_all.extend(find_broken_point_links(
+                        mdl,
+                        points=[pt_u],
+                        moved_points=[pt_u],
+                        deltas={},
+                        self_name=getattr(self, "name", ""),
+                        own_delta=dpt,
+                        geometry=geom,
+                    ))
+                if broken_all:
+                    action = self._ask_point_link_change_for_self(broken_all)
+                    if action == "cancel":
+                        if model_snap is not None:
+                            mdl.data.clear()
+                            mdl.data.update(model_snap)
+                        if old_rect is not None:
+                            self.setRect(old_rect)
+                        if old_center is not None:
+                            self.setPos(old_center)
+                    elif action == "update_offset":
+                        update_point_binding_offsets(mdl, broken_all, geometry=geom)
+                    elif action == "detach":
+                        detach_point_bindings_to_fixed(mdl, broken_all, geometry=geom)
+            except Exception:
+                pass
+
         self._active_handle_pos = None
         self._drag_start_rect = None
         self._drag_start_pos = None
         self._drag_start_scene_center = None
         self._resize_undo_old_rect = None
         self._resize_undo_old_center = None
+        self._resize_model_snapshot = None
+        self._resize_start_points = None
         self.update_transform_origin()
         self.sync_point_binding_cache_from_geometry()
         # Chan lai trang thai cuoi cho dependent (guard co the vua Cancel/restore).
@@ -1028,6 +1117,69 @@ class Widget(QGraphicsItem):
         box.setDefaultButton(cancel)
         box.exec()
         return box.clickedButton() is keep
+
+    @staticmethod
+    def ask_point_link_change(parent, affected: list) -> str:
+        """Hộp thoại 3 lựa chọn khi kéo/co giãn phá vỡ liên kết điểm P1/P2/...
+
+        ``affected``: danh sách ``(widget, broken_entries)``.
+        Trả về: ``"update_offset"`` | ``"detach"`` | ``"cancel"``.
+        """
+        from PyQt6.QtWidgets import QMessageBox
+        lines = []
+        all_can_update = True
+        for widget, entries in affected:
+            name = getattr(widget, "name", "") or (
+                widget.model.display_name if getattr(widget, "model", None) else ""
+            )
+            labels = ", ".join(e.get("label", e.get("point", "")) for e in entries)
+            lines.append(f"  \u2022 {name}: {labels}")
+            if not all(e.get("can_update_offset", False) for e in entries):
+                all_can_update = False
+        objects = "\n".join(lines)
+        box = QMessageBox(parent)
+        box.setWindowTitle(tr("dialog.point_link_title", "Point link affected"))
+        box.setText(tr(
+            "dialog.point_link_text",
+            "The point bindings below are linked to other objects:\n{objects}\n\n"
+            "How do you want to handle these links?",
+            objects=objects,
+        ))
+        box.setIcon(QMessageBox.Icon.Warning)
+        btn_update = None
+        if all_can_update:
+            btn_update = box.addButton(
+                tr("dialog.point_link_update_offset", "Update offset (Keep link)"),
+                QMessageBox.ButtonRole.AcceptRole,
+            )
+        btn_detach = box.addButton(
+            tr("dialog.point_link_detach", "Detach (Set to Fixed)"),
+            QMessageBox.ButtonRole.DestructiveRole,
+        )
+        btn_cancel = box.addButton(
+            tr("common.cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole
+        )
+        box.setDefaultButton(btn_cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if btn_update is not None and clicked is btn_update:
+            return "update_offset"
+        if clicked is btn_detach:
+            return "detach"
+        return "cancel"
+
+    def _ask_point_link_change_for_self(self, broken_entries: list) -> str:
+        """Hỏi người dùng xử lý liên kết điểm P1/P2 bị phá cho riêng widget này."""
+        parent = None
+        sc = self.scene()
+        if sc is not None:
+            try:
+                views = sc.views()
+                if views:
+                    parent = views[0]
+            except Exception:
+                parent = None
+        return Widget.ask_point_link_change(parent, [(self, broken_entries)])
 
     def mousePressEvent(self, event):
         """Bat dau keo di chuyen widget khoi.
@@ -1558,6 +1710,10 @@ class Widget(QGraphicsItem):
             if canon_prop == "breadth":
                 return str(float(getattr(target_item, "breadth", None) or w))
             if canon_prop == "angle":
+                if hasattr(target_item, "p_from") and hasattr(target_item, "p_to"):
+                    dx = target_item.p_to.x() - target_item.p_from.x()
+                    dy = target_item.p_to.y() - target_item.p_from.y()
+                    return str(math.atan2(-dy, dx))
                 if hasattr(target_item, "get_angle") and callable(target_item.get_angle):
                     return str(float(target_item.get_angle()))
                 return "0.0"
@@ -1662,14 +1818,15 @@ class Widget(QGraphicsItem):
         try:
             pos_source = self.effective_pos_source()
             if hasattr(self, "p_from") and hasattr(self, "p_to"):
-                pts = self._endpoint_targets_scene(
-                    _val(ATTR_TERM_X_START, True), _val(ATTR_TERM_Y_START, False),
-                    _val(ATTR_TERM_X_END, True), _val(ATTR_TERM_Y_END, False),
-                    length=_val(ATTR_TERM_LENGTH, True), angle=_val(ATTR_TERM_ANGLE, False),
-                    polar=self._endpoint_polar_mode(), coord_w=coord_w)
-                if pts is not None:
-                    self._set_endpoints_runtime(*pts)
-                    changed = True
+                if pos_source == POS_SOURCE_LOCATION:
+                    pts = self._endpoint_targets_scene(
+                        _val(ATTR_TERM_X_START, True), _val(ATTR_TERM_Y_START, False),
+                        _val(ATTR_TERM_X_END, True), _val(ATTR_TERM_Y_END, False),
+                        length=_val(ATTR_TERM_LENGTH, True), angle=_val(ATTR_TERM_ANGLE, False),
+                        polar=self._endpoint_polar_mode(), coord_w=coord_w)
+                    if pts is not None:
+                        self._set_endpoints_runtime(*pts)
+                        changed = True
             else:
                 # 2. Đánh giá vị trí (xterm, yterm) — CHỈ chạy khi pos_source == "location"
                 if pos_source == POS_SOURCE_LOCATION:
@@ -1831,13 +1988,20 @@ class Widget(QGraphicsItem):
             self.update()
 
     def read_point_live(self, point: str) -> Optional[Tuple[float, float]]:
-        """Đọc toạ độ hiện tại của điểm P1/P2/P3/... (ưu tiên hình học live khi đang Play).
+        """Đọc toạ độ hiện tại của điểm P1/P2/P3/... hoặc điểm neo (Center/Top/Bottom/Left/Right).
 
         Khi widget đang chạy mô phỏng (``_has_runtime_geometry``), đọc trực tiếp
         từ ``pos()`` / ``_rect`` / ``p_from`` / ``p_to`` trên Scene để vật bám
         theo (Relative / Null point) thấy đúng vị trí từng frame kể cả khi vật
         đích di chuyển bằng công thức ``Geometry`` (không ghi đè model).
         """
+        from util.point_binding import ANCHOR_REF_POINTS_LOWER
+        pt_low = (point or "P1").strip().lower()
+        if pt_low in ANCHOR_REF_POINTS_LOWER:
+            if hasattr(self, "get_anchor_scene_pos"):
+                ap = self.get_anchor_scene_pos(pt_low)
+                if ap is not None:
+                    return (ap.x(), ap.y())
         mdl = getattr(self, "model", None)
         geom = self.point_adapter()
         pt_key = (point or "P1").strip().upper()
@@ -1879,7 +2043,9 @@ class Widget(QGraphicsItem):
         except Exception:
             return False
 
-        from util.point_binding import has_live_point_binding, resolve_point_live
+        from util.point_binding import (
+            has_live_point_binding, is_anim_ref_expr, resolve_point_live,
+        )
         from util.point_geometry import rect_from_points
         if not force_design and not has_live_point_binding(mdl, points):
             try:
@@ -1896,10 +2062,15 @@ class Widget(QGraphicsItem):
         def eval_var(expr):
             if not expr:
                 return None
-            if expr in sim_ctx:
-                return sim_ctx[expr]
+            s = str(expr).strip()
+            if is_anim_ref_expr(s):
+                return self._eval_bound_term(s, sim_ctx, is_x=True)
+            if not sim_ctx:
+                return None
+            if s in sim_ctx:
+                return sim_ctx[s]
             from util.math_util import eval_math_term
-            return eval_math_term(str(expr), sim_ctx)
+            return eval_math_term(s, sim_ctx)
 
         def lookup(target, ref):
             t = (target or "").strip().lower()
@@ -1920,7 +2091,7 @@ class Widget(QGraphicsItem):
         try:
             visiting = set()
             coords = {p: resolve_point_live(mdl, p, lookup, visiting, geometry,
-                                            eval_var=eval_var if sim_ctx else None)
+                                            eval_var=eval_var)
                       for p in points}
         except Exception:
             return False
@@ -2163,20 +2334,27 @@ class Widget(QGraphicsItem):
 
         def _apply_one(item):
             """Dinh vi LAI mot vat theo term hoac rang buoc P1/P2 cua CHINH no."""
-            if hasattr(item, "p_from") and hasattr(item, "p_to"):
-                if isinstance(item, ArrowWidget):
-                    if getattr(item, "_body_drag_suspend_pin", False):
-                        return   # dang bi keo truc tiep -> phai di RIGID cung nhom
-                    cur_from = item.mapToScene(item.p_from)
-                    cur_to = item.mapToScene(item.p_to)
-                    new_from = item._resolve_endpoint_scene("from") or cur_from
-                    new_to = item._resolve_endpoint_scene("to") or cur_to
-                    if new_from != cur_from or new_to != cur_to:
-                        item.set_endpoints(new_from, new_to)
-            else:
-                item.apply_design_location_preview()
+            eff_src = (
+                item.effective_pos_source()
+                if hasattr(item, "effective_pos_source")
+                else POS_SOURCE_LOCATION
+            )
+            if eff_src == POS_SOURCE_LOCATION:
+                if hasattr(item, "p_from") and hasattr(item, "p_to"):
+                    if isinstance(item, ArrowWidget):
+                        if getattr(item, "_body_drag_suspend_pin", False):
+                            return   # dang bi keo truc tiep -> phai di RIGID cung nhom
+                        cur_from = item.mapToScene(item.p_from)
+                        cur_to = item.mapToScene(item.p_to)
+                        new_from = item._resolve_endpoint_scene("from") or cur_from
+                        new_to = item._resolve_endpoint_scene("to") or cur_to
+                        if new_from != cur_from or new_to != cur_to:
+                            item.set_endpoints(new_from, new_to)
+                else:
+                    item.apply_design_location_preview()
+                return
 
-            # Lan sang rang buoc diem P1/P2/P3 (Relative / Null point) ngay luc keo-tha.
+            # Lan sang rang buoc diem P1/P2/P3 (Relative / Null point / <Obj>.prop) ngay luc keo-tha.
             if (getattr(item, "supports_point_binding", False)
                     and not getattr(item, "_body_drag_suspend_pin", False)):
                 mdl = getattr(item, "model", None)

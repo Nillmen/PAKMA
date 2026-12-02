@@ -1016,6 +1016,9 @@ class PMEEngine(QObject):
                 # Liên kết điểm P1/P2 (Relative / Null point) cũng phụ thuộc hình vật đích.
                 if key.endswith("_target") and val.strip():
                     return True
+                # Tham chiếu trực tiếp thuộc tính vật Animation trong var_x / var_y: "<Ball>.centerx".
+                if "_var_" in key.lower() and "<" in val:
+                    return True
         except Exception:
             pass
         return False

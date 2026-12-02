@@ -284,8 +284,8 @@ class CircleWidget(ArrowWidget):
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        # Tab Geometry thống nhất (P1 tâm + P2 vành kèm sơ đồ chọn nhanh) đặt TRƯỚC Display.
-        pd.add_sheet(OrtSheet(pd, points_only=True))
+        # Tab Geometry thống nhất (song song P1/P2 và Công thức Tâm/Chu vi-Bán kính) đặt TRƯỚC Display.
+        pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         return pd
