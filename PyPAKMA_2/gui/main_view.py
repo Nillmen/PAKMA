@@ -32,7 +32,7 @@ from util.constants import (
     SAVE_PROGRESS_CANCEL_TEXT, SAVE_PROGRESS_TITLE
 )
 from util.resource_manager import Icons, get_icon
-from util.i18n import tr, bind_tip, I18nManager
+from util.i18n import tr, bind_text, bind_tip, I18nManager
 from util.app_settings import AppSettings
 
 
@@ -469,24 +469,29 @@ class MainView(QWidget):
             self.replay_action.setEnabled(eng.trace_buffer.size() > 0)
         if getattr(self, "reset_action", None):
             self.reset_action.setEnabled(state != SIM_STATE_STOPPED)
-        # Thanh phat lai chi hien khi dang REPLAYING; cap nhat dai cua thanh tua.
+        # Thanh phat lai chi hien khi dang REPLAYING; cap nhat dai cua thanh tua (co khan chong vong).
         if getattr(self, "replay_bar", None):
             self.replay_bar.setVisible(replaying)
             if replaying:
-                self.replay_slider.setMaximum(max(0, eng.trace_buffer.size() - 1))
+                self._replay_guard = True
+                try:
+                    self.replay_slider.setMaximum(max(0, eng.trace_buffer.size() - 1))
+                finally:
+                    self._replay_guard = False
+                self._on_replay_playing_changed(not eng.is_replay_paused())
 
     def create_replay_bar(self) -> QWidget:
         """Thanh dieu khien phat lai (Reproduktion) lay cam hung tu PAKMA 2002.
 
         Chi noi vao API cua engine (toggle_replay / step_replay / seek_trace_index /
-        set_replay_speed) va lang nghe trace_replay_progress; KHONG giu logic
-        chuyen dong o tang giao dien -> dung phan tier kien truc (gui -> pme).
+        set_replay_speed / exit_replay) va lang nghe trace_replay_progress /
+        replay_playing_changed; KHONG giu logic chuyen dong o tang giao dien.
         """
         bar = QWidget(self)
         bar.setObjectName("replayBar")
         lay = QHBoxLayout(bar)
-        lay.setContentsMargins(6, 2, 6, 2)
-        lay.setSpacing(4)
+        lay.setContentsMargins(8, 3, 8, 3)
+        lay.setSpacing(6)
 
         self.replay_toggle_btn = QToolButton(bar)
         self.replay_toggle_btn.setIcon(get_icon(Icons.RUN))
@@ -496,14 +501,14 @@ class MainView(QWidget):
         lay.addWidget(self.replay_toggle_btn)
 
         self.replay_back_btn = QToolButton(bar)
-        self.replay_back_btn.setIcon(get_icon(Icons.REPLAY))
+        self.replay_back_btn.setText("◀")
         self.replay_back_btn.setAutoRaise(True)
         self.replay_back_btn.clicked.connect(lambda: self.pme_engine.step_replay(-1))
         bind_tip(self.replay_back_btn, "ui.replay_step_back", "Previous frame")
         lay.addWidget(self.replay_back_btn)
 
         self.replay_fwd_btn = QToolButton(bar)
-        self.replay_fwd_btn.setIcon(get_icon(Icons.STEP))
+        self.replay_fwd_btn.setText("▶")
         self.replay_fwd_btn.setAutoRaise(True)
         self.replay_fwd_btn.clicked.connect(lambda: self.pme_engine.step_replay(1))
         bind_tip(self.replay_fwd_btn, "ui.replay_step_fwd", "Next frame")
@@ -516,6 +521,10 @@ class MainView(QWidget):
         bind_tip(self.replay_slider, "ui.replay_seek", "Scrub recorded motion")
         lay.addWidget(self.replay_slider, 1)
 
+        self.replay_time_label = QLabel("t = 0.00 s (0 / 0)", bar)
+        self.replay_time_label.setObjectName("replayTimeLabel")
+        lay.addWidget(self.replay_time_label)
+
         self.replay_speed_combo = QComboBox(bar)
         for val, label in ((0.25, "0.25x"), (0.5, "0.5x"), (1.0, "1x"),
                            (2.0, "2x"), (4.0, "4x")):
@@ -525,11 +534,25 @@ class MainView(QWidget):
         bind_tip(self.replay_speed_combo, "ui.replay_speed", "Playback speed")
         lay.addWidget(self.replay_speed_combo)
 
-        # Theo doi tien do phat lai de di chuyen thanh tua (co khan chong vong).
+        self.replay_exit_btn = QPushButton(bar)
+        self.replay_exit_btn.setObjectName("replayExitButton")
+        bind_text(self.replay_exit_btn, "ui.replay_exit", "Exit replay")
+        bind_tip(self.replay_exit_btn, "ui.replay_exit_tip", "Exit replay and restore design state")
+        self.replay_exit_btn.clicked.connect(lambda: self.pme_engine.exit_replay(restore_design=True))
+        lay.addWidget(self.replay_exit_btn)
+
+        # Theo doi tien do & trang thai phat lai de dong bo slider, nhan thoi gian va icon Play/Pause.
         self._replay_guard = False
         self.pme_engine.trace_replay_progress.connect(self._on_replay_progress)
+        self.pme_engine.replay_playing_changed.connect(self._on_replay_playing_changed)
         bar.setVisible(False)
         return bar
+
+    def _on_replay_playing_changed(self, playing: bool):
+        """Dong bo icon nut Play/Pause cua thanh Replay theo trang thai timer."""
+        btn = getattr(self, "replay_toggle_btn", None)
+        if btn is not None and not sip.isdeleted(btn):
+            btn.setIcon(get_icon(Icons.PAUSE if playing else Icons.RUN))
 
     def _on_replay_slider_moved(self, index: int):
         """Keo thanh tua: dung tu dong roi xem frame thu `index` (qua engine)."""
@@ -544,13 +567,18 @@ class MainView(QWidget):
             self.pme_engine.set_replay_speed(float(speed))
 
     def _on_replay_progress(self, index: int, total: int):
-        """Engine bao dang o frame `index`/`total` -> cap nhat thanh tua, chong vong."""
+        """Engine bao dang o frame `index`/`total` -> cap nhat thanh tua & nhan thoi gian, chong vong."""
         self._replay_guard = True
         try:
             self.replay_slider.setMaximum(max(0, total - 1))
             self.replay_slider.setValue(index)
         finally:
             self._replay_guard = False
+        lbl = getattr(self, "replay_time_label", None)
+        if lbl is not None and not sip.isdeleted(lbl):
+            snap = self.pme_engine.trace_buffer.get_snapshot(index)
+            t_val = snap[0] if snap is not None else 0.0
+            lbl.setText(f"t = {t_val:.2f} s  ({index + 1} / {max(1, total)})")
 
     def get_current_panel(self):
         """Lấy WidgetPanel của View đang hoạt động (GraphView hoặc PMView)."""
@@ -1040,13 +1068,13 @@ class MainView(QWidget):
             parent_frame.statusBar().showMessage(message, 8000)
 
     def _on_sim_state_changed(self, state: str):
-        """Đồng bộ chế độ tương tác tự động khi mô phỏng chạy / dừng (Ánh xạ runtimeExecEvent từ GraphView.java)."""
-        from util.constants import SIM_STATE_RUNNING, SIM_STATE_PAUSED
-        is_running = (state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED))
+        """Đồng bộ chế độ tương tác tự động khi mô phỏng chạy / tạm dừng / phát lại (Ánh xạ runtimeExecEvent)."""
+        from util.constants import SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING
+        is_active = (state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING))
         for v in self.views:
             panel = getattr(v, "panel", None)
             if panel and hasattr(panel, "set_design_mode"):
-                if is_running:
+                if is_active:
                     panel.set_design_mode(False)
                 else:
                     panel.set_design_mode(not getattr(self, "is_presentation_mode", False))
@@ -1065,6 +1093,10 @@ class MainView(QWidget):
         gv = getattr(self, "graph_view", None)
         if gv is not None and not sip.isdeleted(gv) and hasattr(gv, "update_sim_badge_time"):
             gv.update_sim_badge_time(t)
+        # Khi Single Step hoac Run vua ghi khung dau tien vao trace_buffer, bat ngay nut Replay
+        if getattr(self, "replay_action", None) and not self.replay_action.isEnabled():
+            if self.pme_engine.trace_buffer.size() > 0:
+                self.replay_action.setEnabled(True)
 
     def _warn_invalid_event_rules_if_any(self):
         """Thong bao nhe tren status bar neu co luat su kien thieu doi tuong khi bam Run."""

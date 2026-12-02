@@ -767,6 +767,8 @@
     "replay_step_fwd": "Khung sau",
     "replay_seek": "Tua chuyển động đã ghi",
     "replay_speed": "Tốc độ phát lại",
+    "replay_exit": "Thoát phát lại",
+    "replay_exit_tip": "Thoát chế độ phát lại và khôi phục trạng thái thiết kế",
     "toggle_mode": "Chế độ",
     "toggle_mode_tip": "Chuyển giữa chế độ Thiết kế và Trình chiếu",
     "new": "Mới",

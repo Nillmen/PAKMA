@@ -84,10 +84,11 @@ class PinWidget(Widget):
                     target.model.put(ATTR_Y, target.y())
                 target.update()
 
-    def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
+    def apply_simulation_step(self, t: float, variables: Optional[dict] = None,
+                              *, skip_graph: bool = False):
         """Cập nhật góc quay / vị trí chốt ghim và tịnh tiến các đối tượng liên kết nếu pin di chuyển."""
         old_pos = self.scenePos()
-        super().apply_simulation_step(t, variables)
+        super().apply_simulation_step(t, variables, skip_graph=skip_graph)
         new_pos = self.scenePos()
         dx = new_pos.x() - old_pos.x()
         dy = new_pos.y() - old_pos.y()

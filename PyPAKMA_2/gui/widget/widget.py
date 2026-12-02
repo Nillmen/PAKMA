@@ -1631,7 +1631,8 @@ class Widget(QGraphicsItem):
         """
         self._anim_color = None
 
-    def apply_simulation_step(self, t: float, variables: Optional[dict] = None):
+    def apply_simulation_step(self, t: float, variables: Optional[dict] = None,
+                              *, skip_graph: bool = False):
         """
         Cập nhật trạng thái động học của Widget theo thời gian thực (Giai đoạn 6B - Multi-Term Animation Binding).
         Đánh giá toàn diện: xterm, yterm, xstartterm, ystartterm, xendterm, yendterm, lengthterm, angleterm,
@@ -1809,7 +1810,8 @@ class Widget(QGraphicsItem):
                         pass
 
         # 8. Nếu là GraphWidget: Cập nhật các đường cong có term_x_func, term_y_func
-        if hasattr(self, "curves") and hasattr(self, "add_point"):
+        #    (Khi đang Replay, PMEEngine tự cắt lát mảng điểm đã ghi để tránh nối zig-zag ngược).
+        if not skip_graph and hasattr(self, "curves") and hasattr(self, "add_point"):
             for idx, curve in enumerate(self.curves):
                 px = eval_math_term(curve.term_x_func, ctx) if curve.term_x_func else t
                 py = eval_math_term(curve.term_y_func, ctx) if curve.term_y_func else None

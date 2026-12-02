@@ -767,6 +767,8 @@
     "replay_step_fwd": "Next frame",
     "replay_seek": "Scrub recorded motion",
     "replay_speed": "Playback speed",
+    "replay_exit": "Exit replay",
+    "replay_exit_tip": "Exit replay and restore design state",
     "toggle_mode": "Toggle Mode",
     "toggle_mode_tip": "Toggle presentation/design mode",
     "new": "New",

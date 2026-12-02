@@ -114,6 +114,38 @@ class PMEViewBridge:
             if callable(reset):
                 reset()
 
+    def capture_graph_counts(self) -> dict:
+        """Lấy số điểm hiện có trên từng đường cong của mọi GraphWidget."""
+        panel = self.animation_panel()
+        fn = getattr(panel, "capture_graph_counts", None)
+        return fn() if callable(fn) else {}
+
+    def snapshot_graph_curves(self) -> dict:
+        """Chụp đầy đủ các điểm đã vẽ của mọi GraphWidget để cắt lát khi Replay."""
+        panel = self.animation_panel()
+        fn = getattr(panel, "snapshot_graph_curves", None)
+        return fn() if callable(fn) else {}
+
+    def apply_graph_slice(self, full_curves: dict, counts=None) -> None:
+        """Cắt lát (hoặc khôi phục đầy đủ khi counts=None) đồ thị theo khung Replay."""
+        panel = self.animation_panel()
+        fn = getattr(panel, "apply_graph_slice", None)
+        if callable(fn):
+            fn(full_curves, counts)
+
+    def capture_visual_frame(self) -> dict:
+        """Chụp trạng thái trực quan nhẹ của các widget hoạt hình cho Replay."""
+        panel = self.animation_panel()
+        fn = getattr(panel, "capture_visual_frame", None)
+        return fn() if callable(fn) else {}
+
+    def apply_visual_frame(self, frame: dict) -> None:
+        """Áp lại trạng thái trực quan của một khung Replay lên các widget hoạt hình."""
+        panel = self.animation_panel()
+        fn = getattr(panel, "apply_visual_frame", None)
+        if callable(fn):
+            fn(frame)
+
     def rebuild_animation(self):
         """Dựng lại toàn bộ widget hoạt họa từ tài liệu thiết kế."""
         gv = getattr(self.main_view, "graph_view", None)

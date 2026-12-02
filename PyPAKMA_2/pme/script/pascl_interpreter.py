@@ -47,6 +47,8 @@ class PASCLInterpreter(QObject):
     # Mot dong output cua lenh print/println (anh xa RUNTIME_PRINTLN_EVENT,
     # ScriptView.java runtimePrintEvent -> ConsoleMsg trong msgList).
     console_output = pyqtSignal(str)
+    # Phat sau moi khung wait()/sleep() cua kich ban (noi TRUOC thread.start() de khong sot khung dau).
+    step_executed = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -84,8 +86,9 @@ class PASCLInterpreter(QObject):
 
         self.context = ScriptContext(scene, parent=self)
         self.context.measle = measle
-        # Noi tiep console cua kich ban: ScriptContext -> interpreter -> ben ngoai.
+        # Noi tiep console & step_executed cua kich ban TRUOC khi khoi chay luong nen.
         self.context.console_output.connect(self.console_output)
+        self.context.step_executed.connect(self.step_executed)
         self.thread = ScriptThread(self.ast_program, self.context)
         self.thread.script_finished.connect(self._on_finished)
         self.thread.script_error.connect(self._on_script_error)

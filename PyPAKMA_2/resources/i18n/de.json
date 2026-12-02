@@ -767,6 +767,8 @@
     "replay_step_fwd": "Nächster Frame",
     "replay_seek": "Aufgenommene Bewegung durchsuchen",
     "replay_speed": "Wiedergabegeschwindigkeit",
+    "replay_exit": "Wiedergabe beenden",
+    "replay_exit_tip": "Wiedergabe beenden und Entwurfszustand wiederherstellen",
     "toggle_mode": "Modus wechseln",
     "toggle_mode_tip": "Zwischen Präsentations- und Bearbeitungsmodus wechseln",
     "new": "Neu",

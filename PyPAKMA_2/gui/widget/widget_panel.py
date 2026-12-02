@@ -919,3 +919,161 @@ class WidgetPanel(QGraphicsScene):
                 removed_count += 1
         self.update()
         return removed_count
+
+    # -----------------------------------------------------------------
+    # Ảnh chụp nhẹ khung hình & cắt lát đồ thị cho Replay Trace (F10)
+    # -----------------------------------------------------------------
+
+    def capture_graph_counts(self) -> dict:
+        """Ghi lại độ dài mảng điểm hiện có của từng GraphWidget tại khung hình hiện tại."""
+        counts: dict = {}
+        for item in self.items():
+            if hasattr(item, "curves") and hasattr(item, "add_point"):
+                try:
+                    counts[id(item)] = [len(c.points) for c in item.curves]
+                except Exception:
+                    pass
+        return counts
+
+    def snapshot_graph_curves(self) -> dict:
+        """Chụp toàn bộ chuỗi điểm (x, y) đã vẽ của mọi GraphWidget trước khi bắt đầu Replay."""
+        cache: dict = {}
+        for item in self.items():
+            if hasattr(item, "curves") and hasattr(item, "add_point"):
+                try:
+                    cache[id(item)] = [list(c.points) for c in item.curves]
+                except Exception:
+                    pass
+        return cache
+
+    def apply_graph_slice(self, full_curves: dict, counts: Optional[dict] = None) -> None:
+        """Cắt lát (hoặc khôi phục đầy đủ khi counts=None) đường cong của GraphWidget theo khung Replay."""
+        if not full_curves:
+            return
+        for item in self.items():
+            if not (hasattr(item, "curves") and hasattr(item, "add_point")):
+                continue
+            saved = full_curves.get(id(item))
+            if saved is None:
+                continue
+            cnts = counts.get(id(item)) if isinstance(counts, dict) else None
+            try:
+                for idx, curve in enumerate(item.curves):
+                    pts = saved[idx] if idx < len(saved) else []
+                    if cnts is not None and idx < len(cnts):
+                        curve.set_data(pts[:max(0, int(cnts[idx]))])
+                    else:
+                        curve.set_data(pts)
+                item.update()
+            except Exception:
+                pass
+
+    def capture_visual_frame(self) -> dict:
+        """Chụp trạng thái trực quan nhẹ (vị trí, kích thước, góc, ẩn-hiện, màu, chữ/giá trị)
+        của mọi Widget hoạt hình để Replay tái hiện chính xác cả PASCL Script lẫn Event Board."""
+        from gui.widget.resize_handle import ResizeHandle
+        from gui.widget.rotate_modifier import RotateModifier
+        frame: dict = {}
+        for item in self.items():
+            if not isinstance(item, Widget):
+                continue
+            if isinstance(item, (ResizeHandle, RotateModifier)) or getattr(item, "_is_stamp", False):
+                continue
+            try:
+                st: dict = {
+                    "vis": bool(item.isVisible()),
+                    "rot": float(item.rotation()),
+                }
+                if hasattr(item, "p_from") and hasattr(item, "p_to"):
+                    p1 = item.mapToScene(item.p_from)
+                    p2 = item.mapToScene(item.p_to)
+                    st["from"] = (float(p1.x()), float(p1.y()))
+                    st["to"] = (float(p2.x()), float(p2.y()))
+                else:
+                    pos = item.pos()
+                    st["pos"] = (float(pos.x()), float(pos.y()))
+                    if hasattr(item, "rect"):
+                        r = item.rect()
+                        st["size"] = (float(r.width()), float(r.height()))
+                if hasattr(item, "points") and isinstance(item.points, list) and item.points:
+                    pts = [(float(p.x()), float(p.y())) for p in item.points if hasattr(p, "x")]
+                    if pts:
+                        st["pts"] = pts
+                col = getattr(item, "_dynamic_color", None) or getattr(item, "color", None)
+                if isinstance(col, QColor) and col.isValid():
+                    st["col"] = col.name(QColor.NameFormat.HexArgb)
+                fcol = getattr(item, "fill_color", None)
+                if isinstance(fcol, QColor) and fcol.isValid():
+                    st["fill_col"] = fcol.name(QColor.NameFormat.HexArgb)
+                if hasattr(item, "text") and isinstance(item.text, str):
+                    st["text"] = item.text
+                if hasattr(item, "current_value") and isinstance(item.current_value, (int, float)):
+                    st["val"] = float(item.current_value)
+                elif hasattr(item, "value") and isinstance(item.value, (int, float)):
+                    st["val"] = float(item.value)
+                frame[id(item)] = st
+            except Exception:
+                pass
+        return frame
+
+    def apply_visual_frame(self, frame: dict) -> None:
+        """Áp lại ảnh chụp trực quan của một khung hình Replay lên các Widget trên Scene."""
+        if not frame:
+            return
+        for item in self.items():
+            if not isinstance(item, Widget):
+                continue
+            st = frame.get(id(item))
+            if st is None:
+                continue
+            try:
+                if not getattr(item, "IS_DESIGN_TOOL", False):
+                    item.setVisible(bool(st.get("vis", True)))
+                if "from" in st and "to" in st and hasattr(item, "p_from") and hasattr(item, "p_to"):
+                    fx, fy = st["from"]
+                    tx, ty = st["to"]
+                    if hasattr(item, "set_endpoints"):
+                        item.set_endpoints(QPointF(fx, fy), QPointF(tx, ty))
+                    else:
+                        item._in_init = True
+                        item.setPos(fx, fy)
+                        item._in_init = False
+                        item.p_from = QPointF(0.0, 0.0)
+                        item.p_to = QPointF(tx - fx, ty - fy)
+                        if hasattr(item, "prepareGeometryChange"):
+                            item.prepareGeometryChange()
+                elif "pos" in st:
+                    px, py = st["pos"]
+                    item._in_init = True
+                    item.setPos(px, py)
+                    item._in_init = False
+                    if "size" in st and hasattr(item, "rect") and hasattr(item, "setRect"):
+                        w, h = st["size"]
+                        r = item.rect()
+                        if abs(w - r.width()) > 1e-4 or abs(h - r.height()) > 1e-4:
+                            item.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=False)
+                if "rot" in st:
+                    item.setRotation(float(st["rot"]))
+                if "pts" in st and hasattr(item, "points"):
+                    item.points = [QPointF(x, y) for x, y in st["pts"]]
+                    if hasattr(item, "prepareGeometryChange"):
+                        item.prepareGeometryChange()
+                if st.get("col"):
+                    qc = QColor(st["col"])
+                    if hasattr(item, "_apply_dynamic_color"):
+                        item._apply_dynamic_color(qc)
+                    elif hasattr(item, "color"):
+                        item.color = qc
+                if st.get("fill_col") and hasattr(item, "fill_color"):
+                    item.fill_color = QColor(st["fill_col"])
+                if "text" in st and isinstance(getattr(item, "text", None), str):
+                    item.text = st["text"]
+                if "val" in st:
+                    if hasattr(item, "set_value"):
+                        item.set_value(st["val"])
+                    elif hasattr(item, "current_value"):
+                        item.current_value = st["val"]
+                item.update()
+            except Exception:
+                pass
+        self.update()
