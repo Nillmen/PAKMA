@@ -19,7 +19,6 @@ from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_PREFIX_LINE, LINE_DEFAULT_WIDTH, LINE_DEFAULT_HEIGHT,
     LINE_COLOR, LINE_WIDTH, LINE_BREADTH,
-    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR,
     ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_COLOR, POINT_MARKER_MARGIN,
 )
 from util.dash_utils import parse_dash_pattern
@@ -80,6 +79,9 @@ class LineWidget(ArrowWidget):
         return LINE_WIDTH
 
     def _line_color(self) -> QColor:
+        anim = getattr(self, "_anim_color", None)
+        if isinstance(anim, QColor) and anim.isValid():
+            return QColor(anim)
         if hasattr(self, "model") and self.model:
             c = get_color(self.model, ATTR_COLOR, None)
             if c:

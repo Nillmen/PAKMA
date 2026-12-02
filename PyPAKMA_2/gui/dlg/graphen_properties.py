@@ -23,6 +23,7 @@ from util.constants import (
     GRP_DOT_APPEARANCE, LBL_DOT_SHAPE, LBL_DOT_SIZE,
     LBL_DOT_COLOR, DLG_CHOOSE_DOT_COLOR,
     DOT_SHAPE_NAMES, DEFAULT_SCALE_NAME,
+    DASHES_DASH, DASHES_DOT,
     BTN_OK, BTN_CANCEL, FILE_DIALOG_QSS, DLG_DEFAULT_HEIGHT
 )
 from util.resource_manager import load_stylesheet
@@ -129,12 +130,25 @@ class GraphenProperties(DialogWidthAutoFitMixin, QDialog):
 
         self.btn_line_color = ColorButton(self.curve.line_color, tr('dialog.lbl_line_color', LBL_LINE_COLOR), tr('dialog.dlg_choose_line_color', DLG_CHOOSE_LINE_COLOR), self)
 
+        self.cmb_dashes = QComboBox(self)
+        self.cmb_dashes.addItem(tr('dialog.line_solid', "Solid"), "")
+        self.cmb_dashes.addItem(tr('dialog.line_dashed', "Dashed"), DASHES_DASH)
+        self.cmb_dashes.addItem(tr('dialog.line_dotted', "Dotted"), DASHES_DOT)
+        self.cmb_dashes.addItem(tr('dialog.line_dashdot', "Dash-dot"), "8,3,2,3")
+        cur_dash = str(getattr(self.curve, "dashes", "") or "").strip()
+        dash_idx = self.cmb_dashes.findData(cur_dash)
+        if dash_idx < 0 and cur_dash:
+            self.cmb_dashes.addItem(cur_dash, cur_dash)
+            dash_idx = self.cmb_dashes.count() - 1
+        self.cmb_dashes.setCurrentIndex(max(0, dash_idx))
+
         line_col_row = QHBoxLayout()
         line_col_row.addWidget(self.btn_line_color)
         line_col_row.addStretch()
 
         layout_line.addRow("", self.chk_lines)
         layout_line.addRow(tr('dialog.lbl_line_width', LBL_LINE_WIDTH) + ":", self.txt_line_width)
+        layout_line.addRow(tr('dialog.lbl_line_style', "Line style") + ":", self.cmb_dashes)
         layout_line.addRow(tr('dialog.lbl_color_colon', LBL_COLOR_COLON), line_col_row)
         self.chk_lines.toggled.connect(self._on_lines_toggled)
         self._on_lines_toggled(self.curve.lines_on)
@@ -202,6 +216,7 @@ class GraphenProperties(DialogWidthAutoFitMixin, QDialog):
 
     def _on_lines_toggled(self, checked: bool):
         self.txt_line_width.setEnabled(checked)
+        self.cmb_dashes.setEnabled(checked)
         self.btn_line_color.setEnabled(checked)
 
     def showEvent(self, event):
@@ -232,6 +247,7 @@ class GraphenProperties(DialogWidthAutoFitMixin, QDialog):
             pass
 
         self.curve.line_color = self.btn_line_color.get_color()
+        self.curve.dashes = str(self.cmb_dashes.currentData() or "")
         self.curve.dot_shape = self.cmb_dot_shape.currentIndex()
 
         try:

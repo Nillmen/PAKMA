@@ -37,6 +37,9 @@ class ResistorChainWidget(ArrowWidget):
     dùng chung tab FarbSheet như RectWidget.
     """
     PREFIX = SHAPE_PREFIX_RESISTOR_CHAIN
+    # Tab Resistor chain quản lý độ dày nét (ATTR_BORDER); mạch điện trở luôn vẽ nét liền.
+    supports_border_width = False
+    supports_dashes = False
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_RESISTOR_CHAIN}1", parent=None,
                  width: float = RESISTOR_CHAIN_DEFAULT_WIDTH,
@@ -172,12 +175,15 @@ class ResistorChainWidget(ArrowWidget):
         return box_len, breadth, ux, uy, lead
 
     def _chain_colors(self):
-        fill_col = self.color if self.color else self.fill_color
+        anim = getattr(self, "_anim_color", None)
+        has_anim = isinstance(anim, QColor) and anim.isValid()
+        fill_col = QColor(anim) if has_anim else (self.color if self.color else self.fill_color)
         b_col = self.border_color
         if hasattr(self, "model") and self.model:
-            fc = get_color(self.model, ATTR_COLOR, None)
-            if fc:
-                fill_col = fc
+            if not has_anim:
+                fc = get_color(self.model, ATTR_COLOR, None)
+                if fc:
+                    fill_col = fc
             bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
                   or get_color(self.model, "bordercolor", None))
             if bc:

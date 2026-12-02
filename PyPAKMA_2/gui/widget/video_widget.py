@@ -527,6 +527,27 @@ class VideoWidget(Widget):
             painter.drawText(r, Qt.AlignmentFlag.AlignCenter,
                              tr("ui.video_placeholder", "No video to display"))
 
+        # Vẽ viền khung nếu người dùng cấu hình ở tab Display
+        if hasattr(self, "model") and self.model:
+            from gui.util.color_codec import get_color
+            from util.constants import ATTR_BORDER_COLOR, ATTR_DASHES
+            from util.dash_utils import parse_dash_pattern
+            from util.shape_style import border_width
+            bw = border_width(self.model, 0.0)
+            if bw > 0:
+                bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                      or get_color(self.model, "bordercolor", None)
+                      or QColor(COLOR_MEDIA_PLACEHOLDER_BORDER))
+                pen = QPen(bc, bw)
+                ds = self.model.get_string(ATTR_DASHES, "") or ""
+                if ds:
+                    dp = parse_dash_pattern(ds)
+                    if dp:
+                        pen.setDashPattern(dp)
+                painter.setPen(pen)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawRect(r)
+
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
             sel = QColor(COLOR_SELECTION_FILL)
@@ -542,9 +563,13 @@ class VideoWidget(Widget):
     def create_property_dialog(self, parent=None):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.video_dialog_sheet import VideoDialogSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(FarbSheet(pd, supports_fill_color=False, supports_color_formula=False))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(VideoDialogSheet(pd), PropertyDialog.FRONT)
         return pd

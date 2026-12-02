@@ -15,6 +15,9 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 
 from gui.input.number_line_edit import make_number_validator
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width
 from util.i18n import tr
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
@@ -22,7 +25,8 @@ from util.constants import (
     INPUT_PREFIX_EDIT, EDIT_DEFAULT_WIDTH, EDIT_DEFAULT_HEIGHT,
     EDIT_COLOR_BG, EDIT_COLOR_BORDER, EDIT_COLOR_TEXT,
     MENU_PROPERTIES, MENU_DELETE,
-    ATTR_VALUE, ERR_NUMERIC_NOT_NUMBER
+    ATTR_VALUE, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
+    ERR_NUMERIC_NOT_NUMBER
 )
 
 
@@ -116,9 +120,35 @@ class EditWidget(Widget):
 
         r = self.rect()
 
-        # 1. Vẽ nền trắng bo góc nhẹ và viền xám
-        painter.setBrush(QBrush(QColor(EDIT_COLOR_BG)))
-        painter.setPen(QPen(QColor(EDIT_COLOR_BORDER), 1.5))
+        # 1. Vẽ nền và viền (tôn trọng màu nền / viền / nét đứt từ tab Display)
+        bg_col = QColor(EDIT_COLOR_BG)
+        b_col = QColor(EDIT_COLOR_BORDER)
+        b_w = 1.5
+        dash_pattern = []
+        anim = getattr(self, "_anim_color", None)
+        if isinstance(anim, QColor) and anim.isValid():
+            bg_col = QColor(anim)
+        elif hasattr(self, "model") and self.model:
+            mc = get_color(self.model, ATTR_COLOR, None)
+            if mc:
+                bg_col = QColor(mc)
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                b_col = QColor(bc)
+            b_w = border_width(self.model, 1.5)
+            ds = self.model.get_string(ATTR_DASHES, "") or ""
+            if ds:
+                dash_pattern = parse_dash_pattern(ds)
+        painter.setBrush(QBrush(bg_col))
+        if b_w > 0:
+            pen = QPen(b_col, b_w)
+            if dash_pattern:
+                pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRoundedRect(r, 4.0, 4.0)
 
         # 2. Khung viền đứt đoạn khi được chọn
@@ -228,7 +258,11 @@ class EditWidget(Widget):
         return super().itemChange(change, value)
 
     def mouseDoubleClickEvent(self, event):
-        """Nhấp đúp chuột để kích hoạt chỉnh sửa trực tiếp (In-Place Edit)."""
+        """Ở chế độ thiết kế: mở hộp thoại Properties (giống mọi widget khác);
+        khi đang chạy mô phỏng: kích hoạt chỉnh sửa trực tiếp (In-Place Edit)."""
+        if self._is_design_mode_active():
+            super().mouseDoubleClickEvent(event)
+            return
         self.start_inline_editing()
         event.accept()
 
@@ -248,8 +282,9 @@ class EditWidget(Widget):
 
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho EditWidget (OrtSheet, FarbSheet, OnChangeScriptSheet)."""
+        """Tạo hộp thoại thuộc tính đa tab cho EditWidget (EditDialogSheet, OrtSheet, FarbSheet, OnChangeScriptSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.edit_dialog_sheet import EditDialogSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
@@ -257,6 +292,7 @@ class EditWidget(Widget):
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(EditDialogSheet(pd), PropertyDialog.FRONT)
         # JPAKMA InteractiveWidgetBase: tab Event script luon them cuoi (BACK).
         pd.add_sheet(OnChangeScriptSheet(pd))
         return pd

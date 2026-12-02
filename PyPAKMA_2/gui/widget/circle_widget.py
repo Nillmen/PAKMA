@@ -185,6 +185,9 @@ class CircleWidget(ArrowWidget):
         return self.border_color
 
     def _fill_color(self) -> QColor:
+        anim = getattr(self, "_anim_color", None)
+        if isinstance(anim, QColor) and anim.isValid():
+            return QColor(anim)
         if hasattr(self, "model") and self.model:
             c = get_color(self.model, ATTR_COLOR, None)
             if c:

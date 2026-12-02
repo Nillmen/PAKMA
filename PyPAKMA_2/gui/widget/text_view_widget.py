@@ -19,14 +19,16 @@ from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 
 from gui.widget.text_area_widget import TextAreaWidget
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
-    ATTR_BORDER, ATTR_HTML, ATTR_TEXT, ATTR_URL,
+    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_HTML, ATTR_TEXT, ATTR_URL,
     COLOR_SELECTION_BORDER, SHAPE_FONT_FAMILY, SHAPE_PREFIX_TEXTVIEW,
     TEXTVIEW_COLOR_BG, TEXTVIEW_COLOR_BORDER, TEXTVIEW_COLOR_TEXT,
     TEXTVIEW_DEFAULT_BORDER, TEXTVIEW_DEFAULT_CONTENT, TEXTVIEW_DEFAULT_HEIGHT,
     TEXTVIEW_DEFAULT_WIDTH, TEXTVIEW_FONT_SIZE, TEXTVIEW_HTML_SUFFIXES,
     TEXTVIEW_PADDING, TEXTVIEW_SCROLL_STEP,
 )
+from util.dash_utils import parse_dash_pattern
 from util.i18n import tr
 from util.path_util import local_path_from_source
 
@@ -46,6 +48,8 @@ class TextViewWidget(Widget):
     """
 
     PREFIX = SHAPE_PREFIX_TEXTVIEW
+    # Tab TextViewSheet quản lý độ dày khung (ATTR_BORDER) -> tránh trùng ghi đè ở Display.
+    supports_border_width = False
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_TEXTVIEW}1", parent=None,
                  width: float = TEXTVIEW_DEFAULT_WIDTH,
@@ -184,10 +188,19 @@ class TextViewWidget(Widget):
         # 1. Nền: màu trong model (Java initializeModel đặt LIGHT_GRAY).
         painter.fillRect(r, self.color if self.color else QColor(TEXTVIEW_COLOR_BG))
 
-        # 2. Viền: Java vẽ LineBorder đen, độ dày = model.getInt("border", 1).
+        # 2. Viền: độ dày = model.getInt("border", 1), tôn trọng màu viền và nét đứt từ Display.
         border = self.model.get_int(ATTR_BORDER, TEXTVIEW_DEFAULT_BORDER)
         if border > 0:
-            painter.setPen(QPen(QColor(TEXTVIEW_COLOR_BORDER), float(border)))
+            b_col = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                     or get_color(self.model, "bordercolor", None)
+                     or QColor(TEXTVIEW_COLOR_BORDER))
+            pen = QPen(b_col, float(border))
+            ds = self.model.get_string(ATTR_DASHES, "") or ""
+            if ds:
+                dp = parse_dash_pattern(ds)
+                if dp:
+                    pen.setDashPattern(dp)
+            painter.setPen(pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(r)
 
@@ -227,10 +240,12 @@ class TextViewWidget(Widget):
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(TextViewSheet(pd), PropertyDialog.FRONT)
+        pd.add_sheet(OnChangeScriptSheet(pd))
         return pd

@@ -9,6 +9,7 @@ from PyQt6.QtGui import (
 )
 
 from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_THERM,
@@ -18,8 +19,12 @@ from util.constants import (
     THERM_COLOR_TUBE_BORDER, THERM_COLOR_MERCURY, THERM_COLOR_BULB_BORDER,
     THERM_COLOR_TICK, THERM_COLOR_TICK_TEXT, THERM_COLOR_HEADER,
     THERM_TUBE_WIDTH, THERM_BULB_RADIUS, THERM_NUM_TICKS,
-    THERM_FONT_FAMILY, THERM_FONT_SIZE_TICK, THERM_FONT_SIZE_HEADER
+    THERM_FONT_FAMILY, THERM_FONT_SIZE_TICK, THERM_FONT_SIZE_HEADER,
+    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_TICKSTEP, ATTR_TICKRATIO,
 )
+from util.dash_utils import parse_dash_pattern
+from util.math_util import format_axis_label
+from util.shape_style import border_width
 from util.text_scale import scaled_font_size
 
 
@@ -61,9 +66,35 @@ class ThermometerWidget(AbstractGaugeWidget):
 
         r = self.rect()
 
-        # 1. Thân bảng nền
-        painter.setBrush(QBrush(QColor(THERM_COLOR_BG)))
-        painter.setPen(QPen(QColor(THERM_COLOR_BORDER), 1.2))
+        # 1. Thân bảng nền (áp dụng màu nền / viền / nét đứt từ tab Display nếu có)
+        bg_col = QColor(THERM_COLOR_BG)
+        b_col = QColor(THERM_COLOR_BORDER)
+        b_w = 1.2
+        dash_pattern = []
+        anim = getattr(self, "_anim_color", None)
+        if isinstance(anim, QColor) and anim.isValid():
+            bg_col = QColor(anim)
+        elif hasattr(self, "model") and self.model:
+            mc = get_color(self.model, ATTR_COLOR, None)
+            if mc:
+                bg_col = QColor(mc)
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                b_col = QColor(bc)
+            b_w = border_width(self.model, 1.2)
+            ds = self.model.get_string(ATTR_DASHES, "") or ""
+            if ds:
+                dash_pattern = parse_dash_pattern(ds)
+        painter.setBrush(QBrush(bg_col))
+        if b_w > 0:
+            frame_pen = QPen(b_col, b_w)
+            if dash_pattern:
+                frame_pen.setDashPattern(dash_pattern)
+            painter.setPen(frame_pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRoundedRect(r, 6.0, 6.0)
 
         # 2. Khung viền đứt đoạn khi chọn
@@ -106,28 +137,54 @@ class ThermometerWidget(AbstractGaugeWidget):
         painter.setPen(QPen(QColor(THERM_COLOR_BULB_BORDER), 1.0))
         painter.drawEllipse(QPointF(cx, bulb_y), bulb_radius, bulb_radius)
 
-        # 4. Vẽ các vạch chia độ và số đo bên phải cột
+        # 4. Vẽ các vạch chia độ và số đo bên phải cột (áp dụng tickstep / tickratio)
         scale_x = cx + tube_w / 2 + 3.0
-        num_ticks = THERM_NUM_TICKS
+        default_step = val_range / float(THERM_NUM_TICKS)
+        raw_step = None
+        major_every = 1
+        if hasattr(self, "model") and self.model:
+            raw_step = self.model.get(ATTR_TICKSTEP, self.model.get("tickSpacing", None))
+            raw_ratio = self.model.get(ATTR_TICKRATIO, self.model.get("majorTicks", None))
+            if raw_ratio is not None:
+                try:
+                    major_every = max(1, int(float(raw_ratio)))
+                except (TypeError, ValueError):
+                    major_every = 1
+        try:
+            tick_step = float(raw_step) if raw_step is not None else default_step
+        except (TypeError, ValueError):
+            tick_step = default_step
+        if tick_step <= 0 or not (tick_step < val_range * 1e6):
+            tick_step = default_step
+
+        num_ticks = max(1, int(round(val_range / tick_step)))
+        tick_stride = max(1, num_ticks // 120) if num_ticks > 120 else 1
+
         tick_fs = scaled_font_size(THERM_FONT_SIZE_TICK, r.height(), THERM_DEFAULT_HEIGHT)
         painter.setFont(QFont(THERM_FONT_FAMILY, tick_fs, QFont.Weight.Normal))
+        fm = painter.fontMetrics()
+        lh = fm.height()
+        tube_h = max(1.0, bulb_y - tube_top)
+        label_stride = major_every
+        while label_stride < num_ticks and (tube_h / max(1.0, num_ticks / float(label_stride))) < (lh + 2.0):
+            label_stride += major_every
 
-        for i in range(num_ticks + 1):
-            t_ratio = i / float(num_ticks)
-            ty = bulb_y - (bulb_y - tube_top) * t_ratio
-            tick_val = self.min_val + t_ratio * val_range
+        for i in range(0, num_ticks + 1, tick_stride):
+            t_ratio = min(1.0, (i * tick_step) / val_range)
+            ty = bulb_y - tube_h * t_ratio
+            tick_val = self.min_val + i * tick_step
+            is_major = (i % major_every == 0)
 
-            # Vạch chia
-            painter.setPen(QPen(QColor(THERM_COLOR_TICK), 1.0))
-            painter.drawLine(QPointF(scale_x, ty), QPointF(scale_x + 5.0, ty))
+            # Vạch chia (chính dài 5px, phụ dài 3px)
+            painter.setPen(QPen(QColor(THERM_COLOR_TICK), 1.2 if is_major else 0.8))
+            painter.drawLine(QPointF(scale_x, ty), QPointF(scale_x + (5.0 if is_major else 3.0), ty))
 
-            # Số giá trị
-            painter.setPen(QPen(QColor(THERM_COLOR_TICK_TEXT)))
-            val_txt = f"{int(tick_val)}"
-            fm = painter.fontMetrics()
-            lh = fm.height()
-            painter.drawText(QRectF(scale_x + 6.0, ty - lh / 2, fm.horizontalAdvance(val_txt) + 4, lh),
-                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, val_txt)
+            # Số giá trị tại các vạch chính đủ khoảng cách
+            if i % label_stride == 0:
+                painter.setPen(QPen(QColor(THERM_COLOR_TICK_TEXT)))
+                val_txt = format_axis_label(tick_val, tick_step * label_stride)
+                painter.drawText(QRectF(scale_x + 6.0, ty - lh / 2, fm.horizontalAdvance(val_txt) + 4, lh),
+                                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, val_txt)
 
         # 5. Tiêu đề mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
         text = self.model.get("text", "")

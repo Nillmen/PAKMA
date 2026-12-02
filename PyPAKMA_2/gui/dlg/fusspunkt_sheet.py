@@ -314,7 +314,6 @@ class FusspunktSheet(PropertyDialogSheet):
                 try:
                     b_num = float(tb)
                     model.put(ATTR_BREADTH, b_num)
-                    model.put("width", int(b_num))
                 except ValueError:
                     pass
 

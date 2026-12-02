@@ -16,8 +16,9 @@ from util.constants import (
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
     SHAPE_PREFIX_SPRING, SPRING_DEFAULT_WIDTH, SPRING_DEFAULT_HEIGHT,
     SPRING_COLOR, SPRING_WIDTH, SPRING_DEFAULT_COILS, SPRING_LEAD_OFFSET,
-    ATTR_SEGMENTS, ATTR_BREADTH
+    ATTR_SEGMENTS, ATTR_BREADTH, ATTR_DASHES
 )
+from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
 
 
@@ -45,8 +46,6 @@ class SpringWidget(ArrowWidget):
                 self.model.put(ATTR_SEGMENTS, self.num_coils)
             if "color" not in self.model.data:
                 self.model.set_color("color", self.spring_color)
-
-
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         """Vẽ đường zigzag / harmonic của lò xo 360 độ từ p_from đến p_to."""
@@ -99,10 +98,18 @@ class SpringWidget(ArrowWidget):
         # Đoạn chì đầu mút ngọn
         path.lineTo(p2)
 
-        # Vẽ đường lò xo nét đậm (độ dày lấy từ tab Display, mặc định là hằng số cũ)
+        # Vẽ đường lò xo nét đậm (ưu tiên màu động _anim_color, hỗ trợ nét đứt ATTR_DASHES)
         pen_width = border_width(self.model, self.spring_width) or self.spring_width
-        pen = QPen(self.spring_color, pen_width, Qt.PenStyle.SolidLine,
+        anim = getattr(self, "_anim_color", None)
+        col = anim if (isinstance(anim, QColor) and anim.isValid()) else self.spring_color
+        pen = QPen(col, pen_width, Qt.PenStyle.SolidLine,
                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        if hasattr(self, "model") and self.model:
+            dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
+            if dashes_str:
+                dash_pattern = parse_dash_pattern(dashes_str)
+                if dash_pattern:
+                    pen.setDashPattern(dash_pattern)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(path)
@@ -125,7 +132,7 @@ class SpringWidget(ArrowWidget):
             self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (Spring, Vector tip, Display, Coordinate system)."""
+        """Tạo hộp thoại thuộc tính đa tab cho SpringWidget (Spring, Geometry, Display, Coordinate system)."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.spring_sheet import SpringSheet
         from gui.dlg.farb_sheet import FarbSheet

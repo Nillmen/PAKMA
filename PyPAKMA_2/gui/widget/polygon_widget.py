@@ -648,7 +648,15 @@ class PolygonWidget(Widget):
         border_col = self.model.get("bordercolor", POLYGON_COLOR_BORDER)
         pen_w = border_width(self.model, POLYGON_BORDER_WIDTH)
         if pen_w > 0:
-            painter.setPen(QPen(QColor(border_col), pen_w))
+            from util.dash_utils import parse_dash_pattern
+            from util.constants import ATTR_DASHES
+            poly_pen = QPen(QColor(border_col), pen_w)
+            dashes_str = self.model.get_string(ATTR_DASHES, "") if hasattr(self, "model") and self.model else ""
+            if dashes_str:
+                dp = parse_dash_pattern(dashes_str)
+                if dp:
+                    poly_pen.setDashPattern(dp)
+            painter.setPen(poly_pen)
         else:
             painter.setPen(Qt.PenStyle.NoPen)
 

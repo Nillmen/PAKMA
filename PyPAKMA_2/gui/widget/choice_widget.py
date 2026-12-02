@@ -8,14 +8,17 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     COLOR_HANDLE_FILL, COLOR_CHECK_ACTIVE,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_TITLE,
     INPUT_PREFIX_CHOICE, CHOICE_DEFAULT_WIDTH, CHOICE_DEFAULT_HEIGHT,
     CHOICE_COLOR_BG, CHOICE_COLOR_BORDER, CHOICE_COLOR_TEXT,
-    ATTR_BUTTON, ATTR_VALUE
+    ATTR_BUTTON, ATTR_VALUE, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
 )
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width
 
 
 class ChoiceWidget(Widget):
@@ -60,9 +63,35 @@ class ChoiceWidget(Widget):
 
         r = self.rect()
 
-        # 1. Vẽ khung nền
-        painter.setBrush(QBrush(QColor(CHOICE_COLOR_BG)))
-        painter.setPen(QPen(QColor(CHOICE_COLOR_BORDER), 1.5))
+        # 1. Vẽ khung nền (tôn trọng màu nền / viền / nét đứt từ tab Display)
+        bg_col = QColor(CHOICE_COLOR_BG)
+        b_col = QColor(CHOICE_COLOR_BORDER)
+        b_w = 1.5
+        dash_pattern = []
+        anim = getattr(self, "_anim_color", None)
+        if isinstance(anim, QColor) and anim.isValid():
+            bg_col = QColor(anim)
+        elif hasattr(self, "model") and self.model:
+            mc = get_color(self.model, ATTR_COLOR, None)
+            if mc:
+                bg_col = QColor(mc)
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                b_col = QColor(bc)
+            b_w = border_width(self.model, 1.5)
+            ds = self.model.get_string(ATTR_DASHES, "") or ""
+            if ds:
+                dash_pattern = parse_dash_pattern(ds)
+        painter.setBrush(QBrush(bg_col))
+        if b_w > 0:
+            pen = QPen(b_col, b_w)
+            if dash_pattern:
+                pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRoundedRect(r, 6.0, 6.0)
 
         # Viền chọn khi đối tượng đang được chọn
@@ -104,8 +133,9 @@ class ChoiceWidget(Widget):
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.drawEllipse(QPointF(cx, cy), radio_radius - 2.2, radio_radius - 2.2)
 
-            # Vẽ nhãn văn bản
-            painter.setPen(QPen(QColor(CHOICE_COLOR_TEXT)))
+            # Vẽ nhãn văn bản (hỗ trợ màu chữ từng mục color<i> chuẩn JPAKMA)
+            item_col = get_color(self.model, f"color{i}", QColor(CHOICE_COLOR_TEXT)) if (hasattr(self, "model") and self.model) else QColor(CHOICE_COLOR_TEXT)
+            painter.setPen(QPen(item_col))
             text_rect = QRectF(cx + radio_radius + 6.0, cy - row_height / 2.0,
                                r.width() - (cx + radio_radius + 12.0), row_height)
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, opt_label)

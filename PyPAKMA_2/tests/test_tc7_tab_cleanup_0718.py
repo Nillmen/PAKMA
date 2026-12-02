@@ -42,11 +42,11 @@ def test_tc7_93_digit_gauge_tab_khong_trung_display(qtbot):
 
 
 def test_tc7_94_pin_khong_mang_tab_image(qtbot):
-    """Pin: tách chức năng ảnh sang ImageWidget; Pin giữ [Pin, Geometry, Display, Coordinate system]."""
+    """Pin: chuẩn JPAKMA giữ [Pin, Display, Coordinate system] (không gắn OrtSheet gây ghi đè X/Y/Angle)."""
     widget = PinWidget("diemNeo1")
     titles = _titles(widget, qtbot)
 
-    assert titles == ["Pin", "Geometry", "Display", "Coordinate system"]
+    assert titles == ["Pin", "Display", "Coordinate system"]
 
 
 def test_tc7_95_spring_dung_tieu_de_chuan(qtbot, doi_ngon_ngu):

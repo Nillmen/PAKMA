@@ -200,6 +200,8 @@ def test_triangle_dialog_cancel_restores_position_after_live_preview(qtbot):
     pd = tri.create_property_dialog()
     qtbot.addWidget(pd)
     ort = next(s for s in pd.sheets if isinstance(s, OrtSheet))
+    from util.constants import POS_SOURCE_LOCATION
+    ort.set_pos_source(POS_SOURCE_LOCATION)
 
     # Gõ số mới làm live preview dời tam giác tới X = 350
     ort.edit_x.setText("350")

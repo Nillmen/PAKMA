@@ -15,7 +15,6 @@ from gui.dlg.ort_sheet import OrtSheet
 from gui.dlg.farb_sheet import FarbSheet
 from gui.dlg.text_sheet import TextSheet
 from gui.dlg.fusspunkt_sheet import FusspunktSheet
-from gui.dlg.endpunkt_sheet import EndpunktSheet
 from gui.dlg.spring_sheet import SpringSheet
 from gui.dlg.clock_sheet import ClockSheet
 from gui.dlg.triangle_sheet import TriangleSheet
@@ -44,7 +43,7 @@ __all__ = [
     "PropertyDialog", "PropertyDialogSheet",
     "OrtSheet", "FarbSheet", "TextSheet",
     "PointBindingSheet", "PolygonPointsSheet", "PointPickerWidget",
-    "FusspunktSheet", "EndpunktSheet", "SpringSheet",
+    "FusspunktSheet", "SpringSheet",
     "ClockSheet", "TriangleSheet", "LabelsSheet",
     "SimpleArrowSheet", "ArrowSheet",
     "GraphenPlotterSheet", "SkalenProperties", "GraphenProperties",

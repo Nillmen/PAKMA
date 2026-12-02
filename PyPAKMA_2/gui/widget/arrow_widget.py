@@ -546,9 +546,34 @@ class ArrowWidget(Widget):
                 QPointF(p1.x() - nx * stem_h2, p1.y() - ny * stem_h2),
             ])
 
-        painter.setBrush(QBrush(self.fill_color))
-        painter.setPen(QPen(self.border_color, self.border_width,
-                            Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        from util.constants import ATTR_DASHES
+        from util.dash_utils import parse_dash_pattern
+        from util.shape_style import border_width as _border_width
+
+        fill_col = self.color if self.color else self.fill_color
+        painter.setBrush(QBrush(fill_col))
+
+        b_col = self.border_color
+        b_w = self.border_width
+        dash_pattern = []
+        if hasattr(self, "model") and self.model:
+            b_w = _border_width(self.model, ARROW_SHAPE_BORDER_WIDTH)
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                b_col = bc
+            dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
+            if dashes_str:
+                dash_pattern = parse_dash_pattern(dashes_str)
+
+        if b_w > 0:
+            pen = QPen(b_col, b_w, Qt.PenStyle.SolidLine,
+                       Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            if dash_pattern:
+                pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawPolygon(poly)
 
         painter.restore()

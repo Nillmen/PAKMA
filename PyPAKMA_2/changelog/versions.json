@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.11.3",
+  "current_version": "0.11.4",
   "current_week": 12,
   "versioning": "0.11.y - tuần 12 (26/11 - 02/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12",
   "versions": [
+    {
+      "version": "0.11.4",
+      "week": 12,
+      "release_date": "2026-12-02",
+      "title": "Nâng cấp và sửa lỗi toàn diện Thuộc tính (Properties) của 37 phần tử hoạt họa",
+      "summary": "Bản 0.11.4 kiểm toán và sửa triệt để toàn bộ lỗi hộp thoại Thuộc tính của 37 phần tử hoạt họa: hết văng trên Véc-tơ, Chốt ghim hết bị ghi đè, Đồ thị 3D có bảng cấu hình riêng, Ảnh/Ma trận ảnh hỗ trợ xoá ảnh và nạp kho khung hình, Thanh trượt kẹp đúng dải giá trị, công thức góc Độ/Radian nhất quán và Véc-tơ nhiều thành phần chạy công thức động kèm bảng màu. Thanh Độ mờ, màu động, viền và các bảng cấu hình điều khiển tương tác nay hoạt động đồng bộ. Tệp .pap/.pm tương thích ngược.",
+      "is_current": true,
+      "file": "releases/0.11.4.md",
+      "highlights": [
+        "Sửa triệt để lỗi trên Véc-tơ, Chốt ghim, Đồ thị 3D, Ảnh/Ma trận ảnh, Thanh trượt, công thức góc Độ/Radian và Véc-tơ nhóm",
+        "Làm sống Độ mờ (Opacity) toàn hệ thống, màu động cho 6 phần tử và nối đầy đủ màu/viền/nét đứt từ thẻ Hiển thị",
+        "Tự ẩn điều khiển không hỗ trợ trong Hình học; sửa viền/trục phụ Đồ thị 2D, Nhiệt kế, Thước đo và Thước chia",
+        "Thêm thẻ thuộc tính cho Bàn cảm ứng, Ô nhập liệu, Đo chuột (đo thực tế), Cung tròn, nét đứt đường cong và màu mục",
+        "Đồng bộ đa ngôn ngữ Việt/Anh/Đức, dọn bảng thuộc tính cũ và xác minh 824/824 kiểm thử tự động đạt"
+      ]
+    },
     {
       "version": "0.11.3",
       "week": 12,
       "release_date": "2026-12-02",
       "title": "Sửa lệch điểm bám Relative, phủ 100% tài liệu hướng dẫn & đồng bộ kế hoạch Tuần 12",
       "summary": "Bản 0.11.3 khắc phục lỗi mất khoảng lệch thực tế khi chọn vật đích ở chế độ bám tương đối (Relative/Following) lúc ô giá trị đang chỉ đọc, giúp phần tử giữ đúng vị trí trên vùng vẽ. Hệ thống tài liệu hướng dẫn trong ứng dụng được bổ sung đầy đủ cho Bảng Sự Kiện và toàn bộ các phần tử hoạt họa bằng cả ba ngôn ngữ, đồng thời cập nhật tài liệu tổng quan và hướng dẫn kiểm thử theo giao diện mới. Tệp .pap/.pm tương thích ngược.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.11.3.md",
       "highlights": [
         "Tự điền khoảng lệch thực tế khi chọn vật đích ở chế độ Relative/Following, hết lỗi nhảy dính về 0",

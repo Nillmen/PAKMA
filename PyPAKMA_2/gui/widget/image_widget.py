@@ -2,23 +2,75 @@
 Ánh xạ từ ImageWidget.java & MultiImageWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.
 Hiển thị hình ảnh tĩnh, ảnh nhúng và ma trận hoạt ảnh sprite đa khung hình (Image Matrix).
 """
+import base64
 import os
-from typing import Optional
+import re
+import zipfile
+from typing import List, Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF, QByteArray
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QPixmap, QImage
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
+from util.dash_utils import parse_dash_pattern
 from util.i18n import tr
 from util.image_fit import fit_keep_aspect
+from util.shape_style import border_width as _border_width, is_filled
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_IMAGE, IMAGE_DEFAULT_WIDTH, IMAGE_DEFAULT_HEIGHT,
     IMAGE_COLOR_DUMMY_BG,
     COLOR_MEDIA_PLACEHOLDER_BORDER, COLOR_MEDIA_PLACEHOLDER_TEXT,
+    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
     ATTR_IMAGE_URL, ATTR_IMAGE_DATA, ATTR_ZIP_URL, ATTR_IMAGE_SIG_INDEX,
-    ATTR_IMAGE_FLIP_H, ATTR_IMAGE_FLIP_V
+    ATTR_IMAGE_FLIP_H, ATTR_IMAGE_FLIP_V, ATTR_TERM_VALUE, ATTR_SCRIPT_SUFFIX
 )
+
+_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg", ".webp")
+
+
+def _natural_sort_key(name: str):
+    return [int(tok) if tok.isdigit() else tok.lower() for tok in re.split(r"(\d+)", name)]
+
+
+def decode_embedded_image_bytes(data_str: str) -> Optional[bytes]:
+    """Giải mã dữ liệu ảnh nhúng hỗ trợ cả chuẩn Hex (JPAKMA/ImageDialogSheet) lẫn Base64."""
+    if not data_str:
+        return None
+    s = str(data_str).strip()
+    if not s:
+        return None
+    # 1. Thử Hex trước (chuẩn JPAKMA SimpleBinDecoder & ImageDialogSheet)
+    try:
+        raw = bytes.fromhex(s)
+        if raw:
+            img = QImage.fromData(raw)
+            if not img.isNull():
+                return raw
+    except ValueError:
+        pass
+    # 2. Dự phòng Base64 (tương thích ngược các file/API cũ)
+    try:
+        raw = base64.b64decode(s, validate=False)
+        if raw:
+            img = QImage.fromData(raw)
+            if not img.isNull():
+                return raw
+    except Exception:
+        pass
+    return None
+
+
+def decode_embedded_image(data_str: str) -> Optional[QPixmap]:
+    """Giải mã chuỗi ảnh nhúng (Hex hoặc Base64) thành QPixmap hợp lệ."""
+    raw = decode_embedded_image_bytes(data_str)
+    if not raw:
+        return None
+    pm = QPixmap()
+    if pm.loadFromData(raw) and not pm.isNull():
+        return pm
+    return None
 
 
 class ImageWidget(Widget):
@@ -57,14 +109,41 @@ class ImageWidget(Widget):
             self.model.put(ATTR_IMAGE_URL, file_path)
             self.update()
 
-    def set_embedded_image(self, base64_data: str):
-        """Nạp ảnh từ dữ liệu chuỗi base64 nhúng."""
-        qbyte = QByteArray.fromBase64(base64_data.encode("utf-8"))
-        img = QImage.fromData(qbyte)
-        if not img.isNull():
-            self._pixmap = QPixmap.fromImage(img)
-            self.model.put(ATTR_IMAGE_DATA, base64_data)
+    def set_embedded_image(self, data_str: str):
+        """Nạp ảnh từ dữ liệu chuỗi nhúng (hỗ trợ cả Hex lẫn Base64)."""
+        pm = decode_embedded_image(data_str)
+        if pm is not None and not pm.isNull():
+            self._pixmap = pm
+            self.model.put(ATTR_IMAGE_DATA, data_str)
             self.update()
+
+    def _load_pixmap_from_model(self) -> Optional[QPixmap]:
+        """Nạp QPixmap hiện hành từ model: ưu tiên ảnh nhúng (Hex/Base64) rồi tới URL."""
+        if not hasattr(self, "model") or not self.model:
+            return None
+        embedded = self.model.get_string(ATTR_IMAGE_DATA, "")
+        if embedded:
+            pm = decode_embedded_image(embedded)
+            if pm is not None and not pm.isNull():
+                return pm
+        img_url = self.model.get_string(ATTR_IMAGE_URL, "")
+        if img_url:
+            path = str(img_url)
+            if not os.path.exists(path):
+                from util.resource_manager import get_image_path
+                alt = get_image_path(os.path.basename(path))
+                path = alt if os.path.exists(alt) else ""
+            if path:
+                pm = QPixmap(path)
+                if not pm.isNull():
+                    return pm
+        return None
+
+    def update_from_model(self):
+        """Đồng bộ kích thước, vị trí, Display và nạp lại/xoá ảnh từ WidgetModel."""
+        super().update_from_model()
+        self._pixmap = self._load_pixmap_from_model()
+        self.update()
 
     def clear_image(self):
         """Gỡ ảnh khỏi widget (Trả về dummy pattern). Ánh xa ImageWidgetCommand(m, null)."""
@@ -139,17 +218,47 @@ class ImageWidget(Widget):
 
         r = self.rect()
 
+        # 0. Nền Display nếu người dùng chọn màu tô (hoặc màu động)
+        has_bg = (
+            getattr(self, "_anim_color", None) is not None
+            or (hasattr(self, "model") and self.model and self.model.contains(ATTR_COLOR))
+        )
+        if has_bg and is_filled(self.model):
+            bg = self.color
+            if bg is not None and bg.isValid():
+                painter.setBrush(QBrush(bg))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.drawRect(r)
+
         # 1. Nếu có pixmap đã nạp -> Vẽ ảnh theo khung giữ tỉ lệ
+        if self._pixmap is None or self._pixmap.isNull():
+            loaded = self._load_pixmap_from_model()
+            if loaded is not None and not loaded.isNull():
+                self._pixmap = loaded
+
         if self._pixmap and not self._pixmap.isNull():
             self._draw_image(painter)
         else:
-            # Kiểm tra xem có đường dẫn URL trong model không
-            img_url = self.model.get(ATTR_IMAGE_URL)
-            if img_url and os.path.exists(str(img_url)):
-                self._pixmap = QPixmap(str(img_url))
-                self._draw_image(painter)
-            else:
-                self._draw_dummy_pattern(painter, r)
+            self._draw_dummy_pattern(painter, r)
+
+        # 1b. Viền Display (nếu người dùng bật border > 0)
+        if hasattr(self, "model") and self.model:
+            b_w = _border_width(self.model, 0.0)
+            if b_w > 0:
+                b_col = (
+                    get_color(self.model, ATTR_BORDER_COLOR, None)
+                    or get_color(self.model, "bordercolor", None)
+                    or QColor(COLOR_MEDIA_PLACEHOLDER_BORDER)
+                )
+                pen = QPen(b_col, b_w)
+                dashes = self.model.get_string(ATTR_DASHES, "") or ""
+                if dashes:
+                    pat = parse_dash_pattern(dashes)
+                    if pat:
+                        pen.setDashPattern(pat)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(pen)
+                painter.drawRect(r)
 
         # 2. Khung viền chọn khi đối tượng được chọn
         if self.isSelected():
@@ -239,9 +348,99 @@ class MultiImageWidget(ImageWidget):
     def __init__(self, name: str = f"{GAUGE_PREFIX_IMAGE}1", parent=None,
                  width: float = IMAGE_DEFAULT_WIDTH, height: float = IMAGE_DEFAULT_HEIGHT):
         super().__init__(name=name, parent=parent, width=width, height=height)
+        self._frames: List[QPixmap] = []
+        self._loaded_zip_url: str = ""
+        self._frame_index: int = 0
 
         if not self.model.contains(ATTR_IMAGE_SIG_INDEX):
             self.model.put(ATTR_IMAGE_SIG_INDEX, 0)
+        self._sync_archive_frames()
+
+    def frame_count(self) -> int:
+        """Số lượng khung hình đã nạp từ kho ảnh `.zip`/`.ibe`."""
+        return len(self._frames)
+
+    def _load_zip_frames(self, zip_path: str) -> List[QPixmap]:
+        """Đọc danh sách ảnh (sắp xếp tự nhiên) từ tệp `.zip`/`.ibe`."""
+        frames: List[QPixmap] = []
+        if not zip_path or not os.path.isfile(zip_path):
+            return frames
+        try:
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                names = [
+                    n for n in zf.namelist()
+                    if not n.endswith("/")
+                    and "__MACOSX" not in n
+                    and os.path.splitext(n)[1].lower() in _IMAGE_EXTS
+                ]
+                names.sort(key=_natural_sort_key)
+                for n in names:
+                    try:
+                        raw = zf.read(n)
+                        pm = QPixmap()
+                        if raw and pm.loadFromData(raw) and not pm.isNull():
+                            frames.append(pm)
+                    except Exception:
+                        continue
+        except (zipfile.BadZipFile, OSError):
+            return []
+        return frames
+
+    def _sync_archive_frames(self):
+        """Đồng bộ danh sách khung hình từ `ziparchive` và chọn khung theo `index`."""
+        if not hasattr(self, "model") or not self.model:
+            return
+        zip_url = (self.model.get_string(ATTR_ZIP_URL, "") or "").strip()
+        if zip_url != self._loaded_zip_url:
+            self._loaded_zip_url = zip_url
+            self._frames = self._load_zip_frames(zip_url) if zip_url else []
+        idx = self.model.get_int(ATTR_IMAGE_SIG_INDEX, 0)
+        self._frame_index = idx
+        if self._frames:
+            clamped = max(0, min(len(self._frames) - 1, int(idx)))
+            self._pixmap = self._frames[clamped]
+
+    def set_frame_index(self, idx: int):
+        """Chọn khung hình thứ `idx` trong chuỗi sprite (kẹp vào [0, N-1])."""
+        self._frame_index = int(idx)
+        if self._frames:
+            clamped = max(0, min(len(self._frames) - 1, self._frame_index))
+            if self._pixmap is not self._frames[clamped]:
+                self._pixmap = self._frames[clamped]
+                self.update()
+
+    def set_value(self, val: float):
+        """Cho phép điều khiển khung sprite qua `valueterm` hoặc PASCL `setValue()`."""
+        try:
+            self.set_frame_index(int(round(float(val))))
+        except (TypeError, ValueError):
+            pass
+
+    def update_from_model(self):
+        """Nạp lại ảnh đơn hoặc kho ảnh `.zip`/`.ibe` và chỉ số khung từ model."""
+        super().update_from_model()
+        self._loaded_zip_url = ""  # buộc đọc lại nếu tệp trên đĩa vừa đổi
+        self._sync_archive_frames()
+        self.update()
+
+    def apply_simulation_step(self, t: float, variables: Optional[dict] = None,
+                              *, skip_graph: bool = False):
+        super().apply_simulation_step(t, variables, skip_graph=skip_graph)
+        if not (hasattr(self, "model") and self.model and self._frames):
+            return
+        idx_expr = (
+            self.model.get_string(ATTR_IMAGE_SIG_INDEX + ATTR_SCRIPT_SUFFIX, "")
+            or self.model.get_string("indexterm", "")
+        ).strip()
+        if idx_expr:
+            ctx = dict(variables) if variables else {}
+            ctx["t"] = t
+            val = self._eval_bound_term(idx_expr, ctx, is_x=True)
+            if val is not None:
+                try:
+                    self.set_frame_index(int(round(float(val))))
+                except (TypeError, ValueError):
+                    pass
 
     def create_property_dialog(self, parent=None):
         """Hộp thoại thuộc tính cho MultiImageWidget.

@@ -114,8 +114,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self.tab_widget.currentChanged.connect(self._on_tab_changed)
         main_layout.addWidget(self.tab_widget)
 
-        # 3b. Footer chung (cấp PHẦN TỬ / CANVAS): "Draw in background" +
-        # Thanh hiển thị chung cho mọi widget có P1/P2/Points:
+        # 3b. Thanh hiển thị chung ở footer cho mọi widget có P1/P2/Points:
         # "Show element names" nằm gọn ở footer, dùng được ở mọi tab.
         self.cb_show_names = None
         if self.widget is not None and getattr(self.widget, "supports_point_binding", False):

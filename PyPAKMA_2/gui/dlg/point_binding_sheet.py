@@ -476,8 +476,6 @@ class PointBindingSheet(PropertyDialogSheet):
         fixed_desc.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         fixed_desc.setMinimumWidth(260)
         fixed_lay.addWidget(fixed_desc)
-        # "Display in background" đã chuyển ra FOOTER chung của PropertyDialog
-        # (một checkbox duy nhất, hiển thị cho mọi tab) — không còn ở đây.
         fixed_lay.addStretch(1)  # giữ nội dung bám TRÊN (mô tả ở đầu trang)
 
         # ------------------------------- Trang Const. form

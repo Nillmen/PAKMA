@@ -76,7 +76,12 @@ class FarbSheet(PropertyDialogSheet):
     # xuong key chung. Nhap so vao 1 o -> xoa ca key chung (xem _save_color_terms).
     SHARED_TERM_KEYS = (ATTR_COLOR_SCRIPT, ATTR_COLOR_TERM)
 
-    def __init__(self, owner=None, title: str = TAB_DISPLAY, parent=None):
+    def __init__(self, owner=None, title: str = TAB_DISPLAY, parent=None,
+                 supports_fill_color=None,
+                 supports_border=None,
+                 supports_border_width=None,
+                 supports_dashes=None,
+                 supports_color_formula=None):
         super().__init__(owner=owner, title=title, parent=parent)
 
         self.current_fill = QColor(DEFAULT_FILL_COLOR)
@@ -103,7 +108,28 @@ class FarbSheet(PropertyDialogSheet):
         self._initial_width = 0.0       # do day NET dang hien thi khi load
         self._initial_filled = None     # bool hoac None (widget khong ho tro)
         self._preview_shape = "rect"
+        widget = getattr(self.owner, "widget", None) if self.owner else None
         self._supports_fill = self._detect_supports_fill()
+        self._supports_fill_color = (
+            bool(getattr(widget, "supports_fill_color", True))
+            if supports_fill_color is None else bool(supports_fill_color)
+        )
+        self._supports_border = (
+            bool(getattr(widget, "supports_border", True))
+            if supports_border is None else bool(supports_border)
+        )
+        self._supports_border_width = (
+            bool(getattr(widget, "supports_border_width", True))
+            if supports_border_width is None else bool(supports_border_width)
+        )
+        self._supports_dashes = (
+            bool(getattr(widget, "supports_dashes", True))
+            if supports_dashes is None else bool(supports_dashes)
+        )
+        self._supports_color_formula = (
+            (bool(getattr(widget, "supports_color_formula", True)) and self._supports_fill_color)
+            if supports_color_formula is None else bool(supports_color_formula)
+        )
         self._supports_border_labels = self._detect_supports_border_labels()
         self.border_label_edits = {}
         self._loaded_border_labels = {}
@@ -111,10 +137,17 @@ class FarbSheet(PropertyDialogSheet):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(12)
-        layout.addWidget(self._build_fill_group())
-        layout.addWidget(self._build_opacity_group())
-        layout.addWidget(self._build_color_formula_group())
-        layout.addWidget(self._build_border_group())
+        self._box_fill = self._build_fill_group()
+        self._box_fill.setVisible(self._supports_fill_color)
+        layout.addWidget(self._box_fill)
+        self._box_opacity = self._build_opacity_group()
+        layout.addWidget(self._box_opacity)
+        self._box_color_formula = self._build_color_formula_group()
+        self._box_color_formula.setVisible(self._supports_color_formula)
+        layout.addWidget(self._box_color_formula)
+        self._box_border = self._build_border_group()
+        self._box_border.setVisible(self._supports_border)
+        layout.addWidget(self._box_border)
         if self._supports_border_labels:
             layout.addWidget(self._build_border_labels_group())
         layout.addWidget(self._build_preview_group())
@@ -231,21 +264,27 @@ class FarbSheet(PropertyDialogSheet):
         self.cb_border.setToolTip(tr('dialog.tip_border_toggle',
                                      'Uncheck to hide the outline (line width becomes 0)'))
         self.cb_border.toggled.connect(self._on_border_toggled)
+        self.cb_border.setVisible(self._supports_border_width)
         row.addWidget(self.cb_border)
         v_box.addLayout(row)
 
         # Do day va kieu net deu thuoc ve NET -> dat cung mot hang rieng.
         row_pen = QHBoxLayout()
         row_pen.setSpacing(8)
-        row_pen.addWidget(QLabel(tr('dialog.lbl_line_width', LBL_LINE_WIDTH), box))
+        self._lbl_line_width = QLabel(tr('dialog.lbl_line_width', LBL_LINE_WIDTH), box)
+        self._lbl_line_width.setVisible(self._supports_border_width)
+        row_pen.addWidget(self._lbl_line_width)
         self.spin_width = QSpinBox(box)
         self.spin_width.setRange(0, LINE_WIDTH_MAX)
         self.spin_width.setSuffix(" px")
         fit_fixed_width(self.spin_width, self.SPIN_WIDTH)
         self.spin_width.valueChanged.connect(self._on_width_changed)
+        self.spin_width.setVisible(self._supports_border_width)
         row_pen.addWidget(self.spin_width)
 
-        row_pen.addWidget(QLabel(tr('dialog.lbl_line_style', LBL_LINE_STYLE), box))
+        self._lbl_line_style = QLabel(tr('dialog.lbl_line_style', LBL_LINE_STYLE), box)
+        self._lbl_line_style.setVisible(self._supports_dashes)
+        row_pen.addWidget(self._lbl_line_style)
         self.combo_style = QComboBox(box)
         self.combo_style.setIconSize(self.STYLE_ICON_SIZE)
         self.combo_style.setFixedWidth(self.STYLE_COMBO_WIDTH)
@@ -256,6 +295,7 @@ class FarbSheet(PropertyDialogSheet):
             self.combo_style.setItemData(self.combo_style.count() - 1, style,
                                          Qt.ItemDataRole.ToolTipRole)
         self.combo_style.currentIndexChanged.connect(self._refresh_preview)
+        self.combo_style.setVisible(self._supports_dashes)
         row_pen.addWidget(self.combo_style)
         row_pen.addStretch(1)
         v_box.addLayout(row_pen)
@@ -485,9 +525,12 @@ class FarbSheet(PropertyDialogSheet):
             self.btn_custom_fill.setEnabled(enabled)
 
     def _apply_border_enabled(self, enabled: bool):
+        color_enabled = True if not self._supports_border_width else enabled
         for button in getattr(self, "border_swatches", []):
-            button.setEnabled(enabled)
-        for widget in ("btn_custom_border", "spin_width", "combo_style"):
+            button.setEnabled(color_enabled)
+        if hasattr(self, "btn_custom_border"):
+            self.btn_custom_border.setEnabled(color_enabled)
+        for widget in ("spin_width", "combo_style"):
             if hasattr(self, widget):
                 getattr(self, widget).setEnabled(enabled)
 
@@ -495,6 +538,10 @@ class FarbSheet(PropertyDialogSheet):
 
     def _effective_width(self) -> float:
         """Do day net thuc te: 0 khi khong ve vien."""
+        if not self._supports_border:
+            return 0.0
+        if not self._supports_border_width:
+            return 2.0
         if not self.cb_border.isChecked():
             return 0.0
         return float(self.spin_width.value())
@@ -702,6 +749,8 @@ class FarbSheet(PropertyDialogSheet):
             self.combo_style.setCurrentIndex(index)
 
     def _save_fill(self, model: WidgetModel):
+        if not self._supports_fill_color:
+            return
         fill_changed = (self._initial_fill is None
                         or self.current_fill != self._initial_fill)
         if self._loaded_fill is not None or fill_changed:
@@ -724,6 +773,8 @@ class FarbSheet(PropertyDialogSheet):
     def _save_color_terms(self, model: WidgetModel):
         """JPAKMA FarbDialogSheet.saveProperties: số → xóa biểu thức (màu tĩnh),
         biểu thức → lưu vào `colortermr/g/b/alpha`."""
+        if not self._supports_color_formula:
+            return
         terms = self._color_terms()
         shared = getattr(self, "_shared_term", "")
         shared_channels = getattr(self, "_shared_channels", set())
@@ -758,6 +809,8 @@ class FarbSheet(PropertyDialogSheet):
                 model.remove(key)
 
     def _save_border(self, model: WidgetModel):
+        if not self._supports_border:
+            return
         border_changed = (self._initial_border is None
                           or self.current_border != self._initial_border)
         if self._loaded_border is not None or border_changed:
@@ -765,6 +818,8 @@ class FarbSheet(PropertyDialogSheet):
             # Ghi ca key khong dau de tuong thich JPAKMA (VectorWidget doc no).
             model.set_color("bordercolor", self.current_border)
 
+        if not self._supports_border_width:
+            return
         width = self._effective_width()
         if abs(width - self._initial_width) < 1e-9:
             return  # khong doi do day -> giu nguyen so ghi trong file (ke ca so le / > 20)
@@ -772,6 +827,8 @@ class FarbSheet(PropertyDialogSheet):
         model.put(ATTR_BORDER, number)
 
     def _save_nets(self, model: WidgetModel):
+        if not self._supports_border or not self._supports_dashes:
+            return
         style = self._current_style()
         if style == self._loaded_style:
             return  # khong dong toi 'dashes' -> giu nguyen pattern goc

@@ -21,7 +21,7 @@ from util.constants import (
     ATTR_SUM_VECTOR, ATTR_SUM_COLOR, CHAIN_VECTOR_SUM_COLOR,
     ATTR_REL_ANGLES, ATTR_RELATIVE, ATTR_COUNT, ATTR_WEIGHT, ATTR_STYLE,
     MULTI_VECTOR_STYLE_PLAIN, MULTI_VECTOR_STYLE_ARROW, MULTI_VECTOR_STYLE_BALL,
-    ATTR_COLOR, ATTR_ZORDER,
+    ATTR_COLOR, ATTR_ZORDER, ATTR_ALPHA, ATTR_SCRIPT_SUFFIX,
     ATTR_IMAGE_URL, ATTR_IMAGE_DATA, ATTR_IMAGE_FLIP_H, ATTR_IMAGE_FLIP_V,
     ATTR_BITMAP_ORIGIN_X, ATTR_BITMAP_ORIGIN_Y,
 )
@@ -80,16 +80,37 @@ class ChainVectorWidget(Widget):
         """
         if not hasattr(self, "model") or not self.model:
             return
+        self.reset_dynamic_color()
+        alpha = self.model.get_int(ATTR_ALPHA, 255)
+        self.setOpacity(max(0.0, min(1.0, float(alpha) / 255.0)))
+        self._recompute_chain(overrides=None)
+
+    def _recompute_chain(self, overrides: Optional[dict] = None):
+        """Tính toán lại chuỗi vector nối tiếp (hỗ trợ overrides runtime từ `*-script`)."""
+        if not hasattr(self, "model") or not self.model:
+            return
+        ov = overrides or {}
+
+        def _get_f(key: str, default: float) -> float:
+            if key in ov and ov[key] is not None:
+                return float(ov[key])
+            return float(self.model.get(key, default))
+
+        def _get_i(key: str, default: int) -> int:
+            if key in ov and ov[key] is not None:
+                return int(round(float(ov[key])))
+            return int(self.model.get(key, default))
 
         self.prepareGeometryChange()
 
-        x_pos = float(self.model.get("posx", self.model.get("x", 0.0)))
-        y_pos = float(self.model.get("posy", self.model.get("y", 0.0)))
+        x_pos = float(ov["posx"]) if ("posx" in ov and ov["posx"] is not None) else float(self.model.get("posx", self.model.get("x", 0.0)))
+        y_pos = float(ov["posy"]) if ("posy" in ov and ov["posy"] is not None) else float(self.model.get("posy", self.model.get("y", 0.0)))
         self._origin = QPointF(0.0, 0.0)
 
-        count = int(self.model.get(ATTR_COUNT, 3))
+        count = _get_i(ATTR_COUNT, 3)
         if count < 0:
             count = 0
+        count = min(count, 256)
 
         rel_flag = self.model.get(ATTR_REL_ANGLES, None)
         if rel_flag is not None:
@@ -97,7 +118,7 @@ class ChainVectorWidget(Widget):
         else:
             relative_default = bool(int(self.model.get(ATTR_RELATIVE, 1)))
 
-        weight = max(1, int(self.model.get(ATTR_WEIGHT, 2)))
+        weight = max(1, _get_i(ATTR_WEIGHT, 2))
         self._weight = weight
         self._style = int(self.model.get(ATTR_STYLE, MULTI_VECTOR_STYLE_ARROW))
         self._sum_vector_enabled = bool(int(self.model.get(ATTR_SUM_VECTOR, 0)))
@@ -105,8 +126,8 @@ class ChainVectorWidget(Widget):
         default_color = self.color if self.color else QColor(0, 0, 255)
         sum_color = get_color(self.model, ATTR_SUM_COLOR, QColor(CHAIN_VECTOR_SUM_COLOR))
 
-        r_default = float(self.model.get("length", 25.0))
-        phi_default = float(self.model.get("angle", 0.0))
+        r_default = _get_f("length", 25.0)
+        phi_default = _get_f("angle", 0.0)
 
         self._vectors.clear()
         self._sum_vector = None
@@ -126,10 +147,16 @@ class ChainVectorWidget(Widget):
 
             posx_key = f"posx{i}"
             posy_key = f"posy{i}"
+            has_cart = (
+                posx_key in ov or posy_key in ov
+                or self.model.contains(posx_key) or self.model.contains(posy_key)
+                or self.model.contains(posx_key + ATTR_SCRIPT_SUFFIX)
+                or self.model.contains(posy_key + ATTR_SCRIPT_SUFFIX)
+            )
 
-            if self.model.contains(posx_key) or self.model.contains(posy_key):
-                cx = float(self.model.get(posx_key, curr_x + x_pos))
-                cy = float(self.model.get(posy_key, curr_y + y_pos))
+            if has_cart:
+                cx = _get_f(posx_key, curr_x + x_pos)
+                cy = _get_f(posy_key, curr_y + y_pos)
                 if rel:
                     xt = curr_x + cx
                     yt = curr_y + cy
@@ -137,8 +164,8 @@ class ChainVectorWidget(Widget):
                     xt = cx - x_pos
                     yt = cy - y_pos
             else:
-                r = float(self.model.get(f"length{i}", r_default))
-                phi = float(self.model.get(f"angle{i}", phi_default))
+                r = _get_f(f"length{i}", r_default)
+                phi = _get_f(f"angle{i}", phi_default)
 
                 if rel:
                     angle = phi + curr_angle
@@ -191,6 +218,30 @@ class ChainVectorWidget(Widget):
         )
 
         self.update()
+
+    def apply_simulation_step(self, t: float, variables: Optional[dict] = None,
+                              *, skip_graph: bool = False):
+        """Đánh giá mọi khóa `*-script` (count/length/angle/weight & per-vector) khi mô phỏng."""
+        super().apply_simulation_step(t, variables, skip_graph=skip_graph)
+        if not hasattr(self, "model") or not self.model:
+            return
+        script_keys = [k for k in self.model.data.keys() if isinstance(k, str) and k.endswith(ATTR_SCRIPT_SUFFIX)]
+        if not script_keys:
+            return
+        ctx = dict(variables) if variables else {}
+        ctx["t"] = t
+        overrides = {}
+        for sk in script_keys:
+            base_key = sk[:-len(ATTR_SCRIPT_SUFFIX)]
+            expr = self.model.get_string(sk, "")
+            if not expr:
+                continue
+            val = self._finite_term_value(expr, ctx, is_x=(not base_key.startswith("posy")))
+            if val is not None:
+                overrides[base_key] = val
+        if overrides:
+            self._recompute_chain(overrides=overrides)
+            self._has_runtime_geometry = True
 
     def boundingRect(self) -> QRectF:
         return self._bounding_rect

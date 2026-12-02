@@ -1596,6 +1596,10 @@ class Widget(QGraphicsItem):
                 # Trong Qt: zValue càng lớn càng hiển thị bên trên -> ánh xạ: -float(z)
                 self.setZValue(-float(z))
 
+            # 5b. Áp dụng độ mờ tĩnh Opacity (ATTR_ALPHA, 0..255) trên toàn bộ đối tượng
+            alpha_val = self.model.get_int(ATTR_ALPHA, 255)
+            self.setOpacity(max(0.0, min(1.0, float(alpha_val) / 255.0)))
+
             # 6. Cập nhật trạng thái ẩn hiện (hidden).
             # Khi khóa `hidden` bị xóa lúc restore_design_state() (đối tượng gốc vốn
             # hiển thị bình thường nhưng bị RuleEngine/script ẩn lúc chạy), phải bật
@@ -1798,7 +1802,7 @@ class Widget(QGraphicsItem):
         if getattr(self, "_anim_color", None) != new_color:
             self._anim_color = new_color
             changed = True
-        for attr_name in ("fill_color", "line_color", "head_color"):
+        for attr_name in ("fill_color", "line_color", "head_color", "spring_color"):
             if hasattr(self, attr_name):
                 if getattr(self, attr_name) != new_color:
                     setattr(self, attr_name, new_color)
@@ -1813,6 +1817,9 @@ class Widget(QGraphicsItem):
         goi super -> can mot moc reset khong the bi bo tron.
         """
         self._anim_color = None
+        if hasattr(self, "model") and self.model is not None:
+            alpha_val = self.model.get_int(ATTR_ALPHA, 255)
+            self.setOpacity(max(0.0, min(1.0, float(alpha_val) / 255.0)))
 
     def apply_simulation_step(self, t: float, variables: Optional[dict] = None,
                               *, skip_graph: bool = False):
@@ -1867,9 +1874,9 @@ class Widget(QGraphicsItem):
                             target[0], target[1], have_x=nx is not None, have_y=ny is not None):
                         changed = True
 
-                # 3. Đánh giá góc quay (angleterm) — chạy được ở cả 2 chế độ
+                # 3. Đánh giá góc quay (angleterm) — chạy được ở cả 2 chế độ (chỉ cho widget hỗ trợ xoay / góc)
                 ang_term = self.model.get(ATTR_TERM_ANGLE)
-                if ang_term and (getattr(self, "is_rotatable", False) or hasattr(self, "set_angle_rad")):
+                if ang_term and (getattr(self, "is_rotatable", False) or getattr(self, "supports_angle_term", False)):
                     new_ang = eval_math_term(str(ang_term), ctx)
                     if new_ang is not None:
                         old_ang = getattr(self, "angle_rad", None)
@@ -1961,8 +1968,8 @@ class Widget(QGraphicsItem):
         if r_term or g_term or b_term or a_term:
             channels = [static_color.red(), static_color.green(),
                         static_color.blue(), static_color.alpha()]
-            # Opacity cua PAKMA nam o key rieng `alpha` -> lay lam gia tri nen.
-            if self.model.get(ATTR_ALPHA, None) is not None:
+            # Khi có công thức alpha động (`a_term`), đưa opacity item về 1.0 để tránh nhân đôi với alpha tĩnh.
+            if a_term and self.model.get(ATTR_ALPHA, None) is not None:
                 channels[3] = self.model.get_int(ATTR_ALPHA, channels[3])
             for term, index in ((r_term, 0), (g_term, 1), (b_term, 2), (a_term, 3)):
                 if not term:
@@ -1973,6 +1980,9 @@ class Widget(QGraphicsItem):
                 number = color_channel(value)
                 if number is not None:
                     channels[index] = number
+            if a_term and abs(self.opacity() - 1.0) > 1e-6:
+                self.setOpacity(1.0)
+                changed = True
             new_c = QColor(channels[0], channels[1], channels[2], channels[3])
             if self._apply_dynamic_color(new_c):
                 changed = True

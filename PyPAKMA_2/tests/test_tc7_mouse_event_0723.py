@@ -48,16 +48,16 @@ def test_tc7_120_mouse_measure_dialog_has_event_tab(qtbot):
     # Tạo mới (chưa có script) -> ẩn tab Event script, quy về Event Board
     fresh = MouseMeasureWidget("mouse1")
     dlg_fresh = _dialog(qtbot, fresh)
-    assert _titles(dlg_fresh) == ["Geometry", "Display"]
-    assert isinstance(dlg_fresh.sheets[0], OrtSheet)
-    assert isinstance(dlg_fresh.sheets[1], FarbSheet)
+    assert _titles(dlg_fresh) == ["Mouse measure", "Geometry", "Display"]
+    assert isinstance(dlg_fresh.sheets[1], OrtSheet)
+    assert isinstance(dlg_fresh.sheets[2], FarbSheet)
     assert dlg_fresh.tab_widget.count() == len(dlg_fresh.sheets)
 
     # Mở file .pap cũ đã có sẵn script -> tự hiện tab Event script ở cuối kèm banner Legacy
     legacy = MouseMeasureWidget("mouse1")
     legacy.model.put(ATTR_ONCHANGE_SCRIPT, "<Anzeige1>.setVisible(0);")
     dlg = _dialog(qtbot, legacy)
-    assert _titles(dlg) == ["Geometry", "Display", TAB_EVENT_SCRIPT]
+    assert _titles(dlg) == ["Mouse measure", "Geometry", "Display", TAB_EVENT_SCRIPT]
     assert isinstance(dlg.sheets[-1], OnChangeScriptSheet)
     assert dlg.sheets[-1].legacy_banner.isHidden() is False
     assert dlg.tab_widget.count() == len(dlg.sheets)

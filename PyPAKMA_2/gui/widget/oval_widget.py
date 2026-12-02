@@ -220,9 +220,11 @@ class OvalWidget(Widget):
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        from gui.dlg.oval_arc_sheet import OvalArcSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
+        pd.add_sheet(OvalArcSheet(pd))
         return pd

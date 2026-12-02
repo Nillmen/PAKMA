@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QLinearGradient, QPolygonF, QFont
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     INPUT_PREFIX_SCROLLBAR, SCROLLBAR_DEFAULT_WIDTH, SCROLLBAR_DEFAULT_HEIGHT,
@@ -18,10 +19,12 @@ from util.constants import (
     ATTR_SB_VALUE_LABEL, ATTR_SB_MIN_LABEL_PRE, ATTR_SB_MIN_LABEL_POST,
     ATTR_SB_MAX_LABEL_PRE, ATTR_SB_MAX_LABEL_POST, ATTR_SB_VALUE_LABEL_PRE,
     ATTR_SB_VALUE_LABEL_POST, ATTR_SB_RANGE_FORMAT, ATTR_SB_INTVALUE,
-    ATTR_VALUE, ATTR_TARGET_VAR,
+    ATTR_VALUE, ATTR_TARGET_VAR, ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD, TEXT_COLOR_TEXT
 )
+from util.dash_utils import parse_dash_pattern
 from util.math_util import format_decimal
+from util.shape_style import border_width
 
 
 def range_label(value: float, pattern: str) -> str:
@@ -90,12 +93,19 @@ class ScrollbarWidget(Widget):
         clamped = max(min_v, min(max_v, float(val)))
         if sb_inc > 0:
             steps = round((clamped - sb_min) / sb_inc)
-            clamped = sb_min + steps * sb_inc
-            self.model.put(ATTR_SB_INTVALUE, steps)
+            clamped = max(min_v, min(max_v, sb_min + steps * sb_inc))
+            self.model.put(ATTR_SB_INTVALUE, int(steps))
 
         self.current_value = clamped
         self.model.put(ATTR_VALUE, clamped)
         self.update()
+
+    def update_from_model(self):
+        """Đồng bộ kích thước, màu sắc và kẹp lại giá trị hiện tại trong dải [min, max]."""
+        super().update_from_model()
+        if hasattr(self, "model") and self.model:
+            cur = float(self.model.get(ATTR_VALUE, self.current_value))
+            self.set_value(cur)
 
     def _calc_ratio(self) -> float:
         """Tính tỷ lệ vị trí con trượt trong khoảng [0.0, 1.0]."""
@@ -151,9 +161,35 @@ class ScrollbarWidget(Widget):
         is_vertical = r.height() >= r.width()
         ratio = self._calc_ratio()
 
-        # 1. Vẽ rãnh trượt nền ngoài (Track Background)
-        painter.setBrush(QBrush(QColor(SCROLLBAR_COLOR_TRACK)))
-        painter.setPen(QPen(QColor(SCROLLBAR_COLOR_BORDER), 1.0))
+        # 1. Vẽ rãnh trượt nền ngoài (tôn trọng màu nền / viền / nét đứt từ tab Display)
+        track_col = QColor(SCROLLBAR_COLOR_TRACK)
+        b_col = QColor(SCROLLBAR_COLOR_BORDER)
+        b_w = 1.0
+        dash_pattern = []
+        anim = getattr(self, "_anim_color", None)
+        if isinstance(anim, QColor) and anim.isValid():
+            track_col = QColor(anim)
+        elif hasattr(self, "model") and self.model:
+            mc = get_color(self.model, ATTR_COLOR, None)
+            if mc:
+                track_col = QColor(mc)
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                b_col = QColor(bc)
+            b_w = border_width(self.model, 1.0)
+            ds = self.model.get_string(ATTR_DASHES, "") or ""
+            if ds:
+                dash_pattern = parse_dash_pattern(ds)
+        painter.setBrush(QBrush(track_col))
+        if b_w > 0:
+            pen = QPen(b_col, b_w)
+            if dash_pattern:
+                pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRect(r)
 
         if is_vertical:
@@ -407,13 +443,6 @@ class ScrollbarWidget(Widget):
     def get_value(self) -> float:
         """Lấy giá trị hiện tại của thanh cuộn."""
         return float(self.model.get(ATTR_VALUE, self.current_value))
-
-    def set_value(self, val: float):
-        """Thiết lập giá trị cho thanh cuộn và cập nhật vị trí con trượt."""
-        fval = float(val)
-        self.current_value = fval
-        self.model.put(ATTR_VALUE, fval)
-        self.update()
 
     def _dispatch_to_engine(self, new_val: float):
         """Lan truyền giá trị mới vào PMEEngine thời gian thực (Interactive Steering)."""

@@ -28,7 +28,7 @@ from util.constants import (
 )
 from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
-from util.math_util import format_number
+from util.math_util import format_number, wrap_deg_angle_term, unwrap_deg_angle_term
 
 
 class PinDialogSheet(PropertyDialogSheet):
@@ -39,6 +39,7 @@ class PinDialogSheet(PropertyDialogSheet):
         super().__init__(owner=owner, title=title, parent=parent)
 
         self.angle_is_rad = False  # Mặc định hiển thị Độ (Degrees) theo Java JPAKMA
+        self._loading = False
 
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(8, 8, 8, 8)
@@ -127,84 +128,98 @@ class PinDialogSheet(PropertyDialogSheet):
         main_layout.addWidget(box_targets)
         main_layout.addStretch()
 
+        # Đăng ký 3 ô công thức để bật Input Assistance và Save Guard (chuẩn JPAKMA).
+        self.register_input_target(self.edit_x)
+        self.register_input_target(self.edit_y)
+        self.register_input_target(self.edit_angle)
+
     def _on_angle_unit_toggled(self, checked: bool):
         """Chuyển đổi định dạng hiển thị góc giữa Degrees và Radians."""
-        text = self.edit_angle.text().strip()
-        if not text:
+        if getattr(self, "_loading", False):
             return
-        try:
-            val = float(text)
-            if self.rb_deg.isChecked():  # Từ Radian sang Degree
-                deg = math.degrees(val)
-                self.edit_angle.setText(format_number(deg, 2))
-            else:  # Từ Degree sang Radian
-                rad = math.radians(val)
-                self.edit_angle.setText(format_number(rad, 2))
-        except ValueError:
-            pass
+        to_deg = self.rb_deg.isChecked()
+        if to_deg == (not self.angle_is_rad):
+            return
+        text = self.edit_angle.text().strip().replace(",", ".")
+        if text:
+            try:
+                val = float(text)
+                if to_deg:  # Từ Radian sang Degree
+                    deg = math.degrees(val)
+                    self.edit_angle.setText(format_number(deg, 2))
+                else:  # Từ Degree sang Radian
+                    rad = math.radians(val)
+                    self.edit_angle.setText(format_number(rad, 4))
+            except ValueError:
+                pass
+        self.angle_is_rad = not to_deg
 
     def load_properties(self, model: WidgetModel):
-        # Pha lại danh sách biến gợi ý theo scope animation (exported + model vars).
-        exported_vars = self.get_exported_variables()
-        all_vars = self.get_all_model_variables()
-        for _edit in (self.edit_x, self.edit_y, self.edit_angle):
-            _edit.set_allowed_variables(exported_vars, model_variables=all_vars)
-        # 1. Nạp tọa độ vị trí
-        xterm = model.get_string(ATTR_TERM_X, "")
-        if xterm:
-            self.edit_x.setText(xterm)
-        else:
-            self.edit_x.setText(format_number(model.get(ATTR_X, 0)))
-
-        yterm = model.get_string(ATTR_TERM_Y, "")
-        if yterm:
-            self.edit_y.setText(yterm)
-        else:
-            self.edit_y.setText(format_number(y_scene_to_user(float(model.get(ATTR_Y, 0)))))
-
-        # 2. Nạp góc quay
-        angle_term = model.get_string(ATTR_TERM_ANGLE, "")
-        if angle_term:
-            self.edit_angle.setText(angle_term)
-        else:
-            angle_rad = float(model.get(ATTR_ANGLE, 0.0))
-            if self.rb_deg.isChecked():
-                deg = math.degrees(angle_rad)
-                self.edit_angle.setText(format_number(deg, 2))
+        self._loading = True
+        try:
+            self.bind_formula_contexts()
+            # 1. Nạp tọa độ vị trí
+            xterm = model.get_string(ATTR_TERM_X, "")
+            if xterm:
+                self.edit_x.setText(xterm)
             else:
-                self.edit_angle.setText(format_number(angle_rad, 2))
+                self.edit_x.setText(format_number(model.get(ATTR_X, 0)))
 
-        # 3. Nạp tùy chọn Liên kết cứng (rigidconnection)
-        is_rigid = (int(model.get(ATTR_RIGID_CONNECTION, 1)) == 1)
-        self.cb_rigid.setChecked(is_rigid)
+            yterm = model.get_string(ATTR_TERM_Y, "")
+            if yterm:
+                self.edit_y.setText(yterm)
+            else:
+                self.edit_y.setText(format_number(y_scene_to_user(float(model.get(ATTR_Y, 0)))))
 
-        # 4. Nạp danh sách các đối tượng mục tiêu đang được ghim
-        self.list_targets.clear()
-        target_count = int(model.get(ATTR_TARGET_COUNT, 0))
-        if target_count == 0:
-            self.list_targets.addItem(QListWidgetItem(tr('dialog.pin_no_targets', "No objects are connected to this pin yet.")))
-            self.btn_clear_conns.setEnabled(False)
-        else:
-            self.btn_clear_conns.setEnabled(True)
-            for i in range(target_count):
-                t_name = str(model.get(f"{ATTR_TARGET_NAME}{i}", ""))
-                t_key = str(model.get(f"{ATTR_TARGET_KEY}{i}", ""))
-                if t_key in ("from", ATTR_FROM):
-                    key_desc = tr('dialog.pin_desc_from', "Tail point (from)")
-                elif t_key in ("to", ATTR_TO):
-                    key_desc = tr('dialog.pin_desc_to', "Tip point (to)")
+            # 2. Nạp góc quay (nhận diện công thức bọc *pi/180 -> Độ, công thức thô -> Radian)
+            angle_term = model.get_string(ATTR_TERM_ANGLE, "")
+            if angle_term:
+                disp_expr, was_deg = unwrap_deg_angle_term(angle_term)
+                self.rb_deg.setChecked(was_deg)
+                self.rb_rad.setChecked(not was_deg)
+                self.angle_is_rad = not was_deg
+                self.edit_angle.setText(disp_expr)
+            else:
+                angle_rad = float(model.get(ATTR_ANGLE, 0.0))
+                if self.rb_deg.isChecked():
+                    deg = math.degrees(angle_rad)
+                    self.edit_angle.setText(format_number(deg, 2))
                 else:
-                    # KHONG truyen key= vao tr(): ten nay dung voi tham so dau
-                    # `key` cua tr() -> TypeError. Lay template roi format thu cong.
-                    key_desc = tr('dialog.pin_desc_point', "Point {key}").format(key=t_key)
-                item_text = f"🎯 {t_name} — [{key_desc}]"
-                self.list_targets.addItem(QListWidgetItem(item_text))
+                    self.edit_angle.setText(format_number(angle_rad, 4))
+
+            # 3. Nạp tùy chọn Liên kết cứng (rigidconnection)
+            is_rigid = (int(model.get(ATTR_RIGID_CONNECTION, 1)) == 1)
+            self.cb_rigid.setChecked(is_rigid)
+
+            # 4. Nạp danh sách các đối tượng mục tiêu đang được ghim
+            self.list_targets.clear()
+            target_count = int(model.get(ATTR_TARGET_COUNT, 0))
+            if target_count == 0:
+                self.list_targets.addItem(QListWidgetItem(tr('dialog.pin_no_targets', "No objects are connected to this pin yet.")))
+                self.btn_clear_conns.setEnabled(False)
+            else:
+                self.btn_clear_conns.setEnabled(True)
+                for i in range(target_count):
+                    t_name = str(model.get(f"{ATTR_TARGET_NAME}{i}", ""))
+                    t_key = str(model.get(f"{ATTR_TARGET_KEY}{i}", ""))
+                    if t_key in ("from", ATTR_FROM):
+                        key_desc = tr('dialog.pin_desc_from', "Tail point (from)")
+                    elif t_key in ("to", ATTR_TO):
+                        key_desc = tr('dialog.pin_desc_to', "Tip point (to)")
+                    else:
+                        # KHONG truyen key= vao tr(): ten nay dung voi tham so dau
+                        # `key` cua tr() -> TypeError. Lay template roi format thu cong.
+                        key_desc = tr('dialog.pin_desc_point', "Point {key}").format(key=t_key)
+                    item_text = f"🎯 {t_name} — [{key_desc}]"
+                    self.list_targets.addItem(QListWidgetItem(item_text))
+        finally:
+            self._loading = False
 
     def save_properties(self, model: WidgetModel):
         # 1. Lưu tọa độ vị trí
         tx = self.edit_x.text().strip()
         try:
-            vx = float(tx)
+            vx = float(tx.replace(",", "."))
             model.put(ATTR_X, int(vx) if vx.is_integer() else vx)
             model.remove(ATTR_TERM_X)
         except ValueError:
@@ -215,7 +230,7 @@ class PinDialogSheet(PropertyDialogSheet):
 
         ty = self.edit_y.text().strip()
         try:
-            vy = y_user_to_scene(float(ty))
+            vy = y_user_to_scene(float(ty.replace(",", ".")))
             model.put(ATTR_Y, int(vy) if vy.is_integer() else vy)
             model.remove(ATTR_TERM_Y)
         except ValueError:
@@ -224,10 +239,10 @@ class PinDialogSheet(PropertyDialogSheet):
             else:
                 model.remove(ATTR_TERM_Y)
 
-        # 2. Lưu góc quay
+        # 2. Lưu góc quay (nếu đang chọn Độ và nhập công thức -> bọc *pi/180 cho engine)
         ta = self.edit_angle.text().strip()
         try:
-            va = float(ta)
+            va = float(ta.replace(",", "."))
             rad = math.radians(va) if self.rb_deg.isChecked() else va
             model.put(ATTR_ANGLE, rad)
             model.remove(ATTR_TERM_ANGLE)
@@ -236,7 +251,7 @@ class PinDialogSheet(PropertyDialogSheet):
                 owner_w.set_angle_rad(rad)
         except ValueError:
             if ta:
-                model.put(ATTR_TERM_ANGLE, ta)
+                model.put(ATTR_TERM_ANGLE, wrap_deg_angle_term(ta) if self.rb_deg.isChecked() else ta)
             else:
                 model.remove(ATTR_TERM_ANGLE)
 

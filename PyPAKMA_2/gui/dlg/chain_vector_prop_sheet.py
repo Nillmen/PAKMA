@@ -5,48 +5,45 @@ Moi o so dung FormulaLineEdit(scope="animation"): chap nhan SO hoac CONG THUC
 (khop saveInt/saveDouble cua JPAKMA), va bao loi cu phap qua Save Guard.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QGridLayout, QHBoxLayout, QLabel, QCheckBox
+    QVBoxLayout, QGridLayout, QHBoxLayout, QLabel, QCheckBox, QPushButton, QColorDialog
 )
+from PyQt6.QtGui import QColor
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.dlg.multi_vector_prop_sheet import _apply_formula, _load_formula
+from gui.dlg.multi_vector_prop_sheet import _apply_formula, _load_formula, _make_swatch_icon
 from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
+from gui.util.color_codec import get_color
 from model.widget_model import WidgetModel
 from util.constants import (
-    TAB_GENERAL, GRP_CV_POSITION, GRP_CV_OPTIONS, GRP_CV_VECTORS_SETUP,
+    TAB_GENERAL, GRP_CV_OPTIONS, GRP_CV_VECTORS_SETUP,
     LBL_COUNT, LBL_VEC_LENGTH, LBL_ANGLE_SHORT, LBL_WEIGHT,
     LBL_RELATIVE_ANGLES, LBL_SUM_VECTOR, LBL_POINTED_ARROWS,
-    ATTR_POS_X, ATTR_POS_Y, ATTR_COUNT, ATTR_WEIGHT,
+    ATTR_COUNT, ATTR_WEIGHT,
     PREFIX_LENGTH, PREFIX_ANGLE,
     ATTR_RELATIVE, ATTR_REL_ANGLES,
     ATTR_SUM_VECTOR, ATTR_STYLE,
+    ATTR_COLOR, ATTR_SUM_COLOR, CHAIN_VECTOR_SUM_COLOR,
     MULTI_VECTOR_STYLE_ARROW, MULTI_VECTOR_STYLE_PLAIN,
 )
 from util.i18n import tr
 
 
 class ChainVectorPropSheet(PropertyDialogSheet):
-    """Tab General cho ChainVectorWidget (anh xa ChainVectorPropSheet.java)."""
+    """Tab General cho ChainVectorWidget (anh xa ChainVectorPropSheet.java).
+    Gốc tọa độ P1 (`posx`/`posy`) do tab Geometry (OrtSheet points_only) quản lý duy nhất
+    để tránh xung đột Y-xuống / Y-lên ghi đè nhau khi bấm OK."""
 
     def __init__(self, owner=None, title: str = TAB_GENERAL, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
+        self._vec_color = QColor(0, 0, 255)
+        self._sum_color = QColor(CHAIN_VECTOR_SUM_COLOR)
+        self._loaded_vec_color = None
+        self._loaded_sum_color = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(10)
 
-        # 1. Position
-        box_pos = self.create_sub_panel(tr('dialog.grp_cv_position', GRP_CV_POSITION))
-        grid_pos = QGridLayout(box_pos)
-        grid_pos.setContentsMargins(12, 16, 12, 12)
-        grid_pos.setHorizontalSpacing(10)
-        grid_pos.setVerticalSpacing(6)
-        self.tf_pos_x = FormulaLineEdit(box_pos, scope="animation"); self.tf_pos_x.setMinimumHeight(24)
-        self.tf_pos_y = FormulaLineEdit(box_pos, scope="animation"); self.tf_pos_y.setMinimumHeight(24)
-        grid_pos.addWidget(QLabel("x:"), 0, 0); grid_pos.addWidget(self.tf_pos_x, 0, 1)
-        grid_pos.addWidget(QLabel("y:"), 0, 2); grid_pos.addWidget(self.tf_pos_y, 0, 3)
-        layout.addWidget(box_pos)
-
-        # 2. Options (checkbox ben trai) + Vectors setup (numbers ben phai)
+        # 1. Options (checkbox ben trai) + Vectors setup (numbers ben phai)
         row = QHBoxLayout()
         row.setSpacing(10)
 
@@ -82,20 +79,52 @@ class ChainVectorPropSheet(PropertyDialogSheet):
         row.addWidget(box_setup)
 
         layout.addLayout(row)
+
+        # 2. Colors (Vector / Sum vector — chuẩn JPAKMA ChainVectorPropSheet)
+        box_colors = self.create_sub_panel(tr('sheets.mv_grp_colors', "Colors"))
+        grid_col = QGridLayout(box_colors)
+        grid_col.setContentsMargins(12, 16, 12, 12)
+        grid_col.setHorizontalSpacing(10)
+        grid_col.setVerticalSpacing(6)
+
+        self.btn_vec_color = QPushButton(tr('sheets.mv_vec_color', "Vector color"), box_colors)
+        self.btn_vec_color.setIcon(_make_swatch_icon(self._vec_color))
+        self.btn_vec_color.clicked.connect(lambda: self._pick_color("vec"))
+
+        self.btn_sum_color = QPushButton(tr('sheets.cv_sum_color', "Sum vector color"), box_colors)
+        self.btn_sum_color.setIcon(_make_swatch_icon(self._sum_color))
+        self.btn_sum_color.clicked.connect(lambda: self._pick_color("sum"))
+
+        grid_col.addWidget(self.btn_vec_color, 0, 0)
+        grid_col.addWidget(self.btn_sum_color, 0, 1)
+        layout.addWidget(box_colors)
+
         layout.addStretch()
 
-        for tf in (self.tf_pos_x, self.tf_pos_y, self.tf_count,
-                   self.tf_length, self.tf_angle, self.tf_weight):
+        for tf in (self.tf_count, self.tf_length, self.tf_angle, self.tf_weight):
             self.register_input_target(tf)
 
         # 0.8.7: goc vector la RADIAN (khong co radio don vi) -> goi [0, 2pi).
         install_angle_wrap(self.tf_angle, lambda: False)
 
+    def _pick_color(self, which: str):
+        cur = self._vec_color if which == "vec" else self._sum_color
+        chosen = QColorDialog.getColor(
+            cur, self, tr('sheets.mv_grp_colors', "Colors"),
+            QColorDialog.ColorDialogOption.DontUseNativeDialog,
+        )
+        if not chosen.isValid():
+            return
+        if which == "vec":
+            self._vec_color = chosen
+            self.btn_vec_color.setIcon(_make_swatch_icon(chosen))
+        else:
+            self._sum_color = chosen
+            self.btn_sum_color.setIcon(_make_swatch_icon(chosen))
+
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
         self.bind_formula_contexts()
-        _load_formula(self.tf_pos_x, model, ATTR_POS_X, 0.0)
-        _load_formula(self.tf_pos_y, model, ATTR_POS_Y, 0.0)
         _load_formula(self.tf_count, model, ATTR_COUNT, 3, as_int=True)
         _load_formula(self.tf_length, model, PREFIX_LENGTH, 40.0)
         _load_formula(self.tf_angle, model, PREFIX_ANGLE, 0.0)
@@ -105,9 +134,14 @@ class ChainVectorPropSheet(PropertyDialogSheet):
         self.cb_sum.setChecked(model.get_bool(ATTR_SUM_VECTOR, True))
         self.cb_pointed.setChecked(model.get_int(ATTR_STYLE, MULTI_VECTOR_STYLE_ARROW) != MULTI_VECTOR_STYLE_PLAIN)
 
+        self._vec_color = get_color(model, ATTR_COLOR, QColor(0, 0, 255))
+        self._sum_color = get_color(model, ATTR_SUM_COLOR, QColor(CHAIN_VECTOR_SUM_COLOR))
+        self._loaded_vec_color = QColor(self._vec_color)
+        self._loaded_sum_color = QColor(self._sum_color)
+        self.btn_vec_color.setIcon(_make_swatch_icon(self._vec_color))
+        self.btn_sum_color.setIcon(_make_swatch_icon(self._sum_color))
+
     def save_properties(self, model: WidgetModel):
-        _apply_formula(model, ATTR_POS_X, self.tf_pos_x.text(), 0.0)
-        _apply_formula(model, ATTR_POS_Y, self.tf_pos_y.text(), 0.0)
         _apply_formula(model, ATTR_COUNT, self.tf_count.text(), 3, as_int=True, min_v=0)
         _apply_formula(model, PREFIX_LENGTH, self.tf_length.text(), 40.0)
         _apply_formula(model, PREFIX_ANGLE, self.tf_angle.text(), 0.0)
@@ -117,3 +151,7 @@ class ChainVectorPropSheet(PropertyDialogSheet):
         model.put(ATTR_STYLE,
                   MULTI_VECTOR_STYLE_ARROW if self.cb_pointed.isChecked()
                   else MULTI_VECTOR_STYLE_PLAIN)
+        if self._loaded_vec_color != self._vec_color or model.contains(ATTR_COLOR):
+            model.set_color(ATTR_COLOR, self._vec_color)
+        if self._loaded_sum_color != self._sum_color or model.contains(ATTR_SUM_COLOR):
+            model.set_color(ATTR_SUM_COLOR, self._sum_color)

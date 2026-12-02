@@ -20,15 +20,18 @@ from util.constants import (
     SCALE_COLOR_LINE, SCALE_COLOR_TICK, SCALE_COLOR_TEXT, SCALE_COLOR_POINTER,
     SCALE_LINE_WIDTH, SCALE_FONT_SIZE, SHAPE_FONT_FAMILY,
     ATTR_SCALE_MIN, ATTR_SCALE_MAX, ATTR_SCALE_TICKS, ATTR_SCALE_VERTICAL,
-    ATTR_SCALE_VALUE, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS,
-    ATTR_SCALE_REFERENCE, ATTR_SCALE_SHOW_NAME, ATTR_SCALE_SPACING,
+    ATTR_SCALE_VALUE, ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS, ATTR_DASHES,
+    ATTR_SCALE_REFERENCE, ATTR_SCALE_REF_POINT, ATTR_SCALE_SHOW_NAME, ATTR_SCALE_SPACING,
     ATTR_SCALE_AUTO_DIVISION, ATTR_SCALE_UNIT, ATTR_SCALE_UNIT_POS,
     ATTR_SCALE_KEEP_ZERO, ATTR_SCALE_EXTRA_DIV,
+    SCALE_REF_POINT_START, SCALE_REF_POINT_END,
     SCALE_UNIT_POS_ABOVE_LEFT, SCALE_MIN_TICK_DISTANCE,
     ATTR_COORDSYS,
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, POINT_MARKER_MARGIN,
 )
+from util.dash_utils import parse_dash_pattern
 from util.math_util import format_number
+from util.shape_style import border_width
 from util import scale_ticks
 
 
@@ -63,6 +66,7 @@ class ScaleWidget(Widget):
         self.supports_shear = False
         self.line_color = QColor(SCALE_COLOR_LINE)
         self.tick_color = QColor(SCALE_COLOR_TICK)
+        self._runtime_value: Optional[float] = None
 
         if hasattr(self, "model") and self.model and ATTR_CLASS not in self.model.data:
             self.model.set_color(ATTR_COLOR, self.line_color)
@@ -75,6 +79,18 @@ class ScaleWidget(Widget):
     # ------------------------------------------------------------------
     # Tham số thang
     # ------------------------------------------------------------------
+    def set_value(self, val):
+        """Đặt giá trị kim chỉ tạm thời lúc chạy mô phỏng (từ valueterm)."""
+        try:
+            self._runtime_value = float(val)
+        except (TypeError, ValueError):
+            return
+        self.update()
+
+    def update_from_model(self):
+        self._runtime_value = None
+        super().update_from_model()
+
     def scale_params(self):
         """(min, max, ticks, vertical, value|None).
 
@@ -85,12 +101,17 @@ class ScaleWidget(Widget):
         if hasattr(self, "model") and self.model:
             ticks = max(1, self.model.get_int(ATTR_SCALE_TICKS, SCALE_TICKS))
             vertical = self.is_vertical()
-            raw = self.model.get(ATTR_SCALE_VALUE, None)
-            if raw not in (None, ""):
-                try:
-                    value = float(raw)
-                except (TypeError, ValueError):
-                    value = None
+            if self._runtime_value is not None:
+                value = self._runtime_value
+            else:
+                raw = self.model.get(ATTR_SCALE_VALUE, None)
+                if raw not in (None, ""):
+                    try:
+                        value = float(raw)
+                    except (TypeError, ValueError):
+                        value = None
+                if value is None:
+                    value = self.reference_pointer_value(vmin, vmax)
         return vmin, vmax, ticks, vertical, value
 
     # ------------------------------------------------------------------
@@ -125,12 +146,62 @@ class ScaleWidget(Widget):
         except Exception:
             return None
 
+    def ref_point_kind(self) -> str:
+        """Mốc của phần tử tham chiếu (`start` / `end` — PAKMA ReferenzPunkt)."""
+        if hasattr(self, "model") and self.model:
+            raw = str(self.model.get_string(ATTR_SCALE_REF_POINT, "") or "").strip().lower()
+            if raw == SCALE_REF_POINT_END:
+                return SCALE_REF_POINT_END
+        return SCALE_REF_POINT_START
+
+    def reference_point_scene(self) -> Optional[QPointF]:
+        """Toạ độ Scene của mốc Start (P1) hoặc End (P2) trên phần tử tham chiếu."""
+        ref = self.reference_widget()
+        if ref is None:
+            return None
+        is_end = self.ref_point_kind() == SCALE_REF_POINT_END
+        if hasattr(ref, "to_world") and not hasattr(ref, "p_from"):
+            if not is_end:
+                return QPointF(ref.scenePos())
+            r = ref.rect() if hasattr(ref, "rect") else QRectF()
+            return ref.mapToScene(QPointF(r.right(), r.top()))
+        if hasattr(ref, "p_from") and hasattr(ref, "p_to"):
+            return ref.mapToScene(ref.p_to if is_end else ref.p_from)
+        if hasattr(ref, "read_point_live"):
+            pt = ref.read_point_live("P2" if is_end else "P1")
+            if pt is not None:
+                return QPointF(float(pt[0]), float(pt[1]))
+        return QPointF(ref.scenePos())
+
+    def reference_pointer_value(self, vmin: float, vmax: float) -> Optional[float]:
+        """Giá trị kim chỉ đọc từ mốc Start/End của phần tử tham chiếu (nếu không phải CoordinateWidget)."""
+        ref = self.reference_widget()
+        if ref is None or hasattr(ref, "to_world"):
+            return None
+        rp = self.reference_point_scene()
+        if rp is None:
+            return None
+        coord = self.coordinate_widget()
+        if coord is not None:
+            w = coord.to_world(rp.x(), rp.y())
+            return float(w[1] if self.is_vertical() else w[0])
+        p0, p1 = self._geometry()
+        s0 = self.mapToScene(p0)
+        s1 = self.mapToScene(p1)
+        dx, dy = s1.x() - s0.x(), s1.y() - s0.y()
+        denom = dx * dx + dy * dy
+        if denom <= 1e-9:
+            return None
+        frac = ((rp.x() - s0.x()) * dx + (rp.y() - s0.y()) * dy) / denom
+        return vmin + frac * (vmax - vmin)
+
     def coordinate_widget(self):
         """Hệ toạ độ dùng để đọc giá trị 2 đầu thang.
 
         PAKMA đọc biến đổi toạ độ CỦA PHẦN TỬ tham chiếu (null + f_xb). PyPAKMA
         chỉ có một hệ toạ độ dùng chung, nên: nếu phần tử tham chiếu chính là
-        hệ toạ độ thì dùng nó, nếu không thì theo `coordsys` gắn trên phần tử đó.
+        hệ toạ độ thì dùng nó, nếu không thì theo `coordsys` gắn trên phần tử đó
+        (hoặc hệ toạ độ gắn trực tiếp trên chính ScaleWidget).
         """
         ref = self.reference_widget()
         if ref is None:
@@ -138,23 +209,22 @@ class ScaleWidget(Widget):
         if hasattr(ref, "to_world"):
             return ref
         ref_model = getattr(ref, "model", None)
-        if ref_model is None:
-            return None
-        try:
-            cs_name = ref_model.get(ATTR_COORDSYS)
-        except Exception:
-            cs_name = None
-        if not cs_name:
-            return None
-        scene = self.scene()
-        if scene is None:
-            return None
-        from util import scene_index
-        try:
-            coord = scene_index.find_widget(scene, str(cs_name))
-        except Exception:
-            coord = None
-        return coord if coord is not None and hasattr(coord, "to_world") else None
+        if ref_model is not None:
+            try:
+                cs_name = ref_model.get(ATTR_COORDSYS)
+            except Exception:
+                cs_name = None
+            if cs_name:
+                scene = self.scene()
+                if scene is not None:
+                    from util import scene_index
+                    try:
+                        coord = scene_index.find_widget(scene, str(cs_name))
+                    except Exception:
+                        coord = None
+                    if coord is not None and hasattr(coord, "to_world"):
+                        return coord
+        return self._resolve_coord_widget()
 
     def value_range(self):
         """(vmin, vmax) của thang.
@@ -176,6 +246,15 @@ class ScaleWidget(Widget):
             w0 = coord.to_world(s0.x(), s0.y())
             w1 = coord.to_world(s1.x(), s1.y())
             a0, a1 = (w0[1], w1[1]) if self.is_vertical() else (w0[0], w1[0])
+            # Nếu tham chiếu tới CoordinateWidget ở mốc End, dời gốc 0 sang điểm cuối trục.
+            ref = self.reference_widget()
+            if ref is coord and self.ref_point_kind() == SCALE_REF_POINT_END:
+                rp = self.reference_point_scene()
+                if rp is not None:
+                    rw = coord.to_world(rp.x(), rp.y())
+                    offset = rw[1] if self.is_vertical() else rw[0]
+                    a0 -= offset
+                    a1 -= offset
             if abs(a1 - a0) > 1e-9:
                 vmin, vmax = (a0, a1) if a0 < a1 else (a1, a0)
 
@@ -231,6 +310,9 @@ class ScaleWidget(Widget):
                     or self._flag(ATTR_SCALE_SHOW_NAME))
 
     def scale_color(self) -> QColor:
+        anim = getattr(self, "_anim_color", None)
+        if isinstance(anim, QColor) and anim.isValid():
+            return QColor(anim)
         if hasattr(self, "model") and self.model:
             c = get_color(self.model, ATTR_COLOR, None)
             if c:
@@ -250,7 +332,10 @@ class ScaleWidget(Widget):
     # ------------------------------------------------------------------
     def boundingRect(self) -> QRectF:
         margin = max(RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0, POINT_MARKER_MARGIN)
-        return self._rect.adjusted(-margin, -margin, margin, margin)
+        # Chừa đủ biên cho nhãn số chia và nhãn đơn vị/tên phần tử ở phía trên/dưới/phải.
+        extra_v = max(margin, 24.0)
+        extra_h = max(margin, 32.0)
+        return self._rect.adjusted(-extra_h, -extra_v, extra_h, extra_v)
 
     def _geometry(self):
         """Trả về (điểm đầu, điểm cuối) của đường thang."""
@@ -277,7 +362,17 @@ class ScaleWidget(Widget):
         tick_col = self.tick_color_value()
 
         p0, p1 = self._geometry()
-        painter.setPen(QPen(line_col, SCALE_LINE_WIDTH))
+        line_w = border_width(self.model, SCALE_LINE_WIDTH) if (hasattr(self, "model") and self.model) else SCALE_LINE_WIDTH
+        if line_w <= 0:
+            line_w = SCALE_LINE_WIDTH
+        base_pen = QPen(line_col, line_w)
+        if hasattr(self, "model") and self.model:
+            dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
+            if dashes_str:
+                dash_pattern = parse_dash_pattern(dashes_str)
+                if dash_pattern:
+                    base_pen.setDashPattern(dash_pattern)
+        painter.setPen(base_pen)
         painter.drawLine(p0, p1)
 
         font = QFont(SHAPE_FONT_FAMILY)
@@ -431,9 +526,11 @@ class ScaleWidget(Widget):
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.scale_sheet import ScaleSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(ScaleSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         return pd

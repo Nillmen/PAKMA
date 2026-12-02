@@ -405,9 +405,13 @@ TIME_VARIABLES = {"t", "dt"}
 
 # --- Animation sheet classes (hien box Objects trong Input Assistant) ---
 ANIMATION_SHEET_CLASSES = (
-    "EndpunktSheet", "FusspunktSheet", "OrtSheet",
-    "PinDialogSheet", "TextSheet",
-    "ScaledGaugeDialogSheet", "GraphenProperties",
+    "FusspunktSheet", "OrtSheet", "FarbSheet",
+    "PinDialogSheet", "TextSheet", "TextAreaSheet",
+    "ScaledGaugeDialogSheet", "DigitGaugeDialogSheet", "GraphenProperties",
+    "MultiVectorPropSheet", "ChainVectorPropSheet", "ResistorChainSheet",
+    "PointBindingSheet", "PolygonPointsSheet",
+    "Plotter3DSheet", "MultiImageSheet",
+    "TouchpadDialogSheet", "EditDialogSheet", "MouseMeasureDialogSheet",
     # 0.7.6: Event builder chọn widget đích trong danh sách đối tượng của scene
     # (và Input Assistant gợi ý tên widget cho ô script).
     "OnChangeScriptSheet",

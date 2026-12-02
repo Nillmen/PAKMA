@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     COLOR_HANDLE_FILL, BAR_COLOR_BORDER,
@@ -21,8 +22,11 @@ from util.constants import (
     TOUCHPAD_COLOR_SB_THUMB_BG, TOUCHPAD_COLOR_SB_THUMB_GRIP,
     ATTR_XMIN, ATTR_XMAX, ATTR_YMIN, ATTR_YMAX, ATTR_GRID, ATTR_FETCHED,
     ATTR_VALUE_0, ATTR_VALUE_1, ATTR_TARGET_0, ATTR_TARGET_1,
+    ATTR_BORDER_COLOR, ATTR_DASHES,
     MENU_DRAW_GRID
 )
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width
 
 
 class TouchpadWidget(Widget):
@@ -98,10 +102,26 @@ class TouchpadWidget(Widget):
         sb = self.SB_SIZE
         pad_r = self.get_pad_rect()
 
-        # 1. Khung viền ngoài toàn bộ Touchpad (Góc vuông chuẩn Java Swing)
-        painter.setPen(QPen(QColor(TOUCHPAD_COLOR_FRAME_BORDER), 1.0))
+        # 1. Khung viền ngoài toàn bộ Touchpad (tôn trọng màu viền / độ dày / nét đứt từ Display)
+        b_col = QColor(TOUCHPAD_COLOR_FRAME_BORDER)
+        b_w = 1.0
+        dash_pattern = []
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                b_col = QColor(bc)
+            b_w = border_width(self.model, 1.0)
+            ds = self.model.get_string(ATTR_DASHES, "") or ""
+            if ds:
+                dash_pattern = parse_dash_pattern(ds)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRect(r)
+        if b_w > 0:
+            fpen = QPen(b_col, b_w)
+            if dash_pattern:
+                fpen.setDashPattern(dash_pattern)
+            painter.setPen(fpen)
+            painter.drawRect(r)
 
         # Viền chọn khi đối tượng đang được chọn
         if self.isSelected():
@@ -347,10 +367,9 @@ class TouchpadWidget(Widget):
         self.update()
 
     def create_property_dialog(self, parent=None):
-        """Hộp thoại thuộc tính cho TouchpadWidget (OrtSheet, FarbSheet, OnChangeScriptSheet).
-        Khớp JPAKMA: TouchpadWidget ke thừa InteractiveWidgetBase nên tab Event script bat buoc,
-        va luon nam cuoi danh sach (BACK) dung theo InteractiveWidgetBase.java."""
+        """Hộp thoại thuộc tính cho TouchpadWidget (TouchpadDialogSheet, OrtSheet, FarbSheet, OnChangeScriptSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
+        from gui.dlg.touchpad_dialog_sheet import TouchpadDialogSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
@@ -358,6 +377,7 @@ class TouchpadWidget(Widget):
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(TouchpadDialogSheet(pd), PropertyDialog.FRONT)
         # JPAKMA InteractiveWidgetBase: tab Event script luon them cuoi (BACK).
         pd.add_sheet(OnChangeScriptSheet(pd))
         return pd

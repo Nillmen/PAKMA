@@ -39,7 +39,9 @@ from util.constants import (
 )
 from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
-from util.math_util import format_number, wrap_shear_deg
+from util.math_util import (
+    format_number, wrap_shear_deg, wrap_deg_angle_term, unwrap_deg_angle_term,
+)
 from util.ref_graph import extract_refs, find_cycle
 
 
@@ -193,7 +195,15 @@ class AngleControls(QWidget):
         angleterm = model.get_string(ATTR_TERM_ANGLE, "")
         self._loaded_angle_rad = float(model.get_double(ATTR_ANGLE, 0.0))
         if angleterm:
-            self.edit_angle.setText(angleterm)
+            disp_expr, was_deg = unwrap_deg_angle_term(angleterm)
+            self.rad_deg.blockSignals(True)
+            self.rad_rad.blockSignals(True)
+            self.rad_deg.setChecked(was_deg)
+            self.rad_rad.setChecked(not was_deg)
+            self.angle_is_rad = not was_deg
+            self.rad_deg.blockSignals(False)
+            self.rad_rad.blockSignals(False)
+            self.edit_angle.setText(disp_expr)
         else:
             angle_rad = self._loaded_angle_rad
             if self.rad_deg.isChecked():
@@ -216,7 +226,7 @@ class AngleControls(QWidget):
         """Lưu góc (quy về radian) và góc xiên."""
         ta = self.edit_angle.text().strip()
         try:
-            val = float(ta)
+            val = float(ta.replace(",", "."))
             if (ta == getattr(self, "_loaded_angle_text", None)
                     and self.rad_deg.isChecked() == getattr(self, "_loaded_angle_is_deg", None)
                     and hasattr(self, "_loaded_angle_rad")):
@@ -226,7 +236,10 @@ class AngleControls(QWidget):
             model.remove(ATTR_TERM_ANGLE)
         except ValueError:
             if ta:
-                model.put(ATTR_TERM_ANGLE, ta)
+                model.put(
+                    ATTR_TERM_ANGLE,
+                    wrap_deg_angle_term(ta) if self.rad_deg.isChecked() else ta,
+                )
             else:
                 model.remove(ATTR_TERM_ANGLE)
 
@@ -314,6 +327,14 @@ class OrtSheet(PropertyDialogSheet):
             parent=parent)
 
         owner_widget = getattr(self.owner, "widget", None) if self.owner else None
+        # Tự ẩn các điều khiển không hỗ trợ (Rotation / Shear / Width-Height) theo năng lực thật của widget.
+        if owner_widget is not None:
+            with_rotation = bool(with_rotation and getattr(owner_widget, "is_rotatable", False))
+            with_shear = bool(with_shear and getattr(owner_widget, "supports_shear", False))
+            self._can_resize = bool(getattr(owner_widget, "is_resizable", True))
+        else:
+            self._can_resize = True
+        self._box_dim = None
         self._supports_points = bool(getattr(owner_widget, "supports_point_binding", False))
         self._is_fromto = bool(
             owner_widget is not None
@@ -447,8 +468,9 @@ class OrtSheet(PropertyDialogSheet):
             # Đăng ký các ô nhập liệu vào PropertyDialogSheet để hỗ trợ Input Assistant & Save Guard
             self.register_input_target(self.edit_x)
             self.register_input_target(self.edit_y)
-            self.register_input_target(self.edit_w)
-            self.register_input_target(self.edit_h)
+            if self._can_resize:
+                self.register_input_target(self.edit_w)
+                self.register_input_target(self.edit_h)
             if self.angles is not None:
                 self.register_input_target(self.angles.edit_angle)
                 if self.angles.edit_shear is not None:
@@ -896,6 +918,7 @@ class OrtSheet(PropertyDialogSheet):
 
         # 2. Khung Kích thước (Size: Width, Height)
         box_dim = self.create_sub_panel(tr('dialog.size', LBL_SIZE))
+        self._box_dim = box_dim
         grid_dim = QGridLayout(box_dim)
         grid_dim.setContentsMargins(12, 16, 12, 12)
         grid_dim.setHorizontalSpacing(10)
@@ -918,6 +941,11 @@ class OrtSheet(PropertyDialogSheet):
         grid_dim.addWidget(lbl_h, 1, 0)
         grid_dim.addWidget(self.edit_h, 1, 1)
         grid_dim.addWidget(self.res_h, 1, 2)
+
+        if not self._can_resize:
+            box_dim.setVisible(False)
+            self.edit_w.setEnabled(False)
+            self.edit_h.setEnabled(False)
 
         v.addWidget(box_dim)
         return page
@@ -1801,34 +1829,38 @@ class OrtSheet(PropertyDialogSheet):
         else:
             model.remove(ATTR_SELF_ANCHOR)
         st = getattr(self, "_loaded_state", None) or {}
-        tw = self.edit_w.text().strip()
-        try:
-            w_val = float(tw)
-            if tw == st.get("w") and "raw_w" in st:
-                w_val = float(st["raw_w"])
-            model.put(ATTR_WIDTH, int(w_val) if w_val.is_integer() else w_val)
-            model.remove(ATTR_TERM_WIDTH)
-            w_used = w_val
-        except ValueError:
-            if tw:
-                model.put(ATTR_TERM_WIDTH, tw)
-            else:
+        if self._can_resize:
+            tw = self.edit_w.text().strip()
+            try:
+                w_val = float(tw)
+                if tw == st.get("w") and "raw_w" in st:
+                    w_val = float(st["raw_w"])
+                model.put(ATTR_WIDTH, int(w_val) if w_val.is_integer() else w_val)
                 model.remove(ATTR_TERM_WIDTH)
-            w_used = float(model.get(ATTR_WIDTH, 50))
+                w_used = w_val
+            except ValueError:
+                if tw:
+                    model.put(ATTR_TERM_WIDTH, tw)
+                else:
+                    model.remove(ATTR_TERM_WIDTH)
+                w_used = float(model.get(ATTR_WIDTH, 50))
 
-        th = self.edit_h.text().strip()
-        try:
-            h_val = float(th)
-            if th == st.get("h") and "raw_h" in st:
-                h_val = float(st["raw_h"])
-            model.put(ATTR_HEIGHT, int(h_val) if h_val.is_integer() else h_val)
-            model.remove(ATTR_TERM_HEIGHT)
-            h_used = h_val
-        except ValueError:
-            if th:
-                model.put(ATTR_TERM_HEIGHT, th)
-            else:
+            th = self.edit_h.text().strip()
+            try:
+                h_val = float(th)
+                if th == st.get("h") and "raw_h" in st:
+                    h_val = float(st["raw_h"])
+                model.put(ATTR_HEIGHT, int(h_val) if h_val.is_integer() else h_val)
                 model.remove(ATTR_TERM_HEIGHT)
+                h_used = h_val
+            except ValueError:
+                if th:
+                    model.put(ATTR_TERM_HEIGHT, th)
+                else:
+                    model.remove(ATTR_TERM_HEIGHT)
+                h_used = float(model.get(ATTR_HEIGHT, 50))
+        else:
+            w_used = float(model.get(ATTR_WIDTH, 50))
             h_used = float(model.get(ATTR_HEIGHT, 50))
 
         _owner = self.get_owner()
@@ -1965,7 +1997,19 @@ class OrtSheet(PropertyDialogSheet):
         self.edit_end_x.setText(ex_term if ex_term else self._fmt(tx))
         self.edit_end_y.setText(ey_term if ey_term else self._fmt(y_scene_to_user(ty)))
         self.edit_length.setText(len_term if len_term else self._fmt(length))
-        self.edit_end_angle.setText(ang_term if ang_term else self._fmt(ang_rad))
+        if ang_term:
+            ang_disp, ang_was_deg = unwrap_deg_angle_term(ang_term)
+            if ang_was_deg:
+                self.rb_fromto_rad.blockSignals(True)
+                self.rb_fromto_deg.blockSignals(True)
+                self.rb_fromto_deg.setChecked(True)
+                self.rb_fromto_rad.setChecked(False)
+                self._fromto_angle_is_rad = False
+                self.rb_fromto_rad.blockSignals(False)
+                self.rb_fromto_deg.blockSignals(False)
+            self.edit_end_angle.setText(ang_disp)
+        else:
+            self.edit_end_angle.setText(self._fmt(ang_rad))
 
         for ed in edits:
             ed.normalize_self_refs()

@@ -19,7 +19,7 @@ from util.constants import (
     ATTR_FOOT_LINE, ATTR_HEAD_LINE, ATTR_FOOT_COLOR, ATTR_HEAD_COLOR,
     MULTI_VECTOR_FOOT_COLOR, MULTI_VECTOR_HEAD_COLOR,
     MULTI_VECTOR_STYLE_PLAIN, MULTI_VECTOR_STYLE_ARROW, MULTI_VECTOR_STYLE_BALL,
-    ATTR_COLOR, ATTR_ZORDER, POINT_MARKER_MARGIN
+    ATTR_COLOR, ATTR_ZORDER, ATTR_ALPHA, ATTR_SCRIPT_SUFFIX, POINT_MARKER_MARGIN
 )
 
 
@@ -83,15 +83,30 @@ class MultiVectorWidget(Widget):
         """
         if not hasattr(self, "model") or not self.model:
             return
+        self.reset_dynamic_color()
+        alpha = self.model.get_int(ATTR_ALPHA, 255)
+        self.setOpacity(max(0.0, min(1.0, float(alpha) / 255.0)))
+        self._recompute_vectors(overrides=None)
+
+    def _recompute_vectors(self, overrides: Optional[dict] = None):
+        """Tính toán lại toàn bộ mảng vector (hỗ trợ overrides runtime từ `*-script`)."""
+        if not hasattr(self, "model") or not self.model:
+            return
+        ov = overrides or {}
+
+        def _get_f(key: str, default: float) -> float:
+            if key in ov and ov[key] is not None:
+                return float(ov[key])
+            return float(self.model.get(key, default))
+
+        def _get_i(key: str, default: int) -> int:
+            if key in ov and ov[key] is not None:
+                return int(round(float(ov[key])))
+            return int(self.model.get(key, default))
 
         self.prepareGeometryChange()
 
-        # Kiet toan tinh nhat quan "pos() luan = (0,0), x1..y2 la toa do Scene tuyet doi":
-        # Moi offset vi tri tam thoi nam trong pos() (do tha khi khoi tao hoac
-        # MoveWidgetCommand thiet lap) dugc cong vao x1..y2 roi reset pos ve 0.
-        #tru day ep setPos(0,0) lam mat offset -> widget NHAY ve goc khi keo gian
-        #endpoint. Fold o day giu nguyen vi tri, khong con nhay.
-        if not getattr(self, "_in_init", False):
+        if overrides is None and not getattr(self, "_in_init", False):
             cur = self.pos()
             if abs(cur.x()) > 1e-9 or abs(cur.y()) > 1e-9:
                 self.model.put(ATTR_FROM_X, float(self.model.get(ATTR_FROM_X, 0.0)) + cur.x())
@@ -102,17 +117,18 @@ class MultiVectorWidget(Widget):
                 self.setPos(0.0, 0.0)
                 self._in_init = False
 
-        x1 = float(self.model.get(ATTR_FROM_X, 0.0))
-        y1 = float(self.model.get(ATTR_FROM_Y, 0.0))
-        x2 = float(self.model.get(ATTR_TO_X, 100.0))
-        y2 = float(self.model.get(ATTR_TO_Y, 0.0))
+        x1 = _get_f(ATTR_FROM_X, 0.0)
+        y1 = _get_f(ATTR_FROM_Y, 0.0)
+        x2 = _get_f(ATTR_TO_X, 100.0)
+        y2 = _get_f(ATTR_TO_Y, 0.0)
 
         self._p_from = QPointF(x1, y1)
         self._p_to = QPointF(x2, y2)
 
-        count = int(self.model.get(ATTR_COUNT, 5))
+        count = _get_i(ATTR_COUNT, 5)
         if count < 0:
             count = 0
+        count = min(count, 256)
 
         alignment = int(self.model.get(ATTR_ALIGNMENT, 0))
 
@@ -123,7 +139,7 @@ class MultiVectorWidget(Widget):
         else:
             relative_default = bool(int(self.model.get(ATTR_RELATIVE, 1)))
 
-        weight = max(1, int(self.model.get(ATTR_WEIGHT, 1)))
+        weight = max(1, _get_i(ATTR_WEIGHT, 1))
         self._weight = weight
         self._style = int(self.model.get(ATTR_STYLE, MULTI_VECTOR_STYLE_ARROW))
         self._foot_line = bool(int(self.model.get(ATTR_FOOT_LINE, 1)))
@@ -156,8 +172,8 @@ class MultiVectorWidget(Widget):
             divisions = count
             offset = 0.5
 
-        r_default = float(self.model.get("length", 50.0))
-        phi_default = float(self.model.get("angle", 0.0))
+        r_default = _get_f("length", 50.0)
+        phi_default = _get_f("angle", 0.0)
 
         self._vectors.clear()
         self._tips.clear()
@@ -176,10 +192,16 @@ class MultiVectorWidget(Widget):
 
             posx_key = f"posx{i}"
             posy_key = f"posy{i}"
+            has_cart = (
+                posx_key in ov or posy_key in ov
+                or self.model.contains(posx_key) or self.model.contains(posy_key)
+                or self.model.contains(posx_key + ATTR_SCRIPT_SUFFIX)
+                or self.model.contains(posy_key + ATTR_SCRIPT_SUFFIX)
+            )
 
-            if self.model.contains(posx_key) or self.model.contains(posy_key):
-                cx = float(self.model.get(posx_key, 0.0))
-                cy = float(self.model.get(posy_key, 0.0))
+            if has_cart:
+                cx = _get_f(posx_key, 0.0)
+                cy = _get_f(posy_key, 0.0)
                 if rel:
                     xt = xf + cx
                     yt = yf + cy
@@ -187,8 +209,8 @@ class MultiVectorWidget(Widget):
                     xt = cx
                     yt = cy
             else:
-                length = float(self.model.get(f"length{i}", r_default))
-                phi = float(self.model.get(f"angle{i}", phi_default))
+                length = _get_f(f"length{i}", r_default)
+                phi = _get_f(f"angle{i}", phi_default)
 
                 if rel:
                     rx = nx * length
@@ -218,8 +240,6 @@ class MultiVectorWidget(Widget):
         if z is not None:
             self.setZValue(-float(z))
 
-        # Nhat quan hoa vi tri: x1..y2 da tuyet doi nen pos phai ve (0,0).
-        # Guard _in_init tranh itemChange phan ung vong khi pos duoc reset.
         self._in_init = True
         self.setPos(0.0, 0.0)
         self._in_init = False
@@ -234,6 +254,30 @@ class MultiVectorWidget(Widget):
         )
 
         self.update()
+
+    def apply_simulation_step(self, t: float, variables: Optional[dict] = None,
+                              *, skip_graph: bool = False):
+        """Đánh giá mọi khóa `*-script` (count/length/angle/weight & per-vector) khi mô phỏng."""
+        super().apply_simulation_step(t, variables, skip_graph=skip_graph)
+        if not hasattr(self, "model") or not self.model:
+            return
+        script_keys = [k for k in self.model.data.keys() if isinstance(k, str) and k.endswith(ATTR_SCRIPT_SUFFIX)]
+        if not script_keys:
+            return
+        ctx = dict(variables) if variables else {}
+        ctx["t"] = t
+        overrides = {}
+        for sk in script_keys:
+            base_key = sk[:-len(ATTR_SCRIPT_SUFFIX)]
+            expr = self.model.get_string(sk, "")
+            if not expr:
+                continue
+            val = self._finite_term_value(expr, ctx, is_x=(not base_key.startswith("y") and not base_key.startswith("posy")))
+            if val is not None:
+                overrides[base_key] = val
+        if overrides:
+            self._recompute_vectors(overrides=overrides)
+            self._has_runtime_geometry = True
 
     def boundingRect(self) -> QRectF:
         """Khu vực bao quanh động bao phủ toàn bộ đường chuẩn, các thân vector và ngọn."""

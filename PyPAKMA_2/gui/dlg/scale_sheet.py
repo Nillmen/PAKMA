@@ -13,12 +13,14 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.number_line_edit import NumberLineEdit, parse_number
 from model.widget_model import WidgetModel
 from util.constants import (
     LBL_MORE_PROPERTIES,
     SCALE_MIN, SCALE_MAX, SCALE_TICKS,
     ATTR_SCALE_MIN, ATTR_SCALE_MAX, ATTR_SCALE_TICKS, ATTR_SCALE_VERTICAL,
+    ATTR_SCALE_VALUE, ATTR_TERM_VALUE,
     ATTR_SCALE_REFERENCE, ATTR_SCALE_REF_POINT, ATTR_SCALE_SHOW_NAME,
     ATTR_SCALE_SPACING, ATTR_SCALE_AUTO_DIVISION, ATTR_SCALE_UNIT,
     ATTR_SCALE_UNIT_POS, ATTR_SCALE_KEEP_ZERO, ATTR_SCALE_EXTRA_DIV,
@@ -139,6 +141,15 @@ class ScaleSheet(PropertyDialogSheet):
         grid.addWidget(lbl_unit_pos, 7, 0)
         grid.addWidget(self.combo_unit_pos, 7, 1)
 
+        # Giá trị kim chỉ (tĩnh hoặc công thức động valueterm)
+        lbl_val = QLabel(tr("sheets.scale_pointer_value", "Pointer value"), box)
+        self.edit_value = FormulaLineEdit(box, scope="animation")
+        self.edit_value.setPlaceholderText(
+            tr("sheets.ph_scale_pointer_value", "Optional number or formula (e.g. 5 or x)"))
+        self.register_input_target(self.edit_value)
+        grid.addWidget(lbl_val, 8, 0)
+        grid.addWidget(self.edit_value, 8, 1, 1, 2)
+
         box_run = self.create_sub_panel(tr("sheets.scale_runtime",
                                            "While the project runs"))
         grid_run = QGridLayout(box_run)
@@ -218,6 +229,23 @@ class ScaleSheet(PropertyDialogSheet):
         self.chk_keep_zero.setChecked(bool(model.get_int(ATTR_SCALE_KEEP_ZERO, 0)))
         self.chk_extra_div.setChecked(bool(model.get_int(ATTR_SCALE_EXTRA_DIV, 0)))
 
+        self.edit_value.set_allowed_variables(
+            self.get_exported_variables(),
+            model_variables=self.get_all_model_variables(),
+        )
+        vterm = str(model.get_string(ATTR_TERM_VALUE, "") or "").strip()
+        if vterm:
+            self.edit_value.setText(vterm)
+        else:
+            raw_val = model.get(ATTR_SCALE_VALUE, None)
+            if raw_val not in (None, ""):
+                try:
+                    self.edit_value.setText(format_number(float(raw_val)))
+                except (TypeError, ValueError):
+                    self.edit_value.setText(str(raw_val))
+            else:
+                self.edit_value.setText("")
+
         self._update_state()
 
     def save_properties(self, model: WidgetModel):
@@ -279,3 +307,15 @@ class ScaleSheet(PropertyDialogSheet):
             model.put(ATTR_SCALE_EXTRA_DIV, 1)
         else:
             model.remove(ATTR_SCALE_EXTRA_DIV)
+
+        val_txt = self.edit_value.text().strip()
+        val_num = parse_number(val_txt, None)
+        if val_num is not None:
+            model.put(ATTR_SCALE_VALUE, int(val_num) if float(val_num).is_integer() else float(val_num))
+            model.remove(ATTR_TERM_VALUE)
+        elif val_txt:
+            model.put(ATTR_TERM_VALUE, val_txt)
+            model.remove(ATTR_SCALE_VALUE)
+        else:
+            model.remove(ATTR_SCALE_VALUE)
+            model.remove(ATTR_TERM_VALUE)

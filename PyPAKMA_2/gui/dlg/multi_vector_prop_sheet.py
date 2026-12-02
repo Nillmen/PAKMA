@@ -6,10 +6,12 @@ Moi o so dung FormulaLineEdit(scope="animation"): chap nhan SO hoac CONG THUC
 key+"-script"), dong thoi tu dong bao loi cu phap qua Save Guard.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QGridLayout, QHBoxLayout, QLabel, QCheckBox
+    QVBoxLayout, QGridLayout, QHBoxLayout, QLabel, QCheckBox, QPushButton, QColorDialog
 )
+from PyQt6.QtGui import QColor, QIcon, QPixmap
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
+from gui.util.color_codec import get_color
 from model.widget_model import WidgetModel
 from util.constants import (
     TAB_GENERAL, GRP_CV_OPTIONS, GRP_CV_VECTORS_SETUP,
@@ -19,10 +21,18 @@ from util.constants import (
     ATTR_COUNT, ATTR_WEIGHT, PREFIX_LENGTH, PREFIX_ANGLE,
     ATTR_RELATIVE, ATTR_REL_ANGLES,
     ATTR_FOOT_LINE, ATTR_HEAD_LINE, ATTR_ALIGNMENT, ATTR_STYLE,
+    ATTR_COLOR, ATTR_FOOT_COLOR, ATTR_HEAD_COLOR,
+    MULTI_VECTOR_FOOT_COLOR, MULTI_VECTOR_HEAD_COLOR,
     ATTR_SCRIPT_SUFFIX,
     MULTI_VECTOR_STYLE_ARROW, MULTI_VECTOR_STYLE_PLAIN,
 )
 from util.i18n import tr
+
+
+def _make_swatch_icon(color: QColor, size: int = 16) -> QIcon:
+    pix = QPixmap(size, size)
+    pix.fill(color if (color and color.isValid()) else QColor(0, 0, 255))
+    return QIcon(pix)
 
 
 class MultiVectorPropSheet(PropertyDialogSheet):
@@ -30,6 +40,12 @@ class MultiVectorPropSheet(PropertyDialogSheet):
 
     def __init__(self, owner=None, title: str = TAB_GENERAL, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
+        self._vec_color = QColor(0, 0, 255)
+        self._foot_color = QColor(MULTI_VECTOR_FOOT_COLOR)
+        self._head_color = QColor(MULTI_VECTOR_HEAD_COLOR)
+        self._loaded_vec_color = None
+        self._loaded_foot_color = None
+        self._loaded_head_color = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -74,6 +90,31 @@ class MultiVectorPropSheet(PropertyDialogSheet):
         row.addWidget(box_setup)
 
         layout.addLayout(row)
+
+        # 3. Colors (Vector / Foot line / Head line — chuẩn JPAKMA MultiVectorPropSheet)
+        box_colors = self.create_sub_panel(tr('sheets.mv_grp_colors', "Colors"))
+        grid_col = QGridLayout(box_colors)
+        grid_col.setContentsMargins(12, 16, 12, 12)
+        grid_col.setHorizontalSpacing(10)
+        grid_col.setVerticalSpacing(6)
+
+        self.btn_vec_color = QPushButton(tr('sheets.mv_vec_color', "Vector color"), box_colors)
+        self.btn_vec_color.setIcon(_make_swatch_icon(self._vec_color))
+        self.btn_vec_color.clicked.connect(lambda: self._pick_color("vec"))
+
+        self.btn_foot_color = QPushButton(tr('sheets.mv_foot_color', "Foot line color"), box_colors)
+        self.btn_foot_color.setIcon(_make_swatch_icon(self._foot_color))
+        self.btn_foot_color.clicked.connect(lambda: self._pick_color("foot"))
+
+        self.btn_head_color = QPushButton(tr('sheets.mv_head_color', "Head line color"), box_colors)
+        self.btn_head_color.setIcon(_make_swatch_icon(self._head_color))
+        self.btn_head_color.clicked.connect(lambda: self._pick_color("head"))
+
+        grid_col.addWidget(self.btn_vec_color, 0, 0)
+        grid_col.addWidget(self.btn_foot_color, 0, 1)
+        grid_col.addWidget(self.btn_head_color, 0, 2)
+        layout.addWidget(box_colors)
+
         layout.addStretch()
 
         for tf in (self.tf_count, self.tf_length, self.tf_angle, self.tf_weight):
@@ -81,6 +122,24 @@ class MultiVectorPropSheet(PropertyDialogSheet):
 
         # 0.8.7: goc vector la RADIAN (khong co radio don vi) -> goi [0, 2pi).
         install_angle_wrap(self.tf_angle, lambda: False)
+
+    def _pick_color(self, which: str):
+        cur = {"vec": self._vec_color, "foot": self._foot_color, "head": self._head_color}[which]
+        chosen = QColorDialog.getColor(
+            cur, self, tr('sheets.mv_grp_colors', "Colors"),
+            QColorDialog.ColorDialogOption.DontUseNativeDialog,
+        )
+        if not chosen.isValid():
+            return
+        if which == "vec":
+            self._vec_color = chosen
+            self.btn_vec_color.setIcon(_make_swatch_icon(chosen))
+        elif which == "foot":
+            self._foot_color = chosen
+            self.btn_foot_color.setIcon(_make_swatch_icon(chosen))
+        else:
+            self._head_color = chosen
+            self.btn_head_color.setIcon(_make_swatch_icon(chosen))
 
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
@@ -96,6 +155,16 @@ class MultiVectorPropSheet(PropertyDialogSheet):
         self.cb_centered.setChecked(model.get_bool(ATTR_ALIGNMENT, False))
         self.cb_pointed.setChecked(model.get_int(ATTR_STYLE, MULTI_VECTOR_STYLE_ARROW) != MULTI_VECTOR_STYLE_PLAIN)
 
+        self._vec_color = get_color(model, ATTR_COLOR, QColor(0, 0, 255))
+        self._foot_color = get_color(model, ATTR_FOOT_COLOR, QColor(MULTI_VECTOR_FOOT_COLOR))
+        self._head_color = get_color(model, ATTR_HEAD_COLOR, QColor(MULTI_VECTOR_HEAD_COLOR))
+        self._loaded_vec_color = QColor(self._vec_color)
+        self._loaded_foot_color = QColor(self._foot_color)
+        self._loaded_head_color = QColor(self._head_color)
+        self.btn_vec_color.setIcon(_make_swatch_icon(self._vec_color))
+        self.btn_foot_color.setIcon(_make_swatch_icon(self._foot_color))
+        self.btn_head_color.setIcon(_make_swatch_icon(self._head_color))
+
     def save_properties(self, model: WidgetModel):
         _apply_formula(model, ATTR_COUNT, self.tf_count.text(), 5, as_int=True, min_v=0)
         _apply_formula(model, PREFIX_LENGTH, self.tf_length.text(), 50.0)
@@ -108,6 +177,12 @@ class MultiVectorPropSheet(PropertyDialogSheet):
         model.put(ATTR_STYLE,
                   MULTI_VECTOR_STYLE_ARROW if self.cb_pointed.isChecked()
                   else MULTI_VECTOR_STYLE_PLAIN)
+        if self._loaded_vec_color != self._vec_color or model.contains(ATTR_COLOR):
+            model.set_color(ATTR_COLOR, self._vec_color)
+        if self._loaded_foot_color != self._foot_color or model.contains(ATTR_FOOT_COLOR):
+            model.set_color(ATTR_FOOT_COLOR, self._foot_color)
+        if self._loaded_head_color != self._head_color or model.contains(ATTR_HEAD_COLOR):
+            model.set_color(ATTR_HEAD_COLOR, self._head_color)
 
 
 def _load_formula(field, model: WidgetModel, key: str, default, as_int: bool = False):

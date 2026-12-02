@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF
 
 from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY, SHAPE_FONT_SIZE_BOLD,
@@ -15,8 +16,11 @@ from util.constants import (
     LINEAR_GAUGE_MIN, LINEAR_GAUGE_MAX,
     LINEAR_GAUGE_COLOR_BG, LINEAR_GAUGE_COLOR_BORDER, LINEAR_GAUGE_COLOR_NEEDLE,
     LINEAR_GAUGE_COLOR_TICK_MAJOR, LINEAR_GAUGE_COLOR_TICK_MINOR,
-    LINEAR_GAUGE_COLOR_VALUE_BAR, LINEAR_GAUGE_COLOR_TEXT
+    LINEAR_GAUGE_COLOR_VALUE_BAR, LINEAR_GAUGE_COLOR_TEXT,
+    ATTR_BORDER_COLOR, ATTR_DASHES,
 )
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width
 from util.text_scale import scaled_font_size
 from util.math_util import format_axis_label
 
@@ -65,10 +69,28 @@ class LinearGaugeWidget(AbstractGaugeWidget):
 
         r = self.rect()
 
-        # 1. Vẽ khung nền đồng hồ
+        # 1. Vẽ khung nền đồng hồ (áp dụng màu nền / viền / nét đứt từ tab Display)
         fill_col = self.color if self.color else QColor(LINEAR_GAUGE_COLOR_BG)
+        b_col = QColor(LINEAR_GAUGE_COLOR_BORDER)
+        b_w = 1.5
+        dash_pattern = []
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                b_col = QColor(bc)
+            b_w = border_width(self.model, 1.5)
+            ds = self.model.get_string(ATTR_DASHES, "") or ""
+            if ds:
+                dash_pattern = parse_dash_pattern(ds)
         painter.setBrush(QBrush(fill_col))
-        painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_BORDER), 1.5))
+        if b_w > 0:
+            frame_pen = QPen(b_col, b_w)
+            if dash_pattern:
+                frame_pen.setDashPattern(dash_pattern)
+            painter.setPen(frame_pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRoundedRect(r, 6.0, 6.0)
 
         # Viền chọn khi đối tượng được chọn
@@ -110,11 +132,17 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             if major_every < 1:
                 major_every = 1
 
-            # Vẽ các vạch chia độ (Ticks)
-            num_steps = int((max_v - min_v) / tick_spacing)
-            if 0 < num_steps <= 20:
-                step_px = scale_width / num_steps
-                for i in range(num_steps + 1):
+            # Vẽ các vạch chia độ (Ticks) — không còn cắt trắng khi num_steps > 20;
+            # tự giãn bước nhãn nếu mật độ dày để tránh chồng chữ.
+            span_val = max_v - min_v
+            num_steps = int(round(span_val / tick_spacing)) if span_val > 0 else 0
+            if num_steps > 0:
+                step_px = scale_width / float(num_steps)
+                tick_stride = max(1, num_steps // 120) if num_steps > 120 else 1
+                label_stride = major_every
+                while label_stride < num_steps and (step_px * label_stride) < 26.0:
+                    label_stride += major_every
+                for i in range(0, num_steps + 1, tick_stride):
                     tx = scale_left + i * step_px
                     val = min_v + i * tick_spacing
 
@@ -122,13 +150,14 @@ class LinearGaugeWidget(AbstractGaugeWidget):
                         # Vạch chính (Major tick)
                         painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MAJOR), 1.4))
                         painter.drawLine(QPointF(tx, scale_y - 8.0), QPointF(tx, scale_y))
-                        # Nhãn số (chỉ ở vạch chính, cách nhau major_every * tick_spacing)
-                        lbl_str = format_axis_label(val, tick_spacing * major_every)
-                        fm = painter.fontMetrics()
-                        lw = fm.horizontalAdvance(lbl_str) + 4
-                        lh = fm.height()
-                        lbl_r = QRectF(tx - lw / 2, scale_y - 9.0 - lh, lw, lh)
-                        painter.drawText(lbl_r, Qt.AlignmentFlag.AlignCenter, lbl_str)
+                        if i % label_stride == 0:
+                            # Nhãn số (chỉ ở vạch chính đủ khoảng cách)
+                            lbl_str = format_axis_label(val, tick_spacing * label_stride)
+                            fm = painter.fontMetrics()
+                            lw = fm.horizontalAdvance(lbl_str) + 4
+                            lh = fm.height()
+                            lbl_r = QRectF(tx - lw / 2, scale_y - 9.0 - lh, lw, lh)
+                            painter.drawText(lbl_r, Qt.AlignmentFlag.AlignCenter, lbl_str)
                     else:
                         # Vạch phụ (Minor tick)
                         painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MINOR), 1.0))
@@ -149,11 +178,15 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_VALUE_BAR), 1.0))
             painter.drawPolygon(needle_head)
 
-        # 4. Tiêu đề mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
-        text = self.model.get("text", "")
-        if text:
+        # 4. Tiêu đề mô tả & đơn vị (hiển thị nếu người dùng cấu hình trong model)
+        text = str(self.model.get("text", "") or "")
+        unit_str = str(self.model.get("unit", self.unit) or "").strip()
+        if text or unit_str:
             painter.setFont(QFont(SHAPE_FONT_FAMILY, scaled_font_size(SHAPE_FONT_SIZE_BOLD, r.height(), LINEAR_GAUGE_DEFAULT_HEIGHT)))
             painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TEXT)))
-            painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, str(text))
+            if text:
+                painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, text)
+            if unit_str and unit_str != text:
+                painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, unit_str)
 
         painter.restore()

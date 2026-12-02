@@ -30,12 +30,7 @@ class ResistorChainSheet(FusspunktSheet):
         if title is None:
             title = tr("sheets.resistor_chain", "Resistor chain")
         super().__init__(owner=owner, title=title, parent=parent,
-                         start_point_enabled=False)
-        # Ẩn ô 'bề rộng đuôi' của FusspunktSheet - không có nghĩa với kết cấu này.
-        if hasattr(self, "lbl_breadth"):
-            self.lbl_breadth.setVisible(False)
-        if hasattr(self, "edit_breadth_tail"):
-            self.edit_breadth_tail.setVisible(False)
+                         start_point_enabled=False, show_breadth=False)
 
         box_more = self.create_sub_panel(tr("dialog.lbl_more_properties", LBL_MORE_PROPERTIES))
         grid = QGridLayout(box_more)

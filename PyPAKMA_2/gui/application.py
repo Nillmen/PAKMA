@@ -68,7 +68,6 @@ class PakmaApplication(QApplication):
             # 1. Nạp trước các module Dialog đa tab & Sheets
             import gui.dlg.property_dialog
             import gui.dlg.spring_sheet
-            import gui.dlg.endpunkt_sheet
             import gui.dlg.fusspunkt_sheet
             import gui.dlg.farb_sheet
             import gui.dlg.pm_cumulate_dialog

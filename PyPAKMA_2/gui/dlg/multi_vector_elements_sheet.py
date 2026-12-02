@@ -91,10 +91,34 @@ class MultiVectorElementsSheet(PropertyDialogSheet):
     # Tro giup doc model (anh xa MultiVectorTableModel.java)
     # ------------------------------------------------------------------
     def _row_count(self, model: WidgetModel) -> int:
+        # Ưu tiên đọc live `tf_count` từ tab General nếu người dùng vừa đổi số lượng vector
+        owner = getattr(self, "owner", None)
+        if owner is not None and hasattr(owner, "sheets"):
+            for sh in owner.sheets:
+                tf = getattr(sh, "tf_count", None)
+                if tf is not None:
+                    num = parse_number(tf.text(), None)
+                    if num is not None:
+                        return min(max(0, int(num)), MAX_ROWS)
         c = model.get_int(ATTR_COUNT, 0)
         if c < 0:
             c = 0
         return min(c, MAX_ROWS)
+
+    def _effective_base_color(self, model: WidgetModel) -> QColor:
+        owner = getattr(self, "owner", None)
+        if owner is not None and hasattr(owner, "sheets"):
+            for sh in owner.sheets:
+                vc = getattr(sh, "_vec_color", None)
+                if isinstance(vc, QColor) and vc.isValid():
+                    return vc
+        return get_color(model, ATTR_COLOR, None) or QColor(0, 0, 255)
+
+    def sheet_enter(self):
+        """Tự động làm mới bảng khi người dùng vừa đổi `count` hoặc màu chính ở tab General."""
+        if self._model is not None:
+            self._rebuild(self._model)
+        return super().sheet_enter()
 
     def _is_polar(self, model: WidgetModel, row: int) -> bool:
         key = f"~polar{row}"
@@ -129,7 +153,7 @@ class MultiVectorElementsSheet(PropertyDialogSheet):
         try:
             count = self._row_count(model)
             self.table.setRowCount(count)
-            base_color = get_color(model, ATTR_COLOR, None) or QColor(0, 0, 255)
+            base_color = self._effective_base_color(model)
 
             for row in range(count):
                 polar = self._is_polar(model, row)
@@ -304,6 +328,31 @@ class MultiVectorElementsSheet(PropertyDialogSheet):
                         break
                 if num_part and int(num_part) >= index:
                     model.remove(key)
+
+    def validate_all_inputs(self):
+        """Save Guard: kiểm tra cú pháp toàn bộ công thức nhập trong bảng Vectors."""
+        from gui.input.formula_line_edit import FormulaLineEdit, SEVERITY_BLOCK
+        exported = self.get_exported_variables()
+        all_vars = self.get_all_model_variables()
+        for row in range(self.table.rowCount()):
+            for col in (COL_LENGTH_X, COL_ANGLE_Y):
+                item = self.table.item(row, col)
+                if item is None:
+                    continue
+                txt = (item.text() or "").strip()
+                if not txt or txt == VEC_EMPTY_ENTRY:
+                    continue
+                if parse_number(txt, None) is not None:
+                    continue
+                ok, msg, sev = FormulaLineEdit.validate_formula(
+                    txt, allowed_vars=exported, model_vars=all_vars, scope="animation",
+                )
+                if not ok or sev == SEVERITY_BLOCK:
+                    self.table.setCurrentCell(row, col)
+                    hdr = self.table.horizontalHeaderItem(col)
+                    col_name = hdr.text() if hdr else str(col)
+                    return False, self.table, f"Vector #{row + 1} ({col_name}): {msg}"
+        return super().validate_all_inputs()
 
     # ------------------------------------------------------------------
     def save_properties(self, model: WidgetModel):

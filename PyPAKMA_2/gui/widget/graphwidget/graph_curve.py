@@ -32,6 +32,7 @@ class GraphCurve:
         self.lines_on: bool = True
         self.line_color: str = GRAPH_DEFAULT_CURVE_COLOR
         self.line_width: float = 1.8
+        self.dashes: str = ""
 
         # Kiểu hiển thị điểm dữ liệu (Dots / Markers)
         self.dot_shape: int = DOT_SHAPE_CIRCLE
@@ -70,6 +71,7 @@ class GraphCurve:
         if l_col:
             self.line_color = l_col.name() if hasattr(l_col, "name") else str(l_col)
         self.line_width = float(model.get(f"{prefix}_lineswidth", model.get(f"{prefix}_{ATTR_CURVE_LINE_WIDTH}", self.line_width)))
+        self.dashes = str(model.get(f"{prefix}_dashes", self.dashes) or "")
 
         self.dot_shape = int(model.get(f"{prefix}_pointshape", model.get(f"{prefix}_{ATTR_CURVE_DOT_SHAPE}", self.dot_shape)))
         d_col = get_color(model, f"{prefix}_pointcolor", None) or get_color(model, f"{prefix}_{ATTR_CURVE_DOT_COLOR}", None)
@@ -90,6 +92,10 @@ class GraphCurve:
         model.put(f"{prefix}_{ATTR_CURVE_LINE_COLOR}", self.line_color)
         model.put(f"{prefix}_lineswidth", self.line_width)
         model.put(f"{prefix}_{ATTR_CURVE_LINE_WIDTH}", self.line_width)
+        if self.dashes:
+            model.put(f"{prefix}_dashes", self.dashes)
+        else:
+            model.remove(f"{prefix}_dashes")
 
         model.put(f"{prefix}_pointshape", self.dot_shape)
         model.put(f"{prefix}_{ATTR_CURVE_DOT_SHAPE}", self.dot_shape)

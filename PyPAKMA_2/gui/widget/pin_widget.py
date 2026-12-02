@@ -9,10 +9,14 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width as _border_width
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_PIN, PIN_DIAMETER, PIN_COLOR_DEFAULT, PIN_COLOR_BORDER, PIN_COLOR_CENTER,
     ATTR_RIGID_CONNECTION, ATTR_ANGLE, ATTR_TARGET_COUNT, ATTR_TARGET_NAME, ATTR_TARGET_KEY,
+    ATTR_BORDER_COLOR, ATTR_DASHES,
     TARGET_CENTER, ATTR_FROM, ATTR_TO, ATTR_X, ATTR_Y
 )
 
@@ -26,6 +30,9 @@ class PinWidget(Widget):
     """
     PREFIX = GAUGE_PREFIX_PIN
     IS_DESIGN_TOOL = True
+    # Pin không dùng Qt RotateModifier (xoay qua set_angle_rad riêng + kim chỉ hướng),
+    # nhưng vẫn nhận công thức góc `angleterm` lúc mô phỏng.
+    supports_angle_term = True
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_PIN}1", parent=None,
                  width: float = PIN_DIAMETER, height: float = PIN_DIAMETER):
@@ -181,6 +188,7 @@ class PinWidget(Widget):
                         target.model.put(ATTR_Y, new_target_scene.y())
                     target.update()
 
+        self.angle_rad = float(new_angle)
         self.model.put(ATTR_ANGLE, new_angle)
         self.update()
 
@@ -201,10 +209,25 @@ class PinWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawEllipse(QPointF(center_x, center_y), d / 2.0 + 3.0, d / 2.0 + 3.0)
 
-        # 1. Đĩa tròn ngoài màu vàng kim đặc trưng
+        # 1. Đĩa tròn ngoài màu vàng kim đặc trưng (tôn trọng màu & viền Display)
         pin_color = self.color if self.color else QColor(PIN_COLOR_DEFAULT)
         painter.setBrush(QBrush(pin_color))
-        painter.setPen(QPen(QColor(PIN_COLOR_BORDER), 1.2))
+        b_col = (
+            get_color(self.model, ATTR_BORDER_COLOR, None)
+            or get_color(self.model, "bordercolor", None)
+            or QColor(PIN_COLOR_BORDER)
+        )
+        b_w = _border_width(self.model, 1.2)
+        if b_w > 0:
+            pen = QPen(b_col, b_w)
+            dashes = self.model.get_string(ATTR_DASHES, "") or ""
+            if dashes:
+                pat = parse_dash_pattern(dashes)
+                if pat:
+                    pen.setDashPattern(pat)
+            painter.setPen(pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawEllipse(QPointF(center_x, center_y), d / 2.0 - 0.5, d / 2.0 - 0.5)
 
         # 2. Lỗ tâm trục tròn màu đen ở giữa (đường kính d / 3 = 6px)
@@ -214,10 +237,12 @@ class PinWidget(Widget):
         painter.drawEllipse(QPointF(center_x, center_y), inner_radius, inner_radius)
 
         # 3. Kim chỉ hướng góc quay (Radial angle line)
+        # Đồng bộ chiều toán học ngược chiều kim đồng hồ (-sin trên trục Y-xuống của Qt),
+        # khớp phép quay mục tiêu trong set_angle_rad() (d_theta = orig_angle - new_angle).
         phi = float(self.model.get(ATTR_ANGLE, 0.0))
         arm_len = d / 3.0 + 1.0
         tip_x = center_x + arm_len * math.cos(phi)
-        tip_y = center_y + arm_len * math.sin(phi)
+        tip_y = center_y - arm_len * math.sin(phi)
         painter.setPen(QPen(QColor(PIN_COLOR_CENTER), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         painter.drawLine(QPointF(center_x, center_y), QPointF(tip_x, tip_y))
 
@@ -247,15 +272,14 @@ class PinWidget(Widget):
         return menu
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại thuộc tính chuẩn cho PinWidget (Pin, Geometry, Display, Coordinate system)."""
+        """Tạo hộp thoại thuộc tính chuẩn JPAKMA cho PinWidget (Pin, Display, Coordinate system).
+        Không gắn OrtSheet để tránh ghi đè X/Y/Angle do PinDialogSheet quản lý."""
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.pin_dialog_sheet import PinDialogSheet
-        from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # JPAKMA PinWidget.java: addSheet(new PinDialogSheet(pd, ...), FRONT).

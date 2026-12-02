@@ -8,14 +8,18 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPolygonF
 
 from gui.widget.widget import Widget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     SHAPE_FONT_FAMILY,
     GAUGE_PREFIX_COORD, COORD_DEFAULT_WIDTH, COORD_DEFAULT_HEIGHT,
     COORD_COLOR_AXIS, COORD_COLOR_BG, COORD_COLOR_BORDER,
     TEXT_COLOR_TEXT,
-    ATTR_XRANGE, ATTR_YRANGE, ATTR_XDIRECTION, ATTR_YDIRECTION
+    ATTR_XRANGE, ATTR_YRANGE, ATTR_XDIRECTION, ATTR_YDIRECTION,
+    ATTR_BORDER_COLOR, ATTR_DASHES,
 )
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width
 
 
 class CoordinateWidget(Widget):
@@ -46,10 +50,26 @@ class CoordinateWidget(Widget):
 
         r = self.rect()
 
-        # 1. Vẽ khung viền tọa độ (Nền trong suốt chuẩn Java CoordinateWidget.java)
+        # 1. Vẽ khung viền tọa độ (nền trong suốt chuẩn Java, tôn trọng viền/nét đứt từ Display)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(Qt.GlobalColor.black, 1.0))
-        painter.drawRect(r)
+        b_col = QColor(Qt.GlobalColor.black)
+        b_w = 1.0
+        dash_pattern = []
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                b_col = QColor(bc)
+            b_w = border_width(self.model, 1.0)
+            ds = self.model.get_string(ATTR_DASHES, "") or ""
+            if ds:
+                dash_pattern = parse_dash_pattern(ds)
+        if b_w > 0:
+            frame_pen = QPen(b_col, b_w)
+            if dash_pattern:
+                frame_pen.setDashPattern(dash_pattern)
+            painter.setPen(frame_pen)
+            painter.drawRect(r)
 
         # Viền chọn khi đối tượng được chọn
         if self.isSelected():

@@ -17,7 +17,7 @@ from util.constants import (
     SHAPE_PREFIX_VECTOR, VECTOR_DEFAULT_WIDTH, VECTOR_DEFAULT_HEIGHT,
     VECTOR_COLOR_LINE, VECTOR_COLOR_HEAD, VECTOR_LINE_WIDTH,
     ATTR_DESIGN_HEAD, ATTR_DESIGN_FOOT, ATTR_DESIGN_SHAFT,
-    ATTR_LINE_WIDTH, ATTR_LINE_DASHES, ATTR_ALL_DASHED,
+    ATTR_BORDER_COLOR, ATTR_LINE_WIDTH, ATTR_LINE_DASHES, ATTR_ALL_DASHED,
     ATTR_HEAD_POS, ATTR_TAIL_POS, ATTR_BREADTH,
     ARROW_DESIGN_NONE, ARROW_DESIGN_ANGLE, ARROW_DESIGN_BACKANGLE,
     ARROW_DESIGN_FLAT, ARROW_DESIGN_RING, ARROW_DESIGN_LHOOK,
@@ -32,6 +32,9 @@ class VectorWidget(ArrowWidget):
     Hỗ trợ 8 kiểu đầu/đuôi, thân đơn/kép, nét đứt, bám sát hướng vector 360 độ.
     """
     PREFIX = SHAPE_PREFIX_VECTOR
+    # SimpleArrowSheet (Vector Properties) quản lý Line Width & Dashes; Display chỉ giữ màu thân/đầu & Opacity.
+    supports_border_width = False
+    supports_dashes = False
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_VECTOR}1", parent=None,
                  width: float = VECTOR_DEFAULT_WIDTH, height: float = VECTOR_DEFAULT_HEIGHT):

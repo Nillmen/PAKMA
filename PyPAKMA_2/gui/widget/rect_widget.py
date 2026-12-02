@@ -100,9 +100,11 @@ class RectWidget(Widget):
                 self.border_color = bc
 
     def boundingRect(self) -> QRectF:
-        """Khu vực bao quanh trong hệ tọa độ cục bộ (Qt tự tính toán affine transform trên scene)."""
+        """Khu vực bao quanh trong hệ tọa độ cục bộ (mở rộng cho 4 nhãn biên nếu có)."""
         margin = max(RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0, POINT_MARKER_MARGIN)
-        return self._rect.adjusted(-margin, -margin, margin, margin)
+        return self._expand_bounding_rect_for_labels(
+            self._rect.adjusted(-margin, -margin, margin, margin)
+        )
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()

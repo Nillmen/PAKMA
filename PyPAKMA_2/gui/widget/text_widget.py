@@ -14,8 +14,9 @@ from util.constants import (
     SHAPE_PREFIX_TEXT, TEXT_DEFAULT_WIDTH, TEXT_DEFAULT_HEIGHT,
     TEXT_COLOR_BG, TEXT_COLOR_BORDER, TEXT_COLOR_TEXT, TEXT_DEFAULT_CONTENT,
     TEXT_MIN_FONT_SIZE, TEXT_SCROLLBAR_COLOR,
-    ATTR_BORDER, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM,
+    ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES, ATTR_TEXT, ATTR_TEXT_SCRIPT, ATTR_TEXT_TERM,
 )
+from util.dash_utils import parse_dash_pattern
 from util.i18n import tr
 
 
@@ -74,11 +75,18 @@ class TextWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRect(r.adjusted(1, 1, -1, -1))
         else:
-            # Ở chế độ hoạt họa thông thường, chỉ vẽ viền nếu border > 0
+            # Ở chế độ hoạt họa thông thường, chỉ vẽ viền nếu border > 0 (hỗ trợ nét đứt ATTR_DASHES)
             border_val = self.model.get_int(ATTR_BORDER, 0) if (hasattr(self, "model") and self.model) else 0
             if border_val > 0:
-                bc = get_color(self.model, "bordercolor", QColor(Qt.GlobalColor.black)) if self.model else QColor(Qt.GlobalColor.black)
-                painter.setPen(QPen(bc, float(border_val)))
+                bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                      or get_color(self.model, "bordercolor", QColor(Qt.GlobalColor.black))) if self.model else QColor(Qt.GlobalColor.black)
+                pen = QPen(bc, float(border_val))
+                ds = self.model.get_string(ATTR_DASHES, "") if self.model else ""
+                if ds:
+                    dp = parse_dash_pattern(ds)
+                    if dp:
+                        pen.setDashPattern(dp)
+                painter.setPen(pen)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRect(r)
 

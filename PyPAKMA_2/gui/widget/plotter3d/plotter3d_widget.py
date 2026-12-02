@@ -27,9 +27,12 @@ from util.constants import (
     PLOTTER3D_ORBIT_BTN_RADIUS, PLOTTER3D_ORBIT_BTN_TEXT,
     PLOTTER3D_ORBIT_BTN_BG_ACTIVE, PLOTTER3D_ORBIT_BTN_TEXT_ACTIVE, PLOTTER3D_ORBIT_BTN_BORDER_ACTIVE,
     PLOTTER3D_ORBIT_BTN_BG_INACTIVE, PLOTTER3D_ORBIT_BTN_TEXT_INACTIVE, PLOTTER3D_ORBIT_BTN_BORDER_INACTIVE,
-    ENGINE3D_FLAT_SHADING,
-    ATTR_PLOT3D_NUM_X, ATTR_PLOT3D_NUM_Y, ATTR_PLOT3D_PTARRAY_PREFIX
+    ENGINE3D_FLAT_SHADING, ENGINE3D_WIREFRAME,
+    ATTR_PLOT3D_NUM_X, ATTR_PLOT3D_NUM_Y, ATTR_PLOT3D_PTARRAY_PREFIX,
+    ATTR_PLOT3D_DRAW_MODE, ATTR_BORDER_COLOR, ATTR_DASHES,
 )
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width as _border_width
 
 
 class Plotter3DWidget(Widget):
@@ -98,31 +101,106 @@ class Plotter3DWidget(Widget):
 
     def sync_from_model(self):
         """
-        Nạp dữ liệu mảng điểm ptarrayx{x}y{y} từ model (Ánh xạ từ update() trong Plotter3DWidget.java).
+        Nạp cấu hình 3D (drawmode, aperture, light, zformula hoặc ptarrayx{x}y{y}) từ model.
         """
         if not hasattr(self, "model") or not self.model:
             return
 
-        num_x = self.model.get_int(ATTR_PLOT3D_NUM_X, 0)
-        num_y = self.model.get_int(ATTR_PLOT3D_NUM_Y, 0)
+        # 1. Chế độ vẽ, khẩu độ phối cảnh và vector nguồn sáng
+        new_mode = self.model.get_int(ATTR_PLOT3D_DRAW_MODE, self.draw_mode)
+        if new_mode != self.draw_mode:
+            self.draw_mode = new_mode
+            self.graph.draw_mode = new_mode
+            self.graph._generate_polygons()
 
-        if num_x > 1 and num_y > 1:
-            matrix = []
-            for x in range(num_x):
-                row = []
-                for y in range(num_y):
-                    # Thử định dạng ptarrayx{x}y{y} hoặc ptarray{x}y{y}
-                    key = f"{ATTR_PLOT3D_PTARRAY_PREFIX}x{x}y{y}"
-                    if not self.model.contains(key):
-                        key = f"{ATTR_PLOT3D_PTARRAY_PREFIX}{x}y{y}"
-                    val = self.model.get_double(key, 0.0)
-                    row.append(val)
-                matrix.append(row)
+        ap = self.model.get_double("aperture", self.aperture)
+        if ap >= 100.0:
+            self.aperture = ap
+            self.engine.aperture = ap
 
-            self.data_matrix = matrix
-            self.graph.update_data(matrix)
+        if self.model.contains("lightx") or self.model.contains("lighty") or self.model.contains("lightz"):
+            lx = self.model.get_double("lightx", 1.0)
+            ly = self.model.get_double("lighty", 0.0)
+            lz = self.model.get_double("lightz", 1.0)
+            if abs(lx) > 1e-9 or abs(ly) > 1e-9 or abs(lz) > 1e-9:
+                self.light = Point3D(lx, ly, lz)
+                self.light.norm()
+                self.engine.light = self.light.clone()
+
+        # 2. Lưới điểm: ưu tiên công thức z = f(x, y) nếu có, nếu không đọc ptarray
+        zformula = (self.model.get_string("zformula", "") or "").strip()
+        if zformula:
+            self._eval_surface_formula(zformula, {"t": 0.0})
+        else:
+            num_x = self.model.get_int(ATTR_PLOT3D_NUM_X, 0)
+            num_y = self.model.get_int(ATTR_PLOT3D_NUM_Y, 0)
+
+            if num_x > 1 and num_y > 1:
+                matrix = []
+                for x in range(num_x):
+                    row = []
+                    for y in range(num_y):
+                        # Thử định dạng ptarrayx{x}y{y} hoặc ptarray{x}y{y}
+                        key = f"{ATTR_PLOT3D_PTARRAY_PREFIX}x{x}y{y}"
+                        if not self.model.contains(key):
+                            key = f"{ATTR_PLOT3D_PTARRAY_PREFIX}{x}y{y}"
+                        val = self.model.get_double(key, 0.0)
+                        row.append(val)
+                    matrix.append(row)
+
+                self.data_matrix = matrix
+                self.graph.update_data(matrix)
 
         self.update()
+
+    def _eval_surface_formula(self, expr: str, base_ctx: dict) -> bool:
+        """Tính ma trận bề mặt z = f(x, y) từ biểu thức công thức."""
+        import math
+        from util.math_util import eval_math_term
+
+        num_x = max(2, min(60, self.model.get_int(ATTR_PLOT3D_NUM_X, 10)))
+        num_y = max(2, min(60, self.model.get_int(ATTR_PLOT3D_NUM_Y, 10)))
+        xmin = self.model.get_double("xmin", -3.14)
+        xmax = self.model.get_double("xmax", 3.14)
+        ymin = self.model.get_double("ymin", -3.14)
+        ymax = self.model.get_double("ymax", 3.14)
+        if xmax <= xmin:
+            xmax = xmin + 1.0
+        if ymax <= ymin:
+            ymax = ymin + 1.0
+
+        dx = (xmax - xmin) / float(num_x - 1)
+        dy = (ymax - ymin) / float(num_y - 1)
+        ctx = dict(base_ctx)
+        matrix = []
+        for ix in range(num_x):
+            row = []
+            ctx["x"] = xmin + ix * dx
+            for iy in range(num_y):
+                ctx["y"] = ymin + iy * dy
+                val = eval_math_term(expr, ctx)
+                try:
+                    fv = float(val) if val is not None else 0.0
+                    if not math.isfinite(fv):
+                        fv = 0.0
+                except (TypeError, ValueError):
+                    fv = 0.0
+                row.append(fv)
+            matrix.append(row)
+        self.data_matrix = matrix
+        self.graph.update_data(matrix)
+        return True
+
+    def apply_simulation_step(self, t: float, variables: Optional[dict] = None,
+                              *, skip_graph: bool = False):
+        super().apply_simulation_step(t, variables, skip_graph=skip_graph)
+        if hasattr(self, "model") and self.model:
+            zformula = (self.model.get_string("zformula", "") or "").strip()
+            if zformula:
+                ctx = dict(variables) if variables else {}
+                ctx["t"] = t
+                if self._eval_surface_formula(zformula, ctx):
+                    self.update()
 
     def set_data_matrix(self, matrix: List[List[float]]):
         """Gán ma trận dữ liệu 3D và lưu lại vào model."""
@@ -139,13 +217,18 @@ class Plotter3DWidget(Widget):
         self.update()
 
     def create_property_dialog(self, parent=None):
-        """Tạo hộp thoại cấu hình thuộc tính đồ thị GraphenPlotterSheet."""
+        """Hộp thoại thuộc tính 3D thực thụ cho Plotter3DWidget (Plotter3DSheet, OrtSheet, FarbSheet, CoordinateSystemSheet)."""
         from gui.dlg.property_dialog import PropertyDialog
-        from gui.dlg.graphen_plotter_sheet import GraphenPlotterSheet
+        from gui.dlg.plotter3d_sheet import Plotter3DSheet
+        from gui.dlg.ort_sheet import OrtSheet
+        from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
-        sheet = GraphenPlotterSheet(pd)
-        pd.add_sheet(sheet, PropertyDialog.FRONT)
+        pd.add_sheet(OrtSheet(pd))
+        pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
+        pd.add_sheet(Plotter3DSheet(pd), PropertyDialog.FRONT)
         return pd
 
     def boundingRect(self) -> QRectF:
@@ -256,10 +339,29 @@ class Plotter3DWidget(Widget):
 
         r = self.rect()
 
-        # 1. Nền widget (Card Background)
-        bg_col = get_color(self.model, "bgcolor", QColor(PLOTTER3D_COLOR_BG))
+        # 1. Nền & viền widget (tôn trọng bgcolor / Display)
+        bg_col = (
+            get_color(self.model, "bgcolor", None)
+            or self.color
+            or QColor(PLOTTER3D_COLOR_BG)
+        )
         painter.setBrush(QBrush(bg_col))
-        painter.setPen(QPen(QColor(PLOTTER3D_COLOR_BORDER), 1.0))
+        b_col = (
+            get_color(self.model, ATTR_BORDER_COLOR, None)
+            or get_color(self.model, "bordercolor", None)
+            or QColor(PLOTTER3D_COLOR_BORDER)
+        )
+        b_w = _border_width(self.model, 1.0)
+        if b_w > 0:
+            pen = QPen(b_col, b_w)
+            dashes = self.model.get_string(ATTR_DASHES, "") or ""
+            if dashes:
+                pat = parse_dash_pattern(dashes)
+                if pat:
+                    pen.setDashPattern(pat)
+            painter.setPen(pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRect(r)
 
         # 2. Khung viền chọn khi đối tượng được chọn trên Canvas
@@ -289,7 +391,9 @@ class Plotter3DWidget(Widget):
         self.scale.transform(self.world_transform)
         self.scale.draw(painter)
 
-        # 8. Vẽ bề mặt đồ thị 3D với Flat Shading (Khớp dòng 211-212 Plotter3DWidget.java: graph.draw)
+        # 8. Vẽ bề mặt đồ thị 3D với Flat Shading / HLR / Wireframe
+        if self.draw_mode == ENGINE3D_WIREFRAME:
+            painter.setPen(QPen(QColor(Qt.GlobalColor.darkBlue), 1.0))
         self.graph.transform(self.world_transform)
         self.graph.draw(painter)
 

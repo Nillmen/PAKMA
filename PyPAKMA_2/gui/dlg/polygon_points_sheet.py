@@ -10,7 +10,7 @@ Logic hình học dùng lại util/point_binding + adapter PolyGeometry của wi
 from typing import Optional
 
 from PyQt6.QtWidgets import (
-    QComboBox, QHeaderView, QLabel, QLineEdit, QTableWidget, QTableWidgetItem,
+    QCheckBox, QComboBox, QHeaderView, QLabel, QLineEdit, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QAbstractItemView,
 )
 from PyQt6.QtCore import Qt
@@ -19,7 +19,7 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.i18n import tr
 from util.math_util import format_number
-from util.constants import POLYGON_MIN_POINTS, POLYGON_MAX_POINTS
+from util.constants import ATTR_IS_CLOSED, POLYGON_MIN_POINTS, POLYGON_MAX_POINTS
 from util.point_binding import (
     MODE_ABSOLUTE, MODE_FIXED, MODE_RELTO, PointBinding,
     extract_anim_ref_targets, is_anim_ref_expr, point_attr,
@@ -89,6 +89,11 @@ class PolygonPointsSheet(PropertyDialogSheet):
         hh.setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
         root.addWidget(self.table, 1)
+
+        self.chk_closed = QCheckBox(
+            tr("sheets.polygon_closed", "Closed polygon"), self)
+        self.chk_closed.setChecked(True)
+        root.addWidget(self.chk_closed)
 
     # ------------------------------------------------------------------
     def _points(self):
@@ -354,6 +359,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
             for i, (point, binding) in enumerate(zip(points, bindings)):
                 others = [p for p in points if p != point]
                 self._make_row(i, point, others, binding, available_vars)
+            self._loaded_closed = bool(model.get_int(ATTR_IS_CLOSED, 1))
+            self.chk_closed.setChecked(self._loaded_closed)
             # Lưu ảnh chụp bảng lúc nạp để dirty-check (tránh ghi đè Geometry khi
             # người dùng không sửa tab Points).
             self._loaded_snapshot = self._ui_snapshot()
@@ -377,6 +384,9 @@ class PolygonPointsSheet(PropertyDialogSheet):
         return snap != self._ui_snapshot()
 
     def save_properties(self, model, force: bool = False):
+        closed = self.chk_closed.isChecked()
+        if closed != getattr(self, "_loaded_closed", True) or model.contains(ATTR_IS_CLOSED):
+            model.put(ATTR_IS_CLOSED, 1 if closed else 0)
         points = self._points()
         if not force and not self.is_dirty():
             if self.geometry is not None:

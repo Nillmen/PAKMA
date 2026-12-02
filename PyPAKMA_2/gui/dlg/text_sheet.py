@@ -314,6 +314,25 @@ class TextAreaSheet(TextSheet):
         row_style.addWidget(self.chk_italic)
         row_style.addStretch(1)
         v_font.addLayout(row_style)
+
+        # Màu nền tùy chọn (bgcolor)
+        from PyQt6.QtGui import QColor, QIcon, QPixmap
+        self._bg_color = QColor(255, 255, 255)
+        row_bg = QHBoxLayout()
+        row_bg.setContentsMargins(0, 0, 0, 0)
+        row_bg.setSpacing(8)
+        self.chk_bgcolor = QCheckBox(tr('sheets.textarea_bgcolor', "Background color"), box_font)
+        self.btn_bgcolor = QPushButton("", box_font)
+        self.btn_bgcolor.setFixedSize(48, 22)
+        self.btn_bgcolor.setEnabled(False)
+        self.btn_bgcolor.clicked.connect(self._on_pick_bgcolor)
+        self.chk_bgcolor.toggled.connect(self.btn_bgcolor.setEnabled)
+        self._refresh_bg_swatch()
+        row_bg.addWidget(self.chk_bgcolor)
+        row_bg.addWidget(self.btn_bgcolor)
+        row_bg.addStretch(1)
+        v_font.addLayout(row_bg)
+
         self.body_layout.insertWidget(self.body_layout.count() - 1, box_font)
 
         # FT-02: Script mode va HTML mode loai trau nhau.
@@ -323,6 +342,25 @@ class TextAreaSheet(TextSheet):
         # mode bat, o Text la chu tho -> tat validate.
         self.chk_html.toggled.connect(self._on_html_toggled)
         self.chk_script.toggled.connect(self._on_script_toggled)
+
+    def _refresh_bg_swatch(self):
+        from PyQt6.QtGui import QIcon, QPixmap
+        pm = QPixmap(36, 14)
+        pm.fill(self._bg_color)
+        self.btn_bgcolor.setIcon(QIcon(pm))
+        self.btn_bgcolor.setIconSize(pm.size())
+        self.btn_bgcolor.setToolTip(self._bg_color.name())
+
+    def _on_pick_bgcolor(self):
+        from PyQt6.QtWidgets import QColorDialog
+        col = QColorDialog.getColor(
+            self._bg_color, self,
+            tr('sheets.textarea_choose_bg', "Choose background color"),
+            QColorDialog.ColorDialogOption.DontUseNativeDialog,
+        )
+        if col.isValid():
+            self._bg_color = col
+            self._refresh_bg_swatch()
 
     def _on_browse_file(self):
         path, _ = file_dialog.get_open_file_name(
@@ -372,6 +410,16 @@ class TextAreaSheet(TextSheet):
             style = 0
         self.chk_bold.setChecked(bool(style & 1))
         self.chk_italic.setChecked(bool(style & 2))
+        from gui.util.color_codec import get_color
+        from PyQt6.QtGui import QColor
+        bg_c = get_color(model, "bgcolor", None) or get_color(model, "bgColor", None)
+        if isinstance(bg_c, QColor) and bg_c.isValid():
+            self._bg_color = QColor(bg_c)
+            self.chk_bgcolor.setChecked(True)
+        else:
+            self._bg_color = QColor(255, 255, 255)
+            self.chk_bgcolor.setChecked(False)
+        self._refresh_bg_swatch()
 
     def save_properties(self, model: WidgetModel):
         super().save_properties(model)
@@ -400,3 +448,8 @@ class TextAreaSheet(TextSheet):
         if self.chk_italic.isChecked():
             style |= 2
         model.put(ATTR_FONT_STYLE, style)
+        if self.chk_bgcolor.isChecked():
+            model.set_color("bgcolor", self._bg_color)
+        else:
+            model.remove("bgcolor")
+            model.remove("bgColor")

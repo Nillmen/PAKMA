@@ -72,8 +72,8 @@ class CoordinateWidgetSheet(PropertyDialogSheet):
         layout.addWidget(box)
         layout.addStretch()
 
-        self.register_input_target(self.edit_xrange)
-        self.register_input_target(self.edit_yrange)
+        self.register_validation_target(self.edit_xrange)
+        self.register_validation_target(self.edit_yrange)
 
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):

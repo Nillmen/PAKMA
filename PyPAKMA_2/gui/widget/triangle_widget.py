@@ -508,9 +508,13 @@ class TriangleWidget(Widget):
                   or get_color(self.model, "bordercolor", None))
             if bc:
                 b_col = bc
-            fc = get_color(self.model, ATTR_COLOR, None)
-            if fc:
-                fill_col = fc
+            anim = getattr(self, "_anim_color", None)
+            if isinstance(anim, QColor) and anim.isValid():
+                fill_col = anim
+            else:
+                fc = get_color(self.model, ATTR_COLOR, None)
+                if fc:
+                    fill_col = fc
             dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
             if dashes_str:
                 dash_pattern = parse_dash_pattern(dashes_str)

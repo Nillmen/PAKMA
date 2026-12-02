@@ -26,9 +26,11 @@ from util.constants import (
     SHAPE_FONT_FAMILY,
     ATTR_SHOW_SECONDS, ATTR_CLOCK_HOUR, ATTR_CLOCK_MINUTE,
     ATTR_CLOCK_FULL_CIRCLE, CLOCK_FULL_CIRCLE, ATTR_TERM_VALUE,
-    ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS,
+    ATTR_BORDER_COLOR, ATTR_COLOR, ATTR_CLASS, ATTR_DASHES,
     RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN, POINT_MARKER_MARGIN,
 )
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width
 
 
 class ClockWidget(Widget):
@@ -201,10 +203,21 @@ class ClockWidget(Widget):
         center = r.center()
         radius = max(4.0, min(r.width(), r.height()) / 2.0 - CLOCK_BORDER_WIDTH - 1.0)
 
-        # 1. Mặt đồng hồ
+        # 1. Mặt đồng hồ (áp dụng độ dày viền và kiểu nét từ tab Display)
         face_col = self.color if self.color else self.fill_color
         painter.setBrush(QBrush(face_col))
-        painter.setPen(QPen(self.border_color, CLOCK_BORDER_WIDTH))
+        b_w = border_width(self.model, CLOCK_BORDER_WIDTH) if (hasattr(self, "model") and self.model) else CLOCK_BORDER_WIDTH
+        if b_w > 0:
+            rim_pen = QPen(self.border_color, b_w)
+            if hasattr(self, "model") and self.model:
+                ds = self.model.get_string(ATTR_DASHES, "") or ""
+                if ds:
+                    dp = parse_dash_pattern(ds)
+                    if dp:
+                        rim_pen.setDashPattern(dp)
+            painter.setPen(rim_pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawEllipse(center, radius, radius)
 
         # 2. 12 vạch chia + chữ số
@@ -294,10 +307,12 @@ class ClockWidget(Widget):
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
         from gui.dlg.clock_sheet import ClockSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         # 0.7.19: tab rieng "Clock" (PAKMA 2002: tsUhr) - Linked to / Full circle /
         # kim giây / giờ cố định.
         pd.add_sheet(ClockSheet(pd), PropertyDialog.FRONT)

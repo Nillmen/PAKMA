@@ -181,6 +181,7 @@ class ImageDialogSheet(PropertyDialogSheet):
         self._selected_path: str = ""
         self._orig_embed: bool = False
         self._orig_url: str = ""
+        self._removed: bool = False
 
     @property
     def figure_buttons(self):
@@ -233,6 +234,7 @@ class ImageDialogSheet(PropertyDialogSheet):
         if file_path:
             from util.task_progress import wait_cursor
             with wait_cursor():
+                self._removed = False
                 self._selected_path = file_path
                 self._highlight_figure(file_path)
                 pm = QPixmap(file_path)
@@ -246,6 +248,7 @@ class ImageDialogSheet(PropertyDialogSheet):
         mở trên máy khác sẽ mất ảnh (đường dẫn tuyệt đối của máy này).
         """
         path = figure_path(figure)
+        self._removed = False
         self._selected_path = path
         self.cb_embed.setChecked(True)
         pm = QPixmap(path)
@@ -271,6 +274,7 @@ class ImageDialogSheet(PropertyDialogSheet):
                 btn.setChecked(True)
 
     def _on_remove_image(self):
+        self._removed = True
         self._selected_path = ""
         self._highlight_figure("")
         self.preview.preview(None)
@@ -306,6 +310,9 @@ class ImageDialogSheet(PropertyDialogSheet):
         ngang/dọc (bản Delphi ghi thẳng file bmp tạm của ảnh, chưa xử lý gì).
         Trả `(b"", "")` khi không có ảnh.
         """
+        if self._removed:
+            return b"", ""
+
         path = self._selected_path
         if path and os.path.isfile(path):
             try:
@@ -320,10 +327,8 @@ class ImageDialogSheet(PropertyDialogSheet):
         url = model.get_string(ATTR_IMAGE_URL, "")
         hex_data = model.get_string(ATTR_IMAGE_DATA, "")
         if hex_data:
-            try:
-                raw = bytes.fromhex(hex_data)
-            except ValueError:
-                raw = b""
+            from gui.widget.image_widget import decode_embedded_image_bytes
+            raw = decode_embedded_image_bytes(hex_data) or b""
             if raw:
                 # Giữ tên + đuôi của ảnh gốc; ảnh nhúng không kèm tên nên
                 # lấy basename URL, rồi đến tên đối tượng làm mặc định.
@@ -386,6 +391,7 @@ class ImageDialogSheet(PropertyDialogSheet):
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
         """Nạp trạng thái hiện tại từ model vào dialog."""
+        self._removed = False
         self._orig_embed = bool(model.get_string(ATTR_IMAGE_DATA, ""))
         self._orig_url = model.get_string(ATTR_IMAGE_URL, "")
         self._selected_path = ""
@@ -406,17 +412,13 @@ class ImageDialogSheet(PropertyDialogSheet):
         self.btn_export.setEnabled(has_image)
         self.lbl_status.setText("")
 
-        # Hiện preview: ưu tiên embedded → decode hex; nếu không → URL
+        # Hiện preview: ưu tiên embedded (Hex hoặc Base64); nếu không → URL
         if self._orig_embed:
-            hex_data = model.get_string(ATTR_IMAGE_DATA, "")
-            try:
-                raw = bytes.fromhex(hex_data)
-                pm = QPixmap()
-                if pm.loadFromData(raw):
-                    self.preview.preview(pm)
-                    return
-            except Exception:
-                pass
+            from gui.widget.image_widget import decode_embedded_image
+            pm = decode_embedded_image(model.get_string(ATTR_IMAGE_DATA, ""))
+            if pm is not None and not pm.isNull():
+                self.preview.preview(pm)
+                return
 
         if self._orig_url:
             pm = QPixmap(self._orig_url)
@@ -428,36 +430,35 @@ class ImageDialogSheet(PropertyDialogSheet):
         embed = self.cb_embed.isChecked()
         path = self._selected_path
 
-        # Determine whether user changed image or embed status
-        changed = (path and path != self._orig_url) or (embed != self._orig_embed)
-
-        if changed or path:
-            effective_path = path if path else self._orig_url
-
-            # Always store URL reference
-            if effective_path:
-                model.put(ATTR_IMAGE_URL, effective_path)
-            else:
-                model.remove(ATTR_IMAGE_URL)
-
-            # Embed or not
-            if embed and effective_path:
-                from util.task_progress import wait_cursor
-                try:
-                    with wait_cursor():
-                        raw = Path(effective_path).read_bytes()
-                        # UPPERCASE hex → tương thích SimpleBinDecoder.java của JPAKMA
-                        model.put(ATTR_IMAGE_DATA, raw.hex().upper())
-                except (OSError, IOError):
-                    # File không đọc được → bỏ embed, giữ URL
-                    model.remove(ATTR_IMAGE_DATA)
-            elif not embed:
-                model.remove(ATTR_IMAGE_DATA)
-
-        # If no image at all (removed)
-        if self.btn_remove.clicked and not path and not self._orig_url and not embed:
+        if self._removed and not path:
             model.remove(ATTR_IMAGE_URL)
             model.remove(ATTR_IMAGE_DATA)
+        else:
+            # Determine whether user changed image or embed status
+            changed = (path and path != self._orig_url) or (embed != self._orig_embed)
+
+            if changed or path:
+                effective_path = path if path else self._orig_url
+
+                # Always store URL reference
+                if effective_path:
+                    model.put(ATTR_IMAGE_URL, effective_path)
+                else:
+                    model.remove(ATTR_IMAGE_URL)
+
+                # Embed or not
+                if embed and effective_path:
+                    from util.task_progress import wait_cursor
+                    try:
+                        with wait_cursor():
+                            raw = Path(effective_path).read_bytes()
+                            # UPPERCASE hex → tương thích SimpleBinDecoder.java của JPAKMA
+                            model.put(ATTR_IMAGE_DATA, raw.hex().upper())
+                    except (OSError, IOError):
+                        # File không đọc được → bỏ embed, giữ URL
+                        model.remove(ATTR_IMAGE_DATA)
+                elif not embed:
+                    model.remove(ATTR_IMAGE_DATA)
 
         # Scale flag
         model.put("scale", 1 if self.cb_scale.isChecked() else 0)

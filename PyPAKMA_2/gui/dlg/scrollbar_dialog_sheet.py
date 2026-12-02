@@ -19,9 +19,10 @@ from util.constants import (
     ATTR_SB_MIN_LABEL_PRE, ATTR_SB_MIN_LABEL_POST,
     ATTR_SB_MAX_LABEL_PRE, ATTR_SB_MAX_LABEL_POST,
     ATTR_SB_VALUE_LABEL_PRE, ATTR_SB_VALUE_LABEL_POST,
-    ATTR_SB_RANGE_FORMAT
+    ATTR_SB_RANGE_FORMAT, ATTR_VALUE, ATTR_TARGET_VAR,
 )
 from util.i18n import tr
+from util.math_util import format_number
 
 
 class ScrollBarDialogSheet(PropertyDialogSheet):
@@ -80,6 +81,18 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         grid_range.addWidget(lbl_fmt, 3, 0)
         grid_range.addLayout(h_fmt, 3, 1)
 
+        lbl_init_val = QLabel(tr('sheets.sb_initial_value', "Initial value:"), box_range)
+        self.edit_value = NumberLineEdit(box_range, "", kind="float", allow_empty=True)
+        self.edit_value.setPlaceholderText("0.0")
+        grid_range.addWidget(lbl_init_val, 4, 0)
+        grid_range.addWidget(self.edit_value, 4, 1)
+
+        lbl_target = QLabel(tr('sheets.sb_target_var', "Target variable:"), box_range)
+        self.edit_target = QLineEdit(box_range)
+        self.edit_target.setPlaceholderText(tr('sheets.sb_ph_target_var', "Optional variable name"))
+        grid_range.addWidget(lbl_target, 5, 0)
+        grid_range.addWidget(self.edit_target, 5, 1)
+
         layout.addWidget(box_range)
 
         # 2. Khung Nhãn hiển thị (Labels: Minimum, Maximum, Value)
@@ -122,10 +135,11 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         layout.addWidget(box_labels)
         layout.addStretch()
 
-        # Đăng ký 3 ô số vào Save Guard (không bật IA - đây là ô số thuần).
+        # Đăng ký 4 ô số vào Save Guard (không bật IA - đây là ô số thuần).
         self.register_validation_target(self.edit_min)
         self.register_validation_target(self.edit_max)
         self.register_validation_target(self.edit_inc)
+        self.register_validation_target(self.edit_value)
 
     def _on_format_changed(self, index: int):
         if index == 0:
@@ -141,6 +155,8 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         self.edit_min.setText(str(model.get_double(ATTR_SB_MIN, 0.0)))
         self.edit_max.setText(str(model.get_double(ATTR_SB_MAX, 100.0)))
         self.edit_inc.setText(str(model.get_double(ATTR_SB_INC, 1.0)))
+        self.edit_value.setText(format_number(model.get_double(ATTR_VALUE, model.get_double(ATTR_SB_MIN, 0.0))))
+        self.edit_target.setText(model.get_string(ATTR_TARGET_VAR, ""))
 
         fmt = model.get_string(ATTR_SB_RANGE_FORMAT, "")
         if not fmt:
@@ -187,6 +203,20 @@ class ScrollBarDialogSheet(PropertyDialogSheet):
         model.put(ATTR_SB_MIN, val_min)
         model.put(ATTR_SB_MAX, val_max)
         model.put(ATTR_SB_INC, val_inc)
+
+        raw_val = parse_number(self.edit_value.text(), None)
+        if raw_val is not None:
+            clamped = max(val_min, min(val_max, raw_val))
+            if val_inc > 0:
+                steps = round((clamped - val_min) / val_inc)
+                clamped = max(val_min, min(val_max, val_min + steps * val_inc))
+            model.put(ATTR_VALUE, clamped)
+
+        target_var = self.edit_target.text().strip()
+        if target_var:
+            model.put(ATTR_TARGET_VAR, target_var)
+        else:
+            model.remove(ATTR_TARGET_VAR)
 
         fmt_text = self.edit_fmt.text().strip()
         if self.combo_fmt.currentIndex() == 0 or not fmt_text:

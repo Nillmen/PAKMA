@@ -350,3 +350,46 @@ def rewrite_object_reference(text: Any, old_name: str, new_name: str) -> Any:
     # 2. bare old. -> new. (chi khi theo sau la '.', khong lien sau '\w' hoac '.').
     out = re.sub(rf"(?<![\w.]){esc}(?=\s*\.)", new_name, out)
     return out
+
+
+_DEG_WRAP_RE = None
+
+
+def _has_balanced_parens(expr: str) -> bool:
+    depth = 0
+    for ch in expr:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
+def wrap_deg_angle_term(expr: str) -> str:
+    """Bọc biểu thức góc đơn vị Độ thành Radian cho engine mô phỏng (`({expr})*pi/180`)."""
+    global _DEG_WRAP_RE
+    if _DEG_WRAP_RE is None:
+        import re
+        _DEG_WRAP_RE = re.compile(r"^\((.+)\)\s*\*\s*pi\s*/\s*180(?:\.0*)?$")
+    s = (expr or "").strip()
+    if not s:
+        return ""
+    m = _DEG_WRAP_RE.match(s)
+    if m and _has_balanced_parens(m.group(1)):
+        return s
+    return f"({s})*pi/180"
+
+
+def unwrap_deg_angle_term(term: str) -> Tuple[str, bool]:
+    """Tách lớp bọc `({expr})*pi/180` nếu có; trả `(expr_hien_thi, la_do)`."""
+    global _DEG_WRAP_RE
+    if _DEG_WRAP_RE is None:
+        import re
+        _DEG_WRAP_RE = re.compile(r"^\((.+)\)\s*\*\s*pi\s*/\s*180(?:\.0*)?$")
+    s = (term or "").strip()
+    m = _DEG_WRAP_RE.match(s)
+    if m and _has_balanced_parens(m.group(1)):
+        return m.group(1).strip(), True
+    return s, False

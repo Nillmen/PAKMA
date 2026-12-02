@@ -18,6 +18,7 @@ from util.constants import (
     TAB_VECTOR_TAIL,
     ATTR_BREADTH, ATTR_DESIGN_HEAD, ATTR_DESIGN_FOOT, ATTR_DESIGN_SHAFT,
     ATTR_LINE_WIDTH, ATTR_LINE_DASHES, ATTR_ALL_DASHED,
+    ATTR_HEAD_POS, ATTR_TAIL_POS,
     ARROW_DESIGN_NONE, ARROW_DESIGN_ANGLE, ARROW_DESIGN_BACKANGLE,
     ARROW_DESIGN_FLAT, ARROW_DESIGN_RING, ARROW_DESIGN_LHOOK,
     ARROW_DESIGN_RHOOK, ARROW_DESIGN_HEUER,
@@ -63,6 +64,8 @@ class SimpleArrowSheet(FusspunktSheet):
         self._loaded_breadth = None
         self._loaded_linewidth = None
         self._loaded_all_dashed = None
+        self._loaded_head_pos = None
+        self._loaded_tail_pos = None
 
         box_design = self.create_sub_panel(tr("sheets.vector_design", "Vector Design"))
         grid = QGridLayout(box_design)
@@ -126,6 +129,21 @@ class SimpleArrowSheet(FusspunktSheet):
         self.check_all_dashed = QCheckBox(tr("sheets.all_dashed", "Dashed Head & Foot"), box_design)
         grid.addWidget(self.check_all_dashed, 6, 0, 1, 2)
 
+        # 8. Vị trí đầu / đuôi dọc theo thân vector (0..1)
+        lbl_tail_pos = QLabel(tr("sheets.tail_pos", "Tail Position (0-1)"), box_design)
+        self.edit_tail_pos = NumberLineEdit(box_design, kind="float", allow_empty=True, min_value=0.0, max_value=1.0)
+        self.edit_tail_pos.setPlaceholderText("0")
+        self.register_validation_target(self.edit_tail_pos)
+        grid.addWidget(lbl_tail_pos, 7, 0)
+        grid.addWidget(self.edit_tail_pos, 7, 1)
+
+        lbl_head_pos = QLabel(tr("sheets.head_pos", "Head Position (0-1)"), box_design)
+        self.edit_head_pos = NumberLineEdit(box_design, kind="float", allow_empty=True, min_value=0.0, max_value=1.0)
+        self.edit_head_pos.setPlaceholderText("1")
+        self.register_validation_target(self.edit_head_pos)
+        grid.addWidget(lbl_head_pos, 8, 0)
+        grid.addWidget(self.edit_head_pos, 8, 1)
+
         # Chèn box_design vào trước khoảng kéo dãn (stretch) của layout
         self.main_layout.insertWidget(self.main_layout.count() - 1, box_design)
 
@@ -138,6 +156,8 @@ class SimpleArrowSheet(FusspunktSheet):
         self._loaded_breadth = model.get(ATTR_BREADTH, None)
         self._loaded_linewidth = model.get(ATTR_LINE_WIDTH, None)
         self._loaded_all_dashed = model.get(ATTR_ALL_DASHED, None)
+        self._loaded_head_pos = model.get(ATTR_HEAD_POS, None)
+        self._loaded_tail_pos = model.get(ATTR_TAIL_POS, None)
         # Đuôi vector
         f_val = model.get_int(ATTR_DESIGN_FOOT, ARROW_DESIGN_FLAT)
         idx_foot = self.combo_foot.findData(f_val)
@@ -176,6 +196,12 @@ class SimpleArrowSheet(FusspunktSheet):
         all_dashed = model.get_bool(ATTR_ALL_DASHED, False)
         self.check_all_dashed.setChecked(all_dashed)
 
+        # Vị trí đầu / đuôi (0..1)
+        tp_val = max(0.0, min(1.0, model.get_double(ATTR_TAIL_POS, 0.0)))
+        hp_val = max(0.0, min(1.0, model.get_double(ATTR_HEAD_POS, 1.0)))
+        self.edit_tail_pos.setText(format_number(tp_val))
+        self.edit_head_pos.setText(format_number(hp_val))
+
     def save_properties(self, model: WidgetModel):
         super().save_properties(model)
         # Chi ghi neu model DA CO key hoac user THAY DOI gia tri - tranh them
@@ -210,12 +236,23 @@ class SimpleArrowSheet(FusspunktSheet):
         if dash_val:
             model.put(ATTR_LINE_DASHES, str(dash_val))
         else:
-            if ATTR_LINE_DASHES in model.data:
-                del model.data[ATTR_LINE_DASHES]
+            model.remove(ATTR_LINE_DASHES)
 
         all_dashed_val = 1 if self.check_all_dashed.isChecked() else 0
         if self._loaded_all_dashed is not None or all_dashed_val != 0:
             model.put(ATTR_ALL_DASHED, all_dashed_val)
+
+        tp = parse_number(self.edit_tail_pos.text(), None)
+        if tp is not None:
+            tp = max(0.0, min(1.0, tp))
+            if self._loaded_tail_pos is not None or abs(tp - 0.0) > 1e-9:
+                model.put(ATTR_TAIL_POS, tp)
+
+        hp = parse_number(self.edit_head_pos.text(), None)
+        if hp is not None:
+            hp = max(0.0, min(1.0, hp))
+            if self._loaded_head_pos is not None or abs(hp - 1.0) > 1e-9:
+                model.put(ATTR_HEAD_POS, hp)
 
 
 class ArrowSheet(FusspunktSheet):

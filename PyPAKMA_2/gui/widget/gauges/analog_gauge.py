@@ -10,6 +10,7 @@ from PyQt6.QtGui import (
 )
 
 from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
+from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
     GAUGE_PREFIX_ANALOG,
@@ -20,8 +21,11 @@ from util.constants import (
     ANALOG_COLOR_BORDER, ANALOG_COLOR_NEEDLE, ANALOG_COLOR_PIVOT,
     ANALOG_COLOR_TICK_MAJOR, ANALOG_COLOR_TICK_MINOR,
     ANALOG_COLOR_TEXT, ANALOG_COLOR_LABEL,
-    ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_TICK, ANALOG_FONT_SIZE_LABEL
+    ANALOG_FONT_FAMILY, ANALOG_FONT_SIZE_TICK, ANALOG_FONT_SIZE_LABEL,
+    ATTR_COLOR, ATTR_BORDER_COLOR, ATTR_DASHES,
 )
+from util.dash_utils import parse_dash_pattern
+from util.shape_style import border_width
 from util.text_scale import scaled_font_size
 from util.math_util import format_axis_label
 
@@ -68,9 +72,35 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
 
         r = self.rect()
 
-        # 1. Khung nền đồng hồ (Mặt kính hiển thị sáng sủa)
-        painter.setBrush(QBrush(QColor(ANALOG_COLOR_BG)))
-        painter.setPen(QPen(QColor(ANALOG_COLOR_BORDER), 1.5))
+        # 1. Khung nền đồng hồ (áp dụng màu nền / viền / nét đứt từ tab Display nếu có)
+        bg_col = QColor(ANALOG_COLOR_BG)
+        b_col = QColor(ANALOG_COLOR_BORDER)
+        b_w = 1.5
+        dash_pattern = []
+        anim = getattr(self, "_anim_color", None)
+        if isinstance(anim, QColor) and anim.isValid():
+            bg_col = QColor(anim)
+        elif hasattr(self, "model") and self.model:
+            mc = get_color(self.model, ATTR_COLOR, None)
+            if mc:
+                bg_col = QColor(mc)
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+            if bc:
+                b_col = QColor(bc)
+            b_w = border_width(self.model, 1.5)
+            ds = self.model.get_string(ATTR_DASHES, "") or ""
+            if ds:
+                dash_pattern = parse_dash_pattern(ds)
+        painter.setBrush(QBrush(bg_col))
+        if b_w > 0:
+            frame_pen = QPen(b_col, b_w)
+            if dash_pattern:
+                frame_pen.setDashPattern(dash_pattern)
+            painter.setPen(frame_pen)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRoundedRect(r, 8.0, 8.0)
 
         # 2. Khung viền đứt đoạn khi chọn

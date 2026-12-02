@@ -57,6 +57,11 @@ TITLE_KEYS = {
     "Zip file": "tab.zip_file",
     "Clock": "tab.clock",
     "Triangle": "tab.triangle",
+    "3D Surface": "tab.plotter3d",
+    "Touchpad": "tab.touchpad",
+    "Input": "tab.input",
+    "Mouse measure": "tab.mouse_measure",
+    "Arc": "tab.arc",
 }
 
 

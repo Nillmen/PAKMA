@@ -224,26 +224,16 @@ class GraphWidget(Widget):
         không bị xoá trắng khi engine phục hồi model -> "giữ kết quả cuối cùng"
         sau khi chạy xong (chỉ reset_graph()/Clear mới thực sự xoá dữ liệu)."""
         super().update_from_model()
+        from util.constants import ATTR_BORDER_COLOR
+        from util.shape_style import border_width
         c = get_color(self.model, "color", None)
         if c:
             self.color = c
-        bc = get_color(self.model, "border_color", None)
+        bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+              or get_color(self.model, "bordercolor", None))
         if bc:
             self.border_color = bc
-        # Đồng bộ opacity (độ mờ) từ ATTR_ALPHA nếu có
-        from util.constants import ATTR_ALPHA, ATTR_LINE_WIDTH
-        a = self.model.get(ATTR_ALPHA, None)
-        if a is not None:
-            try:
-                self.setOpacity(max(0.0, min(1.0, float(a) / 255.0)))
-            except (ValueError, TypeError):
-                pass
-        bw = self.model.get(ATTR_LINE_WIDTH, None)
-        if bw is not None:
-            try:
-                self.border_width = float(bw)
-            except (ValueError, TypeError):
-                pass
+        self.border_width = border_width(self.model, 0.0)
         self.sync_from_model(preserve_runtime_data=True)
         self.update()
 
@@ -260,12 +250,32 @@ class GraphWidget(Widget):
 
         r = self.rect()
 
-        # 1. Khung nền đồ thị theo chuẩn JPAKMA (GraphWidget.java: không vẽ viền Card kép)
+        # 1. Khung nền và viền đồ thị (tôn trọng màu, độ dày viền và nét đứt từ tab Display)
+        from util.constants import ATTR_BORDER_COLOR, ATTR_DASHES
+        from util.dash_utils import parse_dash_pattern
+        from util.shape_style import border_width
+        bw = border_width(self.model, 0.0) if (hasattr(self, "model") and self.model) else 0.0
+        bc = None
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+        if bc is None:
+            bc = getattr(self, "border_color", None) or QColor(GRAPH_COLOR_BORDER)
+        dashes_str = self.model.get_string(ATTR_DASHES, "") if (hasattr(self, "model") and self.model) else ""
+        dash_pattern = parse_dash_pattern(dashes_str) if dashes_str else []
+
         if self.color:
             painter.setBrush(QBrush(self.color))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRect(r)
-        elif self.is_design_mode and not self.isSelected():
+        if bw > 0:
+            border_pen = QPen(bc, bw)
+            if dash_pattern:
+                border_pen.setDashPattern(dash_pattern)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(border_pen)
+            painter.drawRect(r)
+        elif not self.color and self.is_design_mode and not self.isSelected():
             # Trong chế độ thiết kế: vẽ viền mờ 1px xám để người dùng thấy biên widget (JPAKMA line 482)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0, Qt.PenStyle.DotLine))
@@ -449,6 +459,37 @@ class GraphWidget(Widget):
         painter.drawLine(QPointF(plot_rect.left(), x_axis_y), QPointF(plot_rect.right(), x_axis_y))
         painter.drawLine(QPointF(y_axis_x, plot_rect.top()), QPointF(y_axis_x, plot_rect.bottom()))
 
+        # 7a. Vẽ trục Y phụ (và trục X phụ nếu khác dải) cho các thang đo phụ scales[1:]
+        if len(self.scales) > 1:
+            painter.setFont(font_axis)
+            for s_idx, sec_scale in enumerate(self.scales[1:], start=1):
+                sec_dy = sec_scale.y_max - sec_scale.y_min
+                if abs(sec_dy) <= 1e-12:
+                    continue
+                sec_step_y = sec_scale.label_step_y()
+                sec_axis_x = plot_rect.right()
+                sec_tick_pen = QPen(QColor(sec_scale.axes_color), 1.0)
+                sec_text_pen = QPen(QColor(sec_scale.text_color))
+                painter.setPen(QPen(QColor(sec_scale.axes_color), 1.2))
+                painter.drawLine(QPointF(sec_axis_x, plot_rect.top()), QPointF(sec_axis_x, plot_rect.bottom()))
+                for val_y in sec_scale.label_values_y():
+                    sy = plot_rect.bottom() - ((val_y - sec_scale.y_min) / sec_dy * plot_rect.height())
+                    painter.setPen(sec_tick_pen)
+                    painter.drawLine(QPointF(sec_axis_x, sy), QPointF(sec_axis_x + 4.0, sy))
+                    painter.setPen(sec_text_pen)
+                    painter.drawText(
+                        QRectF(sec_axis_x + 5.0, sy - glh / 2.0, glw, glh),
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                        sec_scale.format_value(val_y, sec_step_y),
+                    )
+                if sec_scale.label_y:
+                    painter.setFont(font_bold)
+                    painter.setPen(sec_text_pen)
+                    painter.drawText(QPointF(sec_axis_x + 5.0, plot_rect.top() + fm_bold.ascent() - 2),
+                                     sec_scale.label_y)
+                    painter.setFont(font_axis)
+                break  # Chỉ vẽ thang phụ thứ hai trên cạnh phải để tránh chồng chữ
+
         # 7. Vẽ các đường cong dữ liệu (Curves)
         # CHỈ vẽ khi có điểm dữ liệu THỰC (curve.points không rỗng). trước đây design-mode
         # preview vẽ sine wave minh họa → gây hiểu nhầm đồ thị "đã có sẵn 2 đường" sau khi nạp .pap.
@@ -465,10 +506,14 @@ class GraphWidget(Widget):
 
             c_color = QColor(curve.line_color)
 
-            # Vẽ đoạn thẳng nối các điểm nếu lines_on được bật
+            # Vẽ đoạn thẳng nối các điểm nếu lines_on được bật (hỗ trợ kiểu nét đứt curve.dashes)
             if curve.lines_on and len(pts) >= 2:
                 painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.setPen(QPen(c_color, curve.line_width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                c_pen = QPen(c_color, curve.line_width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+                c_dash = parse_dash_pattern(getattr(curve, "dashes", "") or "")
+                if c_dash:
+                    c_pen.setDashPattern(c_dash)
+                painter.setPen(c_pen)
                 curve_path = QPainterPath()
                 curve_path.moveTo(scale.to_screen(pts[0][0], pts[0][1], plot_rect))
                 for px, py in pts[1:]:
@@ -599,6 +644,8 @@ class GraphWidget(Widget):
         pad_l, pad_t, pad_r, pad_b = 36.0, 16.0, 16.0, 26.0
         if self.scales:
             pad_l, pad_t, pad_r, pad_b = self.scales[0].axis_padding(num_w, num_h)
+            if len(self.scales) > 1:
+                pad_r = max(pad_r, num_w + 8.0)
         return QRectF(r.left() + pad_l, r.top() + pad_t,
                       max(20.0, r.width() - pad_l - pad_r),
                       max(20.0, r.height() - pad_t - pad_b))

@@ -133,6 +133,9 @@ class TextAreaWidget(Widget):
         r = self.rect()
 
         # 1. Vẽ khung nền (Ánh xạ chuẩn TextAreaWidget.java: Mặc định trong suốt, chỉ tô khi có bgcolor)
+        from util.constants import ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES
+        from util.dash_utils import parse_dash_pattern
+        from util.shape_style import border_width
         bg_val = self.model.get("bgcolor") or self.model.get("bgColor")
         if bg_val:
             bg_col = get_color(self.model, "bgcolor", QColor(255, 255, 255))
@@ -140,20 +143,37 @@ class TextAreaWidget(Widget):
         else:
             painter.setBrush(Qt.BrushStyle.NoBrush)
 
-        border_val = self.model.get("bordercolor") or self.model.get("borderColor")
-        if border_val:
-            border_col = get_color(self.model, "bordercolor", QColor(180, 180, 180))
-            painter.setPen(QPen(border_col, 1.0))
-            painter.drawRect(r)
-        elif self.isSelected():
+        has_explicit_border = self.model.contains(ATTR_BORDER)
+        bw = border_width(self.model, 1.0) if has_explicit_border else 1.0
+        border_val = self.model.get(ATTR_BORDER_COLOR) or self.model.get("bordercolor") or self.model.get("borderColor")
+        dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
+        dash_pattern = parse_dash_pattern(dashes_str) if dashes_str else []
+
+        if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
             sel_fill = QColor(COLOR_SELECTION_FILL)
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(QBrush(sel_fill))
             painter.drawRect(r)
-        else:
+        elif has_explicit_border and bw <= 0:
+            # Người dùng tắt viền (border=0): chỉ tô nền nếu có bgcolor, không vẽ viền cứng 1px.
+            if bg_val:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.drawRect(r)
+        elif border_val or (has_explicit_border and bw > 0):
+            border_col = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                          or get_color(self.model, "bordercolor", QColor(180, 180, 180)))
+            pen = QPen(border_col, max(0.5, float(bw)))
+            if dash_pattern:
+                pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+            painter.drawRect(r)
+        elif self.is_design_mode:
             # Khung viền mờ màu xám trong chế độ thiết kế (như Java JPAKMA: Color.gray)
             painter.setPen(QPen(QColor(200, 200, 200), 1.0))
+            painter.drawRect(r)
+        elif bg_val:
+            painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRect(r)
 
         # 2. Ve noi dung van ban da dong (Mau chu lay tu self.color - mac dinh den)
