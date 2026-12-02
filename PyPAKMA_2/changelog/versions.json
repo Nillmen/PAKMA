@@ -1,17 +1,48 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.11.0",
+  "current_version": "0.11.2",
   "current_week": 12,
   "versioning": "0.11.y - tuần 12 (26/11 - 02/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12",
   "versions": [
+    {
+      "version": "0.11.2",
+      "week": 12,
+      "release_date": "2026-12-02",
+      "title": "Nâng cấp Event Board, tối ưu Properties 2-3x, khoá/ẩn thẻ Script & sửa lỗi Hình tròn",
+      "summary": "Bản 0.11.2 tăng tốc mở Hộp thoại Thuộc tính 2-3 lần kèm tự đặt gọn vào vùng trống cạnh vật, tinh gọn thẻ Hình học/Hình ảnh và hợp nhất 4 nhãn cạnh vào thẻ Hiển thị. Bảng Sự Kiện bổ sung hành động gán biến mô hình, điều khiển mô phỏng và hiện thông báo nổi, đồng thời thẻ Script được ẩn mặc định, khoá chỉ đọc kèm cảnh báo xác nhận, sửa con trỏ bị khuất và đồng bộ Extensions -> Script. Bản này cũng sửa lỗi văng khi chạy dự án có Hình tròn. Tệp .pap/.pm tương thích ngược.",
+      "is_current": true,
+      "file": "releases/0.11.2.md",
+      "highlights": [
+        "Mở Hộp thoại Thuộc tính nhanh hơn 2-3 lần, tự đặt lệch sang vùng trống rộng nhất và tinh gọn thẻ Hình học/Ảnh",
+        "Bảng Sự Kiện thêm Gán biến mô hình, Điều khiển mô phỏng, Hiện thông báo nổi, mẫu Va chạm trúng đích và ẩn Event script",
+        "Thẻ Script ẩn mặc định trong Cài đặt, khoá chỉ đọc kèm nút mở khoá xác nhận, sửa con trỏ bị khuất & đồng bộ Extensions",
+        "Hợp nhất 4 nhãn cạnh vào Hiển thị, gộp Hình chữ nhật có nhãn, cải tiến Văn bản dài & sửa thao tác kéo nhãn tên",
+        "Khắc phục lỗi văng khi nhấn Chạy trên dự án có Hình tròn (breadth rỗng)"
+      ]
+    },
+    {
+      "version": "0.11.1",
+      "week": 12,
+      "release_date": "2026-11-29",
+      "title": "Gộp thẻ Hình học P1/P2, nhãn tên kéo thả chống vết hằn & giao diện sáng đồng nhất OS",
+      "summary": "Bản 0.11.1 hợp nhất toàn bộ thẻ liên kết điểm P1/P2/P3/Points vào chung một thẻ Hình học kèm bộ chọn điểm trực quan, giúp chỉnh sửa gọn hơn và không xung đột điểm neo. Nhãn tên phần tử trên vùng vẽ nay kéo thả tự do kèm đường nối mảnh và nhấp đúp đặt lại vị trí, đồng thời xoá hoàn toàn vết hằn khi kéo các phần tử hai điểm. Toàn bộ giao diện, bảng kiểu và đa ngôn ngữ Việt/Anh/Đức được chuẩn hoá sáng đồng nhất trên mọi hệ điều hành. Tệp .pap/.pm tương thích ngược.",
+      "is_current": false,
+      "file": "releases/0.11.1.md",
+      "highlights": [
+        "Gộp thẻ P1/P2/P3/Points vào chung thẻ Hình học kèm bộ chọn điểm trực quan và sửa ngược dấu điểm neo",
+        "Nhãn tên phần tử kéo thả tự do trên vùng vẽ, có đường nét đứt nối về vật chủ và nhấp đúp để đặt lại",
+        "Loại bỏ hoàn toàn vết hằn đồ hoạ khi kéo Thanh, Đoạn thẳng, Mũi tên và các phần tử hai điểm",
+        "Khoá bảng màu sáng đồng nhất độc lập OS, chuẩn hoá bảng kiểu giao diện và đồng bộ 100% đa ngôn ngữ"
+      ]
+    },
     {
       "version": "0.11.0",
       "week": 12,
       "release_date": "2026-11-27",
       "title": "Hoàn thiện P1/P2 cho 20 phần tử, biến mô hình × Factor, bám sống & màu nhãn Cài đặt",
       "summary": "Bản 0.11.0 mở rộng hệ liên kết điểm P1/P2/P3/Points ra đủ 20/20 phần tử hoạt hình (gồm Đa giác và nhóm 1-điểm chữ/ảnh/video). Mỗi trục cho phép chọn biến mô hình nhân hệ số (Factor) kèm góc lệch Phi0, tự bám sống vật đích cả khi chạy mô phỏng lẫn kéo-thả lúc thiết kế mà không ghi đè công thức ở thẻ Vị trí. Hộp thoại Thuộc tính gom Vẽ ở nền và Hiện tên các phần tử xuống chân hộp thoại, đồng thời bổ sung chỉnh màu nhãn lớp phủ trong Cài đặt. Định dạng tệp .pap/.pm tương thích ngược.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.11.0.md",
       "highlights": [
         "Đủ 20/20 phần tử hoạt hình hỗ trợ P1/P2/P3/Points (gồm bảng đỉnh Đa giác và 6 phần tử 1-điểm)",
