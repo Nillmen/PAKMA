@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.11.4",
+  "current_version": "0.11.5",
   "current_week": 12,
-  "versioning": "0.11.y - tuần 12 (26/11 - 02/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12",
+  "versioning": "0.11.y - tuần 12 (26/11 - 03/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12",
   "versions": [
+    {
+      "version": "0.11.5",
+      "week": 12,
+      "release_date": "2026-12-03",
+      "title": "Nâng cấp Đa giác toàn diện, đồng bộ Xem trước Hiển thị & sửa lỗi tương tác Vùng vẽ",
+      "summary": "Bản 0.11.5 đồng bộ Bàn cảm ứng, 5 điều khiển tương tác, 6 đồng hồ đo và khung Xem trước thẻ Hiển thị cho mọi phần tử hoạt họa. Hộp thoại Đa giác được nâng cấp theo bố cục Master-Detail với chế độ bám Relative, chọn Điểm neo, công thức từng đỉnh và sơ đồ phóng to kính lúp giữ nguyên kích thước cửa sổ. Bản này cũng khắc phục lỗi kéo khối Mô hình, Sao chép/Dán lệch vị trí, lưu sau khi xoá hết, dọn Dự án mới và thêm Hoàn tác kéo đỉnh Tam giác. Tệp .pap/.pm cũ vẫn tương thích ngược.",
+      "is_current": true,
+      "file": "releases/0.11.5.md",
+      "highlights": [
+        "Nâng cấp Đa giác: bố cục Master-Detail, chế độ Relative, chọn Anchor, công thức từng đỉnh & sơ đồ phóng to",
+        "Đồng bộ Bàn cảm ứng, 5 điều khiển tương tác, 6 đồng hồ đo, Đồ thị 3D và khung Xem trước thẻ Hiển thị",
+        "Giữ nguyên kích thước/vị trí Properties khi chọn điểm; sửa lỗ hit-test đỉnh và vẽ Đa giác đè lên vật khác",
+        "Khắc phục Sao chép/Dán lệch toạ độ, kéo tâm khối Mô hình (Alt tách nhãn), lưu khi xoá hết & dọn Dự án mới",
+        "Bổ sung Hoàn tác/Làm lại khi kéo đỉnh Tam giác và ổn định đọc cấu hình ứng dụng kèm bộ test E2E mới"
+      ]
+    },
     {
       "version": "0.11.4",
       "week": 12,
       "release_date": "2026-12-02",
       "title": "Nâng cấp và sửa lỗi toàn diện Thuộc tính (Properties) của 37 phần tử hoạt họa",
       "summary": "Bản 0.11.4 kiểm toán và sửa triệt để toàn bộ lỗi hộp thoại Thuộc tính của 37 phần tử hoạt họa: hết văng trên Véc-tơ, Chốt ghim hết bị ghi đè, Đồ thị 3D có bảng cấu hình riêng, Ảnh/Ma trận ảnh hỗ trợ xoá ảnh và nạp kho khung hình, Thanh trượt kẹp đúng dải giá trị, công thức góc Độ/Radian nhất quán và Véc-tơ nhiều thành phần chạy công thức động kèm bảng màu. Thanh Độ mờ, màu động, viền và các bảng cấu hình điều khiển tương tác nay hoạt động đồng bộ. Tệp .pap/.pm tương thích ngược.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.11.4.md",
       "highlights": [
         "Sửa triệt để lỗi trên Véc-tơ, Chốt ghim, Đồ thị 3D, Ảnh/Ma trận ảnh, Thanh trượt, công thức góc Độ/Radian và Véc-tơ nhóm",
