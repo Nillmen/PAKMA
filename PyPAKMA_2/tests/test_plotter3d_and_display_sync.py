@@ -1182,6 +1182,105 @@ def test_polygon_formula_vertices_mode_preview_save_sim_and_cycle_guard(qtbot):
     assert "lead_vtx" in msg.lower() or "poly_vtx" in msg.lower()
 
 
+def test_polygon_property_dialog_preserves_manual_resize_and_position_across_zoom_selection(qtbot):
+    """Resize/kéo Properties của Polygon rồi mở sơ đồ phóng to chọn điểm: không tự co/nhảy vị trí, nút zoom hiện icon kính lúp rõ nét."""
+    from PyQt6.QtCore import QPoint, QSize
+    from PyQt6.QtWidgets import QApplication
+    from gui.dlg.ort_sheet import OrtSheet
+    from util.constants import (
+        POLY_FORMULA_SHAPE,
+        POLY_FORMULA_VERTICES,
+        POS_SOURCE_LOCATION,
+    )
+
+    poly = PolygonWidget("poly_resize_keep", width=100.0, height=80.0)
+    put_on_scene(poly)
+    poly.setPos(180.0, 160.0)
+
+    dlg = poly.create_property_dialog()
+    qtbot.addWidget(dlg)
+    dlg.show()
+    qtbot.wait(30)
+
+    # Mở bình thường: autofit ban đầu KHÔNG tự đánh dấu là user đã chỉnh tay
+    assert getattr(dlg, "_user_resized", False) is False
+    assert getattr(dlg, "_user_moved", False) is False
+
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    # Kiểm tra nút phóng to sơ đồ có icon rõ (>= 24x22, non-null QIcon, không dùng ký tự text mờ)
+    pickers = [ort.polygon_points_sheet.vertex_picker, ort._poly_anchor_picker]
+    for picker in pickers:
+        assert picker.btn_expand is not None
+        assert not picker.btn_expand.icon().isNull()
+        assert picker.btn_expand.text() == ""
+        assert picker.btn_expand.width() >= 24
+        assert picker.btn_expand.height() >= 22
+
+    # User tự kéo rộng & dời Properties xuống gần cạnh dưới màn hình
+    avail = QApplication.primaryScreen().availableGeometry()
+    custom_size = QSize(740, 620)
+    custom_pos = QPoint(210, max(40, avail.bottom() - 260))
+    dlg.resize(custom_size)
+    dlg.move(custom_pos)
+    qtbot.wait(20)
+    assert getattr(dlg, "_user_resized", False) is True
+    assert getattr(dlg, "_user_moved", False) is True
+    assert dlg.size() == custom_size
+    assert dlg.pos() == custom_pos
+
+    # 1. Chọn đỉnh qua cửa sổ phóng to ở tab Points (P1..PN)
+    pts_picker = ort.polygon_points_sheet.vertex_picker
+    pts_picker.open_zoom_dialog()
+    qtbot.wait(20)
+    pts_picker._zoom_dialog._on_zoom_anchor_selected("p3")
+    qtbot.wait(20)
+    pts_picker._zoom_dialog.close()
+    assert dlg.size() == custom_size
+    assert dlg.pos() == custom_pos
+
+    # 2. Chuyển sang Formula -> Whole shape, mở zoom dialog chọn Anchor P2
+    ort.set_pos_source(POS_SOURCE_LOCATION, sync_refit=False)
+    ort.set_poly_formula_mode(POLY_FORMULA_SHAPE)
+    qtbot.wait(20)
+    assert dlg.size() == custom_size
+    assert dlg.pos() == custom_pos
+
+    ort._poly_anchor_picker.open_zoom_dialog()
+    qtbot.wait(20)
+    ort._poly_anchor_picker._zoom_dialog._on_zoom_anchor_selected("p2")
+    qtbot.wait(20)
+    ort._poly_anchor_picker._zoom_dialog.close()
+    assert dlg.size() == custom_size
+    assert dlg.pos() == custom_pos
+
+    # 3. Chuyển sang Formula -> Vertices (P1..PN), mở zoom dialog chọn P4
+    ort.set_poly_formula_mode(POLY_FORMULA_VERTICES)
+    qtbot.wait(20)
+    vtx_picker = ort._poly_formula_vertices_panel.vertex_picker
+    assert vtx_picker.btn_expand is not None and not vtx_picker.btn_expand.icon().isNull()
+    vtx_picker.open_zoom_dialog()
+    qtbot.wait(20)
+    vtx_picker._zoom_dialog._on_zoom_anchor_selected("p4")
+    qtbot.wait(20)
+    vtx_picker._zoom_dialog.close()
+    assert dlg.size() == custom_size
+    assert dlg.pos() == custom_pos
+
+    # 4. Khi user CHƯA resize/kéo tay: chuyển tab Display/Geometry vẫn tự co giãn vừa nội dung
+    dlg_auto = poly.create_property_dialog()
+    qtbot.addWidget(dlg_auto)
+    dlg_auto.show()
+    qtbot.wait(30)
+    assert getattr(dlg_auto, "_user_resized", False) is False
+    dlg_auto.select_tab_by_title("Display")
+    qtbot.wait(20)
+    w_display = dlg_auto.width()
+    dlg_auto.select_tab_by_title("Geometry")
+    qtbot.wait(20)
+    assert w_display <= dlg_auto.width()
+
+
+
 
 
 

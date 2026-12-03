@@ -22,10 +22,27 @@ co the bien thien SAU khi mo (hot-switch ngon ngu, hien/an field dong theo
 combo/radio, nhan validation dai...) -> bat LayoutRequest cua container de do
 lai, co debounce.
 """
+from contextlib import contextmanager
+
 from PyQt6.QtWidgets import (QScrollArea, QFrame, QApplication, QStyle,
                              QGroupBox, QStyleOptionGroupBox, QDialog,
                              QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit)
 from PyQt6.QtCore import Qt, QEvent, QTimer, QObject, QPoint, QRect, QSize
+
+
+@contextmanager
+def _programmatic_guard(widget, attr: str):
+    """Tam bat co `attr` khi autofit/dat vi tri de khong tinh la thao tac tay cua user."""
+    had = hasattr(widget, attr)
+    prev = getattr(widget, attr, False)
+    setattr(widget, attr, True)
+    try:
+        yield
+    finally:
+        if had:
+            setattr(widget, attr, prev)
+        elif hasattr(widget, attr):
+            delattr(widget, attr)
 
 
 def make_vscroll_container(content_widget, parent=None, horizontal_off=True):
@@ -81,9 +98,50 @@ class DialogWidthAutoFitMixin:
         self._autofit_min_width = min_width
         self._autofit_allow_shrink = allow_shrink
         self._width_fit_pending = False
+        self._user_resized = False
+        self._user_moved = False
+        self._in_autofit_resize = False
+        self._in_autofit_move = False
+        self._initial_autofit_settling = False
         for c in self._autofit_containers:
             c.installEventFilter(self)
         self._autofit_width_to_content()
+
+    def _begin_initial_autofit_settle(self):
+        self._initial_autofit_settling = True
+
+    def _end_initial_autofit_settle(self):
+        self._initial_autofit_settling = False
+        self._user_resized = False
+        self._user_moved = False
+
+    def _apply_autofit_resize(self, width: int, height: int) -> bool:
+        if width == self.width() and height == self.height():
+            return False
+        with _programmatic_guard(self, "_in_autofit_resize"):
+            self.resize(width, height)
+        return True
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if (
+            self.isVisible()
+            and event.oldSize().isValid()
+            and event.size() != event.oldSize()
+            and not getattr(self, "_in_autofit_resize", False)
+            and not getattr(self, "_initial_autofit_settling", False)
+        ):
+            self._user_resized = True
+
+    def moveEvent(self, event):
+        super().moveEvent(event)
+        if (
+            self.isVisible()
+            and event.pos() != event.oldPos()
+            and not getattr(self, "_in_autofit_move", False)
+            and not getattr(self, "_initial_autofit_settling", False)
+        ):
+            self._user_moved = True
 
     def _tabbar_needed_width(self):
         """Chieu ngang toi thieu de hien DU ten tab (khong bi cat 'Coordinate s...').
@@ -127,7 +185,7 @@ class DialogWidthAutoFitMixin:
             needed = max(needed, tabs_w + chrome_w + 8)
         return needed
 
-    def _autofit_width_to_content(self):
+    def _autofit_width_to_content(self) -> bool:
         """Nong chieu ngang dialog vua khop noi dung (toi thieu = _autofit_min_width,
         chan 90% man hinh de khong bao gio vo ly). Thu nho chi khi allow_shrink."""
         needed = self._content_needed_width()
@@ -135,7 +193,7 @@ class DialogWidthAutoFitMixin:
         if min_w:
             needed = max(needed, min_w)
         if needed <= 0:
-            return
+            return False
         screen_w = 1920
         app = QApplication.instance()
         if app is not None and app.primaryScreen() is not None:
@@ -149,13 +207,16 @@ class DialogWidthAutoFitMixin:
             if self.minimumWidth() < tabs_min:
                 self.setMinimumWidth(tabs_min)
             needed = max(needed, tabs_min)
+        if getattr(self, "_user_resized", False):
+            return False
         if getattr(self, "_autofit_allow_shrink", False):
             # Thu hep duoc: noi dung ngan di thi dialog theo, sai lech 2 px bo qua
             # de tranh resize vo ich khi layout dao dong.
             if abs(needed - self.width()) >= 2:
-                self.resize(needed, self.height())
+                return self._apply_autofit_resize(needed, self.height())
         elif needed > self.width():
-            self.resize(needed, self.height())
+            return self._apply_autofit_resize(needed, self.height())
+        return False
 
     def _enable_content_height_fit(self, min_height=0, extra=0):
         """Bat tu nong CHIEU CAO dialog theo noi dung. Can thiet khi noi dung
@@ -168,7 +229,9 @@ class DialogWidthAutoFitMixin:
         self._height_fit_extra = extra
         self._autofit_height_to_content()
 
-    def _autofit_height_to_content(self):
+    def _autofit_height_to_content(self) -> bool:
+        if getattr(self, "_user_resized", False):
+            return False
         needed = 0
         lay = self.layout()
         m = lay.contentsMargins() if lay is not None else None
@@ -179,7 +242,7 @@ class DialogWidthAutoFitMixin:
             except Exception:
                 pass
         if needed <= 0:
-            return
+            return False
         needed += chrome_h + getattr(self, "_height_fit_extra", 0)
         needed = max(needed, getattr(self, "_height_fit_min", 0))
         screen_h = 1024
@@ -188,7 +251,8 @@ class DialogWidthAutoFitMixin:
             screen_h = app.primaryScreen().availableGeometry().height()
         needed = min(needed, int(screen_h * 0.9))
         if needed > self.height():
-            self.resize(self.width(), needed)
+            return self._apply_autofit_resize(self.width(), needed)
+        return False
 
     def eventFilter(self, obj, event):
         containers = getattr(self, "_autofit_containers", None)
@@ -203,14 +267,14 @@ class DialogWidthAutoFitMixin:
 
     def _refit_width_to_content(self):
         self._width_fit_pending = False
-        self._autofit_width_to_content()
+        changed = bool(self._autofit_width_to_content())
         # Chieu cao cung do lai theo LayoutRequest (sizeHint chi chinh xac sau
         # khi layout son lan dau luc show).
         if getattr(self, "_height_fit_enabled", False):
-            self._autofit_height_to_content()
-        # Sau khi nong/thu kich thuoc (vd chuyen tab), kep lai vao man hinh de
-        # khong bao gio tran ra ngoai mep phai/duoi man hinh.
-        if self.isVisible():
+            changed = bool(self._autofit_height_to_content()) or changed
+        # Chi kep lai vao man hinh khi autofit thuc su doi kich thuoc va nguoi
+        # dung chua tu keo vi tri hop thoai, tranh tu y doi hop thoai khi chon diem.
+        if changed and self.isVisible() and not getattr(self, "_user_moved", False):
             clamp_dialog_to_bounds(self)
 
 
@@ -271,12 +335,13 @@ def grow_window_height(win, extra: int) -> None:
     Ly do: nhieu hop thoai tu `resize()` nho hon sizeHint mot cach co y (noi
     dung cuon duoc), ep no bang sizeHint la phong to oan. Chan 90% chieu cao
     man hinh de nut OK/Cancel khong bi day ra khoi view."""
-    if win is None or extra <= 0 or not win.isVisible():
+    if win is None or extra <= 0 or not win.isVisible() or getattr(win, "_user_resized", False):
         return
     avail = win.screen().availableGeometry().height()
     target = min(win.height() + extra, int(avail * 0.9))
     if target > win.height():
-        win.resize(win.width(), target)
+        with _programmatic_guard(win, "_in_autofit_resize"):
+            win.resize(win.width(), target)
 
 
 class GroupTitleClearanceFilter(QObject):
@@ -483,7 +548,8 @@ def clamp_dialog_to_bounds(dialog: QDialog, bounds: QRect | None = None) -> None
     cur = dialog.frameGeometry().topLeft()
     clamped = _clamp_pos_in_bounds(cur.x(), cur.y(), outer.width(), outer.height(), rect)
     if clamped != cur:
-        dialog.move(clamped)
+        with _programmatic_guard(dialog, "_in_autofit_move"):
+            dialog.move(clamped)
 
 
 def compute_non_overlapping_pos(
@@ -585,7 +651,8 @@ def position_dialog_beside_item(dialog: QDialog, item, gap: int = 24) -> bool:
     bounds = dialog_available_bounds(dialog)
     outer = _dialog_outer_size(dialog)
     pos = compute_non_overlapping_pos(outer, anchor, bounds, gap=gap)
-    dialog.move(pos)
+    with _programmatic_guard(dialog, "_in_autofit_move"):
+        dialog.move(pos)
     return True
 
 

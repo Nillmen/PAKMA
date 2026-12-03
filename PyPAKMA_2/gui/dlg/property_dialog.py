@@ -391,6 +391,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self._update_input_assistance_state()
         if not getattr(self, "_positioned_once", False):
             self._positioned_once = True
+            self._begin_initial_autofit_settle()
             self._autofit_width_to_content()
             position_dialog_beside_item(self, self.widget)
             # Sau khi Windows gắn khung tiêu đề & layout hoàn tất, căn lại 1 lần
@@ -398,9 +399,16 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             QTimer.singleShot(0, self._reposition_initial_beside_item)
 
     def _reposition_initial_beside_item(self):
-        if self.isVisible():
-            self._autofit_width_to_content()
-            position_dialog_beside_item(self, self.widget)
+        try:
+            if (
+                self.isVisible()
+                and not getattr(self, "_user_resized", False)
+                and not getattr(self, "_user_moved", False)
+            ):
+                self._autofit_width_to_content()
+                position_dialog_beside_item(self, self.widget)
+        finally:
+            self._end_initial_autofit_settle()
 
     def _on_ok(self):
         """Lưu tên đối tượng và toàn bộ thuộc tính trên các Tab vào WidgetModel.

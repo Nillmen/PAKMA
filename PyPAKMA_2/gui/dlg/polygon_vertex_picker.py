@@ -9,8 +9,8 @@ Dùng cho cả:
 import math
 from typing import List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PyQt6.QtWidgets import (
     QDialog,
     QFrame,
@@ -47,6 +47,36 @@ from util.constants import (
 from util.coord_convention import y_scene_to_user
 from util.i18n import tr
 from util.math_util import format_number
+
+
+def _build_zoom_expand_icon() -> QIcon:
+    """Tạo icon kính lúp có dấu `+` rõ nét (render 2x HiDPI) cho nút phóng to sơ đồ."""
+    pm = QPixmap(32, 32)
+    pm.setDevicePixelRatio(2.0)
+    pm.fill(Qt.GlobalColor.transparent)
+
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+    lens_fill = QColor(COLOR_POLY_PICKER_FILL)
+    lens_fill.setAlpha(220)
+    p.setBrush(QBrush(lens_fill))
+    p.setPen(QPen(QColor(COLOR_POLY_PICKER_SELECTED), 1.6))
+    p.drawEllipse(QPointF(6.5, 6.5), 4.7, 4.7)
+
+    # Dấu + phóng to ở tâm thấu kính
+    plus_pen = QPen(QColor(COLOR_POLY_PICKER_LABEL_SEL), 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    p.setPen(plus_pen)
+    p.drawLine(QPointF(4.4, 6.5), QPointF(8.6, 6.5))
+    p.drawLine(QPointF(6.5, 4.4), QPointF(6.5, 8.6))
+
+    # Tay cầm kính lúp rõ hướng chéo xuống phải
+    handle_pen = QPen(QColor(COLOR_POLY_PICKER_LABEL), 2.3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    p.setPen(handle_pen)
+    p.drawLine(QPointF(10.1, 10.1), QPointF(14.2, 14.2))
+    p.end()
+
+    return QIcon(pm)
 
 
 def _normalize_anchor_key(anchor: str) -> str:
@@ -137,18 +167,19 @@ class PolygonVertexPicker(QFrame):
         self.btn_reset.setText("1:1")
         self.btn_reset.setToolTip(tr("sheets.polygon_zoom_reset", "Reset zoom (1:1)"))
         self.btn_reset.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_reset.setFixedSize(26, 18)
+        self.btn_reset.setFixedSize(28, 24)
         self.btn_reset.hide()
         self.btn_reset.clicked.connect(self.reset_view)
 
         self.btn_expand = None
         if self._show_expand_button:
             self.btn_expand = QToolButton(self)
-            self.btn_expand.setObjectName("polyPickerToolBtn")
-            self.btn_expand.setText("⤢")
+            self.btn_expand.setObjectName("polyPickerZoomBtn")
+            self.btn_expand.setIcon(_build_zoom_expand_icon())
+            self.btn_expand.setIconSize(QSize(16, 16))
             self.btn_expand.setToolTip(tr("sheets.polygon_zoom_open", "Enlarge diagram (zoom & pan)"))
             self.btn_expand.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.btn_expand.setFixedSize(20, 18)
+            self.btn_expand.setFixedSize(26, 24)
             self.btn_expand.clicked.connect(self.open_zoom_dialog)
 
         self._layout_corner_buttons()
@@ -306,7 +337,7 @@ class PolygonVertexPicker(QFrame):
     def _draw_area(self) -> QRectF:
         r = QRectF(self.rect())
         bottom_pad = 30.0 if self._show_footer_tip else 22.0
-        right_pad = 26.0 if self._show_expand_button else 22.0
+        right_pad = 32.0 if self._show_expand_button else 22.0
         return r.adjusted(24.0, 22.0, -right_pad, -bottom_pad)
 
     def _clip_area(self) -> QRectF:

@@ -1048,7 +1048,8 @@ QToolButton#pointPickerBtn:checked {
     color: #FFFFFF;
 }
 
-QToolButton#polyPickerToolBtn {
+QToolButton#polyPickerToolBtn,
+QToolButton#polyPickerZoomBtn {
     border: 1px solid #CBD5E1;
     background-color: #FFFFFF;
     border-radius: 4px;
@@ -1058,13 +1059,19 @@ QToolButton#polyPickerToolBtn {
     font-weight: 600;
 }
 
-QToolButton#polyPickerToolBtn:hover {
+QToolButton#polyPickerZoomBtn {
+    padding: 2px;
+}
+
+QToolButton#polyPickerToolBtn:hover,
+QToolButton#polyPickerZoomBtn:hover {
     background-color: #EFF6FF;
     border-color: #3B82F6;
     color: #1D4ED8;
 }
 
-QToolButton#polyPickerToolBtn:pressed {
+QToolButton#polyPickerToolBtn:pressed,
+QToolButton#polyPickerZoomBtn:pressed {
     background-color: #DBEAFE;
 }
 
