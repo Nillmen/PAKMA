@@ -856,7 +856,7 @@
     "err_folder": "Thư mục này không tồn tại.",
     "chk_show_script_tab": "Hiện thẻ Script",
     "chk_point_binding_live": "Ràng buộc điểm P1/P2 động (thử nghiệm)",
-    "tip_point_binding_live": "Giải lại ràng buộc P1/P2 mỗi khung hình khi chạy mô phỏng (hiện cho hình chữ nhật).",
+    "tip_point_binding_live": "Giải lại ràng buộc điểm (P1/P2/P3/P1..PN) mỗi khung hình khi chạy mô phỏng cho các hình học được hỗ trợ.",
     "tip_show_script_tab": "Ẩn thẻ Script khi không cần viết mã PASCL."
   },
   "widget": {
@@ -1222,6 +1222,7 @@
     "compound_action": "Hành động gộp",
     "set_image": "Đổi ảnh",
     "polygon_edit": "Sửa đỉnh đa giác",
+    "triangle_edit": "Sửa đỉnh tam giác",
     "change_event_rules": "Thay đổi luật sự kiện"
   },
   "version": {

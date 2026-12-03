@@ -856,7 +856,7 @@
     "err_folder": "Dieser Ordner existiert nicht.",
     "chk_show_script_tab": "Skript-Reiter anzeigen",
     "chk_point_binding_live": "Live-P1/P2-Punktbindung (experimentell)",
-    "tip_point_binding_live": "P1/P2-Punktbindungen während der Simulation in jedem Frame neu auswerten (derzeit für Rechtecke).",
+    "tip_point_binding_live": "Punktbindungen (P1/P2/P3/P1..PN) während der Simulation in jedem Frame für unterstützte geometrische Objekte neu auswerten.",
     "tip_show_script_tab": "Skript-Reiter ausblenden, wenn kein PASCL-Code benötigt wird."
   },
   "widget": {
@@ -1222,6 +1222,7 @@
     "compound_action": "Zusammengesetzte Aktion",
     "set_image": "Bild ändern",
     "polygon_edit": "Polygonecken bearbeiten",
+    "triangle_edit": "Dreiecksecken bearbeiten",
     "change_event_rules": "Ereignisregeln ändern"
   },
   "version": {

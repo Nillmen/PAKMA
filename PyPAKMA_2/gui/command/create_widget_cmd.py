@@ -20,6 +20,8 @@ class CreateWidgetCommand(Command):
     def do_it(self) -> bool:
         if self.widget not in self.panel.items():
             self.panel.addItem(self.widget)
+        if hasattr(self.widget, "set_design_mode"):
+            self.widget.set_design_mode(bool(getattr(self.panel, "is_design_mode", True)))
         self.panel.clearSelection()
         self.widget.setSelected(True)
         if hasattr(self.panel, "widget_created"):

@@ -856,7 +856,7 @@
     "err_folder": "That folder does not exist.",
     "chk_show_script_tab": "Show Script tab",
     "chk_point_binding_live": "Live P1/P2 point binding (experimental)",
-    "tip_point_binding_live": "Re-evaluate P1/P2 point bindings every frame during simulation (currently for rectangles).",
+    "tip_point_binding_live": "Re-evaluate point bindings (P1/P2/P3/P1..PN) every frame during simulation for supported geometric widgets.",
     "tip_show_script_tab": "Hide the Script tab when working without PASCL code."
   },
   "widget": {
@@ -1222,6 +1222,7 @@
     "compound_action": "Compound Action",
     "set_image": "Change Image",
     "polygon_edit": "Edit polygon vertices",
+    "triangle_edit": "Edit triangle vertices",
     "change_event_rules": "Change Event Rules"
   },
   "version": {

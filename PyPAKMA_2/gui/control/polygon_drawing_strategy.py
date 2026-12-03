@@ -234,6 +234,14 @@ class PolygonDrawingStrategy(ControlStrategy):
             # tránh ghi nhầm tâm (cx, cy) gây nhảy (w/2, h/2) khi mở/đóng Properties.
             widget.sync_model_position_from_geometry()
 
+        doc = getattr(self.panel, "document", None) or getattr(self.panel, "doc", None)
+        if doc is not None:
+            widget.doc = doc
+            if hasattr(widget, "model") and widget.model:
+                widget.model.doc = doc
+        if hasattr(widget, "set_design_mode"):
+            widget.set_design_mode(bool(getattr(self.panel, "is_design_mode", True)))
+
         cmd = CreateWidgetCommand(self.panel, widget)
         processor = self.get_command_processor()
         if processor and hasattr(processor, "execute"):

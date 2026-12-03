@@ -102,9 +102,11 @@ def test_bug04_wait_cursor_and_figure_icon_cache(qapp):
     assert qapp.overrideCursor() is None
 
     sheet1 = ImageDialogSheet()
+    sheet1.sheet_enter()
     assert len(ImageDialogSheet._FIGURE_ICON_CACHE) > 0
     cache_id_before = {k: id(v) for k, v in ImageDialogSheet._FIGURE_ICON_CACHE.items()}
     sheet2 = ImageDialogSheet()
+    sheet2.sheet_enter()
     for k, old_id in cache_id_before.items():
         assert id(ImageDialogSheet._FIGURE_ICON_CACHE[k]) == old_id
     sheet1.deleteLater()

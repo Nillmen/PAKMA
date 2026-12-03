@@ -179,8 +179,8 @@ class SettingsDialog(QDialog):
         bind_text(self.chk_point_binding_live, "settings.chk_point_binding_live",
                   "Live P1/P2 point binding (experimental)")
         bind_tip(self.chk_point_binding_live, "settings.tip_point_binding_live",
-                 "Re-evaluate P1/P2 point bindings every frame during simulation "
-                 "(currently for rectangles).")
+                 "Re-evaluate point bindings (P1/P2/P3/P1..PN) every frame "
+                 "during simulation for supported geometric widgets.")
         box_other.addWidget(self.chk_print_dialog)
         box_other.addWidget(self.chk_remember_window)
         box_other.addWidget(self.chk_show_script_tab)

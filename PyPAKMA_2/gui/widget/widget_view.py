@@ -444,6 +444,17 @@ class WidgetView(QGraphicsView):
         #         component; tool noi day (Effect Arrow) khong thuoc tap nay nen
         #         van giu duoc cach bam-len-khoi-de-noi nhu cu.
         if active_tool != Icons.POINTER:
+            ctrl = getattr(current_scene, "mouse_control", None)
+            in_polygon_drawing = (
+                ctrl is not None
+                and (
+                    getattr(ctrl, "state", None) == getattr(ctrl, "STATE_POLYGON_DRAWING", "polygon_drawing")
+                    or getattr(ctrl, "polygon_strategy", None) is not None
+                )
+            )
+            if in_polygon_drawing:
+                super().mousePressEvent(event)
+                return
             prioritize_existing = (
                 self._is_creation_tool(active_tool)
                 and (self._handle_item_at(event.pos()) is not None
@@ -452,7 +463,6 @@ class WidgetView(QGraphicsView):
             if not prioritize_existing:
                 super().mousePressEvent(event)
                 return
-            ctrl = getattr(current_scene, "mouse_control", None)
             if ctrl is not None:
                 ctrl.cancel_active_tool()   # ve POINTER + dong bo palette highlight
             else:

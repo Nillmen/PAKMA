@@ -391,7 +391,10 @@ class PolygonWidget(Widget):
         if self._vertex_edit_mode:
             half = POLYGON_VERTEX_HIT_RADIUS
             for p in poly:
-                result.addRect(QRectF(p.x() - half, p.y() - half, 2 * half, 2 * half))
+                v_path = QPainterPath()
+                v_path.addRect(QRectF(p.x() - half, p.y() - half, 2 * half, 2 * half))
+                result = result.united(v_path)
+            result.setFillRule(Qt.FillRule.WindingFill)
         return result
 
     def setRect(self, r: QRectF, update_pivot: bool = False):

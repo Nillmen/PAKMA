@@ -133,6 +133,7 @@ class MainView(QWidget):
 
         # Tab 1: Model (PMView)
         self.pm_view = PMView(self)
+        self.pm_view.set_document(self.document)
         self.views.append(self.pm_view)
         self.tabbed_pane.addTab(self.pm_view, 
                                 get_icon(Icons.TAB_MODEL),
@@ -1353,9 +1354,10 @@ class MainView(QWidget):
                     conn_data["name"] = getattr(item, "name", f"ConnectionWidget{len(new_connections) + 1}")
                     new_connections.append(conn_data)
 
-            if new_widgets:
+            pm_active = bool(getattr(self.pm_view.canvas_scene, "_has_scene_activity", False))
+            if new_widgets or pm_active:
                 doc.model.widgets = new_widgets
-            if new_connections:
+            if new_connections or pm_active:
                 doc.connections_data = new_connections
 
         # 3. Đồng bộ từ GraphView (Animation Widgets)
@@ -1471,7 +1473,8 @@ class MainView(QWidget):
 
                 new_anim_elements.append(anim_dict)
 
-            if new_anim_elements:
+            gr_active = bool(getattr(self.graph_view.canvas_scene, "_has_scene_activity", False))
+            if new_anim_elements or gr_active:
                 doc.animation_elements = new_anim_elements
 
     def save_file(self) -> bool:

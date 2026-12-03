@@ -22,6 +22,7 @@ CMD_PASTE = "Paste Widgets"
 CMD_COMPOUND = "Compound Action"
 CMD_SET_IMAGE = "Change Image"
 CMD_POLYGON_EDIT = "Edit Polygon Vertices"
+CMD_TRIANGLE_EDIT = "Edit Triangle Vertices"
 
 ACTION_UNDO = "Undo"
 ACTION_REDO = "Redo"

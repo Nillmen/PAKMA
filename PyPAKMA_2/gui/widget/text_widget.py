@@ -148,7 +148,7 @@ class TextWidget(Widget):
                 Qt.AlignmentFlag.AlignHCenter | align_v | Qt.TextFlag.TextWordWrap,
                 display_text,
             )
-            if overflow_vertical and getattr(self, "is_design_mode", False):
+            if overflow_vertical and self._is_design_mode_active():
                 hint_font = QFont(SHAPE_FONT_FAMILY, TEXT_MIN_FONT_SIZE, QFont.Weight.Bold)
                 painter.setFont(hint_font)
                 painter.setPen(QPen(QColor(TEXT_SCROLLBAR_COLOR)))
@@ -183,7 +183,7 @@ class TextWidget(Widget):
 
     def get_context_menu(self):
         menu = super().get_context_menu()
-        if self.is_design_mode:
+        if self._is_design_mode_active():
             act_fit = menu.addAction(tr("menu.fit_to_text", "Fit frame to text"))
             act_fit.triggered.connect(self.fit_to_content)
         return menu

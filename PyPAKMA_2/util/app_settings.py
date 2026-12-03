@@ -19,6 +19,7 @@ import os
 import re
 from typing import Any, Optional
 
+from PyQt6 import sip
 from PyQt6.QtCore import QObject, pyqtSignal, QSettings
 
 from util.constants import (
@@ -126,7 +127,7 @@ class AppSettings(QObject):
 
     @property
     def store(self):
-        if self._store is None:
+        if self._store is None or (isinstance(self._store, QObject) and sip.isdeleted(self._store)):
             self._store = QSettings(ORG_NAME, APP_NAME)
         return self._store
 

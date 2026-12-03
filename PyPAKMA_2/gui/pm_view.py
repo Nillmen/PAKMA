@@ -207,8 +207,10 @@ class PMView(QWidget):
         progress (LoadProgress, tuy chon): bao cao tien do + kiem tra Huy khi dung widget.
         """
         self.doc = doc
+        self.document = doc
         self.canvas_scene.doc = doc
-        self.canvas_scene.clear()
+        self.canvas_scene.document = doc
+        self.canvas_scene.reset_for_document()
         self.load_warnings = []
         if not doc or not hasattr(doc, "model"):
             return

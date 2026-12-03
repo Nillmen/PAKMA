@@ -27,12 +27,6 @@ from util.point_binding import (  # noqa: E402
 from model.widget_model import WidgetModel  # noqa: E402
 
 
-@pytest.fixture(scope="module")
-def qapp():
-    app = QApplication.instance() or QApplication([])
-    yield app
-
-
 def _sheets(dlg):
     p1 = dlg.find_point_sheet("P1")
     p2 = dlg.find_point_sheet("P2")

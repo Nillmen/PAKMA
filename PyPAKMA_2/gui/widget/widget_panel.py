@@ -258,6 +258,20 @@ class WidgetPanel(QGraphicsScene):
         self.mouse_control = CanvasMouseControl(self)
         self.is_design_mode: bool = True
         self._pick_request = None  # (mode: "point"|"widget", callback)
+        # Theo dõi scene đã từng có widget/dây nối được thêm/xóa từ sau lần reset gần nhất,
+        # giúp sync_document_from_views xóa sạch Document sau delete_all() mà không ghi đè
+        # model được nạp trực tiếp khi scene chưa hề chạm tới.
+        self._has_scene_activity: bool = False
+
+    def addItem(self, item):
+        super().addItem(item)
+        if isinstance(item, (Widget, ConnectionWidget)):
+            self._has_scene_activity = True
+
+    def removeItem(self, item):
+        if isinstance(item, (Widget, ConnectionWidget)):
+            self._has_scene_activity = True
+        super().removeItem(item)
 
     def cancel_active_interaction(self):
         """Dọn dẹp thao tác tương tác đang dở trên Canvas (vẽ đa giác, dây nối, hộp chọn)."""
@@ -274,6 +288,22 @@ class WidgetPanel(QGraphicsScene):
                 if mc.marquee_box in self.items():
                     self.removeItem(mc.marquee_box)
                 mc.marquee_origin = None
+
+    def reset_for_document(self):
+        """Dọn sạch trạng thái tương tác, nhãn tên, công cụ và lịch sử Undo trước khi nạp tài liệu mới."""
+        mc = getattr(self, "mouse_control", None)
+        if mc is not None and hasattr(mc, "cancel_active_tool"):
+            mc.cancel_active_tool()
+        else:
+            self.cancel_active_interaction()
+            self.set_tool(Icons.POINTER)
+        if hasattr(self, "_clear_name_tags"):
+            self._clear_name_tags()
+        cp = getattr(self, "command_processor", None)
+        if cp is not None and hasattr(cp, "clear"):
+            cp.clear()
+        self.clear()
+        self._has_scene_activity = False
 
     def set_design_mode(self, design: bool):
         """Thiết lập chế độ thiết kế / tương tác cho Scene và toàn bộ các Widget (Ánh xạ từ WidgetPanel.java)."""
@@ -360,11 +390,14 @@ class WidgetPanel(QGraphicsScene):
         if scene_pos is not None:
             widget.setPos(scene_pos)
 
-        doc = getattr(self, "document", None)
+        doc = getattr(self, "document", None) or getattr(self, "doc", None)
         if doc:
             widget.doc = doc
             if hasattr(widget, "model") and widget.model:
                 widget.model.doc = doc
+
+        if hasattr(widget, "set_design_mode"):
+            widget.set_design_mode(bool(getattr(self, "is_design_mode", True)))
 
         from gui.command.create_widget_cmd import CreateWidgetCommand
         cmd = CreateWidgetCommand(self, widget)
@@ -777,6 +810,7 @@ class WidgetPanel(QGraphicsScene):
         from util.i18n import tr
         self.cancel_active_interaction()
         self._cancel_rubberband()
+        self._has_scene_activity = True
         # Gom vùng bao của mọi item TRƯỚC khi xóa để sau đó ép repaint đúng vùng
         # (kể cả khi item nằm ngoài sceneRect hoặc để lại vệt pixel cũ).
         dirty = QRectF()

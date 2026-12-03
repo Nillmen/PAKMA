@@ -64,16 +64,33 @@ class ClipboardManager:
                 if hasattr(w.model, "attributes") and isinstance(w.model.attributes, dict):
                     model_attrs.update(w.model.attributes)
 
+            rect_w = (
+                float(w.rect().width())
+                if callable(getattr(w, "rect", None)) and w.rect().width() > 0
+                else float(getattr(w, "width", 100.0))
+            )
+            rect_h = (
+                float(w.rect().height())
+                if callable(getattr(w, "rect", None)) and w.rect().height() > 0
+                else float(getattr(w, "height", 60.0))
+            )
+
             item_data = {
                 "class": w.__class__,
                 "prefix": getattr(w.__class__, "PREFIX", "w"),
                 "name": getattr(w, "name", "w"),
                 "x": float(w.x()),
                 "y": float(w.y()),
-                "width": float(getattr(w, "width", 100.0)),
-                "height": float(getattr(w, "height", 60.0)),
+                "width": rect_w,
+                "height": rect_h,
                 "model_attrs": model_attrs,
             }
+
+            if hasattr(w, "p_from") and hasattr(w, "p_to"):
+                p1_sc = w.mapToScene(w.p_from)
+                p2_sc = w.mapToScene(w.p_to)
+                item_data["p_from_scene"] = (float(p1_sc.x()), float(p1_sc.y()))
+                item_data["p_to_scene"] = (float(p2_sc.x()), float(p2_sc.y()))
 
             # Lưu thêm các thuộc tính đồ họa đặc thù nếu có
             if hasattr(w, "fill_color") and w.fill_color:
@@ -131,26 +148,54 @@ class ClipboardManager:
                 # 1. Sinh tên mới duy nhất trong Scene
                 new_name = panel.generate_name(prefix)
 
-                # 2. Khởi tạo Widget mới
+                # 2. Khởi tạo Widget mới và gắn ngữ cảnh tài liệu / chế độ thiết kế
                 w = widget_cls(name=new_name)
+                doc = getattr(panel, "document", None) or getattr(panel, "doc", None)
+                if doc is not None:
+                    w.doc = doc
+                    if hasattr(w, "model") and w.model is not None:
+                        w.model.doc = doc
+                if hasattr(w, "set_design_mode"):
+                    w.set_design_mode(bool(getattr(panel, "is_design_mode", True)))
 
-                # 3. Phục hồi kích thước nếu có
+                # 3. Phục hồi kích thước nếu có (để model_xy_from_pos tính đúng theo _rect)
+                w_val = float(item_data.get("width", 100.0))
+                h_val = float(item_data.get("height", 60.0))
                 if hasattr(w, "set_size"):
-                    w.set_size(item_data.get("width", 100.0), item_data.get("height", 60.0))
+                    w.set_size(w_val, h_val)
+                elif hasattr(w, "setRect") and not getattr(w, "IS_PM_WIDGET", False):
+                    from PyQt6.QtCore import QRectF
+                    w.setRect(QRectF(-w_val / 2.0, -h_val / 2.0, w_val, h_val), update_pivot=True)
 
                 # 4. Thiết lập vị trí mới
                 new_x = item_data["x"] + dx
                 new_y = item_data["y"] + dy
                 w.setPos(new_x, new_y)
 
-                # 5. Phục hồi và cập nhật thuộc tính vào WidgetModel
+                # 5. Phục hồi và cập nhật thuộc tính vào WidgetModel theo đúng quy ước tọa độ
                 if hasattr(w, "model") and w.model:
+                    from util.constants import ATTR_FROM, ATTR_TO, ATTR_X, ATTR_Y
                     for k, v in item_data.get("model_attrs", {}).items():
                         w.model.set(k, v)
+                    w.model.name = new_name
                     w.model.set("Name", new_name)
-                    w.model.set("x", str(new_x))
-                    w.model.set("y", str(new_y))
-                    w.model.set("Pos", f"{new_x} {new_y}")
+                    if "__NAME__" in item_data.get("model_attrs", {}):
+                        w.model.set("__NAME__", new_name)
+                    if "p_from_scene" in item_data and "p_to_scene" in item_data:
+                        p1 = item_data["p_from_scene"]
+                        p2 = item_data["p_to_scene"]
+                        w.model.set_point(ATTR_FROM, p1[0] + dx, p1[1] + dy)
+                        w.model.set_point(ATTR_TO, p2[0] + dx, p2[1] + dy)
+                        w.model.remove(ATTR_X)
+                        w.model.remove(ATTR_Y)
+                    else:
+                        if hasattr(w, "model_xy_from_pos"):
+                            mx, my = w.model_xy_from_pos(QPointF(new_x, new_y))
+                        else:
+                            mx, my = new_x, new_y
+                        w.model.set(ATTR_X, mx)
+                        w.model.set(ATTR_Y, my)
+                    w.model.remove("Pos")
 
                 # 6. Phục hồi góc xoay nếu có
                 if "angle" in item_data and hasattr(w, "set_angle"):

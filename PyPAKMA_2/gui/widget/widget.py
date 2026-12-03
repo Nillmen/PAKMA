@@ -2916,7 +2916,7 @@ class Widget(QGraphicsItem):
         if hasattr(self, "open_properties_dialog"):
             act_props = menu.addAction(tr("menu.properties", MENU_PROPERTIES))
             act_props.triggered.connect(lambda: self.open_properties_dialog())
-            if self.is_design_mode and not getattr(self, "IS_PM_WIDGET", False):
+            if self._is_design_mode_active() and not getattr(self, "IS_PM_WIDGET", False):
                 act_events = menu.addAction(tr("menu.events", "Events..."))
                 act_events.triggered.connect(self.open_event_board_for_self)
             menu.addSeparator()
@@ -2928,7 +2928,7 @@ class Widget(QGraphicsItem):
 
         # 2b. Liên kết tới component khác bằng mũi tên Effect Arrow
         #     (chuột phải > Link to component > <Tên đối tượng>).
-        if self.is_design_mode and self._append_link_submenu(menu):
+        if self._is_design_mode_active() and self._append_link_submenu(menu):
             menu.addSeparator()
 
         # 3. Menu con Copy&Paste (Ánh xạ Submenu 'Copy&Paste' từ Widget.java)

@@ -71,6 +71,7 @@ class TriangleVertexHandle(QGraphicsEllipseItem):
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
+            self.widget._begin_vertex_drag()
             event.accept()
 
     def mouseMoveEvent(self, event):
@@ -261,7 +262,94 @@ class TriangleWidget(Widget):
                 h.setVisible(bool(value))
         return super().itemChange(change, value)
 
+    def _command_processor(self):
+        """Lấy CommandProcessor từ Scene/View để đẩy lệnh Undo/Redo khi kéo đỉnh."""
+        sc = self.scene()
+        if sc is None:
+            return None
+        if hasattr(sc, "command_processor"):
+            return sc.command_processor
+        if hasattr(sc, "views") and sc.views():
+            view = sc.views()[0]
+            if hasattr(view, "command_processor"):
+                return view.command_processor
+        return None
+
+    def capture_edit_state(self) -> dict:
+        """Chụp ảnh trạng thái hình học tam giác phục vụ Undo/Redo."""
+        pts = list(self._points) if getattr(self, "_has_custom_points", False) and len(getattr(self, "_points", [])) == 3 else list(self.polygon())
+        return {
+            "points": [(float(p.x()), float(p.y())) for p in pts],
+            "has_custom_points": bool(getattr(self, "_has_custom_points", False)),
+            "rect": QRectF(self._rect),
+            "pos": QPointF(self.pos()),
+        }
+
+    def restore_edit_state(self, state: dict):
+        """Khôi phục đầy đủ đỉnh, khung bao, tâm pos và đồng bộ model."""
+        pts = [QPointF(float(x), float(y)) for x, y in state.get("points", [])]
+        rect = QRectF(state["rect"])
+        pos = QPointF(state["pos"])
+        has_custom = bool(state.get("has_custom_points", False))
+
+        self._scaling_points = True
+        self._ignore_position_change = True
+        try:
+            self._has_custom_points = has_custom
+            if len(pts) == 3:
+                self._points = pts
+            self.setRect(rect, update_pivot=True)
+            self._width = rect.width()
+            self._height = rect.height()
+            self.setPos(pos)
+        finally:
+            self._ignore_position_change = False
+            self._scaling_points = False
+
+        if hasattr(self, "model") and self.model:
+            if has_custom and len(self._points) == 3:
+                self.model.put("p00", (self._points[0].x(), self._points[0].y()))
+                self.model.put("p01", (self._points[1].x(), self._points[1].y()))
+                self.model.put("p02", (self._points[2].x(), self._points[2].y()))
+                self.model.put("is_custom_triangle", True)
+            else:
+                self.model.put("is_custom_triangle", False)
+            w, h = rect.width(), rect.height()
+            self.model.put("width", int(w) if float(w).is_integer() else w)
+            self.model.put("height", int(h) if float(h).is_integer() else h)
+            top_left = self.pos() + self._rect.topLeft()
+            self.model.put("x", int(top_left.x()) if float(top_left.x()).is_integer() else top_left.x())
+            self.model.put("y", int(top_left.y()) if float(top_left.y()).is_integer() else top_left.y())
+
+        self._layout_handles()
+        self.prepareGeometryChange()
+        self.update()
+        Widget.cascade_formula_updates(self)
+
+    @staticmethod
+    def _edit_states_equal(a: dict, b: dict) -> bool:
+        if bool(a.get("has_custom_points")) != bool(b.get("has_custom_points")):
+            return False
+        pa, pb = a.get("points", []), b.get("points", [])
+        if len(pa) != len(pb):
+            return False
+        if any(abs(x1 - x2) > 1e-6 or abs(y1 - y2) > 1e-6 for (x1, y1), (x2, y2) in zip(pa, pb)):
+            return False
+        pos_a, pos_b = a["pos"], b["pos"]
+        rect_a, rect_b = a["rect"], b["rect"]
+        return (
+            abs(pos_a.x() - pos_b.x()) <= 1e-6
+            and abs(pos_a.y() - pos_b.y()) <= 1e-6
+            and abs(rect_a.width() - rect_b.width()) <= 1e-6
+            and abs(rect_a.height() - rect_b.height()) <= 1e-6
+        )
+
+    def _begin_vertex_drag(self):
+        self._vertex_drag_old_state = self.capture_edit_state()
+
     def vertex_handle_moved(self, index: int, new_local_pos: QPointF):
+        if getattr(self, "_vertex_drag_old_state", None) is None:
+            self._vertex_drag_old_state = self.capture_edit_state()
         self._has_custom_points = True
         if not hasattr(self, "_points") or len(self._points) != 3:
             self._points = self._calc_orientation_points()
@@ -332,7 +420,17 @@ class TriangleWidget(Widget):
         self.update()
 
     def vertex_handle_released(self, index: int):
+        old_state = getattr(self, "_vertex_drag_old_state", None)
+        self._vertex_drag_old_state = None
         self._sync_bounds_to_points()
+        Widget.cascade_formula_updates(self)
+        if old_state is not None:
+            new_state = self.capture_edit_state()
+            if not self._edit_states_equal(old_state, new_state):
+                from gui.command.triangle_edit_cmd import TriangleEditCommand
+                processor = self._command_processor()
+                if processor is not None and hasattr(processor, "push"):
+                    processor.push(TriangleEditCommand(self, old_state, new_state))
 
     def setRect(self, r: QRectF, update_pivot: bool = False):
         """Co giãn khung tam giác: 3 đỉnh co giãn theo tỉ lệ nếu là custom points."""

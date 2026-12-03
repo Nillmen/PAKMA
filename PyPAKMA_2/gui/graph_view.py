@@ -410,7 +410,8 @@ class GraphView(QWidget):
         """
         self.document = doc
         self.canvas_scene.document = doc
-        self.canvas_scene.clear()
+        self.canvas_scene.reset_for_document()
+        self.animation_widgets = []
         if not doc:
             return
 

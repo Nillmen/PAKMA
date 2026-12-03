@@ -24,9 +24,18 @@ class PasteWidgetCommand(Command):
         self.panel.clearSelection()
 
         # Thêm các Widget lên Canvas
+        doc = getattr(self.panel, "document", None) or getattr(self.panel, "doc", None)
+        is_design = bool(getattr(self.panel, "is_design_mode", True))
         for w in self.widgets:
+            if doc is not None:
+                if getattr(w, "doc", None) is None:
+                    w.doc = doc
+                if hasattr(w, "model") and w.model is not None and getattr(w.model, "doc", None) is None:
+                    w.model.doc = doc
             if w not in self.panel.items():
                 self.panel.addItem(w)
+            if hasattr(w, "set_design_mode"):
+                w.set_design_mode(is_design)
             w.setSelected(True)
 
         # Thêm các liên kết nếu có

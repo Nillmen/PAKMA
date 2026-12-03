@@ -47,7 +47,22 @@ class PMLabelItem(QGraphicsItem):
         )
         self.setAcceptHoverEvents(True)
         self._is_hovered = False
-        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self._dragging_label = False
+        self._update_hover_cursor()
+
+    def _is_inside_parent(self) -> bool:
+        """Nhãn đang nằm lọt trong thân khối cha (vd PMConstant, PMFunction mặc định)."""
+        if math.hypot(self.pos().x(), self.pos().y()) < 12.0:
+            return True
+        if self.parent_widget is not None and callable(getattr(self.parent_widget, "rect", None)):
+            return self.parent_widget.rect().contains(self.pos())
+        return False
+
+    def _update_hover_cursor(self, modifiers=Qt.KeyboardModifier.NoModifier):
+        if self._is_inside_parent() and not (modifiers & Qt.KeyboardModifier.AltModifier):
+            self.setCursor(Qt.CursorShape.ArrowCursor)
+        else:
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
 
     def text(self) -> str:
         return self._text
@@ -94,8 +109,7 @@ class PMLabelItem(QGraphicsItem):
         h = text_height + pad_y * 2
         badge_rect = QRectF(-w / 2, -h / 2, w, h)
 
-        dist_from_center = math.hypot(self.pos().x(), self.pos().y())
-        is_inside = dist_from_center < 12.0
+        is_inside = self._is_inside_parent()
 
         # 1. Vẽ đường gióng nét đứt (Tether line) khi được chọn hoặc hover (và không nằm trong tâm khối)
         if (self.isSelected() or self._is_hovered) and not is_inside and self.parent_widget:
@@ -140,9 +154,14 @@ class PMLabelItem(QGraphicsItem):
 
     def hoverEnterEvent(self, event):
         self._is_hovered = True
+        self._update_hover_cursor(event.modifiers())
         self.prepareGeometryChange()
         self.update()
         super().hoverEnterEvent(event)
+
+    def hoverMoveEvent(self, event):
+        self._update_hover_cursor(event.modifiers())
+        super().hoverMoveEvent(event)
 
     def hoverLeaveEvent(self, event):
         self._is_hovered = False
@@ -151,11 +170,23 @@ class PMLabelItem(QGraphicsItem):
         super().hoverLeaveEvent(event)
 
     def mousePressEvent(self, event):
+        # Khi nhãn nằm trong thân khối (PMConstant/PMFunction), kéo chuột trái bình thường
+        # sẽ nhường sự kiện cho khối cha để kéo cả khối; giữ Alt để tách kéo riêng nhãn.
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self._is_inside_parent()
+            and not (event.modifiers() & Qt.KeyboardModifier.AltModifier)
+        ):
+            self._dragging_label = False
+            event.ignore()
+            return
+        self._dragging_label = True
         self.setCursor(Qt.CursorShape.ClosedHandCursor)
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event):
-        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self._dragging_label = False
+        self._update_hover_cursor(event.modifiers())
         super().mouseReleaseEvent(event)
 
     def itemChange(self, change, value):

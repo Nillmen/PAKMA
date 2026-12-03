@@ -296,7 +296,7 @@ class ClockWidget(Widget):
     # ------------------------------------------------------------------
     def get_context_menu(self) -> QMenu:
         menu = super().get_context_menu()
-        if self.is_design_mode:
+        if self._is_design_mode_active():
             act = menu.addAction(tr("menu.show_seconds", "Show second hand"))
             act.setCheckable(True)
             act.setChecked(self.show_seconds)

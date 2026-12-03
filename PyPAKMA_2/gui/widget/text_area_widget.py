@@ -174,7 +174,7 @@ class TextAreaWidget(Widget):
                 pen.setDashPattern(dash_pattern)
             painter.setPen(pen)
             painter.drawRect(r)
-        elif self.is_design_mode:
+        elif self._is_design_mode_active():
             # Khung viền mờ màu xám trong chế độ thiết kế (như Java JPAKMA: Color.gray)
             painter.setPen(QPen(QColor(200, 200, 200), 1.0))
             painter.drawRect(r)
