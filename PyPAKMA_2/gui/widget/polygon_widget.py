@@ -31,7 +31,8 @@ from util.constants import (
     POLYGON_VERTEX_HANDLE_SIZE, POLYGON_VERTEX_HIT_RADIUS,
     POLYGON_EDGE_HIT_DIST, POLYGON_COLLINEAR_TOL, POLYGON_VERTEX_HOT_COLOR,
     ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS,
-    ATTR_POINTS_COUNT, ATTR_IS_CLOSED, POS_SOURCE_POINTS,
+    ATTR_POINTS_COUNT, ATTR_IS_CLOSED, POS_SOURCE_POINTS, POS_SOURCE_LOCATION,
+    ATTR_POLY_FORMULA_MODE, POLY_FORMULA_SHAPE, POLY_FORMULA_VERTICES,
     MENU_EDIT_PATH, MENU_POLYGON_POINTS,
 )
 from util.i18n import tr
@@ -43,6 +44,20 @@ def poly_index_of(point) -> Optional[int]:
     s = (point or "").strip().upper()
     if len(s) >= 2 and s[0] == "P" and s[1:].isdigit():
         return int(s[1:]) - 1
+    return None
+
+
+def poly_anchor_index(anchor) -> Optional[int]:
+    """'p3' / 'p3x' / 'p3y' / 'P3' -> 2 (chỉ số 0-based 1-based vertex token)."""
+    s = (anchor or "").strip().lower()
+    if not s or not s.startswith("p"):
+        return None
+    body = s[1:]
+    if body.endswith(("x", "y")) and len(body) >= 2:
+        body = body[:-1]
+    if body.isdigit():
+        idx = int(body) - 1
+        return idx if idx >= 0 else None
     return None
 
 
@@ -84,9 +99,8 @@ class PolygonWidget(Widget):
     # Ràng buộc P1..PN: N đỉnh động; điểm sửa ở MỘT tab "Points" dạng bảng.
     supports_point_binding = True
     point_geometry_kind = "poly"
-    # Da giac khong co nghia voi luoi neo 3x3 (9 diem box) -> OrtSheet an khoi
-    # chon diem neo, X/Y luon tinh theo TAM (mac dinh, backward compatible).
-    uses_self_anchor = False
+    # Đa giác hỗ trợ chọn điểm neo riêng gồm Center và từng đỉnh P1..PN.
+    uses_self_anchor = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_POLYGON}1", parent=None,
                  width: float = POLYGON_DEFAULT_WIDTH, height: float = POLYGON_DEFAULT_HEIGHT):
@@ -141,6 +155,113 @@ class PolygonWidget(Widget):
 
     def point_adapter(self):
         return PolyGeometry(self)
+
+    def valid_self_anchors(self) -> tuple:
+        """Hỗ trợ 9 neo hộp bao + các đỉnh 1-based p1..pN của chính đa giác."""
+        n = max(len(self._raw_points()), self._point_count())
+        return super().valid_self_anchors() + tuple(f"p{i + 1}" for i in range(n))
+
+    def anchor_names(self) -> tuple:
+        """Token tham chiếu hợp lệ qua @o: neo hộp bao + p1..pN, p1x/p1y..pNx/pNy."""
+        n = max(len(self._raw_points()), self._point_count())
+        verts = tuple(
+            tok for i in range(1, n + 1) for tok in (f"p{i}", f"p{i}x", f"p{i}y")
+        )
+        return super().anchor_names() + verts
+
+    def self_anchor_local_point(self, name: Optional[str] = None) -> QPointF:
+        """Tọa độ local của điểm neo (Center hộp bao hoặc đỉnh P1..PN)."""
+        anch = (name or self.self_anchor_name()).strip().lower()
+        idx = poly_anchor_index(anch)
+        if idx is not None:
+            pts = self._raw_points()
+            if 0 <= idx < len(pts):
+                return pts[idx]
+        return super().self_anchor_local_point(name)
+
+    def get_anchor_scene_pos(self, anchor: str) -> Optional[QPointF]:
+        """Tọa độ Scene của điểm neo hoặc đỉnh P1..PN (rotation-safe)."""
+        prop = (anchor or "center").strip().lower()
+        idx = poly_anchor_index(prop)
+        if idx is not None:
+            pts = self._raw_points()
+            if 0 <= idx < len(pts):
+                return self.mapToScene(pts[idx])
+        return super().get_anchor_scene_pos(anchor)
+
+    def uses_vertex_formulas(self) -> bool:
+        """True nếu đa giác đang cấu hình công thức riêng theo từng đỉnh (Vertices)."""
+        mdl = getattr(self, "model", None)
+        if mdl is None:
+            return False
+        mode = (mdl.get_string(ATTR_POLY_FORMULA_MODE, "") or "").strip().lower()
+        if mode == POLY_FORMULA_VERTICES:
+            return True
+        if mode == POLY_FORMULA_SHAPE:
+            return False
+        n = max(len(self._raw_points()), self._point_count())
+        for i in range(1, n + 1):
+            if ((mdl.get_string(f"p{i}_term_x", "") or "").strip()
+                    or (mdl.get_string(f"p{i}_term_y", "") or "").strip()):
+                return True
+        return False
+
+    def evaluate_vertex_formula_points(self, ctx: Optional[dict] = None) -> Tuple[Optional[List[Tuple[float, float]]], bool]:
+        """Tính tọa độ Scene mới của P1..PN từ `p{i}_term_x`/`p{i}_term_y`."""
+        mdl = getattr(self, "model", None)
+        if mdl is None:
+            return None, False
+        raw = self._raw_points()
+        if not raw:
+            return None, False
+        coord_w = self._resolve_coord_widget() if hasattr(self, "_resolve_coord_widget") else None
+        cur_scene = [self.mapToScene(p) for p in raw]
+        new_pts: List[Tuple[float, float]] = []
+        any_resolved = False
+        any_moved = False
+        sim_ctx = ctx if isinstance(ctx, dict) else {}
+        for i, sp in enumerate(cur_scene):
+            tx = mdl.get_string(f"p{i + 1}_term_x", "") or ""
+            ty = mdl.get_string(f"p{i + 1}_term_y", "") or ""
+            nx = self._finite_term_value(tx, sim_ctx, True) if tx.strip() else None
+            ny = self._finite_term_value(ty, sim_ctx, False) if ty.strip() else None
+            if nx is None and ny is None:
+                new_pts.append((float(sp.x()), float(sp.y())))
+                continue
+            any_resolved = True
+            cur_ux, cur_uy = self._scene_to_user_pt(coord_w, float(sp.x()), float(sp.y()))
+            ux = float(nx) if nx is not None else cur_ux
+            uy = float(ny) if ny is not None else cur_uy
+            sx, sy = self._user_to_scene_pt(coord_w, ux, uy)
+            if abs(float(sx) - float(sp.x())) > 1e-6 or abs(float(sy) - float(sp.y())) > 1e-6:
+                any_moved = True
+            new_pts.append((float(sx), float(sy)))
+        return (new_pts if any_resolved else None), any_moved
+
+    def apply_design_vertex_formulas(self) -> bool:
+        """Áp tọa độ công thức từng đỉnh lúc thiết kế / cascade."""
+        if not getattr(self, "model", None):
+            return False
+        pts, _moved = self.evaluate_vertex_formula_points(ctx={})
+        if not pts:
+            return False
+        self.point_adapter().apply(self.model, pts)
+        self.update_from_model()
+        return True
+
+    def _apply_vertex_formulas_runtime(self, ctx: Optional[dict] = None) -> bool:
+        """Cập nhật đỉnh đa giác theo công thức ở mỗi khung hình Play (không ghi model)."""
+        if not getattr(self, "model", None):
+            return False
+        if self.effective_pos_source() != POS_SOURCE_LOCATION or not self.uses_vertex_formulas():
+            return False
+        pts, moved = self.evaluate_vertex_formula_points(ctx=ctx)
+        if not pts:
+            return False
+        if moved:
+            self.preview_polygon_scene_points(pts)
+        self._has_runtime_geometry = True
+        return moved
 
     # ------------------------------------------------------------------
     # Đọc / ghi đỉnh

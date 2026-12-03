@@ -142,19 +142,35 @@ class PMScriptGenerator:
 
             has_coordsys = bool(elem.get("coordsys") or elem.get("coordSys"))
 
+            from util.constants import ATTR_POLY_FORMULA_MODE, POLY_FORMULA_VERTICES
+            is_poly_vert_formula = (
+                str(elem.get(ATTR_POLY_FORMULA_MODE, "") or "").strip().lower() == POLY_FORMULA_VERTICES
+            )
+
             # 1. Di chuyển khối theo xterm, yterm (Ánh xạ TransformWidgetBase.java dòng 286-291)
-            x_term = elem.get("xterm") or elem.get("x_term") or elem.get("x-term")
-            y_term = elem.get("yterm") or elem.get("y_term") or elem.get("y-term")
+            x_term = None if is_poly_vert_formula else (elem.get("xterm") or elem.get("x_term") or elem.get("x-term"))
+            y_term = None if is_poly_vert_formula else (elem.get("yterm") or elem.get("y_term") or elem.get("y-term"))
             if x_term or y_term:
                 from util.constants import ATTR_SELF_ANCHOR, SELF_ANCHOR_DEFAULT, SELF_ANCHOR_GRID
                 anch = str(elem.get(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
                 u, v = SELF_ANCHOR_GRID.get(anch, (0.5, 0.5))
                 default_cx = 0.0
                 default_cy = 0.0
-                if "x" in elem:
-                    default_cx = float(elem.get("x", 0.0) or 0.0) + u * float(elem.get("width", 0.0) or 0.0)
-                if "y" in elem:
-                    default_cy = float(elem.get("y", 0.0) or 0.0) + v * float(elem.get("height", 0.0) or 0.0)
+                if "x" in elem and "y" in elem and anch.startswith("p") and anch[1:].isdigit():
+                    p_idx = int(anch[1:]) - 1
+                    pt_data = elem.get(f"p{p_idx:02d}")
+                    base_x0 = float(elem.get("x", 0.0) or 0.0) + 0.5 * float(elem.get("width", 0.0) or 0.0)
+                    base_y0 = float(elem.get("y", 0.0) or 0.0) + 0.5 * float(elem.get("height", 0.0) or 0.0)
+                    if isinstance(pt_data, (tuple, list)) and len(pt_data) >= 2:
+                        default_cx = base_x0 + float(pt_data[0])
+                        default_cy = base_y0 + float(pt_data[1])
+                    else:
+                        default_cx, default_cy = base_x0, base_y0
+                else:
+                    if "x" in elem:
+                        default_cx = float(elem.get("x", 0.0) or 0.0) + u * float(elem.get("width", 0.0) or 0.0)
+                    if "y" in elem:
+                        default_cy = float(elem.get("y", 0.0) or 0.0) + v * float(elem.get("height", 0.0) or 0.0)
                 user_default_cy = default_cy if has_coordsys else y_scene_to_user(default_cy)
                 sx = str(x_term) if x_term else str(round(default_cx, 2))
                 sy = str(y_term) if y_term else str(round(user_default_cy, 2))
@@ -175,8 +191,8 @@ class PMScriptGenerator:
                 update_lines.append(f"<{name}>.rotate({ang_term});")
 
             # 3. Co giãn kích thước
-            w_term = elem.get("widthterm") or elem.get("width_term") or elem.get("width-term")
-            h_term = elem.get("heightterm") or elem.get("height_term") or elem.get("height-term")
+            w_term = None if is_poly_vert_formula else (elem.get("widthterm") or elem.get("width_term") or elem.get("width-term"))
+            h_term = None if is_poly_vert_formula else (elem.get("heightterm") or elem.get("height_term") or elem.get("height-term"))
             if w_term or h_term:
                 sw = str(w_term) if w_term else f"<{name}>.getWidth()"
                 sh = str(h_term) if h_term else f"<{name}>.getHeight()"

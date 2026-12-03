@@ -1048,6 +1048,31 @@ QToolButton#pointPickerBtn:checked {
     color: #FFFFFF;
 }
 
+QToolButton#polyPickerToolBtn {
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
+    border-radius: 4px;
+    padding: 1px 4px;
+    color: #334155;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+QToolButton#polyPickerToolBtn:hover {
+    background-color: #EFF6FF;
+    border-color: #3B82F6;
+    color: #1D4ED8;
+}
+
+QToolButton#polyPickerToolBtn:pressed {
+    background-color: #DBEAFE;
+}
+
+QLabel#polyZoomReadout {
+    color: #1E293B;
+    font-weight: 600;
+}
+
 QLabel#pointPolyDesc,
 QLabel#pointModeDesc {
     font-style: italic;

@@ -49,7 +49,7 @@ from util.constants import (
     SHORTCUT_CUT, SHORTCUT_COPY, SHORTCUT_PASTE, SHORTCUT_DUPLICATE, SHORTCUT_DELETE,
     MENU_EXIT_ROTATE,
     BLOCK_ANCHORS, ENDPOINT_ANCHORS, TRIANGLE_ANCHORS, CORNER_ANCHORS,
-    REF_PROPERTY_TOKENS
+    POLYGON_VERTEX_ANCHORS, REF_PROPERTY_TOKENS
 )
 
 
@@ -73,7 +73,9 @@ _ANCHOR_TOKENS = (
     | frozenset(ENDPOINT_ANCHORS)
     | frozenset(TRIANGLE_ANCHORS)
     | frozenset(CORNER_ANCHORS)
+    | frozenset(POLYGON_VERTEX_ANCHORS)
     | frozenset({"p0", "p1", "p2", "apex"})
+    | frozenset(f"p{i}" for i in range(1, 31))
 )
 _FALLBACK_BALL_NAMES = frozenset(
     ("ball", "circle", "oval", "sphere", "bong", "quabong", "qua_bong", "qua_cau")
@@ -1882,8 +1884,13 @@ class Widget(QGraphicsItem):
                         self._set_endpoints_runtime(*pts)
                         changed = True
             else:
-                # 2. Đánh giá vị trí (xterm, yterm) — CHỈ chạy khi pos_source == "location"
-                if pos_source == POS_SOURCE_LOCATION:
+                use_vert_formulas = (
+                    hasattr(self, "uses_vertex_formulas")
+                    and callable(self.uses_vertex_formulas)
+                    and self.uses_vertex_formulas()
+                )
+                # 2. Đánh giá vị trí (xterm, yterm) — CHỈ chạy khi pos_source == "location" (và không ở chế độ Vertices của Polygon)
+                if pos_source == POS_SOURCE_LOCATION and not use_vert_formulas:
                     nx = _val(ATTR_TERM_X, True)
                     ny = _val(ATTR_TERM_Y, False)
                     # Che do Delta: (xterm, yterm) = DO DOI so voi goc (X0, Y0)
@@ -1914,12 +1921,21 @@ class Widget(QGraphicsItem):
                         if abs(float(new_sh) - float(old_sh)) > 1e-9:
                             self.set_shear_deg(new_sh)
                             changed = True
+
+                if pos_source == POS_SOURCE_LOCATION and use_vert_formulas:
+                    if hasattr(self, "_apply_vertex_formulas_runtime") and self._apply_vertex_formulas_runtime(ctx):
+                        changed = True
         finally:
             self._in_simulation_step = False
 
-        # 4. Đánh giá kích thước (widthterm, heightterm) — CHỈ chạy khi pos_source == "location"
-        w_term = self.model.get(ATTR_TERM_WIDTH) if pos_source == POS_SOURCE_LOCATION else None
-        h_term = self.model.get(ATTR_TERM_HEIGHT) if pos_source == POS_SOURCE_LOCATION else None
+        # 4. Đánh giá kích thước (widthterm, heightterm) — CHỈ chạy khi pos_source == "location" (bỏ qua nếu dùng công thức đỉnh Polygon)
+        _skip_size = (
+            hasattr(self, "uses_vertex_formulas")
+            and callable(self.uses_vertex_formulas)
+            and self.uses_vertex_formulas()
+        )
+        w_term = self.model.get(ATTR_TERM_WIDTH) if (pos_source == POS_SOURCE_LOCATION and not _skip_size) else None
+        h_term = self.model.get(ATTR_TERM_HEIGHT) if (pos_source == POS_SOURCE_LOCATION and not _skip_size) else None
         if w_term or h_term:
             cur_w = self._rect.width()
             cur_h = self._rect.height()
@@ -2242,7 +2258,14 @@ class Widget(QGraphicsItem):
                 self.set_endpoints(*pts)
             return
 
-        # 2. Widget khối: xterm/yterm (giá trị = điểm neo đã chọn, mặc định = tâm)
+        # 2. Đa giác dùng công thức riêng từng đỉnh (Vertices)
+        if (hasattr(self, "uses_vertex_formulas") and callable(self.uses_vertex_formulas)
+                and self.uses_vertex_formulas()):
+            if hasattr(self, "apply_design_vertex_formulas"):
+                self.apply_design_vertex_formulas()
+            return
+
+        # 3. Widget khối: xterm/yterm (giá trị = điểm neo đã chọn, mặc định = tâm)
         nx = _val(ATTR_TERM_X, True)
         ny = _val(ATTR_TERM_Y, False)
         base_x, base_y = self.location_base_offset()
@@ -2367,6 +2390,17 @@ class Widget(QGraphicsItem):
                     term = ""
                 if term and isinstance(term, str):
                     parts.append(term)
+            if (hasattr(widget, "uses_vertex_formulas") and callable(widget.uses_vertex_formulas)
+                    and widget.uses_vertex_formulas()):
+                for p in getattr(widget, "point_names", ()) or ():
+                    low = p.strip().lower()
+                    for suffix in ("_term_x", "_term_y"):
+                        try:
+                            t = model.get_string(f"{low}{suffix}", "")
+                        except Exception:
+                            t = ""
+                        if t and isinstance(t, str):
+                            parts.append(t)
             return " ".join(parts)
 
         def _names_of(widget):

@@ -945,6 +945,243 @@ def test_polygon_vertex_edit_drag_link_guard_and_cascade(qtbot, monkeypatch):
     assert arr.point_adapter().read_point(arr.model, "P1") == pytest.approx(new_p2, abs=1e-2)
 
 
+def test_polygon_formula_whole_shape_anchor_picker_and_ref_tokens(qtbot):
+    """Formula Whole shape của Polygon hiện rõ + cho chọn Anchor (Center / P1..PN) và mở rộng token @o."""
+    from PyQt6.QtCore import QPointF
+    from gui.dlg.ort_sheet import OrtSheet
+    from gui.input.formula_line_edit import FormulaLineEdit
+    from gui.widget.rect_widget import RectWidget
+    from gui.widget.widget import Widget
+    from util.constants import (
+        ATTR_POS_SOURCE, ATTR_SELF_ANCHOR, ATTR_TERM_X,
+        POLY_FORMULA_SHAPE, POS_SOURCE_LOCATION, catalog_for_widget,
+    )
+    from util.coord_convention import y_scene_to_user
+
+    lead = RectWidget("lead_f")
+    poly = PolygonWidget("poly_f", width=100.0, height=80.0)
+    put_on_scene(lead, poly)
+    lead.setPos(100.0, 200.0)
+    poly.setPos(320.0, 240.0)
+    lead.model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
+    lead.model.put(ATTR_TERM_X, "100 + 25*t")
+
+    dlg = poly.create_property_dialog()
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    ort.set_pos_source(POS_SOURCE_LOCATION, sync_refit=False)
+    assert ort.current_poly_formula_mode() == POLY_FORMULA_SHAPE
+    assert ort._anchor_box.isHidden() is False
+    assert ort._poly_anchor_combo is not None
+    assert ort._poly_anchor_picker is not None
+    assert ort._poly_anchor_combo.currentData() == "center"
+    assert ort._poly_anchor_picker.selected_anchor() == "center"
+
+    # Chọn Anchor = P1 -> hình đứng yên, X/Y tự đổi sang tọa độ P1
+    pos_before = QPointF(poly.pos())
+    p1_scene = poly.mapToScene(poly.self_anchor_local_point("p1"))
+    ort._poly_anchor_picker.anchor_selected.emit("p1")
+    ort._poly_anchor_picker.set_selected_anchor("p1")
+    assert ort._poly_anchor_combo.currentData() == "p1"
+    assert poly.pos() == pos_before
+    assert float(ort.edit_x.text()) == pytest.approx(p1_scene.x(), abs=1e-2)
+    assert float(ort.edit_y.text()) == pytest.approx(y_scene_to_user(p1_scene.y()), abs=1e-2)
+
+    # Chọn Anchor = P2 qua combo và đặt công thức bám rightx của lead_f
+    idx_p2 = ort._poly_anchor_combo.findData("p2")
+    assert idx_p2 >= 0
+    ort._poly_anchor_combo.setCurrentIndex(idx_p2)
+    ort.edit_x.setText("<lead_f>.rightx + 10")
+    ort.edit_x._run_validation()
+    ort.edit_y.setText("<lead_f>.centery")
+    ort.edit_y._run_validation()
+
+    dlg._on_ok()
+    assert dlg.result() == dlg.DialogCode.Accepted
+    poly.update_from_model()
+    poly.apply_design_location_preview()
+    assert poly.model.get_string(ATTR_SELF_ANCHOR) == "p2"
+
+    lead_right = lead.get_anchor_scene_pos("rightx").x()
+    lead_cy = lead.get_anchor_scene_pos("centery").y()
+    p2_now = poly.get_anchor_scene_pos("p2")
+    assert p2_now.x() == pytest.approx(lead_right + 10.0, abs=1e-2)
+    assert p2_now.y() == pytest.approx(lead_cy, abs=1e-2)
+
+    # Kéo lead -> cascade đẩy poly.P2 bám theo; Play simulation -> bám theo t
+    lead.setPos(220.0, 180.0)
+    Widget.cascade_formula_updates(lead)
+    p2_cas = poly.get_anchor_scene_pos("p2")
+    assert p2_cas.x() == pytest.approx(lead.get_anchor_scene_pos("rightx").x() + 10.0, abs=1e-2)
+    lead.apply_simulation_step(2.0, {})
+    poly.apply_simulation_step(2.0, {})
+    p2_sim = poly.get_anchor_scene_pos("p2")
+    assert p2_sim.x() == pytest.approx(lead.get_anchor_scene_pos("rightx").x() + 10.0, abs=1e-2)
+
+    # Catalog @o và công thức của vật khác đọc đúng <poly_f>.p1x / p2y (1-based)
+    cat_tokens = [t for t, _g in catalog_for_widget(poly)]
+    assert "p1x" in cat_tokens and "p3y" in cat_tokens and "p4x" not in cat_tokens
+    ok, _msg, _sev = FormulaLineEdit.validate_formula(
+        "<poly_f>.p2x + 5", scope="animation", known_props=set(cat_tokens),
+    )
+    assert ok is True
+    follower = RectWidget("fol_f")
+    put_on_scene(lead, poly, follower)
+    follower.model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
+    follower.model.put(ATTR_TERM_X, "<poly_f>.p2x")
+    follower.apply_simulation_step(0.0, {})
+    assert follower.pos().x() == pytest.approx(poly.get_anchor_scene_pos("p2").x(), abs=1e-2)
+
+
+def test_polygon_zoom_picker_dialog_many_vertices_zoom_pan_and_sync(qtbot):
+    """Đa giác 16 đỉnh: nút phóng to (⤢) mở PolygonZoomPickerDialog, zoom/pan chọn chính xác đỉnh & đồng bộ ngược."""
+    import math
+    from PyQt6.QtCore import QPointF
+    from gui.dlg.ort_sheet import OrtSheet
+    from util.constants import POS_SOURCE_LOCATION
+
+    poly = PolygonWidget("poly_16", width=120.0, height=120.0)
+    put_on_scene(poly)
+    pts = [QPointF(55.0 * math.cos(2.0 * math.pi * i / 16),
+                   55.0 * math.sin(2.0 * math.pi * i / 16)) for i in range(16)]
+    poly._write_points(pts)
+    poly._sync_bounds_to_points()
+
+    dlg = poly.create_property_dialog()
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    ps = ort.polygon_points_sheet
+
+    # 1. Ở Points mode: bấm ⤢ mở Zoom dialog cho PolygonVertexPicker
+    assert ps.vertex_picker.btn_expand is not None
+    ps.vertex_picker.btn_expand.click()
+    z_dlg = ps.vertex_picker._zoom_dialog
+    assert z_dlg is not None and z_dlg.isVisible()
+    qtbot.addWidget(z_dlg)
+    assert z_dlg.picker._show_all_labels is True
+    assert len(z_dlg.picker._screen_pts) == 16
+
+    # Zoom in / fit trên dialog phóng to
+    z_dlg.btn_zoom_in.click()
+    assert z_dlg.picker.zoom_factor() > 1.2
+    assert z_dlg.lbl_zoom.text() != "100%"
+    z_dlg.btn_zoom_fit.click()
+    assert z_dlg.picker.zoom_factor() == pytest.approx(1.0)
+    assert z_dlg.lbl_zoom.text() == "100%"
+
+    # Chọn đỉnh P14 từ Zoom dialog -> tự đồng bộ về bảng và sơ đồ nhỏ
+    z_dlg.picker.set_selected_anchor("p14")
+    z_dlg.picker.anchor_selected.emit("p14")
+    z_dlg.picker.vertex_selected.emit(13)
+    assert ps._selected_index == 13
+    assert ps.vertex_picker.selected_anchor() == "p14"
+    assert "P14" in z_dlg.lbl_readout.text()
+    z_dlg.accept()
+
+    # 2. Ở Formula -> Whole shape: sơ đồ Anchor cũng có nút phóng to & chọn được Center / đỉnh
+    ort.set_pos_source(POS_SOURCE_LOCATION, sync_refit=False)
+    ort._poly_anchor_picker.btn_expand.click()
+    az_dlg = ort._poly_anchor_picker._zoom_dialog
+    assert az_dlg is not None and az_dlg.isVisible()
+    qtbot.addWidget(az_dlg)
+    assert az_dlg.picker._include_center is True
+    az_dlg.picker.set_selected_anchor("p11")
+    az_dlg.picker.anchor_selected.emit("p11")
+    assert ort._poly_anchor_combo.currentData() == "p11"
+    az_dlg.accept()
+
+
+def test_polygon_formula_vertices_mode_preview_save_sim_and_cycle_guard(qtbot):
+    """Formula -> Vertices (P1..PN): nhập công thức tự do cho từng đỉnh, live preview, Play simulation & Reset sạch."""
+    from gui.dlg.ort_sheet import OrtSheet
+    from gui.widget.rect_widget import RectWidget
+    from util.constants import (
+        ATTR_POLY_FORMULA_MODE, ATTR_POS_SOURCE,
+        POLY_FORMULA_VERTICES, POS_SOURCE_LOCATION,
+    )
+
+    lead = RectWidget("lead_vtx")
+    poly = PolygonWidget("poly_vtx", width=100.0, height=80.0)
+    put_on_scene(lead, poly)
+    lead.setPos(300.0, 120.0)
+    poly.setPos(200.0, 200.0)
+    lead.model.put(ATTR_POS_SOURCE, "points")
+
+    p3_init = poly.mapToScene(poly._raw_points()[2])
+
+    dlg = poly.create_property_dialog()
+    qtbot.addWidget(dlg)
+    dlg.show()
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    ort.set_pos_source(POS_SOURCE_LOCATION, sync_refit=False)
+    ort.set_poly_formula_mode(POLY_FORMULA_VERTICES)
+    vp = ort._poly_formula_vertices_panel
+    assert vp is not None and not vp.isHidden() and vp.isEnabled()
+    assert ort._poly_shape_box_loc.isVisible() is False
+    assert ort.has_input_assistance() is True
+
+    # Đỉnh P1: công thức động theo t; Đỉnh P2: bám <lead_vtx>.centerx
+    _p1, ex1, ey1, _rx1, _ry1 = vp._rows[0]
+    _p2, ex2, ey2, _rx2, _ry2 = vp._rows[1]
+    ex1.setText("100 + 20*t")
+    ex1._run_validation()
+    ey1.setText("-50")
+    ey1._run_validation()
+    ex2.setText("<lead_vtx>.centerx")
+    ex2._run_validation()
+    assert "100 + 20*t" in vp.table.item(0, 1).text()
+    assert "<lead_vtx>.centerx" in vp.table.item(1, 1).text()
+
+    # Live preview đặt P2 theo tâm lead_vtx (X=300), giữ P3 tại vị trí ban đầu
+    assert poly._preview_points is not None
+    p2_live = poly.mapToScene(poly._preview_points[1])
+    assert p2_live.x() == pytest.approx(300.0, abs=1e-2)
+    p3_live = poly.mapToScene(poly._preview_points[2])
+    assert (p3_live.x(), p3_live.y()) == pytest.approx((p3_init.x(), p3_init.y()), abs=1e-2)
+
+    # Đổi số đỉnh 3 -> 5 giữ nguyên công thức trên P1/P2
+    ort.spin_poly_vertices.setValue(5)
+    assert len(vp._rows) == 5
+    assert vp._rows[0][1].text() == "100 + 20*t"
+    assert vp._rows[1][1].text() == "<lead_vtx>.centerx"
+
+    dlg._on_ok()
+    assert dlg.result() == dlg.DialogCode.Accepted
+    poly.update_from_model()
+    assert poly.model.get_string(ATTR_POS_SOURCE) == POS_SOURCE_LOCATION
+    assert poly.model.get_string(ATTR_POLY_FORMULA_MODE) == POLY_FORMULA_VERTICES
+    assert poly.model.get_string("p1_term_x") == "100 + 20*t"
+    assert poly.model.get_string("p2_term_x") == "<lead_vtx>.centerx"
+
+    # Simulation t = 2.0 -> P1.x = 140, P2.x = 300/350 (theo lead_vtx), đỉnh tĩnh P4 giữ nguyên thiết kế
+    p4_design = poly.get_anchor_scene_pos("p4")
+    lead.setPos(350.0, 120.0)
+    poly.apply_simulation_step(2.0, {})
+    p1_sim = poly.get_anchor_scene_pos("p1")
+    p2_sim = poly.get_anchor_scene_pos("p2")
+    assert p1_sim.x() == pytest.approx(140.0, abs=1e-2)
+    assert p1_sim.y() == pytest.approx(50.0, abs=1e-2)
+    assert p2_sim.x() == pytest.approx(350.0, abs=1e-2)
+    assert (poly.get_anchor_scene_pos("p4").x(), poly.get_anchor_scene_pos("p4").y()) == pytest.approx(
+        (p4_design.x(), p4_design.y()), abs=1e-2
+    )
+
+    # Stop/Reset -> khôi phục về tọa độ thiết kế (t=0 không ghi đè model)
+    poly.update_from_model()
+    assert poly.model.get_string("p1_term_x") == "100 + 20*t"
+
+    # Save Guard chặn vòng tham chiếu chéo qua Vertices formula
+    from util.point_binding import MODE_RELATIVE, PointBinding, write_binding
+    write_binding(lead.model, "P1", PointBinding(mode=MODE_RELATIVE, target="poly_vtx", ref_point="P1"))
+    dlg_cyc = poly.create_property_dialog()
+    qtbot.addWidget(dlg_cyc)
+    ort_cyc = next(s for s in dlg_cyc.sheets if isinstance(s, OrtSheet))
+    assert ort_cyc.current_poly_formula_mode() == POLY_FORMULA_VERTICES
+    ok, _w, msg = ort_cyc.validate_all_inputs()
+    assert ok is False
+    assert "lead_vtx" in msg.lower() or "poly_vtx" in msg.lower()
+
+
 
 
 

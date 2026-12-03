@@ -11,16 +11,13 @@ Bố cục không thanh cuộn ngang:
 
 Logic hình học dùng lại `util/point_binding` + `util/polygon_geometry` + adapter `PolyGeometry`.
 """
-import math
 from typing import List, Optional, Sequence, Tuple
 
-from PyQt6.QtCore import Qt, QPointF, QRectF, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
+from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
-    QFrame,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
@@ -43,24 +40,12 @@ from gui.dlg.point_binding_sheet import (
     lookup_widget_point,
     populate_ref_point_combo,
 )
+from gui.dlg.polygon_vertex_picker import PolygonVertexPicker, PolygonZoomPickerDialog
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from util import polygon_geometry as pg
 from util.constants import (
     ATTR_IS_CLOSED,
     ATTR_POINTS_COUNT,
-    COLOR_POLY_PICKER_BG,
-    COLOR_POLY_PICKER_BORDER,
-    COLOR_POLY_PICKER_FILL,
-    COLOR_POLY_PICKER_HALO,
-    COLOR_POLY_PICKER_HOVER_FILL,
-    COLOR_POLY_PICKER_LABEL,
-    COLOR_POLY_PICKER_LABEL_SEL,
-    COLOR_POLY_PICKER_SELECTED,
-    COLOR_POLY_PICKER_STROKE,
-    COLOR_POLY_PICKER_TIP,
-    COLOR_TEXT_WHITE,
-    POLY_PICKER_HEIGHT,
-    POLY_PICKER_WIDTH,
     POLYGON_COLLINEAR_TOL,
     POLYGON_MAX_POINTS,
     POLYGON_MIN_POINTS,
@@ -114,201 +99,6 @@ class _ReadOnlyPolyGeometry:
             if 0 <= idx < len(self._pts):
                 return self._pts[idx]
         return None
-
-
-class PolygonVertexPicker(QFrame):
-    """Sơ đồ đa giác thu nhỏ tương tác: vẽ đúng hình hiện tại với nhãn P1..PN và cho bấm chọn đỉnh."""
-
-    vertex_selected = pyqtSignal(int)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setObjectName("polygonVertexPicker")
-        self.setFixedSize(POLY_PICKER_WIDTH, POLY_PICKER_HEIGHT)
-        self.setMouseTracking(True)
-        self._points: List[Tuple[float, float]] = []
-        self._screen_pts: List[QPointF] = []
-        self._selected_index: int = 0
-        self._hover_index: int = -1
-        self._closed: bool = True
-
-    def set_state(self, points: Sequence[Tuple[float, float]],
-                  selected_index: int = 0, closed: bool = True):
-        self._points = [(float(x), float(y)) for x, y in points]
-        self._closed = bool(closed)
-        if self._points:
-            self._selected_index = max(0, min(len(self._points) - 1, int(selected_index)))
-        else:
-            self._selected_index = 0
-        self._recompute_screen_points()
-        self.update()
-
-    def set_selected_index(self, index: int):
-        if not self._points:
-            self._selected_index = 0
-        else:
-            self._selected_index = max(0, min(len(self._points) - 1, int(index)))
-        self.update()
-
-    def set_closed(self, closed: bool):
-        self._closed = bool(closed)
-        self.update()
-
-    def _draw_area(self) -> QRectF:
-        r = QRectF(self.rect())
-        return r.adjusted(24.0, 22.0, -24.0, -30.0)
-
-    def _recompute_screen_points(self):
-        self._screen_pts = []
-        if not self._points:
-            return
-        area = self._draw_area()
-        xs = [p[0] for p in self._points]
-        ys = [p[1] for p in self._points]
-        min_x, max_x = min(xs), max(xs)
-        min_y, max_y = min(ys), max(ys)
-        span_x = max(1e-6, max_x - min_x)
-        span_y = max(1e-6, max_y - min_y)
-        if (max_x - min_x) < 1e-6 and (max_y - min_y) < 1e-6:
-            cx, cy = area.center().x(), area.center().y()
-            self._screen_pts = [QPointF(cx, cy) for _ in self._points]
-            return
-        scale = min(area.width() / span_x, area.height() / span_y)
-        cx_src = (min_x + max_x) / 2.0
-        cy_src = (min_y + max_y) / 2.0
-        cx_dst = area.center().x()
-        cy_dst = area.center().y()
-        for px, py in self._points:
-            sx = cx_dst + (px - cx_src) * scale
-            sy = cy_dst + (py - cy_src) * scale
-            self._screen_pts.append(QPointF(sx, sy))
-
-    def _hit_vertex(self, pos: QPointF) -> int:
-        best = -1
-        best_d2 = 17.0 * 17.0
-        for idx, pt in enumerate(self._screen_pts):
-            dx = pos.x() - pt.x()
-            dy = pos.y() - pt.y()
-            d2 = dx * dx + dy * dy
-            if d2 <= best_d2:
-                best_d2 = d2
-                best = idx
-        return best
-
-    def mouseMoveEvent(self, event):
-        hit = self._hit_vertex(event.position())
-        if hit != self._hover_index:
-            self._hover_index = hit
-            self.setCursor(
-                Qt.CursorShape.PointingHandCursor if hit >= 0 else Qt.CursorShape.ArrowCursor
-            )
-            self.update()
-        super().mouseMoveEvent(event)
-
-    def leaveEvent(self, event):
-        if self._hover_index != -1:
-            self._hover_index = -1
-            self.setCursor(Qt.CursorShape.ArrowCursor)
-            self.update()
-        super().leaveEvent(event)
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
-            hit = self._hit_vertex(event.position())
-            if hit >= 0:
-                self._selected_index = hit
-                self.update()
-                self.vertex_selected.emit(hit)
-                event.accept()
-                return
-        super().mousePressEvent(event)
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.setBrush(QBrush(QColor(COLOR_POLY_PICKER_BG)))
-        painter.setPen(QPen(QColor(COLOR_POLY_PICKER_BORDER), 1.0))
-        painter.drawRoundedRect(r, 6.0, 6.0)
-
-        # Chú thích ngắn phía dưới sơ đồ
-        tip_font = QFont("Segoe UI", 7)
-        painter.setFont(tip_font)
-        painter.setPen(QPen(QColor(COLOR_POLY_PICKER_TIP)))
-        painter.drawText(
-            QRectF(r.left() + 4.0, r.bottom() - 16.0, r.width() - 8.0, 14.0),
-            Qt.AlignmentFlag.AlignCenter,
-            tr("sheets.polygon_preview_tip", "Click a vertex to select"),
-        )
-
-        n = len(self._screen_pts)
-        if n == 0:
-            painter.end()
-            return
-
-        poly = QPolygonF(self._screen_pts)
-        if self._closed and n >= 3:
-            fill_col = QColor(COLOR_POLY_PICKER_FILL)
-            fill_col.setAlpha(210)
-            painter.setBrush(QBrush(fill_col))
-            painter.setPen(QPen(QColor(COLOR_POLY_PICKER_STROKE), 1.6, Qt.PenStyle.SolidLine,
-                                Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-            painter.drawPolygon(poly)
-        else:
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(COLOR_POLY_PICKER_STROKE), 1.6, Qt.PenStyle.SolidLine,
-                                Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-            painter.drawPolyline(poly)
-
-        # Tính tâm khối để đẩy nhãn P1..PN ra ngoài hình tránh đè cạnh
-        cx = sum(p.x() for p in self._screen_pts) / float(n)
-        cy = sum(p.y() for p in self._screen_pts) / float(n)
-        label_stride = 1 if n <= 10 else max(2, n // 8)
-
-        lbl_font = QFont("Segoe UI", 7 if n > 8 else 8)
-        for idx, pt in enumerate(self._screen_pts):
-            is_sel = (idx == self._selected_index)
-            is_hov = (idx == self._hover_index)
-            if is_sel:
-                halo = QColor(COLOR_POLY_PICKER_HALO)
-                halo.setAlpha(150)
-                painter.setBrush(QBrush(halo))
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.drawEllipse(pt, 9.0, 9.0)
-                painter.setBrush(QBrush(QColor(COLOR_POLY_PICKER_SELECTED)))
-                painter.setPen(QPen(QColor(COLOR_TEXT_WHITE), 1.5))
-                painter.drawEllipse(pt, 5.5, 5.5)
-            elif is_hov:
-                painter.setBrush(QBrush(QColor(COLOR_POLY_PICKER_HOVER_FILL)))
-                painter.setPen(QPen(QColor(COLOR_POLY_PICKER_SELECTED), 1.5))
-                painter.drawEllipse(pt, 5.5, 5.5)
-            else:
-                painter.setBrush(QBrush(QColor(COLOR_TEXT_WHITE)))
-                painter.setPen(QPen(QColor(COLOR_POLY_PICKER_STROKE), 1.3))
-                painter.drawEllipse(pt, 4.2, 4.2)
-
-            if is_sel or is_hov or (idx % label_stride == 0):
-                vx = pt.x() - cx
-                vy = pt.y() - cy
-                dist = math.hypot(vx, vy)
-                if dist < 1e-3:
-                    ux, uy = 0.0, -1.0
-                else:
-                    ux, uy = vx / dist, vy / dist
-                lx = max(r.left() + 14.0, min(r.right() - 14.0, pt.x() + ux * 14.0))
-                ly = max(r.top() + 9.0, min(r.bottom() - 20.0, pt.y() + uy * 13.0))
-                lbl_font.setBold(is_sel)
-                painter.setFont(lbl_font)
-                painter.setPen(QPen(QColor(COLOR_POLY_PICKER_LABEL_SEL if is_sel else COLOR_POLY_PICKER_LABEL)))
-                painter.drawText(
-                    QRectF(lx - 14.0, ly - 7.0, 28.0, 14.0),
-                    Qt.AlignmentFlag.AlignCenter,
-                    f"P{idx + 1}",
-                )
-
-        painter.end()
 
 
 class PolygonPointsSheet(PropertyDialogSheet):

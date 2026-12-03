@@ -248,6 +248,8 @@ def test_i18n_parity_and_no_inline_qss():
         "gui/dlg/point_picker_widget.py",
         "gui/dlg/point_binding_sheet.py",
         "gui/dlg/polygon_points_sheet.py",
+        "gui/dlg/polygon_vertex_picker.py",
+        "gui/dlg/polygon_formula_vertices_panel.py",
         "gui/widget/element_name_tag.py",
     ):
         src = (root / rel).read_text(encoding="utf-8")

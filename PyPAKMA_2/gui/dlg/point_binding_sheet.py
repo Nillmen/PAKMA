@@ -212,9 +212,17 @@ def collect_widget_outgoing_refs(wm, item, fallback_pts=REF_POINTS) -> set:
             ATTR_END_X_TERM, ATTR_END_Y_TERM, ATTR_TERM_LENGTH, ATTR_TERM_ANGLE,
         )
         if item.effective_pos_source() == POS_SOURCE_LOCATION:
-            for key in (ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
-                        ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM,
-                        ATTR_END_Y_TERM, ATTR_TERM_LENGTH, ATTR_TERM_ANGLE):
+            keys = [
+                ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
+                ATTR_START_X_TERM, ATTR_START_Y_TERM, ATTR_END_X_TERM,
+                ATTR_END_Y_TERM, ATTR_TERM_LENGTH, ATTR_TERM_ANGLE,
+            ]
+            if (hasattr(item, "uses_vertex_formulas") and callable(item.uses_vertex_formulas)
+                    and item.uses_vertex_formulas()):
+                for p in getattr(item, "point_names", ()) or ():
+                    keys.append(point_attr(p, "term_x"))
+                    keys.append(point_attr(p, "term_y"))
+            for key in keys:
                 val = wm.get_string(key, "") or ""
                 if "<" in val:
                     refs.update(extract_anim_ref_targets(val))

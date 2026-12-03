@@ -12,7 +12,7 @@ from PyQt6.QtCore import Qt, QPointF
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox,
     QToolButton, QWidget, QCheckBox, QRadioButton, QButtonGroup, QStackedWidget,
-    QSizePolicy, QSpinBox, QPushButton, QMessageBox,
+    QSizePolicy, QSpinBox, QPushButton, QMessageBox, QComboBox,
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.dlg.point_picker_widget import PointPickerWidget
@@ -32,6 +32,9 @@ from util.constants import (
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y,
     ATTR_TERM_ANGLE, ATTR_TERM_SHEAR_ANGLE, ATTR_SHEAR_ANGLE, ATTR_ANGLE,
     ATTR_POS_SOURCE, POS_SOURCE_POINTS, POS_SOURCE_LOCATION,
+    ATTR_POLY_FORMULA_MODE, POLY_FORMULA_SHAPE, POLY_FORMULA_VERTICES,
+    ATTR_IS_CLOSED,
+    POLY_ANCHOR_PICKER_WIDTH, POLY_ANCHOR_PICKER_HEIGHT,
     LBL_POS_SOURCE, LBL_POS_SOURCE_POINTS, LBL_POS_SOURCE_POINTS_TRI,
     LBL_POS_SOURCE_POINTS_POLY, LBL_POS_SOURCE_POINT_SINGLE,
     LBL_POS_SOURCE_LOCATION, LBL_SELECT_POINT,
@@ -408,6 +411,15 @@ class OrtSheet(PropertyDialogSheet):
         self._poly_shape_box = None
         self.spin_poly_vertices = None
         self.btn_poly_edit_path = None
+        self._poly_anchor_panel = None
+        self._poly_anchor_combo = None
+        self._poly_anchor_picker = None
+        self._poly_formula_row = None
+        self.btn_poly_formula_shape = None
+        self.btn_poly_formula_vertices = None
+        self._poly_shape_box_loc = None
+        self._poly_formula_vertices_panel = None
+        self._poly_formula_mode = POLY_FORMULA_SHAPE
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -423,6 +435,7 @@ class OrtSheet(PropertyDialogSheet):
         if self.polygon_points_sheet is not None:
             self._poly_shape_box = self._build_polygon_shape_bar(owner_widget)
             layout.addWidget(self._poly_shape_box)
+            self.polygon_points_sheet.chk_closed.toggled.connect(self._on_poly_closed_toggled)
 
         # Thanh chuyển chế độ nguồn điều khiển duy nhất (chỉ hiện với widget hỗ trợ cả 2)
         if self._dual_mode:
@@ -667,7 +680,22 @@ class OrtSheet(PropertyDialogSheet):
                    "\"Edit path\" to drag or insert vertices."),
             )
             return
+        pts = (
+            self.polygon_points_sheet._pending_scene_points
+            or self.polygon_points_sheet._base_scene_points()
+        )
+        closed = self.polygon_points_sheet.chk_closed.isChecked()
+        if self._poly_anchor_combo is not None:
+            self._sync_poly_anchor_choices(pts, closed=closed, preferred=self._selected_anchor())
+        if self._poly_formula_vertices_panel is not None:
+            self._poly_formula_vertices_panel.sync_vertex_count(pts, closed=closed)
         self._sync_live_preview_for_active_mode()
+
+    def _on_poly_closed_toggled(self, checked: bool):
+        if self._poly_anchor_picker is not None:
+            self._poly_anchor_picker.set_closed(checked)
+        if self._poly_formula_vertices_panel is not None:
+            self._poly_formula_vertices_panel.set_closed(checked)
 
     def _on_poly_edit_on_canvas(self):
         widget = self._resolve_owner_widget()
@@ -907,16 +935,50 @@ class OrtSheet(PropertyDialogSheet):
             widget.scene().update()
 
     def _build_location_page(self, owner_widget) -> QWidget:
-        """Trang 1 điểm & Kích thước (Position + Anchor 3x3 + Size)."""
+        """Trang 1 điểm & Kích thước (Position + Anchor + Size) và chế độ Đỉnh (Polygon)."""
         page = QWidget(self._pos_source_stack)
         v = QVBoxLayout(page)
         v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(12)
+        v.setSpacing(8 if self.polygon_points_sheet is not None else 12)
 
-        # 1. Khung Vị trí (Position: X, Y + neo 3x3)
+        is_poly = self.polygon_points_sheet is not None
+        if is_poly:
+            from gui.dlg.polygon_formula_vertices_panel import PolygonFormulaVerticesPanel
+            self._poly_formula_row = QWidget(page)
+            pf_lay = QHBoxLayout(self._poly_formula_row)
+            pf_lay.setContentsMargins(0, 0, 0, 0)
+            pf_lay.setSpacing(6)
+            lbl_pf = QLabel(tr("sheets.polygon_formula_mode_lbl", "Formula mode:"), self._poly_formula_row)
+            lbl_pf.setObjectName("geometryModeLabel")
+            pf_lay.addWidget(lbl_pf)
+            self._poly_formula_group = QButtonGroup(self._poly_formula_row)
+            self.btn_poly_formula_shape = self._mode_button(
+                tr("sheets.polygon_formula_shape", "Whole shape (Anchor + Size)"),
+                self._poly_formula_row,
+            )
+            self.btn_poly_formula_vertices = self._mode_button(
+                tr("sheets.polygon_formula_vertices", "Vertices (P1..PN)"),
+                self._poly_formula_row,
+            )
+            self._poly_formula_group.addButton(self.btn_poly_formula_shape)
+            self._poly_formula_group.addButton(self.btn_poly_formula_vertices)
+            self.btn_poly_formula_shape.setChecked(True)
+            self.btn_poly_formula_shape.clicked.connect(
+                lambda: self.set_poly_formula_mode(POLY_FORMULA_SHAPE)
+            )
+            self.btn_poly_formula_vertices.clicked.connect(
+                lambda: self.set_poly_formula_mode(POLY_FORMULA_VERTICES)
+            )
+            pf_lay.addWidget(self.btn_poly_formula_shape)
+            pf_lay.addWidget(self.btn_poly_formula_vertices)
+            pf_lay.addStretch(1)
+            v.addWidget(self._poly_formula_row)
+
+        # 1. Khung Vị trí (Position: X, Y + neo 3x3 hoặc Anchor đa giác)
         # Tách lưới X/Y vào widget con căn giữa dọc cạnh Anchor để chiều cao
-        # của lưới Anchor 3x3 không kéo giãn khoảng cách giữa hàng X và hàng Y.
+        # của lưới Anchor không kéo giãn khoảng cách giữa hàng X và hàng Y.
         box_loc = self.create_sub_panel(tr('dialog.grp_position', GRP_POSITION))
+        self._poly_shape_box_loc = box_loc
         loc_row = QHBoxLayout(box_loc)
         loc_row.setContentsMargins(12, 16, 12, 12)
         loc_row.setSpacing(12)
@@ -961,8 +1023,33 @@ class OrtSheet(PropertyDialogSheet):
         _abox = QVBoxLayout(self._anchor_box)
         _abox.setContentsMargins(0, 0, 0, 0)
         _abox.setSpacing(3)
-        _abox.addWidget(self._lbl_anchor)
-        _abox.addWidget(self._anchor_panel, 0, Qt.AlignmentFlag.AlignHCenter)
+        if is_poly:
+            from gui.dlg.polygon_vertex_picker import PolygonVertexPicker
+            self._anchor_panel.setVisible(False)
+            ahdr = QHBoxLayout()
+            ahdr.setContentsMargins(0, 0, 0, 0)
+            ahdr.setSpacing(4)
+            self._lbl_anchor.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+            self._poly_anchor_combo = QComboBox(self._anchor_box)
+            self._poly_anchor_combo.setMinimumWidth(68)
+            self._poly_anchor_combo.currentIndexChanged.connect(self._on_poly_anchor_combo_changed)
+            ahdr.addWidget(self._lbl_anchor)
+            ahdr.addWidget(self._poly_anchor_combo, 1)
+            _abox.addLayout(ahdr)
+            self._poly_anchor_picker = PolygonVertexPicker(
+                self._anchor_box,
+                include_center=True,
+                show_expand_button=True,
+                show_footer_tip=False,
+                show_all_labels=False,
+                width=POLY_ANCHOR_PICKER_WIDTH,
+                height=POLY_ANCHOR_PICKER_HEIGHT,
+            )
+            self._poly_anchor_picker.anchor_selected.connect(self._on_poly_anchor_picker_selected)
+            _abox.addWidget(self._poly_anchor_picker, 0, Qt.AlignmentFlag.AlignHCenter)
+        else:
+            _abox.addWidget(self._lbl_anchor)
+            _abox.addWidget(self._anchor_panel, 0, Qt.AlignmentFlag.AlignHCenter)
         loc_row.addWidget(self._anchor_box, 0, Qt.AlignmentFlag.AlignVCenter)
 
         # --- Chế độ Delta (vị trí tương đối) ---
@@ -1027,6 +1114,13 @@ class OrtSheet(PropertyDialogSheet):
             self.edit_h.setEnabled(False)
 
         v.addWidget(box_dim)
+
+        if is_poly:
+            self._poly_formula_vertices_panel = PolygonFormulaVerticesPanel(self, page)
+            self._poly_formula_vertices_panel.setVisible(False)
+            self._poly_formula_vertices_panel.setEnabled(False)
+            v.addWidget(self._poly_formula_vertices_panel)
+
         return page
 
     # ---------------------------------------- nguồn điều khiển (points | location)
@@ -1039,6 +1133,109 @@ class OrtSheet(PropertyDialogSheet):
         if self.btn_source_points is not None and self.btn_source_points.isChecked():
             return POS_SOURCE_POINTS
         return POS_SOURCE_LOCATION
+
+    def current_poly_formula_mode(self) -> str:
+        if self.polygon_points_sheet is None:
+            return POLY_FORMULA_SHAPE
+        if (self.btn_poly_formula_vertices is not None
+                and self.btn_poly_formula_vertices.isChecked()):
+            return POLY_FORMULA_VERTICES
+        return POLY_FORMULA_SHAPE
+
+    def _sync_poly_formula_mode_visibility(self):
+        """Đồng bộ ẩn/hiện & bật/tắt giữa Whole shape và Vertices (P1..PN) ở tab Formula của Polygon."""
+        if self.polygon_points_sheet is None or self.is_points_only or self._is_fromto:
+            return
+        is_loc = (self.current_pos_source() == POS_SOURCE_LOCATION)
+        is_shape = (self.current_poly_formula_mode() == POLY_FORMULA_SHAPE)
+        if self._poly_shape_box_loc is not None:
+            self._poly_shape_box_loc.setVisible(is_shape)
+            self._poly_shape_box_loc.setEnabled(is_loc and is_shape)
+        if self._box_dim is not None:
+            self._box_dim.setVisible(is_shape and self._can_resize)
+            self._box_dim.setEnabled(is_loc and is_shape and self._can_resize)
+        if self._poly_formula_vertices_panel is not None:
+            self._poly_formula_vertices_panel.setVisible(not is_shape)
+            self._poly_formula_vertices_panel.setEnabled(is_loc and not is_shape)
+        for ed in (self.edit_x, self.edit_y):
+            if ed is not None:
+                ed.setEnabled(is_loc and is_shape)
+        for ed in (self.edit_w, self.edit_h):
+            if ed is not None:
+                ed.setEnabled(is_loc and is_shape and self._can_resize)
+        if self._rel_row is not None:
+            self._rel_row.setVisible(is_loc and is_shape)
+        if self.btn_advanced is not None:
+            has_shear = self.angles is not None and self.angles.shear_row is not None
+            adv_available = (is_loc and is_shape) or has_shear
+            self.btn_advanced.setVisible(adv_available)
+            if not adv_available and self._adv_panel is not None:
+                self._adv_panel.setVisible(False)
+
+    def set_poly_formula_mode(self, mode: str, sync_preview: bool = True):
+        """Chuyển qua lại giữa 'Whole shape (Anchor + Size)' và 'Vertices (P1..PN)' trên Polygon."""
+        if self.polygon_points_sheet is None:
+            return
+        target = POLY_FORMULA_VERTICES if mode == POLY_FORMULA_VERTICES else POLY_FORMULA_SHAPE
+        self._poly_formula_mode = target
+        if self.btn_poly_formula_shape is not None and self.btn_poly_formula_vertices is not None:
+            self.btn_poly_formula_shape.setChecked(target == POLY_FORMULA_SHAPE)
+            self.btn_poly_formula_vertices.setChecked(target == POLY_FORMULA_VERTICES)
+        self._sync_poly_formula_mode_visibility()
+        self._update_stack_policies()
+        if sync_preview:
+            self._sync_live_preview_for_active_mode()
+            owner = self.get_owner()
+            if owner is not None:
+                if hasattr(owner, "_update_input_assistance_state"):
+                    owner._update_input_assistance_state()
+                if hasattr(owner, "_refit_width_to_content"):
+                    owner._refit_width_to_content()
+
+    def _sync_poly_anchor_choices(self, pts, closed: bool = True, preferred: Optional[str] = None):
+        """Cập nhật danh sách neo (Center, P1..PN) và sơ đồ PolygonVertexPicker của khung Position."""
+        if self._poly_anchor_combo is None or self._poly_anchor_picker is None:
+            return
+        keep = (preferred if preferred is not None else self._selected_anchor()).strip().lower()
+        n = len(pts) if pts else 0
+        self._poly_anchor_combo.blockSignals(True)
+        try:
+            self._poly_anchor_combo.clear()
+            self._poly_anchor_combo.addItem(tr("dialog.self_anchor_center", "Center"), "center")
+            for i in range(n):
+                self._poly_anchor_combo.addItem(f"P{i + 1}", f"p{i + 1}")
+            idx = self._poly_anchor_combo.findData(keep)
+            if idx < 0:
+                idx = 0
+            self._poly_anchor_combo.setCurrentIndex(idx)
+            chosen = str(self._poly_anchor_combo.currentData() or "center")
+        finally:
+            self._poly_anchor_combo.blockSignals(False)
+        self._poly_anchor_picker.set_state(
+            pts or (),
+            closed=closed,
+            selected_anchor=chosen,
+        )
+
+    def _on_poly_anchor_combo_changed(self, _index: int):
+        if getattr(self, "_loading_sheet", False) or self._poly_anchor_combo is None:
+            return
+        anch = str(self._poly_anchor_combo.currentData() or "center")
+        if self._poly_anchor_picker is not None:
+            self._poly_anchor_picker.set_selected_anchor(anch)
+        self._on_anchor_button_clicked()
+
+    def _on_poly_anchor_picker_selected(self, anchor: str):
+        if getattr(self, "_loading_sheet", False):
+            return
+        norm = (anchor or "center").strip().lower()
+        if self._poly_anchor_combo is not None:
+            idx = self._poly_anchor_combo.findData(norm)
+            if idx >= 0:
+                self._poly_anchor_combo.blockSignals(True)
+                self._poly_anchor_combo.setCurrentIndex(idx)
+                self._poly_anchor_combo.blockSignals(False)
+        self._on_anchor_button_clicked()
 
     def set_pos_source(self, source: str, sync_refit: bool = True):
         """Chuyển giữa trang Đa điểm (P1/P2) và trang 1 điểm & Kích thước (Công thức)."""
@@ -1064,15 +1261,17 @@ class OrtSheet(PropertyDialogSheet):
         if self._location_page is not None:
             self._location_page.setEnabled(not is_pts)
 
-        # Mục Advanced: Delta chỉ có nghĩa ở chế độ Location; Shear dùng được ở cả hai.
-        if self._rel_row is not None:
-            self._rel_row.setVisible(not is_pts)
-        if self.btn_advanced is not None:
-            has_shear = self.angles is not None and self.angles.shear_row is not None
-            adv_available = (not is_pts) or has_shear
-            self.btn_advanced.setVisible(adv_available)
-            if not adv_available and self._adv_panel is not None:
-                self._adv_panel.setVisible(False)
+        # Mục Advanced: Delta chỉ có nghĩa ở Location (Whole shape); Shear dùng được ở cả hai.
+        self._sync_poly_formula_mode_visibility()
+        if self.polygon_points_sheet is None:
+            if self._rel_row is not None:
+                self._rel_row.setVisible(not is_pts)
+            if self.btn_advanced is not None:
+                has_shear = self.angles is not None and self.angles.shear_row is not None
+                adv_available = (not is_pts) or has_shear
+                self.btn_advanced.setVisible(adv_available)
+                if not adv_available and self._adv_panel is not None:
+                    self._adv_panel.setVisible(False)
 
         self._update_stack_policies()
         if sync_refit:
@@ -1098,6 +1297,11 @@ class OrtSheet(PropertyDialogSheet):
             return
         if self._is_fromto:
             self._live_preview_fromto(force=True)
+        elif (self.polygon_points_sheet is not None
+              and self.current_poly_formula_mode() == POLY_FORMULA_VERTICES
+              and self._poly_formula_vertices_panel is not None):
+            self.polygon_points_sheet.restore_location_preview_base()
+            self._poly_formula_vertices_panel.preview_live()
         else:
             if self.polygon_points_sheet is not None:
                 self.polygon_points_sheet.restore_location_preview_base()
@@ -1171,6 +1375,8 @@ class OrtSheet(PropertyDialogSheet):
                 ps.bind_formula_contexts()
         if self.polygon_points_sheet is not None and hasattr(self.polygon_points_sheet, "bind_formula_contexts"):
             self.polygon_points_sheet.bind_formula_contexts()
+        if self._poly_formula_vertices_panel is not None:
+            self._poly_formula_vertices_panel.bind_formula_contexts()
 
     def sheet_enter(self):
         if self.current_pos_source() == POS_SOURCE_POINTS and self._point_stack is not None:
@@ -1211,6 +1417,21 @@ class OrtSheet(PropertyDialogSheet):
                         return ia
             if self.is_points_only:
                 return None
+        elif (self.current_pos_source() == POS_SOURCE_LOCATION
+              and self.current_poly_formula_mode() == POLY_FORMULA_VERTICES
+              and self._poly_formula_vertices_panel is not None):
+            # Chọn mặc định ô active đầu tiên thuộc trang Vertices nếu target cũ đã bị disable.
+            cur = self.active_input_target
+            v_edits = self._poly_formula_vertices_panel.input_edits()
+            if v_edits and (cur is None or not cur.isEnabled() or cur not in v_edits):
+                if not (self.angles is not None and self.angles.hasFocus()):
+                    idx = self._poly_formula_vertices_panel._selected_index
+                    row_pair = self._poly_formula_vertices_panel._rows[idx] if 0 <= idx < len(self._poly_formula_vertices_panel._rows) else None
+                    self.active_input_target = row_pair[1] if row_pair is not None else v_edits[0]
+        else:
+            cur = self.active_input_target
+            if self.edit_x is not None and (cur is None or not cur.isEnabled()):
+                self.active_input_target = self.edit_x
         return super().get_input_assistance()
 
     @staticmethod
@@ -1268,6 +1489,9 @@ class OrtSheet(PropertyDialogSheet):
             return
         if self.current_pos_source() != POS_SOURCE_LOCATION:
             return
+        if (self.polygon_points_sheet is not None
+                and self.current_poly_formula_mode() != POLY_FORMULA_SHAPE):
+            return
         st = getattr(self, "_loaded_state", None)
         if st is not None and not force:
             if (self.edit_x.text().strip() == st.get("x")
@@ -1293,6 +1517,9 @@ class OrtSheet(PropertyDialogSheet):
         if getattr(self, "_loading_sheet", False):
             return
         if self.current_pos_source() != POS_SOURCE_LOCATION or self._is_fromto:
+            return
+        if (self.polygon_points_sheet is not None
+                and self.current_poly_formula_mode() != POLY_FORMULA_SHAPE):
             return
         if self.edit_w is None or self.edit_h is None:
             return
@@ -1456,9 +1683,11 @@ class OrtSheet(PropertyDialogSheet):
         return btn
 
     def _selected_anchor(self) -> str:
-        """Ten diem neo dang duoc chon: nut luoi 3x3 dang bat, neu khong co thi
-        diem neo rieng cua widget (vd dinh tam giac p0/p1/p2/apex), cuoi cung
-        fallback center."""
+        """Ten diem neo dang duoc chon: nut luoi 3x3 dang bat, combo da giac,
+        hoac diem neo rieng cua widget (vd p0/p1/p2/apex), fallback center."""
+        if self._poly_anchor_combo is not None:
+            val = str(self._poly_anchor_combo.currentData() or "").strip().lower()
+            return val or SELF_ANCHOR_DEFAULT
         for nm, btn in getattr(self, "_anchor_buttons", {}).items():
             if btn.isChecked():
                 return nm
@@ -1538,9 +1767,22 @@ class OrtSheet(PropertyDialogSheet):
             self._anchor_buttons[default].setChecked(True)
 
     def _set_selected_anchor(self, anchor: str):
-        """Dat diem neo dang chon. Diem thuoc luoi 3x3 -> bat nut tuong ung;
-        diem rieng cua widget (ngoai luoi) -> bo chon ca 9 nut va giu ten neo
-        de luu lai nguyen ven khi bam OK."""
+        """Dat diem neo dang chon. Polygon -> dong bo combo & so do; thuoc luoi 3x3 ->
+        bat nut tuong ung; diem rieng -> giu ten neo de luu lai khi OK."""
+        if self._poly_anchor_combo is not None:
+            norm = (anchor or SELF_ANCHOR_DEFAULT).strip().lower()
+            idx = self._poly_anchor_combo.findData(norm)
+            if idx < 0:
+                idx = self._poly_anchor_combo.findData(SELF_ANCHOR_DEFAULT)
+            self._poly_anchor_combo.blockSignals(True)
+            if idx >= 0:
+                self._poly_anchor_combo.setCurrentIndex(idx)
+            self._poly_anchor_combo.blockSignals(False)
+            chosen = str(self._poly_anchor_combo.currentData() or SELF_ANCHOR_DEFAULT)
+            if self._poly_anchor_picker is not None:
+                self._poly_anchor_picker.set_selected_anchor(chosen)
+            self._custom_self_anchor = None if chosen == SELF_ANCHOR_DEFAULT else chosen
+            return
         buttons = getattr(self, "_anchor_buttons", {})
         if anchor in buttons:
             self._custom_self_anchor = None
@@ -1575,6 +1817,9 @@ class OrtSheet(PropertyDialogSheet):
                 self.edit_start_x.text(), self.edit_start_y.text(),
                 self.edit_end_x.text(), self.edit_end_y.text(),
             ])
+        if (self._poly_formula_vertices_panel is not None
+                and self.current_poly_formula_mode() == POLY_FORMULA_VERTICES):
+            return self._poly_formula_vertices_panel.all_terms_text()
         return " ".join([self.edit_x.text(), self.edit_y.text(),
                          self.edit_w.text(), self.edit_h.text()])
 
@@ -1620,7 +1865,13 @@ class OrtSheet(PropertyDialogSheet):
                     it.model, getattr(it, "point_names", ("P1", "P2"))
                 )
             else:
-                nodes[nm] = " ".join(str(it.model.get_string(k, "") or "") for k in all_term_keys)
+                keys = list(all_term_keys)
+                if (hasattr(it, "uses_vertex_formulas") and callable(it.uses_vertex_formulas)
+                        and it.uses_vertex_formulas()):
+                    for p in getattr(it, "point_names", ()) or ():
+                        low = p.strip().lower()
+                        keys.extend((f"{low}_term_x", f"{low}_term_y"))
+                nodes[nm] = " ".join(str(it.model.get_string(k, "") or "") for k in keys)
         names.add(my_name)
         nodes[my_name] = self._location_terms()  # bao dam dung term dang so
         edges = {}
@@ -1660,6 +1911,27 @@ class OrtSheet(PropertyDialogSheet):
             if cycle:
                 path = " -> ".join(cycle)
                 return False, self.edit_start_x, tr(
+                    'dialog.cycle_ref',
+                    "Circular location reference: {path}. Two objects cannot both "
+                    "position each other.", path=path)
+            return True, None, ""
+
+        if (self._poly_formula_vertices_panel is not None
+                and self.current_poly_formula_mode() == POLY_FORMULA_VERTICES):
+            ok, wid, msg = self._poly_formula_vertices_panel.validate_all_inputs()
+            if not ok:
+                return ok, wid, msg
+            if self.angles is not None:
+                for ed in (self.angles.edit_angle, self.angles.edit_shear):
+                    if ed is not None and ed.isEnabled() and hasattr(ed, "is_valid") and not ed.is_valid():
+                        return False, ed, ed.get_error_message()
+            cycle = self._detect_location_cycle()
+            if cycle:
+                path = " -> ".join(cycle)
+                first_ed = (self._poly_formula_vertices_panel.input_edits()[0]
+                            if self._poly_formula_vertices_panel.input_edits()
+                            else self._poly_formula_vertices_panel.table)
+                return False, first_ed, tr(
                     'dialog.cycle_ref',
                     "Circular location reference: {path}. Two objects cannot both "
                     "position each other.", path=path)
@@ -1724,7 +1996,15 @@ class OrtSheet(PropertyDialogSheet):
         _owner = self.get_owner()
         _w = getattr(_owner, "widget", None) if _owner else None
         _anchor_applies = self._anchor_applies(_w)
-        self._rebuild_anchor_buttons(self._anchor_layout_for(_w))
+        if self._poly_anchor_combo is not None and self.polygon_points_sheet is not None:
+            init_poly_pts = list(self.polygon_points_sheet._initial_scene_points or [])
+            init_closed = bool(model.get_int(ATTR_IS_CLOSED, 1)) if model.contains(ATTR_IS_CLOSED) else self.polygon_points_sheet.chk_closed.isChecked()
+            raw_anch = (model.get_string(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
+            self._sync_poly_anchor_choices(init_poly_pts, closed=init_closed, preferred=raw_anch)
+            if self._poly_formula_vertices_panel is not None:
+                self._poly_formula_vertices_panel.load_from_points(model, init_poly_pts, closed=init_closed)
+        else:
+            self._rebuild_anchor_buttons(self._anchor_layout_for(_w))
         _anch = (model.get_string(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
         if not _anchor_applies or _anch not in self._valid_anchors_for(_w):
             _anch = SELF_ANCHOR_DEFAULT
@@ -1826,6 +2106,14 @@ class OrtSheet(PropertyDialogSheet):
             "raw_base_y": base_y,
         }
 
+        if self.polygon_points_sheet is not None:
+            init_pf = (
+                POLY_FORMULA_VERTICES
+                if (_w is not None and hasattr(_w, "uses_vertex_formulas") and _w.uses_vertex_formulas())
+                else POLY_FORMULA_SHAPE
+            )
+            self.set_poly_formula_mode(init_pf, sync_preview=False)
+
         # Nguồn hình học ban đầu (Single Source of Truth): file .pap cũ có công thức
         # tự mở ở 'location'; hình vẽ mới / đã dùng P1/P2 mở thẳng ở 'points' (PAKMA).
         if self._dual_mode and _w is not None and hasattr(_w, "effective_pos_source"):
@@ -1899,9 +2187,24 @@ class OrtSheet(PropertyDialogSheet):
             self._save_fromto_formula(model)
             return
 
-        # --- Chế độ 1 điểm & Kích thước (Location + Anchor + Công thức) ---
+        # --- Chế độ 1 điểm & Kích thước (Location + Anchor + Công thức) / Đỉnh Polygon ---
         if self.polygon_points_sheet is not None:
             self.polygon_points_sheet.save_shape_options(model)
+            if (self.current_poly_formula_mode() == POLY_FORMULA_VERTICES
+                    and self._poly_formula_vertices_panel is not None):
+                model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
+                model.put(ATTR_POLY_FORMULA_MODE, POLY_FORMULA_VERTICES)
+                if self.angles is not None:
+                    self.angles.edit_angle.normalize_self_refs()
+                    if self.angles.edit_shear is not None:
+                        self.angles.edit_shear.normalize_self_refs()
+                    self.angles.save(model)
+                _owner_w = self._resolve_owner_widget()
+                if _owner_w is not None and model.contains("angle") and hasattr(_owner_w, "set_angle_rad"):
+                    _owner_w.set_angle_rad(float(model.get_double("angle", 0.0)))
+                self._poly_formula_vertices_panel.save_properties(model)
+                return
+            model.put(ATTR_POLY_FORMULA_MODE, POLY_FORMULA_SHAPE)
         if self._dual_mode:
             model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
         for _edit in (self.edit_x, self.edit_y, self.edit_w, self.edit_h):

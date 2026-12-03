@@ -24,6 +24,7 @@ from util.constants import (
     ATTR_NULL_MODE, ATTR_NULL_X, ATTR_NULL_Y, ATTR_NULL_TARGET, ATTR_NULL_POINT,
     ATTR_POS_SOURCE, POS_SOURCE_POINTS, POS_SOURCE_LOCATION,
     ATTR_POS_RELATIVE, ATTR_SELF_ANCHOR, SELF_ANCHOR_DEFAULT, ATTR_LOCATION_MODE,
+    ATTR_POLY_FORMULA_MODE, POLY_FORMULA_VERTICES,
 )
 from util.point_geometry import BBOX, rect_from_points  # noqa: F401 (re-export)
 
@@ -406,9 +407,23 @@ def resolve_pos_source(
             return POS_SOURCE_LOCATION
         if (model.get_string(ATTR_LOCATION_MODE, "") or "").strip():
             return POS_SOURCE_LOCATION
+        if (model.get_string(ATTR_POLY_FORMULA_MODE, "") or "").strip().lower() == POLY_FORMULA_VERTICES:
+            return POS_SOURCE_LOCATION
+        for key in poly_vertex_term_keys(points):
+            if (model.get_string(key, "") or "").strip():
+                return POS_SOURCE_LOCATION
     except Exception:
         pass
     return POS_SOURCE_POINTS
+
+
+def poly_vertex_term_keys(points: Iterable[str]) -> Tuple[str, ...]:
+    """Tên các khóa công thức đỉnh (`p1_term_x`, `p1_term_y`, ...) của Polygon."""
+    out = []
+    for p in points:
+        out.append(point_attr(p, "term_x"))
+        out.append(point_attr(p, "term_y"))
+    return tuple(out)
 
 
 def read_null(model, point: str):

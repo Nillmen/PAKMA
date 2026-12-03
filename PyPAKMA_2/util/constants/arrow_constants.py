@@ -61,6 +61,10 @@ BLOCK_ANCHORS = OBJECT_PROPERTIES
 ENDPOINT_ANCHORS = ("startx", "starty", "endx", "endy", "middlex", "middley")
 # Bộ neo mở rộng cho tam giác (3 đỉnh p0, p1, p2 và đỉnh nhọn apex):
 TRIANGLE_ANCHORS = ("p0x", "p0y", "p1x", "p1y", "p2x", "p2y", "apexx", "apexy")
+# Bộ neo đỉnh 1-based cho đa giác (<poly>.p1x, <poly>.p1y ... <poly>.p30x, <poly>.p30y):
+POLYGON_VERTEX_ANCHORS = tuple(
+    tok for i in range(1, 31) for tok in (f"p{i}x", f"p{i}y")
+)
 # Bộ neo GÓC hộp bao (4 góc, tách x/y). Vật khối thường neo vào 4 góc hộp bao;
 # riêng CircleWidget override 4 neo này thành 4 điểm TRÊN VÀNH tại góc 45°.
 CORNER_ANCHORS = (

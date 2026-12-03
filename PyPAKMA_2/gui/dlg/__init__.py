@@ -33,6 +33,7 @@ from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 from gui.dlg.simple_arrow_sheet import SimpleArrowSheet, ArrowSheet
 from gui.dlg.point_binding_sheet import PointBindingSheet
 from gui.dlg.polygon_points_sheet import PolygonPointsSheet
+from gui.dlg.polygon_vertex_picker import PolygonVertexPicker, PolygonZoomPickerDialog
 from gui.dlg.point_picker_widget import PointPickerWidget
 
 __all__ = [
@@ -42,7 +43,8 @@ __all__ = [
     "PMSteerDialog", "PMTriggerDialog", "PMConsistencyDialog",
     "PropertyDialog", "PropertyDialogSheet",
     "OrtSheet", "FarbSheet", "TextSheet",
-    "PointBindingSheet", "PolygonPointsSheet", "PointPickerWidget",
+    "PointBindingSheet", "PolygonPointsSheet", "PolygonVertexPicker",
+    "PolygonZoomPickerDialog", "PointPickerWidget",
     "FusspunktSheet", "SpringSheet",
     "ClockSheet", "TriangleSheet", "LabelsSheet",
     "SimpleArrowSheet", "ArrowSheet",

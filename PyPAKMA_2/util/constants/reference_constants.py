@@ -12,6 +12,7 @@ dinh gia duoc luc chay.
 """
 from util.constants.arrow_constants import (
     BLOCK_ANCHORS, ENDPOINT_ANCHORS, TRIANGLE_ANCHORS, CORNER_ANCHORS,
+    POLYGON_VERTEX_ANCHORS,
 )
 from util.constants.shapes_constants import (
     SHAPE_PREFIX_RECT, SHAPE_PREFIX_LABEL_RECT, SHAPE_PREFIX_POLYGON,
@@ -46,11 +47,12 @@ _GEOM_BLOCK = (("x", "geom"), ("y", "geom"), ("width", "geom"), ("height", "geom
 # nao) vi wrapper sinh getter theo ten thuoc tinh.
 REF_PROPERTY_TOKENS = frozenset(
     set(BLOCK_ANCHORS) | set(ENDPOINT_ANCHORS) | set(TRIANGLE_ANCHORS)
-    | set(CORNER_ANCHORS)
+    | set(CORNER_ANCHORS) | set(POLYGON_VERTEX_ANCHORS)
     | {"x", "y", "w", "h", "width", "height", "pos", "center",
        "top", "bottom", "left", "right",
        "p0", "p1", "p2", "apex",
        "radius", "length", "breadth", "angle", "value", "valuex", "valuey", "count"}
+    | {f"p{i}" for i in range(1, 31)}
 )
 
 # Dau de nhom hien thi (string English -> khong them key i18n moi).
@@ -68,6 +70,7 @@ REF_GROUP_ORDER = ("anchor", "geom", "size", "state", "special")
 # --- Catalog theo loai (noi dung chot, chi token SO) ---
 REF_CATALOG = {
     "block": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (("angle", "special"),),
+    "polygon": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (("angle", "special"),),
     "triangle": _ANCHOR_BLOCK + _ANCHOR_CORNER + _ANCHOR_TRIANGLE + _GEOM_BLOCK + (("angle", "special"),),
     "oval": _ANCHOR_BLOCK + _ANCHOR_CORNER + _GEOM_BLOCK + (
         ("radius", "size"), ("startAngle", "special"), ("arcAngle", "special"),
@@ -101,7 +104,7 @@ REF_CATALOG = {
 _PREFIX_TO_CATEGORY = {
     SHAPE_PREFIX_RECT: "block",
     SHAPE_PREFIX_LABEL_RECT: "block",
-    SHAPE_PREFIX_POLYGON: "block",
+    SHAPE_PREFIX_POLYGON: "polygon",
     SHAPE_PREFIX_TRIANGLE: "triangle",
     SHAPE_PREFIX_CLOCK: "block",
     SHAPE_PREFIX_OVAL: "oval",
@@ -148,4 +151,20 @@ def ref_category(widget) -> str:
 
 def catalog_for_widget(widget):
     """Tra ve danh sach (token, nhom) goi y cho widget; fallback 'unknown'."""
-    return REF_CATALOG.get(ref_category(widget), REF_CATALOG["unknown"])
+    cat = ref_category(widget)
+    if cat == "polygon" and widget is not None:
+        pts = tuple(getattr(widget, "point_names", ()) or ())
+        if pts:
+            n = len(pts)
+        elif hasattr(widget, "_point_count") and callable(widget._point_count):
+            n = int(widget._point_count() or 3)
+        else:
+            n = 3
+        n = max(3, min(30, n))
+        verts = tuple(
+            (f"p{i}{axis}", "anchor")
+            for i in range(1, n + 1)
+            for axis in ("x", "y")
+        )
+        return _ANCHOR_BLOCK + verts + _ANCHOR_CORNER + _GEOM_BLOCK + (("angle", "special"),)
+    return REF_CATALOG.get(cat, REF_CATALOG["unknown"])

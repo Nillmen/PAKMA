@@ -13,6 +13,13 @@ POS_SOURCE_LOCATION = "location"
 # tệp .pap cũ từng lưu chế độ Location.
 ATTR_LOCATION_MODE = "locationmode"
 
+# Chế độ phụ trong trang Location (Formula) của riêng PolygonWidget:
+#   - "shape"    : điều khiển cả khối (Position X/Y theo Anchor Center/P1..PN + Size W/H)
+#   - "vertices" : viết công thức tự do cho từng đỉnh P1..PN
+ATTR_POLY_FORMULA_MODE = "polyformulamode"
+POLY_FORMULA_SHAPE = "shape"
+POLY_FORMULA_VERTICES = "vertices"
+
 # Mốc quy chiếu (Null point) kiểu PAKMA cho chế độ Displace: phần tử có thể đặt
 # một mốc tuyệt đối hoặc tương đối theo điểm P1/P2 của vật khác.
 ATTR_NULL_MODE = "null_mode"       # "none" | "absolute" | "relative"
