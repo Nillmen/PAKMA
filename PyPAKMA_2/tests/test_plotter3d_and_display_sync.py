@@ -799,5 +799,152 @@ def test_polygon_live_preview_location_points_edit_and_bbox_alignment(qtbot):
     dlg3.reject()
 
 
+def test_polygon_relative_to_other_object_snap_live_play_and_cycle_guard(qtbot):
+    """Polygon hỗ trợ mode Relative bám điểm đối tượng khác + Rel-to tự tính offset không nhảy hình."""
+    from PyQt6.QtCore import QPointF
+    from gui.dlg.ort_sheet import OrtSheet
+    from gui.widget.rect_widget import RectWidget
+    from util.constants import ATTR_TERM_X, ATTR_POS_SOURCE, POS_SOURCE_LOCATION
+    from util.point_binding import MODE_RELATIVE, MODE_RELTO, PointBinding, read_binding, write_binding
+
+    lead = RectWidget("lead_box")
+    poly = PolygonWidget("poly_rel", width=80.0, height=60.0)
+    put_on_scene(lead, poly)
+    lead.setPos(100.0, 100.0)
+    poly.setPos(300.0, 220.0)
+    lead.model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
+    lead.model.put(ATTR_TERM_X, "100 + 25*t")
+
+    p1_before = poly.mapToScene(poly._raw_points()[0])
+    p2_before = poly.mapToScene(poly._raw_points()[1])
+
+    dlg = poly.create_property_dialog()
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    ps = ort.polygon_points_sheet
+    assert ps is not None
+
+    # 1. Chọn P2 -> chuyển sang Rel-to P1: tự tính offset thực tế (0px nhảy)
+    _pt2, mode2, ref2, xe2, ye2 = ps._rows[1]
+    mode2.setCurrentIndex(mode2.findData(MODE_RELTO))
+    assert ref2.currentData() == "P1"
+    p2_after_relto = poly.mapToScene(poly._preview_points[1]) if poly._preview_points else poly.mapToScene(poly._raw_points()[1])
+    assert (p2_after_relto.x(), p2_after_relto.y()) == pytest.approx((p2_before.x(), p2_before.y()), abs=1e-3)
+    assert float(xe2.text()) == pytest.approx(p2_before.x() - p1_before.x(), abs=1e-2)
+
+    # 2. Chọn P1 -> Relative -> chọn vật lead_box, điểm P2: giữ nguyên vị trí bằng offset thực tế
+    _pt1, mode1, _ref1, xe1, ye1 = ps._rows[0]
+    obj1, tgt_pt1, btn_snap1, _w1, _w2, _w3, lbl_x1, lbl_y1 = ps._target_rows[0]
+    assert ps._MODES if hasattr(ps, "_MODES") else True
+    assert "Rel. to {point}" not in mode1.itemText(mode1.findData(MODE_RELTO))
+    mode1.setCurrentIndex(mode1.findData(MODE_RELATIVE))
+    assert "dx" in lbl_x1.text().lower()
+    assert "dy" in lbl_y1.text().lower()
+    assert obj1.isEnabled() is True
+    assert tgt_pt1.isEnabled() is False
+    obj1.setCurrentIndex(obj1.findData("lead_box"))
+    assert tgt_pt1.isEnabled() is True
+    assert tgt_pt1.findData("P1") >= 0
+    assert tgt_pt1.findData("Center") >= 0
+    tgt_pt1.setCurrentIndex(tgt_pt1.findData("Center"))
+    # P1 đứng yên theo vị trí cũ nhờ tự tính dx/dy
+    p1_after_rel = poly.mapToScene(poly._preview_points[0]) if poly._preview_points else poly.mapToScene(poly._raw_points()[0])
+    assert (p1_after_rel.x(), p1_after_rel.y()) == pytest.approx((p1_before.x(), p1_before.y()), abs=1e-3)
+
+    # 3. Đổi số đỉnh 3 -> 5 vẫn bảo toàn MODE_RELATIVE của P1
+    ort.spin_poly_vertices.setValue(5)
+    assert ps._rows[0][1].currentData() == MODE_RELATIVE
+    assert ps._target_rows[0][0].currentData() == "lead_box"
+    assert ps._target_rows[0][1].currentData() == "Center"
+
+    # 4. Bấm Snap (0, 0) cho P1 -> P1 dịch ngay lên đúng tâm lead_box (100, 100)
+    ps._target_rows[0][2].click()
+    assert ps._rows[0][3].text() == "0"
+    assert ps._rows[0][4].text() == "0"
+    assert "lead_box.Center" in ps.table.item(0, 2).text()
+    p1_snap = poly.mapToScene(poly._preview_points[0])
+    assert (p1_snap.x(), p1_snap.y()) == pytest.approx((100.0, 100.0), abs=1e-2)
+
+    # Lưu OK và kiểm tra binding + Play simulation bám theo lead_box
+    dlg._on_ok()
+    assert dlg.result() == dlg.DialogCode.Accepted
+    poly.update_from_model()
+    b1 = read_binding(poly.model, "P1", poly.point_adapter())
+    assert b1.mode == MODE_RELATIVE
+    assert b1.target == "lead_box"
+    assert b1.ref_point == "Center"
+    assert (b1.dx, b1.dy) == pytest.approx((0.0, 0.0), abs=1e-4)
+
+    # Bước mô phỏng t=2.0 -> lead_box tâm X = 150 -> poly.P1 bám đúng (150, 100)
+    lead.apply_simulation_step(2.0, {})
+    poly.apply_simulation_step(2.0, {})
+    p1_sim = poly.point_adapter().read_point(poly.model, "P1")
+    assert p1_sim == pytest.approx((150.0, 100.0), abs=1e-2)
+
+    # 5. Save Guard chặn vòng tham chiếu chéo qua Relative target
+    lead.model.put(ATTR_POS_SOURCE, "points")
+    write_binding(lead.model, "P1", PointBinding(mode=MODE_RELATIVE, target="poly_rel", ref_point="P1"))
+    dlg_cyc = poly.create_property_dialog()
+    qtbot.addWidget(dlg_cyc)
+    ort_cyc = next(s for s in dlg_cyc.sheets if isinstance(s, OrtSheet))
+    ok, _w, msg = ort_cyc.polygon_points_sheet.validate_all_inputs()
+    assert ok is False
+    assert "lead_box" in msg.lower() or "poly_rel" in msg.lower()
+
+
+def test_polygon_vertex_edit_drag_link_guard_and_cascade(qtbot, monkeypatch):
+    """Kéo riêng 1 đỉnh Polygon ở Edit path: kích hoạt link guard cho đỉnh Relative và cascade vật bám theo."""
+    from PyQt6.QtCore import QPointF
+    from gui.widget.arrow_widget import ArrowWidget
+    from gui.widget.rect_widget import RectWidget
+    from gui.widget.widget import Widget
+    from util.constants import ATTR_POS_SOURCE, POS_SOURCE_POINTS
+    from util.point_binding import MODE_RELATIVE, PointBinding, read_binding, write_binding
+
+    lead = RectWidget("lead_v")
+    poly = PolygonWidget("poly_v", width=100.0, height=80.0)
+    arr = ArrowWidget("arr_v")
+    put_on_scene(lead, poly, arr)
+    lead.setPos(100.0, 100.0)
+    poly.setPos(100.0, 140.0)
+    poly.model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
+    write_binding(poly.model, "P1", PointBinding(
+        mode=MODE_RELATIVE, target="lead_v", ref_point="Center", dx=0.0, dy=0.0,
+    ))
+    poly._apply_point_binding_design()
+    write_binding(arr.model, "P1", PointBinding(
+        mode=MODE_RELATIVE, target="poly_v", ref_point="P2", dx=0.0, dy=0.0,
+    ))
+    arr._apply_point_binding_design()
+
+    p1_before = poly.point_adapter().read_point(poly.model, "P1")
+    poly.begin_vertex_edit()
+
+    # 1. Kéo P1 (Relative -> lead_v) rồi Cancel guard -> khôi phục nguyên vẹn
+    monkeypatch.setattr(Widget, "ask_point_link_change", staticmethod(lambda _p, _a: "cancel"))
+    poly._start_vertex_drag(0)
+    poly._move_vertex_to(0, poly.mapFromScene(QPointF(p1_before[0] + 40.0, p1_before[1] - 20.0)))
+    poly._finish_vertex_drag()
+    assert poly.point_adapter().read_point(poly.model, "P1") == pytest.approx(p1_before, abs=1e-4)
+
+    # 2. Kéo P1 và chọn Update offset -> cập nhật dx, dy của P1
+    monkeypatch.setattr(Widget, "ask_point_link_change", staticmethod(lambda _p, _a: "update_offset"))
+    poly._start_vertex_drag(0)
+    poly._move_vertex_to(0, poly.mapFromScene(QPointF(p1_before[0] + 35.0, p1_before[1] - 15.0)))
+    poly._finish_vertex_drag()
+    bnd = read_binding(poly.model, "P1", poly.point_adapter())
+    assert bnd.mode == MODE_RELATIVE
+    assert (bnd.dx, bnd.dy) == pytest.approx((35.0, -15.0), abs=1e-2)
+
+    # 3. Kéo P2 (Fixed) -> arr_v (bám poly_v.P2) tự động cascade chạy theo
+    p2_before = poly.point_adapter().read_point(poly.model, "P2")
+    new_p2 = (p2_before[0] + 30.0, p2_before[1] + 25.0)
+    poly._start_vertex_drag(1)
+    poly._move_vertex_to(1, poly.mapFromScene(QPointF(*new_p2)))
+    poly._finish_vertex_drag()
+    assert arr.point_adapter().read_point(arr.model, "P1") == pytest.approx(new_p2, abs=1e-2)
+
+
+
 
 

@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (
     QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -37,6 +38,10 @@ from PyQt6.QtWidgets import (
 from gui.dlg.point_binding_sheet import (
     add_combo_section_header,
     collect_anim_ref_entries,
+    collect_target_object_names,
+    collect_widget_outgoing_refs,
+    lookup_widget_point,
+    populate_ref_point_combo,
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from util import polygon_geometry as pg
@@ -65,8 +70,12 @@ from util.i18n import tr
 from util.math_util import format_number
 from util.point_binding import (
     MODE_ABSOLUTE,
+    MODE_CONST_FORM,
     MODE_FIXED,
+    MODE_FOLLOWING,
+    MODE_RELATIVE,
     MODE_RELTO,
+    REF_POINTS,
     PointBinding,
     extract_anim_ref_targets,
     is_anim_ref_expr,
@@ -81,7 +90,8 @@ from util.ref_graph import find_cycle
 _MODES = (
     (MODE_FIXED, "dialog.point_mode_fixed", "Fixed"),
     (MODE_ABSOLUTE, "dialog.point_mode_abs", "Absolute"),
-    (MODE_RELTO, "dialog.point_mode_relto", "Rel-to"),
+    (MODE_RELATIVE, "dialog.point_mode_rel", "Relative"),
+    (MODE_RELTO, "sheets.polygon_mode_relto", "Rel. to vertex"),
 )
 
 
@@ -146,7 +156,7 @@ class PolygonVertexPicker(QFrame):
 
     def _draw_area(self) -> QRectF:
         r = QRectF(self.rect())
-        return r.adjusted(24.0, 19.0, -24.0, -30.0)
+        return r.adjusted(24.0, 22.0, -24.0, -30.0)
 
     def _recompute_screen_points(self):
         self._screen_pts = []
@@ -316,7 +326,10 @@ class PolygonPointsSheet(PropertyDialogSheet):
         self.model = None
         self._rows = []       # [(point_name, mode_combo, ref_combo, x_edit, y_edit)]
         self._var_rows = []   # [(var_x_combo, var_y_combo)]
+        self._target_rows = []  # [(obj_combo, target_pt_combo, btn_snap, rel_obj_w, rel_pt_w, relto_ref_w, lbl_x, lbl_y)]
         self._saved_nums = [] # [(orig_x_scene, orig_y_scene)]
+        self._row_scene_points: List[Tuple[float, float]] = []
+        self._user_snapped_zero: List[bool] = []
         self._selected_index = 0
         self._loading = False
         self._loaded_once = False
@@ -392,24 +405,7 @@ class PolygonPointsSheet(PropertyDialogSheet):
         return self.widget
 
     def _lookup(self, target: str, ref_point: str):
-        t = (target or "").strip().lower()
-        if not t:
-            return None
-        w = self._owner_widget()
-        scene = w.scene() if w is not None and hasattr(w, "scene") else None
-        if scene is None:
-            return None
-        for it in scene.items():
-            if (getattr(it, "name", "") or "").strip().lower() != t:
-                continue
-            if hasattr(it, "read_point_live") and callable(it.read_point_live):
-                pt = it.read_point_live(ref_point or "P1")
-                if pt is not None:
-                    return pt
-            wm = getattr(it, "model", None)
-            if wm is not None:
-                return it.point_adapter().read_point(wm, ref_point)
-        return None
+        return lookup_widget_point(self._owner_widget(), target, ref_point)
 
     def _eval_var_design(self, expr: str):
         if not expr or not is_anim_ref_expr(expr):
@@ -504,6 +500,16 @@ class PolygonPointsSheet(PropertyDialogSheet):
         if row >= 0 and row < len(self._rows):
             self._select_vertex(row)
 
+    def _sync_detail_stack_policies(self):
+        cur = self._detail_stack.currentWidget()
+        for i in range(self._detail_stack.count()):
+            w = self._detail_stack.widget(i)
+            if w is cur:
+                w.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+            else:
+                w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self._detail_stack.adjustSize()
+
     def _select_vertex(self, index: int):
         if not self._rows:
             return
@@ -512,6 +518,7 @@ class PolygonPointsSheet(PropertyDialogSheet):
         pt_name = self._rows[idx][0]
         if idx < self._detail_stack.count():
             self._detail_stack.setCurrentIndex(idx)
+            self._sync_detail_stack_policies()
         self._detail_box.setTitle(
             tr("sheets.polygon_selected_vertex", "Selected vertex: {point}", point=pt_name)
         )
@@ -546,12 +553,25 @@ class PolygonPointsSheet(PropertyDialogSheet):
             return
         point, mode_combo, ref_combo, x_edit, y_edit = self._rows[row]
         var_x_cb, var_y_cb = self._var_rows[row]
+        obj_combo, target_pt_combo, _btn_snap, _w1, _w2, _w3, _lx, _ly = self._target_rows[row]
         mode = mode_combo.currentData() or MODE_ABSOLUTE
         mode_txt = mode_combo.currentText()
 
         if mode == MODE_FIXED:
             orig_x, orig_y = self._saved_nums[row]
             summary = f"({format_number(orig_x)}, {format_number(y_scene_to_user(orig_y))})"
+        elif mode == MODE_RELATIVE:
+            target = str(obj_combo.currentData() or "").strip()
+            ref_p = str(target_pt_combo.currentData() or "P1").strip() or "P1"
+            if not target:
+                summary = tr("sheets.polygon_no_target", "(no object)")
+            else:
+                sx = self._format_axis_summary(var_x_cb, x_edit)
+                sy = self._format_axis_summary(var_y_cb, y_edit)
+                no_var = not (var_x_cb.currentData() or var_y_cb.currentData())
+                is_zero = (no_var and abs(self._num(x_edit, 0.0)) < 1e-9
+                           and abs(self._num(y_edit, 0.0)) < 1e-9)
+                summary = f"{target}.{ref_p}" if is_zero else f"{target}.{ref_p} + ({sx}, {sy})"
         else:
             sx = self._format_axis_summary(var_x_cb, x_edit)
             sy = self._format_axis_summary(var_y_cb, y_edit)
@@ -576,85 +596,149 @@ class PolygonPointsSheet(PropertyDialogSheet):
         it_sum.setToolTip(summary)
         self.table.setItem(row, 2, it_sum)
 
-    def _make_row(self, row: int, point: str, others, binding, available_vars):
+    def _make_row(self, row: int, point: str, others, binding, available_vars,
+                  target_names=None, cur_scene_pt=None):
         page = QWidget(self._detail_stack)
         grid = QGridLayout(page)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(8)
         grid.setVerticalSpacing(6)
 
-        # Hàng 0: Mode + Reference vertex
+        # Hàng 0: Mode + contextual target/reference (Object cho Relative, Reference cho Rel-to)
         lbl_mode = QLabel(f"{tr('dialog.point_col_mode', 'Mode')}:", page)
         mode_combo = QComboBox(page)
-        mode_combo.setMinimumWidth(90)
-        for mode, key, default in _MODES:
-            mode_combo.addItem(tr(key, default), mode)
+        mode_combo.setMinimumWidth(104)
+        for m_val, key, default in _MODES:
+            mode_combo.addItem(tr(key, default), m_val)
 
-        lbl_ref = QLabel(tr("sheets.polygon_ref_vertex", "Reference:"), page)
-        ref_combo = QComboBox(page)
+        relto_ref_box = QWidget(page)
+        relto_ref_lay = QHBoxLayout(relto_ref_box)
+        relto_ref_lay.setContentsMargins(0, 0, 0, 0)
+        relto_ref_lay.setSpacing(6)
+        lbl_ref = QLabel(tr("sheets.polygon_ref_vertex", "Reference:"), relto_ref_box)
+        ref_combo = QComboBox(relto_ref_box)
         ref_combo.setMinimumWidth(68)
         for p in others:
             ref_combo.addItem(p, p)
+        relto_ref_lay.addWidget(lbl_ref)
+        relto_ref_lay.addWidget(ref_combo, 1)
+
+        rel_obj_box = QWidget(page)
+        rel_obj_lay = QHBoxLayout(rel_obj_box)
+        rel_obj_lay.setContentsMargins(0, 0, 0, 0)
+        rel_obj_lay.setSpacing(6)
+        lbl_obj = QLabel(tr("dialog.point_null_object", "Object") + ":", rel_obj_box)
+        obj_combo = QComboBox(rel_obj_box)
+        obj_combo.setMinimumWidth(120)
+        obj_combo.addItem(tr("dialog.point_select_object", "— Select object —"), "")
+        for nm in (target_names or ()):
+            obj_combo.addItem(nm, nm)
+        rel_obj_lay.addWidget(lbl_obj)
+        rel_obj_lay.addWidget(obj_combo, 1)
 
         row_mode = QHBoxLayout()
         row_mode.setContentsMargins(0, 0, 0, 0)
-        row_mode.setSpacing(6)
+        row_mode.setSpacing(8)
         row_mode.addWidget(mode_combo, 1)
-        row_mode.addSpacing(6)
-        row_mode.addWidget(lbl_ref)
-        row_mode.addWidget(ref_combo, 1)
+        row_mode.addWidget(relto_ref_box, 1)
+        row_mode.addWidget(rel_obj_box, 2)
 
         grid.addWidget(lbl_mode, 0, 0)
         grid.addLayout(row_mode, 0, 1, 1, 2)
 
-        # Hàng 1: X variable + X / Factor
+        # Hàng 1: Điểm mốc của vật đích + nút Snap (0, 0) (chỉ hiện khi mode == Relative)
+        lbl_tgt_pt = QLabel(tr("dialog.point_null_point", "Point") + ":", page)
+        rel_pt_box = QWidget(page)
+        rel_pt_lay = QHBoxLayout(rel_pt_box)
+        rel_pt_lay.setContentsMargins(0, 0, 0, 0)
+        rel_pt_lay.setSpacing(8)
+        target_pt_combo = QComboBox(rel_pt_box)
+        target_pt_combo.setMinimumWidth(96)
+        btn_snap = QToolButton(rel_pt_box)
+        btn_snap.setText(tr("dialog.point_snap_zero", "Snap (0, 0)"))
+        btn_snap.setToolTip(tr(
+            "dialog.point_snap_zero_tip",
+            "Set offset to (0, 0) to snap directly onto the reference point.",
+        ))
+        btn_snap.setCursor(Qt.CursorShape.PointingHandCursor)
+        rel_pt_lay.addWidget(target_pt_combo, 1)
+        rel_pt_lay.addWidget(btn_snap)
+        grid.addWidget(lbl_tgt_pt, 1, 0)
+        grid.addWidget(rel_pt_box, 1, 1, 1, 2)
+
+        # Hàng 2: X / dx variable + value / factor
         lbl_x = QLabel("X:", page)
         var_x_combo = self._build_var_combo(available_vars, binding.var_x, page)
         var_x_combo.setMinimumWidth(140)
         x_edit = QLineEdit(page)
         x_edit.setFixedWidth(96)
-        grid.addWidget(lbl_x, 1, 0)
-        grid.addWidget(var_x_combo, 1, 1)
-        grid.addWidget(x_edit, 1, 2)
+        grid.addWidget(lbl_x, 2, 0)
+        grid.addWidget(var_x_combo, 2, 1)
+        grid.addWidget(x_edit, 2, 2)
 
-        # Hàng 2: Y variable + Y / Factor
+        # Hàng 3: Y / dy variable + value / factor
         lbl_y = QLabel("Y:", page)
         var_y_combo = self._build_var_combo(available_vars, binding.var_y, page)
         var_y_combo.setMinimumWidth(140)
         y_edit = QLineEdit(page)
         y_edit.setFixedWidth(96)
-        grid.addWidget(lbl_y, 2, 0)
-        grid.addWidget(var_y_combo, 2, 1)
-        grid.addWidget(y_edit, 2, 2)
+        grid.addWidget(lbl_y, 3, 0)
+        grid.addWidget(var_y_combo, 3, 1)
+        grid.addWidget(y_edit, 3, 2)
         grid.setColumnStretch(1, 1)
 
         self._detail_stack.addWidget(page)
 
-        mode = binding.mode if binding.mode in (MODE_FIXED, MODE_ABSOLUTE, MODE_RELTO) \
-            else MODE_ABSOLUTE
+        mode = binding.mode
+        if mode == MODE_CONST_FORM:
+            mode = MODE_FIXED
+        elif mode == MODE_FOLLOWING:
+            mode = MODE_RELATIVE
+        if mode not in (MODE_FIXED, MODE_ABSOLUTE, MODE_RELATIVE, MODE_RELTO):
+            mode = MODE_ABSOLUTE
         idx = mode_combo.findData(mode)
         if idx >= 0:
             mode_combo.setCurrentIndex(idx)
-        if binding.ref_point:
+        if binding.ref_point and mode == MODE_RELTO:
             ridx = ref_combo.findData(binding.ref_point)
             if ridx >= 0:
                 ref_combo.setCurrentIndex(ridx)
 
-        orig_x = binding.dx if mode == MODE_RELTO else binding.x
-        orig_y = binding.dy if mode == MODE_RELTO else binding.y
-        if mode in (MODE_RELTO, MODE_ABSOLUTE):
-            x_edit.setText(format_number(binding.factor_x if binding.var_x else orig_x))
-            y_edit.setText(format_number(
-                binding.factor_y if binding.var_y else y_scene_to_user(orig_y)))
-            if binding.var_x:
-                var_x_combo.setProperty("_saved_val_text", format_number(orig_x))
-            if binding.var_y:
-                var_y_combo.setProperty("_saved_val_text", format_number(y_scene_to_user(orig_y)))
+        target_str = (binding.target or "").strip() if mode == MODE_RELATIVE else ""
+        if target_str:
+            t_idx = obj_combo.findData(target_str)
+            if t_idx < 0:
+                obj_combo.addItem(target_str, target_str)
+                t_idx = obj_combo.findData(target_str)
+            obj_combo.setCurrentIndex(max(t_idx, 0))
+        populate_ref_point_combo(
+            target_pt_combo,
+            self._owner_widget(),
+            str(obj_combo.currentData() or ""),
+            preferred=binding.ref_point or "P1",
+            fallback_points=REF_POINTS,
+        )
+
+        orig_x = binding.dx if mode in (MODE_RELTO, MODE_RELATIVE) else binding.x
+        orig_y = binding.dy if mode in (MODE_RELTO, MODE_RELATIVE) else binding.y
+        x_edit.setText(format_number(binding.factor_x if binding.var_x else orig_x))
+        y_edit.setText(format_number(
+            binding.factor_y if binding.var_y else y_scene_to_user(orig_y)))
+        if binding.var_x:
+            var_x_combo.setProperty("_saved_val_text", format_number(orig_x))
+        if binding.var_y:
+            var_y_combo.setProperty("_saved_val_text", format_number(y_scene_to_user(orig_y)))
 
         mode_combo.currentIndexChanged.connect(
-            lambda _i, r=row: self._on_row_edited(r, sync_enabled=True))
+            lambda _i, r=row: self._on_mode_changed(r))
         ref_combo.currentIndexChanged.connect(
-            lambda _i, r=row: self._on_row_edited(r))
+            lambda _i, r=row: self._on_relto_ref_changed(r))
+        obj_combo.currentIndexChanged.connect(
+            lambda _i, r=row: self._on_target_object_changed(r))
+        target_pt_combo.currentIndexChanged.connect(
+            lambda _i, r=row: self._on_target_point_changed(r))
+        btn_snap.clicked.connect(
+            lambda _checked=False, r=row: self._on_snap_zero_clicked(r))
         var_x_combo.currentIndexChanged.connect(
             lambda _i, r=row, cb=var_x_combo, ed=x_edit: (
                 self._on_var_changed(cb, ed), self._on_row_edited(r)))
@@ -664,11 +748,138 @@ class PolygonPointsSheet(PropertyDialogSheet):
         x_edit.textChanged.connect(lambda _t, r=row: self._on_row_edited(r))
         y_edit.textChanged.connect(lambda _t, r=row: self._on_row_edited(r))
 
+        rel_obj_w = (rel_obj_box,)
+        rel_pt_w = (lbl_tgt_pt, rel_pt_box)
         self._rows.append((point, mode_combo, ref_combo, x_edit, y_edit))
         self._var_rows.append((var_x_combo, var_y_combo))
+        self._target_rows.append((
+            obj_combo, target_pt_combo, btn_snap, rel_obj_w, rel_pt_w, relto_ref_box, lbl_x, lbl_y
+        ))
         self._saved_nums.append((orig_x, orig_y))
+        self._row_scene_points.append(
+            (float(cur_scene_pt[0]), float(cur_scene_pt[1]))
+            if cur_scene_pt is not None else (float(binding.x), float(binding.y))
+        )
+        self._user_snapped_zero.append(False)
         self._sync_row_enabled(row)
         self._refresh_summary_row(row)
+
+    def _current_vertex_scene_pos(self, row: int) -> Tuple[float, float]:
+        if 0 <= row < len(self._row_scene_points):
+            return self._row_scene_points[row]
+        base = self._base_scene_points()
+        if 0 <= row < len(base):
+            return base[row]
+        return (0.0, 0.0)
+
+    def _set_row_numeric_values(self, row: int, sx: float, sy_scene: float):
+        """Ghi nhanh toạ độ/khoảng lệch (sx, sy_scene) vào ô Fixed number của đỉnh `row` mà không phát preview kép."""
+        _pt, _mc, _rc, x_edit, y_edit = self._rows[row]
+        var_x_cb, var_y_cb = self._var_rows[row]
+        self._saved_nums[row] = (float(sx), float(sy_scene))
+        ux_txt = format_number(sx)
+        uy_txt = format_number(y_scene_to_user(sy_scene))
+        if var_x_cb.currentData():
+            var_x_cb.setProperty("_saved_val_text", ux_txt)
+        else:
+            x_edit.blockSignals(True)
+            x_edit.setText(ux_txt)
+            x_edit.blockSignals(False)
+        if var_y_cb.currentData():
+            var_y_cb.setProperty("_saved_val_text", uy_txt)
+        else:
+            y_edit.blockSignals(True)
+            y_edit.setText(uy_txt)
+            y_edit.blockSignals(False)
+
+    def _fill_relto_offset_from_current(self, row: int):
+        """Tính (dx, dy) = P_this - P_ref từ vị trí hiện tại để chuyển Rel-to/Reference không làm nhảy hình."""
+        _pt, _mc, ref_combo, _xe, _ye = self._rows[row]
+        ref_p = str(ref_combo.currentData() or "").strip().upper()
+        ref_idx = next((idx for idx, r in enumerate(self._rows) if r[0].upper() == ref_p), -1)
+        if ref_idx < 0 or ref_idx == row:
+            return
+        cur_pt = self._current_vertex_scene_pos(row)
+        ref_pt = self._current_vertex_scene_pos(ref_idx)
+        self._set_row_numeric_values(row, cur_pt[0] - ref_pt[0], cur_pt[1] - ref_pt[1])
+
+    def _fill_relative_offset_from_current(self, row: int):
+        """Tính (dx, dy) = P_this - Target.Point từ vị trí hiện tại để chọn vật/điểm đích không làm nhảy đỉnh."""
+        obj_combo, target_pt_combo, _btn_snap, _w1, _w2, _w3, _lx, _ly = self._target_rows[row]
+        target = str(obj_combo.currentData() or "").strip()
+        if not target:
+            self._set_row_numeric_values(row, 0.0, 0.0)
+            return
+        ref_p = str(target_pt_combo.currentData() or "P1").strip() or "P1"
+        tgt_pt = self._lookup(target, ref_p)
+        if tgt_pt is None:
+            return
+        cur_pt = self._current_vertex_scene_pos(row)
+        self._set_row_numeric_values(row, cur_pt[0] - tgt_pt[0], cur_pt[1] - tgt_pt[1])
+
+    def _on_mode_changed(self, row: int):
+        if getattr(self, "_loading", False):
+            self._sync_row_enabled(row)
+            return
+        _pt, mode_combo, _rc, _xe, _ye = self._rows[row]
+        mode = mode_combo.currentData() or MODE_ABSOLUTE
+        self._user_snapped_zero[row] = False
+        cur_pt = self._current_vertex_scene_pos(row)
+        if mode in (MODE_ABSOLUTE, MODE_FIXED):
+            self._set_row_numeric_values(row, cur_pt[0], cur_pt[1])
+        elif mode == MODE_RELTO:
+            self._fill_relto_offset_from_current(row)
+        elif mode == MODE_RELATIVE:
+            self._fill_relative_offset_from_current(row)
+        self._sync_row_enabled(row)
+        self._sync_detail_stack_policies()
+        self._refresh_summary_row(row)
+        self._on_live_preview_trigger()
+
+    def _on_relto_ref_changed(self, row: int):
+        if not getattr(self, "_loading", False):
+            mode = self._rows[row][1].currentData()
+            if mode == MODE_RELTO:
+                self._fill_relto_offset_from_current(row)
+        self._refresh_summary_row(row)
+        self._on_live_preview_trigger()
+
+    def _on_target_object_changed(self, row: int):
+        obj_combo, target_pt_combo, _btn_snap, _w1, _w2, _w3, _lx, _ly = self._target_rows[row]
+        target = str(obj_combo.currentData() or "").strip()
+        if not target:
+            self._user_snapped_zero[row] = False
+        populate_ref_point_combo(
+            target_pt_combo, self._owner_widget(), target, fallback_points=REF_POINTS
+        )
+        if not getattr(self, "_loading", False):
+            mode = self._rows[row][1].currentData()
+            if mode == MODE_RELATIVE and not self._user_snapped_zero[row]:
+                self._fill_relative_offset_from_current(row)
+        self._sync_row_enabled(row)
+        self._refresh_summary_row(row)
+        self._on_live_preview_trigger()
+
+    def _on_target_point_changed(self, row: int):
+        if not getattr(self, "_loading", False):
+            mode = self._rows[row][1].currentData()
+            if mode == MODE_RELATIVE and not self._user_snapped_zero[row]:
+                self._fill_relative_offset_from_current(row)
+        self._refresh_summary_row(row)
+        self._on_live_preview_trigger()
+
+    def _on_snap_zero_clicked(self, row: int):
+        self._user_snapped_zero[row] = True
+        var_x_cb, var_y_cb = self._var_rows[row]
+        for cb in (var_x_cb, var_y_cb):
+            cb.blockSignals(True)
+            cb.setCurrentIndex(0)
+            cb.setProperty("_was_var", False)
+            cb.blockSignals(False)
+        self._set_row_numeric_values(row, 0.0, 0.0)
+        self._sync_row_enabled(row)
+        self._refresh_summary_row(row)
+        self._on_live_preview_trigger()
 
     def _on_row_edited(self, row: int, sync_enabled: bool = False):
         if sync_enabled:
@@ -781,38 +992,12 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 return False
 
         # Lưu lại cấu hình binding đang có của các đỉnh còn lại
-        old_bindings = {}
-        for i, (point, mode_combo, ref_combo, x_edit, y_edit) in enumerate(self._rows):
-            var_x_cb, var_y_cb = self._var_rows[i]
-            orig_x, orig_y = self._saved_nums[i]
-            mode = mode_combo.currentData() or MODE_ABSOLUTE
-            vx = str(var_x_cb.currentData() or "").strip()
-            vy = str(var_y_cb.currentData() or "").strip()
-            if mode == MODE_FIXED:
-                old_bindings[point] = PointBinding(mode=MODE_FIXED, x=orig_x, y=orig_y)
-            elif mode == MODE_RELTO:
-                old_bindings[point] = PointBinding(
-                    mode=MODE_RELTO,
-                    ref_point=str(ref_combo.currentData() or ""),
-                    dx=orig_x if vx else self._num(x_edit, 0.0),
-                    dy=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
-                    var_x=vx, var_y=vy,
-                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
-                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
-                )
-            else:
-                old_bindings[point] = PointBinding(
-                    mode=MODE_ABSOLUTE,
-                    x=orig_x if vx else self._num(x_edit, 0.0),
-                    y=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
-                    var_x=vx, var_y=vy,
-                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
-                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
-                )
+        old_bindings = {self._rows[i][0]: self._binding_from_row(i) for i in range(len(self._rows))}
 
         new_names = tuple(f"P{i + 1}" for i in range(new_count))
         extra = [v for b in old_bindings.values() for v in (b.var_x, b.var_y) if v]
         available_vars = self._available_variables(extra_vars=extra)
+        target_names = collect_target_object_names(self._owner_widget())
 
         self._loading = True
         try:
@@ -822,7 +1007,10 @@ class PolygonPointsSheet(PropertyDialogSheet):
             self.table.setRowCount(new_count)
             self._rows = []
             self._var_rows = []
+            self._target_rows = []
             self._saved_nums = []
+            self._row_scene_points = []
+            self._user_snapped_zero = []
             for i, (pt_name, (sx, sy)) in enumerate(zip(new_names, self._pending_scene_points)):
                 others = [p for p in new_names if p != pt_name]
                 b = old_bindings.get(pt_name)
@@ -832,13 +1020,18 @@ class PolygonPointsSheet(PropertyDialogSheet):
                     b = PointBinding(mode=MODE_ABSOLUTE, x=sx, y=sy)
                 else:
                     # Cập nhật tọa độ tĩnh mới cho đỉnh đã dịch chuyển chỉ số sau khi chèn/bớt
-                    if b.mode == MODE_ABSOLUTE and not b.var_x:
+                    if b.mode == MODE_ABSOLUTE:
                         b = PointBinding(
-                            mode=b.mode, x=sx, y=sy if not b.var_y else b.y,
+                            mode=b.mode,
+                            x=sx if not b.var_x else b.x,
+                            y=sy if not b.var_y else b.y,
                             var_x=b.var_x, var_y=b.var_y,
                             factor_x=b.factor_x, factor_y=b.factor_y,
                         )
-                self._make_row(i, pt_name, others, b, available_vars)
+                self._make_row(
+                    i, pt_name, others, b, available_vars,
+                    target_names=target_names, cur_scene_pt=(sx, sy),
+                )
             self._select_vertex(min(self._selected_index, new_count - 1))
         finally:
             self._loading = False
@@ -880,6 +1073,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
         except Exception:
             self._refresh_picker()
             return
+        if len(coords) == len(points):
+            self._row_scene_points = [coords[p] for p in points]
         self._refresh_picker(coords)
         if hasattr(self.widget, "preview_polygon_scene_points"):
             pts_list = [coords[p] for p in points if p in coords and coords[p] is not None]
@@ -892,48 +1087,86 @@ class PolygonPointsSheet(PropertyDialogSheet):
         else:
             self.widget.preview_points_visual(coords)
 
+    def _binding_from_row(self, row: int) -> PointBinding:
+        _, mode_combo, ref_combo, x_edit, y_edit = self._rows[row]
+        var_x_cb, var_y_cb = self._var_rows[row]
+        obj_combo, target_pt_combo, _btn_snap, _w1, _w2, _w3, _lx, _ly = self._target_rows[row]
+        orig_x, orig_y = self._saved_nums[row]
+        mode = mode_combo.currentData() or MODE_ABSOLUTE
+        vx = str(var_x_cb.currentData() or "").strip()
+        vy = str(var_y_cb.currentData() or "").strip()
+        if mode == MODE_FIXED:
+            return PointBinding(mode=MODE_FIXED)
+        if mode == MODE_RELATIVE:
+            return PointBinding(
+                mode=MODE_RELATIVE,
+                target=str(obj_combo.currentData() or "").strip(),
+                ref_point=str(target_pt_combo.currentData() or "P1").strip() or "P1",
+                dx=orig_x if vx else self._num(x_edit, 0.0),
+                dy=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+                var_x=vx, var_y=vy,
+                factor_x=self._num(x_edit, 1.0) if vx else 1.0,
+                factor_y=self._num(y_edit, 1.0) if vy else 1.0,
+            )
+        if mode == MODE_RELTO:
+            return PointBinding(
+                mode=MODE_RELTO,
+                ref_point=str(ref_combo.currentData() or ""),
+                dx=orig_x if vx else self._num(x_edit, 0.0),
+                dy=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+                var_x=vx, var_y=vy,
+                factor_x=self._num(x_edit, 1.0) if vx else 1.0,
+                factor_y=self._num(y_edit, 1.0) if vy else 1.0,
+            )
+        return PointBinding(
+            mode=MODE_ABSOLUTE,
+            x=orig_x if vx else self._num(x_edit, 0.0),
+            y=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+            var_x=vx, var_y=vy,
+            factor_x=self._num(x_edit, 1.0) if vx else 1.0,
+            factor_y=self._num(y_edit, 1.0) if vy else 1.0,
+        )
+
     def _write_rows_to_model(self, target_model):
-        for i, (point, mode_combo, ref_combo, x_edit, y_edit) in enumerate(self._rows):
-            var_x_cb, var_y_cb = self._var_rows[i]
-            orig_x, orig_y = self._saved_nums[i]
-            mode = mode_combo.currentData() or MODE_ABSOLUTE
-            vx = str(var_x_cb.currentData() or "").strip()
-            vy = str(var_y_cb.currentData() or "").strip()
-            if mode == MODE_FIXED:
-                binding = PointBinding(mode=MODE_FIXED)
-            elif mode == MODE_RELTO:
-                binding = PointBinding(
-                    mode=MODE_RELTO,
-                    ref_point=str(ref_combo.currentData() or ""),
-                    dx=orig_x if vx else self._num(x_edit, 0.0),
-                    dy=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
-                    var_x=vx, var_y=vy,
-                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
-                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
-                )
-            else:
-                binding = PointBinding(
-                    mode=MODE_ABSOLUTE,
-                    x=orig_x if vx else self._num(x_edit, 0.0),
-                    y=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
-                    var_x=vx, var_y=vy,
-                    factor_x=self._num(x_edit, 1.0) if vx else 1.0,
-                    factor_y=self._num(y_edit, 1.0) if vy else 1.0,
-                )
-            write_binding(target_model, point, binding)
+        for i, row_data in enumerate(self._rows):
+            write_binding(target_model, row_data[0], self._binding_from_row(i))
 
     def _sync_row_enabled(self, row: int):
         _, mode_combo, ref_combo, x_edit, y_edit = self._rows[row]
         var_x_combo, var_y_combo = self._var_rows[row]
+        obj_combo, target_pt_combo, btn_snap, rel_obj_w, rel_pt_w, relto_ref_box, lbl_x, lbl_y = (
+            self._target_rows[row]
+        )
         mode = mode_combo.currentData()
-        active = mode in (MODE_ABSOLUTE, MODE_RELTO)
+        is_rel = (mode == MODE_RELATIVE)
+        is_relto = (mode == MODE_RELTO)
+        has_target = bool(str(obj_combo.currentData() or "").strip())
+
+        for w in rel_obj_w:
+            w.setVisible(is_rel)
+        for w in rel_pt_w:
+            w.setVisible(is_rel)
+        relto_ref_box.setVisible(is_relto)
+
+        obj_combo.setEnabled(is_rel)
+        target_pt_combo.setEnabled(is_rel and has_target)
+        btn_snap.setEnabled(is_rel and has_target)
+        ref_combo.setEnabled(is_relto)
+
+        active = mode in (MODE_ABSOLUTE, MODE_RELTO) or (is_rel and has_target)
         var_x_combo.setEnabled(active)
         var_y_combo.setEnabled(active)
         x_edit.setEnabled(active)
         y_edit.setEnabled(active)
         x_edit.setReadOnly(not bool(var_x_combo.currentData()))
         y_edit.setReadOnly(not bool(var_y_combo.currentData()))
-        ref_combo.setEnabled(mode == MODE_RELTO)
+
+        if mode in (MODE_RELATIVE, MODE_RELTO):
+            lbl_x.setText(tr("dialog.point_lbl_dx", "dx:"))
+            lbl_y.setText(tr("dialog.point_lbl_dy", "dy:"))
+        else:
+            lbl_x.setText("X:")
+            lbl_y.setText("Y:")
 
     # ------------------------------------------------------------------
     def load_properties(self, model):
@@ -944,7 +1177,10 @@ class PolygonPointsSheet(PropertyDialogSheet):
             self._pending_scene_points = None
             self._rows = []
             self._var_rows = []
+            self._target_rows = []
             self._saved_nums = []
+            self._row_scene_points = []
+            self._user_snapped_zero = []
             points = tuple(getattr(self.widget, "point_names", ()) or ())
             if (not points or (self.widget is not None and len(points) != self.widget._point_count())) and self.widget is not None:
                 self.widget.point_names = tuple(
@@ -955,12 +1191,18 @@ class PolygonPointsSheet(PropertyDialogSheet):
             bindings = [read_binding(model, p, self.geometry) for p in points]
             extra = [v for b in bindings for v in (b.var_x, b.var_y) if v]
             available_vars = self._available_variables(extra_vars=extra)
+            target_names = collect_target_object_names(self._owner_widget())
 
             self._clear_detail_stack()
             self.table.setRowCount(len(points))
             for i, (point, binding) in enumerate(zip(points, bindings)):
                 others = [p for p in points if p != point]
-                self._make_row(i, point, others, binding, available_vars)
+                scene_pt = (self._initial_scene_points[i]
+                            if i < len(self._initial_scene_points) else None)
+                self._make_row(
+                    i, point, others, binding, available_vars,
+                    target_names=target_names, cur_scene_pt=scene_pt,
+                )
             self._loaded_closed = bool(model.get_int(ATTR_IS_CLOSED, 1))
             self.chk_closed.setChecked(self._loaded_closed)
             if points:
@@ -976,10 +1218,11 @@ class PolygonPointsSheet(PropertyDialogSheet):
     def _ui_snapshot(self):
         return tuple(
             (point, mode_combo.currentData(), ref_combo.currentData(),
+             tgt_row[0].currentData(), tgt_row[1].currentData(),
              var_x_cb.currentData(), x_edit.text().strip(),
              var_y_cb.currentData(), y_edit.text().strip())
-            for (point, mode_combo, ref_combo, x_edit, y_edit), (var_x_cb, var_y_cb)
-            in zip(self._rows, self._var_rows)
+            for (point, mode_combo, ref_combo, x_edit, y_edit), (var_x_cb, var_y_cb), tgt_row
+            in zip(self._rows, self._var_rows, self._target_rows)
         )
 
     def is_dirty(self) -> bool:
@@ -1105,7 +1348,7 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 "Circular P1/P2 reference: {path}. Two elements cannot "
                 "reference each other's points.", path=" -> ".join(cycle))
 
-        # Chặn vòng tham chiếu chéo đối tượng qua <Obj>.prop trong X var / Y var.
+        # Chặn vòng tham chiếu chéo đối tượng qua Relative target hoặc <Obj>.prop trong X/Y.
         cross_cycle = self._detect_cross_object_cycle()
         if cross_cycle:
             return False, self.table, tr(
@@ -1126,9 +1369,16 @@ class PolygonPointsSheet(PropertyDialogSheet):
         if not my_name:
             return None
         my_refs = set()
-        for (point, mode_combo, _ref_c, _xe, _ye), (vxc, vyc) in zip(self._rows, self._var_rows):
-            if mode_combo.currentData() == MODE_FIXED:
+        for idx, ((point, mode_combo, _ref_c, _xe, _ye), (vxc, vyc)) in enumerate(
+            zip(self._rows, self._var_rows)
+        ):
+            mode = mode_combo.currentData()
+            if mode == MODE_FIXED:
                 continue
+            if mode == MODE_RELATIVE and idx < len(self._target_rows):
+                tgt = str(self._target_rows[idx][0].currentData() or "").strip().lower()
+                if tgt:
+                    my_refs.add(tgt)
             my_refs.update(extract_anim_ref_targets(str(vxc.currentData() or "")))
             my_refs.update(extract_anim_ref_targets(str(vyc.currentData() or "")))
         if not my_refs:
@@ -1146,7 +1396,7 @@ class PolygonPointsSheet(PropertyDialogSheet):
             if not nm:
                 continue
             names.add(nm)
-            graph[nm] = point_binding_targets(wm, getattr(it, "point_names", ("P1", "P2")))
+            graph[nm] = collect_widget_outgoing_refs(wm, it)
         for nm in list(graph):
             graph[nm] = (graph[nm] & names) - {nm}
         return find_cycle(graph, my_name)

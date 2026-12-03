@@ -779,6 +779,8 @@
     "polygon_col_summary": "Position / Bindung",
     "polygon_preview_tip": "Ecke zum Auswählen anklicken",
     "polygon_ref_vertex": "Bezugsecke:",
+    "polygon_mode_relto": "Zu Ecke",
+    "polygon_no_target": "(kein Objekt)",
     "sb_initial_value": "Anfangswert:",
     "sb_ph_target_var": "Optionaler Variablenname",
     "sb_target_var": "Zielvariable:",

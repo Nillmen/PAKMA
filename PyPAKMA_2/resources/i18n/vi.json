@@ -779,6 +779,8 @@
     "polygon_col_summary": "Tọa độ / Liên kết",
     "polygon_preview_tip": "Bấm vào đỉnh để chọn",
     "polygon_ref_vertex": "Đỉnh mốc:",
+    "polygon_mode_relto": "Theo đỉnh",
+    "polygon_no_target": "(chưa chọn vật)",
     "sb_initial_value": "Giá trị ban đầu:",
     "sb_ph_target_var": "Tên biến đích tuỳ chọn",
     "sb_target_var": "Biến đích:",

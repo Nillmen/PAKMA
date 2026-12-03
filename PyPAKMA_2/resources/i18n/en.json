@@ -779,6 +779,8 @@
     "polygon_col_summary": "Position / Binding",
     "polygon_preview_tip": "Click a vertex to select",
     "polygon_ref_vertex": "Reference:",
+    "polygon_mode_relto": "Rel. to vertex",
+    "polygon_no_target": "(no object)",
     "sb_initial_value": "Initial value:",
     "sb_ph_target_var": "Optional variable name",
     "sb_target_var": "Target variable:",

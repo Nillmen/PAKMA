@@ -31,7 +31,7 @@ from util.constants import (
     POLYGON_VERTEX_HANDLE_SIZE, POLYGON_VERTEX_HIT_RADIUS,
     POLYGON_EDGE_HIT_DIST, POLYGON_COLLINEAR_TOL, POLYGON_VERTEX_HOT_COLOR,
     ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS,
-    ATTR_POINTS_COUNT, ATTR_IS_CLOSED,
+    ATTR_POINTS_COUNT, ATTR_IS_CLOSED, POS_SOURCE_POINTS,
     MENU_EDIT_PATH, MENU_POLYGON_POINTS,
 )
 from util.i18n import tr
@@ -101,6 +101,8 @@ class PolygonWidget(Widget):
         self._hover_index = -1
         self._hover_edge = -1
         self._drag_state: Optional[dict] = None
+        self._drag_start_scene_pt: Optional[QPointF] = None
+        self._drag_model_snapshot: Optional[dict] = None
 
         # Cờ nội bộ: chặn setRect() tự co giãn đỉnh khi đang nạp file / đồng bộ
         # bao ngoài, tránh tích luỹ sai số và làm méo hình.
@@ -553,6 +555,14 @@ class PolygonWidget(Widget):
         """Bắt đầu kéo đỉnh; state cho phép gộp cả lần chèn đỉnh vào một lệnh Undo."""
         self._drag_index = index
         self._drag_state = state or self.get_edit_state()
+        self._drag_model_snapshot = (
+            dict(self.model.data) if getattr(self, "model", None) is not None else None
+        )
+        self._drag_start_scene_pt = None
+        if state is None:
+            pts = self._raw_points()
+            if 0 <= index < len(pts):
+                self._drag_start_scene_pt = self.mapToScene(pts[index])
         self.setCursor(Qt.CursorShape.SizeAllCursor)
 
     def _move_vertex_to(self, index: int, local: QPointF):
@@ -565,14 +575,73 @@ class PolygonWidget(Widget):
 
     def _finish_vertex_drag(self):
         old = self._drag_state
+        drag_idx = self._drag_index
+        drag_start = self._drag_start_scene_pt
+        model_snap = self._drag_model_snapshot
         self._drag_state = None
         self._drag_index = -1
+        self._drag_start_scene_pt = None
+        self._drag_model_snapshot = None
         self.setCursor(Qt.CursorShape.ArrowCursor)
         if old is None:
             return
         new = self.get_edit_state()
         if self._states_equal(old, new):
             return
+
+        mdl = getattr(self, "model", None)
+        if (drag_start is not None and mdl is not None and drag_idx >= 0
+                and self.effective_pos_source() == POS_SOURCE_POINTS):
+            try:
+                from util.point_binding import (
+                    detach_point_bindings_for_targets,
+                    detach_point_bindings_to_fixed,
+                    find_broken_point_links,
+                    find_dangling_point_targets,
+                    update_point_binding_offsets,
+                )
+                geom = self.point_adapter()
+                pts_all = getattr(self, "point_names", ("P1", "P2"))
+                alive_names = Widget.scene_widget_names(self.scene())
+                dangling = (
+                    find_dangling_point_targets(mdl, pts_all, alive_names)
+                    if alive_names is not None else set()
+                )
+                if dangling:
+                    detach_point_bindings_for_targets(mdl, pts_all, dangling, geometry=geom)
+                pt_u = f"P{drag_idx + 1}"
+                cur_xy = geom.read_point(mdl, pt_u)
+                if cur_xy is not None:
+                    dpt = (cur_xy[0] - drag_start.x(), cur_xy[1] - drag_start.y())
+                    if abs(dpt[0]) >= 0.5 or abs(dpt[1]) >= 0.5:
+                        broken = find_broken_point_links(
+                            mdl,
+                            points=[pt_u],
+                            moved_points=[pt_u],
+                            deltas={},
+                            self_name=getattr(self, "name", ""),
+                            own_delta=dpt,
+                            geometry=geom,
+                            existing_targets=alive_names,
+                        )
+                        if broken:
+                            action = self._ask_point_link_change_for_self(broken)
+                            if action == "cancel":
+                                self.restore_edit_state(old)
+                                if model_snap is not None:
+                                    mdl.data.clear()
+                                    mdl.data.update(model_snap)
+                                Widget.cascade_formula_updates(self)
+                                return
+                            if action == "update_offset":
+                                update_point_binding_offsets(mdl, broken, geometry=geom)
+                            elif action == "detach":
+                                detach_point_bindings_to_fixed(mdl, broken, geometry=geom)
+            except Exception:
+                pass
+
+        self.sync_point_binding_cache_from_geometry()
+        Widget.cascade_formula_updates(self)
         from gui.command.polygon_edit_cmd import PolygonEditCommand
         cmd = PolygonEditCommand(self, old, new)
         processor = self._command_processor()
