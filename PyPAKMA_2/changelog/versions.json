@@ -1,17 +1,32 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.11.5",
+  "current_version": "0.11.6",
   "current_week": 12,
-  "versioning": "0.11.y - tuần 12 (26/11 - 03/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12",
+  "versioning": "0.11.y - tuần 12 (26/11 - 04/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12",
   "versions": [
+    {
+      "version": "0.11.6",
+      "week": 12,
+      "release_date": "2026-12-04",
+      "title": "Hiển thị nhãn điểm P1..PN cho Đa giác & nâng cấp nhãn điểm mốc trên Vùng vẽ",
+      "summary": "Bản 0.11.6 bổ sung hiển thị trực quan các nhãn điểm P1..PN cho Đa giác trên vùng vẽ khi chọn và ở chế độ Sửa đường viền. Đồng thời, toàn bộ nhãn điểm P1/P2/P3 của các phần tử hoạt họa được nâng cấp thành khung thẻ nền sáng tương phản cao kèm vạch dẫn mảnh, tự đẩy ra ngoài thân hình (kể cả góc lõm và thang chia ngang) và giữ chữ đứng thẳng khi xoay để không còn lẫn vào hình. Định dạng tệp .pap/.pm cũ vẫn tương thích ngược.",
+      "is_current": true,
+      "file": "releases/0.11.6.md",
+      "highlights": [
+        "Hiển thị đầy đủ nhãn đỉnh P1..PN trên Vùng vẽ cho Đa giác ở cả chọn thường lẫn Sửa đường viền",
+        "Nâng cấp nhãn P1/P2/P3 thành khung thẻ nền sáng tương phản cao kèm vạch dẫn mảnh, hết lẫn vào nền đậm",
+        "Tự đẩy nhãn ra ngoài hình theo hình học từng phần tử (né số chia thang ngang, xử lý góc lõm, chống đè thân)",
+        "Giữ chữ nhãn đứng thẳng khi xoay và chống chồng chéo nhãn cho đa giác nhiều đỉnh mà không tạo vết hằn"
+      ]
+    },
     {
       "version": "0.11.5",
       "week": 12,
       "release_date": "2026-12-03",
       "title": "Nâng cấp Đa giác toàn diện, đồng bộ Xem trước Hiển thị & sửa lỗi tương tác Vùng vẽ",
       "summary": "Bản 0.11.5 đồng bộ Bàn cảm ứng, 5 điều khiển tương tác, 6 đồng hồ đo và khung Xem trước thẻ Hiển thị cho mọi phần tử hoạt họa. Hộp thoại Đa giác được nâng cấp theo bố cục Master-Detail với chế độ bám Relative, chọn Điểm neo, công thức từng đỉnh và sơ đồ phóng to kính lúp giữ nguyên kích thước cửa sổ. Bản này cũng khắc phục lỗi kéo khối Mô hình, Sao chép/Dán lệch vị trí, lưu sau khi xoá hết, dọn Dự án mới và thêm Hoàn tác kéo đỉnh Tam giác. Tệp .pap/.pm cũ vẫn tương thích ngược.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.11.5.md",
       "highlights": [
         "Nâng cấp Đa giác: bố cục Master-Detail, chế độ Relative, chọn Anchor, công thức từng đỉnh & sơ đồ phóng to",
