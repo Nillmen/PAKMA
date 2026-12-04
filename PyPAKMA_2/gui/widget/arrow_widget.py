@@ -46,18 +46,10 @@ class ArrowWidget(Widget):
         pd.add_sheet(OrtSheet(pd))
 
     def _draw_p1p2_markers(self, painter: QPainter):
-        """Vẽ nhãn P1/P2 tại 2 điểm mút khi được chọn (giống rect/oval)."""
+        """Vẽ pill nhãn P1/P2 đẩy ra ngoài 2 đầu mút khi được chọn."""
         if not self.isSelected():
             return
-        painter.save()
-        painter.setPen(QPen(self.point_marker_color(), 1.0))
-        font = painter.font()
-        font.setPointSize(8)
-        font.setBold(True)
-        painter.setFont(font)
-        painter.drawText(self.p_from + QPointF(6.0, -6.0), "P1")
-        painter.drawText(self.p_to + QPointF(6.0, 14.0), "P2")
-        painter.restore()
+        self.paint_segment_point_markers(painter, self.p_from, self.p_to)
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_ARROW}1", parent=None,
                  width: float = ARROW_DEFAULT_WIDTH, height: float = ARROW_DEFAULT_HEIGHT):
@@ -120,7 +112,13 @@ class ArrowWidget(Widget):
             p1 = QPointF(0.0, 0.0)
         if math.isnan(p2.x()) or math.isnan(p2.y()):
             p2 = p1
-        margin = max(getattr(self, "breadth", 24.0) or 24.0, getattr(self, "head_size", 20.0) or 20.0, 24.0) + 12.0
+        from util.constants import POINT_MARKER_MARGIN
+        margin = max(
+            getattr(self, "breadth", 24.0) or 24.0,
+            getattr(self, "head_size", 20.0) or 20.0,
+            24.0,
+            POINT_MARKER_MARGIN,
+        ) + 12.0
         min_x = min(p1.x(), p2.x()) - margin
         min_y = min(p1.y(), p2.y()) - margin
         max_x = max(p1.x(), p2.x()) + margin

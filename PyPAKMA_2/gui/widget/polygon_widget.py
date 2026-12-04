@@ -363,9 +363,9 @@ class PolygonWidget(Widget):
     # Hình học / hiển thị
     # ------------------------------------------------------------------
     def boundingRect(self) -> QRectF:
-        """Bao trọn cả khung chọn và toàn bộ các đỉnh đa giác để tuyệt đối không bị khuất/xén hình."""
-        from util.constants import RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
-        margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 6.0
+        """Bao trọn cả khung chọn, toàn bộ các đỉnh đa giác và pill nhãn P1..PN để không bị khuất/xén hình."""
+        from util.constants import POINT_MARKER_MARGIN, RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
+        margin = max(RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 6.0, POINT_MARKER_MARGIN + 8.0)
         poly_r = self.get_points().boundingRect()
         return self._rect.united(poly_r).adjusted(-margin, -margin, margin, margin)
 
@@ -932,14 +932,26 @@ class PolygonWidget(Widget):
         # 2. Khi được chọn
         if self.isSelected():
             r = self.rect()
+            hot_index = -1
             if self._vertex_edit_mode:
                 self._paint_vertex_edit(painter, poly)
+                hot_index = self._drag_index if self._drag_index >= 0 else self._hover_index
             else:
                 painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
                 sel_fill = QColor(COLOR_SELECTION_FILL)
                 sel_fill.setAlpha(SELECTION_FILL_ALPHA)
                 painter.setBrush(QBrush(sel_fill))
                 painter.drawRect(r.adjusted(1, 1, -1, -1))
+
+            # Vẽ nhãn điểm P1..PN đẩy ra ngoài từng đỉnh (tránh lẫn vào hình, đồng nhất các đối tượng khác)
+            pts_list = [poly.at(i) for i in range(poly.count())]
+            self.paint_polygon_point_markers(
+                painter,
+                pts_list,
+                closed=self._is_closed(),
+                highlight_index=hot_index,
+                draw_dots=not self._vertex_edit_mode,
+            )
 
         painter.restore()
 

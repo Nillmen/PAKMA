@@ -177,16 +177,9 @@ class RectWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRect(r.adjusted(1, 1, -1, -1))
 
-        # 4. Marker P1/P2 (nhu PAKMA) khi duoc chon: hai diem cheo dinh nghia hinh.
+        # 4. Marker P1/P2 (như PAKMA) khi được chọn: pill đẩy ngoài 2 góc chéo hộp bao.
         if self.isSelected() and self.resize_handle_positions == TWO_CORNER_HANDLES:
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(self.point_marker_color(), 1.0))
-            font = painter.font()
-            font.setPointSize(8)
-            font.setBold(True)
-            painter.setFont(font)
-            painter.drawText(r.topLeft() + QPointF(3.0, -3.0), "P1")
-            painter.drawText(r.bottomRight() + QPointF(3.0, 11.0), "P2")
+            self.paint_bbox_point_markers(painter, r)
 
         # 5. Vẽ 4 nhãn biên (Top / Bottom / Left / Right) nếu có
         self._paint_border_labels(painter)

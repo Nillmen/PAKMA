@@ -2219,6 +2219,294 @@ class Widget(QGraphicsItem):
         except Exception:
             return QColor(DEFAULT_POINT_MARKER_COLOR)
 
+    def _measure_point_marker_pill(self, painter: QPainter, label: str, compact: bool = False):
+        """Đo font và kích thước nửa chiều rộng/cao (hw, hh) cho pill nhãn điểm P1..PN."""
+        from PyQt6.QtGui import QFontMetricsF
+        from util.constants import (
+            POINT_MARKER_FONT_SIZE,
+            POINT_MARKER_FONT_SIZE_COMPACT,
+            POINT_MARKER_PAD_X,
+            POINT_MARKER_PAD_Y,
+        )
+        font = painter.font()
+        font.setPointSize(POINT_MARKER_FONT_SIZE_COMPACT if compact else POINT_MARKER_FONT_SIZE)
+        font.setBold(True)
+        fm = QFontMetricsF(font)
+        tw = fm.horizontalAdvance(label)
+        th = fm.height()
+        hw = tw / 2.0 + POINT_MARKER_PAD_X
+        hh = th / 2.0 + POINT_MARKER_PAD_Y
+        return font, hw, hh
+
+    def _draw_point_marker_pill(
+        self,
+        painter: QPainter,
+        anchor_pt: QPointF,
+        center_pt: QPointF,
+        label: str,
+        *,
+        compact: bool = False,
+        highlighted: bool = False,
+        draw_dot: bool = False,
+        draw_leader: bool = True,
+    ) -> QRectF:
+        """Vẽ 1 pill nhãn điểm P1..PN nền trắng tương phản cao, viền theo màu marker và vạch nối ngắn."""
+        from util.constants import (
+            COLOR_POLY_PICKER_FILL,
+            COLOR_POLY_PICKER_SELECTED,
+            COLOR_TEXT_WHITE,
+            POINT_MARKER_BG,
+            POINT_MARKER_BORDER_ALPHA,
+            POINT_MARKER_CORNER_RADIUS,
+            POINT_MARKER_DOT_RADIUS,
+            POINT_MARKER_LEADER_ALPHA,
+        )
+
+        font, hw, hh = self._measure_point_marker_pill(painter, label, compact=compact)
+        pill = QRectF(center_pt.x() - hw, center_pt.y() - hh, hw * 2.0, hh * 2.0)
+
+        accent = QColor(COLOR_POLY_PICKER_SELECTED) if highlighted else self.point_marker_color()
+        border_col = QColor(accent)
+        border_col.setAlpha(240 if highlighted else POINT_MARKER_BORDER_ALPHA)
+        bg_col = QColor(COLOR_POLY_PICKER_FILL) if highlighted else QColor(*POINT_MARKER_BG)
+        if highlighted:
+            bg_col.setAlpha(245)
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        # 1. Vạch nối mảnh từ điểm mốc tới pill (pill vẽ đè lên sau nên không xuyên qua chữ)
+        if draw_leader and math.hypot(center_pt.x() - anchor_pt.x(), center_pt.y() - anchor_pt.y()) > 2.0:
+            leader_col = QColor(accent)
+            leader_col.setAlpha(220 if highlighted else POINT_MARKER_LEADER_ALPHA)
+            painter.setPen(QPen(leader_col, 1.0))
+            painter.drawLine(anchor_pt, center_pt)
+
+        # 2. Chấm neo nhỏ tại đúng tọa độ điểm (tùy chọn)
+        if draw_dot:
+            painter.setBrush(QBrush(accent))
+            painter.setPen(QPen(QColor(COLOR_TEXT_WHITE), 1.0))
+            painter.drawEllipse(anchor_pt, POINT_MARKER_DOT_RADIUS, POINT_MARKER_DOT_RADIUS)
+
+        # 3. Nền pill + chữ (giữ chữ đứng thẳng kể cả khi widget bị xoay)
+        rot = float(self.rotation() or 0.0) if hasattr(self, "rotation") else 0.0
+        if abs(rot) > 1e-3:
+            painter.translate(center_pt)
+            painter.rotate(-rot)
+            local_pill = QRectF(-hw, -hh, hw * 2.0, hh * 2.0)
+        else:
+            local_pill = pill
+
+        painter.setBrush(QBrush(bg_col))
+        painter.setPen(QPen(border_col, 1.2 if highlighted else 1.0))
+        painter.drawRoundedRect(local_pill, POINT_MARKER_CORNER_RADIUS, POINT_MARKER_CORNER_RADIUS)
+
+        painter.setFont(font)
+        painter.setPen(QPen(accent, 1.0))
+        painter.drawText(local_pill, Qt.AlignmentFlag.AlignCenter, label)
+        painter.restore()
+        return pill
+
+    def paint_bbox_point_markers(self, painter: QPainter, rect: QRectF, *, p1_side: str = "top"):
+        """Vẽ pill P1 (góc trên-trái) và P2 (góc dưới-phải) đẩy hẳn ra ngoài khung hộp bao."""
+        from util.constants import POINT_MARKER_GAP
+        _, hw1, hh1 = self._measure_point_marker_pill(painter, "P1")
+        _, hw2, hh2 = self._measure_point_marker_pill(painter, "P2")
+        p1 = rect.topLeft()
+        p2 = rect.bottomRight()
+        if p1_side == "left":
+            c1 = QPointF(p1.x() - hw1 - POINT_MARKER_GAP, p1.y())
+        else:
+            c1 = QPointF(p1.x() + hw1 + 4.0, p1.y() - hh1 - POINT_MARKER_GAP)
+        c2 = QPointF(p2.x() - hw2 - 4.0, p2.y() + hh2 + POINT_MARKER_GAP)
+        self._draw_point_marker_pill(painter, p1, c1, "P1", draw_dot=False, draw_leader=True)
+        self._draw_point_marker_pill(painter, p2, c2, "P2", draw_dot=False, draw_leader=True)
+
+    def paint_segment_point_markers(self, painter: QPainter, p_from: QPointF, p_to: QPointF):
+        """Vẽ pill P1/P2 đẩy dọc ra ngoài 2 đầu mút để không bao giờ đè lên thân thanh/mũi tên/lò xo."""
+        from util.constants import POINT_MARKER_GAP
+        vx = p_to.x() - p_from.x()
+        vy = p_to.y() - p_from.y()
+        dist = math.hypot(vx, vy)
+        if dist < 1e-4:
+            ux, uy = 1.0, 0.0
+        else:
+            ux, uy = vx / dist, vy / dist
+
+        _, hw1, hh1 = self._measure_point_marker_pill(painter, "P1")
+        _, hw2, hh2 = self._measure_point_marker_pill(painter, "P2")
+        c1 = QPointF(p_from.x() - ux * (POINT_MARKER_GAP + hw1), p_from.y() - uy * (POINT_MARKER_GAP + hh1))
+        c2 = QPointF(p_to.x() + ux * (POINT_MARKER_GAP + hw2), p_to.y() + uy * (POINT_MARKER_GAP + hh2))
+        self._draw_point_marker_pill(painter, p_from, c1, "P1", draw_dot=False, draw_leader=True)
+        self._draw_point_marker_pill(painter, p_to, c2, "P2", draw_dot=False, draw_leader=True)
+
+    def paint_circle_point_markers(self, painter: QPainter, p_center: QPointF, p_rim: QPointF):
+        """Vẽ pill P1 (tâm, nền tương phản né bán kính) và P2 (đẩy xuyên tâm ra ngoài vành tròn)."""
+        from util.constants import POINT_MARKER_GAP
+        vx = p_rim.x() - p_center.x()
+        vy = p_rim.y() - p_center.y()
+        dist = math.hypot(vx, vy)
+        if dist < 1e-4:
+            ux, uy = 1.0, 0.0
+        else:
+            ux, uy = vx / dist, vy / dist
+
+        _, hw1, hh1 = self._measure_point_marker_pill(painter, "P1")
+        _, hw2, hh2 = self._measure_point_marker_pill(painter, "P2")
+        c1 = QPointF(p_center.x() - ux * (POINT_MARKER_GAP + hw1), p_center.y() - uy * (POINT_MARKER_GAP + hh1))
+        c2 = QPointF(p_rim.x() + ux * (POINT_MARKER_GAP + hw2), p_rim.y() + uy * (POINT_MARKER_GAP + hh2))
+        self._draw_point_marker_pill(painter, p_center, c1, "P1", draw_dot=True, draw_leader=True)
+        self._draw_point_marker_pill(painter, p_rim, c2, "P2", draw_dot=False, draw_leader=True)
+
+    def paint_polygon_point_markers(
+        self,
+        painter: QPainter,
+        points: list,
+        *,
+        closed: bool = True,
+        highlight_index: int = -1,
+        draw_dots: bool = True,
+    ):
+        """Vẽ pill P1..PN đẩy ra ngoài từng đỉnh đa giác/tam giác (xử lý cả góc lõm & tránh chồng chữ)."""
+        from PyQt6.QtGui import QPainterPath, QPolygonF
+        from util.constants import POINT_MARKER_GAP
+        n = len(points)
+        if n == 0:
+            return
+        if n == 1:
+            pt = points[0]
+            _, hw, hh = self._measure_point_marker_pill(painter, "P1")
+            c = QPointF(pt.x(), pt.y() - (POINT_MARKER_GAP + hh))
+            self._draw_point_marker_pill(
+                painter, pt, c, "P1", highlighted=(highlight_index == 0), draw_dot=draw_dots, draw_leader=True
+            )
+            return
+        if n == 2:
+            self.paint_segment_point_markers(painter, points[0], points[1])
+            return
+
+        cx = sum(p.x() for p in points) / float(n)
+        cy = sum(p.y() for p in points) / float(n)
+
+        poly_path = None
+        if closed:
+            poly_path = QPainterPath()
+            poly_path.addPolygon(QPolygonF(points))
+            poly_path.closeSubpath()
+
+        outward_dirs = []
+        for i, pt in enumerate(points):
+            ux, uy = 0.0, -1.0
+            if not closed and i == 0:
+                dx = pt.x() - points[1].x()
+                dy = pt.y() - points[1].y()
+                d = math.hypot(dx, dy)
+                if d > 1e-4:
+                    ux, uy = dx / d, dy / d
+            elif not closed and i == n - 1:
+                dx = pt.x() - points[n - 2].x()
+                dy = pt.y() - points[n - 2].y()
+                d = math.hypot(dx, dy)
+                if d > 1e-4:
+                    ux, uy = dx / d, dy / d
+            else:
+                prev_pt = points[(i - 1) % n]
+                next_pt = points[(i + 1) % n]
+                v1x, v1y = prev_pt.x() - pt.x(), prev_pt.y() - pt.y()
+                v2x, v2y = next_pt.x() - pt.x(), next_pt.y() - pt.y()
+                d1, d2 = math.hypot(v1x, v1y), math.hypot(v2x, v2y)
+                if d1 > 1e-4 and d2 > 1e-4:
+                    v1x, v1y = v1x / d1, v1y / d1
+                    v2x, v2y = v2x / d2, v2y / d2
+                    bx, by = -(v1x + v2x), -(v1y + v2y)
+                    bd = math.hypot(bx, by)
+                    if bd > 1e-3:
+                        ux, uy = bx / bd, by / bd
+                    else:
+                        # Đỉnh thẳng hàng -> lấy pháp tuyến hướng ra ngoài tâm
+                        nx, ny = -v2y, v2x
+                        if nx * (pt.x() - cx) + ny * (pt.y() - cy) < 0:
+                            nx, ny = -nx, -ny
+                        ux, uy = nx, ny
+                else:
+                    dx, dy = pt.x() - cx, pt.y() - cy
+                    d = math.hypot(dx, dy)
+                    if d > 1e-4:
+                        ux, uy = dx / d, dy / d
+
+            # Với đa giác kín bị lõm (góc lõm > 180°), kiểm tra nếu hướng thăm dò rơi vào trong hình thì lật ngược
+            if poly_path is not None:
+                probe_in = QPointF(pt.x() + ux * 7.0, pt.y() + uy * 7.0)
+                if poly_path.contains(probe_in):
+                    probe_flip = QPointF(pt.x() - ux * 7.0, pt.y() - uy * 7.0)
+                    if not poly_path.contains(probe_flip):
+                        ux, uy = -ux, -uy
+                    else:
+                        dx, dy = pt.x() - cx, pt.y() - cy
+                        d = math.hypot(dx, dy)
+                        if d > 1e-4:
+                            ux, uy = dx / d, dy / d
+            outward_dirs.append((ux, uy))
+
+        compact = n > 10
+        # Ưu tiên giữ nguyên nhãn của đỉnh đang hover/kéo và P1, P2 khi chống chồng lấp
+        order = []
+        if 0 <= highlight_index < n:
+            order.append(highlight_index)
+        for idx in range(n):
+            if idx not in order:
+                order.append(idx)
+
+        placed_rects: list[QRectF] = []
+        for idx in order:
+            pt = points[idx]
+            label = f"P{idx + 1}"
+            ux, uy = outward_dirs[idx]
+            _, hw, hh = self._measure_point_marker_pill(painter, label, compact=compact)
+            px, py = -uy, ux  # tiếp tuyến vuông góc hướng ra ngoài
+
+            candidates = [
+                QPointF(pt.x() + ux * (POINT_MARKER_GAP + hw), pt.y() + uy * (POINT_MARKER_GAP + hh)),
+                QPointF(pt.x() + ux * (POINT_MARKER_GAP + hw + 7.0), pt.y() + uy * (POINT_MARKER_GAP + hh + 7.0)),
+                QPointF(pt.x() + ux * (POINT_MARKER_GAP + hw) + px * 11.0, pt.y() + uy * (POINT_MARKER_GAP + hh) + py * 11.0),
+                QPointF(pt.x() + ux * (POINT_MARKER_GAP + hw) - px * 11.0, pt.y() + uy * (POINT_MARKER_GAP + hh) - py * 11.0),
+            ]
+
+            chosen = None
+            for cand in candidates:
+                rect = QRectF(cand.x() - hw - 1.0, cand.y() - hh - 1.0, (hw + 1.0) * 2.0, (hh + 1.0) * 2.0)
+                if not any(rect.intersects(r) for r in placed_rects):
+                    chosen = cand
+                    break
+
+            is_priority = (idx == highlight_index) or (idx in (0, 1)) or (n <= 6)
+            if chosen is None:
+                if is_priority:
+                    chosen = candidates[0]
+                else:
+                    # Đỉnh quá dày -> vẫn chấm neo rõ điểm nhưng bỏ nhãn chồng chéo
+                    if draw_dots:
+                        from util.constants import COLOR_TEXT_WHITE, POINT_MARKER_DOT_RADIUS
+                        painter.save()
+                        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                        painter.setBrush(QBrush(self.point_marker_color()))
+                        painter.setPen(QPen(QColor(COLOR_TEXT_WHITE), 1.0))
+                        painter.drawEllipse(pt, POINT_MARKER_DOT_RADIUS, POINT_MARKER_DOT_RADIUS)
+                        painter.restore()
+                    continue
+
+            pill = self._draw_point_marker_pill(
+                painter,
+                pt,
+                chosen,
+                label,
+                compact=compact,
+                highlighted=(idx == highlight_index),
+                draw_dot=draw_dots,
+                draw_leader=True,
+            )
+            placed_rects.append(pill.adjusted(-1.0, -1.0, 1.0, 1.0))
+
     def point_adapter(self):
         """Adapter hình học cho P1/P2 theo ``point_geometry_kind``.
 

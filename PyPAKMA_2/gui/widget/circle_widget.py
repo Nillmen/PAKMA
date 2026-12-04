@@ -255,15 +255,9 @@ class CircleWidget(ArrowWidget):
                 # Khi R = 0 (hình tròn đã biến mất), hiển thị dấu chấm tròn định vị tâm
                 painter.drawEllipse(center, 4.0, 4.0)
 
-        # Marker P1/P2 khi được chọn: P1 = tâm, P2 = điểm trên vành.
+        # Marker P1/P2 khi được chọn: P1 = tâm (pill nền tương phản), P2 = đẩy ra ngoài vành.
         if self.isSelected():
-            painter.setPen(QPen(self.point_marker_color(), 1.0))
-            font = painter.font()
-            font.setPointSize(8)
-            font.setBold(True)
-            painter.setFont(font)
-            painter.drawText(self.p_from + QPointF(6.0, -6.0), "P1")
-            painter.drawText(self.p_to + QPointF(6.0, 14.0), "P2")
+            self.paint_circle_point_markers(painter, self.p_from, self.p_to)
 
         painter.restore()
 

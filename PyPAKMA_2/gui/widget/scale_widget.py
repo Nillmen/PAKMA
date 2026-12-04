@@ -444,15 +444,10 @@ class ScaleWidget(Widget):
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(sel_fill)
             painter.drawRect(r.adjusted(1, 1, -1, -1))
-            # Marker P1/P2 tại 2 góc chéo hộp bao (như Rect/Oval).
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(self.point_marker_color(), 1.0))
-            mfont = painter.font()
-            mfont.setPointSize(8)
-            mfont.setBold(True)
-            painter.setFont(mfont)
-            painter.drawText(r.topLeft() + QPointF(3.0, -3.0), "P1")
-            painter.drawText(r.bottomRight() + QPointF(3.0, 11.0), "P2")
+            # Marker P1/P2 đẩy ngoài 2 góc chéo hộp bao (né hàng số chia ở mép trên thang ngang).
+            self.paint_bbox_point_markers(
+                painter, r, p1_side=("top" if self.is_vertical() else "left")
+            )
 
         painter.restore()
 

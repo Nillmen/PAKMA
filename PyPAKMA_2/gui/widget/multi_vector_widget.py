@@ -377,14 +377,8 @@ class MultiVectorWidget(Widget):
                 painter.setPen(pen_guide)
                 painter.drawLine(self._p_from, self._p_to)
 
-            # Marker P1/P2 tại 2 chốt neo.
-            painter.setPen(QPen(self.point_marker_color(), 1.0))
-            _f = painter.font()
-            _f.setPointSize(8)
-            _f.setBold(True)
-            painter.setFont(_f)
-            painter.drawText(self._p_from + QPointF(6.0, -6.0), "P1")
-            painter.drawText(self._p_to + QPointF(6.0, 14.0), "P2")
+            # Marker P1/P2 đẩy ra ngoài 2 chốt neo.
+            self.paint_segment_point_markers(painter, self._p_from, self._p_to)
 
         painter.restore()
 

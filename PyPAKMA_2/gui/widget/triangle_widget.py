@@ -221,7 +221,7 @@ class TriangleWidget(Widget):
     def boundingRect(self) -> QRectF:
         poly = self.polygon()
         r = poly.boundingRect()
-        margin = max(RESIZE_HANDLE_SIZE + 10.0, POINT_MARKER_MARGIN)
+        margin = max(RESIZE_HANDLE_SIZE + 10.0, POINT_MARKER_MARGIN + 8.0)
         return r.adjusted(-margin, -margin, margin, margin)
 
     def shape(self):
@@ -635,16 +635,14 @@ class TriangleWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawPolygon(poly)
 
-        # Marker P1/P2/P3 tại 3 đỉnh khi được chọn.
+        # Marker P1/P2/P3 đẩy ra ngoài 3 đỉnh khi được chọn.
         if self.isSelected():
-            painter.setPen(QPen(self.point_marker_color(), 1.0))
-            font = painter.font()
-            font.setPointSize(8)
-            font.setBold(True)
-            painter.setFont(font)
-            for i, label in enumerate(("P1", "P2", "P3")):
-                if i < len(poly):
-                    painter.drawText(poly[i] + QPointF(6.0, -6.0), label)
+            self.paint_polygon_point_markers(
+                painter,
+                [poly[i] for i in range(min(3, len(poly)))],
+                closed=True,
+                draw_dots=False,
+            )
 
         painter.restore()
 

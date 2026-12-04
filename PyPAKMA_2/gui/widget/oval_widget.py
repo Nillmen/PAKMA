@@ -199,16 +199,9 @@ class OvalWidget(Widget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(r)
 
-        # 4. Marker P1/P2 khi được chọn: 2 góc hộp bao (giống rect).
+        # 4. Marker P1/P2 khi được chọn: pill đẩy ngoài 2 góc hộp bao (giống rect).
         if self.isSelected():
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(self.point_marker_color(), 1.0))
-            font = painter.font()
-            font.setPointSize(8)
-            font.setBold(True)
-            painter.setFont(font)
-            painter.drawText(r.topLeft() + QPointF(3.0, -3.0), "P1")
-            painter.drawText(r.bottomRight() + QPointF(3.0, 11.0), "P2")
+            self.paint_bbox_point_markers(painter, r)
 
         painter.restore()
 
