@@ -1094,7 +1094,13 @@
     "sim_badge_replaying": "Replaying{t}",
     "deleting": "Clearing canvas...",
     "delete_all": "Clear",
-    "pasting": "Pasting objects..."
+    "pasting": "Pasting objects...",
+    "loading_frames": "Loading image frames...",
+    "replacing": "Replacing text...",
+    "replace_title": "Replace All",
+    "replace_canceled": "Replace All canceled.",
+    "deleting_selected": "Deleting objects...",
+    "delete_title": "Delete"
   },
   "livevals": {
     "title": "Live values",

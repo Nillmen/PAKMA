@@ -784,21 +784,15 @@ class WidgetPanel(QGraphicsScene):
         return None
 
     def delete_selected(self):
-        """Xóa các đối tượng đang chọn qua DeleteWidgetCommand có lưu lịch sử Undo."""
+        """Xóa các đối tượng đang chọn qua DeleteWidgetCommand có lưu lịch sử Undo
+        (tự kích hoạt TaskProgress kèm nút Cancel khi xóa hàng loạt)."""
         selected = list(self.selectedItems())
         if not selected:
             return
 
         from gui.command.delete_widget_cmd import DeleteWidgetCommand
-        from util.task_progress import wait_cursor
         cmd = DeleteWidgetCommand(self, selected)
-        if len(selected) >= 50:
-            with wait_cursor():
-                if self.command_processor:
-                    self.command_processor.execute(cmd)
-                else:
-                    cmd.execute(None)
-        elif self.command_processor:
+        if self.command_processor:
             self.command_processor.execute(cmd)
         else:
             cmd.execute(None)

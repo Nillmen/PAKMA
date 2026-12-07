@@ -660,18 +660,21 @@ class ScriptView(QWidget):
         Tự động gọi createScript trước khi biên dịch (Ánh xạ từ CompileAction.java dòng 448).
         Xuất thông báo thành công hoặc danh sách lỗi dòng/cột trực quan ra Console.
         """
-        # Tự động sinh script từ model topology trước khi biên dịch (giống Java CompileAction)
-        self._create_script_from_model()
+        from util.task_progress import wait_cursor
 
-        code = self.text_pane.toPlainText()
-        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        with wait_cursor():
+            # Tự động sinh script từ model topology trước khi biên dịch (giống Java CompileAction)
+            self._create_script_from_model()
 
-        base_path = ""
-        if self.document and hasattr(self.document, "file_path") and self.document.file_path:
-            base_path = os.path.dirname(self.document.file_path)
+            code = self.text_pane.toPlainText()
+            ts = time.strftime("%Y-%m-%d %H:%M:%S")
 
-        parser = PASCLParser.from_source(code, base_path=base_path)
-        prog = parser.parse()
+            base_path = ""
+            if self.document and hasattr(self.document, "file_path") and self.document.file_path:
+                base_path = os.path.dirname(self.document.file_path)
+
+            parser = PASCLParser.from_source(code, base_path=base_path)
+            prog = parser.parse()
 
         # Cuộn con trỏ console xuống cuối
         self.msg_list.moveCursor(QTextCursor.MoveOperation.End)
@@ -721,13 +724,15 @@ class ScriptView(QWidget):
 
     def open_history_dialog(self):
         """Mở hộp thoại lịch sử phiên bản mã nguồn & so sánh Diff."""
+        from util.task_progress import wait_cursor
         current_code = self.text_pane.toPlainText()
-        dlg = CodeHistoryLogDialog(
-            snapshots=self.snapshots,
-            current_code=current_code,
-            parent=self,
-            on_restore=self._restore_code_from_snapshot
-        )
+        with wait_cursor():
+            dlg = CodeHistoryLogDialog(
+                snapshots=self.snapshots,
+                current_code=current_code,
+                parent=self,
+                on_restore=self._restore_code_from_snapshot
+            )
         dlg.exec()
 
     def _restore_code_from_snapshot(self, restored_code: str):
@@ -844,21 +849,61 @@ class ScriptView(QWidget):
         term = self.find_bar.edit_find.text()
         if not term:
             return
+        from util.task_progress import TaskProgress
+
         repl = self.find_bar.edit_replace.text() or ""
         flags = self._find_flags(backward=False)
         doc = pane.document()
+        plain = doc.toPlainText()
         count = 0
+        canceled = False
         # Moc tim bat dau tu dau van ban; tang dan sau moi lan chen nen khong
         # quay vong. Dem chan phong xa du phong term rong bat thuong.
         search_from = 0
-        limit = max(len(doc.toPlainText()), 1) + 16
-        while count < limit:
-            hit = doc.find(term, search_from, flags)
-            if hit.isNull():
-                break
-            hit.insertText(repl)          # thay the selection = ket qua tim duoc
-            search_from = hit.selectionStart()  # ngay sau chuoi vua chen
-            count += 1
+        limit = max(len(plain), 1) + 16
+        est_total = max(
+            1,
+            plain.count(term)
+            if self.find_bar.check_case.isChecked()
+            else plain.lower().count(term.lower()),
+        )
+
+        # Gom toan bo phep thay vao 1 khoi editBlock (vua nhanh, vua Ctrl+Z / Cancel hoan tac gon)
+        edit_cur = QTextCursor(doc)
+        edit_cur.beginEditBlock()
+        try:
+            with TaskProgress(
+                parent=self.window(),
+                label=tr("ui.replacing", "Replacing text..."),
+                total=est_total,
+                threshold=200,
+                cancel_text=tr("common.cancel", "Cancel"),
+                title=tr("ui.replace_title", "Replace All"),
+            ) as progress:
+                while count < limit:
+                    hit = doc.find(term, search_from, flags)
+                    if hit.isNull():
+                        break
+                    if progress.tick():
+                        canceled = True
+                        break
+                    hit.insertText(repl)          # thay the selection = ket qua tim duoc
+                    search_from = hit.selectionStart()  # ngay sau chuoi vua chen
+                    count += 1
+        finally:
+            edit_cur.endEditBlock()
+
+        if canceled:
+            if count > 0:
+                pane.undo()
+            ts = time.strftime("%Y-%m-%d %H:%M:%S")
+            self.msg_list.appendPlainText(
+                f"[{ts}] "
+                + tr("ui.replace_canceled", "Replace All canceled.")
+                + "\n"
+            )
+            return
+
         if count:
             # Dam bao pane hien dung vi tri sau cung (find cua document khong
             # doi cursor hien thi cua QPlainTextEdit).

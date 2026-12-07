@@ -335,42 +335,48 @@ class GraphView(QWidget):
 
     def open_widget_control_center(self):
         """Mở cửa sổ Trung tâm điều khiển đối tượng (WidgetControlFrame - nút wccenter.gif)."""
+        from util.task_progress import wait_cursor
         parent_win = self.window() or self
-        if not hasattr(self, "_wc_frame") or self._wc_frame is None:
-            from gui.widget_control_frame import WidgetControlFrame
-            self._wc_frame = WidgetControlFrame(self.canvas_scene, parent_win)
-        else:
-            self._wc_frame.refresh_table()
+        with wait_cursor():
+            if not hasattr(self, "_wc_frame") or self._wc_frame is None:
+                from gui.widget_control_frame import WidgetControlFrame
+                self._wc_frame = WidgetControlFrame(self.canvas_scene, parent_win)
+            else:
+                self._wc_frame.refresh_table()
         self._wc_frame.show()
         self._wc_frame.raise_()
         self._wc_frame.activateWindow()
 
     def open_group_frame(self):
         """Mở cửa sổ Quản lý nhóm đối tượng (GroupFrame - nút groups.gif)."""
+        from util.task_progress import wait_cursor
         parent_win = self.window() or self
-        if not hasattr(self, "_group_frame") or self._group_frame is None:
-            from gui.group_frame import GroupFrame
-            self._group_frame = GroupFrame(self.canvas_scene, parent_win)
-        else:
-            self._group_frame.refresh_table()
+        with wait_cursor():
+            if not hasattr(self, "_group_frame") or self._group_frame is None:
+                from gui.group_frame import GroupFrame
+                self._group_frame = GroupFrame(self.canvas_scene, parent_win)
+            else:
+                self._group_frame.refresh_table()
         self._group_frame.show()
         self._group_frame.raise_()
         self._group_frame.activateWindow()
 
     def open_event_board(self, owner_filter: str = ""):
         """Mo cua so Bang Su Kien Khong Code non-modal (EventBoardFrame)."""
+        from util.task_progress import wait_cursor
         parent_win = self.window() or self
         doc = getattr(self, "document", None) or getattr(parent_win, "document", None)
         engine = getattr(parent_win, "pme_engine", None)
-        if not hasattr(self, "_event_board_frame") or self._event_board_frame is None:
-            from gui.events.event_board_frame import EventBoardFrame
-            self._event_board_frame = EventBoardFrame(
-                doc=doc, panel=self.canvas_scene, pme_engine=engine, parent=parent_win
-            )
-        else:
-            self._event_board_frame.set_document(doc, panel=self.canvas_scene)
-        if owner_filter:
-            self._event_board_frame.set_owner_filter(owner_filter)
+        with wait_cursor():
+            if not hasattr(self, "_event_board_frame") or self._event_board_frame is None:
+                from gui.events.event_board_frame import EventBoardFrame
+                self._event_board_frame = EventBoardFrame(
+                    doc=doc, panel=self.canvas_scene, pme_engine=engine, parent=parent_win
+                )
+            else:
+                self._event_board_frame.set_document(doc, panel=self.canvas_scene)
+            if owner_filter:
+                self._event_board_frame.set_owner_filter(owner_filter)
         self._event_board_frame.show()
         self._event_board_frame.raise_()
         self._event_board_frame.activateWindow()

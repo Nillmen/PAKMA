@@ -226,6 +226,15 @@ class CodeHistoryLogDialog(QDialog):
         old_lines = old_code.splitlines()
         new_lines = new_code.splitlines()
 
+        use_wait = (len(old_lines) + len(new_lines)) >= 200
+        if use_wait:
+            from util.task_progress import wait_cursor
+            with wait_cursor():
+                self._render_diff(old_lines, new_lines)
+        else:
+            self._render_diff(old_lines, new_lines)
+
+    def _render_diff(self, old_lines: list[str], new_lines: list[str]):
         diff = list(difflib.unified_diff(
             old_lines, new_lines,
             fromfile="Selected Snapshot",

@@ -346,3 +346,197 @@ def test_phase4_simple_scalar_binding_row(qtbot):
     assert row.set_term("45")
     assert row.variable_name() == ""
     assert row.term() == "45"
+
+
+# =============================================================================
+# 0.12.0: TaskProgress (Cancel + rollback) & wait_cursor coverage
+# =============================================================================
+
+def test_multi_image_zip_load_progress_and_cancel_preserves_previous_frames(tmp_path, qapp, monkeypatch):
+    """MultiImageWidget nap .zip dung TaskProgress; bam Cancel giu nguyen khung cu va khong ro ri cursor."""
+    import zipfile
+    from PyQt6.QtGui import QImage, QColor
+    from PyQt6.QtCore import QByteArray, QBuffer, QIODevice
+    from gui.widget.image_widget import MultiImageWidget
+    from util.constants import ATTR_ZIP_URL
+
+    def _make_png(color_name: str) -> bytes:
+        img = QImage(8, 8, QImage.Format.Format_ARGB32)
+        img.fill(QColor(color_name))
+        ba = QByteArray()
+        buf = QBuffer(ba)
+        buf.open(QIODevice.OpenModeFlag.WriteOnly)
+        img.save(buf, "PNG")
+        return bytes(ba)
+
+    z1 = tmp_path / "set1.zip"
+    with zipfile.ZipFile(z1, "w") as zf:
+        for i in range(5):
+            zf.writestr(f"frame_{i}.png", _make_png("red"))
+
+    z2 = tmp_path / "set2.zip"
+    with zipfile.ZipFile(z2, "w") as zf:
+        for i in range(6):
+            zf.writestr(f"frame_{i}.png", _make_png("blue"))
+
+    w = MultiImageWidget("Multi1")
+    w.model.put(ATTR_ZIP_URL, str(z1))
+    w._sync_archive_frames()
+    assert w.frame_count() == 5
+    assert qapp.overrideCursor() is None
+
+    # Gia lap user bam Cancel o khung thu 3 khi nap z2 -> giu nguyen 5 khung cua z1
+    orig_tick = TaskProgress.tick
+    calls = {"n": 0}
+
+    def _cancel_at_3(self_tp, n=1):
+        calls["n"] += 1
+        if calls["n"] >= 3:
+            self_tp.canceled = True
+            return True
+        return orig_tick(self_tp, n)
+
+    monkeypatch.setattr(TaskProgress, "tick", _cancel_at_3)
+    w.model.put(ATTR_ZIP_URL, str(z2))
+    w._sync_archive_frames()
+    assert w.frame_count() == 5
+    assert w._loaded_zip_url == str(z1)
+    assert qapp.overrideCursor() is None
+
+
+def test_script_replace_all_progress_atomic_undo_and_cancel_rollback(qtbot, qapp, monkeypatch):
+    """Replace All gom 1 editBlock (1 Ctrl+Z hoan tac het) va Cancel hoan tac nguyen ven."""
+    from gui.script_view import ScriptView
+
+    sv = ScriptView()
+    qtbot.addWidget(sv)
+    sv.set_editing_enabled(True)
+    original = "foo 1\nfoo 2\nfoo 3\nfoo 4\nfoo 5\nfoo 6\n"
+    sv.text_pane.setPlainText(original)
+    sv.find_bar.edit_find.setText("foo")
+    sv.find_bar.edit_replace.setText("bar")
+
+    # 1. Thay thanh cong + 1 lan undo() phuc hoi tron ven
+    sv._do_replace_all()
+    assert sv.text_pane.toPlainText().count("bar") == 6
+    assert "foo" not in sv.text_pane.toPlainText()
+    sv.text_pane.undo()
+    assert sv.text_pane.toPlainText() == original
+    assert qapp.overrideCursor() is None
+
+    # 2. Gia lap user bam Cancel giua chung -> hoan tac sach ve original
+    orig_tick = TaskProgress.tick
+    calls = {"n": 0}
+
+    def _cancel_midway(self_tp, n=1):
+        calls["n"] += 1
+        if calls["n"] >= 3:
+            self_tp.canceled = True
+            return True
+        return orig_tick(self_tp, n)
+
+    monkeypatch.setattr(TaskProgress, "tick", _cancel_midway)
+    sv._do_replace_all()
+    assert sv.text_pane.toPlainText() == original
+    assert "canceled" in sv.msg_list.toPlainText().lower()
+    assert qapp.overrideCursor() is None
+
+
+def test_bulk_delete_command_progress_cancel_rolls_back_atomically(qtbot, qapp, monkeypatch):
+    """DeleteWidgetCommand voi >= 40 vat dung TaskProgress; Cancel giu nguyen toan bo vat & undo_stack."""
+    from gui.command.command_processor import CommandProcessor
+    from gui.command.delete_widget_cmd import DeleteWidgetCommand
+    from gui.widget.rect_widget import RectWidget
+    from gui.widget.widget_panel import WidgetPanel
+
+    panel = WidgetPanel()
+    proc = CommandProcessor()
+    panel.command_processor = proc
+    widgets = []
+    for i in range(45):
+        r = RectWidget(f"R{i}")
+        panel.addItem(r)
+        widgets.append(r)
+
+    # 1. Cancel tai vat thu 10 -> rollback day du ca 45 vat, khong day vao undo_stack
+    orig_tick = TaskProgress.tick
+    calls = {"n": 0}
+
+    def _cancel_at_10(self_tp, n=1):
+        calls["n"] += 1
+        if calls["n"] >= 10:
+            self_tp.canceled = True
+            return True
+        return orig_tick(self_tp, n)
+
+    monkeypatch.setattr(TaskProgress, "tick", _cancel_at_10)
+    cmd_cancel = DeleteWidgetCommand(panel, widgets)
+    assert proc.execute(cmd_cancel) is False
+    assert all(w.scene() is panel for w in widgets)
+    assert proc.can_undo() is False
+    assert qapp.overrideCursor() is None
+
+    # 2. Khong Cancel -> xoa het 45 vat va Undo phuc hoi tron ven
+    monkeypatch.setattr(TaskProgress, "tick", orig_tick)
+    cmd_ok = DeleteWidgetCommand(panel, widgets)
+    assert proc.execute(cmd_ok) is True
+    assert all(w.scene() is None for w in widgets)
+    assert proc.can_undo() is True
+    proc.undo()
+    assert all(w.scene() is panel for w in widgets)
+    assert qapp.overrideCursor() is None
+
+
+def test_group2_wait_cursor_operations_leave_no_leaked_cursor(qtbot, qapp):
+    """Cac thao tac dong bo boc wait_cursor deu khoi phuc sach con tro (khong ket WaitCursor)."""
+    from gui.action.inspector_action import InspectorAction
+    from gui.dlg.code_history_log_dialog import CodeHistoryLogDialog
+    from gui.dlg.version_dialog import VersionHistoryDialog
+    from gui.main_view import MainView
+
+    mv = MainView()
+    qtbot.addWidget(mv)
+
+    # Compile script
+    mv.script_view.text_pane.setPlainText("x := 1;\nprintln(x);\n")
+    assert mv.script_view.compile_script() is True
+    assert qapp.overrideCursor() is None
+
+    # Diff lon (>= 200 dong) trong CodeHistoryLogDialog
+    big_old = "\n".join(f"a{i} := {i};" for i in range(120))
+    big_new = "\n".join(f"a{i} := {i + 1};" for i in range(120))
+    hdlg = CodeHistoryLogDialog(
+        snapshots=[{"timestamp": "now", "label": "s1", "code": big_old, "success": True, "error_count": 0}],
+        current_code=big_new,
+        parent=mv,
+    )
+    qtbot.addWidget(hdlg)
+    hdlg._display_diff(big_old, big_new)
+    assert qapp.overrideCursor() is None
+
+    # Mo cac cua so cong cu GraphView & Inspector & VersionHistory & New Project
+    mv.graph_view.open_widget_control_center()
+    mv.graph_view.open_group_frame()
+    eb = mv.graph_view.open_event_board()
+    assert qapp.overrideCursor() is None
+
+    ins = InspectorAction(panel_provider=lambda: mv.graph_view.canvas_scene)
+    ins.execute()
+    assert qapp.overrideCursor() is None
+
+    vdlg = VersionHistoryDialog.open_versions(mv)
+    assert vdlg is not None
+    assert qapp.overrideCursor() is None
+    vdlg.close()
+
+    mv.new_project()
+    assert qapp.overrideCursor() is None
+
+    # Don cua so phu
+    for attr in ("_wc_frame", "_group_frame"):
+        w = getattr(mv.graph_view, attr, None)
+        if w is not None:
+            w.close()
+    if eb is not None:
+        eb.close()
+

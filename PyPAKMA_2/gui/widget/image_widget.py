@@ -362,11 +362,26 @@ class MultiImageWidget(ImageWidget):
         """Số lượng khung hình đã nạp từ kho ảnh `.zip`/`.ibe`."""
         return len(self._frames)
 
-    def _load_zip_frames(self, zip_path: str) -> List[QPixmap]:
-        """Đọc danh sách ảnh (sắp xếp tự nhiên) từ tệp `.zip`/`.ibe`."""
+    def _load_zip_frames(self, zip_path: str) -> Optional[List[QPixmap]]:
+        """Đọc danh sách ảnh (sắp xếp tự nhiên) từ tệp `.zip`/`.ibe`.
+
+        Dùng TaskProgress (hiện hộp tiến trình + nút Cancel nếu > 40 khung hoặc
+        chạy quá 400ms). Trả về None nếu người dùng bấm Cancel để giữ trạng thái cũ.
+        """
         frames: List[QPixmap] = []
         if not zip_path or not os.path.isfile(zip_path):
             return frames
+        from util.task_progress import TaskProgress
+        from util.i18n import tr
+
+        parent_win = None
+        try:
+            sc = self.scene()
+            if sc is not None and hasattr(sc, "views") and sc.views():
+                parent_win = sc.views()[0].window()
+        except Exception:
+            parent_win = None
+
         try:
             with zipfile.ZipFile(zip_path, "r") as zf:
                 names = [
@@ -376,14 +391,26 @@ class MultiImageWidget(ImageWidget):
                     and os.path.splitext(n)[1].lower() in _IMAGE_EXTS
                 ]
                 names.sort(key=_natural_sort_key)
-                for n in names:
-                    try:
-                        raw = zf.read(n)
-                        pm = QPixmap()
-                        if raw and pm.loadFromData(raw) and not pm.isNull():
-                            frames.append(pm)
-                    except Exception:
-                        continue
+                if not names:
+                    return frames
+                with TaskProgress(
+                    parent=parent_win,
+                    label=tr("ui.loading_frames", "Loading image frames..."),
+                    total=len(names),
+                    threshold=40,
+                    cancel_text=tr("common.cancel", "Cancel"),
+                    title=tr("ui.loading_title", "Loading"),
+                ) as progress:
+                    for n in names:
+                        if progress.tick():
+                            return None
+                        try:
+                            raw = zf.read(n)
+                            pm = QPixmap()
+                            if raw and pm.loadFromData(raw) and not pm.isNull():
+                                frames.append(pm)
+                        except Exception:
+                            continue
         except (zipfile.BadZipFile, OSError):
             return []
         return frames
@@ -394,8 +421,14 @@ class MultiImageWidget(ImageWidget):
             return
         zip_url = (self.model.get_string(ATTR_ZIP_URL, "") or "").strip()
         if zip_url != self._loaded_zip_url:
+            prev_url = self._loaded_zip_url
+            loaded = self._load_zip_frames(zip_url) if zip_url else []
+            if loaded is None:
+                # Người dùng đã bấm Cancel -> giữ nguyên bộ khung hình trước đó
+                self._loaded_zip_url = prev_url
+                return
             self._loaded_zip_url = zip_url
-            self._frames = self._load_zip_frames(zip_url) if zip_url else []
+            self._frames = loaded
         idx = self.model.get_int(ATTR_IMAGE_SIG_INDEX, 0)
         self._frame_index = idx
         if self._frames:

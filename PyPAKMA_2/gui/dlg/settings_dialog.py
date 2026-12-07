@@ -300,20 +300,23 @@ class SettingsDialog(QDialog):
                 tr("settings.err_folder", "That folder does not exist.") + f"\n{folder}")
             return
 
+        from util.task_progress import wait_cursor
+
         # Thứ tự quan trọng: ghi cấu hình TRƯỚC khi đổi ngôn ngữ, để mọi ô
         # vừa sửa đã nằm trong kho trước khi hot-switch kéo retranslate_ui().
-        store.set_ui_font_size(self.spin_font_size.value())
-        store.set_element_name_color(self._element_name_color)
-        store.set_point_marker_color(self._point_marker_color)
-        store.set_default_dir(folder)
-        store.set_show_print_dialog(self.chk_print_dialog.isChecked())
-        store.set_remember_window_geometry(self.chk_remember_window.isChecked())
-        store.set_show_script_tab(self.chk_show_script_tab.isChecked())
-        store.set_point_binding_live(self.chk_point_binding_live.isChecked())
+        with wait_cursor():
+            store.set_ui_font_size(self.spin_font_size.value())
+            store.set_element_name_color(self._element_name_color)
+            store.set_point_marker_color(self._point_marker_color)
+            store.set_default_dir(folder)
+            store.set_show_print_dialog(self.chk_print_dialog.isChecked())
+            store.set_remember_window_geometry(self.chk_remember_window.isChecked())
+            store.set_show_script_tab(self.chk_show_script_tab.isChecked())
+            store.set_point_binding_live(self.chk_point_binding_live.isChecked())
 
-        chosen = self.combo_language.currentData()
-        if chosen:
-            I18nManager.get_instance().set_language(chosen)
+            chosen = self.combo_language.currentData()
+            if chosen:
+                I18nManager.get_instance().set_language(chosen)
 
         self.accept()
 

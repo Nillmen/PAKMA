@@ -361,6 +361,7 @@ class ImageDialogSheet(PropertyDialogSheet):
         if not target:
             return
 
+        from util.task_progress import wait_cursor
         # PAKMA tự nối '.bmp' khi tên không có phần mở -> làm tương tự theo
         # định dạng thật của ảnh.
         if not os.path.splitext(target)[1]:
@@ -369,22 +370,23 @@ class ImageDialogSheet(PropertyDialogSheet):
         ext = os.path.splitext(target)[1].lstrip(".").lower()
         actual = self.sniff_image_format(raw)
         want = EXPORT_CONVERTIBLE.get(ext, "")
-        # Đuôi khác định dạng ảnh gốc -> chuyển mã bằng Qt thay vì ghi sai đuôi.
-        if want and actual and want != actual:
-            pm = QPixmap()
-            if pm.loadFromData(raw) and pm.save(target, want.upper()):
-                self.lbl_status.setText(
-                    tr('dialog.export_done', "Exported") + f": {target}")
-                return
+        with wait_cursor():
+            # Đuôi khác định dạng ảnh gốc -> chuyển mã bằng Qt thay vì ghi sai đuôi.
+            if want and actual and want != actual:
+                pm = QPixmap()
+                if pm.loadFromData(raw) and pm.save(target, want.upper()):
+                    self.lbl_status.setText(
+                        tr('dialog.export_done', "Exported") + f": {target}")
+                    return
 
-        try:
-            Path(target).write_bytes(raw)
-        except OSError as exc:
+            try:
+                Path(target).write_bytes(raw)
+            except OSError as exc:
+                self.lbl_status.setText(
+                    tr('dialog.export_failed', "Export failed") + f": {exc}")
+                return
             self.lbl_status.setText(
-                tr('dialog.export_failed', "Export failed") + f": {exc}")
-            return
-        self.lbl_status.setText(
-            tr('dialog.export_done', "Exported") + f": {target}")
+                tr('dialog.export_done', "Exported") + f": {target}")
 
     # ------------------------------------------------------------------
     # PropertyDialogSheet interface

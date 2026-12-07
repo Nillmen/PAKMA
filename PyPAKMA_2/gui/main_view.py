@@ -1299,8 +1299,10 @@ class MainView(QWidget):
 
     def new_project(self):
         """Tạo một dự án mới hoàn toàn trống."""
-        new_doc = Document()
-        self.set_document(new_doc)
+        from util.task_progress import wait_cursor
+        with wait_cursor():
+            new_doc = Document()
+            self.set_document(new_doc)
         parent_frame = self.window()
         if parent_frame and hasattr(parent_frame, "set_title"):
             parent_frame.set_title(tr("ui.untitled", "Untitled"))

@@ -1094,7 +1094,13 @@
     "sim_badge_replaying": "Đang phát lại{t}",
     "deleting": "Đang xóa khung làm việc...",
     "delete_all": "Xóa tất cả",
-    "pasting": "Đang dán đối tượng..."
+    "pasting": "Đang dán đối tượng...",
+    "loading_frames": "Đang nạp các khung hình...",
+    "replacing": "Đang thay thế văn bản...",
+    "replace_title": "Thay thế tất cả",
+    "replace_canceled": "Đã hủy thay thế tất cả.",
+    "deleting_selected": "Đang xóa đối tượng...",
+    "delete_title": "Xóa"
   },
   "livevals": {
     "title": "Giá trị đang chạy",

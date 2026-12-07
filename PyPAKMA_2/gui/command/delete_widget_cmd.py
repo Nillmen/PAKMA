@@ -43,78 +43,132 @@ class DeleteWidgetCommand(Command):
                     seen_arrows.add(arrow)
         self.associated_arrows = list(seen_arrows)
 
+    def _rollback_partial_delete(self, removed_widgets, removed_arrows):
+        """Khoi phuc nguyen trang cac widget & mui ten da go neu nguoi dung bam Cancel giua chung."""
+        for item in removed_widgets:
+            if item.scene() is not self.panel:
+                self.panel.addItem(item)
+            if hasattr(self.panel, "widget_added"):
+                self.panel.widget_added.emit(item)
+        for arrow in removed_arrows:
+            if arrow.scene() is not self.panel:
+                self.panel.addItem(arrow)
+            if arrow.source and hasattr(arrow.source, "connected_arrows"):
+                if arrow not in arrow.source.connected_arrows:
+                    arrow.source.connected_arrows.append(arrow)
+            dest = getattr(arrow, "dest", getattr(arrow, "target", None))
+            if dest and hasattr(dest, "connected_arrows"):
+                if arrow not in dest.connected_arrows:
+                    dest.connected_arrows.append(arrow)
+            if hasattr(arrow, "update_position"):
+                arrow.update_position()
+            elif hasattr(arrow, "update_path"):
+                arrow.update_path()
+        self.panel.update()
+
     def do_it(self) -> bool:
         from gui.widget.rotate_modifier import RotateModifier
 
-        # 1. Xử lý RotateModifier
-        for item in self.items:
-            if isinstance(item, RotateModifier):
-                if item.widget:
-                    item.widget.exit_rotate_mode()
-                elif item in self.panel.items():
-                    self.panel.removeItem(item)
-
-        # 2. Xóa các mũi tên liên quan trước
-        for arrow in self.associated_arrows:
-            if arrow in self.panel.items():
-                arrow.remove_self()
-
-        # 3. Xóa các Pylon riêng lẻ nếu có
-        for item in self.items:
-            if isinstance(item, PylonWidget) and item.connection:
-                item.connection.remove_pylon(item)
-
-        # 4. Gỡ các Widget khỏi Canvas
-        deleted_names = set()
-        deleting_set = set(self.items)
-        for item in self.items:
-            if isinstance(item, Widget):
-                for nm in (getattr(item, "name", ""), getattr(getattr(item, "model", None), "name", "")):
-                    s = (nm or "").strip().lower()
-                    if s:
-                        deleted_names.add(s)
-                if hasattr(item, "exit_rotate_mode"):
-                    item.exit_rotate_mode()
-                if item in self.panel.items():
-                    self.panel.removeItem(item)
-                if hasattr(self.panel, "widget_removed"):
-                    self.panel.widget_removed.emit(item)
-
-        # 5. Tự động gỡ liên kết điểm P1/P2/... của các vật còn lại đang trỏ vào vật vừa xóa
-        #    (lưu snapshot để Ctrl+Z khôi phục nguyên vẹn cả vật bị xóa lẫn liên kết cũ).
-        self._detached_point_snapshots = []
-        if deleted_names:
-            from util.point_binding import (
-                detach_point_bindings_for_targets,
-                point_binding_targets,
+        total_ops = len(self.items) + len(self.associated_arrows)
+        progress = None
+        if total_ops >= 40:
+            from util.task_progress import TaskProgress
+            parent_win = None
+            views = self.panel.views() if hasattr(self.panel, "views") else []
+            if views:
+                parent_win = views[0].window()
+            progress = TaskProgress(
+                parent=parent_win,
+                label=tr("ui.deleting_selected", "Deleting objects..."),
+                total=total_ops,
+                threshold=80,
+                cancel_text=tr("common.cancel", "Cancel"),
+                title=tr("ui.delete_title", "Delete"),
             )
-            for other in list(self.panel.items()):
-                if other in deleting_set or not isinstance(other, Widget):
-                    continue
-                if getattr(other, "_is_handle", False) or getattr(other, "_is_modifier", False):
-                    continue
-                if not getattr(other, "supports_point_binding", False):
-                    continue
-                mdl = getattr(other, "model", None)
-                if mdl is None:
-                    continue
-                pts = getattr(other, "point_names", ("P1", "P2"))
-                if not (point_binding_targets(mdl, pts) & deleted_names):
-                    continue
-                old_data = dict(mdl.data)
-                old_props = (
-                    dict(mdl.properties)
-                    if isinstance(getattr(mdl, "properties", None), dict)
-                    else None
-                )
-                if detach_point_bindings_for_targets(
-                    mdl, pts, deleted_names, geometry=other.point_adapter()
-                ):
-                    self._detached_point_snapshots.append((other, old_data, old_props))
 
-        self.panel.clearSelection()
-        self.panel.update()
-        return True
+        removed_arrows = []
+        removed_widgets = []
+        try:
+            # 1. Xử lý RotateModifier
+            for item in self.items:
+                if isinstance(item, RotateModifier):
+                    if item.widget:
+                        item.widget.exit_rotate_mode()
+                    elif item.scene() is self.panel:
+                        self.panel.removeItem(item)
+
+            # 2. Xóa các mũi tên liên quan trước
+            for arrow in self.associated_arrows:
+                if progress is not None and progress.tick():
+                    self._rollback_partial_delete(removed_widgets, removed_arrows)
+                    return False
+                if arrow.scene() is self.panel:
+                    arrow.remove_self()
+                    removed_arrows.append(arrow)
+
+            # 3. Xóa các Pylon riêng lẻ nếu có
+            for item in self.items:
+                if isinstance(item, PylonWidget) and item.connection:
+                    item.connection.remove_pylon(item)
+
+            # 4. Gỡ các Widget khỏi Canvas
+            deleted_names = set()
+            deleting_set = set(self.items)
+            for item in self.items:
+                if progress is not None and progress.tick():
+                    self._rollback_partial_delete(removed_widgets, removed_arrows)
+                    return False
+                if isinstance(item, Widget):
+                    for nm in (getattr(item, "name", ""), getattr(getattr(item, "model", None), "name", "")):
+                        s = (nm or "").strip().lower()
+                        if s:
+                            deleted_names.add(s)
+                    if hasattr(item, "exit_rotate_mode"):
+                        item.exit_rotate_mode()
+                    if item.scene() is self.panel:
+                        self.panel.removeItem(item)
+                        removed_widgets.append(item)
+                    if hasattr(self.panel, "widget_removed"):
+                        self.panel.widget_removed.emit(item)
+
+            # 5. Tự động gỡ liên kết điểm P1/P2/... của các vật còn lại đang trỏ vào vật vừa xóa
+            #    (lưu snapshot để Ctrl+Z khôi phục nguyên vẹn cả vật bị xóa lẫn liên kết cũ).
+            self._detached_point_snapshots = []
+            if deleted_names:
+                from util.point_binding import (
+                    detach_point_bindings_for_targets,
+                    point_binding_targets,
+                )
+                for other in list(self.panel.items()):
+                    if other in deleting_set or not isinstance(other, Widget):
+                        continue
+                    if getattr(other, "_is_handle", False) or getattr(other, "_is_modifier", False):
+                        continue
+                    if not getattr(other, "supports_point_binding", False):
+                        continue
+                    mdl = getattr(other, "model", None)
+                    if mdl is None:
+                        continue
+                    pts = getattr(other, "point_names", ("P1", "P2"))
+                    if not (point_binding_targets(mdl, pts) & deleted_names):
+                        continue
+                    old_data = dict(mdl.data)
+                    old_props = (
+                        dict(mdl.properties)
+                        if isinstance(getattr(mdl, "properties", None), dict)
+                        else None
+                    )
+                    if detach_point_bindings_for_targets(
+                        mdl, pts, deleted_names, geometry=other.point_adapter()
+                    ):
+                        self._detached_point_snapshots.append((other, old_data, old_props))
+
+            self.panel.clearSelection()
+            self.panel.update()
+            return True
+        finally:
+            if progress is not None:
+                progress.finish()
 
     def undo_it(self) -> bool:
         # 1. Khôi phục lại các Widget vào Scene

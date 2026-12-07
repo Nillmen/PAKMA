@@ -81,7 +81,9 @@ class VersionHistoryDialog(QDialog):
             except Exception:
                 cls._active_window = None
 
-        dlg = cls(parent, initial_version=initial_version)
+        from util.task_progress import wait_cursor
+        with wait_cursor():
+            dlg = cls(parent, initial_version=initial_version)
         cls._active_window = dlg
         dlg.show()
         return dlg

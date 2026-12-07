@@ -1094,7 +1094,13 @@
     "sim_badge_replaying": "Wiedergabe{t}",
     "deleting": "Zeichenfläche wird geleert...",
     "delete_all": "Alles löschen",
-    "pasting": "Objekte werden eingefügt..."
+    "pasting": "Objekte werden eingefügt...",
+    "loading_frames": "Bildsequenz wird geladen...",
+    "replacing": "Text wird ersetzt...",
+    "replace_title": "Alle ersetzen",
+    "replace_canceled": "Alle ersetzen abgebrochen.",
+    "deleting_selected": "Objekte werden gelöscht...",
+    "delete_title": "Löschen"
   },
   "livevals": {
     "title": "Laufende Werte",

@@ -112,13 +112,15 @@ class ChainVectorBitmapSheet(PropertyDialogSheet):
             _IMAGE_FILTER, hint=self._selected_path)
         if not path:
             return
+        from util.task_progress import wait_cursor
         self._selected_path = path
         self._removed = False
-        pm = QPixmap(path)
-        self.preview.preview(pm if not pm.isNull() else None)
-        self.btn_export.setEnabled(not pm.isNull())
-        self.lbl_status.setText("")
-        self._push_live()
+        with wait_cursor():
+            pm = QPixmap(path)
+            self.preview.preview(pm if not pm.isNull() else None)
+            self.btn_export.setEnabled(not pm.isNull())
+            self.lbl_status.setText("")
+            self._push_live()
 
     def _on_delete(self):
         self._selected_path = ""
@@ -140,24 +142,26 @@ class ChainVectorBitmapSheet(PropertyDialogSheet):
             EXPORT_FILTERS, hint=self._selected_path)
         if not target:
             return
+        from util.task_progress import wait_cursor
         if not os.path.splitext(target)[1]:
             target += "." + (ImageDialogSheet.sniff_image_format(raw) or "png")
         ext = os.path.splitext(target)[1].lstrip(".").lower()
         actual = ImageDialogSheet.sniff_image_format(raw)
         want = EXPORT_CONVERTIBLE.get(ext, "")
-        if want and actual and want != actual:
-            pm = QPixmap()
-            if pm.loadFromData(raw) and pm.save(target, want.upper()):
+        with wait_cursor():
+            if want and actual and want != actual:
+                pm = QPixmap()
+                if pm.loadFromData(raw) and pm.save(target, want.upper()):
+                    self.lbl_status.setText(
+                        tr("dialog.export_done", "Exported") + f": {target}")
+                    return
+            try:
+                Path(target).write_bytes(raw)
                 self.lbl_status.setText(
                     tr("dialog.export_done", "Exported") + f": {target}")
-                return
-        try:
-            Path(target).write_bytes(raw)
-            self.lbl_status.setText(
-                tr("dialog.export_done", "Exported") + f": {target}")
-        except OSError as exc:
-            self.lbl_status.setText(
-                tr("dialog.export_failed", "Export failed") + f": {exc}")
+            except OSError as exc:
+                self.lbl_status.setText(
+                    tr("dialog.export_failed", "Export failed") + f": {exc}")
 
     # ------------------------------------------------------------------
     # Đọc nội dung ảnh (chọn > nhúng hex > URL), giữ nguyên như tab Image

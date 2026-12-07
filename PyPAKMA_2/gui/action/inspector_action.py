@@ -37,11 +37,13 @@ class InspectorAction(ActionStrategy):
             except RuntimeError:
                 dlg = None
                 _open_inspectors.pop(key, None)
-        if dlg is None:
-            dlg = InspectorDialog(panel)
-            _open_inspectors[key] = dlg
-        else:
-            dlg.set_panel(panel)
+        from util.task_progress import wait_cursor
+        with wait_cursor():
+            if dlg is None:
+                dlg = InspectorDialog(panel)
+                _open_inspectors[key] = dlg
+            else:
+                dlg.set_panel(panel)
+            dlg.refresh()
         dlg.show()
         dlg.raise_()
-        dlg.refresh()

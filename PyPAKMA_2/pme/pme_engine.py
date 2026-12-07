@@ -321,18 +321,20 @@ class PMEEngine(QObject):
         """Bắt đầu chạy mô phỏng vi phân liên tục hoặc kịch bản hoạt họa (Chế độ F9)."""
         self.stop()
 
-        # Chup snapshot thiet KE TRUOC khi chay (moi ghi de cua animation xuong
-        # model duoc thuc hien sau nay) -> STOP/Reset/ket-thuc tra ve dung
-        # trang thai thiet ke truoc bam Play (ap2 JPAKMA).
-        self._snapshot_design_geometry()
+        from util.task_progress import wait_cursor
+        with wait_cursor():
+            # Chup snapshot thiet KE TRUOC khi chay (moi ghi de cua animation xuong
+            # model duoc thuc hien sau nay) -> STOP/Reset/ket-thuc tra ve dung
+            # trang thai thiet ke truoc bam Play (ap2 JPAKMA).
+            self._snapshot_design_geometry()
 
-        # Tự động sinh kịch bản PASCL từ model trước khi chạy
-        # Ánh xạ từ RunScriptAction.runScript() dòng 52-53: createScript(doc)
-        self._auto_create_script()
+            # Tự động sinh kịch bản PASCL từ model trước khi chạy
+            # Ánh xạ từ RunScriptAction.runScript() dòng 52-53: createScript(doc)
+            self._auto_create_script()
 
-        # Nap tap luat khong code (__SETTINGS__.eventRules) va reset trang thai runtime
-        self.rule_engine.load_from_doc(self.doc)
-        self._last_rule_t = self._read_start_time()
+            # Nap tap luat khong code (__SETTINGS__.eventRules) va reset trang thai runtime
+            self.rule_engine.load_from_doc(self.doc)
+            self._last_rule_t = self._read_start_time()
 
         from pme.execution_mode import resolve_run_mode, RUN_MODE_SCRIPT, RUN_MODE_INTERACTIVE
         run_mode = resolve_run_mode(self.doc)
@@ -353,7 +355,9 @@ class PMEEngine(QObject):
                 from pme.script.pascl_interpreter import PASCLInterpreter
                 base_path = os.path.dirname(self.doc.file_path) if self.doc.file_path else ""
                 self.script_interpreter = PASCLInterpreter()
-                if self.script_interpreter.compile(self.doc.script_content, base_path=base_path):
+                with wait_cursor():
+                    compiled = self.script_interpreter.compile(self.doc.script_content, base_path=base_path)
+                if compiled:
                     self.script_interpreter.simulation_finished.connect(self._on_simulation_finished)
                     self.script_interpreter.runtime_error.connect(self.script_error)
                     self.script_interpreter.console_output.connect(self.script_output)
@@ -388,12 +392,15 @@ class PMEEngine(QObject):
             return
 
         # 2. Chế độ mô hình vi phân ODE thông thường (Model-driven ODE Physics như kanone.pap, gekpendel.pap)
-        self.topology = ModelTopology(self.doc)
+        with wait_cursor():
+            self.topology = ModelTopology(self.doc)
+        # De check_consistency(show_dialog=True) ngoai wait_cursor de dialog bao loi khong bi con tro cho
         if not self.topology.check_consistency(show_dialog=True):
             return
 
-        self.solver = self._create_solver()
-        self._start_measle()
+        with wait_cursor():
+            self.solver = self._create_solver()
+            self._start_measle()
         self.trace_buffer.clear()
         self._replay_graph_cache = {}
 
