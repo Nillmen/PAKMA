@@ -83,8 +83,9 @@ def format_rule_human(rule: EventRule) -> str:
     elif w.type == TRIGGER_VALUE_COND:
         when_s = tr("events.fmt_when_cond", "When {w} {op} {v}").format(w=w.widget or "?", op=w.op, v=w.value)
     elif w.type == TRIGGER_OVERLAP:
+        edge_lbl = tr(f"events.edge_{w.edge}", w.edge)
         when_s = tr("events.fmt_when_overlap", "When {a} ↔ {b} ({edge})").format(
-            a=w.a or "?", b=w.b or "?", edge=w.edge
+            a=w.a or "?", b=w.b or "?", edge=edge_lbl
         )
     elif w.type == TRIGGER_VAR_COND:
         when_s = tr("events.fmt_when_cond", "When {w} {op} {v}").format(w=w.var or "?", op=w.op, v=w.value)
@@ -98,6 +99,10 @@ def format_rule_human(rule: EventRule) -> str:
         when_s = tr("events.trig_on_stop", "On simulation stop")
     else:
         when_s = w.type
+
+    if rule.condition is not None and (rule.condition.name or "").strip():
+        if_lbl = tr("events.lbl_if", "If:").rstrip(": ")
+        when_s = f"{when_s} ({if_lbl} {rule.condition.name} {rule.condition.op} {rule.condition.value})"
 
     act_parts = []
     for a in rule.do:
@@ -156,9 +161,10 @@ class EventBoardFrame(QWidget):
         self._loaded_rule_index: int = -1
         self._preview_snapshot = None
 
+        self.setObjectName("eventBoardFrame")
         self.setWindowTitle(tr("events.board_title", "Event Board"))
-        self.resize(740, 560)
-        self.setMinimumSize(600, 380)
+        self.resize(820, 650)
+        self.setMinimumSize(680, 480)
 
         self._init_ui()
         I18nManager.get_instance().register_retranslate_target(self)
@@ -182,7 +188,8 @@ class EventBoardFrame(QWidget):
         bar = QHBoxLayout()
         bar.setContentsMargins(0, 0, 0, 0)
         bar.setSpacing(6)
-        bar.addWidget(QLabel(tr("events.lbl_filter", "Filter:"), self))
+        self.lbl_filter = QLabel(tr("events.lbl_filter", "Filter:"), self)
+        bar.addWidget(self.lbl_filter)
         self.cmb_filter = QComboBox(self)
         self.cmb_filter.setMinimumWidth(120)
         self.cmb_filter.currentIndexChanged.connect(self._on_filter_changed)
@@ -194,10 +201,13 @@ class EventBoardFrame(QWidget):
 
         # Khong ghi ky tu '▾' trong text vi setMenu() da tu ve mui ten dropdown cua Qt
         self.btn_presets = QPushButton(tr("events.btn_presets", "Behaviors"), self)
+        self.btn_presets.setObjectName("eventPresetsBtn")
         self.preset_menu = QMenu(self)
+        self._preset_actions = []
         for key, i18n_k, default_lbl in BEHAVIOR_PRESETS:
             act = self.preset_menu.addAction(tr(i18n_k, default_lbl))
             act.triggered.connect(lambda _checked=False, k=key: self.add_preset_rule(k))
+            self._preset_actions.append((act, i18n_k, default_lbl))
         self.btn_presets.setMenu(self.preset_menu)
         bar.addWidget(self.btn_presets)
 
@@ -292,7 +302,7 @@ class EventBoardFrame(QWidget):
         self.bottom_tabs.addTab(editor_container, tr("events.tab_editor", "Rule editor"))
         self.bottom_tabs.addTab(self.event_log, tr("events.tab_log", "Event log"))
         self.splitter.addWidget(self.bottom_tabs)
-        self.splitter.setSizes([150, 360])
+        self.splitter.setSizes([155, 445])
 
         root.addWidget(self.splitter, 1)
 
@@ -400,11 +410,15 @@ class EventBoardFrame(QWidget):
                 )
                 kind = ""
                 if "Cumulate" in cname:
-                    start = wm.get("start", wm.get("init_val", wm.get("value", ""))) if hasattr(wm, "get") else ""
-                    kind = f"Cumulate = {start}" if str(start).strip() else "Cumulate"
+                    start = str(wm.get("start", wm.get("init_val", wm.get("value", ""))) if hasattr(wm, "get") else "").strip()
+                    if len(start) > 24:
+                        start = start[:23] + "…"
+                    kind = f"Cumulate = {start}" if start else "Cumulate"
                 elif "Constant" in cname:
-                    val = wm.get("formula", wm.get("val", wm.get("value", ""))) if hasattr(wm, "get") else ""
-                    kind = f"Constant = {val}" if str(val).strip() else "Constant"
+                    val = str(wm.get("formula", wm.get("val", wm.get("value", ""))) if hasattr(wm, "get") else "").strip()
+                    if len(val) > 24:
+                        val = val[:23] + "…"
+                    kind = f"Constant = {val}" if val else "Constant"
                 elif "Variation" in cname:
                     kind = "Rate"
                 elif "Function" in cname:
@@ -477,14 +491,21 @@ class EventBoardFrame(QWidget):
         self._rebuild_filter_combo(w_names)
 
     def _rebuild_filter_combo(self, w_names: Optional[List[str]] = None) -> None:
-        names = w_names if w_names is not None else self._scene_widget_names()
+        names = list(w_names if w_names is not None else self._scene_widget_names())
+        seen_low = {n.lower() for n in names}
+        extra_owners: List[str] = []
+        for r in self._ruleset.rules:
+            ow = (r.owner or "").strip()
+            if ow and ow.lower() not in seen_low:
+                seen_low.add(ow.lower())
+                extra_owners.append(ow)
         prev = self._owner_filter
         self._syncing = True
         try:
             self.cmb_filter.clear()
             self.cmb_filter.addItem(tr("events.filter_all", "All rules"), "")
             self.cmb_filter.addItem(tr("events.filter_selected", "Selected widget"), "__SELECTED__")
-            for n in names:
+            for n in names + sorted(extra_owners, key=str.lower):
                 self.cmb_filter.addItem(n, n)
             idx = self.cmb_filter.findData(prev)
             self.cmb_filter.setCurrentIndex(idx if idx >= 0 else 0)
@@ -528,7 +549,54 @@ class EventBoardFrame(QWidget):
         low = target.lower()
         if rule.owner.lower() == low:
             return True
-        return any(n.lower() == low for n in rule.referenced_widgets())
+        if any(n.lower() == low for n in rule.referenced_widgets()):
+            return True
+        if rule.when.type == TRIGGER_VAR_COND and rule.when.var.lower() == low:
+            return True
+        if rule.condition is not None and rule.condition.name.lower() == low:
+            return True
+        return any(a.target.lower() == low for a in rule.do if a.target)
+
+    def _populate_table_row(self, row: int, rule: EventRule, rule_issues: list) -> None:
+        """Cap nhat 4 cot (On / Owner / Rule / Status) cua 1 hang bang tu EventRule."""
+        it_on = self.table.item(row, self.COL_ENABLED)
+        if it_on is None:
+            it_on = QTableWidgetItem()
+            it_on.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            self.table.setItem(row, self.COL_ENABLED, it_on)
+        it_on.setCheckState(Qt.CheckState.Checked if rule.enabled else Qt.CheckState.Unchecked)
+
+        it_owner = self.table.item(row, self.COL_OWNER)
+        if it_owner is None:
+            it_owner = QTableWidgetItem()
+            it_owner.setFlags(it_owner.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.table.setItem(row, self.COL_OWNER, it_owner)
+        it_owner.setText(rule.owner or "-")
+
+        it_rule = self.table.item(row, self.COL_RULE)
+        if it_rule is None:
+            it_rule = QTableWidgetItem()
+            it_rule.setFlags(it_rule.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.table.setItem(row, self.COL_RULE, it_rule)
+        it_rule.setText(format_rule_human(rule))
+
+        if any(i.severity == "error" for i in rule_issues):
+            st_txt = tr("events.status_err", "Error")
+            st_col = QColor(COLOR_STATUS_ERROR)
+        elif rule_issues:
+            st_txt = tr("events.status_warn", "Warn")
+            st_col = QColor(COLOR_STATUS_WARN)
+        else:
+            st_txt = tr("events.status_ok", "OK")
+            st_col = QColor(COLOR_STATUS_OK)
+        it_st = self.table.item(row, self.COL_STATUS)
+        if it_st is None:
+            it_st = QTableWidgetItem()
+            it_st.setFlags(it_st.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.table.setItem(row, self.COL_STATUS, it_st)
+        it_st.setText(st_txt)
+        it_st.setForeground(st_col)
+        it_st.setToolTip("\n".join(i.message for i in rule_issues) if rule_issues else "")
 
     def refresh_table(self, select_rule_id: str = "") -> None:
         if not self._ui_alive():
@@ -551,36 +619,7 @@ class EventBoardFrame(QWidget):
                 row = self.table.rowCount()
                 self.table.insertRow(row)
                 self._visible_rule_indices.append(idx)
-
-                it_on = QTableWidgetItem()
-                it_on.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-                it_on.setCheckState(Qt.CheckState.Checked if rule.enabled else Qt.CheckState.Unchecked)
-                self.table.setItem(row, self.COL_ENABLED, it_on)
-
-                it_owner = QTableWidgetItem(rule.owner or "-")
-                it_owner.setFlags(it_owner.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.table.setItem(row, self.COL_OWNER, it_owner)
-
-                it_rule = QTableWidgetItem(format_rule_human(rule))
-                it_rule.setFlags(it_rule.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.table.setItem(row, self.COL_RULE, it_rule)
-
-                rule_issues = issues_by_id.get(rule.id, [])
-                if any(i.severity == "error" for i in rule_issues):
-                    st_txt = tr("events.status_err", "Error")
-                    st_col = QColor(COLOR_STATUS_ERROR)
-                elif rule_issues:
-                    st_txt = tr("events.status_warn", "Warn")
-                    st_col = QColor(COLOR_STATUS_WARN)
-                else:
-                    st_txt = tr("events.status_ok", "OK")
-                    st_col = QColor(COLOR_STATUS_OK)
-                it_st = QTableWidgetItem(st_txt)
-                it_st.setFlags(it_st.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                it_st.setForeground(st_col)
-                if rule_issues:
-                    it_st.setToolTip("\n".join(i.message for i in rule_issues))
-                self.table.setItem(row, self.COL_STATUS, it_st)
+                self._populate_table_row(row, rule, issues_by_id.get(rule.id, []))
 
                 if rule.id == prev_id:
                     select_row = row
@@ -618,8 +657,28 @@ class EventBoardFrame(QWidget):
         self.lbl_status.style().polish(self.lbl_status)
 
     def _on_editor_modified(self) -> None:
-        if not self._syncing and self._loaded_rule_index >= 0:
-            self._set_editor_dirty(True)
+        if self._syncing or not (0 <= self._loaded_rule_index < len(self._ruleset.rules)):
+            return
+        self._set_editor_dirty(True)
+        # Xem truoc truc tiep Owner / Rule / Status tren bang khi dang soan (chua mutate _ruleset)
+        idx = self._loaded_rule_index
+        try:
+            row = self._visible_rule_indices.index(idx)
+        except ValueError:
+            return
+        draft = self.editor.build_rule(owner=self._ruleset.rules[idx].owner)
+        w_names = self._scene_widget_names()
+        v_names = self._model_var_names()
+        issues = validate_ruleset(
+            EventRuleSet(rules=[draft]),
+            widget_names=w_names if w_names else None,
+            var_names=v_names if v_names else None,
+        )
+        self._syncing = True
+        try:
+            self._populate_table_row(row, draft, issues)
+        finally:
+            self._syncing = False
 
     def _auto_apply_pending_edit(self) -> None:
         """Tu dong luu ban sua dang do khi chuyen dong hoac dong cua so (tranh mat cong)."""
@@ -670,11 +729,27 @@ class EventBoardFrame(QWidget):
         if not (0 <= row < len(self._visible_rule_indices)):
             return
         idx = self._visible_rule_indices[row]
+        checked = item.checkState() == Qt.CheckState.Checked
+        if self._editor_dirty:
+            if idx == self._loaded_rule_index:
+                # Giu nguyen cac thay doi dang soan trong editor kem trang thai On moi
+                self.editor.cb_enabled.blockSignals(True)
+                try:
+                    self.editor.cb_enabled.setChecked(checked)
+                finally:
+                    self.editor.cb_enabled.blockSignals(False)
+                self._auto_apply_pending_edit()
+                return
+            self._auto_apply_pending_edit()
+            if not (0 <= idx < len(self._ruleset.rules)):
+                return
         new_rs = EventRuleSet.from_dict(self._ruleset.to_dict())
-        new_rs.rules[idx].enabled = item.checkState() == Qt.CheckState.Checked
+        new_rs.rules[idx].enabled = checked
         self._commit_ruleset(new_rs, tr("events.cmd_toggle", "Toggle event rule"))
 
     def add_new_rule(self) -> EventRule:
+        if self._editor_dirty:
+            self._auto_apply_pending_edit()
         owner = self._selected_canvas_widget_name() or (self._owner_filter if self._owner_filter not in ("", "__SELECTED__") else "")
         rule = create_preset_rule("click_text", self._scene_widget_names(), self._model_var_names(), owner=owner)
         new_rs = EventRuleSet.from_dict(self._ruleset.to_dict())
@@ -684,6 +759,8 @@ class EventBoardFrame(QWidget):
         return rule
 
     def add_preset_rule(self, preset_key: str) -> EventRule:
+        if self._editor_dirty:
+            self._auto_apply_pending_edit()
         owner = self._selected_canvas_widget_name() or (self._owner_filter if self._owner_filter not in ("", "__SELECTED__") else "")
         rule = create_preset_rule(preset_key, self._scene_widget_names(), self._model_var_names(), owner=owner)
         new_rs = EventRuleSet.from_dict(self._ruleset.to_dict())
@@ -766,14 +843,20 @@ class EventBoardFrame(QWidget):
         if not self._ui_alive():
             return
         self.setWindowTitle(tr("events.board_title", "Event Board"))
+        self.lbl_filter.setText(tr("events.lbl_filter", "Filter:"))
         self.btn_add.setText(tr("events.btn_add", "+ Add"))
         self.btn_presets.setText(tr("events.btn_presets", "Behaviors"))
+        for act, i18n_k, default_lbl in getattr(self, "_preset_actions", []):
+            act.setText(tr(i18n_k, default_lbl))
         self.btn_duplicate.setText(tr("events.btn_duplicate", "Duplicate"))
         self.btn_test.setText(tr("events.btn_test", "Test"))
         self.btn_reset_preview.setText(tr("events.btn_reset_preview", "Reset preview"))
         self.btn_delete.setText(tr("events.btn_delete", "Delete"))
         self.btn_compact.setText(tr("events.btn_compact", "Compact"))
+        self.bottom_tabs.setTabText(0, tr("events.tab_editor", "Rule editor"))
+        self.bottom_tabs.setTabText(1, tr("events.tab_log", "Event log"))
         self._set_editor_dirty(self._editor_dirty)
+        self._rebuild_filter_combo()
         self.table.setHorizontalHeaderLabels([
             tr("events.col_on", "On"),
             tr("events.col_owner", "Owner"),

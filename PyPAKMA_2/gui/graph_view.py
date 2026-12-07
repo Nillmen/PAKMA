@@ -363,12 +363,17 @@ class GraphView(QWidget):
 
     def open_event_board(self, owner_filter: str = ""):
         """Mo cua so Bang Su Kien Khong Code non-modal (EventBoardFrame)."""
+        from PyQt6 import sip
         from util.task_progress import wait_cursor
         parent_win = self.window() or self
+        sync_fn = getattr(parent_win, "sync_document_from_views", None)
+        if callable(sync_fn):
+            sync_fn()
         doc = getattr(self, "document", None) or getattr(parent_win, "document", None)
         engine = getattr(parent_win, "pme_engine", None)
         with wait_cursor():
-            if not hasattr(self, "_event_board_frame") or self._event_board_frame is None:
+            eb = getattr(self, "_event_board_frame", None)
+            if eb is None or sip.isdeleted(eb):
                 from gui.events.event_board_frame import EventBoardFrame
                 self._event_board_frame = EventBoardFrame(
                     doc=doc, panel=self.canvas_scene, pme_engine=engine, parent=parent_win

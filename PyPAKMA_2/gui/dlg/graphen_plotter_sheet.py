@@ -148,10 +148,13 @@ class GraphenPlotterSheet(PropertyDialogSheet):
         for j, curve in enumerate(self.curves):
             curve.save_to_model(model, f"{ATTR_CURVE_PREFIX}{j}")
 
-        # Đồng bộ trực tiếp vào Widget nếu có
+        # Đồng bộ trực tiếp vào Widget nếu có (giữ lại điểm đã vẽ nếu là GraphWidget)
         target_widget = getattr(self.owner, "widget", None) if self.owner else None
         if target_widget and hasattr(target_widget, "sync_from_model"):
-            target_widget.sync_from_model()
+            try:
+                target_widget.sync_from_model(preserve_runtime_data=True)
+            except TypeError:
+                target_widget.sync_from_model()
             target_widget.update()
 
     apply_properties = save_properties
@@ -170,7 +173,7 @@ class GraphenPlotterSheet(PropertyDialogSheet):
             self.list_graph.addItem(tr(
                 "dialog.curve_list_item",
                 "{name}  (Scale: {scale}, f: {func})",
-                name=c.name, scale=scale_name, func=c.term_y_func,
+                name=c.name, scale=scale_name, func=c.term_y_func or "-",
             ))
 
         # Tự động chọn dòng đầu tiên nếu có để kích hoạt ngay nút Edit/Delete

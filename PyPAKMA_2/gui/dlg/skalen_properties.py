@@ -4,10 +4,11 @@ Hộp thoại cấu hình chi tiết cho một Thang đo tọa độ (GraphScale
 Tuân thủ 100% việc quản lý hằng số trong constants.py và định kiểu trong dialog.qss.
 """
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QGroupBox,
+    QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QGridLayout, QGroupBox,
     QLabel, QLineEdit, QCheckBox, QComboBox, QPushButton, QApplication,
     QDialogButtonBox, QWidget
 )
+import re
 from PyQt6.QtCore import Qt
 
 from gui.widget.graphwidget.graph_scale import GraphScale
@@ -76,12 +77,16 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         form_top.addRow(tr('dialog.lbl_name_scale', LBL_NAME_SCALE) + ":", self.txt_name)
         body_layout.addLayout(form_top)
 
-        # 2. Nhóm giới hạn Trục X
+        # 2 & 3. X-Axis va Y-Axis dat song song hai cot de hop thoai gon, hien du Options & Colors khong bi khuat
+        axes_row = QHBoxLayout()
+        axes_row.setSpacing(10)
+
         grp_x = QGroupBox(tr('dialog.grp_x_axis', GRP_X_AXIS), self)
         layout_x = QFormLayout(grp_x)
         self.txt_x_min = NumberLineEdit(self, str(self.scale.x_min), kind="float")
         self.txt_x_max = NumberLineEdit(self, str(self.scale.x_max), kind="float")
         self.txt_x_step = NumberLineEdit(self, str(self.scale.x_step), kind="float")
+        self.txt_x_step.setPlaceholderText(tr('dialog.grid_auto_hint', "0 = auto"))
         self.txt_label_x = QLineEdit(self.scale.label_x, self)
 
         layout_x.addRow(tr('dialog.lbl_x_min', LBL_X_MIN) + ":", self.txt_x_min)
@@ -103,14 +108,14 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         layout_x.addRow(tr('dialog.lbl_pos_x_axis', "x-axis position") + ":", self.cmb_pos_x)
         layout_x.addRow(tr('dialog.lbl_schrift_x', "x-axis labeling") + ":", self.cmb_schrift_x)
         layout_x.addRow(tr('dialog.lbl_label_x', LBL_LABEL_X), self.txt_label_x)
-        body_layout.addWidget(grp_x)
+        axes_row.addWidget(grp_x, 1)
 
-        # 3. Nhóm giới hạn Trục Y
         grp_y = QGroupBox(tr('dialog.grp_y_axis', GRP_Y_AXIS), self)
         layout_y = QFormLayout(grp_y)
         self.txt_y_min = NumberLineEdit(self, str(self.scale.y_min), kind="float")
         self.txt_y_max = NumberLineEdit(self, str(self.scale.y_max), kind="float")
         self.txt_y_step = NumberLineEdit(self, str(self.scale.y_step), kind="float")
+        self.txt_y_step.setPlaceholderText(tr('dialog.grid_auto_hint', "0 = auto"))
         self.txt_label_y = QLineEdit(self.scale.label_y, self)
 
         layout_y.addRow(tr('dialog.lbl_y_min', LBL_Y_MIN) + ":", self.txt_y_min)
@@ -132,10 +137,12 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         layout_y.addRow(tr('dialog.lbl_pos_y_axis', "y-axis position") + ":", self.cmb_pos_y)
         layout_y.addRow(tr('dialog.lbl_schrift_y', "y-axis labeling") + ":", self.cmb_schrift_y)
         layout_y.addRow(tr('dialog.lbl_label_y', LBL_LABEL_Y), self.txt_label_y)
-        body_layout.addWidget(grp_y)
+        axes_row.addWidget(grp_y, 1)
+        body_layout.addLayout(axes_row)
 
-        # 4. Tùy chọn hiển thị & Màu sắc
-        grp_opt = QGroupBox(tr('dialog.grp_options_colors', GRP_OPTIONS_COLORS), self)
+        # 4. Tùy chọn hiển thị & Màu sắc (escape '&' -> '&&' de Qt khong hieu nham phim tat thanh 'Options _Colors')
+        opt_title = re.sub(r"(?<!&)&(?!&)", "&&", tr('dialog.grp_options_colors', GRP_OPTIONS_COLORS))
+        grp_opt = QGroupBox(opt_title, self)
         layout_opt = QVBoxLayout(grp_opt)
 
         self.chk_grid = QCheckBox(tr('dialog.lbl_show_grid', LBL_SHOW_GRID), self)
@@ -149,6 +156,17 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         self.chk_sci = QCheckBox(tr('dialog.lbl_sci_not', "Scientific notation"), self)
         self.chk_sci.setChecked(self.scale.sci_not)
 
+        chk_grid_lay = QGridLayout()
+        chk_grid_lay.setContentsMargins(0, 0, 0, 0)
+        chk_grid_lay.setHorizontalSpacing(14)
+        chk_grid_lay.setVerticalSpacing(4)
+        chk_grid_lay.addWidget(self.chk_grid, 0, 0)
+        chk_grid_lay.addWidget(self.chk_gentle, 0, 1)
+        chk_grid_lay.addWidget(self.chk_auto, 1, 0)
+        chk_grid_lay.addWidget(self.chk_margins, 1, 1)
+        chk_grid_lay.addWidget(self.chk_sci, 2, 0)
+        layout_opt.addLayout(chk_grid_lay)
+
         # Bề rộng/bề cao một ô lưới (Grid width/height, đơn vị giá trị;
         # 0 = lưới chia đều theo bước số)
         self.txt_grid_width = NumberLineEdit(self, str(self.scale.grid_x), kind="float", min_value=0.0)
@@ -160,12 +178,6 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         grid_row.addWidget(self.txt_grid_width)
         grid_row.addWidget(QLabel(tr('dialog.lbl_grid_height', "Grid height") + ":", self))
         grid_row.addWidget(self.txt_grid_height)
-
-        layout_opt.addWidget(self.chk_grid)
-        layout_opt.addWidget(self.chk_gentle)
-        layout_opt.addWidget(self.chk_auto)
-        layout_opt.addWidget(self.chk_margins)
-        layout_opt.addWidget(self.chk_sci)
         layout_opt.addLayout(grid_row)
 
         colors_row = QHBoxLayout()
@@ -177,6 +189,8 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         colors_row.addWidget(self.btn_col_grid)
         colors_row.addWidget(self.btn_col_text)
         layout_opt.addLayout(colors_row)
+        self.chk_grid.toggled.connect(self._on_grid_toggled)
+        self._on_grid_toggled(self.scale.show_grid)
         body_layout.addWidget(grp_opt)
 
         body_layout.addStretch()
@@ -198,10 +212,16 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         layout.addWidget(buttons)
 
         # Tu nong chieu ngang dialog vua khop noi dung (parity AbstractDialog).
-        self._register_autofit_containers([body], min_width=380)
+        self._register_autofit_containers([body], min_width=560)
         # Tu nong chieu CAO nua: QScrollArea khong lan chieu cao noi dung, neu
         # khong dialog se xep con vai dong (loi hop thoai "Properties of scale").
         self._enable_content_height_fit(min_height=DLG_DEFAULT_HEIGHT, extra=48)
+
+    def _on_grid_toggled(self, checked: bool):
+        self.chk_gentle.setEnabled(checked)
+        self.txt_grid_width.setEnabled(checked)
+        self.txt_grid_height.setEnabled(checked)
+        self.btn_col_grid.setEnabled(checked)
 
     def showEvent(self, event):
         """Lan dau hien thi: gan nhan status duoi moi o validate (idempotent)."""

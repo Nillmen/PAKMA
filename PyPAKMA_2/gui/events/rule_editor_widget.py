@@ -97,6 +97,71 @@ SIM_CMD_ITEMS = [
     (SIM_CMD_RESTART, "events.sim_restart", "Restart (reset & play)"),
 ]
 
+_TEXT_ACTIONS = (ACTION_SET_TEXT, ACTION_SHOW_MESSAGE)
+_NUMERIC_ACTIONS = (ACTION_SET_VALUE, ACTION_ROTATE_TO, ACTION_ROTATE_BY)
+_EXPR_ACTIONS = (ACTION_SET_VAR,)
+_PRESET_DEFAULT_TEXTS = ("Clicked!", "Target hit!")
+
+
+def _is_numeric_text(text: str) -> bool:
+    s = (text or "").strip()
+    if not s:
+        return False
+    try:
+        float(s)
+        return True
+    except ValueError:
+        return False
+
+
+def resolve_rule_owner(
+    when: TriggerSpec,
+    actions: List[ActionSpec],
+    prev_owner: str = "",
+    cond: Optional[ConditionSpec] = None,
+) -> str:
+    """Suy ra chu the (Owner) chinh xac tu noi dung hien hanh cua luat.
+
+    - Thu thap cac doi tuong / bien dang thuc su duoc tham chieu trong When, Do, If.
+    - Giu lai `prev_owner` neu doi tuong do van con duoc tham chieu trong luat
+      (vd: mo Event Board theo bo loc 1 widget cu the).
+    - Neu `prev_owner` khong con lien quan (vd: luat tao tu `graph1` nhung da sua
+      thanh `When h <= 0 -> Set model variable v = ...`), tu cap nhat sang chu the
+      chinh moi (`h`, `v`, ...), hoac `""` neu luat toan cuc (chi co t/Pause/Message).
+    """
+    active: List[str] = []
+    seen: set[str] = set()
+
+    def _add(name: str) -> None:
+        s = (name or "").strip()
+        if s and s.lower() not in seen:
+            seen.add(s.lower())
+            active.append(s)
+
+    t = when.type
+    if t in (TRIGGER_VALUE_CHANGED, TRIGGER_VALUE_COND):
+        _add(when.widget)
+    elif t == TRIGGER_OVERLAP:
+        _add(when.a)
+        _add(when.b)
+    elif t == TRIGGER_VAR_COND:
+        _add(when.var)
+
+    for act in actions:
+        if act.action not in (ACTION_SIM_CONTROL, ACTION_SHOW_MESSAGE):
+            _add(act.target)
+
+    if cond is not None:
+        _add(cond.name)
+
+    prev = (prev_owner or "").strip()
+    if prev:
+        prev_low = prev.lower()
+        for cand in active:
+            if cand.lower() == prev_low:
+                return cand
+    return active[0] if active else ""
+
 
 class _ActionRowWidget(QWidget):
     """Mot hang hanh dong trong danh sach 'Do'."""
@@ -108,12 +173,18 @@ class _ActionRowWidget(QWidget):
         request_pick: Optional[Callable[[str, Callable], None]] = None,
         on_changed: Optional[Callable[[], None]] = None,
         var_names: Optional[List[str]] = None,
+        var_entries: Optional[List[tuple[str, str]]] = None,
         parent=None,
     ):
         super().__init__(parent)
         self._widget_names = list(widget_names)
         self._var_names = list(var_names or [])
+        self._var_entries: List[tuple[str, str]] = (
+            list(var_entries) if var_entries is not None else [(v, v) for v in self._var_names]
+        )
         self._target_mode = "widget"
+        self._prev_action = ACTION_SET_TEXT
+        self._loading_action = False
         self._request_pick = request_pick
         self._on_changed = on_changed
         self._color = [220, 38, 38, 255]
@@ -133,31 +204,37 @@ class _ActionRowWidget(QWidget):
         self.cmb_target = QComboBox(self)
         self.cmb_target.setEditable(True)
         self.cmb_target.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.cmb_target.setMinimumContentsLength(8)
-        self._populate_combo(self.cmb_target, self._widget_names)
+        self.cmb_target.setMinimumContentsLength(10)
+        self.cmb_target.setMinimumWidth(115)
+        self.cmb_target.setMaximumWidth(250)
+        self._populate_combo(self.cmb_target, self._widget_names, preserve_unknown=False)
+        self.cmb_target.currentIndexChanged.connect(lambda _i: self._reset_combo_cursor(self.cmb_target))
         self.cmb_target.currentTextChanged.connect(lambda _t: self._notify_changed())
         row.addWidget(self.cmb_target)
 
         self.btn_pick_tgt = QPushButton(tr("events.btn_pick", "Pick"), self)
         self.btn_pick_tgt.setToolTip(tr("events.tip_pick_target", "Pick target widget on canvas"))
-        self.btn_pick_tgt.setFixedWidth(44)
+        self.btn_pick_tgt.setMinimumWidth(48)
         self.btn_pick_tgt.clicked.connect(self._on_pick_target)
         self.btn_pick_tgt.setVisible(callable(self._request_pick))
         row.addWidget(self.btn_pick_tgt)
 
         # Tham so dong theo loai hanh dong
         self.edit_val = QLineEdit(self)
+        self.edit_val.setMinimumWidth(120)
         self.edit_val.setPlaceholderText(tr("events.ph_value", "value"))
         self.edit_val.textChanged.connect(lambda _t: self._notify_changed())
         row.addWidget(self.edit_val, 1)
 
         self.cmb_visible = QComboBox(self)
+        self.cmb_visible.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.cmb_visible.addItem(tr("events.vis_show", "Show"), 1)
         self.cmb_visible.addItem(tr("events.vis_hide", "Hide"), 0)
         self.cmb_visible.currentIndexChanged.connect(lambda _i: self._notify_changed())
         row.addWidget(self.cmb_visible)
 
         self.cmb_sim_cmd = QComboBox(self)
+        self.cmb_sim_cmd.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         for cmd_key, i18n_k, default_lbl in SIM_CMD_ITEMS:
             self.cmb_sim_cmd.addItem(tr(i18n_k, default_lbl), cmd_key)
         self.cmb_sim_cmd.currentIndexChanged.connect(lambda _i: self._notify_changed())
@@ -191,7 +268,7 @@ class _ActionRowWidget(QWidget):
         self.spin_y.setPrefix("y=")
         self.spin_y.valueChanged.connect(lambda _v: self._notify_changed())
         self.btn_pick_pt = QPushButton(tr("events.btn_pick_pt", "Pick"), self)
-        self.btn_pick_pt.setMaximumWidth(48)
+        self.btn_pick_pt.setMinimumWidth(48)
         self.btn_pick_pt.clicked.connect(self._on_pick_point)
         row.addWidget(self.spin_x)
         row.addWidget(self.spin_y)
@@ -222,11 +299,34 @@ class _ActionRowWidget(QWidget):
         self._sync_param_visibility()
 
     def _notify_changed(self) -> None:
-        if callable(self._on_changed):
+        if not self._loading_action and callable(self._on_changed):
             self._on_changed()
 
     def _on_action_index_changed(self) -> None:
-        self._sync_param_visibility()
+        if self._loading_action:
+            return
+        prev = self._prev_action
+        curr = self.cmb_action.currentData() or ACTION_SET_TEXT
+        self._prev_action = curr
+        if prev != curr:
+            self.edit_val.blockSignals(True)
+            try:
+                cur_txt = self.edit_val.text()
+                if curr in _NUMERIC_ACTIONS:
+                    if prev not in _NUMERIC_ACTIONS and not _is_numeric_text(cur_txt):
+                        self.edit_val.setText("0")
+                elif curr in _EXPR_ACTIONS:
+                    if prev not in (_NUMERIC_ACTIONS + _EXPR_ACTIONS) and not _is_numeric_text(cur_txt):
+                        self.edit_val.setText("0")
+                elif curr in _TEXT_ACTIONS:
+                    if prev not in _TEXT_ACTIONS:
+                        self.edit_val.setText("")
+                elif curr == ACTION_SET_ATTR:
+                    if prev in _TEXT_ACTIONS and cur_txt.strip() in _PRESET_DEFAULT_TEXTS:
+                        self.edit_val.setText("")
+            finally:
+                self.edit_val.blockSignals(False)
+        self._sync_param_visibility(interactive=True)
         self._notify_changed()
 
     def _on_pick_target(self) -> None:
@@ -238,26 +338,71 @@ class _ActionRowWidget(QWidget):
             self._request_pick("widget", _apply)
 
     @staticmethod
-    def _populate_combo(combo: QComboBox, names: List[str], current: str = "") -> None:
-        cur = current or combo.currentText().strip()
+    def _reset_combo_cursor(combo: QComboBox) -> None:
+        le = combo.lineEdit()
+        if le is not None:
+            le.setCursorPosition(0)
+
+    @staticmethod
+    def _populate_combo(
+        combo: QComboBox,
+        names: List[str],
+        current: Optional[str] = None,
+        preserve_unknown: bool = True,
+    ) -> None:
+        cur = combo.currentText().strip() if current is None else (current or "").strip()
         combo.clear()
         combo.addItems(names)
         if cur:
             idx = combo.findText(cur)
             if idx >= 0:
                 combo.setCurrentIndex(idx)
-            else:
+                _ActionRowWidget._reset_combo_cursor(combo)
+                return
+            low = cur.lower()
+            for i, nm in enumerate(names):
+                if nm.lower() == low:
+                    combo.setCurrentIndex(i)
+                    _ActionRowWidget._reset_combo_cursor(combo)
+                    return
+            if preserve_unknown:
                 combo.setEditText(cur)
+                _ActionRowWidget._reset_combo_cursor(combo)
+                return
+        if names:
+            combo.setCurrentIndex(0)
+        else:
+            combo.setEditText("")
+        _ActionRowWidget._reset_combo_cursor(combo)
 
     def set_widget_names(self, names: List[str]) -> None:
         self._widget_names = list(names)
         if self._target_mode == "widget":
-            self._populate_combo(self.cmb_target, self._widget_names)
+            self.cmb_target.blockSignals(True)
+            try:
+                self._populate_combo(self.cmb_target, self._widget_names)
+            finally:
+                self.cmb_target.blockSignals(False)
 
     def set_var_names(self, names: List[str]) -> None:
         self._var_names = list(names)
+        self._var_entries = [(v, v) for v in self._var_names]
         if self._target_mode == "var":
-            self._populate_combo(self.cmb_target, self._var_names)
+            self.cmb_target.blockSignals(True)
+            try:
+                RuleEditorWidget._populate_var_combo(self.cmb_target, self._var_entries)
+            finally:
+                self.cmb_target.blockSignals(False)
+
+    def set_var_entries(self, entries: List[tuple[str, str]]) -> None:
+        self._var_entries = list(entries)
+        self._var_names = [n for n, _lbl in self._var_entries]
+        if self._target_mode == "var":
+            self.cmb_target.blockSignals(True)
+            try:
+                RuleEditorWidget._populate_var_combo(self.cmb_target, self._var_entries)
+            finally:
+                self.cmb_target.blockSignals(False)
 
     def _refresh_color_btns(self) -> None:
         r, g, b, a = self._color
@@ -295,7 +440,7 @@ class _ActionRowWidget(QWidget):
             self.spin_y.setValue(float(pt[1]))
             self._notify_changed()
 
-    def _sync_param_visibility(self) -> None:
+    def _sync_param_visibility(self, interactive: bool = False) -> None:
         act = self.cmb_action.currentData()
         is_vis = act == ACTION_SET_VISIBLE
         is_move = act in (ACTION_MOVE_TO, ACTION_MOVE_BY)
@@ -310,20 +455,37 @@ class _ActionRowWidget(QWidget):
             ACTION_SET_ATTR, ACTION_SET_VAR, ACTION_SHOW_MESSAGE,
         )
 
-        # Chuyển danh sách lựa chọn giữa tên Widget và tên Biến Model khi đổi loại hành động
+        # Chuyen danh sach lua chon giua ten Widget va ten Bien Model khi doi loai hanh dong
         desired_mode = "var" if is_set_var else "widget"
-        if desired_mode != self._target_mode:
+        mode_changed = desired_mode != self._target_mode
+        needs_repop = mode_changed or (
+            interactive
+            and not (is_sim_ctrl or is_show_msg)
+            and not self.cmb_target.currentText().strip()
+        )
+        if needs_repop:
             self._target_mode = desired_mode
             self.cmb_target.blockSignals(True)
             try:
-                self._populate_combo(
-                    self.cmb_target,
-                    self._var_names if desired_mode == "var" else self._widget_names,
-                    "",
-                )
+                if desired_mode == "var":
+                    RuleEditorWidget._populate_var_combo(
+                        self.cmb_target,
+                        self._var_entries,
+                        current="" if interactive else None,
+                        preserve_unknown=not interactive,
+                    )
+                else:
+                    self._populate_combo(
+                        self.cmb_target,
+                        self._widget_names,
+                        current="" if interactive else None,
+                        preserve_unknown=not interactive,
+                    )
             finally:
                 self.cmb_target.blockSignals(False)
 
+        self.cmb_target.setMinimumWidth(165 if is_set_var else 115)
+        self.cmb_target.updateGeometry()
         self.cmb_target.setVisible(not (is_sim_ctrl or is_show_msg))
         self.btn_pick_tgt.setVisible(
             not (is_set_var or is_sim_ctrl or is_show_msg) and callable(self._request_pick)
@@ -333,6 +495,9 @@ class _ActionRowWidget(QWidget):
         self.spin_msg_dur.setVisible(is_show_msg)
         self.spin_x.setVisible(is_move)
         self.spin_y.setVisible(is_move)
+        if is_move:
+            self.spin_x.setPrefix("dx=" if act == ACTION_MOVE_BY else "x=")
+            self.spin_y.setPrefix("dy=" if act == ACTION_MOVE_BY else "y=")
         self.btn_pick_pt.setVisible(is_move and callable(self._request_pick))
         self.btn_color.setVisible(is_color)
         self.lbl_color_sep.setVisible(is_toggle_color)
@@ -348,54 +513,78 @@ class _ActionRowWidget(QWidget):
         self._tail_spacer.setVisible(not is_scalar)
 
     def load_action(self, spec: ActionSpec) -> None:
-        idx = self.cmb_action.findData(spec.action)
-        self.cmb_action.setCurrentIndex(max(0, idx))
-        if spec.action == ACTION_SET_VAR:
-            self._target_mode = "var"
-            self._populate_combo(self.cmb_target, self._var_names, spec.target)
-            self.edit_val.setText("" if spec.value is None else str(spec.value))
-        elif spec.action == ACTION_SIM_CONTROL:
-            cmd = str(spec.value or SIM_CMD_PAUSE).strip().lower()
-            c_idx = self.cmb_sim_cmd.findData(cmd)
-            self.cmb_sim_cmd.setCurrentIndex(max(0, c_idx))
-        elif spec.action == ACTION_SHOW_MESSAGE:
-            self.edit_val.setText("" if spec.value is None else str(spec.value))
-            try:
-                dur = float(spec.attr) if str(spec.attr or "").strip() else 2.5
-            except (TypeError, ValueError):
-                dur = 2.5
-            self.spin_msg_dur.setValue(max(0.0, min(60.0, dur)))
-        else:
-            self._target_mode = "widget"
-            self._populate_combo(self.cmb_target, self._widget_names, spec.target)
-            if spec.action == ACTION_SET_VISIBLE:
-                vis = 0 if str(spec.value).strip().lower() in ("0", "false", "no") else 1
-                self.cmb_visible.setCurrentIndex(0 if vis else 1)
-            elif spec.action in (ACTION_MOVE_TO, ACTION_MOVE_BY):
-                self.spin_x.setValue(float(spec.x or 0.0))
-                self.spin_y.setValue(float(spec.y or 0.0))
-            elif spec.action in (ACTION_SET_COLOR, ACTION_TOGGLE_COLOR):
-                if spec.color and len(spec.color) >= 3:
-                    c = list(spec.color[:4])
-                    if len(c) == 3:
-                        c.append(255)
-                    self._color = c
-                if spec.color2 and len(spec.color2) >= 3:
-                    c2 = list(spec.color2[:4])
-                    if len(c2) == 3:
-                        c2.append(255)
-                    self._color2 = c2
-                self._refresh_color_btns()
-            elif spec.action == ACTION_SET_ATTR:
-                self.edit_attr.setText(spec.attr)
+        self._loading_action = True
+        try:
+            idx = self.cmb_action.findData(spec.action)
+            self.cmb_action.setCurrentIndex(max(0, idx))
+            self._prev_action = self.cmb_action.currentData() or spec.action
+            if spec.action == ACTION_SET_VAR:
+                self._target_mode = "var"
+                RuleEditorWidget._populate_var_combo(
+                    self.cmb_target,
+                    self._var_entries,
+                    spec.target,
+                    preserve_unknown=True,
+                )
                 self.edit_val.setText("" if spec.value is None else str(spec.value))
+            elif spec.action == ACTION_SIM_CONTROL:
+                self._target_mode = "widget"
+                self._populate_combo(self.cmb_target, self._widget_names, "", preserve_unknown=False)
+                cmd = str(spec.value or SIM_CMD_PAUSE).strip().lower()
+                c_idx = self.cmb_sim_cmd.findData(cmd)
+                self.cmb_sim_cmd.setCurrentIndex(max(0, c_idx))
+                self.edit_val.setText("")
+            elif spec.action == ACTION_SHOW_MESSAGE:
+                self._target_mode = "widget"
+                self._populate_combo(self.cmb_target, self._widget_names, "", preserve_unknown=False)
+                self.edit_val.setText("" if spec.value is None else str(spec.value))
+                try:
+                    dur = float(spec.attr) if str(spec.attr or "").strip() else 2.5
+                except (TypeError, ValueError):
+                    dur = 2.5
+                self.spin_msg_dur.setValue(max(0.0, min(60.0, dur)))
             else:
-                self.edit_val.setText("" if spec.value is None else str(spec.value))
-        self._sync_param_visibility()
+                self._target_mode = "widget"
+                self._populate_combo(
+                    self.cmb_target,
+                    self._widget_names,
+                    spec.target,
+                    preserve_unknown=bool(spec.target),
+                )
+                if spec.action == ACTION_SET_VISIBLE:
+                    vis = 0 if str(spec.value).strip().lower() in ("0", "false", "no") else 1
+                    self.cmb_visible.setCurrentIndex(0 if vis else 1)
+                elif spec.action in (ACTION_MOVE_TO, ACTION_MOVE_BY):
+                    self.spin_x.setValue(float(spec.x or 0.0))
+                    self.spin_y.setValue(float(spec.y or 0.0))
+                elif spec.action in (ACTION_SET_COLOR, ACTION_TOGGLE_COLOR):
+                    if spec.color and len(spec.color) >= 3:
+                        c = list(spec.color[:4])
+                        if len(c) == 3:
+                            c.append(255)
+                        self._color = c
+                    if spec.color2 and len(spec.color2) >= 3:
+                        c2 = list(spec.color2[:4])
+                        if len(c2) == 3:
+                            c2.append(255)
+                        self._color2 = c2
+                    self._refresh_color_btns()
+                elif spec.action == ACTION_SET_ATTR:
+                    self.edit_attr.setText(spec.attr)
+                    self.edit_val.setText("" if spec.value is None else str(spec.value))
+                else:
+                    self.edit_val.setText("" if spec.value is None else str(spec.value))
+            self._sync_param_visibility(interactive=False)
+        finally:
+            self._loading_action = False
 
     def build_action(self) -> ActionSpec:
         act = self.cmb_action.currentData() or ACTION_SET_TEXT
-        target = self.cmb_target.currentText().strip()
+        target = (
+            RuleEditorWidget._clean_var_name(self.cmb_target)
+            if act == ACTION_SET_VAR
+            else self.cmb_target.currentText().strip()
+        )
         if act == ACTION_SET_VAR:
             return ActionSpec(action=act, target=target, value=self.edit_val.text().strip())
         if act == ACTION_SIM_CONTROL:
@@ -444,8 +633,8 @@ class RuleEditorWidget(QWidget):
         self.setObjectName("ruleEditorWidget")
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(10, 8, 10, 8)
-        root.setSpacing(8)
+        root.setContentsMargins(10, 6, 10, 6)
+        root.setSpacing(6)
 
         # --- Thong tin chung + When ---
         grp_when = QGroupBox(tr("events.grp_when", "When"), self)
@@ -471,7 +660,7 @@ class RuleEditorWidget(QWidget):
         self.cmb_widget = QComboBox(self._row_src_w)
         self.cmb_widget.setEditable(True)
         self.btn_pick_src = QPushButton(tr("events.btn_pick", "Pick"), self._row_src_w)
-        self.btn_pick_src.setFixedWidth(56)
+        self.btn_pick_src.setMinimumWidth(52)
         self.btn_pick_src.clicked.connect(lambda: self._pick_widget_into(self.cmb_widget))
         row_src.addWidget(self.cmb_widget, 1)
         row_src.addWidget(self.btn_pick_src)
@@ -486,13 +675,13 @@ class RuleEditorWidget(QWidget):
         self.cmb_a.setEditable(True)
         self.btn_pick_a = QPushButton(tr("events.btn_pick", "Pick"), self._row_ov_w)
         self.btn_pick_a.setToolTip(tr("events.tip_pick_target", "Pick target widget on canvas"))
-        self.btn_pick_a.setFixedWidth(44)
+        self.btn_pick_a.setMinimumWidth(48)
         self.btn_pick_a.clicked.connect(lambda: self._pick_widget_into(self.cmb_a))
         self.cmb_b = QComboBox(self._row_ov_w)
         self.cmb_b.setEditable(True)
         self.btn_pick_b = QPushButton(tr("events.btn_pick", "Pick"), self._row_ov_w)
         self.btn_pick_b.setToolTip(tr("events.tip_pick_target", "Pick target widget on canvas"))
-        self.btn_pick_b.setFixedWidth(44)
+        self.btn_pick_b.setMinimumWidth(48)
         self.btn_pick_b.clicked.connect(lambda: self._pick_widget_into(self.cmb_b))
         row_ov.addWidget(self.cmb_a, 1)
         row_ov.addWidget(self.btn_pick_a)
@@ -514,15 +703,21 @@ class RuleEditorWidget(QWidget):
         row_cmp.setSpacing(6)
         self.cmb_op = QComboBox(self._row_cmp_w)
         self.cmb_op.addItems(list(VALID_OPERATORS))
-        self.cmb_op.setFixedWidth(58)
+        self.cmb_op.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.cmb_op.setMinimumWidth(64)
         self.edit_threshold = QLineEdit("0", self._row_cmp_w)
         self.cmb_edge = QComboBox(self._row_cmp_w)
+        self.cmb_edge.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.cmb_edge.setMinimumWidth(78)
         self.cmb_edge.addItem(tr("events.edge_enter", "Enter"), EDGE_ENTER)
         self.cmb_edge.addItem(tr("events.edge_exit", "Exit"), EDGE_EXIT)
         self.cmb_edge.addItem(tr("events.edge_both", "Both"), EDGE_BOTH)
+        self._cmp_tail_spacer = QWidget(self._row_cmp_w)
+        self._cmp_tail_spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         row_cmp.addWidget(self.cmb_op)
         row_cmp.addWidget(self.edit_threshold, 1)
         row_cmp.addWidget(self.cmb_edge)
+        row_cmp.addWidget(self._cmp_tail_spacer, 1)
         form_w.addRow(tr("events.lbl_cond", "Condition:"), self._row_cmp_w)
 
         # Chu ky timer (s)
@@ -546,15 +741,17 @@ class RuleEditorWidget(QWidget):
         self.cb_if = QCheckBox(tr("events.lbl_if", "If:"), if_frame)
         self.cb_if.toggled.connect(self._sync_if_enabled)
         self.cmb_if_kind = QComboBox(if_frame)
+        self.cmb_if_kind.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.cmb_if_kind.setMinimumWidth(96)
         self.cmb_if_kind.addItem(tr("events.if_widget", "Widget"), "widget")
         self.cmb_if_kind.addItem(tr("events.if_var", "Variable"), "var")
-        self.cmb_if_kind.setFixedWidth(92)
         self.cmb_if_kind.currentIndexChanged.connect(self._on_if_kind_changed)
         self.cmb_if_name = QComboBox(if_frame)
         self.cmb_if_name.setEditable(True)
         self.cmb_if_op = QComboBox(if_frame)
         self.cmb_if_op.addItems(list(VALID_OPERATORS))
-        self.cmb_if_op.setFixedWidth(56)
+        self.cmb_if_op.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.cmb_if_op.setMinimumWidth(64)
         self.edit_if_val = QLineEdit("0", if_frame)
         row_if.addWidget(self.cb_if)
         row_if.addWidget(self.cmb_if_kind)
@@ -589,6 +786,7 @@ class RuleEditorWidget(QWidget):
         row_meta.setContentsMargins(2, 2, 2, 2)
         row_meta.setSpacing(8)
         self.cmb_repeat = QComboBox(meta_frame)
+        self.cmb_repeat.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.cmb_repeat.addItem(tr("events.rep_repeat", "Repeat"), REPEAT_REPEAT)
         self.cmb_repeat.addItem(tr("events.rep_once", "Once"), REPEAT_ONCE)
         self.cmb_repeat.setMinimumWidth(96)
@@ -633,6 +831,7 @@ class RuleEditorWidget(QWidget):
         ):
             cmb.currentIndexChanged.connect(self._emit_modified)
         for cmb in (self.cmb_widget, self.cmb_a, self.cmb_b, self.cmb_var, self.cmb_if_name):
+            cmb.currentIndexChanged.connect(lambda _i, c=cmb: _ActionRowWidget._reset_combo_cursor(c))
             cmb.currentTextChanged.connect(self._emit_modified)
         for ed in (self.edit_threshold, self.edit_if_val):
             ed.textChanged.connect(self._emit_modified)
@@ -656,8 +855,13 @@ class RuleEditorWidget(QWidget):
         return text
 
     @staticmethod
-    def _populate_var_combo(combo: QComboBox, entries: List[tuple[str, str]], current: str = "") -> None:
-        cur = current or RuleEditorWidget._clean_var_name(combo)
+    def _populate_var_combo(
+        combo: QComboBox,
+        entries: List[tuple[str, str]],
+        current: Optional[str] = None,
+        preserve_unknown: bool = True,
+    ) -> None:
+        cur = RuleEditorWidget._clean_var_name(combo) if current is None else (current or "").strip()
         combo.clear()
         for name, label in entries:
             combo.addItem(label, name)
@@ -665,17 +869,42 @@ class RuleEditorWidget(QWidget):
             idx = combo.findData(cur)
             if idx >= 0:
                 combo.setCurrentIndex(idx)
-            else:
+                _ActionRowWidget._reset_combo_cursor(combo)
+                return
+            low = cur.lower()
+            for i, (name, _lbl) in enumerate(entries):
+                if name.lower() == low:
+                    combo.setCurrentIndex(i)
+                    _ActionRowWidget._reset_combo_cursor(combo)
+                    return
+            if preserve_unknown:
                 combo.setEditText(cur)
+                _ActionRowWidget._reset_combo_cursor(combo)
+                return
+        if entries:
+            combo.setCurrentIndex(0)
+        else:
+            combo.setEditText("")
+        _ActionRowWidget._reset_combo_cursor(combo)
 
     def _on_if_kind_changed(self) -> None:
         prev = self._loading
         self._loading = True
         try:
             if self.cmb_if_kind.currentData() == "var":
-                self._populate_var_combo(self.cmb_if_name, self._var_entries)
+                self._populate_var_combo(
+                    self.cmb_if_name,
+                    self._var_entries,
+                    current=None,
+                    preserve_unknown=False,
+                )
             else:
-                _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names)
+                _ActionRowWidget._populate_combo(
+                    self.cmb_if_name,
+                    self._widget_names,
+                    current=None,
+                    preserve_unknown=False,
+                )
         finally:
             self._loading = prev
 
@@ -702,7 +931,7 @@ class RuleEditorWidget(QWidget):
                 _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names)
             for row in self._action_rows:
                 row.set_widget_names(self._widget_names)
-                row.set_var_names(self._var_names)
+                row.set_var_entries(self._var_entries)
         finally:
             self._loading = prev_loading
 
@@ -729,15 +958,77 @@ class RuleEditorWidget(QWidget):
         self.cmb_op.setVisible(t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_SIM_TIME))
         self.edit_threshold.setVisible(t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_SIM_TIME))
         self.cmb_edge.setVisible(t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_OVERLAP))
+        self._cmp_tail_spacer.setVisible(t == TRIGGER_OVERLAP)
         self._set_form_row_visible(self.spin_interval, t == TRIGGER_TIMER)
         can_pick = callable(self._request_pick)
         self.btn_pick_src.setVisible(can_pick)
         self.btn_pick_a.setVisible(can_pick)
         self.btn_pick_b.setVisible(can_pick)
 
+        # Khi nguoi dung doi loai Trigger truc tiep: dong bo du lieu con hop le tranh du thua loai cu
+        if not self._loading:
+            prev_loading = self._loading
+            self._loading = True
+            try:
+                if t in (TRIGGER_VALUE_CHANGED, TRIGGER_VALUE_COND):
+                    cur_w = self.cmb_widget.currentText().strip()
+                    if not cur_w or (self._widget_names and cur_w.lower() not in {w.lower() for w in self._widget_names}):
+                        _ActionRowWidget._populate_combo(self.cmb_widget, self._widget_names, "", preserve_unknown=False)
+                elif t == TRIGGER_OVERLAP:
+                    cur_a = self.cmb_a.currentText().strip()
+                    w_low = {w.lower() for w in self._widget_names}
+                    if not cur_a or (self._widget_names and cur_a.lower() not in w_low):
+                        _ActionRowWidget._populate_combo(self.cmb_a, self._widget_names, "", preserve_unknown=False)
+                        cur_a = self.cmb_a.currentText().strip()
+                    cur_b = self.cmb_b.currentText().strip()
+                    if (
+                        not cur_b
+                        or (self._widget_names and cur_b.lower() not in w_low)
+                        or (cur_a and cur_b.lower() == cur_a.lower())
+                    ):
+                        alt = next((w for w in self._widget_names if w.lower() != cur_a.lower()), "")
+                        _ActionRowWidget._populate_combo(self.cmb_b, self._widget_names, alt, preserve_unknown=False)
+                elif t == TRIGGER_VAR_COND:
+                    cur_v = self._clean_var_name(self.cmb_var)
+                    v_low = {v.lower() for v in self._var_names}
+                    if not cur_v or (self._var_names and cur_v.lower() not in v_low):
+                        self._populate_var_combo(self.cmb_var, self._var_entries, "", preserve_unknown=False)
+
+                if t in (TRIGGER_VAR_COND, TRIGGER_SIM_TIME):
+                    if not _is_numeric_text(self.edit_threshold.text()):
+                        self.edit_threshold.setText("0")
+
+                # Neu hang 'If' chua bat, dong bo san loai If cho khop ngu canh Trigger moi
+                if not self.cb_if.isChecked():
+                    want_kind = "var" if (t == TRIGGER_VAR_COND and self._var_entries) else "widget"
+                    if self.cmb_if_kind.currentData() != want_kind:
+                        k_idx = self.cmb_if_kind.findData(want_kind)
+                        if k_idx >= 0:
+                            self.cmb_if_kind.setCurrentIndex(k_idx)
+                    if want_kind == "var":
+                        self._populate_var_combo(self.cmb_if_name, self._var_entries, "", preserve_unknown=False)
+                    else:
+                        _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names, "", preserve_unknown=False)
+            finally:
+                self._loading = prev_loading
+
     def _sync_if_enabled(self, checked: bool) -> None:
         for w in (self.cmb_if_kind, self.cmb_if_name, self.cmb_if_op, self.edit_if_val):
             w.setEnabled(bool(checked))
+        if checked and not self._loading:
+            prev_loading = self._loading
+            self._loading = True
+            try:
+                if self.cmb_if_kind.currentData() == "var":
+                    cur = self._clean_var_name(self.cmb_if_name)
+                    if not cur or (self._var_names and cur.lower() not in {v.lower() for v in self._var_names}):
+                        self._populate_var_combo(self.cmb_if_name, self._var_entries, "", preserve_unknown=False)
+                else:
+                    cur = self.cmb_if_name.currentText().strip()
+                    if not cur or (self._widget_names and cur.lower() not in {w.lower() for w in self._widget_names}):
+                        _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names, "", preserve_unknown=False)
+            finally:
+                self._loading = prev_loading
 
     def add_action_row(self, spec: Optional[ActionSpec] = None) -> _ActionRowWidget:
         row = _ActionRowWidget(
@@ -746,6 +1037,7 @@ class RuleEditorWidget(QWidget):
             request_pick=self._request_pick,
             on_changed=self._emit_modified,
             var_names=self._var_names,
+            var_entries=self._var_entries,
             parent=self,
         )
         if spec is not None:
@@ -779,10 +1071,22 @@ class RuleEditorWidget(QWidget):
             idx = self.cmb_trigger.findData(rule.when.type)
             self.cmb_trigger.setCurrentIndex(max(0, idx))
 
-            _ActionRowWidget._populate_combo(self.cmb_widget, self._widget_names, rule.when.widget)
-            _ActionRowWidget._populate_combo(self.cmb_a, self._widget_names, rule.when.a)
-            _ActionRowWidget._populate_combo(self.cmb_b, self._widget_names, rule.when.b)
-            self._populate_var_combo(self.cmb_var, self._var_entries, rule.when.var)
+            _ActionRowWidget._populate_combo(
+                self.cmb_widget, self._widget_names, rule.when.widget, preserve_unknown=bool(rule.when.widget)
+            )
+            _ActionRowWidget._populate_combo(
+                self.cmb_a, self._widget_names, rule.when.a, preserve_unknown=bool(rule.when.a)
+            )
+            default_b = rule.when.b
+            if not default_b and len(self._widget_names) >= 2:
+                cur_a = self.cmb_a.currentText().strip().lower()
+                default_b = next((w for w in self._widget_names if w.lower() != cur_a), "")
+            _ActionRowWidget._populate_combo(
+                self.cmb_b, self._widget_names, default_b, preserve_unknown=bool(rule.when.b)
+            )
+            self._populate_var_combo(
+                self.cmb_var, self._var_entries, rule.when.var, preserve_unknown=bool(rule.when.var)
+            )
 
             op_idx = self.cmb_op.findText(rule.when.op)
             self.cmb_op.setCurrentIndex(max(0, op_idx))
@@ -796,14 +1100,34 @@ class RuleEditorWidget(QWidget):
                 k_idx = self.cmb_if_kind.findData(rule.condition.kind)
                 self.cmb_if_kind.setCurrentIndex(max(0, k_idx))
                 if rule.condition.kind == "var":
-                    self._populate_var_combo(self.cmb_if_name, self._var_entries, rule.condition.name)
+                    self._populate_var_combo(
+                        self.cmb_if_name,
+                        self._var_entries,
+                        rule.condition.name,
+                        preserve_unknown=True,
+                    )
                 else:
-                    _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names, rule.condition.name)
+                    _ActionRowWidget._populate_combo(
+                        self.cmb_if_name,
+                        self._widget_names,
+                        rule.condition.name,
+                        preserve_unknown=True,
+                    )
                 io_idx = self.cmb_if_op.findText(rule.condition.op)
                 self.cmb_if_op.setCurrentIndex(max(0, io_idx))
                 self.edit_if_val.setText(str(rule.condition.value))
             else:
                 self.cb_if.setChecked(False)
+                default_if_kind = "var" if (rule.when.type == TRIGGER_VAR_COND and self._var_entries) else "widget"
+                k_idx = self.cmb_if_kind.findData(default_if_kind)
+                self.cmb_if_kind.setCurrentIndex(max(0, k_idx))
+                if default_if_kind == "var":
+                    self._populate_var_combo(self.cmb_if_name, self._var_entries, "", preserve_unknown=False)
+                else:
+                    _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names, "", preserve_unknown=False)
+                io_idx = self.cmb_if_op.findText(">")
+                self.cmb_if_op.setCurrentIndex(max(0, io_idx))
+                self.edit_if_val.setText("0")
 
             self.clear_actions()
             for act in rule.do:
@@ -816,6 +1140,7 @@ class RuleEditorWidget(QWidget):
             self.spin_delay.setValue(max(0.0, float(rule.delay_s)))
             self.spin_cooldown.setValue(max(0.0, float(rule.cooldown_s)))
             self.cb_enabled.setChecked(bool(rule.enabled))
+            self._sync_if_enabled(self.cb_if.isChecked())
             self._sync_trigger_fields()
         finally:
             self._loading = False
@@ -830,33 +1155,38 @@ class RuleEditorWidget(QWidget):
 
         when = TriggerSpec(
             type=t,
-            widget=self.cmb_widget.currentText().strip(),
-            a=self.cmb_a.currentText().strip(),
-            b=self.cmb_b.currentText().strip(),
-            var=self._clean_var_name(self.cmb_var),
-            op=self.cmb_op.currentText() or ">",
-            value=num_val,
-            edge=self.cmb_edge.currentData() or EDGE_ENTER,
-            interval_s=self.spin_interval.value(),
+            widget=self.cmb_widget.currentText().strip() if t in (TRIGGER_VALUE_CHANGED, TRIGGER_VALUE_COND) else "",
+            a=self.cmb_a.currentText().strip() if t == TRIGGER_OVERLAP else "",
+            b=self.cmb_b.currentText().strip() if t == TRIGGER_OVERLAP else "",
+            var=self._clean_var_name(self.cmb_var) if t == TRIGGER_VAR_COND else "",
+            op=(self.cmb_op.currentText() or ">") if t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_SIM_TIME) else ">",
+            value=num_val if t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_SIM_TIME) else 0.0,
+            edge=(self.cmb_edge.currentData() or EDGE_ENTER) if t in (TRIGGER_VALUE_COND, TRIGGER_VAR_COND, TRIGGER_OVERLAP) else EDGE_ENTER,
+            interval_s=self.spin_interval.value() if t == TRIGGER_TIMER else 1.0,
         )
         cond = None
-        if self.cb_if.isChecked() and self.cmb_if_name.currentText().strip():
-            raw_if = self.edit_if_val.text().strip()
-            try:
-                if_val = float(raw_if)
-            except ValueError:
-                if_val = raw_if
+        if self.cb_if.isChecked():
             if_kind = self.cmb_if_kind.currentData() or "widget"
-            cond_name = self._clean_var_name(self.cmb_if_name) if if_kind == "var" else self.cmb_if_name.currentText().strip()
-            cond = ConditionSpec(
-                kind=if_kind,
-                name=cond_name,
-                op=self.cmb_if_op.currentText() or ">",
-                value=if_val,
+            cond_name = (
+                self._clean_var_name(self.cmb_if_name)
+                if if_kind == "var"
+                else self.cmb_if_name.currentText().strip()
             )
+            if cond_name:
+                raw_if = self.edit_if_val.text().strip()
+                try:
+                    if_val = float(raw_if)
+                except ValueError:
+                    if_val = raw_if
+                cond = ConditionSpec(
+                    kind=if_kind,
+                    name=cond_name,
+                    op=self.cmb_if_op.currentText() or ">",
+                    value=if_val,
+                )
 
         actions = [row.build_action() for row in self._action_rows]
-        resolved_owner = owner or when.widget or when.a or (actions[0].target if actions else "")
+        resolved_owner = resolve_rule_owner(when, actions, prev_owner=owner, cond=cond)
         kwargs = {}
         if self._current_rule_id:
             kwargs["id"] = self._current_rule_id

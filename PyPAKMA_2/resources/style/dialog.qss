@@ -105,7 +105,7 @@ QPlainTextEdit:focus {
 QComboBox {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    padding: 2px 24px 2px 8px;
+    padding: 2px 6px 2px 8px;
     background-color: #ffffff;
     color: #0f172a;
     font-size: 12px;
@@ -1176,6 +1176,21 @@ QPushButton#eventApplyBtn:disabled {
 QWidget#ruleEditorWidget QGroupBox {
     margin-top: 8px;
     padding-top: 10px;
+}
+
+QWidget#eventBoardFrame QComboBox,
+QWidget#ruleEditorWidget QComboBox {
+    min-height: 24px;
+}
+
+QPushButton#eventPresetsBtn {
+    padding-right: 22px;
+}
+
+QPushButton#eventPresetsBtn::menu-indicator {
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    right: 6px;
 }
 
 QFrame#LegacyScriptBanner {

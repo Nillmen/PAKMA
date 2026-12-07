@@ -270,4 +270,246 @@ def test_event_board_ui_new_actions_round_trip_and_preset(qtbot):
     assert [a.action for a in reparsed.rules[0].do] == [ACTION_SET_VAR, ACTION_SHOW_MESSAGE, ACTION_SIM_CONTROL]
 
 
+def _setup_bouncing_ball_board(qtbot):
+    from gui.widget.circle_widget import CircleWidget
+    from model.widget_model import WidgetModel
+
+    doc = Document()
+    wm_h = WidgetModel("h", "de.pakma.widgets.pm.CumulateWidget")
+    wm_h.put("start", "10.0")
+    doc.model.add_widget(wm_h)
+    wm_v = WidgetModel("v", "de.pakma.widgets.pm.CumulateWidget")
+    wm_v.put("start", "0.0")
+    doc.model.add_widget(wm_v)
+    wm_e = WidgetModel("e", "de.pakma.widgets.pm.ConstantWidget")
+    wm_e.put("formula", "0.8")
+    doc.model.add_widget(wm_e)
+
+    panel = WidgetPanel()
+    panel.document = doc
+    g1 = RectWidget("graph1")
+    c1 = CircleWidget("circle1")
+    r1 = RectWidget("rect1")
+    for w in (g1, c1, r1):
+        panel.addItem(w)
+    engine = PMEEngine(doc)
+    board = EventBoardFrame(doc=doc, panel=panel, pme_engine=engine)
+    qtbot.addWidget(board)
+    return doc, panel, board
+
+
+def test_event_board_dependent_combos_reset_on_type_switch(qtbot):
+    """Đổi loại Trigger / If / Action phải tự cập nhật danh sách & giá trị con, không lưu rác loại cũ."""
+    from util.constants.event_rule_constants import (
+        ACTION_MOVE_BY,
+        ACTION_MOVE_TO,
+        ACTION_SET_TEXT,
+        ACTION_SET_VAR,
+        TRIGGER_OVERLAP,
+        TRIGGER_VAR_COND,
+    )
+
+    _doc, _panel, board = _setup_bouncing_ball_board(qtbot)
+    board.add_new_rule()
+    ed = board.editor
+
+    # 1. Đổi If: Widget -> Variable không được giữ lại tên widget ('circle1'/'graph1')
+    ed.cb_if.setChecked(True)
+    ed.cmb_if_kind.setCurrentIndex(ed.cmb_if_kind.findData("widget"))
+    ed.cmb_if_name.setCurrentText("circle1")
+    ed.cmb_if_kind.setCurrentIndex(ed.cmb_if_kind.findData("var"))
+    assert ed._clean_var_name(ed.cmb_if_name) != "circle1"
+    assert ed._clean_var_name(ed.cmb_if_name) in board._model_var_names()
+    assert "  [" in ed.cmb_if_name.currentText()
+
+    # Đổi ngược Variable -> Widget phải trả về widget hợp lệ, không giữ tên biến
+    ed.cmb_if_kind.setCurrentIndex(ed.cmb_if_kind.findData("widget"))
+    assert ed.cmb_if_name.currentText() in ("circle1", "graph1", "rect1")
+
+    # 2. Đổi Do: Set text ('circle1', 'Clicked!') -> Set model variable
+    row = ed._action_rows[0]
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_SET_TEXT))
+    row.cmb_target.setCurrentText("circle1")
+    row.edit_val.setText("Clicked!")
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_SET_VAR))
+    built_act = row.build_action()
+    assert built_act.target in board._model_var_names()
+    assert built_act.target != "circle1"
+    assert row.edit_val.text() == "0"
+    assert "  [" in row.cmb_target.currentText()
+
+    # Đổi ngược Set model variable -> Set text: target quay về widget, value xóa sạch '0'
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_SET_TEXT))
+    assert row.cmb_target.currentText() in ("circle1", "graph1", "rect1")
+    assert row.edit_val.text() == ""
+
+    # Move by / Move to cập nhật prefix dx=/dy= vs x=/y=
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_MOVE_BY))
+    assert row.spin_x.prefix() == "dx=" and row.spin_y.prefix() == "dy="
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_MOVE_TO))
+    assert row.spin_x.prefix() == "x=" and row.spin_y.prefix() == "y="
+
+    # 3. Đổi Trigger -> Overlap tự chọn cặp A != B
+    ed.cmb_trigger.setCurrentIndex(ed.cmb_trigger.findData(TRIGGER_OVERLAP))
+    assert ed.cmb_a.currentText() != ed.cmb_b.currentText()
+
+    # 4. Đổi Trigger -> Model variable condition chọn biến thật
+    ed.cmb_trigger.setCurrentIndex(ed.cmb_trigger.findData(TRIGGER_VAR_COND))
+    assert ed._clean_var_name(ed.cmb_var) in board._model_var_names()
+
+    # 5. Khi không có biến nào trong model, chuyển If -> Variable phải xóa trắng thay vì giữ widget
+    ed.set_choices(["circle1", "rect1"], [])
+    ed.cmb_if_kind.setCurrentIndex(ed.cmb_if_kind.findData("widget"))
+    ed.cmb_if_name.setCurrentText("circle1")
+    ed.cmb_if_kind.setCurrentIndex(ed.cmb_if_kind.findData("var"))
+    assert ed.cmb_if_name.currentText() == ""
+
+
+def test_event_board_owner_resolution_live_preview_and_if_formatting(qtbot):
+    """Owner & Rule cập nhật live khi sửa, hiển thị cả điều kiện If, và tự tính lại Owner đúng sau Apply."""
+    from gui.events.event_board_frame import format_rule_human
+    from model.event_rules import ActionSpec, ConditionSpec, EventRule, TriggerSpec
+    from util.constants.event_rule_constants import (
+        ACTION_SET_COLOR,
+        ACTION_SET_VAR,
+        ACTION_SHOW_MESSAGE,
+        TRIGGER_SIM_TIME,
+        TRIGGER_VAR_COND,
+    )
+
+    doc, _panel, board = _setup_bouncing_ball_board(qtbot)
+
+    # Tạo luật mặc định thuộc sở hữu graph1
+    board.set_owner_filter("graph1")
+    board.add_new_rule()
+    board.set_owner_filter("")
+    assert board.table.item(0, board.COL_OWNER).text() == "graph1"
+
+    # Sửa luật trong editor thành luật biến mô hình (chưa bấm Apply)
+    ed = board.editor
+    ed.cmb_trigger.setCurrentIndex(ed.cmb_trigger.findData(TRIGGER_VAR_COND))
+    ed.cmb_var.setCurrentIndex(ed.cmb_var.findData("h"))
+    ed.cmb_op.setCurrentText("<=")
+    ed.edit_threshold.setText("0")
+
+    ed.cb_if.setChecked(True)
+    ed.cmb_if_kind.setCurrentIndex(ed.cmb_if_kind.findData("var"))
+    ed.cmb_if_name.setCurrentIndex(ed.cmb_if_name.findData("v"))
+    ed.cmb_if_op.setCurrentText("<")
+    ed.edit_if_val.setText("-0.5")
+
+    row0 = ed._action_rows[0]
+    row0.cmb_action.setCurrentIndex(row0.cmb_action.findData(ACTION_SET_VAR))
+    row0.cmb_target.setCurrentIndex(row0.cmb_target.findData("v"))
+    row0.edit_val.setText("-e * v")
+
+    # Live preview trên bảng phải đổi ngay Owner -> 'h' và Rule có cả điều kiện If
+    assert board._editor_dirty is True
+    assert board.table.item(0, board.COL_OWNER).text() == "h"
+    live_rule_txt = board.table.item(0, board.COL_RULE).text()
+    assert "h <= 0" in live_rule_txt
+    assert "v < -0.5" in live_rule_txt
+    assert "v=-e * v" in live_rule_txt
+
+    # Bấm Apply -> lưu Owner='h', không còn dính trường widget ẩn 'graph1'
+    board.apply_editor_to_selected_rule()
+    saved = parse_event_rules(doc.settings.event_rules_json).rules
+    assert len(saved) == 1
+    assert saved[0].owner == "h"
+    assert saved[0].when.widget == ""
+    assert saved[0].when.var == "h"
+    assert saved[0].condition is not None and saved[0].condition.name == "v"
+    assert saved[0].do[0].target == "v"
+    assert board.cmb_filter.findData("h") >= 0
+
+    # Luật toàn cục (t > 5 -> Show message) không còn giữ Owner cũ 'h' -> '-'
+    ed.cmb_trigger.setCurrentIndex(ed.cmb_trigger.findData(TRIGGER_SIM_TIME))
+    row0 = ed._action_rows[0]
+    row0.cmb_action.setCurrentIndex(row0.cmb_action.findData(ACTION_SHOW_MESSAGE))
+    row0.edit_val.setText("Done")
+    ed.cb_if.setChecked(False)
+    assert board.table.item(0, board.COL_OWNER).text() == "-"
+    board.apply_editor_to_selected_rule()
+    assert parse_event_rules(doc.settings.event_rules_json).rules[0].owner == ""
+
+    # Khi prev_owner VẪN còn được tham chiếu trong Do -> giữ nguyên prev_owner
+    r_keep = EventRule(
+        id="r_keep",
+        owner="circle1",
+        when=TriggerSpec(type=TRIGGER_VAR_COND, var="h", op="<=", value=0.0),
+        do=[ActionSpec(action=ACTION_SET_COLOR, target="circle1", color=[255, 0, 0, 255])],
+    )
+    ed.load_rule(r_keep)
+    assert ed.build_rule(owner="circle1").owner == "circle1"
+
+    # Nạp luật không có If phải reset sạch ô If cũ (không giữ rác từ luật trước)
+    r_with_if = EventRule(
+        id="r_if",
+        owner="h",
+        when=TriggerSpec(type=TRIGGER_VAR_COND, var="h", op="<=", value=0.0),
+        condition=ConditionSpec(kind="var", name="v", op="<", value=-1.0),
+        do=[ActionSpec(action=ACTION_SET_VAR, target="v", value="0")],
+    )
+    assert "v < -1.0" in format_rule_human(r_with_if)
+    ed.load_rule(r_with_if)
+    assert ed.cb_if.isChecked() is True
+    ed.load_rule(r_keep)
+    assert ed.cb_if.isChecked() is False
+    assert ed.edit_if_val.text() == "0"
+
+    # Sửa luật 1 đang dở mà bấm + Add -> phải auto-apply thay vì làm mất công
+    board.apply_editor_to_selected_rule()
+    board.editor.cmb_var.setCurrentIndex(board.editor.cmb_var.findData("v"))
+    board.editor.edit_threshold.setText("2.5")
+    assert board._editor_dirty is True
+    board.add_new_rule()
+    all_rules = parse_event_rules(doc.settings.event_rules_json).rules
+    assert len(all_rules) == 2
+    assert all_rules[0].when.type == TRIGGER_VAR_COND and all_rules[0].when.var == "v"
+    assert all_rules[0].when.value == 2.5
+
+
+def test_event_board_combos_and_timing_bar_not_clipped(qtbot):
+    """Kiểm tra thực tế sau áp dụng dialog.qss: ô toán tử, loại If và thanh Repeat/Delay/Enabled không bị cắt khuất."""
+    from PyQt6.QtWidgets import QStyle, QStyleOptionComboBox
+    from util.constants.event_rule_constants import TRIGGER_VAR_COND
+    from util.resource_manager import load_all_stylesheets
+
+    _doc, _panel, board = _setup_bouncing_ball_board(qtbot)
+    board.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    board.setStyleSheet(load_all_stylesheets())
+    board.add_new_rule()
+    ed = board.editor
+    ed.cmb_trigger.setCurrentIndex(ed.cmb_trigger.findData(TRIGGER_VAR_COND))
+    ed.cb_if.setChecked(True)
+    ed.cmb_if_kind.setCurrentIndex(ed.cmb_if_kind.findData("var"))
+    board.show()
+    qtbot.wait(30)
+
+    for cmb, sample_text in (
+        (ed.cmb_op, "<="),
+        (ed.cmb_if_op, "<="),
+        (ed.cmb_if_kind, ed.cmb_if_kind.currentText()),
+        (ed.cmb_edge, ed.cmb_edge.currentText()),
+    ):
+        opt = QStyleOptionComboBox()
+        cmb.initStyleOption(opt)
+        edit_rect = cmb.style().subControlRect(
+            QStyle.ComplexControl.CC_ComboBox, opt, QStyle.SubControl.SC_ComboBoxEditField, cmb
+        )
+        need_px = cmb.fontMetrics().horizontalAdvance(sample_text)
+        assert edit_rect.width() >= need_px, (
+            f"{cmb.objectName() or sample_text}: edit_rect={edit_rect.width()}px < text={need_px}px"
+        )
+
+    # Thanh Repeat / Delay / Cooldown / Enabled phải nằm gọn trong viewport scroll (không bị đẩy khuất dưới)
+    scroll_vp = ed.parentWidget()
+    assert scroll_vp is not None
+    cb_bottom = ed.cb_enabled.mapTo(scroll_vp, ed.cb_enabled.rect().bottomLeft()).y()
+    assert cb_bottom <= scroll_vp.height(), (
+        f"Timing row clipped below viewport: bottom={cb_bottom} > viewport_h={scroll_vp.height()}"
+    )
+
+
+
 
