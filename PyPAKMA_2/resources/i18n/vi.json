@@ -540,7 +540,7 @@
     "fromto_p2_circle": "Điểm trên vành / Bán kính (P2)",
     "circle_radius_lbl": "Bán kính:",
     "event_mode_builder": "Tạo luật sự kiện",
-    "event_legacy_warning": "Kịch bản PASCL cũ (từ file .pap đời trước). Nên chuyển sang Bảng Sự Kiện để tránh xung đột chế độ chạy.",
+    "event_legacy_warning": "Kịch bản PASCL cũ (chỉ xem). Hãy dùng Bảng Sự Kiện cho luật mới, hoặc bật 'Hiện tab Script' trong Cài đặt để sửa mã PASCL.",
     "event_clear_legacy": "Xóa kịch bản cũ",
     "event_legacy_cleared": "Đã xóa kịch bản cũ. Bấm OK để lưu.",
     "event_mode_advanced": "Nâng cao (PASCL)",
@@ -1298,7 +1298,10 @@
     "time_var": "Biến thời gian:",
     "btn_help": "Trợ giúp",
     "help_title": "Trợ giúp Tùy chọn dự án",
-    "help_body": "Cấu hình Tùy chọn Dự án:\n\n- Tab Tổng quát:\n  + Kịch bản tự động: Tự sinh phương trình mô phỏng từ các node của mô hình.\n  + Model trong bảng animation: Hiển thị trực tiếp các node PM Model trên Tab Animation.\n  + Vệt quỹ đạo: Để lại vệt hình ảnh của các hình chuyển động sau mỗi N bước mô phỏng.\n\n- Tab Tính toán:\n  + Phương pháp tích phân: Bộ giải ODE số Euler so với Runge-Kutta cấp 4 (RK4).\n  + Cài đặt thời gian: Thời gian bắt đầu (t0), bước nhảy (dt) và thời gian kết thúc.\n  + Biến ẩn: Tên tọa độ thời gian độc lập (mặc định 't')."
+    "help_body": "Cấu hình Tùy chọn Dự án:\n\n- Tab Tổng quát:\n  + Kịch bản tự động: Tự sinh phương trình mô phỏng từ các node của mô hình.\n  + Model trong bảng animation: Hiển thị trực tiếp các node PM Model trên Tab Animation.\n  + Vệt quỹ đạo: Để lại vệt hình ảnh của các hình chuyển động sau mỗi N bước mô phỏng.\n\n- Tab Tính toán:\n  + Phương pháp tích phân: Bộ giải ODE số Euler so với Runge-Kutta cấp 4 (RK4).\n  + Cài đặt thời gian: Thời gian bắt đầu (t0), bước nhảy (dt) và thời gian kết thúc.\n  + Biến ẩn: Tên tọa độ thời gian độc lập (mặc định 't').",
+    "ext_legacy_warning": "Mã mở rộng PASCL cũ (chỉ xem). Để chỉnh sửa, hãy bật 'Hiện tab Script' trong Cài đặt và mở tab Script.",
+    "ext_clear_legacy": "Xóa mã mở rộng",
+    "ext_legacy_cleared": "Đã xóa mã mở rộng cũ. Bấm OK để lưu."
   },
   "file": {
     "err_not_found": "Không tìm thấy tệp: {path}",
@@ -1410,7 +1413,18 @@
     "btn_enable_edit": "Mở khóa sửa",
     "btn_lock_edit": "Khóa lại (Chỉ xem)",
     "unlock_title": "Mở khóa chỉnh sửa Script",
-    "unlock_confirm": "Chỉnh sửa trực tiếp mã PASCL là tính năng nâng cao.\n\n• Lỗi cú pháp có thể khiến mô phỏng không chạy được.\n• Nếu đang bật 'Tự sinh kịch bản', mã sinh tự động có thể ghi đè phần sửa tay ở tab Script chính.\n• Với các tương tác thông thường, bạn nên dùng Bảng Sự Kiện (Event Board).\n\nBạn có chắc chắn muốn mở khóa chỉnh sửa kịch bản không?"
+    "unlock_confirm": "Chỉnh sửa trực tiếp mã PASCL là tính năng nâng cao.\n\n• Lỗi cú pháp có thể khiến mô phỏng không chạy được.\n• Nếu đang bật 'Tự sinh kịch bản', mã sinh tự động có thể ghi đè phần sửa tay ở tab Script chính.\n• Với các tương tác thông thường, bạn nên dùng Bảng Sự Kiện (Event Board).\n\nBạn có chắc chắn muốn mở khóa chỉnh sửa kịch bản không?",
+    "readonly_redirect_title": "Mã PASCL chỉ xem",
+    "readonly_redirect_enable_settings": "Kịch bản PASCL tại đây chỉ cho phép xem.\n\nĐể chỉnh sửa, hãy mở Cài đặt (Settings), bật 'Hiện tab Script', sau đó chuyển sang tab Script và bấm 'Mở khóa sửa'.",
+    "readonly_redirect_goto_tab": "Kịch bản PASCL tại đây chỉ cho phép xem.\n\nVui lòng chuyển sang tab Script ở cửa sổ chính và bấm 'Mở khóa sửa' để chỉnh sửa.",
+    "btn_open_settings": "Mở Cài đặt...",
+    "ext_bar_hint": "Kéo trực tiếp mã hiện tại của mục mở rộng này vào khung bên dưới để chỉnh sửa mà không cần sao chép thủ công.",
+    "btn_get_current_code": "Lấy mã hiện tại",
+    "tip_get_current_code": "Nạp mã PASCL đang sinh ra cho tab con Extensions đang chọn (bao gồm cả các hàm onChange của đối tượng trong Subroutines).",
+    "get_code_confirm_title": "Thay thế mã mở rộng",
+    "get_code_confirm_body": "Ô '{tab}' đang có sẵn mã.\n\nBạn có muốn thay thế bằng mã hiện tại đang sinh ra không?",
+    "get_code_empty": "Không tìm thấy mã nào đang sinh cho {tab}.",
+    "get_code_loaded": "Đã nạp mã hiện tại vào {tab}."
   },
   "events": {
     "board_title": "Bảng Sự Kiện",

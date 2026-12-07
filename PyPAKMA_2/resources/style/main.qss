@@ -342,6 +342,34 @@ QPushButton#ScriptUnlockButton {
     font-weight: 600;
 }
 
+/* Thanh thao tac Get current code trong tab con Extensions cua ScriptView */
+QFrame#ExtensionsActionBar {
+    background-color: #F8FAFC;
+    border-bottom: 1px solid #E2E8F0;
+}
+
+QFrame#ExtensionsActionBar QLabel {
+    color: #475569;
+}
+
+QPushButton#GetCurrentCodeButton {
+    padding: 3px 10px;
+    border: 1px solid #93C5FD;
+    border-radius: 4px;
+    background-color: #EFF6FF;
+    color: #1D4ED8;
+    font-weight: 600;
+}
+
+QPushButton#GetCurrentCodeButton:hover {
+    background-color: #DBEAFE;
+    border-color: #60A5FA;
+}
+
+QPushButton#GetCurrentCodeButton:pressed {
+    background-color: #BFDBFE;
+}
+
 /* Thanh tua thời gian Replay trên MainView */
 QWidget#replayBar {
     background-color: #f1f5f9;

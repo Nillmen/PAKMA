@@ -107,12 +107,10 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
             get_icon(Icons.TAB_MODEL),
             tr('projopt.tab_calc', PROJECT_OPTIONS_TAB_CALC))
 
-        # Tab 3: Extensions (setup/update/tidyup/subs - truy cap duoc ca khi an tab Script)
+        # Tab 3: Extensions (chi tu hien khi file .pap thuc su co ma mo rong PASCL)
         self.extensions_editor = ExtensionsEditorWidget(self.tab_widget)
-        self.tab_widget.addTab(
-            self.extensions_editor,
-            get_icon(Icons.TAB_SCRIPT),
-            tr('ui.extensions', "Extensions"))
+        self.extensions_editor.hide()
+        self._has_extensions_tab = False
 
         main_layout.addWidget(self.tab_widget)
 
@@ -351,12 +349,34 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         self.txt_implicit_var.setText(str(model.get(ATTR_IMPLICIT_VARIABLE, "t")))
         if hasattr(self, "extensions_editor"):
             self.extensions_editor.load_from_model(model)
+            self._sync_extensions_tab_visibility(
+                ExtensionsEditorWidget.has_extensions(model)
+            )
 
         # Cap nhat bien toan cuc cho break_cond: toan bo display_name +
         # `d{name}` Variation/Cumulate + PMConstant + `t`/`dt` + ten bien
         # an- (implicit_var). Dung `allowed == model` de validator khong bao
         # "not connected" (trường hợp này là scope toan cuc, khong co ket noi).
         self._refresh_break_condition_variables()
+
+    def _sync_extensions_tab_visibility(self, show: bool) -> None:
+        """An tab Extensions tren du an moi; chi hien khi tep .pap co ma mo rong PASCL."""
+        if not hasattr(self, "extensions_editor"):
+            return
+        idx = self.tab_widget.indexOf(self.extensions_editor)
+        if show:
+            if idx < 0:
+                self.tab_widget.addTab(
+                    self.extensions_editor,
+                    get_icon(Icons.TAB_SCRIPT),
+                    tr('ui.extensions', "Extensions"),
+                )
+            self._has_extensions_tab = True
+        else:
+            if idx >= 0:
+                self.tab_widget.removeTab(idx)
+            self.extensions_editor.hide()
+            self._has_extensions_tab = False
 
     def _refresh_break_condition_variables(self):
         """Gom toan bo bien toan cuc co the xuat hien trong break_cond."""

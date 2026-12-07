@@ -109,7 +109,41 @@ class ScriptView(QWidget):
         self.text_pane.setPlaceholderText(tr("ui.ph_script", "// Enter PASCL script here..."))
         self.script_tab_pane.addTab(self.text_pane, tr("ui.script_inner", "Script"))
 
-        # --- Tab "Extensions" (4 sub-tabs) ---
+        # --- Tab "Extensions" (thanh Get current code + 4 sub-tabs) ---
+        self.extensions_page = QWidget()
+        ext_layout = QVBoxLayout(self.extensions_page)
+        ext_layout.setContentsMargins(0, 0, 0, 0)
+        ext_layout.setSpacing(0)
+
+        self.extensions_bar = QFrame(self.extensions_page)
+        self.extensions_bar.setObjectName("ExtensionsActionBar")
+        ext_bar_lay = QHBoxLayout(self.extensions_bar)
+        ext_bar_lay.setContentsMargins(10, 4, 10, 4)
+        ext_bar_lay.setSpacing(8)
+        self.lbl_ext_hint = QLabel(
+            tr(
+                "script.ext_bar_hint",
+                "Pull the current active code for this extension tab to edit it directly without manual copying.",
+            ),
+            self.extensions_bar,
+        )
+        self.lbl_ext_hint.setWordWrap(True)
+        self.btn_get_current_code = QPushButton(
+            tr("script.btn_get_current_code", "Get current code"),
+            self.extensions_bar,
+        )
+        self.btn_get_current_code.setObjectName("GetCurrentCodeButton")
+        self.btn_get_current_code.setToolTip(
+            tr(
+                "script.tip_get_current_code",
+                "Load the current generated PASCL code for the active Extensions sub-tab (including widget onChange handlers in Subroutines).",
+            )
+        )
+        self.btn_get_current_code.clicked.connect(self.get_current_extension_code)
+        ext_bar_lay.addWidget(self.lbl_ext_hint, 1)
+        ext_bar_lay.addWidget(self.btn_get_current_code, 0)
+        ext_layout.addWidget(self.extensions_bar)
+
         self.extensions_tabs = QTabWidget()
 
         self.txt_setup = QPlainTextEdit()
@@ -136,7 +170,8 @@ class ScriptView(QWidget):
         self.txt_subroutines.setPlaceholderText(tr("ui.ph_subs", "// Subroutines code..."))
         self.extensions_tabs.addTab(self.txt_subroutines, tr("ui.ext_subs", "Subroutines"))
 
-        self.script_tab_pane.addTab(self.extensions_tabs, tr("ui.extensions", "Extensions"))
+        ext_layout.addWidget(self.extensions_tabs, 1)
+        self.script_tab_pane.addTab(self.extensions_page, tr("ui.extensions", "Extensions"))
         # Khi chuyển từ tab con Extensions về tab con Script -> đồng bộ mã Extensions
         # vào preview của tab Script (nếu Auto-generate script đang bật).
         self.script_tab_pane.currentChanged.connect(self._on_inner_tab_changed)
@@ -284,6 +319,8 @@ class ScriptView(QWidget):
             pane.setReadOnly(read_only)
         if hasattr(self, "btn_insert_snippet"):
             self.btn_insert_snippet.setEnabled(editable)
+        if hasattr(self, "btn_get_current_code"):
+            self.btn_get_current_code.setEnabled(not self._presentation_mode)
         if hasattr(self, "find_bar"):
             self.find_bar.set_replace_enabled(editable)
         if hasattr(self, "lock_banner"):
@@ -364,6 +401,130 @@ class ScriptView(QWidget):
             settings.tidyup_script = self.txt_tidyup.toPlainText()
             settings.subs_script = self.txt_subroutines.toPlainText()
         self._create_script_from_model()
+
+    def get_current_extension_code(self, *_args, confirm_overwrite: bool = True) -> bool:
+        """Keo ma PASCL hien hanh vao dung tab con Extensions dang mo (Setup/Update/Tidyup/Subroutines)."""
+        if self._presentation_mode:
+            return False
+        if not self.is_editing_enabled():
+            if not self.request_enable_editing():
+                return False
+
+        tab_specs = (
+            ("setup", self.txt_setup, "setup_script", tr("ui.ext_setup", "SetupAnimation")),
+            ("update", self.txt_update, "update_script", tr("ui.ext_update", "UpdateAnimation")),
+            ("tidyup", self.txt_tidyup, "tidyup_script", tr("ui.ext_tidyup", "TidyupAnimation")),
+            ("subs", self.txt_subroutines, "subs_script", tr("ui.ext_subs", "Subroutines")),
+        )
+        idx = self.extensions_tabs.currentIndex()
+        if idx < 0 or idx >= len(tab_specs):
+            return False
+        section_key, editor, settings_attr, tab_label = tab_specs[idx]
+
+        main_win = self.window()
+        if main_win and hasattr(main_win, "sync_document_from_views"):
+            main_win.sync_document_from_views()
+        else:
+            settings = getattr(self.document, "settings", None)
+            if settings is not None:
+                settings.setup_script = self.txt_setup.toPlainText()
+                settings.update_script = self.txt_update.toPlainText()
+                settings.tidyup_script = self.txt_tidyup.toPlainText()
+                settings.subs_script = self.txt_subroutines.toPlainText()
+
+        from pme.pms_script_generator import (
+            PMScriptGenerator,
+            extract_extension_sections_from_source,
+        )
+        from util.constants import ATTR_AUTO_SCRIPT
+
+        settings = getattr(self.document, "settings", None) if self.document is not None else None
+        auto_on = (
+            bool(settings.get_bool(ATTR_AUTO_SCRIPT, True))
+            if (settings is not None and hasattr(settings, "get_bool"))
+            else True
+        )
+
+        extracted = ""
+        raw_source = self.text_pane.toPlainText()
+        if not auto_on and raw_source.strip():
+            # Khi tat tu sinh (autoScript=0), ma dang chay thuc te nam trong text_pane
+            try:
+                sections = extract_extension_sections_from_source(raw_source)
+                extracted = (sections.get(section_key) or "").strip()
+            except Exception:
+                extracted = ""
+
+        if not extracted and self.document is not None:
+            try:
+                sections = PMScriptGenerator(self.document).extract_extension_sections()
+                extracted = (sections.get(section_key) or "").strip()
+            except Exception:
+                extracted = ""
+
+        if not extracted and raw_source.strip():
+            try:
+                sections = extract_extension_sections_from_source(raw_source)
+                extracted = (sections.get(section_key) or "").strip()
+            except Exception:
+                extracted = ""
+
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        if not extracted:
+            self.msg_list.appendPlainText(
+                f"[{ts}] "
+                + tr(
+                    "script.get_code_empty",
+                    "No generated code found for {tab}.",
+                    tab=tab_label,
+                )
+                + "\n"
+            )
+            return False
+
+        existing = editor.toPlainText().strip()
+        if existing and existing != extracted and confirm_overwrite:
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Question)
+            box.setWindowTitle(
+                tr("script.get_code_confirm_title", "Replace Extension Code")
+            )
+            box.setText(
+                tr(
+                    "script.get_code_confirm_body",
+                    "The '{tab}' editor already contains code.\n\n"
+                    "Replace it with the current generated code?",
+                    tab=tab_label,
+                )
+            )
+            box.setStandardButtons(
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            )
+            box.setDefaultButton(QMessageBox.StandardButton.No)
+            if box.exec() != QMessageBox.StandardButton.Yes:
+                return False
+
+        # Dung QTextCursor thay vi setPlainText de giu nguyen ngan xep Undo (Ctrl+Z hoan tac duoc)
+        cur = editor.textCursor()
+        cur.beginEditBlock()
+        cur.select(QTextCursor.SelectionType.Document)
+        cur.insertText(extracted)
+        cur.endEditBlock()
+        cur.movePosition(QTextCursor.MoveOperation.Start)
+        editor.setTextCursor(cur)
+
+        if settings is not None:
+            setattr(settings, settings_attr, extracted)
+        self.msg_list.appendPlainText(
+            f"[{ts}] "
+            + tr(
+                "script.get_code_loaded",
+                "Loaded current code into {tab}.",
+                tab=tab_label,
+            )
+            + "\n"
+        )
+        return True
 
     def set_document(self, doc):
         """Nạp nội dung kịch bản PASCL và các tab mở rộng Extensions từ Document."""
@@ -475,6 +636,13 @@ class ScriptView(QWidget):
         main_win = self.window()
         if main_win and hasattr(main_win, "sync_document_from_views"):
             main_win.sync_document_from_views()
+        else:
+            settings = getattr(self.document, "settings", None)
+            if settings is not None:
+                settings.setup_script = self.txt_setup.toPlainText()
+                settings.update_script = self.txt_update.toPlainText()
+                settings.tidyup_script = self.txt_tidyup.toPlainText()
+                settings.subs_script = self.txt_subroutines.toPlainText()
 
         try:
             from pme.execution_mode import auto_generate_script
@@ -781,6 +949,8 @@ class ScriptView(QWidget):
         block = self.text_pane.document().findBlockByNumber(line - 1)
         if not block.isValid():
             return False
+        if self.script_tab_pane.currentIndex() != 0:
+            self.script_tab_pane.setCurrentIndex(0)
         cursor = QTextCursor(block)
         offset = max(0, min(column - 1, block.length() - 1))
         if offset:
@@ -835,6 +1005,21 @@ class ScriptView(QWidget):
         self.btn_clear_console.setText(tr("ui.btn_clear_console", "Clear"))
         self.btn_clear_console.setToolTip(tr("ui.btn_clear_console_tip", "Clear the message console"))
         self.btn_insert_snippet.setText(tr("script.btn_open_snippets", "Insert Snippet..."))
+        self.lbl_ext_hint.setText(
+            tr(
+                "script.ext_bar_hint",
+                "Pull the current active code for this extension tab to edit it directly without manual copying.",
+            )
+        )
+        self.btn_get_current_code.setText(
+            tr("script.btn_get_current_code", "Get current code")
+        )
+        self.btn_get_current_code.setToolTip(
+            tr(
+                "script.tip_get_current_code",
+                "Load the current generated PASCL code for the active Extensions sub-tab (including widget onChange handlers in Subroutines).",
+            )
+        )
         self._apply_lock_state()
         # 0.8.12: thanh find/replace là con của ScriptView, I18nManager không
         # tự quét tới - phải nối tay retranslate mỗi khi ngôn ngữ đổi.

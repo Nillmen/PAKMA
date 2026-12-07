@@ -18,15 +18,18 @@ import json
 import re
 from typing import List, Optional
 
+from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QAbstractItemView, QComboBox, QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QPlainTextEdit, QPushButton, QRadioButton, QButtonGroup, QTableWidget,
     QVBoxLayout, QWidget,
 )
 
 from gui.dlg.dialog_scroll_fit import fit_table_cell_widget_columns
+from gui.dlg.extensions_editor_widget import install_readonly_script_redirect
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.input.pascl_highlighter import PasclHighlighter
 from model.widget_model import WidgetModel
 from util.constants import ATTR_ONCHANGE_SCRIPT, EVENT_RULES_HEADER, TAB_EVENT_SCRIPT
 from util.i18n import tr
@@ -178,6 +181,8 @@ class OnChangeScriptSheet(PropertyDialogSheet):
 
     def __init__(self, owner=None, title: str = TAB_EVENT_SCRIPT, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
+        self._legacy_readonly = False
+        self._cleared_legacy = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -192,7 +197,7 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         self.lbl_legacy_warn = QLabel(
             tr(
                 "dialog.event_legacy_warning",
-                "Legacy PASCL script (from an older .pap file). Use Event Board instead to avoid run-mode conflicts.",
+                "Legacy PASCL script (view-only). Use Event Board for new rules, or enable 'Show Script tab' in Settings to edit PASCL.",
             ),
             self.legacy_banner,
         )
@@ -206,23 +211,23 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         self.legacy_banner.setVisible(False)
         layout.addWidget(self.legacy_banner)
 
-        # --- Chọn chế độ: Builder (mặc định) / Advanced ---
-        mode_row = QWidget(self)
-        h_mode = QHBoxLayout(mode_row)
+        # --- Chọn chế độ: Builder (mặc định) / Advanced (ẩn trên mã Legacy chỉ đọc) ---
+        self.mode_row = QWidget(self)
+        h_mode = QHBoxLayout(self.mode_row)
         h_mode.setContentsMargins(0, 0, 0, 0)
         h_mode.setSpacing(16)
         self.mode_group = QButtonGroup(self)
         self.rb_builder = QRadioButton(
-            tr("dialog.event_mode_builder", "Event builder"), mode_row)
+            tr("dialog.event_mode_builder", "Event builder"), self.mode_row)
         self.rb_builder.setChecked(True)
         self.rb_advanced = QRadioButton(
-            tr("dialog.event_mode_advanced", "Advanced (PASCL)"), mode_row)
+            tr("dialog.event_mode_advanced", "Advanced (PASCL)"), self.mode_row)
         self.mode_group.addButton(self.rb_builder, 0)
         self.mode_group.addButton(self.rb_advanced, 1)
         h_mode.addWidget(self.rb_builder)
         h_mode.addWidget(self.rb_advanced)
         h_mode.addStretch()
-        layout.addWidget(mode_row)
+        layout.addWidget(self.mode_row)
 
         # --- Trang Builder ---
         self.page_builder = QWidget(self)
@@ -268,62 +273,83 @@ class OnChangeScriptSheet(PropertyDialogSheet):
             tr("dialog.event_remove_rule", "- Remove rule"), btns)
         self.btn_check = QPushButton(
             tr("dialog.event_check_syntax", "Check syntax"), btns)
-        self.btn_open_board = QPushButton(
-            tr("events.btn_open_board", "Event Board..."), btns)
-        self.btn_open_board.setToolTip(
-            tr("events.tip_open_board", "Open Event Board")
-        )
         self.btn_add_rule.clicked.connect(self._on_add_rule)
         self.btn_remove_rule.clicked.connect(self._on_remove_rule)
         self.btn_check.clicked.connect(self._on_check_syntax)
-        self.btn_open_board.clicked.connect(self._on_open_event_board)
         h_btn.addWidget(self.btn_add_rule)
         h_btn.addWidget(self.btn_remove_rule)
         h_btn.addStretch()
-        h_btn.addWidget(self.btn_open_board)
         h_btn.addWidget(self.btn_check)
         v_b.addWidget(btns)
         layout.addWidget(self.page_builder, 1)
 
-        # --- Trang Advanced ---
+        # --- Trang Advanced / Xem chi doc PASCL ---
         self.page_advanced = QWidget(self)
         v_a = QVBoxLayout(self.page_advanced)
         v_a.setContentsMargins(0, 0, 0, 0)
         v_a.setSpacing(6)
-        lbl_adv = QLabel(tr(
+        self.lbl_adv_hint = QLabel(tr(
             "dialog.event_advanced_hint",
             "Full PASCL. The interpreter runs <Widget>.onChange( sub ) handlers "
             "and sub ... begin ... end blocks."), self.page_advanced)
-        lbl_adv.setWordWrap(True)
-        v_a.addWidget(lbl_adv)
+        self.lbl_adv_hint.setWordWrap(True)
+        v_a.addWidget(self.lbl_adv_hint)
 
         self.edit_script = QPlainTextEdit(self.page_advanced)
         self.edit_script.setFont(QFont("Consolas", 10))
+        self.edit_script.setMinimumHeight(130)
+        self.edit_script.setMaximumHeight(210)
         self.edit_script.setPlaceholderText(
             tr('dialog.event_advanced_placeholder',
                "<Kugel1>.setVisible(0);\n<Anzeige1>.setText(\"Feuer\");"))
+        self._highlighter = PasclHighlighter(self.edit_script.document())
+        self._redirect_filter = install_readonly_script_redirect(
+            self.edit_script, self, read_only=False
+        )
         v_a.addWidget(self.edit_script, 1)
 
-        adv_btns = QWidget(self.page_advanced)
-        h_adv = QHBoxLayout(adv_btns)
+        self.adv_btns = QWidget(self.page_advanced)
+        h_adv = QHBoxLayout(self.adv_btns)
         h_adv.setContentsMargins(0, 0, 0, 0)
         self.btn_check_adv = QPushButton(
-            tr("dialog.event_check_syntax", "Check syntax"), adv_btns)
+            tr("dialog.event_check_syntax", "Check syntax"), self.adv_btns)
         self.btn_check_adv.clicked.connect(self._on_check_syntax)
         h_adv.addStretch()
         h_adv.addWidget(self.btn_check_adv)
-        v_a.addWidget(adv_btns)
+        v_a.addWidget(self.adv_btns)
         layout.addWidget(self.page_advanced, 1)
         self.page_advanced.setVisible(False)
 
+        # --- Thanh dung chung ben duoi: luon thay nut Event Board (ke ca khi xem ma Legacy) ---
+        self.shared_bar = QWidget(self)
+        h_shared = QHBoxLayout(self.shared_bar)
+        h_shared.setContentsMargins(0, 0, 0, 0)
+        h_shared.setSpacing(6)
+        h_shared.addStretch()
+        self.btn_open_board = QPushButton(
+            tr("events.btn_open_board", "Event Board..."), self.shared_bar)
+        self.btn_open_board.setToolTip(
+            tr("events.tip_open_board", "Open Event Board")
+        )
+        self.btn_open_board.clicked.connect(self._on_open_event_board)
+        h_shared.addWidget(self.btn_open_board)
+        layout.addWidget(self.shared_bar)
+
         self.lbl_status = QLabel("", self)
         self.lbl_status.setWordWrap(True)
+        self.lbl_status.setVisible(False)
         layout.addWidget(self.lbl_status)
 
         self.rb_advanced.toggled.connect(self._on_mode_changed)
 
-        # Input Assistant cho cả hai chế độ (khớp OnChangeScriptSheet.java)
+        # Input Assistant cho che do cho phep chinh sua (tat khi o che do Legacy chi doc)
         self.register_input_target(self.edit_script)
+
+    def has_input_assistance(self) -> bool:
+        """Tat nut Input assistance khi dang xem ma Legacy chi doc."""
+        if self._legacy_readonly:
+            return False
+        return super().has_input_assistance()
 
     # ------------------------------------------------------------------
     # Chế độ
@@ -349,6 +375,7 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         self.page_builder.setVisible(not advanced)
         self.page_advanced.setVisible(advanced)
         self.lbl_status.setText("")
+        self.lbl_status.setVisible(False)
         if advanced:
             # Mang thân xử lý đang có trong builder sang ô soạn thảo để sửa tiếp.
             generated = build_body(self._collect_rules())
@@ -502,19 +529,53 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         if edit is not None:
             edit.setPlaceholderText(hint)
 
+    def _find_main_view(self):
+        """Tim MainView cha gan nhat (de mo Event Board hoac dong bo xoa script cu)."""
+        w = self.get_owner()
+        while w is not None:
+            if hasattr(w, "on_legacy_script_cleared") and callable(w.on_legacy_script_cleared):
+                return w
+            if hasattr(w, "open_event_board") and callable(w.open_event_board):
+                return w
+            if hasattr(w, "graph_view") and hasattr(w.graph_view, "open_event_board"):
+                return w
+            w = w.parentWidget() if hasattr(w, "parentWidget") else None
+        return None
+
     def _on_open_event_board(self, *_):
-        """Mo EventBoardFrame non-modal loc san theo doi tuong hien tai."""
+        """Mo EventBoardFrame non-modal loc san theo doi tuong hien tai.
+
+        Neu PropertyDialog dang mo o che do modal, luu & dong PropertyDialog truoc
+        de EventBoardFrame khong bi khoa thao tac chuot/ban phim tren Windows.
+        """
         own = self._own_name()
-        owner = self.get_owner()
-        w = owner
+        target_fn = None
+        w = self.get_owner()
         while w is not None:
             if hasattr(w, "open_event_board") and callable(w.open_event_board):
-                w.open_event_board(owner_filter=own)
-                return
+                target_fn = w.open_event_board
+                break
             if hasattr(w, "graph_view") and hasattr(w.graph_view, "open_event_board"):
-                w.graph_view.open_event_board(owner_filter=own)
-                return
+                target_fn = w.graph_view.open_event_board
+                break
             w = w.parentWidget() if hasattr(w, "parentWidget") else None
+        if target_fn is None:
+            return
+
+        owner = self.get_owner()
+        if isinstance(owner, QDialog) and owner.isModal() and owner.isVisible():
+            if hasattr(owner, "_on_ok") and callable(owner._on_ok):
+                owner._on_ok()
+            elif hasattr(owner, "save_and_accept") and callable(owner.save_and_accept):
+                owner.save_and_accept()
+            else:
+                owner.accept()
+            # Chi mo Event Board neu hop thoai da dong thanh cong (vuot qua Save Guard)
+            if not owner.isVisible():
+                QTimer.singleShot(0, lambda fn=target_fn, f=own: fn(owner_filter=f))
+            return
+
+        target_fn(owner_filter=own)
 
     def _on_remove_rule(self, *_):
         row = self.table.currentRow()
@@ -584,6 +645,7 @@ class OnChangeScriptSheet(PropertyDialogSheet):
     def _show_status(self, text: str, ok: Optional[bool] = None):
         self.lbl_status.setObjectName("eventScriptStatus")
         self.lbl_status.setText(text)
+        self.lbl_status.setVisible(bool((text or "").strip()))
         state = "ok" if ok else ("error" if ok is False else "neutral")
         self.lbl_status.setProperty("statusState", state)
         self.lbl_status.style().unpolish(self.lbl_status)
@@ -593,6 +655,7 @@ class OnChangeScriptSheet(PropertyDialogSheet):
         """Xóa sạch kịch bản PASCL cũ để chuyển hẳn sang Event Board (lưu khi bấm OK)."""
         self.table.setRowCount(0)
         self.edit_script.setPlainText("")
+        self._cleared_legacy = True
         self.legacy_banner.setVisible(False)
         self._show_status(
             tr("dialog.event_legacy_cleared", "Legacy script cleared. Click OK to save."),
@@ -604,18 +667,33 @@ class OnChangeScriptSheet(PropertyDialogSheet):
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
         script_val = model.get_string(ATTR_ONCHANGE_SCRIPT, "") or model.get_string("onChangeScript", "")
+        rules = parse_rules(script_val)
+        is_legacy_pascl = (rules is None and bool((script_val or "").strip()))
+        self._legacy_readonly = is_legacy_pascl
+        self._cleared_legacy = False
+
         self.legacy_banner.setVisible(bool((script_val or "").strip()))
         self.edit_script.setPlainText(script_val)
-        rules = parse_rules(script_val)
-        if rules is None and script_val.strip():
-            # Kịch bản viết tay (file cũ) -> mở thẳng chế độ Advanced.
+        self.edit_script.setReadOnly(is_legacy_pascl)
+        self.edit_script.setTabChangesFocus(is_legacy_pascl)
+        self.mode_row.setVisible(not is_legacy_pascl)
+        self.lbl_adv_hint.setVisible(not is_legacy_pascl)
+        self.adv_btns.setVisible(not is_legacy_pascl)
+
+        if is_legacy_pascl:
+            # Kịch bản viết tay (file .pap cũ) -> mở thẳng trình xem PASCL chỉ đọc.
             self.table.setRowCount(0)
             self.set_advanced(True)
+            self.page_builder.setVisible(False)
+            self.page_advanced.setVisible(True)
         else:
             self._fill_rules(rules or [])
             self.set_advanced(False)
+            self.page_builder.setVisible(True)
+            self.page_advanced.setVisible(False)
         self._refresh_event_board_badge(model)
         self.lbl_status.setText("")
+        self.lbl_status.setVisible(False)
 
     def _refresh_event_board_badge(self, model: WidgetModel):
         """Hien so luong luat No-code dang gan voi doi tuong nay tren nut Event Board."""
@@ -643,9 +721,16 @@ class OnChangeScriptSheet(PropertyDialogSheet):
             s = build_body(self._collect_rules()).strip()
         if s:
             model.put(ATTR_ONCHANGE_SCRIPT, s)
+            if ATTR_ONCHANGE_SCRIPT != "onChangeScript":
+                model.remove("onChangeScript")
         else:
             model.remove(ATTR_ONCHANGE_SCRIPT)
             model.remove("onChangeScript")
+            if self._cleared_legacy:
+                self._cleared_legacy = False
+                mv = self._find_main_view()
+                if mv is not None and hasattr(mv, "on_legacy_script_cleared"):
+                    QTimer.singleShot(0, mv.on_legacy_script_cleared)
 
     def validate_all_inputs(self):
         """Save Guard: mỗi luật phải đủ tham số cho hành động đã chọn."""

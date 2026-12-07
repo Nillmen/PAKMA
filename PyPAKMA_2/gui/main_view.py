@@ -798,10 +798,14 @@ class MainView(QWidget):
     def open_project_options(self):
         """Mở hộp thoại cấu hình dự án (ProjectOptionsDialog - nút prjoptions.gif)."""
         from util.task_progress import wait_cursor
+        from gui.dlg.extensions_editor_widget import ExtensionsEditorWidget
         if not hasattr(self, "document") or self.document is None:
             self.document = Document()
         else:
             self.sync_document_from_views()
+        self._had_extensions_before_projopt = ExtensionsEditorWidget.has_extensions(
+            self.document.settings
+        )
         with wait_cursor():
             dlg = ProjectOptionsDialog(self.document.settings, self, on_saved=self._on_project_options_saved)
         dlg.exec()
@@ -1017,8 +1021,42 @@ class MainView(QWidget):
                 ed = getattr(self.script_view, attr_name, None)
                 if ed is not None:
                     ed.setPlainText(str(settings.get(key, "") or ""))
-            # Đồng bộ bản sinh tự động ở tab Script ngay sau khi lưu Extensions/Options
-            self._auto_generate_script()
+            from gui.dlg.extensions_editor_widget import ExtensionsEditorWidget
+            had_before = getattr(self, "_had_extensions_before_projopt", False)
+            self._had_extensions_before_projopt = False
+            if had_before and not ExtensionsEditorWidget.has_extensions(settings):
+                self.on_legacy_script_cleared()
+            else:
+                # Đồng bộ bản sinh tự động ở tab Script ngay sau khi lưu Extensions/Options
+                self._auto_generate_script()
+
+    def on_legacy_script_cleared(self):
+        """Dong bo lai script sau khi nguoi dung xoa ma PASCL cu (Extensions / Event script).
+
+        Neu autoScript dang bat va khong con PM / onChange / Extensions nao, xoa luon
+        ban script cu ton dong trong text_pane & doc.script_content de nut Play khong
+        chay nham ma da xoa (va Event Board hoat dong ngay).
+        """
+        if not hasattr(self, "document") or self.document is None:
+            return
+        self.sync_document_from_views()
+        from pme.execution_mode import auto_generate_script, should_auto_generate_script
+        from util.constants import ATTR_AUTO_SCRIPT
+
+        settings = getattr(self.document, "settings", None)
+        auto_on = (
+            bool(settings.get_bool(ATTR_AUTO_SCRIPT, True))
+            if (settings is not None and hasattr(settings, "get_bool"))
+            else True
+        )
+        if should_auto_generate_script(self.document):
+            script = auto_generate_script(self.document)
+            if script and hasattr(self, "script_view") and self.script_view:
+                self.script_view.text_pane.setPlainText(script)
+        elif auto_on:
+            self.document.script_content = ""
+            if hasattr(self, "script_view") and self.script_view:
+                self.script_view.text_pane.setPlainText("")
 
     def set_document(self, doc: Document, progress=None):
         """Thiết lập tài liệu Document hiện tại và đồng bộ sang tất cả các Tab và PME Engine.

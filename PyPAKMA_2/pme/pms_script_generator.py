@@ -9,6 +9,7 @@ Bộ phát sinh kịch bản tổng thể của dự án JPAKMA.
 """
 from typing import Optional
 import re
+import textwrap
 
 from model.document import Document
 from model.widget_model import WidgetModel
@@ -41,7 +42,188 @@ def _is_scriptable_name(name: str) -> bool:
 
 
 # Một dòng `sub <tên>` => nội dung đã là chương trình PASCL đầy đủ.
-_SUB_DECLARATION_RE = re.compile(r"(^|\n)[ \t]*sub[ \t]+\w+", re.IGNORECASE)
+_SUB_DECLARATION_RE = re.compile(r"(^|\n)[ \t]*(?:sub|funktion|prozedur)[ \t]+\w+", re.IGNORECASE)
+_SUB_NAME_DECL_RE = re.compile(
+    r"(?:^|\n)[ \t]*(?:sub|funktion|prozedur)[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(",
+    re.IGNORECASE,
+)
+
+
+def _defined_sub_names(source: str) -> set[str]:
+    """Tap hop ten thu tuc (chu thuong) da duoc khai bao trong ma nguon PASCL."""
+    if not source:
+        return set()
+    return {m.group(1).lower() for m in _SUB_NAME_DECL_RE.finditer(source)}
+
+
+_WIDGET_CALL_LINE_RE = re.compile(
+    r"^<([A-Za-z_][A-Za-z0-9_]*)>\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)\s*;?\s*$",
+    re.IGNORECASE,
+)
+_OVERRIDABLE_WIDGET_METHODS = {
+    "movecenterto", "rotate", "resize",
+    "movevector", "movestart", "moveend",
+    "setvalue", "settext", "cleargraph", "stamp", "onchange",
+}
+
+
+def _strip_pascl_line_comment(line: str) -> str:
+    """Bo chu thich cuoi dong // hoac # ngoai chuoi nhay kep."""
+    in_str = False
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if ch == '"':
+            in_str = not in_str
+        elif not in_str:
+            if ch == "#" or (ch == "/" and i + 1 < n and line[i + 1] == "/"):
+                return line[:i].strip()
+        i += 1
+    return line.strip()
+
+
+def _call_signature(line: str) -> Optional[tuple]:
+    """Chu ky lenh goi widget khong dieu kien (de chong lap khi nguoi dung keo ve sua)."""
+    clean = _strip_pascl_line_comment(line)
+    m = _WIDGET_CALL_LINE_RE.match(clean)
+    if not m:
+        return None
+    w_name = m.group(1).lower()
+    method = m.group(2).lower()
+    args = m.group(3)
+    if method == "addgraphpoint":
+        first_arg = args.split(",", 1)[0].strip()
+        if first_arg:
+            return ("addgraphpoint", w_name, first_arg)
+        return None
+    if method in _OVERRIDABLE_WIDGET_METHODS:
+        return (method, w_name)
+    return None
+
+
+def _dedup_auto_lines(auto_lines: list[str], user_text: str) -> list[str]:
+    """Bo qua cac dong tu sinh da co y het hoac da duoc ghi de truc tiep o cap ngoai
+    cung trong khoi Extensions nguoi dung keo ve sua (van giu dong tu sinh neu nguoi
+    dung chi goi trong nhanh dieu kien if/while/for)."""
+    if not user_text or not auto_lines:
+        return list(auto_lines)
+    exact_lines: set[str] = set()
+    unconditional_sigs: set[tuple] = set()
+    depth = 0
+    for raw in user_text.splitlines():
+        clean = _strip_pascl_line_comment(raw)
+        if not clean:
+            continue
+        exact_lines.add(clean)
+        low_no_str = re.sub(r'"[^"]*"', '""', clean.lower())
+        # Giam depth truoc neu dong bat dau bang end/ende
+        if re.match(r"^(?:end|ende)\b", low_no_str):
+            depth = max(0, depth - 1)
+        if depth == 0:
+            sig = _call_signature(clean)
+            if sig is not None:
+                unconditional_sigs.add(sig)
+        # Cap nhat do sau khoi begin/case .. end (bo qua chuoi nhay kep)
+        opens = len(re.findall(r"\b(?:begin|anfang|case|fall)\b", low_no_str))
+        closes = len(re.findall(r"\b(?:end|ende)\b", low_no_str))
+        if re.match(r"^(?:end|ende)\b", low_no_str):
+            closes = max(0, closes - 1)
+        depth = max(0, depth + opens - closes)
+
+    result: list[str] = []
+    for ln in auto_lines:
+        clean_auto = _strip_pascl_line_comment(ln)
+        if clean_auto in exact_lines:
+            continue
+        sig = _call_signature(clean_auto)
+        if sig is not None and sig in unconditional_sigs:
+            continue
+        result.append(ln)
+    return result
+
+
+def _line_col_to_offset(line_starts: list[int], line: int, col: int) -> int:
+    idx = max(0, min(line - 1, len(line_starts) - 1))
+    return line_starts[idx] + max(0, col - 1)
+
+
+def extract_extension_sections_from_source(source: str) -> dict[str, str]:
+    """Tach than setupAnimation/updateAnimation/tidyupAnimation va cac Subroutines
+    tu ma nguon PASCL day du bang chinh PASCLScanner (xu ly dung begin/case/end long nhau)."""
+    out = {"setup": "", "update": "", "tidyup": "", "subs": ""}
+    if not source or not source.strip():
+        return out
+
+    from pme.script.pascl_scanner import PASCLScanner
+    from pme.script.token import TokenType
+
+    tokens = PASCLScanner(source).tokenize()
+    line_starts = [0]
+    for i, ch in enumerate(source):
+        if ch == "\n":
+            line_starts.append(i + 1)
+
+    special_map = {
+        SETUP_SUB.lower(): "setup",
+        ANIMATION_SUB.lower(): "update",
+        TIDYUP_SUB.lower(): "tidyup",
+    }
+    subs_blocks: list[str] = []
+
+    i = 0
+    n = len(tokens)
+    while i < n:
+        tok = tokens[i]
+        if tok.type == TokenType.SUB and i + 1 < n and tokens[i + 1].type == TokenType.IDENTIFIER:
+            sub_tok = tok
+            sub_name = str(tokens[i + 1].value or "")
+            j = i + 2
+            # Tim tu khoa BEGIN mo than thu tuc (bo qua danh sach tham so (...))
+            while j < n and tokens[j].type != TokenType.BEGIN:
+                if tokens[j].type == TokenType.SUB:
+                    break
+                j += 1
+            if j >= n or tokens[j].type != TokenType.BEGIN:
+                i += 1
+                continue
+            begin_tok = tokens[j]
+            depth = 1
+            k = j + 1
+            end_tok = None
+            while k < n and depth > 0:
+                tt = tokens[k].type
+                if tt in (TokenType.BEGIN, TokenType.CASE):
+                    depth += 1
+                elif tt == TokenType.END:
+                    depth -= 1
+                    if depth == 0:
+                        end_tok = tokens[k]
+                        break
+                k += 1
+            if end_tok is None:
+                i = j + 1
+                continue
+
+            key = special_map.get(sub_name.lower())
+            if key is not None:
+                body_start = _line_col_to_offset(line_starts, begin_tok.line, begin_tok.col) + len(str(begin_tok.value or "begin"))
+                body_end = _line_col_to_offset(line_starts, end_tok.line, end_tok.col)
+                raw_body = source[body_start:body_end]
+                clean_body = textwrap.dedent(raw_body).strip("\r\n")
+                out[key] = clean_body.strip()
+            else:
+                block_start = _line_col_to_offset(line_starts, sub_tok.line, sub_tok.col)
+                block_end = _line_col_to_offset(line_starts, end_tok.line, end_tok.col) + len(str(end_tok.value or "end"))
+                if k + 1 < n and tokens[k + 1].type == TokenType.SEMICOLON and tokens[k + 1].line == end_tok.line:
+                    block_end = _line_col_to_offset(line_starts, tokens[k + 1].line, tokens[k + 1].col) + 1
+                subs_blocks.append(source[block_start:block_end].strip())
+            i = k + 1
+            continue
+        i += 1
+
+    out["subs"] = "\n\n".join(b for b in subs_blocks if b)
+    return out
 
 
 def _is_full_program(script_body: str) -> bool:
@@ -124,8 +306,8 @@ class PMScriptGenerator:
         except (TypeError, ValueError):
             return fallback
 
-    def _print_animation_subroutines(self, script: ScriptWriter, params: ModelParameters):
-        """Phát sinh các thủ tục hoạt họa và cơ chế Stamping (Ánh xạ từ printOutput2 của Java)."""
+    def _collect_animation_parts(self, params: ModelParameters) -> dict:
+        """Gom toan bo lenh tu sinh (update/setup/tidyup/stamps/onChange) va Extensions cua du an."""
         update_lines: list[str] = []
         setup_lines: list[str] = []
         tidyup_lines: list[str] = []
@@ -263,22 +445,11 @@ class PMScriptGenerator:
             # 8. Kịch bản sự kiện của đối tượng (ánh xạ InteractiveWidgetBase.java
             #    addOnChangeCode/addOnChangeHandlerCode): nội dung `script` là THÂN
             #    xử lý, bộ sinh tự bọc bằng `<Tên>.onChange( onChange_Tên() )` + sub.
-            #
-            #    JPAKMA luôn kèm biến đồng hành `<Tên>Value` (gán trong setup và
-            #    gán lại ở đầu handler) để kịch bản đọc được giá trị hiện tại; thiếu
-            #    nó thì biến chưa khai báo trả 0 và file .pap cũ chạy sai im lặng.
-            #    Câu `if <Tên>.getValue()=<Tên>Value then return;` của JPAKMA không
-            #    cần ở đây: trình thông dịch chỉ gọi handler khi giá trị đã đổi
-            #    (`_dispatch_model_events`).
             body = elem.get(ATTR_ONCHANGE_SCRIPT) or elem.get("onChangeScript")
             if body and str(body).strip():
                 if not _is_scriptable_name(name):
-                    # Tên có ký tự PASCL không tham chiếu được -> không sinh mã
-                    # (Save Guard của Event builder đã chặn trường hợp này).
                     pass
                 elif _is_full_program(str(body)):
-                    # Người dùng đã viết cả chương trình (đăng ký onChange + sub
-                    # riêng): phát nguyên văn, KHÔNG bọc lại.
                     raw_scripts.append(str(body))
                 else:
                     value_var = f"{name}Value"
@@ -289,23 +460,132 @@ class PMScriptGenerator:
                         (sub_name,
                          f"{value_var} := <{name}>.getValue();\n{str(body).strip()}"))
 
+        user_setup = self.settings.get_string(ATTR_SETUP_SCRIPT, "").strip()
+        user_update = self.settings.get_string(ATTR_UPDATE_SCRIPT, "").strip()
+        user_tidyup = self.settings.get_string(ATTR_TIDYUP_SCRIPT, "").strip()
+        user_subs = self.settings.get_string(ATTR_SUBS_SCRIPT, "").strip()
+
+        return {
+            "update_lines": update_lines,
+            "setup_lines": setup_lines,
+            "tidyup_lines": tidyup_lines,
+            "stamps": stamps,
+            "onchange_subs": onchange_subs,
+            "raw_scripts": raw_scripts,
+            "user_setup": user_setup,
+            "user_update": user_update,
+            "user_tidyup": user_tidyup,
+            "user_subs": user_subs,
+            "user_defined_subs": _defined_sub_names(user_subs),
+        }
+
+    def extract_extension_sections(self) -> dict[str, str]:
+        """Trich xuat noi dung hien hanh cho 4 tab con Extensions (setup, update, tidyup, subs).
+
+        Tab `subs` gom ca Subroutines san co lan cac `sub onChange_<Widget>()` tu sinh
+        de nguoi dung bam `Get current code` va chinh sua truc tiep khong can copy tay.
+        """
+        params = ModelParameters(self.settings)
+        parts = self._collect_animation_parts(params)
+        user_setup = parts["user_setup"]
+        user_update = parts["user_update"]
+        user_tidyup = parts["user_tidyup"]
+        user_subs = parts["user_subs"]
+        user_defined_subs = parts["user_defined_subs"]
+
+        # Update body
+        upd_writer = ScriptWriter()
+        for line in _dedup_auto_lines(parts["update_lines"], user_update):
+            upd_writer.add_line(line)
+        stamp_step = self.settings.get_int(ATTR_STAMP_STEP, 1)
+        rem_stamps = _dedup_auto_lines(parts["stamps"], user_update)
+        if rem_stamps:
+            if stamp_step > 1:
+                upd_writer.add_line(upd_writer.if_line(f"inc( step ) mod {stamp_step} = 1", ""))
+                upd_writer.print_begin_block()
+            for st in rem_stamps:
+                upd_writer.add_line(st)
+            if stamp_step > 1:
+                upd_writer.print_end_block()
+        if user_update:
+            upd_writer.add_line(user_update)
+
+        # Setup body
+        setup_writer = ScriptWriter()
+        setup_auto: list[str] = []
+        if parts["stamps"]:
+            setup_auto.append(setup_writer.assign_line("step", "0"))
+        if self.settings.get_bool(ATTR_STAMP_CLEAR, False):
+            setup_auto.append("clearCanvas();")
+        setup_auto.extend(parts["setup_lines"])
+        for line in _dedup_auto_lines(setup_auto, user_setup):
+            setup_writer.add_line(line)
+        if user_setup:
+            setup_writer.add_line(user_setup)
+
+        # Tidyup body
+        tidy_writer = ScriptWriter()
+        for line in _dedup_auto_lines(parts["tidyup_lines"], user_tidyup):
+            tidy_writer.add_line(line)
+        if user_tidyup:
+            tidy_writer.add_line(user_tidyup)
+
+        # Subroutines + widget onChange_<Widget>() handlers
+        subs_chunks: list[str] = []
+        if user_subs:
+            subs_chunks.append(user_subs)
+        for sub_name, body in parts["onchange_subs"]:
+            if sub_name.lower() in user_defined_subs:
+                continue
+            sw = ScriptWriter()
+            sw.print_subroutine(sub_name)
+            sw.print_begin_block()
+            for body_line in _script_lines(body):
+                sw.add_line(body_line)
+            sw.print_end_block()
+            subs_chunks.append(sw.to_string().strip())
+        for raw in parts["raw_scripts"]:
+            raw_clean = "\n".join(_script_lines(raw)).strip()
+            if not raw_clean:
+                continue
+            raw_subs = _defined_sub_names(raw_clean)
+            if raw_clean in user_subs or (raw_subs and raw_subs.issubset(user_defined_subs)):
+                continue
+            subs_chunks.append(raw_clean)
+
+        return {
+            "setup": setup_writer.to_string().strip(),
+            "update": upd_writer.to_string().strip(),
+            "tidyup": tidy_writer.to_string().strip(),
+            "subs": "\n\n".join(ch for ch in subs_chunks if ch),
+        }
+
+    def _print_animation_subroutines(self, script: ScriptWriter, params: ModelParameters):
+        """Phát sinh các thủ tục hoạt họa và cơ chế Stamping (Ánh xạ từ printOutput2 của Java)."""
+        parts = self._collect_animation_parts(params)
+        user_update = parts["user_update"]
+        user_setup = parts["user_setup"]
+        user_tidyup = parts["user_tidyup"]
+        user_subs = parts["user_subs"]
+        user_defined_subs = parts["user_defined_subs"]
+
         # 2. sub updateAnimation()
         script.print_subroutine(ANIMATION_SUB)
         script.print_begin_block()
-        for line in update_lines:
+        for line in _dedup_auto_lines(parts["update_lines"], user_update):
             script.add_line(line)
 
         stamp_step = self.settings.get_int(ATTR_STAMP_STEP, 1)
-        if stamps:
+        rem_stamps = _dedup_auto_lines(parts["stamps"], user_update)
+        if rem_stamps:
             if stamp_step > 1:
                 script.add_line(script.if_line(f"inc( step ) mod {stamp_step} = 1", ""))
                 script.print_begin_block()
-            for st in stamps:
+            for st in rem_stamps:
                 script.add_line(st)
             if stamp_step > 1:
                 script.print_end_block()
 
-        user_update = self.settings.get_string(ATTR_UPDATE_SCRIPT, "").strip()
         if user_update:
             script.add_line(user_update)
         script.print_end_block()
@@ -313,14 +593,15 @@ class PMScriptGenerator:
         # 3. sub setupAnimation()
         script.print_subroutine(SETUP_SUB)
         script.print_begin_block()
-        if stamps:
-            script.add_line(script.assign_line("step", "0"))
+        setup_auto: list[str] = []
+        if parts["stamps"]:
+            setup_auto.append(script.assign_line("step", "0"))
         if self.settings.get_bool(ATTR_STAMP_CLEAR, False):
-            script.add_line("clearCanvas();")
-        for line in setup_lines:
+            setup_auto.append("clearCanvas();")
+        setup_auto.extend(parts["setup_lines"])
+        for line in _dedup_auto_lines(setup_auto, user_setup):
             script.add_line(line)
 
-        user_setup = self.settings.get_string(ATTR_SETUP_SCRIPT, "").strip()
         if user_setup:
             script.add_line(user_setup)
         # Nối thiết bị đo thật: mở kênh, đặt chu kỳ lấy mẫu theo bước vi phân
@@ -338,23 +619,23 @@ class PMScriptGenerator:
         # (Ánh xạ PMScriptGenerator.java:150 scripter.tidyupMeasle).
         if self.scripter is not None:
             self.scripter.tidyup_measle()
-        for line in tidyup_lines:
+        for line in _dedup_auto_lines(parts["tidyup_lines"], user_tidyup):
             script.add_line(line)
 
-        user_tidyup = self.settings.get_string(ATTR_TIDYUP_SCRIPT, "").strip()
         if user_tidyup:
             script.add_line(user_tidyup)
         script.print_end_block()
 
         # 5. Khối Subroutines mở rộng
-        user_subs = self.settings.get_string(ATTR_SUBS_SCRIPT, "").strip()
         if user_subs:
             script.add_line("")
             script.add_line("################ Subroutines ###############")
             script.add_line(user_subs)
 
-        # 6. Xử lý sự kiện của từng đối tượng (Event builder / script thủ công)
-        for sub_name, body in onchange_subs:
+        # 6. Xử lý sự kiện của từng đối tượng (bỏ qua nếu người dùng đã định nghĩa lại trong Subroutines)
+        for sub_name, body in parts["onchange_subs"]:
+            if sub_name.lower() in user_defined_subs:
+                continue
             script.print_subroutine(sub_name)
             script.print_begin_block()
             for body_line in _script_lines(body):
@@ -362,8 +643,14 @@ class PMScriptGenerator:
             script.print_end_block()
 
         # 7. Kịch bản tự viết dạng chương trình đầy đủ: phát nguyên văn ở cấp
-        #    chương trình (tự đăng ký onChange + tự khai báo sub của nó).
-        for raw in raw_scripts:
+        #    chương trình (tránh trùng lặp nếu đã được kéo vào Subroutines).
+        for raw in parts["raw_scripts"]:
+            raw_clean = "\n".join(_script_lines(raw)).strip()
+            if not raw_clean:
+                continue
+            raw_subs = _defined_sub_names(raw_clean)
+            if raw_clean in user_subs or (raw_subs and raw_subs.issubset(user_defined_subs)):
+                continue
             script.add_line("")
             for raw_line in _script_lines(raw):
                 script.add_line(raw_line)

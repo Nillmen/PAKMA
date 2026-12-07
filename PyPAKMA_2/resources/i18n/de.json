@@ -540,7 +540,7 @@
     "fromto_p2_circle": "Randpunkt / Radius (P2)",
     "circle_radius_lbl": "Radius:",
     "event_mode_builder": "Ereignis-Baukasten",
-    "event_legacy_warning": "Älteres PASCL-Skript (aus einer .pap-Datei). Verwenden Sie stattdessen das Ereignisboard, um Laufzeitkonflikte zu vermeiden.",
+    "event_legacy_warning": "Älteres PASCL-Skript (schreibgeschützt). Nutzen Sie das Ereignisboard für neue Regeln oder aktivieren Sie 'Skript-Reiter anzeigen' in den Einstellungen.",
     "event_clear_legacy": "Altes Skript löschen",
     "event_legacy_cleared": "Altes Skript gelöscht. Zum Speichern OK klicken.",
     "event_mode_advanced": "Erweitert (PASCL)",
@@ -1298,7 +1298,10 @@
     "time_var": "Zeitvariable:",
     "btn_help": "Hilfe",
     "help_title": "Hilfe zu Projektoptionen",
-    "help_body": "Konfiguration der Projektoptionen:\n\n- Reiter Allgemein:\n  + Auto-Skript: Erzeugt Simulationsgleichungen automatisch aus den Modellknoten.\n  + Modell im Animationsfenster: Zeigt PM-Modellknoten direkt im Reiter Animation.\n  + Stempeln: Hinterlässt alle N Simulationsschritte eine sichtbare Spur der bewegten Formen.\n\n- Reiter Berechnung:\n  + Integrationsverfahren: Euler oder Runge-Kutta 4. Ordnung (RK4) als numerischer ODE-Löser.\n  + Zeiteinstellungen: Startzeit (t0), Inkrement (dt) und Endzeit (tEnde).\n  + Implizite Variable: Name der unabhängigen Zeitkoordinate (Standard 't')."
+    "help_body": "Konfiguration der Projektoptionen:\n\n- Reiter Allgemein:\n  + Auto-Skript: Erzeugt Simulationsgleichungen automatisch aus den Modellknoten.\n  + Modell im Animationsfenster: Zeigt PM-Modellknoten direkt im Reiter Animation.\n  + Stempeln: Hinterlässt alle N Simulationsschritte eine sichtbare Spur der bewegten Formen.\n\n- Reiter Berechnung:\n  + Integrationsverfahren: Euler oder Runge-Kutta 4. Ordnung (RK4) als numerischer ODE-Löser.\n  + Zeiteinstellungen: Startzeit (t0), Inkrement (dt) und Endzeit (tEnde).\n  + Implizite Variable: Name der unabhängigen Zeitkoordinate (Standard 't').",
+    "ext_legacy_warning": "Ältere PASCL-Erweiterungen (schreibgeschützt). Aktivieren Sie zum Bearbeiten 'Skript-Reiter anzeigen' in den Einstellungen und wechseln Sie zum Reiter Skript.",
+    "ext_clear_legacy": "Erweiterungen löschen",
+    "ext_legacy_cleared": "Alte Erweiterungen gelöscht. Zum Speichern OK klicken."
   },
   "file": {
     "err_not_found": "Datei nicht gefunden: {path}",
@@ -1410,7 +1413,18 @@
     "btn_enable_edit": "Bearbeiten aktivieren",
     "btn_lock_edit": "Sperren (Schreibgeschützt)",
     "unlock_title": "Skriptbearbeitung aktivieren",
-    "unlock_confirm": "Das direkte Bearbeiten von PASCL-Skripten ist eine fortgeschrittene Funktion.\n\n• Syntaxfehler können die Simulation am Start hindern.\n• Bei aktiviertem 'Skript automatisch erzeugen' können manuelle Änderungen im Haupt-Tab überschrieben werden.\n• Für normale Interaktionen nutzen Sie bitte das Ereignisboard.\n\nMöchten Sie die Skriptbearbeitung wirklich aktivieren?"
+    "unlock_confirm": "Das direkte Bearbeiten von PASCL-Skripten ist eine fortgeschrittene Funktion.\n\n• Syntaxfehler können die Simulation am Start hindern.\n• Bei aktiviertem 'Skript automatisch erzeugen' können manuelle Änderungen im Haupt-Tab überschrieben werden.\n• Für normale Interaktionen nutzen Sie bitte das Ereignisboard.\n\nMöchten Sie die Skriptbearbeitung wirklich aktivieren?",
+    "readonly_redirect_title": "Schreibgeschütztes PASCL-Skript",
+    "readonly_redirect_enable_settings": "Dieses PASCL-Skript ist hier schreibgeschützt.\n\nÖffnen Sie zum Bearbeiten die Einstellungen, aktivieren Sie 'Skript-Reiter anzeigen', wechseln Sie dann zum Reiter Skript und klicken Sie auf 'Bearbeiten aktivieren'.",
+    "readonly_redirect_goto_tab": "Dieses PASCL-Skript ist hier schreibgeschützt.\n\nBitte wechseln Sie im Hauptfenster zum Reiter Skript und klicken Sie auf 'Bearbeiten aktivieren'.",
+    "btn_open_settings": "Einstellungen öffnen...",
+    "ext_bar_hint": "Aktuellen Code dieses Erweiterungs-Reiters direkt laden, um ihn ohne manuelles Kopieren zu bearbeiten.",
+    "btn_get_current_code": "Aktuellen Code laden",
+    "tip_get_current_code": "Lädt den aktuell erzeugten PASCL-Code für den aktiven Erweiterungs-Reiter (einschließlich onChange-Handler in Subroutines).",
+    "get_code_confirm_title": "Erweiterungscode ersetzen",
+    "get_code_confirm_body": "Der Editor '{tab}' enthält bereits Code.\n\nDurch den aktuell erzeugten Code ersetzen?",
+    "get_code_empty": "Kein erzeugter Code für {tab} gefunden.",
+    "get_code_loaded": "Aktueller Code in {tab} geladen."
   },
   "events": {
     "board_title": "Ereignisboard",
