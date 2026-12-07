@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.11.6",
-  "current_week": 12,
-  "versioning": "0.11.y - tuần 12 (26/11 - 04/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12",
+  "current_version": "0.12.0",
+  "current_week": 13,
+  "versioning": "0.12.y - tuần 13 (07/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12, v0.12 = Tuần 13",
   "versions": [
+    {
+      "version": "0.12.0",
+      "week": 13,
+      "release_date": "2026-12-07",
+      "title": "Đồng nhất chỉ đọc Mã nguồn, hộp tiến trình có Huỷ & sửa Event Board, Đồ thị 2D",
+      "summary": "Bản 0.12.0 thống nhất chỉ đọc cho Tiện ích mở rộng và Event script kèm lối tắt Tùy chọn dự án và nút Lấy mã hiện tại, đồng thời phủ hộp tiến trình có nút Huỷ và con trỏ chờ cho các tác vụ nặng. Bảng Sự Kiện được sửa hết cắt ô toán tử, tự cập nhật dữ liệu con khi đổi loại, tính đúng Owner và xem trước trực tiếp. Đồ thị 2D tách Legend lên trên, chống đè chữ, đồng nhất nhãn x/y ở đầu trục và thu gọn hộp thoại Thang đo hai cột. Tệp .pap/.pm cũ vẫn tương thích ngược.",
+      "is_current": true,
+      "file": "releases/0.12.0.md",
+      "highlights": [
+        "Đồng nhất chỉ đọc cho Tiện ích mở rộng và Event script kèm lối tắt Tùy chọn dự án & nút Lấy mã hiện tại",
+        "Phủ hộp tiến trình có nút Huỷ (hoàn tác an toàn) và con trỏ chờ cho biên dịch, xoá hàng loạt và nạp ảnh lớn",
+        "Sửa triệt để Bảng Sự Kiện: hết cắt ô toán tử, tự đổi dữ liệu con theo loại cha, tính đúng Owner & xem trước live",
+        "Sửa Đồ thị 2D hết đè chữ: tách Legend lên trên, giãn số chống chồng, đồng nhất nhãn x/y ở đầu trục & giữ điểm đã vẽ",
+        "Thu gọn hộp thoại Thuộc tính Thang đo thành 2 cột X/Y song song hiển thị trọn vẹn và sửa tiêu đề Options & Colors"
+      ]
+    },
     {
       "version": "0.11.6",
       "week": 12,
       "release_date": "2026-12-04",
       "title": "Hiển thị nhãn điểm P1..PN cho Đa giác & nâng cấp nhãn điểm mốc trên Vùng vẽ",
       "summary": "Bản 0.11.6 bổ sung hiển thị trực quan các nhãn điểm P1..PN cho Đa giác trên vùng vẽ khi chọn và ở chế độ Sửa đường viền. Đồng thời, toàn bộ nhãn điểm P1/P2/P3 của các phần tử hoạt họa được nâng cấp thành khung thẻ nền sáng tương phản cao kèm vạch dẫn mảnh, tự đẩy ra ngoài thân hình (kể cả góc lõm và thang chia ngang) và giữ chữ đứng thẳng khi xoay để không còn lẫn vào hình. Định dạng tệp .pap/.pm cũ vẫn tương thích ngược.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.11.6.md",
       "highlights": [
         "Hiển thị đầy đủ nhãn đỉnh P1..PN trên Vùng vẽ cho Đa giác ở cả chọn thường lẫn Sửa đường viền",
