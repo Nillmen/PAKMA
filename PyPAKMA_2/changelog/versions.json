@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.12.0",
+  "current_version": "0.12.1",
   "current_week": 13,
   "versioning": "0.12.y - tuần 13 (07/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12, v0.12 = Tuần 13",
   "versions": [
+    {
+      "version": "0.12.1",
+      "week": 13,
+      "release_date": "2026-12-08",
+      "title": "Chuẩn hoá công thức, sửa Đồ thị/Video/Reset, nâng cấp @o/@f/@v & chọn điểm 2 bước",
+      "summary": "Bản 0.12.1 thống nhất kiểm tra công thức kèm nút Chi tiết giữ nguyên bố cục hộp thoại và sửa lỗi ép khuất Dao động ký. Đồ thị 2D hết mở phần âm và giữ đúng bước chia trục, Video chạy đồng bộ vòng đời mô phỏng, nhịp thời gian thực cùng thao tác Đặt lại được sửa triệt để. Danh mục @o/@f/@v phủ trọn 37 phần tử, còn chọn điểm P1/P2/Đa giác tách thành 2 bước lọc theo ngữ cảnh và tinh gọn Điểm gốc. Tệp .pap/.pm cũ vẫn tương thích ngược.",
+      "is_current": true,
+      "file": "releases/0.12.1.md",
+      "highlights": [
+        "Thống nhất kiểm tra công thức không làm nhảy bố cục, thêm nút Chi tiết xem lỗi và sửa ép khuất Dao động ký",
+        "Sửa Đồ thị 2D không mở phần âm khi tự động co giãn, giữ bước chia trục và áp dụng biên mới tức thì",
+        "Đồng bộ Video với vòng đời mô phỏng, sửa nhịp thời gian thực chuẩn xác và vá triệt để 6 lỗi rò rỉ khi Đặt lại",
+        "Chuẩn hoá gợi ý @o cho đủ 37 phần tử hoạt họa (gồm Video), đồng bộ hàm toán học @f và danh sách biến @v",
+        "Nâng cấp chọn điểm P1/P2/Đa giác thành 2 bước Đối tượng → Thuộc tính có lọc ngữ cảnh và tinh gọn khối Điểm gốc"
+      ]
+    },
     {
       "version": "0.12.0",
       "week": 13,
       "release_date": "2026-12-07",
       "title": "Đồng nhất chỉ đọc Mã nguồn, hộp tiến trình có Huỷ & sửa Event Board, Đồ thị 2D",
       "summary": "Bản 0.12.0 thống nhất chỉ đọc cho Tiện ích mở rộng và Event script kèm lối tắt Tùy chọn dự án và nút Lấy mã hiện tại, đồng thời phủ hộp tiến trình có nút Huỷ và con trỏ chờ cho các tác vụ nặng. Bảng Sự Kiện được sửa hết cắt ô toán tử, tự cập nhật dữ liệu con khi đổi loại, tính đúng Owner và xem trước trực tiếp. Đồ thị 2D tách Legend lên trên, chống đè chữ, đồng nhất nhãn x/y ở đầu trục và thu gọn hộp thoại Thang đo hai cột. Tệp .pap/.pm cũ vẫn tương thích ngược.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.12.0.md",
       "highlights": [
         "Đồng nhất chỉ đọc cho Tiện ích mở rộng và Event script kèm lối tắt Tùy chọn dự án & nút Lấy mã hiện tại",
