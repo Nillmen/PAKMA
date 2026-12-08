@@ -146,7 +146,7 @@ class PolygonFormulaVerticesPanel(QWidget):
                 w.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
             else:
                 w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-        self._detail_stack.adjustSize()
+        self._detail_stack.updateGeometry()
 
     def _on_table_row_changed(self, row: int, _col: int, _prev_row: int, _prev_col: int):
         if 0 <= row < len(self._rows):

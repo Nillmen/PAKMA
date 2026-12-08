@@ -11,9 +11,12 @@ Cung cap:
 from __future__ import annotations
 
 import json
+import math
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Iterable, List, Optional, Tuple
+
+from util.math_util import validate_math_expression
 
 from util.constants.event_rule_constants import (
     ACTION_MOVE_BY,
@@ -396,6 +399,25 @@ def serialize_event_rules(ruleset: EventRuleSet) -> str:
     return json.dumps(ruleset.to_dict(), ensure_ascii=False, separators=(",", ":"))
 
 
+def _parse_finite_float(val: Any) -> Optional[float]:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        f = float(val)
+        return f if math.isfinite(f) else None
+    text = str(val).strip().replace(",", ".")
+    if not text:
+        return None
+    try:
+        f = float(text)
+        return f if math.isfinite(f) else None
+    except ValueError:
+        return None
+
+
+_ORDER_OPS = (">", ">=", "<", "<=")
+
+
 def validate_ruleset(
     ruleset: EventRuleSet,
     widget_names: Optional[Iterable[str]] = None,
@@ -420,6 +442,9 @@ def validate_ruleset(
                 issues.append(RuleIssue(rule.id, "error", "missing_source", "Trigger widget is required."))
             elif known_widgets is not None and rule.when.widget.lower() not in known_widgets:
                 issues.append(RuleIssue(rule.id, "error", "missing_widget", f"Widget '{rule.when.widget}' not found."))
+            if t == TRIGGER_VALUE_COND and rule.when.op in _ORDER_OPS:
+                if _parse_finite_float(rule.when.value) is None:
+                    issues.append(RuleIssue(rule.id, "error", "invalid_number", "Trigger threshold must be a finite number."))
         elif t == TRIGGER_OVERLAP:
             if not rule.when.a or not rule.when.b:
                 issues.append(RuleIssue(rule.id, "error", "missing_overlap_pair", "Both widgets A and B are required for overlap."))
@@ -434,6 +459,16 @@ def validate_ruleset(
                 issues.append(RuleIssue(rule.id, "error", "missing_var", "Model variable name is required."))
             elif known_vars is not None and rule.when.var.lower() not in known_vars:
                 issues.append(RuleIssue(rule.id, "warning", "unknown_var", f"Variable '{rule.when.var}' not found in model."))
+            raw_when_val = "" if rule.when.value is None else str(rule.when.value)
+            sev, code, detail = validate_math_expression(raw_when_val, known_vars=known_vars)
+            if sev == "block":
+                issues.append(RuleIssue(rule.id, "error", code, f"When condition: {detail}"))
+            elif sev == "warn":
+                issues.append(RuleIssue(rule.id, "warning", code, f"When condition: {detail}"))
+        elif t == TRIGGER_SIM_TIME:
+            t_val = _parse_finite_float(rule.when.value)
+            if t_val is None or t_val < 0.0:
+                issues.append(RuleIssue(rule.id, "error", "invalid_number", "Simulation time threshold must be a number >= 0."))
         elif t == TRIGGER_TIMER:
             if rule.when.interval_s <= 0:
                 issues.append(RuleIssue(rule.id, "error", "invalid_interval", "Timer interval_s must be > 0."))
@@ -442,9 +477,17 @@ def validate_ruleset(
             if rule.condition.kind == "widget":
                 if known_widgets is not None and rule.condition.name.lower() not in known_widgets:
                     issues.append(RuleIssue(rule.id, "error", "missing_widget", f"Condition widget '{rule.condition.name}' not found."))
+                if rule.condition.op in _ORDER_OPS and _parse_finite_float(rule.condition.value) is None:
+                    issues.append(RuleIssue(rule.id, "error", "invalid_number", "Condition value must be a finite number."))
             elif rule.condition.kind == "var":
                 if known_vars is not None and rule.condition.name.lower() not in known_vars:
                     issues.append(RuleIssue(rule.id, "warning", "unknown_var", f"Condition variable '{rule.condition.name}' not found."))
+                raw_cond_val = "" if rule.condition.value is None else str(rule.condition.value)
+                sev, code, detail = validate_math_expression(raw_cond_val, known_vars=known_vars)
+                if sev == "block":
+                    issues.append(RuleIssue(rule.id, "error", code, f"If condition: {detail}"))
+                elif sev == "warn":
+                    issues.append(RuleIssue(rule.id, "warning", code, f"If condition: {detail}"))
 
         if not rule.do:
             issues.append(RuleIssue(rule.id, "warning", "no_actions", "Rule has no actions."))
@@ -458,6 +501,12 @@ def validate_ruleset(
                     issues.append(RuleIssue(rule.id, "error", "missing_var", f"Action #{idx}: model variable name is required."))
                 elif known_vars is not None and act.target.lower() not in known_vars:
                     issues.append(RuleIssue(rule.id, "warning", "unknown_var", f"Action #{idx}: variable '{act.target}' not found in model."))
+                raw_act_val = "" if act.value is None else str(act.value)
+                sev, code, detail = validate_math_expression(raw_act_val, known_vars=known_vars)
+                if sev == "block":
+                    issues.append(RuleIssue(rule.id, "error", code, f"Action #{idx}: {detail}"))
+                elif sev == "warn":
+                    issues.append(RuleIssue(rule.id, "warning", code, f"Action #{idx}: {detail}"))
                 continue
             if act.action == ACTION_SIM_CONTROL:
                 cmd = str(act.value or "").strip().lower()
@@ -465,13 +514,21 @@ def validate_ruleset(
                     issues.append(RuleIssue(rule.id, "error", "invalid_sim_cmd", f"Action #{idx}: unsupported simulation command '{act.value}'."))
                 continue
             if act.action == ACTION_SHOW_MESSAGE:
-                if not str(act.value or "").strip():
+                msg_raw = "" if act.value is None else str(act.value)
+                if not msg_raw.strip():
                     issues.append(RuleIssue(rule.id, "warning", "empty_message", f"Action #{idx}: message text is empty."))
                 continue
             if not act.target:
                 issues.append(RuleIssue(rule.id, "error", "missing_target", f"Action #{idx}: target widget is required."))
             elif known_widgets is not None and act.target.lower() not in known_widgets:
                 issues.append(RuleIssue(rule.id, "error", "missing_widget", f"Action #{idx}: widget '{act.target}' not found."))
+            if act.action in (ACTION_ROTATE_TO, ACTION_ROTATE_BY):
+                if _parse_finite_float(act.value) is None:
+                    issues.append(RuleIssue(rule.id, "error", "invalid_number", f"Action #{idx}: angle must be a finite number."))
+            elif act.action == ACTION_SET_VALUE:
+                val_raw = "" if act.value is None else str(act.value)
+                if not val_raw.strip():
+                    issues.append(RuleIssue(rule.id, "error", "empty_value", f"Action #{idx}: value is required."))
             if act.action == ACTION_SET_ATTR and not act.attr:
                 issues.append(RuleIssue(rule.id, "error", "missing_attr", f"Action #{idx}: attribute name is required."))
 

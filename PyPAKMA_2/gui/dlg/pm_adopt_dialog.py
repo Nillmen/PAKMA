@@ -107,16 +107,16 @@ class PMAdoptDialog(BasePropertyDialog):
         cond_layout.setSpacing(8)
 
         lbl_cond_title = QLabel(tr('dialog.adopt_condition', LBL_ADOPT_CONDITION), cond_row)
-        # edit_condition: FormulaLineEdit scope="animation" → cho phép RONG (mode
-        # Trigger khong can dieu kien) va van check cu phuc + goi y `@` khi mode
-        # Condition duoc chon.
+        # edit_condition: FormulaLineEdit scope="model" + allow_empty=True (mode Trigger
+        # khong dung dieu kien; mode Condition kiem tra dung ngu canh Model & @o chen so tinh).
         _input_vars = self.get_input_variables()
         _model_vars = self.get_model_variables()
         self.edit_condition = FormulaLineEdit(
             cond_row,
             allowed_variables=_input_vars,
             model_variables=_model_vars,
-            scope="animation",
+            scope="model",
+            allow_empty=True,
         )
         self.edit_condition.setPlaceholderText(tr('dialog.adopt_ph_condition', "Logic expression (e.g. t < 8, x > 10)..."))
         cond_layout.addWidget(lbl_cond_title)
@@ -155,6 +155,7 @@ class PMAdoptDialog(BasePropertyDialog):
         for rb in self.trig_radios:
             rb.setEnabled(is_trig)
         self.edit_condition.setEnabled(not is_trig)
+        self.edit_condition.set_validation_enabled(not is_trig)
 
     def apply_custom_fields(self) -> bool:
         self.widget.adopt_in = self.val_in.text().strip()

@@ -59,7 +59,7 @@ class Plotter3DSheet(PropertyDialogSheet):
         gm.setVerticalSpacing(8)
 
         lbl_z = QLabel(tr("sheets.p3d_z_formula", "z = f(x, y):"), box_mesh)
-        self.edit_zformula = FormulaLineEdit(box_mesh, scope="animation")
+        self.edit_zformula = FormulaLineEdit(box_mesh, scope="animation", object_ref_mode="none")
         self.edit_zformula.setPlaceholderText(
             tr("sheets.p3d_z_ph", "e.g. sin(x)*cos(y) or sin(x+t)")
         )

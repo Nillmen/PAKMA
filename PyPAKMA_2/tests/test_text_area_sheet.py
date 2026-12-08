@@ -429,8 +429,10 @@ def test_ort_position_xy_rows_stay_compact_beside_anchor(qtbot):
     dlg.show()
     qtbot.wait(50)
 
+    # Khoảng cách gồm đúng 1 khe cố định (16px) cho formulaStatusLabel để khi báo lỗi
+    # X/Y đứng yên 0px, nhưng vẫn gọn (không bị Anchor kéo giãn ~50px như lỗi cũ).
     gap = ort.edit_y.geometry().top() - ort.edit_x.geometry().bottom()
-    assert gap <= 14, f"Khoảng cách dọc giữa X và Y quá lớn ({gap}px)"
+    assert gap <= 24, f"Khoảng cách dọc giữa X và Y quá lớn ({gap}px)"
 
 
 

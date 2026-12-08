@@ -39,15 +39,16 @@ class PMSteerDialog(BasePropertyDialog):
         vbox_mode.addWidget(lbl_cond)
 
         cond_str = getattr(self.widget, "relais_condition", "")
-        # edit_relais: FormulaLineEdit scope="animation" (rong duoc phep, Bit
-        # pattern mode khong dung dieu kien; Relay mode nguoi dung nhap logic).
+        # edit_relais: FormulaLineEdit scope="model" + allow_empty=True (Bit pattern
+        # mode khong dung dieu kien; Relay mode kiem tra dung ngu canh Model & @o so tinh).
         _input_vars = self.get_input_variables()
         _model_vars = self.get_model_variables()
         self.edit_relais = FormulaLineEdit(
             box_mode,
             allowed_variables=_input_vars,
             model_variables=_model_vars,
-            scope="animation",
+            scope="model",
+            allow_empty=True,
         )
         self.edit_relais.setText(cond_str)
         self.edit_relais.setPlaceholderText(tr('dialog.ph_relay_condition', "Logic condition (e.g. t > 5)..."))
@@ -55,14 +56,17 @@ class PMSteerDialog(BasePropertyDialog):
 
         # Khởi tạo trạng thái radio
         relais_mode = getattr(self.widget, "relais_mode", 0)
-        if relais_mode == 1:
-            self.rb_relay.setChecked(True)
-            self.edit_relais.setEnabled(True)
-        else:
-            self.rb_bit.setChecked(True)
-            self.edit_relais.setEnabled(False)
+        is_relay = (relais_mode == 1)
+        self.rb_relay.setChecked(is_relay)
+        self.rb_bit.setChecked(not is_relay)
+        self.edit_relais.setEnabled(is_relay)
+        self.edit_relais.set_validation_enabled(is_relay)
 
-        self.rb_relay.toggled.connect(lambda checked: self.edit_relais.setEnabled(checked))
+        def _on_relay_toggled(checked: bool):
+            self.edit_relais.setEnabled(checked)
+            self.edit_relais.set_validation_enabled(checked)
+
+        self.rb_relay.toggled.connect(_on_relay_toggled)
 
         layout.addRow(box_mode)
 

@@ -468,10 +468,14 @@ class OrtSheet(PropertyDialogSheet):
             _adv_v.addWidget(self._rel_row)
             if self.angles is not None and self.angles.shear_row is not None:
                 _adv_v.addWidget(self.angles.shear_row)
-            _adv_v.addWidget(QLabel(tr(
+            adv_tip = QLabel(tr(
                 "dialog.advanced_tip",
                 "Relative position (Δ) and shear angle — rarely needed, hidden by default."),
-                self._adv_panel))
+                self._adv_panel)
+            adv_tip.setWordWrap(True)
+            adv_tip.setMinimumWidth(0)
+            adv_tip.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
+            _adv_v.addWidget(adv_tip)
 
             self.btn_advanced = QToolButton(self)
             self.btn_advanced.setCheckable(True)
@@ -525,7 +529,7 @@ class OrtSheet(PropertyDialogSheet):
                 ed.set_result_label(res)
                 ed.validation_changed.connect(self._live_preview_fromto)
 
-        layout.addStretch()
+        layout.addStretch(1)
         self._update_stack_policies()
 
     def _build_pos_source_row(self, parent, owner_widget) -> QWidget:
@@ -727,7 +731,7 @@ class OrtSheet(PropertyDialogSheet):
         g1 = QGridLayout(box_p1)
         g1.setContentsMargins(12, 16, 12, 12)
         g1.setHorizontalSpacing(10)
-        g1.setVerticalSpacing(8)
+        g1.setVerticalSpacing(2)
 
         lbl_x1 = QLabel(tr("dialog.coord_x", LBL_COORD_X), box_p1)
         self.edit_start_x = FormulaLineEdit(box_p1, scope="animation")
@@ -781,7 +785,7 @@ class OrtSheet(PropertyDialogSheet):
         gc = QGridLayout(self._fromto_cart_box)
         gc.setContentsMargins(0, 2, 0, 0)
         gc.setHorizontalSpacing(10)
-        gc.setVerticalSpacing(8)
+        gc.setVerticalSpacing(2)
         lbl_x2 = QLabel(tr("dialog.coord_x", LBL_COORD_X), self._fromto_cart_box)
         self.edit_end_x = FormulaLineEdit(self._fromto_cart_box, scope="animation")
         self.edit_end_x.setPlaceholderText(
@@ -809,7 +813,7 @@ class OrtSheet(PropertyDialogSheet):
         gp = QGridLayout(self._fromto_polar_box)
         gp.setContentsMargins(0, 2, 0, 0)
         gp.setHorizontalSpacing(10)
-        gp.setVerticalSpacing(8)
+        gp.setVerticalSpacing(2)
         len_lbl_txt = (
             tr("dialog.circle_radius_lbl", "Radius:")
             if is_circle
@@ -987,7 +991,7 @@ class OrtSheet(PropertyDialogSheet):
         grid_loc = QGridLayout(xy_wrap)
         grid_loc.setContentsMargins(0, 0, 0, 0)
         grid_loc.setHorizontalSpacing(10)
-        grid_loc.setVerticalSpacing(8)
+        grid_loc.setVerticalSpacing(1)
 
         lbl_x = QLabel(tr('dialog.coord_x', LBL_COORD_X), xy_wrap)
         self.edit_x = FormulaLineEdit(xy_wrap, scope="animation")
@@ -1008,7 +1012,7 @@ class OrtSheet(PropertyDialogSheet):
         grid_loc.addWidget(self.res_y, 1, 2)
         grid_loc.setColumnStretch(1, 1)
 
-        loc_row.addWidget(xy_wrap, 1, Qt.AlignmentFlag.AlignVCenter)
+        loc_row.addWidget(xy_wrap, 1, Qt.AlignmentFlag.AlignTop)
 
         # --- Self-anchor picker: lưới 3x3 chọn điểm đại diện cho X/Y ---
         self._anchor_panel = QWidget(box_loc)
@@ -1050,7 +1054,7 @@ class OrtSheet(PropertyDialogSheet):
         else:
             _abox.addWidget(self._lbl_anchor)
             _abox.addWidget(self._anchor_panel, 0, Qt.AlignmentFlag.AlignHCenter)
-        loc_row.addWidget(self._anchor_box, 0, Qt.AlignmentFlag.AlignVCenter)
+        loc_row.addWidget(self._anchor_box, 0, Qt.AlignmentFlag.AlignTop)
 
         # --- Chế độ Delta (vị trí tương đối) ---
         self.chk_delta = QCheckBox(tr("dialog.pos_relative", "Vị trí tương đối (Δ)"), box_loc)
@@ -1088,7 +1092,7 @@ class OrtSheet(PropertyDialogSheet):
         grid_dim = QGridLayout(box_dim)
         grid_dim.setContentsMargins(12, 16, 12, 12)
         grid_dim.setHorizontalSpacing(10)
-        grid_dim.setVerticalSpacing(8)
+        grid_dim.setVerticalSpacing(1)
 
         lbl_w = QLabel(tr('dialog.width', LBL_WIDTH), box_dim)
         self.edit_w = FormulaLineEdit(box_dim, scope="animation")
@@ -1107,6 +1111,18 @@ class OrtSheet(PropertyDialogSheet):
         grid_dim.addWidget(lbl_h, 1, 0)
         grid_dim.addWidget(self.edit_h, 1, 1)
         grid_dim.addWidget(self.res_h, 1, 2)
+        grid_dim.setColumnStretch(1, 1)
+
+        # Dong bo be rong cot nhan ben trai giua Position (X/Y) va Size (Width/Height)
+        # de cac o nhap thang hang doc nhu thuoc ke.
+        lbl_col_w = max(
+            lbl_x.sizeHint().width(),
+            lbl_y.sizeHint().width(),
+            lbl_w.sizeHint().width(),
+            lbl_h.sizeHint().width(),
+        )
+        for _lbl in (lbl_x, lbl_y, lbl_w, lbl_h):
+            _lbl.setMinimumWidth(lbl_col_w)
 
         if not self._can_resize:
             box_dim.setVisible(False)
@@ -1280,8 +1296,6 @@ class OrtSheet(PropertyDialogSheet):
             if owner is not None:
                 if hasattr(owner, "_update_input_assistance_state"):
                     owner._update_input_assistance_state()
-                if hasattr(owner, "_refit_width_to_content"):
-                    owner._refit_width_to_content()
 
     def _sync_live_preview_for_active_mode(self):
         """Đồng bộ tức thì xem trước trên Canvas khi người dùng bấm đổi giữa Points ↔ Formula."""
@@ -1362,10 +1376,11 @@ class OrtSheet(PropertyDialogSheet):
             for i in range(stack.count()):
                 w = stack.widget(i)
                 if w is cur:
-                    w.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+                    w.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
                 else:
                     w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-            stack.adjustSize()
+            stack.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+            stack.updateGeometry()
 
     def bind_formula_contexts(self):
         self._contexts_bound = True

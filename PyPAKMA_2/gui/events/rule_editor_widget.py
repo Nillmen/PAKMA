@@ -4,9 +4,10 @@ Ho tro chon mau truc quan va lay doi tuong / toa do (Y-len 0.9.0) tu canvas.
 """
 from __future__ import annotations
 
+import math
 from typing import Callable, List, Optional
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -21,11 +22,26 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QSizePolicy,
+    QStyle,
+    QStyleOptionComboBox,
     QVBoxLayout,
     QWidget,
 )
 
+from gui.input.formula_line_edit import (
+    FormulaLineEdit,
+    SEVERITY_BLOCK,
+    SEVERITY_OK,
+    SEVERITY_WARN,
+)
+from gui.input.status_feedback import (
+    _render_status,
+    arm_field_errors,
+    create_status_label,
+    set_status_label_retain_slot,
+)
 from model.event_rules import ActionSpec, ConditionSpec, EventRule, TriggerSpec
+from util.constants import ERR_NUMERIC_NOT_NUMBER
 from util.constants.event_rule_constants import (
     ACTION_MOVE_BY,
     ACTION_MOVE_TO,
@@ -101,17 +117,193 @@ _TEXT_ACTIONS = (ACTION_SET_TEXT, ACTION_SHOW_MESSAGE)
 _NUMERIC_ACTIONS = (ACTION_SET_VALUE, ACTION_ROTATE_TO, ACTION_ROTATE_BY)
 _EXPR_ACTIONS = (ACTION_SET_VAR,)
 _PRESET_DEFAULT_TEXTS = ("Clicked!", "Target hit!")
+_ORDER_OPS = (">", ">=", "<", "<=")
 
 
 def _is_numeric_text(text: str) -> bool:
-    s = (text or "").strip()
+    s = (text or "").strip().replace(",", ".")
     if not s:
         return False
     try:
-        float(s)
-        return True
+        return math.isfinite(float(s))
     except ValueError:
         return False
+
+
+def _parse_number_or_raw(raw: str):
+    text = (raw or "").strip()
+    if not text:
+        return text
+    try:
+        val = float(text.replace(",", "."))
+        if math.isfinite(val):
+            return val
+    except ValueError:
+        pass
+    return text
+
+
+def _lock_combo_width_to_items(combo: QComboBox, *, min_w: int = 0, extra_px: int = 46) -> None:
+    """Co dinh be rong QComboBox theo muc dai nhat trong danh sach de khi doi lua chon
+    cac o ben canh dung yen 100%, khong co gian ngang."""
+    fm = combo.fontMetrics()
+    max_text_w = max(
+        (fm.horizontalAdvance(combo.itemText(i)) for i in range(combo.count())),
+        default=0,
+    )
+    opt = QStyleOptionComboBox()
+    combo.initStyleOption(opt)
+    style_w = combo.style().sizeFromContents(
+        QStyle.ContentsType.CT_ComboBox, opt, QSize(max_text_w, fm.height()), combo
+    ).width()
+    target_w = max(min_w, style_w + 14, max_text_w + extra_px)
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    combo.setFixedWidth(target_w)
+
+
+def _wire_inline_status(field: FormulaLineEdit, label: QLabel) -> None:
+    """Noi signal validation_changed + editingFinished cua o nhap voi nhan loi duoi hang."""
+    label._field = field
+    label.setVisible(False)
+    field._show_ok_message = False
+    field._errors_visible = False
+    field._feedback_installed = True
+    field.validation_changed.connect(
+        lambda ok, msg, sev, _lbl=label: _render_status(_lbl, ok, msg, sev)
+    )
+    field.editingFinished.connect(lambda _f=field: arm_field_errors(_f))
+
+
+class _RuleValueLineEdit(FormulaLineEdit):
+    """O nhap gia tri / cong thuc cho Event Board, tu doi che do kiem tra theo ngu canh.
+
+    Cac che do ``mode``:
+      - ``"formula"``           : cong thuc mo hinh (@v + @f, KHONG @o, kiem tra AST).
+      - ``"number"``            : so thuc huu han bat buoc.
+      - ``"non_neg_number"``    : so thuc huu han >= 0 (vd moc thoi gian mo phong t).
+      - ``"required_text"``     : bat buoc khac rong (vd Set value, ten thuoc tinh Set attr).
+      - ``"warn_if_empty_text"``: canh bao vang neu trong, khong chan luu (Show message).
+      - ``"text"`` / ``"disabled"``: van ban tu do hoac dang an -> luon hop le.
+    """
+
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        *,
+        mode: str = "text",
+        empty_error_msg: str = "",
+    ):
+        self._value_mode: str = mode
+        self._empty_error_msg: str = empty_error_msg
+        super().__init__(
+            parent,
+            scope="model",
+            allow_empty=False,
+            object_ref_mode="none",
+        )
+        self._run_validation()
+
+    def set_empty_error_message(self, msg: str) -> None:
+        self._empty_error_msg = msg
+        if self._value_mode == "required_text":
+            self._run_validation()
+
+    def set_value_mode(self, mode: str, *, reset_armed: bool = False) -> None:
+        mode_changed = mode != self._value_mode
+        if reset_armed or mode_changed:
+            self._errors_visible = False
+        if mode_changed:
+            self._value_mode = mode
+            if mode != "formula":
+                if self._completer.isVisible():
+                    self._completer.hide()
+                self._pretty_overlay.hide()
+        self._run_validation()
+        self._update_pretty_overlay()
+
+    def reset_armed(self) -> None:
+        self._errors_visible = False
+        self._run_validation()
+
+    def _eval_non_formula(self, raw_text: str) -> tuple[bool, str, str]:
+        text = (raw_text or "").strip()
+        mode = self._value_mode
+        if mode in ("text", "disabled"):
+            return True, "", SEVERITY_OK
+        if mode == "required_text":
+            if not text:
+                return False, self._empty_error_msg or tr("numeric.err_empty", "Value is required"), SEVERITY_BLOCK
+            return True, "", SEVERITY_OK
+        if mode == "warn_if_empty_text":
+            if not text:
+                return True, tr("events.warn_message_empty", "Message text is empty"), SEVERITY_WARN
+            return True, "", SEVERITY_OK
+        if mode in ("number", "non_neg_number"):
+            if not text:
+                return False, tr("numeric.err_empty", "Value is required"), SEVERITY_BLOCK
+            try:
+                val = float(text.replace(",", "."))
+            except ValueError:
+                return False, tr("numeric.err_not_number", ERR_NUMERIC_NOT_NUMBER), SEVERITY_BLOCK
+            if not math.isfinite(val):
+                return False, tr("numeric.err_not_number", ERR_NUMERIC_NOT_NUMBER), SEVERITY_BLOCK
+            if mode == "non_neg_number" and val < 0.0:
+                return False, tr("numeric.err_negative_not_allowed", "Negative value not allowed"), SEVERITY_BLOCK
+            return True, "", SEVERITY_OK
+        return True, "", SEVERITY_OK
+
+    def is_valid(self) -> bool:
+        if not self._validation_enabled or self._value_mode in ("text", "disabled"):
+            return True
+        if self._value_mode == "formula":
+            return super().is_valid()
+        ok, _msg, sev = self._eval_non_formula(self.text())
+        return ok and sev != SEVERITY_BLOCK
+
+    def _run_validation(self):
+        if not self._validation_enabled or self._value_mode in ("text", "disabled"):
+            self._evaluated_text = self.text().strip()
+            self._is_valid = True
+            self._last_error_message = ""
+            self._last_warning_message = ""
+            self._severity = SEVERITY_OK
+            self._update_appearance("neutral", "")
+            self.validation_changed.emit(True, "", SEVERITY_OK)
+            self._clear_result_label()
+            return
+        if self._value_mode == "formula":
+            super()._run_validation()
+            return
+        text = self.text().strip()
+        self._evaluated_text = text
+        ok, msg, sev = self._eval_non_formula(text)
+        self._is_valid = ok
+        self._severity = sev
+        self._last_error_message = msg if sev == SEVERITY_BLOCK else ""
+        self._last_warning_message = msg if sev == SEVERITY_WARN else ""
+        armed = bool(getattr(self, "_errors_visible", False))
+        if sev == SEVERITY_BLOCK:
+            state = "neutral" if (not text and not armed) else "invalid"
+        elif sev == SEVERITY_WARN:
+            state = "warning" if (armed or bool(text)) else "neutral"
+        else:
+            state = "neutral"
+        self._update_appearance(state, msg if state != "neutral" else "")
+        self.validation_changed.emit(ok, msg if sev != SEVERITY_OK else "", sev)
+        self._clear_result_label()
+
+    def _check_and_trigger_completer(self):
+        if self._value_mode != "formula":
+            if self._completer.isVisible():
+                self._completer.hide()
+            return
+        super()._check_and_trigger_completer()
+
+    def _update_pretty_overlay(self):
+        if self._value_mode != "formula":
+            self._pretty_overlay.hide()
+            return
+        super()._update_pretty_overlay()
 
 
 def resolve_rule_owner(
@@ -190,23 +382,28 @@ class _ActionRowWidget(QWidget):
         self._color = [220, 38, 38, 255]
         self._color2 = [34, 197, 94, 255]
 
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 2, 0, 2)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 2, 0, 2)
+        outer.setSpacing(2)
+
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
+        outer.addLayout(row)
 
         self.cmb_action = QComboBox(self)
-        self.cmb_action.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         for key, i18n_k, default_lbl in ACTION_ITEMS:
             self.cmb_action.addItem(tr(i18n_k, default_lbl), key)
+        _lock_combo_width_to_items(self.cmb_action, min_w=150)
         self.cmb_action.currentIndexChanged.connect(self._on_action_index_changed)
         row.addWidget(self.cmb_action)
 
         self.cmb_target = QComboBox(self)
         self.cmb_target.setEditable(True)
-        self.cmb_target.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.cmb_target.setMinimumContentsLength(10)
-        self.cmb_target.setMinimumWidth(115)
-        self.cmb_target.setMaximumWidth(250)
+        self.cmb_target.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.cmb_target.setFixedWidth(180)
         self._populate_combo(self.cmb_target, self._widget_names, preserve_unknown=False)
         self.cmb_target.currentIndexChanged.connect(lambda _i: self._reset_combo_cursor(self.cmb_target))
         self.cmb_target.currentTextChanged.connect(lambda _t: self._notify_changed())
@@ -220,23 +417,24 @@ class _ActionRowWidget(QWidget):
         row.addWidget(self.btn_pick_tgt)
 
         # Tham so dong theo loai hanh dong
-        self.edit_val = QLineEdit(self)
+        self.edit_val = _RuleValueLineEdit(self, mode="text")
         self.edit_val.setMinimumWidth(120)
         self.edit_val.setPlaceholderText(tr("events.ph_value", "value"))
+        self.edit_val.set_allowed_variables(self._var_names, model_variables=self._var_names)
         self.edit_val.textChanged.connect(lambda _t: self._notify_changed())
         row.addWidget(self.edit_val, 1)
 
         self.cmb_visible = QComboBox(self)
-        self.cmb_visible.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.cmb_visible.addItem(tr("events.vis_show", "Show"), 1)
         self.cmb_visible.addItem(tr("events.vis_hide", "Hide"), 0)
+        _lock_combo_width_to_items(self.cmb_visible, min_w=84)
         self.cmb_visible.currentIndexChanged.connect(lambda _i: self._notify_changed())
         row.addWidget(self.cmb_visible)
 
         self.cmb_sim_cmd = QComboBox(self)
-        self.cmb_sim_cmd.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         for cmd_key, i18n_k, default_lbl in SIM_CMD_ITEMS:
             self.cmb_sim_cmd.addItem(tr(i18n_k, default_lbl), cmd_key)
+        _lock_combo_width_to_items(self.cmb_sim_cmd, min_w=135)
         self.cmb_sim_cmd.currentIndexChanged.connect(lambda _i: self._notify_changed())
         row.addWidget(self.cmb_sim_cmd)
 
@@ -251,7 +449,11 @@ class _ActionRowWidget(QWidget):
         self.spin_msg_dur.valueChanged.connect(lambda _v: self._notify_changed())
         row.addWidget(self.spin_msg_dur)
 
-        self.edit_attr = QLineEdit(self)
+        self.edit_attr = _RuleValueLineEdit(
+            self,
+            mode="disabled",
+            empty_error_msg=tr("events.err_attr_empty", "Attribute name is required"),
+        )
         self.edit_attr.setPlaceholderText(tr("events.ph_attr", "attr"))
         self.edit_attr.setMaximumWidth(80)
         self.edit_attr.textChanged.connect(lambda _t: self._notify_changed())
@@ -296,7 +498,22 @@ class _ActionRowWidget(QWidget):
         self.btn_del.clicked.connect(lambda: on_remove(self))
         row.addWidget(self.btn_del)
 
+        self._lbl_val_status = create_status_label(self, retain_slot=False)
+        self._lbl_attr_status = self._lbl_val_status
+        outer.addWidget(self._lbl_val_status)
+        _wire_inline_status(self.edit_val, self._lbl_val_status)
+        self.edit_attr._show_ok_message = False
+        self.edit_attr._errors_visible = False
+        self.edit_attr._feedback_installed = True
+        self.edit_attr.validation_changed.connect(self._on_attr_validation_changed)
+        self.edit_attr.editingFinished.connect(lambda _f=self.edit_attr: arm_field_errors(_f))
+
         self._sync_param_visibility()
+
+    def _on_attr_validation_changed(self, ok: bool, msg: str, sev: str) -> None:
+        if self.cmb_action.currentData() == ACTION_SET_ATTR:
+            self._lbl_val_status._field = self.edit_attr
+            _render_status(self._lbl_val_status, ok, msg, sev)
 
     def _notify_changed(self) -> None:
         if not self._loading_action and callable(self._on_changed):
@@ -387,6 +604,7 @@ class _ActionRowWidget(QWidget):
     def set_var_names(self, names: List[str]) -> None:
         self._var_names = list(names)
         self._var_entries = [(v, v) for v in self._var_names]
+        self.edit_val.set_allowed_variables(self._var_names, model_variables=self._var_names)
         if self._target_mode == "var":
             self.cmb_target.blockSignals(True)
             try:
@@ -397,6 +615,7 @@ class _ActionRowWidget(QWidget):
     def set_var_entries(self, entries: List[tuple[str, str]]) -> None:
         self._var_entries = list(entries)
         self._var_names = [n for n, _lbl in self._var_entries]
+        self.edit_val.set_allowed_variables(self._var_names, model_variables=self._var_names)
         if self._target_mode == "var":
             self.cmb_target.blockSignals(True)
             try:
@@ -484,8 +703,6 @@ class _ActionRowWidget(QWidget):
             finally:
                 self.cmb_target.blockSignals(False)
 
-        self.cmb_target.setMinimumWidth(165 if is_set_var else 115)
-        self.cmb_target.updateGeometry()
         self.cmb_target.setVisible(not (is_sim_ctrl or is_show_msg))
         self.btn_pick_tgt.setVisible(
             not (is_set_var or is_sim_ctrl or is_show_msg) and callable(self._request_pick)
@@ -511,6 +728,39 @@ class _ActionRowWidget(QWidget):
         else:
             self.edit_val.setPlaceholderText(tr("events.ph_value", "value"))
         self._tail_spacer.setVisible(not is_scalar)
+
+        reset_arm = interactive or self._loading_action
+        if is_set_var:
+            self.edit_val._field_label_text = tr("events.field_do_var_expr", "Do — Variable formula")
+            self.edit_val.set_value_mode("formula", reset_armed=reset_arm)
+        elif act in (ACTION_ROTATE_TO, ACTION_ROTATE_BY):
+            self.edit_val._field_label_text = tr("events.field_do_angle", "Do — Angle (deg)")
+            self.edit_val.set_value_mode("number", reset_armed=reset_arm)
+        elif act == ACTION_SET_VALUE:
+            self.edit_val._field_label_text = tr("events.field_do_value", "Do — Value")
+            self.edit_val.set_value_mode("required_text", reset_armed=reset_arm)
+        elif is_show_msg:
+            self.edit_val._field_label_text = tr("events.field_do_message", "Do — Message")
+            self.edit_val.set_value_mode("warn_if_empty_text", reset_armed=reset_arm)
+        elif is_scalar:
+            self.edit_val._field_label_text = tr("events.field_do_value", "Do — Value")
+            self.edit_val.set_value_mode("text", reset_armed=reset_arm)
+        else:
+            self.edit_val.set_value_mode("disabled", reset_armed=reset_arm)
+
+        if is_attr:
+            self._lbl_val_status._field = self.edit_attr
+            set_status_label_retain_slot(self._lbl_val_status, True)
+            self.edit_attr._field_label_text = tr("events.field_do_attr", "Do — Attribute name")
+            self.edit_attr.set_value_mode("required_text", reset_armed=reset_arm)
+        else:
+            self._lbl_val_status._field = self.edit_val
+            val_validates = act in (
+                ACTION_SET_VAR, ACTION_ROTATE_TO, ACTION_ROTATE_BY,
+                ACTION_SET_VALUE, ACTION_SHOW_MESSAGE,
+            )
+            set_status_label_retain_slot(self._lbl_val_status, val_validates)
+            self.edit_attr.set_value_mode("disabled", reset_armed=reset_arm)
 
     def load_action(self, spec: ActionSpec) -> None:
         self._loading_action = True
@@ -633,15 +883,15 @@ class RuleEditorWidget(QWidget):
         self.setObjectName("ruleEditorWidget")
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(10, 6, 10, 6)
-        root.setSpacing(6)
+        root.setContentsMargins(10, 4, 10, 4)
+        root.setSpacing(4)
 
         # --- Thong tin chung + When ---
         grp_when = QGroupBox(tr("events.grp_when", "When"), self)
         form_w = QFormLayout(grp_when)
-        form_w.setContentsMargins(10, 6, 10, 8)
+        form_w.setContentsMargins(10, 6, 10, 6)
         form_w.setHorizontalSpacing(10)
-        form_w.setVerticalSpacing(6)
+        form_w.setVerticalSpacing(4)
         form_w.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         form_w.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
 
@@ -696,28 +946,36 @@ class RuleEditorWidget(QWidget):
         self.cmb_var.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         form_w.addRow(tr("events.lbl_var", "Variable:"), self.cmb_var)
 
-        # Toan tu + gia tri nguong + suon edge
+        # Toan tu + gia tri nguong + suon edge (boc QVBoxLayout de chen nhan loi 0px khi hop le)
         self._row_cmp_w = QWidget(grp_when)
-        row_cmp = QHBoxLayout(self._row_cmp_w)
+        v_cmp = QVBoxLayout(self._row_cmp_w)
+        v_cmp.setContentsMargins(0, 0, 0, 0)
+        v_cmp.setSpacing(2)
+        row_cmp = QHBoxLayout()
         row_cmp.setContentsMargins(0, 0, 0, 0)
         row_cmp.setSpacing(6)
         self.cmb_op = QComboBox(self._row_cmp_w)
         self.cmb_op.addItems(list(VALID_OPERATORS))
-        self.cmb_op.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.cmb_op.setMinimumWidth(64)
-        self.edit_threshold = QLineEdit("0", self._row_cmp_w)
+        _lock_combo_width_to_items(self.cmb_op, min_w=68)
+        self.cmb_op.currentIndexChanged.connect(lambda _i: self._sync_threshold_validation_mode())
+        self.edit_threshold = _RuleValueLineEdit(self._row_cmp_w, mode="disabled")
+        self.edit_threshold.setText("0")
+        self.edit_threshold._field_label_text = tr("events.field_when_cond", "When — Condition")
         self.cmb_edge = QComboBox(self._row_cmp_w)
-        self.cmb_edge.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.cmb_edge.setMinimumWidth(78)
         self.cmb_edge.addItem(tr("events.edge_enter", "Enter"), EDGE_ENTER)
         self.cmb_edge.addItem(tr("events.edge_exit", "Exit"), EDGE_EXIT)
         self.cmb_edge.addItem(tr("events.edge_both", "Both"), EDGE_BOTH)
+        _lock_combo_width_to_items(self.cmb_edge, min_w=86)
         self._cmp_tail_spacer = QWidget(self._row_cmp_w)
         self._cmp_tail_spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         row_cmp.addWidget(self.cmb_op)
         row_cmp.addWidget(self.edit_threshold, 1)
         row_cmp.addWidget(self.cmb_edge)
         row_cmp.addWidget(self._cmp_tail_spacer, 1)
+        v_cmp.addLayout(row_cmp)
+        self._lbl_threshold_status = create_status_label(self._row_cmp_w, retain_slot=False)
+        v_cmp.addWidget(self._lbl_threshold_status)
+        _wire_inline_status(self.edit_threshold, self._lbl_threshold_status)
         form_w.addRow(tr("events.lbl_cond", "Condition:"), self._row_cmp_w)
 
         # Chu ky timer (s)
@@ -735,29 +993,37 @@ class RuleEditorWidget(QWidget):
         # --- If (optional condition) ---
         if_frame = QFrame(self)
         if_frame.setFrameShape(QFrame.Shape.NoFrame)
-        row_if = QHBoxLayout(if_frame)
-        row_if.setContentsMargins(2, 2, 2, 2)
+        v_if = QVBoxLayout(if_frame)
+        v_if.setContentsMargins(2, 2, 2, 2)
+        v_if.setSpacing(2)
+        row_if = QHBoxLayout()
+        row_if.setContentsMargins(0, 0, 0, 0)
         row_if.setSpacing(6)
         self.cb_if = QCheckBox(tr("events.lbl_if", "If:"), if_frame)
         self.cb_if.toggled.connect(self._sync_if_enabled)
         self.cmb_if_kind = QComboBox(if_frame)
-        self.cmb_if_kind.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.cmb_if_kind.setMinimumWidth(96)
         self.cmb_if_kind.addItem(tr("events.if_widget", "Widget"), "widget")
         self.cmb_if_kind.addItem(tr("events.if_var", "Variable"), "var")
+        _lock_combo_width_to_items(self.cmb_if_kind, min_w=104)
         self.cmb_if_kind.currentIndexChanged.connect(self._on_if_kind_changed)
         self.cmb_if_name = QComboBox(if_frame)
         self.cmb_if_name.setEditable(True)
         self.cmb_if_op = QComboBox(if_frame)
         self.cmb_if_op.addItems(list(VALID_OPERATORS))
-        self.cmb_if_op.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.cmb_if_op.setMinimumWidth(64)
-        self.edit_if_val = QLineEdit("0", if_frame)
+        _lock_combo_width_to_items(self.cmb_if_op, min_w=68)
+        self.cmb_if_op.currentIndexChanged.connect(lambda _i: self._sync_if_validation_mode())
+        self.edit_if_val = _RuleValueLineEdit(if_frame, mode="disabled")
+        self.edit_if_val.setText("0")
+        self.edit_if_val._field_label_text = tr("events.field_if_val", "If — Value")
         row_if.addWidget(self.cb_if)
         row_if.addWidget(self.cmb_if_kind)
         row_if.addWidget(self.cmb_if_name, 2)
         row_if.addWidget(self.cmb_if_op)
         row_if.addWidget(self.edit_if_val, 1)
+        v_if.addLayout(row_if)
+        self._lbl_if_status = create_status_label(if_frame, retain_slot=False)
+        v_if.addWidget(self._lbl_if_status)
+        _wire_inline_status(self.edit_if_val, self._lbl_if_status)
         root.addWidget(if_frame)
 
         # --- Do (actions) ---
@@ -786,10 +1052,9 @@ class RuleEditorWidget(QWidget):
         row_meta.setContentsMargins(2, 2, 2, 2)
         row_meta.setSpacing(8)
         self.cmb_repeat = QComboBox(meta_frame)
-        self.cmb_repeat.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.cmb_repeat.addItem(tr("events.rep_repeat", "Repeat"), REPEAT_REPEAT)
         self.cmb_repeat.addItem(tr("events.rep_once", "Once"), REPEAT_ONCE)
-        self.cmb_repeat.setMinimumWidth(96)
+        _lock_combo_width_to_items(self.cmb_repeat, min_w=98)
 
         self.spin_delay = QDoubleSpinBox(meta_frame)
         self.spin_delay.setRange(0.0, 3600.0)
@@ -819,6 +1084,22 @@ class RuleEditorWidget(QWidget):
         self._sync_trigger_fields()
         self._sync_if_enabled(False)
         self._connect_dirty_signals()
+
+    def _relock_fixed_combo_widths(self) -> None:
+        _lock_combo_width_to_items(self.cmb_op, min_w=68)
+        _lock_combo_width_to_items(self.cmb_edge, min_w=86)
+        _lock_combo_width_to_items(self.cmb_if_kind, min_w=104)
+        _lock_combo_width_to_items(self.cmb_if_op, min_w=68)
+        _lock_combo_width_to_items(self.cmb_repeat, min_w=98)
+        for row in self._action_rows:
+            _lock_combo_width_to_items(row.cmb_action, min_w=150)
+            _lock_combo_width_to_items(row.cmb_visible, min_w=84)
+            _lock_combo_width_to_items(row.cmb_sim_cmd, min_w=135)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self._relock_fixed_combo_widths()
 
     def _emit_modified(self, *_args) -> None:
         if not self._loading:
@@ -887,6 +1168,50 @@ class RuleEditorWidget(QWidget):
             combo.setEditText("")
         _ActionRowWidget._reset_combo_cursor(combo)
 
+    def _sync_threshold_validation_mode(self, *, reset_armed: bool = False) -> None:
+        t = self.cmb_trigger.currentData()
+        op = self.cmb_op.currentText() or ">"
+        if t == TRIGGER_VAR_COND:
+            set_status_label_retain_slot(self._lbl_threshold_status, True)
+            self.edit_threshold.setPlaceholderText(tr("events.ph_var_value", "0, 1, v0*cos(phi)..."))
+            self.edit_threshold.set_value_mode("formula", reset_armed=reset_armed)
+        elif t == TRIGGER_SIM_TIME:
+            set_status_label_retain_slot(self._lbl_threshold_status, True)
+            self.edit_threshold.setPlaceholderText("0.0")
+            self.edit_threshold.set_value_mode("non_neg_number", reset_armed=reset_armed)
+        elif t == TRIGGER_VALUE_COND:
+            if op in _ORDER_OPS:
+                set_status_label_retain_slot(self._lbl_threshold_status, True)
+                self.edit_threshold.setPlaceholderText("0")
+                self.edit_threshold.set_value_mode("number", reset_armed=reset_armed)
+            else:
+                set_status_label_retain_slot(self._lbl_threshold_status, False)
+                self.edit_threshold.setPlaceholderText(tr("events.ph_value", "value"))
+                self.edit_threshold.set_value_mode("text", reset_armed=reset_armed)
+        else:
+            set_status_label_retain_slot(self._lbl_threshold_status, False)
+            self.edit_threshold.set_value_mode("disabled", reset_armed=reset_armed)
+
+    def _sync_if_validation_mode(self, *, reset_armed: bool = False) -> None:
+        if not self.cb_if.isChecked():
+            set_status_label_retain_slot(self._lbl_if_status, False)
+            self.edit_if_val.set_value_mode("disabled", reset_armed=reset_armed)
+            return
+        kind = self.cmb_if_kind.currentData() or "widget"
+        op = self.cmb_if_op.currentText() or ">"
+        if kind == "var":
+            set_status_label_retain_slot(self._lbl_if_status, True)
+            self.edit_if_val.setPlaceholderText(tr("events.ph_var_value", "0, 1, v0*cos(phi)..."))
+            self.edit_if_val.set_value_mode("formula", reset_armed=reset_armed)
+        elif op in _ORDER_OPS:
+            set_status_label_retain_slot(self._lbl_if_status, True)
+            self.edit_if_val.setPlaceholderText("0")
+            self.edit_if_val.set_value_mode("number", reset_armed=reset_armed)
+        else:
+            set_status_label_retain_slot(self._lbl_if_status, False)
+            self.edit_if_val.setPlaceholderText(tr("events.ph_value", "value"))
+            self.edit_if_val.set_value_mode("text", reset_armed=reset_armed)
+
     def _on_if_kind_changed(self) -> None:
         prev = self._loading
         self._loading = True
@@ -907,6 +1232,7 @@ class RuleEditorWidget(QWidget):
                 )
         finally:
             self._loading = prev
+        self._sync_if_validation_mode(reset_armed=True)
 
     def set_choices(
         self,
@@ -922,6 +1248,8 @@ class RuleEditorWidget(QWidget):
             self._var_entries = (
                 list(var_entries) if var_entries is not None else [(v, v) for v in self._var_names]
             )
+            self.edit_threshold.set_allowed_variables(self._var_names, model_variables=self._var_names)
+            self.edit_if_val.set_allowed_variables(self._var_names, model_variables=self._var_names)
             for cmb in (self.cmb_widget, self.cmb_a, self.cmb_b):
                 _ActionRowWidget._populate_combo(cmb, self._widget_names)
             self._populate_var_combo(self.cmb_var, self._var_entries)
@@ -1011,6 +1339,7 @@ class RuleEditorWidget(QWidget):
                         _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names, "", preserve_unknown=False)
             finally:
                 self._loading = prev_loading
+        self._sync_threshold_validation_mode(reset_armed=not self._loading)
 
     def _sync_if_enabled(self, checked: bool) -> None:
         for w in (self.cmb_if_kind, self.cmb_if_name, self.cmb_if_op, self.edit_if_val):
@@ -1029,6 +1358,7 @@ class RuleEditorWidget(QWidget):
                         _ActionRowWidget._populate_combo(self.cmb_if_name, self._widget_names, "", preserve_unknown=False)
             finally:
                 self._loading = prev_loading
+        self._sync_if_validation_mode(reset_armed=True)
 
     def add_action_row(self, spec: Optional[ActionSpec] = None) -> _ActionRowWidget:
         row = _ActionRowWidget(
@@ -1142,16 +1472,14 @@ class RuleEditorWidget(QWidget):
             self.cb_enabled.setChecked(bool(rule.enabled))
             self._sync_if_enabled(self.cb_if.isChecked())
             self._sync_trigger_fields()
+            self.edit_threshold.reset_armed()
+            self.edit_if_val.reset_armed()
         finally:
             self._loading = False
 
     def build_rule(self, owner: str = "") -> EventRule:
         t = self.cmb_trigger.currentData() or TRIGGER_VALUE_CHANGED
-        raw_val = self.edit_threshold.text().strip()
-        try:
-            num_val = float(raw_val)
-        except ValueError:
-            num_val = raw_val
+        num_val = _parse_number_or_raw(self.edit_threshold.text())
 
         when = TriggerSpec(
             type=t,
@@ -1173,11 +1501,7 @@ class RuleEditorWidget(QWidget):
                 else self.cmb_if_name.currentText().strip()
             )
             if cond_name:
-                raw_if = self.edit_if_val.text().strip()
-                try:
-                    if_val = float(raw_if)
-                except ValueError:
-                    if_val = raw_if
+                if_val = _parse_number_or_raw(self.edit_if_val.text())
                 cond = ConditionSpec(
                     kind=if_kind,
                     name=cond_name,

@@ -166,6 +166,8 @@ class MultiVectorPropSheet(PropertyDialogSheet):
         self.btn_head_color.setIcon(_make_swatch_icon(self._head_color))
 
     def save_properties(self, model: WidgetModel):
+        for _ed in (self.tf_count, self.tf_length, self.tf_angle, self.tf_weight):
+            _ed.normalize_self_refs()
         _apply_formula(model, ATTR_COUNT, self.tf_count.text(), 5, as_int=True, min_v=0)
         _apply_formula(model, PREFIX_LENGTH, self.tf_length.text(), 50.0)
         _apply_formula(model, PREFIX_ANGLE, self.tf_angle.text(), 0.0)

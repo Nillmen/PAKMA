@@ -507,6 +507,10 @@ class PointBindingSheet(PropertyDialogSheet):
         null_rel_lay.setContentsMargins(0, 0, 0, 0)
         null_rel_lay.setHorizontalSpacing(8)
         self.combo_null_object = QComboBox(self.null_rel_row)
+        self.combo_null_object.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.combo_null_object.setMinimumContentsLength(10)
         self.combo_null_point = QComboBox(self.null_rel_row)
         _ref_choices = self.points if len(self.points) >= 2 else REF_POINTS
         for ref_point in _ref_choices:
@@ -563,6 +567,10 @@ class PointBindingSheet(PropertyDialogSheet):
         ref_lay.addWidget(coord_row2)
 
         self.combo_object = QComboBox(page_ref)
+        self.combo_object.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.combo_object.setMinimumContentsLength(10)
         self.combo_point = QComboBox(page_ref)
         for ref_point in _ref_choices:
             self.combo_point.addItem(ref_point, ref_point)
@@ -764,6 +772,10 @@ class PointBindingSheet(PropertyDialogSheet):
         cb_y = QComboBox(parent)
         const_label = tr("dialog.point_var_const", "Fixed number")
         for cb in (cb_x, cb_y):
+            cb.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            cb.setMinimumContentsLength(10)
             cb.setMinimumWidth(104)
             cb.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             cb.addItem(const_label, "")

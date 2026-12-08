@@ -36,6 +36,10 @@ class CoordinateSystemSheet(PropertyDialogSheet):
         v.setSpacing(6)
 
         self.cb_coord = QComboBox(box)
+        self.cb_coord.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.cb_coord.setMinimumContentsLength(12)
         self.cb_coord.setMaximumHeight(28)
         v.addWidget(QLabel(tr('dialog.coordsys_hint', "Coordinate system used to interpret this widget's position:"), box))
         v.addWidget(self.cb_coord)

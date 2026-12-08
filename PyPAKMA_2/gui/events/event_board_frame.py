@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
     QHeaderView,
     QLabel,
     QMenu,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSplitter,
@@ -32,9 +33,15 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.command.event_rules_cmd import ChangeEventRulesCommand
+from gui.dlg.dialog_scroll_fit import install_stable_vscrollbar_gutter
 from gui.events.behavior_presets import BEHAVIOR_PRESETS, create_preset_rule
 from gui.events.event_log_widget import EventLogWidget
 from gui.events.rule_editor_widget import RuleEditorWidget
+from gui.input.status_feedback import (
+    arm_validation_errors,
+    collect_validation_errors,
+    format_error_summary,
+)
 from gui.widget.widget import Widget
 from model.event_rules import (
     EventRule,
@@ -280,6 +287,7 @@ class EventBoardFrame(QWidget):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(self.editor)
+        install_stable_vscrollbar_gutter(scroll)
         v_ed.addWidget(scroll, 1)
 
         footer = QFrame(editor_container)
@@ -293,6 +301,7 @@ class EventBoardFrame(QWidget):
         self.btn_apply = QPushButton(tr("events.btn_apply", "Apply changes"), footer)
         self.btn_apply.setObjectName("eventApplyBtn")
         self.btn_apply.clicked.connect(self.apply_editor_to_selected_rule)
+        self._sync_apply_btn_width()
         apply_row.addWidget(self.lbl_status, 1)
         apply_row.addWidget(self.btn_apply)
         v_ed.addWidget(footer)
@@ -302,7 +311,7 @@ class EventBoardFrame(QWidget):
         self.bottom_tabs.addTab(editor_container, tr("events.tab_editor", "Rule editor"))
         self.bottom_tabs.addTab(self.event_log, tr("events.tab_log", "Event log"))
         self.splitter.addWidget(self.bottom_tabs)
-        self.splitter.setSizes([155, 445])
+        self.splitter.setSizes([135, 465])
 
         root.addWidget(self.splitter, 1)
 
@@ -644,6 +653,12 @@ class EventBoardFrame(QWidget):
             return self._ruleset.rules[idx].id
         return ""
 
+    def _sync_apply_btn_width(self) -> None:
+        """Giu be rong nut Apply on dinh khi them/xoa dau '*' trang thai chua luu."""
+        base = tr("events.btn_apply", "Apply changes")
+        need = self.btn_apply.fontMetrics().horizontalAdvance(f"{base} *") + 32
+        self.btn_apply.setMinimumWidth(max(110, need))
+
     def _set_editor_dirty(self, dirty: bool) -> None:
         self._editor_dirty = bool(dirty)
         base = tr("events.btn_apply", "Apply changes")
@@ -773,6 +788,22 @@ class EventBoardFrame(QWidget):
         idx = self._selected_rule_index()
         if not (0 <= idx < len(self._ruleset.rules)):
             return
+        arm_validation_errors(self.editor)
+        errors = collect_validation_errors(self.editor)
+        if errors:
+            self.lbl_status.setProperty("statusState", "error")
+            self.lbl_status.style().unpolish(self.lbl_status)
+            self.lbl_status.style().polish(self.lbl_status)
+            self.lbl_status.setText(
+                tr("events.err_fix_before_apply", "Fix invalid fields before applying.")
+            )
+            QMessageBox.warning(
+                self,
+                tr("dialog.save_guard_title", "Invalid input"),
+                format_error_summary(errors),
+            )
+            errors[0][0].setFocus()
+            return
         updated = self.editor.build_rule(owner=self._ruleset.rules[idx].owner)
         new_rs = EventRuleSet.from_dict(self._ruleset.to_dict())
         new_rs.rules[idx] = updated
@@ -816,6 +847,20 @@ class EventBoardFrame(QWidget):
             return 0
         if self.panel is None or sip.isdeleted(self.panel):
             return 0
+        action_errors = []
+        for row in self.editor._action_rows:
+            action_errors.extend(collect_validation_errors(row))
+        if action_errors:
+            for row in self.editor._action_rows:
+                arm_validation_errors(row)
+            self.lbl_status.setProperty("statusState", "error")
+            self.lbl_status.style().unpolish(self.lbl_status)
+            self.lbl_status.style().polish(self.lbl_status)
+            self.lbl_status.setText(
+                tr("events.err_fix_before_test", "Fix invalid action values before testing.")
+            )
+            action_errors[0][0].setFocus()
+            return 0
         # Chup trang thai thiet ke truoc lan thu dau tien de khong lam hong canvas
         if self._preview_snapshot is None and hasattr(self.panel, "snapshot_design_state"):
             self._preview_snapshot = self.panel.snapshot_design_state()
@@ -855,6 +900,7 @@ class EventBoardFrame(QWidget):
         self.btn_compact.setText(tr("events.btn_compact", "Compact"))
         self.bottom_tabs.setTabText(0, tr("events.tab_editor", "Rule editor"))
         self.bottom_tabs.setTabText(1, tr("events.tab_log", "Event log"))
+        self._sync_apply_btn_width()
         self._set_editor_dirty(self._editor_dirty)
         self._rebuild_filter_combo()
         self.table.setHorizontalHeaderLabels([

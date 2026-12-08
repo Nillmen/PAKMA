@@ -16,6 +16,7 @@ from gui.dlg.dialog_scroll_fit import (
     DialogWidthAutoFitMixin,
     compute_bounded_dialog_size,
     dialog_available_bounds,
+    install_stable_vscrollbar_gutter,
     position_dialog_beside_item,
 )
 from util.constants import (
@@ -160,9 +161,10 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
         main_layout.addLayout(btn_bar)
 
-        # Tu nong/thu chieu ngang dialog theo sheet (dan duoc bo sung dan trong
-        # add_sheet). allow_shrink=True: tab Display hep hon thi dialog theo.
-        self._register_autofit_containers([], min_width=0, allow_shrink=True)
+        # Tu nong chieu ngang dialog theo sheet lon nhat khi can; KHONG thu hep lai
+        # (allow_shrink=False) de chuyen tab / doi Points<->Formula / hien-an loi
+        # khong lam cua so nhay co gian qua lai.
+        self._register_autofit_containers([], min_width=0, allow_shrink=False)
 
     def get_model(self) -> WidgetModel:
         return self.model
@@ -274,6 +276,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         # pending để tránh Qt polish hàng trăm widget ẩn ngay lúc mở dialog.
         if is_active_tab:
             scroll.setWidget(sheet)
+            install_stable_vscrollbar_gutter(scroll)
         else:
             sheet.hide()
             if sheet.parent() is None:
@@ -320,6 +323,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             scroll._pending_sheet = None
             scroll.setWidget(pending)
             pending.show()
+            install_stable_vscrollbar_gutter(scroll)
 
     def select_tab_by_title(self, title: str) -> bool:
         """Chọn tab theo tiêu đề (không phân biệt hoa thường)."""
@@ -344,8 +348,6 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             cur_sheet.sheet_enter()
         if self.isVisible():
             self._update_input_assistance_state()
-            # Do lai chieu ngang dialog theo sheet vua chuyen (moi sheet dai/ngan khac).
-            self._refit_width_to_content()
 
     def _get_current_sheet(self) -> Optional[PropertyDialogSheet]:
         current = self.tab_widget.currentWidget()
@@ -383,15 +385,18 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                 ia.activateWindow()
 
     def showEvent(self, event):
-        """Lan dau hien thi: gan nhan status va dat vi tri ne vat trong vung trong rong nhat."""
+        """Lan dau hien thi: polish QSS va gan nhan status TRUOC super().showEvent de layout dung ngay khung dau."""
         self._ensure_tab_attached(self.tab_widget.currentIndex())
-        super().showEvent(event)
+        self.ensurePolished()
         from gui.input.status_feedback import install_validation_feedback
         install_validation_feedback(self)
+        super().showEvent(event)
         self._update_input_assistance_state()
         if not getattr(self, "_positioned_once", False):
             self._positioned_once = True
             self._begin_initial_autofit_settle()
+            for _s in self.sheets:
+                _s.ensurePolished()
             self._autofit_width_to_content()
             position_dialog_beside_item(self, self.widget)
             # Sau khi Windows gắn khung tiêu đề & layout hoàn tất, căn lại 1 lần

@@ -4,9 +4,11 @@ Ho tro day du 8 loai trigger chot o Phan C2 + so sanh + edge enter/exit/both.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, Optional, Tuple
 
 from model.event_rules import ConditionSpec
+from util.math_util import eval_math_term
 from util.constants.event_rule_constants import (
     EDGE_BOTH,
     EDGE_ENTER,
@@ -26,16 +28,36 @@ def _try_float(val: Any) -> Optional[float]:
     if isinstance(val, bool):
         return 1.0 if val else 0.0
     if isinstance(val, (int, float)):
-        return float(val)
+        f = float(val)
+        return f if math.isfinite(f) else None
     try:
-        return float(str(val).strip())
+        f = float(str(val).strip().replace(",", "."))
+        return f if math.isfinite(f) else None
     except (TypeError, ValueError):
         return None
 
 
+def resolve_rhs_value(rhs: Any, state: Optional[Dict[str, float]] = None) -> Any:
+    """Giai ve phai dieu kien bien mo hinh (chap nhan ca so thuan lan cong thuc toan)."""
+    if rhs is None:
+        return None
+    f = _try_float(rhs)
+    if f is not None:
+        return f
+    text = str(rhs).strip()
+    if not text:
+        return None
+    res = eval_math_term(text, state or {})
+    if isinstance(res, bool):
+        return 1.0 if res else 0.0
+    if isinstance(res, (int, float)) and math.isfinite(res):
+        return float(res)
+    return None
+
+
 def compare_values(lhs: Any, op: str, rhs: Any) -> bool:
     """So sanh so hoc uu tien; roi xuong so sanh chuoi cho == / !=."""
-    if lhs is None:
+    if lhs is None or rhs is None:
         return False
     lf = _try_float(lhs)
     rf = _try_float(rhs)
@@ -168,8 +190,10 @@ def evaluate_condition(
         return True
     if cond.kind == "var":
         lhs = lookup_state_var(state, cond.name)
+        rhs = resolve_rhs_value(cond.value, state)
+        return compare_values(lhs, cond.op, rhs)
     else:
         widget = item_map.get(cond.name.strip().lower())
         lhs = read_widget_scalar(widget) if widget is not None else None
-    return compare_values(lhs, cond.op, cond.value)
+        return compare_values(lhs, cond.op, cond.value)
 

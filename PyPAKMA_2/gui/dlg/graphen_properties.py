@@ -96,9 +96,9 @@ class GraphenProperties(DialogWidthAutoFitMixin, QDialog):
         from gui.input.formula_line_edit import FormulaLineEdit
         grp_func = QGroupBox(tr('dialog.grp_functions_variables', GRP_FUNCTIONS_VARIABLES), self)
         layout_func = QFormLayout(grp_func)
-        self.txt_term_x = FormulaLineEdit(self, scope="animation")
+        self.txt_term_x = FormulaLineEdit(self, scope="animation", object_ref_mode="static")
         self.txt_term_x.setText(self.curve.term_x_func)
-        self.txt_term_y = FormulaLineEdit(self, scope="animation")
+        self.txt_term_y = FormulaLineEdit(self, scope="animation", object_ref_mode="static")
         self.txt_term_y.setText(self.curve.term_y_func)
         # Nạp bien model (phi1, phi2, ...) va bien exported (Output in Animation) de
         # animation-scope validator khong bao "not declared" cho cac bien da ton tai.

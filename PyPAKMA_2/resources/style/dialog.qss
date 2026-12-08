@@ -256,27 +256,36 @@ FormulaLineEdit {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     padding: 2px 6px;
+    min-height: 22px;
     background-color: #ffffff;
 }
 
+FormulaLineEdit:read-only,
+FormulaLineEdit:disabled {
+    background-color: #f1f5f9;
+    color: #64748b;
+    border-color: #e2e8f0;
+}
+
 FormulaLineEdit[formulaState="valid"] {
-    border: 1.5px solid #16a34a;
+    border: 2px solid #16a34a;
     border-radius: 4px;
-    padding: 2px 6px;
+    padding: 1px 5px;
 }
 
 FormulaLineEdit[formulaState="invalid"] {
-    border: 1.5px solid #EF4444;
+    border: 2px solid #EF4444;
     border-radius: 4px;
-    padding: 2px 6px;
+    padding: 1px 5px;
 }
 
-/* Trang thai WARNING (chan LUU): cong thuc dung cu phap, chi thieu bien/
-   ket noi bo sung duoc NGOAI hop thoai → vien vang, khong chan OK. */
+/* Trang thai WARNING (khong chan LUU): cong thuc dung cu phap, chi thieu bien/
+   ket noi bo sung duoc NGOAI hop thoai → vien vang, tong border+padding giu
+   nguyen 3px/7px de 0px giat lech bo cuc. */
 FormulaLineEdit[formulaState="warning"] {
-    border: 1.5px solid #F59E0B;
+    border: 2px solid #F59E0B;
     border-radius: 4px;
-    padding: 2px 6px;
+    padding: 1px 5px;
 }
 
 /* O nhap so NumberLineEdit (Nhom B) + o nhap ten NameLineEdit (Nhom C).
@@ -286,6 +295,7 @@ NumberLineEdit, NameLineEdit {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     padding: 2px 6px;
+    min-height: 22px;
     background-color: #ffffff;
 }
 
@@ -300,23 +310,23 @@ NameLineEdit:disabled {
 
 NumberLineEdit[formulaState="valid"],
 NameLineEdit[formulaState="valid"] {
-    border: 1.5px solid #16a34a;
+    border: 2px solid #16a34a;
     border-radius: 4px;
-    padding: 2px 6px;
+    padding: 1px 5px;
 }
 
 NumberLineEdit[formulaState="invalid"],
 NameLineEdit[formulaState="invalid"] {
-    border: 1.5px solid #EF4444;
+    border: 2px solid #EF4444;
     border-radius: 4px;
-    padding: 2px 6px;
+    padding: 1px 5px;
 }
 
 NumberLineEdit[formulaState="warning"],
 NameLineEdit[formulaState="warning"] {
-    border: 1.5px solid #F59E0B;
+    border: 2px solid #F59E0B;
     border-radius: 4px;
-    padding: 2px 6px;
+    padding: 1px 5px;
 }
 
 /* ====================================================================
@@ -843,8 +853,8 @@ QPushButton#HistoryCloseButton:pressed {
 /* Nhãn hiển thị trạng thái cú pháp công thức (Live Formula Validation) */
 QLabel#formulaStatusLabel {
     font-size: 11px;
-    margin-top: 2px;
-    margin-bottom: 2px;
+    margin: 0px;
+    padding: 0px;
     color: #64748b;
 }
 
@@ -865,6 +875,85 @@ QLabel#formulaStatusLabel[status="warning"] {
 
 QLabel#formulaStatusLabel[status="neutral"] {
     color: #64748b;
+}
+
+/* Nút "Chi tiết" / "Details" chỉ tự hiện khi dòng thông báo lỗi bị cắt (...) */
+QToolButton#formulaStatusDetailsBtn {
+    border: none;
+    background: transparent;
+    padding: 0px 3px;
+    margin: 0px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #2563EB;
+    text-decoration: underline;
+}
+
+QToolButton#formulaStatusDetailsBtn:hover {
+    color: #1D4ED8;
+    background-color: #EFF6FF;
+    border-radius: 3px;
+}
+
+QToolButton#formulaStatusDetailsBtn:pressed {
+    color: #1E40AF;
+    background-color: #DBEAFE;
+    border-radius: 3px;
+}
+
+/* Popover chi tiết lỗi/cảnh báo (non-modal, tự đóng khi click ngoài/Esc) */
+QFrame#formulaDetailPopover {
+    background-color: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-left: 3px solid #EF4444;
+    border-radius: 6px;
+}
+
+QFrame#formulaDetailPopover[status="warning"] {
+    border-left: 3px solid #F59E0B;
+}
+
+QLabel#formulaDetailHeader {
+    font-size: 11px;
+    font-weight: 700;
+    color: #B91C1C;
+    background: transparent;
+}
+
+QLabel#formulaDetailHeader[status="warning"] {
+    color: #B45309;
+}
+
+QScrollArea#formulaDetailScroll,
+QScrollArea#formulaDetailScroll > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+
+QLabel#formulaDetailBody {
+    font-size: 12px;
+    font-weight: 400;
+    color: #0F172A;
+    background: transparent;
+}
+
+QToolButton#formulaDetailCloseBtn {
+    border: none;
+    background: transparent;
+    color: #64748B;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 0px 4px;
+    border-radius: 3px;
+}
+
+QToolButton#formulaDetailCloseBtn:hover {
+    color: #0F172A;
+    background-color: #F1F5F9;
+}
+
+QToolButton#formulaDetailCloseBtn:pressed {
+    background-color: #E2E8F0;
 }
 
 /* Khung chọn Symbol size (Small, Medium, Large) chuẩn PMAbstractDialog */
@@ -1179,7 +1268,8 @@ QWidget#ruleEditorWidget QGroupBox {
 }
 
 QWidget#eventBoardFrame QComboBox,
-QWidget#ruleEditorWidget QComboBox {
+QWidget#ruleEditorWidget QComboBox,
+QWidget#ruleEditorWidget FormulaLineEdit {
     min-height: 24px;
 }
 

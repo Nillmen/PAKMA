@@ -105,10 +105,20 @@ class FormulaLineEdit(QLineEdit):
         parent: Optional[QWidget] = None,
         allowed_variables: Optional[List[str]] = None,
         model_variables: Optional[List[str]] = None,
-        scope: str = "model"
+        scope: str = "model",
+        *,
+        allow_empty: Optional[bool] = None,
+        object_ref_mode: Optional[str] = None,
     ):
         super().__init__(parent)
         self.scope: str = scope  # "model" hoặc "animation"
+        # allow_empty=None giu dung hanh vi cu (animation=True, model=False)
+        self._allow_empty: Optional[bool] = allow_empty
+        # Che do tham chieu vat the @o:
+        #   - "live"  : Animation hinh hoc (vat khac -> <obj>.prop song, self -> so tinh)
+        #   - "static": Model / bieu thuc khong giai <obj>.prop (luon chen so tinh)
+        #   - "none"  : Chi @v + @f (an @o, vd Event Board / Plotter3D z=f(x,y))
+        self._object_ref_mode: Optional[str] = object_ref_mode
         self.allowed_variables: Set[str] = set(allowed_variables or [])
         self.model_variables: Set[str] = set(model_variables or [])
         self.status_label: Optional[QLabel] = None
@@ -172,6 +182,27 @@ class FormulaLineEdit(QLineEdit):
         """Thiết lập ngữ cảnh kiểm tra ('model' hoặc 'animation')."""
         self.scope = scope
         self._run_validation()
+
+    def set_allow_empty(self, allow_empty: Optional[bool]):
+        """Thiết lập cho phép chuỗi rỗng hay không (None = mặc định theo scope)."""
+        self._allow_empty = allow_empty
+        self._run_validation()
+
+    def _effective_allow_empty(self) -> bool:
+        if self._allow_empty is not None:
+            return bool(self._allow_empty)
+        return self.scope == "animation"
+
+    def set_object_ref_mode(self, mode: Optional[str]):
+        """Thiết lập chế độ @o: 'live' | 'static' | 'none' | None (mặc định theo scope)."""
+        self._object_ref_mode = mode
+        self._run_validation()
+
+    def effective_object_ref_mode(self) -> str:
+        """Trả về chế độ @o thực tế ('live' | 'static' | 'none')."""
+        if self._object_ref_mode in ("live", "static", "none"):
+            return self._object_ref_mode
+        return "live" if self.scope == "animation" else "static"
 
     def set_scene(self, scene):
         """Giữ reference toi QGraphicsScene cho @o object autocomplete (animation scope)."""
@@ -275,22 +306,31 @@ class FormulaLineEdit(QLineEdit):
     def set_status_label(self, label: QLabel):
         """Gắn nhãn hiển thị dòng thông báo lỗi/thành công bên dưới ô nhập."""
         self.status_label = label
+        if not getattr(self, "_status_label_finish_wired", False):
+            self._status_label_finish_wired = True
+            self.editingFinished.connect(self._ensure_evaluated)
         self._run_validation()
 
-    def set_result_label(self, label: QLabel):
-        """Gan nhan ket qua nho (Part D): hien gia tri so DETERMINED hoac bao
-        'chua xac dinh' khi UNDETERMINED. Duoc cap nhat moi lan validate.
+    def _configure_result_label_geometry(self, label: Optional[QLabel]):
+        """Co dinh be rong nhan ket qua de doi gia tri khong day lech o nhap xung quanh."""
+        if label is None:
+            return
+        fm = label.fontMetrics()
+        sample = "= -99999.99" if self._expect_number else "= Sample text..."
+        target_w = max(84 if self._expect_number else 116, fm.horizontalAdvance(sample) + 12)
+        label.setFixedWidth(target_w)
+        label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
-        0.7.6: gia tri tinh duoc KHONG con hien canh o nhap ("= 309",
-        "= -466", "= 60" gay roi va de bi hieu la da luu). Nhan van duoc giu
-        trong layout nhung an di, de neu bat lai chi can doi SHOW_RESULT_LABELS.
-        """
+    def set_result_label(self, label: QLabel):
+        """Gan nhan ket qua nho (Part D): chi hien gia tri tinh toan ('= 334', '= —', '= ?')
+        voi be rong co dinh, khong lap chu bao loi voi nhan chi tiet ben duoi o."""
         if not SHOW_RESULT_LABELS:
             label.setVisible(False)
             label.setText("")
             self._result_label = None
             return
         self._result_label = label
+        self._configure_result_label_geometry(label)
         self._run_validation()
 
     def set_current_value(self, value):
@@ -339,6 +379,7 @@ class FormulaLineEdit(QLineEdit):
         tri/kich thuoc/goc); False = moi gia tri phase ra duoc (so/bool/chuoi)
         deu la DETERMINED (o van bang Script/Text - Part F)."""
         self._expect_number = bool(expect_number)
+        self._configure_result_label_geometry(self._result_label)
         self._run_validation()
 
     def design_state(self) -> Optional[str]:
@@ -534,11 +575,13 @@ class FormulaLineEdit(QLineEdit):
             return True
         text = self.text().strip()
         if not text:
-            # Nếu scope là animation thì cho phép rỗng hoặc số mặc định
-            return True if self.scope == "animation" else False
+            return self._effective_allow_empty()
         valid, _, sev = self.validate_formula(
             text, self.allowed_variables, self.model_variables, self.scope,
-            known_props=self._known_ref_props())
+            known_props=self._known_ref_props(),
+            allow_empty=self._effective_allow_empty(),
+            allow_object_refs=(self.scope == "animation" and self.effective_object_ref_mode() != "none"),
+        )
         # 0.8.4: BLOCK only chan luu (WARN van cho luu)
         return valid and sev != SEVERITY_BLOCK
 
@@ -581,7 +624,7 @@ class FormulaLineEdit(QLineEdit):
             return
         text = self.text().strip()
         if not text:
-            if self.scope == "animation":
+            if self._effective_allow_empty():
                 self._is_valid = True
                 self._last_error_message = ""
                 self._last_warning_message = ""
@@ -594,14 +637,20 @@ class FormulaLineEdit(QLineEdit):
                 self._last_error_message = tr("formula.err_empty", "Expression cannot be empty")
                 self._last_warning_message = ""
                 self._severity = SEVERITY_BLOCK
-                self._update_appearance("neutral", "")
+                self._update_appearance(
+                    "invalid" if getattr(self, "_errors_visible", False) else "neutral",
+                    self._last_error_message,
+                )
                 self.validation_changed.emit(False, self._last_error_message, SEVERITY_BLOCK)
                 self._clear_result_label()
             return
 
         ok, msg, severity = self.validate_formula(
             text, self.allowed_variables, self.model_variables, self.scope,
-            known_props=self._known_ref_props())
+            known_props=self._known_ref_props(),
+            allow_empty=self._effective_allow_empty(),
+            allow_object_refs=(self.scope == "animation" and self.effective_object_ref_mode() != "none"),
+        )
 
         # Section 6: Kiem tra ten doi tuong <Name> co ton tai tren scene khong (WARN)
         scene = self._get_scene() if self.scope == "animation" else None
@@ -652,22 +701,28 @@ class FormulaLineEdit(QLineEdit):
         self._update_result_label(text, severity)
 
     def _clear_result_label(self):
-        """An nhan ket qua va reset trang thai thiet ke."""
+        """Xoa noi dung nhan ket qua nhung giu nguyen khe co dinh (khi field dang bat)
+        de cot ket qua khong co/gian lam giat bo cuc."""
         self._design_state = None
         if self._result_label is not None:
             self._result_label.setText("")
-            self._result_label.setVisible(False)
+            self._result_label.setToolTip("")
+            if not self.isEnabled() or self.scope != "animation":
+                self._result_label.setVisible(False)
             if self._result_label.property("state") not in (None, ""):
                 self._result_label.setProperty("state", "")
                 self._result_label.style().polish(self._result_label)
 
-    def _set_result_text(self, text: str, state: str):
-        """Cap nhat nhan ket qua + mau qua dynamic property 'state' (do QSS qui dinh)."""
+    def _set_result_text(self, text: str, state: str, tooltip: str = ""):
+        """Cap nhat nhan ket qua + mau qua dynamic property 'state' (co dinh be rong, tu elide)."""
         lbl = self._result_label
         if lbl is None:
             return
-        lbl.setText(text)
-        lbl.setVisible(bool(text))
+        avail_w = max(24, lbl.width() - 6)
+        shown = lbl.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, avail_w) if text else ""
+        lbl.setText(shown)
+        lbl.setToolTip(tooltip or (text if shown != text else ""))
+        lbl.setVisible(self.isEnabled() and self.scope == "animation")
         if lbl.property("state") != state:
             lbl.setProperty("state", state)
             lbl.style().polish(lbl)
@@ -675,23 +730,22 @@ class FormulaLineEdit(QLineEdit):
     def _update_result_label(self, text: str, severity: str):
         """Phan loai 3 trang thai luc thiet ke va cap nhat nhan ket qua (Part D).
 
-        Chi chay cho scope animation (o dinh vi tri/kich thuoc/coc). Chuyen:
-          - INVALID   : severity BLOCK (sai cu phap) -> nhan do '⚠ Invalid'.
-          - DETERMINED: cong thuc giai ra so huu han -> nhan '= <gia tri>'.
-          - UNDETERMINED: cu phap dung nhung can chay mo phong -> bao chua xac dinh.
+        Thong nhat hien thi (Huong 2): nhan ben phai CHI hien gia tri tinh toan
+        ('= 334', '= —' khi loi, '= ?' khi can chay mo phong); toan bo thong bao
+        loi chi tiet nam duy nhat o dong formulaStatusLabel ben duoi o.
         """
         if self._result_label is None:
             return
         if self.scope != "animation" or not self.isEnabled():
             self._clear_result_label()
             return
+        if not text.strip():
+            self._clear_result_label()
+            return
         if severity == SEVERITY_BLOCK:
             self._design_state = "invalid"
             err = getattr(self, "_last_error_message", "")
-            short_msg = err.split(":")[0].strip() if err else tr("formula.state_invalid", "Invalid")
-            if len(short_msg) > 25:
-                short_msg = tr("formula.state_invalid", "Invalid")
-            self._set_result_text(f"\u26a0 {short_msg}", "invalid")
+            self._set_result_text("= \u2014", "invalid", tooltip=err)
             return
         from gui.input.formula_state_classifier import (
             classify_formula, FormulaState,
@@ -714,22 +768,24 @@ class FormulaLineEdit(QLineEdit):
                 tr("formula.result_value", "= {value}", value=shown), "determined"
             )
         elif state == FormulaState.UNDETERMINED:
+            undetermined_tip = tr(
+                "formula.result_undetermined",
+                "Not determined (needs simulation)",
+            )
             if self._expect_number and self._current_value is not None:
-                # Cong thuc chua giai duoc luc thiet ke (tham chieu vat da xoa /
-                # can chay mo phong) -> hien GIA TRI HIEN TAI tren workspace,
-                # mau canh bao (phân biệt với xanh = đã tính thật).
+                # Cong thuc chua giai duoc luc thiet ke -> hien GIA TRI HIEN TAI
+                # tren workspace (mau ho phach), chi tiet nam o tooltip.
                 from util.math_util import format_number
                 self._set_result_text(
                     tr("formula.result_value", "= {value}",
-                       value=format_number(self._current_value, 2)), "current"
+                       value=format_number(self._current_value, 2)),
+                    "current",
+                    tooltip=undetermined_tip,
                 )
             else:
-                self._set_result_text(
-                    tr("formula.result_undetermined",
-                       "Not determined (needs simulation)"), "current"
-                )
+                self._set_result_text("= ?", "current", tooltip=undetermined_tip)
         else:  # INVALID
-            self._set_result_text("", "invalid")
+            self._set_result_text("= \u2014", "invalid")
 
     def _known_ref_props(self) -> Optional[Set[str]]:
         """Tap ten thuoc tinh (MAI HIEM hoa) cua vat dang bi tham chieu trong
@@ -768,7 +824,9 @@ class FormulaLineEdit(QLineEdit):
         allowed_vars: Optional[Set[str]] = None,
         model_vars: Optional[Set[str]] = None,
         scope: str = "model",
-        known_props: Optional[Set[str]] = None
+        known_props: Optional[Set[str]] = None,
+        allow_empty: Optional[bool] = None,
+        allow_object_refs: bool = True,
     ) -> tuple[bool, str, str]:
         """
         Kiem tra tinh hop le cua bieu thuc toan hoc theo Scope.
@@ -781,8 +839,9 @@ class FormulaLineEdit(QLineEdit):
         phat hiên getter gay ra (`getCenteX`). De None = khong kiem tra.
         """
         clean_expr = expr.strip()
+        can_empty = (scope == "animation") if allow_empty is None else bool(allow_empty)
         if not clean_expr:
-            return (True, "", SEVERITY_OK) if scope == "animation" else (False, tr("formula.err_empty"), SEVERITY_BLOCK)
+            return (True, "", SEVERITY_OK) if can_empty else (False, tr("formula.err_empty"), SEVERITY_BLOCK)
 
         # 0. Nếu trong Scope Animation: Cho phép số tĩnh thuần túy (e.g. 100, -25.5, 0)
         if scope == "animation":
@@ -829,20 +888,24 @@ class FormulaLineEdit(QLineEdit):
             return False, tr("formula.err_operators"), SEVERITY_BLOCK
 
         # 2. Chuẩn hóa biểu thức
-        #    a) Dạng `<obj>` hoặc `<obj>.prop` / `<obj>.method()` — chi token
-        #       that su duoc runtime dich (REF_PROPERTY_TOKENS + moi `get*`
-        #       thuy vien). Prop lang le bi BO LAI -> AST bao cu phap (0.8.4).
-        norm_expr = re.sub(
-            r"<([\w\s]+)>(?:(?i:\." + REF_PROPERTY_ALT + r"(?:\(\))?))?",
-            r"__WIDGET__", clean_expr)
-        #    b) Dạng thô `obj.attr` / `obj.method()`. Scope animation cho
-        #       phép gọi bất kỳ property/method nào trên widget (ball.x,
-        #       ball.getX(), ball.getCenter(), ...) → normalize rộng. Scope
-        #       model giữ danh sách khóa để không ăn nhầm chuỗi có dấu chấm.
-        if scope == "animation":
-            norm_expr = re.sub(r"\b([a-zA-Z_]\w*)\.[A-Za-z_]\w*(?:\(\))?", r"__WIDGET__", norm_expr)
+        #    a) Dạng `<obj>` hoặc `<obj>.prop` / `<obj>.method()` — chi normalize
+        #       khi cho phep tham chieu vat the song (anim_geo). O che do thuan cong thuc
+        #       (Event Board / Plotter3D / Model khong live-ref), giu nguyen de AST bat loi.
+        if allow_object_refs:
+            norm_expr = re.sub(
+                r"<([\w\s]+)>(?:(?i:\." + REF_PROPERTY_ALT + r"(?:\(\))?))?",
+                r"__WIDGET__", clean_expr)
+            if scope == "animation":
+                norm_expr = re.sub(r"\b([a-zA-Z_]\w*)\.[A-Za-z_]\w*(?:\(\))?", r"__WIDGET__", norm_expr)
+            else:
+                norm_expr = re.sub(r"\b([a-zA-Z_]\w*)\.(x|y|w|h|width|height|pos|center|top|bottom|left|right)(?:\(\))?\b", r"__WIDGET__", norm_expr)
         else:
-            norm_expr = re.sub(r"\b([a-zA-Z_]\w*)\.(x|y|w|h|width|height|pos|center|top|bottom|left|right)(?:\(\))?\b", r"__WIDGET__", norm_expr)
+            if re.search(r"<[A-Za-z_]\w*>\s*\.|(?:^|[+\-*/(,=])\s*<[A-Za-z_]\w*>", clean_expr):
+                return False, tr(
+                    "formula.err_obj_ref_not_allowed",
+                    "Object attribute references are not supported in this field",
+                ), SEVERITY_BLOCK
+            norm_expr = clean_expr
         norm_expr = norm_expr.replace("^", "**")
 
         # 3. Phân tích cú pháp AST
@@ -863,6 +926,14 @@ class FormulaLineEdit(QLineEdit):
             return False, tr("formula.err_syntax", msg=msg), SEVERITY_BLOCK
         except Exception as e:
             return False, tr("formula.err_syntax", msg=str(e)), SEVERITY_BLOCK
+
+        if not allow_object_refs:
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute):
+                    return False, tr(
+                        "formula.err_obj_ref_not_allowed",
+                        "Object attribute references are not supported in this field",
+                    ), SEVERITY_BLOCK
 
         # 4. Kiểm tra các biến và hàm sử dụng
         names = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name)]
@@ -979,15 +1050,20 @@ class FormulaLineEdit(QLineEdit):
                 self.setToolTip("")
 
         if self.status_label:
-            if self.status_label.property("status") != state:
-                self.status_label.setProperty("status", state)
-                self.status_label.style().unpolish(self.status_label)
-                self.status_label.style().polish(self.status_label)
-            if state in ("invalid", "warning"):
-                self.status_label.setText(f"⚠ {message}")
+            if hasattr(self.status_label, "set_status_content"):
+                text = f"⚠ {message}" if (state in ("invalid", "warning") and message) else ""
+                self.status_label.set_status_content(text, state if text else "neutral")
+                self.status_label.setVisible(bool(text))
             else:
-                if self.status_label.text():
-                    self.status_label.setText("")
+                if self.status_label.property("status") != state:
+                    self.status_label.setProperty("status", state)
+                    self.status_label.style().unpolish(self.status_label)
+                    self.status_label.style().polish(self.status_label)
+                if state in ("invalid", "warning"):
+                    self.status_label.setText(f"⚠ {message}")
+                else:
+                    if self.status_label.text():
+                        self.status_label.setText("")
 
     # ========== BỘ XỬ LÝ QUICK-TRIGGER (@f, @v, @) ==========
 
@@ -1017,12 +1093,15 @@ class FormulaLineEdit(QLineEdit):
         self._update_pretty_overlay()
 
     def changeEvent(self, event):
-        """Ô nhập bị bật/tắt -> cập nhật lớp phủ ký hiệu (ô tắt thì ẩn)."""
+        """Ô nhập bị bật/tắt hoặc đổi font -> cập nhật lớp phủ và giữ kích thước nhãn kết quả."""
         super().changeEvent(event)
         if event.type() == QEvent.Type.EnabledChange:
             self._update_pretty_overlay()
             if self._result_label is not None:
-                self._result_label.setVisible(self.isEnabled() and bool(self._result_label.text()))
+                self._result_label.setVisible(self.isEnabled() and self.scope == "animation")
+        elif event.type() in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            if self._result_label is not None:
+                self._configure_result_label_geometry(self._result_label)
 
     def _sync_pretty_overlay_geometry(self):
         """Cho lớp phủ phủ kín phần nội dung bên trong viền ô nhập."""
@@ -1104,17 +1183,17 @@ class FormulaLineEdit(QLineEdit):
         items = []
 
         # 0. Gõ @ đơn (chưa có ký tự sau) -> hiện MENU CHON NHOM, khong liet ke doan bo.
-        #    Gõ tiếp v/f/o (hoac click chon 1 dong) se vao thang nhom do; giao tiep
-        #    van tim kieu 'chua' (contains) nhu cu. Model = 2 nhom, Animation = 3 nhom.
+        #    Gõ tiếp v/f/o (hoac click chon 1 dong) se vao thang nhom do.
+        ref_mode = self.effective_object_ref_mode()
         if match and trigger_mode == "" and query == "":
             items.append(("@v", COMPLETER_BADGE_COLORS["var"], "@v",
                           tr("completer.cat_variables", "Access variables"), False))
             items.append(("@f", COMPLETER_BADGE_COLORS["fn"], "@f",
                           tr("completer.cat_functions", "Access functions"), False))
-            if self.scope == "animation" and self._get_scene():
+            if ref_mode == "live" and self._get_scene():
                 items.append(("@o", COMPLETER_BADGE_COLORS["obj"], "@o",
-                              tr("completer.cat_objects", "Access scene objects"), False))
-            elif self.scope == "model" and self._get_animation_scene():
+                              tr("completer.cat_objects", "Access scene objects (live link)"), False))
+            elif ref_mode == "static" and (self._get_animation_scene() or self._get_scene()):
                 items.append(("@o", COMPLETER_BADGE_COLORS["obj"], "@o",
                               tr("completer.cat_objects_static", "Animation objects (insert static value)"), False))
             self._completer.set_items(items)
@@ -1156,26 +1235,35 @@ class FormulaLineEdit(QLineEdit):
                 items.append(("const", COMPLETER_BADGE_COLORS["const"], const, tr("completer.badge_const"), False))
 
         # 3. Mode 'o':
-        #    - scope="animation": đối tượng trên scene hiện tại (tham chiếu hoặc self-static)
-        #    - scope="model" (Mục 5.4): đối tượng trên Tab Animation -> CHÈN GIÁ TRỊ SỐ TĨNH
-        anim_scene = self._get_scene() if self.scope == "animation" else self._get_animation_scene()
-        if match and trigger_mode == "o" and anim_scene:
+        #    - ref_mode="none"  : khong hien @o (tranh lan lon o cac o khong dung vat the)
+        #    - ref_mode="static": đối tượng trên Tab Animation -> LUÔN CHÈN GIÁ TRỊ SỐ TĨNH
+        #    - ref_mode="live"  : vật khác -> liên kết sống <obj>.prop; chính mình -> số tĩnh
+        anim_scene = (
+            (self._get_scene() if self.scope == "animation" else self._get_animation_scene())
+            if ref_mode != "none"
+            else None
+        )
+        if anim_scene is None and ref_mode == "static":
+            anim_scene = self._get_scene()
+        if match and trigger_mode == "o" and ref_mode != "none" and anim_scene:
             from gui.widget.widget import Widget
             for w in anim_scene.items():
                 if isinstance(w, Widget) and getattr(w, "name", ""):
                     if getattr(w, "_is_handle", False) or getattr(w, "_is_modifier", False):
                         continue
                     cls_name = w.__class__.__name__.replace("Widget", "")
-                    if self.scope == "model":
+                    if ref_mode == "static":
                         cls_name = f"{cls_name} → " + tr("completer.static_value_hint", "static value")
                     elif self._excluded_widget is not None and w is self._excluded_widget:
                         cls_name = tr("completer.self_hint",
                                       "this object \u2192 fixed value")
+                    else:
+                        cls_name = f"{cls_name} → " + tr("completer.live_ref_hint", "live link")
                     items.append(("obj", COMPLETER_BADGE_COLORS["obj"],
                                   f"<{w.name}>", cls_name, False))
 
         # 4. Coord sub-popup (sau `<Name>.`): liet ke thuoc tinh SO theo LOAI doi tuong.
-        if coord_trigger:
+        if coord_trigger and ref_mode != "none":
             obj_name = coord_trigger.group(1).strip()
             target_w = self._find_widget_in_scene(anim_scene, obj_name)
             catalog = catalog_for_widget(target_w)  # target_w=None -> fallback 'unknown'
@@ -1186,12 +1274,18 @@ class FormulaLineEdit(QLineEdit):
             seen_tok: Set[str] = set()
             from gui.util.widget_snapshot import eval_widget_snapshot_value, unit_label_for_token
             from util.math_util import format_number
+            is_self_target = (
+                target_w is not None
+                and self._excluded_widget is not None
+                and target_w is self._excluded_widget
+            )
+            use_static_preview = (ref_mode == "static") or is_self_target
             for tok, grp in ordered:
                 if tok in seen_tok:
                     continue
                 seen_tok.add(tok)
                 badge = REF_GROUP_LABELS.get(grp, grp)
-                if self.scope == "model" and target_w is not None:
+                if use_static_preview and target_w is not None:
                     val = eval_widget_snapshot_value(target_w, tok)
                     if val is None:
                         continue
@@ -1199,7 +1293,7 @@ class FormulaLineEdit(QLineEdit):
                     unit_suffix = f" {unit}" if unit else ""
                     desc = f"= {format_number(val)}{unit_suffix} ({tr('completer.static_value_hint', 'static value')})"
                 else:
-                    desc = f"<{obj_name}>.{tok}"
+                    desc = f"<{obj_name}>.{tok}  ({tr('completer.live_ref_hint', 'live link')})"
                 items.append((badge, COMPLETER_BADGE_COLORS["obj"], tok, desc, False))
 
         if not items:
@@ -1230,13 +1324,15 @@ class FormulaLineEdit(QLineEdit):
                 prefix = text_before_cursor[:coord_match.start()]
                 obj_part = coord_match.group(1)  # "<Ball>."
                 obj_name = (coord_match.group(2) or "").strip()
-                # 1) scope="model" (Muc 5.4 - Phuong an 1): LUON chen THANG CON SO TINH
+                # 1) ref_mode="static" (Tab Model / anim_expr): LUON chen THANG CON SO TINH
                 #    tu Tab Animation, TUYET DOI KHONG chen tham chieu song <obj>.prop
                 #    de dam bao 0% deadlock, 0% hong RK4, 100% tuong thich .pap.
-                if self.scope == "model":
+                ref_mode = self.effective_object_ref_mode()
+                if ref_mode == "static":
                     from gui.util.widget_snapshot import eval_widget_snapshot_value
                     from util.math_util import format_number
-                    target_w = self._find_widget_in_scene(self._get_animation_scene(), obj_name)
+                    anim_sc = self._get_animation_scene() or self._get_scene()
+                    target_w = self._find_widget_in_scene(anim_sc, obj_name)
                     const_val = eval_widget_snapshot_value(target_w, text)
                     if const_val is not None:
                         num_str = format_number(const_val)
@@ -1245,7 +1341,9 @@ class FormulaLineEdit(QLineEdit):
                         self.setCursorPosition(len(prefix + num_str))
                         self._run_validation()
                     return
-                # 2) scope="animation": Neu doi tuong la CHINH widget dang sua -> chen HANG SO hien tai
+                if ref_mode == "none":
+                    return
+                # 2) ref_mode="live" (anim_geo): Neu doi tuong la CHINH widget dang sua -> chen HANG SO hien tai
                 const_val = self._self_snapshot_value(obj_name, text)
                 if const_val is not None:
                     from util.math_util import format_number

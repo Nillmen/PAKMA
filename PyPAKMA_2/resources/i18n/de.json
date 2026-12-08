@@ -25,8 +25,9 @@
     "err_operators": "Ungültige aufeinanderfolgende Operatoren (z.B. ++, --, //, +*)",
     "err_syntax": "Syntaxfehler: {msg}",
     "err_syntax_incomplete": "Unvollständiger Ausdruck oder fehlende Klammer",
-    "err_syntax_invalid": "Ungültige Syntax (Operatoren +, -, *, / oder Satzzeichen prüfen)",
+    "err_syntax_invalid": "Operatoren +, -, *, / oder Satzzeichen prüfen",
     "err_unterminated_string": "Nicht abgeschlossenes String-Literal (fehlendes schließendes Anführungszeichen)",
+    "err_obj_ref_not_allowed": "Objekteigenschafts-Referenzen werden in diesem Feld nicht unterstützt",
     "err_undefined_var": "Undefinierte Variable: '{vars}'",
     "err_unconnected_var": "Nicht verbunden: Variable '{vars}' benötigt einen eingehenden Pfeil im Reiter „Modell“",
     "err_unexported_var": "Nicht exportiert: Variable '{vars}' hat 'In Animation ausgeben' nicht aktiviert",
@@ -47,7 +48,10 @@
     "overwrite_text": "Die Position oder Größe von {obj} wird durch eine Formel bestimmt ({terms}). Diese Aktion ersetzt die Formel durch den gerade gesetzten Wert; sie aktualisiert sich dann nicht mehr automatisch. Fortfahren?",
     "overwrite_multi_text": "Die folgenden Objekte beziehen ihre Position aus einer Formel. Beim Verschieben werden diese Formeln durch feste Werte ersetzt, sodass sie nicht mehr dem verknüpften Objekt folgen:\n{objects}\n\nMöchten Sie fortfahren?",
     "keep_change": "Formel ersetzen",
-    "state_invalid": "Ungültig"
+    "state_invalid": "Ungültig",
+    "btn_details": "Details",
+    "detail_title": "Fehlerdetails",
+    "detail_title_warning": "Warnungsdetails"
   },
   "numeric": {
     "valid": "✓ Gültiger Zahlenwert",
@@ -822,10 +826,11 @@
     "scope_anim": "Animations-Ausgabevariable",
     "cat_variables": "Variablen aufrufen",
     "cat_functions": "Funktionen aufrufen",
-    "cat_objects": "Objekte aufrufen",
+    "cat_objects": "Szenenobjekte (Live-Referenz)",
     "self_hint": "dieses Objekt → fester Wert",
     "cat_objects_static": "Animationsobjekte (statischen Wert einfügen)",
-    "static_value_hint": "statischer Wert"
+    "static_value_hint": "statischer Wert",
+    "live_ref_hint": "Live-Referenz"
   },
   "settings": {
     "language": "Sprache",
@@ -1539,7 +1544,18 @@
     "sim_restart": "Neu starten",
     "tip_msg_duration": "Anzeigedauer in Sekunden (0 = bis zum Schließen)",
     "ph_message": "Meldungstext...",
-    "ph_var_value": "0, 1, v0*cos(phi)..."
+    "ph_var_value": "0, 1, v0*cos(phi)...",
+    "err_attr_empty": "Attributname ist erforderlich",
+    "warn_message_empty": "Meldungstext ist leer",
+    "field_when_cond": "Wenn — Bedingung",
+    "field_if_val": "Falls — Wert",
+    "field_do_var_expr": "Aktion — Variablenformel",
+    "field_do_angle": "Aktion — Winkel (Grad)",
+    "field_do_value": "Aktion — Wert",
+    "field_do_message": "Aktion — Meldung",
+    "field_do_attr": "Aktion — Attributname",
+    "err_fix_before_apply": "Bitte korrigieren Sie ungültige Felder vor dem Übernehmen.",
+    "err_fix_before_test": "Bitte korrigieren Sie ungültige Aktionswerte vor dem Testen."
   },
   "model": {
     "cycle_blocked": "Algebraischer Zirkelschluss erkannt ({src} -> {dst}). Verwenden Sie ein Akkumulator-Element (Cumulate), um die Schleife aufzubrechen."

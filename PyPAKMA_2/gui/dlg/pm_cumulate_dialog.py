@@ -7,6 +7,7 @@ from util.constants import LBL_OUTPUT_ANIMATION
 from gui.dlg.base_dialog import BasePropertyDialog
 from util.i18n import tr
 from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.status_feedback import create_status_label
 
 
 class PMCumulateDialog(BasePropertyDialog):
@@ -24,8 +25,8 @@ class PMCumulateDialog(BasePropertyDialog):
         self.edit_formula.setText(formula_str)
         self.edit_formula.setPlaceholderText(tr('dialog.ph_formula_cumulate', "e.g. a*dt, {name}*dt (change in each dt step)...", name=disp_name))
         self.lbl_formula = QLabel(tr('dialog.lbl_calc_variation', "Calculation of variation (d{name}):", name=disp_name))
-        self.lbl_formula_status = QLabel("")
-        self.lbl_formula_status.setObjectName("formulaStatusLabel")
+        self.lbl_formula_status = create_status_label(self, retain_slot=True)
+        self.lbl_formula_status._field = self.edit_formula
         self.edit_formula.set_status_label(self.lbl_formula_status)
 
         layout.addRow(self.lbl_formula, self.edit_formula)

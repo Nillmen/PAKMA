@@ -44,8 +44,17 @@ class TextSheet(PropertyDialogSheet):
 
         self._syncing_text = False
 
+        hdr_text = QHBoxLayout()
+        hdr_text.setContentsMargins(0, 0, 0, 0)
+        hdr_text.setSpacing(12)
         lbl = QLabel(tr('dialog.text_content', LBL_TEXT_CONTENT), box_text)
-        v_box.addWidget(lbl)
+        # Dat Script mode o hang tieu de phia TREN khung nhap de khi bat/tat
+        # chinh checkbox khong bi nhay len/xuong 112px theo chieu cao khung nhap.
+        self.chk_script = QCheckBox(tr('dialog.script_mode', LBL_SCRIPT_MODE), box_text)
+        hdr_text.addWidget(lbl)
+        hdr_text.addStretch(1)
+        hdr_text.addWidget(self.chk_script)
+        v_box.addLayout(hdr_text)
 
         # Khung soạn văn bản thích ứng theo chế độ:
         # - Tắt Script mode (văn bản thường / HTML): QPlainTextEdit tự xuống dòng
@@ -79,8 +88,6 @@ class TextSheet(PropertyDialogSheet):
         self._text_stack.addWidget(self._script_page)     # index 1: Script mode (công thức)
         v_box.addWidget(self._text_stack)
 
-        self.chk_script = QCheckBox(tr('dialog.script_mode', LBL_SCRIPT_MODE), box_text)
-        v_box.addWidget(self.chk_script)
         # TextAreaSheet (lop con) chen them HTML mode + Alignment ngay duoi day.
         self.content_layout = v_box
 
@@ -291,6 +298,10 @@ class TextAreaSheet(TextSheet):
         row_font.setSpacing(6)
         row_font.addWidget(QLabel(tr('dialog.font', "Font:"), box_font))
         self.cb_font_family = QComboBox(box_font)
+        self.cb_font_family.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.cb_font_family.setMinimumContentsLength(12)
         families = QFontDatabase.families()
         self.cb_font_family.addItems(families if families else [SHAPE_FONT_FAMILY])
         # Chon mac dinh

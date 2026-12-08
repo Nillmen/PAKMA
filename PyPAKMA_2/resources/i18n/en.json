@@ -25,8 +25,9 @@
     "err_operators": "Consecutive invalid operators (e.g. ++, --, //, +*)",
     "err_syntax": "Syntax error: {msg}",
     "err_syntax_incomplete": "Incomplete expression or unclosed parenthesis",
-    "err_syntax_invalid": "Invalid syntax (check +, -, *, / operators or punctuation)",
+    "err_syntax_invalid": "Check +, -, *, / operators or punctuation",
     "err_unterminated_string": "Unterminated string literal (missing closing quote)",
+    "err_obj_ref_not_allowed": "Object attribute references are not supported in this field",
     "err_undefined_var": "Undefined variable: '{vars}'",
     "err_unconnected_var": "Not connected: Variable '{vars}' must have an incoming arrow in Model tab",
     "err_unexported_var": "Not exported: Variable '{vars}' does not have 'Output in animation' enabled in Model tab",
@@ -47,7 +48,10 @@
     "overwrite_text": "{obj}'s position or size is set by a formula ({terms}). This action replaces that formula with the value you just set, so it will no longer update on its own. Continue?",
     "overwrite_multi_text": "The objects below get their position from a formula. Moving them replaces those formulas with fixed values, so they'll stop following the objects they were linked to:\n{objects}\n\nDo you want to continue?",
     "keep_change": "Replace the formula",
-    "state_invalid": "Invalid"
+    "state_invalid": "Invalid",
+    "btn_details": "Details",
+    "detail_title": "Error details",
+    "detail_title_warning": "Warning details"
   },
   "numeric": {
     "valid": "✓ Valid numerical value",
@@ -822,10 +826,11 @@
     "scope_anim": "Animation Output variable",
     "cat_variables": "Access variables",
     "cat_functions": "Access functions",
-    "cat_objects": "Access scene objects",
+    "cat_objects": "Access scene objects (live link)",
     "self_hint": "this object → fixed value",
     "cat_objects_static": "Animation objects (insert static value)",
-    "static_value_hint": "static value"
+    "static_value_hint": "static value",
+    "live_ref_hint": "live link"
   },
   "settings": {
     "language": "UI Language",
@@ -1539,7 +1544,18 @@
     "sim_restart": "Restart (reset & play)",
     "tip_msg_duration": "Auto-hide duration in seconds (0 = stay until closed)",
     "ph_message": "Notification text...",
-    "ph_var_value": "0, 1, v0*cos(phi)..."
+    "ph_var_value": "0, 1, v0*cos(phi)...",
+    "err_attr_empty": "Attribute name is required",
+    "warn_message_empty": "Message text is empty",
+    "field_when_cond": "When — Condition",
+    "field_if_val": "If — Value",
+    "field_do_var_expr": "Do — Variable formula",
+    "field_do_angle": "Do — Angle (deg)",
+    "field_do_value": "Do — Value",
+    "field_do_message": "Do — Message",
+    "field_do_attr": "Do — Attribute name",
+    "err_fix_before_apply": "Fix invalid fields before applying.",
+    "err_fix_before_test": "Fix invalid action values before testing."
   },
   "model": {
     "cycle_blocked": "Circular algebraic dependency detected ({src} -> {dst}). Use a Cumulate node to break the loop."

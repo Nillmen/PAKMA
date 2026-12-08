@@ -25,8 +25,9 @@
     "err_operators": "Toán tử viết liền nhau không hợp lệ (ví dụ ++, --, //, +*)",
     "err_syntax": "Cú pháp lỗi: {msg}",
     "err_syntax_incomplete": "Biểu thức chưa hoàn chỉnh hoặc thiếu dấu đóng ngoặc",
-    "err_syntax_invalid": "Cú pháp không hợp lệ (kiểm tra toán tử +, -, *, / hoặc vị trí dấu)",
+    "err_syntax_invalid": "Kiểm tra toán tử +, -, *, / hoặc vị trí dấu",
     "err_unterminated_string": "Chuỗi chưa đóng dấu nháy (thiếu dấu nháy đóng)",
+    "err_obj_ref_not_allowed": "Ô này không hỗ trợ tham chiếu thuộc tính đối tượng",
     "err_undefined_var": "Biến chưa định nghĩa: '{vars}'",
     "err_unconnected_var": "Chưa nối dây: Biến '{vars}' cần được nối mũi tên vào khối này bên thẻ Model",
     "err_unexported_var": "Chưa xuất sang Animation: Biến '{vars}' chưa được bật 'Output in animation' bên thẻ Model",
@@ -47,7 +48,10 @@
     "overwrite_text": "Vị trí hoặc kích thước của {obj} đang được xác định bằng công thức ({terms}). Thao tác này sẽ thay công thức đó bằng giá trị bạn vừa đặt, nên nó sẽ không còn tự cập nhật nữa. Bạn có muốn tiếp tục?",
     "overwrite_multi_text": "Các đối tượng dưới đây có vị trí được xác định bằng công thức. Di chuyển chúng sẽ thay các công thức đó bằng giá trị cố định, khiến chúng không còn bám theo đối tượng được liên kết:\n{objects}\n\nBạn có muốn tiếp tục?",
     "keep_change": "Thay công thức",
-    "state_invalid": "Không hợp lệ"
+    "state_invalid": "Không hợp lệ",
+    "btn_details": "Chi tiết",
+    "detail_title": "Chi tiết lỗi",
+    "detail_title_warning": "Chi tiết cảnh báo"
   },
   "numeric": {
     "valid": "✓ Giá trị số hợp lệ",
@@ -822,10 +826,11 @@
     "scope_anim": "Biến Output Animation",
     "cat_variables": "Truy cập biến số",
     "cat_functions": "Truy cập hàm số",
-    "cat_objects": "Truy cập đối tượng trên canvas",
+    "cat_objects": "Đối tượng trên canvas (liên kết sống)",
     "self_hint": "đối tượng này → giá trị cố định",
     "cat_objects_static": "Đối tượng Animation (chèn giá trị tĩnh)",
-    "static_value_hint": "giá trị tĩnh"
+    "static_value_hint": "giá trị tĩnh",
+    "live_ref_hint": "liên kết sống"
   },
   "settings": {
     "language": "Ngôn ngữ giao diện",
@@ -1539,7 +1544,18 @@
     "sim_restart": "Chạy lại từ đầu",
     "tip_msg_duration": "Tự ẩn sau số giây (0 = giữ đến khi đóng)",
     "ph_message": "Nội dung thông báo...",
-    "ph_var_value": "0, 1, v0*cos(phi)..."
+    "ph_var_value": "0, 1, v0*cos(phi)...",
+    "err_attr_empty": "Cần nhập tên thuộc tính",
+    "warn_message_empty": "Nội dung thông báo đang trống",
+    "field_when_cond": "Khi (When) — Điều kiện",
+    "field_if_val": "Nếu (If) — Giá trị",
+    "field_do_var_expr": "Làm (Do) — Công thức biến",
+    "field_do_angle": "Làm (Do) — Góc (độ)",
+    "field_do_value": "Làm (Do) — Giá trị",
+    "field_do_message": "Làm (Do) — Thông báo",
+    "field_do_attr": "Làm (Do) — Tên thuộc tính",
+    "err_fix_before_apply": "Hãy sửa các ô không hợp lệ trước khi áp dụng.",
+    "err_fix_before_test": "Hãy sửa các giá trị hành động lỗi trước khi chạy thử."
   },
   "model": {
     "cycle_blocked": "Phát hiện vòng lặp đại số ({src} -> {dst}). Hãy dùng khối Tích lũy (Cumulate) để ngắt vòng."

@@ -237,6 +237,10 @@ class PolygonPointsSheet(PropertyDialogSheet):
 
     def _build_var_combo(self, available_vars, selected: str, parent) -> QComboBox:
         cb = QComboBox(parent)
+        cb.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        cb.setMinimumContentsLength(10)
         cb.addItem(tr("dialog.point_var_const", "Fixed number"), "")
         if isinstance(available_vars, tuple) and len(available_vars) == 2:
             model_vars, anim_refs = available_vars
@@ -298,7 +302,7 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 w.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
             else:
                 w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-        self._detail_stack.adjustSize()
+        self._detail_stack.updateGeometry()
 
     def _select_vertex(self, index: int):
         if not self._rows:
@@ -419,6 +423,10 @@ class PolygonPointsSheet(PropertyDialogSheet):
         rel_obj_lay.setSpacing(6)
         lbl_obj = QLabel(tr("dialog.point_null_object", "Object") + ":", rel_obj_box)
         obj_combo = QComboBox(rel_obj_box)
+        obj_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        obj_combo.setMinimumContentsLength(10)
         obj_combo.setMinimumWidth(120)
         obj_combo.addItem(tr("dialog.point_select_object", "— Select object —"), "")
         for nm in (target_names or ()):

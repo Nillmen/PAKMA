@@ -78,10 +78,11 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
             self.load_from_model(self.settings_model)
 
     def showEvent(self, event):
-        """Lan dau hien thi: gan nhan status duoi moi o validate (idempotent)."""
-        super().showEvent(event)
+        """Lan dau hien thi: gan nhan status TRUOC super().showEvent de do dung chieu cao ngay khung dau."""
+        self.ensurePolished()
         from gui.input.status_feedback import install_validation_feedback
         install_validation_feedback(self)
+        super().showEvent(event)
 
     def init_ui(self):
         main_layout = QVBoxLayout(self)
@@ -91,9 +92,6 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         # 1. Tab Widget chính (2 tab: General và Calculation). Moi tab duoc boc
         # QScrollArea de khi vuot chieu cao thi cuoc doc (hanh nut ben duoi co dinh).
         self.tab_widget = QTabWidget(self)
-        # Do lai chieu ngang dialog moi lan chuyen tab (2 tab dai/ngan khac nhau).
-        self.tab_widget.currentChanged.connect(
-            lambda *_: self._refit_width_to_content())
 
         tab_general = self._create_general_tab()
         self.tab_widget.addTab(

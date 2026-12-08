@@ -23,7 +23,10 @@ from util.constants import (
 from util.resource_manager import load_stylesheet
 from gui.widget.widget import Widget
 from gui.input.name_line_edit import NameLineEdit
-from gui.dlg.dialog_scroll_fit import DialogWidthAutoFitMixin
+from gui.dlg.dialog_scroll_fit import (
+    DialogWidthAutoFitMixin,
+    install_stable_vscrollbar_gutter,
+)
 from util.i18n import tr
 
 
@@ -65,10 +68,10 @@ class BasePropertyDialog(DialogWidthAutoFitMixin, QDialog):
             [getattr(self, "_form_container", None)])
 
     def showEvent(self, event):
-        """Lan dau tien hien thi: gan nhan status duoi moi o validate (idempotent)."""
-        super().showEvent(event)
+        """Lan dau tien hien thi: gan nhan status TRUOC super().showEvent (idempotent)."""
         from gui.input.status_feedback import install_validation_feedback
         install_validation_feedback(self)
+        super().showEvent(event)
 
     def init_ui(self):
         main_layout = QVBoxLayout(self)
@@ -123,6 +126,7 @@ class BasePropertyDialog(DialogWidthAutoFitMixin, QDialog):
         form_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         form_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         form_scroll.setWidget(form_container)
+        install_stable_vscrollbar_gutter(form_scroll)
         self._form_scroll = form_scroll
 
         # ========== 2. FORM THUỘC TÍNH CƠ BẢN ==========

@@ -45,6 +45,60 @@ def _programmatic_guard(widget, attr: str):
             delattr(widget, attr)
 
 
+class _StableVScrollBarGutter(QObject):
+    """Giu khe co dinh ben phai noi dung QScrollArea bang dung be rong thanh cuon doc
+    khi thanh cuon dang an -> khi thanh cuon hien/an (mo Advanced, bao loi...)
+    toan bo o nhap/Anchor dung yen 0px thay vi nhay -10px sang trai."""
+
+    def __init__(self, scroll: QScrollArea):
+        super().__init__(scroll)
+        self._scroll = scroll
+        sb = scroll.verticalScrollBar()
+        if sb is not None:
+            sb.installEventFilter(self)
+        scroll.installEventFilter(self)
+        self.sync()
+
+    def sync(self) -> None:
+        try:
+            inner = self._scroll.widget()
+            sb = self._scroll.verticalScrollBar()
+        except RuntimeError:
+            return
+        if inner is None or sb is None:
+            return
+        m = inner.contentsMargins()
+        base_r = getattr(inner, "_vscroll_gutter_base_r", None)
+        if base_r is None:
+            base_r = m.right()
+            inner._vscroll_gutter_base_r = base_r
+        sb_w = max(10, sb.width() if (sb.isVisible() and sb.width() > 0) else sb.sizeHint().width())
+        target_r = base_r if sb.isVisible() else (base_r + sb_w)
+        if m.right() != target_r:
+            inner.setContentsMargins(m.left(), m.top(), target_r, m.bottom())
+
+    def eventFilter(self, obj, event):
+        if event.type() in (
+            QEvent.Type.Show,
+            QEvent.Type.Hide,
+            QEvent.Type.Resize,
+            QEvent.Type.LayoutRequest,
+        ):
+            self.sync()
+        return False
+
+
+def install_stable_vscrollbar_gutter(scroll: QScrollArea) -> _StableVScrollBarGutter:
+    """Gan bo giu khe thanh cuon doc co dinh cho QScrollArea (idempotent)."""
+    existing = getattr(scroll, "_stable_vscroll_gutter", None)
+    if isinstance(existing, _StableVScrollBarGutter):
+        existing.sync()
+        return existing
+    gutter = _StableVScrollBarGutter(scroll)
+    scroll._stable_vscroll_gutter = gutter
+    return gutter
+
+
 def make_vscroll_container(content_widget, parent=None, horizontal_off=True):
     """Boc `content_widget` trong mot QScrollArea cuon doc. Tra ve QScrollArea
     (da cham soc content_widget, khong giu lai tham chieu ben ngoai).
@@ -60,6 +114,7 @@ def make_vscroll_container(content_widget, parent=None, horizontal_off=True):
         else Qt.ScrollBarPolicy.ScrollBarAsNeeded)
     scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
     scroll.setWidget(content_widget)
+    install_stable_vscrollbar_gutter(scroll)
     return scroll
 
 
@@ -103,6 +158,8 @@ class DialogWidthAutoFitMixin:
         self._in_autofit_resize = False
         self._in_autofit_move = False
         self._initial_autofit_settling = False
+        self._autofit_settled = False
+        self._autofit_show_scheduled = False
         for c in self._autofit_containers:
             c.installEventFilter(self)
         self._autofit_width_to_content()
@@ -112,8 +169,31 @@ class DialogWidthAutoFitMixin:
 
     def _end_initial_autofit_settle(self):
         self._initial_autofit_settling = False
+        self._autofit_settled = True
         self._user_resized = False
         self._user_moved = False
+
+    def _finish_initial_autofit(self):
+        try:
+            if self.isVisible() and not getattr(self, "_user_resized", False):
+                self._refit_width_to_content()
+        except RuntimeError:
+            return
+        finally:
+            self._autofit_settled = True
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if hasattr(self, "_autofit_containers") and not getattr(self, "_autofit_show_scheduled", False):
+            self._autofit_show_scheduled = True
+            QTimer.singleShot(0, self._finish_initial_autofit)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange and hasattr(self, "_autofit_containers"):
+            if self.isVisible() and not getattr(self, "_width_fit_pending", False):
+                self._width_fit_pending = True
+                QTimer.singleShot(0, self._refit_width_to_content)
 
     def _apply_autofit_resize(self, width: int, height: int) -> bool:
         if width == self.width() and height == self.height():
@@ -172,6 +252,7 @@ class DialogWidthAutoFitMixin:
             sb_w = 0
         for c in getattr(self, "_autofit_containers", []):
             try:
+                c.ensurePolished()
                 w = max(c.sizeHint().width(),
                         c.minimumSizeHint().width()) + chrome_w + sb_w + 18
             except Exception:
@@ -258,9 +339,11 @@ class DialogWidthAutoFitMixin:
         containers = getattr(self, "_autofit_containers", None)
         if (containers and obj in containers
                 and event.type() == QEvent.Type.LayoutRequest
+                and not getattr(self, "_autofit_settled", False)
                 and not getattr(self, "_width_fit_pending", True)):
-            # Debounce: nhieu LayoutRequest lien tiep trong 1 lan bien thien
-            # layout -> chi do dung 1 lan o cuoi vong su kien.
+            # Chi tu dong do lai o pha mo hop thoai ban dau; sau khi hop thoai da
+            # on dinh (_autofit_settled=True), thao tac bam tab/checkbox/combo/bao loi
+            # KHONG duoc lam nhay kich thuoc hay day vi tri cua so.
             self._width_fit_pending = True
             QTimer.singleShot(0, self._refit_width_to_content)
         return super().eventFilter(obj, event)
@@ -366,7 +449,14 @@ class GroupTitleClearanceFilter(QObject):
         if isinstance(obj, QGroupBox) and event.type() in self.WATCHED:
             extra = apply_group_title_clearance(obj)
             if extra:
-                self._schedule_height_refit(obj, extra)
+                try:
+                    win = obj.window()
+                except RuntimeError:
+                    return False
+                # Chi keo cao cua so luc moi mo hoac doi co chu (FontChange); tranh
+                # lam nhay chieu cao hop thoai khi user bam mo tab / muc con sau do.
+                if event.type() == QEvent.Type.FontChange or not getattr(win, "_autofit_settled", False):
+                    self._schedule_height_refit(obj, extra)
         return False
 
     def _schedule_height_refit(self, grp: QGroupBox, extra: int) -> None:

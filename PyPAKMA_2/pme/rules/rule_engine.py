@@ -26,6 +26,7 @@ from pme.rules.triggers import (
     lookup_state_var,
     read_widget_scalar,
     read_widget_value_tuple,
+    resolve_rhs_value,
 )
 from util.constants.event_rule_constants import (
     ACTION_SET_VAR,
@@ -203,14 +204,19 @@ class RuleEngine:
         item_map = build_item_map(items)
         if trigger_type == TRIGGER_ON_START and not self._snapshots_seeded:
             self._seed_initial_snapshots(item_map, scene)
-        ctx = self._make_context(state)
+        eval_state = (
+            state
+            if (state is not None and "t" in state)
+            else {**(state or {}), "t": float(t)}
+        )
+        ctx = self._make_context(eval_state)
         fired_count = 0
         for rule in self._ruleset.rules:
             if not rule.enabled or rule.when.type != trigger_type:
                 continue
             if rule.id in self._fired_once_ids:
                 continue
-            if not evaluate_condition(rule.condition, state, item_map):
+            if not evaluate_condition(rule.condition, eval_state, item_map):
                 continue
             summary = _format_rule_summary(rule)
             if rule.delay_s > 0.0 and trigger_type == TRIGGER_ON_START:
@@ -241,7 +247,11 @@ class RuleEngine:
         if not self._snapshots_seeded:
             self._seed_initial_snapshots(item_map, scene)
 
-        ctx = self._make_context(state)
+        eval_state: Dict[str, float] = dict(state) if state else {}
+        eval_state.setdefault("t", float(t))
+        if dt > 0.0:
+            eval_state.setdefault("dt", float(dt))
+        ctx = self._make_context(eval_state)
         fired_count = 0
 
         # 1. Thuc thi cac hanh dong delay da den han theo t
@@ -301,9 +311,10 @@ class RuleEngine:
                     self._prev_truth[rule.id] = curr_ov
                     triggered = check_edge(prev_ov, curr_ov, w.edge)
             elif w.type == TRIGGER_VAR_COND:
-                val = lookup_state_var(state, w.var)
+                val = lookup_state_var(eval_state, w.var)
                 if val is not None:
-                    curr_truth = compare_values(val, w.op, w.value)
+                    rhs = resolve_rhs_value(w.value, eval_state)
+                    curr_truth = compare_values(val, w.op, rhs)
                     prev_truth = self._prev_truth.get(rule.id)
                     self._prev_truth[rule.id] = curr_truth
                     triggered = check_edge(prev_truth, curr_truth, w.edge)
@@ -317,7 +328,7 @@ class RuleEngine:
 
             if not triggered:
                 continue
-            if not evaluate_condition(rule.condition, state, item_map):
+            if not evaluate_condition(rule.condition, eval_state, item_map):
                 continue
             if not self._scheduler.can_fire_cooldown(rule.id, t, rule.cooldown_s):
                 continue

@@ -216,6 +216,8 @@ class PinDialogSheet(PropertyDialogSheet):
             self._loading = False
 
     def save_properties(self, model: WidgetModel):
+        for _ed in (self.edit_x, self.edit_y, self.edit_angle):
+            _ed.normalize_self_refs()
         # 1. Lưu tọa độ vị trí
         tx = self.edit_x.text().strip()
         try:

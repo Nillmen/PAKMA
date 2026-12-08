@@ -511,5 +511,210 @@ def test_event_board_combos_and_timing_bar_not_clipped(qtbot):
     )
 
 
+def test_event_board_live_validation_and_save_guard(qtbot, monkeypatch):
+    """Kiểm tra Live Validation (OK/WARN/BLOCK), ẩn @o, Save Guard khi Apply/Test, và auto-apply không chặn."""
+    from PyQt6.QtWidgets import QMessageBox
+    from gui.input.formula_line_edit import SEVERITY_BLOCK, SEVERITY_OK, SEVERITY_WARN
+    from util.constants.event_rule_constants import (
+        ACTION_ROTATE_TO,
+        ACTION_SET_ATTR,
+        ACTION_SET_TEXT,
+        ACTION_SET_VALUE,
+        ACTION_SET_VAR,
+        ACTION_SHOW_MESSAGE,
+        TRIGGER_SIM_TIME,
+        TRIGGER_VAR_COND,
+    )
+
+    doc, _panel, board = _setup_bouncing_ball_board(qtbot)
+    warn_calls = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **kw: warn_calls.append(a))
+
+    board.add_new_rule()
+    ed = board.editor
+    ed.cmb_trigger.setCurrentIndex(ed.cmb_trigger.findData(TRIGGER_VAR_COND))
+    ed.cmb_var.setCurrentIndex(ed.cmb_var.findData("h"))
+    ed.cmb_op.setCurrentText("<=")
+
+    # 1. Ô công thức Event Board dùng profile không @o (object_ref_mode == "none")
+    assert ed.edit_threshold.effective_object_ref_mode() == "none"
+    assert ed.edit_if_val.effective_object_ref_mode() == "none"
+    row = ed._action_rows[0]
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_SET_VAR))
+    assert row.edit_val.effective_object_ref_mode() == "none"
+
+    # Kiểm tra popup '@' chỉ có @v và @f, không có @o
+    row.edit_val.setText("@")
+    row.edit_val.setCursorPosition(1)
+    row.edit_val._check_and_trigger_completer()
+    popup_items = [it[0] for it in row.edit_val._completer.all_items]
+    assert "@v" in popup_items and "@f" in popup_items and "@o" not in popup_items
+    row.edit_val._completer.hide()
+
+    # 2. Set model variable: hợp lệ (-e * v, v^2) -> OK, nhãn lỗi ẩn
+    ed.edit_threshold.setText("0")
+    row.edit_val.setText("-e * v")
+    row.edit_val._run_validation()
+    assert row.edit_val.is_valid() is True
+    assert row.edit_val.severity() == SEVERITY_OK
+    assert row._lbl_val_status.isVisible() is False
+
+    row.edit_val.setText("v^2")
+    row.edit_val._run_validation()
+    assert row.edit_val.is_valid() is True
+    assert row.edit_val.severity() == SEVERITY_OK
+
+    # 3. Biến lạ (-ee * v) -> WARN (vàng), vẫn cho Apply, Status = Warn
+    row.edit_val.setText("-ee * v")
+    row.edit_val.editingFinished.emit()
+    assert row.edit_val.is_valid() is True
+    assert row.edit_val.severity() == SEVERITY_WARN
+    assert "⚠" in row._lbl_val_status.text()
+    board.apply_editor_to_selected_rule()
+    assert len(warn_calls) == 0
+    assert board.table.item(0, board.COL_STATUS).text() == "Warn"
+
+    # 4. Cú pháp sai (-e *) hoặc tham chiếu vật thể (circle1.centerx) -> BLOCK, Apply bị Save Guard chặn
+    saved_before = doc.settings.event_rules_json
+    row = ed._action_rows[0]
+    row.edit_val.setText("-e *")
+    row.edit_val.editingFinished.emit()
+    assert row.edit_val.is_valid() is False
+    assert row.edit_val.severity() == SEVERITY_BLOCK
+    assert "⚠" in row._lbl_val_status.text()
+    board.apply_editor_to_selected_rule()
+    assert len(warn_calls) == 1
+    assert doc.settings.event_rules_json == saved_before
+    assert board.lbl_status.property("statusState") == "error"
+    # Test cũng bị chặn khi action lỗi
+    assert board.test_selected_rule() == 0
+
+    # Tham chiếu thuộc tính đối tượng bị chặn ở Event Board
+    for bad_ref in ("<circle1>.centerx", "circle1.centerx"):
+        row.edit_val.setText(bad_ref)
+        row.edit_val._run_validation()
+        assert row.edit_val.is_valid() is False, bad_ref
+
+    # 5. Auto-apply (đổi dòng / flush_pending_edits) KHÔNG bật popup modal, giữ Status = Error trên bảng
+    row.edit_val.setText("-e *")
+    prev_warn_count = len(warn_calls)
+    board.flush_pending_edits()
+    assert len(warn_calls) == prev_warn_count
+    assert board.table.item(0, board.COL_STATUS).text() == "Error"
+    assert board.table.item(0, board.COL_STATUS).toolTip() != ""
+
+    # 6. When (TRIGGER_VAR_COND) & If (Variable) chấp nhận công thức và chặn lỗi cú pháp
+    row = ed._action_rows[0]
+    row.edit_val.setText("-e * v")
+    ed.edit_threshold.setText("-e * v")
+    ed.edit_threshold._run_validation()
+    assert ed.edit_threshold.is_valid() is True
+    assert ed.edit_threshold.severity() == SEVERITY_OK
+
+    ed.cb_if.setChecked(True)
+    ed.cmb_if_kind.setCurrentIndex(ed.cmb_if_kind.findData("var"))
+    ed.edit_if_val.setText("1 + (")
+    ed.edit_if_val._run_validation()
+    assert ed.edit_if_val.is_valid() is False
+    board.apply_editor_to_selected_rule()
+    assert len(warn_calls) == prev_warn_count + 1
+    ed.edit_if_val.setText("-1.2")
+    ed.edit_if_val._run_validation()
+    assert ed.edit_if_val.is_valid() is True
+
+    # 7. Simulation time: chặn âm và chữ, nhận >= 0
+    ed.cb_if.setChecked(False)
+    ed.cmb_trigger.setCurrentIndex(ed.cmb_trigger.findData(TRIGGER_SIM_TIME))
+    ed.edit_threshold.setText("-1")
+    ed.edit_threshold._run_validation()
+    assert ed.edit_threshold.is_valid() is False
+    ed.edit_threshold.setText("abc")
+    ed.edit_threshold._run_validation()
+    assert ed.edit_threshold.is_valid() is False
+    ed.edit_threshold.setText("2.5")
+    ed.edit_threshold._run_validation()
+    assert ed.edit_threshold.is_valid() is True
+
+    # 8. Các loại hành động khác: Rotate, Set value, Set attr, Show message, Set text
+    row = ed._action_rows[0]
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_ROTATE_TO))
+    row.edit_val.setText("abc")
+    row.edit_val._run_validation()
+    assert row.edit_val.is_valid() is False
+    row.edit_val.setText("45,5")
+    row.edit_val._run_validation()
+    assert row.edit_val.is_valid() is True
+
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_SET_VALUE))
+    row.edit_val.setText("")
+    row.edit_val._run_validation()
+    assert row.edit_val.is_valid() is False
+    row.edit_val.setText("0")
+    row.edit_val._run_validation()
+    assert row.edit_val.is_valid() is True
+
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_SET_ATTR))
+    row.edit_attr.setText("")
+    row.edit_attr._run_validation()
+    assert row.edit_attr.is_valid() is False
+    row.edit_attr.setText("alpha")
+    row.edit_attr._run_validation()
+    assert row.edit_attr.is_valid() is True
+
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_SHOW_MESSAGE))
+    row.edit_val.setText("")
+    row.edit_val._run_validation()
+    assert row.edit_val.is_valid() is True  # WARN, không chặn Apply
+    assert row.edit_val.severity() == SEVERITY_WARN
+
+    row.cmb_action.setCurrentIndex(row.cmb_action.findData(ACTION_SET_TEXT))
+    row.edit_val.setText("Clicked! (test")
+    row.edit_val._run_validation()
+    assert row.edit_val.is_valid() is True
+    assert row.edit_val.severity() == SEVERITY_OK
+
+
+def test_event_rule_engine_evaluates_formula_thresholds_and_power():
+    """RuleEngine chấm ngưỡng công thức cho When (var_cond), If (var) và toán tử lũy thừa '^' trong Do."""
+    from model.event_rules import ActionSpec, ConditionSpec, EventRule, EventRuleSet, TriggerSpec
+    from pme.rules.rule_engine import RuleEngine
+    from util.constants.event_rule_constants import ACTION_SET_VAR, EDGE_ENTER, TRIGGER_VAR_COND
+
+    assigned = {}
+
+    def _set_var(name, val):
+        assigned[name] = val
+
+    rule = EventRule(
+        id="r_bounce_formula",
+        owner="h",
+        when=TriggerSpec(type=TRIGGER_VAR_COND, var="h", op="<=", value="h_floor + 0.1", edge=EDGE_ENTER),
+        condition=ConditionSpec(kind="var", name="v", op="<", value="-v_stop"),
+        do=[
+            ActionSpec(action=ACTION_SET_VAR, target="v", value="-e * v"),
+            ActionSpec(action=ACTION_SET_VAR, target="energy", value="0.5 * v^2 + t"),
+        ],
+    )
+    eng = RuleEngine()
+    eng.set_action_hooks(set_var=_set_var)
+    eng.load_ruleset(EventRuleSet(rules=[rule]))
+
+    # Bước 1: h = 5.0 > h_floor + 0.1 -> chưa kích hoạt
+    assert eng.tick(0.5, {"h": 5.0, "h_floor": 0.0, "v": -4.0, "v_stop": 1.2, "e": 0.8}, None, []) == 0
+    assert assigned == {}
+
+    # Bước 2: h = 0.05 <= 0.1 nhưng |v| = 0.5 < v_stop = 1.2 (v = -0.5 không nhỏ hơn -1.2) -> If sai, không chạy
+    assert eng.tick(1.0, {"h": 0.05, "h_floor": 0.0, "v": -0.5, "v_stop": 1.2, "e": 0.8}, None, []) == 0
+    assert assigned == {}
+
+    # Reset trạng thái cạnh rồi thử v = -5.0 < -v_stop = -1.2 -> kích hoạt và tính đúng cả '^' lẫn biến 't'
+    # Lưu ý: Action #1 cập nhật v = -0.8 * (-5.0) = 4.0 vào state trước khi Action #2 tính 0.5 * v^2 + t = 9.5
+    eng.reset_runtime()
+    assert eng.tick(1.5, {"h": 0.05, "h_floor": 0.0, "v": -5.0, "v_stop": 1.2, "e": 0.8}, None, []) == 1
+    assert abs(assigned["v"] - 4.0) < 1e-9
+    assert abs(assigned["energy"] - (0.5 * 16.0 + 1.5)) < 1e-9
+
+
+
 
 

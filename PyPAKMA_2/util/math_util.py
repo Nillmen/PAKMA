@@ -2,8 +2,10 @@
 Hỗ trợ tính toán và đánh giá biểu thức toán học an toàn cho mô phỏng vật lý và đồ thị.
 Hỗ trợ các hàm chuẩn: sin, cos, tan, exp, sqrt, abs, log, min, max, pi, e.
 """
+import ast
 import math
-from typing import Dict, Any, Optional, Tuple
+import re
+from typing import Dict, Any, Iterable, Optional, Tuple
 
 # Danh mục hàm toán học an toàn được phép sử dụng trong biểu thức
 SAFE_MATH_FUNCTIONS = {
@@ -65,6 +67,116 @@ def clear_math_cache():
     _COMPILE_CACHE.clear()
 
 
+def normalize_power_operator(expr: str) -> str:
+    """Chuyển toán tử lũy thừa '^' thành '**' ngoài chuỗi trích dẫn (tránh XOR bitwise của Python)."""
+    if "^" not in expr:
+        return expr
+    out = []
+    quote = None
+    escaped = False
+    for ch in expr:
+        if escaped:
+            out.append(ch)
+            escaped = False
+            continue
+        if quote is not None:
+            out.append(ch)
+            if ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+        elif ch == "^":
+            out.append("**")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+_INVALID_CONSECUTIVE_OPS_RE = re.compile(r"\+\+|-{2,}|//|[-+/][*]|[+*/][/]|[*][/+]")
+_MATH_BUILTIN_NAMES = frozenset(SAFE_MATH_FUNCTIONS.keys()) | frozenset({
+    "t", "dt", "t0", "t_start", "t_end", "True", "False",
+})
+
+
+def validate_math_expression(
+    expr: str,
+    known_vars: Optional[Iterable[str]] = None,
+) -> Tuple[str, str, str]:
+    """Kiểm tra cú pháp biểu thức toán học thuần Python (0 phụ thuộc Qt/GUI).
+
+    Trả về ``(severity, code, detail)`` với ``severity`` thuộc ``{"ok", "warn", "block"}``:
+      - ``block``: rỗng, thiếu/thừa ngoặc, toán tử liên tiếp sai, lỗi cú pháp AST.
+      - ``warn`` : cú pháp đúng nhưng gọi hàm lạ hoặc dùng biến chưa có trong ``known_vars``.
+      - ``ok``   : biểu thức hợp lệ hoàn toàn.
+    """
+    clean = (expr or "").strip()
+    if not clean:
+        return ("block", "empty_formula", "Expression cannot be empty.")
+
+    open_p = clean.count("(")
+    close_p = clean.count(")")
+    if open_p > close_p:
+        return ("block", "paren_mismatch", f"Missing {open_p - close_p} closing parenthesis ')'.")
+    if close_p > open_p:
+        return ("block", "paren_mismatch", f"Extra {close_p - open_p} closing parenthesis ')'.")
+
+    if _INVALID_CONSECUTIVE_OPS_RE.search(clean):
+        return ("block", "invalid_formula", "Invalid consecutive operators.")
+
+    if re.search(r"<[A-Za-z_]\w*>\s*\.|(?:^|[+\-*/(,=])\s*<[A-Za-z_]\w*>", clean):
+        return ("block", "invalid_formula", "Object references are not supported in this formula.")
+
+    norm = normalize_power_operator(clean)
+    try:
+        tree = ast.parse(norm, mode="eval")
+    except SyntaxError as exc:
+        msg = exc.msg or "Invalid syntax"
+        return ("block", "invalid_formula", f"Syntax error: {msg}")
+    except Exception as exc:
+        return ("block", "invalid_formula", f"Syntax error: {exc}")
+
+    # Khong cho phep thuoc tinh/tham chieu vat the <obj>.prop trong bieu thuc tinh toan thuan
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            return ("block", "invalid_formula", "Object attribute references are not supported in this formula.")
+
+    called = {
+        n.func.id for n in ast.walk(tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+    }
+    names = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name)]
+    known_low = (
+        {str(v).strip().lower() for v in known_vars if str(v).strip()}
+        if known_vars is not None
+        else None
+    )
+    builtins_low = {b.lower() for b in _MATH_BUILTIN_NAMES}
+
+    unknown_funcs = []
+    unknown_vars = []
+    for name in names:
+        low = name.lower()
+        if low in builtins_low:
+            continue
+        if name in called:
+            if name not in unknown_funcs:
+                unknown_funcs.append(name)
+            continue
+        if known_low is not None and low not in known_low:
+            if name not in unknown_vars:
+                unknown_vars.append(name)
+
+    if unknown_funcs:
+        return ("warn", "unknown_func", f"Unknown function(s): {', '.join(unknown_funcs)}")
+    if unknown_vars:
+        return ("warn", "unknown_var", f"Undefined variable(s): {', '.join(unknown_vars)}")
+    return ("ok", "", "")
+
+
 def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Any:
     """
     Đánh giá an toàn biểu thức toán học hoặc định dạng chuỗi với các biến số trong context.
@@ -81,7 +193,8 @@ def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Any:
     if not clean_expr:
         return None
 
-    code = _compile_term(clean_expr)
+    compiled_expr = normalize_power_operator(clean_expr) if "^" in clean_expr else clean_expr
+    code = _compile_term(compiled_expr)
     if code is None:
         # Mã màu hex / tên màu không có dấu nháy đơn vẫn được giữ nguyên.
         return clean_expr if clean_expr.startswith("#") else None

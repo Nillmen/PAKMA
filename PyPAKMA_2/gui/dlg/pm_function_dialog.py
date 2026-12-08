@@ -7,6 +7,7 @@ from util.constants import LBL_FORMULA, LBL_OUTPUT_ANIMATION
 from util.i18n import tr
 from gui.dlg.base_dialog import BasePropertyDialog
 from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.status_feedback import create_status_label
 
 
 class PMFunctionDialog(BasePropertyDialog):
@@ -21,8 +22,8 @@ class PMFunctionDialog(BasePropertyDialog):
         self.edit_formula.setText(formula_str)
         self.edit_formula.setPlaceholderText(tr('dialog.ph_func_formula', "Function formula (e.g. sin(omega*t), Ur/R...)"))
 
-        self.lbl_formula_status = QLabel("")
-        self.lbl_formula_status.setObjectName("formulaStatusLabel")
+        self.lbl_formula_status = create_status_label(self, retain_slot=True)
+        self.lbl_formula_status._field = self.edit_formula
         self.edit_formula.set_status_label(self.lbl_formula_status)
 
         layout.addRow(tr('dialog.lbl_formula', LBL_FORMULA), self.edit_formula)

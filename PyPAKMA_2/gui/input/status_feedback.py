@@ -23,10 +23,12 @@ widget khong can biet ve layout; install chi la cau noi widget <-> label.
 """
 from typing import List, Optional, Tuple
 
-from PyQt6.QtCore import QEvent, QObject, QTimer
+from PyQt6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
-    QWidget, QLabel, QLineEdit, QLayout, QFormLayout, QGridLayout, QVBoxLayout,
-    QHBoxLayout, QSizePolicy,
+    QApplication, QFrame, QGraphicsDropShadowEffect, QWidget, QLabel, QLineEdit,
+    QLayout, QFormLayout, QGridLayout, QVBoxLayout, QHBoxLayout, QScrollArea,
+    QSizePolicy, QToolButton,
 )
 
 from util.i18n import tr
@@ -78,18 +80,378 @@ def _has_validation_contract(widget: QWidget) -> bool:
     )
 
 
-def create_status_label(parent: Optional[QWidget] = None) -> QLabel:
-    """Tao nhan thong bao trang thai dat ben duoi o nhap (style tap trung QSS)."""
-    label = QLabel("", parent)
-    label.setObjectName("formulaStatusLabel")
-    label.setProperty("status", "neutral")
-    label.setWordWrap(True)
-    # Bao dam layout khong nen chieu cao duoi muc text can (tranh cut off).
-    label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
-    label.setTextInteractionFlags(
-        label.textInteractionFlags()
-    )
-    return label
+def _status_line_height(label: QLabel) -> int:
+    """Chieu cao co dinh dung 1 dong cho nhan loi (tu tang theo font he thong)."""
+    return max(16, label.fontMetrics().height() + 2)
+
+
+def _elide_status_text(label: QLabel, full_text: str) -> str:
+    if not full_text:
+        return ""
+    w = label.width()
+    if w <= 30:
+        return full_text
+    return label.fontMetrics().elidedText(full_text, Qt.TextElideMode.ElideRight, max(24, w - 2))
+
+
+def set_status_label_retain_slot(label: QLabel, retain: bool) -> None:
+    """Bat/tat giu cho co dinh khi nhan an (retain=True -> hien/an loi 0px giat doc)."""
+    sp = label.sizePolicy()
+    want = bool(retain)
+    if sp.retainSizeWhenHidden() != want:
+        sp.setRetainSizeWhenHidden(want)
+        label.setSizePolicy(sp)
+        label.updateGeometry()
+
+
+def _screen_available_bounds(anchor: Optional[QWidget], global_pos: QPoint) -> QRect:
+    """Vung kha dung cua man hinh chua `anchor`/`global_pos` (khong phu thuoc gui.dlg)."""
+    app = QApplication.instance()
+    screen = None
+    if app is not None:
+        try:
+            screen = app.screenAt(global_pos)
+        except Exception:
+            screen = None
+    if screen is None and anchor is not None:
+        try:
+            screen = anchor.screen()
+        except Exception:
+            screen = None
+    if screen is None and app is not None:
+        screen = app.primaryScreen()
+    if screen is not None:
+        geom = screen.availableGeometry()
+        if geom.isValid() and geom.width() > 0 and geom.height() > 0:
+            return QRect(geom)
+    return QRect(0, 0, 1280, 800)
+
+
+def _repolish_status_prop(widget: QWidget, status_qss: str) -> None:
+    if widget.property("status") != status_qss:
+        widget.setProperty("status", status_qss)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+
+def _detail_header_title(label: QLabel, status_qss: str) -> str:
+    """Tieu de ngan cho popover chi tiet loi/canh bao, kem ten truong neu co."""
+    if status_qss == "warning":
+        base = tr("formula.detail_title_warning", "Warning details")
+    else:
+        base = tr("formula.detail_title", "Error details")
+    fld = getattr(label, "_field", None)
+    fld_name = _find_human_field_label(fld) if fld is not None else ""
+    if fld_name:
+        return f"{base} — {fld_name}"
+    return base
+
+
+class _StatusDetailPopover(QWidget):
+    """Popover noi khong chan thao tac (Popup) hien toan bo thong bao loi/canh bao.
+
+    - Tu dong khi bam ra ngoai hoac nhan Esc.
+    - Cho phep boi den copy chu (TextSelectableByMouse).
+    - Tu kep trong man hinh & lat len tren neu sat mep duoi.
+    - Style 100% trong resources/style/dialog.qss (#formulaDetailPopover*).
+    """
+
+    _SHADOW_MARGIN = 6
+
+    def __init__(self, parent: Optional[QWidget] = None):
+        super().__init__(
+            parent,
+            Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint,
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setObjectName("formulaDetailPopoverHost")
+
+        outer = QVBoxLayout(self)
+        m = self._SHADOW_MARGIN
+        outer.setContentsMargins(m, m, m, m)
+        outer.setSpacing(0)
+
+        self._card = QFrame(self)
+        self._card.setObjectName("formulaDetailPopover")
+        self._card.setProperty("status", "invalid")
+        outer.addWidget(self._card)
+
+        shadow = QGraphicsDropShadowEffect(self._card)
+        shadow.setBlurRadius(14)
+        shadow.setColor(QColor(15, 23, 42, 60))
+        shadow.setOffset(0, 3)
+        self._card.setGraphicsEffect(shadow)
+
+        card_lay = QVBoxLayout(self._card)
+        card_lay.setContentsMargins(12, 9, 8, 10)
+        card_lay.setSpacing(6)
+
+        hdr = QHBoxLayout()
+        hdr.setContentsMargins(0, 0, 0, 0)
+        hdr.setSpacing(8)
+        self.header_label = QLabel("", self._card)
+        self.header_label.setObjectName("formulaDetailHeader")
+        self.header_label.setProperty("status", "invalid")
+        self.header_label.setWordWrap(False)
+        hdr.addWidget(self.header_label, 1)
+
+        self.close_button = QToolButton(self._card)
+        self.close_button.setObjectName("formulaDetailCloseBtn")
+        self.close_button.setText("\u00d7")
+        self.close_button.setAutoRaise(True)
+        self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.close_button.clicked.connect(self.close)
+        hdr.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        card_lay.addLayout(hdr)
+
+        self._scroll = QScrollArea(self._card)
+        self._scroll.setObjectName("formulaDetailScroll")
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        self.body_label = QLabel("", self._scroll)
+        self.body_label.setObjectName("formulaDetailBody")
+        self.body_label.setWordWrap(True)
+        self.body_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.body_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._scroll.setWidget(self.body_label)
+        card_lay.addWidget(self._scroll)
+
+    def status_text(self) -> str:
+        return self.body_label.text()
+
+    def show_for(
+        self,
+        anchor_label: QWidget,
+        title: str,
+        full_text: str,
+        status_qss: str,
+    ) -> None:
+        tone = status_qss if status_qss in ("invalid", "warning") else "invalid"
+        _repolish_status_prop(self._card, tone)
+        _repolish_status_prop(self.header_label, tone)
+
+        body_text = full_text[2:].strip() if full_text.startswith("\u26a0 ") else full_text.strip()
+        if not body_text:
+            body_text = full_text
+
+        self.header_label.setText(f"\u26a0 {title}")
+        self.body_label.setText(body_text)
+
+        g_bl = anchor_label.mapToGlobal(QPoint(0, anchor_label.height()))
+        g_tl = anchor_label.mapToGlobal(QPoint(0, 0))
+        avail = _screen_available_bounds(anchor_label, g_bl)
+
+        max_card_w = min(380, max(240, avail.width() - 32))
+        min_card_w = min(240, max_card_w)
+        hdr_w = self.header_label.fontMetrics().horizontalAdvance(self.header_label.text()) + 48
+        body_one_line_w = self.body_label.fontMetrics().horizontalAdvance(body_text) + 32
+        card_w = max(min_card_w, min(max_card_w, max(hdr_w, body_one_line_w)))
+        text_w = max(160, card_w - 24)
+
+        self.body_label.setFixedWidth(text_w)
+        body_h = self.body_label.heightForWidth(text_w)
+        if body_h <= 0:
+            body_h = self.body_label.sizeHint().height()
+        body_h = max(18, body_h + 4)
+
+        max_body_h = min(220, max(100, avail.height() - 120))
+        if body_h > max_body_h:
+            self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+            self.body_label.setFixedWidth(max(140, text_w - 14))
+            self._scroll.setFixedHeight(max_body_h)
+        else:
+            self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self._scroll.setFixedHeight(body_h)
+
+        self._card.setFixedWidth(card_w)
+        self.adjustSize()
+
+        m = self._SHADOW_MARGIN
+        pop_w = self.width()
+        pop_h = self.height()
+
+        px = g_tl.x() - m
+        min_x = avail.left() + 4 - m
+        max_x = avail.right() - pop_w + m - 4
+        if max_x >= min_x:
+            px = max(min_x, min(px, max_x))
+
+        py = g_bl.y() + 2 - m
+        if py + pop_h - m > avail.bottom() - 6:
+            py = g_tl.y() - pop_h + m - 2
+            min_y = avail.top() + 4 - m
+            if py < min_y:
+                py = min_y
+
+        self.move(px, py)
+        host_win = anchor_label.window()
+        if host_win is not None and host_win.testAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen):
+            self.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+        self.show()
+        self.raise_()
+
+
+class _StatusFeedbackLabel(QLabel):
+    """Nhan 1 dong co dinh cho thong bao loi/canh bao, kem nut 'Chi tiet' thong minh.
+
+    - Giu khe 1 dong co dinh (0px giat doc & ngang khi loi hien/an).
+    - Khi cau thong bao VUA du chieu rong: hien du cau, KHONG hien nut 'Chi tiet'.
+    - Khi cau thong bao VUOT chieu rong (bi cat '...'): tu hien nut 'Chi tiet'
+      (bam nut hoac bam dong loi de mo popover khong chan thao tac, copy duoc chu).
+    """
+
+    def __init__(self, parent: Optional[QWidget] = None, *, retain_slot: bool = True):
+        super().__init__("", parent)
+        self.setObjectName("formulaStatusLabel")
+        self.setProperty("status", "neutral")
+        self.setWordWrap(False)
+        self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.setMinimumWidth(0)
+        self.setFixedHeight(_status_line_height(self))
+        sp = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        sp.setRetainSizeWhenHidden(bool(retain_slot))
+        self.setSizePolicy(sp)
+
+        self._full_status_text: str = ""
+        self._status_qss: str = "neutral"
+        self._is_truncated: bool = False
+        self._popover: Optional[_StatusDetailPopover] = None
+
+        self._btn_details = QToolButton(self)
+        self._btn_details.setObjectName("formulaStatusDetailsBtn")
+        self._btn_details.setProperty("status", "neutral")
+        self._btn_details.setText(tr("formula.btn_details", "Details"))
+        self._btn_details.setAutoRaise(True)
+        self._btn_details.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_details.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._btn_details.hide()
+        self._btn_details.clicked.connect(self.open_details)
+
+    def is_truncated(self) -> bool:
+        return self._is_truncated
+
+    def full_status_text(self) -> str:
+        return self._full_status_text
+
+    def close_details(self) -> None:
+        if self._popover is not None:
+            try:
+                if self._popover.isVisible():
+                    self._popover.close()
+            except RuntimeError:
+                self._popover = None
+
+    def set_status_content(self, full_text: str, status_qss: str = "neutral") -> None:
+        tone = status_qss or "neutral"
+        _repolish_status_prop(self, tone)
+        _repolish_status_prop(self._btn_details, tone)
+        self._full_status_text = full_text or ""
+        self._status_qss = tone
+        self.setToolTip(self._full_status_text)
+        if not self._full_status_text:
+            self.close_details()
+        self._sync_elide_and_details()
+
+    def _sync_elide_and_details(self) -> None:
+        full = self._full_status_text
+        if not full:
+            self._is_truncated = False
+            self._btn_details.hide()
+            self.unsetCursor()
+            if self.text():
+                self.setText("")
+            return
+
+        w = self.width()
+        # Headless / chua duoc layout chia chieu rong -> giu nguyen cau day du.
+        if w <= 60:
+            self._is_truncated = False
+            self._btn_details.hide()
+            self.unsetCursor()
+            if self.text() != full:
+                self.setText(full)
+            return
+
+        fm = self.fontMetrics()
+        if fm.horizontalAdvance(full) <= w - 2:
+            self._is_truncated = False
+            self._btn_details.hide()
+            self.unsetCursor()
+            if self.text() != full:
+                self.setText(full)
+            return
+
+        # Noi dung vuot qua chieu rong hien tai -> elide + dat nut 'Chi tiet' ngay sau dau '...'
+        self._is_truncated = True
+        btn_text = tr("formula.btn_details", "Details")
+        if self._btn_details.text() != btn_text:
+            self._btn_details.setText(btn_text)
+        btn_fm = self._btn_details.fontMetrics()
+        btn_w = max(self._btn_details.sizeHint().width(), btn_fm.horizontalAdvance(btn_text) + 10)
+        gap = 4
+        text_avail = max(24, w - btn_w - gap - 2)
+        elided = fm.elidedText(full, Qt.TextElideMode.ElideRight, text_avail)
+        if self.text() != elided:
+            self.setText(elided)
+        elided_w = fm.horizontalAdvance(elided)
+        bx = min(elided_w + gap, max(0, w - btn_w))
+        self._btn_details.setGeometry(bx, 0, btn_w, self.height())
+        self._btn_details.show()
+        self._btn_details.raise_()
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def open_details(self) -> None:
+        if not self._full_status_text:
+            return
+        if self._popover is None:
+            self._popover = _StatusDetailPopover(self)
+        title = _detail_header_title(self, self._status_qss)
+        self._popover.show_for(self, title, self._full_status_text, self._status_qss)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._sync_elide_and_details()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._sync_elide_and_details()
+
+    def hideEvent(self, event):
+        self.close_details()
+        super().hideEvent(event)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        et = event.type()
+        if et in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self.setFixedHeight(_status_line_height(self))
+            self._sync_elide_and_details()
+        elif et == QEvent.Type.LanguageChange:
+            self._sync_elide_and_details()
+
+    def mousePressEvent(self, event):
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self._is_truncated
+            and self._full_status_text
+        ):
+            self.open_details()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+
+def create_status_label(parent: Optional[QWidget] = None, *, retain_slot: bool = True) -> QLabel:
+    """Tao nhan thong bao trang thai dat ben duoi o nhap (style tap trung QSS).
+
+    Giu khe co dinh 1 dong (retainSizeWhenHidden=True), tu elide va tu dong
+    hien nut 'Chi tiet' kem popover khong chan thao tac khi thong bao bi cat.
+    """
+    return _StatusFeedbackLabel(parent, retain_slot=retain_slot)
 
 
 # ---------- Noi dung nhan theo trang thai ----------
@@ -100,12 +462,7 @@ _SEVERITY_TO_QSS = {"ok": "valid", "warn": "warning", "block": "invalid"}
 
 
 class _EnabledChangeFilter(QObject):
-    """EventFilter: an/hidden label khi field bi disable/enable (vd polar box).
-
-    Khi RE-enable, phai chay lai _run_validation(): lan render dau tien luc
-    install bi _render_status chan (field dang disabled) nen label van rong;
-    chi setVisible(True) khong thi user thay o hop le khong co thong bao.
-    """
+    """EventFilter: an/hidden label va bo giu khe khi field bi disable/an (vd polar box)."""
 
     def __init__(self, label: QLabel, field: QWidget):
         super().__init__(field)
@@ -113,12 +470,16 @@ class _EnabledChangeFilter(QObject):
         self._field = field
 
     def eventFilter(self, obj, event):
-        if event.type() == QEvent.Type.EnabledChange:
-            self._label.setVisible(self._field.isEnabled())
-            if self._field.isEnabled():
+        et = event.type()
+        if et in (QEvent.Type.EnabledChange, QEvent.Type.Hide, QEvent.Type.Show):
+            active = self._field.isEnabled() and not self._field.isHidden()
+            set_status_label_retain_slot(self._label, active)
+            if not active:
+                self._label.setVisible(False)
+            elif et == QEvent.Type.EnabledChange:
                 runner = getattr(self._field, "_run_validation", None)
                 if callable(runner):
-                    runner()  # emit validation_changed -> _render_status bo text
+                    runner()
                 else:
                     _render_status(self._label, _safe_valid(self._field),
                                    _current_message(self._field),
@@ -129,50 +490,45 @@ class _EnabledChangeFilter(QObject):
 def _render_status(label: QLabel, is_valid: bool, message: str, severity: str):
     """Cap nhat text + mau nhan theo severity.
 
-    Chinh sach 0.7.6:
-    - 'block' : chi hien khi field da duoc arm (roi o / bam OK) → '⚠ ...'.
-    - 'warn'  : nhu tren (van cho phep luu).
-    - 'ok'    : KHONG hien thong bao thanh cong, an nhan, ve neutral.
-    - khac    : an nhan.
-
-    Khi khong co gi de bao thi nhan bi an han (khong chiem cho trong layout).
+    Chinh sach 0.7.6+:
+    - 'block' / 'warn': chi hien khi field da duoc arm (roi o / bam OK) -> '⚠ ...'
+      trong dung khe 1 dong co dinh da danh san (0px giat doc & ngang, tooltip +
+      nut 'Chi tiet' mo popover neu bi cat).
+    - 'ok': an nhan (giu nguyen khe co dinh neu field dang bat), ve neutral.
     """
     fld = getattr(label, "_field", None)
-    # An label khi field disabled (vd polar box trong EndpunktSheet).
-    if fld is not None and not fld.isEnabled():
+    if fld is not None and (not fld.isEnabled() or fld.isHidden()):
+        set_status_label_retain_slot(label, False)
+        if hasattr(label, "set_status_content"):
+            label.set_status_content("", "neutral")
+        else:
+            label._full_status_text = ""
+            label.setText("")
+            label.setToolTip("")
         label.setVisible(False)
         return
 
     show = severity in ("block", "warn") and (
         fld is None or _errors_are_visible(fld))
     text = (f"\u26a0 {message}" if message else "") if show else ""
-
     qss = _SEVERITY_TO_QSS.get(severity, "neutral") if show else "neutral"
-    label.setProperty("status", qss)
-    label.style().unpolish(label)
-    label.style().polish(label)
-    label.setText(text)
+
+    if hasattr(label, "set_status_content"):
+        label.set_status_content(text, qss)
+    else:
+        _repolish_status_prop(label, qss)
+        label._full_status_text = text
+        label.setToolTip(text)
+        label.setText(_elide_status_text(label, text))
     label.setVisible(bool(text))
-    # Defer height fix until layout assigns actual width (wordWrap needs it).
-    QTimer.singleShot(0, lambda _l=label: _fix_label_height(_l))
 
 
 def _fix_label_height(label: QLabel):
-    """Recalculate minimum height after layout assigns width.
-
-    QLabel with wordWrap has minimumSizeHint = 1 line (ignores wrapping).
-    This forces the layout to allocate the REAL multi-line height."""
+    """Giu lai ham tuong thich; chieu cao 1 dong co dinh da do _status_line_height quan ly."""
     try:
-        if not label or not label.text():
-            label.setMinimumHeight(0)
-            return
-        w = label.width()
-        if w > 0:
-            h = label.heightForWidth(w)
-            if h > 0:
-                label.setMinimumHeight(h)
+        if label:
+            label.setFixedHeight(_status_line_height(label))
     except RuntimeError:
-        # Sheet da dong (doi tuong C++ bi xoa) truoc khi timer chay -> bo qua.
         return
 
 
@@ -377,7 +733,7 @@ def install_validation_feedback(root: QWidget) -> int:
         if getattr(field, "status_label", None) is not None:
             # Da co nhan handcrafted (vd 3 dialog PM) → _update_appearance tu lo.
             continue
-        label = create_status_label(root)
+        label = create_status_label(root, retain_slot=(field.isEnabled() and not field.isHidden()))
         label._field = field
         if not _insert_label_below(field, label):
             label.setParent(None)
@@ -426,9 +782,10 @@ def _current_message(field: QWidget) -> str:
     return field.get_error_message() or ""
 
 
-def field_display_label(field: QWidget) -> str:
-    """Nhan goi y cua field (text cua QLabel cung hang trong layout) phuc vu
-    thong bao tong hop. fallback ten doi tuong."""
+def _find_human_field_label(field: QWidget) -> str:
+    """Tim nhan hien thi cho nguoi dung cua `field` (tra ve '' neu khong co)."""
+    if field is None:
+        return ""
     text = getattr(field, "_field_label_text", None)
     if text:
         return text.strip()
@@ -437,7 +794,7 @@ def field_display_label(field: QWidget) -> str:
         row = _form_row_of(layout, field)
         if row is not None:
             lab_item = layout.itemAt(row, QFormLayout.ItemRole.LabelRole)
-            if lab_item and lab_item.widget() and lab_item.widget().text():
+            if lab_item and lab_item.widget() and hasattr(lab_item.widget(), "text") and lab_item.widget().text():
                 return lab_item.widget().text().rstrip(":").strip()
     if isinstance(layout, QGridLayout):
         item = _grid_item_of(layout, field)
@@ -450,6 +807,15 @@ def field_display_label(field: QWidget) -> str:
                     rr, cc, _rs, _cs = layout.getItemPosition(i)
                     if rr == r and cc < c and w.text():
                         return w.text().rstrip(":").strip()
+    return ""
+
+
+def field_display_label(field: QWidget) -> str:
+    """Nhan goi y cua field (text cua QLabel cung hang trong layout) phuc vu
+    thong bao tong hop. fallback ten doi tuong."""
+    human = _find_human_field_label(field)
+    if human:
+        return human
     name = field.objectName() or type(field).__name__
     return name
 
