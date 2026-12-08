@@ -218,13 +218,29 @@ def test_absolute_polar_with_null(qtbot):
 
 
 def test_absolute_displace_null_relative(qtbot):
-    """Null point tương đối: mốc = điểm P1/P2 của vật khác."""
+    """Tương thích ngược .pap cũ: Null point tương đối (mốc = điểm P1/P2 của vật khác) vẫn nạp và lưu nguyên vẹn."""
+    from util.constants import ATTR_NULL_MODE, ATTR_NULL_TARGET, ATTR_NULL_POINT
+
     rect1, p1, p2, _dlg = _setup(qtbot)
-    _set_displace(p1, 5, 5)
-    _set_null_relative(p1, "rect2", "P2")  # rect2 P2 = (250,140)
+    # Mặc định UI mới không hiển thị 'Relative null point' vì đã có chế độ Relative ở cột trái.
+    assert p1.combo_null_mode.findData("relative") < 0
+
+    # Giả lập file .pap cũ đã lưu p1_null_mode = "relative" -> load_properties tự khôi phục mục legacy.
+    rect1.model.put(point_attr("P1", "mode"), MODE_ABSOLUTE)
+    rect1.model.put(point_attr("P1", "displace"), 1)
+    rect1.model.put(point_attr("P1", ATTR_NULL_MODE), "relative")
+    rect1.model.put(point_attr("P1", ATTR_NULL_TARGET), "rect2")
+    rect1.model.put(point_attr("P1", ATTR_NULL_POINT), "P2")
+    p1.load_properties(rect1.model)
+
+    assert p1.combo_null_mode.currentData() == "relative"
+    assert p1.combo_null_object.currentData() == "rect2"
+    assert p1.combo_null_point.currentData() == "P2"
+    p1.edit_x.setText("5")
+    p1.edit_y.setText("5")
     _set_absolute(p2, 355, 225)
-    p1.save_properties(rect1.model)
-    p2.save_properties(rect1.model)
+    p1.save_properties(rect1.model, force=True)
+    p2.save_properties(rect1.model, force=True)
 
     # Mốc = rect2 P2 scene (250,140); dy_user=5 -> -5 => P1=(255,135).
     # P2 y_user=225 -> scene -225. Hộp bao: x=255, y=-225, w=100, h=360.

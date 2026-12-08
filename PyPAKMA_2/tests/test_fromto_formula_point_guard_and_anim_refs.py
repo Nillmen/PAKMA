@@ -470,14 +470,18 @@ def test_direct_anim_ref_axis_projection_cascade_play_cycle_and_rename():
     ps = PointBindingSheet(owner=owner, point_name="P1", geometry=shadow.point_adapter())
     ps.load_properties(shadow.model)
 
-    # Kiểm tra dropdown có mục '<Ball>.centerx' và tiêu đề nhóm Animation objects
-    items_data = [ps.combo_abs_var_x.itemData(i) for i in range(ps.combo_abs_var_x.count())]
-    assert "<Ball>.centerx" in items_data
-    assert "<Ball>.centery" in items_data
+    # Kiểm tra bộ chọn 2 bước: Combo 1 chỉ liệt kê tên đối tượng 'Ball' (không đổ phẳng),
+    # chọn 'Ball' thì Combo 2 mới hiện và có 'centerx', 'centery'.
+    assert ps.combo_abs_var_x.find_object("Ball") >= 0
+    assert ps.combo_abs_var_x.findData("<Ball>.centerx") < 0
+    assert ps.combo_abs_var_x.prop_combo.isHidden()
 
     # Chiếu 1 trục: X = <Ball>.centerx, Y = số cố định (y_scene = 300 -> y_user = -300)
     ps._set_mode(MODE_ABSOLUTE)
-    ps.combo_abs_var_x.setCurrentIndex(ps.combo_abs_var_x.findData("<Ball>.centerx"))
+    assert ps.combo_abs_var_x.select_object("Ball", "centerx")
+    assert not ps.combo_abs_var_x.prop_combo.isHidden()
+    assert ps.combo_abs_var_x.find_prop("centery") >= 0
+    assert ps.combo_abs_var_x.currentData() == "<Ball>.centerx"
     ps.combo_abs_var_y.setCurrentIndex(0)
     ps.edit_y.setText("-300")
     ps.save_properties(shadow.model, force=True)
@@ -514,7 +518,7 @@ def test_direct_anim_ref_axis_projection_cascade_play_cycle_and_rename():
     ps_ball = PointBindingSheet(owner=ball_owner, point_name="P1", geometry=ball.point_adapter())
     ps_ball.load_properties(ball.model)
     ps_ball._set_mode(MODE_ABSOLUTE)
-    ps_ball.combo_abs_var_x.setCurrentIndex(ps_ball.combo_abs_var_x.findData("<Shadow>.centerx"))
+    assert ps_ball.combo_abs_var_x.select_object("Shadow", "centerx")
     ok, _w, msg = ps_ball.validate_all_inputs()
     assert not ok
     assert "ball" in msg.lower() or "shadow" in msg.lower()
@@ -537,14 +541,14 @@ def test_polygon_points_sheet_supports_anim_ref_and_cycle_guard():
     sheet.load_properties(poly.model)
 
     var_x_cb, var_y_cb = sheet._var_rows[0]
-    assert var_x_cb.findData("<BallP>.centerx") >= 0
-    assert var_y_cb.findData("<BallP>.centery") >= 0
+    assert var_x_cb.find_object("BallP") >= 0
+    assert var_y_cb.find_object("BallP") >= 0
 
     # Chọn đỉnh P1 = (<BallP>.centerx, <BallP>.centery) -> lưu và kiểm tra đỉnh P1 nhảy đúng
     _pt, mode_cb, _ref_cb, _xe, _ye = sheet._rows[0]
     mode_cb.setCurrentIndex(mode_cb.findData(MODE_ABSOLUTE))
-    var_x_cb.setCurrentIndex(var_x_cb.findData("<BallP>.centerx"))
-    var_y_cb.setCurrentIndex(var_y_cb.findData("<BallP>.centery"))
+    assert var_x_cb.select_object("BallP", "centerx")
+    assert var_y_cb.select_object("BallP", "centery")
     ok, _w, msg = sheet.validate_all_inputs()
     assert ok, msg
     sheet.save_properties(poly.model, force=True)
@@ -591,9 +595,7 @@ def test_spring_p2_absolute_circle_centerx_via_full_property_dialog_aligns_on_ok
     ps2._set_mode(MODE_ABSOLUTE)
     # edit_y phải hiển thị -200 (Y-lên của scene_y=200), không bị ngược dấu thành +200
     assert ps2.edit_y.value(0.0) == pytest.approx(-200.0, abs=1e-2)
-    idx = ps2.combo_abs_var_x.findData("<circle1>.centerx")
-    assert idx >= 0
-    ps2.combo_abs_var_x.setCurrentIndex(idx)
+    assert ps2.combo_abs_var_x.select_object("circle1", "centerx")
 
     dlg._on_ok()
     assert dlg.result() == PropertyDialog.DialogCode.Accepted

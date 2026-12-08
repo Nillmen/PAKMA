@@ -61,7 +61,7 @@ def test_point_binding_live_preview_spring_and_cancel_restores_cleanly():
 
     # Đổi sang Absolute -> x = <circle1>.centerx => thẳng hàng X=150, giữ Y=220
     ps2._mode_buttons[MODE_ABSOLUTE].click()
-    ps2.combo_abs_var_x.setCurrentIndex(ps2.combo_abs_var_x.findData("<circle1>.centerx"))
+    assert ps2.combo_abs_var_x.select_object("circle1", "centerx")
     p2_abs = spring.mapToScene(spring.p_to)
     assert (p2_abs.x(), p2_abs.y()) == pytest.approx((150.0, 220.0), abs=1e-2)
     assert dict(spring.model.data) == orig_model
@@ -154,8 +154,8 @@ def test_polygon_points_sheet_live_preview_and_cancel():
     _pt, mode_cb, _ref_cb, _xe, _ye = ps._rows[0]
     vx_cb, vy_cb = ps._var_rows[0]
     mode_cb.setCurrentIndex(mode_cb.findData(MODE_ABSOLUTE))
-    vx_cb.setCurrentIndex(vx_cb.findData("<circ_poly>.centerx"))
-    vy_cb.setCurrentIndex(vy_cb.findData("<circ_poly>.centery"))
+    assert vx_cb.select_object("circ_poly", "centerx")
+    assert vy_cb.select_object("circ_poly", "centery")
 
     # Đỉnh P1 preview nhảy tới (310, 190) nhưng model không bị ghi bẩn
     assert getattr(poly, "_preview_points", None) is not None

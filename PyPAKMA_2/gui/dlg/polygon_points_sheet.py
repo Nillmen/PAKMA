@@ -32,9 +32,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from gui.dlg.axis_var_selector import AxisVarSelector, collect_scene_anim_objects
 from gui.dlg.point_binding_sheet import (
-    add_combo_section_header,
-    collect_anim_ref_entries,
     collect_target_object_names,
     collect_widget_outgoing_refs,
     lookup_widget_point,
@@ -213,58 +212,37 @@ class PolygonPointsSheet(PropertyDialogSheet):
             exported = list(self.get_exported_variables() or [])
         except Exception:
             exported = []
-        anim_refs = collect_anim_ref_entries(self._owner_widget())
-        model_vars = []
-        seen_model = set()
-        for nm in exported:
-            s = str(nm or "").strip()
-            if s and s.lower() not in seen_model:
-                seen_model.add(s.lower())
-                model_vars.append(s)
-        seen_anim = {s.lower() for s in anim_refs}
-        for v in extra_vars:
-            s = str(v or "").strip()
-            if not s:
-                continue
-            if is_anim_ref_expr(s):
-                if s.lower() not in seen_anim:
-                    seen_anim.add(s.lower())
-                    anim_refs.append(s)
-            elif s.lower() not in seen_model:
-                seen_model.add(s.lower())
-                model_vars.append(s)
-        return model_vars, anim_refs
+        scene_objects = collect_scene_anim_objects(self._owner_widget())
+        return exported, scene_objects, tuple(extra_vars or ())
 
-    def _build_var_combo(self, available_vars, selected: str, parent) -> QComboBox:
-        cb = QComboBox(parent)
-        cb.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+    def _build_var_combo(
+        self,
+        available_vars,
+        selected: str,
+        parent,
+        *,
+        axis: str = "x",
+        allow_anchors: bool = True,
+    ) -> AxisVarSelector:
+        sel = AxisVarSelector(
+            parent,
+            axis=axis,
+            allow_anchors=allow_anchors,
+            min_source_width=84,
+            min_prop_width=92,
         )
-        cb.setMinimumContentsLength(10)
-        cb.addItem(tr("dialog.point_var_const", "Fixed number"), "")
-        if isinstance(available_vars, tuple) and len(available_vars) == 2:
-            model_vars, anim_refs = available_vars
+        if isinstance(available_vars, tuple) and len(available_vars) == 3:
+            model_vars, scene_objects, extra_vars = available_vars
+        elif isinstance(available_vars, tuple) and len(available_vars) == 2:
+            model_vars, scene_objects = available_vars
+            extra_vars = ()
         else:
-            model_vars, anim_refs = list(available_vars), []
-        if model_vars:
-            add_combo_section_header(cb, tr("dialog.point_var_group_model", "— Model variables —"))
-            for nm in model_vars:
-                cb.addItem(nm, nm)
-        if anim_refs:
-            add_combo_section_header(cb, tr("dialog.point_var_group_anim", "— Animation objects —"))
-            for ref in anim_refs:
-                cb.addItem(ref, ref)
-        sel = (selected or "").strip()
-        if sel:
-            idx = cb.findData(sel)
-            if idx < 0:
-                cb.addItem(sel, sel)
-                idx = cb.findData(sel)
-            cb.setCurrentIndex(max(idx, 0))
-        else:
-            cb.setCurrentIndex(0)
-        cb.setProperty("_was_var", bool(sel))
-        return cb
+            model_vars, scene_objects, extra_vars = list(available_vars), [], ()
+        sel.refresh(model_vars, scene_objects, extra_vars=extra_vars)
+        chosen = (selected or "").strip()
+        sel.set_expr(chosen, emit=False)
+        sel.setProperty("_was_var", bool(chosen))
+        return sel
 
     def _on_var_changed(self, cb: QComboBox, edit: QLineEdit):
         is_var = bool(cb.currentData())
@@ -464,29 +442,6 @@ class PolygonPointsSheet(PropertyDialogSheet):
         grid.addWidget(lbl_tgt_pt, 1, 0)
         grid.addWidget(rel_pt_box, 1, 1, 1, 2)
 
-        # Hàng 2: X / dx variable + value / factor
-        lbl_x = QLabel("X:", page)
-        var_x_combo = self._build_var_combo(available_vars, binding.var_x, page)
-        var_x_combo.setMinimumWidth(140)
-        x_edit = QLineEdit(page)
-        x_edit.setFixedWidth(96)
-        grid.addWidget(lbl_x, 2, 0)
-        grid.addWidget(var_x_combo, 2, 1)
-        grid.addWidget(x_edit, 2, 2)
-
-        # Hàng 3: Y / dy variable + value / factor
-        lbl_y = QLabel("Y:", page)
-        var_y_combo = self._build_var_combo(available_vars, binding.var_y, page)
-        var_y_combo.setMinimumWidth(140)
-        y_edit = QLineEdit(page)
-        y_edit.setFixedWidth(96)
-        grid.addWidget(lbl_y, 3, 0)
-        grid.addWidget(var_y_combo, 3, 1)
-        grid.addWidget(y_edit, 3, 2)
-        grid.setColumnStretch(1, 1)
-
-        self._detail_stack.addWidget(page)
-
         mode = binding.mode
         if mode == MODE_CONST_FORM:
             mode = MODE_FIXED
@@ -494,6 +449,33 @@ class PolygonPointsSheet(PropertyDialogSheet):
             mode = MODE_RELATIVE
         if mode not in (MODE_FIXED, MODE_ABSOLUTE, MODE_RELATIVE, MODE_RELTO):
             mode = MODE_ABSOLUTE
+        allow_anchors = (mode == MODE_ABSOLUTE)
+
+        # Hàng 2: X / dx variable (2 bước) + value / factor
+        lbl_x = QLabel("X:", page)
+        var_x_combo = self._build_var_combo(
+            available_vars, binding.var_x, page, axis="x", allow_anchors=allow_anchors
+        )
+        x_edit = QLineEdit(page)
+        x_edit.setFixedWidth(80)
+        grid.addWidget(lbl_x, 2, 0)
+        grid.addWidget(var_x_combo, 2, 1)
+        grid.addWidget(x_edit, 2, 2)
+
+        # Hàng 3: Y / dy variable (2 bước) + value / factor
+        lbl_y = QLabel("Y:", page)
+        var_y_combo = self._build_var_combo(
+            available_vars, binding.var_y, page, axis="y", allow_anchors=allow_anchors
+        )
+        y_edit = QLineEdit(page)
+        y_edit.setFixedWidth(80)
+        grid.addWidget(lbl_y, 3, 0)
+        grid.addWidget(var_y_combo, 3, 1)
+        grid.addWidget(y_edit, 3, 2)
+        grid.setColumnStretch(1, 1)
+
+        self._detail_stack.addWidget(page)
+
         idx = mode_combo.findData(mode)
         if idx >= 0:
             mode_combo.setCurrentIndex(idx)
@@ -670,10 +652,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
         self._user_snapped_zero[row] = True
         var_x_cb, var_y_cb = self._var_rows[row]
         for cb in (var_x_cb, var_y_cb):
-            cb.blockSignals(True)
-            cb.setCurrentIndex(0)
+            cb.set_expr("", emit=False)
             cb.setProperty("_was_var", False)
-            cb.blockSignals(False)
         self._set_row_numeric_values(row, 0.0, 0.0)
         self._sync_row_enabled(row)
         self._refresh_summary_row(row)
@@ -950,6 +930,10 @@ class PolygonPointsSheet(PropertyDialogSheet):
         target_pt_combo.setEnabled(is_rel and has_target)
         btn_snap.setEnabled(is_rel and has_target)
         ref_combo.setEnabled(is_relto)
+
+        allow_anchors = (mode == MODE_ABSOLUTE)
+        var_x_combo.set_allow_anchors(allow_anchors)
+        var_y_combo.set_allow_anchors(allow_anchors)
 
         active = mode in (MODE_ABSOLUTE, MODE_RELTO) or (is_rel and has_target)
         var_x_combo.setEnabled(active)

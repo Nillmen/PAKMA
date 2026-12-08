@@ -45,6 +45,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from gui.dlg.axis_var_selector import (
+    AxisVarSelector,
+    add_combo_section_header,
+    catalog_entries_for_context,
+    collect_scene_anim_objects,
+)
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.number_line_edit import NumberLineEdit
 from util.coord_convention import y_scene_to_user, y_user_to_scene
@@ -65,18 +71,6 @@ from util.point_binding import (
     read_null, resolve_point_live, write_binding,
 )
 from util.point_geometry import BBOX, get_geometry
-
-
-def add_combo_section_header(cb: QComboBox, title: str):
-    """Thêm dòng tiêu đề phân nhóm (không cho chọn) vào QComboBox."""
-    cb.addItem(title, None)
-    idx = cb.count() - 1
-    model = cb.model()
-    item = model.item(idx) if hasattr(model, "item") else None
-    if item is not None:
-        item.setFlags(
-            item.flags() & ~Qt.ItemFlag.ItemIsEnabled & ~Qt.ItemFlag.ItemIsSelectable
-        )
 
 
 def find_scene_widget(owner_widget, target_name: str):
@@ -229,46 +223,16 @@ def collect_widget_outgoing_refs(wm, item, fallback_pts=REF_POINTS) -> set:
     return refs
 
 
-def collect_anim_ref_entries(owner_widget) -> List[str]:
-    """Liệt kê thuộc tính trực tiếp dạng '<Obj>.prop' của các vật Animation khác trên scene."""
-    if owner_widget is None or not hasattr(owner_widget, "scene"):
-        return []
-    scene = owner_widget.scene()
-    if scene is None:
-        return []
-    own_name = (getattr(owner_widget, "name", "") or "").strip().lower()
-    widgets = []
-    seen_names = set()
-    for item in scene.items():
-        if item is owner_widget:
-            continue
-        if getattr(item, "_is_handle", False) or getattr(item, "_is_modifier", False):
-            continue
-        cls_name = item.__class__.__name__
-        if cls_name in ("ConnectionWidget", "PylonWidget", "ResizeHandle",
-                        "RotateModifier", "ArrowWidgetModifier"):
-            continue
-        if getattr(item, "model", None) is None:
-            continue
-        nm = (getattr(item, "name", "") or "").strip()
-        if not nm or nm.lower() == own_name or nm.lower() in seen_names:
-            continue
-        seen_names.add(nm.lower())
-        widgets.append((nm, item))
-    widgets.sort(key=lambda pair: pair[0].lower())
+def collect_anim_ref_entries(owner_widget, *, allow_anchors: bool = True) -> List[str]:
+    """Liệt kê thuộc tính trực tiếp dạng '<Obj>.prop' của các vật Animation khác trên scene.
+
+    Dùng chung nguồn sự thật ``catalog_for_widget`` (đủ 37/37 loại đối tượng) để đồng bộ
+    1-1 với popup ``@o`` và bộ chọn 2 bước ``AxisVarSelector``.
+    """
     entries: List[str] = []
-    for nm, item in widgets:
-        if hasattr(item, "p_from") and hasattr(item, "p_to"):
-            if hasattr(item, "radius") and callable(item.radius):
-                props = ("centerx", "centery", "leftx", "rightx", "topy", "bottomy", "radius")
-            else:
-                props = ("startx", "starty", "endx", "endy", "middlex", "middley", "length", "angle")
-        else:
-            props = ["centerx", "centery", "leftx", "rightx", "topy", "bottomy", "width", "height"]
-            if hasattr(item, "get_value") and callable(item.get_value):
-                props.append("value")
-        for prop in props:
-            entries.append(f"<{nm}>.{prop}")
+    for nm, item in collect_scene_anim_objects(owner_widget):
+        for tok, _grp in catalog_entries_for_context(item, allow_anchors=allow_anchors):
+            entries.append(f"<{nm}>.{tok}")
     return entries
 
 _MODE_LABELS = {
@@ -302,11 +266,14 @@ _MODE_TIPS = {
                      "Follow a point of another object."),
 }
 
-_NULL_MODE_LABELS = (
+_NULL_MODE_DEFAULT_LABELS = (
     (NULL_MODE_NONE, "dialog.point_null_none", "None (origin)"),
     (NULL_MODE_ABSOLUTE, "dialog.point_null_abs", "Absolute null point"),
-    (NULL_MODE_RELATIVE, "dialog.point_null_rel", "Relative null point"),
 )
+_NULL_MODE_LEGACY_RELATIVE = (
+    NULL_MODE_RELATIVE, "dialog.point_null_rel", "Relative null point"
+)
+_NULL_MODE_LABELS = _NULL_MODE_DEFAULT_LABELS + (_NULL_MODE_LEGACY_RELATIVE,)
 
 
 class PointBindingSheet(PropertyDialogSheet):
@@ -403,7 +370,7 @@ class PointBindingSheet(PropertyDialogSheet):
         abs_lay.addWidget(abs_desc)
 
         # Độ rộng thống nhất cho cột nhãn trái trên cả 3 trang (thẳng hàng 1 trục dọc).
-        self._label_col_w = 88
+        self._label_col_w = 82
 
         # Hệ toạ độ (Cartesian / Polar) — PAKMA: rKartesisch / rPolar.
         coord_row = QWidget(page_abs)
@@ -449,7 +416,7 @@ class PointBindingSheet(PropertyDialogSheet):
         self.r_abs_polar.toggled.connect(self._on_abs_coord_changed)
         self.combo_abs_kind.currentIndexChanged.connect(self._on_abs_coord_changed)
 
-        # Bố cục 4 cột thẳng hàng: [Nhãn trục] [Nguồn biến] [Giá trị/Hệ số] [Ô số]
+        # Bố cục 4 cột thẳng hàng: [Nhãn trục] [Nguồn biến 2 bước] [Giá trị/Hệ số] [Ô số]
         (abs_grid, self.lbl_abs_x, self.lbl_abs_y,
          self.combo_abs_var_x, self.combo_abs_var_y,
          self._lbl_abs_vx, self._lbl_abs_vy,
@@ -457,10 +424,10 @@ class PointBindingSheet(PropertyDialogSheet):
          self.edit_x, self.edit_y,
          self.edit_abs_factor_x, self.edit_abs_factor_y,
          self._lbl_abs_phi0, self.edit_abs_phi0) = self._build_axis_grid(
-            page_abs, "x:", "y:", self._sync_abs_axis_rows)
+            page_abs, "x:", "y:", self._sync_abs_axis_rows, allow_anchors=True)
         abs_lay.addLayout(abs_grid)
 
-        # Mốc quy chiếu (Null point) — đường kẻ ngang mảnh + 1 dòng nhãn (không lặp tiêu đề).
+        # Mốc quy chiếu (Null point) — chỉ hiện khi có tác dụng (Polar / Displace / gắn biến).
         self.null_box = QWidget(page_abs)
         null_lay = QVBoxLayout(self.null_box)
         null_lay.setContentsMargins(0, 4, 0, 0)
@@ -478,12 +445,13 @@ class PointBindingSheet(PropertyDialogSheet):
         lbl_null_mode.setMinimumWidth(self._label_col_w)
         mode_null_lay.addWidget(lbl_null_mode)
         self.combo_null_mode = QComboBox(mode_null_row)
-        for value, key, default in _NULL_MODE_LABELS:
+        # Chỉ hiển thị None và Absolute null point (Relative null point trùng chức năng
+        # với chế độ Relative ở cột trái; chỉ hiện lại nếu mở file .pap cũ đã lưu nó).
+        for value, key, default in _NULL_MODE_DEFAULT_LABELS:
             self.combo_null_mode.addItem(tr(key, default), value)
         self.combo_null_mode.setToolTip(tr(
             "dialog.point_tip_null",
-            "Reference frame for Displace/Polar: origin, an absolute point, "
-            "or a P1/P2 point of another object."))
+            "Reference origin for Displace, Polar, or variable coordinates."))
         mode_null_lay.addWidget(self.combo_null_mode)
         mode_null_lay.addStretch(1)
         null_lay.addWidget(mode_null_row)
@@ -610,7 +578,7 @@ class PointBindingSheet(PropertyDialogSheet):
          self.edit_dx, self.edit_dy,
          self.edit_ref_factor_x, self.edit_ref_factor_y,
          self._lbl_ref_phi0, self.edit_ref_phi0) = self._build_axis_grid(
-            page_ref, "dx:", "dy:", self._sync_ref_axis_rows)
+            page_ref, "dx:", "dy:", self._sync_ref_axis_rows, allow_anchors=False)
         ref_lay.addLayout(ref_grid)
         ref_lay.addStretch(1)
 
@@ -709,7 +677,7 @@ class PointBindingSheet(PropertyDialogSheet):
          self.edit_relto_x, self.edit_relto_y,
          self.edit_relto_factor_x, self.edit_relto_factor_y,
          self._lbl_relto_phi0, self.edit_relto_phi0) = self._build_axis_grid(
-            page_relto, "dx:", "dy:", self._sync_relto_axis_rows)
+            page_relto, "dx:", "dy:", self._sync_relto_axis_rows, allow_anchors=False)
         relto_lay.addLayout(relto_grid)
         relto_lay.addStretch(1)
         self.r_relto_cartesian.toggled.connect(self._on_relto_coord_changed)
@@ -752,13 +720,15 @@ class PointBindingSheet(PropertyDialogSheet):
         self._on_null_mode_changed()
 
     # ------------------------------------------------------------------ UI
-    def _build_axis_grid(self, parent, x_text: str, y_text: str, on_change):
+    def _build_axis_grid(
+        self, parent, x_text: str, y_text: str, on_change, *, allow_anchors: bool = True
+    ):
         """Bố cục 4 cột thẳng hàng dùng chung cho 3 trang Absolute/Relative/Rel-to:
-        [Nhãn trục] | [Combo nguồn biến] | [Giá trị:/Hệ số:] | [Ô số (Stacked)].
+        [Nhãn trục] | [Bộ chọn nguồn 2 bước] | [Giá trị:/Hệ số:] | [Ô số (Stacked)].
         """
         grid = QGridLayout()
         grid.setContentsMargins(0, 2, 0, 0)
-        grid.setHorizontalSpacing(8)
+        grid.setHorizontalSpacing(6)
         grid.setVerticalSpacing(6)
         grid.setColumnStretch(1, 1)
 
@@ -768,23 +738,15 @@ class PointBindingSheet(PropertyDialogSheet):
             lbl.setMinimumWidth(self._label_col_w)
             lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
-        cb_x = QComboBox(parent)
-        cb_y = QComboBox(parent)
-        const_label = tr("dialog.point_var_const", "Fixed number")
-        for cb in (cb_x, cb_y):
-            cb.setSizeAdjustPolicy(
-                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-            )
-            cb.setMinimumContentsLength(10)
-            cb.setMinimumWidth(104)
-            cb.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            cb.addItem(const_label, "")
-            cb.currentIndexChanged.connect(on_change)
+        cb_x = AxisVarSelector(parent, axis="x", allow_anchors=allow_anchors)
+        cb_y = AxisVarSelector(parent, axis="y", allow_anchors=allow_anchors)
+        cb_x.currentIndexChanged.connect(on_change)
+        cb_y.currentIndexChanged.connect(on_change)
 
         lbl_vx = QLabel(tr("dialog.point_lbl_value", "Value:"), parent)
         lbl_vy = QLabel(tr("dialog.point_lbl_value", "Value:"), parent)
         for lbl in (lbl_vx, lbl_vy):
-            lbl.setMinimumWidth(48)
+            lbl.setMinimumWidth(44)
             lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
         stack_x = QStackedWidget(parent)
@@ -799,9 +761,9 @@ class PointBindingSheet(PropertyDialogSheet):
             "or switch to Formula mode.",
         )
         for st, ed_v, ed_f in ((stack_x, edit_x, fac_x), (stack_y, edit_y, fac_y)):
-            st.setMinimumWidth(78)
-            # Khoá Fixed theo chiều dọc -> ô số không bao giờ bị phình vuông ở Relative/Rel-to.
-            st.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            st.setFixedWidth(76)
+            # Khoá Fixed cả ngang lẫn dọc -> nhường không gian tối đa cho bộ chọn 2 bước.
+            st.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
             ed_v.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             ed_f.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             # Giá trị điểm cố định chỉ đọc (muốn đổi vị trí thì kéo trên canvas,
@@ -813,14 +775,14 @@ class PointBindingSheet(PropertyDialogSheet):
             st.setCurrentIndex(0)
 
         lbl_phi0 = QLabel(tr("dialog.point_lbl_phi0", "Phi0 (°):"), parent)
-        lbl_phi0.setMinimumWidth(48)
+        lbl_phi0.setMinimumWidth(44)
         lbl_phi0.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         phi0_box = QWidget(parent)
         phi0_lay = QHBoxLayout(phi0_box)
         phi0_lay.setContentsMargins(0, 0, 0, 0)
         edit_phi0 = NumberLineEdit(phi0_box, "0")
-        edit_phi0.setMinimumWidth(78)
-        edit_phi0.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        edit_phi0.setFixedWidth(76)
+        edit_phi0.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         phi0_lay.addWidget(edit_phi0)
         lbl_phi0.setVisible(False)
         phi0_box.setVisible(False)
@@ -857,6 +819,24 @@ class PointBindingSheet(PropertyDialogSheet):
         if edit_phi0.parentWidget() is not None:
             edit_phi0.parentWidget().setVisible(show_phi0)
 
+    def _sync_abs_allow_anchors(self):
+        """Toạ độ tuyệt đối Cartesian + Constant cho phép chọn cả anchor lẫn kích thước/giá trị;
+        Polar (r, phi) và Displace (dx, dy) chỉ chọn đại lượng kích thước/giá trị (lọc bỏ anchor)."""
+        polar = self.r_abs_polar.isChecked()
+        displace = (not polar) and (self.combo_abs_kind.currentData() == "versatz")
+        allow = (not polar) and (not displace)
+        self.combo_abs_var_x.set_allow_anchors(allow)
+        self.combo_abs_var_y.set_allow_anchors(allow)
+
+    def _sync_abs_null_visibility(self):
+        """Ẩn khối Null point khi Absolute ở Cartesian + Constant + cả 2 trục Fixed number
+        (vì resolver bỏ qua hoàn toàn null_point trong trạng thái đó)."""
+        polar = self.r_abs_polar.isChecked()
+        displace = (not polar) and (self.combo_abs_kind.currentData() == "versatz")
+        has_vx = bool(self.combo_abs_var_x.currentData())
+        has_vy = bool(self.combo_abs_var_y.currentData())
+        self.null_box.setVisible(bool(polar or displace or has_vx or has_vy))
+
     def _sync_abs_axis_rows(self, *args):
         self._sync_axis_pair(
             self.combo_abs_var_x, self.combo_abs_var_y,
@@ -864,6 +844,7 @@ class PointBindingSheet(PropertyDialogSheet):
             self._stack_abs_x, self._stack_abs_y,
             self._lbl_abs_phi0, self.edit_abs_phi0,
             self.r_abs_polar.isChecked())
+        self._sync_abs_null_visibility()
         self._on_live_preview_trigger()
 
     def _sync_ref_axis_rows(self, *args):
@@ -885,60 +866,25 @@ class PointBindingSheet(PropertyDialogSheet):
         self._on_live_preview_trigger()
 
     def _refresh_variables(self, extra_vars=()):
-        """Nạp biến mô hình và thuộc tính trực tiếp vật Animation (<Obj>.prop) vào 6 combo trục."""
+        """Nạp biến mô hình và danh sách đối tượng Animation (2 bước) vào 6 bộ chọn trục."""
         try:
             exported = list(self.get_exported_variables() or [])
         except Exception:
             exported = []
         owner = self.get_owner()
         widget = getattr(owner, "widget", None) if owner else None
-        anim_refs = collect_anim_ref_entries(widget)
+        scene_objects = collect_scene_anim_objects(widget)
 
-        model_vars: List[str] = []
-        seen_model = set()
-        for nm in exported:
-            s = str(nm or "").strip()
-            if s and s.lower() not in seen_model:
-                seen_model.add(s.lower())
-                model_vars.append(s)
-
-        seen_anim = {s.lower() for s in anim_refs}
-        for v in extra_vars:
-            s = str(v or "").strip()
-            if not s:
-                continue
-            if is_anim_ref_expr(s):
-                if s.lower() not in seen_anim:
-                    seen_anim.add(s.lower())
-                    anim_refs.append(s)
-            elif s.lower() not in seen_model:
-                seen_model.add(s.lower())
-                model_vars.append(s)
-
-        const_label = tr("dialog.point_var_const", "Fixed number")
-        hdr_model = tr("dialog.point_var_group_model", "— Model variables —")
-        hdr_anim = tr("dialog.point_var_group_anim", "— Animation objects —")
-        for cb in (self.combo_abs_var_x, self.combo_abs_var_y,
-                   self.combo_ref_var_x, self.combo_ref_var_y,
-                   self.combo_relto_var_x, self.combo_relto_var_y):
-            cur = str(cb.currentData() or "")
-            cb.blockSignals(True)
-            cb.clear()
-            cb.addItem(const_label, "")
-            if model_vars:
-                add_combo_section_header(cb, hdr_model)
-                for nm in model_vars:
-                    cb.addItem(nm, nm)
-            if anim_refs:
-                add_combo_section_header(cb, hdr_anim)
-                for ref in anim_refs:
-                    cb.addItem(ref, ref)
-            idx = cb.findData(cur) if cur else 0
-            cb.setCurrentIndex(max(idx, 0))
-            cb.blockSignals(False)
+        for sel in (self.combo_abs_var_x, self.combo_abs_var_y,
+                    self.combo_ref_var_x, self.combo_ref_var_y,
+                    self.combo_relto_var_x, self.combo_relto_var_y):
+            sel.refresh(exported, scene_objects, extra_vars=extra_vars)
 
     @staticmethod
-    def _select_var(cb: QComboBox, var_name: str):
+    def _select_var(cb, var_name: str):
+        if isinstance(cb, AxisVarSelector):
+            cb.set_expr(var_name, emit=False)
+            return
         v = (var_name or "").strip()
         cb.blockSignals(True)
         if not v:
@@ -1020,12 +966,8 @@ class PointBindingSheet(PropertyDialogSheet):
     def _on_snap_zero_clicked(self):
         """Đặt khoảng lệch dx/dy (hoặc r/phi) về (0, 0) để gắn sát ngay vào điểm mốc."""
         self._user_snapped_zero = True
-        self.combo_ref_var_x.blockSignals(True)
-        self.combo_ref_var_y.blockSignals(True)
-        self.combo_ref_var_x.setCurrentIndex(0)
-        self.combo_ref_var_y.setCurrentIndex(0)
-        self.combo_ref_var_x.blockSignals(False)
-        self.combo_ref_var_y.blockSignals(False)
+        self.combo_ref_var_x.set_expr("", emit=False)
+        self.combo_ref_var_y.set_expr("", emit=False)
         self.edit_dx.setText("0")
         self.edit_dy.setText("0")
         self._sync_ref_axis_rows()
@@ -1117,6 +1059,8 @@ class PointBindingSheet(PropertyDialogSheet):
             self._box.setTitle(self._link_title(mode))
         if hasattr(self, "combo_object"):
             self._on_object_changed()
+        if mode == MODE_ABSOLUTE and hasattr(self, "null_box"):
+            self._sync_abs_null_visibility()
         # Dấu ✓ cho nút đang chọn (ngoài nền xanh + thanh accent).
         for m, b in getattr(self, "_mode_buttons", {}).items():
             base = self._mode_text.get(m, b.text())
@@ -1205,10 +1149,27 @@ class PointBindingSheet(PropertyDialogSheet):
         else:
             self.lbl_abs_x.setText(tr("dialog.point_lbl_x", "x:"))
             self.lbl_abs_y.setText(tr("dialog.point_lbl_y", "y:"))
+        self._sync_abs_allow_anchors()
         self._sync_abs_axis_rows()
+
+    def _ensure_null_mode_options(self, *, include_legacy_relative: bool):
+        """Chỉ chèn mục 'Relative null point' khi mở file .pap cũ đã lưu null_mode='relative'."""
+        rel_idx = self.combo_null_mode.findData(NULL_MODE_RELATIVE)
+        if include_legacy_relative:
+            if rel_idx < 0:
+                val, key, default = _NULL_MODE_LEGACY_RELATIVE
+                self.combo_null_mode.blockSignals(True)
+                self.combo_null_mode.addItem(tr(key, default), val)
+                self.combo_null_mode.blockSignals(False)
+        elif rel_idx >= 0 and self.combo_null_mode.currentData() != NULL_MODE_RELATIVE:
+            self.combo_null_mode.blockSignals(True)
+            self.combo_null_mode.removeItem(rel_idx)
+            self.combo_null_mode.blockSignals(False)
 
     def _on_null_mode_changed(self):
         mode = self.combo_null_mode.currentData() or NULL_MODE_NONE
+        if not getattr(self, "_loading", False) and mode != NULL_MODE_RELATIVE:
+            self._ensure_null_mode_options(include_legacy_relative=False)
         abs_vis = mode == NULL_MODE_ABSOLUTE
         rel_vis = mode == NULL_MODE_RELATIVE
         self.null_abs_row.setVisible(abs_vis)
@@ -1419,6 +1380,7 @@ class PointBindingSheet(PropertyDialogSheet):
             _idx = self.combo_abs_kind.findData(_kind)
             if _idx >= 0:
                 self.combo_abs_kind.setCurrentIndex(_idx)
+            self._sync_abs_allow_anchors()
             self._select_var(self.combo_abs_var_x, binding.var_x)
             self._select_var(self.combo_abs_var_y, binding.var_y)
             self.edit_abs_factor_x.setText(format_number(binding.factor_x))
@@ -1496,9 +1458,12 @@ class PointBindingSheet(PropertyDialogSheet):
 
     def _apply_null(self, spec):
         mode, nx, ny, target, ref = spec
+        self._ensure_null_mode_options(include_legacy_relative=(mode == NULL_MODE_RELATIVE))
         idx = self.combo_null_mode.findData(mode)
         if idx >= 0:
             self.combo_null_mode.setCurrentIndex(idx)
+        else:
+            self.combo_null_mode.setCurrentIndex(0)
         self.edit_null_x.setText(format_number(nx))
         self.edit_null_y.setText(format_number(y_scene_to_user(ny)))
         idx = self.combo_null_object.findData(target)
