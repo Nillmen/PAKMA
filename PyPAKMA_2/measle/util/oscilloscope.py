@@ -12,7 +12,8 @@ Dung doc lap hoan toan voi phan cung: nhan kenh tu SyntheticDevice la thay song.
 from collections import deque
 
 import pyqtgraph as pg
-from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtCore import QSize, QTimer, Qt
+from PyQt6.QtWidgets import QSizePolicy
 
 from util.i18n import tr
 
@@ -44,10 +45,19 @@ class Oscilloscope(pg.PlotWidget):
         self.setMenuEnabled(False)
         # Nen luoi tinh: khong cho keo/thay doi tam nhin (Java chi click = chay/dung).
         self.setMouseEnabled(x=False, y=False)
+        # Bao dam khung ve du chieu cao toi thieu de nhan truc Y ("Value") va so vach
+        # khong bi ep chong de khi hop thoai co nhieu kenh hoac man hinh nho.
+        self.setMinimumSize(360, 190)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setXRange(0.0, self._time_span, padding=0.0)
+        self.setYRange(self._y_lo, self._y_hi, padding=0.0)
 
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._timer.timeout.connect(self._tick)
+
+    def sizeHint(self) -> QSize:
+        return QSize(480, 210)
 
     # ------------------------------------------------------------------
     # Cau hinh
@@ -136,3 +146,5 @@ class Oscilloscope(pg.PlotWidget):
         if self._points:
             t_now = self._points[-1][0]
             self.setXRange(max(0.0, t_now - self._time_span), t_now, padding=0.0)
+        else:
+            self.setXRange(0.0, self._time_span, padding=0.0)

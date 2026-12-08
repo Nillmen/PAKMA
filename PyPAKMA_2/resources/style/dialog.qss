@@ -1294,5 +1294,27 @@ QFrame#LegacyScriptBanner QLabel {
     font-weight: 500;
 }
 
+/* Measle Setup: nhom gon chieu doc de tron ven Oscilloscope luon hien ro */
+QDialog#measleSetupDialog QGroupBox {
+    margin-top: 8px;
+    padding-top: 8px;
+}
+
+QDialog#measleSetupDialog QComboBox {
+    min-height: 22px;
+    padding: 1px 6px 1px 8px;
+}
+
+QScrollArea#measleScrollArea,
+QScrollArea#measleScrollArea > QWidget > QWidget {
+    background-color: #f8fafc;
+    border: none;
+}
+
+QLabel#measleStatusLabel {
+    color: #475569;
+    font-size: 11px;
+}
+
 
 

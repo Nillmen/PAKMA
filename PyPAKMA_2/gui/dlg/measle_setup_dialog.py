@@ -10,15 +10,16 @@ doc.settings (measle*) de round-trip .pap o muc toi thieu (P32.5).
 """
 import threading
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QFormLayout,
+    QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QFormLayout,
     QLabel, QLineEdit, QComboBox, QCheckBox, QPushButton, QSpinBox,
-    QGroupBox, QDialogButtonBox, QMessageBox, QProgressDialog,
+    QGroupBox, QDialogButtonBox, QMessageBox, QProgressDialog, QSizePolicy,
 )
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 
 from util.i18n import tr
 from util.resource_manager import load_stylesheet
 from util.constants import FILE_DIALOG_QSS
+from gui.dlg.dialog_scroll_fit import dialog_available_bounds, make_vscroll_container
 from measle.measle_manager import (
     get_shared_measle_manager, BACKEND_SYNTHETIC, BACKEND_LABPRO,
 )
@@ -77,6 +78,7 @@ class MeasleSetupDialog(QDialog):
         self._connect_cancel = None
         self._connect_progress = None
 
+        self.setObjectName("measleSetupDialog")
         self.setWindowTitle(tr("measle.setup_title", "Measle Setup"))
         self.setModal(True)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
@@ -87,21 +89,73 @@ class MeasleSetupDialog(QDialog):
                 self.setStyleSheet(css)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(12, 12, 12, 12)
-        root.setSpacing(10)
+        root.setContentsMargins(10, 10, 10, 10)
+        root.setSpacing(8)
 
-        root.addWidget(self._build_backend_group())
-        root.addWidget(self._build_channels_group())
-        root.addWidget(self._build_scope_group(), 1)
+        # Boc 3 nhom vao QScrollArea cuon doc de:
+        # - tren man hinh thuong (ke ca laptop 150% DPI): hien tron ven 100% khong can cuon;
+        # - khi keo hep cua so hoac tang co chu lon: cuon muot thay vi ep nat Oscilloscope.
+        body = QWidget(self)
+        body_lay = QVBoxLayout(body)
+        body_lay.setContentsMargins(0, 0, 0, 0)
+        body_lay.setSpacing(8)
+        body_lay.addWidget(self._build_backend_group())
+        body_lay.addWidget(self._build_channels_group())
+        body_lay.addWidget(self._build_scope_group(), 1)
+
+        self._scroll = make_vscroll_container(body, self, horizontal_off=True)
+        self._scroll.setObjectName("measleScrollArea")
+        root.addWidget(self._scroll, 1)
+
+        footer = QHBoxLayout()
+        footer.setContentsMargins(2, 0, 0, 0)
+        footer.setSpacing(8)
+        self.lbl_status = QLabel("")
+        self.lbl_status.setObjectName("measleStatusLabel")
+        self.lbl_status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.lbl_status.setFixedHeight(max(18, self.lbl_status.fontMetrics().height() + 2))
+        footer.addWidget(self.lbl_status, 1)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.close)
         buttons.accepted.connect(self.close)
-        root.addWidget(buttons)
+        self._buttons = buttons
+        footer.addWidget(buttons, 0)
+        root.addLayout(footer)
 
+        self._initial_size_fitted = False
         self._load_from_settings()
+        self._sync_backend_controls()
         self._rebuild_channel_rows()
-        self.resize(560, 520)
+        self._fit_initial_size()
+
+    def _fit_initial_size(self) -> None:
+        """Dat kich thuoc ban dau vua khop tron ven 3 nhom + Oscilloscope, kep trong man hinh."""
+        self.ensurePolished()
+        body = self._scroll.widget()
+        if body is None:
+            return
+        body.ensurePolished()
+        for child in body.findChildren(QWidget):
+            child.ensurePolished()
+        if body.layout() is not None:
+            body.layout().activate()
+        avail = dialog_available_bounds(self)
+        content_h = max(body.sizeHint().height(), body.minimumSizeHint().height())
+        content_w = max(body.sizeHint().width(), body.minimumSizeHint().width())
+        btn_h = max(self._buttons.sizeHint().height(), 28)
+        m = self.layout().contentsMargins()
+        sp = self.layout().spacing()
+        target_w = min(max(620, content_w + m.left() + m.right() + 16), int(avail.width() * 0.90))
+        target_h = min(content_h + btn_h + m.top() + m.bottom() + sp + 8, int(avail.height() * 0.90))
+        self.setMinimumSize(min(540, target_w), min(460, target_h))
+        self.resize(target_w, target_h)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self._initial_size_fitted:
+            self._initial_size_fitted = True
+            self._fit_initial_size()
 
     # ------------------------------------------------------------------
     # Cac nhung (group) giao dien
@@ -127,22 +181,25 @@ class MeasleSetupDialog(QDialog):
         self.combo_baud.setEnabled(False)
         row.addWidget(self.combo_baud)
         self.btn_connect = QPushButton(tr("measle.btn_connect", "Connect"))
+        self.btn_connect.setAutoDefault(False)
+        self.btn_connect.setDefault(False)
+        self.btn_connect.setEnabled(False)
         self.btn_connect.clicked.connect(self._apply_backend)
         row.addWidget(self.btn_connect)
         form.addRow(tr("measle.lbl_port", "Port / Baud:"), row)
-
-        self.lbl_status = QLabel("")
-        form.addRow("", self.lbl_status)
         return box
 
     def _build_channels_group(self) -> QGroupBox:
         box = QGroupBox(tr("measle.channels_group", "Channels"))
         vbox = QVBoxLayout(box)
-        vbox.setContentsMargins(10, 8, 10, 8)
-        vbox.setSpacing(4)
+        vbox.setContentsMargins(10, 6, 10, 8)
+        vbox.setSpacing(6)
         self.channels_grid = QGridLayout()
-        self.channels_grid.setHorizontalSpacing(10)
+        self.channels_grid.setHorizontalSpacing(8)
         self.channels_grid.setVerticalSpacing(4)
+        self.channels_grid.setColumnMinimumWidth(2, 14)
+        self.channels_grid.setColumnStretch(1, 1)
+        self.channels_grid.setColumnStretch(4, 1)
         vbox.addLayout(self.channels_grid)
 
         ctl = QHBoxLayout()
@@ -154,6 +211,8 @@ class MeasleSetupDialog(QDialog):
         ctl.addWidget(self.spin_interval)
         ctl.addStretch()
         self.btn_start = QPushButton(tr("measle.btn_start", "Start"))
+        self.btn_start.setAutoDefault(False)
+        self.btn_start.setDefault(False)
         self.btn_start.clicked.connect(self._toggle_measurement)
         ctl.addWidget(self.btn_start)
         vbox.addLayout(ctl)
@@ -189,11 +248,14 @@ class MeasleSetupDialog(QDialog):
     def _backend_key(self) -> str:
         return self.combo_backend.currentData() or BACKEND_SYNTHETIC
 
-    def _on_backend_changed(self):
+    def _sync_backend_controls(self):
         is_labpro = self._backend_key() == BACKEND_LABPRO
         self.edit_port.setEnabled(is_labpro)
         self.combo_baud.setEnabled(is_labpro)
         self.btn_connect.setEnabled(is_labpro)
+
+    def _on_backend_changed(self):
+        self._sync_backend_controls()
         self._rebuild_channel_rows()
 
     def _apply_backend(self):
@@ -319,8 +381,10 @@ class MeasleSetupDialog(QDialog):
                     (MODE_CURRENT, tr("measle.mode_current", "Current")),
                 ):
                     combo.addItem(label, mode)
-            self.channels_grid.addWidget(cb, i, 0)
-            self.channels_grid.addWidget(combo, i, 1)
+            r = i // 2
+            c_base = (i % 2) * 3
+            self.channels_grid.addWidget(cb, r, c_base)
+            self.channels_grid.addWidget(combo, r, c_base + 1)
             self._rows.append((cb, combo, name))
 
         # Combo hien thi Oscilloscope cung cap theo kenh thiet bi.

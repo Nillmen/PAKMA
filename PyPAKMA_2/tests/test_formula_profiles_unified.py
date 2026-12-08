@@ -577,4 +577,41 @@ def test_status_label_smart_details_button_and_popover(qtbot):
         dlg_fn.lbl_formula_status.close_details()
 
 
+def test_measle_setup_dialog_oscilloscope_not_squashed(qtbot):
+    """Measle Setup: Oscilloscope luôn >= 190px (không bị ép đè chữ Value/vạch Y),
+    nút Connect bị tắt mặc định ở chế độ Synthetic và kéo nhỏ cửa sổ không ép nát đồ thị.
+    """
+    from PyQt6.QtCore import Qt
+    from gui.dlg.measle_setup_dialog import MeasleSetupDialog
+    from measle.measle_manager import BACKEND_LABPRO
+    from util.resource_manager import load_all_stylesheets
+
+    dlg = MeasleSetupDialog()
+    dlg.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    dlg.setStyleSheet(load_all_stylesheets())
+    qtbot.addWidget(dlg)
+    dlg.show()
+    qtbot.wait(50)
+
+    assert dlg.oscilloscope.height() >= 190
+    assert dlg.btn_connect.isEnabled() is False
+    assert dlg.btn_connect.isDefault() is False
+
+    # Kéo ngắn cửa sổ xuống -> thanh cuộn gánh thay vì ép bẹp Oscilloscope
+    dlg.resize(580, 480)
+    qtbot.wait(30)
+    assert dlg.oscilloscope.height() >= 190
+
+    # Đổi sang LabPro -> bật Port / Baud / Connect
+    idx_lp = dlg.combo_backend.findData(BACKEND_LABPRO)
+    assert idx_lp >= 0
+    dlg.combo_backend.setCurrentIndex(idx_lp)
+    qtbot.wait(20)
+    assert dlg.btn_connect.isEnabled() is True
+    assert dlg.edit_port.isEnabled() is True
+    assert dlg.oscilloscope.height() >= 190
+    dlg.close()
+
+
+
 
