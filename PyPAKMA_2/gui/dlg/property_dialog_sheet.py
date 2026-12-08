@@ -191,6 +191,12 @@ class PropertyDialogSheet(QWidget):
         disp = getattr(wm, "display_name", "") or wm.get("__NAME__") or name
         return str(disp)
 
+    @staticmethod
+    def _is_non_value_pm_node(cls_name: str) -> bool:
+        """Các khối điều khiển thuần (Adopt/Steer) không tạo biến giá trị trong solver.state."""
+        low = (cls_name or "").lower()
+        return "adopt" in low or "steer" in low
+
     def get_exported_variables(self) -> List[str]:
         """Lấy danh sách các biến từ Model có output_in_animation = True."""
         owner = self.owner
@@ -202,6 +208,8 @@ class PropertyDialogSheet(QWidget):
             for name, wm in doc.model.widgets.items():
                 pid = str(wm.get("__PID__", "")).upper()
                 cls_name = str(wm.get("__CLASS__", ""))
+                if self._is_non_value_pm_node(cls_name):
+                    continue
                 if pid == "PM" or "PM" in cls_name or getattr(wm, "IS_PM_WIDGET", False):
                     anim_vis = wm.get(ATTR_ANIMATION_VISIBLE, 1)
                     try:
@@ -228,6 +236,8 @@ class PropertyDialogSheet(QWidget):
             for name, wm in doc.model.widgets.items():
                 pid = str(wm.get("__PID__", "")).upper()
                 cls_name = str(wm.get("__CLASS__", ""))
+                if self._is_non_value_pm_node(cls_name):
+                    continue
                 if pid == "PM" or "PM" in cls_name or getattr(wm, "IS_PM_WIDGET", False):
                     vars_list.append(self._model_var_label(name, wm))
         result = sorted(vars_list)

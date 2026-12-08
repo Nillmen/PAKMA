@@ -408,19 +408,38 @@ COMPLETER_BADGE_COLORS = {
     "obj":   "#3B82F6",   # xanh duong — doi tuong scene
 }
 
+# Toàn bộ tên hàm hợp lệ cho validator (đồng bộ 100% với SAFE_MATH_FUNCTIONS).
 MATH_FUNCTIONS = {
-    "sin", "cos", "tan", "arcsin", "arccos", "arctan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
-    "sqrt", "exp", "log", "ln", "log10", "abs", "round", "floor", "ceil",
+    "sin", "cos", "tan",
+    "asin", "acos", "atan", "atan2",
+    "arcsin", "arccos", "arctan", "arctan2",
+    "sinh", "cosh", "tanh",
+    "sqrt", "sqr", "exp", "log", "ln", "log10",
+    "abs", "sgn", "round", "floor", "ceil",
     "min", "max", "pow", "rad", "deg",
     "format", "str", "int", "float",
 }
 
-# Chi dung 1 dang chu hoa/thuong duoc chap nhan trong cong thuc (parity
-# ast_evaluator._setup_builtins: PI/pi, E/e). KHONG gom t/dt - do la BIEN
-# thoi gian cua dong co mo phong (xem TIME_VARIABLES), khong phai hang so.
+# Danh sách gợi ý gọn trên popup @f và Input Assistance (bỏ alias trùng lặp như
+# arcsin/arccos/arctan/arctan2 — vẫn chấp nhận nếu gõ tay hoặc nạp tệp .pap cũ).
+MATH_FUNCTIONS_NUMERIC_SUGGESTIONS = (
+    "abs", "acos", "asin", "atan", "atan2",
+    "ceil", "cos", "cosh", "deg", "exp",
+    "float", "floor", "int", "ln", "log", "log10",
+    "max", "min", "pow", "rad", "round",
+    "sgn", "sin", "sinh", "sqr", "sqrt", "tan", "tanh",
+)
+# Hàm trả về chuỗi: chỉ gợi ý ở ô công thức văn bản/script (expect_number=False).
+MATH_FUNCTIONS_TEXT_EXTRA = ("format", "str")
+
+# Hằng số hợp lệ cho validator (cả hoa/thường để tương thích ngược tệp .pap cũ;
+# tất cả đều có trong SAFE_MATH_FUNCTIONS). KHONG gom t/dt (xem TIME_VARIABLES).
 MATH_CONSTANTS = {
     "pi", "PI", "Pi", "e", "E"
 }
+
+# Hằng số chuẩn hiển thị trên popup @v và Input Assistance (không lặp trùng PI/Pi/E).
+MATH_CONSTANTS_SUGGESTIONS = ("pi", "e")
 
 # Bien thoi gian ngam dinh ma bo gia tu cap (ctx['t'], ctx['dt']). Duoc de xuat
 # duoi badge 'var' (khong phai 'const') va van duoc validate chap nhan tu do.

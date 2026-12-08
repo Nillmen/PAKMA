@@ -103,9 +103,9 @@ class ClockWidget(Widget):
                                                       CLOCK_FULL_CIRCLE))
         if self.full_circle <= 0:
             self.full_circle = CLOCK_FULL_CIRCLE
-        # Bo "Linked to" -> kim tro ve che do thoi gian.
-        if not self.model.get_string(ATTR_TERM_VALUE, ""):
-            self._var_value = None
+        # Đặt lại giá trị runtime của biến liên kết mỗi khi đồng bộ từ model
+        # (khi dừng/reset mô phỏng hay bỏ "Linked to" -> kim quay về trạng thái thiết kế).
+        self._var_value = None
         fc = get_color(self.model, ATTR_COLOR, None)
         if fc:
             self.fill_color = QColor(fc)

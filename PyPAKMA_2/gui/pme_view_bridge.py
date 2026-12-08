@@ -214,6 +214,49 @@ class PMEViewBridge:
         if callable(clear):
             clear()
 
+    def control_videos(self, action: str, t: float = 0.0, t0: float = 0.0, speed_up: float = 1.0):
+        """Đồng bộ tất cả VideoWidget trên Canvas với vòng đời mô phỏng (start/pause/resume/stop/seek)."""
+        for item in self.animation_items():
+            if not hasattr(item, "on_simulation_start"):
+                continue
+            try:
+                if action == "start":
+                    try:
+                        item.on_simulation_start(playback_rate=speed_up)
+                    except TypeError:
+                        item.on_simulation_start()
+                elif action == "pause":
+                    item.on_simulation_pause()
+                elif action == "resume":
+                    item.on_simulation_resume()
+                elif action == "stop":
+                    item.on_simulation_stop()
+                elif action == "seek":
+                    item.seek_simulation_time(t, t0)
+            except Exception:
+                pass
+
+    def has_resettable_artifacts(self) -> bool:
+        """Kiểm tra Canvas có kết quả chạy cũ cần nút Reset dọn hay không (đường cong Graph, vết Stamp, video đang phát)."""
+        for item in self.animation_items():
+            if getattr(item, "_is_stamp", False):
+                return True
+            curves = getattr(item, "curves", None)
+            if curves:
+                try:
+                    if any(len(getattr(c, "points", ())) > 0 for c in curves):
+                        return True
+                except Exception:
+                    pass
+            is_playing = getattr(item, "is_playing", None)
+            if callable(is_playing):
+                try:
+                    if is_playing():
+                        return True
+                except Exception:
+                    pass
+        return False
+
     # -----------------------------------------------------------------
     # Tab Mô hình
     # -----------------------------------------------------------------

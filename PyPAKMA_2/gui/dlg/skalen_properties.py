@@ -151,6 +151,10 @@ class SkalenProperties(DialogWidthAutoFitMixin, QDialog):
         self.chk_gentle.setChecked(self.scale.gentle_grid)
         self.chk_auto = QCheckBox(tr('dialog.lbl_autoscaling', LBL_AUTOSCALING), self)
         self.chk_auto.setChecked(self.scale.auto_scale)
+        self.chk_auto.setToolTip(tr(
+            'dialog.tip_autoscaling',
+            "Automatically adjusts axis bounds to the plotted data during simulation (restores configured min/max on Reset).",
+        ))
         self.chk_margins = QCheckBox(tr('dialog.lbl_show_margins', "Show marginal values"), self)
         self.chk_margins.setChecked(self.scale.show_margins)
         self.chk_sci = QCheckBox(tr('dialog.lbl_sci_not', "Scientific notation"), self)

@@ -953,10 +953,13 @@ class WidgetPanel(QGraphicsScene):
                 reset_color()
             update = getattr(item, "update_from_model", None)
             if callable(update):
+                item._restoring_design_state = True
                 try:
                     update()
                 except Exception:
                     pass
+                finally:
+                    item._restoring_design_state = False
         self.update()
 
     def clear_stamped_canvas(self) -> int:

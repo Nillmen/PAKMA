@@ -74,6 +74,17 @@ class GraphScale:
         self.grid_color: str = GRAPH_COLOR_GRID
         self.text_color: str = GRAPH_COLOR_TEXT
 
+        # Biên thiết kế gốc & phạm vi dữ liệu thực tế cho autoscaling
+        self._design_xmin: float = self.x_min
+        self._design_xmax: float = self.x_max
+        self._design_ymin: float = self.y_min
+        self._design_ymax: float = self.y_max
+        self._auto_bounds_initialized: bool = False
+        self._data_xmin = None
+        self._data_xmax = None
+        self._data_ymin = None
+        self._data_ymax = None
+
     def to_screen(self, px: float, py: float, plot_rect: QRectF) -> QPointF:
         """Chuyển đổi tọa độ vật lý (px, py) sang tọa độ màn hình QPointF(sx, sy) trong plot_rect."""
         dx = self.x_max - self.x_min
@@ -148,7 +159,15 @@ class GraphScale:
         if auto_val is None:
             auto_val = model.get(f"{prefix}_automarginon", 1 if self.auto_scale else 0)
         self.auto_scale = bool(int(auto_val))
+        self._design_xmin = self.x_min
+        self._design_xmax = self.x_max
+        self._design_ymin = self.y_min
+        self._design_ymax = self.y_max
         self._auto_bounds_initialized = False
+        self._data_xmin = None
+        self._data_xmax = None
+        self._data_ymin = None
+        self._data_ymax = None
 
         ax_col = get_color(model, f"{prefix}_coloraxis", None) or get_color(model, f"{prefix}_{ATTR_SCALE_AXES_COLOR}", None)
         if ax_col:
@@ -162,25 +181,118 @@ class GraphScale:
         if tx_col:
             self.text_color = tx_col.name()
 
-    def update_auto_bounds(self, px: float, py: float):
-        """Tự động mở rộng biên trục tọa độ theo dữ liệu (Ánh xạ từ GraphScale.java updateKOS)."""
-        if getattr(self, "_auto_bounds_initialized", False):
-            if px < self.x_min:
-                self.x_min = px
-            elif px > self.x_max:
-                self.x_max = px
-            if py < self.y_min:
-                self.y_min = py
-            elif py > self.y_max:
-                self.y_max = py
+    @staticmethod
+    def _nice_ceil(val: float) -> float:
+        """Làm tròn lên giá trị dương tới mốc đẹp {1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10} x 10^n."""
+        if not math.isfinite(val) or val <= 0.0:
+            return 1.0
+        exp = math.floor(math.log10(val))
+        base = 10.0 ** exp
+        mantissa = val / base
+        for m in (1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0):
+            if m >= mantissa - 1e-12:
+                return m * base
+        return 10.0 * base
+
+    @classmethod
+    def _compute_auto_axis(
+        cls,
+        dmin: float,
+        dmax: float,
+        design_min: float = 0.0,
+        design_max: float = 1.0,
+    ) -> Tuple[float, float]:
+        """Tính (vmin, vmax) theo dữ liệu thực tế [dmin, dmax], chuẩn GraphScale.java.
+
+        - Dữ liệu không âm (dmin >= 0) KHÔNG BAO GIỜ tự mở rộng sang miền âm:
+          cận dưới là 0 (hoặc design_min nếu người dùng cố ý đặt design_min > 0 <= dmin).
+        - Dữ liệu không dương (dmax <= 0) không mở sang miền dương.
+        - Dữ liệu có cả âm lẫn dương: mở tròn đều hai phía theo mốc đẹp.
+        """
+        # Triệt sai số dấu phẩy động cỡ 1e-12 quanh gốc 0 so với biên đối diện
+        if dmin < 0.0 and dmax > 0.0 and abs(dmin) <= 1e-12 * dmax:
+            dmin = 0.0
+        elif dmax > 0.0 and dmin < 0.0 and abs(dmax) <= 1e-12 * abs(dmin):
+            dmax = 0.0
+
+        if dmin >= 0.0:
+            vmin = design_min if (design_min > 0.0 and dmin >= design_min) else 0.0
+            if dmax <= vmin:
+                vmax = design_max if (design_max > vmin and dmax == 0.0 and design_min > 0.0) else (vmin + 1.0)
+            else:
+                vmax = cls._nice_ceil(dmax)
+                if vmax <= vmin:
+                    vmax = vmin + cls._nice_ceil(max(1.0, dmax - vmin))
+            return (vmin, vmax)
+
+        if dmax <= 0.0:
+            vmax = design_max if (design_max < 0.0 and dmax <= design_max) else 0.0
+            if dmin >= vmax:
+                vmin = vmax - 1.0
+            else:
+                vmin = -cls._nice_ceil(abs(dmin))
+                if vmin >= vmax:
+                    vmin = vmax - cls._nice_ceil(max(1.0, vmax - dmin))
+            return (vmin, vmax)
+
+        return (-cls._nice_ceil(abs(dmin)), cls._nice_ceil(dmax))
+
+    def reset_auto_bounds(self, model=None, prefix: str = ""):
+        """Đặt lại bộ theo dõi autoscaling và khôi phục biên thiết kế của thang đo."""
+        self._auto_bounds_initialized = False
+        self._data_xmin = None
+        self._data_xmax = None
+        self._data_ymin = None
+        self._data_ymax = None
+        if model is not None and prefix:
+            self.x_min = float(model.get(f"{prefix}_{ATTR_SCALE_XMIN}", self._design_xmin))
+            self.x_max = float(model.get(f"{prefix}_{ATTR_SCALE_XMAX}", self._design_xmax))
+            self.y_min = float(model.get(f"{prefix}_{ATTR_SCALE_YMIN}", self._design_ymin))
+            self.y_max = float(model.get(f"{prefix}_{ATTR_SCALE_YMAX}", self._design_ymax))
+            self._design_xmin, self._design_xmax = self.x_min, self.x_max
+            self._design_ymin, self._design_ymax = self.y_min, self.y_max
         else:
+            self.x_min, self.x_max = self._design_xmin, self._design_xmax
+            self.y_min, self.y_max = self._design_ymin, self._design_ymax
+
+    def update_auto_bounds(self, px: float, py: float):
+        """Tự động mở rộng biên trục tọa độ theo dữ liệu thực tế (Ánh xạ từ GraphScale.java updateKOS).
+
+        Không tự chèn phần âm (-1.0, -0.1) khi dữ liệu hoàn toàn không âm.
+        """
+        if not (math.isfinite(px) and math.isfinite(py)):
+            return
+        if not getattr(self, "_auto_bounds_initialized", False):
+            # Ghi nhận biên thiết kế ngay trước lần autoscale đầu tiên
+            self._design_xmin = self.x_min
+            self._design_xmax = self.x_max
+            self._design_ymin = self.y_min
+            self._design_ymax = self.y_max
             self._auto_bounds_initialized = True
-            margin_x = max(1.0, abs(px) * 0.2)
-            margin_y = max(0.1, abs(py) * 0.2)
-            self.x_min = min(0.0, px - margin_x)
-            self.x_max = max(1.0, px + margin_x)
-            self.y_min = min(-0.1, py - margin_y)
-            self.y_max = max(0.1, py + margin_y)
+            self._data_xmin = px
+            self._data_xmax = px
+            self._data_ymin = py
+            self._data_ymax = py
+        else:
+            if self._data_xmin is None or px < self._data_xmin:
+                self._data_xmin = px
+            if self._data_xmax is None or px > self._data_xmax:
+                self._data_xmax = px
+            if self._data_ymin is None or py < self._data_ymin:
+                self._data_ymin = py
+            if self._data_ymax is None or py > self._data_ymax:
+                self._data_ymax = py
+
+        self.x_min, self.x_max = self._compute_auto_axis(
+            self._data_xmin, self._data_xmax,
+            getattr(self, "_design_xmin", 0.0),
+            getattr(self, "_design_xmax", 1.0),
+        )
+        self.y_min, self.y_max = self._compute_auto_axis(
+            self._data_ymin, self._data_ymax,
+            getattr(self, "_design_ymin", 0.0),
+            getattr(self, "_design_ymax", 1.0),
+        )
 
     def save_to_model(self, model, prefix: str):
         """Lưu thuộc tính vào WidgetModel với tiền tố scale{index}_."""

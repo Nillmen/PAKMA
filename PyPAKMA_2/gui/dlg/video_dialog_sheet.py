@@ -13,6 +13,7 @@ Anh xa y tuong tab "Video" cua PAKMA goc (feigen.dfm tsVideo + feigen.pas):
     chi ghi kich thuoc goc len width/height khi Original size duoc bat.
 Mo rong PyPAKMA, khong ton tai trong JPAKMA.
 """
+from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox, QLineEdit,
     QSpinBox,
@@ -53,7 +54,11 @@ class VideoDialogSheet(PropertyDialogSheet):
         row.addWidget(self.btn_remove)
         layout.addLayout(row)
 
-        self.cb_autoplay = QCheckBox(tr("dialog.video_autoplay", "Autoplay"), self)
+        self.cb_autoplay = QCheckBox(tr("dialog.video_autoplay", "Play with animation"), self)
+        self.cb_autoplay.setToolTip(tr(
+            "dialog.video_autoplay_tip",
+            "Starts, pauses, and resets the video automatically with simulation Run / Pause / Stop.",
+        ))
         layout.addWidget(self.cb_autoplay)
         self.cb_loop = QCheckBox(tr("dialog.video_loop", "Loop"), self)
         layout.addWidget(self.cb_loop)
@@ -76,6 +81,10 @@ class VideoDialogSheet(PropertyDialogSheet):
         self.btn_take_over.setEnabled(False)
         self.btn_take_over.clicked.connect(self._on_take_over)
         sf_row.addWidget(self.btn_take_over)
+        self.btn_preview = QPushButton(tr("dialog.video_preview_play", "Preview"), self)
+        self.btn_preview.setEnabled(False)
+        self.btn_preview.clicked.connect(self._on_toggle_preview)
+        sf_row.addWidget(self.btn_preview)
         sf_row.addStretch(1)
         layout.addLayout(sf_row)
 
@@ -102,6 +111,10 @@ class VideoDialogSheet(PropertyDialogSheet):
         # Nut Remove phai xoa that: truoc 0.7.25 save() lay `selected or orig_url`
         # nen xoa xong bam OK van giu file cu -> co ghi nhan nguyen vong.
         self._removed: bool = False
+        self._previewing: bool = False
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setInterval(200)
+        self._preview_timer.timeout.connect(self._refresh_info)
 
     # ------------------------------------------------------------------
     # Tiep can VideoWidget chu so (duck-type: FakeOwner trong test khong co cac
@@ -122,12 +135,46 @@ class VideoDialogSheet(PropertyDialogSheet):
         return bool(self._current_path())
 
     def _update_gating(self):
-        """Chi mo o Start frame + Take over khi da co duong dan video (nhu PAKMA)."""
+        """Chi mo o Start frame + Take over + Preview khi da co duong dan video (nhu PAKMA)."""
         ok = self._has_video()
         self.sp_start.setEnabled(ok)
         self.btn_take_over.setEnabled(ok)
+        widget = self._video_widget()
+        can_preview = bool(
+            ok and widget is not None
+            and hasattr(widget, "play") and hasattr(widget, "pause")
+            and getattr(widget, "_resolved_path", None)
+        )
+        self.btn_preview.setEnabled(can_preview)
+        if not can_preview and self._previewing:
+            self._stop_preview()
         # Remove chi co nghia khi dang co video (chua co -> lam mo nut).
         self.btn_remove.setEnabled(ok)
+
+    def _stop_preview(self):
+        """Dừng chế độ xem trước khi rời tab hoặc đóng hộp thoại."""
+        self._preview_timer.stop()
+        if self._previewing:
+            self._previewing = False
+            widget = self._video_widget()
+            if widget is not None and hasattr(widget, "pause"):
+                widget.pause()
+        self.btn_preview.setText(tr("dialog.video_preview_play", "Preview"))
+
+    def _on_toggle_preview(self):
+        """Bật/tạm dừng xem trước video ngay trong tab Properties để chọn Start frame."""
+        widget = self._video_widget()
+        if widget is None or not hasattr(widget, "play"):
+            return
+        if self._previewing or (hasattr(widget, "is_playing") and widget.is_playing()):
+            self._stop_preview()
+            self._refresh_info()
+        else:
+            self._previewing = True
+            widget.play()
+            self._preview_timer.start()
+            self.btn_preview.setText(tr("dialog.video_preview_pause", "Pause"))
+            self._refresh_info()
 
     def _refresh_info(self):
         """Hang chu "x fps - x frames - frame x" tu QMediaPlayer metadata.
@@ -160,6 +207,15 @@ class VideoDialogSheet(PropertyDialogSheet):
         """Chuyen sang tab Video -> doc lai bo dem khung hinh (PAKMA tsVideoShow)."""
         self._refresh_info()
         return True
+
+    def sheet_leave(self):
+        """Roi tab Video -> dung xem truoc de video khong chay ngam."""
+        self._stop_preview()
+        return True
+
+    def hideEvent(self, event):
+        self._stop_preview()
+        super().hideEvent(event)
 
     def _on_take_over(self):
         """PAKMA bVideoStartFrameUebernehmenClick: StartFrame := Round(VideoCounter)."""
@@ -206,6 +262,7 @@ class VideoDialogSheet(PropertyDialogSheet):
         self._refresh_info()
 
     def save_properties(self, model: WidgetModel):
+        self._stop_preview()
         path = self._current_path()
         if path:
             model.put(ATTR_VIDEO_URL, path)

@@ -112,6 +112,11 @@ class MouseMeasureWidget(Widget):
         except Exception:
             pass
 
+    def update_from_model(self):
+        """Đồng bộ thuộc tính từ model và đặt lại mốc thời gian lấy mẫu khi kết thúc/reset mô phỏng."""
+        super().update_from_model()
+        self._last_sample_ts = 0.0
+
     def create_property_dialog(self, parent=None):
         """Hộp thoại thuộc tính cho MouseMeasureWidget (MouseMeasureDialogSheet, OrtSheet, FarbSheet, OnChangeScriptSheet)."""
         from gui.dlg.property_dialog import PropertyDialog

@@ -59,10 +59,11 @@ class _LazyAudioPlaceholder:
 
 class _LazyPlayerPlaceholder:
     """Stub nhe thay QMediaPlayer() cho den khi nap tep video that (BUG-02)."""
-    __slots__ = ("_source",)
+    __slots__ = ("_source", "_rate")
 
     def __init__(self):
         self._source = QUrl()
+        self._rate = 1.0
 
     def isPlaying(self) -> bool:
         return False
@@ -90,6 +91,12 @@ class _LazyPlayerPlaceholder:
 
     def position(self) -> int:
         return 0
+
+    def setPlaybackRate(self, rate: float):
+        self._rate = float(rate)
+
+    def playbackRate(self) -> float:
+        return self._rate
 
     def metaData(self):
         return None
@@ -132,6 +139,10 @@ class VideoWidget(Widget):
         # Original size chua ap dung duoc (kich thuoc goc chi biet sau khi giai
         # ma khung hinh dau tien) -> cho khung hinh roi ep mot lan duy nhat.
         self._original_size_pending = False
+        # Trang thai dong bo voi vong doi mo phong (Run/Pause/Stop/Replay)
+        self._sim_playing = False
+        self._sim_playback_rate = 1.0
+        self._was_playing_before_remove = False
 
         # Seed mac dinh theo TUNG KHOA cho widget MOI: chi ghi khoa nao con thieu.
         # (Truoc day gate bang "thieu ATTR_VIDEO_SCALE" nen file .pap cu co loop/
@@ -228,21 +239,22 @@ class VideoWidget(Widget):
             self._original_size_pending = self._original_size_requested()
             self._player.setSource(QUrl.fromLocalFile(path))
         else:
-            # Cung file, chi doi loop/autoplay -> ap dung NGAY, KHONG reload.
+            # Cung file, chi doi loop/autoplay/mute/start_frame -> ap dung NGAY, KHONG reload.
             # (Reload cung source khong bao gio phat lai LoadedMedia dung luc,
             #  khien play() khong chay va khung hinh bi mat -> dau X.)
             self._player.setLoops(
                 QMediaPlayer.Loops.Infinite if self._loop else QMediaPlayer.Loops.Once)
-            if self._autoplay:
+            if self._sim_playing and self._autoplay:
+                self._apply_playback_rate(self._sim_playback_rate)
                 if hasattr(self, "_audio") and self._audio:
                     self._audio.setMuted(self._mute)
                 self._player.play()
             else:
-                self._player.pause()   # giu khung hinh cu, khong ve dau X
-            # Start frame vua doi (va video dang dung yen) -> xin dung khung ay.
-            start = self.start_frame()
-            if start > 0 and not self._player.isPlaying():
+                # Trong che do Thiet ke (hoac khi mo phong dang dung): KHONG tu phat
+                # video gay on; dat dung khung hinh Start frame lam poster (pause SAU setPosition).
+                start = self.start_frame()
                 self._player.setPosition(self.frame_to_ms(start))
+                self._player.pause()
         self.update()
 
     def _on_media_status(self, status):
@@ -259,14 +271,15 @@ class VideoWidget(Widget):
             # PAKMA (feigen.pas bVideoStartFrameUebernehmenClick + erstelleVideo):
             # video bat dau o StartFrame chu khong phai frame 0.
             start = self.start_frame()
-            if start > 0:
-                self._player.setPosition(self.frame_to_ms(start))
-            if self._autoplay:
+            self._player.setPosition(self.frame_to_ms(start))
+            if self._sim_playing and self._autoplay:
+                self._apply_playback_rate(self._sim_playback_rate)
                 if hasattr(self, "_audio") and self._audio:
                     self._audio.setMuted(self._mute)
                 self._player.play()
-            elif start == 0:
-                self._player.setPosition(0)  # xin 1 khung hinh dau lam poster
+            else:
+                # Chi hien thi poster tai Start frame, cho nut Run (F9) moi phat.
+                self._player.pause()
             self.update()
 
     # ------------------------------------------------------------------
@@ -292,6 +305,17 @@ class VideoWidget(Widget):
             if self._player.isPlaying():
                 self._player.pause()
 
+    def _apply_playback_rate(self, rate: float):
+        """Đặt tốc độ phát cho QMediaPlayer (an toàn với player stub trong test)."""
+        if not (hasattr(self, "_player") and self._player):
+            return
+        setter = getattr(self._player, "setPlaybackRate", None)
+        if callable(setter):
+            try:
+                setter(max(0.05, min(float(rate), 16.0)))
+            except Exception:
+                pass
+
     def stop(self):
         """Dừng hẳn phát video, ngắt âm thanh ngay lập tức và đưa về khung hình bắt đầu.
 
@@ -301,13 +325,82 @@ class VideoWidget(Widget):
         Phải gọi pause() SAU setPosition() vì setPosition() sau pause() trên Qt 6.11
         sẽ làm trạng thái quay lại PlayingState.
         """
+        self._sim_playing = False
+        self._sim_playback_rate = 1.0
         if hasattr(self, "_audio") and self._audio:
             self._audio.setMuted(True)
         if hasattr(self, "_player") and self._player:
-            start = self.start_frame()
-            if start > 0 and self._resolved_path:
-                self._player.setPosition(self.frame_to_ms(start))
+            self._apply_playback_rate(1.0)
+            if self._resolved_path:
+                self._player.setPosition(self.frame_to_ms(self.start_frame()))
             self._player.pause()
+
+    # ------------------------------------------------------------------
+    # Đồng bộ vòng đời mô phỏng (Run / Pause / Resume / Stop / Replay / Step)
+    # ------------------------------------------------------------------
+    def on_simulation_start(self, playback_rate: float = 1.0):
+        """Bắt đầu mô phỏng (F9): phát từ Start frame theo đúng tốc độ Time speed-up."""
+        self._sim_playing = True
+        try:
+            rate = max(0.05, min(float(playback_rate), 16.0))
+        except (TypeError, ValueError):
+            rate = 1.0
+        self._sim_playback_rate = rate
+        if not (self._resolved_path and not self._invalid and self._player):
+            return
+        self._player.setLoops(
+            QMediaPlayer.Loops.Infinite if self._loop else QMediaPlayer.Loops.Once)
+        self._apply_playback_rate(rate)
+        self._player.setPosition(self.frame_to_ms(self.start_frame()))
+        if self._autoplay:
+            if hasattr(self, "_audio") and self._audio:
+                self._audio.setMuted(self._mute)
+            self._player.play()
+        else:
+            self._player.pause()
+
+    def on_simulation_pause(self):
+        """Tạm dừng mô phỏng (Space): tạm dừng video tại khung hình hiện tại."""
+        self.pause()
+
+    def on_simulation_resume(self):
+        """Tiếp tục mô phỏng sau khi tạm dừng."""
+        self._sim_playing = True
+        if self._autoplay and self._resolved_path and not self._invalid:
+            self._apply_playback_rate(self._sim_playback_rate)
+            self.play()
+
+    def on_simulation_stop(self):
+        """Dừng / Reset / Kết thúc mô phỏng: ngắt tiếng, tua về Start frame và đứng yên."""
+        self.stop()
+
+    def seek_simulation_time(self, t: float, t0: float = 0.0):
+        """Tua video khớp mốc thời gian mô phỏng t (dùng cho Replay F10 và Single Step F11)."""
+        if not (self._autoplay and self._resolved_path and not self._invalid and self._player):
+            return
+        dt_s = max(0.0, float(t) - float(t0))
+        target_ms = self.frame_to_ms(self.start_frame()) + int(round(dt_s * 1000.0))
+        dur = self.duration_ms()
+        if dur > 0:
+            if self._loop:
+                target_ms = target_ms % dur
+            else:
+                target_ms = min(target_ms, dur)
+        self._player.setPosition(max(0, int(target_ms)))
+        self._player.pause()
+
+    def mousePressEvent(self, event):
+        """Ở Presentation Mode khi mô phỏng đang dừng: nhấp vào video để tự bật/tạm dừng."""
+        if (not self.is_design_mode and not self._sim_playing
+                and event.button() == Qt.MouseButton.LeftButton
+                and self._resolved_path and not self._invalid):
+            if self.is_playing():
+                self.pause()
+            else:
+                self.play()
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
     def cleanup(self):
         """Giải phóng hoàn toàn tài nguyên media player, audio và sink khi huỷ đối tượng."""
@@ -336,10 +429,16 @@ class VideoWidget(Widget):
         if change == QGraphicsItem.GraphicsItemChange.ItemSceneChange:
             if value is None:
                 # Đối tượng bị gỡ khỏi scene (xoá khỏi canvas) -> dừng phát và ngắt âm thanh lập tức
+                self._was_playing_before_remove = self.is_playing()
                 self.stop()
-            elif self._autoplay and self._resolved_path:
-                # Đối tượng được khôi phục vào scene (ví dụ Undo) -> tiếp tục phát nếu có autoplay
-                self.play()
+            elif self._resolved_path:
+                # Khôi phục vào scene (ví dụ Undo): chỉ tiếp tục phát nếu trước đó đang chạy;
+                # còn ở chế độ Thiết kế thì chỉ khôi phục trạng thái âm thanh cấu hình.
+                if self._was_playing_before_remove:
+                    self._was_playing_before_remove = False
+                    self.play()
+                elif hasattr(self, "_audio") and self._audio:
+                    self._audio.setMuted(self._mute)
         return super().itemChange(change, value)
 
     # ------------------------------------------------------------------

@@ -5,6 +5,7 @@ tích hợp bộ điều tốc FPS và phát tín hiệu an toàn luồng (Threa
 """
 import threading
 import time
+from typing import Optional
 from PyQt6.QtCore import QThread, pyqtSignal
 from pme.solvers.base_solver import BaseSolver
 
@@ -52,7 +53,7 @@ class PMEThread(QThread):
         if self._emit_initial:
             self.step_computed.emit(self.solver.time, dict(self.solver.state))
 
-        target_frame_time = 1.0 / max(1.0, self.target_fps)
+        next_deadline: Optional[float] = None
 
         while self.running:
             # 1. Xử lý trạng thái tạm dừng / hàng đợi bước đơn (F11)
@@ -67,6 +68,7 @@ class PMEThread(QThread):
                     should_wait = False
 
             if not stepped_single and should_wait:
+                next_deadline = None
                 self.msleep(5)
                 continue
 
@@ -75,9 +77,40 @@ class PMEThread(QThread):
                 self.simulation_finished.emit()
                 break
 
-            frame_start = time.perf_counter()
+            # 2. Điều tốc theo đồng hồ thực (tích lũy deadline để tổng thời gian khớp chính xác
+            #    (t_end - t0) / speed_up, không bị kẹp trần 1/60s như trước; ngủ lát <=10ms để
+            #    Pause/Stop phản hồi tức thì; bỏ qua khi bước đơn F11).
+            if not stepped_single:
+                speed_up = max(0.01, float(self.solver.params.speed_up))
+                desired_real_dt = max(0.0, float(self.solver.dt) / speed_up)
+                now = time.perf_counter()
+                if next_deadline is None:
+                    next_deadline = now + desired_real_dt
+                else:
+                    next_deadline += desired_real_dt
+                    if now - next_deadline > 0.25:
+                        next_deadline = now
 
-            # 2. Thực hiện 1 bước giải số
+                interrupted = False
+                while self.running:
+                    rem = next_deadline - time.perf_counter()
+                    if rem <= 0.001:
+                        break
+                    with self._step_lock:
+                        if self.paused or self._pending_steps > 0:
+                            interrupted = True
+                            break
+                    self.msleep(min(10, max(1, int(rem * 1000))))
+
+                if not self.running:
+                    break
+                if interrupted:
+                    next_deadline = None
+                    continue
+            else:
+                next_deadline = None
+
+            # 3. Thực hiện 1 bước giải số
             try:
                 t, state = self.solver.step()
                 self.step_computed.emit(t, state)
@@ -85,14 +118,14 @@ class PMEThread(QThread):
                 print(f"[PMEThread] Error during numerical step: {e}")
                 break
 
-            # 3. Kiểm tra điều kiện dừng TRƯỚC nhánh pause của single-step để F11 không vượt t_end
+            # 4. Kiểm tra điều kiện dừng TRƯỚC nhánh pause của single-step để F11 không vượt t_end
             if self.solver.is_finished():
                 with self._step_lock:
                     self._pending_steps = 0
                 self.simulation_finished.emit()
                 break
 
-            # 4. Nếu đang ở chế độ bước đơn (F11), dừng lại ở trạng thái Pause sau khi hoàn tất hàng đợi
+            # 5. Nếu đang ở chế độ bước đơn (F11), dừng lại ở trạng thái Pause sau khi hoàn tất hàng đợi
             if stepped_single:
                 with self._step_lock:
                     self.paused = True
@@ -100,16 +133,6 @@ class PMEThread(QThread):
                 if not more_queued:
                     self.simulation_paused.emit(True)
                 continue
-
-            # 5. Điều tốc nhịp xung hoạt họa (Timer Throttling)
-            speed_up = max(0.01, self.solver.params.speed_up)
-            # Thời gian mô phỏng dt tương ứng với thời gian thực dt / speed_up
-            desired_real_dt = self.solver.dt / speed_up
-            elapsed = time.perf_counter() - frame_start
-            sleep_time = max(0.0, min(desired_real_dt, target_frame_time) - elapsed)
-
-            if sleep_time > 0.001:
-                self.msleep(int(sleep_time * 1000))
 
         self.running = False
         self.simulation_stopped.emit()

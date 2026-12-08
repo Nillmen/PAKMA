@@ -66,7 +66,7 @@ _SORTED_PROP_TOKENS = "|".join(
 )
 _REF_TERM_PATTERN = re.compile(
     r"(?:<([\w\s]+)>|(?:\b([a-zA-Z_]\w*)))\."
-    rf"(get[a-zA-Z0-9_]*|{_SORTED_PROP_TOKENS})(?:\(\))?|<([\w\s]+)>"
+    rf"((?i:get[a-zA-Z0-9_]*|{_SORTED_PROP_TOKENS}))(?:\(\))?|<([\w\s]+)>"
 )
 _ANCHOR_TOKENS = (
     frozenset(BLOCK_ANCHORS)
@@ -1496,6 +1496,11 @@ class Widget(QGraphicsItem):
         """Cập nhật lại hình học và màu sắc của Widget từ WidgetModel sau khi lưu PropertyDialog hoặc nạp từ file .pap."""
         if not getattr(self, "_in_point_binding_live", False):
             self._has_runtime_geometry = False
+        # Xóa cache tối ưu khung hình của phiên mô phỏng trước để lần chạy mới luôn cập nhật từ khung 0
+        if hasattr(self, "_anim_last_value"):
+            delattr(self, "_anim_last_value")
+        if hasattr(self, "_anim_last_text"):
+            delattr(self, "_anim_last_text")
         if hasattr(self, "_preview_points"):
             self._preview_points = None
         if hasattr(self, "_preview_is_closed"):
@@ -1719,7 +1724,16 @@ class Widget(QGraphicsItem):
                     use_x = True if canon_prop.endswith("x") else (False if canon_prop.endswith("y") else bool(is_x))
                     return str(anchor_pt.x() if use_x else y_scene_to_user(anchor_pt.y()))
 
-            # Tìm tọa độ tâm và kích thước
+            # Thuộc tính số / chuyên biệt theo loại widget (width/height/radius/length/angle/
+            # duration/fps/totalframes/min/max/xmin..zmax/coils/count/value...): dùng MỘT
+            # nguồn sự thật duy nhất `eval_widget_scalar_value` (đồng bộ 100% với popup @o).
+            if canon_prop:
+                from gui.util.widget_snapshot import eval_widget_scalar_value
+                scalar_val = eval_widget_scalar_value(target_item, canon_prop)
+                if scalar_val is not None:
+                    return str(scalar_val)
+
+            # Tìm tọa độ tâm và kích thước (fallback tương thích ngược cho .x / .y / .left / .right / .top / .bottom / <obj>)
             if hasattr(target_item, "rect") and hasattr(target_item, "mapToScene"):
                 center_pt = target_item.mapToScene(target_item.rect().center())
                 w = float(target_item.rect().width())
@@ -1728,58 +1742,6 @@ class Widget(QGraphicsItem):
                 center_pt = target_item.scenePos()
                 w = 0.0
                 h = 0.0
-
-            if canon_prop in ("width", "w"):
-                return str(w)
-            if canon_prop in ("height", "h"):
-                return str(h)
-            if canon_prop == "radius":
-                if hasattr(target_item, "radius") and callable(target_item.radius):
-                    return str(float(target_item.radius()))
-                return str(min(w, h) / 2.0)
-            if canon_prop == "length":
-                if hasattr(target_item, "p_from") and hasattr(target_item, "p_to"):
-                    return str(math.hypot(target_item.p_to.x() - target_item.p_from.x(),
-                                          target_item.p_to.y() - target_item.p_from.y()))
-                return str(w)
-            if canon_prop == "breadth":
-                return str(float(getattr(target_item, "breadth", None) or w))
-            if canon_prop == "angle":
-                if hasattr(target_item, "p_from") and hasattr(target_item, "p_to"):
-                    dx = target_item.p_to.x() - target_item.p_from.x()
-                    dy = target_item.p_to.y() - target_item.p_from.y()
-                    return str(math.atan2(-dy, dx))
-                if hasattr(target_item, "get_angle") and callable(target_item.get_angle):
-                    return str(float(target_item.get_angle()))
-                return "0.0"
-            if canon_prop == "value":
-                if hasattr(target_item, "get_value") and callable(target_item.get_value):
-                    return str(float(target_item.get_value()))
-                if hasattr(target_item, "model") and target_item.model:
-                    return str(float(target_item.model.get_double("value", 0.0)))
-                return "0.0"
-            if canon_prop == "valuex":
-                if hasattr(target_item, "get_value") and callable(target_item.get_value):
-                    try:
-                        return str(float(target_item.get_value(0)))
-                    except TypeError:
-                        return str(float(target_item.get_value()))
-                if hasattr(target_item, "model") and target_item.model:
-                    return str(float(target_item.model.get_double("value0", 0.0)))
-                return "0.0"
-            if canon_prop == "valuey":
-                if hasattr(target_item, "get_value") and callable(target_item.get_value):
-                    try:
-                        return str(float(target_item.get_value(1)))
-                    except TypeError:
-                        return str(float(target_item.get_value()))
-                if hasattr(target_item, "model") and target_item.model:
-                    return str(float(target_item.model.get_double("value1", 0.0)))
-                return "0.0"
-            if canon_prop == "count":
-                if hasattr(target_item, "model") and target_item.model:
-                    return str(int(target_item.model.get_int("count", 0)))
-                return "0"
 
             # Xác định chiều X hay Y
             check_x = is_x

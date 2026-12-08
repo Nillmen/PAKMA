@@ -20,7 +20,9 @@ from gui.input.formula_completer_popup import FormulaCompleterPopup
 from util.i18n import tr
 from util.math_util import format_number, wrap_angle
 from util.constants import (
-    MATH_FUNCTIONS, MATH_CONSTANTS, TIME_VARIABLES, COMPLETER_BADGE_COLORS,
+    MATH_FUNCTIONS, MATH_FUNCTIONS_NUMERIC_SUGGESTIONS, MATH_FUNCTIONS_TEXT_EXTRA,
+    MATH_CONSTANTS, MATH_CONSTANTS_SUGGESTIONS, TIME_VARIABLES, COMPLETER_BADGE_COLORS,
+    ATTR_IMPLICIT_VARIABLE,
     OBJECT_PROPERTIES, ANCHOR_TO_PROPERTY, REF_PROPERTY_TOKENS,
     catalog_for_widget, REF_GROUP_LABELS, REF_GROUP_ORDER,
 )
@@ -61,7 +63,7 @@ _KNOWN_GETTERS = frozenset({
     "getwidth", "getx", "gety", "isvisible",
 })
 # Nhãn gọn cho gợi ý trong thông báo lỗi
-REF_PROPERTY_HINT = "centerx/centery, leftx/rightx, topx/bottomx, x/y, w/h, width/height, startx/endx/middlex, get…()"
+REF_PROPERTY_HINT = "centerx/centery, leftx/rightx, topx/bottomx, width/height, startx/endx/middlex, value/duration/fps/..., get…()"
 
 
 def _is_known_getter(name: str) -> bool:
@@ -365,7 +367,7 @@ class FormulaLineEdit(QLineEdit):
         if model_variables is not None:
             self.model_variables = set(model_variables)
         if scene is not None:
-            self._scene = scene
+            self._scene_ref = scene
         if excluded_widget is not None:
             self._excluded_widget = excluded_widget
         if doc is not None:
@@ -453,72 +455,24 @@ class FormulaLineEdit(QLineEdit):
         return self._self_scalar_value(owner, token)
 
     def _self_scalar_value(self, owner, token: str):
-        """Gia tri HIEN TAI (hang so) cua cac token vo huong cua widget self ma
-        _eval_bound_term khong giai duoc. Khong xac dinh duoc -> None."""
+        """Gia tri HIEN TAI (hang so) cua cac token vo huong cua widget self.
+        Dung chung nguon su that `eval_widget_scalar_value` voi runtime & static @o."""
         import math
-        from util.constants import ATTR_FROM, ATTR_TO, ATTR_BREADTH, ATTR_ANGLE
+        from gui.util.widget_snapshot import eval_widget_scalar_value
 
-        def _num(x):
-            try:
-                f = float(x)
-            except (TypeError, ValueError):
-                return None
-            return f if math.isfinite(f) else None
-
-        t = (token or "").strip().lower()
+        v = eval_widget_scalar_value(owner, token)
+        if v is not None:
+            return v
         model = getattr(owner, "model", None)
-
-        # Widget 2 diem mut (Arrow/Vector/Spring/Bar): length + angle tu doan from->to
-        # ( cung cong thuc endpunkt_sheet dung de hien o Length/Angle).
-        if hasattr(owner, "p_from") and hasattr(owner, "p_to"):
-            pf = pt = None
-            if model is not None:
-                try:
-                    pf = model.get_point(ATTR_FROM, None)
-                    pt = model.get_point(ATTR_TO, None)
-                except Exception:
-                    pf = pt = None
-            if pf is None or pt is None:
-                s_f = owner.mapToScene(owner.p_from)
-                s_t = owner.mapToScene(owner.p_to)
-                pf = (s_f.x(), s_f.y())
-                pt = (s_t.x(), s_t.y())
-            dx = float(pt[0]) - float(pf[0])
-            dy = float(pt[1]) - float(pf[1])
-            if t == "length":
-                # 0 la gia tri HOP LE (spring co the ghep 2 diem trung nhau luc
-                # preview). KHONG dung `if ln else None` vi se nham lan "bang 0"
-                # voi "khong giai duoc" -> roi xuong chen symbolic gay deadlock.
-                return math.hypot(dx, dy)
-            if t == "angle":
-                return math.atan2(-dy, dx)
-
-        # breadth (be rong mui ten / lo xo)
-        if t == "breadth" and model is not None:
-            v = _num(model.get(ATTR_BREADTH, None))
-            if v is not None:
-                return v
-        # radius (oval / ball): nua chieu ngang bounding rect
-        if t == "radius" and hasattr(owner, "rect"):
-            try:
-                return float(owner.rect().width()) / 2.0
-            except Exception:
-                pass
-        # angle cua vat khoi: doc tu model (radian)
-        if t == "angle" and model is not None:
-            v = _num(model.get(ATTR_ANGLE, None))
-            if v is not None:
-                return v
-        # Gia tri vo huong khac (value/min/max/count/xrange/yrange/startAngle/
-        # arcAngle...): thu doc thang theo ten token tu model.
+        t = (token or "").strip().lower()
         if model is not None:
             for key in (token, t):
                 try:
-                    v = _num(model.get(key, None))
-                except Exception:
-                    v = None
-                if v is not None:
-                    return v
+                    f = float(model.get(key, None))
+                except (TypeError, ValueError):
+                    f = None
+                if f is not None and math.isfinite(f):
+                    return f
         return None
 
     def normalize_self_refs(self):
@@ -611,6 +565,19 @@ class FormulaLineEdit(QLineEdit):
         self._debounce_timer.start()
         self._update_pretty_overlay()
 
+    def _effective_time_variables(self) -> Set[str]:
+        """Trả về tập biến thời gian hiện hành theo Project Options (mặc định {'t', 'dt'})."""
+        doc = self._get_document()
+        settings = getattr(doc, "settings", None) if doc is not None else None
+        if settings is not None and hasattr(settings, "get_string"):
+            try:
+                var_t = (settings.get_string(ATTR_IMPLICIT_VARIABLE, "t") or "t").strip()
+                if var_t and var_t.isidentifier():
+                    return {var_t, f"d{var_t}"}
+            except Exception:
+                pass
+        return set(TIME_VARIABLES)
+
     def _run_validation(self):
         self._evaluated_text = self.text().strip()
         if not self._validation_enabled:
@@ -645,8 +612,9 @@ class FormulaLineEdit(QLineEdit):
                 self._clear_result_label()
             return
 
+        effective_allowed = set(self.allowed_variables) | self._effective_time_variables()
         ok, msg, severity = self.validate_formula(
-            text, self.allowed_variables, self.model_variables, self.scope,
+            text, effective_allowed, self.model_variables, self.scope,
             known_props=self._known_ref_props(),
             allow_empty=self._effective_allow_empty(),
             allow_object_refs=(self.scope == "animation" and self.effective_object_ref_mode() != "none"),
@@ -893,7 +861,7 @@ class FormulaLineEdit(QLineEdit):
         #       (Event Board / Plotter3D / Model khong live-ref), giu nguyen de AST bat loi.
         if allow_object_refs:
             norm_expr = re.sub(
-                r"<([\w\s]+)>(?:(?i:\." + REF_PROPERTY_ALT + r"(?:\(\))?))?",
+                r"<([\w\s]+)>(?:(?i:\.(?:get[a-zA-Z0-9_]*|" + REF_PROPERTY_ALT + r")(?:\(\))?))?",
                 r"__WIDGET__", clean_expr)
             if scope == "animation":
                 norm_expr = re.sub(r"\b([a-zA-Z_]\w*)\.[A-Za-z_]\w*(?:\(\))?", r"__WIDGET__", norm_expr)
@@ -1202,15 +1170,16 @@ class FormulaLineEdit(QLineEdit):
             self._completer.filter_and_show("", global_pos)
             return
 
-        # 1. Nếu mode là 'f': Chỉ hàm số
+        # 1. Nếu mode là 'f': Chỉ hàm số (lọc gọn không trùng alias; chỉ gợi ý format/str ở ô văn bản)
         if match and trigger_mode == "f":
-            for fn in sorted(MATH_FUNCTIONS):
+            fn_list = list(MATH_FUNCTIONS_NUMERIC_SUGGESTIONS)
+            if not self._expect_number:
+                fn_list.extend(MATH_FUNCTIONS_TEXT_EXTRA)
+            for fn in sorted(fn_list):
                 items.append(("fn", COMPLETER_BADGE_COLORS["fn"], fn, tr("completer.badge_fn", name=fn), True))
 
-        # 2. Neu mode la 'v': uu tien BIEN (lien ket/scene) len truoc, roi hang
-        #    so toan hoc. 't'/'dt' la bien thoi gian -> badge 'var' (khong ph
-        #    'const') va chi xuat hien DUNG MOT LAN (chong trung lap voi danh
-        #    sach bien da co san cua get_input_variables).
+        # 2. Neu mode la 'v': uu tien BIEN (lien ket/scene) len truoc, roi bien
+        #    thoi gian (theo Project Options) va hang so chuan (pi, e — khong lap PI/Pi/E).
         if match and trigger_mode == "v":
             scope_desc = tr("completer.scope_model") if self.scope == "model" else tr("completer.scope_anim")
             seen: Set[str] = set()
@@ -1220,16 +1189,16 @@ class FormulaLineEdit(QLineEdit):
                 items.append(("var", COMPLETER_BADGE_COLORS["var"], var_name, scope_desc, False))
                 seen.add(var_name.lower())
 
-            # 2b. Bien thoi gian ngam dinh (t, dt): bo sung neu chua co trong 2a.
-            for tv in sorted(TIME_VARIABLES):
+            # 2b. Bien thoi gian ngam dinh (t, dt hoac ten tuy bien trong Project Options).
+            for tv in sorted(self._effective_time_variables()):
                 if tv.lower() in seen:
                     continue
                 items.append(("var", COMPLETER_BADGE_COLORS["var"], tv,
                               tr("completer.badge_time", "Time"), False))
                 seen.add(tv.lower())
 
-            # 2c. Hang so toan hoc: bo qua ten da nam trong nhom bien.
-            for const in sorted(MATH_CONSTANTS):
+            # 2c. Hang so toan hoc chuan (pi, e): bo qua ten da nam trong nhom bien.
+            for const in MATH_CONSTANTS_SUGGESTIONS:
                 if const.lower() in seen:
                     continue
                 items.append(("const", COMPLETER_BADGE_COLORS["const"], const, tr("completer.badge_const"), False))

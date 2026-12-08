@@ -21,6 +21,7 @@ class AbstractGaugeWidget(Widget):
         # chiều theo tỉ lệ (không kéo giãn tuỳ ý làm méo mặt chia độ / bầu thuỷ
         # ngân). Người dùng vẫn kéo cạnh giữa để tinh chỉnh khi thật cần.
         self.keep_aspect_ratio = True
+        self._default_value = default_val
         self.value = default_val
         self.min_val = min_val
         self.max_val = max_val
@@ -71,9 +72,12 @@ class AbstractGaugeWidget(Widget):
             self.max_val = self.min_val + 1.0
         elif self.max_val < self.min_val:
             self.min_val, self.max_val = self.max_val, self.min_val
-        # Tránh rơi vào thuộc tính mặc định WidgetModel.value == 0.0 khi model.data chưa có khoá "value".
+        # Tránh rơi vào thuộc tính mặc định WidgetModel.value == 0.0 khi model.data chưa có khoá "value",
+        # đồng thời vẫn đặt lại về giá trị mặc định ban đầu của đồng hồ sau khi mô phỏng dừng/reset.
         if any(k.lower() == "value" for k in getattr(model, "data", ())):
             self.value = float(model.get("value", self.value))
+        else:
+            self.value = float(getattr(self, "_default_value", 0.0))
 
         # Vạch chia: chỉ áp dụng cho widget có trường tương ứng (Analog/Linear/Thermometer).
         if hasattr(self, "tick_spacing"):

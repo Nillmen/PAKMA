@@ -243,6 +243,26 @@ class ChainVectorWidget(Widget):
             self._recompute_chain(overrides=overrides)
             self._has_runtime_geometry = True
 
+    def get_anchor_scene_pos(self, anchor: str) -> Optional[QPointF]:
+        """Tọa độ Scene điểm đầu/cuối/giữa chuỗi vector cho tham chiếu @o."""
+        prop = (anchor or "").strip().lower()
+        end_pt = self._origin
+        if getattr(self, "_sum_vector", None) is not None:
+            end_pt = self._sum_vector[1]
+        elif getattr(self, "_vectors", None):
+            end_pt = self._vectors[-1][1]
+        if prop in ("startx", "starty", "start"):
+            return self.mapToScene(self._origin)
+        if prop in ("endx", "endy", "end"):
+            return self.mapToScene(end_pt)
+        if prop in ("middlex", "middley", "middle"):
+            mid = QPointF(
+                (self._origin.x() + end_pt.x()) / 2.0,
+                (self._origin.y() + end_pt.y()) / 2.0,
+            )
+            return self.mapToScene(mid)
+        return super().get_anchor_scene_pos(anchor)
+
     def boundingRect(self) -> QRectF:
         return self._bounding_rect
 

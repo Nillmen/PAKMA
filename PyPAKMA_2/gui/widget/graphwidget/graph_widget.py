@@ -3,6 +3,7 @@
 Đồ thị 2D thời gian thực hiển thị dữ liệu mô phỏng vật lý và tín hiệu từ cảm biến phần cứng (graph.gif).
 Hỗ trợ đa thang đo (Multi-Scale), đa đường cong (Multi-Curve), lưới tọa độ thích ứng và gán biến thời gian thực.
 """
+import math
 from typing import Optional, List, Dict, Any, Tuple
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
@@ -62,25 +63,34 @@ class GraphWidget(Widget):
             self.model.put(ATTR_NUM_CURVES, 1)
             self.curves[0].save_to_model(self.model, f"{ATTR_CURVE_PREFIX}0")
 
-    def sync_from_model(self, preserve_runtime_data: bool = False):
+    def sync_from_model(
+        self,
+        preserve_runtime_data: bool = False,
+        preserve_auto_bounds: bool = True,
+    ):
         """Nạp danh sách scales và curves từ WidgetModel.
 
         Don thoi ap opacity tu ATTR_ALPHA de do thi hien dung do mo ngay khi
         constructor chay (nap .pap) - khong can phai mo PropertyDialog + OK.
 
         preserve_runtime_data=True: giu lai DU LIEU DIEM da ve (runtime) va bien
-        tu dong cua thang do. Dung khi dong bo lai CAU HINH tu model (sau
-        PropertyDialog OK, hoac khi engine phuc hoi trang thai thiet ke luc
-        STOP/chay xong) - neu xoa points thi ket qua cuoi cung cua do thi bien
-        mat, trai voi thong le PAKMA "giu ket qua sau khi chay".
+        tu dong cua thang do (neu preserve_auto_bounds=True). Dung khi dong bo
+        lai CAU HINH tu model (sau PropertyDialog OK, hoac khi engine phuc hoi
+        trang thai thiet ke luc STOP/chay xong) - neu xoa points thi ket qua
+        cuoi cung cua do thi bien mat, trai voi thong le PAKMA "giu ket qua sau
+        khi chay".
         """
         saved_points = [list(c.points) for c in self.curves] if preserve_runtime_data else []
         saved_auto_bounds = []
-        if preserve_runtime_data:
+        if preserve_runtime_data and preserve_auto_bounds:
             for s in self.scales:
                 saved_auto_bounds.append((
                     bool(getattr(s, "_auto_bounds_initialized", False)),
                     s.x_min, s.x_max, s.y_min, s.y_max,
+                    getattr(s, "_data_xmin", None),
+                    getattr(s, "_data_xmax", None),
+                    getattr(s, "_data_ymin", None),
+                    getattr(s, "_data_ymax", None),
                 ))
         self.scales.clear()
         self.curves.clear()
@@ -134,15 +144,18 @@ class GraphWidget(Widget):
             for j, curve in enumerate(self.curves):
                 if j < len(saved_points):
                     curve.set_data(saved_points[j])
-            for i, scale in enumerate(self.scales):
-                if i >= len(saved_auto_bounds) or not scale.auto_scale:
-                    continue
-                init, x0, x1, y0, y1 = saved_auto_bounds[i]
-                if not init:
-                    continue
-                scale._auto_bounds_initialized = True
-                scale.x_min, scale.x_max = x0, x1
-                scale.y_min, scale.y_max = y0, y1
+            if preserve_auto_bounds:
+                for i, scale in enumerate(self.scales):
+                    if i >= len(saved_auto_bounds) or not scale.auto_scale:
+                        continue
+                    init, x0, x1, y0, y1, dx0, dx1, dy0, dy1 = saved_auto_bounds[i]
+                    if not init:
+                        continue
+                    scale._auto_bounds_initialized = True
+                    scale.x_min, scale.x_max = x0, x1
+                    scale.y_min, scale.y_max = y0, y1
+                    scale._data_xmin, scale._data_xmax = dx0, dx1
+                    scale._data_ymin, scale._data_ymax = dy0, dy1
 
     def sync_to_model(self):
         """Lưu toàn bộ scales và curves vào WidgetModel."""
@@ -341,8 +354,10 @@ class GraphWidget(Widget):
 
         dx_span = primary_scale.x_max - primary_scale.x_min
         dy_span = primary_scale.y_max - primary_scale.y_min
-        step_x = primary_scale.label_step_x()
-        step_y = primary_scale.label_step_y()
+        base_step_x = primary_scale.label_step_x()
+        base_step_y = primary_scale.label_step_y()
+        step_x = self._effective_axis_step(primary_scale, True, plot_rect.width(), _fm)
+        step_y = self._effective_axis_step(primary_scale, False, plot_rect.height(), _fm)
 
         grid_step_x = primary_scale.grid_step_x() or step_x
         grid_step_y = primary_scale.grid_step_y() or step_y
@@ -446,7 +461,7 @@ class GraphWidget(Widget):
         )
 
         # 7. Vẽ toàn bộ vạch chia (tick marks) trên trục X, trục Y và trục Y phụ
-        x_vals = list(primary_scale.label_values_x())
+        x_vals = list(primary_scale._label_values(primary_scale.x_min, primary_scale.x_max, step_x))
         x_coords = [
             plot_rect.left() + ((vx - primary_scale.x_min) / (dx_span or 1.0) * plot_rect.width())
             for vx in x_vals
@@ -454,18 +469,33 @@ class GraphWidget(Widget):
         x_texts = [primary_scale.format_value(vx, step_x) for vx in x_vals]
 
         painter.setPen(tick_pen)
+        # Vạch phụ khi bước người dùng nhập mịn hơn bước nhãn nhưng vẫn tách biệt (>= 6 px)
+        if dx_span > 0.0 and 0.0 < base_step_x < step_x * 0.99:
+            px_base_x = base_step_x * plot_rect.width() / dx_span
+            if px_base_x >= 6.0:
+                minor_x_dir = x_tick_dir * 0.55
+                for vx in tick_values(primary_scale.x_min, primary_scale.x_max, base_step_x):
+                    sx = plot_rect.left() + ((vx - primary_scale.x_min) / dx_span * plot_rect.width())
+                    painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + minor_x_dir))
         for sx in x_coords:
             painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + x_tick_dir))
         for sx in (plot_rect.left(), plot_rect.right()):
             painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + x_tick_dir))
 
-        y_vals = list(primary_scale.label_values_y())
+        y_vals = list(primary_scale._label_values(primary_scale.y_min, primary_scale.y_max, step_y))
         y_coords = [
             plot_rect.bottom() - ((vy - primary_scale.y_min) / (dy_span or 1.0) * plot_rect.height())
             for vy in y_vals
         ]
         y_texts = [primary_scale.format_value(vy, step_y) for vy in y_vals]
 
+        if dy_span > 0.0 and 0.0 < base_step_y < step_y * 0.99:
+            px_base_y = base_step_y * plot_rect.height() / dy_span
+            if px_base_y >= 6.0:
+                minor_y_dir = y_tick_dir * 0.55
+                for vy in tick_values(primary_scale.y_min, primary_scale.y_max, base_step_y):
+                    sy = plot_rect.bottom() - ((vy - primary_scale.y_min) / dy_span * plot_rect.height())
+                    painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + minor_y_dir, sy))
         for sy in y_coords:
             painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + y_tick_dir, sy))
         for sy in (plot_rect.bottom(), plot_rect.top()):
@@ -476,8 +506,8 @@ class GraphWidget(Widget):
         sec_texts: List[str] = []
         if sec_scale is not None:
             sec_dy = sec_scale.y_max - sec_scale.y_min
-            sec_step_y = sec_scale.label_step_y()
-            sec_vals = list(sec_scale.label_values_y())
+            sec_step_y = self._effective_axis_step(sec_scale, False, plot_rect.height(), _fm)
+            sec_vals = list(sec_scale._label_values(sec_scale.y_min, sec_scale.y_max, sec_step_y))
             sec_coords = [
                 plot_rect.bottom() - ((vy - sec_scale.y_min) / sec_dy * plot_rect.height())
                 for vy in sec_vals
@@ -741,11 +771,11 @@ class GraphWidget(Widget):
             painter.drawEllipse(pt, sz, sz)
 
     def reset_graph(self):
-        """Xóa sạch các điểm dữ liệu của tất cả đường cong trên đồ thị (Ánh xạ ClearGraphWidgetAction.java)."""
+        """Xóa sạch điểm dữ liệu các đường cong và khôi phục biên thang đo thiết kế (ClearGraphWidgetAction)."""
         for curve in self.curves:
             curve.clear()
-        for scale in self.scales:
-            scale._auto_bounds_initialized = False
+        for i, scale in enumerate(self.scales):
+            scale.reset_auto_bounds(self.model, f"{ATTR_SCALE_PREFIX}{i}")
         self.update()
 
     def clear_graph(self):
@@ -808,6 +838,48 @@ class GraphWidget(Widget):
         num_rows = row_idx + 1
         legend_h = 3.0 + num_rows * row_h + (num_rows - 1) * row_gap + 2.0
         return legend_h, placed
+
+    @staticmethod
+    def _effective_axis_step(
+        scale: GraphScale,
+        is_x: bool,
+        span_px: float,
+        fm: QFontMetrics,
+    ) -> float:
+        """Bước chia hiển thị thực tế (vạch chính + lưới mặc định + nhãn số).
+
+        Tôn trọng đúng `x_step`/`y_step` đã cấu hình khi đủ chỗ hiển thị; nếu
+        bước quá dày so với bề rộng đồ thị (vd nhập nhầm 0.01 trên trục 0..10)
+        thì nâng lên bội số tròn nhỏ nhất của chính bước đó ({1, 2, 5} x 10^k)
+        thay vì nhảy cóc lẻ (1.7, 3.4...) hoặc làm mất lưới tọa độ.
+        """
+        vmin, vmax = (scale.x_min, scale.x_max) if is_x else (scale.y_min, scale.y_max)
+        span = vmax - vmin
+        base_step = scale.label_step_x() if is_x else scale.label_step_y()
+        if span <= 0.0 or span_px <= 1.0 or base_step <= 0.0:
+            return base_step
+
+        if is_x:
+            samples = (vmin, vmax, (vmin + vmax) * 0.5, vmin + base_step)
+            sample_w = max(fm.horizontalAdvance(scale.format_value(v, base_step)) for v in samples)
+            min_px = max(24.0, float(sample_w) + 8.0)
+        else:
+            min_px = max(14.0, float(fm.height()) + 4.0)
+
+        raw_px = base_step * span_px / span
+        if raw_px >= min_px and (span / base_step) <= 200.0:
+            return base_step
+
+        need_mult = max(min_px / max(raw_px, 1e-18), (span / base_step) / 200.0)
+        if not math.isfinite(need_mult) or need_mult <= 1.0:
+            return base_step
+        exp = math.floor(math.log10(need_mult))
+        base10 = 10.0 ** exp
+        mant = need_mult / base10
+        for m in (1.0, 2.0, 5.0, 10.0):
+            if m >= mant - 1e-12:
+                return base_step * (m * base10)
+        return base_step * (10.0 * base10)
 
     @staticmethod
     def _select_tick_indices(

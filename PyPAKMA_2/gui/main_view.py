@@ -447,13 +447,27 @@ class MainView(QWidget):
         self._refresh_run_controls(self.pme_engine.state)
         return toolbar
 
+    def _has_resettable_canvas_artifacts(self) -> bool:
+        """Kiểm tra Canvas còn kết quả chạy cũ cần Reset (đường cong Graph, vết Stamp, video đang phát)."""
+        bridge = getattr(self, "_pme_bridge", None)
+        if bridge is None:
+            bridge = getattr(getattr(self, "pme_engine", None), "view", None)
+        fn = getattr(bridge, "has_resettable_artifacts", None)
+        if callable(fn):
+            try:
+                return bool(fn())
+            except Exception:
+                return False
+        return False
+
     def _refresh_run_controls(self, state: str):
         """Bat/tut nut Step/Replay/Reset theo trang thai engine.
 
         - Step (F11): tien 1 buoc ODE; tat khi dang phat lai vet hoac khi du
           an chay bang kich ban PASCL (single_step co tinh bo qua loai nay).
         - Replay (F10): chi khi bo dem vet con du lieu (sau mot lan chay).
-        - Reset (Ctrl+R): khi con phat dang chay/tam/phat lai de ve ban thiet ke.
+        - Reset (Ctrl+R): bat khi dang chay/tam/phat lai, HOAC khi vua chay xong
+          nhung tren Canvas van con duong cong Graph / vet Stamp / video dang phat.
         """
         from util.constants import SIM_STATE_STOPPED, SIM_STATE_REPLAYING
         eng = self.pme_engine
@@ -469,7 +483,9 @@ class MainView(QWidget):
         if getattr(self, "replay_action", None):
             self.replay_action.setEnabled(eng.trace_buffer.size() > 0)
         if getattr(self, "reset_action", None):
-            self.reset_action.setEnabled(state != SIM_STATE_STOPPED)
+            self.reset_action.setEnabled(
+                state != SIM_STATE_STOPPED or self._has_resettable_canvas_artifacts()
+            )
         # Thanh phat lai chi hien khi dang REPLAYING; cap nhat dai cua thanh tua (co khan chong vong).
         if getattr(self, "replay_bar", None):
             self.replay_bar.setVisible(replaying)

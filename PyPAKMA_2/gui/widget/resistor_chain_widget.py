@@ -93,10 +93,8 @@ class ResistorChainWidget(ArrowWidget):
 
     def update_from_model(self):
         super().update_from_model()
-        # Bỏ gắn biến (valueterm rỗng) -> số ô quay về hằng số ATTR_COUNT.
-        if not (hasattr(self, "model") and self.model
-                and self.model.get_string(ATTR_TERM_VALUE, "")):
-            self._var_count = None
+        # Đặt lại số ô runtime khi đồng bộ từ model (dừng/reset mô phỏng hoặc bỏ gắn biến).
+        self._var_count = None
         self.update()
 
     def chain_breadth(self) -> float:

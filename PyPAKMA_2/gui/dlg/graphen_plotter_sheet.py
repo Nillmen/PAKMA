@@ -18,6 +18,8 @@ from gui.widget.graphwidget.graph_curve import GraphCurve
 from util.constants import (
     TAB_GRAPH_TITLE, LBL_SCALE_BOX, LBL_GRAPH_BOX,
     ATTR_NUM_SCALES, ATTR_NUM_CURVES, ATTR_SCALE_PREFIX, ATTR_CURVE_PREFIX,
+    ATTR_SCALE_XMIN, ATTR_SCALE_XMAX, ATTR_SCALE_YMIN, ATTR_SCALE_YMAX,
+    ATTR_SCALE_AUTOSCALING,
     BTN_NEW_ELLIPSIS, BTN_EDIT_ELLIPSIS, BTN_DELETE, MSG_CANNOT_DELETE_SCALE
 )
 from util.i18n import tr
@@ -129,6 +131,31 @@ class GraphenPlotterSheet(PropertyDialogSheet):
     def save_properties(self, model):
         """Lưu toàn bộ danh sách scales và curves vào WidgetModel."""
         old_num_scales = int(model.get(ATTR_NUM_SCALES, 0))
+        bounds_changed = (old_num_scales != len(self.scales))
+        if not bounds_changed:
+            for i, scale in enumerate(self.scales):
+                pref = f"{ATTR_SCALE_PREFIX}{i}"
+                try:
+                    old_xmin = float(model.get(f"{pref}_{ATTR_SCALE_XMIN}", scale.x_min))
+                    old_xmax = float(model.get(f"{pref}_{ATTR_SCALE_XMAX}", scale.x_max))
+                    old_ymin = float(model.get(f"{pref}_{ATTR_SCALE_YMIN}", scale.y_min))
+                    old_ymax = float(model.get(f"{pref}_{ATTR_SCALE_YMAX}", scale.y_max))
+                    old_auto_raw = model.get(
+                        f"{pref}_{ATTR_SCALE_AUTOSCALING}",
+                        model.get(f"{pref}_automarginon", 1 if scale.auto_scale else 0),
+                    )
+                    old_auto = bool(int(old_auto_raw))
+                except (TypeError, ValueError):
+                    bounds_changed = True
+                    break
+                if (abs(old_xmin - scale.x_min) > 1e-12
+                        or abs(old_xmax - scale.x_max) > 1e-12
+                        or abs(old_ymin - scale.y_min) > 1e-12
+                        or abs(old_ymax - scale.y_max) > 1e-12
+                        or old_auto != bool(scale.auto_scale)):
+                    bounds_changed = True
+                    break
+
         for k in range(len(self.scales), old_num_scales + 5):
             for key in list(model.keys() if hasattr(model, "keys") else []):
                 if key.startswith(f"{ATTR_SCALE_PREFIX}{k}_"):
@@ -148,13 +175,20 @@ class GraphenPlotterSheet(PropertyDialogSheet):
         for j, curve in enumerate(self.curves):
             curve.save_to_model(model, f"{ATTR_CURVE_PREFIX}{j}")
 
-        # Đồng bộ trực tiếp vào Widget nếu có (giữ lại điểm đã vẽ nếu là GraphWidget)
+        # Đồng bộ trực tiếp vào Widget nếu có (giữ lại điểm đã vẽ nếu là GraphWidget;
+        # nếu người dùng vừa đổi min/max/autoscaling thì áp ngay biên mới).
         target_widget = getattr(self.owner, "widget", None) if self.owner else None
         if target_widget and hasattr(target_widget, "sync_from_model"):
             try:
-                target_widget.sync_from_model(preserve_runtime_data=True)
+                target_widget.sync_from_model(
+                    preserve_runtime_data=True,
+                    preserve_auto_bounds=not bounds_changed,
+                )
             except TypeError:
-                target_widget.sync_from_model()
+                try:
+                    target_widget.sync_from_model(preserve_runtime_data=True)
+                except TypeError:
+                    target_widget.sync_from_model()
             target_widget.update()
 
     apply_properties = save_properties

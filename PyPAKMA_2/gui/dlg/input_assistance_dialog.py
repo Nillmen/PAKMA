@@ -16,6 +16,10 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 from util.i18n import tr
+from util.constants import (
+    MATH_FUNCTIONS_NUMERIC_SUGGESTIONS,
+    MATH_CONSTANTS_SUGGESTIONS,
+)
 from util.math_util import eval_math_term, format_number
 
 
@@ -38,28 +42,11 @@ class InputAssistanceDialog(QDialog):
     """
     text_inserted = pyqtSignal(str)
 
-    # Tên hàm/khớp đúng với bộ giải SAFE_MATH_FUNCTIONS của util.math_util.
-    DEFAULT_FUNCTIONS = [
-        ("sin", "sin("),
-        ("cos", "cos("),
-        ("tan", "tan("),
-        ("asin", "asin("),
-        ("acos", "acos("),
-        ("atan", "atan("),
-        ("sinh", "sinh("),
-        ("cosh", "cosh("),
-        ("tanh", "tanh("),
-        ("exp", "exp("),
-        ("log", "log("),
-        ("log10", "log10("),
-        ("sqrt", "sqrt("),
-        ("abs", "abs("),
-        ("min", "min("),
-        ("max", "max("),
-        ("round", "round("),
-        ("pi", "pi"),
-        ("e", "e"),
-    ]
+    # Đồng bộ 100% với gợi ý @f / @v và SAFE_MATH_FUNCTIONS (util.math_util).
+    DEFAULT_FUNCTIONS = (
+        [(fn, f"{fn}(") for fn in MATH_FUNCTIONS_NUMERIC_SUGGESTIONS]
+        + [(c, c) for c in MATH_CONSTANTS_SUGGESTIONS]
+    )
 
     # Ký hiệu hiển thị trên bàn phím -> ký hiệu dùng khi tính toán.
     CALC_TEXT_MAP = (

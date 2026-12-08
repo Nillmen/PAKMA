@@ -83,9 +83,29 @@ class MultiVectorWidget(Widget):
         """
         if not hasattr(self, "model") or not self.model:
             return
+        for _cache_attr in ("_anim_last_value", "_anim_last_text"):
+            if hasattr(self, _cache_attr):
+                delattr(self, _cache_attr)
+        # Nếu vừa chạy mô phỏng hoặc đang phục hồi trạng thái thiết kế (pos() đã bị
+        # xterm/yterm/Event Board/PASCL dịch chuyển tạm): KHÔNG cộng dồn pos() runtime
+        # vào x1/y1/x2/y2 của model, mà đưa pos() về gốc (0, 0).
+        if getattr(self, "_has_runtime_geometry", False) or getattr(self, "_restoring_design_state", False):
+            self._has_runtime_geometry = False
+            self._in_init = True
+            self.setPos(0.0, 0.0)
+            self._in_init = False
         self.reset_dynamic_color()
         alpha = self.model.get_int(ATTR_ALPHA, 255)
         self.setOpacity(max(0.0, min(1.0, float(alpha) / 255.0)))
+        if hasattr(self, "setRotation"):
+            try:
+                self.setRotation(float(self.model.get("angle", 0.0) or 0.0))
+            except (TypeError, ValueError):
+                pass
+        if not self.is_design_mode:
+            self.setVisible(not self.model.get_bool("hidden", False))
+        else:
+            self.setVisible(True)
         self._recompute_vectors(overrides=None)
 
     def _recompute_vectors(self, overrides: Optional[dict] = None):
@@ -278,6 +298,21 @@ class MultiVectorWidget(Widget):
         if overrides:
             self._recompute_vectors(overrides=overrides)
             self._has_runtime_geometry = True
+
+    def get_anchor_scene_pos(self, anchor: str) -> Optional[QPointF]:
+        """Tọa độ Scene các điểm neo mút đường chuẩn (start/end/middle) cho tham chiếu @o."""
+        prop = (anchor or "").strip().lower()
+        if prop in ("startx", "starty", "start"):
+            return self.mapToScene(self._p_from)
+        if prop in ("endx", "endy", "end"):
+            return self.mapToScene(self._p_to)
+        if prop in ("middlex", "middley", "middle"):
+            mid = QPointF(
+                (self._p_from.x() + self._p_to.x()) / 2.0,
+                (self._p_from.y() + self._p_to.y()) / 2.0,
+            )
+            return self.mapToScene(mid)
+        return super().get_anchor_scene_pos(anchor)
 
     def boundingRect(self) -> QRectF:
         """Khu vực bao quanh động bao phủ toàn bộ đường chuẩn, các thân vector và ngọn."""

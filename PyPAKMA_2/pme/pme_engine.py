@@ -19,7 +19,7 @@ from util.constants import (
     SOLVER_OPT_EULER_LN, SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_RK4_LN,
     SOLVER_OPT_EULER_QN, SOLVER_OPT_EULER_ENHANCED_QN, SOLVER_OPT_RK4_QN,
     ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT,
-    ATTR_START_TIME, ATTR_TIME_STEP,
+    ATTR_START_TIME, ATTR_TIME_STEP, ATTR_CORE_TIME_SPEED_UP,
     ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT,
     ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE
 )
@@ -104,6 +104,10 @@ class PMEEngine(QObject):
         self.script_interpreter = None
         # Snapshot model.data cua moi Widget luc bam Play (de tra ve thiet ke).
         self._design_snapshot: dict = {}
+        # Snapshot user_overrides truoc phien chay (bao toan gia tri dat tay luc thiet ke,
+        # don sach bien do runtime nhu MouseMeasure / keo thanh truot giua chung khi dung/reset).
+        self._design_user_overrides: dict[str, float] = {}
+        self._has_design_override_snapshot: bool = False
         # Cache day du diem do thi cua lan chay vua roi de cat lat O(1) khi Replay.
         self._replay_graph_cache: dict = {}
         # Snapshot thread-safe cho GUI controls (measureType==6, BUG-08).
@@ -126,6 +130,12 @@ class PMEEngine(QObject):
         self.measle_manager = None
         self.trace_buffer.clear()
         self._replay_graph_cache = {}
+        if hasattr(self, "user_overrides") and isinstance(self.user_overrides, dict):
+            self.user_overrides.clear()
+        self._design_user_overrides = {}
+        self._has_design_override_snapshot = False
+        with self._gui_control_lock:
+            self._gui_control_values.clear()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
 
@@ -327,6 +337,7 @@ class PMEEngine(QObject):
             # model duoc thuc hien sau nay) -> STOP/Reset/ket-thuc tra ve dung
             # trang thai thiet ke truoc bam Play (ap2 JPAKMA).
             self._snapshot_design_geometry()
+            self._snapshot_design_overrides()
 
             # Tự động sinh kịch bản PASCL từ model trước khi chạy
             # Ánh xạ từ RunScriptAction.runScript() dòng 52-53: createScript(doc)
@@ -367,6 +378,7 @@ class PMEEngine(QObject):
                     self.trace_buffer.clear()
                     self._replay_graph_cache = {}
                     self._fire_rule_lifecycle("on_start", self._last_rule_t, {})
+                    self._control_videos("start")
                     self.script_interpreter.execute(scene, measle=self._script_measle_manager())
                     return
 
@@ -387,7 +399,9 @@ class PMEEngine(QObject):
             idx0 = self.trace_buffer.append(self._interactive_t, st0)
             self._save_frame_meta(idx0, force_visual=True)
             self.state_changed.emit(self.state)
-            interval_ms = max(16, min(100, int(round(self._interactive_dt * 1000.0))))
+            self._control_videos("start")
+            speed_up = self._read_speed_up()
+            interval_ms = max(16, int(round(self._interactive_dt * 1000.0 / speed_up)))
             self._interactive_timer.start(interval_ms)
             return
 
@@ -427,6 +441,7 @@ class PMEEngine(QObject):
         self.thread.simulation_stopped.connect(self._on_simulation_stopped)
 
         self.state_changed.emit(self.state)
+        self._control_videos("start")
         self.thread.start()
 
     def pause(self):
@@ -434,14 +449,17 @@ class PMEEngine(QObject):
         if self.is_running():
             if self._interactive_active:
                 self._interactive_timer.stop()
+                self._control_videos("pause")
                 self.state = SIM_STATE_PAUSED
                 self.state_changed.emit(self.state)
             elif self.script_interpreter and self.script_interpreter.is_running():
                 self.script_interpreter.pause()
+                self._control_videos("pause")
                 self.state = SIM_STATE_PAUSED
                 self.state_changed.emit(self.state)
             elif self.thread:
                 self.thread.pause_simulation(True)
+                self._control_videos("pause")
                 self.state = SIM_STATE_PAUSED
                 self.state_changed.emit(self.state)
 
@@ -449,16 +467,20 @@ class PMEEngine(QObject):
         """Tiếp tục tính toán sau khi tạm dừng."""
         if self.is_paused():
             if self._interactive_active:
-                interval_ms = max(16, min(100, int(round(self._interactive_dt * 1000.0))))
+                speed_up = self._read_speed_up()
+                interval_ms = max(16, int(round(self._interactive_dt * 1000.0 / speed_up)))
                 self._interactive_timer.start(interval_ms)
+                self._control_videos("resume")
                 self.state = SIM_STATE_RUNNING
                 self.state_changed.emit(self.state)
             elif self.script_interpreter and self.script_interpreter.is_paused():
                 self.script_interpreter.resume()
+                self._control_videos("resume")
                 self.state = SIM_STATE_RUNNING
                 self.state_changed.emit(self.state)
             elif self.thread:
                 self.thread.pause_simulation(False)
+                self._control_videos("resume")
                 self.state = SIM_STATE_RUNNING
                 self.state_changed.emit(self.state)
 
@@ -482,6 +504,7 @@ class PMEEngine(QObject):
         if self.is_stopped():
             # Chụp snapshot thiết kế và đồng bộ thay đổi trên canvas vào Document trước khi bước
             self._snapshot_design_geometry()
+            self._snapshot_design_overrides()
             sync = getattr(self.view, "sync_document", None)
             if callable(sync):
                 sync()
@@ -573,12 +596,62 @@ class PMEEngine(QObject):
             self.thread.stop_simulation()
             self.thread.wait(500)
         self._stop_measle()
+        self._control_videos("stop")
         if was_active:
             self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        self._restore_design_overrides()
         self._clear_rule_var_overrides()
         self.rule_engine.reset_runtime()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
+
+    def _read_speed_up(self) -> float:
+        """Đọc hệ số Time speed-up từ cấu hình dự án (mặc định 1.0 = thời gian thực 1:1)."""
+        settings = getattr(self.doc, "settings", None)
+        if settings is None:
+            return 1.0
+        try:
+            val = float(settings.get(ATTR_CORE_TIME_SPEED_UP, 1.0) or 1.0)
+            return max(0.01, val)
+        except (TypeError, ValueError):
+            return 1.0
+
+    def _control_videos(self, action: str, t: float = 0.0):
+        """Điều phối vòng đời VideoWidget trên Canvas thông qua cầu nối view."""
+        fn = getattr(self.view, "control_videos", None)
+        if not callable(fn):
+            return
+        speed_up = self._read_speed_up()
+        try:
+            fn(action, t=float(t), t0=float(self._read_start_time()), speed_up=speed_up)
+        except TypeError:
+            try:
+                fn(action, float(t))
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    def _snapshot_design_overrides(self):
+        """Chụp bảng user_overrides trước khi chạy mô phỏng để không lẫn biến runtime sau khi dừng."""
+        cur = getattr(self, "user_overrides", None)
+        self._design_user_overrides = dict(cur) if isinstance(cur, dict) else {}
+        self._has_design_override_snapshot = True
+
+    def _restore_design_overrides(self):
+        """Khôi phục user_overrides về đúng trạng thái thiết kế trước phiên chạy."""
+        if not getattr(self, "_has_design_override_snapshot", False):
+            return
+        restored = dict(getattr(self, "_design_user_overrides", {}) or {})
+        if hasattr(self, "user_overrides") and isinstance(self.user_overrides, dict):
+            self.user_overrides.clear()
+            self.user_overrides.update(restored)
+        elif restored:
+            self.user_overrides = restored
+        self._has_design_override_snapshot = False
+        with self._gui_control_lock:
+            self._gui_control_values.clear()
+            self._gui_control_values.update(restored)
 
     def _clear_rule_var_overrides(self):
         """Gỡ các giá trị biến do RuleEngine gán tạm trong phiên chạy trước (không đụng thanh trượt user)."""
@@ -638,6 +711,9 @@ class PMEEngine(QObject):
             return
 
         if not has_pm_widgets(self.doc):
+            reset_graphs = getattr(self.view, "reset_graphs", None)
+            if callable(reset_graphs):
+                reset_graphs()
             self._restore_design_geometry()
             self.state = SIM_STATE_STOPPED
             self.state_changed.emit(self.state)
@@ -744,6 +820,7 @@ class PMEEngine(QObject):
         if self._replay_graph_cache:
             self._apply_graph_slice(self._replay_graph_cache, None)
             self._replay_graph_cache = {}
+        self._control_videos("stop")
         if restore_design:
             self._restore_design_geometry()
         self.state = SIM_STATE_STOPPED
@@ -915,6 +992,8 @@ class PMEEngine(QObject):
         state["t"] = self._interactive_t
         idx = self.trace_buffer.append(self._interactive_t, state)
         self.step_dispatched.emit(self._interactive_t, state)
+        if self.is_paused():
+            self._control_videos("seek", t=self._interactive_t)
         self._tick_rules(self._interactive_t, state, from_step=True)
         self._save_frame_meta(idx, force_visual=True)
 
@@ -961,6 +1040,8 @@ class PMEEngine(QObject):
         stop_t = self.solver.time if self.solver is not None else self._last_rule_t
         stop_state = dict(self.solver.state) if (self.solver is not None and hasattr(self.solver, "state")) else {}
         self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        self._control_videos("stop")
+        self._restore_design_overrides()
         self._clear_rule_var_overrides()
         self.rule_engine.reset_runtime()
         self._stop_measle()
@@ -1121,6 +1202,7 @@ class PMEEngine(QObject):
                 gcounts = self.trace_buffer.get_graph_counts(frame_index)
                 if gcounts is not None:
                     self._apply_graph_slice(self._replay_graph_cache, gcounts)
+            self._control_videos("seek", t=t)
         else:
             get_items = getattr(self.view, "animation_items", None)
             items = get_items() if callable(get_items) else []
@@ -1155,6 +1237,8 @@ class PMEEngine(QObject):
                             changed = True
                     if not changed:
                         break
+            if self.is_paused():
+                self._control_videos("seek", t=t)
 
         # 2. Cập nhật Tab Mô hình (Model Tab - PMView)
         get_model_items = getattr(self.view, "model_items", None)
