@@ -725,6 +725,7 @@ def install_validation_feedback(root: QWidget) -> int:
     Goi mot lan sau khi dialog/sheet da build xong toan bo UI.
     """
     installed = 0
+    modified_parents: List[QWidget] = []
     for field in root.findChildren(QLineEdit):
         if not _has_validation_contract(field):
             continue
@@ -765,6 +766,26 @@ def install_validation_feedback(root: QWidget) -> int:
         else:
             _render_status(label, _safe_valid(field), _current_message(field), _field_severity(field))
         installed += 1
+        pw = field.parentWidget()
+        if pw is not None:
+            modified_parents.append(pw)
+    if modified_parents:
+        # Pha cache layout tren toan bo chuoi cha (QGridLayout -> QGroupBox ->
+        # QStackedWidget -> Sheet trong QScrollArea -> Dialog): nhan status moi chen
+        # dang o trang thai an truoc khi showEvent hoan tat nen Qt6 khong tu lan
+        # updateGeometry() len cap cha, gay giat doc khi lan dau hien loi.
+        visited = set()
+        for start in modified_parents:
+            cur = start
+            while cur is not None and id(cur) not in visited:
+                visited.add(id(cur))
+                lay = cur.layout()
+                if lay is not None:
+                    lay.invalidate()
+                cur.updateGeometry()
+                if cur is root:
+                    break
+                cur = cur.parentWidget()
     return installed
 
 
