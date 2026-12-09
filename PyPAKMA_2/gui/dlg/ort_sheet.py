@@ -988,6 +988,7 @@ class OrtSheet(PropertyDialogSheet):
         loc_row.setSpacing(12)
 
         xy_wrap = QWidget(box_loc)
+        xy_wrap.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         grid_loc = QGridLayout(xy_wrap)
         grid_loc.setContentsMargins(0, 0, 0, 0)
         grid_loc.setHorizontalSpacing(10)
@@ -1267,15 +1268,18 @@ class OrtSheet(PropertyDialogSheet):
             self.btn_source_location.setChecked(target == POS_SOURCE_LOCATION)
 
         is_pts = (target == POS_SOURCE_POINTS)
-        if is_pts and self._points_page is not None:
-            self._pos_source_stack.setCurrentWidget(self._points_page)
-        elif not is_pts and self._location_page is not None:
-            self._pos_source_stack.setCurrentWidget(self._location_page)
-
+        # Bat/tat trang dich TRUOC khi doi trang tren QStackedWidget de
+        # _EnabledChangeFilter kip bat retainSizeWhenHidden=True + pha cache
+        # layout truoc khung ve dau tien cua trang Location (tranh giat doc).
         if self._points_page is not None:
             self._points_page.setEnabled(is_pts)
         if self._location_page is not None:
             self._location_page.setEnabled(not is_pts)
+
+        if is_pts and self._points_page is not None:
+            self._pos_source_stack.setCurrentWidget(self._points_page)
+        elif not is_pts and self._location_page is not None:
+            self._pos_source_stack.setCurrentWidget(self._location_page)
 
         # Mục Advanced: Delta chỉ có nghĩa ở Location (Whole shape); Shear dùng được ở cả hai.
         self._sync_poly_formula_mode_visibility()
@@ -1290,6 +1294,9 @@ class OrtSheet(PropertyDialogSheet):
                     self._adv_panel.setVisible(False)
 
         self._update_stack_policies()
+        if self.isVisible():
+            from gui.input.status_feedback import sync_validation_feedback_layout
+            sync_validation_feedback_layout(self)
         if sync_refit:
             self._sync_live_preview_for_active_mode()
             owner = self.get_owner()
