@@ -238,6 +238,17 @@ def test_property_dialog_unified_result_label_and_zero_horizontal_shift(qtbot):
         p = w.mapTo(dlg, w.rect().topLeft())
         return (p.x(), p.y(), w.width(), w.height())
 
+    from PyQt6.QtWidgets import QLabel
+    lbl_x = next(
+        lbl for lbl in dlg.findChildren(QLabel)
+        if lbl.objectName() == "formulaStatusLabel" and getattr(lbl, "_field", None) is ort.edit_x
+    )
+    assert lbl_x.testAttribute(Qt.WidgetAttribute.WA_WState_Polished)
+    lbl_h_0 = lbl_x.height()
+    lbl_weight_0 = lbl_x.font().weight()
+    xy_wrap = ort.edit_x.parentWidget()
+    assert xy_wrap.height() >= xy_wrap.sizeHint().height()
+
     w_dlg_0 = dlg.width()
     h_dlg_0 = dlg.height()
     g_x_0 = _rect_in_dlg(ort.edit_x)
@@ -255,6 +266,8 @@ def test_property_dialog_unified_result_label_and_zero_horizontal_shift(qtbot):
 
     assert ort.res_x.text() == "= \u2014"
     assert "\u26a0" not in ort.res_x.text()
+    assert lbl_x.height() == lbl_h_0
+    assert lbl_x.font().weight() == lbl_weight_0
     assert _rect_in_dlg(ort.edit_x) == g_x_0
     assert _rect_in_dlg(ort.edit_y) == g_y_0
     assert _rect_in_dlg(ort.res_x) == g_res_0
@@ -484,6 +497,10 @@ def test_status_label_smart_details_button_and_popover(qtbot):
         if lbl.objectName() == "formulaStatusLabel" and getattr(lbl, "_field", None) is ort.edit_x
     )
     assert isinstance(lbl_x, _StatusFeedbackLabel)
+    assert lbl_x.testAttribute(Qt.WidgetAttribute.WA_WState_Polished)
+    assert lbl_x.sizePolicy().retainSizeWhenHidden() is True
+    lbl_h_0 = lbl_x.height()
+    lbl_weight_0 = lbl_x.font().weight()
 
     base = {
         "dlg": (dlg.width(), dlg.height()),
@@ -497,6 +514,8 @@ def test_status_label_smart_details_button_and_popover(qtbot):
     ort.edit_x.editingFinished.emit()
     qtbot.wait(25)
     assert lbl_x.isVisible() is True
+    assert lbl_x.height() == lbl_h_0
+    assert lbl_x.font().weight() == lbl_weight_0
     assert lbl_x.is_truncated() is False
     assert lbl_x._btn_details.isVisible() is False
     assert "…" not in lbl_x.text()

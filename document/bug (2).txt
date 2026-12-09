@@ -1,0 +1,9 @@
+- ở animation: 2 chức năng dynamic stretch và dashed tether đang bị mâu thuẫn dẫn đến gây nhiều lỗi không mong muốn.
+- Hãy từ bỏ 2 chức năng này và thay vào đó sẽ dựa dẫm hoàn toàn vào công thức.
+- Ở ô nhập liệu công thức sẽ có 3 dạng: 
++ Công thức xác định (đúng và tính được) 
++ Công thức không xác định (không tính được vì có biến output in animation)
++ Công thức sai.
+- Ở ô nhập liệu công thức: Nếu tính được thì hiển thị kết quả ở gần ô luôn. Nếu không tính được thì hiển thị thông báo công thức không xác định và giá trị gần ô sẽ tự động lấy giá trị thuộc tính tương ứng hiện tại của đối tượng trên workspace.
+- Các công thức đúng sẽ không hiển thị thông báo mà chỉ báo xanh thôi.
+- Text ở script mode cũng tương tự.
