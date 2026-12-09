@@ -38,7 +38,7 @@ def _help_html() -> str:
         "<li><b>Project Options</b>: set the time step (dt) and model options.</li>"
         "<li><b>Measle Setup</b>: choose a measurement source (Synthetic needs no hardware, "
         "or LabPro) and view the oscilloscope.</li>"
-        "<li><b>Compile / Run</b>: compile the PASCL script (F8) then run/pause the simulation.</li>"
+        "<li><b>Compile / Run</b>: click <b>Run (F9)</b> to simulate the Model directly, or compile custom PASCL scripts (F8) before running.</li>"
         "<li><b>Snapshot</b>: export the visible panel to an SVG (or PNG) file.</li>"
         "<li><b>Save</b>: save the project as <code>.pap</code> (gzipped XML) or <code>.xml</code>.</li>"
         "</ol>")
@@ -57,6 +57,7 @@ def _help_html() -> str:
         "<p><b>Menus &amp; commands</b></p>"
         "<table cellpadding=\"2\" cellspacing=\"0\">"
         "<tr><td><code>Ctrl+S</code></td><td>Save</td></tr>"
+        "<tr><td><code>Ctrl+P</code></td><td>Print</td></tr>"
         "<tr><td><code>Ctrl+Z</code></td><td>Undo</td></tr>"
         "<tr><td><code>Ctrl+Y</code></td><td>Redo</td></tr>"
         "<tr><td><code>Ctrl+X</code></td><td>Cut</td></tr>"

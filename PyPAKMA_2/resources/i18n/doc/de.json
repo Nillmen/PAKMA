@@ -1,7 +1,7 @@
 {
-  "version": "2.0",
+  "version": "0.11.4",
   "language": "de",
-  "title": "PyPAKMA 2.0 Benutzerhandbuch",
+  "title": "PyPAKMA Benutzerhandbuch",
   "categories": [
     {
       "id": "overview",
@@ -112,7 +112,7 @@
   "topics": {
     "intro": {
       "category_id": "overview",
-      "title": "Einführung in PyPAKMA & die Vier-Pfeiler-Philosophie",
+      "title": "Einführung in PyPAKMA & Die 4 Säulen",
       "summary": "PyPAKMA ist eine interaktive grafische Physik-Simulationsumgebung (Physics Sandbox), die originalgetreu von JPAKMA (Universität Würzburg) portiert wurde.",
       "icon": "help.gif",
       "tags": [
@@ -125,7 +125,7 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Hilfe öffnen:</b> die Schaltfläche <b>Help</b> in der Werkzeugleiste drücken und im Hilfe-Fenster <b>Documents...</b> wählen.</li><li><b>Lesepfad wählen:</b> Einsteiger folgen der Reihenfolge <i>Quick Start</i> → <i>Animation-Tab</i> → <i>Model-Tab</i> → <i>Skript-Tab</i> → <i>PME-Engine</i>.</li><li><b>Direkt ausprobieren:</b> <b>New</b> drücken, ein Bauteil in der linken Palette wählen und einmal auf die Canvas klicken, um es zu platzieren.</li><li><b>Starten:</b> mit <b>Run</b> (F9) die Simulation starten, mit <b>Space</b> anhalten und mit <b>F10</b> zum Anfangszustand zurückspulen.</li><li><b>Nachschlagen:</b> einen Begriff in das Feld <i>Suchen...</i> des Dokumentfensters eingeben; die Treffer werden nach Titel, Tag und Textinhalt gewichtet.</li></ol>",
+          "content_html": "<ol><li><b>Hilfe öffnen:</b> die Schaltfläche <b>Help</b> in der Werkzeugleiste drücken und im Hilfe-Fenster <b>Documents...</b> wählen.</li><li><b>Lesepfad wählen:</b> Einsteiger folgen der Reihenfolge <i>Quick Start</i> → <i>Animation-Tab</i> → <i>Model-Tab</i> → <i>Event Board</i> → <i>PME-Engine</i>.</li><li><b>Direkt ausprobieren:</b> <b>New</b> drücken, ein Bauteil in der linken Palette wählen und einmal auf die Canvas klicken, um es zu platzieren.</li><li><b>Starten:</b> mit <b>Run (F9)</b> starten, mit <b>Space</b> pausieren, mit <b>F10</b> aufgezeichnete Schritte abspielen (Replay) und mit <b>Strg+R</b> auf den Entwurfszustand zurücksetzen (Reset).</li><li><b>Nachschlagen:</b> einen Begriff in das Feld <i>Suchen...</i> des Dokumentfensters eingeben; die Treffer werden nach Titel, Tag und Textinhalt gewichtet.</li></ol>",
           "tips": [
             "Häufiger Fehler: Bauteile zuerst im Animation-Tab platzieren und erst danach nach einer Möglichkeit suchen, eine Formel zu binden. Zuerst das Modell im Model-Tab aufbauen und anschließend seine Variablen an die Widget-Koordinaten binden."
           ]
@@ -135,8 +135,8 @@
           "content_html": "<p>Der Name <b>PAKMA</b> steht für vier grundlegende Konzepte der experimentellen Physik in Lehre und Forschung:</p><ul><li><b>Messen</b>: Hardware-Sensoren (LabPro, Maus-Eingang) oder simulierte Impulsquellen anschließen, um Echtzeitdaten zu erfassen.</li><li><b>Modellieren</b>: Dynamische Blockdiagramme mit mathematischen Blöcken aufbauen (Konstante, Funktion, Zustandsintegration, Ableitung).</li><li><b>Analysieren</b>: Zusammenhänge über 2D-Diagramme, Datentabellen, Referenzkurven und das Oszilloskop untersuchen.</li><li><b>Animieren</b>: Mechanische Aufbauten anschaulich darstellen – mit Federn, Pendeln, fahrenden Wagen, Kraft- und Geschwindigkeitsvektoren.</li></ul>"
         },
         {
-          "heading": "Was PyPAKMA 2.0 auszeichnet",
-          "content_html": "<p>Version 2.0 ist vollständig mit <b>reinem PyQt6 (Pure Python Code UI)</b> umgesetzt, verzichtet auf schwerfällige XML-.ui-Dateien, optimiert Echtzeitdiagramme mit <b>PyQtGraph</b> auf der GPU und rechnet Matrizen mit <b>NumPy</b> – bei 100%iger Kompatibilität mit historischen <code>.pap</code>- und <code>.pm</code>-Projektdateien.</p>"
+          "heading": "Besonderheiten von PyPAKMA",
+          "content_html": "<p>PyPAKMA basiert vollständig auf <b>reinem OOP-PyQt6</b> mit 3 Arbeitsbereichen (<b>Animation</b>, <b>Model</b>, <b>Script</b>), umschaltbarer Oberfläche (<b>Vietnamesisch / Englisch / Deutsch</b>), No-Code-<b>Event Board</b>, vereinten <b>P1/P2/P3</b>-Punktbindungen im Geometrie-Tab, GPU-beschleunigten <b>PyQtGraph</b>-Graphen und <b>NumPy</b>-Solvern bei voller Kompatibilität zu JPAKMA <code>.pap</code>- und <code>.pm</code>-Dateien.</p>"
         }
       ],
       "related_topics": [
@@ -161,8 +161,8 @@
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Reihenfolge einhalten:</b> erst zum nächsten Schritt gehen, wenn der vorige auf der Canvas korrekt zu sehen ist.</li><li><b>Kontrolle nach Schritt 3:</b> bewegt sich die Masse beim Start nicht, die Eigenschaften öffnen und prüfen, ob die Positionsvariable des Modells im Feld X eingetragen ist.</li><li><b>Speichern:</b> sofort nach der ersten laufenden Simulation <b>Save</b> (Ctrl+S) drücken, um die funktionierende Version zu sichern.</li></ol>",
           "tips": [
-            "Häufiger Fehler: die Simulation nach einer Modelländerung ohne erneutes Kompilieren starten - die virtuelle Maschine führt weiterhin den alten Code aus, daher ändert sich nichts.",
-            "Mit <b>Snapshot</b> das schönste Bild des Experiments für den Bericht sichern."
+            "Bei Modellblöcken baut Run (F9) den Solver automatisch neu; manuelles Kompilieren (F8) ist nur nach eigener Bearbeitung im Skript-Tab nötig.",
+            "Mit Snapshot speichern Sie das aktuelle Bild der Zeichenfläche als SVG oder PNG."
           ]
         },
         {
@@ -230,12 +230,12 @@
           "content_html": "<ol><li><b>Bauteil wählen:</b> in der linken Palette die Gruppe <i>Input controls</i>, <i>Shapes &amp; drawing</i> oder <i>Gauges &amp; measurement</i> aufklappen und das Symbol anklicken.</li><li><b>Platzieren:</b> einmal an die gewünschte Stelle auf die Canvas klicken; das Werkzeug bleibt aktiv, sodass weitere Bauteile derselben Art gesetzt werden können.</li><li><b>Werkzeug verlassen:</b> <b>Esc</b> drücken, mit der rechten Maustaste auf die Canvas klicken oder das Werkzeug <i>Pointer</i> am Kopf der Palette wählen.</li><li><b>Anpassen:</b> am Körper ziehen, um zu verschieben; an den Ankerpunkten ziehen, um die Größe zu ändern; doppelklicken, um den Eigenschaftsdialog zu öffnen.</li><li><b>Navigieren:</b> mit dem Mausrad um den Cursor zoomen, im leeren Bereich oder mit der mittleren Maustaste ziehen, um zu verschieben; <b>Ctrl+0</b> setzt auf 100 % zurück.</li></ol>",
           "tips": [
             "Häufiger Fehler: mit der linken Maustaste über leere Fläche ziehen, um auszuwählen - diese Geste verschiebt die Ansicht. Für eine Mehrfachauswahl <b>Shift</b> oder <b>Ctrl</b> beim Ziehen halten.",
-            "Die Schaltflächenleiste über der Canvas enthält <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b> und <b>Clear Canvas</b> (löscht Stempelspuren)."
+            "Die obere Leiste enthält <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b>, <b>Event Board</b> und <b>Clear Canvas</b> (Stempelspuren löschen)."
           ]
         },
         {
           "heading": "Layout des Animation-Tabs",
-          "content_html": "<p>Der Animation-Tab besteht aus 3 Bereichen:</p><ul><li><b>Obere Symbolleiste (ButtonBar)</b>: <b>Alles löschen</b>, <b>Raster</b>, <b>Widget Control Center</b>, <b>Gruppen</b>, <b>Fläche leeren</b> und <b>Event Board</b> (No-Code-Regeln).</li><li><b>Linke Palette</b>: 4 einklappbare Gruppen:<br>1. <i>Input controls</i>: Button, Radiobuttons, Checkboxes, Scrollbar, 2D Input, Input field.<br>2. <i>Shapes &amp; drawing</i>: Rechteck (mit 4 Seitenbeschriftungen), Oval, Kreis, Stab, Linie, Feder, Pfeil, Vektor, Kettenvektor, Multivektor, Dreieck, Polygon, Widerstandskette, Text, Formatierter Text, Textansicht, Bild, Mehrfachbild, Video.<br>3. <i>Gauges &amp; measurement</i>: Pin, Graph, Analoganzeige, Linearanzeige, Digitalanzeige, Thermometer, Uhr, Skala, Mausmessung, Koordinaten, 3D-Graph, Referenzgraph.<br>4. <i>Model widgets</i>: PME-Blöcke auf der Animationsfläche.</li><li><b>Zeichenfläche (Canvas)</b>: Leeren Bereich/Mittelmaus zum Verschieben ziehen, Mausrad zum Zoomen, <b>Umschalt + Ziehen</b> für Mehrfachauswahl, Elementnamen-Etiketten frei verschiebbar (Doppelklick zum Zurücksetzen).</li></ul>"
+          "content_html": "<p>Der Animation-Tab besteht aus 3 Hauptbereichen:</p><ul><li><b>Obere Schaltflächenleiste</b>: <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b>, <b>Event Board</b> (No-Code-Regeln) und <b>Clear Canvas</b>.</li><li><b>Linke Palette</b>: in einklappbaren Gruppen gegliedert:<br>1. <i>Input controls</i> (6): Button, Radiobuttons, Checkboxes, Scrollbar, 2D Input, Input field.<br>2. <i>Shapes &amp; drawing</i> (15): Rectangle (inkl. 4 Randbeschriftungen), Oval, Circle, Bar, Spring, Arrow, Vector, Chain vector, Multi vector, Polygon, Text, Formatted text, Line, Triangle, Resistor chain.<br>3. <i>Gauges &amp; measurement</i> (13): Pin widget, Graph, Analog gauge, Linear gauge, Digital gauge, Thermometer, Clock, Scale, Mouse measurement, Coordinates, 3D Graph, Image matrix, Video.<br>4. <i>Model widgets</i> (bei aktivem <i>Show Model in Animation</i>): Effect Arrow, Constant, Function, Cumulate, Variation, Measure.<br><i>(Text view und Reference graph werden beim Öffnen älterer .pap/.pm-Dateien sowie über Add Component unterstützt.)</i></li><li><b>Zeichenfläche (Canvas)</b>: Leere Fläche oder mittlere Maustaste ziehen zum Verschieben, Mausrad zum Zoomen, <b>Umschalt + Ziehen</b> für Mehrfachauswahl, Elementnamen direkt verschieben (Doppelklick setzt zurück).</li></ul>"
         }
       ],
       "related_topics": [
@@ -263,7 +263,7 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Block wählen:</b> in den Tab <b>Model</b> wechseln und in der senkrechten Palette links eine Blockart wählen: <i>Constant</i>, <i>Function</i>, <i>Cumulate</i>, <i>Variation</i>, <i>Measure</i>, <i>Adopt</i>, <i>Steer</i>, <i>Trigger</i>.</li><li><b>Platzieren:</b> einmal auf die Canvas klicken; der neue Block wird nach der Konvention automatisch benannt (c1, f1, k1, ...).</li><li><b>Konfigurieren:</b> den Block doppelklicken und im eigenen Dialog die Konstante, den Ausdruck oder die Variable eintragen.</li><li><b>Verbinden:</b> das Werkzeug <b>Effect Arrow</b> wählen und vom Quellblock zum Zielblock ziehen, um eine Verbindung herzustellen.</li><li><b>Abschließen:</b> <b>Esc</b> drücken oder <b>Pointer</b> wählen; in den Tab <b>Skript</b> wechseln, damit der PASCL-Code erzeugt wird.</li></ol>",
+          "content_html": "<ol><li><b>Block wählen:</b> in den <b>Model</b>-Tab wechseln und links einen Block wählen: <i>Constant</i>, <i>Function</i>, <i>Cumulate</i>, <i>Variation</i>, <i>Measure</i>, <i>Adopt</i>, <i>Steer</i>, <i>Trigger</i>.</li><li><b>Platzieren:</b> einmal auf die Canvas klicken; Namen werden automatisch vergeben (c1, f1, k1...).</li><li><b>Konfigurieren:</b> Block doppelklicken und Konstante, Formel oder Parameter eingeben.</li><li><b>Verbinden:</b> <b>Effect Arrow</b> wählen und vom Quell- zum Zielblock ziehen.</li><li><b>Überwachen &amp; starten:</b> oben auf <b>Live Values</b> klicken und mit <b>Run (F9)</b> simulieren (der Skript-Tab ist standardmäßig ausgeblendet und bei Bedarf in den Einstellungen aktivierbar).</li></ol>",
           "tips": [
             "Häufiger Fehler: eine Verbindung ziehen, während das Werkzeug <b>Effect Arrow</b> ausgeschaltet ist - eine Verbindung entsteht nur bei aktivem Werkzeug."
           ]
@@ -399,7 +399,7 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Projekt beginnen:</b> <b>New</b> legt ein leeres Dokument an, <b>Open</b> lädt eine <code>.pap</code>- oder <code>.xml</code>-Datei, <b>Save</b> (Ctrl+S) speichert.</li><li><b>Inhalt aufbauen:</b> auf den drei Tabs Animation, Model und Skript arbeiten; Copy, Cut, Paste, Undo und Redo wirken auf die aktuelle Auswahl.</li><li><b>Konfigurieren:</b> <b>Project Options</b> enthält die numerischen Einstellungen, <b>Measle Setup</b> die Messquelle, <b>Event Log</b> den Skriptverlauf.</li><li><b>Ausführen:</b> <b>Run</b> (F9), <b>Pause</b> (Space), <b>Step</b> (F11), <b>Reset</b> (Ctrl+R); <b>Toggle Mode</b> wechselt in den Präsentationsmodus und blendet die Palette aus.</li><li><b>Ausgeben:</b> <b>Snapshot</b> schreibt die aktuelle Ansicht als SVG; <b>Help</b> öffnet das Hilfe-Fenster.</li></ol>",
+          "content_html": "<ol><li><b>Dateien:</b> <b>New</b> für ein neues Projekt, <b>Open</b> für <code>.pap</code>/<code>.xml</code>, <b>Save (Strg+S)</b> zum Speichern, <b>Print (Strg+P)</b> zum Drucken.</li><li><b>Bearbeiten:</b> Arbeit in Animation / Model / Script; Copy, Cut, Paste, Undo, Redo gelten je Arbeitsbereich.</li><li><b>Konfiguration:</b> <b>Project Options</b> für dt/Lösungsverfahren, <b>Settings</b> für Sprache/Schrift/UI-Optionen, <b>Measle Setup</b> für Messkanäle, <b>Event Log</b> für den Skriptverlauf.</li><li><b>Steuerung:</b> <b>Run (F9)</b>, <b>Pause (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, <b>Reset (Strg+R)</b>; <b>Toggle Mode</b> wechselt in den Präsentationsmodus.</li><li><b>Ausgabe:</b> <b>Snapshot</b> speichert SVG/PNG; <b>Help</b> öffnet Hilfe und Dokumentation.</li></ol>",
           "tips": [
             "Häufiger Fehler: die Schaltfläche <b>Compile</b> im Model-Tab suchen. Sie gehört zum Skript-Tab; in den anderen Tabs wird der Code beim Wechsel automatisch erzeugt."
           ]
@@ -409,51 +409,105 @@
           "items": [
             {
               "name": "New",
-              "description": "Ein neues leeres Projektdokument anlegen (kein Tastenkürzel belegt)."
+              "description": "Neues leeres Projektdokument anlegen (kein Tastenkürzel).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Open",
-              "description": "Eine PAKMA-Projektdatei im gepackten .pap- oder .xml-Format öffnen (kein Tastenkürzel belegt)."
+              "description": "PAKMA-Projektdatei im gepackten .pap- oder .xml-Format öffnen (kein Tastenkürzel).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Save (Ctrl+S)",
-              "description": "Das aktuelle Projekt in eine .pap-Datei speichern."
+              "description": "Aktuelles Projekt in eine .pap- oder .xml-Datei speichern.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Print (Ctrl+P)",
+              "description": "Aktive Ansicht drucken.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Toggle Mode",
+              "description": "Zwischen Entwurfs- und Präsentationsmodus umschalten.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Project Options",
-              "description": "Den Dialog für den Zeitschritt dt und den numerischen Algorithmus öffnen."
+              "description": "Dialog für Zeitschritt dt und numerischen Algorithmus öffnen.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Settings",
+              "description": "Anwendungseinstellungen für Sprache, Schriftgröße, Skript-Tab, Live-P1/P2 und Farben öffnen.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Measle Setup",
-              "description": "Den Dialog für Messkanäle und Datenerfassungshardware öffnen."
+              "description": "Dialog für Messkanäle und Hardware-Einrichtung öffnen.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Event Log",
+              "description": "Skriptverlauf und Kompilierungsprotokoll anzeigen.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Snapshot",
-              "description": "Die gesamte Canvas als Vektor-SVG oder PNG-Bild exportieren."
+              "description": "Aktuelle Canvas als Vektor-SVG oder PNG-Bild exportieren.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Undo (Ctrl+Z) / Redo (Ctrl+Y)",
-              "description": "Bearbeitungsschritte rückgängig machen oder wiederholen."
+              "description": "Bearbeitungsschritte pro Tab rückgängig machen oder wiederholen.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Compile (F8)",
-              "description": "Das PASCL-Skript kompilieren (erscheint nur im Skript-Tab)."
+              "description": "PASCL-Skript kompilieren (sichtbar im aktiven Skript-Tab).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Run (F9) / Pause (Space)",
-              "description": "Die Simulation starten oder die Zeitschleife anhalten."
-            },
-            {
-              "name": "Replay (F10)",
-              "description": "Die Simulation auf t=0 zurückspulen."
+              "description": "Simulation starten oder Zeitschleife anhalten/fortsetzen.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Step (F11)",
-              "description": "Die Simulation um einen Schritt weiterführen (t = t + dt)."
+              "description": "Simulation um einen Schritt weiterführen (t = t + dt).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
-              "name": "Help (F1)",
-              "description": "Die Hilfedokumentation und das Benutzerhandbuch öffnen."
+              "name": "Replay (F10)",
+              "description": "Replay-Leiste zum Abspielen und Spulen aufgezeichneter Frames öffnen (0.25x–8x).",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Reset (Ctrl+R)",
+              "description": "Simulation auf t0 zurücksetzen und Objekte in den Entwurfszustand herstellen.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Help",
+              "description": "Hilfedialog, Benutzerhandbuch und Versionsverlauf öffnen (kein Tastenkürzel).",
+              "item_type": "Action",
+              "default_val": null
             }
           ]
         }
@@ -1316,7 +1370,7 @@
           ]
         },
         {
-          "heading": "Parameter im Positions-Tab (Ort)",
+          "heading": "Parameter im Formel-Modus (Geometrie-Tab)",
           "items": [
             {
               "name": "Coordinate Mode",
@@ -1516,9 +1570,9 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Diagramm aufbauen:</b> alle Blöcke im Model-Tab fertigstellen und vollständig verdrahten, bevor gestartet wird.</li><li><b>Code erzeugen:</b> in den Skript-Tab wechseln; der PASCL-Code wird automatisch aus dem Diagramm erzeugt.</li><li><b>Kompilieren:</b> <b>Compile (F8)</b> drücken; fehlende Variablen oder Syntaxfehler erscheinen im Konsolenfeld.</li><li><b>Starten:</b> <b>Run (F9)</b> drücken; mit <b>F11</b> schrittweise weitergehen und mit <b>Ctrl+R</b> den Zustand zurücksetzen.</li></ol>",
+          "content_html": "<ol><li><b>Diagramm erstellen:</b> Blöcke im Model-Tab platzieren und verdrahten.</li><li><b>Direkt ausführen (No-Code):</b> <b>Run (F9)</b> oder <b>Step (F11)</b> drücken; die Engine sortiert die Topologie und rechnet direkt ohne Öffnen des Skript-Tabs.</li><li><b>Eigene PASCL-Skripte:</b> Skript-Tab in den Einstellungen aktivieren und nach manuellen Änderungen vor <b>Run (F9)</b> mit <b>Compile (F8)</b> kompilieren.</li><li><b>Zurücksetzen:</b> mit <b>Strg+R</b> den Entwurfszustand wiederherstellen.</li></ol>",
           "tips": [
-            "Häufiger Fehler: das Modell ändern, aber vor dem Start nicht neu kompilieren - die virtuelle Maschine arbeitet weiter mit dem alten Code."
+            "Nach manueller Bearbeitung von PASCL-Code im Skript-Tab vor Run (F9) bitte Compile (F8) ausführen."
           ]
         },
         {
@@ -1717,51 +1771,71 @@
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Auf der Canvas arbeiten:</b> zuerst mit dem Pointer arbeiten, am Objektkörper ziehen oder <b>Shift</b>/<b>Ctrl</b> halten, um mehrere Objekte auszuwählen.</li><li><b>Simulation steuern:</b> <b>F9</b> startet, <b>Space</b> hält an, <b>F11</b> geht schrittweise, <b>F10</b> spult zurück, <b>Ctrl+R</b> setzt zurück.</li><li><b>Wenn ein Kürzel nicht reagiert:</b> einmal auf die Canvas klicken, damit die Ansicht den Tastaturfokus hat, und erneut versuchen.</li></ol>",
           "tips": [
-            "Nur die in dieser Tabelle genannten Tastenkürzel sind belegt; die Schaltflächen New, Open und Toggle Grid haben kein Kürzel."
+            "Nur die hier aufgeführten Kürzel sind belegt; New, Open, Toggle Grid und Help haben kein eigenes Tastenkürzel."
           ]
         },
         {
           "heading": "Tastenkürzel für Datei & Bearbeitung",
           "items": [
             {
-              "name": "New (Schaltfläche)",
-              "description": "Ein neues leeres Projekt über die Werkzeugleiste anlegen; für diese Schaltfläche ist kein Tastenkürzel belegt."
-            },
-            {
-              "name": "Open (Schaltfläche)",
-              "description": "Eine vorhandene Projektdatei (.pap, .xml) über die Werkzeugleiste öffnen; für diese Schaltfläche ist kein Tastenkürzel belegt."
+              "name": "New / Open (Schaltfläche)",
+              "description": "Neues Projekt anlegen oder (.pap, .xml) über die Werkzeugleiste öffnen (kein Kürzel).",
+              "item_type": "Toolbar",
+              "default_val": null
             },
             {
               "name": "Ctrl + S",
-              "description": "Die aktuelle Projektdatei speichern."
+              "description": "Aktuelles Projekt speichern.",
+              "item_type": "Kürzel",
+              "default_val": null
+            },
+            {
+              "name": "Ctrl + P",
+              "description": "Aktive Ansicht drucken.",
+              "item_type": "Kürzel",
+              "default_val": null
             },
             {
               "name": "Ctrl + Z",
-              "description": "Rückgängig (Undo)."
+              "description": "Rückgängig (Undo).",
+              "item_type": "Kürzel",
+              "default_val": null
             },
             {
               "name": "Ctrl + Y",
-              "description": "Die letzte Rückgängig-Aktion wiederholen (Redo)."
+              "description": "Wiederholen (Redo).",
+              "item_type": "Kürzel",
+              "default_val": null
             },
             {
               "name": "Ctrl + C / Ctrl + X / Ctrl + V",
-              "description": "Objekte kopieren, ausschneiden und einfügen."
+              "description": "Ausgewählte Objekte kopieren, ausschneiden und einfügen.",
+              "item_type": "Kürzel",
+              "default_val": null
             },
             {
               "name": "Ctrl + D",
-              "description": "Ein Objekt schnell um +10px versetzt duplizieren."
+              "description": "Ausgewählte Objekte duplizieren.",
+              "item_type": "Kürzel",
+              "default_val": null
             },
             {
               "name": "Ctrl + A",
-              "description": "Alle Widgets auf der Canvas auswählen."
+              "description": "Alle Widgets auf der Canvas auswählen.",
+              "item_type": "Kürzel",
+              "default_val": null
             },
             {
               "name": "Toggle Grid (Schaltfläche)",
-              "description": "Das Ausrichtungsraster über die Schaltfläche Toggle Grid oberhalb der Canvas ein- oder ausblenden; es ist kein Tastenkürzel belegt."
+              "description": "Raster über die obere Schaltflächenleiste umschalten (kein Kürzel).",
+              "item_type": "Toolbar",
+              "default_val": null
             },
             {
               "name": "Delete",
-              "description": "Das/die ausgewählte(n) Objekt(e) löschen."
+              "description": "Ausgewählte Objekte löschen.",
+              "item_type": "Kürzel",
+              "default_val": null
             }
           ]
         },
@@ -1778,7 +1852,7 @@
             },
             {
               "name": "F10",
-              "description": "Die Simulation von Anfang an wiederholen (Replay t=0)."
+              "description": "Aufgezeichnete Simulationsframes über die Replay-Leiste abspielen (0.25x–8x)."
             },
             {
               "name": "F11",
@@ -2052,7 +2126,7 @@
       "category_id": "components",
       "title": "Bild, Mehrfachbild & Video (Image / MultiImage / Video)",
       "summary": "Statische Abbildungen, zustandsgesteuerte Bildfolgen oder Videoclips direkt auf der Animationsfläche anzeigen.",
-      "icon": "image.gif",
+      "icon": "imagematrix.gif",
       "tags": [
         "image",
         "multiimage",
@@ -2061,9 +2135,9 @@
         "bild"
       ],
       "widget_classes": [
-        "ImageWidget",
         "MultiImageWidget",
-        "VideoWidget"
+        "VideoWidget",
+        "ImageWidget"
       ],
       "sections": [
         {
@@ -2108,6 +2182,65 @@
         "widget_spring",
         "widget_arrow",
         "dialog_ort_sheet"
+      ]
+    },
+    "dialog_settings": {
+      "category_id": "dialogs",
+      "title": "Anwendungseinstellungen (Settings)",
+      "summary": "Sprache, globale Schriftgröße, Sichtbarkeit des Skript-Tabs, Live-P1/P2-Auswertung und Overlay-Farben konfigurieren.",
+      "icon": "prjoptions.gif",
+      "tags": [
+        "settings",
+        "einstellungen",
+        "sprache",
+        "schrift",
+        "script",
+        "p1/p2"
+      ],
+      "widget_classes": [],
+      "related_topics": [
+        "dialog_project_options",
+        "tab_script",
+        "dialog_properties"
+      ],
+      "sections": [
+        {
+          "heading": "Schritt-für-Schritt-Anleitung",
+          "content_html": "<ol><li><b>Einstellungen öffnen:</b> in der Hauptsymbolleiste auf <b>Settings</b> klicken.</li><li><b>Sprache &amp; Schrift:</b> <i>Vietnamesisch</i>, <i>Englisch</i> oder <i>Deutsch</i> sowie die Schriftgröße (pt) wählen; Änderungen wirken sofort ohne Neustart.</li><li><b>Skript-Tab (Erweitert):</b> <i>Skript-Tab anzeigen</i> aktivieren, um PASCL-Code einzusehen oder manuell zu bearbeiten (für No-Code standardmäßig ausgeblendet).</li><li><b>Weitere Optionen:</b> <i>Live-P1/P2-Punktbindung</i>, Standardordner, Druckdialog und Farben für Elementnamen / P1-P2-Markierungen festlegen.</li></ol>",
+          "items": [],
+          "tips": [
+            "Einstellungen werden benutzerbezogen gespeichert und gelten für alle Projekte."
+          ]
+        }
+      ]
+    },
+    "dialog_live_values": {
+      "category_id": "dialogs",
+      "title": "Live-Werte-Tabelle (Live Values)",
+      "summary": "Modellvariablen während der Simulation schrittweise verfolgen, filtern, einfrieren und als CSV exportieren.",
+      "icon": "pm_measure.gif",
+      "tags": [
+        "live values",
+        "csv",
+        "variablen",
+        "freeze",
+        "modell"
+      ],
+      "widget_classes": [],
+      "related_topics": [
+        "tab_model",
+        "pme_pipeline",
+        "numerical_solvers"
+      ],
+      "sections": [
+        {
+          "heading": "Schritt-für-Schritt-Anleitung",
+          "content_html": "<ol><li><b>Tabelle öffnen:</b> in den Tab <b>Model</b> wechseln und oben auf <b>Live Values</b> klicken.</li><li><b>Schritte aufzeichnen:</b> Simulation starten (<b>F9</b>) oder schrittweise ausführen (<b>F11</b>); Schnappschüsse folgen Bezugsvariable, <i>Interval</i> und <i>Offset</i>.</li><li><b>Filtern &amp; Ausrichtung:</b> Variablen links auswählen und zwischen <b>Vertikal</b> und <b>Horizontal</b> umschalten.</li><li><b>Einfrieren &amp; Export:</b> <b>Freeze</b> zum Prüfen einzelner Schritte aktivieren oder über <b>Export CSV</b> als <code>.csv</code> speichern.</li></ol>",
+          "items": [],
+          "tips": [
+            "Bei Interval > 0 werden nur dann neue Einträge gespeichert, wenn sich die Bezugsvariable mindestens um den Intervallwert ändert."
+          ]
+        }
       ]
     }
   }

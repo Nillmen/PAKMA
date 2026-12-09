@@ -1,7 +1,7 @@
 {
-  "version": "2.0",
+  "version": "0.11.4",
   "language": "vi",
-  "title": "Tài liệu Hướng dẫn Sử dụng PyPAKMA 2.0",
+  "title": "Tài liệu Hướng dẫn Sử dụng PyPAKMA",
   "categories": [
     {
       "id": "overview",
@@ -125,7 +125,7 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Mở trợ giúp:</b> nhấn nút <b>Help</b> trên thanh công cụ, sau đó chọn <b>Documents...</b> trong cửa sổ Help.</li><li><b>Chọn lộ trình đọc:</b> người mới nên đi theo thứ tự <i>Quick Start</i> → <i>Tab Animation</i> → <i>Tab Model</i> → <i>Tab Script</i> → <i>Động cơ PME</i>.</li><li><b>Thực hành ngay:</b> nhấn <b>New</b>, chọn một linh kiện ở bảng công cụ trái rồi nhấp một lần lên Canvas để đặt vật.</li><li><b>Chạy thử:</b> nhấn <b>Run</b> (F9) để xem mô phỏng, <b>Space</b> để tạm dừng và <b>F10</b> để đưa về trạng thái ban đầu.</li><li><b>Tra cứu nhanh:</b> gõ từ khóa vào ô <i>Tìm kiếm...</i> của cửa sổ tài liệu; kết quả xếp theo độ phù hợp của tiêu đề, nhãn và nội dung.</li></ol>",
+          "content_html": "<ol><li><b>Mở trợ giúp:</b> nhấn nút <b>Help</b> trên thanh công cụ, sau đó chọn <b>Documents...</b> trong cửa sổ Help.</li><li><b>Chọn lộ trình đọc:</b> người mới nên đi theo thứ tự <i>Quick Start</i> → <i>Tab Animation</i> → <i>Tab Model</i> → <i>Bảng Sự Kiện</i> → <i>Động cơ PME</i>.</li><li><b>Thực hành ngay:</b> nhấn <b>New</b>, chọn một linh kiện ở bảng công cụ trái rồi nhấp một lần lên Canvas để đặt vật.</li><li><b>Chạy thử:</b> nhấn <b>Run (F9)</b> để xem mô phỏng, <b>Space</b> để tạm dừng, <b>F10</b> để phát lại quỹ đạo (Replay) và <b>Ctrl+R</b> để đặt lại trạng thái ban đầu (Reset).</li><li><b>Tra cứu nhanh:</b> gõ từ khóa vào ô <i>Tìm kiếm...</i> của cửa sổ tài liệu; kết quả xếp theo độ phù hợp của tiêu đề, nhãn và nội dung.</li></ol>",
           "tips": [
             "Lỗi thường gặp: đặt linh kiện ở thẻ Animation rồi mới tìm cách gắn công thức. Hãy dựng mô hình ở thẻ Model trước, sau đó mới gắn biến của mô hình sang tọa độ linh kiện."
           ]
@@ -135,8 +135,8 @@
           "content_html": "<p>Tên gọi <b>PAKMA</b> là viết tắt của 4 khái niệm nền tảng trong giáo dục và nghiên cứu vật lý thực nghiệm:</p><ul><li><b>Messen (Đo lường)</b>: Kết nối cảm biến phần cứng (LabPro, ngõ vào chuột) hoặc nguồn xung mô phỏng để thu thập dữ liệu thời gian thực.</li><li><b>Modellieren (Mô hình hóa)</b>: Xây dựng sơ đồ khối động lực học bằng các khối toán học (Hằng số, Hàm, Tích lũy trạng thái, Đạo hàm).</li><li><b>Analyse (Phân tích)</b>: Khảo sát mối tương quan thông qua đồ thị 2D, bảng số liệu, đường cong tham chiếu và máy hiện sóng.</li><li><b>Animation (Hoạt họa)</b>: Biểu diễn cơ cấu cơ học trực quan sống động với lò xo, con lắc, xe chuyển động, vectơ lực và vận tốc.</li></ul>"
         },
         {
-          "heading": "Đặc trưng của Phiên bản PyPAKMA 2.0",
-          "content_html": "<p>Phiên bản 2.0 được phát triển hoàn toàn bằng <b>PyQt6 thuần (Pure Python Code UI)</b>, loại bỏ file XML .ui cồng kềnh, tối ưu đồ thị thời gian thực bằng <b>PyQtGraph</b> chạy trên GPU và tính toán ma trận với <b>NumPy</b>, đảm bảo khả năng tương thích 100% với các file dự án <code>.pap</code> và <code>.pm</code> lịch sử.</p>"
+          "heading": "Đặc trưng của PyPAKMA",
+          "content_html": "<p>PyPAKMA được phát triển bằng <b>PyQt6 thuần (Pure Python Code UI)</b> với 3 không gian làm việc (<b>Animation</b>, <b>Model</b>, <b>Script</b>), hỗ trợ 3 ngôn ngữ <b>Việt / Anh / Đức</b>, Bảng Sự Kiện không cần viết mã (<b>Event Board</b>), liên kết điểm <b>P1/P2/P3</b> hợp nhất, đồ thị <b>PyQtGraph</b> chạy GPU và tính toán với <b>NumPy</b>, tương thích bộ dự án <code>.pap</code> và <code>.pm</code> của JPAKMA.</p>"
         }
       ],
       "related_topics": [
@@ -161,13 +161,13 @@
           "heading": "Hướng dẫn sử dụng từng bước",
           "content_html": "<ol><li><b>Làm theo đúng thứ tự:</b> mỗi bước chỉ nên chuyển sang bước kế tiếp khi bước trước đã hiện đúng trên Canvas.</li><li><b>Kiểm tra sau bước 3:</b> nếu vật nặng không nhúc nhích khi chạy, mở Properties của vật và kiểm tra đã gắn biến vị trí của mô hình vào ô X chưa.</li><li><b>Lưu lại:</b> nhấn <b>Save</b> (Ctrl+S) ngay sau khi mô phỏng chạy đúng để giữ lại bản làm được.</li></ol>",
           "tips": [
-            "Lỗi thường gặp: chạy mô phỏng khi chưa biên dịch lại sau khi sửa mô hình - máy ảo vẫn dùng mã cũ nên kết quả không đổi.",
-            "Dùng <b>Snapshot</b> để lưu ảnh khung hình đẹp nhất của thí nghiệm vào báo cáo."
+            "Với sơ đồ khối ở thẻ Model, bấm Run (F9) sẽ tự đồng bộ và tính toán trực tiếp; chỉ cần bấm Compile (F8) khi bạn tự chỉnh mã trong thẻ Script.",
+            "Dùng Snapshot để lưu ảnh khung hình đẹp nhất của thí nghiệm ra SVG hoặc PNG."
           ]
         },
         {
           "heading": "Quy trình 5 bước xây dựng thí nghiệm",
-          "content_html": "<ol><li><b>Bước 1 - Tạo Dự án Mới</b>: Nhấn nút <code>New</code> trên thanh công cụ (hoặc <code>Ctrl+N</code>) để khởi tạo trang trắng.</li><li><b>Bước 2 - Xây dựng Mô hình Toán học tại thẻ Model</b>: Chuyển sang thẻ <b>Model</b>, kéo thả các khối: <i>Constant</i> (khối lượng m=1, độ cứng k=10), <i>Cumulate</i> (tọa độ x=5, vận tốc v=0), <i>Function</i> (lực F=-k*x) và dùng <i>Connection</i> nối các mũi tên liên kết quan hệ logic.</li><li><b>Bước 3 - Thiết kế Hoạt họa tại thẻ Animation</b>: Chuyển sang thẻ <b>Animation</b>, chọn linh kiện <i>SpringWidget</i> (lò xo) và <i>RectWidget</i> (vật nặng). Trong hộp thoại OrtSheet, gắn biến vị trí x từ thẻ Model vào tọa độ X của vật nặng.</li><li><b>Bước 4 - Biên dịch Kịch bản PASCL</b>: Nhấn phím <code>F8</code> (Compile). Hệ thống PME sẽ tự động dịch sơ đồ khối sang mã nguồn PASCL hoàn chỉnh.</li><li><b>Bước 5 - Chạy Mô phỏng</b>: Nhấn <code>F9</code> (Run) hoặc phím <code>Space</code> để quan sát hệ dao động vận hành theo thời gian thực.</li></ol>",
+          "content_html": "<ol><li><b>Bước 1 - Tạo Dự án Mới</b>: Nhấn nút <code>New</code> trên thanh công cụ (hoặc <code>Ctrl+N</code>) để khởi tạo trang trắng.</li><li><b>Bước 2 - Xây dựng Mô hình Toán học tại thẻ Model</b>: Chuyển sang thẻ <b>Model</b>, chọn rồi nhấp đặt các khối lên Canvas: <i>Constant</i> (khối lượng m=1, độ cứng k=10), <i>Cumulate</i> (tọa độ x=5, vận tốc v=0), <i>Function</i> (lực F=-k*x) và dùng <i>Connection</i> nối các mũi tên liên kết quan hệ logic.</li><li><b>Bước 3 - Thiết kế Hoạt họa tại thẻ Animation</b>: Chuyển sang thẻ <b>Animation</b>, chọn linh kiện <i>SpringWidget</i> (lò xo) và <i>RectWidget</i> (vật nặng). Trong hộp thoại OrtSheet, gắn biến vị trí x từ thẻ Model vào tọa độ X của vật nặng.</li><li><b>Bước 4 - Biên dịch Kịch bản PASCL</b>: Nhấn phím <code>F8</code> (Compile). Hệ thống PME sẽ tự động dịch sơ đồ khối sang mã nguồn PASCL hoàn chỉnh.</li><li><b>Bước 5 - Chạy Mô phỏng</b>: Nhấn <code>F9</code> (Run) hoặc phím <code>Space</code> để quan sát hệ dao động vận hành theo thời gian thực.</li></ol>",
           "tips": [
             "Bạn có thể nhấn phím Space bất kỳ lúc nào để Tạm dừng (Pause) hoặc Tiếp tục mô phỏng.",
             "Nhấn F10 (Replay) để đưa toàn bộ trạng thái về t=0 ban đầu."
@@ -230,12 +230,12 @@
           "content_html": "<ol><li><b>Chọn linh kiện:</b> mở nhóm <i>Input controls</i>, <i>Shapes &amp; drawing</i> hoặc <i>Gauges &amp; measurement</i> ở bảng công cụ trái rồi nhấn biểu tượng linh kiện.</li><li><b>Đặt linh kiện:</b> nhấp một lần lên Canvas tại vị trí mong muốn; công cụ vẫn giữ nguyên để bạn đặt thêm linh kiện cùng loại.</li><li><b>Thoát công cụ:</b> nhấn <b>Esc</b>, nhấp chuột phải lên Canvas, hoặc chọn lại công cụ <i>Pointer</i> ở đầu bảng công cụ.</li><li><b>Hiệu chỉnh:</b> kéo thân để di chuyển, kéo các điểm neo để đổi kích thước, nhấp đúp để mở hộp thoại thuộc tính.</li><li><b>Điều hướng:</b> lăn chuột để zoom theo vị trí con trỏ, kéo vùng trống hoặc giữ chuột giữa để pan, nhấn <b>Ctrl+0</b> để về mức 100%.</li></ol>",
           "tips": [
             "Lỗi thường gặp: kéo chuột trái trên vùng trống để quét chọn - thao tác đó là pan khung nhìn. Muốn quét chọn nhiều đối tượng, giữ <b>Shift</b> hoặc <b>Ctrl</b> khi kéo.",
-            "Thanh nút phía trên Canvas gồm <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b> và <b>Clear Canvas</b> (xóa vệt đóng dấu)."
+            "Thanh nút phía trên Canvas gồm <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b>, <b>Event Board</b> và <b>Clear Canvas</b> (xóa vệt đóng dấu)."
           ]
         },
         {
           "heading": "Bố cục Giao diện Tab Animation",
-          "content_html": "<p>Tab Animation bao gồm 3 khu vực chính:</p><ul><li><b>Thanh nút phía trên (ButtonBar)</b>: Gồm <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b>, <b>Clear Canvas</b> và <b>Event Board</b> (tạo tương tác không cần viết mã).</li><li><b>Bảng công cụ Palette bên trái</b>: Chia làm 4 nhóm thu gọn:<br>1. <i>Input controls</i>: Button, Radiobuttons, Checkboxes, Scrollbar, 2D Input, Input field.<br>2. <i>Shapes &amp; drawing</i>: Rectangle (đã gộp 4 nhãn cạnh), Oval, Circle, Bar, Line, Spring, Arrow, Vector, Chain vector, Multi vector, Triangle, Polygon, Resistor chain, Text, Formatted text, Text view, Image, MultiImage, Video.<br>3. <i>Gauges &amp; measurement</i>: Pin widget, Graph, Analog gauge, Linear gauge, Digital gauge, Thermometer, Clock, Scale, Mouse measurement, Coordinates, 3D Graph, Reference graph.<br>4. <i>Model widgets</i>: các khối PME hiển thị trên Animation.</li><li><b>Không gian vẽ (Canvas)</b>: Kéo vùng trống/chuột giữa để Pan, lăn chuột để Zoom, giữ <b>Shift + kéo</b> để quét chọn nhiều đối tượng, kéo thả trực tiếp nhãn tên phần tử (nhấp đúp để đặt lại).</li></ul>"
+          "content_html": "<p>Tab Animation bao gồm 3 khu vực chính:</p><ul><li><b>Thanh nút phía trên (ButtonBar)</b>: Gồm <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b>, <b>Event Board</b> (tạo tương tác không cần viết mã) và <b>Clear Canvas</b>.</li><li><b>Bảng công cụ Palette bên trái</b>: Chia làm các nhóm thu gọn:<br>1. <i>Input controls</i> (6): Button, Radiobuttons, Checkboxes, Scrollbar, 2D Input, Input field.<br>2. <i>Shapes &amp; drawing</i> (15): Rectangle (đã gộp 4 nhãn cạnh), Oval, Circle, Bar, Spring, Arrow, Vector, Chain vector, Multi vector, Polygon, Text, Formatted text, Line, Triangle, Resistor chain.<br>3. <i>Gauges &amp; measurement</i> (13): Pin widget, Graph, Analog gauge, Linear gauge, Digital gauge, Thermometer, Clock, Scale, Mouse measurement, Coordinates, 3D Graph, Image matrix, Video.<br>4. <i>Model widgets</i> (hiện khi bật <i>Show Model in Animation</i>): Effect Arrow, Constant, Function, Cumulate, Variation, Measure.<br><i>(Text view và Reference graph được hỗ trợ khi mở dự án .pap/.pm hoặc qua menu Add Component.)</i></li><li><b>Không gian vẽ (Canvas)</b>: Kéo vùng trống/chuột giữa để Pan, lăn chuột để Zoom, giữ <b>Shift + kéo</b> để quét chọn nhiều đối tượng, kéo thả trực tiếp nhãn tên phần tử (nhấp đúp để đặt lại).</li></ul>"
         }
       ],
       "related_topics": [
@@ -263,7 +263,7 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Chọn khối:</b> chuyển sang thẻ <b>Model</b> và chọn loại khối ở bảng công cụ dọc bên trái: <i>Constant</i>, <i>Function</i>, <i>Cumulate</i>, <i>Variation</i>, <i>Measure</i>, <i>Adopt</i>, <i>Steer</i>, <i>Trigger</i>.</li><li><b>Đặt khối:</b> nhấp một lần lên Canvas; khối mới được đặt tên tự động theo quy ước (c1, f1, k1...).</li><li><b>Cấu hình khối:</b> nhấp đúp vào khối để mở hộp thoại riêng: nhập hằng số, biểu thức hoặc chọn biến.</li><li><b>Nối dây:</b> chọn công cụ <b>Effect Arrow</b> rồi kéo từ khối nguồn sang khối đích để tạo liên kết.</li><li><b>Kết thúc:</b> nhấn <b>Esc</b> hoặc chọn <b>Pointer</b>; chuyển sang thẻ <b>Script</b> để hệ thống sinh mã PASCL.</li></ol>",
+          "content_html": "<ol><li><b>Chọn khối:</b> chuyển sang thẻ <b>Model</b> và chọn loại khối ở bảng công cụ dọc bên trái: <i>Constant</i>, <i>Function</i>, <i>Cumulate</i>, <i>Variation</i>, <i>Measure</i>, <i>Adopt</i>, <i>Steer</i>, <i>Trigger</i>.</li><li><b>Đặt khối:</b> nhấp một lần lên Canvas; khối mới được đặt tên tự động theo quy ước (c1, f1, k1...).</li><li><b>Cấu hình khối:</b> nhấp đúp vào khối để mở hộp thoại riêng: nhập hằng số, biểu thức hoặc chọn biến.</li><li><b>Nối dây:</b> chọn công cụ <b>Effect Arrow</b> rồi kéo từ khối nguồn sang khối đích để tạo liên kết.</li><li><b>Theo dõi &amp; chạy:</b> nhấn <b>Live Values</b> trên thanh nút để xem giá trị biến theo từng bước và nhấn <b>Run (F9)</b> để chạy mô phỏng (thẻ Script mặc định ẩn, chỉ cần mở trong Cài đặt khi muốn xem/sửa mã PASCL).</li></ol>",
           "tips": [
             "Lỗi thường gặp: kéo dây khi chưa bật công cụ <b>Effect Arrow</b> - dây nối chỉ được tạo khi công cụ này đang bật."
           ]
@@ -399,7 +399,7 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Khởi tạo:</b> <b>New</b> để tạo dự án trắng, <b>Open</b> để mở tệp <code>.pap</code>/<code>.xml</code>, <b>Save</b> (Ctrl+S) để lưu.</li><li><b>Dựng nội dung:</b> làm việc ở ba thẻ Animation / Model / Script; các nút Copy, Cut, Paste, Undo, Redo áp dụng cho đối tượng đang chọn.</li><li><b>Cấu hình:</b> <b>Project Options</b> cho tham số tính toán, <b>Measle Setup</b> cho nguồn đo, <b>Event Log</b> để xem lịch sử kịch bản.</li><li><b>Chạy:</b> <b>Run</b> (F9), <b>Pause</b> (Space), <b>Step</b> (F11), <b>Reset</b> (Ctrl+R); <b>Toggle Mode</b> chuyển sang chế độ trình chiếu để ẩn bảng công cụ.</li><li><b>Kết xuất:</b> <b>Snapshot</b> lưu ảnh SVG của khung nhìn hiện tại; <b>Help</b> mở cửa sổ trợ giúp.</li></ol>",
+          "content_html": "<ol><li><b>Khởi tạo:</b> <b>New</b> để tạo dự án trắng, <b>Open</b> để mở tệp <code>.pap</code>/<code>.xml</code>, <b>Save (Ctrl+S)</b> để lưu, <b>Print (Ctrl+P)</b> để in.</li><li><b>Dựng nội dung:</b> làm việc ở ba thẻ Animation / Model / Script; các nút Copy, Cut, Paste, Undo, Redo áp dụng cho đối tượng đang chọn.</li><li><b>Cấu hình:</b> <b>Project Options</b> cho tham số tính toán, <b>Settings</b> cho ngôn ngữ/cỡ chữ/tùy chọn hiển thị, <b>Measle Setup</b> cho nguồn đo, <b>Event Log</b> để xem lịch sử kịch bản.</li><li><b>Chạy:</b> <b>Run (F9)</b>, <b>Pause (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, <b>Reset (Ctrl+R)</b>; <b>Toggle Mode</b> chuyển sang chế độ trình chiếu để ẩn bảng công cụ.</li><li><b>Kết xuất:</b> <b>Snapshot</b> lưu ảnh SVG/PNG của khung nhìn hiện tại; <b>Help</b> mở cửa sổ trợ giúp.</li></ol>",
           "tips": [
             "Lỗi thường gặp: tìm nút <b>Compile</b> khi đang ở thẻ Model. Nút này chỉ hoạt động ở thẻ Script; ở các thẻ khác, mã được sinh tự động khi chuyển sang Script."
           ]
@@ -409,51 +409,105 @@
           "items": [
             {
               "name": "New",
-              "description": "Khởi tạo tài liệu dự án trắng mới (chưa được gán phím tắt)."
+              "description": "Khởi tạo tài liệu dự án trắng mới (chưa gán phím tắt).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Open",
-              "description": "Mở file dự án PAKMA định dạng nén Gzip .pap hoặc .xml (chưa được gán phím tắt)."
+              "description": "Mở file dự án PAKMA định dạng nén Gzip .pap hoặc .xml (chưa gán phím tắt).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Save (Ctrl+S)",
-              "description": "Lưu dự án hiện hành vào file .pap."
+              "description": "Lưu dự án hiện hành vào file .pap hoặc .xml.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Print (Ctrl+P)",
+              "description": "In khung nhìn hoặc nội dung đang hiển thị.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Toggle Mode",
+              "description": "Chuyển đổi qua lại giữa chế độ Thiết kế (Design) và Trình chiếu (Presentation).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Project Options",
-              "description": "Mở hộp thoại cấu hình bước thời gian dt và thuật toán số."
+              "description": "Mở hộp thoại cấu hình bước thời gian dt và thuật toán giải số.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Settings",
+              "description": "Mở hộp thoại cài đặt ngôn ngữ, cỡ chữ UI, bật/tắt thẻ Script, Live P1/P2 và màu nhãn.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Measle Setup",
-              "description": "Mở hộp thoại cấu hình kênh đo và phần cứng thu thập số liệu."
+              "description": "Mở hộp thoại cấu hình kênh đo và phần cứng thu thập số liệu.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Event Log",
+              "description": "Mở cửa sổ lịch sử kịch bản và nhật ký biên dịch.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Snapshot",
-              "description": "Xuất toàn bộ hình ảnh Canvas hiện tại ra file vector SVG hoặc ảnh PNG."
+              "description": "Xuất hình ảnh Canvas hiện tại ra tệp vector SVG hoặc ảnh PNG.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Undo (Ctrl+Z) / Redo (Ctrl+Y)",
-              "description": "Hoàn tác hoặc làm lại các thao tác chỉnh sửa."
+              "description": "Hoàn tác hoặc làm lại các thao tác chỉnh sửa trên từng tab.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Compile (F8)",
-              "description": "Biên dịch kịch bản PASCL (chỉ xuất hiện tại Tab Script)."
+              "description": "Biên dịch kịch bản PASCL (chỉ xuất hiện khi mở Tab Script).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Run (F9) / Pause (Space)",
-              "description": "Bắt đầu chạy mô phỏng hoặc tạm dừng vòng lặp thời gian."
-            },
-            {
-              "name": "Replay (F10)",
-              "description": "Tua lại mô phỏng về thời điểm t=0."
+              "description": "Bắt đầu chạy mô phỏng hoặc tạm dừng/tiếp tục vòng lặp thời gian.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
               "name": "Step (F11)",
-              "description": "Nhích từng bước mô phỏng (t = t + dt)."
+              "description": "Nhích từng bước mô phỏng (t = t + dt).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
-              "name": "Help (F1)",
-              "description": "Mở tài liệu trợ giúp và sổ tay hướng dẫn sử dụng."
+              "name": "Replay (F10)",
+              "description": "Mở thanh phát lại (Replay Bar) để tua và xem lại các khung hình chuyển động đã ghi (0.25x–8x).",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Reset (Ctrl+R)",
+              "description": "Đặt lại mô phỏng về t0 và khôi phục đối tượng về trạng thái thiết kế.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Help",
+              "description": "Mở cửa sổ trợ giúp, tài liệu hướng dẫn và lịch sử phiên bản (nút chưa gán phím tắt).",
+              "item_type": "Action",
+              "default_val": null
             }
           ]
         }
@@ -1317,7 +1371,7 @@
           ]
         },
         {
-          "heading": "Các Tham số trong Tab Vị trí (Ort)",
+          "heading": "Các tham số trong chế độ Formula (Tab Geometry)",
           "items": [
             {
               "name": "Coordinate Mode",
@@ -1336,7 +1390,7 @@
             },
             {
               "name": "Rotation Phi (φ)",
-              "description": "Góc quay của đối tượng quanh tâm xoay.",
+              "description": "Góc quay của đối tượng quanh tâm xoay (nhập theo Độ/Radian ngay trong thẻ Geometry).",
               "item_type": "expression"
             },
             {
@@ -1517,9 +1571,9 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Dựng sơ đồ:</b> hoàn tất các khối ở thẻ Model và nối dây đầy đủ trước khi chạy.</li><li><b>Sinh mã:</b> chuyển sang thẻ Script để hệ thống sinh mã PASCL tự động từ sơ đồ.</li><li><b>Biên dịch:</b> nhấn <b>Compile (F8)</b>; lỗi thiếu biến hoặc sai cú pháp hiện trong khung Console.</li><li><b>Chạy:</b> nhấn <b>Run (F9)</b>; dùng <b>F11</b> để chạy từng bước và <b>Ctrl+R</b> để đặt lại trạng thái.</li></ol>",
+          "content_html": "<ol><li><b>Dựng sơ đồ:</b> hoàn tất các khối ở thẻ Model và nối dây đầy đủ trước khi chạy.</li><li><b>Chạy trực tiếp (No-code):</b> nhấn <b>Run (F9)</b> hoặc <b>Step (F11)</b>; hệ thống tự phân tích topology và khởi tạo bộ giải số không cần mở thẻ Script.</li><li><b>Khi dùng kịch bản PASCL:</b> bật thẻ Script trong Cài đặt, nhấn <b>Compile (F8)</b> để kiểm tra AST trước khi bấm <b>Run (F9)</b>.</li><li><b>Đặt lại:</b> nhấn <b>Ctrl+R</b> để đưa trạng thái và hình học về thiết kế ban đầu.</li></ol>",
           "tips": [
-            "Lỗi thường gặp: sửa mô hình nhưng không biên dịch lại trước khi chạy - máy ảo vẫn dùng mã cũ."
+            "Nếu bạn tự sửa mã nguồn PASCL trong thẻ Script, hãy bấm Compile (F8) để nạp mã mới trước khi nhấn Run (F9)."
           ]
         },
         {
@@ -1719,51 +1773,71 @@
           "heading": "Hướng dẫn sử dụng từng bước",
           "content_html": "<ol><li><b>Thao tác trên Canvas:</b> làm việc với Pointer trước, kéo thân đối tượng hoặc dùng <b>Shift</b>/<b>Ctrl</b> để chọn nhiều đối tượng.</li><li><b>Chạy mô phỏng:</b> <b>F9</b> chạy, <b>Space</b> tạm dừng, <b>F11</b> từng bước, <b>F10</b> tua lại, <b>Ctrl+R</b> đặt lại.</li><li><b>Khi phím tắt không ăn:</b> nhấp vào vùng Canvas một lần để khung nhìn có focus rồi thử lại.</li></ol>",
           "tips": [
-            "Chỉ các phím tắt trong bảng này mới được gán; các nút New, Open và Toggle Grid chưa có phím tắt."
+            "Chỉ các phím tắt trong bảng này mới được gán; các nút New, Open, Toggle Grid và Help hiện chưa gán phím tắt."
           ]
         },
         {
           "heading": "Phím tắt Thao tác Tệp & Chỉnh sửa",
           "items": [
             {
-              "name": "New (nút)",
-              "description": "Tạo dự án mới trắng từ thanh công cụ; nút này chưa được gán phím tắt."
-            },
-            {
-              "name": "Open (nút)",
-              "description": "Mở file dự án có sẵn (.pap, .xml) từ thanh công cụ; nút này chưa được gán phím tắt."
+              "name": "New / Open (nút)",
+              "description": "Tạo dự án mới hoặc mở tệp dự án (.pap, .xml) từ thanh công cụ (chưa gán phím tắt).",
+              "item_type": "Toolbar",
+              "default_val": null
             },
             {
               "name": "Ctrl + S",
-              "description": "Lưu file dự án hiện hành."
+              "description": "Lưu tệp dự án hiện hành.",
+              "item_type": "Phím tắt",
+              "default_val": null
+            },
+            {
+              "name": "Ctrl + P",
+              "description": "In khung nhìn hiện tại.",
+              "item_type": "Phím tắt",
+              "default_val": null
             },
             {
               "name": "Ctrl + Z",
-              "description": "Hoàn tác (Undo)."
+              "description": "Hoàn tác (Undo).",
+              "item_type": "Phím tắt",
+              "default_val": null
             },
             {
               "name": "Ctrl + Y",
-              "description": "Làm lại thao tác vừa hủy (Redo)."
+              "description": "Làm lại thao tác vừa hủy (Redo).",
+              "item_type": "Phím tắt",
+              "default_val": null
             },
             {
               "name": "Ctrl + C / Ctrl + X / Ctrl + V",
-              "description": "Sao chép, Cắt và Dán đối tượng."
+              "description": "Sao chép, Cắt và Dán đối tượng.",
+              "item_type": "Phím tắt",
+              "default_val": null
             },
             {
               "name": "Ctrl + D",
-              "description": "Nhân bản nhanh đối tượng (Duplicate) lệch +10px."
+              "description": "Nhân bản nhanh đối tượng đang chọn (Duplicate).",
+              "item_type": "Phím tắt",
+              "default_val": null
             },
             {
               "name": "Ctrl + A",
-              "description": "Chọn toàn bộ các Widget trên Canvas."
+              "description": "Chọn toàn bộ các Widget trên Canvas.",
+              "item_type": "Phím tắt",
+              "default_val": null
             },
             {
               "name": "Toggle Grid (nút)",
-              "description": "Bật/tắt lưới căn chỉnh bằng nút Toggle Grid ở thanh nút phía trên Canvas; chưa có phím tắt."
+              "description": "Bật/tắt lưới căn chỉnh ở thanh nút phía trên Canvas (chưa gán phím tắt).",
+              "item_type": "Toolbar",
+              "default_val": null
             },
             {
               "name": "Delete",
-              "description": "Xóa đối tượng đang được chọn."
+              "description": "Xóa đối tượng đang được chọn.",
+              "item_type": "Phím tắt",
+              "default_val": null
             }
           ]
         },
@@ -1780,7 +1854,7 @@
             },
             {
               "name": "F10",
-              "description": "Tua lại mô phỏng về ban đầu (Replay t=0)."
+              "description": "Phát lại các khung hình mô phỏng đã ghi qua thanh Replay Bar (tốc độ 0.25x–8x)."
             },
             {
               "name": "F11",
@@ -2054,7 +2128,7 @@
       "category_id": "components",
       "title": "Hình ảnh, Đa ảnh & Video (Image / MultiImage / Video)",
       "summary": "Chèn ảnh minh họa, chuỗi ảnh trạng thái hoặc video thí nghiệm trực tiếp lên vùng hoạt họa.",
-      "icon": "image.gif",
+      "icon": "imagematrix.gif",
       "tags": [
         "image",
         "multiimage",
@@ -2063,9 +2137,9 @@
         "anh"
       ],
       "widget_classes": [
-        "ImageWidget",
         "MultiImageWidget",
-        "VideoWidget"
+        "VideoWidget",
+        "ImageWidget"
       ],
       "sections": [
         {
@@ -2111,6 +2185,67 @@
         "widget_spring",
         "widget_arrow",
         "dialog_ort_sheet"
+      ]
+    },
+    "dialog_settings": {
+      "category_id": "dialogs",
+      "title": "Hộp thoại Cài đặt Ứng dụng (Settings)",
+      "summary": "Cấu hình ngôn ngữ, cỡ chữ toàn cục, hiển thị thẻ Script, P1/P2 động và màu nhãn lớp phủ.",
+      "icon": "prjoptions.gif",
+      "tags": [
+        "settings",
+        "cài đặt",
+        "ngôn ngữ",
+        "font",
+        "script",
+        "p1/p2",
+        "màu nhãn"
+      ],
+      "widget_classes": [],
+      "related_topics": [
+        "dialog_project_options",
+        "tab_script",
+        "dialog_properties"
+      ],
+      "sections": [
+        {
+          "heading": "Hướng dẫn sử dụng từng bước",
+          "content_html": "<ol><li><b>Mở Cài đặt:</b> nhấn nút <b>Settings</b> trên thanh công cụ chính.</li><li><b>Ngôn ngữ &amp; Giao diện:</b> chọn <i>Tiếng Việt</i>, <i>English</i> hoặc <i>Deutsch</i> và cỡ chữ (pt); giao diện đổi ngay không cần khởi động lại.</li><li><b>Thẻ Script (Nâng cao):</b> bật tùy chọn <i>Show Script tab</i> nếu muốn xem hoặc tự sửa mã PASCL (mặc định ẩn cho quy trình No-code).</li><li><b>Tùy chọn khác:</b> bật/tắt <i>Live P1/P2 point binding</i>, chọn thư mục mặc định, hộp thoại in và màu nhãn tên / điểm P1/P2 trên Canvas.</li></ol>",
+          "items": [],
+          "tips": [
+            "Thay đổi trong Cài đặt được lưu theo máy người dùng và áp dụng cho mọi dự án."
+          ]
+        }
+      ]
+    },
+    "dialog_live_values": {
+      "category_id": "dialogs",
+      "title": "Bảng Giá trị Chạy (Live Values)",
+      "summary": "Theo dõi giá trị tức thời của từng biến mô hình theo thời gian thực, lọc biến, đóng băng và xuất CSV.",
+      "icon": "pm_measure.gif",
+      "tags": [
+        "live values",
+        "giá trị chạy",
+        "csv",
+        "biến",
+        "theo dõi",
+        "freeze"
+      ],
+      "widget_classes": [],
+      "related_topics": [
+        "tab_model",
+        "pme_pipeline",
+        "numerical_solvers"
+      ],
+      "sections": [
+        {
+          "heading": "Hướng dẫn sử dụng từng bước",
+          "content_html": "<ol><li><b>Mở bảng:</b> chuyển sang thẻ <b>Model</b> và nhấn nút <b>Live Values</b> trên thanh nút phía trên Canvas.</li><li><b>Theo dõi khi chạy:</b> nhấn <b>Run (F9)</b> hoặc <b>Step (F11)</b>; bảng tự ghi lại giá trị các biến theo biến quy chiếu, khoảng ghi (<i>Interval</i>) và mốc bắt đầu (<i>Offset</i>).</li><li><b>Lọc &amp; xoay chiều bảng:</b> tích chọn các biến cần hiển thị ở cột trái và đổi kiểu trình bày <b>Dọc</b> hoặc <b>Ngang</b>.</li><li><b>Đóng băng &amp; xuất dữ liệu:</b> bật <b>Freeze</b> để xem lại bước đã ghi hoặc bấm <b>Export CSV</b> để lưu bảng ra tệp <code>.csv</code>.</li></ol>",
+          "items": [],
+          "tips": [
+            "Khi đặt Interval > 0, bảng chỉ ghi thêm cột/dòng mới mỗi khi biến quy chiếu thay đổi đủ ngưỡng."
+          ]
+        }
       ]
     }
   }
