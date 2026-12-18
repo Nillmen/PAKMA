@@ -94,6 +94,37 @@ def _elide_status_text(label: QLabel, full_text: str) -> str:
     return label.fontMetrics().elidedText(full_text, Qt.TextElideMode.ElideRight, max(24, w - 2))
 
 
+def _invalidate_ancestor_layouts(
+    widget: Optional[QWidget],
+    stop_at: Optional[QWidget] = None,
+    *,
+    visited: Optional[set] = None,
+) -> None:
+    """Pha cache layout tren chuoi cha (QGridLayout -> QGroupBox -> QStackedWidget
+    -> Sheet trong QScrollArea -> Dialog) khi nhan status an doi trang thai/chieu cao."""
+    seen = visited if visited is not None else set()
+    cur = widget
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        lay = cur.layout()
+        if lay is not None:
+            lay.invalidate()
+        cur.updateGeometry()
+        if cur is stop_at:
+            break
+        cur = cur.parentWidget()
+
+
+def _sync_label_polished_height(label: QLabel) -> bool:
+    """Bao dam nhan da polish QSS va chot dung chieu cao 1 dong; tra True neu doi."""
+    label.ensurePolished()
+    target_h = _status_line_height(label)
+    if label.minimumHeight() != target_h or label.maximumHeight() != target_h:
+        label.setFixedHeight(target_h)
+        return True
+    return False
+
+
 def set_status_label_retain_slot(label: QLabel, retain: bool) -> None:
     """Bat/tat giu cho co dinh khi nhan an (retain=True -> hien/an loi 0px giat doc)."""
     sp = label.sizePolicy()
@@ -101,7 +132,10 @@ def set_status_label_retain_slot(label: QLabel, retain: bool) -> None:
     if sp.retainSizeWhenHidden() != want:
         sp.setRetainSizeWhenHidden(want)
         label.setSizePolicy(sp)
+        if want:
+            _sync_label_polished_height(label)
         label.updateGeometry()
+        _invalidate_ancestor_layouts(label.parentWidget(), stop_at=label.window())
 
 
 def _screen_available_bounds(anchor: Optional[QWidget], global_pos: QPoint) -> QRect:
@@ -428,7 +462,10 @@ class _StatusFeedbackLabel(QLabel):
         super().changeEvent(event)
         et = event.type()
         if et in (QEvent.Type.FontChange, QEvent.Type.StyleChange):
-            self.setFixedHeight(_status_line_height(self))
+            new_h = _status_line_height(self)
+            if self.minimumHeight() != new_h or self.maximumHeight() != new_h:
+                self.setFixedHeight(new_h)
+                _invalidate_ancestor_layouts(self.parentWidget(), stop_at=self.window())
             self._sync_elide_and_details()
         elif et == QEvent.Type.LanguageChange:
             self._sync_elide_and_details()
@@ -725,6 +762,7 @@ def install_validation_feedback(root: QWidget) -> int:
     Goi mot lan sau khi dialog/sheet da build xong toan bo UI.
     """
     installed = 0
+    modified_parents: List[QWidget] = []
     for field in root.findChildren(QLineEdit):
         if not _has_validation_contract(field):
             continue
@@ -739,6 +777,11 @@ def install_validation_feedback(root: QWidget) -> int:
             label.setParent(None)
             label.deleteLater()
             continue
+        # Polish ca o nhap lan nhan ngay khi con chua an (truoc _render_status ->
+        # setVisible(False)) de QSS chot dung min-height/font ngay tu khung dau,
+        # tranh bi Qt 6.11+ hoan polish widget an toi lan bao loi dau tien.
+        field.ensurePolished()
+        _sync_label_polished_height(label)
         # 0.7.6: KHONG hien thong bao thanh cong; nhan chi dung cho LOI va chi
         # hien khi da "arm" (roi o hoac bam OK) — xem SHOW_SUCCESS_MESSAGES.
         field._show_ok_message = SHOW_SUCCESS_MESSAGES
@@ -765,7 +808,76 @@ def install_validation_feedback(root: QWidget) -> int:
         else:
             _render_status(label, _safe_valid(field), _current_message(field), _field_severity(field))
         installed += 1
+        pw = field.parentWidget()
+        if pw is not None:
+            modified_parents.append(pw)
+    if modified_parents:
+        # Pha cache layout tren toan bo chuoi cha (QGridLayout -> QGroupBox ->
+        # QStackedWidget -> Sheet trong QScrollArea -> Dialog): nhan status moi chen
+        # dang o trang thai an truoc khi showEvent hoan tat nen Qt6 khong tu lan
+        # updateGeometry() len cap cha, gay giat doc khi lan dau hien loi.
+        visited = set()
+        for start in modified_parents:
+            _invalidate_ancestor_layouts(start, stop_at=root, visited=visited)
     return installed
+
+
+def sync_validation_feedback_layout(root: Optional[QWidget]) -> None:
+    """Dong bo polish QSS + chieu cao khe 1 dong + pha cache layout cho moi
+    `_StatusFeedbackLabel` trong `root` va cac o nhap tuong ung.
+
+    Goi sau `super().showEvent(event)` / khi doi trang `QStackedWidget` / khi
+    gan tab lazy vao `QScrollArea` de bao dam 0px giat doc tren moi phien ban
+    Qt 6.x (ke ca Qt 6.11 / Windows 11).
+    """
+    if root is None:
+        return
+    parents: List[QWidget] = []
+    for lbl in root.findChildren(_StatusFeedbackLabel):
+        fld = getattr(lbl, "_field", None)
+        if fld is not None:
+            fld.ensurePolished()
+            active = fld.isEnabled() and not fld.isHidden()
+            sp = lbl.sizePolicy()
+            if sp.retainSizeWhenHidden() != active:
+                sp.setRetainSizeWhenHidden(active)
+                lbl.setSizePolicy(sp)
+        _sync_label_polished_height(lbl)
+        pw = lbl.parentWidget()
+        if pw is not None:
+            parents.append(pw)
+    if not parents:
+        return
+    stop = root.window() or root
+    polished: set = set()
+    for start in parents:
+        cur = start
+        while cur is not None and id(cur) not in polished:
+            polished.add(id(cur))
+            cur.ensurePolished()
+            if cur is stop:
+                break
+            cur = cur.parentWidget()
+    invalidated: set = set()
+    for start in parents:
+        _invalidate_ancestor_layouts(start, stop_at=stop, visited=invalidated)
+    activated: set = set()
+    for start in parents:
+        chain: List[QWidget] = []
+        cur = start
+        while cur is not None:
+            chain.append(cur)
+            if cur is root:
+                break
+            cur = cur.parentWidget()
+        for w in reversed(chain):
+            if id(w) in activated:
+                continue
+            activated.add(id(w))
+            if w.isVisible():
+                lay = w.layout()
+                if lay is not None:
+                    lay.activate()
 
 
 def _safe_valid(field: QWidget) -> bool:

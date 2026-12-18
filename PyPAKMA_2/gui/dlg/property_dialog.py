@@ -324,6 +324,13 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             scroll.setWidget(pending)
             pending.show()
             install_stable_vscrollbar_gutter(scroll)
+            if self.isVisible():
+                from gui.input.status_feedback import (
+                    install_validation_feedback,
+                    sync_validation_feedback_layout,
+                )
+                install_validation_feedback(pending)
+                sync_validation_feedback_layout(pending)
 
     def select_tab_by_title(self, title: str) -> bool:
         """Chọn tab theo tiêu đề (không phân biệt hoa thường)."""
@@ -388,7 +395,10 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         """Lan dau hien thi: polish QSS va gan nhan status TRUOC super().showEvent de layout dung ngay khung dau."""
         self._ensure_tab_attached(self.tab_widget.currentIndex())
         self.ensurePolished()
-        from gui.input.status_feedback import install_validation_feedback
+        from gui.input.status_feedback import (
+            install_validation_feedback,
+            sync_validation_feedback_layout,
+        )
         install_validation_feedback(self)
         super().showEvent(event)
         self._update_input_assistance_state()
@@ -397,6 +407,8 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             self._begin_initial_autofit_settle()
             for _s in self.sheets:
                 _s.ensurePolished()
+            cur = self._get_current_sheet()
+            sync_validation_feedback_layout(cur if cur is not None else self)
             self._autofit_width_to_content()
             position_dialog_beside_item(self, self.widget)
             # Sau khi Windows gắn khung tiêu đề & layout hoàn tất, căn lại 1 lần
@@ -410,6 +422,10 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                 and not getattr(self, "_user_resized", False)
                 and not getattr(self, "_user_moved", False)
             ):
+                cur = self._get_current_sheet()
+                if cur is not None:
+                    from gui.input.status_feedback import sync_validation_feedback_layout
+                    sync_validation_feedback_layout(cur)
                 self._autofit_width_to_content()
                 position_dialog_beside_item(self, self.widget)
         finally:

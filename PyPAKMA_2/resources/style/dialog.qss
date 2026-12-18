@@ -852,7 +852,9 @@ QPushButton#HistoryCloseButton:pressed {
 
 /* Nhãn hiển thị trạng thái cú pháp công thức (Live Formula Validation) */
 QLabel#formulaStatusLabel {
+    font-family: "Segoe UI", Arial, sans-serif;
     font-size: 11px;
+    font-weight: 500;
     margin: 0px;
     padding: 0px;
     color: #64748b;
@@ -860,17 +862,14 @@ QLabel#formulaStatusLabel {
 
 QLabel#formulaStatusLabel[status="valid"] {
     color: #16a34a;
-    font-weight: 500;
 }
 
 QLabel#formulaStatusLabel[status="invalid"] {
     color: #dc2626;
-    font-weight: 500;
 }
 
 QLabel#formulaStatusLabel[status="warning"] {
     color: #B45309;
-    font-weight: 500;
 }
 
 QLabel#formulaStatusLabel[status="neutral"] {
@@ -986,6 +985,7 @@ QRadioButton#coordModeRadio {
 /* Nhan ket qua 3 trang thai ben canh o cong thuc (Part D). */
 QLabel#formulaResultLabel {
     color: #16a34a;
+    font-family: "Segoe UI", Arial, sans-serif;
     font-size: 11px;
     font-weight: 500;
     padding-left: 4px;

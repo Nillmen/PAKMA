@@ -69,9 +69,14 @@ class BasePropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
     def showEvent(self, event):
         """Lan dau tien hien thi: gan nhan status TRUOC super().showEvent (idempotent)."""
-        from gui.input.status_feedback import install_validation_feedback
+        self.ensurePolished()
+        from gui.input.status_feedback import (
+            install_validation_feedback,
+            sync_validation_feedback_layout,
+        )
         install_validation_feedback(self)
         super().showEvent(event)
+        sync_validation_feedback_layout(self)
 
     def init_ui(self):
         main_layout = QVBoxLayout(self)

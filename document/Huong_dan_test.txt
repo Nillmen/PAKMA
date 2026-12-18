@@ -1,0 +1,155 @@
+HƯỚNG DẪN TEST - PyPAKMA
+Các mục đã làm: (1) HTML mode + Alignment cho "Formatted text",
+                (2) 4 ô công thức màu Red/Green/Blue/Opacity trong tab Display.
+Tập tin này viết để người test làm theo từng bước, không cần đọc code.
+
+=====================================================================
+0. CHUẨN BỊ
+=====================================================================
+Mở PowerShell, chạy 2 dòng:
+
+    cd D:\PAKMA_final\PyPAKMA_2
+    python main.py
+
+(Mỗi lần vừa sửa code phải tắt app rồi chạy lại.)
+Kết quả mong đợi ở mọi bước: giao diện không văng, không hộp lỗi.
+
+=====================================================================
+1. FORMATTED TEXT - HTML mode + Alignment
+=====================================================================
+B1. Vẽ đối tượng: chọn công cụ "Formatted text" trên thanh công cụ rồi kéo 1
+    khung chữ trên canvas (tên đối tượng: TextAreaWidget1).
+B2. Mở hộp thoại thuộc tính (nhấp đúp đối tượng, hoặc chuột phải > Properties).
+    Tab cần tìm là tab "Text" - nằm TRÁI NHẤT. Nếu không thấy, bấm mũi tên
+    cuộn tab (◀) ở góc trái.
+B3. Tick "HTML mode", nhập vào ô Text:
+
+        <b>Đậm</b> và <i>nghiêng</i>
+
+    Bấm OK.
+    => KẾT QUẢ ĐÚNG: trên canvas hiện "Đậm" in đậm, "nghiêng" in nghiêng.
+    => SAI: hiện nguyên văn <b>Đậm</b>.
+
+B4. Mở lại, BỎ tick "HTML mode", giữ nguyên dòng chữ trên. Bấm OK.
+    => KẾT QUẢ ĐÚNG: hiện đúng chuỗi "<b>Đậm</b> và <i>nghiêng</i>".
+
+B5. Mở lại, chọn Alignment lần lượt: left / center / right (sau mỗi lần bấm OK).
+    => KẾT QUẢ ĐÚNG: chữ bám mép trái / giữa / phải khung chữ.
+
+B6. Đặt HTML mode = tick, Alignment = center. Bấm OK, lưu file (.pap),
+    đóng file, mở lại, mở Properties.
+    => KẾT QUẢ ĐÚNG: 2 thiết lập vẫn còn nguyên.
+
+=====================================================================
+2. TAB DISPLAY - 4 Ô CÔNG THỨC MÀU
+=====================================================================
+B7.  Vẽ 1 hình chữ nhật (Rectangle) > Properties > tab "Display".
+     Cuộn xuống nhóm "Color formula".
+     => KẾT QUẢ ĐÚNG: có 4 ô Red / Green / Blue / Opacity, mỗi ô đã có sẵn một
+        con số ĐÚNG BẰNG thành phần màu đang dùng (ví dụ màu nền sáng thì
+        Red/Green/Blue đều gần 255, Opacity = 255). Mỗi ô có nút ✕ bên trong.
+
+B8.  Gõ vào ô Green: 0     > OK.
+     => ĐÚNG: hình chuyển ngay sang màu không thành phần lục (đỏ + lam).
+        Đây là MÀU TĨNH, không đổi khi chạy.
+
+B9.  Mở lại Display, gõ vào ô Red:
+
+        127+128*sin(t)
+
+     Quan sát nhãn nhỏ bên phải ô TRƯỚC khi bấm OK.
+     => ĐÚNG: nhãn hiện "= con số" màu vàng (giá trị hiện tại), KHÔNG phải dòng
+        "Not determined (needs simulation)".
+     Bấm OK > bấm Play (chạy mô phỏng).
+     => ĐÚNG: hình đổi độ đỏ nhịp nhàng theo thời gian (hết đỏ rồi nhạt dần).
+
+B10. Tương tự với ô Opacity: 128+127*sin(t)  > OK > Play.
+     => ĐÚNG: hình mờ - đậm luân phiên.
+
+B11. Ô Blue gõ: 300  > OK.
+     => ĐÚNG: màu bị cuốn theo quy tắc JPAKMA |300| % 256 = 44 (không phải 255,
+        không phải báo lỗi). Mở lại Display sẽ thấy ô Blue = 44.
+
+B12. UX - XOÁ HẾT ĐỂ VIẾT LẠI:
+     - Bấm nút ✕ trong ô Red (hoặc Ctrl+A rồi Delete).
+       => ĐÚNG: ô trở nên TRỐNG và giữ trống, hiện dòng mờ "Number or formula".
+       => SAI (lỗi cũ): vừa xoá là số cũ tự nhảy lại vào ô, không gõ được.
+     - Gõ tiếp: 127+128*sin(t)  > OK  > Play.
+       => ĐÚNG: công thức hoạt động.
+     - Mở lại, xoá trắng ô Red, bấm OK.
+       => ĐÚNG: không lưu công thức, màu giữ như trước, hình không bị đen.
+
+B13. KHÔNG BỊ MẤT CÔNG THỨC ĐANG GÕ:
+     Gõ 127+128*sin(t) vào ô Green, RỒI BẤM một ô màu khác trong nhóm "Fill
+     Color" phía trên.
+     => ĐÚNG: ô Green vẫn còn nguyên biểu thức, không bị thay bằng con số.
+
+B14. SAU KHI DỪNG:
+     Để ô Red = 127+128*sin(t), bấm Play chờ vài giây, bấm Stop.
+     => ĐÚNG: hình TRỞ VỀ đúng màu thiết kế (không giữ màu của khung hình cuối).
+     Bấm Play lại => hình đổi màu tiếp.
+
+B15. KHÔNG GHI NHẦM VÀO FILE:
+     Red = 127+128*sin(t) > OK > lưu file .pap > mở file bằng Notepad.
+     => ĐÚNG: trong file có dòng công thức (colortermr=127+128*sin(t)) và dòng
+        màu tĩnh "color=..." vẫn là màu thiết kế ban đầu.
+
+=====================================================================
+3. TƯƠNG THÍCH FILE CŨ / FILE JPAKMA
+=====================================================================
+B16. Mở 1 file .pap do JPAKMA tạo (có công thức màu).
+     => ĐÚNG: tab Display hiện đúng biểu thức vào ô tương ứng, chạy mô phỏng thì
+        màu đổi.
+
+B17. Mở file PyPAKMA bản cũ (dùng kiểu cũ: 1 công thức màu chung, hoặc
+     colorr-script).
+     => ĐÚNG: ô Red hiển thị đúng nội dung cũ và màu vẫn chạy.
+     => Nếu ô Red đang chứa biểu thức kiểu cũ mà bạn gõ SỐ (ví dụ 10) rồi OK:
+        công thức cũ phải biến mất hoàn toàn, hình đứng yên màu 10 (không còn
+        "chạy âm thầm").
+
+=====================================================================
+4. NGÔN NGỮ (kiểm nhanh, không bắt buộc)
+=====================================================================
+B18. Đổi ngôn ngữ sang Tiếng Việt rồi mở tab Display của 1 hình.
+     => ĐÚNG: nhóm "Công thức màu", nhãn "Đỏ / Lục / Lam / Độ mờ", ô trống gợi ý
+        "Số hoặc công thức (vd: 128, 127+128*sin(t)...)".
+     => GHI NHẬN TRƯỚC (chưa sửa): TÊN TAB vẫn là tiếng Anh
+        (Location / Angle / Display / Coordinate system / Image).
+
+=====================================================================
+5. TEST TỰ ĐỘNG (nếu máy có pytest)
+=====================================================================
+    cd D:\PAKMA_final\PyPAKMA_2
+    python -m pytest tests -q
+
+=> KẾT QUẢ ĐÚNG: "79 passed", không có chữ failed / error.
+
+=====================================================================
+6. GHI LẠI KẾT QUẢ
+=====================================================================
+Đánh dấu từng bước: OK / SAI. Bước SAI thì ghi:
+  - làm gì,
+  - mong đợi gì,
+  - thực tế ra sao,
+  - kèm ảnh chụp (nếu được).
+
+    B3   Tick HTML -> hiện đậm/nghiêng        : ....
+    B4   Bỏ HTML -> hiện nguyên văn <b>        : ....
+    B5   Alignment trái / giữa / phải          : ....
+    B6   Lưu + mở lại giữ thiết lập            : ....
+    B7   4 ô có sẵn số đúng màu, có nút ✕      : ....
+    B8   Gõ số = màu tĩnh                      : ....
+    B9   Biểu thức Red đổi màu khi chạy        : ....
+    B9b  Nhãn "= số", không phải Not determined: ....
+    B10  Opacity mờ/đậm luân phiên             : ....
+    B11  300 -> 44                             : ....
+    B12  Xoá ô -> giữ trống, gõ lại được        : ....
+    B12b Ô trống + OK không phá màu             : ....
+    B13  Bấm ô màu khác không mất công thức     : ....
+    B14  Stop -> về màu thiết kế               : ....
+    B15  File giữ màu thiết kế + có công thức  : ....
+    B16  File JPAKMA hiện và chạy đúng         : ....
+    B17  File cũ chạy + gõ số xóa được key cũ   : ....
+    B18  Tiếng Việt (tên tab còn tiếng Anh)     : ....
+    B19  pytest: 79 passed (mục 5)              : ....
