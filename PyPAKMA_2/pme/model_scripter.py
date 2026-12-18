@@ -161,7 +161,8 @@ class ModelScripter:
         self.script.print_while()
 
     def print_end_while(self):
-        self.add_line(self.script.if_line(self.params.break_condition_string, "break;"))
+        if not getattr(self.params, "is_endless", False):
+            self.add_line(self.script.if_line(self.params.break_condition_string, "break;"))
         # Đọc mẫu đo mới cho nhịp kế tiếp, đặt SAU kiểm tra break và TRƯỚC khi
         # thoát vòng (Ánh xạ ModelScripter.java dòng 1147-1150: updateMeasle).
         self.update_measle()

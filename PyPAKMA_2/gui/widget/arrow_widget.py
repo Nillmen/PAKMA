@@ -873,10 +873,13 @@ class ArrowWidget(Widget):
                     self.arrow_modifier.update_positions(self.p_from, self.p_to)
 
             b = self.model.get_double(ATTR_BREADTH, -1.0)
+            new_hd = self.model.get_int(ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT)
+            if (b > 0 and b != getattr(self, "breadth", None)) or new_hd != getattr(self, "head_design", None):
+                self.prepareGeometryChange()
             if b > 0:
                 self.breadth = b
 
-            self.head_design = self.model.get_int(ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT)
+            self.head_design = new_hd
 
             c = get_color(self.model, "color", None)
             if c:

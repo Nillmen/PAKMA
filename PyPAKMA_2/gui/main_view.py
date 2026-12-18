@@ -1124,8 +1124,8 @@ class MainView(QWidget):
 
     def _on_sim_state_changed(self, state: str):
         """Đồng bộ chế độ tương tác tự động khi mô phỏng chạy / tạm dừng / phát lại (Ánh xạ runtimeExecEvent)."""
-        from util.constants import SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING
-        is_active = (state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING))
+        from util.constants import SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_FINISHED, SIM_STATE_REPLAYING
+        is_active = (state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_FINISHED, SIM_STATE_REPLAYING))
         for v in self.views:
             panel = getattr(v, "panel", None)
             if panel and hasattr(panel, "set_design_mode"):
@@ -1136,7 +1136,18 @@ class MainView(QWidget):
         # Dong bo bat/tut cum nut Step/Replay/Reset theo state moi.
         self._refresh_run_controls(state)
         if hasattr(self, "graph_view") and self.graph_view and hasattr(self.graph_view, "update_sim_status_badge"):
-            self.graph_view.update_sim_status_badge(state)
+            t_end, is_endless = (
+                self.pme_engine.get_time_limit()
+                if hasattr(self.pme_engine, "get_time_limit")
+                else (None, False)
+            )
+            cur_t = None
+            if state == SIM_STATE_FINISHED and self.pme_engine.solver is not None and not self.pme_engine._is_script_driven():
+                cur_t = float(self.pme_engine.solver.time)
+            try:
+                self.graph_view.update_sim_status_badge(state, t=cur_t, t_end=t_end, is_endless=is_endless)
+            except TypeError:
+                self.graph_view.update_sim_status_badge(state)
         if state == SIM_STATE_RUNNING:
             if hasattr(self, "runtime_error_bar"):
                 self.runtime_error_bar.hide()

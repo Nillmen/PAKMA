@@ -17,6 +17,7 @@ from util.constants import (
     Icons, FILE_DIALOG_QSS,
     ATTR_CORE_PROGRAM_OPTION, ATTR_TIME_STEP, ATTR_START_TIME, ATTR_END_TIME,
     ATTR_CORE_TIME_SPEED_UP, ATTR_BREAK_OPTION, ATTR_BREAK_CONDITION,
+    BREAK_OPTION_END_TIME, BREAK_OPTION_CONDITION, BREAK_OPTION_NEVER,
     ATTR_IMPLICIT_VARIABLE, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR,
     ATTR_AUTO_SCRIPT, ATTR_AUTO_START, ATTR_RESTORE_FRAME_SIZE,
     ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION, ATTR_NUMBER_FORMAT,
@@ -31,7 +32,7 @@ from util.constants import (
     GRP_MODELING, LBL_MODEL_IN_ANIMATION, TIP_MODEL_IN_ANIMATION,
     GRP_SOLVER_METHOD, SOLVER_EULER, SOLVER_EULER_ENHANCED, SOLVER_RUNGE_KUTTA,
     GRP_TIME_SETTINGS, LBL_START_TIME, LBL_TIME_STEP, LBL_END_TIME, LBL_TIME_SPEED_UP,
-    GRP_BREAK_CONDITION, LBL_BREAK_END, LBL_BREAK_COND,
+    GRP_BREAK_CONDITION, LBL_BREAK_END, LBL_BREAK_COND, LBL_BREAK_NEVER,
     GRP_IMPLICIT_VAR, LBL_TIME_VAR, DLG_DEFAULT_HEIGHT
 )
 from util.resource_manager import get_icon, load_stylesheet
@@ -267,8 +268,10 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         self.btn_group_break = QButtonGroup(self)
         self.rb_break_end = QRadioButton(tr('projopt.break_end', LBL_BREAK_END))
         self.rb_break_cond = QRadioButton(tr('projopt.break_cond', LBL_BREAK_COND))
-        self.btn_group_break.addButton(self.rb_break_end, 0)
-        self.btn_group_break.addButton(self.rb_break_cond, 1)
+        self.rb_break_never = QRadioButton(tr('projopt.break_never', LBL_BREAK_NEVER))
+        self.btn_group_break.addButton(self.rb_break_end, BREAK_OPTION_END_TIME)
+        self.btn_group_break.addButton(self.rb_break_cond, BREAK_OPTION_CONDITION)
+        self.btn_group_break.addButton(self.rb_break_never, BREAK_OPTION_NEVER)
         box_break.addWidget(self.rb_break_end)
 
         row_cond = QHBoxLayout()
@@ -279,10 +282,14 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         # rb_break_cond duoc chon, nguoc lai coi nhu text trong (khong chan
         # Save Guard).
         self.txt_break_cond = FormulaLineEdit(self, scope="model")
-        self.txt_break_cond.set_validation_enabled(self.rb_break_cond.isChecked())
-        self.rb_break_cond.toggled.connect(self.txt_break_cond.set_validation_enabled)
         row_cond.addWidget(self.txt_break_cond)
         box_break.addLayout(row_cond)
+        box_break.addWidget(self.rb_break_never)
+        self.rb_break_end.setChecked(True)
+        self.rb_break_end.toggled.connect(self._sync_break_controls)
+        self.rb_break_cond.toggled.connect(self._sync_break_controls)
+        self.rb_break_never.toggled.connect(self._sync_break_controls)
+        self._sync_break_controls()
         layout.addWidget(grp_break, 1, 0)
 
         # Group 4: Implicit variable
@@ -300,6 +307,14 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         layout.addWidget(grp_var, 1, 1)
 
         return widget
+
+    def _sync_break_controls(self, *_args):
+        """Chỉ bật ô End time khi chọn `t > end time` và ô Condition khi chọn `Condition`."""
+        use_end = self.rb_break_end.isChecked()
+        use_cond = self.rb_break_cond.isChecked()
+        self.txt_end_time.setEnabled(use_end)
+        self.txt_break_cond.setEnabled(use_cond)
+        self.txt_break_cond.set_validation_enabled(use_cond)
 
     def load_from_model(self, model: SettingsModel):
         """Đọc và nạp các giá trị từ SettingsModel vào các trường giao diện."""
@@ -337,11 +352,14 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         self.txt_end_time.setText(str(model.get(ATTR_END_TIME, "10.0")))
         self.txt_speed_up.setText(str(model.get(ATTR_CORE_TIME_SPEED_UP, "1.0")))
 
-        break_opt = int(model.get(ATTR_BREAK_OPTION, 0))
-        if break_opt == 1:
+        break_opt = int(model.get(ATTR_BREAK_OPTION, BREAK_OPTION_END_TIME))
+        if break_opt == BREAK_OPTION_CONDITION:
             self.rb_break_cond.setChecked(True)
+        elif break_opt == BREAK_OPTION_NEVER:
+            self.rb_break_never.setChecked(True)
         else:
             self.rb_break_end.setChecked(True)
+        self._sync_break_controls()
 
         self.txt_break_cond.setText(str(model.get(ATTR_BREAK_CONDITION, "")))
         self.txt_implicit_var.setText(str(model.get(ATTR_IMPLICIT_VARIABLE, "t")))
@@ -440,7 +458,13 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         model.put(ATTR_END_TIME, normalize_number_text(self.txt_end_time.text(), "10.0"))
         model.put(ATTR_CORE_TIME_SPEED_UP, normalize_number_text(self.txt_speed_up.text(), "1.0"))
 
-        model.put(ATTR_BREAK_OPTION, 1 if self.rb_break_cond.isChecked() else 0)
+        if self.rb_break_cond.isChecked():
+            break_id = BREAK_OPTION_CONDITION
+        elif self.rb_break_never.isChecked():
+            break_id = BREAK_OPTION_NEVER
+        else:
+            break_id = BREAK_OPTION_END_TIME
+        model.put(ATTR_BREAK_OPTION, break_id)
         model.put(ATTR_BREAK_CONDITION, self.txt_break_cond.text().strip())
         model.put(ATTR_IMPLICIT_VARIABLE, self.txt_implicit_var.text().strip() or "t")
         if hasattr(self, "extensions_editor"):
@@ -457,13 +481,14 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         if not ok:
             problems.append(msg)
             first_wid = self.txt_time_step
-        ok, msg = check_min_lt_max(self.txt_start_time, self.txt_end_time)
-        if not ok:
-            problems.append(tr("numeric.err_end_le_start",
-                "End must be greater than start (got {end} <= {start})",
-                end=parse_number(self.txt_end_time.text(), 0.0),
-                start=parse_number(self.txt_start_time.text(), 0.0)))
-            first_wid = first_wid or self.txt_end_time
+        if self.rb_break_end.isChecked():
+            ok, msg = check_min_lt_max(self.txt_start_time, self.txt_end_time)
+            if not ok:
+                problems.append(tr("numeric.err_end_le_start",
+                    "End must be greater than start (got {end} <= {start})",
+                    end=parse_number(self.txt_end_time.text(), 0.0),
+                    start=parse_number(self.txt_start_time.text(), 0.0)))
+                first_wid = first_wid or self.txt_end_time
         if problems:
             QMessageBox.warning(
                 self, tr("dialog.save_guard_title"), "\n".join(problems))

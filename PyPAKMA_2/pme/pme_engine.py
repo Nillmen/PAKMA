@@ -4,6 +4,7 @@ Bộ điều phối mô phỏng vật lý trung tâm (Physics Modeling Engine - 
 Quản lý vòng đời mô phỏng, luồng vi phân nền (PMEThread), bộ đệm lưu vết chuyển động
 (SimulationTraceBuffer), 3 chế độ vận hành (F9/F10/F11) và phân phối dữ liệu hoạt họa thời gian thực.
 """
+import math
 from typing import Optional, Any
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from model.document import Document
@@ -16,7 +17,8 @@ from pme.solvers.rk4_solver import RungeKutta4Solver
 from pme.pme_thread import PMEThread
 from util.math_util import eval_math_term
 from util.constants import (
-    SIM_STATE_STOPPED, SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING,
+    SIM_STATE_STOPPED, SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_FINISHED, SIM_STATE_REPLAYING,
+    BREAK_OPTION_END_TIME, BREAK_OPTION_CONDITION, BREAK_OPTION_NEVER,
     SOLVER_OPT_EULER_LN, SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_RK4_LN,
     SOLVER_OPT_EULER_QN, SOLVER_OPT_EULER_ENHANCED_QN, SOLVER_OPT_RK4_QN,
     ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT,
@@ -88,6 +90,7 @@ class PMEEngine(QObject):
         self._interactive_dt: float = 0.05
         self._interactive_active: bool = False
         self._last_rule_t: float = 0.0
+        self._on_stop_fired: bool = False
 
         from pme.rules.rule_engine import RuleEngine
         self.rule_engine = RuleEngine()
@@ -153,8 +156,38 @@ class PMEEngine(QObject):
     def is_stopped(self) -> bool:
         return self.state == SIM_STATE_STOPPED
 
+    def is_finished_state(self) -> bool:
+        return self.state == SIM_STATE_FINISHED
+
     def is_replaying(self) -> bool:
         return self.state == SIM_STATE_REPLAYING
+
+    def get_time_limit(self) -> tuple[Optional[float], bool]:
+        """Trả về ``(t_end_display, is_endless)`` cho huy hiệu trạng thái trên Canvas."""
+        if self._interactive_active or self._is_script_driven() or self.is_replaying():
+            return (None, False)
+        solver = self.solver
+        if solver is None:
+            return (None, False)
+        params = getattr(solver, "params", None)
+        break_opt = (
+            getattr(params, "break_option", BREAK_OPTION_END_TIME)
+            if params is not None
+            else BREAK_OPTION_END_TIME
+        )
+        times = getattr(solver, "_times", None)
+        if times is not None:
+            if times and break_opt == BREAK_OPTION_END_TIME:
+                return (float(times[-1]), False)
+            return (None, False)
+        if break_opt == BREAK_OPTION_NEVER:
+            return (None, True)
+        if break_opt == BREAK_OPTION_CONDITION:
+            return (None, False)
+        t_end = getattr(params, "t_end", None)
+        if t_end is not None and math.isfinite(float(t_end)):
+            return (float(t_end), False)
+        return (None, False)
 
     def _collect_measure_channels(self) -> list:
         """Tổng hợp tên kênh đo (measureType==9) được các PM Measure tham chiếu."""
@@ -297,9 +330,14 @@ class PMEEngine(QObject):
     # =========================================================================
 
     def run_or_stop(self):
-        """Thực thi hoặc Dừng/Reset mô phỏng (Phím tắt F9 / Nút Run)."""
-        if self.is_running() or self.is_paused():
-            self.reset()
+        """Thực thi hoặc Dừng mô phỏng (Phím tắt F9 / Nút Run-Stop).
+
+        B1: khi đang chạy / tạm dừng / vừa hoàn tất, bấm ■ trả widget + video
+        về trạng thái thiết kế và mở khóa chỉnh sửa nhưng GIỮ lại đường cong
+        đồ thị và vệt stamp (chỉ nút Reset Ctrl+R mới xóa sạch chúng).
+        """
+        if self.is_running() or self.is_paused() or self.is_finished_state():
+            self.stop(restore_design=True)
         elif self.is_replaying():
             self.exit_replay(restore_design=True)
         else:
@@ -338,7 +376,14 @@ class PMEEngine(QObject):
 
     def start_simulation(self):
         """Bắt đầu chạy mô phỏng vi phân liên tục hoặc kịch bản hoạt họa (Chế độ F9)."""
-        self.stop()
+        # Nếu khởi chạy lại từ PAUSED/FINISHED/RUNNING/REPLAYING, phải khôi phục hình học
+        # thiết kế TRƯỚC khi chụp _snapshot_design_geometry() để không chụp nhầm frame cuối.
+        need_restore = (self.state != SIM_STATE_STOPPED) and bool(getattr(self, "_design_snapshot", None))
+        if self.is_replaying():
+            self.exit_replay(restore_design=need_restore)
+        else:
+            self.stop(restore_design=need_restore)
+        self._on_stop_fired = False
 
         from util.task_progress import wait_cursor
         with wait_cursor():
@@ -495,11 +540,13 @@ class PMEEngine(QObject):
                 self.state_changed.emit(self.state)
 
     def toggle_pause(self):
-        """Hoán đổi trạng thái Pause / Resume."""
+        """Hoán đổi trạng thái Pause / Resume; khi đã FINISHED thì chạy lại từ đầu (Phương án A)."""
         if self.is_running():
             self.pause()
         elif self.is_paused():
             self.resume()
+        elif self.is_finished_state():
+            self.start_simulation()
 
     def single_step(self):
         """Tiến đúng 1 bước vi phân dt (Chế độ F11)."""
@@ -511,7 +558,11 @@ class PMEEngine(QObject):
 
         from pme.execution_mode import resolve_run_mode, RUN_MODE_INTERACTIVE
 
+        if self.is_finished_state():
+            self.stop(restore_design=bool(getattr(self, "_design_snapshot", None)))
+
         if self.is_stopped():
+            self._on_stop_fired = False
             # Chụp snapshot thiết kế và đồng bộ thay đổi trên canvas vào Document trước khi bước
             self._snapshot_design_geometry()
             self._snapshot_design_overrides()
@@ -582,9 +633,13 @@ class PMEEngine(QObject):
             elif self.thread and self.thread.isRunning():
                 self.thread.trigger_single_step()
 
-    def stop(self):
-        """Dừng hoàn toàn quá trình mô phỏng."""
-        was_active = self.state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED)
+    def stop(self, *, restore_design: bool = False):
+        """Dừng hoàn toàn quá trình mô phỏng.
+
+        ``restore_design=True``: trả widget về trạng thái thiết kế (dùng cho nút ■ Stop F9
+        và khi khởi chạy lại từ FINISHED/PAUSED mà vẫn giữ nguyên đồ thị & vệt stamp).
+        """
+        was_active = self.state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_FINISHED)
         stop_t = self._interactive_t if self._interactive_active else (
             self.solver.time if self.solver is not None else self._last_rule_t
         )
@@ -622,11 +677,14 @@ class PMEEngine(QObject):
                     self.thread.clear_pending_queue()
         self._stop_measle()
         self._control_videos("stop")
-        if was_active:
+        if was_active and not self._on_stop_fired:
             self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        self._on_stop_fired = False
         self._restore_design_overrides()
         self._clear_rule_var_overrides()
         self.rule_engine.reset_runtime()
+        if restore_design:
+            self._restore_design_geometry()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
 
@@ -749,14 +807,14 @@ class PMEEngine(QObject):
         else:
             self.solver.reset()
 
-        # Xóa các đường cong đồ thị
+        # Phat trang thai khoi dau tai t0 (cap gia tri solver/Model tab), sau do
+        # hoi phuc HINH HOC widget ve thiet ke va xoa sach do thi / vet stamp
+        # (tranh dispatch_simulation_step chen lai 1 diem (t0, y0) hoac 1 vet stamp thua).
+        self.dispatch_simulation_step(self.solver.time, self.solver.state)
         reset_graphs = getattr(self.view, "reset_graphs", None)
         if callable(reset_graphs):
             reset_graphs()
-
-        # Phat trang thai khoi dau tai t0 (cap gia tri solver/Model tab), sau do
-        # hoi phuc HINH HOC widget ve thiet ke (ap2 JPAKMA setDesignMode->update).
-        self.dispatch_simulation_step(self.solver.time, self.solver.state)
+        self.clear_canvas_stamps()
         self._restore_design_geometry()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
@@ -1147,26 +1205,35 @@ class PMEEngine(QObject):
         self._save_frame_meta(idx, force_visual=True)
 
     def _on_simulation_finished(self):
-        """Xu ly khi mo phong hoan tat: hoi phuc widget ve thiet ke (ap2 JPAKMA
-        RUNTIME_STOP), khong de object dung lai o frame cuoi cua animation."""
+        """Xử lý khi mô phỏng hoàn tất: giữ nguyên frame cuối ở trạng thái FINISHED
+        (khóa Design Mode để tránh sửa nhầm tọa độ gốc); chỉ trả về thiết kế khi
+        người dùng bấm Stop (F9) hoặc Reset (Ctrl+R)."""
+        if self.state == SIM_STATE_STOPPED:
+            return
         self._drain_pending_steps()
+        was_interactive = self._interactive_active
         self._interactive_timer.stop()
         self._interactive_active = False
-        stop_t = self.solver.time if self.solver is not None else self._last_rule_t
+        stop_t = self._interactive_t if was_interactive else (
+            self.solver.time if self.solver is not None else self._last_rule_t
+        )
         stop_state = dict(self.solver.state) if (self.solver is not None and hasattr(self.solver, "state")) else {}
-        self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
-        self._control_videos("stop")
+        if not self._on_stop_fired:
+            self._on_stop_fired = True
+            self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        # Tạm dừng video tại khung hình cuối (khớp vật thể trên canvas); chỉ tua về đầu khi Stop/Reset.
+        self._control_videos("pause")
         self._restore_design_overrides()
         self._clear_rule_var_overrides()
         self.rule_engine.reset_runtime()
         self._stop_measle()
-        self._restore_design_geometry()
-        self.state = SIM_STATE_STOPPED
+        self.state = SIM_STATE_FINISHED
         self.state_changed.emit(self.state)
         self.simulation_finished.emit()
 
     def _on_simulation_stopped(self):
-        if self.state != SIM_STATE_STOPPED:
+        # PMEThread.run() phát simulation_stopped ngay sau simulation_finished -> không ghi đè FINISHED.
+        if self.state not in (SIM_STATE_STOPPED, SIM_STATE_FINISHED):
             self.state = SIM_STATE_STOPPED
             self.state_changed.emit(self.state)
 

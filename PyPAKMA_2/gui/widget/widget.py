@@ -1579,13 +1579,15 @@ class Widget(QGraphicsItem):
                         try:
                             fx, fy = float(pt_from[0]), float(pt_from[1])
                             tx, ty = float(pt_to[0]), float(pt_to[1])
+                            # Gọi prepareGeometryChange() TRƯỚC khi đổi p_from/p_to để Qt lưu
+                            # đúng boundingRect() cũ cần xóa (tránh bóng ma khi reset).
+                            if hasattr(self, "prepareGeometryChange"):
+                                self.prepareGeometryChange()
+                            self.p_from = QPointF(0.0, 0.0)
+                            self.p_to = QPointF(tx - fx, ty - fy)
                             self._in_init = True
                             self.setPos(fx, fy)
                             self._in_init = False
-                            self.p_from = QPointF(0.0, 0.0)
-                            self.p_to = QPointF(tx - fx, ty - fy)
-                            if hasattr(self, "prepareGeometryChange"):
-                                self.prepareGeometryChange()
                             if hasattr(self, "arrow_modifier") and self.arrow_modifier:
                                 self.arrow_modifier.update_positions(self.p_from, self.p_to)
                         except (ValueError, TypeError):
@@ -1594,7 +1596,11 @@ class Widget(QGraphicsItem):
                         br = self.model.get(ATTR_BREADTH, None)
                         if br is not None:
                             try:
-                                self.breadth = float(br)
+                                new_br = float(br)
+                                if new_br != self.breadth:
+                                    if hasattr(self, "prepareGeometryChange"):
+                                        self.prepareGeometryChange()
+                                    self.breadth = new_br
                             except (ValueError, TypeError):
                                 pass
                 else:
@@ -1647,10 +1653,15 @@ class Widget(QGraphicsItem):
 
             # 4. Cập nhật góc quay nếu là đối tượng hỗ trợ xoay
             # Chú ý: ArrowWidget/BarWidget/VectorWidget định hướng theo from/to.
-            if getattr(self, "is_rotatable", False) and self.model.contains(ATTR_ANGLE):
-                ang = float(self.model.get_double(ATTR_ANGLE, 0.0))
-                if hasattr(self, "set_angle_rad"):
-                    self.set_angle_rad(ang)
+            if getattr(self, "is_rotatable", False):
+                if self.model.contains(ATTR_ANGLE):
+                    ang = float(self.model.get_double(ATTR_ANGLE, 0.0))
+                    if hasattr(self, "set_angle_rad"):
+                        self.set_angle_rad(ang)
+                elif abs(float(self.rotation())) > 1e-6:
+                    # Khôi phục góc quay về 0 nếu angleterm xoay vật mà model gốc không lưu ATTR_ANGLE.
+                    self.angle_rad = 0.0
+                    self.setRotation(0.0)
 
             # 4b. 0.8.6: góc xiên (shearangle, đơn vị ĐỘ — OrtSheet lưu nguyên văn
             # số người dùng gõ). Trước đây giá trị chỉ được lưu/nạp ở dialog chứ

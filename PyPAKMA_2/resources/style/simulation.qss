@@ -108,3 +108,8 @@ QLabel#SimStatusBadge[simState="replaying"] {
     background-color: rgba(37, 99, 235, 225);
     border: 1px solid #1D4ED8;
 }
+
+QLabel#SimStatusBadge[simState="finished"] {
+    background-color: rgba(51, 65, 85, 230);
+    border: 1px solid #1E293B;
+}

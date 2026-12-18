@@ -18,7 +18,7 @@ Noi dung:
 """
 from model.document import Document
 from pme.pme_engine import PMEEngine, REPLAY_BASE_INTERVAL_MS, REPLAY_SPEED_MIN
-from util.constants import SIM_STATE_STOPPED, SIM_STATE_REPLAYING
+from util.constants import SIM_STATE_STOPPED, SIM_STATE_FINISHED, SIM_STATE_REPLAYING
 
 
 def _engine_with_trace(n):
@@ -222,12 +222,18 @@ def test_single_step_snapshots_design_enables_replay_and_respects_t_end(qtbot):
     assert round(rect.pos().x(), 2) == 10.0
     assert len(gw.curves[0].points) == 2
 
-    # Bam Step lan 2 -> cham t_end = 0.2 -> phai dung sach, phat simulation_finished va ve thiet ke (x=50)
+    # Bam Step lan 2 -> cham t_end = 0.2 -> dung o FINISHED (giu frame cuoi x=20, khoa Design Mode)
     eng.single_step()
-    qtbot.waitUntil(lambda: len(finished) == 1 and eng.state == SIM_STATE_STOPPED, timeout=2000)
+    qtbot.waitUntil(lambda: len(finished) == 1 and eng.state == SIM_STATE_FINISHED, timeout=2000)
     assert round(eng.solver.time, 4) == 0.2
     assert eng.trace_buffer.size() == 3
+    assert round(rect.pos().x(), 2) == 20.0
+    assert mv.graph_view.panel.is_design_mode is False
+    # Bam Stop (F9 / run_or_stop) -> ve STOPPED + vi tri thiet ke x=50, GIU do thi (B1)
+    eng.run_or_stop()
+    assert eng.state == SIM_STATE_STOPPED
     assert round(rect.pos().x(), 2) == 50.0
+    assert len(gw.curves[0].points) == 3
 
 
 def test_single_step_reset_restores_design_geometry(qtbot):
@@ -264,7 +270,7 @@ def test_replay_locks_design_slices_graph_no_zigzag_and_restores_design_on_exit(
     eng.single_step()
     qtbot.waitUntil(lambda: eng.trace_buffer.size() >= 2, timeout=2000)
     eng.single_step()
-    qtbot.waitUntil(lambda: eng.state == SIM_STATE_STOPPED, timeout=2000)
+    qtbot.waitUntil(lambda: eng.state == SIM_STATE_FINISHED, timeout=2000)
     assert len(gw.curves[0].points) == 3
     snaps_before_replay = len(lv._snapshots)
 
@@ -377,9 +383,9 @@ def test_pascl_script_replay_replays_visual_motion_and_restores_design(qtbot):
 
     eng = mv.pme_engine
     eng.start_simulation()
-    qtbot.waitUntil(lambda: eng.state == SIM_STATE_STOPPED and eng.trace_buffer.size() == 3, timeout=3000)
+    qtbot.waitUntil(lambda: eng.state == SIM_STATE_FINISHED and eng.trace_buffer.size() == 3, timeout=3000)
     assert all(v is not None for v in eng.trace_buffer.visual_frames)
-    assert round(rect.pos().x(), 2) == 10.0
+    assert round(rect.pos().x(), 2) == round(300.0 + rect.rect().width() / 2.0, 2)
 
     eng.play_replay(0)
     eng.pause_replay()

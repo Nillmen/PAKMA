@@ -956,6 +956,18 @@ class WidgetPanel(QGraphicsScene):
                 pass
         return snapshot
 
+    def _refresh_viewports(self) -> None:
+        """Xoá cache nền và đánh dấu vẽ lại toàn bộ viewport để không sót bóng ma pixel cũ."""
+        for v in self.views():
+            try:
+                v.resetCachedContent()
+            except Exception:
+                pass
+            try:
+                v.viewport().update()
+            except Exception:
+                pass
+
     def restore_design_state(self, snapshot: dict) -> None:
         """Phục hồi model.data + model.properties từ snapshot và vẽ lại Widget theo trạng thái thiết kế.
 
@@ -1001,6 +1013,7 @@ class WidgetPanel(QGraphicsScene):
                 finally:
                     item._restoring_design_state = False
         self.update()
+        self._refresh_viewports()
 
     def clear_stamped_canvas(self) -> int:
         """
@@ -1015,6 +1028,8 @@ class WidgetPanel(QGraphicsScene):
                 self.removeItem(item)
                 removed_count += 1
         self.update()
+        if removed_count > 0:
+            self._refresh_viewports()
         return removed_count
 
     # -----------------------------------------------------------------
@@ -1132,13 +1147,13 @@ class WidgetPanel(QGraphicsScene):
                     if hasattr(item, "set_endpoints"):
                         item.set_endpoints(QPointF(fx, fy), QPointF(tx, ty))
                     else:
+                        if hasattr(item, "prepareGeometryChange"):
+                            item.prepareGeometryChange()
+                        item.p_from = QPointF(0.0, 0.0)
+                        item.p_to = QPointF(tx - fx, ty - fy)
                         item._in_init = True
                         item.setPos(fx, fy)
                         item._in_init = False
-                        item.p_from = QPointF(0.0, 0.0)
-                        item.p_to = QPointF(tx - fx, ty - fy)
-                        if hasattr(item, "prepareGeometryChange"):
-                            item.prepareGeometryChange()
                 elif "pos" in st:
                     px, py = st["pos"]
                     item._in_init = True
@@ -1152,9 +1167,9 @@ class WidgetPanel(QGraphicsScene):
                 if "rot" in st:
                     item.setRotation(float(st["rot"]))
                 if "pts" in st and hasattr(item, "points"):
-                    item.points = [QPointF(x, y) for x, y in st["pts"]]
                     if hasattr(item, "prepareGeometryChange"):
                         item.prepareGeometryChange()
+                    item.points = [QPointF(x, y) for x, y in st["pts"]]
                 if st.get("col"):
                     qc = QColor(st["col"])
                     if hasattr(item, "_apply_dynamic_color"):
@@ -1174,3 +1189,4 @@ class WidgetPanel(QGraphicsScene):
             except Exception:
                 pass
         self.update()
+        self._refresh_viewports()

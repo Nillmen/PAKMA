@@ -1,0 +1,284 @@
+# -*- coding: utf-8 -*-
+"""Kiểm thử hồi quy cho sửa bóng ma repaint, SIM_STATE_FINISHED (A+B1),
+hiển thị t / t_end trên SimStatusBadge và chế độ chạy liên tục (break_opt=2)."""
+import math
+
+import pytest
+from PyQt6.QtCore import QPointF, QSize
+from PyQt6.QtWidgets import QMessageBox
+
+from gui.dlg.project_options_dialog import ProjectOptionsDialog
+from gui.main_view import MainView
+from gui.widget.arrow_widget import ArrowWidget
+from gui.widget.graphwidget.graph_widget import GraphWidget
+from gui.widget.shapes import RectWidget
+from gui.widget.sim_status_badge import SimStatusBadge
+from gui.widget.video_widget import VideoWidget
+from gui.widget.widget_panel import WidgetPanel
+from gui.widget.widget_view import WidgetView
+from model.document import Document
+from model.widget_model import WidgetModel
+from pme.model_parameters import ModelParameters
+from pme.model_scripter import ModelScripter
+from pme.model_topology import ModelTopology
+from pme.pme_engine import PMEEngine
+from pme.solvers.euler_solver import EulerSolver
+from util.constants import (
+    ATTR_ANGLE,
+    ATTR_BREAK_CONDITION,
+    ATTR_BREAK_OPTION,
+    ATTR_CORE_TIME_SPEED_UP,
+    ATTR_END_TIME,
+    ATTR_START_TIME,
+    ATTR_TERM_ANGLE,
+    ATTR_TERM_X,
+    ATTR_TIME_STEP,
+    BREAK_OPTION_CONDITION,
+    BREAK_OPTION_END_TIME,
+    BREAK_OPTION_NEVER,
+    Icons,
+    SIM_STATE_FINISHED,
+    SIM_STATE_PAUSED,
+    SIM_STATE_RUNNING,
+    SIM_STATE_STOPPED,
+)
+from util.resource_manager import get_icon
+
+
+def _build_ode_main_view(qtbot, *, t_end="0.2", dt="0.1", speed_up="10.0"):
+    mv = MainView()
+    qtbot.addWidget(mv)
+    doc = mv.document
+    doc.settings.put(ATTR_START_TIME, "0.0")
+    doc.settings.put(ATTR_END_TIME, t_end)
+    doc.settings.put(ATTR_TIME_STEP, dt)
+    doc.settings.put(ATTR_CORE_TIME_SPEED_UP, speed_up)
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_END_TIME)
+
+    # Thêm 1 hằng số PM để bật chế độ ODE model-driven
+    c = WidgetModel("k1")
+    c.put("__CLASS__", "de.uniwuerzburg.physik.pakma.gui.widget.PMConstantWidget")
+    c.put("formula", "1.0")
+    doc.model.add_widget(c)
+
+    panel = mv.graph_view.panel
+    rect = RectWidget("Box", width=20.0, height=20.0)
+    rect.setPos(50.0, 0.0)
+    rect.model.put("x", 40.0)
+    rect.model.put("y", -10.0)
+    rect.model.put("width", 20.0)
+    rect.model.put("height", 20.0)
+    rect.model.put(ATTR_TERM_X, "t * 100")
+    panel.addItem(rect)
+
+    gw = GraphWidget("Plot")
+    gw.curves[0].term_x_func = "t"
+    gw.curves[0].term_y_func = "t * 10"
+    gw.sync_to_model()
+    panel.addItem(gw)
+
+    return mv, rect, gw
+
+
+def test_prepare_geometry_change_before_p_to_and_viewport_refresh(qtbot, monkeypatch):
+    panel = WidgetPanel()
+    view = WidgetView(panel)
+    qtbot.addWidget(view)
+
+    arr = ArrowWidget("Vec")
+    arr.set_endpoints(QPointF(0.0, 0.0), QPointF(100.0, 0.0), commit_model=True)
+    panel.addItem(arr)
+
+    snap = panel.snapshot_design_state()
+    # Kéo dài ra frame cuối mà không đổi snapshot
+    arr.set_endpoints(QPointF(0.0, 0.0), QPointF(400.0, 200.0), commit_model=True)
+
+    seen_p_to_on_prepare = []
+    orig_prepare = arr.prepareGeometryChange
+
+    def _spy_prepare():
+        seen_p_to_on_prepare.append((arr.p_to.x(), arr.p_to.y()))
+        orig_prepare()
+
+    monkeypatch.setattr(arr, "prepareGeometryChange", _spy_prepare)
+
+    vp_updates = []
+    cache_resets = []
+    orig_reset = view.resetCachedContent
+    monkeypatch.setattr(view, "resetCachedContent", lambda: (cache_resets.append(1), orig_reset()))
+    monkeypatch.setattr(view.viewport(), "update", lambda *a, **kw: vp_updates.append(1))
+
+    panel.restore_design_state(snap)
+    assert seen_p_to_on_prepare, "prepareGeometryChange phai duoc goi khi restore"
+    # Lần gọi đầu tiên phải nhìn thấy p_to CŨ (400, 200) trước khi bị ghi đè thành (100, 0)
+    assert seen_p_to_on_prepare[0] == (400.0, 200.0)
+    assert (arr.p_to.x(), arr.p_to.y()) == (100.0, 0.0)
+    assert len(cache_resets) >= 1
+    assert len(vp_updates) >= 1
+
+    # Góc quay từ angleterm (model gốc không lưu ATTR_ANGLE) được trả về 0 khi restore
+    box = RectWidget("RotBox")
+    box.is_rotatable = True
+    box.model.remove(ATTR_ANGLE)
+    box.model.put(ATTR_TERM_ANGLE, "1.0")
+    panel.addItem(box)
+    snap2 = panel.snapshot_design_state()
+    box.setRotation(45.0)
+    panel.restore_design_state(snap2)
+    assert pytest.approx(box.rotation(), abs=1e-6) == 0.0
+    assert not box.model.contains(ATTR_ANGLE)
+
+
+def test_finish_stays_at_last_frame_then_run_again_stop_and_reset(qtbot, monkeypatch):
+    mv, rect, gw = _build_ode_main_view(qtbot, t_end="0.2", dt="0.1", speed_up="20.0")
+    mv.show()
+    eng = mv.pme_engine
+
+    video_actions = []
+    monkeypatch.setattr(
+        eng,
+        "_control_videos",
+        lambda action, t=0.0: video_actions.append(action),
+    )
+
+    eng.start_simulation()
+    qtbot.waitUntil(lambda: eng.state == SIM_STATE_FINISHED, timeout=3000)
+
+    # Giữ frame cuối, khóa Design Mode, video pause ở frame cuối
+    assert round(rect.pos().x(), 2) == 20.0
+    assert mv.graph_view.panel.is_design_mode is False
+    assert video_actions[-1] == "pause"
+    assert len(gw.curves[0].points) == 3
+
+    # Nút Run-Stop giữ icon Stop (■); nút Pause-Resume bật với icon Play (▶)
+    stop_key = get_icon(Icons.STOP).pixmap(QSize(24, 24)).cacheKey()
+    play_key = get_icon(Icons.RUN).pixmap(QSize(24, 24)).cacheKey()
+    assert mv.run_action.icon().pixmap(QSize(24, 24)).cacheKey() == stop_key
+    assert mv.pause_action.isEnabled() is True
+    assert mv.pause_action.icon().pixmap(QSize(24, 24)).cacheKey() == play_key
+
+    # Badge hiện t / t_end và simState="finished"
+    badge = mv.graph_view.sim_status_badge
+    assert badge.isVisible()
+    assert badge.property("simState") == "finished"
+    assert "0.20 / 0.20s" in badge.text()
+
+    # _on_simulation_stopped đến sau KHÔNG được ghi đè SIM_STATE_FINISHED
+    eng._on_simulation_stopped()
+    assert eng.state == SIM_STATE_FINISHED
+
+    # Bấm Space (toggle_pause) ở FINISHED -> chạy lại từ t0 (Phương án A), KHÔNG chụp nhầm x=20 làm gốc
+    eng.toggle_pause()
+    qtbot.waitUntil(lambda: eng.state == SIM_STATE_FINISHED, timeout=3000)
+    assert round(rect.pos().x(), 2) == 20.0
+    assert len(gw.curves[0].points) == 3
+
+    # Bấm ■ (run_or_stop, B1) -> về STOPPED, mở Design Mode, trả về x=50 gốc, GIỮ đồ thị
+    eng.run_or_stop()
+    assert eng.state == SIM_STATE_STOPPED
+    assert mv.graph_view.panel.is_design_mode is True
+    assert round(rect.pos().x(), 2) == 50.0
+    assert len(gw.curves[0].points) == 3
+    assert video_actions[-1] == "stop"
+
+    # Bấm ↻ (reset) -> xóa sạch đồ thị
+    eng.reset()
+    assert len(gw.curves[0].points) == 0
+
+
+def test_pause_mid_run_resumes_to_end_without_extending(qtbot):
+    mv, rect, _gw = _build_ode_main_view(qtbot, t_end="0.3", dt="0.1", speed_up="20.0")
+    eng = mv.pme_engine
+
+    # Step 1 lần (t = 0.1 < 0.3), đang PAUSED -> toggle_pause() chạy nốt tới 0.3 (không thành 0.6)
+    eng.single_step()
+    qtbot.waitUntil(lambda: eng.state == SIM_STATE_PAUSED and eng.trace_buffer.size() >= 2, timeout=2000)
+    assert pytest.approx(eng.solver.time, abs=1e-6) == 0.1
+
+    eng.toggle_pause()
+    qtbot.waitUntil(lambda: eng.state == SIM_STATE_FINISHED, timeout=3000)
+    assert pytest.approx(eng.solver.time, abs=1e-6) == 0.3
+    assert pytest.approx(eng.solver.params.t_end, abs=1e-6) == 0.3
+
+
+def test_sim_status_badge_time_limit_and_qss_lowercase(qtbot):
+    badge = SimStatusBadge()
+    qtbot.addWidget(badge)
+
+    badge.update_status(SIM_STATE_RUNNING, t=5.2, t_end=20.0, is_endless=False)
+    assert badge.property("simState") == "running"
+    assert "(t = 5.20 / 20.00s)" in badge.text()
+
+    badge.update_time(7.5)
+    assert "(t = 7.50 / 20.00s)" in badge.text()
+
+    badge.update_status(SIM_STATE_RUNNING, t=3.0, t_end=None, is_endless=True)
+    assert "(t = 3.00s / ∞)" in badge.text()
+
+    badge.update_status(SIM_STATE_FINISHED, t=20.0, t_end=20.0, is_endless=False)
+    assert badge.property("simState") == "finished"
+    assert badge.text().startswith("✓ ")
+    assert "(t = 20.00 / 20.00s)" in badge.text()
+
+    badge.update_status(SIM_STATE_STOPPED)
+    assert badge._t_end is None
+    assert badge._is_endless is False
+
+
+def test_break_options_condition_never_and_project_options_dialog(qtbot, monkeypatch):
+    doc = Document()
+    doc.settings.put(ATTR_START_TIME, "0.0")
+    doc.settings.put(ATTR_END_TIME, "1.0")
+    doc.settings.put(ATTR_TIME_STEP, "0.5")
+
+    # 1. Condition ("0") KHÔNG bị cắt ngang bởi End time = 1.0
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_CONDITION)
+    doc.settings.put(ATTR_BREAK_CONDITION, "0")
+    solver_cond = EulerSolver(doc)
+    for _ in range(5):
+        solver_cond.step()
+    assert solver_cond.time >= 2.5
+    assert solver_cond.is_finished() is False
+
+    # 2. Never (break_opt=2): t_end = inf, chạy vô hạn, ModelScripter không sinh `break;`
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_NEVER)
+    params = ModelParameters(doc.settings)
+    assert params.is_endless is True
+    assert math.isinf(params.t_end)
+    solver_never = EulerSolver(doc)
+    for _ in range(5):
+        solver_never.step()
+    assert solver_never.is_finished() is False
+
+    eng = PMEEngine(doc)
+    eng.solver = solver_never
+    assert eng.get_time_limit() == (None, True)
+
+    scripter = ModelScripter(settings=doc.settings, params=params, topology=ModelTopology(doc), doc=doc)
+    break_lines = []
+    orig_if = scripter.script.if_line
+    monkeypatch.setattr(scripter.script, "if_line", lambda cond, body: (break_lines.append((cond, body)), orig_if(cond, body))[1])
+    scripter.print_end_while()
+    assert break_lines == []
+
+    # 3. ProjectOptionsDialog: disable txt_end_time & không báo lỗi end <= start khi chọn Never
+    doc.settings.put(ATTR_START_TIME, "5.0")
+    doc.settings.put(ATTR_END_TIME, "0.0")
+    dlg = ProjectOptionsDialog(doc.settings)
+    qtbot.addWidget(dlg)
+    assert dlg.rb_break_never.isChecked() is True
+    assert dlg.txt_end_time.isEnabled() is False
+    assert dlg.txt_break_cond.isEnabled() is False
+
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **kw: warnings.append(a))
+    dlg.save_and_accept()
+    assert warnings == []
+    assert int(doc.settings.get(ATTR_BREAK_OPTION)) == BREAK_OPTION_NEVER
+
+    # Chuyển về Condition -> bật txt_break_cond, giữ txt_end_time tắt
+    dlg2 = ProjectOptionsDialog(doc.settings)
+    qtbot.addWidget(dlg2)
+    dlg2.rb_break_cond.setChecked(True)
+    assert dlg2.txt_end_time.isEnabled() is False
+    assert dlg2.txt_break_cond.isEnabled() is True
