@@ -74,7 +74,9 @@
         "dialog_measle_setup",
         "dialog_script_history",
         "dialog_version_history",
-        "dialog_inspector"
+        "dialog_inspector",
+        "dialog_settings",
+        "dialog_live_values"
       ]
     },
     {
@@ -136,7 +138,7 @@
         },
         {
           "heading": "Đặc trưng của PyPAKMA",
-          "content_html": "<p>PyPAKMA được phát triển bằng <b>PyQt6 thuần (Pure Python Code UI)</b> với 3 không gian làm việc (<b>Animation</b>, <b>Model</b>, <b>Script</b>), hỗ trợ 3 ngôn ngữ <b>Việt / Anh / Đức</b>, Bảng Sự Kiện không cần viết mã (<b>Event Board</b>), liên kết điểm <b>P1/P2/P3</b> hợp nhất, đồ thị <b>PyQtGraph</b> chạy GPU và tính toán với <b>NumPy</b>, tương thích bộ dự án <code>.pap</code> và <code>.pm</code> của JPAKMA.</p>"
+          "content_html": "<p>PyPAKMA được phát triển bằng <b>PyQt6 thuần (Pure Python Code UI)</b> với 3 không gian làm việc (<b>Animation</b>, <b>Model</b>, <b>Script</b>), hỗ trợ 3 ngôn ngữ <b>Việt / Anh / Đức</b>, Bảng Sự Kiện không cần viết mã (<b>Event Board</b>), liên kết điểm <b>P1/P2/P3</b> hợp nhất, đồ thị 2D <b>QPainter</b> gốc của Qt và tính toán với <b>NumPy</b>, tương thích bộ dự án <code>.pap</code> và <code>.pm</code> của JPAKMA.</p>"
         }
       ],
       "related_topics": [
@@ -255,7 +257,15 @@
         "pme",
         "constant",
         "function",
-        "cumulate"
+        "cumulate",
+        "import",
+        "csv",
+        "tsv",
+        "xlsx",
+        "excel",
+        "bảng dữ liệu",
+        "live values",
+        "giá trị"
       ],
       "widget_classes": [
         "PMView"
@@ -325,6 +335,23 @@
           "tips": [
             "Các khối Cumulate và Function cần bật tùy chọn 'Output in animation' nếu muốn dùng biến của nó để điều khiển tọa độ/kích thước bên tab Animation."
           ]
+        },
+        {
+          "heading": "Import bảng dữ liệu (CSV / TSV / XLSX) & Bảng Giá trị",
+          "content_html": "<p>Thanh công cụ phía trên tab Model cung cấp thêm hai công cụ làm việc với dữ liệu số:</p>",
+          "items": [
+            {
+              "name": "Import dữ liệu...",
+              "description": "Nhập tệp CSV, TSV hoặc Excel (.xlsx) để chạy mô phỏng theo bảng thay cho công thức ODE. Hỗ trợ tự nhận dấu phân cách (<code>,</code>, <code>;</code>, Tab), dấu thập phân, chọn cột thời gian (hoặc tự tăng <code>t0 + i·dt</code>) và tuỳ chọn <b>nội suy tuyến tính theo dt cố định</b>. Các cột sau khi import tự động xuất hiện ở <code>@v</code>, Points (P1/P2), Đồng hồ đo và Đồ thị; các khối Function khác tên vẫn tính được đại lượng dẫn xuất từ bảng."
+            },
+            {
+              "name": "Giá trị... (Live Values)",
+              "description": "Mở bảng theo dõi giá trị của mọi biến Model (và cột bảng import) ở từng bước mô phỏng, lọc biến hiển thị và xuất CSV."
+            }
+          ],
+          "tips": [
+            "Khi bật chạy theo bảng dữ liệu, một thanh thông báo xanh sẽ hiện ngay đầu tab Model (kèm nút Cấu hình...) để bạn dễ nhận biết và tắt khi muốn quay lại giải ODE."
+          ]
         }
       ],
       "related_topics": [
@@ -344,7 +371,11 @@
         "scriptview",
         "pascl",
         "editor",
-        "compiler"
+        "compiler",
+        "read-only",
+        "chỉ đọc",
+        "lấy mã hiện tại",
+        "extensions"
       ],
       "widget_classes": [
         "ScriptView"
@@ -377,6 +408,12 @@
               "description": "Mở hộp thoại so sánh lịch sử các lần sửa đổi kịch bản."
             }
           ]
+        },
+        {
+          "heading": "Chế độ chỉ đọc & Lấy mã hiện tại",
+          "content_html": "<p>Khi dự án đang ở chế độ mô hình tự động (<i>Auto</i> / <i>ODE</i>), các vùng <b>Script</b>, <b>Extensions</b> và <b>Event script</b> cũ được khoá chỉ đọc kèm thanh dẫn tắt sang <b>Project Options</b> để tránh ghi đè nhầm mã tự sinh. Khi chuyển sang viết kịch bản thủ công, bấm <b>Lấy mã hiện tại</b> để sao chép toàn bộ mã PASCL vừa sinh từ Model + Event Board làm điểm khởi đầu.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -393,7 +430,12 @@
         "toolbar",
         "actions",
         "menu",
-        "nut_bam"
+        "nut_bam",
+        "live values",
+        "import data",
+        "event board",
+        "progress",
+        "hủy"
       ],
       "widget_classes": [],
       "sections": [
@@ -508,6 +550,18 @@
               "description": "Mở cửa sổ trợ giúp, tài liệu hướng dẫn và lịch sử phiên bản (nút chưa gán phím tắt).",
               "item_type": "Action",
               "default_val": null
+            },
+            {
+              "name": "Event Board (Tab Animation)",
+              "description": "Mở bảng tạo luật sự kiện tương tác không cần viết mã (lọc theo biến, xem trước quy tắc trực tiếp)."
+            },
+            {
+              "name": "Giá trị... / Import dữ liệu... (Tab Model)",
+              "description": "Xem bảng giá trị chạy theo từng bước (Live Values) và nhập bảng CSV/TSV/XLSX để chạy mô phỏng theo dữ liệu đo."
+            },
+            {
+              "name": "Hộp thoại tiến trình & Hủy",
+              "description": "Các tác vụ nặng (biên dịch, xoá hàng loạt, nạp nhiều ảnh) hiển thị con trỏ chờ và thanh tiến trình cho phép bấm Hủy an toàn."
             }
           ]
         }
@@ -619,7 +673,13 @@
       "tags": [
         "polygon",
         "da_giac",
-        "dinh"
+        "dinh",
+        "giữ hình dạng",
+        "kính lúp",
+        "master-detail",
+        "relative",
+        "anchor",
+        "pill"
       ],
       "widget_classes": [
         "PolygonWidget",
@@ -630,12 +690,12 @@
           "heading": "Hướng dẫn sử dụng từng bước",
           "content_html": "<ol><li><b>Đa giác (Polygon):</b> chuột phải → <b>Sửa đường viền</b> để kéo/chèn đỉnh hoặc <b>Số đỉnh...</b> (3–30 đỉnh); trong thẻ <b>Geometry</b> có bảng <i>Points</i> gán từng đỉnh theo toạ độ hoặc biến mô hình × Factor.</li><li><b>Tam giác (Triangle):</b> hỗ trợ 3 đỉnh tự do <b>P1 / P2 / P3</b> trên sơ đồ chọn điểm của thẻ <b>Geometry</b> cùng thẻ định hướng tam giác.</li></ol>",
           "tips": [
-            "Lỗi thường gặp: đổi số đỉnh sẽ tạo lại toàn bộ đỉnh theo hình elip. Hãy đặt số đỉnh trước rồi mới kéo chỉnh từng đỉnh."
+            "Khi tăng hoặc giảm số đỉnh, đa giác vẫn <b>giữ nguyên hình dạng hiện tại</b> thay vì dựng lại theo hình elip."
           ]
         },
         {
           "heading": "Chỉnh sửa Đỉnh (Vertex Editing)",
-          "content_html": "<p>Cho phép thêm đỉnh, di chuyển từng đỉnh và thay thế tọa độ các điểm mút để tạo các vật thể có hình dạng thực tế như nêm nghiêng, thuyền, cánh tay đòn.</p>"
+          "content_html": "<p>Quản lý đỉnh qua bảng <b>Master-Detail</b> kèm sơ đồ <b>PolygonVertexPicker</b> có cửa sổ kính lúp phóng to/kéo (zoom/pan). Hỗ trợ chế độ <i>Relative</i>, chọn <i>Anchor</i>, công thức riêng cho từng đỉnh (<code>P1..PN</code>) và nhãn pill hiển thị trực tiếp trên canvas.</p>"
         }
       ],
       "related_topics": [
@@ -713,7 +773,9 @@
         "vector",
         "luc",
         "van_toc",
-        "gia_toc"
+        "gia_toc",
+        "7 kiểu",
+        "đầu mũi tên"
       ],
       "widget_classes": [
         "ArrowWidget",
@@ -750,6 +812,12 @@
               "description": "Chuỗi vectơ nối đuôi nhau biểu diễn tổng hợp lực hoặc chuỗi đa giác vectơ."
             }
           ]
+        },
+        {
+          "heading": "7 kiểu đầu / đuôi cho VectorWidget",
+          "content_html": "<p>Thẻ <b>Vector Properties</b> hỗ trợ 7 kiểu đầu và đuôi rõ ràng: <i>Không có</i>, <i>Mũi nhọn chuẩn</i>, <i>Mũi vát ngạnh ngược</i>, <i>Vạch chắn phẳng</i>, <i>Khuyên tròn rỗng</i>, <i>Móc câu trái</i> và <i>Móc câu phải</i>. (Các tệp <code>.pap</code> cũ dùng kiểu <i>Heuer</i> sẽ tự động ánh xạ sang <i>Mũi nhọn chuẩn</i> khi mở.)</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -797,7 +865,13 @@
         "do_thi",
         "pyqtgraph",
         "curves",
-        "scales"
+        "scales",
+        "legend",
+        "auto-scale",
+        "bước chia",
+        "label x",
+        "label y",
+        "qpainter"
       ],
       "widget_classes": [
         "GraphWidget"
@@ -811,8 +885,8 @@
           ]
         },
         {
-          "heading": "Cơ chế Vẽ Tối ưu bằng PyQtGraph",
-          "content_html": "<p>Trong PyPAKMA 2.0, <b>GraphWidget</b> được tích hợp thư viện PyQtGraph chạy trực tiếp trên GPU. Nó cho phép vẽ mượt mà hàng trăm nghìn điểm dữ liệu ở tần số 60 FPS mà không gây đơ ứng dụng.</p>",
+          "heading": "Cơ chế vẽ đồ thị 2D & bố cục trục",
+          "content_html": "<p><b>GraphWidget</b> vẽ đồ thị 2D sắc nét bằng <code>QPainter</code> gốc của Qt với chú giải (<b>Legend</b>) đặt thành dải ngang phía trên ngoài vùng vẽ, nhãn trục <code>label x</code>/<code>label y</code> thống nhất ở đầu chiều dương, tự giãn vạch chia chống chồng chữ và giữ nguyên các điểm đã vẽ khi chỉnh thang đo. Chế độ <b>Auto-scale</b> tôn trọng miền không âm (không kéo sang âm khi Min ≥ 0) và giữ nguyên bước chia vạch người dùng đã thiết lập sau khi chạy/reset.</p>",
           "items": [
             {
               "name": "Scales (Thang đo)",
@@ -849,7 +923,12 @@
         "meter",
         "dong_ho",
         "nhiet_ke",
-        "thuoc_do"
+        "thuoc_do",
+        "tiền tố",
+        "prefix",
+        "tỉ lệ",
+        "scale",
+        "x ="
       ],
       "widget_classes": [
         "AnalogGaugeWidget",
@@ -910,6 +989,12 @@
               "description": "Hệ trục tọa độ 2D có nhãn chia độ dùng làm nền quy chiếu."
             }
           ]
+        },
+        {
+          "heading": "Tỉ lệ co giãn & tiền tố đồng hồ điện tử",
+          "content_html": "<p>Các đối tượng đo được vẽ theo tỉ lệ khung hình thực tế (loại bỏ khoảng trống thừa và tự co cỡ chữ vừa khung): <b>AnalogGauge</b> vẽ cung tròn đều (không méo elip) và <b>Thermometer</b> căn giữa cụm ống + vạch + số, cả hai dùng 4 tay nắm góc để giữ tỉ lệ. <b>DigitGauge</b> và <b>LinearGauge</b> giới hạn dải tỉ lệ ngang/dọc hợp lý khi kéo cạnh. <b>ScaleWidget</b> neo đường vạch sát mép dưới/trái để không còn thừa nửa khung trống.</p><p>Trong thuộc tính <b>DigitGaugeWidget</b> (thẻ <i>Digits</i>), bạn có thể bật <b>Hiển thị tiền tố (vd: x = ...)</b> và tuỳ chỉnh chuỗi hiển thị ngay trước con số LED (ví dụ <code>x = </code>, <code>v = </code>, <code>T = </code>); cỡ chữ tự động co để không bị cắt ngang.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1359,13 +1444,20 @@
         "toa_do",
         "properties",
         "vi_tri",
-        "cong_thuc"
+        "cong_thuc",
+        "@o",
+        "@v",
+        "@f",
+        "null point",
+        "chọn điểm",
+        "chi tiết",
+        "pill"
       ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Chọn nguồn định vị:</b> ở đầu thẻ <b>Geometry</b>, chọn <b>Points</b> (liên kết điểm kiểu PAKMA, mặc định cho phần tử mới) hoặc <b>Formula</b> (tọa độ X/Y &amp; kích thước theo công thức JPAKMA).</li><li><b>Chế độ Points (P1/P2/P3/Points):</b> dùng sơ đồ chọn điểm để chuyển nhanh P1/P2/P3; chọn 1 trong 5 chế độ (<i>Fixed, Absolute, Relative, Const. form, Rel. to</i>), hệ tọa độ Đề-các/Cực Y hướng lên, mốc <i>Null point</i> và biến mô hình × <i>Factor + Phi0</i>.</li><li><b>Chế độ Formula:</b> nhập X, Y, Width, Height, chọn <b>Điểm neo (Anchor)</b> trên vật và mở mục <i>Advanced</i> nếu cần vị trí tương đối (Δ) hoặc góc xiên (Shear).</li></ol>",
+          "content_html": "<ol><li><b>Chọn nguồn định vị:</b> ở đầu thẻ <b>Geometry</b>, chọn <b>Points (P1/P2)</b> (liên kết điểm kiểu PAKMA, mặc định cho phần tử mới) hoặc <b>Location (Formula)</b> (tọa độ X/Y &amp; kích thước theo công thức).</li><li><b>Chế độ Points (P1/P2/P3):</b> dùng sơ đồ chọn điểm để chuyển nhanh P1/P2/P3; chọn 1 trong 4 chế độ (<i>Fixed, Relative, Absolute, Rel. to P1/P2</i>), hệ tọa độ Đề-các/Cực Y hướng lên. Bộ chọn <b>2 bước (Đối tượng → Thuộc tính)</b> xếp dọc gọn gàng tránh tràn ngang và lọc thuộc tính theo ngữ cảnh (điểm neo chỉ hiện ở <i>Absolute + Cartesian + Constant</i>). Trên canvas, nhãn pill <b>P1/P2/P3</b> tự đẩy ra ngoài hình và giữ thẳng đứng khi xoay.</li><li><b>Mốc quy chiếu (Null point):</b> tự động ẩn khi không dùng (hiện khi chọn <i>Displace</i>, <i>Polar</i> hoặc gắn biến). Hỗ trợ nút <b>Chọn điểm...</b> để bấm lấy tọa độ trực tiếp trên workspace và gõ <b>@o</b> / <b>@v</b> trong ô x, y để trích xuất giá trị số tĩnh chính xác của đối tượng animation hoặc biến Model.</li><li><b>Chế độ Formula:</b> nhập X, Y, Width, Height (hỗ trợ gõ nhanh <b>@</b> / <b>@v</b> / <b>@f</b> / <b>@o</b>), chọn <b>Điểm neo (Anchor)</b> và mở <i>Advanced</i> nếu cần vị trí tương đối (Δ) hoặc góc xiên (Shear).</li></ol>",
           "tips": [
             "Lỗi thường gặp: gõ công thức vào ô X nhưng quên kiểm tra điểm neo đang chọn; tọa độ được tính theo điểm neo đó, không phải góc trái trên."
           ]
@@ -1400,7 +1492,7 @@
             }
           ],
           "tips": [
-            "Hệ thống có bộ kiểm tra cú pháp công thức thời gian thực: Dòng chữ xanh lá '✓ Cú pháp hợp lệ' biểu thị công thức đúng; dòng đỏ biểu thị thiếu dấu ngoặc hoặc biến chưa được khai báo."
+            "Bộ kiểm tra công thức thống nhất hoạt động thời gian thực (bố cục cố định, không nhảy dòng): ô hợp lệ giữ nền trung tính; ô lỗi/cảnh báo hiện viền màu kèm nút <b>Chi tiết</b> mở popover xem đầy đủ nội dung lỗi."
           ]
         }
       ],
@@ -1448,7 +1540,11 @@
         "skalen",
         "scales",
         "thang_do",
-        "truc_toa_do"
+        "truc_toa_do",
+        "2 cột",
+        "0 = auto",
+        "step",
+        "auto-scale"
       ],
       "widget_classes": [],
       "sections": [
@@ -1462,6 +1558,12 @@
         {
           "heading": "Định lượng Khung nhìn Đồ thị",
           "content_html": "<p>Giúp người dùng cố định phạm vi quan sát hoặc chọn chế độ tỷ lệ tuyến tính/logarithm phù hợp với bài toán.</p>"
+        },
+        {
+          "heading": "Bố cục 2 cột X/Y & bước chia tự động",
+          "content_html": "<p>Hộp thoại <b>Skalen Properties</b> sắp xếp cấu hình trục <b>X</b> và trục <b>Y</b> song song 2 cột để dễ đối chiếu. Nhập bước chia vạch <code>0</code> để để chế độ tự động (<i>0 = auto</i>); giá trị khác 0 sẽ được giữ nguyên sau khi chạy và reset mô phỏng. Mọi thay đổi biên Min/Max được áp dụng ngay lập tức mà không xoá đường cong đang hiển thị.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1967,7 +2069,13 @@
         "tro_ly_nhap_lieu",
         "may_tinh",
         "bien",
-        "cong_thuc"
+        "cong_thuc",
+        "@",
+        "@v",
+        "@f",
+        "@o",
+        "snapshot",
+        "tự động hoàn thành"
       ],
       "widget_classes": [],
       "sections": [
@@ -1978,6 +2086,25 @@
             "Máy tính chấp nhận các ký hiệu toán học và tự chuyển thành cú pháp tính toán khi bấm dấu bằng.",
             "Lỗi thường gặp: gõ tên hàm theo thói quen (arcsin, ln, PI) sẽ báo lỗi - hãy dùng đúng tên trong danh sách <i>Hàm số</i> (asin, log, pi)."
           ]
+        },
+        {
+          "heading": "Cú pháp gợi ý nhanh @ / @v / @f / @o",
+          "content_html": "<p>Gõ ký tự <b>@</b> trực tiếp trong bất kỳ ô công thức nào (hoặc ô <i>Null point</i>) để mở menu chọn nhóm mà không cần mở hộp thoại Input Assistance:</p>",
+          "items": [
+            {
+              "name": "@v (Biến & Hằng)",
+              "description": "Liệt kê biến Model đã xuất, cột bảng dữ liệu đã import, biến thời gian tuỳ chỉnh và hằng số chuẩn (pi, e). Trong ô Null point, chọn biến sẽ chèn thẳng giá trị số tĩnh."
+            },
+            {
+              "name": "@f (Hàm toán học)",
+              "description": "Gợi ý hàm số lọc theo ngữ cảnh (tự tách hàm số học và hàm chuỗi <code>str</code>/<code>format</code> cho ô văn bản)."
+            },
+            {
+              "name": "@o (Đối tượng Animation)",
+              "description": "Chọn 2 bước <code>&lt;ĐốiTượng&gt;.thuộcTính</code> trên toàn bộ 37 loại widget (bao gồm <code>duration</code>, <code>fps</code>, <code>totalframes</code>, <code>currentframe</code> của Video; đã bỏ <code>.x</code>/<code>.y</code> trùng lặp). Ở ô hình học Animation sẽ tạo liên kết sống; khi chọn chính mình, trong tab Model hoặc ô Null point sẽ chèn giá trị số tĩnh."
+            }
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2073,7 +2200,12 @@
         "no_code",
         "su_kien",
         "va_cham",
-        "rule"
+        "rule",
+        "filter",
+        "lọc",
+        "owner",
+        "preview",
+        "validation"
       ],
       "widget_classes": [],
       "sections": [
@@ -2084,6 +2216,12 @@
             "Các hành động hỗ trợ gồm: đổi màu/ẩn hiện/di chuyển vật, gán biến mô hình (Set variable), điều khiển mô phỏng (Tạm dừng/Dừng/Đặt lại/Khởi động lại) và hiện thông báo nổi.",
             "Thẻ Event script cũ trong Properties được ẩn mặc định để tránh trùng lặp; chỉ tự hiện khi mở dự án cũ đã có sẵn mã sự kiện."
           ]
+        },
+        {
+          "heading": "Lọc biến, xem trước trực tiếp & kiểm tra công thức",
+          "content_html": "<p>Bảng sự kiện cập nhật trực tiếp các cột <b>Enabled</b>, <b>Owner</b>, <b>Rule</b> (có mệnh đề <i>If</i>) và <b>Status</b> ngay khi bạn chỉnh sửa; tự động tính lại <i>Owner</i> và làm mới các trường con khi đổi loại sự kiện/hành động. Dùng ô <b>Filter</b> để lọc nhanh theo biến Model. Mọi ô điều kiện/giá trị đều dùng chung bộ kiểm tra công thức thống nhất kèm nút <b>Chi tiết</b>.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2134,7 +2272,13 @@
         "multiimage",
         "video",
         "media",
-        "anh"
+        "anh",
+        "preview",
+        "đồng bộ",
+        "play",
+        "replay",
+        "duration",
+        "fps"
       ],
       "widget_classes": [
         "MultiImageWidget",
@@ -2148,6 +2292,12 @@
           "tips": [
             "Từ bản 0.11.2, thẻ Image chỉ hiển thị trên ImageWidget và MultiImageWidget (đã tách khỏi Hình chữ nhật, Hình tròn dẹt, Chốt ghim và Đồ thị)."
           ]
+        },
+        {
+          "heading": "Đồng bộ vòng đời Video & Xem trước",
+          "content_html": "<p><b>VideoWidget</b> được đồng bộ hoàn toàn với vòng đời mô phỏng: tự phát, tạm dừng, tiếp tục, dừng, reset về khung đầu, nhích từng bước (F11), phát lại (Replay F10) và bám đúng hệ số <i>Time speed-up</i>. Ở chế độ Thiết kế, khung hình đầu tiên của video được hiển thị sẵn; trong hộp thoại thuộc tính Video có nút <b>Preview</b> để kiểm tra nhanh phát video. Video cũng cung cấp các thuộc tính đọc qua <code>@o</code>: <code>duration</code>, <code>fps</code>, <code>totalframes</code>, <code>currentframe</code>.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [

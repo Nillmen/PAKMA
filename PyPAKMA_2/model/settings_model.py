@@ -16,7 +16,7 @@ from util.constants import (
     ATTR_BREAK_OPTION, ATTR_BREAK_CONDITION, ATTR_IMPLICIT_VARIABLE,
     ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT, ATTR_AUTO_START,
     ATTR_SCRIPT_MODE, SCRIPT_MODE_AUTO, VALID_SCRIPT_MODES,
-    ATTR_EVENT_RULES,
+    ATTR_EVENT_RULES, ATTR_MODEL_DATA_TABLE,
     ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT, ATTR_TIDYUP_SCRIPT, ATTR_SUBS_SCRIPT,
     ATTR_CANVAS_SIZE, ATTR_FRAME_SIZE, ATTR_RESTORE_FRAME_SIZE,
     ATTR_RUN_LOOP, ATTR_MODEL_IN_ANIMATION,
@@ -259,3 +259,16 @@ class SettingsModel(WidgetModel):
             self.remove(self.ATTR_EVENT_RULES)
         else:
             self.put(self.ATTR_EVENT_RULES, text)
+
+    @property
+    def model_data_table_json(self) -> str:
+        """Chuỗi JSON bảng dữ liệu import cho tab Model (__SETTINGS__.modelDataTable)."""
+        return str(self.get(ATTR_MODEL_DATA_TABLE, "") or "").strip()
+
+    @model_data_table_json.setter
+    def model_data_table_json(self, val: str):
+        text = str(val or "").strip()
+        if not text:
+            self.remove(ATTR_MODEL_DATA_TABLE)
+        else:
+            self.put(ATTR_MODEL_DATA_TABLE, text)

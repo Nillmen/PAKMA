@@ -74,7 +74,9 @@
         "dialog_measle_setup",
         "dialog_script_history",
         "dialog_version_history",
-        "dialog_inspector"
+        "dialog_inspector",
+        "dialog_settings",
+        "dialog_live_values"
       ]
     },
     {
@@ -136,7 +138,7 @@
         },
         {
           "heading": "PyPAKMA Highlights",
-          "content_html": "<p>PyPAKMA is built in <b>pure OOP PyQt6</b> with 3 workspaces (<b>Animation</b>, <b>Model</b>, <b>Script</b>), hot-switchable <b>Vietnamese / English / German</b> UI, a no-code <b>Event Board</b>, unified <b>P1/P2/P3</b> point bindings in Geometry, GPU-accelerated <b>PyQtGraph</b> plots, and <b>NumPy</b> solvers, staying compatible with JPAKMA <code>.pap</code> and <code>.pm</code> project files.</p>"
+          "content_html": "<p>PyPAKMA is built in <b>pure OOP PyQt6</b> with 3 workspaces (<b>Animation</b>, <b>Model</b>, <b>Script</b>), hot-switchable <b>Vietnamese / English / German</b> UI, a no-code <b>Event Board</b>, unified <b>P1/P2/P3</b> point bindings in Geometry, native Qt <b>QPainter</b> 2D plots, and <b>NumPy</b> solvers, staying compatible with JPAKMA <code>.pap</code> and <code>.pm</code> project files.</p>"
         }
       ],
       "related_topics": [
@@ -255,7 +257,14 @@
         "pme",
         "constant",
         "function",
-        "cumulate"
+        "cumulate",
+        "import",
+        "csv",
+        "tsv",
+        "xlsx",
+        "excel",
+        "data table",
+        "live values"
       ],
       "widget_classes": [
         "PMView"
@@ -325,6 +334,23 @@
           "tips": [
             "Cumulate and Function blocks need the 'Output in animation' option enabled if you want to use their variable to drive coordinates or sizes on the Animation tab."
           ]
+        },
+        {
+          "heading": "Import Data Table (CSV / TSV / XLSX) & Live Values",
+          "content_html": "<p>The top toolbar in the Model tab includes two tabular data tools:</p>",
+          "items": [
+            {
+              "name": "Import Data...",
+              "description": "Load a CSV, TSV, or Excel (.xlsx) file to drive the simulation from tabular data instead of ODE formulas. Supports automatic delimiter (<code>,</code>, <code>;</code>, Tab) and decimal detection, time-column selection (or automatic <code>t0 + i·dt</code>), and optional <b>linear interpolation at fixed dt</b>. Imported columns automatically appear in <code>@v</code>, Points (P1/P2), Gauges, and Graphs; differently named Function blocks still compute derived quantities."
+            },
+            {
+              "name": "Values... (Live Values)",
+              "description": "Inspect every Model variable (and imported table column) at each simulation step, filter visible columns, and export to CSV."
+            }
+          ],
+          "tips": [
+            "When table-driven mode is active, a blue banner appears at the top of the Model tab (with a Configure... button) so you can easily check or disable it to return to ODE solving."
+          ]
         }
       ],
       "related_topics": [
@@ -344,7 +370,10 @@
         "scriptview",
         "pascl",
         "editor",
-        "compiler"
+        "compiler",
+        "read-only",
+        "get current code",
+        "extensions"
       ],
       "widget_classes": [
         "ScriptView"
@@ -377,6 +406,12 @@
               "description": "Open a dialog comparing the history of script revisions."
             }
           ]
+        },
+        {
+          "heading": "Read-Only Mode & Get Current Code",
+          "content_html": "<p>While a project runs in automatic/ODE mode, <b>Script</b>, <b>Extensions</b>, and legacy <b>Event script</b> are locked read-only with a shortcut banner to <b>Project Options</b> to prevent overwriting generated code. When switching to manual scripting, click <b>Get current code</b> to copy the generated PASCL code (including Model + Event Board) as a starting point.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -393,7 +428,12 @@
         "toolbar",
         "actions",
         "menu",
-        "buttons"
+        "buttons",
+        "live values",
+        "import data",
+        "event board",
+        "progress",
+        "cancel"
       ],
       "widget_classes": [],
       "sections": [
@@ -508,6 +548,18 @@
               "description": "Open the Help dialog, User Documents, and Version History (no shortcut assigned).",
               "item_type": "Action",
               "default_val": null
+            },
+            {
+              "name": "Event Board (Animation tab)",
+              "description": "Open the no-code interactive rule editor (with variable filtering and live rule preview)."
+            },
+            {
+              "name": "Values... / Import Data... (Model tab)",
+              "description": "Open the Live Values step table or import a CSV/TSV/XLSX table to drive simulation from data."
+            },
+            {
+              "name": "Progress Dialog & Cancel",
+              "description": "Long operations (compiling, batch delete, multi-image loading) display a wait cursor and a cancellable progress dialog."
             }
           ]
         }
@@ -619,7 +671,13 @@
       "tags": [
         "polygon",
         "vertices",
-        "shape"
+        "shape",
+        "preserve shape",
+        "magnifier",
+        "master-detail",
+        "relative",
+        "anchor",
+        "pill"
       ],
       "widget_classes": [
         "PolygonWidget",
@@ -630,12 +688,12 @@
           "heading": "Step-by-step usage",
           "content_html": "<ol><li><b>Polygon:</b> right-click → <b>Edit path</b> to drag/insert vertices or <b>Vertex count...</b> (3–30 vertices); the <b>Geometry</b> tab hosts the <i>Points</i> table supporting model variables × Factor.</li><li><b>Triangle:</b> supports 3 independent vertices <b>P1 / P2 / P3</b> in the <b>Geometry</b> point picker plus the Triangle orientation tab.</li></ol>",
           "tips": [
-            "Common mistake: changing the vertex count rebuilds every vertex on the ellipse. Set the count first and drag the vertices afterwards."
+            "Changing the vertex count now <b>preserves the existing polygon shape</b> instead of rebuilding vertices on an ellipse."
           ]
         },
         {
           "heading": "Vertex Editing",
-          "content_html": "<p>Add vertices, move individual vertices and replace the coordinates of each corner to build realistic objects such as inclined wedges, boats or lever arms.</p>"
+          "content_html": "<p>Edit vertices via the <b>Master-Detail</b> table and <b>PolygonVertexPicker</b> with a zoom/pan magnifier dialog. Supports <i>Relative</i> mode, Anchor selection, per-vertex formulas (<code>P1..PN</code>), and canvas pill labels.</p>"
         }
       ],
       "related_topics": [
@@ -712,7 +770,9 @@
         "vector",
         "force",
         "velocity",
-        "acceleration"
+        "acceleration",
+        "7 styles",
+        "arrowhead"
       ],
       "widget_classes": [
         "ArrowWidget",
@@ -749,6 +809,12 @@
               "description": "A head-to-tail vector chain showing a resultant force or a polygon of vectors."
             }
           ]
+        },
+        {
+          "heading": "7 Tip / Tail Styles for VectorWidget",
+          "content_html": "<p><b>Vector Properties</b> provides 7 distinct tip/tail styles: <i>None</i>, <i>Arrowhead</i>, <i>Arrowtail</i>, <i>Flat</i>, <i>Ring</i>, <i>Left Hook</i>, and <i>Right Hook</i>. (Legacy <code>.pap</code> files using <i>Heuer</i> automatically map to <i>Arrowhead</i> on load.)</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -796,7 +862,13 @@
         "plot",
         "pyqtgraph",
         "curves",
-        "scales"
+        "scales",
+        "legend",
+        "auto-scale",
+        "step",
+        "label x",
+        "label y",
+        "qpainter"
       ],
       "widget_classes": [
         "GraphWidget"
@@ -810,8 +882,8 @@
           ]
         },
         {
-          "heading": "Optimised Rendering with PyQtGraph",
-          "content_html": "<p>In PyPAKMA 2.0, <b>GraphWidget</b> integrates the PyQtGraph library running directly on the GPU. It can draw hundreds of thousands of data points at 60 FPS without freezing the application.</p>",
+          "heading": "2D Rendering & Axis Layout",
+          "content_html": "<p><b>GraphWidget</b> renders crisp 2D plots using native Qt <code>QPainter</code> with a top horizontal <b>Legend</b> outside the plot area, <code>label x</code>/<code>label y</code> placed at the positive axis tips, anti-overlap tick spacing, and preserved curve points when editing scales. <b>Auto-scale</b> respects non-negative domains (no negative overhang when Min ≥ 0) and preserves custom user tick steps after run and reset.</p>",
           "items": [
             {
               "name": "Scales",
@@ -848,7 +920,11 @@
         "meter",
         "needle",
         "thermometer",
-        "ruler"
+        "ruler",
+        "prefix",
+        "aspect ratio",
+        "scale",
+        "x ="
       ],
       "widget_classes": [
         "AnalogGaugeWidget",
@@ -909,6 +985,12 @@
               "description": "2D Cartesian coordinate grid overlay for spatial reference."
             }
           ]
+        },
+        {
+          "heading": "Proportional Scaling & Digital Prefix",
+          "content_html": "<p>Measurement widgets render proportionally to their bounding box with auto-fitted fonts and minimal wasted whitespace: <b>AnalogGauge</b> draws a true circular arc (no elliptical distortion) and <b>Thermometer</b> centers its tube, ticks, and labels — both use 4 corner handles to maintain aspect ratio. <b>DigitGauge</b> and <b>LinearGauge</b> enforce sensible aspect-ratio bounds when dragging edges. <b>ScaleWidget</b> anchors its baseline along the bottom/left edge to eliminate dead whitespace.</p><p>In <b>DigitGaugeWidget</b> Properties (<i>Digits</i> tab), enable <b>Show prefix (e.g. x = ...)</b> to display a customizable prefix inline before the LED value (such as <code>x = </code>, <code>v = </code>, <code>T = </code>); the font size automatically fits the width so text never clips.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1357,13 +1439,20 @@
         "coordinates",
         "properties",
         "position",
-        "formula"
+        "formula",
+        "@o",
+        "@v",
+        "@f",
+        "null point",
+        "pick",
+        "details",
+        "pill"
       ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Choose positioning source:</b> at the top of <b>Geometry</b>, select <b>Points</b> (PAKMA point binding, default for new shapes) or <b>Formula</b> (JPAKMA X/Y/Width/Height formulas).</li><li><b>Points mode (P1/P2/P3/Points):</b> pick P1/P2/P3 in the diagram picker; choose from 5 modes (<i>Fixed, Absolute, Relative, Const. form, Rel. to</i>), Y-up Cartesian/Polar coordinates, <i>Null point</i>, and <i>Model variable × Factor + Phi0</i>.</li><li><b>Formula mode:</b> enter X, Y, Width, Height, pick a widget <b>Anchor</b>, and expand <i>Advanced</i> for Delta (Δ) or Shear angle.</li></ol>",
+          "content_html": "<ol><li><b>Choose positioning source:</b> at the top of <b>Geometry</b>, select <b>Points (P1/P2)</b> (PAKMA point binding, default for new shapes) or <b>Location (Formula)</b> (X/Y &amp; size formulas).</li><li><b>Points mode (P1/P2/P3):</b> pick P1/P2/P3 in the diagram picker; choose from 4 modes (<i>Fixed, Relative, Absolute, Rel. to P1/P2</i>) with Y-up Cartesian/Polar coordinates. The <b>two-step selector (Object → Property)</b> stacks vertically to avoid clipping and filters properties by context (anchors appear only in <i>Absolute + Cartesian + Constant</i>). On the canvas, high-contrast <b>P1/P2/P3</b> pill labels automatically stay outside the shape and upright under rotation.</li><li><b>Null point:</b> hides automatically when unused (shown for <i>Displace</i>, <i>Polar</i>, or variable bindings). Click <b>Pick...</b> to pick coordinates directly on the workspace, or type <b>@o</b> / <b>@v</b> in the x/y fields to extract exact static numeric values from animation objects or model variables.</li><li><b>Formula mode:</b> enter X, Y, Width, Height (with quick <b>@</b> / <b>@v</b> / <b>@f</b> / <b>@o</b> triggers), pick a widget <b>Anchor</b>, and expand <i>Advanced</i> for Delta (Δ) or Shear angle.</li></ol>",
           "tips": [
             "Common mistake: typing a formula into X without checking which anchor is selected; the coordinate refers to that anchor, not to the top-left corner."
           ]
@@ -1398,7 +1487,7 @@
             }
           ],
           "tips": [
-            "The system validates formulas in real time: a green 'valid syntax' line means the formula is correct; a red line means a missing bracket or an undeclared variable."
+            "Unified real-time formula validation keeps a stable zero-jump layout: valid fields stay neutral; errors/warnings show a colored border and a <b>Details</b> popover button with the full diagnostic message."
           ]
         }
       ],
@@ -1446,7 +1535,11 @@
         "skalen",
         "scales",
         "axis",
-        "range"
+        "range",
+        "2 columns",
+        "0 = auto",
+        "step",
+        "auto-scale"
       ],
       "widget_classes": [],
       "sections": [
@@ -1460,6 +1553,12 @@
         {
           "heading": "Defining the Graph Viewport",
           "content_html": "<p>Lets the user fix the observed range or choose a linear/logarithmic scale mode suited to the problem.</p>"
+        },
+        {
+          "heading": "Parallel X/Y Columns & Auto Step",
+          "content_html": "<p><b>Skalen Properties</b> displays <b>X</b> and <b>Y</b> axis settings side by side in two columns. Enter <code>0</code> for automatic tick spacing (<i>0 = auto</i>); any non-zero step is preserved across run and reset. Min/Max bound edits apply immediately without clearing plotted curves.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1964,7 +2063,13 @@
         "input_assistance",
         "calculator",
         "variables",
-        "formula"
+        "formula",
+        "@",
+        "@v",
+        "@f",
+        "@o",
+        "snapshot",
+        "autocomplete"
       ],
       "widget_classes": [],
       "sections": [
@@ -1975,6 +2080,25 @@
             "The calculator accepts mathematical notation and converts it into computable syntax when you press the equals sign.",
             "Common mistake: typing function names from habit (arcsin, ln, PI) raises an error - use the names from the <i>Functions</i> list (asin, log, pi)."
           ]
+        },
+        {
+          "heading": "Quick Triggers @ / @v / @f / @o",
+          "content_html": "<p>Type <b>@</b> directly inside any formula field (or <i>Null point</i> x/y field) to open the category picker without opening the full Input Assistance dialog:</p>",
+          "items": [
+            {
+              "name": "@v (Variables & Constants)",
+              "description": "Lists exported Model variables, imported data-table columns, the custom time variable, and standard constants (pi, e). Inside Null point fields, selecting a variable inserts its exact static numeric value."
+            },
+            {
+              "name": "@f (Functions)",
+              "description": "Context-filtered math functions (numeric functions only for numeric fields; adds <code>str</code>/<code>format</code> for text fields)."
+            },
+            {
+              "name": "@o (Animation Objects)",
+              "description": "Two-step <code>&lt;Object&gt;.property</code> picker across all 37 widget types (including Video <code>duration</code>, <code>fps</code>, <code>totalframes</code>, <code>currentframe</code>; redundant <code>.x</code>/<code>.y</code> removed). Inserts a live link in animation geometry fields, and a static numeric snapshot for self, Model fields, or Null point fields."
+            }
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2070,7 +2194,11 @@
         "no_code",
         "events",
         "collision",
-        "rule"
+        "rule",
+        "filter",
+        "owner",
+        "preview",
+        "validation"
       ],
       "widget_classes": [],
       "sections": [
@@ -2081,6 +2209,12 @@
             "Supported actions include color/visibility/position changes, Set variable, Simulation control (Pause/Stop/Reset/Restart), and floating Show message banners.",
             "The legacy Event script tab inside Properties is hidden by default and only shown automatically for older files that already contain onChange scripts."
           ]
+        },
+        {
+          "heading": "Filtering, Live Preview & Unified Validation",
+          "content_html": "<p>The rule table updates <b>Enabled</b>, <b>Owner</b>, <b>Rule</b> (including <i>If</i> clauses), and <b>Status</b> live while editing, automatically recalculates <i>Owner</i>, and refreshes child fields when switching event/action types. Use <b>Filter</b> to narrow rules by model variable. All expression fields share unified formula validation with the <b>Details</b> popover.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2131,7 +2265,13 @@
         "multiimage",
         "video",
         "media",
-        "picture"
+        "picture",
+        "preview",
+        "sync",
+        "play",
+        "replay",
+        "duration",
+        "fps"
       ],
       "widget_classes": [
         "MultiImageWidget",
@@ -2145,6 +2285,12 @@
           "tips": [
             "Since v0.11.2, the Image tab appears exclusively on ImageWidget and MultiImageWidget."
           ]
+        },
+        {
+          "heading": "Video Lifecycle Sync & Preview",
+          "content_html": "<p><b>VideoWidget</b> stays fully synchronized with the simulation lifecycle: Play, Pause, Resume, Stop, Reset to the first frame, Step (F11), Replay (F10), and <i>Time speed-up</i>. Design mode displays the video's start frame, and Video Properties includes a <b>Preview</b> button. Videos also expose <code>duration</code>, <code>fps</code>, <code>totalframes</code>, and <code>currentframe</code> via <code>@o</code>.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [

@@ -117,6 +117,14 @@ class Widget(QGraphicsItem):
     # gioi han con 2 goc doi bang cach dat = TWO_CORNER_HANDLES.
     resize_handle_positions: tuple = ALL_HANDLES
 
+    # Ràng buộc kích thước tối thiểu & dải tỉ lệ (w/h) tuỳ chọn khi người dùng
+    # kéo tay nắm resize tương tác (None = dùng mặc định SHAPE_MIN_WIDTH/HEIGHT
+    # và không giới hạn tỉ lệ). Dùng cho các thiết bị đo để tránh quá dẹp/cao.
+    min_resize_width = None
+    min_resize_height = None
+    min_aspect_ratio = None
+    max_aspect_ratio = None
+
     # Phase 3: widget tham gia ràng buộc P1/P2 live (giải lại mỗi frame khi
     # chạy mô phỏng). Mặc định False; RectWidget bật True. Chỉ có tác dụng khi
     # khoá P1/P2 có trong model VÀ cờ AppSettings.point_binding_live() bật.
@@ -748,10 +756,17 @@ class Widget(QGraphicsItem):
         moves_top = pos in (HandlePosition.TOP_LEFT, HandlePosition.TOP, HandlePosition.TOP_RIGHT)
         moves_bottom = pos in (HandlePosition.BOTTOM_LEFT, HandlePosition.BOTTOM, HandlePosition.BOTTOM_RIGHT)
 
+        min_w = SHAPE_MIN_WIDTH
+        min_h = SHAPE_MIN_HEIGHT
+        if getattr(self, "min_resize_width", None) is not None:
+            min_w = max(SHAPE_MIN_WIDTH, float(self.min_resize_width))
+        if getattr(self, "min_resize_height", None) is not None:
+            min_h = max(SHAPE_MIN_HEIGHT, float(self.min_resize_height))
+
         if moves_left or moves_right:
             anchor_x = start.right() if moves_left else start.left()
             moving_x = (start.left() if moves_left else start.right()) + dx
-            w = max(SHAPE_MIN_WIDTH, abs(moving_x - anchor_x))
+            w = max(min_w, abs(moving_x - anchor_x))
             if moving_x >= anchor_x:
                 new_left, new_right = anchor_x, anchor_x + w
             else:
@@ -762,7 +777,7 @@ class Widget(QGraphicsItem):
         if moves_top or moves_bottom:
             anchor_y = start.bottom() if moves_top else start.top()
             moving_y = (start.top() if moves_top else start.bottom()) + dy
-            h = max(SHAPE_MIN_HEIGHT, abs(moving_y - anchor_y))
+            h = max(min_h, abs(moving_y - anchor_y))
             if moving_y >= anchor_y:
                 new_top, new_bottom = anchor_y, anchor_y + h
             else:
@@ -775,7 +790,7 @@ class Widget(QGraphicsItem):
         # KHOA TI LE ngang:doc khi keo GOC - chi cho widget dat keep_aspect_ratio
         # (dong ho Analog, Nhiet ke): keo to/thu thi rong va cao cung tang/giam
         # theo ti le hien tai, khong keo lech lam méo hinh (mat tron -> elip, bau
-        # tron -> méo). Keo CANH giua van tu do (khong roi vao day).
+        # tron -> méo). Keo CANH giua van tu do (tru khi widget dat min/max_aspect_ratio).
         _corner = (HandlePosition.TOP_LEFT, HandlePosition.TOP_RIGHT,
                    HandlePosition.BOTTOM_LEFT, HandlePosition.BOTTOM_RIGHT)
         if getattr(self, "keep_aspect_ratio", False) and pos in _corner:
@@ -785,10 +800,17 @@ class Widget(QGraphicsItem):
                 aspect = sw / sh
                 # truc nao lech ty le nhieu hon -> chu dao
                 if abs(r.width() - sw) / sw >= abs(r.height() - sh) / sh:
-                    new_w = max(SHAPE_MIN_WIDTH, r.width())
+                    new_w = max(min_w, r.width())
                     new_h = new_w / aspect
                 else:
-                    new_h = max(SHAPE_MIN_HEIGHT, r.height())
+                    new_h = max(min_h, r.height())
+                    new_w = new_h * aspect
+                # Bảo đảm cả hai trục đều không tụt dưới min_w / min_h khi kéo góc.
+                if new_w < min_w:
+                    new_w = min_w
+                    new_h = new_w / aspect
+                if new_h < min_h:
+                    new_h = min_h
                     new_w = new_h * aspect
                 # dinh lai r, giu co dinh canh/goc DOI LAP (neo)
                 r = QRectF(self._drag_start_rect)
@@ -800,6 +822,31 @@ class Widget(QGraphicsItem):
                     r.setTop(r.bottom() - new_h)
                 else:
                     r.setBottom(r.top() + new_h)
+        elif pos not in _corner:
+            min_ar = getattr(self, "min_aspect_ratio", None)
+            max_ar = getattr(self, "max_aspect_ratio", None)
+            if (min_ar is not None or max_ar is not None) and r.width() > 0 and r.height() > 0:
+                cw, ch = r.width(), r.height()
+                if moves_left or moves_right:
+                    lo_w = max(min_w, ch * float(min_ar)) if min_ar is not None else min_w
+                    hi_w = ch * float(max_ar) if max_ar is not None else None
+                    clamped_w = max(lo_w, cw)
+                    if hi_w is not None:
+                        clamped_w = min(max(lo_w, hi_w), clamped_w)
+                    if moves_left:
+                        r.setLeft(r.right() - clamped_w)
+                    else:
+                        r.setRight(r.left() + clamped_w)
+                elif moves_top or moves_bottom:
+                    lo_h = max(min_h, cw / float(max_ar)) if max_ar is not None else min_h
+                    hi_h = cw / float(min_ar) if min_ar is not None else None
+                    clamped_h = max(lo_h, ch)
+                    if hi_h is not None:
+                        clamped_h = min(max(lo_h, hi_h), clamped_h)
+                    if moves_top:
+                        r.setTop(r.bottom() - clamped_h)
+                    else:
+                        r.setBottom(r.top() + clamped_h)
 
         # GIU bat buoc _rect LUON dinh tam tren pos() - toan bo he toa do / neo /
         # model.x cua vat khoi gia dinh dieu nay (pos = TAM, model.x/y = goc
@@ -2147,6 +2194,15 @@ class Widget(QGraphicsItem):
             if geometry.kind == "fromto" and hasattr(self, "set_endpoints"):
                 try:
                     p1, p2 = coords[points[0]], coords[points[1]]
+                    if force_design:
+                        from util.constants import (
+                            ATTR_TERM_X_START, ATTR_TERM_Y_START,
+                            ATTR_TERM_X_END, ATTR_TERM_Y_END,
+                        )
+                        for _tk in (ATTR_TERM_X_START, ATTR_TERM_Y_START,
+                                    ATTR_TERM_X_END, ATTR_TERM_Y_END):
+                            if _tk in mdl.data or _tk in mdl.properties:
+                                mdl.remove(_tk)
                     self.set_endpoints(
                         QPointF(p1[0], p1[1]),
                         QPointF(p2[0], p2[1]),

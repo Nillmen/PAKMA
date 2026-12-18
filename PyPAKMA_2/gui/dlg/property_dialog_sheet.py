@@ -217,6 +217,15 @@ class PropertyDialogSheet(QWidget):
                             vars_list.append(self._model_var_label(name, wm))
                     except (ValueError, TypeError):
                         vars_list.append(self._model_var_label(name, wm))
+        if doc is not None:
+            from model.data_table import load_model_data_table
+            tbl = load_model_data_table(doc)
+            if tbl is not None and tbl.is_active():
+                existing = {v.lower() for v in vars_list}
+                for col in tbl.variable_names():
+                    if col.lower() not in existing:
+                        vars_list.append(col)
+                        existing.add(col.lower())
         result = sorted(vars_list)
         if owner is not None:
             try:
@@ -240,6 +249,15 @@ class PropertyDialogSheet(QWidget):
                     continue
                 if pid == "PM" or "PM" in cls_name or getattr(wm, "IS_PM_WIDGET", False):
                     vars_list.append(self._model_var_label(name, wm))
+        if doc is not None:
+            from model.data_table import load_model_data_table
+            tbl = load_model_data_table(doc)
+            if tbl is not None and tbl.is_active():
+                existing = {v.lower() for v in vars_list}
+                for col in tbl.variable_names():
+                    if col.lower() not in existing:
+                        vars_list.append(col)
+                        existing.add(col.lower())
         result = sorted(vars_list)
         if owner is not None:
             try:

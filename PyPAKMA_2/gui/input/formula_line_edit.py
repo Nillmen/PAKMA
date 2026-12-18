@@ -111,6 +111,7 @@ class FormulaLineEdit(QLineEdit):
         *,
         allow_empty: Optional[bool] = None,
         object_ref_mode: Optional[str] = None,
+        var_ref_mode: str = "live",
     ):
         super().__init__(parent)
         self.scope: str = scope  # "model" hoặc "animation"
@@ -121,6 +122,8 @@ class FormulaLineEdit(QLineEdit):
         #   - "static": Model / bieu thuc khong giai <obj>.prop (luon chen so tinh)
         #   - "none"  : Chi @v + @f (an @o, vd Event Board / Plotter3D z=f(x,y))
         self._object_ref_mode: Optional[str] = object_ref_mode
+        # Che do tham chieu bien @v: "live" (chen ten bien) hoac "static" (chen gia tri so tinh, vd Null point).
+        self._var_ref_mode: str = "static" if var_ref_mode == "static" else "live"
         self.allowed_variables: Set[str] = set(allowed_variables or [])
         self.model_variables: Set[str] = set(model_variables or [])
         self.status_label: Optional[QLabel] = None
@@ -1154,8 +1157,12 @@ class FormulaLineEdit(QLineEdit):
         #    Gõ tiếp v/f/o (hoac click chon 1 dong) se vao thang nhom do.
         ref_mode = self.effective_object_ref_mode()
         if match and trigger_mode == "" and query == "":
-            items.append(("@v", COMPLETER_BADGE_COLORS["var"], "@v",
-                          tr("completer.cat_variables", "Access variables"), False))
+            var_cat_desc = (
+                tr("completer.cat_variables_static", "Model variables (insert static value)")
+                if self._var_ref_mode == "static"
+                else tr("completer.cat_variables", "Access variables")
+            )
+            items.append(("@v", COMPLETER_BADGE_COLORS["var"], "@v", var_cat_desc, False))
             items.append(("@f", COMPLETER_BADGE_COLORS["fn"], "@f",
                           tr("completer.cat_functions", "Access functions"), False))
             if ref_mode == "live" and self._get_scene():
@@ -1185,8 +1192,36 @@ class FormulaLineEdit(QLineEdit):
             seen: Set[str] = set()
 
             # 2a. Cac bien hop le theo ngu canh (lien ket day / output animation).
-            for var_name in sorted(self.allowed_variables):
-                items.append(("var", COMPLETER_BADGE_COLORS["var"], var_name, scope_desc, False))
+            #     Khi var_ref_mode="static" (vd Null point), mo ca bien model chua export
+            #     de nguoi dung trich xuat nhanh gia tri so (x0, y0, g, L0...).
+            var_pool = (
+                set(self.allowed_variables) | set(self.model_variables)
+                if self._var_ref_mode == "static"
+                else set(self.allowed_variables)
+            )
+            static_fmt = None
+            static_cls = None
+            if self._var_ref_mode == "static":
+                from gui.input.formula_state_classifier import classify_formula, FormulaState
+                from util.math_util import format_number as _fmt_num
+                static_cls = (classify_formula, FormulaState)
+                static_fmt = _fmt_num
+            for var_name in sorted(var_pool):
+                desc = scope_desc
+                if static_cls is not None:
+                    try:
+                        st, val = static_cls[0](
+                            var_name,
+                            doc=self._get_document(),
+                            scene=self._get_scene(),
+                            widget=self._get_owner_widget(),
+                            expect_number=True,
+                        )
+                        if st == static_cls[1].DETERMINED and val is not None:
+                            desc = f"= {static_fmt(val)}"
+                    except Exception:
+                        pass
+                items.append(("var", COMPLETER_BADGE_COLORS["var"], var_name, desc, False))
                 seen.add(var_name.lower())
 
             # 2b. Bien thoi gian ngam dinh (t, dt hoac ten tuy bien trong Project Options).
@@ -1356,6 +1391,23 @@ class FormulaLineEdit(QLineEdit):
         if is_function:
             insert_str = f"{text}()"
             closing_offset = 1  # Đặt con trỏ vào giữa ()
+        elif self._var_ref_mode == "static":
+            # Trich xuat gia tri so tinh chinh xac cua bien/hang Model (vd @v -> x0 => 120.5).
+            insert_str = text
+            try:
+                from gui.input.formula_state_classifier import classify_formula, FormulaState
+                from util.math_util import format_number
+                st, val = classify_formula(
+                    text,
+                    doc=self._get_document(),
+                    scene=self._get_scene(),
+                    widget=self._get_owner_widget(),
+                    expect_number=True,
+                )
+                if st == FormulaState.DETERMINED and val is not None:
+                    insert_str = format_number(val)
+            except Exception:
+                pass
         else:
             insert_str = text
 

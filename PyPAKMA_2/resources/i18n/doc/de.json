@@ -74,7 +74,9 @@
         "dialog_measle_setup",
         "dialog_script_history",
         "dialog_version_history",
-        "dialog_inspector"
+        "dialog_inspector",
+        "dialog_settings",
+        "dialog_live_values"
       ]
     },
     {
@@ -136,7 +138,7 @@
         },
         {
           "heading": "Besonderheiten von PyPAKMA",
-          "content_html": "<p>PyPAKMA basiert vollständig auf <b>reinem OOP-PyQt6</b> mit 3 Arbeitsbereichen (<b>Animation</b>, <b>Model</b>, <b>Script</b>), umschaltbarer Oberfläche (<b>Vietnamesisch / Englisch / Deutsch</b>), No-Code-<b>Event Board</b>, vereinten <b>P1/P2/P3</b>-Punktbindungen im Geometrie-Tab, GPU-beschleunigten <b>PyQtGraph</b>-Graphen und <b>NumPy</b>-Solvern bei voller Kompatibilität zu JPAKMA <code>.pap</code>- und <code>.pm</code>-Dateien.</p>"
+          "content_html": "<p>PyPAKMA basiert vollständig auf <b>reinem OOP-PyQt6</b> mit 3 Arbeitsbereichen (<b>Animation</b>, <b>Model</b>, <b>Script</b>), umschaltbarer Oberfläche (<b>Vietnamesisch / Englisch / Deutsch</b>), No-Code-<b>Event Board</b>, vereinten <b>P1/P2/P3</b>-Punktbindungen im Geometrie-Tab, nativen Qt-<b>QPainter</b>-2D-Graphen und <b>NumPy</b>-Solvern bei voller Kompatibilität zu JPAKMA <code>.pap</code>- und <code>.pm</code>-Dateien.</p>"
         }
       ],
       "related_topics": [
@@ -255,7 +257,14 @@
         "pme",
         "konstante",
         "funktion",
-        "cumulate"
+        "cumulate",
+        "import",
+        "csv",
+        "tsv",
+        "xlsx",
+        "excel",
+        "datentabelle",
+        "werte"
       ],
       "widget_classes": [
         "PMView"
@@ -325,6 +334,23 @@
           "tips": [
             "Für Cumulate- und Function-Blöcke muss die Option 'Output in animation' aktiviert sein, wenn ihre Variable Koordinaten oder Größen im Animation-Tab steuern soll."
           ]
+        },
+        {
+          "heading": "Datentabelle importieren (CSV / TSV / XLSX) & Live-Werte",
+          "content_html": "<p>Die obere Werkzeugleiste im Modell-Tab bietet zwei Werkzeuge für Tabellendaten:</p>",
+          "items": [
+            {
+              "name": "Daten importieren...",
+              "description": "Lädt eine CSV-, TSV- oder Excel-Datei (.xlsx), um die Simulation tabellengesteuert statt über DGL-Formeln auszuführen. Unterstützt automatische Trennzeichen- (<code>,</code>, <code>;</code>, Tab) und Dezimalerkennung, Zeitspaltenwahl (oder automatisch <code>t0 + i·dt</code>) sowie optionale <b>lineare Interpolation bei festem dt</b>. Importierte Spalten erscheinen automatisch in <code>@v</code>, Punkten (P1/P2), Messgeräten und Graphen; anders benannte Funktionsblöcke berechnen weiterhin abgeleitete Größen."
+            },
+            {
+              "name": "Werte... (Live-Werte)",
+              "description": "Zeigt jede Modellvariable (und importierte Tabellenspalte) pro Simulationsschritt an, filtert sichtbare Spalten und exportiert nach CSV."
+            }
+          ],
+          "tips": [
+            "Ist der Tabellenmodus aktiv, erscheint oben im Modell-Tab ein blaues Banner (mit Schaltfläche Konfigurieren...), sodass Sie ihn jederzeit prüfen oder wieder deaktivieren können."
+          ]
         }
       ],
       "related_topics": [
@@ -344,7 +370,10 @@
         "scriptview",
         "pascl",
         "editor",
-        "compiler"
+        "compiler",
+        "schreibgeschützt",
+        "aktuellen code übernehmen",
+        "extensions"
       ],
       "widget_classes": [
         "ScriptView"
@@ -377,6 +406,12 @@
               "description": "Einen Dialog zum Vergleich der Skript-Revisionshistorie öffnen."
             }
           ]
+        },
+        {
+          "heading": "Schreibschutz & Aktuellen Code übernehmen",
+          "content_html": "<p>Im automatischen/DGL-Modus sind <b>Script</b>, <b>Extensions</b> und ältere <b>Event-Skripte</b> schreibgeschützt gesperrt und zeigen ein Hinweisbanner zu den <b>Projektoptionen</b>. Beim Wechsel zu manuellem Skripting kopiert <b>Aktuellen Code übernehmen</b> den generierten PASCL-Code (inkl. Modell + Event Board) als Ausgangspunkt.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -393,7 +428,12 @@
         "werkzeugleiste",
         "aktionen",
         "menue",
-        "schaltflaechen"
+        "schaltflaechen",
+        "live-werte",
+        "daten importieren",
+        "event board",
+        "fortschritt",
+        "abbrechen"
       ],
       "widget_classes": [],
       "sections": [
@@ -508,6 +548,18 @@
               "description": "Hilfedialog, Benutzerhandbuch und Versionsverlauf öffnen (kein Tastenkürzel).",
               "item_type": "Action",
               "default_val": null
+            },
+            {
+              "name": "Event Board (Animation-Tab)",
+              "description": "Öffnet den No-Code-Regelleditor für interaktive Ereignisse (mit Variablenfilter und Live-Vorschau)."
+            },
+            {
+              "name": "Werte... / Daten importieren... (Modell-Tab)",
+              "description": "Öffnet die Live-Wertetabelle oder importiert eine CSV/TSV/XLSX-Tabelle für tabellengesteuerte Simulationen."
+            },
+            {
+              "name": "Fortschrittsdialog & Abbrechen",
+              "description": "Längere Vorgänge (Kompilieren, Mehrfachlöschen, Laden vieler Bilder) zeigen einen Wartecursor und einen abbrechbaren Fortschrittsdialog."
             }
           ]
         }
@@ -620,7 +672,13 @@
         "vieleck",
         "polygon",
         "ecken",
-        "form"
+        "form",
+        "form erhalten",
+        "lupe",
+        "master-detail",
+        "relative",
+        "anker",
+        "pill"
       ],
       "widget_classes": [
         "PolygonWidget",
@@ -631,12 +689,12 @@
           "heading": "Schritt-für-Schritt-Anleitung",
           "content_html": "<ol><li><b>Polygon:</b> Rechtsklick → <b>Pfad bearbeiten</b> zum Ziehen/Einfügen von Ecken oder <b>Eckenzahl...</b> (3–30 Ecken); im Reiter <b>Geometrie</b> bietet die Tabelle <i>Punkte</i> Variablenbindung × Faktor.</li><li><b>Dreieck:</b> unterstützt 3 freie Eckpunkte <b>P1 / P2 / P3</b> im Punktwähler des Reiters <b>Geometrie</b> sowie den Orientierungs-Tab.</li></ol>",
           "tips": [
-            "Häufiger Fehler: das Ändern der Eckenzahl baut alle Ecken auf der Ellipse neu auf. Zuerst die Eckenzahl festlegen und danach die Ecken ziehen."
+            "Beim Ändern der Eckenzahl bleibt die <b>bestehende Polygonform erhalten</b>, statt alle Ecken auf einer Ellipse neu aufzubauen."
           ]
         },
         {
           "heading": "Eckenbearbeitung (Vertex Editing)",
-          "content_html": "<p>Ecken hinzufügen, einzelne Ecken verschieben und die Koordinaten jedes Eckpunkts ersetzen, um realistische Objekte wie schiefe Keile, Boote oder Hebelarme zu formen.</p>"
+          "content_html": "<p>Bearbeiten Sie Ecken über die <b>Master-Detail</b>-Tabelle und den <b>PolygonVertexPicker</b> mit Zoom/Pan-Lupe. Unterstützt <i>Relative</i>-Modus, Ankerauswahl, eigene Formeln pro Ecke (<code>P1..PN</code>) und Pill-Labels auf der Zeichenfläche.</p>"
         }
       ],
       "related_topics": [
@@ -713,7 +771,9 @@
         "vektor",
         "kraft",
         "geschwindigkeit",
-        "beschleunigung"
+        "beschleunigung",
+        "7 stile",
+        "pfeilspitze"
       ],
       "widget_classes": [
         "ArrowWidget",
@@ -750,6 +810,12 @@
               "description": "Eine Pfeilkette (Spitze an Fuß), die eine resultierende Kraft oder ein Vektorpolygon darstellt."
             }
           ]
+        },
+        {
+          "heading": "7 Spitzen- / Fußstile für VectorWidget",
+          "content_html": "<p><b>Vektor-Eigenschaften</b> bieten 7 klare Stile für Spitze und Fuß: <i>Keiner</i>, <i>Pfeilspitze</i>, <i>Spreizfuß</i>, <i>Plattfuß</i>, <i>Ring</i>, <i>Haken links</i> und <i>Haken rechts</i>. (Ältere <code>.pap</code>-Dateien mit Stil <i>Heuer</i> werden beim Laden automatisch auf <i>Pfeilspitze</i> abgebildet.)</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -797,7 +863,13 @@
         "graph",
         "pyqtgraph",
         "kurven",
-        "skalen"
+        "skalen",
+        "legende",
+        "auto-scale",
+        "schrittweite",
+        "label x",
+        "label y",
+        "qpainter"
       ],
       "widget_classes": [
         "GraphWidget"
@@ -811,8 +883,8 @@
           ]
         },
         {
-          "heading": "Optimierte Darstellung mit PyQtGraph",
-          "content_html": "<p>In PyPAKMA 2.0 nutzt <b>GraphWidget</b> die direkt auf der GPU laufende PyQtGraph-Bibliothek. Hunderttausende Datenpunkte werden mit 60 FPS flüssig gezeichnet, ohne die Anwendung zu blockieren.</p>",
+          "heading": "2D-Darstellung & Achsenlayout",
+          "content_html": "<p><b>GraphWidget</b> zeichnet gestochen scharfe 2D-Diagramme mit nativem Qt-<code>QPainter</code>: horizontale <b>Legende</b> oben außerhalb des Zeichenbereichs, <code>label x</code>/<code>label y</code> an den positiven Achsenspitzen, überlappungsfreie Teilstriche und Erhalt gezeichneter Kurvenpunkte bei Skalenänderungen. <b>Auto-scale</b> respektiert nicht-negative Bereiche (kein negativer Überhang bei Min ≥ 0) und behält benutzerdefinierte Schrittweiten nach Lauf und Reset bei.</p>",
           "items": [
             {
               "name": "Scales",
@@ -849,7 +921,11 @@
         "messgeraet",
         "zeiger",
         "thermometer",
-        "lineal"
+        "lineal",
+        "präfix",
+        "seitenverhältnis",
+        "skala",
+        "x ="
       ],
       "widget_classes": [
         "AnalogGaugeWidget",
@@ -910,6 +986,12 @@
               "description": "2D-Koordinatengitter als räumliches Bezugssystem."
             }
           ]
+        },
+        {
+          "heading": "Proportionale Skalierung & Digital-Präfix",
+          "content_html": "<p>Messgeräte zeichnen proportional zum Rahmen mit automatisch angepasster Schrift und minimalem Leerraum: <b>AnalogGauge</b> nutzt einen echten Kreisbogen (keine Ellipsenverzerrung) und <b>Thermometer</b> zentriert Röhre, Skala und Zahlen – beide besitzen 4 Eck-Anfasser zur Proportionserhaltung. <b>DigitGauge</b> und <b>LinearGauge</b> begrenzen das Seitenverhältnis beim Ziehen an Kanten. <b>ScaleWidget</b> verankert die Grundlinie am unteren/linken Rand ohne ungenutzte Hälfte.</p><p>In den Eigenschaften von <b>DigitGaugeWidget</b> (Tab <i>Digits</i>) lässt sich <b>Präfix anzeigen (z.B. x = ...)</b> aktivieren, um ein anpassbares Präfix direkt vor dem LED-Wert anzuzeigen (z.B. <code>x = </code>, <code>v = </code>, <code>T = </code>); die Schriftgröße passt sich automatisch der Breite an.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1358,13 +1440,20 @@
         "koordinaten",
         "eigenschaften",
         "position",
-        "formel"
+        "formel",
+        "@o",
+        "@v",
+        "@f",
+        "nullpunkt",
+        "wählen",
+        "details",
+        "pill"
       ],
       "widget_classes": [],
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Quelle wählen:</b> oben im Reiter <b>Geometrie</b> zwischen <b>Punkte</b> (PAKMA-Punktbindung, Standard für neue Formen) und <b>Formel</b> (X/Y/Breite/Höhe) umschalten.</li><li><b>Punkte-Modus (P1/P2/P3/Punkte):</b> Punkt im Schema wählen; 5 Modi (<i>Fixed, Absolute, Relative, Const. form, Rel. to</i>), Y-aufwärts Kartesisch/Polar, <i>Nullpunkt</i> und <i>Modellvariable × Faktor + Phi0</i>.</li><li><b>Formel-Modus:</b> X, Y, Breite, Höhe eingeben, <b>Ankerpunkt</b> wählen und unter <i>Erweitert</i> Delta (Δ) oder Scherwinkel festlegen.</li></ol>",
+          "content_html": "<ol><li><b>Quelle wählen:</b> oben im Reiter <b>Geometrie</b> zwischen <b>Punkte (P1/P2)</b> (PAKMA-Punktbindung, Standard für neue Formen) und <b>Ort (Formel)</b> (X/Y- und Größenformeln) umschalten.</li><li><b>Punkte-Modus (P1/P2/P3):</b> Punkt im Schema wählen; 4 Modi (<i>Fixed, Relative, Absolute, Rel. to P1/P2</i>), Y-aufwärts Kartesisch/Polar. Die <b>zweistufige Auswahl (Objekt → Eigenschaft)</b> stapelt vertikal ohne Abschneiden und filtert kontextabhängig (Anker nur bei <i>Absolute + Cartesian + Constant</i>). Auf der Zeichenfläche bleiben kontrastreiche <b>P1/P2/P3</b>-Pill-Labels außerhalb der Form und bei Drehung aufrecht.</li><li><b>Nullpunkt:</b> wird automatisch ausgeblendet, wenn ungenutzt (sichtbar bei <i>Displace</i>, <i>Polar</i> oder Variablenbindung). Mit <b>Wählen...</b> Koordinaten direkt auf der Arbeitsfläche anklicken oder <b>@o</b> / <b>@v</b> in x/y tippen, um exakte statische Zahlenwerte aus Animationsobjekten oder Modellvariablen einzufügen.</li><li><b>Formel-Modus:</b> X, Y, Breite, Höhe eingeben (mit Schnellzugriff <b>@</b> / <b>@v</b> / <b>@f</b> / <b>@o</b>), <b>Ankerpunkt</b> wählen und unter <i>Erweitert</i> Delta (Δ) oder Scherwinkel festlegen.</li></ol>",
           "tips": [
             "Häufiger Fehler: eine Formel in X eintragen, ohne zu prüfen, welcher Ankerpunkt gewählt ist; die Koordinate bezieht sich auf diesen Anker, nicht auf die linke obere Ecke."
           ]
@@ -1399,7 +1488,7 @@
             }
           ],
           "tips": [
-            "Das System prüft Formeln in Echtzeit: Eine grüne Zeile 'gültige Syntax' bedeutet eine korrekte Formel; eine rote Zeile weist auf eine fehlende Klammer oder eine nicht deklarierte Variable hin."
+            "Die vereinheitlichte Echtzeit-Formelprüfung hält das Layout stabil (kein Springen): gültige Felder bleiben neutral; Fehler/Warnungen zeigen einen farbigen Rahmen und eine Schaltfläche <b>Details</b> mit der vollständigen Meldung."
           ]
         }
       ],
@@ -1447,7 +1536,11 @@
         "skalen",
         "achsen",
         "bereich",
-        "einheiten"
+        "einheiten",
+        "2 spalten",
+        "0 = auto",
+        "schrittweite",
+        "auto-scale"
       ],
       "widget_classes": [],
       "sections": [
@@ -1461,6 +1554,12 @@
         {
           "heading": "Sichtbereich des Diagramms festlegen",
           "content_html": "<p>Ermöglicht es, den beobachteten Bereich zu fixieren oder einen linearen/logarithmischen Skalenmodus passend zur Aufgabe zu wählen.</p>"
+        },
+        {
+          "heading": "Parallele X/Y-Spalten & automatische Schrittweite",
+          "content_html": "<p><b>Skalen Properties</b> ordnet die Einstellungen für <b>X</b>- und <b>Y</b>-Achse nebeneinander in zwei Spalten an. Der Wert <code>0</code> aktiviert automatische Teilstrichabstände (<i>0 = auto</i>); Werte ungleich 0 bleiben nach Lauf und Reset erhalten. Änderungen an Min/Max wirken sofort, ohne vorhandene Kurven zu löschen.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1965,7 +2064,13 @@
         "eingabehilfe",
         "rechner",
         "variablen",
-        "formel"
+        "formel",
+        "@",
+        "@v",
+        "@f",
+        "@o",
+        "snapshot",
+        "autovervollständigung"
       ],
       "widget_classes": [],
       "sections": [
@@ -1976,6 +2081,25 @@
             "Der Rechner akzeptiert mathematische Schreibweisen und wandelt sie beim Drücken des Gleichheitszeichens in rechenbare Syntax um.",
             "Häufiger Fehler: Funktionsnamen aus Gewohnheit tippen (arcsin, ln, PI) führt zu einem Fehler - die Namen aus der Liste <i>Funktionen</i> verwenden (asin, log, pi)."
           ]
+        },
+        {
+          "heading": "Schnellzugriff @ / @v / @f / @o",
+          "content_html": "<p>Tippen Sie <b>@</b> direkt in ein beliebiges Formelfeld (oder <i>Nullpunkt</i>-Feld), um das Kategorienmenü ohne Eingabehilfe-Dialog zu öffnen:</p>",
+          "items": [
+            {
+              "name": "@v (Variablen & Konstanten)",
+              "description": "Zeigt exportierte Modellvariablen, importierte Tabellenspalten, die benutzerdefinierte Zeitvariable sowie Standardkonstanten (pi, e). In Nullpunkt-Feldern wird direkt der exakte statische Zahlenwert eingefügt."
+            },
+            {
+              "name": "@f (Funktionen)",
+              "description": "Kontextgefilterte Funktionen (nur numerische Funktionen in Zahlenfeldern; zusätzlich <code>str</code>/<code>format</code> in Textfeldern)."
+            },
+            {
+              "name": "@o (Animationsobjekte)",
+              "description": "Zweistufige Auswahl <code>&lt;Objekt&gt;.Eigenschaft</code> für alle 37 Widget-Typen (inkl. Video <code>duration</code>, <code>fps</code>, <code>totalframes</code>, <code>currentframe</code>; redundante <code>.x</code>/<code>.y</code> entfernt). In Animations-Geometriefeldern als Live-Verknüpfung; für das eigene Objekt, im Modell-Tab oder im Nullpunkt als statischer Zahlenwert."
+            }
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2071,7 +2195,11 @@
         "no_code",
         "ereignisse",
         "kollision",
-        "regel"
+        "regel",
+        "filter",
+        "owner",
+        "vorschau",
+        "prüfung"
       ],
       "widget_classes": [],
       "sections": [
@@ -2082,6 +2210,12 @@
             "Unterstützte Aktionen umfassen Farb-/Sichtbarkeits-/Positionsänderungen, Set variable, Simulationssteuerung (Pause/Stop/Reset/Restart) und Hinweisbanner.",
             "Der veraltete Event-Script-Tab in den Eigenschaften ist standardmäßig ausgeblendet und erscheint nur bei älteren Projekten mit vorhandenem onChange-Code."
           ]
+        },
+        {
+          "heading": "Filter, Live-Vorschau & einheitliche Prüfung",
+          "content_html": "<p>Die Regeltabelle aktualisiert <b>Enabled</b>, <b>Owner</b>, <b>Rule</b> (inkl. <i>If</i>-Bedingungen) und <b>Status</b> live beim Bearbeiten, berechnet <i>Owner</i> automatisch neu und aktualisiert Unterfelder beim Typwechsel. Über <b>Filter</b> lassen sich Regeln nach Modellvariablen eingrenzen. Alle Ausdrucksfelder nutzen die einheitliche Formelprüfung mit <b>Details</b>-Popover.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2132,7 +2266,13 @@
         "multiimage",
         "video",
         "medien",
-        "bild"
+        "bild",
+        "vorschau",
+        "synchron",
+        "play",
+        "replay",
+        "duration",
+        "fps"
       ],
       "widget_classes": [
         "MultiImageWidget",
@@ -2146,6 +2286,12 @@
           "tips": [
             "Seit Version 0.11.2 erscheint der Reiter Bild ausschließlich bei ImageWidget und MultiImageWidget."
           ]
+        },
+        {
+          "heading": "Video-Synchronisation & Vorschau",
+          "content_html": "<p><b>VideoWidget</b> ist vollständig mit dem Simulationszyklus synchronisiert: Start, Pause, Fortsetzen, Stopp, Zurücksetzen auf das Startbild, Einzelschritt (F11), Replay (F10) und <i>Zeitfaktor</i>. Im Entwurfsmodus wird das Startbild angezeigt, und die Video-Eigenschaften bieten eine <b>Vorschau</b>-Schaltfläche. Über <code>@o</code> stehen <code>duration</code>, <code>fps</code>, <code>totalframes</code> und <code>currentframe</code> bereit.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [

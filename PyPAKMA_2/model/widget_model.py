@@ -31,8 +31,10 @@ class _VersionedDict(dict):
         self.version += 1
 
     def pop(self, *args):
+        existed = bool(args) and (args[0] in self)
         res = super().pop(*args)
-        self.version += 1
+        if existed:
+            self.version += 1
         return res
 
     def popitem(self):
@@ -47,6 +49,11 @@ class _VersionedDict(dict):
             self.version += 1
         return res
 
+    def __ior__(self, other):
+        res = super().__ior__(other)
+        self.version += 1
+        return res
+
 
 class WidgetModel:
     """
@@ -57,6 +64,7 @@ class WidgetModel:
         self.data: dict[str, Any] = _VersionedDict()
         self._data_lower: dict[str, Any] = {}
         self._data_cache_ver: int = -1
+        self._data_cache_obj = None
         self.doc = None
         if not isinstance(name, str):
             # Hỗ trợ cú pháp khởi tạo Java: WidgetModel(doc, name)
@@ -76,6 +84,7 @@ class WidgetModel:
         self.properties: dict[str, Any] = _VersionedDict()
         self._props_lower: dict[str, Any] = {}
         self._props_cache_ver: int = -1
+        self._props_cache_obj = None
 
     def get(self, key: str, default: Any = None) -> Any:
         """Lấy giá trị thuộc tính theo khóa (tương thích Java Model.get)."""
@@ -84,7 +93,7 @@ class WidgetModel:
         key_low = str(key).lower()
         data = self.data
         if isinstance(data, _VersionedDict):
-            if self._data_cache_ver != data.version:
+            if self._data_cache_obj is not data or self._data_cache_ver != data.version:
                 lower_map = {}
                 for k, v in data.items():
                     lk = k.lower()
@@ -92,6 +101,7 @@ class WidgetModel:
                         lower_map[lk] = v
                 self._data_lower = lower_map
                 self._data_cache_ver = data.version
+                self._data_cache_obj = data
             if key_low in self._data_lower:
                 return self._data_lower[key_low]
         else:
@@ -102,7 +112,7 @@ class WidgetModel:
             return getattr(self, key)
         props = self.properties
         if isinstance(props, _VersionedDict):
-            if self._props_cache_ver != props.version:
+            if self._props_cache_obj is not props or self._props_cache_ver != props.version:
                 lower_map = {}
                 for k, v in props.items():
                     lk = k.lower()
@@ -110,6 +120,7 @@ class WidgetModel:
                         lower_map[lk] = v
                 self._props_lower = lower_map
                 self._props_cache_ver = props.version
+                self._props_cache_obj = props
             if key_low in self._props_lower:
                 return self._props_lower[key_low]
         else:

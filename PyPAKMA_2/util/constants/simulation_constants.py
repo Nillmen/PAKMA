@@ -38,6 +38,7 @@ ATTR_FRAME_SIZE = "frameSize"
 ATTR_RESTORE_FRAME_SIZE = "restoreFrameSize"
 ATTR_RUN_LOOP = "loopMode"
 ATTR_MODEL_IN_ANIMATION = "modelInAnimation"
+ATTR_MODEL_DATA_TABLE = "modelDataTable"
 
 # Giá trị mặc định chuẩn Java JPAKMA
 DEFAULT_SIM_PROGRAM_OPTION = 0       # 0: Euler, 1: Runge-Kutta 4

@@ -33,6 +33,7 @@ from util.dash_utils import parse_dash_pattern
 from util.math_util import format_number
 from util.shape_style import border_width
 from util import scale_ticks
+from util.text_scale import scaled_font_size
 
 
 class ScaleWidget(Widget):
@@ -57,6 +58,8 @@ class ScaleWidget(Widget):
     PREFIX = SHAPE_PREFIX_SCALE
     # P1/P2 (adapter bbox): 2 góc hộp bao — như rect/oval.
     supports_point_binding = True
+    min_resize_width = 40.0
+    min_resize_height = 24.0
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_SCALE}1", parent=None,
                  width: float = SCALE_DEFAULT_WIDTH, height: float = SCALE_DEFAULT_HEIGHT):
@@ -344,14 +347,18 @@ class ScaleWidget(Widget):
         return self._rect.adjusted(-extra_h, -extra_v, extra_h, extra_v)
 
     def _geometry(self):
-        """Trả về (điểm đầu, điểm cuối) của đường thang."""
+        """Trả về (điểm đầu, điểm cuối) của đường thang (neo sát mép để không thừa 50% khoảng trống)."""
         r = self.rect()
+        depth = max(1.0, r.width() if self.is_vertical() else r.height())
+        pad = max(3.0, min(6.0, depth * 0.10))
         if self.is_vertical():
-            p0 = QPointF(r.center().x(), r.bottom())
-            p1 = QPointF(r.center().x(), r.top())
+            x = r.left() + pad
+            p0 = QPointF(x, r.bottom())
+            p1 = QPointF(x, r.top())
         else:
-            p0 = QPointF(r.left(), r.center().y())
-            p1 = QPointF(r.right(), r.center().y())
+            y = r.bottom() - pad
+            p0 = QPointF(r.left(), y)
+            p1 = QPointF(r.right(), y)
         return p0, p1
 
     # ------------------------------------------------------------------
@@ -381,18 +388,20 @@ class ScaleWidget(Widget):
         painter.setPen(base_pen)
         painter.drawLine(p0, p1)
 
-        font = QFont(SHAPE_FONT_FAMILY)
-        font.setPointSize(SCALE_FONT_SIZE)
-        painter.setFont(font)
-
         span = (p1.y() - p0.y()) if vertical else (p1.x() - p0.x())
-        # Bề dày thực của thang chi phối chiều dài vạch chia.
-        depth = r.width() if vertical else r.height()
-        major_len = max(6.0, min(abs(span) * 0.30, depth * 0.45))
+        # Bề dày thực của thang chi phối cỡ chữ & chiều dài vạch chia để số nằm gọn trong khung.
+        depth = max(1.0, r.width() if vertical else r.height())
+        pad = max(3.0, min(6.0, depth * 0.10))
+        font = QFont(SHAPE_FONT_FAMILY)
+        font.setPointSize(scaled_font_size(SCALE_FONT_SIZE, depth, 42.0, min_size=6, max_factor=2.5))
+        painter.setFont(font)
+        label_box = float(painter.fontMetrics().height())
+        if vertical:
+            major_len = max(4.0, min(abs(span) * 0.25, depth * 0.30, 28.0))
+        else:
+            avail = max(4.0, depth - 2.0 * pad - label_box - 2.0)
+            major_len = max(4.0, min(abs(span) * 0.25, depth * 0.36, avail, 28.0))
         minor_len = major_len * 0.5
-
-        # 5 khoảng nhỏ giữa 2 vạch chính để thang đọc mượt như thước thật.
-        label_box = 16.0
         if self.pakma_mode():
             self._paint_value_ticks(painter, p0, p1, vmin, vmax, span,
                                     major_len, label_box, vertical, r, tick_col)

@@ -52,7 +52,8 @@ from gui.dlg.axis_var_selector import (
     collect_scene_anim_objects,
 )
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
-from gui.input.number_line_edit import NumberLineEdit
+from gui.input.formula_line_edit import FormulaLineEdit
+from gui.input.number_line_edit import NumberLineEdit, parse_number
 from util.coord_convention import y_scene_to_user, y_user_to_scene
 from util.constants import (
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
@@ -452,7 +453,18 @@ class PointBindingSheet(PropertyDialogSheet):
         self.combo_null_mode.setToolTip(tr(
             "dialog.point_tip_null",
             "Reference origin for Displace, Polar, or variable coordinates."))
+        self.btn_pick_null = QToolButton(mode_null_row)
+        self.btn_pick_null.setObjectName("pointNullPickBtn")
+        self.btn_pick_null.setText(tr("dialog.point_null_pick", "Pick..."))
+        self.btn_pick_null.setToolTip(tr(
+            "dialog.point_null_pick_tip",
+            "Click on the workspace to pick null point coordinates (Right-click / Esc to cancel).",
+        ))
+        self.btn_pick_null.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_pick_null.clicked.connect(self._on_pick_null_clicked)
+        self.btn_pick_null.setVisible(False)
         mode_null_lay.addWidget(self.combo_null_mode)
+        mode_null_lay.addWidget(self.btn_pick_null)
         mode_null_lay.addStretch(1)
         null_lay.addWidget(mode_null_row)
 
@@ -460,8 +472,22 @@ class PointBindingSheet(PropertyDialogSheet):
         null_abs_lay = QFormLayout(self.null_abs_row)
         null_abs_lay.setContentsMargins(0, 0, 0, 0)
         null_abs_lay.setHorizontalSpacing(8)
-        self.edit_null_x = NumberLineEdit(self.null_abs_row, "0")
-        self.edit_null_y = NumberLineEdit(self.null_abs_row, "0")
+        null_ph = tr("dialog.point_null_ph", "Number or @o / @v...")
+        null_tip = tr(
+            "dialog.point_null_tip",
+            "Enter a number, or type @o (animation object property) / @v (model value) "
+            "to extract an exact numeric coordinate.",
+        )
+        self.edit_null_x = FormulaLineEdit(
+            self.null_abs_row, scope="animation", object_ref_mode="static", var_ref_mode="static"
+        )
+        self.edit_null_y = FormulaLineEdit(
+            self.null_abs_row, scope="animation", object_ref_mode="static", var_ref_mode="static"
+        )
+        for _ned in (self.edit_null_x, self.edit_null_y):
+            _ned.setText("0")
+            _ned.setPlaceholderText(null_ph)
+            _ned.setToolTip(null_tip)
         self.lbl_null_x = QLabel("x:", self.null_abs_row)
         self.lbl_null_y = QLabel("y:", self.null_abs_row)
         self.lbl_null_x.setMinimumWidth(self._label_col_w)
@@ -738,8 +764,24 @@ class PointBindingSheet(PropertyDialogSheet):
             lbl.setMinimumWidth(self._label_col_w)
             lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
-        cb_x = AxisVarSelector(parent, axis="x", allow_anchors=allow_anchors)
-        cb_y = AxisVarSelector(parent, axis="y", allow_anchors=allow_anchors)
+        # Xếp dọc prop_combo ngay dưới source_combo để không bao giờ tràn ngang
+        # QScrollArea (ScrollBarAlwaysOff) hay làm nhảy bề rộng PropertyDialog.
+        cb_x = AxisVarSelector(
+            parent,
+            axis="x",
+            allow_anchors=allow_anchors,
+            min_source_width=116,
+            min_prop_width=116,
+            stacked=True,
+        )
+        cb_y = AxisVarSelector(
+            parent,
+            axis="y",
+            allow_anchors=allow_anchors,
+            min_source_width=116,
+            min_prop_width=116,
+            stacked=True,
+        )
         cb_x.currentIndexChanged.connect(on_change)
         cb_y.currentIndexChanged.connect(on_change)
 
@@ -787,15 +829,19 @@ class PointBindingSheet(PropertyDialogSheet):
         lbl_phi0.setVisible(False)
         phi0_box.setVisible(False)
 
-        grid.addWidget(lbl_x, 0, 0)
-        grid.addWidget(cb_x, 0, 1)
-        grid.addWidget(lbl_vx, 0, 2)
-        grid.addWidget(stack_x, 0, 3)
+        row_top_h = max(28, cb_x.source_combo.sizeHint().height(), stack_x.sizeHint().height())
+        for lbl in (lbl_x, lbl_y, lbl_vx, lbl_vy):
+            lbl.setMinimumHeight(row_top_h)
 
-        grid.addWidget(lbl_y, 1, 0)
+        grid.addWidget(lbl_x, 0, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(cb_x, 0, 1)
+        grid.addWidget(lbl_vx, 0, 2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(stack_x, 0, 3, Qt.AlignmentFlag.AlignTop)
+
+        grid.addWidget(lbl_y, 1, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         grid.addWidget(cb_y, 1, 1)
-        grid.addWidget(lbl_vy, 1, 2)
-        grid.addWidget(stack_y, 1, 3)
+        grid.addWidget(lbl_vy, 1, 2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(stack_y, 1, 3, Qt.AlignmentFlag.AlignTop)
 
         grid.addWidget(lbl_phi0, 2, 2)
         grid.addWidget(phi0_box, 2, 3)
@@ -1174,6 +1220,8 @@ class PointBindingSheet(PropertyDialogSheet):
         rel_vis = mode == NULL_MODE_RELATIVE
         self.null_abs_row.setVisible(abs_vis)
         self.null_rel_row.setVisible(rel_vis)
+        if hasattr(self, "btn_pick_null"):
+            self.btn_pick_null.setVisible(abs_vis)
         self._on_live_preview_trigger()
 
     @property
@@ -1204,6 +1252,8 @@ class PointBindingSheet(PropertyDialogSheet):
             self._refresh_variables(extra_vars=(binding.var_x, binding.var_y))
             self._apply_binding(binding)
             self._apply_null(self._read_null(model, self.point_name))
+            if self.owner is not None:
+                self.bind_formula_contexts()
             # Ghi nhận trạng thái UI lúc nạp để dirty-check (tránh ghi đè Geometry
             # khi người dùng không chỉnh gì bên các tab P1/P2/P3).
             self._loaded_snapshot = self._ui_snapshot()
@@ -1475,11 +1525,78 @@ class PointBindingSheet(PropertyDialogSheet):
         )
         self._on_null_mode_changed()
 
+    def bind_formula_contexts(self):
+        """Gắn ngữ cảnh @o/@v cho 2 ô Null point (cho phép trích xuất cả biến Model chưa export)."""
+        super().bind_formula_contexts()
+        exported_vars = set(self.get_exported_variables())
+        all_vars = set(self.get_all_model_variables())
+        scene = self._resolve_scene_for_owner()
+        owner_widget = getattr(self.owner, "widget", None) if self.owner else None
+        doc = self.get_document()
+        for ed in (self.edit_null_x, self.edit_null_y):
+            if isinstance(ed, FormulaLineEdit):
+                ed.configure_context(
+                    exported_vars | all_vars,
+                    model_variables=all_vars,
+                    scene=scene,
+                    excluded_widget=owner_widget,
+                    doc=doc,
+                    widget=owner_widget,
+                )
+
+    def _parse_null_coord(self, edit, default: float = 0.0) -> float:
+        """Đọc giá trị số của ô Null point (hỗ trợ số thuần hoặc biểu thức/hằng Model xác định)."""
+        raw = (edit.text() or "").strip() if edit is not None else ""
+        if not raw:
+            return default
+        num = parse_number(raw, None)
+        if num is not None:
+            return float(num)
+        try:
+            from gui.input.formula_state_classifier import classify_formula, FormulaState
+            owner = self.get_owner()
+            widget = getattr(owner, "widget", None) if owner else None
+            scene = widget.scene() if widget is not None and hasattr(widget, "scene") else None
+            doc = self.get_document() if hasattr(self, "get_document") else None
+            st, val = classify_formula(raw, doc=doc, scene=scene, widget=widget, expect_number=True)
+            if st == FormulaState.DETERMINED and val is not None:
+                return float(val)
+        except Exception:
+            pass
+        return default
+
+    def _on_pick_null_clicked(self):
+        """Mở chế độ bấm chọn trực tiếp toạ độ Null point trên workspace."""
+        panel = self._panel()
+        if panel is None or not callable(getattr(panel, "request_canvas_pick", None)):
+            return
+
+        def _apply_picked(result):
+            if result is None or not isinstance(result, (tuple, list)) or len(result) < 2:
+                return
+            try:
+                px = float(result[0])
+                py = float(result[1])
+            except (TypeError, ValueError):
+                return
+            self.edit_null_x.blockSignals(True)
+            try:
+                self.edit_null_x.setText(format_number(px))
+            finally:
+                self.edit_null_x.blockSignals(False)
+            self.edit_null_y.setText(format_number(py))
+
+        win = self.window()
+        if win is not None and callable(getattr(win, "run_canvas_pick", None)):
+            win.run_canvas_pick(panel, "point", _apply_picked)
+        else:
+            panel.request_canvas_pick("point", _apply_picked)
+
     def _null_from_ui(self):
         mode = self.combo_null_mode.currentData() or NULL_MODE_NONE
         if mode == NULL_MODE_ABSOLUTE:
-            return (mode, self.edit_null_x.value(0.0),
-                    y_user_to_scene(self.edit_null_y.value(0.0)), "", "P1")
+            return (mode, self._parse_null_coord(self.edit_null_x, 0.0),
+                    y_user_to_scene(self._parse_null_coord(self.edit_null_y, 0.0)), "", "P1")
         if mode == NULL_MODE_RELATIVE:
             return (mode, 0.0, 0.0,
                     str(self.combo_null_object.currentData() or ""),

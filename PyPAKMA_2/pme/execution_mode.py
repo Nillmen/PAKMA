@@ -58,6 +58,15 @@ def has_pm_widgets(doc: Any) -> bool:
     return bool(getattr(model, "widgets", None))
 
 
+def has_active_data_table(doc: Any) -> bool:
+    """Du an co bang du lieu import dang bat o tab Model hay khong."""
+    if doc is None:
+        return False
+    from model.data_table import load_model_data_table
+    tbl = load_model_data_table(doc)
+    return bool(tbl is not None and tbl.is_active())
+
+
 def has_pascl_onchange(doc: Any) -> bool:
     """Du an co it nhat 1 animation widget gan kich ban su kien PASCL (onChange)."""
     elements = getattr(doc, "animation_elements", None) if doc is not None else None
@@ -95,7 +104,7 @@ def should_auto_generate_script(doc: Any) -> bool:
     - Du an cu khong co PM, khong onChange, khong Extensions (vd sinusbommel.pap
       tu viet __SCRIPT__) -> False de khong ghi de kich ban thu cong.
     """
-    if doc is None:
+    if doc is None or has_active_data_table(doc):
         return False
     settings = getattr(doc, "settings", None)
     if not _get_settings_bool(settings, ATTR_AUTO_SCRIPT, True):
@@ -150,6 +159,9 @@ def is_script_driven(doc: Any) -> bool:
     if mode == SCRIPT_MODE_SCRIPT:
         return True
 
+    if has_active_data_table(doc):
+        return False
+
     settings = getattr(doc, "settings", None)
     if not _get_settings_bool(settings, ATTR_AUTO_SCRIPT, True):
         return True
@@ -189,6 +201,8 @@ def resolve_run_mode(doc: Any) -> str:
     """
     if is_script_driven(doc):
         return RUN_MODE_SCRIPT
+    if has_active_data_table(doc):
+        return RUN_MODE_ODE
     if not has_pm_widgets(doc) and has_event_rules(doc):
         return RUN_MODE_INTERACTIVE
     return RUN_MODE_ODE

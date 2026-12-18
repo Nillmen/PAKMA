@@ -1,7 +1,7 @@
 """
 Ánh xạ từ VectorWidget.java / SimpleArrowWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget (simplearrow.gif).
-Mũi tên vector toán học / vật lý (v, F, a) hỗ trợ đầy đủ 8 kiểu đầu/đuôi (Arrowhead, Arrowtail, Flat, Ring,
-Left hook, Right hook, Heuer, None), thân đơn/thân kép (Shaft style), độ dày nét và nét đứt (Dashes).
+Mũi tên vector toán học / vật lý (v, F, a) hỗ trợ đầy đủ 7 kiểu đầu/đuôi (Arrowhead, Arrowtail, Flat, Ring,
+Left hook, Right hook, None), thân đơn/thân kép (Shaft style), độ dày nét và nét đứt (Dashes).
 Kế thừa ArrowWidget và dùng ArrowWidgetModifier: kéo điểm ngọn để vừa xoay 360 độ vừa co giãn độ dài vector.
 """
 import math
@@ -29,7 +29,7 @@ from util.constants import (
 class VectorWidget(ArrowWidget):
     """
     Mũi tên vector toán học / vật lý (v, F, a) (Ánh xạ 1:1 từ VectorWidget.java / simplearrow.gif).
-    Hỗ trợ 8 kiểu đầu/đuôi, thân đơn/kép, nét đứt, bám sát hướng vector 360 độ.
+    Hỗ trợ 7 kiểu đầu/đuôi, thân đơn/kép, nét đứt, bám sát hướng vector 360 độ.
     """
     PREFIX = SHAPE_PREFIX_VECTOR
     # SimpleArrowSheet (Vector Properties) quản lý Line Width & Dashes; Display chỉ giữ màu thân/đầu & Opacity.
@@ -69,7 +69,11 @@ class VectorWidget(ArrowWidget):
         if not hasattr(self, "model") or not self.model:
             return
         self.head_design = self.model.get_int(ATTR_DESIGN_HEAD, ARROW_DESIGN_ANGLE)
+        if self.head_design == ARROW_DESIGN_HEUER:
+            self.head_design = ARROW_DESIGN_ANGLE
         self.foot_design = self.model.get_int(ATTR_DESIGN_FOOT, ARROW_DESIGN_FLAT)
+        if self.foot_design == ARROW_DESIGN_HEUER:
+            self.foot_design = ARROW_DESIGN_ANGLE
         self.shaft_design = self.model.get_int(ATTR_DESIGN_SHAFT, ARROW_DESIGN_SIMPLE_SHAFT)
         self.breadth = self.model.get_double(ATTR_BREADTH, 20.0)
         self.line_width = self.model.get_double(ATTR_LINE_WIDTH, VECTOR_LINE_WIDTH)
@@ -113,8 +117,9 @@ class VectorWidget(ArrowWidget):
     def _draw_design_shape(self, painter: QPainter, design: int, pos: QPointF,
                            ux: float, uy: float, nx: float, ny: float, is_tip: bool):
         """
-        Vẽ chi tiết hình dáng đầu/đuôi vector theo 8 kiểu chuẩn từ VectorWidget.java:
-        0: None, 1: Angle, 2: Backangle, 3: Flat, 4: Ring, 5: Left Hook, 6: Right Hook, 7: Heuer.
+        Vẽ chi tiết hình dáng đầu/đuôi vector theo 7 kiểu chuẩn:
+        0: None, 1: Angle, 2: Backangle, 3: Flat, 4: Ring, 5: Left Hook, 6: Right Hook.
+        (Giá trị legacy 7/Heuer được ánh xạ về 1/Angle để tương thích file .pap cũ.)
         """
         if design == ARROW_DESIGN_NONE:
             return
@@ -130,7 +135,7 @@ class VectorWidget(ArrowWidget):
         dir_x = -ux if is_tip else ux
         dir_y = -uy if is_tip else uy
 
-        if design == ARROW_DESIGN_ANGLE:
+        if design in (ARROW_DESIGN_ANGLE, ARROW_DESIGN_HEUER):
             # 1. Mũi nhọn chuẩn (Arrowhead): 2 cánh xòe về phía thân
             p_barb1 = pos + QPointF(dir_x * l + nx * b2, dir_y * l + ny * b2)
             p_barb2 = pos + QPointF(dir_x * l - nx * b2, dir_y * l - ny * b2)
@@ -166,14 +171,6 @@ class VectorWidget(ArrowWidget):
             # 6. Móc câu phải (Right hook)
             p_barb = pos + QPointF(dir_x * l - nx * b2, dir_y * l - ny * b2)
             painter.drawLine(pos, p_barb)
-
-        elif design == ARROW_DESIGN_HEUER:
-            # 7. Kiểu Heuer
-            sz = breadth / 2.0
-            p_barb1 = pos + QPointF(sz * (dir_x + nx), sz * (dir_y + ny))
-            p_barb2 = pos + QPointF(sz * (dir_x - nx), sz * (dir_y - ny))
-            painter.drawLine(pos, p_barb1)
-            painter.drawLine(pos, p_barb2)
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
         """Vẽ vector hoàn chỉnh với thân đơn/kép, đầu/đuôi đa kiểu dáng và nét đứt."""

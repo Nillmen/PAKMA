@@ -3,11 +3,12 @@
 Hộp thoại cấu hình thuộc tính đa tab cho các đối tượng Animation Widget trên Canvas.
 """
 from typing import List, Optional
+from PyQt6 import sip
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
+    QApplication, QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
     QPushButton, QWidget, QLabel, QLineEdit, QMessageBox, QCheckBox
 )
-from PyQt6.QtCore import Qt, QPointF, QTimer
+from PyQt6.QtCore import Qt, QEventLoop, QPointF, QTimer
 
 from model.widget_model import WidgetModel
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
@@ -562,8 +563,113 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         for sheet in self.sheets:
             sheet.save_properties(self.model)
 
+    def exec(self) -> int:
+        """Hỗ trợ tạm ẩn modal để chọn điểm trực tiếp trên canvas mà không đóng dialog."""
+        self._in_exec = True
+        try:
+            while True:
+                rc = super().exec()
+                pending = getattr(self, "_pending_canvas_pick", None)
+                if pending is None:
+                    return rc
+                panel, mode, callback, saved_geom = pending
+                self._pending_canvas_pick = None
+                self._canvas_pick_active = True
+                result_box = [None]
+                loop = QEventLoop(self)
+                status_bar = None
+                views = panel.views() if hasattr(panel, "views") else []
+                if views:
+                    win = views[0].window()
+                    if win is not None and hasattr(win, "statusBar") and callable(win.statusBar):
+                        status_bar = win.statusBar()
+                        if status_bar is not None:
+                            from util.i18n import tr
+                            hint = (
+                                tr("events.pick_hint_pt", "Click canvas to pick coordinates (Right-click / Esc to cancel)...")
+                                if mode == "point"
+                                else tr("events.pick_hint_widget", "Click a widget on canvas (Right-click / Esc to cancel)...")
+                            )
+                            status_bar.showMessage(hint, 15000)
+                    views[0].setFocus()
+
+                def _done(res):
+                    result_box[0] = res
+                    if loop.isRunning():
+                        loop.quit()
+
+                app = QApplication.instance()
+                if app is not None:
+                    app.aboutToQuit.connect(loop.quit)
+                try:
+                    panel.request_canvas_pick(mode, _done)
+                    if not sip.isdeleted(self):
+                        loop.exec()
+                finally:
+                    if app is not None:
+                        try:
+                            app.aboutToQuit.disconnect(loop.quit)
+                        except Exception:
+                            pass
+                    if status_bar is not None and not sip.isdeleted(status_bar):
+                        status_bar.clearMessage()
+                    self._canvas_pick_active = False
+
+                if sip.isdeleted(self):
+                    return QDialog.DialogCode.Rejected
+                if callable(callback):
+                    try:
+                        callback(result_box[0])
+                    except Exception:
+                        pass
+                if saved_geom is not None:
+                    self.resize(saved_geom.size())
+                    self.move(saved_geom.topLeft())
+        finally:
+            self._in_exec = False
+
+    def run_canvas_pick(self, panel, mode: str, callback) -> bool:
+        """Tạm ẩn hộp thoại để người dùng bấm chọn điểm/vật trên ``panel``, rồi mở lại."""
+        picker = getattr(panel, "request_canvas_pick", None)
+        if not callable(picker):
+            return False
+        saved_geom = self.geometry() if self.isVisible() else None
+        if getattr(self, "_in_exec", False):
+            self._pending_canvas_pick = (panel, mode, callback, saved_geom)
+            self.hide()
+            return True
+
+        # Trường hợp mở không-modal (vd pd.show() trong test): ẩn tạm rồi hiện lại trong callback.
+        was_visible = self.isVisible()
+        self._canvas_pick_active = True
+        if was_visible:
+            self.hide()
+        views = panel.views() if hasattr(panel, "views") else []
+        if views:
+            views[0].setFocus()
+
+        def _done_nonmodal(res):
+            self._canvas_pick_active = False
+            if callable(callback):
+                try:
+                    callback(res)
+                except Exception:
+                    pass
+            if was_visible and not sip.isdeleted(self):
+                if saved_geom is not None:
+                    self.resize(saved_geom.size())
+                    self.move(saved_geom.topLeft())
+                self.show()
+                self.raise_()
+                self.activateWindow()
+
+        picker(mode, _done_nonmodal)
+        return True
+
     def reject(self):
         """Khi bấm Cancel hoặc đóng cửa sổ (Escape/X): khôi phục nguyên vẹn hình học & model nếu live preview đã dời."""
+        if getattr(self, "_pending_canvas_pick", None) is not None or getattr(self, "_canvas_pick_active", False):
+            return
         w = getattr(self, "widget", None)
         if w is not None:
             if getattr(self, "_initial_model_data", None) is not None and getattr(self, "model", None) is not None:

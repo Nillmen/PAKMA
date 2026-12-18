@@ -255,8 +255,16 @@ class PMEEngine(QObject):
         # Chèn provider đo lường (nếu mô hình có PM Measure) vào bộ giải.
         provider = self._build_measle_provider()
 
+        # Ưu tiên chạy theo bảng dữ liệu đã import nếu người dùng bật trong tab Model.
+        from model.data_table import load_model_data_table
+        data_table = load_model_data_table(self.doc)
+        if data_table is not None and data_table.is_active():
+            from pme.solvers.table_solver import TableSolver
+            solver = TableSolver(
+                self.doc, data_table, self.topology, provider=provider,
+                gui_control_reader=self.get_gui_control_value)
         # Ánh xạ tùy chọn phương pháp giải số
-        if opt in (SOLVER_OPT_RK4_LN, SOLVER_OPT_RK4_QN):
+        elif opt in (SOLVER_OPT_RK4_LN, SOLVER_OPT_RK4_QN):
             solver = RungeKutta4Solver(
                 self.doc, self.topology, provider=provider,
                 gui_control_reader=self.get_gui_control_value)
@@ -409,7 +417,8 @@ class PMEEngine(QObject):
         with wait_cursor():
             self.topology = ModelTopology(self.doc)
         # De check_consistency(show_dialog=True) ngoai wait_cursor de dialog bao loi khong bi con tro cho
-        if not self.topology.check_consistency(show_dialog=True):
+        from pme.execution_mode import has_active_data_table
+        if not has_active_data_table(self.doc) and not self.topology.check_consistency(show_dialog=True):
             return
 
         with wait_cursor():
@@ -538,8 +547,9 @@ class PMEEngine(QObject):
                 return
 
             # Chế độ ODE: khởi tạo mô hình, ghi khung t0 và bước đúng 1 nhịp dt
+            from pme.execution_mode import has_active_data_table
             self.topology = ModelTopology(self.doc)
-            if not self.topology.check_consistency(show_dialog=True):
+            if not has_active_data_table(self.doc) and not self.topology.check_consistency(show_dialog=True):
                 return
             self.solver = self._create_solver()
             self._start_measle()
@@ -697,7 +707,7 @@ class PMEEngine(QObject):
     def reset(self):
         """Dung/Reset: dua solver ve t0 va (ap2 JPAKMA) hoi phuc widget ve
         TRANG THAI THIET KE truoc khi chay animation (khong dung o t0/frame cuoi)."""
-        from pme.execution_mode import has_pm_widgets
+        from pme.execution_mode import has_pm_widgets, has_active_data_table
 
         self.stop()
         self._replay_graph_cache = {}
@@ -710,7 +720,7 @@ class PMEEngine(QObject):
             self.state_changed.emit(self.state)
             return
 
-        if not has_pm_widgets(self.doc):
+        if not has_pm_widgets(self.doc) and not has_active_data_table(self.doc):
             reset_graphs = getattr(self.view, "reset_graphs", None)
             if callable(reset_graphs):
                 reset_graphs()

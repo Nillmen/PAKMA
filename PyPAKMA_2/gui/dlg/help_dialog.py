@@ -47,9 +47,11 @@ def _help_html() -> str:
         "<h3>Tips</h3>"
         "<ul>"
         "<li>Double-click a widget to open its property dialog (the unified <b>Geometry</b> tab combines P1/P2 points and Formulas).</li>"
+        "<li>Type <b>@</b> (<b>@v</b>, <b>@f</b>, <b>@o</b>) in any formula or <i>Null point</i> field to insert variables, functions, or properties across 37 widget types.</li>"
+        "<li>In the <b>Model</b> tab, use <b>Import Data...</b> to drive simulations from a CSV/TSV/XLSX table and <b>Values...</b> to inspect/export step values.</li>"
         "<li>Use the <b>Event Board</b> on the Animation toolbar to create interactive rules without writing code.</li>"
-        "<li>The <b>Script</b> tab is hidden by default in <b>Settings</b> (and locked read-only); when enabled, it holds the <b>Compile</b> and <b>Font</b> buttons.</li>"
-        "<li>Press <b>Ctrl+S</b> to save quickly.</li>"
+        "<li>The <b>Script</b> tab is hidden by default in <b>Settings</b> (and locked read-only); when enabled, use <b>Get current code</b> to switch to manual scripting.</li>"
+        "<li>Press <b>Ctrl+S</b> to save quickly, and <b>Ctrl+R</b> to reset the simulation back to design state.</li>"
         "</ul>")
     shortcuts = tr(
         "help.shortcuts",

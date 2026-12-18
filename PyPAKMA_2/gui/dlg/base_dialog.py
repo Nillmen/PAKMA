@@ -332,6 +332,11 @@ class BasePropertyDialog(DialogWidthAutoFitMixin, QDialog):
                         if "Variation" in cname or "Cumulate" in cname:
                             model_vars.append(f"d{disp}")
 
+            from model.data_table import load_model_data_table
+            tbl = load_model_data_table(doc)
+            if tbl is not None and tbl.is_active():
+                model_vars.extend(tbl.variable_names())
+
             # Quét các biến được gán trong Script của Animation Elements (ví dụ: onChangeScript, text-script)
             reserved = {"from", "to", "if", "then", "else", "while", "do", "begin", "end", "var", "function", "procedure", "program"}
             for anim in getattr(doc, "animation_elements", []):

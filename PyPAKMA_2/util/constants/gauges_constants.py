@@ -385,6 +385,8 @@ PLOTTER3D_ORBIT_BTN_BORDER_INACTIVE = "#CBD5E1"
 # --- DigitGaugeDialogSheet: khoa thuoc tinh luu trong model ---
 ATTR_DOTPOS = "dotpos"
 ATTR_DIGIT = "digits"
+ATTR_DIGIT_SHOW_PREFIX = "showprefix"
+ATTR_DIGIT_PREFIX = "prefix"
 
 # --- ScaledGaugeDialogSheet: khoa thang dong ho (min/max khac gom
 # ATTR_SB_MIN/MAX cua Scrollbar du cung gia tri chuoi) ---

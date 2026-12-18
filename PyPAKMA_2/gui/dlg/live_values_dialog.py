@@ -244,6 +244,13 @@ class LiveValuesDialog(QDialog):
             if name and name not in names:
                 names.append(name)
 
+        from model.data_table import load_model_data_table
+        tbl = load_model_data_table(doc)
+        if tbl is not None and tbl.is_active():
+            for col in tbl.variable_names():
+                if col and col not in names:
+                    names.append(col)
+
         old_vis = set(self._visible_vars)
         self.var_names = names
         self._visible_vars = set(names) if not old_vis else (old_vis & set(names)) | (set(names) - old_vis)

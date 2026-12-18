@@ -30,6 +30,8 @@ class CoordinateWidget(Widget):
     """
     PREFIX = GAUGE_PREFIX_COORD
     IS_DESIGN_TOOL = True
+    min_resize_width = 56.0
+    min_resize_height = 56.0
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_COORD}1", parent=None,
                  width: float = COORD_DEFAULT_WIDTH, height: float = COORD_DEFAULT_HEIGHT):
