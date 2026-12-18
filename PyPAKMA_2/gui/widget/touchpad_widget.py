@@ -20,7 +20,7 @@ from util.constants import (
     TOUCHPAD_COLOR_SB_BORDER, TOUCHPAD_COLOR_SB_CORNER, TOUCHPAD_COLOR_SB_TRACK,
     TOUCHPAD_COLOR_SB_BTN_BORDER, TOUCHPAD_COLOR_SB_ARROW,
     TOUCHPAD_COLOR_SB_THUMB_BG, TOUCHPAD_COLOR_SB_THUMB_GRIP,
-    ATTR_XMIN, ATTR_XMAX, ATTR_YMIN, ATTR_YMAX, ATTR_GRID, ATTR_FETCHED,
+    ATTR_XMIN, ATTR_XMAX, ATTR_YMIN, ATTR_YMAX, ATTR_GRID, ATTR_FETCHED, ATTR_INVERT_Y,
     ATTR_VALUE_0, ATTR_VALUE_1, ATTR_TARGET_0, ATTR_TARGET_1,
     ATTR_CLASS, ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_DASHES,
     MENU_DRAW_GRID
@@ -85,6 +85,24 @@ class TouchpadWidget(Widget):
             ymin, ymax = ymax, ymin
         return xmin, xmax, ymin, ymax
 
+    def _default_invert_y(self) -> bool:
+        """Mặc định Y-xuống (True) cho tệp gốc do JPAKMA tạo; Y-lên (False) cho PyPAKMA 2."""
+        doc = None
+        scene = self.scene()
+        if scene is not None:
+            doc = getattr(scene, "document", None)
+        if doc is None and hasattr(self, "model") and self.model is not None:
+            doc = getattr(self.model, "doc", None)
+        creator = str(getattr(doc, "creator", "") or "").strip().upper()
+        return creator.startswith("JPAKMA")
+
+    def is_y_inverted(self) -> bool:
+        """True nếu trục Y hướng xuống (ymin ở mép trên, ymax ở mép dưới — chuẩn JPAKMA)."""
+        mdl = getattr(self, "model", None)
+        if mdl is not None and mdl.contains(ATTR_INVERT_Y):
+            return bool(mdl.get_bool(ATTR_INVERT_Y, False))
+        return self._default_invert_y()
+
     def update_from_model(self):
         """Đồng bộ hình học, màu sắc/viền và kẹp giá trị hiện tại trong dải X/Y."""
         super().update_from_model()
@@ -140,7 +158,8 @@ class TouchpadWidget(Widget):
             vy = float(self.model.get_double(ATTR_VALUE_1, 0.0))
             norm_y = (vy - ymin) / (ymax - ymin) if ymax != ymin else 0.5
             norm_y = max(0.0, min(1.0, norm_y))
-            thumb_y = track.top() + btn_size + (1.0 - norm_y) * (usable_h - thumb_h)
+            screen_frac_y = norm_y if self.is_y_inverted() else (1.0 - norm_y)
+            thumb_y = track.top() + btn_size + screen_frac_y * (usable_h - thumb_h)
             thumb_rect = QRectF(track.left() + 1.0, thumb_y, track.width() - 2.0, thumb_h)
         return up_btn, down_btn, thumb_rect, btn_size, usable_h, thumb_h
 
@@ -174,7 +193,7 @@ class TouchpadWidget(Widget):
             norm_y = max(0.0, min(1.0, norm_y))
 
         px = pad_r.left() + norm_x * pad_r.width()
-        py = pad_r.bottom() - norm_y * pad_r.height()
+        py = (pad_r.top() + norm_y * pad_r.height()) if self.is_y_inverted() else (pad_r.bottom() - norm_y * pad_r.height())
         return QPointF(px, py)
 
     def pos_to_val(self, pt: QPointF) -> tuple[float, float]:
@@ -183,7 +202,10 @@ class TouchpadWidget(Widget):
 
         pad_r = self.get_pad_rect()
         norm_x = (pt.x() - pad_r.left()) / pad_r.width() if pad_r.width() > 0 else 0.5
-        norm_y = (pad_r.bottom() - pt.y()) / pad_r.height() if pad_r.height() > 0 else 0.5
+        if pad_r.height() > 0:
+            norm_y = (pt.y() - pad_r.top()) / pad_r.height() if self.is_y_inverted() else (pad_r.bottom() - pt.y()) / pad_r.height()
+        else:
+            norm_y = 0.5
 
         norm_x = max(0.0, min(1.0, norm_x))
         norm_y = max(0.0, min(1.0, norm_y))
@@ -422,7 +444,7 @@ class TouchpadWidget(Widget):
         thumb_top = y_pos - self._drag_thumb_offset
         frac = (thumb_top - (track.top() + btn_size)) / span
         frac = max(0.0, min(1.0, frac))
-        norm_y = 1.0 - frac
+        norm_y = frac if self.is_y_inverted() else (1.0 - frac)
         return ymin + norm_y * (ymax - ymin)
 
     def _vx_from_h_track(self, x_pos: float, track: QRectF, btn_size: float,
@@ -456,10 +478,11 @@ class TouchpadWidget(Widget):
             if v_track.contains(pos):
                 up_btn, down_btn, thumb_rect, btn_size, usable_h, thumb_h = self._v_scrollbar_parts(v_track)
                 step_y = (ymax - ymin) * 0.05 if ymax > ymin else 0.1
+                delta_y = -step_y if self.is_y_inverted() else step_y
                 if up_btn.contains(pos):
-                    self._apply_values(cur_x, cur_y + step_y)
+                    self._apply_values(cur_x, cur_y + delta_y)
                 elif down_btn.contains(pos):
-                    self._apply_values(cur_x, cur_y - step_y)
+                    self._apply_values(cur_x, cur_y - delta_y)
                 elif thumb_rect is not None and thumb_rect.contains(pos):
                     self._drag_mode = "scroll_v"
                     self._drag_thumb_offset = pos.y() - thumb_rect.top()

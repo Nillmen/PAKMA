@@ -845,6 +845,8 @@
     "textarea_choose_bg": "Hintergrundfarbe wählen",
     "tp_grid": "Koordinatengitter anzeigen",
     "tp_grid_tip": "Zeichnet die (0, 0)-Koordinatenachsen und Gitterlinien auf der Touchpad-Fläche.",
+    "tp_invert_y": "Y-Achse umkehren (JPAKMA von oben nach unten)",
+    "tp_invert_y_tip": "Legt Y-Minimum an den oberen Rand und Y-Maximum an den unteren Rand (entspricht alten JPAKMA-.pap-Dateien).",
     "tp_grp_range": "Achsenbereich",
     "tp_grp_values": "Anfangswerte & Zielvariablen",
     "tp_ph_target_x": "Optionaler X-Variablenname",

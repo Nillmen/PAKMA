@@ -845,6 +845,8 @@
     "textarea_choose_bg": "Chọn màu nền",
     "tp_grid": "Hiển thị lưới tọa độ",
     "tp_grid_tip": "Vẽ hai trục gốc (0, 0) và các đường lưới tọa độ trên mặt bàn cảm ứng.",
+    "tp_invert_y": "Đảo trục Y (giống JPAKMA, hướng xuống)",
+    "tp_invert_y_tip": "Đặt giá trị Y nhỏ nhất ở mép trên và lớn nhất ở mép dưới (tương thích file .pap gốc của JPAKMA).",
     "tp_grp_range": "Miền giá trị trục",
     "tp_grp_values": "Giá trị đầu & Biến đích",
     "tp_ph_target_x": "Tên biến X tuỳ chọn",

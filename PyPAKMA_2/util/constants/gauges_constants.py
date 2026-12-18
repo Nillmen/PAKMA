@@ -232,6 +232,7 @@ ATTR_XINC = "xinc"
 ATTR_YINC = "yinc"
 # (ATTR_GRID đã khai báo tập trung tại action_constants.py = "grid")
 ATTR_FETCHED = "fetched"
+ATTR_INVERT_Y = "invertY"
 
 # --- Graph & Plotter3D Specs ---
 GRAPH_DEFAULT_WIDTH = 220.0

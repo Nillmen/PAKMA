@@ -8,7 +8,7 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.number_line_edit import NumberLineEdit, check_min_lt_max, parse_number
 from model.widget_model import WidgetModel
 from util.constants import (
-    ATTR_GRID, ATTR_TARGET_0, ATTR_TARGET_1,
+    ATTR_GRID, ATTR_INVERT_Y, ATTR_TARGET_0, ATTR_TARGET_1,
     ATTR_VALUE_0, ATTR_VALUE_1,
     ATTR_XMAX, ATTR_XMIN, ATTR_YMAX, ATTR_YMIN,
     TOUCHPAD_MAX_X, TOUCHPAD_MAX_Y, TOUCHPAD_MIN_X, TOUCHPAD_MIN_Y,
@@ -58,6 +58,18 @@ class TouchpadDialogSheet(PropertyDialogSheet):
         )
         g_rng.addWidget(self.chk_grid, 2, 0, 1, 4)
 
+        self.chk_invert_y = QCheckBox(
+            tr("sheets.tp_invert_y", "Invert Y axis (JPAKMA top-down)"),
+            box_range,
+        )
+        self.chk_invert_y.setToolTip(
+            tr(
+                "sheets.tp_invert_y_tip",
+                "Place Y minimum at the top and Y maximum at the bottom (matches legacy JPAKMA .pap files).",
+            )
+        )
+        g_rng.addWidget(self.chk_invert_y, 3, 0, 1, 4)
+
         layout.addWidget(box_range)
 
         # 2. Giá trị ban đầu và biến đích
@@ -103,6 +115,16 @@ class TouchpadDialogSheet(PropertyDialogSheet):
         self.edit_ymin.setText(format_number(model.get_double(ATTR_YMIN, TOUCHPAD_MIN_Y)))
         self.edit_ymax.setText(format_number(model.get_double(ATTR_YMAX, TOUCHPAD_MAX_Y)))
         self.chk_grid.setChecked(model.get_bool(ATTR_GRID, False))
+        widget = getattr(self.owner, "widget", None) if self.owner else None
+        if model.contains(ATTR_INVERT_Y):
+            inv_y = bool(model.get_bool(ATTR_INVERT_Y, False))
+        elif widget is not None and hasattr(widget, "is_y_inverted"):
+            inv_y = bool(widget.is_y_inverted())
+        else:
+            doc = self.get_document() if hasattr(self, "get_document") else getattr(model, "doc", None)
+            inv_y = str(getattr(doc, "creator", "") or "").strip().upper().startswith("JPAKMA")
+        self._invert_y_initial = inv_y
+        self.chk_invert_y.setChecked(inv_y)
         self.edit_val0.setText(format_number(model.get_double(ATTR_VALUE_0, 0.0)))
         self.edit_val1.setText(format_number(model.get_double(ATTR_VALUE_1, 0.0)))
         self.edit_target0.setText(model.get_string(ATTR_TARGET_0, ""))
@@ -128,6 +150,9 @@ class TouchpadDialogSheet(PropertyDialogSheet):
         model.put(ATTR_YMIN, ymin)
         model.put(ATTR_YMAX, ymax)
         model.put(ATTR_GRID, self.chk_grid.isChecked())
+        new_inv_y = self.chk_invert_y.isChecked()
+        if new_inv_y != getattr(self, "_invert_y_initial", False) or model.contains(ATTR_INVERT_Y):
+            model.put(ATTR_INVERT_Y, 1 if new_inv_y else 0)
 
         v0 = parse_number(self.edit_val0.text(), 0.0)
         v1 = parse_number(self.edit_val1.text(), 0.0)

@@ -845,6 +845,8 @@
     "textarea_choose_bg": "Choose background color",
     "tp_grid": "Show coordinate grid",
     "tp_grid_tip": "Draw the (0, 0) coordinate axes and grid lines on the touchpad surface.",
+    "tp_invert_y": "Invert Y axis (JPAKMA top-down)",
+    "tp_invert_y_tip": "Place Y minimum at the top and Y maximum at the bottom (matches legacy JPAKMA .pap files).",
     "tp_grp_range": "Axis Range",
     "tp_grp_values": "Initial Values & Target Variables",
     "tp_ph_target_x": "Optional X variable name",
