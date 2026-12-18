@@ -195,7 +195,11 @@ class BaseSolver:
         """Kiểm tra xem quá trình mô phỏng đã đạt điều kiện dừng chưa."""
         if self.time >= self.params.t_end - 1e-12:
             return True
-        if self.params.break_condition_string and self.params.break_condition_string != "false":
+        if (
+            getattr(self.params, "has_custom_break_condition", True)
+            and self.params.break_condition_string
+            and self.params.break_condition_string != "false"
+        ):
             try:
                 res = eval_math_term(self.params.break_condition_string, self.state)
                 if res:

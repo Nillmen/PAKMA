@@ -262,6 +262,8 @@ class GraphScale:
         """
         if not (math.isfinite(px) and math.isfinite(py)):
             return
+        changed_x = False
+        changed_y = False
         if not getattr(self, "_auto_bounds_initialized", False):
             # Ghi nhận biên thiết kế ngay trước lần autoscale đầu tiên
             self._design_xmin = self.x_min
@@ -273,26 +275,34 @@ class GraphScale:
             self._data_xmax = px
             self._data_ymin = py
             self._data_ymax = py
+            changed_x = True
+            changed_y = True
         else:
             if self._data_xmin is None or px < self._data_xmin:
                 self._data_xmin = px
+                changed_x = True
             if self._data_xmax is None or px > self._data_xmax:
                 self._data_xmax = px
+                changed_x = True
             if self._data_ymin is None or py < self._data_ymin:
                 self._data_ymin = py
+                changed_y = True
             if self._data_ymax is None or py > self._data_ymax:
                 self._data_ymax = py
+                changed_y = True
 
-        self.x_min, self.x_max = self._compute_auto_axis(
-            self._data_xmin, self._data_xmax,
-            getattr(self, "_design_xmin", 0.0),
-            getattr(self, "_design_xmax", 1.0),
-        )
-        self.y_min, self.y_max = self._compute_auto_axis(
-            self._data_ymin, self._data_ymax,
-            getattr(self, "_design_ymin", 0.0),
-            getattr(self, "_design_ymax", 1.0),
-        )
+        if changed_x:
+            self.x_min, self.x_max = self._compute_auto_axis(
+                self._data_xmin, self._data_xmax,
+                getattr(self, "_design_xmin", 0.0),
+                getattr(self, "_design_xmax", 1.0),
+            )
+        if changed_y:
+            self.y_min, self.y_max = self._compute_auto_axis(
+                self._data_ymin, self._data_ymax,
+                getattr(self, "_design_ymin", 0.0),
+                getattr(self, "_design_ymax", 1.0),
+            )
 
     def save_to_model(self, model, prefix: str):
         """Lưu thuộc tính vào WidgetModel với tiền tố scale{index}_."""

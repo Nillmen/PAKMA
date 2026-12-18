@@ -39,9 +39,11 @@ class TableSolver(BaseSolver):
         self.table: ModelDataTable = table
         self._row_idx: int = 0
         self._times: List[float] = []
+        self._times_arr: np.ndarray = np.empty(0, dtype=float)
         self._rows: List[List[float]] = []
         self._col_arrays: List[np.ndarray] = []
         self._table_col_keys: set[str] = set()
+        self._derived_nodes: List = []
         super().__init__(doc, topology=topology, provider=provider, gui_control_reader=gui_control_reader)
 
     def _prepare_series(self) -> None:
@@ -66,12 +68,22 @@ class TableSolver(BaseSolver):
         self._times = times
         self._rows = rows
         if rows and self.table.interpolate:
+            self._times_arr = np.asarray(times, dtype=float)
             self._col_arrays = [
                 np.asarray([r[c] for r in rows], dtype=float)
                 for c in range(len(cols))
             ]
         else:
+            self._times_arr = np.empty(0, dtype=float)
             self._col_arrays = []
+        self._derived_nodes = [
+            wm
+            for wm in (
+                *self.topology.list_of_functions.models,
+                *self.topology.list_of_variations.models,
+            )
+            if wm.display_name not in self._table_col_keys and wm.name not in self._table_col_keys
+        ]
 
     def _apply_row_values(self, row_values: List[float], cur_t: float) -> None:
         var_t = self.params.integrator
@@ -84,12 +96,7 @@ class TableSolver(BaseSolver):
 
     def _eval_derived_nodes(self) -> None:
         """Tính thêm Function/Variation có tên không trùng cột bảng (nếu người dùng có đặt)."""
-        for wm in (
-            list(self.topology.list_of_functions.models)
-            + list(self.topology.list_of_variations.models)
-        ):
-            if wm.display_name in self._table_col_keys or wm.name in self._table_col_keys:
-                continue
+        for wm in self._derived_nodes:
             expr = wm.get(ATTR_FORMULA, "") or wm.expression or "0.0"
             try:
                 val = float(eval_math_term(str(expr), self.state) or 0.0)
@@ -150,7 +157,11 @@ class TableSolver(BaseSolver):
         else:
             if self._row_idx >= len(self._rows) - 1:
                 return True
-        if self.params.break_condition_string and self.params.break_condition_string != "false":
+        if (
+            getattr(self.params, "has_custom_break_condition", True)
+            and self.params.break_condition_string
+            and self.params.break_condition_string != "false"
+        ):
             try:
                 if eval_math_term(self.params.break_condition_string, self.state):
                     return True
@@ -167,7 +178,7 @@ class TableSolver(BaseSolver):
             next_t = min(float(self._times[-1]), self.time + step_dt)
             self.time = next_t
             self.dt = step_dt
-            t_arr = np.asarray(self._times, dtype=float)
+            t_arr = self._times_arr
             vals = [float(np.interp(next_t, t_arr, col_arr)) for col_arr in self._col_arrays]
             self._apply_row_values(vals, self.time)
         else:

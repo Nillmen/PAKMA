@@ -29,6 +29,8 @@ class SimStatusBadge(QLabel):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._state: str = SIM_STATE_STOPPED
         self._time: Optional[float] = None
+        self._last_styled_state: Optional[str] = None
+        self._last_text: Optional[str] = None
         self.setVisible(False)
 
     def update_status(self, state: str, t: Optional[float] = None) -> None:
@@ -39,7 +41,8 @@ class SimStatusBadge(QLabel):
             self._time = None
 
         if self._state not in _VISIBLE_STATES:
-            self.setVisible(False)
+            if self.isVisible():
+                self.setVisible(False)
             return
 
         t_str = f" (t = {self._time:.2f}s)" if self._time is not None else ""
@@ -53,16 +56,31 @@ class SimStatusBadge(QLabel):
             txt = tr("ui.sim_badge_replaying", "Replaying{t}").format(t=t_str)
             prefix = "> "
 
-        self.setProperty("simState", self._state)
-        self.style().unpolish(self)
-        self.style().polish(self)
-        self.setText(prefix + txt)
-        self.adjustSize()
-        self.setVisible(True)
-        self.raise_()
-        parent = self.parentWidget()
-        if parent is not None and hasattr(parent, "_reposition_floating"):
-            parent._reposition_floating()
+        # Chỉ unpolish/polish QSS khi trạng thái thực sự đổi (không chạy lại mỗi bước t).
+        if self._state != self._last_styled_state:
+            self._last_styled_state = self._state
+            self.setProperty("simState", self._state)
+            self.style().unpolish(self)
+            self.style().polish(self)
+
+        full_text = prefix + txt
+        was_visible = self.isVisible()
+        size_changed = False
+        if full_text != self._last_text:
+            self._last_text = full_text
+            old_size = self.size()
+            self.setText(full_text)
+            self.adjustSize()
+            size_changed = (self.size() != old_size)
+
+        if not was_visible:
+            self.setVisible(True)
+            self.raise_()
+
+        if not was_visible or size_changed:
+            parent = self.parentWidget()
+            if parent is not None and hasattr(parent, "_reposition_floating"):
+                parent._reposition_floating()
 
     def update_time(self, t: float) -> None:
         if self._state in _VISIBLE_STATES:

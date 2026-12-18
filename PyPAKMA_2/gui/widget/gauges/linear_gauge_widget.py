@@ -2,6 +2,7 @@
 Ánh xạ từ LinearGaugeWidget.java & ScaledGaugeWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.gauges.
 Thước đo mức thẳng (Linear Gauge) có vạch chia độ chính/phụ, nhãn số và kim chỉ mức.
 """
+import math
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
@@ -152,7 +153,8 @@ class LinearGaugeWidget(AbstractGaugeWidget):
         # 3. Vạch chia độ và thanh đo ngang co giãn tỉ lệ theo vùng thân còn lại
         min_v = float(self.model.get("min", self.min_val)) if hasattr(self, "model") and self.model else self.min_val
         max_v = float(self.model.get("max", self.max_val)) if hasattr(self, "model") and self.model else self.max_val
-        has_val = hasattr(self, "model") and self.model and any(k.lower() == "value" for k in getattr(self.model, "data", ()))
+        mdl_data = getattr(self.model, "data", None) if (hasattr(self, "model") and self.model) else None
+        has_val = bool(mdl_data) and ("value" in mdl_data or "Value" in mdl_data or "VALUE" in mdl_data)
         curr_v = float(self.model.get("value", self.value)) if has_val else float(self.value)
         tick_spacing = (
             float(self.model.get("tickstep", self.model.get("tickSpacing", (max_v - min_v) / 10.0)))
@@ -216,9 +218,15 @@ class LinearGaugeWidget(AbstractGaugeWidget):
                 step_px = scale_width / float(num_steps)
                 tick_stride = max(1, num_steps // 120) if num_steps > 120 else 1
                 min_lbl_gap = max(20.0, max_end_w + 8.0)
-                label_stride = major_every
-                while label_stride < num_steps and (step_px * label_stride) < min_lbl_gap:
-                    label_stride += major_every
+                k_max = max(1, (num_steps + major_every - 1) // major_every)
+                major_px = step_px * major_every
+                if major_px <= 0.0:
+                    label_stride = major_every * k_max
+                else:
+                    k_gap = max(1, math.ceil(min_lbl_gap / major_px))
+                    label_stride = major_every * min(k_gap, k_max)
+                    if label_stride < num_steps and (step_px * label_stride) < min_lbl_gap:
+                        label_stride += major_every
                 for i in range(0, num_steps + 1, tick_stride):
                     tx = scale_left + i * step_px
                     val = min_v + i * tick_spacing

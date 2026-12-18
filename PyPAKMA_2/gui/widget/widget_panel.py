@@ -356,6 +356,9 @@ class WidgetPanel(QGraphicsScene):
             self.show_grid = not self.show_grid
         else:
             self.show_grid = visible
+        self.invalidate(QRectF(), QGraphicsScene.SceneLayer.BackgroundLayer)
+        for view in self.views():
+            view.resetCachedContent()
         self.update()
 
     def generate_name(self, prefix: str) -> str:
@@ -504,42 +507,69 @@ class WidgetPanel(QGraphicsScene):
 
             grid = self.grid_size
             major_grid = grid * CANVAS_MAJOR_GRID_MULTIPLE
+            draw_minor = (scale * grid >= CANVAS_MIN_SCREEN_GRID)
 
-            left = int(math.floor(rect.left())) - (int(math.floor(rect.left())) % grid)
-            top = int(math.floor(rect.top())) - (int(math.floor(rect.top())) % grid)
+            r_left = rect.left()
+            r_right = rect.right()
+            r_top = rect.top()
+            r_bottom = rect.bottom()
 
-            minor_lines = []
             major_lines = []
+            if draw_minor:
+                minor_lines = []
+                left = int(math.floor(r_left)) - (int(math.floor(r_left)) % grid)
+                top = int(math.floor(r_top)) - (int(math.floor(r_top)) % grid)
 
-            # Quét và phân loại các đường kẻ dọc
-            x = float(left)
-            while x <= rect.right():
-                line = QLineF(x, rect.top(), x, rect.bottom())
-                if abs(round(x)) % major_grid == 0:
-                    major_lines.append(line)
-                else:
-                    minor_lines.append(line)
-                x += grid
+                x = float(left)
+                while x <= r_right:
+                    line = QLineF(x, r_top, x, r_bottom)
+                    if abs(round(x)) % major_grid == 0:
+                        major_lines.append(line)
+                    else:
+                        minor_lines.append(line)
+                    x += grid
 
-            # Quét và phân loại các đường kẻ ngang
-            y = float(top)
-            while y <= rect.bottom():
-                line = QLineF(rect.left(), y, rect.right(), y)
-                if abs(round(y)) % major_grid == 0:
-                    major_lines.append(line)
-                else:
-                    minor_lines.append(line)
-                y += grid
+                y = float(top)
+                while y <= r_bottom:
+                    line = QLineF(r_left, y, r_right, y)
+                    if abs(round(y)) % major_grid == 0:
+                        major_lines.append(line)
+                    else:
+                        minor_lines.append(line)
+                    y += grid
+            else:
+                minor_lines = None
+                left_m = int(math.floor(r_left / major_grid)) * major_grid
+                top_m = int(math.floor(r_top / major_grid)) * major_grid
 
-            # Vẽ lưới phụ (chỉ vẽ khi khoảng cách điểm ảnh trên màn hình >= CANVAS_MIN_SCREEN_GRID)
-            if scale * grid >= CANVAS_MIN_SCREEN_GRID and minor_lines:
-                minor_pen = QPen(QColor(CANVAS_GRID_COLOR), 1.0, Qt.PenStyle.SolidLine)
+                x = float(left_m)
+                while x <= r_right:
+                    major_lines.append(QLineF(x, r_top, x, r_bottom))
+                    x += major_grid
+
+                y = float(top_m)
+                while y <= r_bottom:
+                    major_lines.append(QLineF(r_left, y, r_right, y))
+                    y += major_grid
+
+            # Lưới ngang/dọc không cần khử răng cưa; dùng cosmetic pen để nét mảnh sắc và vẽ nhanh.
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+
+            if minor_lines:
+                minor_pen = getattr(self, "_grid_minor_pen", None)
+                if minor_pen is None:
+                    minor_pen = QPen(QColor(CANVAS_GRID_COLOR), 0.0, Qt.PenStyle.SolidLine)
+                    minor_pen.setCosmetic(True)
+                    self._grid_minor_pen = minor_pen
                 painter.setPen(minor_pen)
                 painter.drawLines(minor_lines)
 
-            # Vẽ lưới chính (luôn hiển thị rõ nét)
             if major_lines:
-                major_pen = QPen(QColor(CANVAS_MAJOR_GRID_COLOR), 1.0, Qt.PenStyle.SolidLine)
+                major_pen = getattr(self, "_grid_major_pen", None)
+                if major_pen is None:
+                    major_pen = QPen(QColor(CANVAS_MAJOR_GRID_COLOR), 0.0, Qt.PenStyle.SolidLine)
+                    major_pen.setCosmetic(True)
+                    self._grid_major_pen = major_pen
                 painter.setPen(major_pen)
                 painter.drawLines(major_lines)
 
@@ -607,8 +637,18 @@ class WidgetPanel(QGraphicsScene):
         tag = tags.get(widget)
         if tag is not None:
             tag.sync_from_owner()
-        else:
-            self.sync_name_tags()
+            return
+        if not isinstance(widget, Widget):
+            return
+        if getattr(widget, "_is_handle", False) or getattr(widget, "_is_modifier", False):
+            return
+        name = (getattr(widget, "name", "") or "").strip()
+        if not name:
+            return
+        owner_filter = (getattr(self, "_name_owner", None) or "").strip().lower()
+        if owner_filter and name.lower() != owner_filter:
+            return
+        self.sync_name_tags()
 
     def sync_name_tags(self):
         """Đồng bộ tập hợp ElementNameTagItem trên scene theo show_names & name_owner."""

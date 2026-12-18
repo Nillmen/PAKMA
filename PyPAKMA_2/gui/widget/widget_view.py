@@ -32,6 +32,8 @@ class WidgetView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
+        # Cache nền lưới vào pixmap để tránh vẽ lại hàng trăm đường kẻ mỗi frame animation.
+        self.setCacheMode(QGraphicsView.CacheModeFlag.CacheBackground)
         # Nhan su kien ban phim (Space de pan, Ctrl+0 de reset zoom) khi click vao canvas.
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)

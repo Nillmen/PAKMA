@@ -314,7 +314,7 @@ class ArrowWidget(Widget):
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self._sync_name_tag()
 
-    def set_endpoints(self, scene_from: QPointF, scene_to: QPointF, commit_model: bool = True):
+    def set_endpoints(self, scene_from: QPointF, scene_to: QPointF, commit_model: bool = True) -> bool:
         """Cập nhật tọa độ 2 điểm mút (Gốc & Ngọn) từ Scene Coordinates.
 
         commit_model=False: chi di chuyen HINH (item tren canvas) phuc vu live
@@ -326,26 +326,51 @@ class ArrowWidget(Widget):
         khoi scene.items() (app tuong da xoa) nhung van con in 'bong ma' tren
         view. Nho do, loi ghost dien ra du la Oval hay Rect (khong ph thuoc
         loai doi tuong duoc dinh).
+        Trả True nếu có thay đổi hình học/model, False nếu giữ nguyên (no-op).
         """
-        if not (math.isfinite(scene_from.x()) and math.isfinite(scene_from.y())
-                and math.isfinite(scene_to.x()) and math.isfinite(scene_to.y())):
-            return
+        fx, fy = scene_from.x(), scene_from.y()
+        tx, ty = scene_to.x(), scene_to.y()
+        if not (math.isfinite(fx) and math.isfinite(fy)
+                and math.isfinite(tx) and math.isfinite(ty)):
+            return False
+        dx = tx - fx
+        dy = ty - fy
+        cur_pos = self.pos()
+        visual_same = (
+            abs(cur_pos.x() - fx) <= 1e-6
+            and abs(cur_pos.y() - fy) <= 1e-6
+            and abs(self.p_from.x()) <= 1e-6
+            and abs(self.p_from.y()) <= 1e-6
+            and abs(self.p_to.x() - dx) <= 1e-6
+            and abs(self.p_to.y() - dy) <= 1e-6
+        )
+        mdl = self.model if (commit_model and hasattr(self, "model")) else None
+        if visual_same:
+            if mdl is None:
+                return False
+            mf = mdl.get_point(ATTR_FROM, None)
+            mt = mdl.get_point(ATTR_TO, None)
+            if (mf is not None and mt is not None
+                    and abs(float(mf[0]) - fx) <= 1e-6 and abs(float(mf[1]) - fy) <= 1e-6
+                    and abs(float(mt[0]) - tx) <= 1e-6 and abs(float(mt[1]) - ty) <= 1e-6):
+                return False
         self._in_init = True
         self.setPos(scene_from)
         self._in_init = False
         self.prepareGeometryChange()
         self.p_from = QPointF(0.0, 0.0)
-        self.p_to = QPointF(scene_to.x() - scene_from.x(), scene_to.y() - scene_from.y())
-        if commit_model and hasattr(self, "model") and self.model:
-            self.model.set_point(ATTR_FROM, scene_from.x(), scene_from.y())
-            self.model.set_point(ATTR_TO, scene_to.x(), scene_to.y())
-            self.model.put(ATTR_X, scene_from.x())
-            self.model.put(ATTR_Y, scene_from.y())
+        self.p_to = QPointF(dx, dy)
+        if mdl is not None:
+            mdl.set_point(ATTR_FROM, fx, fy)
+            mdl.set_point(ATTR_TO, tx, ty)
+            mdl.put(ATTR_X, fx)
+            mdl.put(ATTR_Y, fy)
             self.sync_point_binding_cache_from_geometry()
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self._sync_name_tag()
         self.update()
+        return True
 
     def set_polar(self, length: float, angle_rad: float):
         """Đặt điểm ngọn theo độ dài và góc xoay radian."""

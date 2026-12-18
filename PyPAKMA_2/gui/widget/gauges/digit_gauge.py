@@ -26,6 +26,9 @@ from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
 from util.text_scale import scaled_font_size, fit_font_size
 
+# Chuẩn hoá chữ số 1..9 -> 0 để cache fit_font_size cho phông đơn cách Consolas đạt ~100% hit.
+_DIGIT_WIDTH_MASK = str.maketrans("123456789", "000000000")
+
 
 class DigitGaugeWidget(AbstractGaugeWidget):
     """
@@ -213,7 +216,7 @@ class DigitGaugeWidget(AbstractGaugeWidget):
         )
         max_fs = max(6, int(round(val_rect.height() * 0.80)))
         led_fs = fit_font_size(
-            DIGIT_FONT_FAMILY, display_str,
+            DIGIT_FONT_FAMILY, display_str.translate(_DIGIT_WIDTH_MASK),
             val_rect.width(), val_rect.height(),
             max_fs, weight=QFont.Weight.Bold, min_size=5,
         )

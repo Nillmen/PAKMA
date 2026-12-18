@@ -202,9 +202,15 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
         min_arc_gap = fm.horizontalAdvance(sample_lbl) + 6.0
         label_r = radius * 0.71
         step_arc = label_r * math.radians(step_deg)
-        label_stride = major_every
-        while label_stride < num_steps and (step_arc * label_stride) < min_arc_gap:
-            label_stride += major_every
+        k_max = max(1, (num_steps + major_every - 1) // major_every)
+        major_arc = step_arc * major_every
+        if major_arc <= 0.0:
+            label_stride = major_every * k_max
+        else:
+            k_gap = max(1, math.ceil(min_arc_gap / major_arc))
+            label_stride = major_every * min(k_gap, k_max)
+            if label_stride < num_steps and (step_arc * label_stride) < min_arc_gap:
+                label_stride += major_every
 
         for tick_idx in range(0, num_steps + 1, tick_stride):
             cur_deg = ANALOG_START_ANGLE - tick_idx * step_deg

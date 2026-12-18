@@ -2,6 +2,7 @@
 Ánh xạ từ ThermometerWidget.java.
 Nhiệt kế thủy ngân hiển thị cột chất lỏng và bầu nhiệt độ.
 """
+import math
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import (
@@ -254,9 +255,16 @@ class ThermometerWidget(AbstractGaugeWidget):
         # 4. Vẽ các vạch chia độ và số đo bên phải cột (áp dụng tickstep / tickratio)
         scale_x = cx + tube_w / 2.0 + tick_gap
         painter.setFont(tick_font)
-        label_stride = major_every
-        while label_stride < num_ticks and (tube_h / max(1.0, num_ticks / float(label_stride))) < (lh + 2.0):
-            label_stride += major_every
+        k_max = max(1, (num_ticks + major_every - 1) // major_every)
+        min_lbl_h = lh + 2.0
+        major_h_gap = (tube_h * major_every) / float(max(1, num_ticks))
+        if major_h_gap <= 0.0:
+            label_stride = major_every * k_max
+        else:
+            k_gap = max(1, math.ceil(min_lbl_h / major_h_gap))
+            label_stride = major_every * min(k_gap, k_max)
+            if label_stride < num_ticks and (tube_h / max(1.0, num_ticks / float(label_stride))) < min_lbl_h:
+                label_stride += major_every
 
         for i in range(0, num_ticks + 1, tick_stride):
             t_ratio = min(1.0, (i * tick_step) / val_range)

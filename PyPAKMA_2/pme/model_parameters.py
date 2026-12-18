@@ -40,6 +40,7 @@ class ModelParameters:
         self.steps_option: bool = False
         self.output_trigger: str = "0"
         self.break_condition_string: str = "true"
+        self.has_custom_break_condition: bool = False
         self.number_format: Optional[str] = None
         self.dt: float = 0.1
         self.t0: float = 0.0
@@ -84,6 +85,7 @@ class ModelParameters:
         # Điều kiện ngắt mô phỏng
         break_opt = settings.get_int(ATTR_BREAK_OPTION, 0)
         if break_opt == 0:
+            self.has_custom_break_condition = False
             self.end_string = settings.get_string(ATTR_END_TIME, "20.0")
             try:
                 self.t_end = float(self.end_string)
@@ -91,6 +93,7 @@ class ModelParameters:
                 self.t_end = 20.0
             self.break_condition_string = f"{self.integrator} > {self.integrator}Ende"
         else:
+            self.has_custom_break_condition = True
             self.break_condition_string = settings.get_string(ATTR_BREAK_CONDITION, "false")
             try:
                 self.t_end = float(settings.get_string(ATTR_END_TIME, "1000.0"))

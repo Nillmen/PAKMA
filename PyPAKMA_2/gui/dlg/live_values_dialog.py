@@ -43,6 +43,9 @@ class LiveValuesDialog(QDialog):
         # Danh sach bien trong mo hinh
         self.var_names: list[str] = []
         self._visible_vars: set[str] = set()
+        self._var_names_set: set[str] = set()
+        self._hidden: bool = False
+        self._last_status_text: Optional[str] = None
 
         # Cau hinh theo doi: bien quy chieu, khoang cach (interval), khoang bu (offset)
         self._tracking_var: str = "t"
@@ -57,7 +60,6 @@ class LiveValuesDialog(QDialog):
         self._last_tracked_val: Optional[float] = None
         self._last_state_signature: Optional[tuple] = None
         self._first_snapshot_taken: bool = False
-        self._step_indexes: list[int] = []
 
         self._frozen: bool = False
         self._sim_running: bool = False
@@ -226,6 +228,16 @@ class LiveValuesDialog(QDialog):
                 pass
             signal.connect(slot)
 
+    def _unwire_engine(self):
+        """Ngắt kết nối signal khi cửa sổ bị ẩn/đóng (tránh cập nhật bảng vô ích)."""
+        for signal, slot in ((self.engine.step_dispatched, self._on_step),
+                             (self.engine.state_changed, self._on_state_changed),
+                             (self.engine.simulation_finished, self._on_finished)):
+            try:
+                signal.disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
+
     # -------------------------------------------------- Khoi tao bien & bo loc
 
     def _time_var_name(self) -> str:
@@ -253,6 +265,7 @@ class LiveValuesDialog(QDialog):
 
         old_vis = set(self._visible_vars)
         self.var_names = names
+        self._var_names_set = set(names)
         self._visible_vars = set(names) if not old_vis else (old_vis & set(names)) | (set(names) - old_vis)
 
         # Cap nhat combobox theo doi bien
@@ -282,9 +295,10 @@ class LiveValuesDialog(QDialog):
 
     def _ensure_variable(self, name: str):
         """Them bien moi (vi du bien tu script) neu chua co trong danh sach."""
-        if not name or name in self.var_names:
+        if not name or name in self._var_names_set:
             return
         self.var_names.append(name)
+        self._var_names_set.add(name)
         self._visible_vars.add(name)
 
         self.combo_track_var.blockSignals(True)
@@ -499,13 +513,16 @@ class LiveValuesDialog(QDialog):
 
     def _on_step(self, t: float, state: dict):
         """Mot buoc tinh moi tu engine: cap nhat gia tri hien tai va ghi snapshot neu thoa man."""
-        if self._frozen:
+        if self._frozen or self._hidden:
             return
+
+        if len(self._var_names_set) != len(self.var_names):
+            self._var_names_set = set(self.var_names)
 
         if state:
             # Phat hien bien moi tu kich ban va bo sung vao bang
             for k in state.keys():
-                if k not in self.var_names:
+                if k not in self._var_names_set:
                     self._ensure_variable(k)
 
         if not self.var_names:
@@ -521,7 +538,9 @@ class LiveValuesDialog(QDialog):
                 val = t if name == time_var else state.get(name)
                 item = self.table.item(r, 1)
                 if item is not None:
-                    item.setText(self._format_value(val))
+                    new_txt = self._format_value(val)
+                    if item.text() != new_txt:
+                        item.setText(new_txt)
 
         # Trong che do Replay Trace: chi cap nhat cot "Hien tai", KHONG ghi trung lap snapshot moi!
         is_rep = getattr(self.engine, "is_replaying", None)
@@ -573,7 +592,6 @@ class LiveValuesDialog(QDialog):
                 "state": dict(state)
             }
             self._snapshots.append(snapshot)
-            self._step_indexes.insert(0, step_index)
 
             if self._orientation == "vertical":
                 col_idx = self.table.columnCount()
@@ -628,7 +646,6 @@ class LiveValuesDialog(QDialog):
     def clear_values(self, keep_columns: bool = True):
         """Xoa toan bo du lieu snapshots da ghi."""
         self._snapshots.clear()
-        self._step_indexes.clear()
         self._last_tracked_val = None
         self._last_state_signature = None
         self._first_snapshot_taken = False
@@ -749,20 +766,25 @@ class LiveValuesDialog(QDialog):
             text = tr("livevals.status_finished", "Last run finished with {total} steps.").format(total=snap_count)
         else:
             text = tr("livevals.status_empty", "Press Play to fill this table with the values of each step.")
-        self.lbl_status.setText(text)
+        if text != self._last_status_text:
+            self._last_status_text = text
+            self.lbl_status.setText(text)
 
     # ---------------------------------------------------------------- Hook
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._hidden = False
         self._wire_engine()
         self._setup_variables()
 
+    def hideEvent(self, event):
+        if not event.spontaneous():
+            self._hidden = True
+            self._unwire_engine()
+        super().hideEvent(event)
+
     def closeEvent(self, event):
-        try:
-            self.engine.step_dispatched.disconnect(self._on_step)
-            self.engine.state_changed.disconnect(self._on_state_changed)
-            self.engine.simulation_finished.disconnect(self._on_finished)
-        except (TypeError, RuntimeError):
-            pass
+        self._hidden = True
+        self._unwire_engine()
         super().closeEvent(event)

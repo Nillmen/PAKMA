@@ -146,6 +146,13 @@ class RuleEngine:
     def has_enabled_rules(self) -> bool:
         return any(r.enabled for r in self._ruleset.rules)
 
+    def has_enabled_step_rules(self) -> bool:
+        """True nếu có ít nhất 1 luật đang bật cần chấm ở từng bước (khác on_start/on_stop)."""
+        return any(
+            r.enabled and r.when.type not in (TRIGGER_ON_START, TRIGGER_ON_STOP)
+            for r in self._ruleset.rules
+        )
+
     def add_listener(self, cb: Callable[[float, str, str], None]) -> None:
         if cb not in self._listeners:
             self._listeners.append(cb)

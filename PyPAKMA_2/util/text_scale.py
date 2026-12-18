@@ -8,6 +8,7 @@ nhỏ, và chặn trên (hệ số tối đa) để bố cục không vỡ khi p
 Lưu ý: đây là cải tiến vượt ngoài JPAKMA (JPAKMA giữ cỡ chữ cố định, chỉ đổi
 đậm/nhạt), nhằm dễ nhìn hơn khi xem ở kích thước lớn.
 """
+from functools import lru_cache
 from typing import Union
 
 
@@ -28,6 +29,23 @@ def scaled_font_size(base_size: Union[int, float], current_dim: float,
     return int(round(max(min_size, base_size * factor)))
 
 
+@lru_cache(maxsize=2048)
+def _fit_font_size_cached(family: str, text: str, max_w: int, max_h: int,
+                          hi: int, weight_val: int, lo: int) -> int:
+    from PyQt6.QtGui import QFont, QFontMetricsF
+    best = lo
+    low, high = lo, hi
+    while low <= high:
+        mid = (low + high) // 2
+        fm = QFontMetricsF(QFont(family, mid, weight_val))
+        if fm.horizontalAdvance(text) <= max_w and fm.height() <= max_h:
+            best = mid
+            low = mid + 1
+        else:
+            high = mid - 1
+    return best
+
+
 def fit_font_size(family: str, text: str, max_w: float, max_h: float,
                   max_size: Union[int, float], *, weight=None,
                   min_size: Union[int, float] = 5) -> int:
@@ -36,18 +54,8 @@ def fit_font_size(family: str, text: str, max_w: float, max_h: float,
     hi = max(lo, int(round(max_size)))
     if not text or max_w <= 0 or max_h <= 0:
         return lo
-    from PyQt6.QtGui import QFont, QFontMetricsF
     if weight is None:
-        weight = QFont.Weight.Normal
-
-    # Ước lượng nhanh từ cận trên, sau đó nhị phân để vừa khớp cả rộng lẫn cao.
-    best = lo
-    while lo <= hi:
-        mid = (lo + hi) // 2
-        fm = QFontMetricsF(QFont(family, mid, weight))
-        if fm.horizontalAdvance(text) <= max_w and fm.height() <= max_h:
-            best = mid
-            lo = mid + 1
-        else:
-            hi = mid - 1
-    return best
+        weight_val = 400  # QFont.Weight.Normal
+    else:
+        weight_val = int(weight)
+    return _fit_font_size_cached(family, text, int(max_w), int(max_h), hi, weight_val, lo)

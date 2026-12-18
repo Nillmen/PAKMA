@@ -142,6 +142,7 @@ class VideoWidget(Widget):
         # Trang thai dong bo voi vong doi mo phong (Run/Pause/Stop/Replay)
         self._sim_playing = False
         self._sim_playback_rate = 1.0
+        self._last_seek_ms = None
         self._was_playing_before_remove = False
 
         # Seed mac dinh theo TUNG KHOA cho widget MOI: chi ghi khoa nao con thieu.
@@ -293,6 +294,7 @@ class VideoWidget(Widget):
 
     def play(self):
         """Bắt đầu hoặc tiếp tục phát video."""
+        self._last_seek_ms = None
         if hasattr(self, "_audio") and self._audio:
             self._audio.setMuted(self._mute)
         if hasattr(self, "_player") and self._player and self._resolved_path and not self._invalid:
@@ -327,6 +329,7 @@ class VideoWidget(Widget):
         """
         self._sim_playing = False
         self._sim_playback_rate = 1.0
+        self._last_seek_ms = None
         if hasattr(self, "_audio") and self._audio:
             self._audio.setMuted(True)
         if hasattr(self, "_player") and self._player:
@@ -341,6 +344,7 @@ class VideoWidget(Widget):
     def on_simulation_start(self, playback_rate: float = 1.0):
         """Bắt đầu mô phỏng (F9): phát từ Start frame theo đúng tốc độ Time speed-up."""
         self._sim_playing = True
+        self._last_seek_ms = None
         try:
             rate = max(0.05, min(float(playback_rate), 16.0))
         except (TypeError, ValueError):
@@ -366,6 +370,7 @@ class VideoWidget(Widget):
     def on_simulation_resume(self):
         """Tiếp tục mô phỏng sau khi tạm dừng."""
         self._sim_playing = True
+        self._last_seek_ms = None
         if self._autoplay and self._resolved_path and not self._invalid:
             self._apply_playback_rate(self._sim_playback_rate)
             self.play()
@@ -386,7 +391,12 @@ class VideoWidget(Widget):
                 target_ms = target_ms % dur
             else:
                 target_ms = min(target_ms, dur)
-        self._player.setPosition(max(0, int(target_ms)))
+        target_ms = max(0, int(target_ms))
+        last_ms = getattr(self, "_last_seek_ms", None)
+        if last_ms is not None and abs(target_ms - last_ms) < 8 and not self._player.isPlaying():
+            return
+        self._last_seek_ms = target_ms
+        self._player.setPosition(target_ms)
         self._player.pause()
 
     def mousePressEvent(self, event):
@@ -424,6 +434,7 @@ class VideoWidget(Widget):
                 pass
         self._resolved_path = None
         self._frame_image = None
+        self._last_seek_ms = None
 
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
         if change == QGraphicsItem.GraphicsItemChange.ItemSceneChange:

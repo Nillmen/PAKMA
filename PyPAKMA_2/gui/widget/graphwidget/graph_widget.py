@@ -13,10 +13,12 @@ from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.widget.graphwidget.graph_curve import GraphCurve
+from util.dash_utils import parse_dash_pattern
 from util.scale_ticks import tick_values
+from util.shape_style import border_width
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
-    COLOR_HANDLE_FILL,
+    COLOR_HANDLE_FILL, RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN,
     GRAPH_PREFIX, GRAPH_DEFAULT_WIDTH, GRAPH_DEFAULT_HEIGHT,
     GRAPH_COLOR_BG, GRAPH_COLOR_BORDER, GRAPH_COLOR_GRID, GRAPH_COLOR_AXIS,
     GRAPH_COLOR_TEXT, GRAPH_COLOR_CURVE_DEFAULT,
@@ -24,6 +26,7 @@ from util.constants import (
     POS_Y_AXIS_LEFT, POS_Y_AXIS_RIGHT, POS_Y_AXIS_ORIGIN,
     SCHRIFT_X_TOP, SCHRIFT_Y_RIGHT,
     ATTR_NUM_SCALES, ATTR_NUM_CURVES, ATTR_SCALE_PREFIX, ATTR_CURVE_PREFIX,
+    ATTR_BORDER_COLOR, ATTR_DASHES,
     DOT_SHAPE_CIRCLE, DOT_SHAPE_SQUARE, DOT_SHAPE_CROSS, DOT_SHAPE_PLUS, DOT_SHAPE_STAR
 )
 
@@ -48,6 +51,8 @@ class GraphWidget(Widget):
 
         self.scales: List[GraphScale] = []
         self.curves: List[GraphCurve] = []
+        self._plot_layout_cache_key = None
+        self._plot_layout_cache = None
 
         # Đồng bộ từ model nếu có sẵn thuộc tính
         self.sync_from_model()
@@ -255,7 +260,6 @@ class GraphWidget(Widget):
 
     def boundingRect(self) -> QRectF:
         """Khung bao quanh bao gồm cả lề cho 8 điểm neo co giãn."""
-        from util.constants import RESIZE_HANDLE_SIZE, RESIZE_HANDLE_MARGIN
         margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
         return self._rect.adjusted(-margin, -margin, margin, margin)
 
@@ -267,9 +271,6 @@ class GraphWidget(Widget):
         r = self.rect()
 
         # 1. Khung nền và viền đồ thị (tôn trọng màu, độ dày viền và nét đứt từ tab Display)
-        from util.constants import ATTR_BORDER_COLOR, ATTR_DASHES
-        from util.dash_utils import parse_dash_pattern
-        from util.shape_style import border_width
         bw = border_width(self.model, 0.0) if (hasattr(self, "model") and self.model) else 0.0
         bc = None
         if hasattr(self, "model") and self.model:
@@ -305,8 +306,9 @@ class GraphWidget(Widget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRect(r.adjusted(1, 1, -1, -1))
 
-        # 3. Vùng vẽ đồ thị bên trong (Plot Viewport)
-        plot_rect = self.get_plot_rect()
+        # 3. Vùng vẽ đồ thị bên trong (Plot Viewport) & Legend (dùng chung cache layout)
+        font_axis, font_bold, fm_axis, fm_bold, base_num_w, glh = self._cached_fonts()
+        plot_rect, legend_h, legend_items = self._get_plot_layout(r)
 
         # Nền trắng của vùng đồ thị
         painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
@@ -317,12 +319,8 @@ class GraphWidget(Widget):
         primary_scale = self.scales[0] if self.scales else GraphScale()
 
         # 5. Phông chữ & đo kích thước thực tế (chuẩn 8pt JPAKMA)
-        axis_fs, base_num_w, glh = self._axis_text_metrics()
-        font_axis = QFont("Segoe UI", axis_fs)
-        font_bold = QFont("Segoe UI", axis_fs, QFont.Weight.Bold)
         painter.setFont(font_axis)
-        _fm = painter.fontMetrics()
-        fm_bold = QFontMetrics(font_bold)
+        _fm = fm_axis
 
         # Trục X/Y có thể nằm trên/dưới/trái/phải hoặc tại gốc toạ độ;
         # số của trục có thể ở trên/dưới (X) và trái/phải (Y).
@@ -407,31 +405,60 @@ class GraphWidget(Widget):
                 continue
 
             c_color = QColor(curve.line_color)
+            n_pts = len(pts)
 
-            if curve.lines_on and len(pts) >= 2:
+            if curve.lines_on and n_pts >= 2:
+                geom_key = (
+                    scale.x_min, scale.x_max, scale.y_min, scale.y_max,
+                    plot_rect.left(), plot_rect.top(), plot_rect.width(), plot_rect.height(),
+                    id(pts),
+                )
+                cached_path = getattr(curve, "_cached_path", None)
+                cached_len = getattr(curve, "_cached_path_len", 0)
+                if (cached_path is not None
+                        and getattr(curve, "_cached_path_key", None) == geom_key
+                        and 2 <= cached_len <= n_pts
+                        and pts[0] == getattr(curve, "_cached_path_first", None)
+                        and pts[cached_len - 1] == getattr(curve, "_cached_path_last", None)):
+                    if n_pts > cached_len:
+                        for i in range(cached_len, n_pts):
+                            px, py = pts[i]
+                            cached_path.lineTo(scale.to_screen(px, py, plot_rect))
+                        curve._cached_path_len = n_pts
+                        curve._cached_path_last = pts[-1]
+                    curve_path = cached_path
+                else:
+                    curve_path = QPainterPath()
+                    it = iter(pts)
+                    p0 = next(it)
+                    curve_path.moveTo(scale.to_screen(p0[0], p0[1], plot_rect))
+                    for px, py in it:
+                        curve_path.lineTo(scale.to_screen(px, py, plot_rect))
+                    curve._cached_path = curve_path
+                    curve._cached_path_key = geom_key
+                    curve._cached_path_len = n_pts
+                    curve._cached_path_first = p0
+                    curve._cached_path_last = pts[-1]
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 c_pen = QPen(c_color, curve.line_width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
                 c_dash = parse_dash_pattern(getattr(curve, "dashes", "") or "")
                 if c_dash:
                     c_pen.setDashPattern(c_dash)
                 painter.setPen(c_pen)
-                curve_path = QPainterPath()
-                curve_path.moveTo(scale.to_screen(pts[0][0], pts[0][1], plot_rect))
-                for px, py in pts[1:]:
-                    curve_path.lineTo(scale.to_screen(px, py, plot_rect))
                 painter.drawPath(curve_path)
 
-            d_color = QColor(curve.dot_color)
-            sz = curve.dot_size
-
-            for px, py in pts:
-                s_pt = scale.to_screen(px, py, plot_rect)
-                if plot_rect.contains(s_pt):
-                    self._draw_marker(painter, curve.dot_shape, s_pt, sz, d_color)
+            dot_shape = curve.dot_shape
+            if dot_shape != 11:  # SHAPE_NO_DOT ("No dot") -> bỏ qua hoàn toàn vòng lặp điểm
+                d_color = QColor(curve.dot_color)
+                sz = curve.dot_size
+                self._prepare_marker_style(painter, dot_shape, d_color)
+                for px, py in pts:
+                    s_pt = scale.to_screen(px, py, plot_rect)
+                    if plot_rect.contains(s_pt):
+                        self._draw_marker_geom(painter, dot_shape, s_pt, sz)
         painter.restore()
 
         # 6. Dải Legend riêng ở mép trên (ngoài plot_rect) -> không đè label_y hay đường cong
-        legend_h, legend_items = self._legend_layout(r, fm_bold)
         placed_rects: List[QRectF] = []
         clip_bounds = r.adjusted(1.5, 1.5, -1.5, -1.5)
         if legend_items:
@@ -702,73 +729,62 @@ class GraphWidget(Widget):
         self._last_label_rects = placed_rects
         painter.restore()
 
-    def _draw_marker(self, painter: QPainter, shape: int, pt: QPointF, sz: float, color: QColor):
-        """Vẽ điểm dữ liệu chuẩn 1:1 theo CurvePainter.java của JPAKMA."""
-        px, py = pt.x(), pt.y()
+    @staticmethod
+    def _prepare_marker_style(painter: QPainter, shape: int, color: QColor):
+        """Thiết lập QBrush/QPen một lần cho toàn bộ marker của một curve."""
         c = color if isinstance(color, QColor) else QColor(color)
-
-        if shape == 0:  # SHAPE_CIRCLE_FILLED ("Filled circle")
+        if shape in (0, 2, 4, 8):
             painter.setBrush(QBrush(c))
             painter.setPen(QPen(c.darker(120), 1.0))
-            painter.drawEllipse(pt, sz, sz)
-        elif shape == 1:  # SHAPE_CIRCLE_OUTLINED ("Circle")
+        elif shape in (1, 3, 5, 9):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(c, 1.5))
-            painter.drawEllipse(pt, sz, sz)
-        elif shape == 2:  # SHAPE_SQUARE_FILLED ("Filled square")
-            painter.setBrush(QBrush(c))
-            painter.setPen(QPen(c.darker(120), 1.0))
-            painter.drawRect(QRectF(px - sz, py - sz, sz * 2, sz * 2))
-        elif shape == 3:  # SHAPE_SQUARE_OUTLINED ("Square")
-            painter.setBrush(Qt.BrushStyle.NoBrush)
+        elif shape in (6, 7, 12):
             painter.setPen(QPen(c, 1.5))
-            painter.drawRect(QRectF(px - sz, py - sz, sz * 2, sz * 2))
-        elif shape == 4:  # SHAPE_TRIANGLE_FILLED ("Filled triangle")
-            poly = QPolygonF([QPointF(px, py - sz), QPointF(px - sz, py + sz), QPointF(px + sz, py + sz)])
-            painter.setBrush(QBrush(c))
-            painter.setPen(QPen(c.darker(120), 1.0))
-            painter.drawPolygon(poly)
-        elif shape == 5:  # SHAPE_TRIANGLE_OUTLINED ("Triangle")
-            poly = QPolygonF([QPointF(px, py - sz), QPointF(px - sz, py + sz), QPointF(px + sz, py + sz)])
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(c, 1.5))
-            painter.drawPolygon(poly)
-        elif shape == 6:  # SHAPE_X_CROSS ("X cross")
-            painter.setPen(QPen(c, 1.5))
-            painter.drawLine(QPointF(px - sz, py - sz), QPointF(px + sz, py + sz))
-            painter.drawLine(QPointF(px - sz, py + sz), QPointF(px + sz, py - sz))
-        elif shape == 7:  # SHAPE_PLUS_CROSS ("+ cross")
-            painter.setPen(QPen(c, 1.5))
-            painter.drawLine(QPointF(px - sz, py), QPointF(px + sz, py))
-            painter.drawLine(QPointF(px, py - sz), QPointF(px, py + sz))
-        elif shape == 8:  # SHAPE_RHOMBUS_FILLED ("Filled diamond")
-            poly = QPolygonF([QPointF(px, py - sz), QPointF(px + sz, py), QPointF(px, py + sz), QPointF(px - sz, py)])
-            painter.setBrush(QBrush(c))
-            painter.setPen(QPen(c.darker(120), 1.0))
-            painter.drawPolygon(poly)
-        elif shape == 9:  # SHAPE_RHOMBUS_OUTLINED ("Diamond")
-            poly = QPolygonF([QPointF(px, py - sz), QPointF(px + sz, py), QPointF(px, py + sz), QPointF(px - sz, py)])
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(c, 1.5))
-            painter.drawPolygon(poly)
-        elif shape == 10:  # SHAPE_DOT ("Dot")
+        elif shape == 10:
             painter.setBrush(QBrush(c))
             painter.setPen(QPen(c, 1.0))
+        elif shape != 11:
+            painter.setBrush(QBrush(c))
+            painter.setPen(QPen(c.darker(120), 1.0))
+
+    @staticmethod
+    def _draw_marker_geom(painter: QPainter, shape: int, pt: QPointF, sz: float):
+        """Vẽ hình học marker (giả định _prepare_marker_style đã được gọi trước vòng lặp)."""
+        px, py = pt.x(), pt.y()
+        if shape in (0, 1):
+            painter.drawEllipse(pt, sz, sz)
+        elif shape in (2, 3):
+            painter.drawRect(QRectF(px - sz, py - sz, sz * 2, sz * 2))
+        elif shape in (4, 5):
+            painter.drawPolygon(QPolygonF([QPointF(px, py - sz), QPointF(px - sz, py + sz), QPointF(px + sz, py + sz)]))
+        elif shape == 6:
+            painter.drawLine(QPointF(px - sz, py - sz), QPointF(px + sz, py + sz))
+            painter.drawLine(QPointF(px - sz, py + sz), QPointF(px + sz, py - sz))
+        elif shape == 7:
+            painter.drawLine(QPointF(px - sz, py), QPointF(px + sz, py))
+            painter.drawLine(QPointF(px, py - sz), QPointF(px, py + sz))
+        elif shape in (8, 9):
+            painter.drawPolygon(QPolygonF([QPointF(px, py - sz), QPointF(px + sz, py), QPointF(px, py + sz), QPointF(px - sz, py)]))
+        elif shape == 10:
             painter.drawEllipse(pt, 1.5, 1.5)
-        elif shape == 11:  # SHAPE_NO_DOT ("No dot")
+        elif shape == 11:
             pass
-        elif shape == 12:  # SHAPE_STAR ("Star")
-            painter.setPen(QPen(c, 1.5))
+        elif shape == 12:
             painter.drawLine(QPointF(px - sz, py), QPointF(px + sz, py))
             painter.drawLine(QPointF(px, py - sz), QPointF(px, py + sz))
             d = sz * 0.7071
             painter.drawLine(QPointF(px - d, py - d), QPointF(px + d, py + d))
             painter.drawLine(QPointF(px - d, py + d), QPointF(px + d, py - d))
         else:
-            # Fallback
-            painter.setBrush(QBrush(c))
-            painter.setPen(QPen(c.darker(120), 1.0))
             painter.drawEllipse(pt, sz, sz)
+
+    def _draw_marker(self, painter: QPainter, shape: int, pt: QPointF, sz: float, color: QColor):
+        """Vẽ điểm dữ liệu chuẩn 1:1 theo CurvePainter.java của JPAKMA."""
+        if shape == 11:
+            return
+        self._prepare_marker_style(painter, shape, color)
+        self._draw_marker_geom(painter, shape, pt, sz)
 
     def reset_graph(self):
         """Xóa sạch điểm dữ liệu các đường cong và khôi phục biên thang đo thiết kế (ClearGraphWidgetAction)."""
@@ -782,14 +798,26 @@ class GraphWidget(Widget):
         """Bí danh cho reset_graph (tương thích PASCL script clearGraph)."""
         self.reset_graph()
 
+    def _cached_fonts(self):
+        """Khởi tạo và dùng lại QFont/QFontMetrics 8pt (tránh tạo mới 4 lần mỗi frame)."""
+        cached = getattr(self, "_font_cache", None)
+        if cached is None:
+            font_axis = QFont("Segoe UI", 8)
+            font_bold = QFont("Segoe UI", 8, QFont.Weight.Bold)
+            fm_axis = QFontMetrics(font_axis)
+            fm_bold = QFontMetrics(font_bold)
+            cached = (font_axis, font_bold, fm_axis, fm_bold,
+                      fm_axis.horizontalAdvance("-100.0") + 6, fm_axis.height())
+            self._font_cache = cached
+        return cached
+
     def _axis_text_metrics(self):
         """Cỡ chữ và kích thước một nhãn số trục theo chuẩn JPAKMA (cố định 8pt).
 
         Dùng chung cho paint và get_plot_rect để lề vùng vẽ luôn khớp đúng cỡ chữ.
         """
-        fs = 8
-        fm = QFontMetrics(QFont("Segoe UI", fs))
-        return fs, fm.horizontalAdvance("-100.0") + 6, fm.height()
+        _, _, _, _, num_w, num_h = self._cached_fonts()
+        return 8, num_w, num_h
 
     def _legend_layout(
         self,
@@ -975,17 +1003,28 @@ class GraphWidget(Widget):
                 return True
         return False
 
-    def get_plot_rect(self) -> QRectF:
-        """Vùng vẽ đồ thị bên trong (Plot Viewport trừ đi dải Legend, tên trục và số trục).
+    def _get_plot_layout(self, r: QRectF):
+        """Tính (có cache) bộ ba ``(plot_rect, legend_h, legend_items)`` cho khung ``r``."""
+        scales_key = (
+            len(self.scales),
+            tuple(
+                (
+                    s.x_min, s.x_max, s.y_min, s.y_max,
+                    s.label_step_x(), s.label_step_y(),
+                    s.show_margins, s.pos_x_axis, s.pos_y_axis,
+                    s.schrift_x, s.schrift_y, s.label_x, s.label_y,
+                    getattr(s, "number_format", None),
+                )
+                for s in self.scales[:2]
+            ),
+        )
+        curves_key = tuple((c.name, c.term_y_func, c.line_color) for c in self.curves)
+        key = (r.left(), r.top(), r.width(), r.height(), scales_key, curves_key)
+        if getattr(self, "_plot_layout_cache_key", None) == key and getattr(self, "_plot_layout_cache", None) is not None:
+            return self._plot_layout_cache
 
-        Lề tự đo theo bề rộng thực tế của nhãn số, dải Legend ở trên, tên trục X/Y
-        và thang phụ bên phải -> không cắt chữ, không đè nhau khi đổi kích thước/thang đo.
-        """
-        r = self.rect()
-        fs, num_w, num_h = self._axis_text_metrics()
-        fm = QFontMetrics(QFont("Segoe UI", fs))
-        fm_bold = QFontMetrics(QFont("Segoe UI", fs, QFont.Weight.Bold))
-        legend_h, _ = self._legend_layout(r, fm_bold)
+        _, _, fm, fm_bold, num_w, num_h = self._cached_fonts()
+        legend_h, legend_items = self._legend_layout(r, fm_bold)
 
         pad_l, pad_t, pad_r, pad_b = 36.0, 16.0, 16.0, 26.0
         if self.scales:
@@ -1052,12 +1091,24 @@ class GraphWidget(Widget):
             pad_t *= scale_y
             pad_b *= scale_y
 
-        return QRectF(
+        plot_rect = QRectF(
             r.left() + pad_l,
             r.top() + pad_t,
             max(20.0, r.width() - pad_l - pad_r),
             max(20.0, r.height() - pad_t - pad_b),
         )
+        result = (plot_rect, legend_h, legend_items)
+        self._plot_layout_cache_key = key
+        self._plot_layout_cache = result
+        return result
+
+    def get_plot_rect(self) -> QRectF:
+        """Vùng vẽ đồ thị bên trong (Plot Viewport trừ đi dải Legend, tên trục và số trục).
+
+        Lề tự đo theo bề rộng thực tế của nhãn số, dải Legend ở trên, tên trục X/Y
+        và thang phụ bên phải -> không cắt chữ, không đè nhau khi đổi kích thước/thang đo.
+        """
+        return QRectF(self._get_plot_layout(self.rect())[0])
 
     def to_screen(self, px: float, py: float = None, scale_idx: int = 0) -> tuple[float, float]:
         """

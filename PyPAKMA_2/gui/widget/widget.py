@@ -14,9 +14,15 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QPi
 from util.resource_manager import get_image_path, get_icon
 from util.constants.icons import Icons
 from util.i18n import tr
-from util.math_util import color_channel, format_decimal, wrap_shear_deg
+from util import scene_index
+from util.app_settings import AppSettings
+from util.coord_convention import y_scene_to_user
+from util.math_util import color_channel, eval_math_term, format_decimal, wrap_shear_deg
+from util.point_binding import has_live_point_binding, is_anim_ref_expr, resolve_point_live
+from util.point_geometry import rect_from_points
 from util.text_scale import scaled_font_size
 from gui.util.color_codec import get_color
+from gui.util.widget_snapshot import eval_widget_scalar_value
 from util.constants import (
     WIDGET_ICON_WIDTH, WIDGET_ICON_HEIGHT, WIDGET_PADDING,
     WIDGET_LABEL_HEIGHT, WIDGET_MIN_WIDTH,
@@ -543,18 +549,26 @@ class Widget(QGraphicsItem):
         return bool(m.get(ATTR_TERM_LENGTH)) and not (
             m.get(ATTR_TERM_X_END) or m.get(ATTR_TERM_Y_END))
 
-    def _set_endpoints_runtime(self, p1: QPointF, p2: QPointF):
-        """Đặt hai điểm mút (Scene) cho widget 2 điểm mút."""
+    def _set_endpoints_runtime(self, p1: QPointF, p2: QPointF) -> bool:
+        """Đặt hai điểm mút (Scene) cho widget 2 điểm mút; trả True nếu có thay đổi."""
         if hasattr(self, "set_endpoints"):
-            self.set_endpoints(p1, p2)
-            return
+            res = self.set_endpoints(p1, p2)
+            return res is not False
+        dx = p2.x() - p1.x()
+        dy = p2.y() - p1.y()
+        cur = self.pos()
+        if (abs(cur.x() - p1.x()) <= 1e-6 and abs(cur.y() - p1.y()) <= 1e-6
+                and abs(self.p_from.x()) <= 1e-6 and abs(self.p_from.y()) <= 1e-6
+                and abs(self.p_to.x() - dx) <= 1e-6 and abs(self.p_to.y() - dy) <= 1e-6):
+            return False
         self.setPos(p1.x(), p1.y())
         self.prepareGeometryChange()
         self.p_from = QPointF(0.0, 0.0)
-        self.p_to = QPointF(p2.x() - p1.x(), p2.y() - p1.y())
+        self.p_to = QPointF(dx, dy)
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self.update()
+        return True
 
     def _finite_term_value(self, term, ctx: Optional[dict] = None,
                            is_x: bool = True) -> Optional[float]:
@@ -1714,22 +1728,33 @@ class Widget(QGraphicsItem):
         """
         if not term_str or not isinstance(term_str, str):
             return None
-        from util.math_util import eval_math_term
-        from util import scene_index
-        from util.coord_convention import y_scene_to_user
+        if "<" not in term_str and "." not in term_str:
+            return eval_math_term(term_str, ctx)
 
         _anchor_tokens = _ANCHOR_TOKENS
         # Danh dau tham chieu <vat> NGOAC DAI da bi xoa: KHONG duoc im lang tra 0
         # (gay nhay ve goc va ghi de toa do = 0 khi mo Properties / chay
         # simulation). Neu co thi cuoi ham tra ve None = "khong xac dinh".
         missing_ref = False
+        # Thay tham chiếu vật thể bằng biến giữ chỗ (__ref_0__, ...) thay vì chèn
+        # chuỗi số thực vào biểu thức -> tránh làm phình/xóa _COMPILE_CACHE mỗi frame.
+        ref_values: Optional[dict] = None
+        scene = self.scene()
+
+        def _bind_num(val) -> str:
+            nonlocal ref_values
+            if ref_values is None:
+                ref_values = {}
+            key = f"__ref_{len(ref_values)}__"
+            ref_values[key] = float(val)
+            return key
+
         def _replace_widget_ref(match):
             nonlocal missing_ref
             target_name = (match.group(1) or match.group(2) or match.group(4) or "").strip()
             prop_name = (match.group(3) or "").lower()
             is_bracketed = bool(match.group(1) or match.group(4))
 
-            scene = self.scene()
             target_item = scene_index.find_widget(scene, target_name) if scene is not None else None
             if target_item is None and scene is not None:
                 # Dự phòng thông minh cho quả cầu / bóng / oval (hiếm khi dùng)
@@ -1769,16 +1794,15 @@ class Widget(QGraphicsItem):
                 anchor_pt = target_item.get_anchor_scene_pos(canon_prop)
                 if anchor_pt is not None:
                     use_x = True if canon_prop.endswith("x") else (False if canon_prop.endswith("y") else bool(is_x))
-                    return str(anchor_pt.x() if use_x else y_scene_to_user(anchor_pt.y()))
+                    return _bind_num(anchor_pt.x() if use_x else y_scene_to_user(anchor_pt.y()))
 
             # Thuộc tính số / chuyên biệt theo loại widget (width/height/radius/length/angle/
             # duration/fps/totalframes/min/max/xmin..zmax/coils/count/value...): dùng MỘT
             # nguồn sự thật duy nhất `eval_widget_scalar_value` (đồng bộ 100% với popup @o).
             if canon_prop:
-                from gui.util.widget_snapshot import eval_widget_scalar_value
                 scalar_val = eval_widget_scalar_value(target_item, canon_prop)
                 if scalar_val is not None:
-                    return str(scalar_val)
+                    return _bind_num(scalar_val)
 
             # Tìm tọa độ tâm và kích thước (fallback tương thích ngược cho .x / .y / .left / .right / .top / .bottom / <obj>)
             if hasattr(target_item, "rect") and hasattr(target_item, "mapToScene"):
@@ -1803,18 +1827,24 @@ class Widget(QGraphicsItem):
                     res_x -= w / 2.0
                 elif prop_name == "right":
                     res_x += w / 2.0
-                return str(res_x)
+                return _bind_num(res_x)
             else:
                 res_y = center_pt.y()
                 if prop_name == "top":
                     res_y -= h / 2.0
                 elif prop_name == "bottom":
                     res_y += h / 2.0
-                return str(y_scene_to_user(res_y))
+                return _bind_num(y_scene_to_user(res_y))
 
         replaced_expr = _REF_TERM_PATTERN.sub(_replace_widget_ref, term_str)
         if missing_ref:
             return None
+        if ref_values is not None:
+            stripped = replaced_expr.strip()
+            if stripped in ref_values:
+                return ref_values[stripped]
+            eval_ctx = {**ctx, **ref_values} if ctx else ref_values
+            return eval_math_term(stripped, eval_ctx)
         return eval_math_term(replaced_expr, ctx)
 
     def _apply_dynamic_color(self, new_color: QColor) -> bool:
@@ -1859,18 +1889,19 @@ class Widget(QGraphicsItem):
         Đánh giá toàn diện: xterm, yterm, xstartterm, ystartterm, xendterm, yendterm, lengthterm, angleterm,
         widthterm, heightterm, valueterm, text-script, color-script.
         """
-        from util.math_util import eval_math_term, eval_point_term
-        from util.coord_convention import y_scene_to_user, y_user_to_scene
-
-        ctx = dict(variables) if variables else {}
-        ctx["t"] = t
-
         if not hasattr(self, "model") or not self.model:
             return
+
+        if variables is not None and variables.get("t") == t:
+            ctx = variables
+        else:
+            ctx = dict(variables) if variables else {}
+            ctx["t"] = t
 
         # Theo dõi "có thay đổi thật" để bỏ qua repaint khi khung hình không
         # làm gì (vật đứng yên / công thức trả cùng giá trị).
         changed = False
+        use_vert_formulas = False
 
         coord_w = self._resolve_coord_widget()
 
@@ -1889,8 +1920,7 @@ class Widget(QGraphicsItem):
                         _val(ATTR_TERM_X_END, True), _val(ATTR_TERM_Y_END, False),
                         length=_val(ATTR_TERM_LENGTH, True), angle=_val(ATTR_TERM_ANGLE, False),
                         polar=self._endpoint_polar_mode(), coord_w=coord_w)
-                    if pts is not None:
-                        self._set_endpoints_runtime(*pts)
+                    if pts is not None and self._set_endpoints_runtime(*pts):
                         changed = True
             else:
                 use_vert_formulas = (
@@ -1902,13 +1932,14 @@ class Widget(QGraphicsItem):
                 if pos_source == POS_SOURCE_LOCATION and not use_vert_formulas:
                     nx = _val(ATTR_TERM_X, True)
                     ny = _val(ATTR_TERM_Y, False)
-                    # Che do Delta: (xterm, yterm) = DO DOI so voi goc (X0, Y0)
-                    base_x, base_y = self.location_base_offset()
-                    target = self._location_target_scene(nx, ny, coord_w, base_x, base_y)
-                    # F: term = vi tri DIEM NEO da chon (center = hanh vi cu y het)
-                    if target is not None and self._apply_anchor_position(
-                            target[0], target[1], have_x=nx is not None, have_y=ny is not None):
-                        changed = True
+                    if nx is not None or ny is not None:
+                        # Che do Delta: (xterm, yterm) = DO DOI so voi goc (X0, Y0)
+                        base_x, base_y = self.location_base_offset()
+                        target = self._location_target_scene(nx, ny, coord_w, base_x, base_y)
+                        # F: term = vi tri DIEM NEO da chon (center = hanh vi cu y het)
+                        if target is not None and self._apply_anchor_position(
+                                target[0], target[1], have_x=nx is not None, have_y=ny is not None):
+                            changed = True
 
                 # 3. Đánh giá góc quay (angleterm) — chạy được ở cả 2 chế độ (chỉ cho widget hỗ trợ xoay / góc)
                 ang_term = self.model.get(ATTR_TERM_ANGLE)
@@ -1938,13 +1969,8 @@ class Widget(QGraphicsItem):
             self._in_simulation_step = False
 
         # 4. Đánh giá kích thước (widthterm, heightterm) — CHỈ chạy khi pos_source == "location" (bỏ qua nếu dùng công thức đỉnh Polygon)
-        _skip_size = (
-            hasattr(self, "uses_vertex_formulas")
-            and callable(self.uses_vertex_formulas)
-            and self.uses_vertex_formulas()
-        )
-        w_term = self.model.get(ATTR_TERM_WIDTH) if (pos_source == POS_SOURCE_LOCATION and not _skip_size) else None
-        h_term = self.model.get(ATTR_TERM_HEIGHT) if (pos_source == POS_SOURCE_LOCATION and not _skip_size) else None
+        w_term = self.model.get(ATTR_TERM_WIDTH) if (pos_source == POS_SOURCE_LOCATION and not use_vert_formulas) else None
+        h_term = self.model.get(ATTR_TERM_HEIGHT) if (pos_source == POS_SOURCE_LOCATION and not use_vert_formulas) else None
         if w_term or h_term:
             cur_w = self._rect.width()
             cur_h = self._rect.height()
@@ -2002,15 +2028,15 @@ class Widget(QGraphicsItem):
         #    kenh nao khong co bieu thuc thi lay thanh phan tuong ung cua mau
         #    tinh trong model. Key cu `color*-script` / `colorterm` cua PyPAKMA
         #    van duoc doc de file cu khong bi mat hieu luc.
-        static_color = get_color(self.model, ATTR_COLOR, None)
-        if not isinstance(static_color, QColor) or not static_color.isValid():
-            static_color = getattr(self, "fill_color", None) or QColor(Qt.GlobalColor.black)
         r_term = self.model.get(ATTR_TERM_COLOR_R) or self.model.get(ATTR_COLOR_R_SCRIPT)
         g_term = self.model.get(ATTR_TERM_COLOR_G) or self.model.get(ATTR_COLOR_G_SCRIPT)
         b_term = self.model.get(ATTR_TERM_COLOR_B) or self.model.get(ATTR_COLOR_B_SCRIPT)
         a_term = self.model.get(ATTR_TERM_COLOR_ALPHA)
 
         if r_term or g_term or b_term or a_term:
+            static_color = get_color(self.model, ATTR_COLOR, None)
+            if not isinstance(static_color, QColor) or not static_color.isValid():
+                static_color = getattr(self, "fill_color", None) or QColor(Qt.GlobalColor.black)
             channels = [static_color.red(), static_color.green(),
                         static_color.blue(), static_color.alpha()]
             # Khi có công thức alpha động (`a_term`), đưa opacity item về 1.0 để tránh nhân đôi với alpha tĩnh.
@@ -2061,7 +2087,7 @@ class Widget(QGraphicsItem):
         # 9. Ràng buộc P1/P2/P3/Points live: CHỈ chạy khi pos_source == "points"
         #    (không còn xung đột với Location & Size / công thức xterm/yterm).
         if getattr(self, "supports_point_binding", False) and pos_source == POS_SOURCE_POINTS:
-            if self._apply_point_binding_live(ctx):
+            if self._apply_point_binding_live(ctx, pos_source=pos_source):
                 changed = True
 
         # Chỉ repaint khi thật sự có thay đổi (truoc day luon goi moi khung hinh).
@@ -2106,7 +2132,8 @@ class Widget(QGraphicsItem):
         """Cập nhật lại hình học khi vật đích bị kéo/co giãn ở chế độ thiết kế."""
         return self._apply_point_binding_live(ctx=None, force_design=True)
 
-    def _apply_point_binding_live(self, ctx=None, force_design: bool = False) -> bool:
+    def _apply_point_binding_live(self, ctx=None, force_design: bool = False,
+                                  pos_source: Optional[str] = None) -> bool:
         """Giải lại P1/P2/P3/Points mỗi frame (hoặc khi kéo-thả thiết kế).
 
         Tự chạy khi widget có gắn biến mô hình (``p*_var_x`` / ``p*_var_y``),
@@ -2116,7 +2143,7 @@ class Widget(QGraphicsItem):
         mdl = getattr(self, "model", None)
         if mdl is None:
             return False
-        if self.effective_pos_source() != POS_SOURCE_POINTS:
+        if (pos_source if pos_source is not None else self.effective_pos_source()) != POS_SOURCE_POINTS:
             return False
         points = getattr(self, "point_names", ("P1", "P2"))
         try:
@@ -2125,13 +2152,8 @@ class Widget(QGraphicsItem):
         except Exception:
             return False
 
-        from util.point_binding import (
-            has_live_point_binding, is_anim_ref_expr, resolve_point_live,
-        )
-        from util.point_geometry import rect_from_points
         if not force_design and not has_live_point_binding(mdl, points):
             try:
-                from util.app_settings import AppSettings
                 if not AppSettings.get_instance().point_binding_live():
                     return False
             except Exception:
@@ -2151,23 +2173,20 @@ class Widget(QGraphicsItem):
                 return None
             if s in sim_ctx:
                 return sim_ctx[s]
-            from util.math_util import eval_math_term
             return eval_math_term(s, sim_ctx)
 
         def lookup(target, ref):
-            t = (target or "").strip().lower()
+            t = (target or "").strip()
             if not t or scene is None:
                 return None
-            for it in scene.items():
-                if it is self:
-                    continue
-                if (getattr(it, "name", "") or "").strip().lower() != t:
-                    continue
-                if hasattr(it, "read_point_live") and callable(it.read_point_live):
-                    return it.read_point_live(ref)
-                wm = getattr(it, "model", None)
-                if wm is not None:
-                    return it.point_adapter().read_point(wm, ref)
+            it = scene_index.find_widget(scene, t)
+            if it is None or it is self:
+                return None
+            if hasattr(it, "read_point_live") and callable(it.read_point_live):
+                return it.read_point_live(ref)
+            wm = getattr(it, "model", None)
+            if wm is not None:
+                return it.point_adapter().read_point(wm, ref)
             return None
 
         try:
@@ -2182,41 +2201,63 @@ class Widget(QGraphicsItem):
         try:
             if geometry.kind == "single":
                 p1 = coords[points[0]]
-                geometry.apply(mdl, [p1])
+                old_p1 = geometry.read_point(mdl, points[0])
+                model_diff = (
+                    old_p1 is None
+                    or abs(old_p1[0] - p1[0]) > 1e-6
+                    or abs(old_p1[1] - p1[1]) > 1e-6
+                )
+                if model_diff:
+                    geometry.apply(mdl, [p1])
                 target_pos = self.pos_from_model_xy(p1[0], p1[1])
-                if (abs(self.pos().x() - target_pos.x()) > 1e-6
-                        or abs(self.pos().y() - target_pos.y()) > 1e-6):
+                pos_diff = (
+                    abs(self.pos().x() - target_pos.x()) > 1e-6
+                    or abs(self.pos().y() - target_pos.y()) > 1e-6
+                )
+                if pos_diff:
                     self.setPos(target_pos)
-                if not force_design:
+                moved = model_diff or pos_diff
+                if moved and not force_design:
                     self._has_runtime_geometry = True
-                return True
+                return moved
 
             if geometry.kind == "fromto" and hasattr(self, "set_endpoints"):
                 try:
                     p1, p2 = coords[points[0]], coords[points[1]]
+                    removed_legacy = False
                     if force_design:
-                        from util.constants import (
-                            ATTR_TERM_X_START, ATTR_TERM_Y_START,
-                            ATTR_TERM_X_END, ATTR_TERM_Y_END,
-                        )
                         for _tk in (ATTR_TERM_X_START, ATTR_TERM_Y_START,
                                     ATTR_TERM_X_END, ATTR_TERM_Y_END):
                             if _tk in mdl.data or _tk in mdl.properties:
                                 mdl.remove(_tk)
-                    self.set_endpoints(
+                                removed_legacy = True
+                    res = self.set_endpoints(
                         QPointF(p1[0], p1[1]),
                         QPointF(p2[0], p2[1]),
                         commit_model=True,
                     )
                 except Exception:
                     return False
-                if not force_design:
+                moved = (res is not False) or removed_legacy
+                if moved and not force_design:
                     self._has_runtime_geometry = True
-                return True
+                return moved
 
             if geometry.kind in ("fromto", "fromto_xy", "tri3", "poly", "single_posxy"):
                 try:
-                    geometry.apply(mdl, [coords[p] for p in points])
+                    new_pts = [coords[p] for p in points]
+                    if not force_design:
+                        unchanged = True
+                        for p, np_ in zip(points, new_pts):
+                            op = geometry.read_point(mdl, p)
+                            if (op is None
+                                    or abs(op[0] - np_[0]) > 1e-6
+                                    or abs(op[1] - np_[1]) > 1e-6):
+                                unchanged = False
+                                break
+                        if unchanged:
+                            return False
+                    geometry.apply(mdl, new_pts)
                     self.update_from_model()
                 except Exception:
                     return False
@@ -2228,17 +2269,21 @@ class Widget(QGraphicsItem):
             x, y, w, h = rect_from_points(p1, p2)
             if w < 1.0 or h < 1.0:
                 return False
+            moved = False
             if force_design:
                 geometry.apply(mdl, [p1, p2])
+                moved = True
             if (abs(self._rect.width() - w) > 1e-6 or abs(self._rect.height() - h) > 1e-6):
                 self.setRect(QRectF(-w / 2.0, -h / 2.0, w, h), update_pivot=False)
+                moved = True
             target_pos = self.pos_from_model_xy(x, y)
             if (abs(self.pos().x() - target_pos.x()) > 1e-6
                     or abs(self.pos().y() - target_pos.y()) > 1e-6):
                 self.setPos(target_pos)
-            if not force_design:
+                moved = True
+            if moved and not force_design:
                 self._has_runtime_geometry = True
-            return True
+            return moved
         finally:
             self._in_point_binding_live = False
 
@@ -3180,11 +3225,12 @@ class Widget(QGraphicsItem):
 
     def set_angle_rad(self, angle_rad: float):
         """Thiết lập góc quay theo Radian sử dụng cơ chế transform gốc của Qt."""
-        self.prepareGeometryChange()
+        angle_f = float(angle_rad)
+        self.angle_rad = angle_f
         if hasattr(self, "model") and self.model and not getattr(self, "_preview_no_model_write", False):
-            self.model.set_double(ATTR_ANGLE, angle_rad)
+            self.model.set_double(ATTR_ANGLE, angle_f)
 
-        self.setRotation(math.degrees(angle_rad))
+        self.setRotation(math.degrees(angle_f))
         self.update()
 
     def set_shear_deg(self, shear_deg: float):

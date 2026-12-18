@@ -483,8 +483,9 @@ def resolve_point_live(
                 other = "P2" if this == "P1" else "P1"
             sibling = resolve_point_live(model, other, lookup, visiting, geometry, eval_var=eval_var)
             return resolve_point(binding, lookup, current, sibling_point=sibling, eval_var=eval_var)
+        null_pt = null_point_value(model, point, lookup) if binding.mode == MODE_ABSOLUTE else None
         return resolve_point(binding, lookup, current,
-                             null_point=null_point_value(model, point, lookup),
+                             null_point=null_pt,
                              eval_var=eval_var)
     finally:
         visiting.discard(key)
