@@ -30,6 +30,7 @@ from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
 from util.text_scale import scaled_font_size, fit_font_size
 from util.math_util import format_axis_label
+from util.scale_ticks import nice_step
 
 
 class AnalogGaugeWidget(AbstractGaugeWidget):
@@ -182,7 +183,10 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
 
         # Vạch chia độ cung tròn từ ANALOG_START_ANGLE (150°)
         val_range = max(0.001, self.max_val - self.min_val)
-        tick_sp = self.tick_spacing if self.tick_spacing > 0 else val_range / 10.0
+        tick_sp = self.tick_spacing if self.tick_spacing > 0 else nice_step(val_range / 10.0)
+        if tick_sp > val_range * (1.0 + 1e-9):
+            # Bước vạch cũ lớn hơn toàn bộ dải min..max (vd đổi 0..100 -> -1..1 mà giữ tickstep=10)
+            tick_sp = nice_step(val_range / 10.0)
         num_steps = max(1, int(round(val_range / tick_sp)))
         tick_stride = max(1, num_steps // 120) if num_steps > 120 else 1
         step_deg = span_deg / float(num_steps)
@@ -212,14 +216,20 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
             if label_stride < num_steps and (step_arc * label_stride) < min_arc_gap:
                 label_stride += major_every
 
-        for tick_idx in range(0, num_steps + 1, tick_stride):
+        tick_indices = list(range(0, num_steps + 1, tick_stride))
+        if tick_indices[-1] != num_steps:
+            tick_indices.append(num_steps)
+        last_labeled_idx = -10**9
+
+        for tick_idx in tick_indices:
+            is_endpoint = (tick_idx == num_steps)
             cur_deg = ANALOG_START_ANGLE - tick_idx * step_deg
             rad = math.radians(cur_deg)
             cos_a = math.cos(rad)
             sin_a = math.sin(rad)
 
             p_out = QPointF(cx + cos_a * radius, cy - sin_a * radius)
-            is_major = (tick_idx % major_every == 0)
+            is_major = (tick_idx % major_every == 0) or is_endpoint
             factor = 0.85 if is_major else 0.925
             p_in = QPointF(cx + cos_a * (radius * factor), cy - sin_a * (radius * factor))
 
@@ -227,8 +237,12 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
             painter.setPen(QPen(QColor(ANALOG_COLOR_TICK_MAJOR if is_major else ANALOG_COLOR_TICK_MINOR), pen_w))
             painter.drawLine(p_in, p_out)
 
-            if is_major and (tick_idx % label_stride == 0):
-                tick_val = self.min_val + tick_idx * tick_sp
+            draw_lbl = is_major and (tick_idx % label_stride == 0)
+            if not draw_lbl and is_endpoint and (step_arc * (tick_idx - last_labeled_idx)) >= min_arc_gap:
+                draw_lbl = True
+            if draw_lbl:
+                last_labeled_idx = tick_idx
+                tick_val = self.max_val if is_endpoint else (self.min_val + tick_idx * tick_sp)
                 val_str = format_axis_label(tick_val, tick_sp * label_stride)
                 tc_x = cx + cos_a * label_r
                 tc_y = cy - sin_a * label_r

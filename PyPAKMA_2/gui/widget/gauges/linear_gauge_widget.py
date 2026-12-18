@@ -24,6 +24,7 @@ from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
 from util.text_scale import scaled_font_size, fit_font_size
 from util.math_util import format_axis_label
+from util.scale_ticks import nice_step
 
 
 class LinearGaugeWidget(AbstractGaugeWidget):
@@ -161,8 +162,9 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             if hasattr(self, "model") and self.model
             else (max_v - min_v) / 10.0
         )
-        if tick_spacing <= 0:
-            tick_spacing = (max_v - min_v) / 10.0 if max_v != min_v else 1.0
+        span_init = max_v - min_v
+        if tick_spacing <= 0 or (span_init > 0 and tick_spacing > span_init * (1.0 + 1e-9)):
+            tick_spacing = nice_step(span_init / 10.0) if span_init > 0 else 1.0
         major_every = (
             int(self.model.get("tickratio", self.model.get("majorTicks", 2)))
             if hasattr(self, "model") and self.model
@@ -213,7 +215,7 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             painter.drawLine(QPointF(scale_left, scale_y), QPointF(scale_right, scale_y))
 
             span_val = max_v - min_v
-            num_steps = int(round(span_val / tick_spacing)) if span_val > 0 else 0
+            num_steps = max(1, int(round(span_val / tick_spacing))) if span_val > 0 else 0
             if num_steps > 0:
                 step_px = scale_width / float(num_steps)
                 tick_stride = max(1, num_steps // 120) if num_steps > 120 else 1
@@ -227,14 +229,23 @@ class LinearGaugeWidget(AbstractGaugeWidget):
                     label_stride = major_every * min(k_gap, k_max)
                     if label_stride < num_steps and (step_px * label_stride) < min_lbl_gap:
                         label_stride += major_every
-                for i in range(0, num_steps + 1, tick_stride):
+                tick_indices = list(range(0, num_steps + 1, tick_stride))
+                if tick_indices[-1] != num_steps:
+                    tick_indices.append(num_steps)
+                last_labeled_idx = -10**9
+                for i in tick_indices:
+                    is_endpoint = (i == num_steps)
                     tx = scale_left + i * step_px
-                    val = min_v + i * tick_spacing
+                    val = max_v if is_endpoint else (min_v + i * tick_spacing)
 
-                    if i % major_every == 0:
+                    if i % major_every == 0 or is_endpoint:
                         painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MAJOR), 1.35 * pen_scale))
                         painter.drawLine(QPointF(tx, scale_y - major_h), QPointF(tx, scale_y))
-                        if i % label_stride == 0:
+                        draw_lbl = (i % label_stride == 0) or (
+                            is_endpoint and (step_px * (i - last_labeled_idx)) >= min_lbl_gap
+                        )
+                        if draw_lbl:
+                            last_labeled_idx = i
                             lbl_str = format_axis_label(val, tick_spacing * label_stride)
                             lw = fm.horizontalAdvance(lbl_str) + 4.0
                             lbl_r = QRectF(tx - lw / 2.0, scale_y - major_h - lbl_gap - lh, lw, lh)

@@ -9,6 +9,7 @@ from PyQt6.QtGui import (
     QPainter, QColor, QPen, QBrush, QFont
 )
 
+from util.scale_ticks import nice_step
 from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
 from gui.widget.resize_handle import FOUR_CORNER_HANDLES
 from gui.util.color_codec import get_color
@@ -153,8 +154,8 @@ class ThermometerWidget(AbstractGaugeWidget):
             tick_step = float(raw_step) if raw_step is not None else default_step
         except (TypeError, ValueError):
             tick_step = default_step
-        if tick_step <= 0 or not (tick_step < val_range * 1e6):
-            tick_step = default_step
+        if tick_step <= 0 or tick_step > val_range * (1.0 + 1e-9):
+            tick_step = nice_step(val_range / 10.0)
 
         num_ticks = max(1, int(round(val_range / tick_step)))
         tick_stride = max(1, num_ticks // 120) if num_ticks > 120 else 1
@@ -266,17 +267,27 @@ class ThermometerWidget(AbstractGaugeWidget):
             if label_stride < num_ticks and (tube_h / max(1.0, num_ticks / float(label_stride))) < min_lbl_h:
                 label_stride += major_every
 
-        for i in range(0, num_ticks + 1, tick_stride):
-            t_ratio = min(1.0, (i * tick_step) / val_range)
+        tick_indices = list(range(0, num_ticks + 1, tick_stride))
+        if tick_indices[-1] != num_ticks:
+            tick_indices.append(num_ticks)
+        last_labeled_idx = -10**9
+
+        for i in tick_indices:
+            is_endpoint = (i == num_ticks)
+            t_ratio = 1.0 if is_endpoint else min(1.0, (i * tick_step) / val_range)
             ty = bulb_y - tube_h * t_ratio
-            tick_val = self.min_val + i * tick_step
-            is_major = (i % major_every == 0)
+            tick_val = self.max_val if is_endpoint else (self.min_val + i * tick_step)
+            is_major = (i % major_every == 0) or is_endpoint
 
             t_len = tick_major_len if is_major else tick_minor_len
             painter.setPen(QPen(QColor(THERM_COLOR_TICK), (1.2 if is_major else 0.8) * pen_scale))
             painter.drawLine(QPointF(scale_x, ty), QPointF(scale_x + t_len, ty))
 
-            if i % label_stride == 0:
+            draw_lbl = (i % label_stride == 0) or (
+                is_endpoint and (tube_h * (i - last_labeled_idx) / float(max(1, num_ticks))) >= min_lbl_h
+            )
+            if draw_lbl:
+                last_labeled_idx = i
                 painter.setPen(QPen(QColor(THERM_COLOR_TICK_TEXT)))
                 val_txt = format_axis_label(tick_val, tick_step * label_stride)
                 painter.drawText(

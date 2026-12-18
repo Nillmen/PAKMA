@@ -19,6 +19,8 @@ from util.constants import (
     ANALOG_DEFAULT_MAJOR_TICKS,
 )
 from util.i18n import tr
+from util.math_util import format_number
+from util.scale_ticks import nice_step
 
 
 class ScaledGaugeDialogSheet(PropertyDialogSheet):
@@ -133,6 +135,7 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
         self.edit_min.setText(str(model.get(ATTR_MIN, def_min)))
         self.edit_max.setText(str(model.get(ATTR_MAX, def_max)))
         self.edit_step.setText(str(model.get(ATTR_TICKSTEP, def_step)))
+        self._step_hien_tai = parse_number(self.edit_step.text(), def_step)
         self._ratio_hien_tai = self._current_ratio(model)
         self.edit_spacing.setText(str(self._ratio_hien_tai))
 
@@ -161,7 +164,16 @@ class ScaledGaugeDialogSheet(PropertyDialogSheet):
 
         v_step = parse_number(self.edit_step.text(), None)
         if v_step is not None:
+            # Nếu người dùng thu hẹp dải min..max mà không tự sửa ô Graduation và
+            # bước vạch cũ lớn hơn toàn bộ dải mới, tự co về bước đẹp vừa khung.
+            old_step = getattr(self, "_step_hien_tai", None)
+            step_unchanged = (old_step is not None and abs(v_step - old_step) <= 1e-12)
+            if (step_unchanged and v_min is not None and v_max is not None
+                    and v_max > v_min and v_step > (v_max - v_min) * (1.0 + 1e-9)):
+                v_step = nice_step((v_max - v_min) / 10.0)
+                self.edit_step.setText(format_number(v_step))
             model.put(ATTR_TICKSTEP, v_step)
+            self._step_hien_tai = v_step
 
         # Chỉ ghi khi người dùng đổi so với giá trị đang có hiệu lực: tệp cũ
         # không bị thêm khoá tickratio, ảnh của đồng hồ vì vậy không đổi.
