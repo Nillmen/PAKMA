@@ -2144,6 +2144,20 @@ class Widget(QGraphicsItem):
                     self._has_runtime_geometry = True
                 return True
 
+            if geometry.kind == "fromto" and hasattr(self, "set_endpoints"):
+                try:
+                    p1, p2 = coords[points[0]], coords[points[1]]
+                    self.set_endpoints(
+                        QPointF(p1[0], p1[1]),
+                        QPointF(p2[0], p2[1]),
+                        commit_model=True,
+                    )
+                except Exception:
+                    return False
+                if not force_design:
+                    self._has_runtime_geometry = True
+                return True
+
             if geometry.kind in ("fromto", "fromto_xy", "tri3", "poly", "single_posxy"):
                 try:
                     geometry.apply(mdl, [coords[p] for p in points])
