@@ -4,7 +4,7 @@
 và vùng chọn nhiều đối tượng (Rubberband Selection).
 """
 from PyQt6.QtWidgets import QGraphicsView
-from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, pyqtSignal, QEvent, QTimer
+from PyQt6.QtCore import Qt, QCoreApplication, QPoint, QPointF, QRect, pyqtSignal, QEvent, QTimer
 from PyQt6.QtGui import QPainter, QWheelEvent, QKeyEvent, QMouseEvent
 
 from util.constants import Icons, ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP_FACTOR, ZOOM_BAR_MARGIN
@@ -25,6 +25,7 @@ class WidgetView(QGraphicsView):
 
     def __init__(self, scene=None, parent=None, show_axis_hint: bool = False):
         super().__init__(scene, parent)
+        self._flushing_scene_paint = False
         self.setRenderHints(
             QPainter.RenderHint.Antialiasing |
             QPainter.RenderHint.SmoothPixmapTransform
@@ -324,6 +325,28 @@ class WidgetView(QGraphicsView):
         super().changeEvent(event)
         if event.type() == QEvent.Type.FontChange:
             self._schedule_reposition()
+
+    def viewportEvent(self, event):
+        """Đẩy hết MetaCall chờ của scene trước khi Qt xử lý QPaintEvent cục bộ.
+
+        Trong Qt 6, nếu lớp phủ nổi (vd SimStatusBadge cập nhật t, CursorCoordOverlay)
+        hoặc hệ điều hành gửi Paint cục bộ trong khoảng giữa lúc item.setPos()/
+        scene.update() chạy và lúc _q_emitUpdated()/_q_processDirtyItems() kịp phát,
+        QGraphicsView::viewportEvent có thể xóa cờ/vùng bẩn chờ của scene trước khi
+        vùng cũ của vật được chuyển sang viewport, để lại bóng ma pixel (vd tường và
+        bia đích trong kanone.pap).
+        """
+        if event.type() == QEvent.Type.Paint and not self._flushing_scene_paint:
+            scene = self.scene()
+            if scene is not None:
+                reg = event.region()
+                if reg.rectCount() > 1 or event.rect() != self.viewport().rect():
+                    self._flushing_scene_paint = True
+                    try:
+                        QCoreApplication.sendPostedEvents(scene, int(QEvent.Type.MetaCall))
+                    finally:
+                        self._flushing_scene_paint = False
+        return super().viewportEvent(event)
 
     def eventFilter(self, obj, event):
         """Dinh lại vị trí điều khiển nổi khi viewport Resize, an cursor_overlay khi chuot roi khoi."""

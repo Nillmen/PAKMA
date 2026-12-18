@@ -4,7 +4,8 @@ hiển thị t / t_end trên SimStatusBadge và chế độ chạy liên tục (
 import math
 
 import pytest
-from PyQt6.QtCore import QPointF, QSize
+from PyQt6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QSize
+from PyQt6.QtGui import QRegion
 from PyQt6.QtWidgets import QMessageBox
 
 from gui.dlg.project_options_dialog import ProjectOptionsDialog
@@ -282,3 +283,95 @@ def test_break_options_condition_never_and_project_options_dialog(qtbot, monkeyp
     dlg2.rb_break_cond.setChecked(True)
     assert dlg2.txt_end_time.isEnabled() is False
     assert dlg2.txt_break_cond.isEnabled() is True
+
+
+def test_widget_view_partial_paint_preserves_old_dirty_region(qtbot):
+    """Paint cục bộ (vd từ SimStatusBadge) chen trước _q_emitUpdated không làm rớt vùng cũ của widget."""
+    panel = WidgetPanel()
+    view = WidgetView(panel)
+    view.resize(800, 500)
+    view.scale(0.75, 0.75)
+    view.centerOn(300.0, 250.0)
+    qtbot.addWidget(view)
+
+    item = RectWidget("Target", width=50.0, height=50.0)
+    item.setPos(420.0, 250.0)
+    panel.addItem(item)
+
+    badge = SimStatusBadge(view)
+    view.add_floating_control(badge, margin=12, corner="top-right")
+    badge.update_status(SIM_STATE_RUNNING, 0.50)
+
+    view.show()
+    qtbot.wait(60)
+
+    class _PaintCollector(QObject):
+        def __init__(self):
+            super().__init__()
+            self.region = QRegion()
+
+        def eventFilter(self, obj, ev):
+            if ev.type() == QEvent.Type.Paint:
+                self.region = self.region.united(ev.region())
+            return False
+
+    collector = _PaintCollector()
+    vp = view.viewport()
+    vp.installEventFilter(collector)
+
+    def _assert_covered(old_vp: QRect, label: str):
+        pts = [
+            old_vp.center(),
+            old_vp.topLeft() + QPoint(2, 2),
+            old_vp.topRight() + QPoint(-2, 2),
+            old_vp.bottomLeft() + QPoint(2, -2),
+            old_vp.bottomRight() + QPoint(-2, -2),
+        ]
+        qtbot.waitUntil(lambda: all(collector.region.contains(p) for p in pts), timeout=1000)
+        for p in pts:
+            assert collector.region.contains(p), f"{label}: thiếu điểm {p} của vùng cũ {old_vp}"
+
+    # 1. setPos + update rồi Paint cục bộ ở góc trên-phải (zoom 0.75)
+    old_vp = view.mapFromScene(item.mapRectToScene(item.rect())).boundingRect()
+    collector.region = QRegion()
+    item.setPos(200.0, 250.0)
+    item.update()
+    vp.repaint(QRect(620, 10, 100, 20))
+    _assert_covered(old_vp, "setPos+partial_repaint@0.75")
+
+    # 2. scene.update() toàn cảnh + setPos + SimStatusBadge repaint (phải flush ở viewportEvent)
+    old_vp = view.mapFromScene(item.mapRectToScene(item.rect())).boundingRect()
+    collector.region = QRegion()
+    panel.update()
+    item.setPos(420.0, 250.0)
+    badge.update_time(1.25)
+    badge.repaint()
+    _assert_covered(old_vp, "scene_update+badge_repaint")
+
+    # 3. QRegion 2 góc rời rạc có bounding box trùng đúng viewport().rect() (rectCount == 2)
+    old_vp = view.mapFromScene(item.mapRectToScene(item.rect())).boundingRect()
+    collector.region = QRegion()
+    item.setPos(200.0, 250.0)
+    two_corners = QRegion(0, 0, 10, 10).united(QRegion(vp.width() - 10, vp.height() - 10, 10, 10))
+    assert two_corners.rectCount() == 2 and two_corners.boundingRect() == vp.rect()
+    vp.repaint(two_corners)
+    _assert_covered(old_vp, "two_corners_region")
+
+    # 4. zoom 1.0 + setPos + Paint cục bộ
+    view.resetTransform()
+    view.centerOn(300.0, 250.0)
+    qtbot.wait(40)
+    old_vp = view.mapFromScene(item.mapRectToScene(item.rect())).boundingRect()
+    collector.region = QRegion()
+    item.setPos(420.0, 250.0)
+    item.update()
+    vp.repaint(QRect(620, 10, 100, 20))
+    _assert_covered(old_vp, "setPos+partial_repaint@1.0")
+
+    # 5. WidgetView không gắn scene vẫn repaint an toàn
+    empty_view = WidgetView(None)
+    qtbot.addWidget(empty_view)
+    empty_view.resize(200, 150)
+    empty_view.show()
+    empty_view.viewport().repaint(QRect(0, 0, 20, 20))
+
