@@ -1175,6 +1175,22 @@ QLabel#pointModeDesc {
     color: #64748B;
 }
 
+QLabel#coordsysBadge {
+    background-color: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 3px;
+    color: #1E40AF;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 1px 6px;
+}
+
+QLabel#coordsysMissingHint {
+    color: #B45309;
+    font-size: 11px;
+    font-style: italic;
+}
+
 QToolButton#pointModeBtn {
     border: 1px solid #CBD5E1;
     background-color: #F8FAFC;

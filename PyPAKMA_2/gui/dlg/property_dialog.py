@@ -67,6 +67,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self._initial_rotation = float(self.widget.rotation()) if (self.widget and hasattr(self.widget, "rotation")) else 0.0
         self._initial_shear = float(getattr(self.widget, "_shear_deg", 0.0)) if self.widget else 0.0
         self.sheets: List[PropertyDialogSheet] = []
+        self._last_coord_frame = None
 
         # 1. Cấu hình cửa sổ (giới hạn kích thước theo màn hình khả dụng)
         name = model.name if hasattr(model, "name") and model.name else "Widget"
@@ -169,6 +170,66 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
     def get_model(self) -> WidgetModel:
         return self.model
+
+    def _find_coordsys_sheet(self):
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        for sheet in self.sheets:
+            if isinstance(sheet, CoordinateSystemSheet):
+                return sheet
+        return None
+
+    def active_coordsys_key(self) -> tuple[str, int]:
+        """Khóa hệ tọa độ đang hoạt động (ưu tiên lựa chọn pending trên CoordinateSystemSheet)."""
+        cs_sheet = self._find_coordsys_sheet()
+        if cs_sheet is not None:
+            return cs_sheet.selected_coordsys()
+        if self.model is not None:
+            from util.constants import ATTR_COORDSYS, ATTR_COORDSYS_IDX
+            cs = str(self.model.get(ATTR_COORDSYS) or self.model.get("coordSys") or "").strip()
+            if cs:
+                raw_idx = self.model.get(ATTR_COORDSYS_IDX, None)
+                try:
+                    idx = int(raw_idx) if raw_idx is not None else -1
+                except (TypeError, ValueError):
+                    idx = -1
+                return (cs, idx)
+        return ("", -1)
+
+    def _resolve_frame_for_key(self, cs_name: str, scale_idx: int):
+        from util.coord_convention import CoordFrame
+        clean = str(cs_name or "").strip()
+        if not clean:
+            return CoordFrame.screen()
+        scene = self.scene
+        if self.widget is not None and hasattr(self.widget, "scene"):
+            try:
+                scene = self.widget.scene() or scene
+            except Exception:
+                pass
+        if scene is not None:
+            from util import scene_index
+            cw = scene_index.find_widget(scene, clean)
+            if cw is not None and cw is not self.widget:
+                idx = int(scale_idx) if int(scale_idx) >= 0 else 0
+                if hasattr(cw, "coord_frame"):
+                    return cw.coord_frame(idx)
+                if self.widget is not None and hasattr(self.widget, "_coord_frame"):
+                    return self.widget._coord_frame(cw, idx)
+        return CoordFrame.screen()
+
+    def active_coord_frame(self):
+        """CoordFrame đang hoạt động trong hộp thoại (ưu tiên pending từ CoordinateSystemSheet)."""
+        cs, idx = self.active_coordsys_key()
+        return self._resolve_frame_for_key(cs, idx)
+
+    def _on_coordsys_changed(self, cs_name: str, scale_idx: int):
+        from util.coord_convention import CoordFrame
+        old_frame = self._last_coord_frame if self._last_coord_frame is not None else CoordFrame.screen()
+        new_frame = self._resolve_frame_for_key(cs_name, scale_idx)
+        self._last_coord_frame = new_frame
+        for sheet in self.sheets:
+            if hasattr(sheet, "on_coordsys_changed") and callable(sheet.on_coordsys_changed):
+                sheet.on_coordsys_changed(old_frame, new_frame)
 
     def all_point_sheets(self, built_only: bool = False) -> list:
         """Trả về tất cả PointBindingSheet thuộc hộp thoại này (kể cả khi nhúng trong OrtSheet).
@@ -305,6 +366,9 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         sheet.load_properties(self.model)
         if hasattr(sheet, "bind_formula_contexts"):
             sheet.bind_formula_contexts()
+        if hasattr(sheet, "coordsys_changed"):
+            self._last_coord_frame = self.active_coord_frame()
+            sheet.coordsys_changed.connect(self._on_coordsys_changed)
 
         # Do chieu ngang dialog theo noi dung sheet moi chen: QScrollArea khong
         # lan chieu rong widget con, nen tu do va dang ky LayoutRequest cua no.
@@ -559,8 +623,11 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                         it.model.properties[k] = nv
 
     def save_properties(self):
-        """Duyệt lưu thuộc tính của toàn bộ các sheets."""
-        for sheet in self.sheets:
+        """Duyệt lưu thuộc tính của toàn bộ các sheets (lưu CoordinateSystemSheet TRƯỚC các sheet hình học)."""
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        ordered = [s for s in self.sheets if isinstance(s, CoordinateSystemSheet)]
+        ordered.extend(s for s in self.sheets if not isinstance(s, CoordinateSystemSheet))
+        for sheet in ordered:
             sheet.save_properties(self.model)
 
     def exec(self) -> int:

@@ -17,18 +17,20 @@ from util.constants import (
     ATTR_XACTIVE, ATTR_YACTIVE,
 )
 from util.i18n import tr
+from util.math_util import format_number
 
 
 class CoordinateWidgetSheet(PropertyDialogSheet):
     """
     Tab Axes cho CoordinateWidget (anh xa 1:1 tu CoordinateWidgetSheet.java).
-    xRange / yRange: do dai dang do toi da theo phuong ng (luon >= 0).
+    xRange / yRange: do dai dang do toi da theo phuong ng (luon > 0).
     xdirection: 0 = To the left, 1 = To the right.
     ydirection: 0 = Upward, 1 = Downward.
     """
 
     def __init__(self, owner=None, title: str = TAB_AXES, parent=None):
         super().__init__(owner=owner, title=title, parent=parent)
+        self._loading = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
@@ -40,11 +42,10 @@ class CoordinateWidgetSheet(PropertyDialogSheet):
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
 
-        # So hoc thuan: NumberLineEdit + contract is_valid() -> Save Guard chan
-        # luoi 'im lang' (truoc day QLineEdit + except ValueError: = 1.0).
-        self.edit_xrange = NumberLineEdit(box, kind="float", allow_negative=False)
+        # So hoc thuan: NumberLineEdit + min_value > 0 -> Save Guard chan 0 thay vi doi ngam -> 1.0.
+        self.edit_xrange = NumberLineEdit(box, kind="float", allow_negative=False, min_value=1e-9)
         self.edit_xrange.setMinimumHeight(26)
-        self.edit_yrange = NumberLineEdit(box, kind="float", allow_negative=False)
+        self.edit_yrange = NumberLineEdit(box, kind="float", allow_negative=False, min_value=1e-9)
         self.edit_yrange.setMinimumHeight(26)
 
         self.cb_xaxis = QComboBox(box)
@@ -75,27 +76,57 @@ class CoordinateWidgetSheet(PropertyDialogSheet):
         self.register_validation_target(self.edit_xrange)
         self.register_validation_target(self.edit_yrange)
 
+        self.edit_xrange.validation_changed.connect(self._live_preview)
+        self.edit_yrange.validation_changed.connect(self._live_preview)
+        self.cb_xaxis.currentIndexChanged.connect(self._live_preview)
+        self.cb_yaxis.currentIndexChanged.connect(self._live_preview)
+
+    def _live_preview(self, *_args):
+        """Xem trước sống trên canvas (hủy bằng Cancel qua snapshot _initial_model_data)."""
+        if self._loading:
+            return
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner is not None else None
+        model = getattr(widget, "model", None) if widget is not None else None
+        if widget is None or model is None:
+            return
+        if not (self.edit_xrange.is_valid() and self.edit_yrange.is_valid()):
+            return
+        xr = abs(parse_number(self.edit_xrange.text(), 0.0))
+        yr = abs(parse_number(self.edit_yrange.text(), 0.0))
+        if xr <= 0.0 or yr <= 0.0:
+            return
+        model.put(ATTR_XRANGE, xr)
+        model.put(ATTR_YRANGE, yr)
+        model.put(ATTR_XDIRECTION, max(0, min(1, int(self.cb_xaxis.currentIndex()))))
+        model.put(ATTR_YDIRECTION, max(0, min(1, int(self.cb_yaxis.currentIndex()))))
+        if hasattr(widget, "_refresh_coord_frame"):
+            widget._refresh_coord_frame()
+        widget.update()
+
     # ------------------------------------------------------------------
     def load_properties(self, model: WidgetModel):
-        self.edit_xrange.setText(str(model.get_double(ATTR_XRANGE, 25.0)))
-        self.edit_yrange.setText(str(model.get_double(ATTR_YRANGE, 25.0)))
-        self.cb_xaxis.setCurrentIndex(int(model.get_int(ATTR_XDIRECTION, 1)))
-        # Fallback 0 = Upward: khop JPAKMA (initializeModel dat VALUE_YDIRECTION_UP=0
-        # va update() cua java cũng doc mac dinh 0). Trước đây để 1 (Downward) -> file
-        # cũ thiếu attribute sẽ hiển thị và lưu sai hướng mặc định của trục y.
-        self.cb_yaxis.setCurrentIndex(int(model.get_int(ATTR_YDIRECTION, 0)))
+        self._loading = True
+        try:
+            self.edit_xrange.setText(format_number(model.get_double(ATTR_XRANGE, 25.0)))
+            self.edit_yrange.setText(format_number(model.get_double(ATTR_YRANGE, 25.0)))
+            self.cb_xaxis.setCurrentIndex(max(0, min(1, int(model.get_int(ATTR_XDIRECTION, 1)))))
+            # Fallback 0 = Upward: khop JPAKMA (initializeModel dat VALUE_YDIRECTION_UP=0).
+            self.cb_yaxis.setCurrentIndex(max(0, min(1, int(model.get_int(ATTR_YDIRECTION, 0)))))
+        finally:
+            self._loading = False
 
     def save_properties(self, model: WidgetModel):
         xr = abs(parse_number(self.edit_xrange.text(), 1.0))
         yr = abs(parse_number(self.edit_yrange.text(), 1.0))
-        if xr == 0:
-            xr = 1.0
-        if yr == 0:
-            yr = 1.0
-        model.put(ATTR_XRANGE, xr)
-        model.put(ATTR_YRANGE, yr)
-        model.put(ATTR_XDIRECTION, int(self.cb_xaxis.currentIndex()))
-        model.put(ATTR_YDIRECTION, int(self.cb_yaxis.currentIndex()))
-        # Khop JPAKMA resetActive() khi dong dialog: xactive/yactive = 0.
-        model.put(ATTR_XACTIVE, 0)
-        model.put(ATTR_YACTIVE, 0)
+        if xr > 0.0:
+            model.put(ATTR_XRANGE, xr)
+        if yr > 0.0:
+            model.put(ATTR_YRANGE, yr)
+        model.put(ATTR_XDIRECTION, max(0, min(1, int(self.cb_xaxis.currentIndex()))))
+        model.put(ATTR_YDIRECTION, max(0, min(1, int(self.cb_yaxis.currentIndex()))))
+        # Chỉ đặt lại xactive/yactive nếu đang bật trong model (tránh ghi khóa thừa).
+        if model.get(ATTR_XACTIVE, 0):
+            model.put(ATTR_XACTIVE, 0)
+        if model.get(ATTR_YACTIVE, 0):
+            model.put(ATTR_YACTIVE, 0)

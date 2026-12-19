@@ -517,25 +517,33 @@ class Widget(QGraphicsItem):
 
     def _location_target_scene(self, nx: Optional[float], ny: Optional[float],
                                coord_w=None, base_x: float = 0.0,
-                               base_y: float = 0.0, coord_frame=None) -> Optional[tuple]:
+                               base_y: float = 0.0, coord_frame=None,
+                               is_delta: bool = False) -> Optional[tuple]:
         """Vị trí Scene mà điểm neo của widget khối phải đặt tới.
 
         nx/ny: giá trị công thức X/Y (user space) hoặc None nếu trục đó không
         có công thức. base_x/base_y: gốc Delta (X0, Y0) lưu trong model theo hệ
-        Scene; cộng vào độ dời trước khi quy đổi qua coordsys. Trả None khi cả
-        hai trục đều không có giá trị.
+        Scene. Khi ``is_delta=True``, quy đổi ``(base_x, base_y)`` sang ``frame``
+        (tức ``scene_base + delta_to_scene(nx, ny)``). Trả None khi cả hai trục
+        đều không có giá trị.
         """
         if nx is None and ny is None:
             return None
         from util.coord_convention import y_scene_to_user
         frame = coord_frame if coord_frame is not None else self._coord_frame(coord_w)
         cur_ux, cur_uy = frame.from_scene(self.x(), self.y())
-        ux = nx + base_x if nx is not None else cur_ux
-        uy = ny + y_scene_to_user(base_y) if ny is not None else cur_uy
+        if is_delta:
+            bux, buy = frame.from_scene(base_x, base_y)
+            ux = nx + bux if nx is not None else cur_ux
+            uy = ny + buy if ny is not None else cur_uy
+        else:
+            ux = nx + base_x if nx is not None else cur_ux
+            uy = ny + y_scene_to_user(base_y) if ny is not None else cur_uy
         return frame.to_scene(ux, uy)
 
     def _endpoint_targets_scene(self, x1, y1, x2, y2, length=None, angle=None,
-                                polar: bool = False, coord_w=None) -> Optional[tuple]:
+                                polar: bool = False, coord_w=None,
+                                coord_frame=None) -> Optional[tuple]:
         """Hai điểm mút Scene mới của widget 2 điểm mút từ các giá trị công thức.
 
         Mỗi tham số là giá trị user space hoặc None (trục không có công thức ->
@@ -546,10 +554,11 @@ class Widget(QGraphicsItem):
         values = (x1, y1) + ((length, angle) if polar else (x2, y2))
         if all(v is None for v in values):
             return None
+        frame = coord_frame if coord_frame is not None else self._coord_frame(coord_w)
         cur_p1 = self.scenePos() + self.p_from
         cur_p2 = self.scenePos() + self.p_to
-        p1x, p1y = self._scene_to_user_pt(coord_w, cur_p1.x(), cur_p1.y())
-        p2x, p2y = self._scene_to_user_pt(coord_w, cur_p2.x(), cur_p2.y())
+        p1x, p1y = frame.from_scene(cur_p1.x(), cur_p1.y())
+        p2x, p2y = frame.from_scene(cur_p2.x(), cur_p2.y())
         if x1 is not None:
             p1x = x1
         if y1 is not None:
@@ -565,8 +574,8 @@ class Widget(QGraphicsItem):
                 p2x = x2
             if y2 is not None:
                 p2y = y2
-        s1 = self._user_to_scene_pt(coord_w, p1x, p1y)
-        s2 = self._user_to_scene_pt(coord_w, p2x, p2y)
+        s1 = frame.to_scene(p1x, p1y)
+        s2 = frame.to_scene(p2x, p2y)
         return QPointF(*s1), QPointF(*s2)
 
     def _endpoint_polar_mode(self) -> bool:
@@ -2899,7 +2908,7 @@ class Widget(QGraphicsItem):
     def preview_location_from_text(self, x_term: str, y_term: str,
                                    anchor_name: Optional[str] = None,
                                    base_x: float = 0.0, base_y: float = 0.0,
-                                   coord_frame=None):
+                                   coord_frame=None, is_delta: bool = False):
         """Xem trước SỐNG khi đang gõ trong OrtSheet (chưa bấm OK, chưa lưu model).
 
         Dời ngay trên Canvas bất kỳ trục nào mà văn bản ô nhập đang giải ra số
@@ -2919,7 +2928,8 @@ class Widget(QGraphicsItem):
         ny = self._finite_term_value(y_term, {}, False)
         cw = None if coord_frame is not None else self._resolve_coord_widget()
         target = self._location_target_scene(nx, ny, cw, base_x, base_y,
-                                             coord_frame=coord_frame)
+                                             coord_frame=coord_frame,
+                                             is_delta=is_delta)
         if target is None:
             return
         # Live-preview: chi di chuyen item de NHIN, khong ghi model (giu gia tri cu).

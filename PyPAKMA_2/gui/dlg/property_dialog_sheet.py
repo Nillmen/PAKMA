@@ -89,6 +89,38 @@ class PropertyDialogSheet(QWidget):
     def get_owner(self) -> Optional['PropertyDialog']:
         return self.owner
 
+    def active_coordsys_key(self) -> Tuple[str, int]:
+        """Khóa hệ tọa độ đang hoạt động (ưu tiên lựa chọn pending trên CoordinateSystemSheet)."""
+        owner = self.get_owner()
+        if owner is not None and hasattr(owner, "active_coordsys_key") and callable(owner.active_coordsys_key):
+            return owner.active_coordsys_key()
+        widget = getattr(owner, "widget", None) if owner is not None else None
+        model = getattr(owner, "model", None) if owner is not None else None
+        if model is None and widget is not None:
+            model = getattr(widget, "model", None)
+        if model is not None:
+            from util.constants import ATTR_COORDSYS, ATTR_COORDSYS_IDX
+            cs = str(model.get(ATTR_COORDSYS) or model.get("coordSys") or "").strip()
+            if cs:
+                raw_idx = model.get(ATTR_COORDSYS_IDX, None)
+                try:
+                    idx = int(raw_idx) if raw_idx is not None else -1
+                except (TypeError, ValueError):
+                    idx = -1
+                return (cs, idx)
+        return ("", -1)
+
+    def active_coord_frame(self):
+        """CoordFrame đang hoạt động trong hộp thoại (ưu tiên pending từ CoordinateSystemSheet)."""
+        owner = self.get_owner()
+        if owner is not None and hasattr(owner, "active_coord_frame") and callable(owner.active_coord_frame):
+            return owner.active_coord_frame()
+        widget = getattr(owner, "widget", None) if owner is not None else None
+        if widget is not None and hasattr(widget, "_coord_frame"):
+            return widget._coord_frame()
+        from util.coord_convention import CoordFrame
+        return CoordFrame.screen()
+
     def get_title(self) -> str:
         """Tiêu đề tab hiển thị: dịch theo catalog nếu biết khoá "tab.*"."""
         key = TITLE_KEYS.get(self.title)
@@ -400,3 +432,58 @@ class PropertyDialogSheet(QWidget):
         if layout is not None:
             box.setLayout(layout)
         return box
+
+
+def _normalize_coordsys_key_and_label(scene, cs_name: str, scale_idx: int) -> Tuple[Tuple[str, int], str]:
+    """Chuẩn hóa (name.lower(), idx) và nhãn hiển thị để so sánh hai hệ quy chiếu."""
+    from util.constants import LBL_SCREEN_COORDS
+    clean = str(cs_name or "").strip()
+    if not clean:
+        return (("", -1), tr("dialog.screen_coords", LBL_SCREEN_COORDS))
+    cw = None
+    if scene is not None:
+        from util import scene_index
+        cw = scene_index.find_widget(scene, clean)
+    if cw is not None and hasattr(cw, "get_scale"):
+        nidx = int(scale_idx) if int(scale_idx) >= 0 else 0
+        return ((clean.lower(), nidx), f"{clean}:Scale{nidx}")
+    if int(scale_idx) >= 0 and cw is None:
+        return ((clean.lower(), int(scale_idx)), f"{clean}:Scale{int(scale_idx)}")
+    return ((clean.lower(), -1), clean)
+
+
+def format_coordsys_cross_hint(scene, owner_widget, active_key: Tuple[str, int], ref_names) -> str:
+    """Trả về chuỗi gợi ý mờ khi có đối tượng tham chiếu dùng hệ quy chiếu khác; cùng hệ -> ''."""
+    if scene is None or not ref_names:
+        return ""
+    from util import scene_index
+    from util.constants import ATTR_COORDSYS, ATTR_COORDSYS_IDX
+    my_key, my_disp = _normalize_coordsys_key_and_label(scene, active_key[0], active_key[1])
+    diffs = []
+    seen = set()
+    for raw in ref_names:
+        nm = str(raw or "").strip()
+        if not nm or nm.lower() in seen:
+            continue
+        rw = scene_index.find_widget(scene, nm)
+        if rw is None or rw is owner_widget:
+            continue
+        rm = getattr(rw, "model", None)
+        rcs = str(rm.get(ATTR_COORDSYS) or rm.get("coordSys") or "").strip() if rm is not None else ""
+        try:
+            ridx = int(rm.get(ATTR_COORDSYS_IDX, -1)) if (rm is not None and rm.get(ATTR_COORDSYS_IDX, None) is not None) else -1
+        except (TypeError, ValueError):
+            ridx = -1
+        rkey, rdisp = _normalize_coordsys_key_and_label(scene, rcs, ridx)
+        if rkey != my_key:
+            seen.add(nm.lower())
+            disp_name = str(getattr(rw, "name", "") or nm)
+            diffs.append(f"{disp_name} ({rdisp})")
+    if not diffs:
+        return ""
+    return tr(
+        "dialog.coordsys_cross_hint",
+        "Note: references {refs} — converted into {target}.",
+        refs=", ".join(diffs),
+        target=my_disp,
+    )

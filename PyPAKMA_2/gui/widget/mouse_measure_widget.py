@@ -123,11 +123,13 @@ class MouseMeasureWidget(Widget):
         from gui.dlg.mouse_measure_dialog_sheet import MouseMeasureDialogSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(MouseMeasureDialogSheet(pd), PropertyDialog.FRONT)
         # JPAKMA InteractiveWidgetBase: tab Event script luon them cuoi (BACK).
         pd.add_sheet(OnChangeScriptSheet(pd))

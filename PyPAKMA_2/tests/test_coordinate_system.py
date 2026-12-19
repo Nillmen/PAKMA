@@ -345,3 +345,222 @@ def test_widget_resolve_coord_guards_self_legacy_key_and_design_tool_visibility(
     ax.update_from_model()
     assert ax.isVisible() is False
 
+
+# ---------------- Giai doan 2: Hop thoai Properties & dong bo giua cac tab ----------------
+
+def test_coordsys_sheet_excludes_self_deleted_and_handles_missing_or_default_scale(qtbot):
+    from util.constants import ATTR_COORDSYS_IDX
+
+    doc = Document()
+    doc.animation_elements.append({"name": "deleted_ax", "__CLASS__": AXES_CLASS})
+    doc.animation_elements.append({"name": "live_ax", "__CLASS__": AXES_CLASS})
+
+    g = GraphWidget("g1")
+    ax = CoordinateWidget("live_ax")
+    r = RectWidget("r1")
+    for w in (g, ax, r):
+        w.doc = doc
+        w.model.doc = doc
+    put_on_scene(g, ax, r)
+
+    # 1. GraphWidget khong tu liet ke chinh no; widget da xoa bi an khi co scene
+    sg = make_sheet(qtbot, g)
+    sg.load_properties(g.model)
+    g_items = items_of(sg)
+    assert "live_ax" in g_items
+    assert "deleted_ax" not in g_items
+    assert all(not it.startswith("g1") for it in g_items)
+
+    # 2. Thieu coordsysidx tren GraphWidget (transe5.pap) -> tu chon Scale0
+    r.model.put(ATTR_COORDSYS, "g1")
+    r.model.remove(ATTR_COORDSYS_IDX)
+    sr = make_sheet(qtbot, r)
+    sr.load_properties(r.model)
+    assert sr.selected_coordsys() == ("g1", 0)
+    assert sr.cb_coord.currentText() == "g1:Scale0"
+
+    # 3. Dich bi xoa/thieu -> hien muc (missing) va giu nguyen userData khi OK
+    r.model.put(ATTR_COORDSYS, "ghost_ax")
+    r.model.remove(ATTR_COORDSYS_IDX)
+    sr.load_properties(r.model)
+    assert "ghost_ax" in sr.cb_coord.currentText()
+    assert sr.selected_coordsys() == ("ghost_ax", -1)
+    assert sr._lbl_missing.isHidden() is False
+    sr.save_properties(r.model)
+    assert r.model.get_string(ATTR_COORDSYS) == "ghost_ax"
+    assert not r.model.contains(ATTR_COORDSYS_IDX)
+
+    # 4. Signal coordsys_changed phat dung khi doi combo
+    seen = []
+    sr.coordsys_changed.connect(lambda n, i: seen.append((n, i)))
+    idx_live = sr.cb_coord.findText("live_ax")
+    sr.cb_coord.setCurrentIndex(idx_live)
+    assert seen[-1] == ("live_ax", -1)
+
+
+def test_mouse_measure_and_labeled_have_coordsys_tab(qtbot):
+    from gui.widget.labeled_widget import LabeledWidget
+    from gui.widget.mouse_measure_widget import MouseMeasureWidget
+
+    for cls in (MouseMeasureWidget, LabeledWidget):
+        w = cls()
+        dlg = w.create_property_dialog(parent=None)
+        qtbot.addWidget(dlg)
+        titles = [dlg.tab_widget.tabText(i) for i in range(dlg.tab_widget.count())]
+        assert TAB_COORDINATE_SYSTEM in titles
+
+
+def test_property_dialog_ort_sheet_switch_keep_pos_and_edit_in_new_coordsys(qtbot):
+    from gui.dlg.ort_sheet import OrtSheet
+    from util.constants import POS_SOURCE_LOCATION, ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT
+
+    ax = CoordinateWidget("ax1", width=146.0, height=146.0)
+    r = RectWidget("r1", width=40.0, height=20.0)
+    other = RectWidget("other", width=20.0, height=20.0)
+    put_on_scene(ax, r, other)
+    ax.setPos(300.0, 200.0)   # half=50, range=25 -> 2 px/unit, ydir=0 (UP)
+    r.setPos(320.0, 190.0)    # trong ax1 = (10, 5); top-left = (300, 180)
+    r.model.put(ATTR_X, 300.0)
+    r.model.put(ATTR_Y, 180.0)
+    r.model.put(ATTR_WIDTH, 40.0)
+    r.model.put(ATTR_HEIGHT, 20.0)
+
+    dlg = r.create_property_dialog()
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    cs = next(s for s in dlg.sheets if isinstance(s, CoordinateSystemSheet))
+    ort.set_pos_source(POS_SOURCE_LOCATION)
+
+    # Doi sang ax1 -> so tinh tu quy doi, cong thuc giu nguyen
+    cs.cb_coord.setCurrentIndex(cs.cb_coord.findText("ax1"))
+    assert float(ort.edit_x.text()) == pytest.approx(10.0)
+    assert float(ort.edit_y.text()) == pytest.approx(5.0)
+    assert float(ort.edit_w.text()) == pytest.approx(20.0)
+    assert float(ort.edit_h.text()) == pytest.approx(10.0)
+    assert ort._lbl_coordsys_badge.isHidden() is False
+
+    # Luu ngay -> vat dung yen (0 px drift)
+    dlg.save_properties()
+    assert r.model.get_string(ATTR_COORDSYS) == "ax1"
+    assert float(r.model.get(ATTR_X)) == pytest.approx(300.0)
+    assert float(r.model.get(ATTR_Y)) == pytest.approx(180.0)
+    assert float(r.model.get(ATTR_WIDTH)) == pytest.approx(40.0)
+    assert float(r.model.get(ATTR_HEIGHT)) == pytest.approx(20.0)
+
+    # Mo lai, nhap X=0, Y=0, W=10, H=5 trong ax1 -> tam tai (300, 200), size (20, 10)
+    dlg2 = r.create_property_dialog()
+    qtbot.addWidget(dlg2)
+    ort2 = next(s for s in dlg2.sheets if isinstance(s, OrtSheet))
+    ort2.set_pos_source(POS_SOURCE_LOCATION)
+    ort2.edit_x.setText("0")
+    ort2.edit_y.setText("0")
+    ort2.edit_w.setText("10")
+    ort2.edit_h.setText("5")
+    dlg2.save_properties()
+    assert float(r.model.get(ATTR_WIDTH)) == pytest.approx(20.0)
+    assert float(r.model.get(ATTR_HEIGHT)) == pytest.approx(10.0)
+    assert float(r.model.get(ATTR_X)) + 10.0 == pytest.approx(300.0)
+    assert float(r.model.get(ATTR_Y)) + 5.0 == pytest.approx(200.0)
+
+    # Goi y lien ket cheo he quy chieu (khong khoa)
+    ort2.edit_x.setText("<other>.centerx")
+    ort2._update_cross_coordsys_hint()
+    assert ort2._lbl_cross_coordsys_hint.isHidden() is False
+    assert "other" in ort2._lbl_cross_coordsys_hint.text()
+    # Cung he -> an
+    other.model.put(ATTR_COORDSYS, "ax1")
+    ort2._update_cross_coordsys_hint()
+    assert ort2._lbl_cross_coordsys_hint.isHidden() is True
+
+
+def test_polygon_vertices_pin_and_fromto_preserve_scene_in_coordsys(qtbot):
+    from PyQt6.QtCore import QPointF
+    from gui.dlg.ort_sheet import OrtSheet
+    from gui.dlg.pin_dialog_sheet import PinDialogSheet
+    from gui.widget.pin_widget import PinWidget
+    from util.constants import (
+        POS_SOURCE_LOCATION, POLY_FORMULA_VERTICES, ATTR_FROM, ATTR_TO, ATTR_X, ATTR_Y,
+    )
+
+    ax = CoordinateWidget("ax1", width=146.0, height=146.0)
+    poly = PolygonWidget("p1")
+    pin = PinWidget("pin1")
+    vec = VectorWidget("v1")
+    put_on_scene(ax, poly, pin, vec)
+    ax.setPos(300.0, 200.0)
+
+    # 1. Polygon vertices: gan ax1, mo -> OK khong lam hong dinh
+    poly.model.put(ATTR_COORDSYS, "ax1")
+    geom = poly.point_adapter()
+    before_pts = [geom.read_point(poly.model, p) for p in poly.point_names]
+    pdlg = poly.create_property_dialog()
+    qtbot.addWidget(pdlg)
+    port = next(s for s in pdlg.sheets if isinstance(s, OrtSheet))
+    port.set_pos_source(POS_SOURCE_LOCATION)
+    port.set_poly_formula_mode(POLY_FORMULA_VERTICES)
+    panel = port._poly_formula_vertices_panel
+    # Dinh dau hien theo ax1, khong phai pixel tho
+    exp_u0 = ax.from_screen(*before_pts[0])
+    assert float(panel._rows[0][1].text()) == pytest.approx(exp_u0[0], rel=1e-4)
+    assert float(panel._rows[0][2].text()) == pytest.approx(exp_u0[1], rel=1e-4)
+    pdlg.save_properties()
+    after_pts = [geom.read_point(poly.model, p) for p in poly.point_names]
+    for b, a in zip(before_pts, after_pts):
+        assert a == pytest.approx(b, abs=1e-4)
+
+    # 2. PinDialogSheet: doi coordsys giu vi tri, nhap (5, -5) -> (310, 210)
+    pin.model.put(ATTR_X, 320.0)
+    pin.model.put(ATTR_Y, 190.0)
+    pindlg = pin.create_property_dialog()
+    qtbot.addWidget(pindlg)
+    pins = next(s for s in pindlg.sheets if isinstance(s, PinDialogSheet))
+    pincs = next(s for s in pindlg.sheets if isinstance(s, CoordinateSystemSheet))
+    pincs.cb_coord.setCurrentIndex(pincs.cb_coord.findText("ax1"))
+    assert float(pins.edit_x.text()) == pytest.approx(10.0)
+    assert float(pins.edit_y.text()) == pytest.approx(5.0)
+    pins.edit_x.setText("5")
+    pins.edit_y.setText("-5")
+    pindlg.save_properties()
+    assert float(pin.model.get(ATTR_X)) == pytest.approx(310.0)
+    assert float(pin.model.get(ATTR_Y)) == pytest.approx(210.0)
+
+    # 3. VectorWidget From-to formula: gan ax1, nhap (0,0) -> (10, 5) -> scene (300,200) -> (320,190)
+    vec.set_endpoints(QPointF(300.0, 200.0), QPointF(340.0, 200.0), commit_model=True)
+    vec.model.put(ATTR_COORDSYS, "ax1")
+    vdlg = vec.create_property_dialog()
+    qtbot.addWidget(vdlg)
+    vort = next(s for s in vdlg.sheets if isinstance(s, OrtSheet))
+    vort.set_pos_source(POS_SOURCE_LOCATION)
+    assert float(vort.edit_start_x.text()) == pytest.approx(0.0)
+    assert float(vort.edit_end_x.text()) == pytest.approx(20.0)
+    vort.edit_end_x.setText("10")
+    vort.edit_end_y.setText("5")
+    vdlg.save_properties()
+    assert vec.model.get_point(ATTR_FROM) == pytest.approx((300.0, 200.0))
+    assert vec.model.get_point(ATTR_TO) == pytest.approx((320.0, 190.0))
+
+
+def test_coordinate_widget_sheet_validation_preview_and_cancel(qtbot):
+    from gui.dlg.coordinate_widget_sheet import CoordinateWidgetSheet
+    from util.constants import ATTR_XRANGE, ATTR_XACTIVE, ATTR_YACTIVE
+
+    ax = CoordinateWidget("ax1")
+    put_on_scene(ax)
+    ax.model.remove(ATTR_XACTIVE)
+    ax.model.remove(ATTR_YACTIVE)
+    dlg = ax.create_property_dialog()
+    qtbot.addWidget(dlg)
+    sheet = next(s for s in dlg.sheets if isinstance(s, CoordinateWidgetSheet))
+
+    # 0 khong hop le (khong tu doi ngam -> 1.0)
+    sheet.edit_xrange.setText("0")
+    assert sheet.edit_xrange.is_valid() is False
+
+    # Live preview cap nhat model + Cancel khoi phuc
+    sheet.edit_xrange.setText("50")
+    assert float(ax.model.get(ATTR_XRANGE)) == pytest.approx(50.0)
+    dlg.reject()
+    assert float(ax.model.get(ATTR_XRANGE)) == pytest.approx(25.0)
+    assert not ax.model.contains(ATTR_XACTIVE)
+
+
