@@ -205,12 +205,11 @@ class WidgetWrapper:
                 return 0
         return 0
 
-    def _get_coord_frame(self):
-        """Trả về CoordFrame bất biến của widget (an toàn luồng trên ScriptThread)."""
-        from util.coord_convention import CoordFrame
+    def _resolve_coord_widget(self) -> Optional[Any]:
+        """Tra cứu widget hệ tọa độ gắn kèm (an toàn luồng trên ScriptThread)."""
         coord_name = self._get_coordsys_name()
         if not coord_name:
-            return CoordFrame.screen()
+            return None
         coord_w = None
         ctx = self._context
         if ctx is not None and hasattr(ctx, "find_widget_item") and callable(ctx.find_widget_item):
@@ -221,7 +220,13 @@ class WidgetWrapper:
                 coord_w = scene_index.find_widget(self._scene, coord_name)
             except Exception:
                 coord_w = None
-        if coord_w is None or coord_w is self._widget:
+        return None if coord_w is self._widget else coord_w
+
+    def _get_coord_frame(self):
+        """Trả về CoordFrame bất biến của widget (an toàn luồng trên ScriptThread)."""
+        from util.coord_convention import CoordFrame
+        coord_w = self._resolve_coord_widget()
+        if coord_w is None:
             return CoordFrame.screen()
         idx = self._get_coordsys_index()
         if self._is_gui_thread() and hasattr(coord_w, "coord_frame") and callable(coord_w.coord_frame):
@@ -347,19 +352,74 @@ class WidgetWrapper:
             return sx + w, sy + h
         return sx, sy
 
+    def _dispatch_move(self, fx: float, fy: float, top_left_x: float, top_left_y: float,
+                       cx: float, cy: float, *, is_center: bool):
+        """Đồng bộ model/GUI cho moveTo & moveCenterTo; với GraphWidget trên luồng nền,
+        đổi tọa độ trên GUI thread sau khi addGraphPoint/clearGraph trước đó đã chạy."""
+        has_dispatch = hasattr(self._context, "dispatch_to_gui")
+        coord_w = self._resolve_coord_widget() if (has_dispatch and not self._is_gui_thread()) else None
+        if coord_w is not None and hasattr(coord_w, "_cached_coord_frames"):
+            mdl = getattr(self._widget, "model", None)
+            if mdl is not None:
+                mdl.put("x", top_left_x)
+                mdl.put("y", top_left_y)
+            self._context.dispatch_to_gui(
+                self._apply_move_in_graph_frame,
+                self._widget, coord_w, self._get_coordsys_index(), fx, fy, is_center,
+            )
+            return
+        self.setAttr("x", top_left_x)
+        self.setAttr("y", top_left_y)
+        if has_dispatch:
+            self._context.dispatch_to_gui(self._apply_move_to, self._widget, cx, cy)
+        else:
+            self._apply_move_to(self._widget, cx, cy)
+
+    @staticmethod
+    def _apply_move_in_graph_frame(widget, graph_w, scale_idx: int, fx: float, fy: float, is_center: bool):
+        """Tính lại tọa độ trong GraphWidget trên GUI thread để khớp biên auto-scale sau addGraphPoint."""
+        try:
+            frame = graph_w.coord_frame(scale_idx) if hasattr(graph_w, "coord_frame") else None
+            if frame is None:
+                return
+            sx, sy = frame.to_scene(fx, fy)
+            if hasattr(widget, "rect"):
+                r = widget.rect()
+                w, h = float(r.width()), float(r.height())
+            elif getattr(widget, "model", None) is not None:
+                w = float(widget.model.get("width", 0.0) or 0.0)
+                h = float(widget.model.get("height", 0.0) or 0.0)
+            else:
+                w, h = 0.0, 0.0
+            if is_center:
+                off_x, off_y = 0.0, 0.0
+                if hasattr(widget, "self_anchor_scene_offset"):
+                    off = widget.self_anchor_scene_offset()
+                    off_x, off_y = float(off.x()), float(off.y())
+                cx, cy = sx - off_x, sy - off_y
+                top_left_x, top_left_y = cx - w / 2.0, cy - h / 2.0
+            else:
+                top_left_x, top_left_y = sx, sy
+                cx, cy = sx + w / 2.0, sy + h / 2.0
+            mdl = getattr(widget, "model", None)
+            if mdl is not None:
+                mdl.put("x", top_left_x)
+                mdl.put("y", top_left_y)
+            if hasattr(widget, "setPos"):
+                widget.setPos(cx, cy)
+            if hasattr(widget, "update"):
+                widget.update()
+        except Exception:
+            pass
+
     def moveTo(self, x: float, y: float):
         """Di chuyển tọa độ vị trí của widget (Ánh xạ MoveWidgetCommand.java / MovePolygonWidgetCommand.java)."""
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
         w, h = self._scene_size()
-        self.setAttr("x", sx)
-        self.setAttr("y", sy)
         center_x = sx + w / 2.0
         center_y = sy + h / 2.0
-        if hasattr(self._context, "dispatch_to_gui"):
-            self._context.dispatch_to_gui(self._apply_move_to, self._widget, center_x, center_y)
-        else:
-            self._apply_move_to(self._widget, center_x, center_y)
+        self._dispatch_move(fx, fy, sx, sy, center_x, center_y, is_center=False)
 
     @staticmethod
     def _apply_move_to(widget, cx, cy):
@@ -495,12 +555,7 @@ class WidgetWrapper:
         cy = sy - off_y
         top_left_x = cx - w / 2.0
         top_left_y = cy - h / 2.0
-        self.setAttr("x", top_left_x)
-        self.setAttr("y", top_left_y)
-        if hasattr(self._context, "dispatch_to_gui"):
-            self._context.dispatch_to_gui(self._apply_move_to, self._widget, cx, cy)
-        else:
-            self._apply_move_to(self._widget, cx, cy)
+        self._dispatch_move(fx, fy, top_left_x, top_left_y, cx, cy, is_center=True)
 
     def moveStart(self, x: float, y: float):
         """Đặt điểm gốc bắt đầu (from) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""

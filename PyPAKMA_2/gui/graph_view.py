@@ -468,6 +468,23 @@ class GraphView(QWidget):
             print("[Animation] Bo qua doi tuong khong co lop Widget tuong thich: "
                   + ", ".join(sorted(set(unmapped))))
 
+        # Các widget lưu tọa độ theo giá trị world của coordsys (ChainVector/MultiVector)
+        # cần tính lại sau khi toàn bộ CoordinateWidget/GraphWidget đã nằm trên Scene.
+        from util import scene_index
+        from util.constants import ATTR_COORDSYS
+        scene_index.invalidate(self.canvas_scene)
+        for w in self.animation_widgets:
+            if hasattr(w, "is_point_only_widget") and w.is_point_only_widget():
+                mdl = getattr(w, "model", None)
+                if mdl is not None and (mdl.get(ATTR_COORDSYS) or mdl.get("coordSys")):
+                    w._in_init = True
+                    try:
+                        w.update_from_model()
+                    finally:
+                        w._in_init = False
+                    if mdl.contains(ATTR_HIDDEN):
+                        w.setVisible(mdl.get_int(ATTR_HIDDEN, 0) == 0)
+
         self.canvas_scene.set_design_mode(True)
         if getattr(self, "_event_board_frame", None) is not None:
             self._event_board_frame.set_document(doc, panel=self.canvas_scene)

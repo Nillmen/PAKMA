@@ -1039,9 +1039,14 @@ class WidgetPanel(QGraphicsScene):
         PMEEngine._restore_design_geometry.
         """
         snapshot = snapshot or {}
-        for item in self.items():
-            if not (isinstance(item, Widget) and getattr(item, "model", None)):
-                continue
+        widgets = [
+            it for it in self.items()
+            if isinstance(it, Widget) and getattr(it, "model", None)
+        ]
+        # Phục hồi CoordinateWidget/GraphWidget trước để widget gắn coordsys
+        # (vd ChainVector/MultiVector) đọc đúng CoordFrame thiết kế khi update.
+        widgets.sort(key=lambda it: 0 if hasattr(it, "coord_frame") else 1)
+        for item in widgets:
             saved = snapshot.get(id(item))
             if saved is not None:
                 try:

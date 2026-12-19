@@ -978,6 +978,111 @@ def test_lifecycle_rename_delete_undo_cascade_and_duplicate_coordsys(qtbot):
     assert r_static.model.get_string(ATTR_COORDSYS) == "AxNew"
 
 
+def test_graph_view_set_document_and_restore_refresh_coordsys_vectors(qtbot):
+    from gui.graph_view import GraphView
+    from gui.widget.chain_vector_widget import ChainVectorWidget
+    from gui.widget.multi_vector_widget import MultiVectorWidget
+
+    # Dat ChainVector/MultiVector TRUOC CoordinateWidget (giong thu tu trong demo-pap/coordtrans2.pap)
+    doc = Document()
+    doc.animation_elements = [
+        {
+            "name": "ChainVectorWidget1",
+            "__CLASS__": "de.uniwuerzburg.physik.pakma.gui.widget.ChainVectorWidget",
+            "coordsys": "CoordinateWidget1",
+            "posx": 32.8, "posy": -20.0, "count": 3, "length": 10.0, "angle": 0.0,
+        },
+        {
+            "name": "MultiVectorWidget1",
+            "__CLASS__": "de.uniwuerzburg.physik.pakma.gui.widget.MultiVectorWidget",
+            "coordsys": "CoordinateWidget1",
+            "x1": 7.2, "y1": 4.6, "x2": -35.4, "y2": 7.2, "count": 5, "length": 50.0,
+        },
+        {
+            "name": "CoordinateWidget1",
+            "__CLASS__": AXES_CLASS,
+            "x": 111.0, "y": 268.0, "width": 191.0, "height": 186.0,
+            "xrange": 25.0, "yrange": 25.0, "xdirection": 1, "ydirection": 1,
+        },
+    ]
+    gv = GraphView()
+    qtbot.addWidget(gv)
+    gv.set_document(doc)
+
+    by_name = {w.name: w for w in gv.animation_widgets}
+    ax = by_name["CoordinateWidget1"]
+    cv = by_name["ChainVectorWidget1"]
+    mv = by_name["MultiVectorWidget1"]
+    assert isinstance(ax, CoordinateWidget)
+    assert isinstance(cv, ChainVectorWidget)
+    assert isinstance(mv, MultiVectorWidget)
+
+    # Ngay sau khi nap: vi tri phai duoc doi qua CoordinateWidget1 (KHONG con o (32.8, -20.0))
+    exp_cv = ax.to_screen(32.8, -20.0)
+    assert (cv.pos().x(), cv.pos().y()) == pytest.approx(exp_cv)
+    assert (mv._p_from.x(), mv._p_from.y()) == pytest.approx(ax.to_screen(7.2, 4.6))
+    assert (mv._p_to.x(), mv._p_to.y()) == pytest.approx(ax.to_screen(-35.4, 7.2))
+
+    # Chup snapshot -> doi ca CoordinateWidget1 lan ChainVector -> restore_design_state phai ve dung vi tri goc
+    panel = gv.canvas_scene
+    snap = panel.snapshot_design_state()
+    ax.model.put("x", 311.0)
+    ax.update_from_model()
+    cv.model.put("posx", 0.0)
+    cv.update_from_model()
+    assert cv.pos().x() != pytest.approx(exp_cv[0])
+
+    panel.restore_design_state(snap)
+    assert (cv.pos().x(), cv.pos().y()) == pytest.approx(exp_cv)
+    assert (mv._p_from.x(), mv._p_from.y()) == pytest.approx(ax.to_screen(7.2, 4.6))
+
+
+def test_worker_thread_graph_move_matches_auto_scaled_add_point(qtbot):
+    import threading
+    from PyQt6.QtWidgets import QApplication
+    from pme.script.script_context import ScriptContext
+
+    g = GraphWidget("G1")
+    g.scales[0].auto_scale = True
+    g.scales[0].x_min, g.scales[0].x_max = 0.0, 1.0
+    g.scales[0].y_min, g.scales[0].y_max = 0.0, 1.0
+    if not g.curves:
+        g.add_curve("c0", 0)
+    r = RectWidget("R1", width=20.0, height=20.0)
+    scene = put_on_scene(g, r)
+    g.setPos(250.0, 250.0)
+    r.model.put(ATTR_COORDSYS, "G1")
+
+    ctx = ScriptContext(scene)
+    err = []
+    def _worker():
+        try:
+            wg = ctx.get_widget("G1")
+            wr = ctx.get_widget("R1")
+            wg.addGraphPoint(0, 5.0, 5.0)
+            wr.moveCenterTo(5.0, 5.0)
+            # Round-trip ngay tren luong nen khong loi / khong lech
+            assert (wr.getCenterX(), wr.getCenterY()) == pytest.approx((5.0, 5.0))
+        except Exception as exc:
+            err.append(exc)
+    t = threading.Thread(target=_worker)
+    t.start()
+    t.join(timeout=5.0)
+    for _ in range(5):
+        QApplication.processEvents()
+    qtbot.wait(30)
+    QApplication.processEvents()
+    ctx.stop()
+
+    assert not err, f"Worker thread error: {err}"
+    assert g.scales[0].x_max >= 5.0
+    exp_s = g.to_screen(5.0, 5.0, 0)
+    assert (r.pos().x(), r.pos().y()) == pytest.approx(exp_s)
+    assert float(r.model.get("x")) + 10.0 == pytest.approx(exp_s[0])
+    assert float(r.model.get("y")) + 10.0 == pytest.approx(exp_s[1])
+
+
+
 
 
 
