@@ -164,18 +164,26 @@ class PMEEngine(QObject):
 
     def get_time_limit(self) -> tuple[Optional[float], bool]:
         """Trả về ``(t_end_display, is_endless)`` cho huy hiệu trạng thái trên Canvas."""
-        if self._interactive_active or self._is_script_driven() or self.is_replaying():
+        if self._interactive_active or self.is_replaying():
             return (None, False)
-        solver = self.solver
-        if solver is None:
-            return (None, False)
-        params = getattr(solver, "params", None)
+        if self._is_script_driven():
+            from pme.execution_mode import should_auto_generate_script
+            settings = getattr(self.doc, "settings", None) if self.doc is not None else None
+            if settings is None or not should_auto_generate_script(self.doc):
+                return (None, False)
+            params = ModelParameters(settings)
+            times = None
+        else:
+            solver = self.solver
+            if solver is None:
+                return (None, False)
+            params = getattr(solver, "params", None)
+            times = getattr(solver, "_times", None)
         break_opt = (
             getattr(params, "break_option", BREAK_OPTION_END_TIME)
             if params is not None
             else BREAK_OPTION_END_TIME
         )
-        times = getattr(solver, "_times", None)
         if times is not None:
             if times and break_opt == BREAK_OPTION_END_TIME:
                 return (float(times[-1]), False)

@@ -26,10 +26,12 @@ from pme.pme_engine import PMEEngine
 from pme.solvers.euler_solver import EulerSolver
 from util.constants import (
     ATTR_ANGLE,
+    ATTR_AUTO_SCRIPT,
     ATTR_BREAK_CONDITION,
     ATTR_BREAK_OPTION,
     ATTR_CORE_TIME_SPEED_UP,
     ATTR_END_TIME,
+    ATTR_SETUP_SCRIPT,
     ATTR_START_TIME,
     ATTR_TERM_ANGLE,
     ATTR_TERM_X,
@@ -40,6 +42,7 @@ from util.constants import (
     Icons,
     SIM_STATE_FINISHED,
     SIM_STATE_PAUSED,
+    SIM_STATE_REPLAYING,
     SIM_STATE_RUNNING,
     SIM_STATE_STOPPED,
 )
@@ -283,6 +286,43 @@ def test_break_options_condition_never_and_project_options_dialog(qtbot, monkeyp
     dlg2.rb_break_cond.setChecked(True)
     assert dlg2.txt_end_time.isEnabled() is False
     assert dlg2.txt_break_cond.isEnabled() is True
+
+
+def test_get_time_limit_auto_generated_vs_manual_script(qtbot):
+    """Script tự sinh (vd có setupScript như gekpendel.pap) vẫn hiện t_end / ∞; script viết tay thì không."""
+    doc = Document()
+    doc.settings.put(ATTR_AUTO_SCRIPT, 1)
+    doc.settings.put(ATTR_SETUP_SCRIPT, "x := 1;")
+    doc.settings.put(ATTR_END_TIME, "40")
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_END_TIME)
+    doc.script_content = "loop timed begin if (t > tEnde) then break; end"
+
+    eng = PMEEngine(doc)
+    assert eng._is_script_driven() is True
+    assert eng.get_time_limit() == (40.0, False)
+
+    # Đổi sang Never (stop manually) -> hiển thị vô hạn
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_NEVER)
+    assert eng.get_time_limit() == (None, True)
+
+    # Đổi sang Condition -> không hiện t_end hay ∞
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_CONDITION)
+    doc.settings.put(ATTR_BREAK_CONDITION, "t > 10")
+    assert eng.get_time_limit() == (None, False)
+
+    # Đang replaying -> không áp giới hạn chạy
+    eng.state = SIM_STATE_REPLAYING
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_END_TIME)
+    assert eng.get_time_limit() == (None, False)
+    eng.state = SIM_STATE_STOPPED
+
+    # Script viết tay (autoScript = 0, như kanone.pap) -> luôn (None, False)
+    doc.settings.put(ATTR_AUTO_SCRIPT, 0)
+    assert eng._is_script_driven() is True
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_END_TIME)
+    assert eng.get_time_limit() == (None, False)
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_NEVER)
+    assert eng.get_time_limit() == (None, False)
 
 
 def test_widget_view_partial_paint_preserves_old_dirty_region(qtbot):
