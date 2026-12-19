@@ -413,17 +413,26 @@ class ASTEvaluator:
 
     def _fn_set_group_visible(self, group_name: str, val: Any):
         is_vis = bool(val)
-        if self.ctx.scene:
+        targets = []
+        if self.ctx is not None and hasattr(self.ctx, "get_group_widgets"):
+            targets = self.ctx.get_group_widgets(group_name)
+        elif self.ctx is not None and self.ctx.scene:
             try:
                 for item in self.ctx.scene.items():
                     if hasattr(item, "model") and item.model:
                         if item.model.get("group", "") == group_name:
-                            item.model.put("visible", 1 if is_vis else 0)
-                            item.model.put("hidden", 0 if is_vis else 1)
-                            if hasattr(self.ctx, "dispatch_to_gui"):
-                                self.ctx.dispatch_to_gui(self._apply_item_visible, item, is_vis)
-                            elif hasattr(item, "setVisible"):
-                                item.setVisible(is_vis)
+                            targets.append(item)
+            except Exception:
+                pass
+        for item in targets:
+            try:
+                if hasattr(item, "model") and item.model:
+                    item.model.put("visible", 1 if is_vis else 0)
+                    item.model.put("hidden", 0 if is_vis else 1)
+                if hasattr(self.ctx, "dispatch_to_gui"):
+                    self.ctx.dispatch_to_gui(self._apply_item_visible, item, is_vis)
+                elif hasattr(item, "setVisible"):
+                    item.setVisible(is_vis)
             except Exception:
                 pass
 
@@ -805,23 +814,31 @@ class ASTEvaluator:
                 curr[last_idx] = (curr[last_idx] if curr[last_idx] is not None else 0) / (val if val != 0 else 1e-12)
             return
 
-        # 6. Gán tập hợp widget group: g := { <w1>, <w2> }
+        # 6. Gán tập hợp widget group: g := { <w1>, <w2> } hoặc mảng giá trị a := { 10.0, 30.0 }
         if isinstance(stmt, SetAssignNode):
             items = []
+            all_widgets = bool(stmt.items)
             for it in stmt.items:
                 if isinstance(it, WidgetRefNode):
                     w = self.ctx.get_widget(it.name)
-                    if w:
+                    if w is not None:
                         items.append(w)
                 elif isinstance(it, str):
                     w = self.ctx.get_widget(it)
-                    if w:
+                    if w is not None:
                         items.append(w)
+                    else:
+                        items.append(it)
+                        all_widgets = False
                 else:
                     val = self._eval_expr(it)
                     items.append(val)
-            group = self.ctx.get_widget_group(items)
-            self._set_var(stmt.target, group)
+                    if not isinstance(val, WidgetWrapper):
+                        all_widgets = False
+            if all_widgets:
+                self._set_var(stmt.target, self.ctx.get_widget_group(items))
+            else:
+                self._set_var(stmt.target, DynamicArray(items))
             return
 
         # 6b. Gán phân rã { a, b } := expr (AssignFunctionNode.java: vế phải
@@ -1038,7 +1055,7 @@ class ASTEvaluator:
         # 5. Truy xuất mảng a[x] hoặc a[x][y]
         if isinstance(expr, ArrayAccessNode):
             target_val = self._eval_expr(expr.target)
-            if not isinstance(target_val, (DynamicArray, list, dict)):
+            if not isinstance(target_val, (DynamicArray, list, dict, WidgetGroupWrapper)):
                 if isinstance(expr.target, VarNode):
                     target_val = DynamicArray()
                     self._set_var(expr.target.name, target_val)

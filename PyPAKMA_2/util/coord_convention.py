@@ -36,6 +36,11 @@ def y_user_to_scene(value: float) -> float:
     return -value if Y_UP else value
 
 
+def is_legacy_jpakma_creator(creator) -> bool:
+    """True khi tệp .pap được tạo bởi JPAKMA gốc (không phải PyPAKMA)."""
+    return str(creator or "").strip().lower().startswith("jpakma")
+
+
 def format_coordsys_label(name: str, scale_idx: int = -1, is_graph: bool = False) -> str:
     """Định dạng nhãn hiển thị của hệ quy chiếu (vd 'CoordinateWidget1', 'GraphWidget1:Scale0')."""
     clean = str(name or "").strip()
@@ -66,6 +71,11 @@ class CoordFrame:
     def screen(cls, label: str = "") -> "CoordFrame":
         """Hệ tọa độ màn hình mặc định (Y hướng lên khi Y_UP=True)."""
         return cls(ox=0.0, oy=0.0, sx=1.0, sy=(-1.0 if Y_UP else 1.0), label=label, is_screen=True)
+
+    @classmethod
+    def screen_y_down(cls, label: str = "") -> "CoordFrame":
+        """Hệ tọa độ màn hình Y hướng xuống (tương thích kịch bản JPAKMA cũ không có coordsys)."""
+        return cls(ox=0.0, oy=0.0, sx=1.0, sy=1.0, label=label, is_screen=True)
 
     @classmethod
     def from_axes(

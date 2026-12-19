@@ -33,9 +33,11 @@ class ScriptContext(QObject):
         # Cache Wrapper theo tên: PASCL truy cập cùng một vật thể rất nhiều lần
         # mỗi bước, không cần dựng lại WidgetWrapper (và không quét lại Scene).
         self._wrapper_cache: dict = {}
-        # Bảng tên (chữ thường) -> widget dựng trên GUI thread để ScriptThread
-        # tra cứu coordsys mà không gọi scene.items() từ luồng nền.
+        # Bảng tên (chữ thường) -> widget & bảng nhóm dựng trên GUI thread để ScriptThread
+        # tra cứu coordsys / setGroupVisible mà không gọi scene.items() từ luồng nền.
         self._name_map: dict = {}
+        self._group_map: dict[str, list[str]] = {}
+        self.legacy_y_down: bool = False
         self.refresh_widget_map()
 
         self.ui_action_dispatched.connect(self._execute_gui_action)
@@ -58,6 +60,33 @@ class ScriptContext(QObject):
         if not self.scene or not self.is_gui_thread():
             return
         new_map: dict = {}
+        group_map: dict[str, list[str]] = {}
+
+        def _add_group_member(g_key: str, w_key: str):
+            gk = str(g_key or "").strip().lower()
+            wk = str(w_key or "").strip().lower()
+            if not gk or not wk:
+                return
+            bucket = group_map.setdefault(gk, [])
+            if wk not in bucket:
+                bucket.append(wk)
+
+        from util.coord_convention import is_legacy_jpakma_creator
+        doc = getattr(self.scene, "document", None)
+        self.legacy_y_down = is_legacy_jpakma_creator(
+            getattr(doc, "creator", "") if doc is not None else ""
+        )
+        doc_groups = getattr(doc, "groups", None) if doc is not None else None
+        if isinstance(doc_groups, dict):
+            for gid, ginfo in doc_groups.items():
+                if not isinstance(ginfo, dict):
+                    continue
+                g_disp = str(ginfo.get("name") or "").strip()
+                for m in ginfo.get("members", ()):
+                    _add_group_member(gid, m)
+                    if g_disp and g_disp.lower() != str(gid).strip().lower():
+                        _add_group_member(g_disp, m)
+
         try:
             items = self.scene.items()
         except (RuntimeError, AttributeError):
@@ -72,6 +101,10 @@ class ScriptContext(QObject):
             mnm = str(getattr(mdl, "name", "") or "").strip().lower() if mdl is not None else ""
             if mnm:
                 new_map.setdefault(mnm, it)
+            if mdl is not None:
+                g_attr = mdl.get("group", "")
+                if isinstance(g_attr, str) and g_attr.strip():
+                    _add_group_member(g_attr, nm or mnm)
             # Đảm bảo _cached_coord_frame / _cached_coord_frames sẵn sàng trước khi ScriptThread chạy
             if hasattr(it, "coord_frame") and callable(it.coord_frame):
                 try:
@@ -79,6 +112,31 @@ class ScriptContext(QObject):
                 except Exception:
                     pass
         self._name_map = new_map
+        self._group_map = group_map
+
+    def get_group_widgets(self, group_name: str) -> list[Any]:
+        """Trả về danh sách widget item thuộc nhóm theo ID hoặc tên hiển thị (an toàn luồng)."""
+        key = str(group_name or "").strip().lower()
+        if not key:
+            return []
+        result = []
+        seen = set()
+        for w_key in self._group_map.get(key, ()):
+            it = self._name_map.get(w_key)
+            if it is not None and id(it) not in seen:
+                seen.add(id(it))
+                result.append(it)
+        if not result and self.scene is not None and self.is_gui_thread():
+            try:
+                for it in self.scene.items():
+                    mdl = getattr(it, "model", None)
+                    if mdl is not None and str(mdl.get("group", "") or "").strip().lower() == key:
+                        if id(it) not in seen:
+                            seen.add(id(it))
+                            result.append(it)
+            except Exception:
+                pass
+        return result
 
     def find_widget_item(self, name: str) -> Optional[Any]:
         """Tra cứu widget item an toàn luồng (không phân biệt hoa/thường)."""

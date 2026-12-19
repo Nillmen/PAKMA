@@ -154,6 +154,59 @@ class DocumentReader:
                 else:
                     doc.metadata_items[name] = parsed_data
 
+        cls._extract_groups(doc)
+
+    @staticmethod
+    def _extract_groups(doc: Document):
+        """Trích xuất các nhóm đối tượng JPAKMA (`groups` + `group0`, `group1`, ...) vào `doc.groups`."""
+        groups_meta = doc.metadata_items.get("groups")
+        if not isinstance(groups_meta, dict):
+            return
+        skip_keys = {"name", "__NAME__", "hidden", "locked", "__PID__", "__CLASS__"}
+        indexed: list[tuple[int, str]] = []
+        extra: list[str] = []
+        for k, v in groups_meta.items():
+            if k in skip_keys or not isinstance(v, str) or not v.strip():
+                continue
+            gid = v.strip()
+            try:
+                indexed.append((int(k), gid))
+            except (TypeError, ValueError):
+                extra.append(gid)
+        indexed.sort(key=lambda pair: pair[0])
+        ordered_ids = [gid for _, gid in indexed] + extra
+
+        first_group_for: dict[str, str] = {}
+        for gid in ordered_ids:
+            grp_data = doc.metadata_items.get(gid)
+            if not isinstance(grp_data, dict):
+                continue
+            display_name = str(grp_data.get("__NAME__") or gid).strip() or gid
+            try:
+                hidden = bool(int(grp_data.get("hidden", 0) or 0))
+            except (TypeError, ValueError):
+                hidden = False
+            members = [
+                str(k).strip()
+                for k in grp_data.keys()
+                if k not in skip_keys and str(k).strip()
+            ]
+            doc.groups[gid] = {
+                "name": display_name,
+                "members": members,
+                "hidden": hidden,
+            }
+            for m in members:
+                first_group_for.setdefault(m, gid)
+
+        # Gán nhóm đầu tiên cho widget chưa có khóa `group` để GroupFrame hiển thị được.
+        if first_group_for:
+            for elem in doc.animation_elements:
+                if isinstance(elem, dict) and not elem.get("group"):
+                    nm = elem.get("name")
+                    if nm in first_group_for:
+                        elem["group"] = first_group_for[nm]
+
     @staticmethod
     def _parse_assoc_items(assoc_elem: ET.Element) -> dict[str, Any]:
         """Phân tích các cặp kiểu dữ liệu và thuộc tính bên trong <items> của một assoc."""

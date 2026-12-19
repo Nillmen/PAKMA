@@ -225,9 +225,14 @@ class WidgetWrapper:
     def _get_coord_frame(self):
         """Trả về CoordFrame bất biến của widget (an toàn luồng trên ScriptThread)."""
         from util.coord_convention import CoordFrame
+        screen_frame = (
+            CoordFrame.screen_y_down()
+            if getattr(self._context, "legacy_y_down", False)
+            else CoordFrame.screen()
+        )
         coord_w = self._resolve_coord_widget()
         if coord_w is None:
-            return CoordFrame.screen()
+            return screen_frame
         idx = self._get_coordsys_index()
         if self._is_gui_thread() and hasattr(coord_w, "coord_frame") and callable(coord_w.coord_frame):
             try:
@@ -249,7 +254,7 @@ class WidgetWrapper:
         cached = getattr(coord_w, "_cached_coord_frame", None)
         if cached is not None:
             return cached
-        return CoordFrame.screen()
+        return screen_frame
 
     def _transform_point(self, x: float, y: float) -> tuple[float, float]:
         """Đổi tọa độ script (hệ quy chiếu của widget hoặc Screen Y-lên) sang Scene px."""
@@ -957,6 +962,15 @@ class WidgetGroupWrapper:
     def setVisible(self, val: Any):
         for w in self._wrappers:
             w.setVisible(val)
+
+    def __getitem__(self, idx: Any) -> Optional[WidgetWrapper]:
+        try:
+            i = int(idx)
+        except (TypeError, ValueError):
+            return None
+        if 0 <= i < len(self._wrappers):
+            return self._wrappers[i]
+        return None
 
     def __iter__(self):
         return iter(self._wrappers)
