@@ -590,7 +590,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                                 if mode == "point"
                                 else tr("events.pick_hint_widget", "Click a widget on canvas (Right-click / Esc to cancel)...")
                             )
-                            status_bar.showMessage(hint, 15000)
+                            status_bar.showMessage(hint, 0)
                     views[0].setFocus()
 
                 def _done(res):

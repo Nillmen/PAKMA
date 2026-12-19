@@ -7,8 +7,8 @@ Hỗ trợ kéo thả dây chun đàn hồi trực quan (ConnectionRubberBandWid
 """
 import math
 from typing import Optional
-from PyQt6.QtWidgets import QGraphicsScene, QMenu
-from PyQt6.QtCore import Qt, QRectF, QPointF, QLineF, pyqtSignal
+from PyQt6.QtWidgets import QApplication, QGraphicsScene, QMenu
+from PyQt6.QtCore import Qt, QEvent, QObject, QRectF, QPointF, QLineF, pyqtSignal
 from PyQt6.QtGui import QPainter, QColor, QPen
 
 from util.constants import (
@@ -208,6 +208,21 @@ PM_WIDGET_GROUPS = [
 ]
 
 
+class _PickEscapeFilter(QObject):
+    """Bắt phím Esc ở mức ứng dụng khi đang pick trên canvas (kể cả khi mất focus khỏi view)."""
+
+    def __init__(self, panel):
+        super().__init__(panel)
+        self._panel = panel
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
+            if getattr(self._panel, "_pick_request", None) is not None:
+                self._panel.cancel_canvas_pick(notify=True)
+                return True
+        return False
+
+
 class WidgetPanel(QGraphicsScene):
     """
     Panel đồ họa trung tâm của PyPAKMA (Ánh xạ từ WidgetPanel.java).
@@ -258,6 +273,8 @@ class WidgetPanel(QGraphicsScene):
         self.mouse_control = CanvasMouseControl(self)
         self.is_design_mode: bool = True
         self._pick_request = None  # (mode: "point"|"widget", callback)
+        self._pick_escape_filter = None
+        self._suppress_next_pick_context_menu: bool = False
         # Theo dõi scene đã từng có widget/dây nối được thêm/xóa từ sau lần reset gần nhất,
         # giúp sync_document_from_views xóa sạch Document sau delete_all() mà không ghi đè
         # model được nạp trực tiếp khi scene chưa hề chạm tới.
@@ -291,6 +308,8 @@ class WidgetPanel(QGraphicsScene):
 
     def reset_for_document(self):
         """Dọn sạch trạng thái tương tác, nhãn tên, công cụ và lịch sử Undo trước khi nạp tài liệu mới."""
+        if getattr(self, "_pick_request", None) is not None:
+            self.cancel_canvas_pick(notify=True)
         mc = getattr(self, "mouse_control", None)
         if mc is not None and hasattr(mc, "cancel_active_tool"):
             mc.cancel_active_tool()
@@ -697,18 +716,56 @@ class WidgetPanel(QGraphicsScene):
 
     def request_canvas_pick(self, mode: str, callback) -> None:
         """Bat che do lay 1 diem ('point', Y huong len 0.9.0) hoac 1 widget ('widget') tren canvas."""
+        if self._pick_request is not None:
+            self.cancel_canvas_pick(notify=False)
         self.cancel_active_interaction()
+        self._suppress_next_pick_context_menu = False
         self._pick_request = (mode, callback)
+        hint = (
+            tr("events.pick_hint_pt", "Click canvas to pick coordinates (Right-click / Esc to cancel)...")
+            if mode == "point"
+            else tr("events.pick_hint_widget", "Click a widget on canvas (Right-click / Esc to cancel)...")
+        )
         for v in self.views():
             v.setCursor(Qt.CursorShape.CrossCursor)
+            vp = v.viewport() if callable(getattr(v, "viewport", None)) else None
+            if vp is not None:
+                vp.setCursor(Qt.CursorShape.CrossCursor)
+            set_hint = getattr(v, "set_pick_hint", None)
+            if callable(set_hint):
+                set_hint(hint, on_cancel=lambda: self.cancel_canvas_pick(notify=True))
+        app = QApplication.instance()
+        if app is not None:
+            flt = _PickEscapeFilter(self)
+            app.installEventFilter(flt)
+            self._pick_escape_filter = flt
 
     def cancel_canvas_pick(self, notify: bool = False) -> None:
         """Huy che do pick dang cho va khoi phuc con tro."""
         pending = self._pick_request
         self._pick_request = None
+        flt = getattr(self, "_pick_escape_filter", None)
+        if flt is not None:
+            self._pick_escape_filter = None
+            app = QApplication.instance()
+            if app is not None:
+                try:
+                    app.removeEventFilter(flt)
+                except RuntimeError:
+                    pass
+            try:
+                flt.deleteLater()
+            except RuntimeError:
+                pass
         for v in self.views():
+            vp = v.viewport() if callable(getattr(v, "viewport", None)) else None
+            if vp is not None:
+                vp.unsetCursor()
             if self.current_tool == Icons.POINTER:
                 v.unsetCursor()
+            set_hint = getattr(v, "set_pick_hint", None)
+            if callable(set_hint):
+                set_hint("")
         if notify and pending is not None:
             _mode, cb = pending
             if callable(cb):
@@ -721,6 +778,8 @@ class WidgetPanel(QGraphicsScene):
         """Xử lý sự kiện nhấn chuột thông qua State Machine CanvasMouseControl."""
         if self._pick_request is not None:
             mode, callback = self._pick_request
+            if event.button() == Qt.MouseButton.RightButton:
+                self._suppress_next_pick_context_menu = True
             self.cancel_canvas_pick(notify=False)
             if event.button() == Qt.MouseButton.LeftButton and callable(callback):
                 if mode == "point":
@@ -734,6 +793,7 @@ class WidgetPanel(QGraphicsScene):
                 callback(None)
             event.accept()
             return
+        self._suppress_next_pick_context_menu = False
         if self.mouse_control and self.mouse_control.mouse_press(event):
             return
         super().mousePressEvent(event)
@@ -784,6 +844,10 @@ class WidgetPanel(QGraphicsScene):
         ở đây vì mouse move bị CanvasMouseControl giữ lại trước khi tới scene, nên
         từ 0.7.5 mọi cú chuột phải đều rơi vào nhánh 2 và **mất menu Properties**.
         """
+        if self._pick_request is not None or self._suppress_next_pick_context_menu:
+            self._suppress_next_pick_context_menu = False
+            event.accept()
+            return
         if self._dispatch_context_menu_to_item(event):
             return
 

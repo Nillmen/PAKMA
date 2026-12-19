@@ -356,6 +356,123 @@ def test_bug8_null_point_at_extraction_and_modal_picker(qtbot):
     assert ("y", "-37.25") in observed
 
 
+def test_canvas_pick_banner_empty_click_cancel_escape_and_context_menu(qtbot):
+    """Banner gợi ý nổi top-center, click nền trống, nút Hủy, Esc khi mất focus và chặn contextMenu sau chuột phải."""
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtGui import QContextMenuEvent
+    from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
+    from gui.widget.widget_view import WidgetView
+
+    host = QWidget()
+    lay = QVBoxLayout(host)
+    other_input = QLineEdit(host)
+    panel = WidgetPanel()
+    panel.component_menu_enabled = True
+    view = WidgetView(panel)
+    view.resize(720, 480)
+    lay.addWidget(other_input)
+    lay.addWidget(view)
+    host.resize(760, 560)
+    qtbot.addWidget(host)
+    host.show()
+    qtbot.wait(30)
+
+    # 1. Mở chế độ pick -> hiện banner top-center kèm nút Hủy; click chuột trái vào nền trống lấy đúng tọa độ (không pan)
+    picked = []
+    panel.request_canvas_pick("point", lambda res: picked.append(res))
+    assert view.pick_banner is not None and not view.pick_banner.isHidden()
+    assert view.pick_banner._lbl.text().strip() != ""
+    assert view.pick_banner._btn_cancel.text().strip() != ""
+    assert panel._pick_escape_filter is not None
+    # Banner căn gần giữa theo chiều ngang viewport
+    vp_cx = view.viewport().geometry().center().x()
+    assert abs(view.pick_banner.geometry().center().x() - vp_cx) <= 2
+
+    click_pt = QPoint(240, 220)
+    expected_scene = view.mapToScene(click_pt)
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=click_pt)
+    assert len(picked) == 1 and isinstance(picked[0], tuple)
+    assert picked[0][0] == pytest.approx(round(expected_scene.x(), 2), abs=0.05)
+    assert picked[0][1] == pytest.approx(round(-expected_scene.y(), 2), abs=0.05)
+    assert view._is_panning is False
+    assert view.pick_banner.isHidden()
+    assert panel._pick_escape_filter is None
+
+    # 2. Bấm trực tiếp nút Hủy trên banner -> trả None và ẩn banner
+    panel.request_canvas_pick("point", lambda res: picked.append(res))
+    assert not view.pick_banner.isHidden()
+    view.pick_banner._btn_cancel.click()
+    assert picked[-1] is None
+    assert view.pick_banner.isHidden()
+    assert panel._pick_request is None
+    assert panel._pick_escape_filter is None
+
+    # 3. Nhấn Esc khi focus nằm ở widget khác ngoài WidgetView -> vẫn hủy và trả None
+    panel.request_canvas_pick("point", lambda res: picked.append(res))
+    other_input.setFocus()
+    QTest.keyClick(other_input, Qt.Key.Key_Escape)
+    assert picked[-1] is None
+    assert view.pick_banner.isHidden()
+    assert panel._pick_request is None
+    assert panel._pick_escape_filter is None
+
+    # 4. Chuột phải hủy pick và chặn contextMenuEvent kế tiếp; chuột phải mới sau đó không bị chặn
+    menu_opened = []
+    panel.build_component_menu = lambda _pos: (menu_opened.append(True), type("_M", (), {"isEmpty": lambda self: True})())[1]
+    panel.request_canvas_pick("point", lambda res: picked.append(res))
+    pt_rc = QPoint(200, 200)
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, pos=pt_rc)
+    assert picked[-1] is None
+    ctx1 = QContextMenuEvent(QContextMenuEvent.Reason.Mouse, pt_rc, view.viewport().mapToGlobal(pt_rc))
+    QApplication.sendEvent(view.viewport(), ctx1)
+    assert menu_opened == []
+
+    # Cú chuột phải mới khi không còn pick -> mở menu bình thường
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.RightButton, pos=pt_rc)
+    ctx2 = QContextMenuEvent(QContextMenuEvent.Reason.Mouse, pt_rc, view.viewport().mapToGlobal(pt_rc))
+    QApplication.sendEvent(view.viewport(), ctx2)
+    assert menu_opened == [True]
+
+    # 5. Luồng PropertyDialog modal: bấm Pick... -> banner hiện -> bấm Hủy -> giữ nguyên tọa độ cũ & mở lại dialog
+    doc = Document()
+    panel.doc = doc
+    panel.document = doc
+    ball = OvalWidget("BallPickCancel")
+    ball.doc = doc
+    ball.model.doc = doc
+    panel.addItem(ball)
+    pd = ball.create_property_dialog()
+    pd.doc = doc
+    pd.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    qtbot.addWidget(pd)
+    ort = next(s for s in pd.sheets if isinstance(s, OrtSheet))
+    ps = ort.point_sheets["P1"]
+    ps.combo_null_mode.setCurrentIndex(ps.combo_null_mode.findData(NULL_MODE_ABSOLUTE))
+    ps.edit_null_x.setText("12")
+    ps.edit_null_y.setText("34")
+    saw_banner = []
+
+    def _start():
+        ps.btn_pick_null.click()
+        QTimer.singleShot(40, _cancel)
+
+    def _cancel():
+        saw_banner.append(bool(view.pick_banner and not view.pick_banner.isHidden()))
+        view.pick_banner._btn_cancel.click()
+        QTimer.singleShot(40, _close)
+
+    def _close():
+        assert ps.edit_null_x.text() == "12"
+        assert ps.edit_null_y.text() == "34"
+        assert view.pick_banner.isHidden()
+        pd.reject()
+
+    QTimer.singleShot(40, _start)
+    assert pd.exec() == QDialog.DialogCode.Rejected
+    assert saw_banner == [True]
+
+
 # ============================================================================
 # #4: Model data table import (CSV/XLSX), TableSolver, persistence, PMView UI
 # ============================================================================

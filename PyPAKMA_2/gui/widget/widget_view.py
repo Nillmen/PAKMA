@@ -70,6 +70,9 @@ class WidgetView(QGraphicsView):
         # Lop phu text mo, trong suot hien thi toa do con tro (x, y) khi re tren workspace
         from gui.widget.cursor_coord_overlay import CursorCoordOverlay
         self.cursor_overlay = CursorCoordOverlay(self)
+        # Thanh goi y noi khi dang o che do chon diem/doi tuong tren canvas (tao lazy).
+        self.pick_banner = None
+        self._pick_cancel_cb = None
 
         # Lắng nghe Resize của CHÍNH viewport (không phải view) để định vị lại
         # thanh nổi mỗi khi viewport đổi kích thước do cửa sổ layout lần đầu hoặc
@@ -261,6 +264,9 @@ class WidgetView(QGraphicsView):
             if corner == "top-left":
                 x = vx + margin
                 y = vy + margin
+            elif corner == "top-center":
+                x = vx + max(margin, (vw - w) // 2)
+                y = vy + margin
             elif corner == "top-right":
                 x = vx + vw - w - margin
                 y = vy + margin
@@ -271,10 +277,13 @@ class WidgetView(QGraphicsView):
                 x = vx + margin
                 y = vy + vh - h - margin
             rect = QRect(x, y, w, h)
-            # Tranh chong lan: day len tren vat da dat, khong vuot qua dinh viewport.
+            # Tranh chong lan: day len tren (voi bottom-*) hoac xuong duoi (voi top-*).
             for other in placed:
                 if rect.intersects(other):
-                    rect.moveBottom(other.top() - margin)
+                    if corner.startswith("top-"):
+                        rect.moveTop(other.bottom() + margin)
+                    else:
+                        rect.moveBottom(other.top() - margin)
             rect.moveTop(max(vy + margin, rect.top()))
             widget.move(rect.x(), rect.y())
             placed.append(rect)
@@ -310,6 +319,54 @@ class WidgetView(QGraphicsView):
             if visible:
                 bar.raise_()
             self._schedule_reposition()
+
+    def set_pick_hint(self, text: str = "", *, on_cancel=None) -> None:
+        """Hiện/ẩn banner gợi ý nổi ở top-center kèm nút Hủy khi đang chọn điểm/vật trên canvas."""
+        self._pick_cancel_cb = on_cancel if text else None
+        banner = getattr(self, "pick_banner", None)
+        if not text:
+            if banner is not None:
+                banner.hide()
+            return
+        from util.i18n import tr
+        if banner is None:
+            from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton
+            banner = QFrame(self)
+            banner.setObjectName("CanvasPickBanner")
+            banner.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+            banner.setCursor(Qt.CursorShape.ArrowCursor)
+            lay = QHBoxLayout(banner)
+            lay.setContentsMargins(12, 6, 8, 6)
+            lay.setSpacing(10)
+            lbl = QLabel(banner)
+            lbl.setObjectName("CanvasPickLabel")
+            btn = QPushButton(banner)
+            btn.setObjectName("CanvasPickCancelBtn")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn.clicked.connect(self._on_pick_cancel_clicked)
+            lay.addWidget(lbl)
+            lay.addWidget(btn)
+            banner._lbl = lbl
+            banner._btn_cancel = btn
+            self.pick_banner = banner
+            self.add_floating_control(banner, margin=12, corner="top-center")
+        banner._lbl.setText(str(text))
+        banner._btn_cancel.setText(tr("dialog.btn_cancel", "Cancel"))
+        banner.adjustSize()
+        banner.setVisible(True)
+        banner.raise_()
+        self._reposition_floating()
+
+    def _on_pick_cancel_clicked(self) -> None:
+        cb = self._pick_cancel_cb
+        if callable(cb):
+            cb()
+            return
+        scene = self.scene()
+        cancel = getattr(scene, "cancel_canvas_pick", None)
+        if callable(cancel):
+            cancel(notify=True)
 
     def resizeEvent(self, event):
         """Giữ các điều khiển nổi bám đúng goc khi canvas bi thay doi kich thuoc."""
@@ -455,6 +512,13 @@ class WidgetView(QGraphicsView):
           4. Thực thi công cụ khi Toolbar đang chọn tool khác Pointer.
         """
         current_scene = self.scene()
+        if getattr(current_scene, "_pick_request", None) is not None:
+            # Khi đang pick tọa độ/đối tượng: vẫn cho pan bằng chuột giữa;
+            # chuột trái/phải chuyển thẳng xuống WidgetPanel.mousePressEvent
+            # để không nuốt click nền trống thành pan hay kích hoạt tool vẽ.
+            if event.button() != Qt.MouseButton.MiddleButton:
+                super().mousePressEvent(event)
+                return
         active_tool = getattr(current_scene, "current_tool", Icons.POINTER)
 
         # 1. Neu dang chon cong cu ve component -> mac dinh TAO doi tuong MOI
@@ -576,7 +640,7 @@ class WidgetView(QGraphicsView):
         # cursor Cross de cursor huong cua chinh diem neo (resize) tu hien, bao
         # nguoi dung noi day keo nong duoc ngay khong can doi sang mui ten.
         move_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
-        if self._is_creation_tool(move_tool):
+        if self._is_creation_tool(move_tool) and getattr(self.scene(), "_pick_request", None) is None:
             if self._handle_item_at(event.pos()) is not None:
                 self.viewport().unsetCursor()
             else:
@@ -596,8 +660,11 @@ class WidgetView(QGraphicsView):
                     scene.clearSelection()
             self._pan_should_deselect = False
             self._pan_moved = False
-            curr_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
-            if curr_tool != Icons.POINTER:
+            curr_scene = self.scene()
+            curr_tool = getattr(curr_scene, "current_tool", Icons.POINTER)
+            if getattr(curr_scene, "_pick_request", None) is not None:
+                self.setCursor(Qt.CursorShape.CrossCursor)
+            elif curr_tool != Icons.POINTER:
                 self.setCursor(Qt.CursorShape.CrossCursor)
             else:
                 self.unsetCursor()
