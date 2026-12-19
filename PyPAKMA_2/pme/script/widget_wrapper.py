@@ -312,18 +312,18 @@ class WidgetWrapper:
 
     def _scene_center(self) -> tuple[float, float]:
         """Tọa độ tâm Scene px của widget khối."""
+        if self._is_gui_thread() and hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
+            try:
+                pt = self._widget.mapToScene(self._widget.rect().center())
+                return float(pt.x()), float(pt.y())
+            except Exception:
+                pass
         mdl = getattr(self._widget, "model", None)
         if mdl is not None and mdl.contains("x") and mdl.contains("y"):
             try:
                 w, h = self._scene_size()
                 return float(mdl.get("x")) + w / 2.0, float(mdl.get("y")) + h / 2.0
             except (TypeError, ValueError):
-                pass
-        if self._is_gui_thread() and hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
-            try:
-                pt = self._widget.mapToScene(self._widget.rect().center())
-                return float(pt.x()), float(pt.y())
-            except Exception:
                 pass
         sx, sy = self._scene_xy()
         w, h = self._scene_size()
