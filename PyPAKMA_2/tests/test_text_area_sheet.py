@@ -435,4 +435,81 @@ def test_ort_position_xy_rows_stay_compact_beside_anchor(qtbot):
     assert gap <= 24, f"Khoảng cách dọc giữa X và Y quá lớn ({gap}px)"
 
 
+def test_text_widget_prefers_text_over_textterm_and_keeps_set_text(qtbot):
+    """TextWidget ưu tiên ATTR_TEXT như JPAKMA; setText() + update_from_model() không bị ghi đè về textterm."""
+    from pme.script.script_context import ScriptContext
+
+    w = TextWidget("TextWidget5", width=56.0, height=12.0, text="Schubkraft:0N")
+    w.model.put(ATTR_TEXT, "Schubkraft:0N")
+    w.model.put(ATTR_TEXT_TERM, '"Schubkraft:"+int(F_schub+0.5)+"N"')
+    w.update_from_model()
+    assert w.content == "Schubkraft:0N"
+
+    # Script goi setText() roi _flush_dirty_widgets goi update_from_model() -> van giu gia tri so moi
+    scene = put_on_scene(w)
+    ctx = ScriptContext(scene)
+    try:
+        ctx.get_widget("TextWidget5").setText("Schubkraft:1000N")
+        ctx._flush_dirty_widgets()
+        assert w.content == "Schubkraft:1000N"
+
+        # Dat chuoi rong qua setText("") cung khong bi nhay nguoc ve textterm
+        ctx.get_widget("TextWidget5").setText("")
+        ctx._flush_dirty_widgets()
+        assert w.content == ""
+    finally:
+        ctx.stop()
+
+    # Model khong co ATTR_TEXT -> fallback sang ATTR_TEXT_SCRIPT
+    w_only = TextWidget("tw_script")
+    w_only.model.remove(ATTR_TEXT)
+    w_only.model.put(ATTR_TEXT_SCRIPT, "20 + 5*t")
+    w_only.update_from_model()
+    assert w_only.content == "20 + 5*t"
+
+
+def test_text_widget_compact_single_line_fits_without_clipping(qtbot):
+    """Khung nhỏ 12px (mondlandung.pap) co chữ vừa khít, không chạm/cắt mép trên-dưới-trái-phải."""
+    from PyQt6.QtGui import QColor, QImage, QPainter
+
+    for label, width, height in (
+        ("Schubkraft:0N", 56.0, 12.0),
+        ("Gesamtmasse: 27456kg", 80.0, 12.0),
+        ("v:-39.0m/s", 48.0, 12.0),
+    ):
+        w = TextWidget("tw_small", width=width, height=height, text=label)
+        w.model.set_color("color", QColor(0, 0, 255))
+        w.update_from_model()
+        # Vẽ phóng đại 4x trên nền trắng với viền ngoài 8px để đo chính xác mực không tràn biên
+        scale = 4
+        pad = 8
+        iw = int(width * scale) + 2 * pad
+        ih = int(height * scale) + 2 * pad
+        img = QImage(iw, ih, QImage.Format.Format_ARGB32)
+        img.fill(QColor(255, 255, 255))
+        painter = QPainter(img)
+        painter.translate(pad + width * scale / 2.0, pad + height * scale / 2.0)
+        painter.scale(scale, scale)
+        painter.setPen(QColor(0, 0, 255))
+        # Gọi _paint_single_line KHÔNG setClipRect để phát hiện thật sự nếu chữ tràn khỏi khung r
+        TextWidget._paint_single_line(painter, w.rect(), label)
+        painter.end()
+
+        ink_xs = []
+        ink_ys = []
+        for y in range(ih):
+            for x in range(iw):
+                c = img.pixelColor(x, y)
+                if c.red() < 200 or c.green() < 200 or c.blue() < 200:
+                    ink_xs.append(x)
+                    ink_ys.append(y)
+        assert ink_xs and ink_ys, f"{label} không có pixel chữ nào"
+        assert min(ink_xs) >= pad, f"{label} bị tràn/cắt mép trái"
+        assert max(ink_xs) < iw - pad, f"{label} bị tràn/cắt mép phải"
+        assert min(ink_ys) >= pad, f"{label} bị tràn/cắt mép trên"
+        assert max(ink_ys) < ih - pad, f"{label} bị tràn/cắt mép dưới"
+        assert (max(ink_xs) - min(ink_xs)) >= width * scale * 0.65
+
+
+
 
