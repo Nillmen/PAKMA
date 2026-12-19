@@ -264,8 +264,21 @@ class TextAreaWidget(Widget):
             # che do xuong dong giong het nhau (WrapAtWordBoundaryOrAnywhere:
             # chuoi dai khong dau cach cung duoc ngat, drawText chi ngat tai
             # khoang trang).
+            plain_font = QFont(font)
+            if ("\n" not in text_content) and text_content and r.height() <= font_size * 2.2:
+                # Khung tiêu đề 1 dòng hẹp (vd emotor2.pap 186x22): nếu font Windows chỉ rộng
+                # hơn vùng vẽ nhẹ (<= 18%), co nhẹ 1-2 px để vừa 1 dòng, tránh rớt dòng & thanh cuộn.
+                from PyQt6.QtGui import QFontMetricsF
+                adv = QFontMetricsF(plain_font).horizontalAdvance(text_content)
+                if content_rect.width() < adv <= content_rect.width() * 1.18:
+                    cur_px = font_size
+                    min_px = max(8, font_size - 2)
+                    while cur_px > min_px and adv > content_rect.width():
+                        cur_px -= 1
+                        plain_font.setPixelSize(cur_px)
+                        adv = QFontMetricsF(plain_font).horizontalAdvance(text_content)
             doc = QTextDocument()
-            doc.setDefaultFont(font)
+            doc.setDefaultFont(plain_font)
             doc.setDocumentMargin(0)
             doc.setPlainText(text_content)
             doc.setTextWidth(content_rect.width())

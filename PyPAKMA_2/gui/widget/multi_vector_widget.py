@@ -98,10 +98,10 @@ class MultiVectorWidget(Widget):
         alpha = self.model.get_int(ATTR_ALPHA, 255)
         self.setOpacity(max(0.0, min(1.0, float(alpha) / 255.0)))
         if hasattr(self, "setRotation"):
-            try:
-                self.setRotation(float(self.model.get("angle", 0.0) or 0.0))
-            except (TypeError, ValueError):
-                pass
+            # `angle` của MultiVectorWidget là góc mặc định (rad) của từng vector con
+            # trong _recompute_vectors(), KHÔNG phải góc xoay (độ) của cả item quanh (0, 0).
+            if abs(float(self.rotation())) > 1e-9:
+                self.setRotation(0.0)
         if not self.is_design_mode:
             self.setVisible(not self.model.get_bool("hidden", False))
         else:

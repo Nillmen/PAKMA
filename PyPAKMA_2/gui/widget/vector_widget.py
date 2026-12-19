@@ -59,9 +59,26 @@ class VectorWidget(ArrowWidget):
 
         if hasattr(self, "model") and self.model:
             self._load_vector_attrs_from_model()
-            if "color" not in self.model.data:
+            has_color = "color" in self.model.data
+            has_border = "bordercolor" in self.model.data or ATTR_BORDER_COLOR in self.model.data
+            if has_color:
+                c = get_color(self.model, "color", None)
+                if c:
+                    self.line_color = QColor(c)
+                    self.fill_color = QColor(c)
+            else:
                 self.model.set_color("color", self.line_color)
-            if "bordercolor" not in self.model.data:
+            if has_border:
+                hc = (get_color(self.model, "bordercolor", None)
+                      or get_color(self.model, ATTR_BORDER_COLOR, None))
+                if hc:
+                    self.head_color = QColor(hc)
+                    self.border_color = QColor(hc)
+            elif has_color:
+                # File JPAKMA cũ chỉ lưu `color` (không có bordercolor) -> đầu/chân kế thừa màu thân.
+                self.head_color = QColor(self.line_color)
+                self.border_color = QColor(self.line_color)
+            else:
                 self.model.set_color("bordercolor", self.head_color)
 
     def _load_vector_attrs_from_model(self):
@@ -94,10 +111,15 @@ class VectorWidget(ArrowWidget):
             c = get_color(self.model, "color", None)
             if c:
                 self.line_color = QColor(c)
+                self.fill_color = QColor(c)
             hc = (get_color(self.model, "bordercolor", None)
                   or get_color(self.model, ATTR_BORDER_COLOR, None))
             if hc:
                 self.head_color = QColor(hc)
+                self.border_color = QColor(hc)
+            elif c:
+                self.head_color = QColor(c)
+                self.border_color = QColor(c)
         self.update()
 
     def _apply_dash_pattern(self, pen: QPen, dash_str: Optional[str]):
