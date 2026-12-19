@@ -788,4 +788,126 @@ def test_arrow_mouse_scale_chain_and_multi_vector_in_coordsys(qtbot):
     assert (mv._p_to.x(), mv._p_to.y()) == pytest.approx((320.0, 190.0))
 
 
+# ---------------- Giai doan 4: Script PASCL (WidgetWrapper, ScriptContext, PMScriptGenerator) ----------------
+
+def test_widget_wrapper_roundtrip_polar_graph_scale_and_thread_safety(qtbot):
+    import math
+    import threading
+    from pme.script.script_context import ScriptContext
+
+    ax = CoordinateWidget("Ax1", width=146.0, height=146.0)
+    g = GraphWidget("G1")
+    g.add_scale()
+    g.scales[1].x_min, g.scales[1].x_max = -100.0, 100.0
+    g.scales[1].y_min, g.scales[1].y_max = -200.0, 200.0
+    r = RectWidget("r1", width=40.0, height=20.0)
+    r_g = RectWidget("r_g", width=20.0, height=20.0)
+    vec = VectorWidget("v1")
+    scene = put_on_scene(ax, g, r, r_g, vec)
+    ax.setPos(300.0, 200.0)   # sx=2, sy=-2
+    g.setPos(100.0, 100.0)
+
+    # Tra cuu khong phan biet hoa/thuong ("ax1" vs "Ax1")
+    r.model.put(ATTR_COORDSYS, "ax1")
+    vec.model.put(ATTR_COORDSYS, "AX1")
+    r_g.model.put(ATTR_COORDSYS, "g1")
+    r_g.model.put(ATTR_COORDSYS_IDX, 1)
+
+    ctx = ScriptContext(scene)
+    wr = ctx.get_widget("r1")
+    wv = ctx.get_widget("v1")
+    wrg = ctx.get_widget("r_g")
+    wax = ctx.get_widget("Ax1")
+
+    # 1. resize / getWidth / getHeight round-trip (luon duong du ydir=UP)
+    wr.resize(15.0, 10.0)
+    assert float(r.model.get("width")) == pytest.approx(30.0)
+    assert float(r.model.get("height")) == pytest.approx(20.0)
+    assert wr.getWidth() == pytest.approx(15.0)
+    assert wr.getHeight() == pytest.approx(10.0)
+
+    # 2. moveTo / getX / getY va moveCenterTo / getCenterX / getCenterY round-trip
+    wr.moveTo(5.0, 4.0)
+    assert (wr.getX(), wr.getY()) == pytest.approx((5.0, 4.0))
+    wr.moveCenterTo(0.0, 0.0)
+    assert (wr.getCenterX(), wr.getCenterY()) == pytest.approx((0.0, 0.0))
+    assert float(r.model.get("x")) + 15.0 == pytest.approx(300.0)
+    assert float(r.model.get("y")) + 10.0 == pytest.approx(200.0)
+
+    # 3. moveEndPolar cong diem `from` (khong keo ve goc (0,0) nhu bug leiterschaukelind.pap)
+    wv.moveStart(10.0, 5.0)
+    wv.moveEndPolar(10.0, math.pi / 2.0)
+    assert (wv.getStartX(), wv.getStartY()) == pytest.approx((10.0, 5.0))
+    assert (wv.getEndX(), wv.getEndY()) == pytest.approx((10.0, 15.0))
+    assert wv.getLength() == pytest.approx(10.0)
+    assert vec.model.get_point("to") == pytest.approx((320.0, 170.0))
+
+    # 4. GraphWidget:Scale1
+    wrg.moveCenterTo(25.0, -50.0)
+    assert (wrg.getCenterX(), wrg.getCenterY()) == pytest.approx((25.0, -50.0))
+    exp_s = g.to_screen(25.0, -50.0, 1)
+    assert (float(r_g.model.get("x")) + 10.0, float(r_g.model.get("y")) + 10.0) == pytest.approx(exp_s)
+
+    # 5. setAttr("x", ...) tren CoordinateWidget cap nhat ngay _cached_coord_frame
+    wax.setAttr("x", 400.0 - 73.0)
+    assert ax._cached_coord_frame.ox == pytest.approx(400.0)
+
+    # 6. An toan luong: tren thread khac khong goi scene.items()
+    orig_items = scene.items
+    called_items = []
+    scene.items = lambda *a, **kw: called_items.append(1) or orig_items(*a, **kw)
+    err = []
+    def _worker():
+        try:
+            w = ctx.get_widget("r1")
+            w.moveCenterTo(2.0, 3.0)
+            assert (w.getCenterX(), w.getCenterY()) == pytest.approx((2.0, 3.0))
+            wg = ctx.get_widget("r_g")
+            wg.moveCenterTo(10.0, 20.0)
+            assert (wg.getCenterX(), wg.getCenterY()) == pytest.approx((10.0, 20.0))
+        except Exception as exc:
+            err.append(exc)
+    try:
+        t = threading.Thread(target=_worker)
+        t.start()
+        t.join(timeout=5.0)
+    finally:
+        scene.items = orig_items
+        ctx.stop()
+    assert not err, f"Worker thread error: {err}"
+    assert called_items == []
+
+
+def test_pms_script_generator_no_double_transform_in_coordsys():
+    from pme.pms_script_generator import PMScriptGenerator
+
+    doc = Document()
+    # ax1: center=(300, 200), size=(146, 146) -> sx=2, sy=-2
+    doc.animation_elements = [
+        {
+            "name": "ax1", "__CLASS__": AXES_CLASS,
+            "x": 227.0, "y": 127.0, "width": 146.0, "height": 146.0,
+            "xrange": 25.0, "yrange": 25.0, "xdirection": 1, "ydirection": 0,
+        },
+        {
+            "name": "box1", "__CLASS__": "RectWidget",
+            "x": 310.0, "y": 180.0, "width": 20.0, "height": 20.0,  # center (320, 190) -> ax1 (10, 5)
+            "coordsys": "ax1",
+            "xterm": "t",  # thieu yterm -> phai sinh 5.0 (KHONG phai 190.0!)
+        },
+        {
+            "name": "box2", "__CLASS__": "RectWidget",
+            "x": 300.0, "y": 190.0, "width": 20.0, "height": 20.0,
+            "coordsys": "ax1",
+            "posrelative": 1, "xbase": 310.0, "ybase": 190.0,  # base trong ax1 = (5, 5)
+            "xterm": "t", "yterm": "0",
+        },
+    ]
+    script = PMScriptGenerator(doc).generate_script()
+    assert "<box1>.moveCenterTo(t, 5.0);" in script or "<box1>.moveCenterTo(t, 5);" in script
+    assert "190" not in script
+    assert "<box2>.moveCenterTo((5) + (t), (5) + (0));" in script
+
+
+
 

@@ -27,7 +27,7 @@ from util.constants import (
     ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y, ATTR_ONCHANGE_SCRIPT,
     EVENT_RULES_HEADER, ANIMATION_SUB, SETUP_SUB, TIDYUP_SUB
 )
-from util.coord_convention import y_scene_to_user
+from util.coord_convention import CoordFrame, y_scene_to_user
 from util.math_util import format_number
 
 
@@ -306,6 +306,34 @@ class PMScriptGenerator:
         except (TypeError, ValueError):
             return fallback
 
+    @classmethod
+    def _build_doc_coord_frames(cls, anim_elements) -> dict[str, CoordFrame]:
+        """Xây bảng tên (chữ thường) -> CoordFrame cho các CoordinateWidget trong doc (thuần Python)."""
+        frames: dict[str, CoordFrame] = {}
+        for elem in anim_elements or ():
+            if not isinstance(elem, dict):
+                continue
+            cname = str(elem.get("__CLASS__") or elem.get("className") or "")
+            if "CoordinateWidget" not in cname:
+                continue
+            nm = str(elem.get("name") or elem.get("__NAME__") or "").strip().lower()
+            if not nm:
+                continue
+            x = cls._to_float(elem.get("x", 0.0), 0.0)
+            y = cls._to_float(elem.get("y", 0.0), 0.0)
+            w = cls._to_float(elem.get("width", 100.0), 100.0)
+            h = cls._to_float(elem.get("height", 100.0), 100.0)
+            xr = cls._to_float(elem.get("xrange", 25.0), 25.0)
+            yr = cls._to_float(elem.get("yrange", 25.0), 25.0)
+            xd = int(cls._to_float(elem.get("xdirection", 1), 1.0))
+            yd = int(cls._to_float(elem.get("ydirection", 0), 0.0))
+            frames[nm] = CoordFrame.from_axes(
+                x + w / 2.0, y + h / 2.0,
+                max(1.0, w / 2.0 - 23.0), max(1.0, h / 2.0 - 23.0),
+                xr, yr, xd, yd, label=nm,
+            )
+        return frames
+
     def _collect_animation_parts(self, params: ModelParameters) -> dict:
         """Gom toan bo lenh tu sinh (update/setup/tidyup/stamps/onChange) va Extensions cua du an."""
         update_lines: list[str] = []
@@ -317,12 +345,17 @@ class PMScriptGenerator:
 
         # 1. Quét các đối tượng hoạt họa trên Canvas
         anim_elements = getattr(self.doc, "animation_elements", [])
+        coord_frames = self._build_doc_coord_frames(anim_elements)
         for elem in anim_elements:
             name = elem.get("name") or elem.get("__NAME__", "")
             if not name:
                 continue
 
-            has_coordsys = bool(elem.get("coordsys") or elem.get("coordSys"))
+            cs_name = str(elem.get("coordsys") or elem.get("coordSys") or "").strip()
+            has_coordsys = bool(cs_name)
+            cs_frame = coord_frames.get(cs_name.lower()) if has_coordsys else None
+            # True nếu gắn coordsys nhưng là GraphWidget (chưa biết plot_rect tĩnh nếu không có Qt)
+            cs_needs_runtime_getter = bool(has_coordsys and cs_frame is None)
 
             from util.constants import ATTR_POLY_FORMULA_MODE, POLY_FORMULA_VERTICES
             is_poly_vert_formula = (
@@ -353,18 +386,28 @@ class PMScriptGenerator:
                         default_cx = float(elem.get("x", 0.0) or 0.0) + u * float(elem.get("width", 0.0) or 0.0)
                     if "y" in elem:
                         default_cy = float(elem.get("y", 0.0) or 0.0) + v * float(elem.get("height", 0.0) or 0.0)
-                user_default_cy = default_cy if has_coordsys else y_scene_to_user(default_cy)
-                sx = str(x_term) if x_term else str(round(default_cx, 2))
-                sy = str(y_term) if y_term else str(round(user_default_cy, 2))
-                # Che do Delta: xterm/yterm la DO DOI -> cong goc (X0, Y0) vao.
+                if cs_frame is not None:
+                    def_ux, def_uy = cs_frame.from_scene(default_cx, default_cy)
+                else:
+                    def_ux, def_uy = default_cx, y_scene_to_user(default_cy)
+                if cs_needs_runtime_getter:
+                    sx = str(x_term) if x_term else f"<{name}>.getCenterX()"
+                    sy = str(y_term) if y_term else f"<{name}>.getCenterY()"
+                else:
+                    sx = str(x_term) if x_term else str(round(def_ux, 2))
+                    sy = str(y_term) if y_term else str(round(def_uy, 2))
+                # Che do Delta: xterm/yterm la DO DOI -> cong goc (X0, Y0) da quy ve coordsys.
                 if self._is_truthy(elem.get(ATTR_POS_RELATIVE, 0)):
                     base_x = self._to_float(elem.get(ATTR_BASE_X, 0), default_cx)
                     base_y = self._to_float(elem.get(ATTR_BASE_Y, 0), default_cy)
-                    user_base_y = base_y if has_coordsys else y_scene_to_user(base_y)
-                    sx = (f"({format_number(base_x)}) + ({x_term})"
-                          if x_term else format_number(base_x))
-                    sy = (f"({format_number(user_base_y)}) + ({y_term})"
-                          if y_term else format_number(user_base_y))
+                    if cs_frame is not None:
+                        bux, buy = cs_frame.from_scene(base_x, base_y)
+                    else:
+                        bux, buy = base_x, y_scene_to_user(base_y)
+                    sx = (f"({format_number(bux)}) + ({x_term})"
+                          if x_term else format_number(bux))
+                    sy = (f"({format_number(buy)}) + ({y_term})"
+                          if y_term else format_number(buy))
                 update_lines.append(f"<{name}>.moveCenterTo({sx}, {sy});")
 
             # 2. Xoay theo angleterm
@@ -392,25 +435,32 @@ class PMScriptGenerator:
             from_y = float(pt_from[1]) if pt_from and len(pt_from) > 1 else 0.0
             to_x = float(pt_to[0]) if pt_to and len(pt_to) > 0 else 100.0
             to_y = float(pt_to[1]) if pt_to and len(pt_to) > 1 else 100.0
-            user_from_y = from_y if has_coordsys else y_scene_to_user(from_y)
-            user_to_y = to_y if has_coordsys else y_scene_to_user(to_y)
+            if cs_frame is not None:
+                ufx, ufy = cs_frame.from_scene(from_x, from_y)
+                utx, uty = cs_frame.from_scene(to_x, to_y)
+            else:
+                ufx, ufy = from_x, y_scene_to_user(from_y)
+                utx, uty = to_x, y_scene_to_user(to_y)
+
+            def _def_ep(val: float, getter: str) -> str:
+                return f"<{name}>.{getter}()" if cs_needs_runtime_getter else str(round(val, 2))
 
             has_start = bool(xs_term or ys_term)
             has_end = bool(xe_term or ye_term)
 
             if has_start and has_end:
-                sx1 = str(xs_term) if xs_term else str(round(from_x, 2))
-                sy1 = str(ys_term) if ys_term else str(round(user_from_y, 2))
-                sx2 = str(xe_term) if xe_term else str(round(to_x, 2))
-                sy2 = str(ye_term) if ye_term else str(round(user_to_y, 2))
+                sx1 = str(xs_term) if xs_term else _def_ep(ufx, "getStartX")
+                sy1 = str(ys_term) if ys_term else _def_ep(ufy, "getStartY")
+                sx2 = str(xe_term) if xe_term else _def_ep(utx, "getEndX")
+                sy2 = str(ye_term) if ye_term else _def_ep(uty, "getEndY")
                 update_lines.append(f"<{name}>.moveVector({sx1}, {sy1}, {sx2}, {sy2});")
             elif has_start:
-                sx = str(xs_term) if xs_term else str(round(from_x, 2))
-                sy = str(ys_term) if ys_term else str(round(user_from_y, 2))
+                sx = str(xs_term) if xs_term else _def_ep(ufx, "getStartX")
+                sy = str(ys_term) if ys_term else _def_ep(ufy, "getStartY")
                 update_lines.append(f"<{name}>.moveStart({sx}, {sy});")
             elif has_end:
-                sx = str(xe_term) if xe_term else str(round(to_x, 2))
-                sy = str(ye_term) if ye_term else str(round(user_to_y, 2))
+                sx = str(xe_term) if xe_term else _def_ep(utx, "getEndX")
+                sy = str(ye_term) if ye_term else _def_ep(uty, "getEndY")
                 update_lines.append(f"<{name}>.moveEnd({sx}, {sy});")
 
             # 5. Giá trị đo cho Đồng hồ Gauges / Thanh trượt (valueterm - Ánh xạ AbstractGauge.java dòng 76-88)
