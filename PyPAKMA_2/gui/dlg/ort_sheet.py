@@ -919,25 +919,25 @@ class OrtSheet(PropertyDialogSheet):
         widget = self._resolve_owner_widget()
         if widget is None or not hasattr(widget, "_endpoint_targets_scene") or not hasattr(widget, "set_endpoints"):
             return
+        frame = self.active_coord_frame()
         is_polar = bool(self.rb_fromto_polar.isChecked())
-        x1 = widget._finite_term_value(self.edit_start_x.text(), {}, True)
-        y1 = widget._finite_term_value(self.edit_start_y.text(), {}, False)
+        x1 = widget._finite_term_value(self.edit_start_x.text(), {}, True, receiver_frame=frame)
+        y1 = widget._finite_term_value(self.edit_start_y.text(), {}, False, receiver_frame=frame)
         x2 = y2 = length = angle = None
         if is_polar:
-            length = widget._finite_term_value(self.edit_length.text(), {}, True)
+            length = widget._finite_term_value(self.edit_length.text(), {}, True, receiver_frame=frame)
             ang_txt = self.edit_end_angle.text().strip()
             if ang_txt:
                 if self.rb_fromto_deg.isChecked():
                     try:
                         angle = math.radians(float(ang_txt.replace(",", ".")))
                     except ValueError:
-                        angle = widget._finite_term_value(f"({ang_txt})*pi/180", {}, False)
+                        angle = widget._finite_term_value(f"({ang_txt})*pi/180", {}, False, receiver_frame=frame)
                 else:
-                    angle = widget._finite_term_value(ang_txt, {}, False)
+                    angle = widget._finite_term_value(ang_txt, {}, False, receiver_frame=frame)
         else:
-            x2 = widget._finite_term_value(self.edit_end_x.text(), {}, True)
-            y2 = widget._finite_term_value(self.edit_end_y.text(), {}, False)
-        frame = self.active_coord_frame()
+            x2 = widget._finite_term_value(self.edit_end_x.text(), {}, True, receiver_frame=frame)
+            y2 = widget._finite_term_value(self.edit_end_y.text(), {}, False, receiver_frame=frame)
         pts = widget._endpoint_targets_scene(
             x1, y1, x2, y2, length=length, angle=angle,
             polar=is_polar, coord_frame=frame,
@@ -2214,10 +2214,11 @@ class OrtSheet(PropertyDialogSheet):
 
         # 2. Giải tất cả điểm MỘT LẦN và áp vào hình học widget (kèm eval_var cho <Obj>.prop).
         visiting = set()
+        frame = self.active_coord_frame()
         coords = {
             p: resolve_point_live(
                 model, p, first._lookup, visiting, first.geometry,
-                eval_var=first._eval_var_design,
+                eval_var=first._eval_var_design, coord_frame=frame,
             )
             for p in first.points
         }

@@ -775,19 +775,19 @@ class ArrowWidget(Widget):
             xterm = self.model.get_string(ATTR_START_X_TERM, "")
             yterm = self.model.get_string(ATTR_START_Y_TERM, "")
 
-        from util.coord_convention import y_user_to_scene
+        frame = self._coord_frame()
 
         def _ev(term, is_x):
             term = (term or "").strip()
             if not term:
                 return None
             try:
-                v = float(self._eval_bound_term(term, {}, is_x=is_x))
+                v = float(self._eval_bound_term(term, {}, is_x=is_x, receiver_frame=frame))
             except (TypeError, ValueError):
                 return None
             if not math.isfinite(v):
                 return None
-            return v if is_x else y_user_to_scene(v)
+            return frame.to_scene(v, 0.0)[0] if is_x else frame.to_scene(0.0, v)[1]
 
         nx = _ev(xterm, True)
         ny = _ev(yterm, False)

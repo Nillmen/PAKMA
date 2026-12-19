@@ -518,20 +518,26 @@ class Widget(QGraphicsItem):
     def _location_target_scene(self, nx: Optional[float], ny: Optional[float],
                                coord_w=None, base_x: float = 0.0,
                                base_y: float = 0.0, coord_frame=None,
-                               is_delta: bool = False) -> Optional[tuple]:
+                               is_delta: bool = False,
+                               anchor_name: Optional[str] = None) -> Optional[tuple]:
         """Vị trí Scene mà điểm neo của widget khối phải đặt tới.
 
         nx/ny: giá trị công thức X/Y (user space) hoặc None nếu trục đó không
         có công thức. base_x/base_y: gốc Delta (X0, Y0) lưu trong model theo hệ
         Scene. Khi ``is_delta=True``, quy đổi ``(base_x, base_y)`` sang ``frame``
-        (tức ``scene_base + delta_to_scene(nx, ny)``). Trả None khi cả hai trục
+        (tức ``scene_base + delta_to_scene(nx, ny)``). Trục không có công thức
+        giữ đúng tọa độ hiện tại của ``self_anchor``. Trả None khi cả hai trục
         đều không có giá trị.
         """
         if nx is None and ny is None:
             return None
         from util.coord_convention import y_scene_to_user
         frame = coord_frame if coord_frame is not None else self._coord_frame(coord_w)
-        cur_ux, cur_uy = frame.from_scene(self.x(), self.y())
+        if hasattr(self, "self_anchor_local_point"):
+            anchor_pt = self.mapToScene(self.self_anchor_local_point(anchor_name))
+            cur_ux, cur_uy = frame.from_scene(anchor_pt.x(), anchor_pt.y())
+        else:
+            cur_ux, cur_uy = frame.from_scene(self.x(), self.y())
         if is_delta:
             bux, buy = frame.from_scene(base_x, base_y)
             ux = nx + bux if nx is not None else cur_ux
@@ -608,13 +614,16 @@ class Widget(QGraphicsItem):
         return True
 
     def _finite_term_value(self, term, ctx: Optional[dict] = None,
-                           is_x: bool = True) -> Optional[float]:
+                           is_x: bool = True, receiver_frame=None) -> Optional[float]:
         """Giá trị số HỮU HẠN của một công thức vị trí (user space), lỗi -> None."""
         term = str(term or "").strip()
         if not term:
             return None
         try:
-            val = float(self._eval_bound_term(term, ctx if ctx is not None else {}, is_x=is_x))
+            val = float(self._eval_bound_term(
+                term, ctx if ctx is not None else {}, is_x=is_x,
+                receiver_frame=receiver_frame,
+            ))
         except (TypeError, ValueError):
             return None
         return val if math.isfinite(val) else None
@@ -1770,16 +1779,21 @@ class Widget(QGraphicsItem):
         stamp_item._is_stamp = True
         scene.addItem(stamp_item)
 
-    def _eval_bound_term(self, term_str: str, ctx: dict, is_x: bool) -> Optional[float]:
+    def _eval_bound_term(self, term_str: str, ctx: dict, is_x: bool,
+                         receiver_frame=None) -> Optional[float]:
         """Đánh giá biểu thức toán học hoặc tham chiếu widget (<ball>.getX / ball.x / ball.top...) trong quá trình mô phỏng.
 
         Tra cứu vật thể dùng chỉ mục tên của Scene (`util.scene_index`) thay vì
         quét toàn bộ `scene.items()` cho mỗi tham chiếu -> giảm chi phí O(N) còn O(1).
+        Áp dụng quy tắc receiver-frame: vị trí/kích thước hình học của vật đích
+        được quy đổi sang ``receiver_frame`` (mặc định ``self._coord_frame()``).
         """
         if not term_str or not isinstance(term_str, str):
             return None
         if "<" not in term_str and "." not in term_str:
             return eval_math_term(term_str, ctx)
+
+        frame = receiver_frame if receiver_frame is not None else self._coord_frame()
 
         _anchor_tokens = _ANCHOR_TOKENS
         # Danh dau tham chieu <vat> NGOAC DAI da bi xoa: KHONG duoc im lang tra 0
@@ -1844,13 +1858,14 @@ class Widget(QGraphicsItem):
                 anchor_pt = target_item.get_anchor_scene_pos(canon_prop)
                 if anchor_pt is not None:
                     use_x = True if canon_prop.endswith("x") else (False if canon_prop.endswith("y") else bool(is_x))
-                    return _bind_num(anchor_pt.x() if use_x else y_scene_to_user(anchor_pt.y()))
+                    ux, uy = frame.from_scene(anchor_pt.x(), anchor_pt.y())
+                    return _bind_num(ux if use_x else uy)
 
             # Thuộc tính số / chuyên biệt theo loại widget (width/height/radius/length/angle/
             # duration/fps/totalframes/min/max/xmin..zmax/coils/count/value...): dùng MỘT
             # nguồn sự thật duy nhất `eval_widget_scalar_value` (đồng bộ 100% với popup @o).
             if canon_prop:
-                scalar_val = eval_widget_scalar_value(target_item, canon_prop)
+                scalar_val = eval_widget_scalar_value(target_item, canon_prop, receiver_frame=frame)
                 if scalar_val is not None:
                     return _bind_num(scalar_val)
 
@@ -1877,14 +1892,14 @@ class Widget(QGraphicsItem):
                     res_x -= w / 2.0
                 elif prop_name == "right":
                     res_x += w / 2.0
-                return _bind_num(res_x)
+                return _bind_num(frame.from_scene(res_x, 0.0)[0])
             else:
                 res_y = center_pt.y()
                 if prop_name == "top":
                     res_y -= h / 2.0
                 elif prop_name == "bottom":
                     res_y += h / 2.0
-                return _bind_num(y_scene_to_user(res_y))
+                return _bind_num(frame.from_scene(0.0, res_y)[1])
 
         replaced_expr = _REF_TERM_PATTERN.sub(_replace_widget_ref, term_str)
         if missing_ref:
@@ -1985,7 +2000,10 @@ class Widget(QGraphicsItem):
                     if nx is not None or ny is not None:
                         # Che do Delta: (xterm, yterm) = DO DOI so voi goc (X0, Y0)
                         base_x, base_y = self.location_base_offset()
-                        target = self._location_target_scene(nx, ny, coord_w, base_x, base_y)
+                        target = self._location_target_scene(
+                            nx, ny, coord_w, base_x, base_y,
+                            is_delta=self.is_relative_position(),
+                        )
                         # F: term = vi tri DIEM NEO da chon (center = hanh vi cu y het)
                         if target is not None and self._apply_anchor_position(
                                 target[0], target[1], have_x=nx is not None, have_y=ny is not None):
@@ -2022,16 +2040,21 @@ class Widget(QGraphicsItem):
         w_term = self.model.get(ATTR_TERM_WIDTH) if (pos_source == POS_SOURCE_LOCATION and not use_vert_formulas) else None
         h_term = self.model.get(ATTR_TERM_HEIGHT) if (pos_source == POS_SOURCE_LOCATION and not use_vert_formulas) else None
         if w_term or h_term:
+            size_frame = self._coord_frame(coord_w)
             cur_w = self._rect.width()
             cur_h = self._rect.height()
             if w_term:
-                nw = eval_math_term(str(w_term), ctx)
-                if nw is not None and nw > 1.0:
-                    cur_w = nw
+                nw = self._finite_term_value(w_term, ctx, True, receiver_frame=size_frame)
+                if nw is not None and nw > 0.0:
+                    sw, _ = size_frame.size_to_scene(nw, 0.0)
+                    if sw > 1.0:
+                        cur_w = sw
             if h_term:
-                nh = eval_math_term(str(h_term), ctx)
-                if nh is not None and nh > 1.0:
-                    cur_h = nh
+                nh = self._finite_term_value(h_term, ctx, False, receiver_frame=size_frame)
+                if nh is not None and nh > 0.0:
+                    _, sh = size_frame.size_to_scene(0.0, nh)
+                    if sh > 1.0:
+                        cur_h = sh
             if abs(cur_w - self._rect.width()) > 1e-9 or abs(cur_h - self._rect.height()) > 1e-9:
                 self.setRect(QRectF(-cur_w / 2, -cur_h / 2, cur_w, cur_h))
                 changed = True
@@ -2213,17 +2236,21 @@ class Widget(QGraphicsItem):
         geometry = self.point_adapter()
         sim_ctx = ctx if (not force_design and isinstance(ctx, dict)) else {}
 
-        def eval_var(expr):
+        coord_frame = self._coord_frame()
+
+        def eval_var(expr, is_x: bool = True):
             if not expr:
                 return None
             s = str(expr).strip()
             if is_anim_ref_expr(s):
-                return self._eval_bound_term(s, sim_ctx, is_x=True)
+                return self._eval_bound_term(s, sim_ctx, is_x=is_x, receiver_frame=coord_frame)
             if not sim_ctx:
                 return None
             if s in sim_ctx:
                 return sim_ctx[s]
             return eval_math_term(s, sim_ctx)
+
+        eval_var._accepts_axis = True
 
         def lookup(target, ref):
             t = (target or "").strip()
@@ -2242,7 +2269,7 @@ class Widget(QGraphicsItem):
         try:
             visiting = set()
             coords = {p: resolve_point_live(mdl, p, lookup, visiting, geometry,
-                                            eval_var=eval_var)
+                                            eval_var=eval_var, coord_frame=coord_frame)
                       for p in points}
         except Exception:
             return False
@@ -2684,7 +2711,10 @@ class Widget(QGraphicsItem):
         nx = _val(ATTR_TERM_X, True)
         ny = _val(ATTR_TERM_Y, False)
         base_x, base_y = self.location_base_offset()
-        target = self._location_target_scene(nx, ny, coord_w, base_x, base_y)
+        target = self._location_target_scene(
+            nx, ny, coord_w, base_x, base_y,
+            is_delta=self.is_relative_position(),
+        )
         if target is None:
             return
         self._apply_anchor_position(target[0], target[1],
@@ -2924,12 +2954,13 @@ class Widget(QGraphicsItem):
         if hasattr(self, "p_from") and hasattr(self, "p_to"):
             return  # OrtSheet chỉ dành cho widget khối
 
-        nx = self._finite_term_value(x_term, {}, True)
-        ny = self._finite_term_value(y_term, {}, False)
+        nx = self._finite_term_value(x_term, {}, True, receiver_frame=coord_frame)
+        ny = self._finite_term_value(y_term, {}, False, receiver_frame=coord_frame)
         cw = None if coord_frame is not None else self._resolve_coord_widget()
         target = self._location_target_scene(nx, ny, cw, base_x, base_y,
                                              coord_frame=coord_frame,
-                                             is_delta=is_delta)
+                                             is_delta=is_delta,
+                                             anchor_name=anchor_name)
         if target is None:
             return
         # Live-preview: chi di chuyen item de NHIN, khong ghi model (giu gia tri cu).
@@ -2949,9 +2980,9 @@ class Widget(QGraphicsItem):
             return
         if hasattr(self, "p_from") and hasattr(self, "p_to"):
             return
-        nw = self._finite_term_value(w_term, {}, True)
-        nh = self._finite_term_value(h_term, {}, True)
         frame = coord_frame if coord_frame is not None else self._coord_frame()
+        nw = self._finite_term_value(w_term, {}, True, receiver_frame=frame)
+        nh = self._finite_term_value(h_term, {}, False, receiver_frame=frame)
         cur_w = self._rect.width()
         cur_h = self._rect.height()
         if nw is not None and nw > 0.0:
@@ -3086,12 +3117,12 @@ class Widget(QGraphicsItem):
         if not hasattr(self, "set_endpoints"):
             return
 
-        ux = self._finite_term_value(x_term, {}, True)
-        uy = self._finite_term_value(y_term, {}, False)
+        frame = coord_frame if coord_frame is not None else self._coord_frame()
+        ux = self._finite_term_value(x_term, {}, True, receiver_frame=frame)
+        uy = self._finite_term_value(y_term, {}, False, receiver_frame=frame)
         if ux is None or uy is None:
             return
         # Quy đổi qua coordsys (nếu có) giống hệt lúc chạy mô phỏng.
-        frame = coord_frame if coord_frame is not None else self._coord_frame()
         nx, ny = frame.to_scene(ux, uy)
         cur_p1 = self.scenePos() + self.p_from
         cur_p2 = self.scenePos() + self.p_to

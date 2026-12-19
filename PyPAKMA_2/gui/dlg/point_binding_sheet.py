@@ -51,10 +51,10 @@ from gui.dlg.axis_var_selector import (
     catalog_entries_for_context,
     collect_scene_anim_objects,
 )
-from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.property_dialog_sheet import PropertyDialogSheet, format_coordsys_cross_hint
 from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.number_line_edit import NumberLineEdit, parse_number
-from util.coord_convention import y_scene_to_user, y_user_to_scene
+from util.coord_convention import CoordFrame, y_scene_to_user, y_user_to_scene
 from util.constants import (
     ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT,
     ATTR_TERM_X, ATTR_TERM_Y, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
@@ -738,6 +738,11 @@ class PointBindingSheet(PropertyDialogSheet):
         box_lay.setSpacing(8)
         box_lay.addLayout(outer)
         root.addWidget(box)
+        self._lbl_cross_hint = QLabel("", self)
+        self._lbl_cross_hint.setObjectName("pointPolyDesc")
+        self._lbl_cross_hint.setWordWrap(True)
+        self._lbl_cross_hint.setVisible(False)
+        root.addWidget(self._lbl_cross_hint)
         root.addStretch(1)
 
         self._mode_buttons[MODE_ABSOLUTE].setChecked(True)
@@ -951,8 +956,26 @@ class PointBindingSheet(PropertyDialogSheet):
         self._sync_page()
         self._on_live_preview_trigger()
 
+    def _update_cross_coordsys_hint(self):
+        """Hiện dòng chú thích mờ khi điểm mốc / @o thuộc hệ quy chiếu khác."""
+        lbl = getattr(self, "_lbl_cross_hint", None)
+        if lbl is None:
+            return
+        owner = self.get_owner()
+        widget = getattr(owner, "widget", None) if owner is not None else None
+        scene = self._resolve_scene_for_owner() if hasattr(self, "_resolve_scene_for_owner") else None
+        if scene is None and widget is not None and hasattr(widget, "scene"):
+            try:
+                scene = widget.scene()
+            except Exception:
+                scene = None
+        hint = format_coordsys_cross_hint(scene, widget, self.active_coordsys_key(), self._ui_point_refs())
+        lbl.setText(hint)
+        lbl.setVisible(bool(hint))
+
     def _on_live_preview_trigger(self, *_args):
         """Gọi live preview chỉ-hiển-thị khi người dùng tương tác UI (bỏ qua lúc đang nạp)."""
+        self._update_cross_coordsys_hint()
         if getattr(self, "_loading", False) or not getattr(self, "_loaded_once", False):
             return
         self.preview_live()
@@ -998,10 +1021,11 @@ class PointBindingSheet(PropertyDialogSheet):
 
         try:
             visiting = set()
+            frame = self.active_coord_frame()
             coords = {
                 p: resolve_point_live(
                     tmp, p, self._lookup, visiting, self.geometry,
-                    eval_var=self._eval_var_design,
+                    eval_var=self._eval_var_design, coord_frame=frame,
                 )
                 for p in self.points
             }
@@ -1050,13 +1074,19 @@ class PointBindingSheet(PropertyDialogSheet):
             return
         dx = p_this[0] - p_ref[0]
         dy_scene = p_this[1] - p_ref[1]
+        frame = self.active_coord_frame()
         if self.r_polar.isChecked():
-            self.edit_dx.setText(format_number(math.hypot(dx, dy_scene)))
-            self.edit_dy.setText(format_number(
-                y_scene_to_user(math.atan2(dy_scene, dx))))
+            if frame.is_screen:
+                r_u = math.hypot(dx, dy_scene)
+                phi_u = y_scene_to_user(math.atan2(dy_scene, dx))
+            else:
+                r_u, phi_u = frame.polar_from_scene(dx, dy_scene)
+            self.edit_dx.setText(format_number(r_u))
+            self.edit_dy.setText(format_number(phi_u))
         else:
-            self.edit_dx.setText(format_number(dx))
-            self.edit_dy.setText(format_number(y_scene_to_user(dy_scene)))
+            dux, duy = frame.delta_from_scene(dx, dy_scene)
+            self.edit_dx.setText(format_number(dux))
+            self.edit_dy.setText(format_number(duy))
 
     def _prefill_relto_offset_if_empty(self):
         """Học PAKMA: bấm sang Rel. to tự điền khoảng lệch thực tế (this - other)
@@ -1078,14 +1108,19 @@ class PointBindingSheet(PropertyDialogSheet):
             return
         dx = p_this[0] - p_other[0]
         dy_scene = p_this[1] - p_other[1]
+        frame = self.active_coord_frame()
         if self.r_relto_polar.isChecked():
-            r = math.hypot(dx, dy_scene)
-            phi_user = y_scene_to_user(math.atan2(dy_scene, dx))
+            if frame.is_screen:
+                r = math.hypot(dx, dy_scene)
+                phi_user = y_scene_to_user(math.atan2(dy_scene, dx))
+            else:
+                r, phi_user = frame.polar_from_scene(dx, dy_scene)
             self.edit_relto_x.setText(format_number(r))
             self.edit_relto_y.setText(format_number(phi_user))
         else:
-            self.edit_relto_x.setText(format_number(dx))
-            self.edit_relto_y.setText(format_number(y_scene_to_user(dy_scene)))
+            dux, duy = frame.delta_from_scene(dx, dy_scene)
+            self.edit_relto_x.setText(format_number(dux))
+            self.edit_relto_y.setText(format_number(duy))
 
     def _sync_page(self):
         mode = self._selected_mode()
@@ -1258,12 +1293,35 @@ class PointBindingSheet(PropertyDialogSheet):
             # khi người dùng không chỉnh gì bên các tab P1/P2/P3).
             self._loaded_snapshot = self._ui_snapshot()
             self._loaded_once = True
+            self._update_cross_coordsys_hint()
         finally:
             self._loading = False
 
-    def _ui_snapshot(self):
+    def _ui_snapshot(self, frame=None):
         """Ảnh chụp trạng thái UI hiện tại (binding + null) cho dirty-check."""
-        return (self._binding_from_ui(), self._null_from_ui())
+        return (self._binding_from_ui(frame=frame), self._null_from_ui(frame=frame))
+
+    def on_coordsys_changed(self, old_frame: CoordFrame, new_frame: CoordFrame):
+        """Quy đổi toàn bộ số tĩnh của PointBinding & Null point từ old_frame -> scene -> new_frame."""
+        if not getattr(self, "_loaded_once", False):
+            return
+        was_clean = (getattr(self, "_loaded_snapshot", None) is not None
+                     and self._loaded_snapshot == self._ui_snapshot(frame=old_frame))
+        if was_clean:
+            binding, null_spec = self._loaded_snapshot
+        else:
+            binding = self._binding_from_ui(frame=old_frame)
+            null_spec = self._null_from_ui(frame=old_frame)
+        prev = self._loading
+        self._loading = True
+        try:
+            self._apply_binding(binding, frame=new_frame)
+            self._apply_null(null_spec, frame=new_frame)
+            if was_clean:
+                self._loaded_snapshot = self._ui_snapshot(frame=new_frame)
+            self._update_cross_coordsys_hint()
+        finally:
+            self._loading = prev
 
     def is_dirty(self) -> bool:
         """True nếu người dùng đã thay đổi bất kỳ giá trị nào trên tab P này."""
@@ -1319,10 +1377,11 @@ class PointBindingSheet(PropertyDialogSheet):
         # Giải TẤT CẢ điểm từ property bag (đọc lại sau khi ghi). Resolver tự
         # xử lý "Rel. to" (đỉnh mốc), mốc quy chiếu/null point, và trục <Obj>.prop.
         visiting = set()
+        frame = self.active_coord_frame()
         coords = {
             p: resolve_point_live(
                 model, p, self._lookup, visiting, self.geometry,
-                eval_var=self._eval_var_design,
+                eval_var=self._eval_var_design, coord_frame=frame,
             )
             for p in self.points
         }
@@ -1334,30 +1393,40 @@ class PointBindingSheet(PropertyDialogSheet):
             model.put(point_attr(p, "x"), _clean(coords[p][0]))
             model.put(point_attr(p, "y"), _clean(coords[p][1]))
 
-    def _binding_from_ui(self) -> PointBinding:
+    def _binding_from_ui(self, frame=None) -> PointBinding:
+        fr = frame if frame is not None else self.active_coord_frame()
         mode = self._selected_mode()
+
+        def _polar_ui_to_scene(ur: float, uphi: float):
+            if fr.is_screen:
+                phi_s = y_user_to_scene(uphi)
+                return ur, phi_s, ur * math.cos(phi_s), ur * math.sin(phi_s)
+            dx_s, dy_s = fr.polar_to_scene(ur, uphi)
+            return math.hypot(dx_s, dy_s), math.atan2(dy_s, dx_s), dx_s, dy_s
+
         if mode == MODE_ABSOLUTE:
             var_x = str(self.combo_abs_var_x.currentData() or "")
             var_y = str(self.combo_abs_var_y.currentData() or "")
             fac_x = self.edit_abs_factor_x.value(1.0) if var_x else 1.0
             fac_y = self.edit_abs_factor_y.value(1.0) if var_y else 1.0
             phi0 = self.edit_abs_phi0.value(0.0) if (var_y and self.r_abs_polar.isChecked()) else 0.0
-            # Ô Y hiển thị theo Y hướng LÊN -> quy về Y-scene (Y xuống) khi lưu.
             if self.r_abs_polar.isChecked():
+                r_s, phi_s, _dx, _dy = _polar_ui_to_scene(self.edit_x.value(0.0), self.edit_y.value(0.0))
                 return PointBinding(
                     mode=mode, polar=True,
-                    r=self.edit_x.value(0.0),
-                    phi=y_user_to_scene(self.edit_y.value(0.0)),
+                    r=r_s, phi=phi_s,
                     var_x=var_x, var_y=var_y,
                     factor_x=fac_x, factor_y=fac_y, phi0=phi0)
-            vx = self.edit_x.value(0.0)
-            vy = y_user_to_scene(self.edit_y.value(0.0))
+            ux = self.edit_x.value(0.0)
+            uy = self.edit_y.value(0.0)
             if self.combo_abs_kind.currentData() == "versatz":
                 # Displace: giá trị là khoảng dời (dx, dy) so với mốc quy chiếu.
+                vx, vy = fr.delta_to_scene(ux, uy)
                 return PointBinding(
                     mode=mode, x=vx, y=vy, dx=vx, dy=vy, displace=True,
                     var_x=var_x, var_y=var_y,
                     factor_x=fac_x, factor_y=fac_y)
+            vx, vy = fr.to_scene(ux, uy)
             return PointBinding(
                 mode=mode, x=vx, y=vy,
                 var_x=var_x, var_y=var_y,
@@ -1370,14 +1439,10 @@ class PointBindingSheet(PropertyDialogSheet):
             fac_y = self.edit_ref_factor_y.value(1.0) if var_y else 1.0
             phi0 = self.edit_ref_phi0.value(0.0) if (var_y and polar) else 0.0
             if polar:
-                r = self.edit_dx.value(0.0)
-                phi = y_user_to_scene(self.edit_dy.value(0.0))
-                dx = r * math.cos(phi)
-                dy = r * math.sin(phi)
+                r, phi, dx, dy = _polar_ui_to_scene(self.edit_dx.value(0.0), self.edit_dy.value(0.0))
             else:
                 r = phi = 0.0
-                dx = self.edit_dx.value(0.0)
-                dy = y_user_to_scene(self.edit_dy.value(0.0))
+                dx, dy = fr.delta_to_scene(self.edit_dx.value(0.0), self.edit_dy.value(0.0))
             return PointBinding(
                 mode=mode,
                 target=str(self.combo_object.currentData() or ""),
@@ -1387,8 +1452,6 @@ class PointBindingSheet(PropertyDialogSheet):
                 factor_x=fac_x, factor_y=fac_y, phi0=phi0,
             )
         if mode == MODE_RELTO:
-            # Đỉnh mốc: chọn trong combo (triangle nhiều lựa chọn); mặc định
-            # "điểm kia" cho rect/oval/circle.
             other = str(self.combo_relto_point.currentData() or "")
             if not other:
                 other = "P2" if self.point_name == "P1" else "P1"
@@ -1399,14 +1462,10 @@ class PointBindingSheet(PropertyDialogSheet):
             fac_y = self.edit_relto_factor_y.value(1.0) if var_y else 1.0
             phi0 = self.edit_relto_phi0.value(0.0) if (var_y and polar) else 0.0
             if polar:
-                r = self.edit_relto_x.value(0.0)
-                phi = y_user_to_scene(self.edit_relto_y.value(0.0))
-                dx = r * math.cos(phi)
-                dy = r * math.sin(phi)
+                r, phi, dx, dy = _polar_ui_to_scene(self.edit_relto_x.value(0.0), self.edit_relto_y.value(0.0))
             else:
                 r = phi = 0.0
-                dx = self.edit_relto_x.value(0.0)
-                dy = y_user_to_scene(self.edit_relto_y.value(0.0))
+                dx, dy = fr.delta_to_scene(self.edit_relto_x.value(0.0), self.edit_relto_y.value(0.0))
             return PointBinding(
                 mode=mode, ref_point=other,
                 dx=dx, dy=dy, polar=polar, r=r, phi=phi,
@@ -1415,7 +1474,14 @@ class PointBindingSheet(PropertyDialogSheet):
             )
         return PointBinding(mode=mode)
 
-    def _apply_binding(self, binding: PointBinding):
+    def _apply_binding(self, binding: PointBinding, frame=None):
+        fr = frame if frame is not None else self.active_coord_frame()
+
+        def _polar_scene_to_ui(r_s: float, phi_s: float):
+            if fr.is_screen:
+                return r_s, y_scene_to_user(phi_s)
+            return fr.polar_from_scene(r_s * math.cos(phi_s), r_s * math.sin(phi_s))
+
         # 2 chế độ dư đã bỏ khỏi UI -> map về hành vi tương đương (file cũ vẫn mở được).
         mode = binding.mode
         if mode == MODE_CONST_FORM:
@@ -1437,20 +1503,23 @@ class PointBindingSheet(PropertyDialogSheet):
             self.edit_abs_factor_y.setText(format_number(binding.factor_y))
             self.edit_abs_phi0.setText(format_number(binding.phi0))
             self._on_abs_coord_changed()
-            # Ô Y hiển thị Y hướng LÊN (scene Y xuống -> đảo dấu).
             if binding.polar:
-                self.edit_x.setText(format_number(binding.r))
-                self.edit_y.setText(format_number(y_scene_to_user(binding.phi)))
+                ur, uphi = _polar_scene_to_ui(binding.r, binding.phi)
+                self.edit_x.setText(format_number(ur))
+                self.edit_y.setText(format_number(uphi))
             elif binding.displace:
-                self.edit_x.setText(format_number(binding.dx))
-                self.edit_y.setText(format_number(y_scene_to_user(binding.dy)))
+                ux, uy = fr.delta_from_scene(binding.dx, binding.dy)
+                self.edit_x.setText(format_number(ux))
+                self.edit_y.setText(format_number(uy))
             else:
-                self.edit_x.setText(format_number(binding.x))
-                self.edit_y.setText(format_number(y_scene_to_user(binding.y)))
+                ux, uy = fr.from_scene(binding.x, binding.y)
+                self.edit_x.setText(format_number(ux))
+                self.edit_y.setText(format_number(uy))
             return
         if mode == MODE_RELTO:
-            self.edit_x.setText(format_number(binding.x))
-            self.edit_y.setText(format_number(y_scene_to_user(binding.y)))
+            ux, uy = fr.from_scene(binding.x, binding.y)
+            self.edit_x.setText(format_number(ux))
+            self.edit_y.setText(format_number(uy))
             self.r_relto_polar.setChecked(binding.polar)
             self.r_relto_cartesian.setChecked(not binding.polar)
             idx = self.combo_relto_point.findData(binding.ref_point)
@@ -1463,14 +1532,17 @@ class PointBindingSheet(PropertyDialogSheet):
             self.edit_relto_phi0.setText(format_number(binding.phi0))
             self._on_relto_coord_changed()
             if binding.polar:
-                self.edit_relto_x.setText(format_number(binding.r))
-                self.edit_relto_y.setText(format_number(y_scene_to_user(binding.phi)))
+                ur, uphi = _polar_scene_to_ui(binding.r, binding.phi)
+                self.edit_relto_x.setText(format_number(ur))
+                self.edit_relto_y.setText(format_number(uphi))
             else:
-                self.edit_relto_x.setText(format_number(binding.dx))
-                self.edit_relto_y.setText(format_number(y_scene_to_user(binding.dy)))
+                dux, duy = fr.delta_from_scene(binding.dx, binding.dy)
+                self.edit_relto_x.setText(format_number(dux))
+                self.edit_relto_y.setText(format_number(duy))
             return
-        self.edit_x.setText(format_number(binding.x))
-        self.edit_y.setText(format_number(y_scene_to_user(binding.y)))
+        ux, uy = fr.from_scene(binding.x, binding.y)
+        self.edit_x.setText(format_number(ux))
+        self.edit_y.setText(format_number(uy))
         self.r_polar.setChecked(binding.polar)
         self.r_cartesian.setChecked(not binding.polar)
         self._select_var(self.combo_ref_var_x, binding.var_x)
@@ -1480,11 +1552,13 @@ class PointBindingSheet(PropertyDialogSheet):
         self.edit_ref_phi0.setText(format_number(binding.phi0))
         self._on_coord_changed()
         if binding.uses_reference and binding.polar:
-            self.edit_dx.setText(format_number(binding.r))
-            self.edit_dy.setText(format_number(y_scene_to_user(binding.phi)))
+            ur, uphi = _polar_scene_to_ui(binding.r, binding.phi)
+            self.edit_dx.setText(format_number(ur))
+            self.edit_dy.setText(format_number(uphi))
         else:
-            self.edit_dx.setText(format_number(binding.dx))
-            self.edit_dy.setText(format_number(y_scene_to_user(binding.dy)))
+            dux, duy = fr.delta_from_scene(binding.dx, binding.dy)
+            self.edit_dx.setText(format_number(dux))
+            self.edit_dy.setText(format_number(duy))
         idx = self.combo_object.findData(binding.target)
         if idx >= 0:
             self.combo_object.setCurrentIndex(idx)
@@ -1506,7 +1580,8 @@ class PointBindingSheet(PropertyDialogSheet):
     def _read_null(self, model, point: str):
         return read_null(model, point)
 
-    def _apply_null(self, spec):
+    def _apply_null(self, spec, frame=None):
+        fr = frame if frame is not None else self.active_coord_frame()
         mode, nx, ny, target, ref = spec
         self._ensure_null_mode_options(include_legacy_relative=(mode == NULL_MODE_RELATIVE))
         idx = self.combo_null_mode.findData(mode)
@@ -1514,8 +1589,9 @@ class PointBindingSheet(PropertyDialogSheet):
             self.combo_null_mode.setCurrentIndex(idx)
         else:
             self.combo_null_mode.setCurrentIndex(0)
-        self.edit_null_x.setText(format_number(nx))
-        self.edit_null_y.setText(format_number(y_scene_to_user(ny)))
+        unx, uny = fr.from_scene(nx, ny)
+        self.edit_null_x.setText(format_number(unx))
+        self.edit_null_y.setText(format_number(uny))
         idx = self.combo_null_object.findData(target)
         if idx >= 0:
             self.combo_null_object.setCurrentIndex(idx)
@@ -1579,12 +1655,15 @@ class PointBindingSheet(PropertyDialogSheet):
                 py = float(result[1])
             except (TypeError, ValueError):
                 return
+            # request_canvas_pick trả (x, y) ở hệ Screen user (Y hướng lên) -> quy về active_coord_frame()
+            sx, sy = CoordFrame.screen().to_scene(px, py)
+            ux, uy = self.active_coord_frame().from_scene(sx, sy)
             self.edit_null_x.blockSignals(True)
             try:
-                self.edit_null_x.setText(format_number(px))
+                self.edit_null_x.setText(format_number(ux))
             finally:
                 self.edit_null_x.blockSignals(False)
-            self.edit_null_y.setText(format_number(py))
+            self.edit_null_y.setText(format_number(uy))
 
         win = self.window()
         if win is not None and callable(getattr(win, "run_canvas_pick", None)):
@@ -1592,11 +1671,15 @@ class PointBindingSheet(PropertyDialogSheet):
         else:
             panel.request_canvas_pick("point", _apply_picked)
 
-    def _null_from_ui(self):
+    def _null_from_ui(self, frame=None):
+        fr = frame if frame is not None else self.active_coord_frame()
         mode = self.combo_null_mode.currentData() or NULL_MODE_NONE
         if mode == NULL_MODE_ABSOLUTE:
-            return (mode, self._parse_null_coord(self.edit_null_x, 0.0),
-                    y_user_to_scene(self._parse_null_coord(self.edit_null_y, 0.0)), "", "P1")
+            sx, sy = fr.to_scene(
+                self._parse_null_coord(self.edit_null_x, 0.0),
+                self._parse_null_coord(self.edit_null_y, 0.0),
+            )
+            return (mode, sx, sy, "", "P1")
         if mode == NULL_MODE_RELATIVE:
             return (mode, 0.0, 0.0,
                     str(self.combo_null_object.currentData() or ""),
@@ -1653,7 +1736,7 @@ class PointBindingSheet(PropertyDialogSheet):
         widget = getattr(owner, "widget", None) if owner else None
         return (getattr(widget, "name", "") or "").strip()
 
-    def _eval_var_design(self, expr: str) -> Optional[float]:
+    def _eval_var_design(self, expr: str, is_x: bool = True) -> Optional[float]:
         """Đánh giá tức thì tham chiếu thuộc tính vật Animation (<Obj>.prop) khi lưu."""
         if not expr or not is_anim_ref_expr(expr):
             return None
@@ -1661,10 +1744,14 @@ class PointBindingSheet(PropertyDialogSheet):
         widget = getattr(owner, "widget", None) if owner else None
         if widget is not None and hasattr(widget, "_eval_bound_term"):
             try:
-                return widget._eval_bound_term(str(expr).strip(), {}, is_x=True)
+                return widget._eval_bound_term(
+                    str(expr).strip(), {}, is_x=is_x,
+                    receiver_frame=self.active_coord_frame(),
+                )
             except Exception:
                 return None
         return None
+    _eval_var_design._accepts_axis = True
 
     def _lookup(self, target: str, ref_point: str) -> Optional[Tuple[float, float]]:
         """Toạ độ tuyệt đối của điểm P1/P2/P3 hoặc điểm neo (Center/Top/Bottom/Left/Right) của vật đích."""

@@ -65,13 +65,11 @@ class MouseMeasureWidget(Widget):
 
     def sample_cursor(self, scene_pos: QPointF) -> tuple[float, float]:
         """Ghi nhận toạ độ chuột trên Scene (quy đổi sang hệ toạ độ gắn kèm hoặc Y-hướng-lên)."""
-        from util.coord_convention import y_scene_to_user
-        coord_w = self._resolve_coord_widget()
-        if coord_w is not None and hasattr(coord_w, "to_world"):
-            mx, my = coord_w.to_world(float(scene_pos.x()), float(scene_pos.y()))
-        else:
-            mx = float(scene_pos.x())
-            my = float(y_scene_to_user(float(scene_pos.y())))
+        mx, my = self._scene_to_user_pt(
+            self._resolve_coord_widget(),
+            float(scene_pos.x()),
+            float(scene_pos.y()),
+        )
         self.model.put("mouseX", mx)
         self.model.put("mouseY", my)
         try:

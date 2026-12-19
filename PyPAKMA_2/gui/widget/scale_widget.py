@@ -171,7 +171,18 @@ class ScaleWidget(Widget):
         is_end = self.ref_point_kind() == SCALE_REF_POINT_END
         if hasattr(ref, "to_world") and not hasattr(ref, "p_from"):
             if not is_end:
+                if hasattr(ref, "coord_frame") and not hasattr(ref, "get_scale"):
+                    ox, oy = ref.to_screen(0.0, 0.0)
+                    return QPointF(ox, oy)
                 return QPointF(ref.scenePos())
+            # CoordinateWidget: vạch chia dương (lùi 23 px theo xdirection/ydirection)
+            if not hasattr(ref, "get_scale") and hasattr(ref, "to_screen"):
+                from util.constants import ATTR_XRANGE, ATTR_YRANGE
+                rm = getattr(ref, "model", None)
+                xr = float(rm.get(ATTR_XRANGE, 25.0) or 25.0) if rm is not None else 25.0
+                yr = float(rm.get(ATTR_YRANGE, 25.0) or 25.0) if rm is not None else 25.0
+                px, py = ref.to_screen(xr, yr)
+                return QPointF(px, py)
             r = ref.rect() if hasattr(ref, "rect") else QRectF()
             return ref.mapToScene(QPointF(r.right(), r.top()))
         if hasattr(ref, "p_from") and hasattr(ref, "p_to"):
@@ -182,17 +193,50 @@ class ScaleWidget(Widget):
                 return QPointF(float(pt[0]), float(pt[1]))
         return QPointF(ref.scenePos())
 
+    def _resolve_scale_coord_frame(self):
+        """Trả về ``(coord_widget, CoordFrame)`` cho thang đo (hỗ trợ cả GraphWidget + coordsysidx)."""
+        from util.constants import ATTR_COORDSYS_IDX
+        ref = self.reference_widget()
+        if ref is not None:
+            if hasattr(ref, "coord_frame") or hasattr(ref, "to_screen"):
+                idx = self._coordsys_index()
+                return ref, self._coord_frame(ref, idx)
+            ref_model = getattr(ref, "model", None)
+            if ref_model is not None:
+                try:
+                    cs_name = ref_model.get(ATTR_COORDSYS) or ref_model.get("coordSys")
+                except Exception:
+                    cs_name = None
+                if cs_name:
+                    scene = self.scene()
+                    if scene is not None:
+                        from util import scene_index
+                        try:
+                            coord = scene_index.find_widget(scene, str(cs_name))
+                        except Exception:
+                            coord = None
+                        if coord is not None and (hasattr(coord, "coord_frame") or hasattr(coord, "to_screen")):
+                            try:
+                                ridx = int(ref_model.get(ATTR_COORDSYS_IDX, 0) or 0)
+                            except (TypeError, ValueError):
+                                ridx = 0
+                            return coord, self._coord_frame(coord, ridx if ridx >= 0 else 0)
+        own = self._resolve_coord_widget()
+        if own is not None:
+            return own, self._coord_frame(own)
+        return None, None
+
     def reference_pointer_value(self, vmin: float, vmax: float) -> Optional[float]:
         """Giá trị kim chỉ đọc từ mốc Start/End của phần tử tham chiếu (nếu không phải CoordinateWidget)."""
         ref = self.reference_widget()
-        if ref is None or hasattr(ref, "to_world"):
+        if ref is None or hasattr(ref, "coord_frame") or hasattr(ref, "to_world"):
             return None
         rp = self.reference_point_scene()
         if rp is None:
             return None
-        coord = self.coordinate_widget()
-        if coord is not None:
-            w = coord.to_world(rp.x(), rp.y())
+        coord, frame = self._resolve_scale_coord_frame()
+        if coord is not None and frame is not None:
+            w = frame.from_scene(rp.x(), rp.y())
             return float(w[1] if self.is_vertical() else w[0])
         p0, p1 = self._geometry()
         s0 = self.mapToScene(p0)
@@ -207,60 +251,39 @@ class ScaleWidget(Widget):
     def coordinate_widget(self):
         """Hệ toạ độ dùng để đọc giá trị 2 đầu thang.
 
-        PAKMA đọc biến đổi toạ độ CỦA PHẦN TỬ tham chiếu (null + f_xb). PyPAKMA
-        chỉ có một hệ toạ độ dùng chung, nên: nếu phần tử tham chiếu chính là
-        hệ toạ độ thì dùng nó, nếu không thì theo `coordsys` gắn trên phần tử đó
-        (hoặc hệ toạ độ gắn trực tiếp trên chính ScaleWidget).
+        Nếu phần tử tham chiếu chính là hệ toạ độ thì dùng nó; nếu không thì theo
+        `coordsys` gắn trên phần tử đó; cuối cùng fallback sang `coordsys` gắn trực
+        tiếp trên chính ScaleWidget (kể cả khi ``ref is None``).
         """
-        ref = self.reference_widget()
-        if ref is None:
-            return None
-        if hasattr(ref, "to_world"):
-            return ref
-        ref_model = getattr(ref, "model", None)
-        if ref_model is not None:
-            try:
-                cs_name = ref_model.get(ATTR_COORDSYS)
-            except Exception:
-                cs_name = None
-            if cs_name:
-                scene = self.scene()
-                if scene is not None:
-                    from util import scene_index
-                    try:
-                        coord = scene_index.find_widget(scene, str(cs_name))
-                    except Exception:
-                        coord = None
-                    if coord is not None and hasattr(coord, "to_world"):
-                        return coord
-        return self._resolve_coord_widget()
+        coord, _frame = self._resolve_scale_coord_frame()
+        return coord
 
     def value_range(self):
         """(vmin, vmax) của thang.
 
-        Có phần tử tham chiếu -> đọc toạ độ vật lý của 2 đầu thang qua hệ toạ độ
-        (thang tự bám theo trục, đúng tinh thần tsSkala). Không có -> dùng
-        scalemin / scalemax như trước. `scalekeepzero` kéo dải cho chứa 0.
+        Có phần tử tham chiếu hoặc `coordsys` -> đọc toạ độ vật lý của 2 đầu thang
+        qua ``CoordFrame`` (thang tự bám theo trục, đúng tinh thần tsSkala). Không có
+        -> dùng scalemin / scalemax. `scalekeepzero` kéo dải cho chứa 0.
         """
         vmin, vmax = SCALE_MIN, SCALE_MAX
         if hasattr(self, "model") and self.model:
             vmin = self.model.get_double(ATTR_SCALE_MIN, SCALE_MIN)
             vmax = self.model.get_double(ATTR_SCALE_MAX, SCALE_MAX)
 
-        coord = self.coordinate_widget()
-        if coord is not None:
+        coord, frame = self._resolve_scale_coord_frame()
+        if coord is not None and frame is not None:
             p0, p1 = self._geometry()
             s0 = self.mapToScene(p0)
             s1 = self.mapToScene(p1)
-            w0 = coord.to_world(s0.x(), s0.y())
-            w1 = coord.to_world(s1.x(), s1.y())
+            w0 = frame.from_scene(s0.x(), s0.y())
+            w1 = frame.from_scene(s1.x(), s1.y())
             a0, a1 = (w0[1], w1[1]) if self.is_vertical() else (w0[0], w1[0])
             # Nếu tham chiếu tới CoordinateWidget ở mốc End, dời gốc 0 sang điểm cuối trục.
             ref = self.reference_widget()
             if ref is coord and self.ref_point_kind() == SCALE_REF_POINT_END:
                 rp = self.reference_point_scene()
                 if rp is not None:
-                    rw = coord.to_world(rp.x(), rp.y())
+                    rw = frame.from_scene(rp.x(), rp.y())
                     offset = rw[1] if self.is_vertical() else rw[0]
                     a0 -= offset
                     a1 -= offset

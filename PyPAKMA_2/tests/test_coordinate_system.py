@@ -564,3 +564,228 @@ def test_coordinate_widget_sheet_validation_preview_and_cancel(qtbot):
     assert not ax.model.contains(ATTR_XACTIVE)
 
 
+# ---------------- Giai doan 3: Runtime, PointBinding, @o va widget dac thu ----------------
+
+def test_runtime_delta_anchor_and_widthterm_in_coordsys(qtbot):
+    from util.constants import (
+        ATTR_POS_RELATIVE, ATTR_BASE_X, ATTR_BASE_Y, ATTR_SELF_ANCHOR,
+        ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT, ATTR_XRANGE, ATTR_YRANGE,
+        POS_SOURCE_LOCATION, ATTR_POS_SOURCE,
+    )
+
+    ax1 = CoordinateWidget("ax1", width=146.0, height=146.0)
+    ax_big = CoordinateWidget("ax_big", width=246.0, height=246.0)
+    ax_big.model.put(ATTR_XRANGE, 1.0)   # half=100, range=1 -> 100 px/unit
+    ax_big.model.put(ATTR_YRANGE, 1.0)
+    r = RectWidget("r1", width=40.0, height=20.0)
+    ref = RectWidget("ref", width=20.0, height=30.0)
+    put_on_scene(ax1, ax_big, r, ref)
+    ax1.setPos(300.0, 200.0)      # sx=2, sy=-2
+    ax_big.setPos(0.0, 0.0)
+
+    # 1. Delta mode: base (310, 190) + delta (5, 5) trong ax1 -> (320, 180)
+    r.model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
+    r.model.put(ATTR_COORDSYS, "ax1")
+    r.model.put(ATTR_POS_RELATIVE, 1)
+    r.model.put(ATTR_BASE_X, 310.0)
+    r.model.put(ATTR_BASE_Y, 190.0)
+    r.model.put(ATTR_TERM_X, "5")
+    r.model.put(ATTR_TERM_Y, "5")
+    r.apply_simulation_step(0.0, {})
+    c = r.mapToScene(r.rect().center())
+    assert (c.x(), c.y()) == pytest.approx((320.0, 180.0))
+
+    # 2. self_anchor = left, chi dat xterm = "0" -> mep trai tai 300, Y giu nguyen
+    r.model.remove(ATTR_POS_RELATIVE)
+    r.model.put(ATTR_SELF_ANCHOR, "left")
+    r.model.put(ATTR_TERM_X, "0")
+    r.model.remove(ATTR_TERM_Y)
+    r.apply_simulation_step(0.0, {})
+    assert r.mapToScene(r.rect().topLeft()).x() == pytest.approx(300.0)
+    assert r.mapToScene(r.rect().center()).y() == pytest.approx(180.0)
+
+    # 3. widthterm = "0.5" trong ax_big (100 px/unit) -> 50 px (khong bi chan <= 1.0 truoc khi scale)
+    r.model.put(ATTR_COORDSYS, "ax_big")
+    r.model.put(ATTR_TERM_WIDTH, "0.5")
+    r.model.put(ATTR_TERM_HEIGHT, "0.25")
+    r.apply_simulation_step(0.0, {})
+    assert r.rect().width() == pytest.approx(50.0)
+    assert r.rect().height() == pytest.approx(25.0)
+
+    # 4. widthterm = "<ref>.width" cheo he -> khop chieu rong that cua ref (20 px)
+    r.model.put(ATTR_COORDSYS, "ax1")
+    r.model.put(ATTR_TERM_WIDTH, "<ref>.width")
+    r.model.remove(ATTR_TERM_HEIGHT)
+    r.apply_simulation_step(0.0, {})
+    assert r.rect().width() == pytest.approx(20.0)
+
+
+def test_at_object_cross_coordsys_receiver_frame_and_anisotropic(qtbot):
+    from PyQt6.QtCore import QPointF
+    from util.constants import ATTR_POS_SOURCE, POS_SOURCE_LOCATION
+
+    ax = CoordinateWidget("ax_aniso", width=146.0, height=246.0)  # half_w=50 (sx=2), half_h=100 (sy=-4)
+    ref = RectWidget("ref", width=40.0, height=80.0)
+    vec = VectorWidget("vec")
+    recv = RectWidget("recv", width=10.0, height=10.0)
+    put_on_scene(ax, ref, vec, recv)
+    ax.setPos(300.0, 200.0)
+    ref.setPos(320.0, 160.0)
+    vec.set_endpoints(QPointF(0.0, 0.0), QPointF(6.0, 16.0), commit_model=True)
+
+    recv.model.put(ATTR_COORDSYS, "ax_aniso")
+    assert recv._eval_bound_term("<ref>.centerx", {}, True) == pytest.approx(10.0)
+    assert recv._eval_bound_term("<ref>.centery", {}, False) == pytest.approx(10.0)
+    assert recv._eval_bound_term("<ref>.width", {}, True) == pytest.approx(20.0)
+    assert recv._eval_bound_term("<ref>.height", {}, False) == pytest.approx(20.0)
+    # Do dai xien bat dang huong: hypot(6/2, 16/-4) = hypot(3, -4) = 5
+    assert recv._eval_bound_term("<vec>.length", {}, True) == pytest.approx(5.0)
+    # Thuoc tinh phi hinh hoc giu nguyen
+    assert recv._eval_bound_term("<ax_aniso>.xrange", {}, True) == pytest.approx(25.0)
+
+    # Dat recv theo <ref>.centerx/centery -> trung khit tam ref (320, 160)
+    recv.model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
+    recv.model.put(ATTR_TERM_X, "<ref>.centerx")
+    recv.model.put(ATTR_TERM_Y, "<ref>.centery")
+    recv.apply_simulation_step(0.0, {})
+    c = recv.mapToScene(recv.rect().center())
+    assert (c.x(), c.y()) == pytest.approx((320.0, 160.0))
+
+
+def test_point_binding_coordsys_runtime_pick_and_cross_hint(qtbot):
+    import math
+    from gui.dlg.ort_sheet import OrtSheet
+    from util.coord_convention import CoordFrame
+    from util.point_binding import (
+        MODE_ABSOLUTE, MODE_RELATIVE, NULL_MODE_ABSOLUTE,
+        PointBinding, resolve_point, write_binding,
+    )
+    from util.constants import ATTR_POS_SOURCE, POS_SOURCE_POINTS
+
+    frame = CoordFrame.from_axes(300.0, 200.0, 50.0, 50.0, 25.0, 25.0, 1, 0, label="ax1")
+    ev = lambda name: {"x": 10.0, "y": 5.0, "r": 10.0, "phi": math.pi / 2.0}.get(name)
+
+    # Absolute khong null_point -> goc (300, 200)
+    b_abs = PointBinding(mode=MODE_ABSOLUTE, var_x="x", var_y="y")
+    assert resolve_point(b_abs, lambda t, r: None, (0.0, 0.0), eval_var=ev, coord_frame=frame) == pytest.approx((320.0, 190.0))
+
+    # Relative cheo he: moc giu nguyen scene (100, 400), offset dung frame (sx=2, sy=-2)
+    b_rel = PointBinding(mode=MODE_RELATIVE, target="other", ref_point="P1", var_x="x", var_y="y")
+    assert resolve_point(b_rel, lambda t, r: (100.0, 400.0), (0.0, 0.0), eval_var=ev, coord_frame=frame) == pytest.approx((120.0, 390.0))
+
+    # Polar voi bien
+    b_pol = PointBinding(mode=MODE_ABSOLUTE, polar=True, var_x="r", var_y="phi")
+    assert resolve_point(b_pol, lambda t, r: None, (0.0, 0.0), eval_var=ev, coord_frame=frame) == pytest.approx((300.0, 180.0))
+
+    # var_y truyen is_x=False (khong bi ep True)
+    seen_axes = []
+    def ev_axis(name, is_x=True):
+        seen_axes.append((name, is_x))
+        return 1.0
+    ev_axis._accepts_axis = True
+    resolve_point(b_abs, lambda t, r: None, (0.0, 0.0), eval_var=ev_axis, coord_frame=frame)
+    assert ("x", True) in seen_axes and ("y", False) in seen_axes
+
+    # PointBindingSheet: Pick... quy doi Screen Y-up -> ax1 + cross-coordsys hint
+    ax = CoordinateWidget("ax1", width=146.0, height=146.0)
+    r = RectWidget("r1", width=20.0, height=20.0)
+    other = RectWidget("other", width=20.0, height=20.0)
+    scene = put_on_scene(ax, r, other)
+    ax.setPos(300.0, 200.0)
+    r.model.put(ATTR_COORDSYS, "ax1")
+    r.model.put(ATTR_POS_SOURCE, POS_SOURCE_POINTS)
+    write_binding(r.model, "P1", PointBinding(mode=MODE_RELATIVE, target="other", ref_point="Center"))
+
+    # Gia lap request_canvas_pick tra (320, -190) = Screen Y-up cua scene (320, 190) = ax1 (10, 5)
+    scene.request_canvas_pick = lambda mode, cb: cb((320.0, -190.0))
+    scene.show_names = False
+
+    dlg = r.create_property_dialog()
+    qtbot.addWidget(dlg)
+    ort = next(s for s in dlg.sheets if isinstance(s, OrtSheet))
+    ps1 = ort.point_sheets["P1"]
+    assert ps1._lbl_cross_hint.isHidden() is False
+    assert "other" in ps1._lbl_cross_hint.text()
+    # Chuyen sang Absolute va bam Pick...
+    ps1._set_mode(MODE_ABSOLUTE)
+    idx_abs = ps1.combo_null_mode.findData(NULL_MODE_ABSOLUTE)
+    ps1.combo_null_mode.setCurrentIndex(idx_abs)
+    ps1._on_pick_null_clicked()
+    assert float(ps1.edit_null_x.text()) == pytest.approx(10.0)
+    assert float(ps1.edit_null_y.text()) == pytest.approx(5.0)
+
+
+def test_arrow_mouse_scale_chain_and_multi_vector_in_coordsys(qtbot):
+    from PyQt6.QtCore import QPointF
+    from gui.widget.chain_vector_widget import ChainVectorWidget
+    from gui.widget.mouse_measure_widget import MouseMeasureWidget
+    from gui.widget.multi_vector_widget import MultiVectorWidget
+    from gui.widget.scale_widget import ScaleWidget
+    from util.constants import (
+        ATTR_END_X_TERM, ATTR_END_Y_TERM, ATTR_COORDSYS_IDX,
+        ATTR_SCALE_REFERENCE, ATTR_SCALE_REF_POINT, SCALE_REF_POINT_END,
+    )
+
+    ax = CoordinateWidget("ax1", width=146.0, height=146.0)
+    g = GraphWidget("g1")
+    g.add_scale()
+    g.scales[1].x_min, g.scales[1].x_max = -100.0, 100.0
+    g.scales[1].y_min, g.scales[1].y_max = -200.0, 200.0
+    vec = VectorWidget("v1")
+    mm = MouseMeasureWidget("mm1")
+    sc_g = ScaleWidget("sc_g")
+    sc_ax = ScaleWidget("sc_ax")
+    cv = ChainVectorWidget("cv1")
+    mv = MultiVectorWidget("mv1")
+    put_on_scene(ax, g, vec, mm, sc_g, sc_ax, cv, mv)
+    ax.setPos(300.0, 200.0)
+    g.setPos(100.0, 100.0)
+
+    # 1. ArrowWidget._resolve_endpoint_scene dung coordsys
+    vec.model.put(ATTR_COORDSYS, "ax1")
+    vec.model.put(ATTR_END_X_TERM, "10")
+    vec.model.put(ATTR_END_Y_TERM, "5")
+    ep = vec._resolve_endpoint_scene("to")
+    assert (ep.x(), ep.y()) == pytest.approx((320.0, 190.0))
+
+    # 2. MouseMeasureWidget ho tro GraphWidget + coordsysidx=1
+    mm.model.put(ATTR_COORDSYS, "g1")
+    mm.model.put(ATTR_COORDSYS_IDX, 1)
+    pt_s = g.to_screen(25.0, -50.0, 1)
+    assert mm.sample_cursor(QPointF(*pt_s)) == pytest.approx((25.0, -50.0))
+
+    # 3. ScaleWidget gan GraphWidget:Scale1 khong crash + dung Scale1
+    sc_g.setPos(100.0, 100.0)
+    sc_g.model.put(ATTR_COORDSYS, "g1")
+    sc_g.model.put(ATTR_COORDSYS_IDX, 1)
+    vmin, vmax = sc_g.value_range()
+    assert vmax > vmin
+    # ScaleWidget reference CoordinateWidget end -> vach chia duong (to_screen(xr, yr))
+    sc_ax.model.put(ATTR_SCALE_REFERENCE, "ax1")
+    sc_ax.model.put(ATTR_SCALE_REF_POINT, SCALE_REF_POINT_END)
+    rp = sc_ax.reference_point_scene()
+    assert (rp.x(), rp.y()) == pytest.approx(ax.to_screen(25.0, 25.0))
+
+    # 4. ChainVectorWidget & MultiVectorWidget dung CoordFrame (giu world storage)
+    cv.model.put(ATTR_COORDSYS, "ax1")
+    cv.model.put("posx", 10.0)
+    cv.model.put("posy", 5.0)
+    cv.model.put("count", 1)
+    cv.model.put("length", 10.0)
+    cv.model.put("angle", 0.0)
+    cv.update_from_model()
+    assert (cv.pos().x(), cv.pos().y()) == pytest.approx((320.0, 190.0))
+    assert cv._vectors[0][1].x() == pytest.approx(20.0)
+
+    mv.model.put(ATTR_COORDSYS, "ax1")
+    mv.model.put("x1", 0.0)
+    mv.model.put("y1", 0.0)
+    mv.model.put("x2", 10.0)
+    mv.model.put("y2", 5.0)
+    mv.model.put("count", 2)
+    mv.update_from_model()
+    assert (mv._p_from.x(), mv._p_from.y()) == pytest.approx((300.0, 200.0))
+    assert (mv._p_to.x(), mv._p_to.y()) == pytest.approx((320.0, 190.0))
+
+
+

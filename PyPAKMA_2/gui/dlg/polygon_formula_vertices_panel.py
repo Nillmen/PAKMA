@@ -458,7 +458,7 @@ class PolygonFormulaVerticesPanel(QWidget):
                 else:
                     fx = frame.to_scene(float(num_x), 0.0)[0]
             else:
-                ux = widget._finite_term_value(tx, {}, True) if (widget and tx) else None
+                ux = widget._finite_term_value(tx, {}, True, receiver_frame=frame) if (widget and tx) else None
                 fx = frame.to_scene(float(ux), 0.0)[0] if ux is not None else base_x
 
             if num_y is not None:
@@ -467,7 +467,7 @@ class PolygonFormulaVerticesPanel(QWidget):
                 else:
                     fy = frame.to_scene(0.0, float(num_y))[1]
             else:
-                uy = widget._finite_term_value(ty, {}, False) if (widget and ty) else None
+                uy = widget._finite_term_value(ty, {}, False, receiver_frame=frame) if (widget and ty) else None
                 fy = frame.to_scene(0.0, float(uy))[1] if uy is not None else base_y
 
             out.append((float(fx), float(fy)))

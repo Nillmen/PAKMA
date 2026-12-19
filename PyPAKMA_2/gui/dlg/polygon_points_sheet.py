@@ -49,7 +49,7 @@ from util.constants import (
     POLYGON_MAX_POINTS,
     POLYGON_MIN_POINTS,
 )
-from util.coord_convention import y_scene_to_user, y_user_to_scene
+from util.coord_convention import CoordFrame
 from util.i18n import tr
 from util.math_util import format_number
 from util.point_binding import (
@@ -174,6 +174,11 @@ class PolygonPointsSheet(PropertyDialogSheet):
         self._detail_stack = QStackedWidget(self._detail_box)
         v_det.addWidget(self._detail_stack)
         root.addWidget(self._detail_box)
+        self._lbl_cross_hint = QLabel("", self)
+        self._lbl_cross_hint.setObjectName("pointPolyDesc")
+        self._lbl_cross_hint.setWordWrap(True)
+        self._lbl_cross_hint.setVisible(False)
+        root.addWidget(self._lbl_cross_hint)
 
         # Checkbox Closed polygon (OrtSheet có thể đưa lên thanh Polygon trên cùng;
         # bản standalone vẫn gắn ngay dưới khung chi tiết để tương thích mọi test).
@@ -196,16 +201,41 @@ class PolygonPointsSheet(PropertyDialogSheet):
     def _lookup(self, target: str, ref_point: str):
         return lookup_widget_point(self._owner_widget(), target, ref_point)
 
-    def _eval_var_design(self, expr: str):
+    def _eval_var_design(self, expr: str, is_x: bool = True):
         if not expr or not is_anim_ref_expr(expr):
             return None
         w = self._owner_widget()
         if w is not None and hasattr(w, "_eval_bound_term"):
             try:
-                return w._eval_bound_term(str(expr).strip(), {}, is_x=True)
+                return w._eval_bound_term(
+                    str(expr).strip(), {}, is_x=is_x,
+                    receiver_frame=self.active_coord_frame(),
+                )
             except Exception:
                 return None
         return None
+    _eval_var_design._accepts_axis = True
+
+    def _update_cross_coordsys_hint(self):
+        lbl = getattr(self, "_lbl_cross_hint", None)
+        if lbl is None:
+            return
+        from gui.dlg.property_dialog_sheet import format_coordsys_cross_hint
+        refs = set()
+        for (_pt, mode_combo, _rc, _xe, _ye), (vx_cb, vy_cb), tgt_row in zip(
+            self._rows, self._var_rows, self._target_rows
+        ):
+            if mode_combo.currentData() == MODE_RELATIVE:
+                t = str(tgt_row[0].currentData() or "").strip()
+                if t:
+                    refs.add(t)
+            refs.update(extract_anim_ref_targets(str(vx_cb.currentData() or "")))
+            refs.update(extract_anim_ref_targets(str(vy_cb.currentData() or "")))
+        w = self._owner_widget()
+        scene = w.scene() if (w is not None and hasattr(w, "scene")) else None
+        hint = format_coordsys_cross_hint(scene, w, self.active_coordsys_key(), refs)
+        lbl.setText(hint)
+        lbl.setVisible(bool(hint))
 
     def _available_variables(self, extra_vars=()):
         try:
@@ -331,7 +361,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
 
         if mode == MODE_FIXED:
             orig_x, orig_y = self._saved_nums[row]
-            summary = f"({format_number(orig_x)}, {format_number(y_scene_to_user(orig_y))})"
+            ux, uy = self.active_coord_frame().from_scene(orig_x, orig_y)
+            summary = f"({format_number(ux)}, {format_number(uy)})"
         elif mode == MODE_RELATIVE:
             target = str(obj_combo.currentData() or "").strip()
             ref_p = str(target_pt_combo.currentData() or "P1").strip() or "P1"
@@ -501,13 +532,17 @@ class PolygonPointsSheet(PropertyDialogSheet):
 
         orig_x = binding.dx if mode in (MODE_RELTO, MODE_RELATIVE) else binding.x
         orig_y = binding.dy if mode in (MODE_RELTO, MODE_RELATIVE) else binding.y
-        x_edit.setText(format_number(binding.factor_x if binding.var_x else orig_x))
-        y_edit.setText(format_number(
-            binding.factor_y if binding.var_y else y_scene_to_user(orig_y)))
+        frame = self.active_coord_frame()
+        if mode in (MODE_RELTO, MODE_RELATIVE):
+            disp_x, disp_y = frame.delta_from_scene(orig_x, orig_y)
+        else:
+            disp_x, disp_y = frame.from_scene(orig_x, orig_y)
+        x_edit.setText(format_number(binding.factor_x if binding.var_x else disp_x))
+        y_edit.setText(format_number(binding.factor_y if binding.var_y else disp_y))
         if binding.var_x:
-            var_x_combo.setProperty("_saved_val_text", format_number(orig_x))
+            var_x_combo.setProperty("_saved_val_text", format_number(disp_x))
         if binding.var_y:
-            var_y_combo.setProperty("_saved_val_text", format_number(y_scene_to_user(orig_y)))
+            var_y_combo.setProperty("_saved_val_text", format_number(disp_y))
 
         mode_combo.currentIndexChanged.connect(
             lambda _i, r=row: self._on_mode_changed(r))
@@ -554,11 +589,17 @@ class PolygonPointsSheet(PropertyDialogSheet):
 
     def _set_row_numeric_values(self, row: int, sx: float, sy_scene: float):
         """Ghi nhanh toạ độ/khoảng lệch (sx, sy_scene) vào ô Fixed number của đỉnh `row` mà không phát preview kép."""
-        _pt, _mc, _rc, x_edit, y_edit = self._rows[row]
+        _pt, mode_combo, _rc, x_edit, y_edit = self._rows[row]
         var_x_cb, var_y_cb = self._var_rows[row]
         self._saved_nums[row] = (float(sx), float(sy_scene))
-        ux_txt = format_number(sx)
-        uy_txt = format_number(y_scene_to_user(sy_scene))
+        mode = mode_combo.currentData() or MODE_ABSOLUTE
+        frame = self.active_coord_frame()
+        if mode in (MODE_RELTO, MODE_RELATIVE):
+            ux, uy = frame.delta_from_scene(sx, sy_scene)
+        else:
+            ux, uy = frame.from_scene(sx, sy_scene)
+        ux_txt = format_number(ux)
+        uy_txt = format_number(uy)
         if var_x_cb.currentData():
             var_x_cb.setProperty("_saved_val_text", ux_txt)
         else:
@@ -841,16 +882,18 @@ class PolygonPointsSheet(PropertyDialogSheet):
         ro_geom = _ReadOnlyPolyGeometry(base_pts) if base_pts else self.geometry
         try:
             visiting = set()
+            frame = self.active_coord_frame()
             coords = {
                 p: resolve_point_live(
                     tmp, p, self._lookup, visiting, ro_geom,
-                    eval_var=self._eval_var_design,
+                    eval_var=self._eval_var_design, coord_frame=frame,
                 )
                 for p in points
             }
         except Exception:
             self._refresh_picker()
             return
+        self._update_cross_coordsys_hint()
         if len(coords) == len(points):
             self._row_scene_points = [coords[p] for p in points]
         self._refresh_picker(coords)
@@ -865,7 +908,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
         else:
             self.widget.preview_points_visual(coords)
 
-    def _binding_from_row(self, row: int) -> PointBinding:
+    def _binding_from_row(self, row: int, frame=None) -> PointBinding:
+        fr = frame if frame is not None else self.active_coord_frame()
         _, mode_combo, ref_combo, x_edit, y_edit = self._rows[row]
         var_x_cb, var_y_cb = self._var_rows[row]
         obj_combo, target_pt_combo, _btn_snap, _w1, _w2, _w3, _lx, _ly = self._target_rows[row]
@@ -880,8 +924,8 @@ class PolygonPointsSheet(PropertyDialogSheet):
                 mode=MODE_RELATIVE,
                 target=str(obj_combo.currentData() or "").strip(),
                 ref_point=str(target_pt_combo.currentData() or "P1").strip() or "P1",
-                dx=orig_x if vx else self._num(x_edit, 0.0),
-                dy=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+                dx=orig_x if vx else fr.delta_to_scene(self._num(x_edit, 0.0), 0.0)[0],
+                dy=orig_y if vy else fr.delta_to_scene(0.0, self._num(y_edit, 0.0))[1],
                 var_x=vx, var_y=vy,
                 factor_x=self._num(x_edit, 1.0) if vx else 1.0,
                 factor_y=self._num(y_edit, 1.0) if vy else 1.0,
@@ -890,16 +934,16 @@ class PolygonPointsSheet(PropertyDialogSheet):
             return PointBinding(
                 mode=MODE_RELTO,
                 ref_point=str(ref_combo.currentData() or ""),
-                dx=orig_x if vx else self._num(x_edit, 0.0),
-                dy=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+                dx=orig_x if vx else fr.delta_to_scene(self._num(x_edit, 0.0), 0.0)[0],
+                dy=orig_y if vy else fr.delta_to_scene(0.0, self._num(y_edit, 0.0))[1],
                 var_x=vx, var_y=vy,
                 factor_x=self._num(x_edit, 1.0) if vx else 1.0,
                 factor_y=self._num(y_edit, 1.0) if vy else 1.0,
             )
         return PointBinding(
             mode=MODE_ABSOLUTE,
-            x=orig_x if vx else self._num(x_edit, 0.0),
-            y=orig_y if vy else y_user_to_scene(self._num(y_edit, 0.0)),
+            x=orig_x if vx else fr.to_scene(self._num(x_edit, 0.0), 0.0)[0],
+            y=orig_y if vy else fr.to_scene(0.0, self._num(y_edit, 0.0))[1],
             var_x=vx, var_y=vy,
             factor_x=self._num(x_edit, 1.0) if vx else 1.0,
             factor_y=self._num(y_edit, 1.0) if vy else 1.0,
@@ -994,8 +1038,55 @@ class PolygonPointsSheet(PropertyDialogSheet):
             # người dùng không sửa tab Points).
             self._loaded_snapshot = self._ui_snapshot()
             self._loaded_once = True
+            self._update_cross_coordsys_hint()
         finally:
             self._loading = False
+
+    def on_coordsys_changed(self, old_frame: CoordFrame, new_frame: CoordFrame):
+        """Quy đổi tọa độ/độ lệch số tĩnh của các đỉnh Polygon từ old_frame -> scene -> new_frame."""
+        if not self._rows:
+            return
+        was_clean = (not self.is_dirty())
+        prev = self._loading
+        self._loading = True
+        try:
+            for row, (_pt, mode_combo, _rc, x_edit, y_edit) in enumerate(self._rows):
+                var_x_cb, var_y_cb = self._var_rows[row]
+                mode = mode_combo.currentData() or MODE_ABSOLUTE
+                is_delta = mode in (MODE_RELTO, MODE_RELATIVE)
+                b = self._binding_from_row(row, frame=old_frame)
+                if mode == MODE_FIXED:
+                    sx, sy = self._saved_nums[row]
+                elif is_delta:
+                    sx, sy = (self._saved_nums[row][0] if b.var_x else b.dx,
+                              self._saved_nums[row][1] if b.var_y else b.dy)
+                else:
+                    sx, sy = (self._saved_nums[row][0] if b.var_x else b.x,
+                              self._saved_nums[row][1] if b.var_y else b.y)
+                if was_clean:
+                    sx, sy = self._saved_nums[row]
+                else:
+                    self._saved_nums[row] = (float(sx), float(sy))
+                ux, uy = new_frame.delta_from_scene(sx, sy) if is_delta else new_frame.from_scene(sx, sy)
+                ux_txt, uy_txt = format_number(ux), format_number(uy)
+                if b.var_x:
+                    var_x_cb.setProperty("_saved_val_text", ux_txt)
+                else:
+                    x_edit.blockSignals(True)
+                    x_edit.setText(ux_txt)
+                    x_edit.blockSignals(False)
+                if b.var_y:
+                    var_y_cb.setProperty("_saved_val_text", uy_txt)
+                else:
+                    y_edit.blockSignals(True)
+                    y_edit.setText(uy_txt)
+                    y_edit.blockSignals(False)
+                self._refresh_summary_row(row)
+            if was_clean:
+                self._loaded_snapshot = self._ui_snapshot()
+            self._update_cross_coordsys_hint()
+        finally:
+            self._loading = prev
 
     def _ui_snapshot(self):
         return tuple(
@@ -1067,10 +1158,11 @@ class PolygonPointsSheet(PropertyDialogSheet):
             base_pts = self._base_scene_points()
             ro_geom = _ReadOnlyPolyGeometry(base_pts) if base_pts else self.geometry
             visiting = set()
+            frame = self.active_coord_frame()
             coords = {
                 p: resolve_point_live(
                     model, p, self._lookup, visiting, ro_geom,
-                    eval_var=self._eval_var_design,
+                    eval_var=self._eval_var_design, coord_frame=frame,
                 )
                 for p in points
             }

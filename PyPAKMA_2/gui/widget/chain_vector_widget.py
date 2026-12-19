@@ -141,6 +141,17 @@ class ChainVectorWidget(Widget):
         min_y = 0.0
         max_y = 0.0
 
+        coord_w = self._resolve_coord_widget()
+        frame = self._coord_frame(coord_w) if coord_w is not None else None
+        orig_sx, orig_sy = frame.to_scene(x_pos, y_pos) if frame is not None else (x_pos, y_pos)
+        sin_sign = 1.0 if (frame is not None and frame.sy < 0.0) else -1.0
+
+        def _world_to_local(wx: float, wy: float) -> QPointF:
+            if frame is None:
+                return QPointF(wx, wy)
+            sx, sy = frame.to_scene(x_pos + wx, y_pos + wy)
+            return QPointF(sx - orig_sx, sy - orig_sy)
+
         for i in range(count):
             rel_i = self.model.get(f"relative{i}", None)
             rel = bool(int(rel_i)) if rel_i is not None else relative_default
@@ -173,33 +184,33 @@ class ChainVectorWidget(Widget):
                     angle = phi
 
                 xt = curr_x + r * math.cos(angle)
-                yt = curr_y - r * math.sin(angle)
+                yt = curr_y + sin_sign * r * math.sin(angle)
                 curr_angle = angle
 
             vec_col = get_color(self.model, f"color{i}", default_color)
-            p_from = QPointF(curr_x, curr_y)
-            p_to = QPointF(xt, yt)
+            p_from = _world_to_local(curr_x, curr_y)
+            p_to = _world_to_local(xt, yt)
 
             self._vectors.append((p_from, p_to, vec_col))
 
-            min_x = min(min_x, curr_x, xt)
-            max_x = max(max_x, curr_x, xt)
-            min_y = min(min_y, curr_y, yt)
-            max_y = max(max_y, curr_y, yt)
+            min_x = min(min_x, p_from.x(), p_to.x())
+            max_x = max(max_x, p_from.x(), p_to.x())
+            min_y = min(min_y, p_from.y(), p_to.y())
+            max_y = max(max_y, p_from.y(), p_to.y())
 
             curr_x = xt
             curr_y = yt
 
         # Vector tổng hợp nếu được bật (Resultant Vector từ origin tới ngọn cuối)
         if self._sum_vector_enabled and count > 0:
-            self._sum_vector = (QPointF(0.0, 0.0), QPointF(curr_x, curr_y), sum_color)
+            self._sum_vector = (QPointF(0.0, 0.0), _world_to_local(curr_x, curr_y), sum_color)
 
         z = self.model.get_int(ATTR_ZORDER, None)
         if z is not None:
             self.setZValue(-float(z))
 
         self._in_init = True
-        self.setPos(x_pos, y_pos)
+        self.setPos(orig_sx, orig_sy)
         self._in_init = False
 
         # Nap bitmap ngon (PAKMA 2002) va gian rong vien de anh khong bi cat.

@@ -126,13 +126,20 @@ class MultiVectorWidget(Widget):
 
         self.prepareGeometryChange()
 
+        coord_w = self._resolve_coord_widget()
+        frame = self._coord_frame(coord_w) if coord_w is not None else None
+
         if overrides is None and not getattr(self, "_in_init", False):
             cur = self.pos()
             if abs(cur.x()) > 1e-9 or abs(cur.y()) > 1e-9:
-                self.model.put(ATTR_FROM_X, float(self.model.get(ATTR_FROM_X, 0.0)) + cur.x())
-                self.model.put(ATTR_FROM_Y, float(self.model.get(ATTR_FROM_Y, 0.0)) + cur.y())
-                self.model.put(ATTR_TO_X, float(self.model.get(ATTR_TO_X, 100.0)) + cur.x())
-                self.model.put(ATTR_TO_Y, float(self.model.get(ATTR_TO_Y, 0.0)) + cur.y())
+                if frame is not None:
+                    dmx, dmy = frame.delta_from_scene(cur.x(), cur.y())
+                else:
+                    dmx, dmy = cur.x(), cur.y()
+                self.model.put(ATTR_FROM_X, float(self.model.get(ATTR_FROM_X, 0.0)) + dmx)
+                self.model.put(ATTR_FROM_Y, float(self.model.get(ATTR_FROM_Y, 0.0)) + dmy)
+                self.model.put(ATTR_TO_X, float(self.model.get(ATTR_TO_X, 100.0)) + dmx)
+                self.model.put(ATTR_TO_Y, float(self.model.get(ATTR_TO_Y, 0.0)) + dmy)
                 self._in_init = True
                 self.setPos(0.0, 0.0)
                 self._in_init = False
@@ -142,8 +149,14 @@ class MultiVectorWidget(Widget):
         x2 = _get_f(ATTR_TO_X, 100.0)
         y2 = _get_f(ATTR_TO_Y, 0.0)
 
-        self._p_from = QPointF(x1, y1)
-        self._p_to = QPointF(x2, y2)
+        def _to_scene_pt(wx: float, wy: float) -> QPointF:
+            if frame is None:
+                return QPointF(wx, wy)
+            sx, sy = frame.to_scene(wx, wy)
+            return QPointF(sx, sy)
+
+        self._p_from = _to_scene_pt(x1, y1)
+        self._p_to = _to_scene_pt(x2, y2)
 
         count = _get_i(ATTR_COUNT, 5)
         if count < 0:
@@ -198,10 +211,11 @@ class MultiVectorWidget(Widget):
         self._vectors.clear()
         self._tips.clear()
 
-        min_x = min(x1, x2)
-        max_x = max(x1, x2)
-        min_y = min(y1, y2)
-        max_y = max(y1, y2)
+        min_x = min(self._p_from.x(), self._p_to.x())
+        max_x = max(self._p_from.x(), self._p_to.x())
+        min_y = min(self._p_from.y(), self._p_to.y())
+        max_y = max(self._p_from.y(), self._p_to.y())
+        sin_sign = 1.0 if (frame is not None and frame.sy < 0.0) else -1.0
 
         for i in range(count):
             xf = x1 + (dx * (i + offset)) / divisions
@@ -241,19 +255,19 @@ class MultiVectorWidget(Widget):
                     yt = yf + (-rx * si + ry * co)
                 else:
                     xt = xf + length * math.cos(phi)
-                    yt = yf - length * math.sin(phi)
+                    yt = yf + sin_sign * length * math.sin(phi)
 
             vec_col = get_color(self.model, f"color{i}", default_color)
-            foot_pt = QPointF(xf, yf)
-            tip_pt = QPointF(xt, yt)
+            foot_pt = _to_scene_pt(xf, yf)
+            tip_pt = _to_scene_pt(xt, yt)
 
             self._vectors.append((foot_pt, tip_pt, vec_col))
             self._tips.append(tip_pt)
 
-            min_x = min(min_x, xf, xt)
-            max_x = max(max_x, xf, xt)
-            min_y = min(min_y, yf, yt)
-            max_y = max(max_y, yf, yt)
+            min_x = min(min_x, foot_pt.x(), tip_pt.x())
+            max_x = max(max_x, foot_pt.x(), tip_pt.x())
+            min_y = min(min_y, foot_pt.y(), tip_pt.y())
+            max_y = max(max_y, foot_pt.y(), tip_pt.y())
 
         # Cập nhật thứ tự lớp (zorder)
         z = self.model.get_int(ATTR_ZORDER, None)
