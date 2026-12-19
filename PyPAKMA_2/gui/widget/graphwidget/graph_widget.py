@@ -5,7 +5,7 @@ Hỗ trợ đa thang đo (Multi-Scale), đa đường cong (Multi-Curve), lướ
 """
 import math
 from typing import Optional, List, Dict, Any, Tuple
-from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
+from PyQt6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QPainterPath, QPolygonF
 
@@ -13,6 +13,7 @@ from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
 from gui.widget.graphwidget.graph_scale import GraphScale
 from gui.widget.graphwidget.graph_curve import GraphCurve
+from util.coord_convention import CoordFrame, format_coordsys_label
 from util.dash_utils import parse_dash_pattern
 from util.scale_ticks import tick_values
 from util.shape_style import border_width
@@ -41,6 +42,11 @@ class GraphWidget(Widget):
 
     def __init__(self, name: str = f"{GRAPH_PREFIX}1", parent=None,
                  width: float = GRAPH_DEFAULT_WIDTH, height: float = GRAPH_DEFAULT_HEIGHT):
+        self.scales: List[GraphScale] = []
+        self.curves: List[GraphCurve] = []
+        self._plot_layout_cache_key = None
+        self._plot_layout_cache = None
+        self._cached_coord_frames: Tuple[CoordFrame, ...] = ()
         super().__init__(name=name, parent=parent, width=width, height=height)
         self.is_resizable = True
         self.supports_shear = True
@@ -48,11 +54,6 @@ class GraphWidget(Widget):
         self.border_color = QColor(GRAPH_COLOR_BORDER)
         self._init_handles()
         self.color = get_color(self.model, "color", QColor(GRAPH_COLOR_BG))
-
-        self.scales: List[GraphScale] = []
-        self.curves: List[GraphCurve] = []
-        self._plot_layout_cache_key = None
-        self._plot_layout_cache = None
 
         # Đồng bộ từ model nếu có sẵn thuộc tính
         self.sync_from_model()
@@ -67,6 +68,7 @@ class GraphWidget(Widget):
             self.curves.append(GraphCurve("curve1", attached_scale=0))
             self.model.put(ATTR_NUM_CURVES, 1)
             self.curves[0].save_to_model(self.model, f"{ATTR_CURVE_PREFIX}0")
+        self._refresh_coord_frames()
 
     def sync_from_model(
         self,
@@ -161,6 +163,8 @@ class GraphWidget(Widget):
                     scale.y_min, scale.y_max = y0, y1
                     scale._data_xmin, scale._data_xmax = dx0, dx1
                     scale._data_ymin, scale._data_ymax = dy0, dy1
+        self._plot_layout_cache_key = None
+        self._refresh_coord_frames()
 
     def sync_to_model(self):
         """Lưu toàn bộ scales và curves vào WidgetModel."""
@@ -179,6 +183,8 @@ class GraphWidget(Widget):
         scale = GraphScale(scale_name)
         self.scales.append(scale)
         self.sync_to_model()
+        self._plot_layout_cache_key = None
+        self._refresh_coord_frames()
         self.update()
         return scale
 
@@ -211,7 +217,10 @@ class GraphWidget(Widget):
             curve.add_point(x, y)
             scale = self.get_scale(curve.attached_scale)
             if scale and getattr(scale, "auto_scale", False):
+                before = (scale.x_min, scale.x_max, scale.y_min, scale.y_max)
                 scale.update_auto_bounds(x, y)
+                if (scale.x_min, scale.x_max, scale.y_min, scale.y_max) != before:
+                    self._refresh_coord_frames()
             self.update()
 
     def clear_curve(self, curve_idx: int = -1):
@@ -792,6 +801,8 @@ class GraphWidget(Widget):
             curve.clear()
         for i, scale in enumerate(self.scales):
             scale.reset_auto_bounds(self.model, f"{ATTR_SCALE_PREFIX}{i}")
+        self._plot_layout_cache_key = None
+        self._refresh_coord_frames()
         self.update()
 
     def clear_graph(self):
@@ -1100,6 +1111,7 @@ class GraphWidget(Widget):
         result = (plot_rect, legend_h, legend_items)
         self._plot_layout_cache_key = key
         self._plot_layout_cache = result
+        self._refresh_coord_frames(plot_rect)
         return result
 
     def get_plot_rect(self) -> QRectF:
@@ -1110,27 +1122,117 @@ class GraphWidget(Widget):
         """
         return QRectF(self._get_plot_layout(self.rect())[0])
 
+    def _refresh_coord_frames(self, plot_rect: Optional[QRectF] = None) -> Tuple[CoordFrame, ...]:
+        """Cập nhật tuple CoordFrame bất biến cho mọi thang đo (an toàn khi đọc từ ScriptThread)."""
+        if not hasattr(self, "scales"):
+            return ()
+        if plot_rect is None:
+            r = self.rect()
+            if r.width() <= 0 or r.height() <= 0:
+                return getattr(self, "_cached_coord_frames", ())
+            plot_rect = self._get_plot_layout(r)[0]
+        tl = self.mapToScene(plot_rect.topLeft())
+        tr_pt = self.mapToScene(plot_rect.topRight())
+        bl = self.mapToScene(plot_rect.bottomLeft())
+        pw = tr_pt.x() - tl.x()
+        ph = bl.y() - tl.y()
+        if abs(pw) <= 1e-12:
+            pw = plot_rect.width()
+        if abs(ph) <= 1e-12:
+            ph = plot_rect.height()
+        p_left = tl.x()
+        p_bottom = bl.y()
+        w_name = str(getattr(self, "name", "") or "")
+        frames = []
+        for idx, s in enumerate(self.scales):
+            dx = s.x_max - s.x_min
+            dy = s.y_max - s.y_min
+            if abs(dx) <= 1e-12:
+                dx = 1.0
+            if abs(dy) <= 1e-12:
+                dy = 1.0
+            sx = pw / dx
+            sy = -ph / dy
+            ox = p_left - s.x_min * sx
+            oy = p_bottom - s.y_min * sy
+            frames.append(CoordFrame(
+                ox=ox, oy=oy, sx=sx, sy=sy,
+                label=format_coordsys_label(w_name, idx, is_graph=True),
+                is_screen=False,
+            ))
+        result = tuple(frames)
+        self._cached_coord_frames = result
+        return result
+
+    def setRect(self, r: QRectF, update_pivot: bool = False):
+        super().setRect(r, update_pivot=update_pivot)
+        if getattr(self, "scales", None) is not None and hasattr(self, "_plot_layout_cache_key"):
+            self._plot_layout_cache_key = None
+            if self.scales:
+                self._refresh_coord_frames()
+
+    def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value):
+        res = super().itemChange(change, value)
+        if change in (
+            QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged,
+            QGraphicsItem.GraphicsItemChange.ItemTransformHasChanged,
+            QGraphicsItem.GraphicsItemChange.ItemSceneHasChanged,
+        ):
+            cached_layout = getattr(self, "_plot_layout_cache", None)
+            if cached_layout is not None:
+                self._refresh_coord_frames(cached_layout[0])
+            elif getattr(self, "scales", None):
+                self._refresh_coord_frames()
+        return res
+
+    def coord_frame(self, scale_idx: int = 0) -> CoordFrame:
+        """Trả về CoordFrame của thang đo `scale_idx` (mặc định 0 nếu không hợp lệ)."""
+        frames = self._refresh_coord_frames()
+        if not frames:
+            origin = self.mapToScene(QPointF(0.0, 0.0))
+            return CoordFrame(ox=origin.x(), oy=origin.y(), sx=1.0, sy=1.0)
+        idx = int(scale_idx) if scale_idx is not None else 0
+        if 0 <= idx < len(frames):
+            return frames[idx]
+        return frames[0]
+
     def to_screen(self, px: float, py: float = None, scale_idx: int = 0) -> tuple[float, float]:
-        """
-        Chuyển đổi tọa độ toán học (px, py) trên đồ thị sang tọa độ Canvas (Ánh xạ GraphWidgetTrans trong CoordinateTransform.java).
-        Cho phép GraphWidget đóng vai trò là hệ quy chiếu coordsys cho các widget khác (ví dụ: transe5.pap).
-        """
-        from PyQt6.QtCore import QPointF
+        """Chuyển đổi tọa độ toán học (px, py) trên đồ thị sang tọa độ Canvas (hỗ trợ QPointF)."""
         if isinstance(px, QPointF):
             py = px.y()
             px = px.x()
         elif py is None:
             py = 0.0
+        return self.coord_frame(scale_idx).to_scene(px, py)
 
-        plot_rect = self.get_plot_rect()
-        scale = self.get_scale(scale_idx)
-        if not scale and self.scales:
-            scale = self.scales[0]
-        if not scale:
-            return self.x() + float(px), self.y() + float(py)
+    def to_world(self, sx: float, sy: float = None, scale_idx: int = 0) -> tuple[float, float]:
+        """Ngược của `to_screen`: tọa độ Canvas -> tọa độ toán học trên thang đo `scale_idx`."""
+        if isinstance(sx, QPointF):
+            sy = sx.y()
+            sx = sx.x()
+        elif sy is None:
+            sy = 0.0
+        return self.coord_frame(scale_idx).from_scene(sx, sy)
 
-        pt = scale.to_screen(float(px), float(py), plot_rect)
-        return self.x() + pt.x(), self.y() + pt.y()
+    def from_screen(self, sx: float, sy: float = None, scale_idx: int = 0) -> tuple[float, float]:
+        """Bí danh của `to_world`."""
+        return self.to_world(sx, sy, scale_idx)
+
+    def delta_to_screen(self, dx: float, dy: float, scale_idx: int = 0) -> tuple[float, float]:
+        """Chuyển đổi vector độ dời có dấu (dx, dy) sang Scene."""
+        return self.coord_frame(scale_idx).delta_to_scene(dx, dy)
+
+    def delta_from_screen(self, dsx: float, dsy: float, scale_idx: int = 0) -> tuple[float, float]:
+        """Chuyển đổi vector độ dời có dấu (dsx, dsy) từ Scene sang thang đo."""
+        return self.coord_frame(scale_idx).delta_from_scene(dsx, dsy)
+
+    def size_to_screen(self, w: float, h: float, scale_idx: int = 0) -> tuple[float, float]:
+        """Chuyển đổi kích thước (luôn không âm) sang Scene."""
+        return self.coord_frame(scale_idx).size_to_scene(w, h)
+
+    def size_from_screen(self, sw: float, sh: float, scale_idx: int = 0) -> tuple[float, float]:
+        """Chuyển đổi kích thước (luôn không âm) từ Scene sang thang đo."""
+        return self.coord_frame(scale_idx).size_from_scene(sw, sh)
 
     def create_scale(self):
         """Them thang do moi cho do thi nay (guong GraphCreateScaleAction.java)."""

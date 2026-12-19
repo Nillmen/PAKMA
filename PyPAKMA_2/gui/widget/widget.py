@@ -433,64 +433,91 @@ class Widget(QGraphicsItem):
     # "User space" = không gian giá trị công thức: hệ tọa độ của coordsys nếu
     # widget gắn coordsys, ngược lại là Scene với trục Y hướng lên.
     # ------------------------------------------------------------------
+    def _coordsys_index(self) -> int:
+        """Chỉ mục thang đo coordsys đang lưu trong model (mặc định 0)."""
+        model = getattr(self, "model", None)
+        if not model:
+            return 0
+        try:
+            idx = int(model.get(ATTR_COORDSYS_IDX, 0) or 0)
+        except (TypeError, ValueError):
+            return 0
+        return idx if idx >= 0 else 0
+
     def _resolve_coord_widget(self):
-        """Widget hệ tọa độ (CoordWidget/GraphWidget) mà ATTR_COORDSYS trỏ tới."""
+        """Widget hệ tọa độ (CoordWidget/GraphWidget) mà ATTR_COORDSYS trỏ tới (chặn tự gắn)."""
         model = getattr(self, "model", None)
         if not model:
             return None
-        coordsys_name = model.get(ATTR_COORDSYS)
+        coordsys_name = model.get(ATTR_COORDSYS) or model.get("coordSys")
         if coordsys_name and self.scene():
             from util import scene_index
             cw = scene_index.find_widget(self.scene(), str(coordsys_name))
-            if cw is not None and hasattr(cw, "to_screen"):
+            if cw is not None and cw is not self and hasattr(cw, "to_screen"):
                 return cw
         return None
+
+    _COORD_UNSET = object()
+
+    def _coord_frame(self, coord_w=_COORD_UNSET, scale_idx: Optional[int] = None):
+        """CoordFrame đang áp dụng (không truyền arg -> tự tra; truyền None -> Screen)."""
+        from util.coord_convention import CoordFrame, format_coordsys_label
+        if coord_w is self._COORD_UNSET:
+            coord_w = self._resolve_coord_widget()
+        if coord_w is None or coord_w is self:
+            return CoordFrame.screen()
+        idx = self._coordsys_index() if scale_idx is None else (int(scale_idx) if int(scale_idx) >= 0 else 0)
+        if hasattr(coord_w, "coord_frame"):
+            return coord_w.coord_frame(idx)
+        is_graph = hasattr(coord_w, "get_scale")
+        ox, oy = coord_w.to_screen(0.0, 0.0, idx) if is_graph else coord_w.to_screen(0.0, 0.0)
+        ux, uy = coord_w.to_screen(1.0, 1.0, idx) if is_graph else coord_w.to_screen(1.0, 1.0)
+        lbl = format_coordsys_label(
+            str(getattr(coord_w, "name", "") or ""),
+            idx if is_graph else -1,
+            is_graph=is_graph,
+        )
+        return CoordFrame(ox=float(ox), oy=float(oy), sx=float(ux - ox), sy=float(uy - oy), label=lbl)
 
     def _coord_to_scene(self, coord_w, px: float, py: float) -> tuple:
         """Tọa độ trong hệ coordsys -> Scene (đúng thang đo đã chọn)."""
         if coord_w is None:
-            return px, py
-        # Do thi co nhieu thang do: "ten:ScaleN" luu N vao ATTR_COORDSYS_IDX
-        # (CoordinateSystemSheet) -> phai chuyen theo dung thang do da chon
-        # (JPAKMA CoordinateTransform).
-        try:
-            scale_idx = int(self.model.get(ATTR_COORDSYS_IDX, 0) or 0)
-        except (TypeError, ValueError):
-            scale_idx = 0
-        if scale_idx and hasattr(coord_w, "get_scale"):
-            return coord_w.to_screen(px, py, scale_idx)
-        return coord_w.to_screen(px, py)
+            return float(px), float(py)
+        return self._coord_frame(coord_w).to_scene(px, py)
 
     def _scene_to_coord(self, coord_w, sx: float, sy: float) -> tuple:
-        """Ngược của _coord_to_scene. Các hệ tọa độ đều là phép biến đổi affine
-        tách trục, nên suy ngược từ hai điểm mẫu (0,0) và (1,1) của to_screen
-        - dùng được cho mọi coordsys mà không cần mỗi loại tự cài to_world."""
+        """Ngược của _coord_to_scene: Scene -> tọa độ trong hệ coordsys."""
         if coord_w is None:
-            return sx, sy
-        ox, oy = self._coord_to_scene(coord_w, 0.0, 0.0)
-        ux, uy = self._coord_to_scene(coord_w, 1.0, 1.0)
-        kx, ky = ux - ox, uy - oy
-        px = (sx - ox) / kx if abs(kx) > 1e-12 else 0.0
-        py = (sy - oy) / ky if abs(ky) > 1e-12 else 0.0
-        return px, py
+            return float(sx), float(sy)
+        return self._coord_frame(coord_w).from_scene(sx, sy)
 
     def _user_to_scene_pt(self, coord_w, ux: float, uy: float) -> tuple:
         """User space -> Scene."""
-        if coord_w is not None:
-            return self._coord_to_scene(coord_w, ux, uy)
-        from util.coord_convention import y_user_to_scene
-        return ux, y_user_to_scene(uy)
+        return self._coord_frame(coord_w).to_scene(ux, uy)
 
     def _scene_to_user_pt(self, coord_w, sx: float, sy: float) -> tuple:
         """Scene -> User space."""
-        if coord_w is not None:
-            return self._scene_to_coord(coord_w, sx, sy)
-        from util.coord_convention import y_scene_to_user
-        return sx, y_scene_to_user(sy)
+        return self._coord_frame(coord_w).from_scene(sx, sy)
+
+    def _delta_to_scene(self, coord_w, dx: float, dy: float) -> tuple:
+        """Vector độ dời có dấu: User space -> Scene."""
+        return self._coord_frame(coord_w).delta_to_scene(dx, dy)
+
+    def _delta_from_scene(self, coord_w, dsx: float, dsy: float) -> tuple:
+        """Vector độ dời có dấu: Scene -> User space."""
+        return self._coord_frame(coord_w).delta_from_scene(dsx, dsy)
+
+    def _size_to_scene(self, coord_w, w: float, h: float) -> tuple:
+        """Kích thước (không âm): User space -> Scene."""
+        return self._coord_frame(coord_w).size_to_scene(w, h)
+
+    def _size_from_scene(self, coord_w, sw: float, sh: float) -> tuple:
+        """Kích thước (không âm): Scene -> User space."""
+        return self._coord_frame(coord_w).size_from_scene(sw, sh)
 
     def _location_target_scene(self, nx: Optional[float], ny: Optional[float],
                                coord_w=None, base_x: float = 0.0,
-                               base_y: float = 0.0) -> Optional[tuple]:
+                               base_y: float = 0.0, coord_frame=None) -> Optional[tuple]:
         """Vị trí Scene mà điểm neo của widget khối phải đặt tới.
 
         nx/ny: giá trị công thức X/Y (user space) hoặc None nếu trục đó không
@@ -501,10 +528,11 @@ class Widget(QGraphicsItem):
         if nx is None and ny is None:
             return None
         from util.coord_convention import y_scene_to_user
-        cur_ux, cur_uy = self._scene_to_user_pt(coord_w, self.x(), self.y())
+        frame = coord_frame if coord_frame is not None else self._coord_frame(coord_w)
+        cur_ux, cur_uy = frame.from_scene(self.x(), self.y())
         ux = nx + base_x if nx is not None else cur_ux
         uy = ny + y_scene_to_user(base_y) if ny is not None else cur_uy
-        return self._user_to_scene_pt(coord_w, ux, uy)
+        return frame.to_scene(ux, uy)
 
     def _endpoint_targets_scene(self, x1, y1, x2, y2, length=None, angle=None,
                                 polar: bool = False, coord_w=None) -> Optional[tuple]:
@@ -1685,7 +1713,9 @@ class Widget(QGraphicsItem):
             # Khi khóa `hidden` bị xóa lúc restore_design_state() (đối tượng gốc vốn
             # hiển thị bình thường nhưng bị RuleEngine/script ẩn lúc chạy), phải bật
             # lại setVisible(True) để không bị mất tích ở chế độ Design.
-            if self.model.contains(ATTR_HIDDEN):
+            if self.IS_DESIGN_TOOL and not self._is_design_mode_active():
+                self.setVisible(False)
+            elif self.model.contains(ATTR_HIDDEN):
                 hid = self.model.get_int(ATTR_HIDDEN, 0)
                 self.setVisible(hid == 0)
             elif not self.isVisible():
@@ -2868,7 +2898,8 @@ class Widget(QGraphicsItem):
 
     def preview_location_from_text(self, x_term: str, y_term: str,
                                    anchor_name: Optional[str] = None,
-                                   base_x: float = 0.0, base_y: float = 0.0):
+                                   base_x: float = 0.0, base_y: float = 0.0,
+                                   coord_frame=None):
         """Xem trước SỐNG khi đang gõ trong OrtSheet (chưa bấm OK, chưa lưu model).
 
         Dời ngay trên Canvas bất kỳ trục nào mà văn bản ô nhập đang giải ra số
@@ -2886,8 +2917,9 @@ class Widget(QGraphicsItem):
 
         nx = self._finite_term_value(x_term, {}, True)
         ny = self._finite_term_value(y_term, {}, False)
-        target = self._location_target_scene(nx, ny, self._resolve_coord_widget(),
-                                             base_x, base_y)
+        cw = None if coord_frame is not None else self._resolve_coord_widget()
+        target = self._location_target_scene(nx, ny, cw, base_x, base_y,
+                                             coord_frame=coord_frame)
         if target is None:
             return
         # Live-preview: chi di chuyen item de NHIN, khong ghi model (giu gia tri cu).
@@ -2901,7 +2933,7 @@ class Widget(QGraphicsItem):
         if self.scene():
             self.scene().update()
 
-    def preview_size_from_text(self, w_term: str, h_term: str):
+    def preview_size_from_text(self, w_term: str, h_term: str, coord_frame=None):
         """Xem trước SỐNG kích thước (Width/Height) trên Canvas mà không ghi model."""
         if not (hasattr(self, "model") and self.model):
             return
@@ -2909,10 +2941,19 @@ class Widget(QGraphicsItem):
             return
         nw = self._finite_term_value(w_term, {}, True)
         nh = self._finite_term_value(h_term, {}, True)
+        frame = coord_frame if coord_frame is not None else self._coord_frame()
         cur_w = self._rect.width()
         cur_h = self._rect.height()
-        use_w = max(SHAPE_MIN_WIDTH, float(nw)) if (nw is not None and nw > 0.0) else cur_w
-        use_h = max(SHAPE_MIN_HEIGHT, float(nh)) if (nh is not None and nh > 0.0) else cur_h
+        if nw is not None and nw > 0.0:
+            sw, _ = frame.size_to_scene(float(nw), 0.0)
+            use_w = max(SHAPE_MIN_WIDTH, sw)
+        else:
+            use_w = cur_w
+        if nh is not None and nh > 0.0:
+            _, sh = frame.size_to_scene(0.0, float(nh))
+            use_h = max(SHAPE_MIN_HEIGHT, sh)
+        else:
+            use_h = cur_h
         if abs(use_w - cur_w) < 1e-6 and abs(use_h - cur_h) < 1e-6:
             return
         self._preview_no_model_write = True
@@ -3018,7 +3059,8 @@ class Widget(QGraphicsItem):
         if self.scene():
             self.scene().update()
 
-    def preview_endpoint_point_from_text(self, which: str, x_term: str, y_term: str):
+    def preview_endpoint_point_from_text(self, which: str, x_term: str, y_term: str,
+                                         coord_frame=None):
         """Xem trước SỐNG một điểm mút ('from' = đuôi/gốc, 'to' = ngọn/đích) của
         widget 2 điểm (Arrow/Vector/Spring/Bar) khi đang gõ ở Fusspunkt/EndpunktSheet.
 
@@ -3039,7 +3081,8 @@ class Widget(QGraphicsItem):
         if ux is None or uy is None:
             return
         # Quy đổi qua coordsys (nếu có) giống hệt lúc chạy mô phỏng.
-        nx, ny = self._user_to_scene_pt(self._resolve_coord_widget(), ux, uy)
+        frame = coord_frame if coord_frame is not None else self._coord_frame()
+        nx, ny = frame.to_scene(ux, uy)
         cur_p1 = self.scenePos() + self.p_from
         cur_p2 = self.scenePos() + self.p_to
         if which == "from":

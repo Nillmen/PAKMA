@@ -86,12 +86,15 @@ class GraphScale:
         self._data_ymax = None
 
     def to_screen(self, px: float, py: float, plot_rect: QRectF) -> QPointF:
-        """Chuyển đổi tọa độ vật lý (px, py) sang tọa độ màn hình QPointF(sx, sy) trong plot_rect."""
+        """Chuyển đổi tọa độ vật lý (px, py) sang tọa độ màn hình QPointF(sx, sy) trong plot_rect.
+
+        Hỗ trợ trục đảo (x_max < x_min hoặc y_max < y_min); chỉ chặn khoảng suy biến |d| <= 1e-12.
+        """
         dx = self.x_max - self.x_min
         dy = self.y_max - self.y_min
-        if dx <= 0.0:
+        if abs(dx) <= 1e-12:
             dx = 1.0
-        if dy <= 0.0:
+        if abs(dy) <= 1e-12:
             dy = 1.0
 
         sx = plot_rect.left() + (px - self.x_min) / dx * plot_rect.width()
@@ -100,11 +103,17 @@ class GraphScale:
 
     def to_world(self, sx: float, sy: float, plot_rect: QRectF) -> Tuple[float, float]:
         """Chuyển đổi tọa độ màn hình pixel (sx, sy) sang tọa độ vật lý (px, py)."""
-        w = max(1.0, plot_rect.width())
-        h = max(1.0, plot_rect.height())
+        w = plot_rect.width() if abs(plot_rect.width()) > 1e-12 else 1.0
+        h = plot_rect.height() if abs(plot_rect.height()) > 1e-12 else 1.0
+        dx = self.x_max - self.x_min
+        dy = self.y_max - self.y_min
+        if abs(dx) <= 1e-12:
+            dx = 1.0
+        if abs(dy) <= 1e-12:
+            dy = 1.0
 
-        px = self.x_min + (sx - plot_rect.left()) / w * (self.x_max - self.x_min)
-        py = self.y_min + (plot_rect.bottom() - sy) / h * (self.y_max - self.y_min)
+        px = self.x_min + (sx - plot_rect.left()) / w * dx
+        py = self.y_min + (plot_rect.bottom() - sy) / h * dy
         return (px, py)
 
     def load_from_model(self, model, prefix: str):

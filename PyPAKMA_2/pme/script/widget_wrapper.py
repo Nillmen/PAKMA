@@ -212,6 +212,7 @@ class WidgetWrapper:
     def resize(self, w: float, h: float):
         """Thay đổi kích thước width và height của widget (Ánh xạ ResizePolygonWidgetCommand.java)."""
         sw, sh = self._transform_delta(float(w), float(h))
+        sw, sh = abs(sw), abs(sh)
         self.setAttr("width", sw)
         self.setAttr("height", sh)
         if hasattr(self._context, "dispatch_to_gui"):
