@@ -571,8 +571,19 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
             if self.widget and hasattr(self.widget, "name"):
                 self.widget.name = new_name
+                if hasattr(self.widget, "_refresh_coord_frame"):
+                    self.widget._refresh_coord_frame()
+                elif hasattr(self.widget, "_refresh_coord_frames"):
+                    self.widget._refresh_coord_frames()
             if self.parent() and hasattr(self.parent(), "name"):
                 self.parent().name = new_name
+            from util import scene_index
+            scene_index.invalidate(self.scene)
+            if self.widget is not None and hasattr(self.widget, "scene"):
+                try:
+                    scene_index.invalidate(self.widget.scene())
+                except Exception:
+                    pass
             self.setWindowTitle(f"{tr('dialog.properties_of', TITLE_PROPERTIES_OF)}{new_name}")
 
         if doc and hasattr(doc, "transaction"):
@@ -610,8 +621,8 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             for k, v in list(it.model.data.items()):
                 if not isinstance(v, str):
                     continue
-                # Khoá target của P1/P2 lưu tên trần (vd p1_target='rect2').
-                if k.endswith("_target") and v.strip().lower() == low_old:
+                # Khoá target của P1/P2 và coordsys lưu tên trần (vd p1_target='rect2', coordsys='ax1').
+                if (k.endswith("_target") or k.lower() == "coordsys") and v.strip().lower() == low_old:
                     nv = new_name
                 elif low_old in v.lower():
                     nv = rewrite_object_reference(v, old_name, new_name)
@@ -621,6 +632,8 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                     it.model.data[k] = nv
                     if k in it.model.properties:
                         it.model.properties[k] = nv
+        from util import scene_index
+        scene_index.invalidate(scene)
 
     def save_properties(self):
         """Duyệt lưu thuộc tính của toàn bộ các sheets (lưu CoordinateSystemSheet TRƯỚC các sheet hình học)."""

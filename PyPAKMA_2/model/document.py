@@ -189,7 +189,7 @@ class Document:
                 for k, v in list(elem.items()):
                     if not isinstance(v, str):
                         continue
-                    if k.endswith("_target") and v.strip().lower() == low_old:
+                    if (k.endswith("_target") or k.lower() == "coordsys") and v.strip().lower() == low_old:
                         nv = new_name
                     elif low_old in v.lower():
                         nv = rewrite_object_reference(v, old_name, new_name)

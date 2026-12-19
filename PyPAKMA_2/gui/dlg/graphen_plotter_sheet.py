@@ -190,6 +190,30 @@ class GraphenPlotterSheet(PropertyDialogSheet):
                 except TypeError:
                     target_widget.sync_from_model()
             target_widget.update()
+            # Nếu số thang đo giảm, gỡ/điều chỉnh coordsysidx vượt biên của các widget gắn vào đồ thị này.
+            if len(self.scales) < old_num_scales and hasattr(target_widget, "scene"):
+                sc = target_widget.scene()
+                g_name = str(getattr(target_widget, "name", "") or "").strip().lower()
+                if sc is not None and g_name:
+                    from util.constants import ATTR_COORDSYS, ATTR_COORDSYS_IDX
+                    for it in sc.items():
+                        im = getattr(it, "model", None)
+                        if im is None or it is target_widget:
+                            continue
+                        cs_v = str(im.get(ATTR_COORDSYS) or im.get("coordSys") or "").strip().lower()
+                        if cs_v != g_name:
+                            continue
+                        raw_i = im.get(ATTR_COORDSYS_IDX, None)
+                        try:
+                            idx_i = int(raw_i) if raw_i is not None else -1
+                        except (TypeError, ValueError):
+                            idx_i = -1
+                        if len(self.scales) == 0:
+                            im.remove(ATTR_COORDSYS)
+                            im.remove("coordSys")
+                            im.remove(ATTR_COORDSYS_IDX)
+                        elif idx_i >= len(self.scales):
+                            im.remove(ATTR_COORDSYS_IDX)
 
     apply_properties = save_properties
 

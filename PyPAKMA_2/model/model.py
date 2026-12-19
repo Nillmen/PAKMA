@@ -57,12 +57,18 @@ class Model:
         low_old = old_name.lower()
         for other in self.widgets.values():
             for k, v in list(other.data.items()):
-                if isinstance(v, str) and low_old in v.lower():
+                if not isinstance(v, str):
+                    continue
+                if (k.endswith("_target") or k.lower() == "coordsys") and v.strip().lower() == low_old:
+                    nv = new_name
+                elif low_old in v.lower():
                     nv = rewrite_object_reference(v, old_name, new_name)
-                    if nv != v:
-                        other.data[k] = nv
-                        if k in other.properties:
-                            other.properties[k] = nv
+                else:
+                    continue
+                if nv != v:
+                    other.data[k] = nv
+                    if k in other.properties:
+                        other.properties[k] = nv
 
         NotificationCenter.default_center().post_notification("model_changed", (old_name, new_name))
 

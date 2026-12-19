@@ -909,5 +909,75 @@ def test_pms_script_generator_no_double_transform_in_coordsys():
     assert "<box2>.moveCenterTo((5) + (t), (5) + (0));" in script
 
 
+# ---------------- Giai doan 5: Vong doi Rename / Delete / Undo / Cascade / Clipboard ----------------
+
+def test_lifecycle_rename_delete_undo_cascade_and_duplicate_coordsys(qtbot):
+    from PyQt6.QtCore import QPointF
+    from gui.action.clipboard_manager import ClipboardManager
+    from gui.command.delete_widget_cmd import DeleteWidgetCommand
+    from gui.widget.widget import Widget
+    from gui.widget.widget_panel import WidgetPanel
+    from util import scene_index
+    from util.constants import ATTR_POS_SOURCE, POS_SOURCE_LOCATION
+
+    doc = Document()
+    doc.animation_elements.append({"name": "r1", "coordsys": "AxOld"})
+    panel = WidgetPanel()
+    panel.document = doc
+    ax = CoordinateWidget("AxOld", width=146.0, height=146.0)
+    r_formula = RectWidget("r_formula", width=20.0, height=20.0)
+    r_static = RectWidget("r_static", width=20.0, height=20.0)
+    for w in (ax, r_formula, r_static):
+        w.doc = doc
+        w.model.doc = doc
+        panel.addItem(w)
+    ax.setPos(300.0, 200.0)
+    r_static.setPos(500.0, 500.0)
+    r_formula.model.put(ATTR_COORDSYS, "axold")
+    r_formula.model.put(ATTR_POS_SOURCE, POS_SOURCE_LOCATION)
+    r_formula.model.put(ATTR_TERM_X, "10")
+    r_formula.model.put(ATTR_TERM_Y, "0")
+    r_static.model.put(ATTR_COORDSYS, "AxOld")
+
+    # 1. Cascade khi keo CoordinateWidget: vat cong thuc di theo, vat tinh dung yen (Option A)
+    Widget.cascade_formula_updates(ax)
+    assert r_formula.pos().x() == pytest.approx(320.0)
+    ax.setPos(400.0, 200.0)
+    Widget.cascade_formula_updates(ax)
+    assert r_formula.pos().x() == pytest.approx(420.0)
+    assert (r_static.pos().x(), r_static.pos().y()) == pytest.approx((500.0, 500.0))
+
+    # 2. Rename qua PropertyDialog cap nhat ca scene, doc va invalidate scene_index
+    dlg = ax.create_property_dialog()
+    qtbot.addWidget(dlg)
+    dlg.edit_name.setText("AxNew")
+    dlg._on_ok()
+    assert r_formula.model.get_string(ATTR_COORDSYS) == "AxNew"
+    assert r_static.model.get_string(ATTR_COORDSYS) == "AxNew"
+    assert doc.animation_elements[0]["coordsys"] == "AxNew"
+    assert scene_index.find_widget(panel, "AxNew") is ax
+
+    # 3. Duplicate ca cap -> remap coordsys sang ban sao moi va ghi "name" (chu thuong)
+    cb = ClipboardManager()
+    cb.copy_widgets([ax, r_static])
+    paste_cmd = cb.paste_widgets(panel, offset=QPointF(20.0, 20.0))
+    assert paste_cmd is not None
+    pasted = paste_cmd.widgets
+    pasted_ax = next(w for w in pasted if isinstance(w, CoordinateWidget))
+    pasted_r = next(w for w in pasted if isinstance(w, RectWidget))
+    assert pasted_r.model.get_string(ATTR_COORDSYS) == pasted_ax.name
+    assert pasted_r.model.get_string("name") == pasted_r.name
+
+    # 4. Delete + Undo: xoa AxNew go coordsys; Undo khoi phuc nguyen ven
+    del_cmd = DeleteWidgetCommand(panel, [ax])
+    del_cmd.do_it()
+    assert not r_formula.model.contains(ATTR_COORDSYS)
+    assert not r_static.model.contains(ATTR_COORDSYS)
+    del_cmd.undo_it()
+    assert r_formula.model.get_string(ATTR_COORDSYS) == "AxNew"
+    assert r_static.model.get_string(ATTR_COORDSYS) == "AxNew"
+
+
+
 
 

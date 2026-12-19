@@ -2890,6 +2890,16 @@ class Widget(QGraphicsItem):
                             item.set_endpoints(new_from, new_to)
                 else:
                     item.apply_design_location_preview()
+                if hasattr(item, "value_range") and callable(item.value_range):
+                    item.update()
+                return
+
+            # ChainVector / MultiVector lưu giá trị world -> vẽ lại theo hệ trục mới
+            if hasattr(item, "is_point_only_widget") and item.is_point_only_widget():
+                mdl = getattr(item, "model", None)
+                if mdl is not None and (mdl.get(ATTR_COORDSYS) or mdl.get("coordSys")):
+                    if hasattr(item, "update_from_model"):
+                        item.update_from_model()
                 return
 
             # Lan sang rang buoc diem P1/P2/P3 (Relative / Null point / <Obj>.prop) ngay luc keo-tha.
@@ -2911,11 +2921,14 @@ class Widget(QGraphicsItem):
             if combined:
                 tokens.extend(t.strip().lower() for t in lt_ref.findall(combined))
                 tokens.extend(t.strip().lower() for t in dot_ref.findall(combined))
-            if getattr(item, "supports_point_binding", False):
-                mdl = getattr(item, "model", None)
-                if mdl is not None:
-                    pts = getattr(item, "point_names", ("P1", "P2"))
-                    tokens.extend(point_binding_targets(mdl, pts))
+            mdl = getattr(item, "model", None)
+            if mdl is not None:
+                cs_tok = str(mdl.get(ATTR_COORDSYS) or mdl.get("coordSys") or "").strip().lower()
+                if cs_tok:
+                    tokens.append(cs_tok)
+            if getattr(item, "supports_point_binding", False) and mdl is not None:
+                pts = getattr(item, "point_names", ("P1", "P2"))
+                tokens.extend(point_binding_targets(mdl, pts))
             for token in tokens:
                 if not token:
                     continue
