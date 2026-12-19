@@ -162,6 +162,20 @@ class PMEEngine(QObject):
     def is_replaying(self) -> bool:
         return self.state == SIM_STATE_REPLAYING
 
+    @staticmethod
+    def _extract_legacy_script_end_time(script: str) -> Optional[float]:
+        """Đọc mốc `tEnde` trong kịch bản chuẩn do JPAKMA tự sinh cũ (`tEnde := X;` + `if (t > tEnde) then break;`)."""
+        if not script:
+            return None
+        import re
+        if not re.search(r"if\s*\(\s*t\s*>\s*tEnde\s*\)\s*then\s*break\b", script):
+            return None
+        m = re.search(r"(?m)^\s*tEnde\s*:=\s*([0-9]+(?:\.[0-9]+)?)\s*;", script)
+        if not m:
+            return None
+        val = float(m.group(1))
+        return val if math.isfinite(val) else None
+
     def get_time_limit(self) -> tuple[Optional[float], bool]:
         """Trả về ``(t_end_display, is_endless)`` cho huy hiệu trạng thái trên Canvas."""
         if self._interactive_active or self.is_replaying():
@@ -169,7 +183,20 @@ class PMEEngine(QObject):
         if self._is_script_driven():
             from pme.execution_mode import should_auto_generate_script
             settings = getattr(self.doc, "settings", None) if self.doc is not None else None
-            if settings is None or not should_auto_generate_script(self.doc):
+            if settings is None:
+                return (None, False)
+            if not should_auto_generate_script(self.doc):
+                auto_flag = (
+                    bool(settings.get_bool(ATTR_AUTO_SCRIPT, True))
+                    if hasattr(settings, "get_bool")
+                    else bool(settings.get(ATTR_AUTO_SCRIPT, True))
+                )
+                if auto_flag:
+                    legacy_end = self._extract_legacy_script_end_time(
+                        getattr(self.doc, "script_content", "") or ""
+                    )
+                    if legacy_end is not None:
+                        return (legacy_end, False)
                 return (None, False)
             params = ModelParameters(settings)
             times = None

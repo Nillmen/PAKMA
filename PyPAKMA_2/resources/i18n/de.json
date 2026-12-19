@@ -1367,7 +1367,8 @@
     "help_body": "Konfiguration der Projektoptionen:\n\n- Reiter Allgemein:\n  + Auto-Skript: Erzeugt Simulationsgleichungen automatisch aus den Modellknoten.\n  + Modell im Animationsfenster: Zeigt PM-Modellknoten direkt im Reiter Animation.\n  + Stempeln: Hinterlässt alle N Simulationsschritte eine sichtbare Spur der bewegten Formen.\n\n- Reiter Berechnung:\n  + Integrationsverfahren: Euler oder Runge-Kutta 4. Ordnung (RK4) als numerischer ODE-Löser.\n  + Zeiteinstellungen: Startzeit (t0), Inkrement (dt) und Endzeit (tEnde).\n  + Implizite Variable: Name der unabhängigen Zeitkoordinate (Standard 't').",
     "ext_legacy_warning": "Ältere PASCL-Erweiterungen (schreibgeschützt). Aktivieren Sie zum Bearbeiten 'Skript-Reiter anzeigen' in den Einstellungen und wechseln Sie zum Reiter Skript.",
     "ext_clear_legacy": "Erweiterungen löschen",
-    "ext_legacy_cleared": "Alte Erweiterungen gelöscht. Zum Speichern OK klicken."
+    "ext_legacy_cleared": "Alte Erweiterungen gelöscht. Zum Speichern OK klicken.",
+    "calc_manual_script_note": "Dieses Projekt führt ein manuelles PASCL-Skript aus (nicht automatisch erzeugt). Die folgenden Berechnungseinstellungen werden nicht angewendet."
   },
   "file": {
     "err_not_found": "Datei nicht gefunden: {path}",

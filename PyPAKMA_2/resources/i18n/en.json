@@ -1367,7 +1367,8 @@
     "help_body": "Project Options Configuration:\n\n- General Tab:\n  + Auto Script: Generates simulation equations automatically from model nodes.\n  + Model in animation panel: Shows PM Model Nodes directly on Tab Animation.\n  + Stamping: Leave visual trail of moving shapes every N simulation steps.\n\n- Calculation Tab:\n  + Integration Method: Euler vs 4th-order Runge-Kutta (RK4) numerical ODE solver.\n  + Time Settings: Start time (t0), step increment (dt), and final time.\n  + Implicit Variable: Independent time coordinate name (default 't').",
     "ext_legacy_warning": "Legacy PASCL extensions (view-only). To edit, enable 'Show Script tab' in Settings and use the Script tab.",
     "ext_clear_legacy": "Clear extensions",
-    "ext_legacy_cleared": "Legacy extensions cleared. Click OK to save."
+    "ext_legacy_cleared": "Legacy extensions cleared. Click OK to save.",
+    "calc_manual_script_note": "This project runs a manual PASCL script (not auto-generated). Calculation settings below are not applied."
   },
   "file": {
     "err_not_found": "File not found: {path}",

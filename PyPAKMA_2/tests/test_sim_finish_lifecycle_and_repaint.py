@@ -316,13 +316,71 @@ def test_get_time_limit_auto_generated_vs_manual_script(qtbot):
     assert eng.get_time_limit() == (None, False)
     eng.state = SIM_STATE_STOPPED
 
-    # Script viết tay (autoScript = 0, như kanone.pap) -> luôn (None, False)
+    # Script viết tay (autoScript = 0, như kanone.pap / sinusbommel.pap) -> luôn (None, False)
     doc.settings.put(ATTR_AUTO_SCRIPT, 0)
     assert eng._is_script_driven() is True
     doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_END_TIME)
     assert eng.get_time_limit() == (None, False)
     doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_NEVER)
     assert eng.get_time_limit() == (None, False)
+
+    # Kịch bản chuẩn JPAKMA cũ (autoScript = 1, không PM/Extensions, có tEnde + if (t > tEnde) then break)
+    doc_leg = Document()
+    doc_leg.settings.put(ATTR_AUTO_SCRIPT, 1)
+    doc_leg.script_content = "t0 := 0.0;\ntEnde := 20.0;\nloop timed begin\n  t := t + 0.1;\n  if (t > tEnde) then break;\nend\n"
+    eng_leg = PMEEngine(doc_leg)
+    assert eng_leg.get_time_limit() == (20.0, False)
+
+    # Đổi sang vòng lặp viết tay không có tEnde -> (None, False)
+    doc_leg.script_content = "for i:=0 to 200 do timed(50) begin t := i/10.0; end"
+    assert eng_leg.get_time_limit() == (None, False)
+
+
+def test_project_options_manual_script_banner_and_disable_calc(qtbot, monkeypatch):
+    """Tab Calculation hiện banner và làm mờ khi chạy script PASCL thủ công; bật lại tự sinh thì mở lại."""
+    from PyQt6.QtWidgets import QMessageBox
+    from util.constants import SCRIPT_MODE_ODE, SCRIPT_MODE_AUTO
+
+    doc = Document()
+    doc.settings.put(ATTR_AUTO_SCRIPT, 0)
+    doc.settings.put(ATTR_START_TIME, "5.0")
+    doc.settings.put(ATTR_END_TIME, "0.0")  # Giá trị cũ lệch start/end không được chặn OK khi đang disabled
+    doc.settings.put(ATTR_BREAK_OPTION, BREAK_OPTION_END_TIME)
+    doc.script_content = "for i:=0 to 200 do timed(50) begin t := i/10.0; end"
+
+    dlg = ProjectOptionsDialog(doc.settings)
+    qtbot.addWidget(dlg)
+    assert dlg.manual_script_banner.isHidden() is False
+    for grp in (dlg.grp_solver, dlg.grp_time, dlg.grp_break, dlg.grp_var):
+        assert grp.isEnabled() is False
+
+    # Đổi chế độ chạy sang ODE -> ẩn banner và mở lại tab Calculation
+    idx_ode = dlg.combo_script_mode.findData(SCRIPT_MODE_ODE)
+    dlg.combo_script_mode.setCurrentIndex(idx_ode)
+    assert dlg.manual_script_banner.isHidden() is True
+    assert dlg.grp_time.isEnabled() is True
+
+    # Trả về Auto -> tắt lại, bấm OK vẫn giữ nguyên giá trị gốc và không báo lỗi
+    dlg.combo_script_mode.setCurrentIndex(dlg.combo_script_mode.findData(SCRIPT_MODE_AUTO))
+    assert dlg.manual_script_banner.isHidden() is False
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **kw: warnings.append(a))
+    dlg.save_and_accept()
+    assert warnings == []
+    assert doc.settings.get(ATTR_END_TIME) == "0.0"
+
+    # Dự án có setupScript + autoScript = 1 -> Calculation hoạt động; bỏ tick autoScript -> khóa ngay
+    doc2 = Document()
+    doc2.settings.put(ATTR_AUTO_SCRIPT, 1)
+    doc2.settings.put(ATTR_SETUP_SCRIPT, "x := 1;")
+    doc2.script_content = "loop timed begin break; end"
+    dlg2 = ProjectOptionsDialog(doc2.settings)
+    qtbot.addWidget(dlg2)
+    assert dlg2.manual_script_banner.isHidden() is True
+    assert dlg2.grp_time.isEnabled() is True
+    dlg2.cb_auto_script.setChecked(False)
+    assert dlg2.manual_script_banner.isHidden() is False
+    assert dlg2.grp_time.isEnabled() is False
 
 
 def test_widget_view_partial_paint_preserves_old_dirty_region(qtbot):

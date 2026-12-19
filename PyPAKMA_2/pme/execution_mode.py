@@ -175,6 +175,55 @@ def is_script_driven(doc: Any) -> bool:
     return not has_pm_widgets(doc)
 
 
+def is_manual_script(
+    doc: Any,
+    *,
+    auto_script: Optional[bool] = None,
+    script_mode: Optional[str] = None,
+) -> bool:
+    """True khi dự án chạy kịch bản PASCL thủ công (không tự sinh từ Calculation tab).
+
+    Cho phép truyền `auto_script` / `script_mode` đang chọn trên UI (chưa bấm OK)
+    để `ProjectOptionsDialog` phản ánh trực tiếp trạng thái tab Calculation.
+    """
+    if doc is None:
+        return False
+    if auto_script is None and script_mode is None:
+        return is_script_driven(doc) and not should_auto_generate_script(doc)
+    script_content = getattr(doc, "script_content", "") or ""
+    if not script_content.strip():
+        return False
+    settings = getattr(doc, "settings", None)
+    eff_mode = (script_mode or get_script_mode(doc)).strip().lower()
+    if eff_mode not in VALID_SCRIPT_MODES:
+        eff_mode = SCRIPT_MODE_AUTO
+    if eff_mode == SCRIPT_MODE_ODE:
+        return False
+    eff_auto = (
+        bool(auto_script)
+        if auto_script is not None
+        else _get_settings_bool(settings, ATTR_AUTO_SCRIPT, True)
+    )
+    has_table = has_active_data_table(doc)
+    if eff_mode == SCRIPT_MODE_AUTO and has_table:
+        return False
+    has_pm = has_pm_widgets(doc)
+    has_oc = has_pascl_onchange(doc)
+    would_script = (
+        eff_mode == SCRIPT_MODE_SCRIPT
+        or not eff_auto
+        or has_extension_scripts(doc, include_all=False)
+        or has_oc
+        or not has_pm
+    )
+    would_autogen = (
+        eff_auto
+        and not has_table
+        and (has_pm or has_oc or has_extension_scripts(doc, include_all=True))
+    )
+    return would_script and not would_autogen
+
+
 def has_event_rules(doc: Any) -> bool:
     """Du an co it nhat 1 luat su kien khong code (__SETTINGS__.eventRules) dang bat."""
     if doc is None:

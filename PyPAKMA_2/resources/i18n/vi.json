@@ -1367,7 +1367,8 @@
     "help_body": "Cấu hình Tùy chọn Dự án:\n\n- Tab Tổng quát:\n  + Kịch bản tự động: Tự sinh phương trình mô phỏng từ các node của mô hình.\n  + Model trong bảng animation: Hiển thị trực tiếp các node PM Model trên Tab Animation.\n  + Vệt quỹ đạo: Để lại vệt hình ảnh của các hình chuyển động sau mỗi N bước mô phỏng.\n\n- Tab Tính toán:\n  + Phương pháp tích phân: Bộ giải ODE số Euler so với Runge-Kutta cấp 4 (RK4).\n  + Cài đặt thời gian: Thời gian bắt đầu (t0), bước nhảy (dt) và thời gian kết thúc.\n  + Biến ẩn: Tên tọa độ thời gian độc lập (mặc định 't').",
     "ext_legacy_warning": "Mã mở rộng PASCL cũ (chỉ xem). Để chỉnh sửa, hãy bật 'Hiện tab Script' trong Cài đặt và mở tab Script.",
     "ext_clear_legacy": "Xóa mã mở rộng",
-    "ext_legacy_cleared": "Đã xóa mã mở rộng cũ. Bấm OK để lưu."
+    "ext_legacy_cleared": "Đã xóa mã mở rộng cũ. Bấm OK để lưu.",
+    "calc_manual_script_note": "Dự án này đang chạy kịch bản PASCL thủ công (không tự sinh). Các cài đặt tính toán bên dưới không được áp dụng."
   },
   "file": {
     "err_not_found": "Không tìm thấy tệp: {path}",

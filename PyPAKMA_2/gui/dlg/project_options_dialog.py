@@ -7,7 +7,7 @@ Toàn bộ kiểu dáng được chuẩn hóa theo Pure Code UI và hệ thống
 """
 from typing import Optional, Callable
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
+    QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QFrame,
     QLineEdit, QPushButton, QCheckBox, QRadioButton, QButtonGroup,
     QComboBox, QTabWidget, QGroupBox, QWidget, QMessageBox, QApplication
 )
@@ -163,6 +163,7 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         grp_script = QGroupBox(tr('projopt.grp_script', GRP_SCRIPT))
         box_script = QVBoxLayout(grp_script)
         self.cb_auto_script = QCheckBox(tr('projopt.auto_script', LBL_AUTO_SCRIPT))
+        self.cb_auto_script.toggled.connect(self._sync_calculation_availability)
         box_script.addWidget(self.cb_auto_script)
 
         row_loop = QHBoxLayout()
@@ -178,6 +179,7 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         self.combo_script_mode.addItem(tr('projopt.script_mode_auto', SCRIPT_MODE_LBL_AUTO), SCRIPT_MODE_AUTO)
         self.combo_script_mode.addItem(tr('projopt.script_mode_ode', SCRIPT_MODE_LBL_ODE), SCRIPT_MODE_ODE)
         self.combo_script_mode.addItem(tr('projopt.script_mode_script', SCRIPT_MODE_LBL_SCRIPT), SCRIPT_MODE_SCRIPT)
+        self.combo_script_mode.currentIndexChanged.connect(self._sync_calculation_availability)
         row_mode.addWidget(self.combo_script_mode)
         box_script.addLayout(row_mode)
 
@@ -227,8 +229,27 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(10)
 
+        # Banner cảnh báo khi dự án chạy kịch bản PASCL thủ công (dùng chung QSS #LegacyScriptBanner)
+        self.manual_script_banner = QFrame(widget)
+        self.manual_script_banner.setObjectName("LegacyScriptBanner")
+        hl_manual = QHBoxLayout(self.manual_script_banner)
+        hl_manual.setContentsMargins(8, 6, 8, 6)
+        self.lbl_manual_script_warn = QLabel(
+            tr(
+                'projopt.calc_manual_script_note',
+                "This project runs a manual PASCL script (not auto-generated). "
+                "Calculation settings below are not applied.",
+            ),
+            self.manual_script_banner,
+        )
+        self.lbl_manual_script_warn.setWordWrap(True)
+        hl_manual.addWidget(self.lbl_manual_script_warn)
+        self.manual_script_banner.hide()
+        layout.addWidget(self.manual_script_banner, 0, 0, 1, 2)
+
         # Group 1: Integration method (ODE Solver)
         grp_solver = QGroupBox(tr('projopt.grp_solver_method', GRP_SOLVER_METHOD))
+        self.grp_solver = grp_solver
         box_solver = QVBoxLayout(grp_solver)
         self.btn_group_solver = QButtonGroup(self)
         self.rb_euler = QRadioButton(tr('projopt.solver_euler', SOLVER_EULER))
@@ -240,10 +261,11 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         box_solver.addWidget(self.rb_euler)
         box_solver.addWidget(self.rb_euler_enh)
         box_solver.addWidget(self.rb_runge_kutta)
-        layout.addWidget(grp_solver, 0, 0)
+        layout.addWidget(grp_solver, 1, 0)
 
         # Group 2: Time settings (t0, dt, tEnd, SpeedUp)
         grp_time = QGroupBox(tr('projopt.grp_time_settings', GRP_TIME_SETTINGS))
+        self.grp_time = grp_time
         grid_time = QGridLayout(grp_time)
         grid_time.addWidget(QLabel(tr('projopt.start_time', LBL_START_TIME)), 0, 0)
         self.txt_start_time = NumberLineEdit(None, "0.0", kind="float", allow_empty=True)
@@ -260,10 +282,11 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         grid_time.addWidget(QLabel(tr('projopt.time_speed_up', LBL_TIME_SPEED_UP)), 3, 0)
         self.txt_speed_up = NumberLineEdit(None, "1.0", kind="float", allow_empty=True)
         grid_time.addWidget(self.txt_speed_up, 3, 1)
-        layout.addWidget(grp_time, 0, 1)
+        layout.addWidget(grp_time, 1, 1)
 
         # Group 3: Break condition
         grp_break = QGroupBox(tr('projopt.grp_break_condition', GRP_BREAK_CONDITION))
+        self.grp_break = grp_break
         box_break = QVBoxLayout(grp_break)
         self.btn_group_break = QButtonGroup(self)
         self.rb_break_end = QRadioButton(tr('projopt.break_end', LBL_BREAK_END))
@@ -290,10 +313,11 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         self.rb_break_cond.toggled.connect(self._sync_break_controls)
         self.rb_break_never.toggled.connect(self._sync_break_controls)
         self._sync_break_controls()
-        layout.addWidget(grp_break, 1, 0)
+        layout.addWidget(grp_break, 2, 0)
 
         # Group 4: Implicit variable
         grp_var = QGroupBox(tr('projopt.grp_implicit_var', GRP_IMPLICIT_VAR))
+        self.grp_var = grp_var
         box_var = QVBoxLayout(grp_var)
         row_var = QHBoxLayout()
         row_var.addWidget(QLabel(tr('projopt.time_var', LBL_TIME_VAR)))
@@ -304,17 +328,43 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         row_var.addWidget(self.txt_implicit_var)
         row_var.addStretch()
         box_var.addLayout(row_var)
-        layout.addWidget(grp_var, 1, 1)
+        layout.addWidget(grp_var, 2, 1)
+        layout.setRowStretch(0, 0)
+        layout.setRowStretch(1, 1)
+        layout.setRowStretch(2, 1)
 
         return widget
 
+    def _is_manual_script_mode(self) -> bool:
+        """True khi dự án đang chạy kịch bản PASCL thủ công theo trạng thái hiện tại trên hộp thoại."""
+        doc = getattr(self.settings_model, "doc", None) if self.settings_model is not None else None
+        if doc is None:
+            return False
+        from pme.execution_mode import is_manual_script
+        return is_manual_script(
+            doc,
+            auto_script=self.cb_auto_script.isChecked(),
+            script_mode=self.combo_script_mode.currentData() or SCRIPT_MODE_AUTO,
+        )
+
+    def _sync_calculation_availability(self, *_args):
+        """Hiện ghi chú và làm mờ tab Calculation khi dự án chạy kịch bản PASCL thủ công."""
+        if not hasattr(self, "manual_script_banner"):
+            return
+        manual = self._is_manual_script_mode()
+        self.manual_script_banner.setVisible(manual)
+        for grp in (self.grp_solver, self.grp_time, self.grp_break, self.grp_var):
+            grp.setEnabled(not manual)
+        self._sync_break_controls()
+
     def _sync_break_controls(self, *_args):
         """Chỉ bật ô End time khi chọn `t > end time` và ô Condition khi chọn `Condition`."""
+        manual = self._is_manual_script_mode()
         use_end = self.rb_break_end.isChecked()
         use_cond = self.rb_break_cond.isChecked()
         self.txt_end_time.setEnabled(use_end)
         self.txt_break_cond.setEnabled(use_cond)
-        self.txt_break_cond.set_validation_enabled(use_cond)
+        self.txt_break_cond.set_validation_enabled(use_cond and not manual)
 
     def load_from_model(self, model: SettingsModel):
         """Đọc và nạp các giá trị từ SettingsModel vào các trường giao diện."""
@@ -374,6 +424,7 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         # an- (implicit_var). Dung `allowed == model` de validator khong bao
         # "not connected" (trường hợp này là scope toan cuc, khong co ket noi).
         self._refresh_break_condition_variables()
+        self._sync_calculation_availability()
 
     def _sync_extensions_tab_visibility(self, show: bool) -> None:
         """An tab Extensions tren du an moi; chi hien khi tep .pap co ma mo rong PASCL."""
@@ -477,18 +528,19 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
             return
         problems = []
         first_wid = None
-        ok, msg = check_positive(self.txt_time_step)
-        if not ok:
-            problems.append(msg)
-            first_wid = self.txt_time_step
-        if self.rb_break_end.isChecked():
-            ok, msg = check_min_lt_max(self.txt_start_time, self.txt_end_time)
+        if not self._is_manual_script_mode():
+            ok, msg = check_positive(self.txt_time_step)
             if not ok:
-                problems.append(tr("numeric.err_end_le_start",
-                    "End must be greater than start (got {end} <= {start})",
-                    end=parse_number(self.txt_end_time.text(), 0.0),
-                    start=parse_number(self.txt_start_time.text(), 0.0)))
-                first_wid = first_wid or self.txt_end_time
+                problems.append(msg)
+                first_wid = self.txt_time_step
+            if self.rb_break_end.isChecked():
+                ok, msg = check_min_lt_max(self.txt_start_time, self.txt_end_time)
+                if not ok:
+                    problems.append(tr("numeric.err_end_le_start",
+                        "End must be greater than start (got {end} <= {start})",
+                        end=parse_number(self.txt_end_time.text(), 0.0),
+                        start=parse_number(self.txt_start_time.text(), 0.0)))
+                    first_wid = first_wid or self.txt_end_time
         if problems:
             QMessageBox.warning(
                 self, tr("dialog.save_guard_title"), "\n".join(problems))
