@@ -320,13 +320,30 @@ class MultiVectorWidget(Widget):
             return self.mapToScene(self._p_from)
         if prop in ("endx", "endy", "end"):
             return self.mapToScene(self._p_to)
-        if prop in ("middlex", "middley", "middle"):
+        if prop in ("center", "middlex", "middley", "middle"):
             mid = QPointF(
                 (self._p_from.x() + self._p_to.x()) / 2.0,
                 (self._p_from.y() + self._p_to.y()) / 2.0,
             )
             return self.mapToScene(mid)
         return super().get_anchor_scene_pos(anchor)
+
+    def relative_ref_points(self) -> list:
+        return [
+            ("P1", "P1 (Start)"),
+            ("Center", "Center (Middle)"),
+            ("P2", "P2 (End)"),
+        ]
+
+    def canonical_ref_point(self, ref_point: str) -> str:
+        low = (ref_point or "").strip().lower()
+        if low == "start":
+            return "P1"
+        if low == "end":
+            return "P2"
+        if low == "middle":
+            return "Center"
+        return (ref_point or "").strip()
 
     def boundingRect(self) -> QRectF:
         """Khu vực bao quanh động bao phủ toàn bộ đường chuẩn, các thân vector và ngọn."""
@@ -492,6 +509,10 @@ class MultiVectorWidget(Widget):
             self.update_from_model()
 
         super().mouseReleaseEvent(event)
+
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import segment_marker_specs
+        return segment_marker_specs(self, self._p_from, self._p_to)
 
     def create_property_dialog(self, parent=None):
         """Hộp thoại thuộc tính cho MultiVectorWidget.

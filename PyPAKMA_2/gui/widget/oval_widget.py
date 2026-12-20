@@ -233,6 +233,10 @@ class OvalWidget(Widget):
 
         painter.restore()
 
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import bbox_marker_specs
+        return bbox_marker_specs(self, self.rect())
+
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (Geometry, Display, Coordinate system).
         Ảnh được tách riêng sang đối tượng ImageWidget; OvalWidget vẫn giữ

@@ -274,6 +274,8 @@ class WidgetPanel(QGraphicsScene):
         self._show_names = False
         self._name_owner = None
         self._name_tags = {}
+        self._point_marker_overlay = None
+        self.selectionChanged.connect(self.sync_point_markers)
         self.grid_size = DEFAULT_GRID_SIZE
         self.current_tool = Icons.POINTER
         self._arrow_source: Optional[Widget] = None
@@ -339,6 +341,8 @@ class WidgetPanel(QGraphicsScene):
             self.set_tool(Icons.POINTER)
         if hasattr(self, "_clear_name_tags"):
             self._clear_name_tags()
+        if hasattr(self, "_clear_point_markers"):
+            self._clear_point_markers()
         cp = getattr(self, "command_processor", None)
         if cp is not None and hasattr(cp, "clear"):
             cp.clear()
@@ -731,6 +735,43 @@ class WidgetPanel(QGraphicsScene):
                     self.addItem(tag)
                 tag.sync_from_owner()
 
+    def _clear_point_markers(self):
+        """Gỡ lớp phủ nhãn điểm P1/P2 khỏi scene (khi reset/clear)."""
+        ov = getattr(self, "_point_marker_overlay", None)
+        self._point_marker_overlay = None
+        if ov is None:
+            return
+        from PyQt6 import sip
+        if not sip.isdeleted(ov):
+            if ov.scene() is self:
+                self.removeItem(ov)
+
+    def sync_point_markers(self):
+        """Đồng bộ lớp phủ nhãn P1/P2/P3/P1..PN ở tầng trên cùng (z=99950, không bao giờ bị hình đè)."""
+        from PyQt6 import sip
+        if sip.isdeleted(self):
+            return
+        ov = getattr(self, "_point_marker_overlay", None)
+        if ov is not None and sip.isdeleted(ov):
+            ov = None
+            self._point_marker_overlay = None
+        try:
+            has_sel = bool(self.selectedItems())
+        except RuntimeError:
+            return
+        if not has_sel:
+            if ov is not None:
+                ov.clear_markers()
+            return
+        if ov is None:
+            from gui.widget.point_marker_overlay import PointMarkerOverlayItem
+            ov = PointMarkerOverlayItem()
+            self._point_marker_overlay = ov
+            self.addItem(ov)
+        elif ov.scene() is not self:
+            self.addItem(ov)
+        ov.sync_from_scene(self)
+
     def drawForeground(self, painter: QPainter, rect: QRectF):
         """Nhãn tên phần tử nay dùng ElementNameTagItem (QGraphicsItem riêng -> 0 vết hằn)."""
         super().drawForeground(painter, rect)
@@ -1121,15 +1162,18 @@ class WidgetPanel(QGraphicsScene):
     def item_with_own_menu(self, scene_pos: QPointF):
         """Item trên cùng tại `scene_pos` tự có menu ngữ cảnh, hoặc None.
 
-        Nhận diện bằng cách so handler của lớp với bản mặc định của QGraphicsItem:
-        item nào không tự làm gì với menu (ResizeHandle, khung chọn...) thì bỏ qua
-        để còn rơi xuống các item bên dưới.
+        Kiểm tra MRO Python thay vì so `is QGraphicsItem.contextMenuEvent` vì PyQt6/SIP
+        tạo descriptor mới trên từng lớp con (khiến ResizeHandle / overlay không vượt qua phép `is`).
         """
-        from PyQt6.QtWidgets import QGraphicsItem
-        default_handler = QGraphicsItem.contextMenuEvent
         for item in self.items(scene_pos):        # item trên cùng duoc liet ke truoc
-            handler = getattr(type(item), "contextMenuEvent", None)
-            if handler is None or handler is default_handler:
+            if getattr(item, "_is_point_marker_overlay", False):
+                continue
+            has_custom_menu = any(
+                "contextMenuEvent" in cls.__dict__
+                for cls in type(item).__mro__
+                if not getattr(cls, "__module__", "").startswith("PyQt6.")
+            )
+            if not has_custom_menu:
                 continue
             return item
         return None

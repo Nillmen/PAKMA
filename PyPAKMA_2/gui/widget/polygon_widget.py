@@ -192,6 +192,22 @@ class PolygonWidget(Widget):
                 return self.mapToScene(pts[idx])
         return super().get_anchor_scene_pos(anchor)
 
+    def relative_ref_points(self) -> list:
+        """Đa giác: đủ các đỉnh P1..PN cộng 9 điểm hộp bao chuẩn."""
+        verts = [(p, p) for p in (getattr(self, "point_names", ()) or ())]
+        box = [
+            ("Center", "Center"),
+            ("TopLeft", "TopLeft"),
+            ("Top", "Top"),
+            ("TopRight", "TopRight"),
+            ("Left", "Left"),
+            ("Right", "Right"),
+            ("BottomLeft", "BottomLeft"),
+            ("Bottom", "Bottom"),
+            ("BottomRight", "BottomRight"),
+        ]
+        return verts + box
+
     def uses_vertex_formulas(self) -> bool:
         """True nếu đa giác đang cấu hình công thức riêng theo từng đỉnh (Vertices)."""
         mdl = getattr(self, "model", None)
@@ -553,6 +569,7 @@ class PolygonWidget(Widget):
         self._hover_edge = -1
         for h in self.handles:
             h.setVisible(False)
+        self._sync_point_markers()
         self.update()
 
     def end_vertex_edit(self):
@@ -566,6 +583,7 @@ class PolygonWidget(Widget):
         self._hover_edge = -1
         self.setCursor(Qt.CursorShape.ArrowCursor)
         self._update_handles_visibility()
+        self._sync_point_markers()
         self.update()
 
     def _update_hover(self, local: QPointF):
@@ -586,6 +604,7 @@ class PolygonWidget(Widget):
             self.setCursor(Qt.CursorShape.CrossCursor)
         else:
             self.setCursor(Qt.CursorShape.ArrowCursor)
+        self._sync_point_markers()
         self.update()
 
     def _insert_vertex_at_edge(self, edge_index: int, point: pg.Point) -> int:
@@ -701,6 +720,7 @@ class PolygonWidget(Widget):
         pts[index] = QPointF(local)
         self._write_points(pts)
         self._sync_bounds_to_points()
+        self._sync_point_markers()
 
     def _finish_vertex_drag(self):
         old = self._drag_state
@@ -1006,6 +1026,22 @@ class PolygonWidget(Widget):
                 painter.setPen(QPen(QColor(COLOR_HANDLE_BORDER), HANDLE_BORDER_WIDTH))
             painter.drawRect(QRectF(p.x() - half, p.y() - half,
                                     POLYGON_VERTEX_HANDLE_SIZE, POLYGON_VERTEX_HANDLE_SIZE))
+
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import polygon_marker_specs
+        poly = self.get_points()
+        hot_index = (
+            (self._drag_index if self._drag_index >= 0 else self._hover_index)
+            if self._vertex_edit_mode else -1
+        )
+        pts_list = [poly.at(i) for i in range(poly.count())]
+        return polygon_marker_specs(
+            self,
+            pts_list,
+            closed=self._is_closed(),
+            highlight_index=hot_index,
+            draw_dots=not self._vertex_edit_mode,
+        )
 
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho PolygonWidget (Ort, Winkel, Farb,

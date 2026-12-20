@@ -533,6 +533,10 @@ class ScaleWidget(Widget):
     # ------------------------------------------------------------------
     # Vẽ kiểu tsSkala: vạch chia theo giá trị + đơn vị + tên phần tử tham chiếu
     # ------------------------------------------------------------------
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import bbox_marker_specs
+        return bbox_marker_specs(self, self.rect(), p1_side="left")
+
     def _paint_value_ticks(self, painter, p0, p1, vmin, vmax, span, major_len,
                            label_box, vertical, r, tick_col):
         """Vạch chia đặt tại bội số của bước chia (không chia đều khoảng)."""

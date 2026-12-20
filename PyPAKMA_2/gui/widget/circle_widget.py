@@ -141,9 +141,9 @@ class CircleWidget(ArrowWidget):
         """Tọa độ Scene của điểm neo (rotation-safe qua mapToScene)."""
         anch = (anchor or "center").strip().lower()
         r = self.radius()
-        if anch in ("center", "centerx", "centery", "startx", "starty"):
+        if anch in ("center", "centerx", "centery", "start", "startx", "starty", "p1"):
             return self.mapToScene(self.p_from)
-        if anch in ("endx", "endy"):
+        if anch in ("end", "endx", "endy", "p2"):
             return self.mapToScene(self.p_to)
         if anch in ("left", "leftx", "lefty"):
             return self.mapToScene(QPointF(-r, 0.0))
@@ -153,7 +153,7 @@ class CircleWidget(ArrowWidget):
             return self.mapToScene(QPointF(0.0, -r))
         if anch in ("bottom", "bottomx", "bottomy"):
             return self.mapToScene(QPointF(0.0, r))
-        if anch in ("middlex", "middley"):
+        if anch in ("middle", "middlex", "middley"):
             mid = QPointF((self.p_from.x() + self.p_to.x()) / 2.0,
                           (self.p_from.y() + self.p_to.y()) / 2.0)
             return self.mapToScene(mid)
@@ -161,15 +161,38 @@ class CircleWidget(ArrowWidget):
         # hop bao nhu vat khoi. d = r/sqrt(2) -> |(d, d)| = r.
         d = r / math.sqrt(2.0)
         corners = {
-            "topleftx": (-d, -d), "toplefty": (-d, -d),
-            "toprightx": (d, -d), "toprighty": (d, -d),
-            "bottomleftx": (-d, d), "bottomlefty": (-d, d),
-            "bottomrightx": (d, d), "bottomrighty": (d, d),
+            "topleft": (-d, -d), "topleftx": (-d, -d), "toplefty": (-d, -d),
+            "topright": (d, -d), "toprightx": (d, -d), "toprighty": (d, -d),
+            "bottomleft": (-d, d), "bottomleftx": (-d, d), "bottomlefty": (-d, d),
+            "bottomright": (d, d), "bottomrightx": (d, d), "bottomrighty": (d, d),
         }
         if anch in corners:
             px, py = corners[anch]
             return self.mapToScene(QPointF(px, py))
         return super().get_anchor_scene_pos(anchor)
+
+    def relative_ref_points(self) -> list:
+        """Circle: gộp P1 vào Center (P1) để hết trùng lặp; đủ 8 điểm trên vành (gồm 4 góc 45°) + P2."""
+        return [
+            ("Center", "Center (P1)"),
+            ("P2", "Perimeter (P2)"),
+            ("Top", "Top"),
+            ("Bottom", "Bottom"),
+            ("Left", "Left"),
+            ("Right", "Right"),
+            ("TopLeft", "TopLeft (45°)"),
+            ("TopRight", "TopRight (45°)"),
+            ("BottomLeft", "BottomLeft (45°)"),
+            ("BottomRight", "BottomRight (45°)"),
+        ]
+
+    def canonical_ref_point(self, ref_point: str) -> str:
+        low = (ref_point or "").strip().lower()
+        if low in ("p1", "start"):
+            return "Center"
+        if low == "end":
+            return "P2"
+        return (ref_point or "").strip()
 
     # ------------------------------------------------------------------
     # Thuộc tính giao diện & Phong cách
@@ -292,6 +315,10 @@ class CircleWidget(ArrowWidget):
     # ------------------------------------------------------------------
     # Hộp thoại thuộc tính đa tab
     # ------------------------------------------------------------------
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import circle_marker_specs
+        return circle_marker_specs(self, self.p_from, self.p_to)
+
     def create_property_dialog(self, parent=None):
         """
         Tạo hộp thoại thuộc tính đa tab cho CircleWidget (PAKMA Delphi TKreis):

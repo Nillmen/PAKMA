@@ -240,6 +240,8 @@ class MainView(QWidget):
                 v = getattr(self, view_attr, None)
                 sc = getattr(v, "canvas_scene", None) if v is not None else None
                 if sc is not None:
+                    if key == KEY_POINT_MARKER_COLOR and hasattr(sc, "sync_point_markers"):
+                        sc.sync_point_markers()
                     sc.update()
 
     def _apply_script_tab_visibility(self):

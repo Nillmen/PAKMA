@@ -48,6 +48,10 @@ class ArrowWidget(Widget):
         from gui.dlg.ort_sheet import OrtSheet
         pd.add_sheet(OrtSheet(pd))
 
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import segment_marker_specs
+        return segment_marker_specs(self, self.p_from, self.p_to)
+
     def _draw_p1p2_markers(self, painter: QPainter):
         """Vẽ pill nhãn P1/P2 đẩy ra ngoài 2 đầu mút khi được chọn."""
         if not self.isSelected():
@@ -271,6 +275,7 @@ class ArrowWidget(Widget):
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self._sync_name_tag()
+        self._sync_point_markers()
         self.update()
 
         # Dinh vi lan cuoi sau khi tha diem mut (dam bao vat phu thuoc nam dung
@@ -378,6 +383,7 @@ class ArrowWidget(Widget):
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self._sync_name_tag()
+        self._sync_point_markers()
         self.update()
         return True
 
@@ -718,15 +724,33 @@ class ArrowWidget(Widget):
         endx/endy tro p_to, middlex/middley tro trung diem (== tam vat 2 mut).
         """
         prop = (anchor or "center").strip().lower()
-        if prop in ("startx", "starty"):
+        if prop in ("start", "startx", "starty"):
             return self.mapToScene(self.p_from)
-        if prop in ("endx", "endy"):
+        if prop in ("end", "endx", "endy"):
             return self.mapToScene(self.p_to)
-        if prop in ("center", "middlex", "middley"):
+        if prop in ("center", "middle", "middlex", "middley"):
             mid = QPointF((self.p_from.x() + self.p_to.x()) / 2.0,
                           (self.p_from.y() + self.p_to.y()) / 2.0)
             return self.mapToScene(mid)
         return super().get_anchor_scene_pos(anchor)
+
+    def relative_ref_points(self) -> list:
+        """Đối tượng 2 đầu mút: 3 điểm hình học rõ ràng P1 (Start), Center (Middle), P2 (End)."""
+        return [
+            ("P1", "P1 (Start)"),
+            ("Center", "Center (Middle)"),
+            ("P2", "P2 (End)"),
+        ]
+
+    def canonical_ref_point(self, ref_point: str) -> str:
+        low = (ref_point or "").strip().lower()
+        if low == "start":
+            return "P1"
+        if low == "end":
+            return "P2"
+        if low == "middle":
+            return "Center"
+        return (ref_point or "").strip()
 
     @staticmethod
     def calc_anchor_scene_pos(target_widget: Widget, anchor: str = "center") -> QPointF:

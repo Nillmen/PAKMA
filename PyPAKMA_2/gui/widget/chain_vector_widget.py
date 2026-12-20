@@ -266,13 +266,28 @@ class ChainVectorWidget(Widget):
             return self.mapToScene(self._origin)
         if prop in ("endx", "endy", "end"):
             return self.mapToScene(end_pt)
-        if prop in ("middlex", "middley", "middle"):
+        if prop in ("center", "middlex", "middley", "middle"):
             mid = QPointF(
                 (self._origin.x() + end_pt.x()) / 2.0,
                 (self._origin.y() + end_pt.y()) / 2.0,
             )
             return self.mapToScene(mid)
         return super().get_anchor_scene_pos(anchor)
+
+    def relative_ref_points(self) -> list:
+        return [
+            ("P1", "P1 (Start)"),
+            ("Center", "Center (Middle)"),
+            ("End", "End (Tip)"),
+        ]
+
+    def canonical_ref_point(self, ref_point: str) -> str:
+        low = (ref_point or "").strip().lower()
+        if low == "start":
+            return "P1"
+        if low == "middle":
+            return "Center"
+        return (ref_point or "").strip()
 
     def boundingRect(self) -> QRectF:
         return self._bounding_rect

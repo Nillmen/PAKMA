@@ -112,38 +112,42 @@ def collect_target_object_names(owner_widget) -> List[str]:
     return sorted(names, key=str.lower)
 
 
-def ref_points_for_target(owner_widget, target_name: str, fallback_points=REF_POINTS) -> List[str]:
-    """Danh sách điểm mốc hợp lệ (P1..PN + neo Center/Top/Bottom/Left/Right) của vật đích."""
+def ref_point_entries_for_target(owner_widget, target_name: str, fallback_points=REF_POINTS) -> List[Tuple[str, str]]:
+    """Danh sách (stored_key, display_label) chuẩn hóa, không trùng lặp của vật đích."""
     target_w = find_scene_widget(owner_widget, target_name)
-    choices: List[str] = []
+    choices: List[Tuple[str, str]] = []
     seen = set()
 
-    def _add(label: str):
-        low = label.strip().lower()
+    def _add(key: str, label: Optional[str] = None):
+        k = (key or "").strip()
+        low = k.lower()
         if low and low not in seen:
             seen.add(low)
-            choices.append(label)
+            choices.append((k, (label or k).strip()))
 
     if target_w is None:
         for p in (fallback_points if len(fallback_points) >= 2 else REF_POINTS):
             _add(p)
         for a in ANCHOR_REF_POINTS:
-            _add(a)
+            if a.lower() != "end":
+                _add(a)
         return choices
+
+    if hasattr(target_w, "relative_ref_points") and callable(target_w.relative_ref_points):
+        for entry in target_w.relative_ref_points():
+            if isinstance(entry, tuple) and len(entry) >= 2:
+                _add(entry[0], entry[1])
+            else:
+                _add(str(entry))
+        if choices:
+            return choices
 
     if getattr(target_w, "supports_point_binding", False):
         for p in getattr(target_w, "point_names", REF_POINTS):
             _add(p)
     if hasattr(target_w, "get_anchor_scene_pos"):
-        is_1d_arrow = (
-            hasattr(target_w, "p_from")
-            and hasattr(target_w, "p_to")
-            and not (hasattr(target_w, "radius") and callable(target_w.radius))
-        )
         for a in ANCHOR_REF_POINTS:
             alow = a.lower()
-            if is_1d_arrow and alow != "center":
-                continue
             try:
                 if target_w.get_anchor_scene_pos(alow) is not None:
                     _add(a)
@@ -155,15 +159,23 @@ def ref_points_for_target(owner_widget, target_name: str, fallback_points=REF_PO
     return choices
 
 
+def ref_points_for_target(owner_widget, target_name: str, fallback_points=REF_POINTS) -> List[str]:
+    """Danh sách khóa điểm mốc hợp lệ (không trùng lặp) của vật đích."""
+    return [key for key, _label in ref_point_entries_for_target(owner_widget, target_name, fallback_points=fallback_points)]
+
+
 def populate_ref_point_combo(combo: QComboBox, owner_widget, target_name: str,
                              preferred: Optional[str] = None, fallback_points=REF_POINTS):
-    """Cập nhật danh sách điểm mốc (P1..PN / Center / Top...) theo vật đích được chọn."""
+    """Cập nhật danh sách điểm mốc (không trùng, nhãn rõ ràng) theo vật đích được chọn."""
     keep = preferred if preferred is not None else str(combo.currentData() or "P1")
-    choices = ref_points_for_target(owner_widget, target_name, fallback_points=fallback_points)
+    target_w = find_scene_widget(owner_widget, target_name)
+    if target_w is not None and hasattr(target_w, "canonical_ref_point") and callable(target_w.canonical_ref_point):
+        keep = target_w.canonical_ref_point(keep)
+    entries = ref_point_entries_for_target(owner_widget, target_name, fallback_points=fallback_points)
     combo.blockSignals(True)
     combo.clear()
-    for ch in choices:
-        combo.addItem(ch, ch)
+    for key, label in entries:
+        combo.addItem(label, key)
     sel_idx = -1
     keep_low = (keep or "").strip().lower()
     for i in range(combo.count()):

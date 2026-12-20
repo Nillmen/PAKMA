@@ -42,8 +42,12 @@ POINT_MODES: Tuple[str, ...] = (
     MODE_RELTO,
 )
 REF_POINTS: Tuple[str, ...] = ("P1", "P2")
-# Các điểm neo hình học trực tiếp trên vật Animation (ngoài P1/P2/P3)
-ANCHOR_REF_POINTS: Tuple[str, ...] = ("Center", "Top", "Bottom", "Left", "Right")
+# Các điểm neo hình học trực tiếp trên vật Animation (đủ 9 điểm hộp bao/vành + End cho chuỗi vectơ)
+ANCHOR_REF_POINTS: Tuple[str, ...] = (
+    "Center", "TopLeft", "Top", "TopRight",
+    "Left", "Right", "BottomLeft", "Bottom", "BottomRight",
+    "End",
+)
 ANCHOR_REF_POINTS_LOWER = frozenset(p.lower() for p in ANCHOR_REF_POINTS)
 
 # Tham chiếu trực tiếp thuộc tính đối tượng hoạt hình trong var_x / var_y: "<Ball>.centerx"

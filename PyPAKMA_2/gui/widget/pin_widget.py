@@ -34,6 +34,9 @@ class PinWidget(Widget):
     # nhưng vẫn nhận công thức góc `angleterm` lúc mô phỏng.
     supports_angle_term = True
 
+    def relative_ref_points(self) -> list:
+        return [("Center", "Center")]
+
     def __init__(self, name: str = f"{GAUGE_PREFIX_PIN}1", parent=None,
                  width: float = PIN_DIAMETER, height: float = PIN_DIAMETER):
         super().__init__(name=name, parent=parent, width=width, height=height)

@@ -295,13 +295,13 @@ class Widget(QGraphicsItem):
         prop = (anchor or "center").strip().lower()
         if prop in ("centerx", "centery", "center", "x", "y"):
             local_pt = QPointF(cx, cy)
-        elif prop in ("topleftx", "toplefty"):
+        elif prop in ("topleft", "topleftx", "toplefty"):
             local_pt = QPointF(r.left(), r.top())
-        elif prop in ("toprightx", "toprighty"):
+        elif prop in ("topright", "toprightx", "toprighty"):
             local_pt = QPointF(r.right(), r.top())
-        elif prop in ("bottomleftx", "bottomlefty"):
+        elif prop in ("bottomleft", "bottomleftx", "bottomlefty"):
             local_pt = QPointF(r.left(), r.bottom())
-        elif prop in ("bottomrightx", "bottomrighty"):
+        elif prop in ("bottomright", "bottomrightx", "bottomrighty"):
             local_pt = QPointF(r.right(), r.bottom())
         elif prop in ("left", "leftx", "lefty"):
             local_pt = QPointF(r.left(), cy)
@@ -315,6 +315,61 @@ class Widget(QGraphicsItem):
             # Token không thuộc neo trực nhật của loại này -> để caller fallback.
             return None
         return self.mapToScene(local_pt)
+
+    def relative_ref_points(self) -> List[Tuple[str, str]]:
+        """Danh sách (stored_key, display_label) không trùng lặp cho combo chọn điểm mốc Relative."""
+        if getattr(self, "supports_point_binding", False):
+            kind = getattr(self, "point_geometry_kind", "bbox")
+            if kind == "bbox":
+                return [
+                    ("Center", "Center"),
+                    ("P1", "TopLeft (P1)"),
+                    ("Top", "Top"),
+                    ("TopRight", "TopRight"),
+                    ("Left", "Left"),
+                    ("Right", "Right"),
+                    ("BottomLeft", "BottomLeft"),
+                    ("Bottom", "Bottom"),
+                    ("P2", "BottomRight (P2)"),
+                ]
+            if kind == "single":
+                return [
+                    ("Center", "Center"),
+                    ("P1", "TopLeft (P1)"),
+                    ("Top", "Top"),
+                    ("TopRight", "TopRight"),
+                    ("Left", "Left"),
+                    ("Right", "Right"),
+                    ("BottomLeft", "BottomLeft"),
+                    ("Bottom", "Bottom"),
+                    ("BottomRight", "BottomRight"),
+                ]
+        return [
+            ("Center", "Center"),
+            ("TopLeft", "TopLeft"),
+            ("Top", "Top"),
+            ("TopRight", "TopRight"),
+            ("Left", "Left"),
+            ("Right", "Right"),
+            ("BottomLeft", "BottomLeft"),
+            ("Bottom", "Bottom"),
+            ("BottomRight", "BottomRight"),
+        ]
+
+    def canonical_ref_point(self, ref_point: str) -> str:
+        """Quy đổi các tên tương đương (vd TopLeft -> P1 trên widget bbox) để không lặp dòng khi nạp file cũ."""
+        low = (ref_point or "").strip().lower()
+        if getattr(self, "supports_point_binding", False):
+            kind = getattr(self, "point_geometry_kind", "bbox")
+            if kind == "bbox":
+                if low == "topleft":
+                    return "P1"
+                if low == "bottomright":
+                    return "P2"
+            elif kind == "single":
+                if low == "topleft":
+                    return "P1"
+        return (ref_point or "").strip()
 
     def valid_self_anchors(self) -> tuple:
         """Tập hợp tên điểm neo hợp lệ của chính widget (mặc định: 9 điểm lưới SELF_ANCHOR_GRID)."""
@@ -702,6 +757,7 @@ class Widget(QGraphicsItem):
 
         self._layout_handles()
         self._sync_name_tag()
+        self._sync_point_markers()
         self.notify_connections_changed()
         self.update()
 
@@ -1517,6 +1573,8 @@ class Widget(QGraphicsItem):
             old_sc = self.scene()
             if old_sc is not None and hasattr(old_sc, "remove_name_tag_for"):
                 old_sc.remove_name_tag_for(self)
+            if value is None and old_sc is not None and hasattr(old_sc, "sync_point_markers") and self.isSelected():
+                self._sync_point_markers(force=True)
             if value is None and self._rotate_modifier is not None:
                 self.exit_rotate_mode()
             # Thành phần của Scene đổi -> bỏ chỉ mục tên đã cache (tra cứu @o/<Ten>).
@@ -1529,6 +1587,13 @@ class Widget(QGraphicsItem):
                 sc.sync_name_tags()
         elif change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged:
             self._sync_name_tag()
+            self._sync_point_markers()
+        elif change in (
+            QGraphicsItem.GraphicsItemChange.ItemRotationHasChanged,
+            QGraphicsItem.GraphicsItemChange.ItemTransformHasChanged,
+            QGraphicsItem.GraphicsItemChange.ItemVisibleHasChanged,
+        ):
+            self._sync_point_markers()
         elif change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
             new_pos = value
             if getattr(self, "_ignore_position_change", False):
@@ -1575,6 +1640,22 @@ class Widget(QGraphicsItem):
         sc = self.scene()
         if sc is not None and getattr(sc, "_show_names", False) and hasattr(sc, "sync_name_tag_for"):
             sc.sync_name_tag_for(self)
+
+    def _uses_scene_point_marker_overlay(self) -> bool:
+        sc = self.scene()
+        return sc is not None and hasattr(sc, "sync_point_markers")
+
+    def _sync_point_markers(self, *, force: bool = False):
+        """Cập nhật lớp phủ nhãn P1/P2/P3/P1..PN trên Scene nếu widget đang được chọn."""
+        if not force and not self.isSelected():
+            return
+        sc = self.scene()
+        if sc is not None and hasattr(sc, "sync_point_markers"):
+            sc.sync_point_markers()
+
+    def collect_point_marker_specs(self) -> list:
+        """Trả về danh sách PointMarkerSpec theo tọa độ Scene cho PointMarkerOverlayItem."""
+        return []
 
     def notify_connections_changed(self):
         """Thông báo cho toàn bộ các đường dây kết nối vẽ lại theo tọa độ mới."""
@@ -1763,6 +1844,7 @@ class Widget(QGraphicsItem):
             if hasattr(self, "update_labels"):
                 self.update_labels()
             self._sync_name_tag()
+            self._sync_point_markers()
 
             self.update()
 
@@ -2204,13 +2286,15 @@ class Widget(QGraphicsItem):
         mdl = getattr(self, "model", None)
         geom = self.point_adapter()
         pt_key = (point or "P1").strip().upper()
-        if getattr(self, "_has_runtime_geometry", False):
+        rot = abs(float(self.rotation() or 0.0)) if hasattr(self, "rotation") else 0.0
+        if getattr(self, "_has_runtime_geometry", False) or rot > 1e-3:
             if geom.kind == "bbox":
-                x, y = self.model_xy_from_pos(self.pos())
-                w, h = self._rect.width(), self._rect.height()
-                return (x, y) if pt_key == "P1" else (x + w, y + h)
+                local = self._rect.topLeft() if pt_key == "P1" else self._rect.bottomRight()
+                sp = self.mapToScene(local)
+                return (sp.x(), sp.y())
             if geom.kind == "single":
-                return self.model_xy_from_pos(self.pos())
+                sp = self.mapToScene(self._rect.topLeft())
+                return (sp.x(), sp.y())
             if geom.kind == "fromto" and hasattr(self, "p_from") and hasattr(self, "p_to"):
                 local = self.p_from if pt_key == "P1" else self.p_to
                 sp = self.mapToScene(local)
@@ -2481,6 +2565,8 @@ class Widget(QGraphicsItem):
 
     def paint_bbox_point_markers(self, painter: QPainter, rect: QRectF, *, p1_side: str = "top"):
         """Vẽ pill P1 (góc trên-trái) và P2 (góc dưới-phải) đẩy hẳn ra ngoài khung hộp bao."""
+        if self._uses_scene_point_marker_overlay():
+            return
         from util.constants import POINT_MARKER_GAP
         _, hw1, hh1 = self._measure_point_marker_pill(painter, "P1")
         _, hw2, hh2 = self._measure_point_marker_pill(painter, "P2")
@@ -2496,6 +2582,8 @@ class Widget(QGraphicsItem):
 
     def paint_segment_point_markers(self, painter: QPainter, p_from: QPointF, p_to: QPointF):
         """Vẽ pill P1/P2 đẩy dọc ra ngoài 2 đầu mút để không bao giờ đè lên thân thanh/mũi tên/lò xo."""
+        if self._uses_scene_point_marker_overlay():
+            return
         from util.constants import POINT_MARKER_GAP
         vx = p_to.x() - p_from.x()
         vy = p_to.y() - p_from.y()
@@ -2514,6 +2602,8 @@ class Widget(QGraphicsItem):
 
     def paint_circle_point_markers(self, painter: QPainter, p_center: QPointF, p_rim: QPointF):
         """Vẽ pill P1 (tâm, nền tương phản né bán kính) và P2 (đẩy xuyên tâm ra ngoài vành tròn)."""
+        if self._uses_scene_point_marker_overlay():
+            return
         from util.constants import POINT_MARKER_GAP
         vx = p_rim.x() - p_center.x()
         vy = p_rim.y() - p_center.y()
@@ -2540,6 +2630,8 @@ class Widget(QGraphicsItem):
         draw_dots: bool = True,
     ):
         """Vẽ pill P1..PN đẩy ra ngoài từng đỉnh đa giác/tam giác (xử lý cả góc lõm & tránh chồng chữ)."""
+        if self._uses_scene_point_marker_overlay():
+            return
         from PyQt6.QtGui import QPainterPath, QPolygonF
         from util.constants import POINT_MARKER_GAP
         n = len(points)

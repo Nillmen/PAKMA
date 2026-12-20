@@ -143,6 +143,15 @@ class TriangleWidget(Widget):
     def point_adapter(self):
         return TriangleGeometry(self)
 
+    def relative_ref_points(self) -> list:
+        """Tam giác: 3 đỉnh thực P1/P2/P3 + Center (không trùng mập mờ với Top/Left/Right)."""
+        return [
+            ("P1", "P1"),
+            ("P2", "P2"),
+            ("P3", "P3"),
+            ("Center", "Center"),
+        ]
+
     def __init__(self, name: str = f"{SHAPE_PREFIX_TRIANGLE}1", parent=None,
                  width: float = TRIANGLE_DEFAULT_WIDTH, height: float = TRIANGLE_DEFAULT_HEIGHT):
         self._points: List[QPointF] = []
@@ -253,6 +262,7 @@ class TriangleWidget(Widget):
         for i, h in enumerate(self._vertex_handles):
             if i < len(poly):
                 h.setPos(poly[i])
+        self._sync_point_markers()
 
     def _update_handles_visibility(self):
         show = self.isSelected()
@@ -674,6 +684,16 @@ class TriangleWidget(Widget):
     # ------------------------------------------------------------------
     # Thuộc tính
     # ------------------------------------------------------------------
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import polygon_marker_specs
+        poly = self.polygon()
+        return polygon_marker_specs(
+            self,
+            [poly[i] for i in range(min(3, len(poly)))],
+            closed=True,
+            draw_dots=True,
+        )
+
     def create_property_dialog(self, parent=None):
         """Ort + Farb + Coordinate system + tab Triangle (hướng đỉnh) - không
         có tab Image vì tam giác không nhúng ảnh."""
