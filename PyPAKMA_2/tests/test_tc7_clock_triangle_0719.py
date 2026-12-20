@@ -113,8 +113,8 @@ def test_tc7_100_tam_giac_co_tab_va_4_huong(qtbot):
     qtbot.addWidget(dialog)
 
     assert any(isinstance(s, TriangleSheet) for s in dialog.sheets)
-    # P1/P2/P3 nay gộp trong Geometry; Triangle (orientation) đặt cuối.
-    assert _titles(dialog) == ["Geometry", "Display", "Coordinate system", "Triangle"]
+    # P1/P2/P3 nay gộp trong Geometry; Mask sau Display; Triangle (orientation) đặt cuối.
+    assert _titles(dialog) == ["Geometry", "Display", "Mask", "Coordinate system", "Triangle"]
 
     r = widget.rect()
     up = widget.polygon()

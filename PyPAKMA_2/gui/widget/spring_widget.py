@@ -60,64 +60,73 @@ class SpringWidget(ArrowWidget):
         p1 = self.p_from
         p2 = self.p_to
 
-        dx = p2.x() - p1.x()
-        dy = p2.y() - p1.y()
-        length = math.hypot(dx, dy)
-        if length < 1.0:
-            length = 1.0
+        from gui.util.bitmap_mask import resolve_active_mask, paint_segment_mask
+        from util.constants import MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
 
-        # Vector chỉ phương đơn vị và vector pháp tuyến
-        mx = dx / length
-        my = dy / length
-        nx = -my
-        ny = mx
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+            dx = p2.x() - p1.x()
+            dy = p2.y() - p1.y()
+            length = math.hypot(dx, dy)
+            if length < 1.0:
+                length = 1.0
 
-        lead = min(self.lead_offset, length * 0.15)
-        amp = self.breadth / 2.0  # Biên độ dao động nửa bề rộng
+            # Vector chỉ phương đơn vị và vector pháp tuyến
+            mx = dx / length
+            my = dy / length
+            nx = -my
+            ny = mx
 
-        path = QPainterPath()
-        path.moveTo(p1)
+            lead = min(self.lead_offset, length * 0.15)
+            amp = self.breadth / 2.0  # Biên độ dao động nửa bề rộng
 
-        # Đoạn chì đầu mút gốc
-        lead_start = QPointF(p1.x() + mx * lead, p1.y() + my * lead)
-        path.lineTo(lead_start)
+            path = QPainterPath()
+            path.moveTo(p1)
 
-        # Phần thân cuộn lò xo (zigzag harmonic)
-        span = length - 2.0 * lead
-        if span > 10.0 and self.num_coils > 0:
-            step = span / (4.0 * self.num_coils)
-            for i in range(self.num_coils):
-                # Đỉnh sóng dương
-                d1 = (4 * i + 1) * step
-                p_peak1 = QPointF(lead_start.x() + mx * d1 + nx * amp, lead_start.y() + my * d1 + ny * amp)
-                path.lineTo(p_peak1)
+            # Đoạn chì đầu mút gốc
+            lead_start = QPointF(p1.x() + mx * lead, p1.y() + my * lead)
+            path.lineTo(lead_start)
 
-                # Đỉnh sóng âm
-                d2 = (4 * i + 3) * step
-                p_peak2 = QPointF(lead_start.x() + mx * d2 - nx * amp, lead_start.y() + my * d2 - ny * amp)
-                path.lineTo(p_peak2)
+            # Phần thân cuộn lò xo (zigzag harmonic)
+            span = length - 2.0 * lead
+            if span > 10.0 and self.num_coils > 0:
+                step = span / (4.0 * self.num_coils)
+                for i in range(self.num_coils):
+                    # Đỉnh sóng dương
+                    d1 = (4 * i + 1) * step
+                    p_peak1 = QPointF(lead_start.x() + mx * d1 + nx * amp, lead_start.y() + my * d1 + ny * amp)
+                    path.lineTo(p_peak1)
 
-            lead_end = QPointF(p2.x() - mx * lead, p2.y() - my * lead)
-            path.lineTo(lead_end)
+                    # Đỉnh sóng âm
+                    d2 = (4 * i + 3) * step
+                    p_peak2 = QPointF(lead_start.x() + mx * d2 - nx * amp, lead_start.y() + my * d2 - ny * amp)
+                    path.lineTo(p_peak2)
 
-        # Đoạn chì đầu mút ngọn
-        path.lineTo(p2)
+                lead_end = QPointF(p2.x() - mx * lead, p2.y() - my * lead)
+                path.lineTo(lead_end)
 
-        # Vẽ đường lò xo nét đậm (ưu tiên màu động _anim_color, hỗ trợ nét đứt ATTR_DASHES)
-        pen_width = border_width(self.model, self.spring_width) or self.spring_width
-        anim = getattr(self, "_anim_color", None)
-        col = anim if (isinstance(anim, QColor) and anim.isValid()) else self.spring_color
-        pen = QPen(col, pen_width, Qt.PenStyle.SolidLine,
-                   Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-        if hasattr(self, "model") and self.model:
-            dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
-            if dashes_str:
-                dash_pattern = parse_dash_pattern(dashes_str)
-                if dash_pattern:
-                    pen.setDashPattern(dash_pattern)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(path)
+            # Đoạn chì đầu mút ngọn
+            path.lineTo(p2)
+
+            # Vẽ đường lò xo nét đậm (ưu tiên màu động _anim_color, hỗ trợ nét đứt ATTR_DASHES)
+            pen_width = border_width(self.model, self.spring_width) or self.spring_width
+            anim = getattr(self, "_anim_color", None)
+            col = anim if (isinstance(anim, QColor) and anim.isValid()) else self.spring_color
+            pen = QPen(col, pen_width, Qt.PenStyle.SolidLine,
+                       Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            if hasattr(self, "model") and self.model:
+                dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
+                if dashes_str:
+                    dash_pattern = parse_dash_pattern(dashes_str)
+                    if dash_pattern:
+                        pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(path)
+
+        if mask_pm is not None:
+            paint_segment_mask(painter, self, mask_pm, mask_spec, p1, p2,
+                               default_thickness=max(16.0, self.breadth))
 
         painter.restore()
         self._draw_p1p2_markers(painter)
@@ -143,11 +152,13 @@ class SpringWidget(ArrowWidget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.spring_sheet import SpringSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # P1/P2 lo 2 điểm; bỏ Endpunkt/Fusspunkt để tránh trùng.
         pd.add_sheet(SpringSheet(pd), PropertyDialog.FRONT)

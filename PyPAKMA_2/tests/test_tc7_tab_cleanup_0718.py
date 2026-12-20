@@ -53,7 +53,7 @@ def test_tc7_95_spring_dung_tieu_de_chuan(qtbot, doi_ngon_ngu):
     """Lò xo dùng TAB_SPRING/TAB_VECTOR_TIP nên dịch được, không còn chuỗi cứng."""
     widget = SpringWidget("loXo1")
     assert _titles(widget, qtbot) == ["Spring", "Geometry",
-                                      "Display", "Coordinate system"]
+                                      "Display", "Mask", "Coordinate system"]
 
     doi_ngon_ngu.set_language("vi")
     assert _titles(widget, qtbot)[0] == "Lò xo"

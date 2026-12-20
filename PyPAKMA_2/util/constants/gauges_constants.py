@@ -401,6 +401,23 @@ ATTR_GAUGE_TEXT = "text"
 COLOR_MEDIA_PLACEHOLDER_BORDER = "#94A3B8"
 COLOR_MEDIA_PLACEHOLDER_TEXT = "#64748B"
 
+# --- Bitmap Mask (visual skinning for Vector/Arrow/Shape widgets) ---
+ATTR_MASK_SOURCE = "masksource"
+ATTR_MASK_MODE = "maskmode"
+ATTR_MASK_FIT = "maskfit"
+ATTR_MASK_THICKNESS = "maskthickness"
+ATTR_MASK_ANGLE = "maskangle"
+ATTR_MASK_UPRIGHT = "maskupright"
+ATTR_MASK_TINT = "masktint"
+
+MASK_MODE_REPLACE = "replace"
+MASK_MODE_CLIP = "clip"
+MASK_MODE_OVERLAY = "overlay"
+
+MASK_FIT_STRETCH = "stretch"
+MASK_FIT_PROPORTIONAL = "proportional"
+MASK_FIT_TILE = "tile"
+
 # --- Touchpad classic scrollbar & pad chrome colors ---
 TOUCHPAD_COLOR_FRAME_BORDER = "#808080"
 TOUCHPAD_COLOR_PAD_WHITE = "#FFFFFF"

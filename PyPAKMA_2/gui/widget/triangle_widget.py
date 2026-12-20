@@ -136,6 +136,9 @@ class TriangleWidget(Widget):
     supports_point_binding = True
     point_geometry_kind = "tri3"
     point_names = ("P1", "P2", "P3")
+    supports_image_mask = True
+    mask_kind = "shape"
+    mask_supports_clip = True
 
     def point_adapter(self):
         return TriangleGeometry(self)
@@ -574,6 +577,8 @@ class TriangleWidget(Widget):
 
     def update_from_model(self):
         super().update_from_model()
+        self._mask_embed_cache = None
+        self._mask_prepared_cache = None
         if hasattr(self, "model") and self.model:
             if not self.model.get_bool("is_custom_triangle", False):
                 self._has_custom_points = False
@@ -617,16 +622,36 @@ class TriangleWidget(Widget):
             if dashes_str:
                 dash_pattern = parse_dash_pattern(dashes_str)
 
-        painter.setBrush(QBrush(fill_col) if filled else Qt.BrushStyle.NoBrush)
-        if b_w > 0:
-            pen = QPen(b_col, b_w, Qt.PenStyle.SolidLine,
-                       Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        from gui.util.bitmap_mask import resolve_active_mask, paint_shape_mask
+        from util.constants import MASK_MODE_CLIP, MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
+
+        def _make_tri_pen():
+            if b_w <= 0:
+                return QPen(Qt.PenStyle.NoPen)
+            p = QPen(b_col, b_w, Qt.PenStyle.SolidLine,
+                     Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
             if dash_pattern:
-                pen.setDashPattern(dash_pattern)
-            painter.setPen(pen)
-        else:
-            painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawPolygon(poly)
+                p.setDashPattern(dash_pattern)
+            return p
+
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+            painter.setBrush(QBrush(fill_col) if filled else Qt.BrushStyle.NoBrush)
+            painter.setPen(_make_tri_pen())
+            painter.drawPolygon(poly)
+
+        if mask_pm is not None:
+            target_r = poly.boundingRect() if not poly.isEmpty() else self.rect()
+            clip_p = None
+            if mask_spec.mode == MASK_MODE_CLIP and not poly.isEmpty():
+                clip_p = QPainterPath()
+                clip_p.addPolygon(poly)
+                clip_p.closeSubpath()
+            paint_shape_mask(painter, self, mask_pm, mask_spec, target_r, clip_path=clip_p)
+            if mask_spec.mode == MASK_MODE_CLIP and b_w > 0:
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(_make_tri_pen())
+                painter.drawPolygon(poly)
 
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
@@ -655,6 +680,7 @@ class TriangleWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.triangle_sheet import TriangleSheet
 
@@ -662,6 +688,7 @@ class TriangleWidget(Widget):
         # Tab Geometry thống nhất: P1/P2/P3 (mặc định) và 1 điểm & Kích thước (Công thức).
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # TriangleSheet (orientation) đặt CUỐI để lưu SAU P1/P2/P3: khi người
         # dùng đổi hướng đỉnh, nó reset đỉnh tự do (thắng P); còn nếu không đổi

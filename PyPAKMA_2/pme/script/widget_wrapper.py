@@ -285,7 +285,10 @@ class WidgetWrapper:
 
     def _scene_xy(self) -> tuple[float, float]:
         """Tọa độ gốc Scene px (top-left; riêng Oval/Circle là center như quy ước cũ)."""
-        is_center_cls = self._widget.__class__.__name__ in ("OvalWidget", "CircleWidget")
+        cls_name = self._widget.__class__.__name__
+        is_oval = cls_name == "OvalWidget"
+        is_circle = cls_name == "CircleWidget"
+        is_center_cls = is_oval or is_circle
         mdl = getattr(self._widget, "model", None)
         if mdl is not None and (not self._is_gui_thread() or not hasattr(self._widget, "mapToScene") or mdl.contains("x")):
             mx = mdl.get("x", None)
@@ -293,7 +296,8 @@ class WidgetWrapper:
             if mx is not None and my is not None:
                 try:
                     fx, fy = float(mx), float(my)
-                    if is_center_cls:
+                    # OvalWidget lưu x,y là top-left -> cộng w/2, h/2; CircleWidget lưu x,y là tâm sẵn.
+                    if is_oval:
                         w, h = self._scene_size()
                         return fx + w / 2.0, fy + h / 2.0
                     return fx, fy
@@ -326,6 +330,8 @@ class WidgetWrapper:
         mdl = getattr(self._widget, "model", None)
         if mdl is not None and mdl.contains("x") and mdl.contains("y"):
             try:
+                if self._widget.__class__.__name__ == "CircleWidget":
+                    return float(mdl.get("x")), float(mdl.get("y"))
                 w, h = self._scene_size()
                 return float(mdl.get("x")) + w / 2.0, float(mdl.get("y")) + h / 2.0
             except (TypeError, ValueError):

@@ -61,10 +61,12 @@ class LineWidget(ArrowWidget):
             p1 = QPointF(0.0, 0.0)
         if math.isnan(p2.x()) or math.isnan(p2.y()):
             p2 = p1
-        half_b = max(self._line_thickness(), getattr(self, "breadth", LINE_BREADTH)) / 2.0 + 6.0
+        from gui.util.bitmap_mask import mask_segment_margin
+        default_thick = max(self._line_thickness(), getattr(self, "breadth", LINE_BREADTH))
         half_b = max(
-            max(self._line_thickness(), getattr(self, "breadth", LINE_BREADTH)) / 2.0 + 6.0,
+            default_thick / 2.0 + 6.0,
             POINT_MARKER_MARGIN,
+            mask_segment_margin(self, max(16.0, default_thick)),
         )
         min_x = min(p1.x(), p2.x()) - half_b
         min_y = min(p1.y(), p2.y()) - half_b
@@ -108,14 +110,23 @@ class LineWidget(ArrowWidget):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        pen = QPen(self._line_color(), self._line_thickness(),
-                   Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-        dash_pattern = self._dash_pattern()
-        if dash_pattern:
-            pen.setDashPattern(dash_pattern)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawLine(p1, p2)
+        from gui.util.bitmap_mask import resolve_active_mask, paint_segment_mask
+        from util.constants import MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
+
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+            pen = QPen(self._line_color(), self._line_thickness(),
+                       Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            dash_pattern = self._dash_pattern()
+            if dash_pattern:
+                pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawLine(p1, p2)
+
+        if mask_pm is not None:
+            paint_segment_mask(painter, self, mask_pm, mask_spec, p1, p2,
+                               default_thickness=max(16.0, self._line_thickness() * 4.0))
 
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
@@ -141,11 +152,13 @@ class LineWidget(ArrowWidget):
         """
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # P1/P2 lo 2 điểm; bỏ Endpunkt để tránh trùng.
         return pd

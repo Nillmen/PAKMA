@@ -231,6 +231,11 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             if hasattr(sheet, "on_coordsys_changed") and callable(sheet.on_coordsys_changed):
                 sheet.on_coordsys_changed(old_frame, new_frame)
 
+    def _on_mask_state_changed(self, active: bool, mode: str, tint: bool):
+        for sheet in self.sheets:
+            if hasattr(sheet, "set_mask_override") and callable(sheet.set_mask_override):
+                sheet.set_mask_override(active, mode, tint)
+
     def all_point_sheets(self, built_only: bool = False) -> list:
         """Trả về tất cả PointBindingSheet thuộc hộp thoại này (kể cả khi nhúng trong OrtSheet).
 
@@ -369,6 +374,15 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         if hasattr(sheet, "coordsys_changed"):
             self._last_coord_frame = self.active_coord_frame()
             sheet.coordsys_changed.connect(self._on_coordsys_changed)
+        if hasattr(sheet, "mask_state_changed"):
+            sheet.mask_state_changed.connect(self._on_mask_state_changed)
+            if hasattr(sheet, "current_mask_state"):
+                self._on_mask_state_changed(*sheet.current_mask_state())
+        elif hasattr(sheet, "set_mask_override"):
+            for existing in self.sheets:
+                if existing is not sheet and hasattr(existing, "current_mask_state"):
+                    sheet.set_mask_override(*existing.current_mask_state())
+                    break
 
         # Do chieu ngang dialog theo noi dung sheet moi chen: QScrollArea khong
         # lan chieu rong widget con, nen tu do va dang ky LayoutRequest cua no.
@@ -768,6 +782,12 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         """Khi bấm Cancel hoặc đóng cửa sổ (Escape/X): khôi phục nguyên vẹn hình học & model nếu live preview đã dời."""
         if getattr(self, "_pending_canvas_pick", None) is not None or getattr(self, "_canvas_pick_active", False):
             return
+        for sheet in getattr(self, "sheets", ()):
+            if hasattr(sheet, "on_dialog_rejected") and callable(sheet.on_dialog_rejected):
+                try:
+                    sheet.on_dialog_rejected()
+                except Exception:
+                    pass
         w = getattr(self, "widget", None)
         if w is not None:
             if getattr(self, "_initial_model_data", None) is not None and getattr(self, "model", None) is not None:

@@ -39,6 +39,9 @@ class ArrowWidget(Widget):
     # ResistorChain) là 2 điểm from(đuôi)/to(đầu) — dùng adapter from/to.
     supports_point_binding = True
     point_geometry_kind = "fromto"
+    supports_image_mask = True
+    mask_kind = "segment"
+    mask_supports_clip = False
 
     def _add_point_binding_sheets(self, pd):
         """Thêm tab Geometry thống nhất (song song Đa điểm P1/P2 và Công thức 2 điểm) — đặt TRƯỚC Display."""
@@ -113,11 +116,14 @@ class ArrowWidget(Widget):
         if math.isnan(p2.x()) or math.isnan(p2.y()):
             p2 = p1
         from util.constants import POINT_MARKER_MARGIN
+        from gui.util.bitmap_mask import mask_segment_margin
+        default_thick = getattr(self, "breadth", 24.0) or 24.0
         margin = max(
-            getattr(self, "breadth", 24.0) or 24.0,
+            default_thick,
             getattr(self, "head_size", 20.0) or 20.0,
             24.0,
             POINT_MARKER_MARGIN,
+            mask_segment_margin(self, default_thick),
         ) + 12.0
         min_x = min(p1.x(), p2.x()) - margin
         min_y = min(p1.y(), p2.y()) - margin
@@ -135,7 +141,10 @@ class ArrowWidget(Widget):
         path.moveTo(p1)
         path.lineTo(p2)
         stroker = QPainterPathStroker()
-        stroke_w = max(getattr(self, "breadth", 24.0) or 24.0, getattr(self, "head_size", 20.0) or 20.0, 24.0) + 6.0
+        from gui.util.bitmap_mask import mask_segment_margin
+        default_thick = getattr(self, "breadth", 24.0) or 24.0
+        mask_w = mask_segment_margin(self, default_thick) * 2.0
+        stroke_w = max(default_thick, getattr(self, "head_size", 20.0) or 20.0, 24.0, mask_w) + 6.0
         stroker.setWidth(stroke_w)
         stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
         stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -519,87 +528,95 @@ class ArrowWidget(Widget):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        dx = p2.x() - p1.x()
-        dy = p2.y() - p1.y()
-        length = math.hypot(dx, dy)
-        if length < 1.0:
-            length = 1.0
+        from gui.util.bitmap_mask import resolve_active_mask, paint_segment_mask
+        from util.constants import MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+            dx = p2.x() - p1.x()
+            dy = p2.y() - p1.y()
+            length = math.hypot(dx, dy)
+            if length < 1.0:
+                length = 1.0
 
-        # Vector đơn vị hướng theo mũi tên
-        mx = dx / length
-        my = dy / length
+            # Vector đơn vị hướng theo mũi tên
+            mx = dx / length
+            my = dy / length
 
-        # Vector pháp tuyến vuông góc
-        nx = -my
-        ny = mx
+            # Vector pháp tuyến vuông góc
+            nx = -my
+            ny = mx
 
-        breadth = self.breadth
+            breadth = self.breadth
 
-        if getattr(self, "head_design", DESIGN_HEAD_DEFAULT) == DESIGN_HEAD_HAT:
-            # Hat Design (Ánh xạ 1:1 từ updatePathHatDesign trong ArrowWidget.java / PAKMA cổ điển)
-            hat_scale = 1.2
-            hat_length = min(14.0, length)
-            neck_x = p2.x() - mx * hat_length
-            neck_y = p2.y() - my * hat_length
-            stem_w = breadth * 0.5
+            if getattr(self, "head_design", DESIGN_HEAD_DEFAULT) == DESIGN_HEAD_HAT:
+                # Hat Design (Ánh xạ 1:1 từ updatePathHatDesign trong ArrowWidget.java / PAKMA cổ điển)
+                hat_scale = 1.2
+                hat_length = min(14.0, length)
+                neck_x = p2.x() - mx * hat_length
+                neck_y = p2.y() - my * hat_length
+                stem_w = breadth * 0.5
 
-            poly = QPolygonF([
-                QPointF(p1.x() + nx * stem_w, p1.y() + ny * stem_w),
-                QPointF(neck_x + nx * stem_w, neck_y + ny * stem_w),
-                QPointF(neck_x + nx * stem_w * hat_scale, neck_y + ny * stem_w * hat_scale),
-                p2,  # Đỉnh nhọn mũi tên
-                QPointF(neck_x - nx * stem_w * hat_scale, neck_y - ny * stem_w * hat_scale),
-                QPointF(neck_x - nx * stem_w, neck_y - ny * stem_w),
-                QPointF(p1.x() - nx * stem_w, p1.y() - ny * stem_w),
-            ])
-        else:
-            # Default Design (Khối 7 điểm chuẩn xác 1:1 theo ArrowWidget.java)
-            stem_h2 = breadth * 0.22  # Bề dày nửa thân
-            head_h2 = breadth * 0.5   # Bề rộng nửa đầu mũi tên
-            head_len = min(length * 0.4, breadth * 1.3)
+                poly = QPolygonF([
+                    QPointF(p1.x() + nx * stem_w, p1.y() + ny * stem_w),
+                    QPointF(neck_x + nx * stem_w, neck_y + ny * stem_w),
+                    QPointF(neck_x + nx * stem_w * hat_scale, neck_y + ny * stem_w * hat_scale),
+                    p2,  # Đỉnh nhọn mũi tên
+                    QPointF(neck_x - nx * stem_w * hat_scale, neck_y - ny * stem_w * hat_scale),
+                    QPointF(neck_x - nx * stem_w, neck_y - ny * stem_w),
+                    QPointF(p1.x() - nx * stem_w, p1.y() - ny * stem_w),
+                ])
+            else:
+                # Default Design (Khối 7 điểm chuẩn xác 1:1 theo ArrowWidget.java)
+                stem_h2 = breadth * 0.22  # Bề dày nửa thân
+                head_h2 = breadth * 0.5   # Bề rộng nửa đầu mũi tên
+                head_len = min(length * 0.4, breadth * 1.3)
 
-            neck_x = p2.x() - mx * head_len
-            neck_y = p2.y() - my * head_len
+                neck_x = p2.x() - mx * head_len
+                neck_y = p2.y() - my * head_len
 
-            poly = QPolygonF([
-                QPointF(p1.x() + nx * stem_h2, p1.y() + ny * stem_h2),
-                QPointF(neck_x + nx * stem_h2, neck_y + ny * stem_h2),
-                QPointF(neck_x + nx * head_h2, neck_y + ny * head_h2),
-                p2,  # Đỉnh nhọn mũi tên
-                QPointF(neck_x - nx * head_h2, neck_y - ny * head_h2),
-                QPointF(neck_x - nx * stem_h2, neck_y - ny * stem_h2),
-                QPointF(p1.x() - nx * stem_h2, p1.y() - ny * stem_h2),
-            ])
+                poly = QPolygonF([
+                    QPointF(p1.x() + nx * stem_h2, p1.y() + ny * stem_h2),
+                    QPointF(neck_x + nx * stem_h2, neck_y + ny * stem_h2),
+                    QPointF(neck_x + nx * head_h2, neck_y + ny * head_h2),
+                    p2,  # Đỉnh nhọn mũi tên
+                    QPointF(neck_x - nx * head_h2, neck_y - ny * head_h2),
+                    QPointF(neck_x - nx * stem_h2, neck_y - ny * stem_h2),
+                    QPointF(p1.x() - nx * stem_h2, p1.y() - ny * stem_h2),
+                ])
 
-        from util.constants import ATTR_DASHES
-        from util.dash_utils import parse_dash_pattern
-        from util.shape_style import border_width as _border_width
+            from util.constants import ATTR_DASHES
+            from util.dash_utils import parse_dash_pattern
+            from util.shape_style import border_width as _border_width
 
-        fill_col = self.color if self.color else self.fill_color
-        painter.setBrush(QBrush(fill_col))
+            fill_col = self.color if self.color else self.fill_color
+            painter.setBrush(QBrush(fill_col))
 
-        b_col = self.border_color
-        b_w = self.border_width
-        dash_pattern = []
-        if hasattr(self, "model") and self.model:
-            b_w = _border_width(self.model, ARROW_SHAPE_BORDER_WIDTH)
-            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
-                  or get_color(self.model, "bordercolor", None))
-            if bc:
-                b_col = bc
-            dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
-            if dashes_str:
-                dash_pattern = parse_dash_pattern(dashes_str)
+            b_col = self.border_color
+            b_w = self.border_width
+            dash_pattern = []
+            if hasattr(self, "model") and self.model:
+                b_w = _border_width(self.model, ARROW_SHAPE_BORDER_WIDTH)
+                bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                      or get_color(self.model, "bordercolor", None))
+                if bc:
+                    b_col = bc
+                dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
+                if dashes_str:
+                    dash_pattern = parse_dash_pattern(dashes_str)
 
-        if b_w > 0:
-            pen = QPen(b_col, b_w, Qt.PenStyle.SolidLine,
-                       Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-            if dash_pattern:
-                pen.setDashPattern(dash_pattern)
-            painter.setPen(pen)
-        else:
-            painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawPolygon(poly)
+            if b_w > 0:
+                pen = QPen(b_col, b_w, Qt.PenStyle.SolidLine,
+                           Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+                if dash_pattern:
+                    pen.setDashPattern(dash_pattern)
+                painter.setPen(pen)
+            else:
+                painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawPolygon(poly)
+
+        if mask_pm is not None:
+            paint_segment_mask(painter, self, mask_pm, mask_spec, p1, p2,
+                               default_thickness=max(20.0, self.breadth))
 
         painter.restore()
         self._draw_p1p2_markers(painter)
@@ -851,6 +868,8 @@ class ArrowWidget(Widget):
     def update_from_model(self):
         """Cập nhật tọa độ và kích thước từ model sau khi lưu PropertyDialog."""
         super().update_from_model()
+        self._mask_embed_cache = None
+        self._mask_prepared_cache = None
         if hasattr(self, "model") and self.model:
             pt_from = self.model.get_point(ATTR_FROM, None)
             pt_to = self.model.get_point(ATTR_TO, None)
@@ -901,11 +920,13 @@ class ArrowWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import ArrowSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # P1/P2 lo 2 điểm; bỏ Endpunkt/Fusspunkt để tránh trùng.
         pd.add_sheet(ArrowSheet(pd), PropertyDialog.FRONT)

@@ -798,9 +798,23 @@ def test_bug7_help_docs_and_i18n_parity():
     for lang in ("vi", "en", "de"):
         dm = DocumentManager()
         dm.load(lang)
-        assert len(dm._topics_by_id) == 51
-        assert dm.get_topic("dialog_live_values") is not None
-        assert dm.get_topic("dialog_settings") is not None
+        assert len(dm._topics_by_id) == 56
+        for expected_tid in (
+            "dialog_live_values",
+            "dialog_settings",
+            "widget_coordinate",
+            "widget_scale",
+            "dialog_display",
+            "dialog_data_table",
+            "dialog_wcc_groups",
+        ):
+            assert dm.get_topic(expected_tid) is not None, f"Missing {expected_tid} in {lang}"
+        assert dm.get_topic_for_widget("CoordinateWidget").id == "widget_coordinate"
+        assert dm.get_topic_for_widget("ScaleWidget").id == "widget_scale"
+        assert dm.search("coordinate")
+        assert dm.search("scale")
+        assert dm.search("display")
+        assert dm.search("groups")
         assert dm.search("import")
         assert dm.search("@o")
         assert dm.search("video")

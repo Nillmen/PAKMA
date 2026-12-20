@@ -40,6 +40,7 @@ class ResistorChainWidget(ArrowWidget):
     # Tab Resistor chain quản lý độ dày nét (ATTR_BORDER); mạch điện trở luôn vẽ nét liền.
     supports_border_width = False
     supports_dashes = False
+    supports_image_mask = False
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_RESISTOR_CHAIN}1", parent=None,
                  width: float = RESISTOR_CHAIN_DEFAULT_WIDTH,

@@ -138,10 +138,16 @@ class FarbSheet(PropertyDialogSheet):
         self._supports_border_labels = self._detect_supports_border_labels()
         self.border_label_edits = {}
         self._loaded_border_labels = {}
+        self._mask_override = (False, "replace", False)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(12)
+        self._lbl_mask_notice = QLabel("", self)
+        self._lbl_mask_notice.setObjectName("pointPolyDesc")
+        self._lbl_mask_notice.setWordWrap(True)
+        self._lbl_mask_notice.setVisible(False)
+        layout.addWidget(self._lbl_mask_notice)
         self._box_fill = self._build_fill_group()
         self._box_fill.setVisible(self._supports_fill_color)
         layout.addWidget(self._box_fill)
@@ -707,6 +713,45 @@ class FarbSheet(PropertyDialogSheet):
             **extra,
         )
 
+    def set_mask_override(self, active: bool, mode: str = "replace", tint: bool = False) -> None:
+        """Disable irrelevant Display sections when an Image Mask is active while keeping Opacity enabled."""
+        from util.constants import MASK_MODE_CLIP, MASK_MODE_REPLACE
+        self._mask_override = (bool(active), str(mode or MASK_MODE_REPLACE), bool(tint))
+        fill_disabled = bool(active) and mode in (MASK_MODE_REPLACE, MASK_MODE_CLIP) and (not tint)
+        border_disabled = bool(active) and mode == MASK_MODE_REPLACE
+
+        if hasattr(self, "_box_fill"):
+            self._box_fill.setEnabled(not fill_disabled)
+        if hasattr(self, "color_term_edits"):
+            for key, _tr_key, _label, index in self.COLOR_SPECS:
+                edit = self.color_term_edits.get(key)
+                if edit is not None:
+                    # Kênh Opacity (index == 3) luôn giữ bật để làm mờ/đậm ảnh động!
+                    edit.setEnabled(True if index == 3 else (not fill_disabled))
+        if hasattr(self, "_box_border"):
+            self._box_border.setEnabled(not border_disabled)
+
+        if hasattr(self, "_lbl_mask_notice"):
+            if fill_disabled and border_disabled:
+                self._lbl_mask_notice.setText(
+                    tr(
+                        "dialog.mask_display_notice_replace",
+                        "Image Mask (Replace) is active: Fill/Line color and Border are muted (Opacity still applies, or enable Tint in Mask).",
+                    )
+                )
+                self._lbl_mask_notice.setVisible(True)
+            elif fill_disabled:
+                self._lbl_mask_notice.setText(
+                    tr(
+                        "dialog.mask_display_notice_clip",
+                        "Image Mask (Clip to shape) is active: Fill color is muted (Opacity and Border still apply, or enable Tint in Mask).",
+                    )
+                )
+                self._lbl_mask_notice.setVisible(True)
+            else:
+                self._lbl_mask_notice.setText("")
+                self._lbl_mask_notice.setVisible(False)
+
     # ---------------- Nap / luu thuoc tinh ----------------
 
     def load_properties(self, model: WidgetModel):
@@ -722,6 +767,12 @@ class FarbSheet(PropertyDialogSheet):
         self._load_nets(model)
         if self._supports_border_labels:
             self._load_border_labels(model)
+        if widget is None or getattr(widget, "supports_image_mask", False):
+            from gui.util.bitmap_mask import read_mask_spec
+            spec = read_mask_spec(model)
+            self.set_mask_override(spec.is_active, spec.mode, spec.tint)
+        else:
+            self.set_mask_override(False)
         self._refresh_preview()
 
     def save_properties(self, model: WidgetModel):

@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.12.1",
-  "current_week": 13,
-  "versioning": "0.12.y - tuần 13 (07/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12, v0.12 = Tuần 13",
+  "current_version": "0.13.0",
+  "current_week": 14,
+  "versioning": "0.13.y - tuần 14 (20/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12, v0.12 = Tuần 13, v0.13 = Tuần 14",
   "versions": [
+    {
+      "version": "0.13.0",
+      "week": 14,
+      "release_date": "2026-12-20",
+      "title": "Hệ trục tọa độ 2D, Mặt nạ ảnh Mask, Nhập bảng dữ liệu & Tài liệu 56 chủ đề",
+      "summary": "Bản 0.13.0 đồng bộ hoàn chỉnh Hệ trục tọa độ 2D trên toàn ứng dụng, bổ sung Mặt nạ ảnh (Mask) cho 10 loại vectơ và hình khối (hỗ trợ liên kết ảnh tĩnh/đa ảnh động, cắt hình và nhuộm màu), cùng nhập bảng dữ liệu CSV/TSV/Excel. Vòng đời mô phỏng giữ khung hình cuối, hiện tiến độ thời gian, thêm chạy vô hạn, tối ưu tốc độ và sửa vết hình, đồng hồ, thước chia, Bảng Sự Kiện cùng mở rộng tài liệu lên 56 chủ đề. Tệp .pap/.pm cũ vẫn tương thích ngược.",
+      "is_current": true,
+      "file": "releases/0.13.0.md",
+      "highlights": [
+        "Thêm thẻ Mặt nạ ảnh (Mask) cho 10 loại vectơ & hình khối: liên kết Image/MultiImage động, Clip, Tile và Tint",
+        "Đồng bộ hoàn chỉnh Hệ trục tọa độ 2D (Coordinates & Graph Scale) giữa Hình học, Pick kéo thả, @o và kịch bản",
+        "Hỗ trợ nhập bảng dữ liệu CSV/TSV/Excel chạy mô phỏng, giữ khung hình cuối, chạy vô hạn & tối ưu tốc độ chạy",
+        "Tổ chức lại thanh công cụ/biểu tượng, sửa Thước chia, Đồng hồ kim, Văn bản, Bàn cảm ứng và i18n Bảng Sự Kiện",
+        "Mở rộng tài liệu hướng dẫn tích hợp lên 56 chủ đề (Việt/Anh/Đức) phủ đầy đủ công cụ và hộp thoại cho người mới"
+      ]
+    },
     {
       "version": "0.12.1",
       "week": 13,
       "release_date": "2026-12-08",
       "title": "Chuẩn hoá công thức, sửa Đồ thị/Video/Reset, nâng cấp @o/@f/@v & chọn điểm 2 bước",
       "summary": "Bản 0.12.1 thống nhất kiểm tra công thức kèm nút Chi tiết giữ nguyên bố cục hộp thoại và sửa lỗi ép khuất Dao động ký. Đồ thị 2D hết mở phần âm và giữ đúng bước chia trục, Video chạy đồng bộ vòng đời mô phỏng, nhịp thời gian thực cùng thao tác Đặt lại được sửa triệt để. Danh mục @o/@f/@v phủ trọn 37 phần tử, còn chọn điểm P1/P2/Đa giác tách thành 2 bước lọc theo ngữ cảnh và tinh gọn Điểm gốc. Tệp .pap/.pm cũ vẫn tương thích ngược.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.12.1.md",
       "highlights": [
         "Thống nhất kiểm tra công thức không làm nhảy bố cục, thêm nút Chi tiết xem lỗi và sửa ép khuất Dao động ký",

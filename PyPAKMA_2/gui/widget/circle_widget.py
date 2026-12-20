@@ -46,6 +46,9 @@ class CircleWidget(ArrowWidget):
     # Ràng buộc P1/P2 (Phase 3): circle là 2 điểm from(tâm)/to(vành).
     supports_point_binding = True
     point_geometry_kind = "fromto"
+    supports_image_mask = True
+    mask_kind = "shape"
+    mask_supports_clip = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_CIRCLE}1", parent=None,
                  width: float = CIRCLE_DEFAULT_WIDTH, height: float = CIRCLE_DEFAULT_HEIGHT):
@@ -226,17 +229,42 @@ class CircleWidget(ArrowWidget):
 
         # Vẽ hình tròn khi bán kính > 0 (nếu r == 0 thì co nhỏ biến mất hoàn toàn)
         if r > 0.001:
-            if border_w > 0:
-                pen = QPen(self._border_color(), border_w, Qt.PenStyle.SolidLine)
-                dash = self._dash_pattern()
-                if dash:
-                    pen.setDashPattern(dash)
-                painter.setPen(pen)
-            else:
-                painter.setPen(Qt.PenStyle.NoPen)
+            from gui.util.bitmap_mask import resolve_active_mask, paint_shape_mask
+            from util.constants import MASK_MODE_CLIP, MASK_MODE_OVERLAY
+            mask_pm, mask_spec = resolve_active_mask(self)
 
-            painter.setBrush(QBrush(self._fill_color()) if filled else Qt.BrushStyle.NoBrush)
-            painter.drawEllipse(center, r, r)
+            def _draw_circle_border():
+                if border_w > 0:
+                    pen = QPen(self._border_color(), border_w, Qt.PenStyle.SolidLine)
+                    dash = self._dash_pattern()
+                    if dash:
+                        pen.setDashPattern(dash)
+                    painter.setPen(pen)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.drawEllipse(center, r, r)
+
+            if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+                if border_w > 0:
+                    pen = QPen(self._border_color(), border_w, Qt.PenStyle.SolidLine)
+                    dash = self._dash_pattern()
+                    if dash:
+                        pen.setDashPattern(dash)
+                    painter.setPen(pen)
+                else:
+                    painter.setPen(Qt.PenStyle.NoPen)
+
+                painter.setBrush(QBrush(self._fill_color()) if filled else Qt.BrushStyle.NoBrush)
+                painter.drawEllipse(center, r, r)
+
+            if mask_pm is not None:
+                c_rect = QRectF(center.x() - r, center.y() - r, 2.0 * r, 2.0 * r)
+                clip_p = None
+                if mask_spec.mode == MASK_MODE_CLIP:
+                    clip_p = QPainterPath()
+                    clip_p.addEllipse(c_rect)
+                paint_shape_mask(painter, self, mask_pm, mask_spec, c_rect, clip_path=clip_p)
+                if mask_spec.mode == MASK_MODE_CLIP:
+                    _draw_circle_border()
 
         # Trạng thái được chọn (Selected)
         if self.isSelected():
@@ -278,12 +306,14 @@ class CircleWidget(ArrowWidget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         # Tab Geometry thống nhất (song song P1/P2 và Công thức Tâm/Chu vi-Bán kính) đặt TRƯỚC Display.
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         return pd
 

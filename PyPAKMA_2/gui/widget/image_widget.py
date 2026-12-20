@@ -108,16 +108,44 @@ class ImageWidget(Widget):
         """Nạp ảnh từ đường dẫn tệp trên đĩa."""
         if os.path.exists(file_path):
             self._pixmap = QPixmap(file_path)
+            self._mask_flip_cache = None
             self.model.put(ATTR_IMAGE_URL, file_path)
             self.update()
+            from gui.util.bitmap_mask import notify_mask_dependents
+            notify_mask_dependents(self, geometry_changed=True)
 
     def set_embedded_image(self, data_str: str):
         """Nạp ảnh từ dữ liệu chuỗi nhúng (hỗ trợ cả Hex lẫn Base64)."""
         pm = decode_embedded_image(data_str)
         if pm is not None and not pm.isNull():
             self._pixmap = pm
+            self._mask_flip_cache = None
             self.model.put(ATTR_IMAGE_DATA, data_str)
             self.update()
+            from gui.util.bitmap_mask import notify_mask_dependents
+            notify_mask_dependents(self, geometry_changed=True)
+
+    def current_mask_pixmap(self) -> Optional[QPixmap]:
+        """Trả về QPixmap hiện hành (đã áp lật H/V của chính ImageWidget) để widget khác dùng làm Bitmap Mask."""
+        if self._pixmap is None or self._pixmap.isNull():
+            loaded = self._load_pixmap_from_model()
+            if loaded is not None and not loaded.isNull():
+                self._pixmap = loaded
+        if self._pixmap is None or self._pixmap.isNull():
+            return None
+        flip_h, flip_v = self.flip_flags()
+        if not (flip_h or flip_v):
+            return self._pixmap
+        key = (self._pixmap.cacheKey(), flip_h, flip_v)
+        cached = getattr(self, "_mask_flip_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        from PyQt6.QtGui import QTransform
+        tf = QTransform()
+        tf.scale(-1.0 if flip_h else 1.0, -1.0 if flip_v else 1.0)
+        pm = self._pixmap.transformed(tf, Qt.TransformationMode.SmoothTransformation)
+        self._mask_flip_cache = (key, pm)
+        return pm
 
     def _load_pixmap_from_model(self) -> Optional[QPixmap]:
         """Nạp QPixmap hiện hành từ model: ưu tiên ảnh nhúng (Hex/Base64) rồi tới URL."""
@@ -145,15 +173,21 @@ class ImageWidget(Widget):
         """Đồng bộ kích thước, vị trí, Display và nạp lại/xoá ảnh từ WidgetModel."""
         super().update_from_model()
         self._pixmap = self._load_pixmap_from_model()
+        self._mask_flip_cache = None
         self.update()
+        from gui.util.bitmap_mask import notify_mask_dependents
+        notify_mask_dependents(self, geometry_changed=True)
 
     def clear_image(self):
         """Gỡ ảnh khỏi widget (Trả về dummy pattern). Ánh xa ImageWidgetCommand(m, null)."""
         self._pixmap = None
+        self._mask_flip_cache = None
         for key in (ATTR_IMAGE_URL, ATTR_IMAGE_DATA):
             if self.model.contains(key):
                 self.model.remove(key)
         self.update()
+        from gui.util.bitmap_mask import notify_mask_dependents
+        notify_mask_dependents(self, geometry_changed=True)
         if self.scene():
             self.scene().update()
 
@@ -442,7 +476,10 @@ class MultiImageWidget(ImageWidget):
             clamped = max(0, min(len(self._frames) - 1, self._frame_index))
             if self._pixmap is not self._frames[clamped]:
                 self._pixmap = self._frames[clamped]
+                self._mask_flip_cache = None
                 self.update()
+                from gui.util.bitmap_mask import notify_mask_dependents
+                notify_mask_dependents(self)
 
     def set_value(self, val: float):
         """Cho phép điều khiển khung sprite qua `valueterm` hoặc PASCL `setValue()`."""
@@ -456,7 +493,10 @@ class MultiImageWidget(ImageWidget):
         super().update_from_model()
         self._loaded_zip_url = ""  # buộc đọc lại nếu tệp trên đĩa vừa đổi
         self._sync_archive_frames()
+        self._mask_flip_cache = None
         self.update()
+        from gui.util.bitmap_mask import notify_mask_dependents
+        notify_mask_dependents(self, geometry_changed=True)
 
     def apply_simulation_step(self, t: float, variables: Optional[dict] = None,
                               *, skip_graph: bool = False):

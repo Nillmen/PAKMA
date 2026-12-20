@@ -47,11 +47,13 @@ class BarWidget(ArrowWidget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import ArrowSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # P1/P2 lo 2 điểm; bỏ Endpunkt/Fusspunkt để tránh trùng.
         pd.add_sheet(ArrowSheet(pd, term="Bar"), PropertyDialog.FRONT)
@@ -67,8 +69,13 @@ class BarWidget(ArrowWidget):
             p2 = p1
         b_w = (border_width(self.model, BAR_BORDER_WIDTH)
                if (hasattr(self, "model") and self.model) else BAR_BORDER_WIDTH)
-        half_b = max((getattr(self, "breadth", 20.0) or 20.0) / 2.0 + b_w + 4.0,
-                     POINT_MARKER_MARGIN)
+        from gui.util.bitmap_mask import mask_segment_margin
+        default_thick = getattr(self, "breadth", 20.0) or 20.0
+        half_b = max(
+            default_thick / 2.0 + b_w + 4.0,
+            POINT_MARKER_MARGIN,
+            mask_segment_margin(self, default_thick),
+        )
         min_x = min(p1.x(), p2.x()) - half_b
         min_y = min(p1.y(), p2.y()) - half_b
         max_x = max(p1.x(), p2.x()) + half_b
@@ -102,32 +109,41 @@ class BarWidget(ArrowWidget):
             QPointF(p1.x() - nx, p1.y() - ny),
         ])
 
-        col = self.color if self.color else self.fill_color
-        painter.setBrush(QBrush(col))
+        from gui.util.bitmap_mask import resolve_active_mask, paint_segment_mask
+        from util.constants import MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
 
-        # Vien: doc tu model (tab Display) giong Rect/Oval — thieu key 'border'
-        # thi giu do day mac dinh BAR_BORDER_WIDTH nhu ban cu.
-        b_col = self.border_color
-        b_w = BAR_BORDER_WIDTH
-        dash_pattern = []
-        if hasattr(self, "model") and self.model:
-            b_w = border_width(self.model, BAR_BORDER_WIDTH)
-            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
-                  or get_color(self.model, "bordercolor", None))
-            if bc:
-                b_col = bc
-            dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
-            if dashes_str:
-                dash_pattern = parse_dash_pattern(dashes_str)
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+            col = self.color if self.color else self.fill_color
+            painter.setBrush(QBrush(col))
 
-        if b_w > 0:
-            pen = QPen(b_col, b_w)
-            if dash_pattern:
-                pen.setDashPattern(dash_pattern)
-            painter.setPen(pen)
-        else:
-            painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawPolygon(poly)
+            # Vien: doc tu model (tab Display) giong Rect/Oval — thieu key 'border'
+            # thi giu do day mac dinh BAR_BORDER_WIDTH nhu ban cu.
+            b_col = self.border_color
+            b_w = BAR_BORDER_WIDTH
+            dash_pattern = []
+            if hasattr(self, "model") and self.model:
+                b_w = border_width(self.model, BAR_BORDER_WIDTH)
+                bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                      or get_color(self.model, "bordercolor", None))
+                if bc:
+                    b_col = bc
+                dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
+                if dashes_str:
+                    dash_pattern = parse_dash_pattern(dashes_str)
+
+            if b_w > 0:
+                pen = QPen(b_col, b_w)
+                if dash_pattern:
+                    pen.setDashPattern(dash_pattern)
+                painter.setPen(pen)
+            else:
+                painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawPolygon(poly)
+
+        if mask_pm is not None:
+            paint_segment_mask(painter, self, mask_pm, mask_spec, p1, p2,
+                               default_thickness=max(16.0, getattr(self, "breadth", 20.0) or 20.0))
 
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))

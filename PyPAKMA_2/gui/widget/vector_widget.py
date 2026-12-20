@@ -222,40 +222,49 @@ class VectorWidget(ArrowWidget):
         p_tail = p1 + QPointF(dx * self.tail_pos, dy * self.tail_pos)
         p_tip = p1 + QPointF(dx * self.head_pos, dy * self.head_pos)
 
-        # Nếu đầu hoặc đuôi là Ring, thụt thân lại một khoảng để không cắt ngang vòng tròn
-        ring_offset = self.line_width * 2.2
-        p_shaft_start = p_tail + QPointF(ux * ring_offset, uy * ring_offset) if self.foot_design == ARROW_DESIGN_RING else p_tail
-        p_shaft_end = p_tip - QPointF(ux * ring_offset, uy * ring_offset) if self.head_design == ARROW_DESIGN_RING else p_tip
+        from gui.util.bitmap_mask import resolve_active_mask, paint_segment_mask
+        from util.constants import MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
 
-        # 1. Bút vẽ thân (Shaft pen)
-        pen_shaft = QPen(self.line_color, max(1.0, self.line_width),
-                          Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-        self._apply_dash_pattern(pen_shaft, self.dashes)
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+            # Nếu đầu hoặc đuôi là Ring, thụt thân lại một khoảng để không cắt ngang vòng tròn
+            ring_offset = self.line_width * 2.2
+            p_shaft_start = p_tail + QPointF(ux * ring_offset, uy * ring_offset) if self.foot_design == ARROW_DESIGN_RING else p_tail
+            p_shaft_end = p_tip - QPointF(ux * ring_offset, uy * ring_offset) if self.head_design == ARROW_DESIGN_RING else p_tip
 
-        # 2. Bút vẽ đầu & đuôi (Decorations pen)
-        pen_decor = QPen(self.head_color if self.head_color else self.line_color,
-                         max(1.0, self.line_width),
-                         Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-        if self.all_dashed:
-            self._apply_dash_pattern(pen_decor, self.dashes)
+            # 1. Bút vẽ thân (Shaft pen)
+            pen_shaft = QPen(self.line_color, max(1.0, self.line_width),
+                              Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            self._apply_dash_pattern(pen_shaft, self.dashes)
 
-        # 3. Vẽ thân vector (Thân đơn hoặc Thân kép)
-        painter.setPen(pen_shaft)
-        if self.shaft_design == ARROW_DESIGN_DOUBLE_SHAFT:
-            # Hai đường song song cách nhau bởi line_width
-            off_x = nx * max(2.0, self.line_width)
-            off_y = ny * max(2.0, self.line_width)
-            painter.drawLine(p_shaft_start + QPointF(off_x, off_y), p_shaft_end + QPointF(off_x, off_y))
-            painter.drawLine(p_shaft_start - QPointF(off_x, off_y), p_shaft_end - QPointF(off_x, off_y))
-        else:
-            painter.drawLine(p_shaft_start, p_shaft_end)
+            # 2. Bút vẽ đầu & đuôi (Decorations pen)
+            pen_decor = QPen(self.head_color if self.head_color else self.line_color,
+                             max(1.0, self.line_width),
+                             Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            if self.all_dashed:
+                self._apply_dash_pattern(pen_decor, self.dashes)
 
-        # 4. Vẽ đuôi vector (Foot decoration)
-        painter.setPen(pen_decor)
-        self._draw_design_shape(painter, self.foot_design, p_tail, ux, uy, nx, ny, is_tip=False)
+            # 3. Vẽ thân vector (Thân đơn hoặc Thân kép)
+            painter.setPen(pen_shaft)
+            if self.shaft_design == ARROW_DESIGN_DOUBLE_SHAFT:
+                # Hai đường song song cách nhau bởi line_width
+                off_x = nx * max(2.0, self.line_width)
+                off_y = ny * max(2.0, self.line_width)
+                painter.drawLine(p_shaft_start + QPointF(off_x, off_y), p_shaft_end + QPointF(off_x, off_y))
+                painter.drawLine(p_shaft_start - QPointF(off_x, off_y), p_shaft_end - QPointF(off_x, off_y))
+            else:
+                painter.drawLine(p_shaft_start, p_shaft_end)
 
-        # 5. Vẽ đầu vector (Head decoration)
-        self._draw_design_shape(painter, self.head_design, p_tip, ux, uy, nx, ny, is_tip=True)
+            # 4. Vẽ đuôi vector (Foot decoration)
+            painter.setPen(pen_decor)
+            self._draw_design_shape(painter, self.foot_design, p_tail, ux, uy, nx, ny, is_tip=False)
+
+            # 5. Vẽ đầu vector (Head decoration)
+            self._draw_design_shape(painter, self.head_design, p_tip, ux, uy, nx, ny, is_tip=True)
+
+        if mask_pm is not None:
+            paint_segment_mask(painter, self, mask_pm, mask_spec, p_tail, p_tip,
+                               default_thickness=max(20.0, self.breadth))
 
         painter.restore()
         self._draw_p1p2_markers(painter)
@@ -265,11 +274,13 @@ class VectorWidget(ArrowWidget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import SimpleArrowSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # P1/P2 lo 2 điểm; bỏ Endpunkt/Fusspunkt để tránh trùng.
         pd.add_sheet(SimpleArrowSheet(pd), PropertyDialog.FRONT)

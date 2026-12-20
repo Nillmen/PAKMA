@@ -42,6 +42,8 @@
         "widget_angle",
         "widget_graph",
         "widget_gauges",
+        "widget_coordinate",
+        "widget_scale",
         "widget_controls",
         "pm_constant",
         "pm_function",
@@ -68,6 +70,7 @@
         "dialog_properties",
         "dialog_input_assistance",
         "dialog_ort_sheet",
+        "dialog_display",
         "dialog_graphen_properties",
         "dialog_skalen_properties",
         "dialog_project_options",
@@ -76,7 +79,9 @@
         "dialog_version_history",
         "dialog_inspector",
         "dialog_settings",
-        "dialog_live_values"
+        "dialog_live_values",
+        "dialog_data_table",
+        "dialog_wcc_groups"
       ]
     },
     {
@@ -127,7 +132,7 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open the help:</b> press the <b>Help</b> button on the toolbar, then choose <b>Documents...</b> in the Help window.</li><li><b>Pick a reading path:</b> newcomers should follow <i>Quick Start</i> → <i>Animation tab</i> → <i>Model tab</i> → <i>Event Board</i> → <i>PME engine</i>.</li><li><b>Try it at once:</b> press <b>New</b>, pick a component in the left palette and click once on the canvas to place it.</li><li><b>Run it:</b> press <b>Run (F9)</b> to watch the simulation, <b>Space</b> to pause, <b>F10</b> to replay recorded trace frames, and <b>Ctrl+R</b> to reset back to the design state.</li><li><b>Look things up:</b> type a keyword into the <i>Search...</i> box of the document window; results are ranked by title, tag and body matches.</li></ol>",
+          "content_html": "<ol><li><b>Open Help:</b> click <b>Help (❓)</b> in the right-hand system cluster on the main toolbar, then click <b>Documents...</b>.</li><li><b>Beginner reading path:</b> follow <i>Quick Start</i> → <i>Animation Tab</i> → <i>Model Tab</i> → <i>Unified Geometry Tab</i> → <i>Event Board</i>.</li><li><b>Try it right away:</b> click <b>New</b> (top-left), place math blocks in <b>Model</b>, then place visual elements in <b>Animation</b>.</li><li><b>Run &amp; control simulation:</b> press <b>Run (F9)</b> to start, <b>Space</b> to pause/resume, <b>F11</b> to step, <b>F10</b> to scrub recorded motion (Replay), and <b>Ctrl+R</b> (Reset) to restore widgets and graphs to design state.</li><li><b>Fast search:</b> type keywords in the <i>Search...</i> box (e.g. <code>Pick</code>, <code>Import</code>, <code>@o</code>, <code>Event Board</code>) to jump straight to any topic.</li></ol>",
           "tips": [
             "Common mistake: placing components on the Animation tab first and only then looking for a way to bind a formula. Build the model on the Model tab first and afterwards bind its variables to the widget coordinates."
           ]
@@ -147,10 +152,37 @@
         "tab_animation"
       ]
     },
+    "doc_viewer": {
+      "category_id": "overview",
+      "title": "Documentation Viewer",
+      "summary": "Reference window with a topic tree, full-text search, back/forward navigation and font scaling.",
+      "icon": "help.gif",
+      "tags": [
+        "documentation",
+        "manual",
+        "search",
+        "viewer"
+      ],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Open the documentation:</b> press <b>Help</b> on the toolbar, then choose <b>Documents...</b> in the Help window.</li><li><b>Jump to a component page:</b> right-click a component → <b>Document...</b>.</li><li><b>Search:</b> type a keyword into the <i>Search...</i> box; the topic tree on the left filters by title, tag and body text.</li><li><b>Read and follow links:</b> select an entry in the tree; the <i>See also</i> block at the bottom of a page jumps to related topics.</li><li><b>Navigate:</b> <b>Back</b> / <b>Forward</b> move through history, <b>Home</b> returns to the overview page, <b>A-</b> / <b>A+</b> decrease or increase the font size.</li></ol>",
+          "tips": [
+            "The documentation follows the language currently selected in the application; when you switch languages the document window reloads the matching content."
+          ]
+        }
+      ],
+      "related_topics": [
+        "intro",
+        "dialog_properties",
+        "shortcuts_table"
+      ]
+    },
     "quickstart": {
       "category_id": "overview",
       "title": "Quick Start Guide",
-      "summary": "A step-by-step workflow to build and run a complete physics experiment in PyPAKMA.",
+      "summary": "Clear, beginner-friendly step-by-step guide: build your first simulation from scratch, add no-code interactions, and fix common pitfalls.",
       "icon": "run.gif",
       "tags": [
         "quickstart",
@@ -160,19 +192,19 @@
       "widget_classes": [],
       "sections": [
         {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Follow the order strictly:</b> move on to the next step only when the previous one is visible on the canvas.</li><li><b>Check after step 3:</b> if the mass does not move at all when running, open its Properties and verify that the model's position variable is bound to the X field.</li><li><b>Save early:</b> press <b>Save</b> (Ctrl+S) as soon as the simulation behaves correctly so you keep the working version.</li></ol>",
+          "heading": "5-Step Guide: Your First Physics Simulation (Spring Oscillator)",
+          "content_html": "<ol><li><b>Step 1 — Create a new project:</b> Click <b>New</b> at the top-left of the main toolbar to start a blank workspace.</li><li><b>Step 2 — Build the math model in the Model tab:</b> Switch to <b>Model</b>, place blocks from the left palette and connect them with <i>Effect Arrow</i>: <i>Constant</i> (<code>m = 1</code>, <code>k = 10</code>), <i>Cumulate</i> (position <code>x = 5</code>, velocity <code>v = 0</code>), and <i>Function</i> (force <code>F = -k*x</code>). Double-click variables you want to animate (e.g. <code>x</code>) and enable visibility in <b>Animation</b>.<br><i>Tip:</i> Already have measured CSV/TSV/Excel data? Click <b>Import Data...</b> on the Model sub-toolbar to drive the simulation directly from your table without building ODE blocks.</li><li><b>Step 3 — Draw &amp; bind motion in the Animation tab:</b> Switch to <b>Animation</b>, place a <b>Spring</b> and a <b>Rectangle</b>. Double-click the Rectangle to open <b>Properties → Geometry</b>: in <b>Points (P1/P2)</b> or <b>Location (Formula)</b>, type <b><code>@v</code></b> to pick variable <code>x</code> (with a scaling <i>Factor</i> if needed). Use <b>Pick...</b> to drag-and-place a <i>Null point</i> directly on the canvas and confirm with <b>OK</b>.</li><li><b>Step 4 — Run &amp; inspect:</b> Press <b>Run (F9)</b> — the Model runs directly with <b>no manual compile step</b>. Press <b>Space</b> to pause/resume, <b>F11</b> to advance one step <code>dt</code>, or <b>F10</b> to scrub playback (<i>Replay</i>). When the end time is reached, the simulation enters <b>Finished</b> state (keeping final positions and graph curves visible); press <b>Reset (Ctrl+R)</b> to restore design state.</li><li><b>Step 5 — Save &amp; export:</b> Press <b>Save (Ctrl+S)</b> to store as <code>.pap</code>, or click <b>Snapshot</b> to export SVG/PNG.</li></ol>",
           "tips": [
-            "When working from Model blocks, pressing Run (F9) automatically builds the solver; manual Compile (F8) is only needed when editing PASCL scripts directly.",
-            "Use Snapshot to export the current canvas view to SVG or PNG."
+            "Beginners never need the Script tab (hidden by default in Settings) — both physics modeling and interactive rules work visually without writing code.",
+            "Use Open to explore ready-made examples in demo-pap (such as gekpendel.pap, kanone.pap, emotor.pap) to see real setups."
           ]
         },
         {
-          "heading": "Five-step experiment workflow",
-          "content_html": "<ol><li><b>Step 1 - Create a New Project</b>: Click <code>New</code> on the toolbar (or press <code>Ctrl+N</code>) to start with a blank page.</li><li><b>Step 2 - Build the mathematical model on the Model tab</b>: Switch to the <b>Model</b> tab and drag in blocks: <i>Constant</i> (mass m=1, stiffness k=10), <i>Cumulate</i> (position x=5, velocity v=0), <i>Function</i> (force F=-k*x), then use <i>Connection</i> to wire the logical relationships.</li><li><b>Step 3 - Design the animation on the Animation tab</b>: Switch to the <b>Animation</b> tab, pick a <i>SpringWidget</i> (spring) and a <i>RectWidget</i> (weight). In the OrtSheet dialog, bind the position variable x from the Model tab to the weight's X coordinate.</li><li><b>Step 4 - Compile the PASCL script</b>: Press <code>F8</code> (Compile). The PME engine automatically translates the block diagram into complete PASCL source code.</li><li><b>Step 5 - Run the simulation</b>: Press <code>F9</code> (Run) or <code>Space</code> to watch the oscillating system in real time.</li></ol>",
+          "heading": "No-Code Interactivity & Common Beginner Troubleshooting",
+          "content_html": "<p><b>Add interactions quickly with Event Board:</b></p><ol><li>In the <b>Animation</b> tab, click the <b>lightning-bolt (Events)</b> icon on the sub-toolbar.</li><li>Click <b>Behaviors</b> to insert a preset rule (e.g. <i>Hit target → hide, notify &amp; restart</i> or <i>Button click → change text</i>).</li><li>Click <b>Test</b> to preview on canvas, <b>Reset preview</b> to revert, and <b>Apply changes</b> to save.</li></ol><p><b>4 most common beginner issues &amp; quick fixes:</b></p><ul><li><b>Nothing moves when pressing Run:</b> Check that the variable block in <b>Model</b> is exported to Animation and bound in the object's <b>Properties → Geometry</b> tab.</li><li><b>Graph curves or shapes stay at the final position after stopping:</b> That is the <b>Finished</b> state so you can inspect final results. Press <b>Reset (Ctrl+R)</b> to clear back to initial design state, or press <b>Run (F9)</b> for a fresh run.</li><li><b>Want the simulation to run indefinitely:</b> Open <b>Project Options → Calculation → Break condition</b> and choose <b>Never (stop manually)</b>.</li><li><b>Dragging empty canvas pans instead of selecting multiple objects:</b> Plain left-drag on empty space <b>pans</b> the view; hold <b>Shift</b> or <b>Ctrl</b> while dragging to rubber-band select.</li></ul>",
           "tips": [
-            "You can press Space at any time to pause or resume the simulation.",
-            "Press F10 (Replay) to reset the whole state back to the initial t=0."
+            "Click Values... (the table icon with green dot on the Model sub-toolbar) to watch live variable values at every simulation step.",
+            "Click the Lock/Unlock button (🔓/🔒) at the top-right to switch into clean Presentation mode during lectures or demos."
           ]
         }
       ],
@@ -231,19 +263,20 @@
           "heading": "Step-by-step usage",
           "content_html": "<ol><li><b>Pick a component:</b> open the <i>Input controls</i>, <i>Shapes &amp; drawing</i> or <i>Gauges &amp; measurement</i> group in the left palette and click the component icon.</li><li><b>Place it:</b> click once on the canvas at the desired position; the tool stays active so you can place another component of the same kind.</li><li><b>Leave the tool:</b> press <b>Esc</b>, right-click on the canvas, or select the <i>Pointer</i> tool at the top of the palette.</li><li><b>Adjust it:</b> drag the body to move it, drag the anchor handles to resize it, double-click to open the property dialog.</li><li><b>Navigate:</b> turn the mouse wheel to zoom around the cursor, drag empty space or hold the middle button to pan, press <b>Ctrl+0</b> to return to 100%.</li></ol>",
           "tips": [
-            "Common mistake: dragging with the left button over empty space to select - that gesture pans the view. To select several objects, hold <b>Shift</b> or <b>Ctrl</b> while dragging.",
-            "The top canvas bar contains <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b>, <b>Event Board</b>, and <b>Clear Canvas</b> (remove stamped trails)."
+            "Common pitfall: dragging empty canvas pans the view. Hold Shift or Ctrl while dragging to marquee-select multiple objects.",
+            "The Animation sub-toolbar is grouped cleanly: [Toggle Grid] | [Widget Control Center, Groups, Events (⚡)] | [Clear Canvas, Delete All (isolated at the end)]."
           ]
         },
         {
           "heading": "Animation Tab Layout",
-          "content_html": "<p>The Animation tab has 3 main regions:</p><ul><li><b>Top Button Bar</b>: <b>Delete All</b>, <b>Toggle Grid</b>, <b>Widget Control Center</b>, <b>Groups</b>, <b>Event Board</b> (no-code interactions), and <b>Clear Canvas</b>.</li><li><b>Left Palette</b>: organized into collapsible groups:<br>1. <i>Input controls</i> (6): Button, Radiobuttons, Checkboxes, Scrollbar, 2D Input, Input field.<br>2. <i>Shapes &amp; drawing</i> (15): Rectangle (with merged 4 edge labels), Oval, Circle, Bar, Spring, Arrow, Vector, Chain vector, Multi vector, Polygon, Text, Formatted text, Line, Triangle, Resistor chain.<br>3. <i>Gauges &amp; measurement</i> (13): Pin widget, Graph, Analog gauge, Linear gauge, Digital gauge, Thermometer, Clock, Scale, Mouse measurement, Coordinates, 3D Graph, Image matrix, Video.<br>4. <i>Model widgets</i> (shown when <i>Show Model in Animation</i> is enabled): Effect Arrow, Constant, Function, Cumulate, Variation, Measure.<br><i>(Text view and Reference graph remain supported when loading legacy .pap/.pm projects or via the Add Component menu.)</i></li><li><b>Canvas Workspace</b>: drag empty space or middle mouse button to Pan, wheel to Zoom, hold <b>Shift + drag</b> for box selection, and drag element name tags freely (double-click to reset).</li></ul>"
+          "content_html": "<p>The Animation tab consists of 3 main regions:</p><ul><li><b>Top Sub-toolbar (ButtonBar):</b> grouped with separators — <b>Toggle Grid</b> | <b>Widget Control Center</b> (visibility/lock/Z-order), <b>Groups</b>, <b>Events</b> (lightning-bolt icon for no-code Event Board) | <b>Clear Canvas</b> (remove stamped trails), <b>Delete All</b> (safely placed at the end).</li><li><b>Left Collapsible Palette:</b><br>1. <i>Input controls</i> (6): Button, Radiobuttons, Checkboxes, Scrollbar, Touchpad (2D Input), Input field.<br>2. <i>Shapes &amp; drawing</i> (15): Rectangle (with 4 edge labels), Oval, Circle, Bar, Spring, Arrow, Vector, Chain vector, Multi vector, Polygon, Text, Formatted text, Line, Triangle, Resistor chain.<br>3. <i>Gauges &amp; measurement</i> (13): Pin widget, Graph, Analog gauge, Linear gauge, Digital gauge, Thermometer, Clock, Scale, Mouse measurement, Coordinates, 3D Graph, Image matrix, Video.<br>4. <i>Model widgets</i> (shown when <i>Show Model in Animation</i> is enabled in Project Options): model blocks placed directly on the animation canvas.</li><li><b>Canvas Viewport (WidgetView):</b> infinite Cartesian grid (Y-axis pointing up), bottom-right Zoom bar, live cursor readout, and top-right simulation progress badge (<code>t / t_end</code>). You can also place a <b>Coordinates</b> widget and attach shapes/vectors to it in the <i>Coordinate system</i> tab of Properties.</li></ul>"
         }
       ],
       "related_topics": [
-        "tab_model",
-        "widget_spring",
-        "widget_rect"
+        "widget_coordinate",
+        "dialog_wcc_groups",
+        "event_board",
+        "toolbar_actions"
       ]
     },
     "tab_model": {
@@ -354,10 +387,11 @@
         }
       ],
       "related_topics": [
+        "dialog_data_table",
+        "dialog_live_values",
         "pm_constant",
         "pm_function",
-        "pm_cumulate",
-        "widget_connection"
+        "pm_cumulate"
       ]
     },
     "tab_script": {
@@ -439,7 +473,7 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Files:</b> <b>New</b> creates a blank project, <b>Open</b> loads <code>.pap</code>/<code>.xml</code>, <b>Save (Ctrl+S)</b> saves, <b>Print (Ctrl+P)</b> prints.</li><li><b>Edit:</b> work across Animation / Model / Script; Copy, Cut, Paste, Undo, Redo apply per active workspace.</li><li><b>Configure:</b> <b>Project Options</b> for dt/solver settings, <b>Settings</b> for language/font/UI preferences, <b>Measle Setup</b> for measurement channels, <b>Event Log</b> for script history.</li><li><b>Simulation:</b> <b>Run (F9)</b>, <b>Pause (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, <b>Reset (Ctrl+R)</b>; <b>Toggle Mode</b> switches to Presentation mode.</li><li><b>Output:</b> <b>Snapshot</b> saves SVG/PNG; <b>Help</b> opens help and user documentation.</li></ol>",
+          "content_html": "<p>The main toolbar is organized into <b>5 logical groups from left to right</b>:</p><ol><li><b>File &amp; Export:</b> <b>New</b>, <b>Open</b> (<code>.pap</code>/<code>.xml</code>), <b>Save (Ctrl+S)</b>, <b>Print (Ctrl+P)</b>, and <b>Snapshot</b> (SVG/PNG export).</li><li><b>Edit:</b> <b>Undo (Ctrl+Z)</b>, <b>Redo (Ctrl+Y)</b> | <b>Cut</b>, <b>Copy</b>, <b>Paste</b> (scoped per active tab).</li><li><b>Project &amp; Diagnostics:</b> <b>Project Options</b> (current <code>.pap</code> settings), <b>Measle Setup</b> (measurement sources), and <b>Event Log</b> (script history &amp; log).</li><li><b>Simulation Controls:</b> <b>Run / Stop (F9)</b>, <b>Pause / Resume (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, and <b>Reset (Ctrl+R)</b>. <i>(On the Script tab, <b>Compile (F8)</b> and <b>Font</b> appear at the end of this group without shifting any buttons to the left).</i></li><li><b>System Cluster (right-aligned):</b> <b>Lock / Unlock Mode (🔓/🔒)</b> | <b>Settings (⚙️ — app-wide preferences)</b>, <b>Help (❓)</b> | <b>Exit (⏻)</b>.</li></ol>",
           "tips": [
             "Common mistake: looking for the <b>Compile</b> button while the Model tab is open. It belongs to the Script tab; on the other tabs the code is generated as soon as you switch over."
           ]
@@ -472,20 +506,20 @@
               "default_val": null
             },
             {
-              "name": "Toggle Mode",
-              "description": "Switch between Design mode and Presentation mode.",
+              "name": "Lock / Unlock Mode",
+              "description": "Shows an open padlock (🔓) in Design mode; click to lock editing into Presentation mode (closed padlock 🔒 highlighted blue, hiding palettes). Tooltip dynamically explains the next action.",
               "item_type": "Action",
               "default_val": null
             },
             {
               "name": "Project Options",
-              "description": "Open the dialog for time step dt and numerical integration options.",
+              "description": "Per-project (.pap) settings: numerical solver (Euler/RK4), t0/dt/end time, 3 break conditions (t > end time, Condition, Never), and background model overlay.",
               "item_type": "Action",
               "default_val": null
             },
             {
-              "name": "Settings",
-              "description": "Open application settings for language, UI font size, Script tab visibility, Live P1/P2, and label colors.",
+              "name": "Settings (⚙️)",
+              "description": "Application-wide preferences (right-aligned next to Help): language (Vietnamese/English/German), UI font size, Script tab visibility, Live P1/P2, default folders, and printing.",
               "item_type": "Action",
               "default_val": null
             },
@@ -520,8 +554,8 @@
               "default_val": null
             },
             {
-              "name": "Run (F9) / Pause (Space)",
-              "description": "Start simulation or pause/resume the solver loop.",
+              "name": "Run / Stop (F9) & Pause (Space)",
+              "description": "Start or stop simulation (F9); pause or resume at the current time t (Space). Reaching end time enters Finished state so final results remain visible.",
               "item_type": "Action",
               "default_val": null
             },
@@ -539,7 +573,7 @@
             },
             {
               "name": "Reset (Ctrl+R)",
-              "description": "Reset simulation to t0 and restore widgets to their design state.",
+              "description": "Rewind simulation to t0, clear graph curves / stamped trails, and restore all widgets and videos to their initial design state.",
               "item_type": "Action",
               "default_val": null
             },
@@ -550,12 +584,12 @@
               "default_val": null
             },
             {
-              "name": "Event Board (Animation tab)",
-              "description": "Open the no-code interactive rule editor (with variable filtering and live rule preview)."
+              "name": "Event Board (Animation Tab)",
+              "description": "Lightning-bolt button on the Animation sub-toolbar: no-code rule builder (7 presets, interactive draggable coordinate Pick + OK, live multi-language switching)."
             },
             {
-              "name": "Values... / Import Data... (Model tab)",
-              "description": "Open the Live Values step table or import a CSV/TSV/XLSX table to drive simulation from data."
+              "name": "Values... / Import Data... (Model Tab)",
+              "description": "Two dedicated table icons on the Model sub-toolbar: inspect live step-by-step values (Live Values) or import CSV/TSV/XLSX tables instead of ODE formulas."
             },
             {
               "name": "Progress Dialog & Cancel",
@@ -566,6 +600,45 @@
       ],
       "related_topics": [
         "shortcuts_table",
+        "dialog_project_options"
+      ]
+    },
+    "event_board": {
+      "category_id": "workspaces",
+      "title": "No-code Event Board",
+      "summary": "Build interactive button actions, target collisions, variable assignments, and simulation controls without writing PASCL code.",
+      "icon": "event_board.png",
+      "tags": [
+        "event_board",
+        "no_code",
+        "events",
+        "collision",
+        "rule",
+        "filter",
+        "owner",
+        "preview",
+        "validation"
+      ],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Open Event Board:</b> click the <b>lightning-bolt (Events)</b> icon on the Animation sub-toolbar.</li><li><b>Start from presets or from scratch:</b> pick from <b>7 built-in Behaviors</b> (such as <i>Hit target → hide, notify &amp; restart</i> or <i>Button click → change text</i>) or click <b>+ Add</b>.</li><li><b>Visual canvas picking:</b> click <b>Pick</b> to select a target widget in one click; for coordinate actions (<i>Move to / Move by</i>), an <b>interactive draggable marker + OK/Cancel bar</b> lets you fine-tune Y-up coordinates before confirming.</li><li><b>Safe live testing &amp; undo:</b> click <b>Test</b> to preview immediately, <b>Reset preview</b> to restore canvas state, <b>Apply changes</b> to save, and <b>Ctrl+Z / Ctrl+Y</b> to undo/redo rules.</li></ol>",
+          "tips": [
+            "Supported actions include color/visibility/position changes, Set variable, Simulation control (Pause/Stop/Reset/Restart), and floating Show message banners.",
+            "The legacy Event script tab inside Properties is hidden by default and only shown automatically for older files that already contain onChange scripts."
+          ]
+        },
+        {
+          "heading": "Filtering, Live Preview & Unified Validation",
+          "content_html": "<p>Event Board live-updates <b>On</b>, <b>Owner</b>, <b>Rule</b> (with optional <i>If</i> guard), and <b>Status</b> as you edit. Use <b>Filter</b> to focus on a specific object or the current canvas selection. Switching UI language (Vietnamese / English / German) updates the entire Event Board, Rule Editor, and Event Log live without losing unsaved drafts.</p>",
+          "items": [],
+          "tips": []
+        }
+      ],
+      "related_topics": [
+        "tab_animation",
+        "widget_controls",
         "dialog_project_options"
       ]
     },
@@ -647,20 +720,24 @@
       ],
       "sections": [
         {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Create it:</b> pick <i>Oval</i> (bounding-box P1/P2) or <i>Circle</i> (center P1 &amp; rim point P2) in <i>Shapes &amp; drawing</i>.</li><li><b>Geometry &amp; binding:</b> drag handles on Canvas or bind P1/P2 in the <b>Geometry</b> tab (Circle preserves its radius when moving its center).</li><li><b>Display:</b> open <b>Display</b> for fill/border color, line thickness, and 4-side labels.</li></ol>",
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Create:</b> select <i>Oval</i> (bounding box P1/P2) or <i>Circle</i> (center P1 and rim point P2) under <i>Shapes &amp; drawing</i>.</li><li><b>Size &amp; bind:</b> drag handles on the Canvas or bind P1/P2 (or center X, Y formulas) in the <b>Geometry</b> tab.</li><li><b>Arc / Pie sector (Arc tab):</b> open the <b>Arc</b> tab, enable <i>Draw as arc / pie sector</i>, and enter <i>Start angle (°)</i> and <i>Arc span (°)</i> (static or formula!) to draw swept angles or sectors.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: for a perfectly round circle enter the same width and height in Properties, because dragging only gives an approximate size."
+            "For CircleWidget, P1 is the exact center—ideal for binding directly to (x, y) coordinates or attaching a spring/string."
           ]
         },
         {
-          "heading": "Characteristics & Usage",
-          "content_html": "<p>Similar to RectWidget but rendered as a smooth circle/ellipse. In the OrtSheet dialog you can choose the <b>Center (Center X, Center Y)</b> coordinate mode, which makes it easy to attach a pendulum string.</p>"
+          "heading": "Properties & Usage",
+          "content_html": "<p>Like RectWidget, rendered smoothly as a circle, ellipse, or pie sector. In the <b>Geometry</b> tab, use <b>Points (P1/P2)</b> for direct center binding or switch to <b>Location (Formula)</b> with <b>Center</b> coordinate mode for pendulums and rotating wheels.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
         "widget_rect",
-        "dialog_ort_sheet"
+        "dialog_ort_sheet",
+        "dialog_display"
       ]
     },
     "widget_polygon": {
@@ -783,43 +860,62 @@
       ],
       "sections": [
         {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Pick a variant:</b> <i>Arrow</i> (solid arrow), <i>Vector</i> (thin arrow), <i>Chain vector</i> (arrow chain) or <i>Multi vector</i> (several arrows) in the <i>Shapes &amp; drawing</i> group.</li><li><b>Place it:</b> click once on the canvas; the arrow is created with two default end points.</li><li><b>Aim it:</b> drag the head and the tail handle to the desired positions; those two points define direction and length.</li><li><b>Bind data:</b> in Properties enter expressions for the start and end point so the arrow follows a moving object.</li><li><b>Appearance:</b> the colour sheet lets you change colour, line width and arrow head style.</li></ol>",
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Choose a type:</b> pick <i>Arrow</i> (block arrow), <i>Vector</i> (physics arrow), <i>Chain vector</i> (head-to-tail sum), or <i>Multi vector</i> (shared-origin bundle) under <i>Shapes &amp; drawing</i>.</li><li><b>Place on Canvas:</b> click on the Canvas and drag P1 (tail) and P2 (tip).</li><li><b>Bind physical quantities:</b> open Properties → <b>Geometry</b> tab to attach P1 to a moving body and bind P2 to velocity or force components (vx, vy or Fx, Fy), or configure multiple components in <b>Elements</b> for Chain/Multi vectors.</li><li><b>Style the vector:</b> choose head/tail shapes in <b>Vector Properties</b>, tail width in <b>Anchor</b>, and colors/dashes in <b>Display</b>.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: dragging the arrow body instead of an end point - dragging the body only moves the whole arrow, it does not change its direction."
+            "Attach P1 to a moving object's Center and set P2 to Relative to P1 with (vx, vy) × Factor so the velocity arrow rides cleanly with the object!",
+            "To skin a vector with custom graphics (e.g. a wind gust instead of an arrow), open the Mask tab, link an Image or MultiImage widget, and choose Stretch or Tile with Keep upright enabled."
           ]
         },
         {
-          "heading": "Vector families",
+          "heading": "5 Vector & Arrow Types",
+          "content_html": "",
           "items": [
             {
               "name": "SimpleArrowWidget",
-              "description": "A simple arrow defined by fixed start and end points."
+              "description": "Lightweight straight arrow defined by two endpoints P1–P2 for quick diagram pointers.",
+              "item_type": "Basic Arrow",
+              "default_val": ""
             },
             {
               "name": "ArrowWidget",
-              "description": "An advanced arrow with thickness, arrowhead colour and flexible rotation."
+              "description": "Block-style arrow with customizable shaft width (Anchor tab), fill/border colors, and rotation.",
+              "item_type": "Block Arrow",
+              "default_val": ""
             },
             {
               "name": "VectorWidget",
-              "description": "A physical vector showing magnitude and direction (takes variables from the Model to flip and stretch with force/velocity)."
+              "description": "Slim physics vector for forces, velocities, and accelerations with 7 head/tail designs and dynamic scaling.",
+              "item_type": "Physics Vector",
+              "default_val": ""
             },
             {
               "name": "ChainVectorWidget",
-              "description": "A head-to-tail vector chain showing a resultant force or a polygon of vectors."
+              "description": "Head-to-tail polygon of vectors with optional resultant sum arrow and an Image tab to attach a bitmap at the tip.",
+              "item_type": "Vector Sum",
+              "default_val": ""
+            },
+            {
+              "name": "MultiVectorWidget",
+              "description": "Manages a list of component vectors sharing one origin (Elements tab) to show multiple forces acting on a body.",
+              "item_type": "Multi-Component",
+              "default_val": ""
             }
-          ]
+          ],
+          "tips": []
         },
         {
-          "heading": "7 Tip / Tail Styles for VectorWidget",
-          "content_html": "<p><b>Vector Properties</b> provides 7 distinct tip/tail styles: <i>None</i>, <i>Arrowhead</i>, <i>Arrowtail</i>, <i>Flat</i>, <i>Ring</i>, <i>Left Hook</i>, and <i>Right Hook</i>. (Legacy <code>.pap</code> files using <i>Heuer</i> automatically map to <i>Arrowhead</i> on load.)</p>",
+          "heading": "7 head / tail styles for VectorWidget",
+          "content_html": "<p>The <b>Vector Properties</b> tab supports 7 distinct head and tail designs: <i>None</i>, <i>Standard arrow</i>, <i>Barbed arrow</i>, <i>Flat bar</i>, <i>Open circle</i>, <i>Left hook</i>, and <i>Right hook</i>. (Legacy <code>.pap</code> files with extended head styles remain fully supported.)</p>",
           "items": [],
           "tips": []
         }
       ],
       "related_topics": [
         "widget_angle",
-        "dialog_ort_sheet"
+        "dialog_ort_sheet",
+        "widget_coordinate"
       ]
     },
     "widget_angle": {
@@ -836,20 +932,24 @@
       "widget_classes": [],
       "sections": [
         {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open Rotation:</b> double-click a widget and open the <b>Geometry</b> tab; <b>Rotation</b> appears below positioning (and <i>Shear</i> is under <i>Advanced</i>).</li><li><b>Enter angle:</b> type a number or expression (e.g. <code>theta(t)</code>) and pick <i>Degrees</i> or <i>Radians</i>.</li><li><b>Interactive rotate:</b> right-click → <b>Rotate</b>, drag the handle, then choose <b>Exit rotate</b>.</li></ol>",
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Open Rotation:</b> double-click a widget and open the <b>Geometry</b> tab; the <b>Rotation</b> panel sits directly below position settings (<i>Shear</i> is inside <i>Advanced</i>).</li><li><b>Enter angle:</b> type a constant (e.g. <code>30</code>) or model formula (e.g. <code>phi</code>, <code>180*phi/pi</code>) and choose Degrees or Radians.</li><li><b>Set Pivot:</b> keep the default center pivot or specify a custom relative pivot point.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: entering the angle in radians while the unit is set to degrees (or the other way round). Check the unit radio buttons before typing."
+            "For quick interactive rotation on the Canvas, right-click the widget → Rotate and drag the rotation handle."
           ]
         },
         {
-          "heading": "Driving the rotation angle of a widget",
-          "content_html": "<p>Every rotatable widget (Rectangle, Oval, Polygon, Text, ...) has a <b>Winkel</b> tab in the Properties dialog. It accepts a number or an expression (for example <code>theta(t)</code>, <code>0.5*sin(2*t)</code>) for the rotation angle and the shear angle, lets you switch between degrees and radians, and always stores the value in radians inside the model.</p>"
+          "heading": "Controlling Rotation & Shear in Geometry",
+          "content_html": "<p>Every rotatable widget (Rectangle, Oval, Circle, Polygon, Image, Text…) provides <b>Rotation</b> (and <i>Advanced → Shear</i>) directly inside the <b>Geometry</b> tab of Properties. Inputs accept both numbers and time-varying expressions (such as <code>theta</code> or <code>30*sin(2*t)</code>) updated at every simulation step.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
         "widget_arrow",
-        "dialog_ort_sheet"
+        "dialog_ort_sheet",
+        "widget_oval"
       ]
     },
     "widget_graph": {
@@ -933,69 +1033,234 @@
         "ThermometerWidget",
         "PinWidget",
         "ClockWidget",
-        "ScaleWidget",
-        "MouseMeasureWidget",
-        "CoordinateWidget"
+        "MouseMeasureWidget"
       ],
       "sections": [
         {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Pick a type:</b> <i>Pin widget</i> (rotating needle), <i>Analog gauge</i> (dial), <i>Linear gauge</i>, <i>Digital gauge</i>, <i>Thermometer</i> or <i>Coordinates</i>.</li><li><b>Place and resize:</b> click once on the canvas, then drag the anchor handles to scale it.</li><li><b>Bind a variable:</b> double-click → Properties, enter the variable to display (for example <code>v</code> or <code>x</code>) and its minimum/maximum value.</li><li><b>Run:</b> while the simulation runs, the needle, the digits and the thermometer level follow the variable.</li></ol>",
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Pick an instrument:</b> choose <i>Pin</i>, <i>Analog gauge</i>, <i>Linear gauge</i>, <i>Digital gauge</i>, <i>Thermometer</i>, <i>Clock</i>, or <i>Mouse measure</i> under <i>Gauges &amp; measurement</i>.</li><li><b>Place &amp; resize:</b> click once on the Canvas and drag the 4 corner handles to scale proportionally.</li><li><b>Bind a variable:</b> double-click to open Properties, enter a variable or formula (with <b>@v</b> suggestions), and set <i>Min</i> / <i>Max</i>, prefix label, and decimal digits.</li><li><b>Coordinates &amp; Scales:</b> <b>Coordinates</b> (2D reference frame) and <b>Scale</b> (graduated P1–P2 ruler) now have their own dedicated guides—see <i>Related topics</i> below.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: the needle does not move because the variable entered is not part of the model; use <b>Input assistance</b> to pick the correct variable name."
+            "Match Min–Max to the expected range of your variable so needles and columns never clip.",
+            "Clicking Stop / Reset (Ctrl+R) restores gauges to their initial t0 simulation values."
           ]
         },
         {
-          "heading": "Supported gauge types",
+          "heading": "7 Gauge & Sensor Widgets",
+          "content_html": "",
           "items": [
             {
               "name": "AnalogGaugeWidget",
-              "description": "A classic round needle gauge with ticks, a rotating needle and threshold limits."
+              "description": "Classic circular/arc dial with auto-spaced ticks, full start/end labels (including symmetric ranges like -1..1), and smooth needle.",
+              "item_type": "Gauge",
+              "default_val": ""
             },
             {
               "name": "DigitGaugeWidget",
-              "description": "A gauge showing seven-segment or modern LED digital numbers."
+              "description": "7-segment LED numeric display supporting short prefix labels (e.g. v=, T=), decimal precision, and LED color.",
+              "item_type": "Gauge",
+              "default_val": ""
             },
             {
               "name": "LinearGaugeWidget",
-              "description": "A vertical or horizontal linear level bar."
+              "description": "Horizontal or vertical linear bar meter ideal for energy, power, or fuel levels.",
+              "item_type": "Gauge",
+              "default_val": ""
             },
             {
               "name": "ThermometerWidget",
-              "description": "A mercury thermometer whose liquid column rises and falls with temperature or energy."
+              "description": "Bulb-and-column thermometer with centered tube, ticks, and numbers for thermal simulations.",
+              "item_type": "Gauge",
+              "default_val": ""
             },
             {
               "name": "PinWidget",
-              "description": "Indicator pin / pivot marker showing position or angular orientation."
+              "description": "Compact circular pin/dial indicator for marking positions or rotation angles.",
+              "item_type": "Marker",
+              "default_val": ""
             },
             {
               "name": "ClockWidget",
-              "description": "Analog clock displaying simulation time or a mapped angular variable."
-            },
-            {
-              "name": "ScaleWidget",
-              "description": "Graduated ruler between two endpoints P1–P2 for visual measurement."
+              "description": "Analog clock face displaying simulation time t or any angular/periodic variable.",
+              "item_type": "Gauge",
+              "default_val": ""
             },
             {
               "name": "MouseMeasureWidget",
-              "description": "Captures live mouse coordinates during interactive simulations."
-            },
-            {
-              "name": "CoordinateWidget",
-              "description": "2D Cartesian coordinate grid overlay for spatial reference."
+              "description": "Reads live mouse cursor coordinates (X, Y) while hovering or dragging on the Canvas.",
+              "item_type": "Sensor",
+              "default_val": ""
             }
-          ]
+          ],
+          "tips": []
         },
         {
-          "heading": "Proportional Scaling & Digital Prefix",
-          "content_html": "<p>Measurement widgets render proportionally to their bounding box with auto-fitted fonts and minimal wasted whitespace: <b>AnalogGauge</b> draws a true circular arc (no elliptical distortion) and <b>Thermometer</b> centers its tube, ticks, and labels — both use 4 corner handles to maintain aspect ratio. <b>DigitGauge</b> and <b>LinearGauge</b> enforce sensible aspect-ratio bounds when dragging edges. <b>ScaleWidget</b> anchors its baseline along the bottom/left edge to eliminate dead whitespace.</p><p>In <b>DigitGaugeWidget</b> Properties (<i>Digits</i> tab), enable <b>Show prefix (e.g. x = ...)</b> to display a customizable prefix inline before the LED value (such as <code>x = </code>, <code>v = </code>, <code>T = </code>); the font size automatically fits the width so text never clips.</p>",
+          "heading": "True-proportion scaling & Digital gauge prefix",
+          "content_html": "<p>Measurement widgets render with true geometric proportions (no excess margins and auto-scaled typography): <b>AnalogGauge</b> draws a true circular arc without elliptical distortion and keeps both end labels visible even on small symmetric ranges (e.g. <code>-1..1</code>); <b>Thermometer</b> centers its tube, ticks, and labels; both resize cleanly via 4 corner handles. <b>DigitGauge</b> supports a short prefix (such as <code>v=</code> or <code>T=</code>) rendered right before the LED readout.</p>",
           "items": [],
           "tips": []
         }
       ],
       "related_topics": [
+        "widget_coordinate",
+        "widget_scale",
         "pm_measure",
         "widget_graph"
+      ]
+    },
+    "widget_coordinate": {
+      "category_id": "components",
+      "title": "2D Coordinate System (Coordinates & Coordinate System)",
+      "summary": "Place a physical 2D coordinate system on the Canvas and attach widgets to it—or to a Graph scale—so positions use real physics units instead of screen pixels.",
+      "icon": "coordinate.gif",
+      "tags": [
+        "coordinates",
+        "coordinate system",
+        "axes",
+        "reference frame",
+        "scale",
+        "coordframe"
+      ],
+      "widget_classes": [
+        "CoordinateWidget"
+      ],
+      "related_topics": [
+        "dialog_ort_sheet",
+        "widget_graph",
+        "widget_scale",
+        "widget_gauges"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Place a coordinate system:</b> pick <i>Coordinates</i> under <i>Gauges &amp; measurement</i> and click on the Canvas. Drag the frame or corner handles to size the area.</li><li><b>Configure axes (Axes tab):</b> double-click the widget → <b>Axes</b> tab to enter <i>x range</i>, <i>y range</i> (positive extent per axis, must be &gt; 0) and axis directions <i>x axis</i> (To the right / To the left) and <i>y axis</i> (Upward / Downward). Changes preview live on the Canvas.</li><li><b>Attach widgets to the system:</b> double-click any shape, vector, or image → open the <b>Coordinate system</b> tab → switch from <i>Screen coordinates</i> to your coordinate widget (e.g. <code>Coordinates1</code>) or a graph scale (e.g. <code>Graph1:Scale0</code>).</li><li><b>Work in physical units:</b> once attached, all coordinates in the <b>Geometry</b> tab (both <i>Points P1/P2</i> and <i>Formula</i>) are evaluated directly in the axis units (meters, cm, …) with <i>Factor = 1</i>, with no manual pixel conversion.</li></ol>",
+          "items": [],
+          "tips": [
+            "Switching coordinate systems keeps the widget at the same spot on screen: static numbers convert automatically, while formulas evaluate in the newly selected frame.",
+            "Moving or resizing a CoordinateWidget automatically moves and rescales all widgets attached to it."
+          ]
+        },
+        {
+          "heading": "Parameters & Coordinate Frame Rules",
+          "content_html": "<p>Keep these 5 rules in mind when building projectile, free-fall, or orbital simulations in real units:</p>",
+          "items": [
+            {
+              "name": "x range / y range",
+              "description": "Maximum positive extent from the origin O (default 25.0). Axes span from -range to +range.",
+              "item_type": "Float > 0",
+              "default_val": "25.0"
+            },
+            {
+              "name": "x axis / y axis",
+              "description": "Positive arrow direction for X (To the right / To the left) and Y (Upward / Downward). Default is X right, Y upward (standard math/physics convention).",
+              "item_type": "Dropdown",
+              "default_val": "Right / Upward"
+            },
+            {
+              "name": "Coordinate system tab",
+              "description": "Available on almost all Animation widgets. Choose Screen coordinates (pixels), any CoordinateWidget, or a GraphWidget scale (e.g. Graph1:Scale0).",
+              "item_type": "Dropdown",
+              "default_val": "Screen coordinates"
+            },
+            {
+              "name": "Pick... auto-conversion",
+              "description": "When using Pick... on the Canvas for a Null point of an attached widget, clicked/dragged coordinates convert automatically into that coordinate system's units.",
+              "item_type": "Interactive",
+              "default_val": "Automatic"
+            },
+            {
+              "name": "Same-frame vs cross-frame binding",
+              "description": "Binding P1/P2 to another object in the same frame uses native frame coordinates; binding across different frames (or screen) automatically transforms via screen space so visual anchors always align.",
+              "item_type": "Automatic",
+              "default_val": "Synced"
+            }
+          ],
+          "tips": []
+        },
+        {
+          "heading": "Quick beginner example",
+          "content_html": "<p><b>Projectile motion in real meters:</b></p><ol><li>Add <b>Coordinates1</b>, open its <b>Axes</b> tab, and set <code>x range = 50</code>, <code>y range = 30</code>, <i>x axis = To the right</i>, <i>y axis = Upward</i>.</li><li>Add <b>Circle1</b> → open <b>Properties</b> → <b>Coordinate system</b> tab → choose <code>Coordinates1</code>.</li><li>Go to <b>Geometry</b> → <b>P1 (Center)</b>: set <i>Null point</i> = <code>(0, 0)</code>, bind X to model variable <code>x</code> (<i>Factor = 1</i>) and Y to <code>y</code> (<i>Factor = 1</i>). The ball now flies along its exact meter trajectory!</li></ol>",
+          "items": [],
+          "tips": [
+            "If the Coordinate system tab shows '(missing)', the referenced axis or graph was deleted or renamed—simply pick a valid frame or switch back to Screen coordinates."
+          ]
+        }
+      ]
+    },
+    "widget_scale": {
+      "category_id": "components",
+      "title": "Graduated Scale (ScaleWidget)",
+      "summary": "Horizontal or vertical graduated ruler with tick marks, unit labels, reference-object tracking, and an optional live value pointer.",
+      "icon": "skala.gif",
+      "tags": [
+        "scale",
+        "ruler",
+        "ticks",
+        "divisions",
+        "pointer",
+        "unit",
+        "measurement"
+      ],
+      "widget_classes": [
+        "ScaleWidget"
+      ],
+      "related_topics": [
+        "widget_coordinate",
+        "widget_gauges",
+        "dialog_ort_sheet"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Place a scale:</b> select <i>Scale</i> under <i>Gauges &amp; measurement</i> and click on the Canvas.</li><li><b>Choose horizontal or vertical:</b> double-click → <b>Scale</b> tab → choose <b>x</b> (horizontal) or <b>y</b> (vertical); width and height swap automatically while keeping a compact thickness.</li><li><b>Configure range &amp; ticks:</b> set <i>Minimum</i>, <i>Maximum</i>, <i>Divisions</i> (or <i>Subdivision displacement</i>), and the <i>Unit</i> label (e.g. <code>m</code>, <code>cm</code>, <code>V</code>).</li><li><b>Optional live pointer:</b> enter a number or formula in <i>Pointer value</i> (e.g. <code>x</code>) to display a sliding pointer arrow along the ruler during simulation.</li></ol>",
+          "items": [],
+          "tips": [
+            "Scale thickness is automatically clamped to a tidy band (24–80 px without pointer, 40–100 px with pointer) so its bounding box stays tight with no wasted whitespace."
+          ]
+        },
+        {
+          "heading": "Scale Tab Parameters",
+          "content_html": "<p>All tick, unit, reference, and runtime options are configured in the <b>Scale</b> tab of Properties:</p>",
+          "items": [
+            {
+              "name": "Minimum / Maximum / Divisions",
+              "description": "Start value, end value, and number of primary divisions drawn along the scale.",
+              "item_type": "Number / Formula",
+              "default_val": "0 / 10 / 10"
+            },
+            {
+              "name": "Coordinate (x / y)",
+              "description": "Switches between horizontal (x) and vertical (y) orientation and swaps dimensions automatically.",
+              "item_type": "Radio",
+              "default_val": "x"
+            },
+            {
+              "name": "Subdivision displacement & Automatic",
+              "description": "Spacing between labeled ticks (0 = automatic nice spacing) plus automatic subdivision toggle.",
+              "item_type": "Number / Checkbox",
+              "default_val": "0 (auto)"
+            },
+            {
+              "name": "Reference element & Show element name",
+              "description": "Links the scale to track another widget's Start/End/Point coordinate and optionally shows its name.",
+              "item_type": "Dropdown / Checkbox",
+              "default_val": "(none)"
+            },
+            {
+              "name": "Unit & Position of unit",
+              "description": "Unit text shown alongside the scale (e.g. m, V, N) and placement (above / left or under / right).",
+              "item_type": "Text / Dropdown",
+              "default_val": "Empty"
+            },
+            {
+              "name": "Pointer value & While the project runs",
+              "description": "Static value or formula for the moving pointer arrow, plus runtime checkboxes: Always keep 0 in the scale and Always display one subdivision more.",
+              "item_type": "Formula / Checkbox",
+              "default_val": "Empty"
+            }
+          ],
+          "tips": []
+        }
       ]
     },
     "widget_controls": {
@@ -1020,19 +1285,60 @@
       ],
       "sections": [
         {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Pick a type:</b> <i>Button</i>, <i>Radiobuttons</i>, <i>Checkboxes</i>, <i>Scrollbar</i>, <i>Input field</i> or <i>2D Input</i>.</li><li><b>Place it:</b> click once on the canvas, then drag the anchor handles to resize it.</li><li><b>Configure it:</b> double-click → Properties, enter the visible label and the target variable the control writes to.</li><li><b>Interact:</b> run the simulation or enable <b>Toggle Mode</b>, then drag the slider, press the button or type a number into the field.</li></ol>",
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Choose a control:</b> pick <i>Button</i>, <i>Radiobuttons</i>, <i>Checkboxes</i>, <i>Scrollbar</i>, <i>2D Input (Touchpad)</i>, or <i>Input field</i> under <i>Input controls</i>.</li><li><b>Place on Canvas:</b> click once on the Canvas and drag handles to size comfortably.</li><li><b>Connect to Model or Events:</b> double-click to open Properties → configure Min/Max or options; link to a <b>Steer</b> block in the Model tab, reference via <b>@o.&lt;Name&gt;.value</b>, or add actions in the <b>On Change</b> tab (visual <i>Event builder</i> or <i>Advanced PASCL</i>).</li><li><b>Interact live:</b> press <b>Run (F9)</b> or switch to Presentation Mode (lock icon on the top-left) to click and drag controls while the simulation runs.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: the control does not react in design mode - run the simulation or enable <b>Toggle Mode</b> to interact with it."
+            "In Design mode, clicking a control selects its frame for moving/editing; lock Mode or press Run (F9) to interact with it as an end user."
           ]
         },
         {
-          "heading": "Real-time Interaction During Simulation",
-          "content_html": "<p>Users can place buttons or scrollbars (ScrollbarWidget) on screen to change damping, mass or initial velocity directly without stopping the simulation.</p>"
+          "heading": "6 Interactive User Controls",
+          "content_html": "<p>Each control provides a dedicated way to steer parameters live during a simulation:</p>",
+          "items": [
+            {
+              "name": "Button (ButtonWidget)",
+              "description": "Push or toggle button triggering one-shot actions (e.g. Fire, Toggle trails, Reset) via the On Change tab or Event Board.",
+              "item_type": "Trigger / Toggle",
+              "default_val": ""
+            },
+            {
+              "name": "Radiobuttons (OptionWidget)",
+              "description": "Mutually exclusive group picking 1 choice out of several options (e.g. Earth / Moon / Mars gravity).",
+              "item_type": "Single choice",
+              "default_val": ""
+            },
+            {
+              "name": "Checkboxes (ChoiceWidget)",
+              "description": "Independent on/off toggles for multiple flags at once (e.g. show/hide individual force vectors).",
+              "item_type": "Multi choice",
+              "default_val": ""
+            },
+            {
+              "name": "Scrollbar (ScrollbarWidget)",
+              "description": "Horizontal or vertical slider adjusting a numeric value smoothly between Min and Max while running.",
+              "item_type": "1D Continuous",
+              "default_val": ""
+            },
+            {
+              "name": "2D Input (TouchpadWidget)",
+              "description": "Two-axis pad controlling an (X, Y) pair simultaneously—ideal for initial launch velocity direction and magnitude (as in kanone.pap).",
+              "item_type": "2D Continuous",
+              "default_val": ""
+            },
+            {
+              "name": "Input field (EditWidget)",
+              "description": "Direct keyboard input box for entering exact numbers or text parameters.",
+              "item_type": "Numeric / Text",
+              "default_val": ""
+            }
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
         "pm_steer",
+        "event_board",
         "tab_animation"
       ]
     },
@@ -1429,6 +1735,269 @@
         "measle_overview"
       ]
     },
+    "widget_lines_bars": {
+      "category_id": "components",
+      "title": "Line, Rigid Bar & Resistor Chain (Line / Bar / ResistorChain)",
+      "summary": "Two-endpoint (P1–P2) components representing strings, rods, links, and resistor chains.",
+      "icon": "bar.gif",
+      "tags": [
+        "line",
+        "bar",
+        "resistor",
+        "2_points",
+        "rod"
+      ],
+      "widget_classes": [
+        "LineWidget",
+        "BarWidget",
+        "ResistorChainWidget"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Place on Canvas:</b> choose <i>Line</i>, <i>Bar</i>, or <i>Resistor chain</i> under <i>Shapes &amp; drawing</i> and click on the Canvas.</li><li><b>Bind endpoints P1–P2:</b> in the <b>Geometry</b> tab, attach P1 and P2 to other objects (such as a pivot and pendulum bob) so the segment stretches and rotates automatically during motion.</li><li><b>Configure style &amp; segments:</b> set colors, line width, and dash patterns in <b>Display</b>; <i>Resistor chain</i> adds a <b>Resistor chain</b> tab for box count (number or variable), length factor, and auto widths.</li></ol>",
+          "items": [],
+          "tips": [
+            "LineWidget combined with a Dashed style in Display works great for projection lines, light rays, and pendulum strings."
+          ]
+        },
+        {
+          "heading": "3 Two-Endpoint Connectors (P1–P2)",
+          "content_html": "",
+          "items": [
+            {
+              "name": "Line (LineWidget)",
+              "description": "Thin straight segment between P1 and P2 for strings, light rays, or projection guidelines.",
+              "item_type": "2-Point Line",
+              "default_val": ""
+            },
+            {
+              "name": "Bar (BarWidget)",
+              "description": "Filled rigid bar with configurable width and outline, ideal for levers, rods, and linkages.",
+              "item_type": "Rigid Bar",
+              "default_val": ""
+            },
+            {
+              "name": "Resistor chain (ResistorChainWidget)",
+              "description": "Series of rectangular blocks between P1 and P2. The Resistor chain tab accepts count (number or variable), Factor of rectangle length (0…1.5), rectangle width, and line width (0 = auto).",
+              "item_type": "Segmented Chain",
+              "default_val": ""
+            }
+          ],
+          "tips": []
+        }
+      ],
+      "related_topics": [
+        "widget_spring",
+        "widget_arrow",
+        "dialog_ort_sheet"
+      ]
+    },
+    "widget_text": {
+      "category_id": "components",
+      "title": "Text, Formatted Text & Text View (Text / TextArea / TextView)",
+      "summary": "Components for static/dynamic labels, multi-line rich HTML text, and scrollable external file viewers.",
+      "icon": "text.gif",
+      "tags": [
+        "text",
+        "textarea",
+        "textview",
+        "html",
+        "labels"
+      ],
+      "widget_classes": [
+        "TextWidget",
+        "TextAreaWidget",
+        "TextViewWidget"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Pick the right text widget:</b> use <i>Text</i> for short static or dynamic formula labels; use <i>Formatted text (TextArea)</i> for multiline/HTML descriptions with alignment; use <i>Text view</i> for long scrollable HTML instructions.</li><li><b>Edit text or formulas:</b> double-click to open Properties → enter plain text or a string expression (e.g. <code>\"t = \" + round(t, 2) + \" s\"</code>) with <b>@v</b> and <b>@f</b> auto-suggestions.</li><li><b>Format font &amp; color:</b> choose font family, size, and bold/italic in the <b>Text</b> tab, and text color in <b>Display</b>.</li></ol>",
+          "items": [],
+          "tips": [
+            "Text widgets auto-fit their bounds to the rendered string so dynamic readouts are never clipped during simulation."
+          ]
+        },
+        {
+          "heading": "Comparing the 3 Text Widgets",
+          "content_html": "",
+          "items": [
+            {
+              "name": "Text (TextWidget)",
+              "description": "Lightweight label supporting static text and live model-variable expressions; can follow moving widgets via Geometry.",
+              "item_type": "Dynamic Label",
+              "default_val": ""
+            },
+            {
+              "name": "Formatted text (TextAreaWidget)",
+              "description": "Multiline rich text supporting HTML mode, Left/Center/Right alignment, number formatting, and optional title.",
+              "item_type": "Rich Text",
+              "default_val": ""
+            },
+            {
+              "name": "Text view (TextViewWidget)",
+              "description": "Scrollable read-only HTML viewer suited for embedding full experiment guides or problem statements directly on the Canvas.",
+              "item_type": "HTML Viewer",
+              "default_val": ""
+            }
+          ],
+          "tips": []
+        }
+      ],
+      "related_topics": [
+        "dialog_ort_sheet",
+        "dialog_display",
+        "dialog_properties",
+        "tab_animation"
+      ]
+    },
+    "widget_media": {
+      "category_id": "components",
+      "title": "Image, Multi-Image & Video (Image / MultiImage / Video)",
+      "summary": "Display static illustrations, state-driven image sequences, or video clips directly on the Animation canvas.",
+      "icon": "imagematrix.gif",
+      "tags": [
+        "image",
+        "multiimage",
+        "video",
+        "media",
+        "picture",
+        "preview",
+        "sync",
+        "play",
+        "replay",
+        "duration",
+        "fps"
+      ],
+      "widget_classes": [
+        "MultiImageWidget",
+        "VideoWidget",
+        "ImageWidget"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Image:</b> pick <i>Image</i> under <i>Gauges &amp; measurement</i>, double-click → <b>Image</b> tab to choose 1 of 31 built-in physics figures or click <i>Load image...</i> for an external PNG/JPG/SVG; supports horizontal/vertical flip and image export.</li><li><b>MultiImage:</b> load a sequence of frames and bind an index variable (0, 1, 2…) to switch pictures dynamically by simulation state (e.g. switch open/closed, animation frames).</li><li><b>Video:</b> load an MP4/AVI/MOV clip in the <b>Video</b> tab, enable <b>Play with animation</b>, configure <i>Start frame</i>, <i>Loop</i>, or <i>Mute</i>, and test with <b>Preview</b> right inside the dialog.</li></ol>",
+          "items": [],
+          "tips": [
+            "Attach an Image or MultiImage to a Coordinates frame and rotate it by phi to animate rockets, cars, or pendulums with rich graphics."
+          ]
+        },
+        {
+          "heading": "3 Media Widgets & Video Sync",
+          "content_html": "<p><b>VideoWidget</b> is fully synchronized with the simulation lifecycle: play, pause, resume, stop, reset to start frame, single-step (<b>F11</b>), Replay (<b>F10</b>), and <i>Time speed-up</i>. Typing <b>@o</b> exposes <code>duration</code> and <code>framecount</code> directly so you can match simulation end time to the clip length.</p>",
+          "items": [
+            {
+              "name": "Image (ImageWidget)",
+              "description": "31 built-in figures plus external PNG/JPG/SVG loading, horizontal/vertical flip, export, and aspect-ratio preservation.",
+              "item_type": "Static Image",
+              "default_val": ""
+            },
+            {
+              "name": "MultiImage (MultiImageWidget)",
+              "description": "Stores an ordered list of images and selects the active frame via a simulation variable or formula.",
+              "item_type": "Frame Switcher",
+              "default_val": ""
+            },
+            {
+              "name": "Video (VideoWidget)",
+              "description": "Tightly synced with Play/Pause/Step/Reset/Replay & Time speed-up; exposes duration and framecount in @o.",
+              "item_type": "Synced Video",
+              "default_val": ""
+            }
+          ],
+          "tips": []
+        }
+      ],
+      "related_topics": [
+        "dialog_properties",
+        "dialog_ort_sheet",
+        "dialog_input_assistance"
+      ]
+    },
+    "dialog_properties": {
+      "category_id": "dialogs",
+      "title": "Properties Dialog",
+      "summary": "The central window for renaming an object and setting its coordinates, size, colour and angle.",
+      "icon": "editfield.gif",
+      "tags": [
+        "properties",
+        "dialog",
+        "settings"
+      ],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Open &amp; smart placement:</b> double-click a widget or right-click → <b>Properties...</b>; the dialog opens in the widest free area beside the object so it stays visible.</li><li><b>Rename &amp; show labels:</b> edit the identifier in the top <i>Name</i> field (used by <b>@o</b> references); check <b>Show all element names</b> in the footer to preview every widget name on the Canvas.</li><li><b>Standard tabs:</b> <b>Geometry</b> (P1/P2 points, X/Y formulas, rotation), <b>Display</b> (colors, dynamic color formulas, opacity, border/dashes), <b>Coordinate system</b> (attach to 2D Coordinates or Graph Scale), plus type-specific tabs (<i>Axes</i>, <i>Scale</i>, <i>Vector Properties</i>, <i>Image</i>, <i>Video</i>, <i>On Change</i>…).</li><li><b>Save or cancel safely:</b> click <b>OK</b> (with formula validation) to apply, or <b>Cancel</b> to revert all live previews.</li></ol>",
+          "items": [],
+          "tips": [
+            "The Input Assistance button at the bottom-left activates automatically whenever the active tab contains formula fields."
+          ]
+        }
+      ],
+      "related_topics": [
+        "dialog_ort_sheet",
+        "dialog_display",
+        "widget_coordinate",
+        "dialog_input_assistance",
+        "doc_viewer"
+      ]
+    },
+    "dialog_input_assistance": {
+      "category_id": "dialogs",
+      "title": "Input Assistance - Calculator & Model Variables",
+      "summary": "Window for quick calculations that inserts results, variables, constants or object references into the formula field being edited.",
+      "icon": "editfield.gif",
+      "tags": [
+        "input_assistance",
+        "calculator",
+        "variables",
+        "formula",
+        "@",
+        "@v",
+        "@f",
+        "@o",
+        "snapshot",
+        "autocomplete"
+      ],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Open it:</b> in the Properties dialog press the <b>Input assistance</b> button in the bottom button row (it is enabled when the current sheet has a formula field).</li><li><b>Calculate:</b> type an expression into the calculator field (for example <code>2*pi*3</code>) and press <b>=</b>; the result appears right below.</li><li><b>Insert the number:</b> press <b>Insert result</b> to fill in the computed value, or <b>Insert expression</b> to fill in the expression itself.</li><li><b>Insert variables and functions:</b> double-click an entry in the <i>Connected inputs</i>, <i>Functions</i> or <i>Objects</i> list to insert it into the field.</li><li><b>Finish:</b> close the assistant window and press <b>OK</b> in Properties to save.</li></ol>",
+          "tips": [
+            "The calculator accepts mathematical notation and converts it into computable syntax when you press the equals sign.",
+            "Common mistake: typing function names from habit (arcsin, ln, PI) raises an error - use the names from the <i>Functions</i> list (asin, log, pi)."
+          ]
+        },
+        {
+          "heading": "Quick Triggers @ / @v / @f / @o",
+          "content_html": "<p>Type <b>@</b> directly inside any formula field (or <i>Null point</i> x/y field) to open the category picker without opening the full Input Assistance dialog:</p>",
+          "items": [
+            {
+              "name": "@v (Variables & Constants)",
+              "description": "Lists exported Model variables, imported data-table columns, the custom time variable, and standard constants (pi, e). Inside Null point fields, selecting a variable inserts its exact static numeric value."
+            },
+            {
+              "name": "@f (Functions)",
+              "description": "Context-filtered math functions (numeric functions only for numeric fields; adds <code>str</code>/<code>format</code> for text fields)."
+            },
+            {
+              "name": "@o (Animation Objects)",
+              "description": "Two-step <code>&lt;Object&gt;.property</code> picker across all 37 widget types (including Video <code>duration</code>, <code>fps</code>, <code>totalframes</code>, <code>currentframe</code>; redundant <code>.x</code>/<code>.y</code> removed). Inserts a live link in animation geometry fields, and a static numeric snapshot for self, Model fields, or Null point fields."
+            }
+          ],
+          "tips": []
+        }
+      ],
+      "related_topics": [
+        "dialog_properties",
+        "dialog_ort_sheet",
+        "pm_function"
+      ]
+    },
     "dialog_ort_sheet": {
       "category_id": "dialogs",
       "title": "Unified Geometry Tab (Points & Formula)",
@@ -1452,7 +2021,7 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Choose positioning source:</b> at the top of <b>Geometry</b>, select <b>Points (P1/P2)</b> (PAKMA point binding, default for new shapes) or <b>Location (Formula)</b> (X/Y &amp; size formulas).</li><li><b>Points mode (P1/P2/P3):</b> pick P1/P2/P3 in the diagram picker; choose from 4 modes (<i>Fixed, Relative, Absolute, Rel. to P1/P2</i>) with Y-up Cartesian/Polar coordinates. The <b>two-step selector (Object → Property)</b> stacks vertically to avoid clipping and filters properties by context (anchors appear only in <i>Absolute + Cartesian + Constant</i>). On the canvas, high-contrast <b>P1/P2/P3</b> pill labels automatically stay outside the shape and upright under rotation.</li><li><b>Null point:</b> hides automatically when unused (shown for <i>Displace</i>, <i>Polar</i>, or variable bindings). Click <b>Pick...</b> to pick coordinates directly on the workspace, or type <b>@o</b> / <b>@v</b> in the x/y fields to extract exact static numeric values from animation objects or model variables.</li><li><b>Formula mode:</b> enter X, Y, Width, Height (with quick <b>@</b> / <b>@v</b> / <b>@f</b> / <b>@o</b> triggers), pick a widget <b>Anchor</b>, and expand <i>Advanced</i> for Delta (Δ) or Shear angle.</li></ol>",
+          "content_html": "<ol><li><b>Choose positioning mode:</b> at the top of the <b>Geometry</b> tab, choose <b>Points (P1/P2)</b> (default PAKMA point binding) or <b>Location (Formula)</b> (direct X/Y/Width/Height formulas).</li><li><b>Points (P1/P2/P3) mode:</b> select P1/P2/P3 on the diagram and pick one of 4 modes: <i>Fixed</i>, <i>Relative</i> (linked to another object's point), <i>Absolute</i> (fixed value or variable), or <i>Rel. to P1/P2</i> (offset from the object's own anchor — ideal for force/velocity vectors). The 2-step picker (Object → Property) keeps long lists clean.</li><li><b>Null point &amp; Interactive Pick...:</b> appears when using <i>Displace</i>, <i>Polar</i>, or variables in <i>Absolute</i> mode. Type <b><code>@o</code></b> / <b><code>@v</code></b> to extract exact static coordinates, or click <b>Pick...</b> to display a <b>draggable crosshair marker</b> with a dashed guide line to the widget and live coordinate badge — click, drag, or nudge with arrow keys (1 px / Shift 10 px), then press <b>OK / Enter</b> to confirm (or <b>Cancel / Esc / Right-click</b> to abort).</li><li><b>Custom Coordinate System:</b> when attached to a <i>Coordinates</i> or <i>Graph</i> in the <b>Coordinate system</b> tab, P1/P2, Null point, Formula, and Pick coordinates all convert automatically into that physics frame.</li><li><b>Location (Formula) mode:</b> enter X, Y, Width, Height (type <b><code>@</code></b> for variables/functions/properties across 37 widget types), choose an <b>Anchor</b>, rotation <b>Phi (φ)</b>, and expand <i>Advanced</i> for relative offset (Δ) or shear.</li></ol>",
           "tips": [
             "Common mistake: typing a formula into X without checking which anchor is selected; the coordinate refers to that anchor, not to the top-left corner."
           ]
@@ -1492,8 +2061,90 @@
         }
       ],
       "related_topics": [
+        "widget_coordinate",
+        "dialog_display",
         "widget_rect",
         "widget_spring"
+      ]
+    },
+    "dialog_display": {
+      "category_id": "dialogs",
+      "title": "Display, Colors & Color Formulas Tab (Display)",
+      "summary": "Customize fill/line colors, hollow shapes, opacity, dynamic RGB/Opacity formulas driven by simulation variables, borders, dash styles, and border labels.",
+      "icon": "option.gif",
+      "tags": [
+        "display",
+        "color",
+        "opacity",
+        "border",
+        "dash",
+        "color formula",
+        "farbsheet",
+        "stamp",
+        "mask",
+        "bitmap"
+      ],
+      "widget_classes": [],
+      "related_topics": [
+        "dialog_properties",
+        "dialog_ort_sheet",
+        "dialog_input_assistance"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Open Display tab:</b> double-click any widget to open <i>Properties</i> and switch to the <b>Display</b> tab.</li><li><b>Pick main color &amp; hollow mode:</b> click one of the 12 preset swatches or <i>Custom Color...</i>. For closed shapes (Rectangle, Oval, Polygon…), uncheck <b>Fill</b> to draw an outline-only hollow shape.</li><li><b>Adjust Opacity:</b> drag the slider from 0% (transparent) to 100% (fully opaque).</li><li><b>Animate colors (Color formula):</b> enter expressions (evaluating to 0–255) in <i>Red</i>, <i>Green</i>, <i>Blue</i>, or <i>Opacity</i>—for example <code>127 + 128*sin(t)</code>—so color responds live to temperature, speed, or time.</li><li><b>Border, width &amp; line style:</b> pick border color, toggle <b>Border</b>, set <i>Line width</i> (0–20 px), and choose <i>Solid</i>, <i>Dash</i>, or <i>Dot</i>. Inspect the live <b>Preview</b> box at the bottom.</li></ol>",
+          "items": [],
+          "tips": [
+            "Click the clear (×) button inside a Color formula box or enter a plain number to return to a static color.",
+            "To leave motion trails (Stamp), right-click the widget on the Canvas → toggle Stamp; clear trails with the eraser button (Clear Canvas) on the Animation toolbar or Reset (Ctrl+R)."
+          ]
+        },
+        {
+          "heading": "Groups inside the Display Tab",
+          "content_html": "<p>The Display tab automatically hides sections that do not apply to the selected widget (e.g., lines show Line Color instead of Fill Color):</p>",
+          "items": [
+            {
+              "name": "Fill / Line / Text / Axes Color",
+              "description": "12 quick color swatches, custom color dialog, and Fill checkbox (uncheck for hollow outline-only shapes).",
+              "item_type": "Color / Checkbox",
+              "default_val": "Widget-dependent"
+            },
+            {
+              "name": "Opacity (0–100%)",
+              "description": "Slider controlling overall alpha transparency (0–255).",
+              "item_type": "Slider",
+              "default_val": "100%"
+            },
+            {
+              "name": "Color formula (R, G, B, Opacity)",
+              "description": "Four independent formula inputs supporting @v/@f/@o suggestions; values are clamped to [0..255] each step.",
+              "item_type": "Number / Formula",
+              "default_val": "Static"
+            },
+            {
+              "name": "Border, Line width & Line style",
+              "description": "Outline color, Border toggle, stroke width (0–20 px), and Solid / Dash / Dot pattern.",
+              "item_type": "Color / Int / Dropdown",
+              "default_val": "1 px / Solid"
+            },
+            {
+              "name": "Border labels & Live Preview",
+              "description": "Optional Top, Bottom, Left, and Right text labels on supported shapes plus real-time visual preview.",
+              "item_type": "Text / Preview",
+              "default_val": "Empty"
+            }
+          ],
+          "tips": []
+        },
+        {
+          "heading": "Image Mask (Mask Tab — Replace / Clip / Overlay with Bitmap)",
+          "content_html": "<p><b>Segment widgets</b> (<code>Vector</code>, <code>Arrow</code>, <code>Bar</code>, <code>Line</code>, <code>Spring</code>) and <b>Shape widgets</b> (<code>Rect</code>, <code>Oval</code>, <code>Circle</code>, <code>Polygon</code>, <code>Triangle</code>) provide a <b>Mask</b> tab beside <i>Display</i>:</p><ol><li><b>Link an existing Image / MultiImage (Recommended):</b> place an <i>Image</i> (or animated <i>MultiImage</i>) on the Canvas → open the target widget's <b>Properties → Mask</b> tab → select it in <i>Source</i>. <b>Hide source image on canvas</b> hides the original automatically; use <b>Edit source...</b> anytime to tweak it or <b>Embed copy</b> to make it self-contained.</li><li><b>Embedded image:</b> choose <i>Embedded image</i> to load a standalone picture directly or inspect/export/replace legacy embedded bitmaps in older <code>.pap</code> projects (such as <code>esks.pap</code>, <code>kanone.pap</code>, <code>mondlandung.pap</code>).</li><li><b>Mapping &amp; modes:</b> pick <i>Replace shape</i>, <i>Clip to shape</i> (clips cleanly to Circle/Oval/Polygon/Triangle with optional border), or <i>Overlay on shape</i>. Two-endpoint widgets (P1–P2) also support <i>Stretch</i> / <i>Proportional</i> / <i>Tile (Repeat)</i>, <i>Thickness</i>, <i>Base direction</i>, and <i>Keep upright when pointing left</i>.</li><li><b>Interaction with Display:</b> in <i>Replace</i> mode, Fill/Line color and Border are muted while <b>Opacity</b> (including dynamic Opacity formulas) still applies to the image; enable <b>Tint with Display color</b> in Mask to colorize monochrome art using Display colors and R/G/B formulas!</li></ol>",
+          "items": [],
+          "tips": [
+            "Linking multiple vectors to one ImageWidget keeps .pap files small and lets you edit once to update all; linking a MultiImageWidget animates the mask frames live even while the source widget stays hidden."
+          ]
+        }
       ]
     },
     "dialog_graphen_properties": {
@@ -1582,23 +2233,24 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open it:</b> press the <b>Project Options</b> button on the toolbar.</li><li><b>General tab:</b> set the project information, the script file and the display options.</li><li><b>Calculation tab:</b> choose the numerical solver (Euler, enhanced Euler, Runge-Kutta), the time step dt, t0, tEnd and the break condition.</li><li><b>Apply:</b> press <b>OK</b>; the new parameters take effect on the next run.</li></ol>",
+          "content_html": "<ol><li><b>Open:</b> click <b>Project Options (☑A/B)</b> in the Project group on the main toolbar (separate from app-wide <i>Settings ⚙️</i> on the right).</li><li><b>General tab:</b> configure auto-start on load (<i>Start script on load</i>), showing model blocks in Animation, and project-level options.</li><li><b>Calculation tab:</b> choose the numerical solver (<i>Euler</i>, <i>Euler enhanced</i>, <i>Runge-Kutta 4</i>), start time <code>t0</code>, step <code>dt</code>, <code>End time</code>, <i>Time speed-up</i>, and one of <b>3 break conditions</b>: <i>t &gt; end time</i> (shows live <code>t / t_end</code> badge and ends in <b>Finished</b> state), <i>Condition</i> (boolean expression), or <i>Never (stop manually)</i> (runs continuously until stopped).</li><li><b>Manual PASCL script projects:</b> for legacy scripted <code>.pap</code> files (such as <code>emotor.pap</code>, <code>kanone.pap</code>), the Calculation tab displays a clear notice indicating that time and stop rules are controlled by the script.</li><li><b>Apply:</b> click <b>OK</b>; changes take effect on the next run.</li></ol>",
           "tips": [
-            "Common mistake: shrinking dt too far slows the simulation down noticeably; reduce it only while the result is not yet stable."
+            "Common mistake: shrinking dt too far slows the simulation down noticeably; reduce it only while the result is not yet stable.",
+            "The Extensions tab (when present in Project Options) holds 4 advanced PASCL lifecycle hooks (SetupAnimation, UpdateAnimation, TidyupAnimation, Subroutines)—beginners should prefer the visual Event Board instead."
           ]
         },
         {
           "heading": "Numerical Computation Parameters",
           "items": [
             {
-              "name": "dt (Time step)",
-              "description": "Integration step size (usually between 0.001 and 0.05 s). A smaller step is more accurate but costs more CPU.",
+              "name": "Start t0 / dt / End time / Speed-up",
+              "description": "Configure start time t0, integration step dt (e.g. 0.01–0.1 s), end time, and speed-up factor; the top-right badge displays live progress t / t_end.",
               "item_type": "float",
               "default_val": "0.01"
             },
             {
-              "name": "Integration Algorithm",
-              "description": "Solver: Euler (1st order - fast) or Runge-Kutta 4 (RK4 - high accuracy).",
+              "name": "Integration & Break condition",
+              "description": "Choose Euler, enhanced Euler, or Runge-Kutta 4 solver, plus 3 stop modes: t > end time, custom Condition expression, or Never (run indefinitely).",
               "item_type": "choice",
               "default_val": "Runge-Kutta 4"
             },
@@ -1651,6 +2303,283 @@
         "measle_overview",
         "measle_synthetic",
         "oscilloscope"
+      ]
+    },
+    "dialog_script_history": {
+      "category_id": "dialogs",
+      "title": "Script History & Compile Log",
+      "summary": "Diff compiled script versions, inspect raw code and restore an older version into the editor.",
+      "icon": "eventlog.gif",
+      "tags": [
+        "history",
+        "diff",
+        "log",
+        "restore"
+      ],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Open it:</b> press <b>History &amp; Log...</b> in the console bar of the Script tab, or the <b>Event Log</b> button on the toolbar.</li><li><b>Pick a snapshot:</b> choose a point in time from the <i>Snapshots</i> list.</li><li><b>Inspect it:</b> switch between <b>View Raw Code</b> and <b>View Diff</b> against the script currently open in the editor.</li><li><b>Restore:</b> press <b>Restore this version into Editor</b> and confirm in the dialog.</li><li><b>Export:</b> press <b>Export Log (.txt)...</b> to save the history to a text file.</li></ol>",
+          "tips": [
+            "Common mistake: restoring an old version overwrites the unsaved edits in the editor; copy what you want to keep before restoring."
+          ]
+        }
+      ],
+      "related_topics": [
+        "tab_script",
+        "pascl_syntax",
+        "pme_pipeline"
+      ]
+    },
+    "dialog_version_history": {
+      "category_id": "dialogs",
+      "title": "Versions Window",
+      "summary": "Read the overview of each 0.x release group and the detailed changes of every 0.x.y release.",
+      "icon": "help.gif",
+      "tags": [
+        "versions",
+        "changelog",
+        "release"
+      ],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Open it:</b> press <b>Help</b> on the toolbar, then choose <b>Versions...</b>.</li><li><b>Read the overview:</b> the window opens on the overview page of the current version group and lists every minor release of that week.</li><li><b>Inspect a release:</b> click a minor release <b>0.x.y</b> in the tree on the left to see the full Added / Changed / Fixed / Known Issues list.</li><li><b>Go back:</b> click the parent entry <b>0.x</b> to return to the group overview.</li><li><b>Check the version:</b> the current version number is also shown in the Help window and in the About dialog.</li></ol>",
+          "tips": [
+            "Every <b>0.x</b> group is a major release; the minor releases <b>0.x.y</b> inside a group are the individual update batches."
+          ]
+        }
+      ],
+      "related_topics": [
+        "doc_viewer",
+        "intro"
+      ]
+    },
+    "dialog_inspector": {
+      "category_id": "dialogs",
+      "title": "Inspector",
+      "summary": "Table listing every object on the canvas with its class and position, so objects can be located quickly.",
+      "icon": "inspect.gif",
+      "tags": [
+        "inspector",
+        "objects",
+        "list"
+      ],
+      "widget_classes": [],
+      "sections": [
+        {
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Open it:</b> right-click any component → <b>Inspector</b>.</li><li><b>Read the table:</b> every row shows the name, the class and the position of an object on the current canvas.</li><li><b>Locate an object:</b> select a row and the matching object becomes selected and centred in the view.</li><li><b>Refresh:</b> press <b>Refresh</b> after adding or deleting objects.</li></ol>",
+          "tips": [
+            "Common mistake: the list does not change after adding an object because <b>Refresh</b> was not pressed."
+          ]
+        }
+      ],
+      "related_topics": [
+        "tab_animation",
+        "dialog_properties"
+      ]
+    },
+    "dialog_settings": {
+      "category_id": "dialogs",
+      "title": "Application Settings Dialog",
+      "summary": "Configure UI language, global font size, Script tab visibility, live P1/P2 evaluation, and overlay label colors.",
+      "icon": "settings.png",
+      "tags": [
+        "settings",
+        "language",
+        "font",
+        "script tab",
+        "p1/p2",
+        "colors"
+      ],
+      "widget_classes": [],
+      "related_topics": [
+        "dialog_project_options",
+        "tab_script",
+        "dialog_properties"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Open Settings:</b> click <b>Settings (⚙️)</b> in the <b>right-hand system cluster</b> of the main toolbar (right next to <b>Help ❓</b>, separate from per-project <i>Project Options</i>).</li><li><b>Language &amp; Font Size:</b> switch between <i>Tiếng Việt</i>, <i>English</i>, and <i>Deutsch</i> or adjust UI font size (pt) — every window (including Event Board and toolbars) updates live with no restart.</li><li><b>Script Tab (Advanced):</b> enable <i>Show Script tab</i> to inspect or manually edit PASCL code (hidden and read-only by default for safety).</li><li><b>Display &amp; Workspace Options:</b> toggle <i>Live P1/P2 point binding</i>, set default project folders, printing dialog behavior (native OS Print Dialog), and canvas tag / P1-P2 marker colors.</li></ol>",
+          "items": [],
+          "tips": [
+            "Settings are stored per user and apply across all opened projects."
+          ]
+        }
+      ]
+    },
+    "dialog_live_values": {
+      "category_id": "dialogs",
+      "title": "Live Values Table",
+      "summary": "Inspect model variable values step-by-step during simulation, filter variables, freeze snapshots, and export CSV.",
+      "icon": "live_values.png",
+      "tags": [
+        "live values",
+        "csv",
+        "variables",
+        "freeze",
+        "model"
+      ],
+      "widget_classes": [],
+      "related_topics": [
+        "tab_model",
+        "dialog_data_table",
+        "pme_pipeline",
+        "numerical_solvers"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Open the table:</b> switch to the <b>Model</b> tab and click <b>Live Values</b> on the top button bar.</li><li><b>Record steps:</b> run (<b>F9</b>) or step (<b>F11</b>) the simulation; snapshots are recorded according to the tracked variable, <i>Interval</i>, and <i>Offset</i>.</li><li><b>Filter &amp; orientation:</b> check/uncheck variables on the left list and switch between <b>Vertical</b> and <b>Horizontal</b> layout.</li><li><b>Freeze &amp; export:</b> toggle <b>Freeze</b> to inspect recorded steps or click <b>Export CSV</b> to save the table to a <code>.csv</code> file.</li></ol>",
+          "items": [],
+          "tips": [
+            "When Interval > 0, new columns/rows are recorded only when the tracked variable changes by at least Interval."
+          ]
+        }
+      ]
+    },
+    "dialog_data_table": {
+      "category_id": "dialogs",
+      "title": "Import Experimental Data Table (CSV / TSV / XLSX)",
+      "summary": "Load recorded lab measurements from CSV, TSV, or Excel files to drive animations, gauges, and graphs directly instead of ODE formulas.",
+      "icon": "import_data.png",
+      "tags": [
+        "import",
+        "csv",
+        "tsv",
+        "xlsx",
+        "excel",
+        "data table",
+        "experimental data",
+        "interpolate"
+      ],
+      "widget_classes": [],
+      "related_topics": [
+        "tab_model",
+        "dialog_live_values",
+        "widget_graph",
+        "dialog_input_assistance"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Open the dialog:</b> switch to the <b>Model</b> tab and click <b>Import Data...</b> on the top toolbar.</li><li><b>Load a file:</b> click <b>Import CSV / TSV / XLSX...</b> and select your data file. The table preview immediately shows the parsed columns and rows.</li><li><b>Check parsing options:</b> keep <i>Delimiter = Auto</i> and <i>Decimal = Auto</i> (or override comma/semicolon/tab for regional CSVs), and keep <b>First row is header</b> checked when row 1 contains column names.</li><li><b>Set time mapping:</b> choose an existing <i>Time column</i> or leave <i>(Auto index: t0 + i·dt)</i>; enable <b>Interpolate linearly at fixed dt</b> for smooth playback at your simulation step <code>dt</code>.</li><li><b>Activate &amp; bind to Animation:</b> check <b>Run simulation from this data table (instead of ODE formulas)</b> and click <b>OK</b>. All column names appear automatically under <b>@v</b> for Points (P1/P2), Formulas, Gauges, and Graphs!</li></ol>",
+          "items": [],
+          "tips": [
+            "Non-matching Function blocks on the Model canvas can still compute derived quantities from imported columns (for example, kinetic energy from an imported velocity column v).",
+            "While table mode is active, a blue banner appears at the top of the Model tab with a Configure... button to adjust settings or click Clear to return to ODE mode."
+          ]
+        },
+        {
+          "heading": "Import Data Dialog Options",
+          "content_html": "<p>Each setting handles common spreadsheet and sensor-logger formats cleanly:</p>",
+          "items": [
+            {
+              "name": "Run simulation from this data table",
+              "description": "Master toggle to drive simulation steps from the imported table rather than Model ODE integration.",
+              "item_type": "Checkbox",
+              "default_val": "Off"
+            },
+            {
+              "name": "Delimiter & Decimal",
+              "description": "Column separator (Auto, comma, semicolon, Tab) and decimal mark (Auto, dot, or comma).",
+              "item_type": "Dropdown",
+              "default_val": "Auto / Auto"
+            },
+            {
+              "name": "First row is header",
+              "description": "Uses the first row as variable names (automatically sanitized into valid formula identifiers).",
+              "item_type": "Checkbox",
+              "default_val": "On"
+            },
+            {
+              "name": "Time column",
+              "description": "Selects a column as time t, or generates time automatically via (Auto index: t0 + i·dt).",
+              "item_type": "Dropdown",
+              "default_val": "Auto index"
+            },
+            {
+              "name": "Interpolate linearly at fixed dt",
+              "description": "Linearly interpolates between adjacent rows when the simulation step dt is finer than the sampled data.",
+              "item_type": "Checkbox",
+              "default_val": "Off"
+            }
+          ],
+          "tips": []
+        }
+      ]
+    },
+    "dialog_wcc_groups": {
+      "category_id": "dialogs",
+      "title": "Widget Control Center & Groups (WCC & Groups)",
+      "summary": "Inspect every widget on the Canvas in a live table, adjust Z-Order layering, toggle visibility/lock, and group widgets for bulk actions.",
+      "icon": "wccenter.gif",
+      "tags": [
+        "wcc",
+        "widget control center",
+        "groups",
+        "z-order",
+        "visible",
+        "locked",
+        "layers"
+      ],
+      "widget_classes": [],
+      "related_topics": [
+        "tab_animation",
+        "dialog_properties",
+        "event_board"
+      ],
+      "sections": [
+        {
+          "heading": "Step-by-step guide",
+          "content_html": "<ol><li><b>Open Widget Control Center (WCC):</b> on the <b>Animation</b> tab, click <b>Object Control Center</b> on the toolbar above the Canvas to list every object.</li><li><b>Select, show/hide, lock &amp; reorder:</b> click any row to select that widget on the Canvas (even if hidden or buried beneath another object); toggle <b>Visible</b> / <b>Locked</b> checkboxes directly, use <b>Bring Front / Send Back</b> for Z-Order, or double-click a row to open <i>Properties</i>.</li><li><b>Create a group:</b> select multiple widgets on the Canvas (Shift-click or rubber-band drag) → open <b>Groups</b> from the Animation toolbar → click <b>Add</b> and enter a group name.</li><li><b>Bulk group controls:</b> in the <i>Groups</i> window, toggle visibility or lock for the entire group at once, click <b>Select Members</b> to highlight all members on the Canvas, or click <b>Remove</b> to ungroup without deleting any widgets.</li></ol>",
+          "items": [],
+          "tips": [
+            "WCC is the fastest way to recover a hidden widget (Visible = false) or select a small object sitting underneath a large background image.",
+            "Groups are stored directly on widget models and stay compatible with legacy JPAKMA .pap group assignments."
+          ]
+        },
+        {
+          "heading": "Key Features of WCC & Groups",
+          "content_html": "<p>Both floating tool windows stay synchronized with the Canvas whenever widgets are added, removed, or selected:</p>",
+          "items": [
+            {
+              "name": "Object Table & Live Sync",
+              "description": "Lists widget Name, Class, Visible, Locked, and Z-Order; selecting a row immediately highlights that object on the Canvas.",
+              "item_type": "WCC Table",
+              "default_val": "Live sync"
+            },
+            {
+              "name": "Visible & Locked Columns",
+              "description": "One-click checkboxes to hide/show elements or lock them against accidental dragging.",
+              "item_type": "Checkbox",
+              "default_val": "Visible / Unlocked"
+            },
+            {
+              "name": "Bring to Front / Send to Back",
+              "description": "Moves the selected widget to the top or bottom of the drawing stack (Z-Order).",
+              "item_type": "Z-Order Buttons",
+              "default_val": "—"
+            },
+            {
+              "name": "Add / Remove Group",
+              "description": "Creates a named group from the current Canvas selection or disbands an existing group without deleting widgets.",
+              "item_type": "Groups Buttons",
+              "default_val": "—"
+            },
+            {
+              "name": "Bulk Visibility, Lock & Select Members",
+              "description": "Shows/hides, locks/unlocks, or re-selects every widget in a group with a single click.",
+              "item_type": "Groups Table",
+              "default_val": "—"
+            }
+          ],
+          "tips": []
+        }
       ]
     },
     "pme_pipeline": {
@@ -1869,7 +2798,8 @@
           "heading": "Step-by-step usage",
           "content_html": "<ol><li><b>Work on the canvas:</b> use the Pointer first, drag the object body, or hold <b>Shift</b>/<b>Ctrl</b> to select several objects.</li><li><b>Run a simulation:</b> <b>F9</b> runs, <b>Space</b> pauses, <b>F11</b> steps, <b>F10</b> rewinds and <b>Ctrl+R</b> resets.</li><li><b>When a shortcut does nothing:</b> click once on the canvas so the view has keyboard focus, then try again.</li></ol>",
           "tips": [
-            "Only the shortcuts listed here are bound; New, Open, Toggle Grid, and Help buttons have no assigned shortcut."
+            "Only the shortcuts listed here are bound; New, Open, Toggle Grid, and Help buttons have no assigned shortcut.",
+            "In Pick... mode (picking a point on the Canvas): click or drag the crosshair marker, nudge with Arrow keys (1 px) or Shift + Arrow keys (10 px), press Enter or click OK to confirm, and press Esc to cancel."
           ]
         },
         {
@@ -1999,394 +2929,6 @@
       "related_topics": [
         "toolbar_actions",
         "tab_animation"
-      ]
-    },
-    "doc_viewer": {
-      "category_id": "overview",
-      "title": "Documentation Viewer",
-      "summary": "Reference window with a topic tree, full-text search, back/forward navigation and font scaling.",
-      "icon": "help.gif",
-      "tags": [
-        "documentation",
-        "manual",
-        "search",
-        "viewer"
-      ],
-      "widget_classes": [],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open the documentation:</b> press <b>Help</b> on the toolbar, then choose <b>Documents...</b> in the Help window.</li><li><b>Jump to a component page:</b> right-click a component → <b>Document...</b>.</li><li><b>Search:</b> type a keyword into the <i>Search...</i> box; the topic tree on the left filters by title, tag and body text.</li><li><b>Read and follow links:</b> select an entry in the tree; the <i>See also</i> block at the bottom of a page jumps to related topics.</li><li><b>Navigate:</b> <b>Back</b> / <b>Forward</b> move through history, <b>Home</b> returns to the overview page, <b>A-</b> / <b>A+</b> decrease or increase the font size.</li></ol>",
-          "tips": [
-            "The documentation follows the language currently selected in the application; when you switch languages the document window reloads the matching content."
-          ]
-        }
-      ],
-      "related_topics": [
-        "intro",
-        "dialog_properties",
-        "shortcuts_table"
-      ]
-    },
-    "dialog_properties": {
-      "category_id": "dialogs",
-      "title": "Properties Dialog",
-      "summary": "The central window for renaming an object and setting its coordinates, size, colour and angle.",
-      "icon": "editfield.gif",
-      "tags": [
-        "properties",
-        "dialog",
-        "settings"
-      ],
-      "widget_classes": [],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open &amp; smart placement:</b> double-click a widget or right-click → <b>Properties...</b>; the dialog opens in the widest free space beside the widget without covering it.</li><li><b>Geometry tab:</b> unifies P1/P2/P3/Points, Formula location, Anchor picker, and Rotation/Shear.</li><li><b>Display tab:</b> fill/border colors, R/G/B/Opacity color formulas, and 4 side labels (Left/Right/Top/Bottom).</li><li><b>Specialized tabs &amp; Footer:</b> <i>Image</i> tab appears only on Image/MultiImage; <i>Event script</i> is hidden by default; the footer includes <b>Show element names</b> (with draggable tags on Canvas).</li></ol>",
-          "tips": [
-            "Common mistake: closing the dialog with the X button or Esc discards every change that was not confirmed with OK."
-          ]
-        }
-      ],
-      "related_topics": [
-        "dialog_ort_sheet",
-        "dialog_input_assistance",
-        "doc_viewer"
-      ]
-    },
-    "dialog_input_assistance": {
-      "category_id": "dialogs",
-      "title": "Input Assistance - Calculator & Model Variables",
-      "summary": "Window for quick calculations that inserts results, variables, constants or object references into the formula field being edited.",
-      "icon": "editfield.gif",
-      "tags": [
-        "input_assistance",
-        "calculator",
-        "variables",
-        "formula",
-        "@",
-        "@v",
-        "@f",
-        "@o",
-        "snapshot",
-        "autocomplete"
-      ],
-      "widget_classes": [],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open it:</b> in the Properties dialog press the <b>Input assistance</b> button in the bottom button row (it is enabled when the current sheet has a formula field).</li><li><b>Calculate:</b> type an expression into the calculator field (for example <code>2*pi*3</code>) and press <b>=</b>; the result appears right below.</li><li><b>Insert the number:</b> press <b>Insert result</b> to fill in the computed value, or <b>Insert expression</b> to fill in the expression itself.</li><li><b>Insert variables and functions:</b> double-click an entry in the <i>Connected inputs</i>, <i>Functions</i> or <i>Objects</i> list to insert it into the field.</li><li><b>Finish:</b> close the assistant window and press <b>OK</b> in Properties to save.</li></ol>",
-          "tips": [
-            "The calculator accepts mathematical notation and converts it into computable syntax when you press the equals sign.",
-            "Common mistake: typing function names from habit (arcsin, ln, PI) raises an error - use the names from the <i>Functions</i> list (asin, log, pi)."
-          ]
-        },
-        {
-          "heading": "Quick Triggers @ / @v / @f / @o",
-          "content_html": "<p>Type <b>@</b> directly inside any formula field (or <i>Null point</i> x/y field) to open the category picker without opening the full Input Assistance dialog:</p>",
-          "items": [
-            {
-              "name": "@v (Variables & Constants)",
-              "description": "Lists exported Model variables, imported data-table columns, the custom time variable, and standard constants (pi, e). Inside Null point fields, selecting a variable inserts its exact static numeric value."
-            },
-            {
-              "name": "@f (Functions)",
-              "description": "Context-filtered math functions (numeric functions only for numeric fields; adds <code>str</code>/<code>format</code> for text fields)."
-            },
-            {
-              "name": "@o (Animation Objects)",
-              "description": "Two-step <code>&lt;Object&gt;.property</code> picker across all 37 widget types (including Video <code>duration</code>, <code>fps</code>, <code>totalframes</code>, <code>currentframe</code>; redundant <code>.x</code>/<code>.y</code> removed). Inserts a live link in animation geometry fields, and a static numeric snapshot for self, Model fields, or Null point fields."
-            }
-          ],
-          "tips": []
-        }
-      ],
-      "related_topics": [
-        "dialog_properties",
-        "dialog_ort_sheet",
-        "pm_function"
-      ]
-    },
-    "dialog_script_history": {
-      "category_id": "dialogs",
-      "title": "Script History & Compile Log",
-      "summary": "Diff compiled script versions, inspect raw code and restore an older version into the editor.",
-      "icon": "eventlog.gif",
-      "tags": [
-        "history",
-        "diff",
-        "log",
-        "restore"
-      ],
-      "widget_classes": [],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open it:</b> press <b>History &amp; Log...</b> in the console bar of the Script tab, or the <b>Event Log</b> button on the toolbar.</li><li><b>Pick a snapshot:</b> choose a point in time from the <i>Snapshots</i> list.</li><li><b>Inspect it:</b> switch between <b>View Raw Code</b> and <b>View Diff</b> against the script currently open in the editor.</li><li><b>Restore:</b> press <b>Restore this version into Editor</b> and confirm in the dialog.</li><li><b>Export:</b> press <b>Export Log (.txt)...</b> to save the history to a text file.</li></ol>",
-          "tips": [
-            "Common mistake: restoring an old version overwrites the unsaved edits in the editor; copy what you want to keep before restoring."
-          ]
-        }
-      ],
-      "related_topics": [
-        "tab_script",
-        "pascl_syntax",
-        "pme_pipeline"
-      ]
-    },
-    "dialog_version_history": {
-      "category_id": "dialogs",
-      "title": "Versions Window",
-      "summary": "Read the overview of each 0.x release group and the detailed changes of every 0.x.y release.",
-      "icon": "help.gif",
-      "tags": [
-        "versions",
-        "changelog",
-        "release"
-      ],
-      "widget_classes": [],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open it:</b> press <b>Help</b> on the toolbar, then choose <b>Versions...</b>.</li><li><b>Read the overview:</b> the window opens on the overview page of the current version group and lists every minor release of that week.</li><li><b>Inspect a release:</b> click a minor release <b>0.x.y</b> in the tree on the left to see the full Added / Changed / Fixed / Known Issues list.</li><li><b>Go back:</b> click the parent entry <b>0.x</b> to return to the group overview.</li><li><b>Check the version:</b> the current version number is also shown in the Help window and in the About dialog.</li></ol>",
-          "tips": [
-            "Every <b>0.x</b> group is a major release; the minor releases <b>0.x.y</b> inside a group are the individual update batches."
-          ]
-        }
-      ],
-      "related_topics": [
-        "doc_viewer",
-        "intro"
-      ]
-    },
-    "dialog_inspector": {
-      "category_id": "dialogs",
-      "title": "Inspector",
-      "summary": "Table listing every object on the canvas with its class and position, so objects can be located quickly.",
-      "icon": "inspect.gif",
-      "tags": [
-        "inspector",
-        "objects",
-        "list"
-      ],
-      "widget_classes": [],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open it:</b> right-click any component → <b>Inspector</b>.</li><li><b>Read the table:</b> every row shows the name, the class and the position of an object on the current canvas.</li><li><b>Locate an object:</b> select a row and the matching object becomes selected and centred in the view.</li><li><b>Refresh:</b> press <b>Refresh</b> after adding or deleting objects.</li></ol>",
-          "tips": [
-            "Common mistake: the list does not change after adding an object because <b>Refresh</b> was not pressed."
-          ]
-        }
-      ],
-      "related_topics": [
-        "tab_animation",
-        "dialog_properties"
-      ]
-    },
-    "event_board": {
-      "category_id": "workspaces",
-      "title": "No-code Event Board",
-      "summary": "Build interactive button actions, target collisions, variable assignments, and simulation controls without writing PASCL code.",
-      "icon": "eventlog.gif",
-      "tags": [
-        "event_board",
-        "no_code",
-        "events",
-        "collision",
-        "rule",
-        "filter",
-        "owner",
-        "preview",
-        "validation"
-      ],
-      "widget_classes": [],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open the Event Board:</b> click <b>Event Board</b> on the Animation toolbar (or main toolbar).</li><li><b>Use a preset or create a rule:</b> pick from 6 presets (such as <i>Click toggles color</i> or <i>Hit target</i>) or click <b>Add Rule</b>.</li><li><b>Pick targets on Canvas:</b> use the Canvas picker to click widgets or capture Y-up coordinates directly.</li><li><b>Test &amp; undo:</b> click <b>Test</b> to preview immediately, <b>Reset</b> to restore state, and <b>Ctrl+Z/Ctrl+Y</b> to undo/redo rule edits.</li></ol>",
-          "tips": [
-            "Supported actions include color/visibility/position changes, Set variable, Simulation control (Pause/Stop/Reset/Restart), and floating Show message banners.",
-            "The legacy Event script tab inside Properties is hidden by default and only shown automatically for older files that already contain onChange scripts."
-          ]
-        },
-        {
-          "heading": "Filtering, Live Preview & Unified Validation",
-          "content_html": "<p>The rule table updates <b>Enabled</b>, <b>Owner</b>, <b>Rule</b> (including <i>If</i> clauses), and <b>Status</b> live while editing, automatically recalculates <i>Owner</i>, and refreshes child fields when switching event/action types. Use <b>Filter</b> to narrow rules by model variable. All expression fields share unified formula validation with the <b>Details</b> popover.</p>",
-          "items": [],
-          "tips": []
-        }
-      ],
-      "related_topics": [
-        "tab_animation",
-        "widget_controls",
-        "dialog_project_options"
-      ]
-    },
-    "widget_text": {
-      "category_id": "components",
-      "title": "Text, Formatted Text & Text View (Text / TextArea / TextView)",
-      "summary": "Components for static/dynamic labels, multi-line rich HTML text, and scrollable external file viewers.",
-      "icon": "text.gif",
-      "tags": [
-        "text",
-        "textarea",
-        "textview",
-        "html",
-        "labels"
-      ],
-      "widget_classes": [
-        "TextWidget",
-        "TextAreaWidget",
-        "TextViewWidget"
-      ],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Text:</b> supports multi-line editing, internal notes, and font/color styling in the Text tab.</li><li><b>Formatted text (TextArea):</b> supports <b>HTML mode</b>, Left/Center/Right alignment, number formatting, and loading external text/HTML files.</li><li><b>Text view:</b> read-only HTML/text viewer with mouse-wheel scrolling and automatic reload when the linked file changes on disk.</li></ol>",
-          "tips": [
-            "All three widgets support 1-point binding (P1) as well as Formula positioning inside the unified Geometry tab."
-          ]
-        }
-      ],
-      "related_topics": [
-        "dialog_ort_sheet",
-        "dialog_properties",
-        "tab_animation"
-      ]
-    },
-    "widget_media": {
-      "category_id": "components",
-      "title": "Image, Multi-Image & Video (Image / MultiImage / Video)",
-      "summary": "Display static illustrations, state-driven image sequences, or video clips directly on the Animation canvas.",
-      "icon": "imagematrix.gif",
-      "tags": [
-        "image",
-        "multiimage",
-        "video",
-        "media",
-        "picture",
-        "preview",
-        "sync",
-        "play",
-        "replay",
-        "duration",
-        "fps"
-      ],
-      "widget_classes": [
-        "MultiImageWidget",
-        "VideoWidget",
-        "ImageWidget"
-      ],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Image:</b> open Properties → <b>Image</b> tab to pick from 31 built-in figures or load an external image file.</li><li><b>MultiImage:</b> manage a list of frames and switch the active image index via a model variable or formula.</li><li><b>Video:</b> load a media file in the <b>Video</b> tab and toggle <b>Autoplay</b>, <b>Loop</b>, <b>Mute</b>, or <b>Original size</b>.</li></ol>",
-          "tips": [
-            "Since v0.11.2, the Image tab appears exclusively on ImageWidget and MultiImageWidget."
-          ]
-        },
-        {
-          "heading": "Video Lifecycle Sync & Preview",
-          "content_html": "<p><b>VideoWidget</b> stays fully synchronized with the simulation lifecycle: Play, Pause, Resume, Stop, Reset to the first frame, Step (F11), Replay (F10), and <i>Time speed-up</i>. Design mode displays the video's start frame, and Video Properties includes a <b>Preview</b> button. Videos also expose <code>duration</code>, <code>fps</code>, <code>totalframes</code>, and <code>currentframe</code> via <code>@o</code>.</p>",
-          "items": [],
-          "tips": []
-        }
-      ],
-      "related_topics": [
-        "dialog_properties",
-        "dialog_ort_sheet"
-      ]
-    },
-    "widget_lines_bars": {
-      "category_id": "components",
-      "title": "Line, Rigid Bar & Resistor Chain (Line / Bar / ResistorChain)",
-      "summary": "Two-endpoint (P1–P2) components representing strings, rods, links, and resistor chains.",
-      "icon": "bar.gif",
-      "tags": [
-        "line",
-        "bar",
-        "resistor",
-        "2_points",
-        "rod"
-      ],
-      "widget_classes": [
-        "LineWidget",
-        "BarWidget",
-        "ResistorChainWidget"
-      ],
-      "sections": [
-        {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Place on Canvas:</b> choose <i>Line</i>, <i>Bar</i>, or <i>Resistor chain</i> and place it on the scene.</li><li><b>Bind endpoints P1/P2:</b> inside the <b>Geometry</b> tab, switch between <b>P1</b> and <b>P2</b> in the point picker to bind to fixed coordinates, a model variable (<i>var × Factor</i>), or another object (<i>Relative</i>).</li><li><b>Coil/cell count:</b> for Resistor chain, the cell count accepts static values or model formulas.</li></ol>",
-          "tips": [
-            "Drag the P1/P2 endpoint handles directly on the canvas to adjust length and angle smoothly without graphic ghosting."
-          ]
-        }
-      ],
-      "related_topics": [
-        "widget_spring",
-        "widget_arrow",
-        "dialog_ort_sheet"
-      ]
-    },
-    "dialog_settings": {
-      "category_id": "dialogs",
-      "title": "Application Settings Dialog",
-      "summary": "Configure UI language, global font size, Script tab visibility, live P1/P2 evaluation, and overlay label colors.",
-      "icon": "prjoptions.gif",
-      "tags": [
-        "settings",
-        "language",
-        "font",
-        "script tab",
-        "p1/p2",
-        "colors"
-      ],
-      "widget_classes": [],
-      "related_topics": [
-        "dialog_project_options",
-        "tab_script",
-        "dialog_properties"
-      ],
-      "sections": [
-        {
-          "heading": "Step-by-step guide",
-          "content_html": "<ol><li><b>Open Settings:</b> click <b>Settings</b> on the main toolbar.</li><li><b>Language &amp; Font:</b> choose <i>Vietnamese</i>, <i>English</i> or <i>German</i> and the UI font size (pt); changes apply immediately without restarting.</li><li><b>Script Tab (Advanced):</b> enable <i>Show Script tab</i> to view or manually edit PASCL code (hidden by default for No-code workflows).</li><li><b>Other Options:</b> toggle <i>Live P1/P2 point binding</i>, default folders, print dialog prompt, and element-name / P1-P2 marker colors.</li></ol>",
-          "items": [],
-          "tips": [
-            "Settings are stored per user and apply across all opened projects."
-          ]
-        }
-      ]
-    },
-    "dialog_live_values": {
-      "category_id": "dialogs",
-      "title": "Live Values Table",
-      "summary": "Inspect model variable values step-by-step during simulation, filter variables, freeze snapshots, and export CSV.",
-      "icon": "pm_measure.gif",
-      "tags": [
-        "live values",
-        "csv",
-        "variables",
-        "freeze",
-        "model"
-      ],
-      "widget_classes": [],
-      "related_topics": [
-        "tab_model",
-        "pme_pipeline",
-        "numerical_solvers"
-      ],
-      "sections": [
-        {
-          "heading": "Step-by-step guide",
-          "content_html": "<ol><li><b>Open the table:</b> switch to the <b>Model</b> tab and click <b>Live Values</b> on the top button bar.</li><li><b>Record steps:</b> run (<b>F9</b>) or step (<b>F11</b>) the simulation; snapshots are recorded according to the tracked variable, <i>Interval</i>, and <i>Offset</i>.</li><li><b>Filter &amp; orientation:</b> check/uncheck variables on the left list and switch between <b>Vertical</b> and <b>Horizontal</b> layout.</li><li><b>Freeze &amp; export:</b> toggle <b>Freeze</b> to inspect recorded steps or click <b>Export CSV</b> to save the table to a <code>.csv</code> file.</li></ol>",
-          "items": [],
-          "tips": [
-            "When Interval > 0, new columns/rows are recorded only when the tracked variable changes by at least Interval."
-          ]
-        }
       ]
     }
   }
