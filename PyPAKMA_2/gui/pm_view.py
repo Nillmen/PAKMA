@@ -71,12 +71,7 @@ class PMView(QWidget):
         self.btnbar.setMovable(False)
         btnbar = self.btnbar
 
-        act_trash = btnbar.addAction(get_icon(Icons.TRASH), tr("ui.btn_delete_all", "Delete All"))
-        bind_text(act_trash, "ui.btn_delete_all", "Delete All")
-        bind_tip(act_trash, "ui.btn_delete_all_tip", "Delete all objects on this panel")
-        act_trash.triggered.connect(self.canvas_scene.delete_all)
-        self.design_buttons.append(act_trash)
-
+        # --- Hien thi ---
         act_grid = btnbar.addAction(get_icon(Icons.GRID), tr("ui.btn_grid", "Toggle Grid"))
         bind_text(act_grid, "ui.btn_grid", "Toggle Grid")
         bind_tip(act_grid, "ui.btn_grid_tip", "Toggle grid")
@@ -84,10 +79,12 @@ class PMView(QWidget):
         act_grid.setChecked(True)
         act_grid.toggled.connect(self.canvas_scene.toggle_grid)
         self.design_buttons.append(act_grid)
+        btnbar.addSeparator()
 
+        # --- Theo doi gia tri & nap bang du lieu ---
         # Nut mo bang gia tri chay cua cac khoi PM (bo sung ma JPAKMA con thieu,
         # lay y tu bang bien fpakvars.pas cua PAKMA 2002).
-        act_values = btnbar.addAction(get_icon(Icons.EVENT_LOG),
+        act_values = btnbar.addAction(get_icon(Icons.LIVE_VALUES),
                                       tr("ui.btn_live_values", "Values..."))
         bind_text(act_values, "ui.btn_live_values", "Values...")
         bind_tip(act_values, "ui.btn_live_values_tip",
@@ -96,7 +93,7 @@ class PMView(QWidget):
         self.design_buttons.append(act_values)
 
         self.act_import_data = btnbar.addAction(
-            get_icon(Icons.LOAD),
+            get_icon(Icons.IMPORT_DATA),
             tr("ui.btn_import_data", "Import Data..."),
         )
         bind_text(self.act_import_data, "ui.btn_import_data", "Import Data...")
@@ -108,6 +105,14 @@ class PMView(QWidget):
         self.act_import_data.setCheckable(True)
         self.act_import_data.triggered.connect(self._open_data_table_dialog)
         self.design_buttons.append(self.act_import_data)
+        btnbar.addSeparator()
+
+        # --- Xoa toan bo (dat cuoi thanh sau vach ngan de tranh bam nham) ---
+        act_trash = btnbar.addAction(get_icon(Icons.TRASH), tr("ui.btn_delete_all", "Delete All"))
+        bind_text(act_trash, "ui.btn_delete_all", "Delete All")
+        bind_tip(act_trash, "ui.btn_delete_all_tip", "Delete all objects on this panel")
+        act_trash.triggered.connect(self.canvas_scene.delete_all)
+        self.design_buttons.append(act_trash)
 
         main_layout.addWidget(btnbar)
 

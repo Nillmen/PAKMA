@@ -128,6 +128,8 @@ class Widget(QGraphicsItem):
     # và không giới hạn tỉ lệ). Dùng cho các thiết bị đo để tránh quá dẹp/cao.
     min_resize_width = None
     min_resize_height = None
+    max_resize_width = None
+    max_resize_height = None
     min_aspect_ratio = None
     max_aspect_ratio = None
 
@@ -822,11 +824,19 @@ class Widget(QGraphicsItem):
             min_w = max(SHAPE_MIN_WIDTH, float(self.min_resize_width))
         if getattr(self, "min_resize_height", None) is not None:
             min_h = max(SHAPE_MIN_HEIGHT, float(self.min_resize_height))
+        max_w = getattr(self, "max_resize_width", None)
+        if max_w is not None:
+            max_w = max(min_w, float(max_w))
+        max_h = getattr(self, "max_resize_height", None)
+        if max_h is not None:
+            max_h = max(min_h, float(max_h))
 
         if moves_left or moves_right:
             anchor_x = start.right() if moves_left else start.left()
             moving_x = (start.left() if moves_left else start.right()) + dx
             w = max(min_w, abs(moving_x - anchor_x))
+            if max_w is not None:
+                w = min(max_w, w)
             if moving_x >= anchor_x:
                 new_left, new_right = anchor_x, anchor_x + w
             else:
@@ -838,6 +848,8 @@ class Widget(QGraphicsItem):
             anchor_y = start.bottom() if moves_top else start.top()
             moving_y = (start.top() if moves_top else start.bottom()) + dy
             h = max(min_h, abs(moving_y - anchor_y))
+            if max_h is not None:
+                h = min(max_h, h)
             if moving_y >= anchor_y:
                 new_top, new_bottom = anchor_y, anchor_y + h
             else:
@@ -865,12 +877,18 @@ class Widget(QGraphicsItem):
                 else:
                     new_h = max(min_h, r.height())
                     new_w = new_h * aspect
-                # Bảo đảm cả hai trục đều không tụt dưới min_w / min_h khi kéo góc.
+                # Bảo đảm cả hai trục đều nằm trong [min, max] khi kéo góc.
                 if new_w < min_w:
                     new_w = min_w
                     new_h = new_w / aspect
                 if new_h < min_h:
                     new_h = min_h
+                    new_w = new_h * aspect
+                if max_w is not None and new_w > max_w:
+                    new_w = max_w
+                    new_h = new_w / aspect
+                if max_h is not None and new_h > max_h:
+                    new_h = max_h
                     new_w = new_h * aspect
                 # dinh lai r, giu co dinh canh/goc DOI LAP (neo)
                 r = QRectF(self._drag_start_rect)

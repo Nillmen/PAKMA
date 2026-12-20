@@ -1642,10 +1642,47 @@ class PointBindingSheet(PropertyDialogSheet):
         return default
 
     def _on_pick_null_clicked(self):
-        """Mở chế độ bấm chọn trực tiếp toạ độ Null point trên workspace."""
+        """Mở chế độ đặt / kéo thả trực tiếp điểm mốc Null point trên workspace kèm nút OK/Hủy."""
         panel = self._panel()
         if panel is None or not callable(getattr(panel, "request_canvas_pick", None)):
             return
+
+        from PyQt6.QtCore import QPointF
+
+        fr = self.active_coord_frame()
+        # Điểm neo của P1/P2 trên vật đang chỉnh để vẽ đường dẫn nét đứt nối từ Null point
+        anchor_scene = None
+        w = getattr(self.owner, "widget", None) if self.owner else None
+        if w is not None:
+            try:
+                if hasattr(w, "read_point_live"):
+                    pt = w.read_point_live(self.point_name)
+                    if pt is not None:
+                        anchor_scene = QPointF(float(pt[0]), float(pt[1]))
+                if anchor_scene is None and hasattr(w, "scenePos"):
+                    anchor_scene = QPointF(w.scenePos())
+            except Exception:
+                anchor_scene = None
+
+        has_existing = bool(self.edit_null_x.text().strip() or self.edit_null_y.text().strip())
+        if has_existing:
+            nx = self._parse_null_coord(self.edit_null_x, 0.0)
+            ny = self._parse_null_coord(self.edit_null_y, 0.0)
+            sx0, sy0 = fr.to_scene(nx, ny)
+            init_scene = QPointF(sx0, sy0)
+        elif anchor_scene is not None:
+            init_scene = QPointF(anchor_scene)
+        else:
+            sx0, sy0 = fr.to_scene(0.0, 0.0)
+            init_scene = QPointF(sx0, sy0)
+
+        pick_kwargs = {
+            "confirm": True,
+            "initial_scene_pos": init_scene,
+            "anchor_scene_pos": anchor_scene,
+            "coord_frame": fr,
+            "label": tr("dialog.point_null_pick_label", "Null point"),
+        }
 
         def _apply_picked(result):
             if result is None or not isinstance(result, (tuple, list)) or len(result) < 2:
@@ -1667,9 +1704,12 @@ class PointBindingSheet(PropertyDialogSheet):
 
         win = self.window()
         if win is not None and callable(getattr(win, "run_canvas_pick", None)):
-            win.run_canvas_pick(panel, "point", _apply_picked)
+            win.run_canvas_pick(panel, "point", _apply_picked, **pick_kwargs)
         else:
-            panel.request_canvas_pick("point", _apply_picked)
+            try:
+                panel.request_canvas_pick("point", _apply_picked, **pick_kwargs)
+            except TypeError:
+                panel.request_canvas_pick("point", _apply_picked)
 
     def _null_from_ui(self, frame=None):
         fr = frame if frame is not None else self.active_coord_frame()

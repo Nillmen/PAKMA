@@ -56,6 +56,16 @@ class EventLogWidget(QWidget):
         self.view.clear()
         self.lbl_count.setText(tr("events.log_empty", "0 events"))
 
+    def retranslate_ui(self) -> None:
+        """Cập nhật nhãn số sự kiện và nút xóa khi đổi ngôn ngữ."""
+        self.btn_clear.setText(tr("events.btn_clear_log", "Clear"))
+        if not self._entries:
+            self.lbl_count.setText(tr("events.log_empty", "0 events"))
+        else:
+            self.lbl_count.setText(
+                tr("events.log_count", "{n} event(s)").format(n=len(self._entries))
+            )
+
     def entries(self):
         return list(self._entries)
 

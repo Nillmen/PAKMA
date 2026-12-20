@@ -715,6 +715,61 @@ def test_event_rule_engine_evaluates_formula_thresholds_and_power():
     assert abs(assigned["energy"] - (0.5 * 16.0 + 1.5)) < 1e-9
 
 
+def test_event_board_hot_switch_language_retranslates_editor_log_and_preserves_dirty(qtbot):
+    """Đổi ngôn ngữ trực tiếp khi Event Board đang mở phải dịch đồng bộ cả RuleEditor, ActionRow và EventLog."""
+    from util.i18n import I18nManager, tr
+
+    mgr = I18nManager.get_instance()
+    prev_lang = mgr.get_language()
+    try:
+        mgr.set_language("en")
+        doc = Document()
+        panel = WidgetPanel()
+        board = EventBoardFrame(doc, panel=panel)
+        board.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+        qtbot.addWidget(board)
+        board.add_preset_rule("hit_notify_restart")
+
+        # Kiểm tra đang sửa dở (dirty) rồi đổi ngôn ngữ EN -> VI -> DE -> EN
+        msg_row = board.editor._action_rows[1]
+        msg_row.edit_val.setText("Draft unsaved text")
+        assert board._editor_dirty is True
+
+        for lang in ("vi", "de", "en"):
+            mgr.set_language(lang)
+            ed = board.editor
+            assert board.windowTitle() == tr("events.board_title", "Event Board")
+            assert ed.grp_when.title() == tr("events.grp_when", "When")
+            assert ed.grp_do.title() == tr("events.grp_do", "Do")
+            assert ed.btn_add_act.text() == tr("events.btn_add_action", "+ Add action")
+            assert ed.cb_if.text() == tr("events.lbl_if", "If:")
+            assert ed.cb_enabled.text() == tr("events.lbl_enabled", "Enabled")
+            assert ed.btn_pick_a.text() == tr("events.btn_pick", "Pick")
+            assert ed.cmb_trigger.currentText() == tr("events.trig_overlap", "Overlap")
+            assert ed.cmb_edge.currentText() == tr("events.edge_enter", "Enter")
+            assert ed.cmb_if_kind.itemText(0) == tr("events.if_widget", "Widget")
+            assert ed.cmb_if_kind.itemText(1) == tr("events.if_var", "Variable")
+            assert ed.cmb_repeat.currentText() == tr("events.rep_once", "Once")
+            assert ed.spin_delay.prefix() == tr("events.lbl_delay", "Delay: ")
+            assert ed.spin_cooldown.prefix() == tr("events.lbl_cooldown", "Cooldown: ")
+            assert ed._form_when.labelForField(ed.cmb_trigger).text() == tr("events.lbl_trigger", "Trigger:")
+            assert ed._form_when.labelForField(ed._row_ov_w).text() == tr("events.lbl_pair", "Objects A / B:")
+            assert ed._form_when.labelForField(ed._row_cmp_w).text() == tr("events.lbl_cond", "Condition:")
+
+            # Action rows cũng dịch đồng bộ và không mất bản sửa đang dở
+            assert ed._action_rows[0].cmb_action.currentText() == tr("events.act_set_visible", "Show / hide")
+            assert ed._action_rows[0].cmb_visible.currentText() == tr("events.vis_hide", "Hide")
+            assert ed._action_rows[1].edit_val.text() == "Draft unsaved text"
+            assert ed._action_rows[2].cmb_sim_cmd.currentText() == tr("events.sim_restart", "Restart (reset & play)")
+            assert board._editor_dirty is True
+
+            # Tab Event Log cũng dịch đồng bộ
+            assert board.event_log.btn_clear.text() == tr("events.btn_clear_log", "Clear")
+            assert board.event_log.lbl_count.text() == tr("events.log_empty", "0 events")
+    finally:
+        mgr.set_language(prev_lang)
+
+
 
 
 

@@ -455,7 +455,7 @@ class EventBoardFrame(QWidget):
                     return str(it.name)
         return ""
 
-    def _request_canvas_pick(self, mode: str, callback) -> None:
+    def _request_canvas_pick(self, mode: str, callback, **pick_kwargs) -> None:
         if self.panel is None or sip.isdeleted(self.panel):
             return
         picker = getattr(self.panel, "request_canvas_pick", None)
@@ -476,6 +476,15 @@ class EventBoardFrame(QWidget):
                 if result is not None:
                     callback(result)
 
+            if mode == "point":
+                kw = dict(pick_kwargs)
+                kw.setdefault("confirm", True)
+                kw.setdefault("label", tr("events.pick_point_label", "Point"))
+                try:
+                    picker(mode, _done, **kw)
+                    return
+                except TypeError:
+                    pass
             picker(mode, _done)
 
     # ------------------------------------------------------------------
@@ -909,5 +918,35 @@ class EventBoardFrame(QWidget):
             tr("events.col_rule", "Rule"),
             tr("events.col_status", "Status"),
         ])
-        self.refresh_table()
+        self.editor.retranslate_ui()
+        self.event_log.retranslate_ui()
+        if self._editor_dirty and 0 <= self._loaded_rule_index < len(self._ruleset.rules):
+            # Giữ nguyên bản sửa đang dở trong editor, chỉ dịch lại các hàng trong bảng
+            w_names = self._scene_widget_names()
+            v_names = self._model_var_names()
+            issues_by_id = {}
+            for iss in validate_ruleset(
+                self._ruleset,
+                widget_names=w_names if w_names else None,
+                var_names=v_names if v_names else None,
+            ):
+                issues_by_id.setdefault(iss.rule_id, []).append(iss)
+            self._syncing = True
+            try:
+                for row, idx in enumerate(self._visible_rule_indices):
+                    if idx == self._loaded_rule_index:
+                        draft = self.editor.build_rule(owner=self._ruleset.rules[idx].owner)
+                        d_issues = validate_ruleset(
+                            EventRuleSet(rules=[draft]),
+                            widget_names=w_names if w_names else None,
+                            var_names=v_names if v_names else None,
+                        )
+                        self._populate_table_row(row, draft, d_issues)
+                    elif 0 <= idx < len(self._ruleset.rules):
+                        rule = self._ruleset.rules[idx]
+                        self._populate_table_row(row, rule, issues_by_id.get(rule.id, []))
+            finally:
+                self._syncing = False
+        else:
+            self.refresh_table()
 

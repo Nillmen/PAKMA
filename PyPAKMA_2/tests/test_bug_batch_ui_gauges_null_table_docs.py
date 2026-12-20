@@ -264,6 +264,85 @@ def test_bug1_gauge_resize_bounds_and_paint(qtbot):
             _paint_smoke(w, *sz)
 
 
+def test_scale_widget_depth_clamp_caption_pointer_and_orientation_swap(qtbot):
+    """ScaleWidget kẹp bề dày tối đa khi resize, neo nhãn/kim chỉ theo thân vạch chia và hoán đổi trục ngang/dọc."""
+    from gui.dlg.scale_sheet import ScaleSheet
+    from util.constants import ATTR_SCALE_UNIT, ATTR_SCALE_VERTICAL
+
+    panel = WidgetPanel()
+    sc = ScaleWidget("sc_clamp")
+    sc.setPos(300.0, 200.0)
+    panel.addItem(sc)
+
+    # 1. Thang ngang: kéo cạnh trên / góc dưới-phải không thể tạo khoảng trống cao > max_depth_horizontal,
+    #    đồng thời vẫn kéo dài ngang tự do và giữ nguyên cạnh neo đối diện.
+    bottom_before = sc.scenePos().y() + sc.rect().bottom()
+    s_top = sc.mapToScene(QPointF(0.0, sc.rect().top()))
+    sc.start_resizing(HandlePosition.TOP, s_top)
+    sc.continue_resizing(HandlePosition.TOP, s_top + QPointF(0.0, -400.0))
+    sc.end_resizing()
+    assert sc.rect().height() == pytest.approx(sc.max_depth_horizontal, abs=0.5)
+    assert (sc.scenePos().y() + sc.rect().bottom()) == pytest.approx(bottom_before, abs=0.5)
+
+    top_before = sc.scenePos().y() + sc.rect().top()
+    left_before = sc.scenePos().x() + sc.rect().left()
+    s_br = sc.mapToScene(sc.rect().bottomRight())
+    sc.start_resizing(HandlePosition.BOTTOM_RIGHT, s_br)
+    sc.continue_resizing(HandlePosition.BOTTOM_RIGHT, s_br + QPointF(300.0, 350.0))
+    sc.end_resizing()
+    assert sc.rect().width() >= 450.0
+    assert sc.rect().height() == pytest.approx(sc.max_depth_horizontal, abs=0.5)
+    assert (sc.scenePos().y() + sc.rect().top()) == pytest.approx(top_before, abs=0.5)
+    assert (sc.scenePos().x() + sc.rect().left()) == pytest.approx(left_before, abs=0.5)
+
+    # 2. Chuyển ngang -> dọc qua ScaleSheet: hoán đổi rộng/cao quanh tâm và kẹp bề dày dọc <= max_depth_vertical.
+    center_before = QPointF(sc.scenePos())
+    pd = sc.create_property_dialog()
+    pd.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    qtbot.addWidget(pd)
+    sheet = next(s for s in pd.sheets if isinstance(s, ScaleSheet))
+    sheet.rad_y.setChecked(True)
+    pd.save_properties()
+    sc.update_from_model()
+    assert sc.is_vertical() is True
+    assert sc.rect().width() <= sc.max_depth_vertical + 0.5
+    assert sc.rect().height() >= 450.0
+    assert sc.scenePos().x() == pytest.approx(center_before.x(), abs=1.0)
+    assert sc.scenePos().y() == pytest.approx(center_before.y(), abs=1.0)
+
+    # 3. Thang dọc: kéo cạnh phải quá xa kẹp width <= max_depth_vertical, chiều cao vẫn tự do.
+    left_v_before = sc.scenePos().x() + sc.rect().left()
+    s_br_v = sc.mapToScene(sc.rect().bottomRight())
+    sc.start_resizing(HandlePosition.BOTTOM_RIGHT, s_br_v)
+    sc.continue_resizing(HandlePosition.BOTTOM_RIGHT, s_br_v + QPointF(500.0, 120.0))
+    sc.end_resizing()
+    assert sc.rect().width() == pytest.approx(sc.max_depth_vertical, abs=0.5)
+    assert sc.rect().height() >= 550.0
+    assert (sc.scenePos().x() + sc.rect().left()) == pytest.approx(left_v_before, abs=0.5)
+
+    # 4. Ngay cả khi file .pap cũ đặt khung rất cao (320 x 260), kim chỉ & nhãn đơn vị vẫn bám sát vạch chia.
+    sc_legacy = ScaleWidget("sc_legacy", width=320.0, height=260.0)
+    sc_legacy.model.put(ATTR_SCALE_VERTICAL, 0)
+    sc_legacy.model.put(ATTR_SCALE_UNIT, "m/s")
+    sc_legacy.set_value(5.0)
+    p0, p1 = sc_legacy._geometry()
+    r = sc_legacy.rect()
+    major_len = 28.0
+    label_box = 22.0
+    ptr_a, ptr_b = sc_legacy._pointer_segment(p0, p1, r, major_len, False, 0.5)
+    assert abs(ptr_b.y() - ptr_a.y()) <= major_len + 10.0
+    assert ptr_a.y() > r.top() + 100.0  # không kéo dài từ tận đỉnh r.top()
+
+    cap_box = sc_legacy._caption_rect(r, p0, major_len, label_box, False, True)
+    content_top = p0.y() - major_len - label_box - 2.0
+    assert abs(cap_box.bottom() - content_top) <= 4.0  # bám sát ngay trên hàng số chia
+
+    # 5. shape() chỉ bắt click sát khung thước, không chiếm lề boundingRect phía trên.
+    assert sc_legacy.shape().contains(QPointF(0.0, 0.0)) is True
+    assert sc_legacy.shape().contains(QPointF(0.0, r.top() - 25.0)) is False
+    _paint_smoke(sc_legacy, 320.0, 260.0)
+
+
 # ============================================================================
 # #8: Null point workspace picker + @o / @v static numeric extraction
 # ============================================================================
@@ -473,6 +552,103 @@ def test_canvas_pick_banner_empty_click_cancel_escape_and_context_menu(qtbot):
     assert saw_banner == [True]
 
 
+def test_null_point_interactive_pick_marker_drag_nudge_and_ok_confirm(qtbot):
+    """Pick... của Null point hiện điểm mốc ban đầu, cho click/kéo thả/phím mũi tên tinh chỉnh rồi bấm OK mới chốt."""
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtTest import QTest
+    from gui.widget.widget_view import WidgetView
+    from gui.widget.canvas_pick_marker import CanvasPickMarkerItem
+    from util.coord_convention import y_scene_to_user
+
+    panel = WidgetPanel()
+    view = WidgetView(panel)
+    view.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    view.resize(700, 460)
+    qtbot.addWidget(view)
+    view.show()
+    view.centerOn(0.0, 0.0)
+    QApplication.processEvents()
+
+    doc = Document()
+    panel.doc = doc
+    panel.document = doc
+    ball = OvalWidget("BallInteractivePick")
+    ball.doc = doc
+    ball.model.doc = doc
+    ball.setPos(100.0, -50.0)
+    panel.addItem(ball)
+
+    pd = ball.create_property_dialog()
+    pd.doc = doc
+    pd.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    qtbot.addWidget(pd)
+    ort = next(s for s in pd.sheets if isinstance(s, OrtSheet))
+    ps = ort.point_sheets["P1"]
+    ps.combo_null_mode.setCurrentIndex(ps.combo_null_mode.findData(NULL_MODE_ABSOLUTE))
+    ps.edit_null_x.setText("20")
+    ps.edit_null_y.setText("30")
+
+    # 1. Bấm Pick... (non-modal): marker xuất hiện đúng tại (20, -30) scene + đường dẫn + nút OK hiện rõ
+    ps._on_pick_null_clicked()
+    state = panel._pick_confirm_state
+    assert state is not None
+    marker = state["marker"]
+    assert isinstance(marker, CanvasPickMarkerItem)
+    assert marker.scene() is panel
+    assert state["guide_line"] is not None and state["guide_line"].scene() is panel
+    assert marker.pos().x() == pytest.approx(20.0, abs=0.5)
+    assert marker.pos().y() == pytest.approx(-30.0, abs=0.5)
+    assert view.pick_banner is not None and not view.pick_banner.isHidden()
+    assert not view.pick_banner._btn_ok.isHidden()
+
+    # 2. Click và kéo thả trên canvas: chỉ dời marker + cập nhật nhãn, CHƯA đóng chế độ pick
+    p_start = QPoint(260, 200)
+    p_drag = QPoint(340, 170)
+    QTest.mousePress(view.viewport(), Qt.MouseButton.LeftButton, pos=p_start)
+    assert panel._pick_request is not None
+    QTest.mouseMove(view.viewport(), pos=p_drag)
+    QTest.mouseRelease(view.viewport(), Qt.MouseButton.LeftButton, pos=p_drag)
+    assert panel._pick_request is not None  # Chưa chốt vì chưa bấm OK
+    expected_after_drag = view.mapToScene(p_drag)
+    assert marker.pos().x() == pytest.approx(expected_after_drag.x(), abs=1.5)
+    assert marker.pos().y() == pytest.approx(expected_after_drag.y(), abs=1.5)
+
+    # 3. Phím mũi tên tinh chỉnh (+1px phải, Shift+Up -> -10px scene.y = +10 user.y)
+    before_nudge = QPointF(marker.pos())
+    QTest.keyClick(view, Qt.Key.Key_Right)
+    QTest.keyClick(view, Qt.Key.Key_Up, Qt.KeyboardModifier.ShiftModifier)
+    assert marker.pos().x() == pytest.approx(before_nudge.x() + 1.0, abs=0.1)
+    assert marker.pos().y() == pytest.approx(before_nudge.y() - 10.0, abs=0.1)
+
+    final_scene = QPointF(marker.pos())
+    # 4. Bấm OK trên banner -> chốt tọa độ, dọn marker + guide line, điền vào Null x / Null y
+    view.pick_banner._btn_ok.click()
+    assert panel._pick_request is None
+    assert panel._pick_confirm_state is None
+    assert view.pick_banner.isHidden()
+    assert marker.scene() is None
+    assert float(ps.edit_null_x.text()) == pytest.approx(round(final_scene.x(), 2), abs=0.05)
+    assert float(ps.edit_null_y.text()) == pytest.approx(round(y_scene_to_user(final_scene.y()), 2), abs=0.05)
+
+    # 5. Nhấn Enter cũng xác nhận nhanh; Double-click xác nhận nhanh
+    picked = []
+    panel.request_canvas_pick(
+        "point", lambda res: picked.append(res), confirm=True, initial_scene_pos=QPointF(55.0, -75.0)
+    )
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    assert picked[-1] == (55.0, 75.0)
+    assert panel._pick_confirm_state is None
+
+    panel.request_canvas_pick(
+        "point", lambda res: picked.append(res), confirm=True, initial_scene_pos=QPointF(0.0, 0.0)
+    )
+    dbl_pt = QPoint(310, 190)
+    expected_dbl = view.mapToScene(dbl_pt)
+    QTest.mouseDClick(view.viewport(), Qt.MouseButton.LeftButton, pos=dbl_pt)
+    assert picked[-1] == (round(expected_dbl.x(), 2), round(y_scene_to_user(expected_dbl.y()), 2))
+    assert panel._pick_confirm_state is None
+
+
 # ============================================================================
 # #4: Model data table import (CSV/XLSX), TableSolver, persistence, PMView UI
 # ============================================================================
@@ -573,6 +749,17 @@ def test_bug4_data_table_parse_solver_roundtrip_and_ui(qtbot, tmp_path):
     pm_view.set_document(doc)
     assert not pm_view.table_banner.isHidden()
     assert pm_view.act_import_data.isChecked()
+
+    # Nút Import / Clear không cướp trạng thái :default của OK và không đổi font-weight gây cắt chữ
+    dlg = ModelDataTableDialog()
+    dlg.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    qtbot.addWidget(dlg)
+    assert dlg.btn_choose.autoDefault() is False
+    assert dlg.btn_clear.autoDefault() is False
+    dlg_qss = (ROOT / "resources/style/dialog.qss").read_text(encoding="utf-8")
+    idx_def = dlg_qss.index("QDialog QPushButton:default {")
+    def_block = dlg_qss[idx_def:dlg_qss.index("}", idx_def)]
+    assert "font-weight: 600" not in def_block and "font-weight: bold" not in def_block
 
 
 # ============================================================================

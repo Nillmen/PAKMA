@@ -209,17 +209,37 @@ PM_WIDGET_GROUPS = [
 
 
 class _PickEscapeFilter(QObject):
-    """Bắt phím Esc ở mức ứng dụng khi đang pick trên canvas (kể cả khi mất focus khỏi view)."""
+    """Bắt phím Esc / Enter / Mũi tên ở mức ứng dụng khi đang pick trên canvas (kể cả khi mất focus khỏi view)."""
 
     def __init__(self, panel):
         super().__init__(panel)
         self._panel = panel
 
     def eventFilter(self, obj, event):
-        if event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Escape:
-            if getattr(self._panel, "_pick_request", None) is not None:
+        if event.type() == QEvent.Type.KeyPress:
+            if getattr(self._panel, "_pick_request", None) is None:
+                return False
+            key = event.key()
+            if key == Qt.Key.Key_Escape:
                 self._panel.cancel_canvas_pick(notify=True)
                 return True
+            if getattr(self._panel, "_pick_confirm_state", None) is not None:
+                if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    self._panel.confirm_canvas_pick()
+                    return True
+                step = 10.0 if (event.modifiers() & Qt.KeyboardModifier.ShiftModifier) else 1.0
+                if key == Qt.Key.Key_Left:
+                    self._panel._nudge_pick_confirm(-step, 0.0)
+                    return True
+                if key == Qt.Key.Key_Right:
+                    self._panel._nudge_pick_confirm(step, 0.0)
+                    return True
+                if key == Qt.Key.Key_Up:
+                    self._panel._nudge_pick_confirm(0.0, -step)
+                    return True
+                if key == Qt.Key.Key_Down:
+                    self._panel._nudge_pick_confirm(0.0, step)
+                    return True
         return False
 
 
@@ -273,6 +293,7 @@ class WidgetPanel(QGraphicsScene):
         self.mouse_control = CanvasMouseControl(self)
         self.is_design_mode: bool = True
         self._pick_request = None  # (mode: "point"|"widget", callback)
+        self._pick_confirm_state = None
         self._pick_escape_filter = None
         self._suppress_next_pick_context_menu: bool = False
         # Theo dõi scene đã từng có widget/dây nối được thêm/xóa từ sau lần reset gần nhất,
@@ -714,26 +735,172 @@ class WidgetPanel(QGraphicsScene):
         """Nhãn tên phần tử nay dùng ElementNameTagItem (QGraphicsItem riêng -> 0 vết hằn)."""
         super().drawForeground(painter, rect)
 
-    def request_canvas_pick(self, mode: str, callback) -> None:
-        """Bat che do lay 1 diem ('point', Y huong len 0.9.0) hoac 1 widget ('widget') tren canvas."""
+    def _clear_pick_confirm_items(self) -> None:
+        """Gỡ bỏ điểm mốc và đường nối tạm trên scene khi kết thúc / hủy chế độ chọn điểm."""
+        state = getattr(self, "_pick_confirm_state", None)
+        self._pick_confirm_state = None
+        if not state:
+            return
+        from PyQt6 import sip
+        for key in ("guide_line", "marker"):
+            item = state.get(key)
+            if item is not None and not sip.isdeleted(item):
+                if item.scene() is self:
+                    self.removeItem(item)
+
+    def _is_near_pick_marker(self, scene_pos: QPointF) -> bool:
+        state = getattr(self, "_pick_confirm_state", None)
+        if not state:
+            return False
+        marker = state.get("marker")
+        if marker is None:
+            return False
+        m_pos = state["scene_pos"]
+        views = self.views()
+        if views:
+            v = views[0]
+            p_m = v.mapFromScene(m_pos)
+            p_c = v.mapFromScene(scene_pos)
+            dx = float(p_c.x() - p_m.x())
+            dy = float(p_c.y() - p_m.y())
+            return (dx * dx + dy * dy) <= (marker.HIT_RADIUS_PX * marker.HIT_RADIUS_PX)
+        dx = float(scene_pos.x() - m_pos.x())
+        dy = float(scene_pos.y() - m_pos.y())
+        return (dx * dx + dy * dy) <= (marker.HIT_RADIUS_PX * marker.HIT_RADIUS_PX)
+
+    def _set_pick_views_cursor(self, cursor_shape: Qt.CursorShape) -> None:
+        for v in self.views():
+            v.setCursor(cursor_shape)
+            vp = v.viewport() if callable(getattr(v, "viewport", None)) else None
+            if vp is not None:
+                vp.setCursor(cursor_shape)
+
+    def _update_pick_confirm_pos(self, scene_pos: QPointF) -> None:
+        state = getattr(self, "_pick_confirm_state", None)
+        if not state:
+            return
+        sp = QPointF(float(scene_pos.x()), float(scene_pos.y()))
+        state["scene_pos"] = sp
+        marker = state.get("marker")
+        if marker is not None:
+            marker.setPos(sp)
+        guide = state.get("guide_line")
+        anchor = state.get("anchor_scene_pos")
+        if guide is not None and anchor is not None:
+            guide.setLine(sp.x(), sp.y(), anchor.x(), anchor.y())
+
+        from util.coord_convention import CoordFrame
+        from util.math_util import format_number
+        frame = state.get("coord_frame") or CoordFrame.screen()
+        ux, uy = frame.from_scene(sp.x(), sp.y())
+        sx = format_number(round(float(ux), 2))
+        sy = format_number(round(float(uy), 2))
+        lbl = state.get("label") or tr("dialog.point_null_pick_label", "Null point")
+        if marker is not None:
+            marker.set_badge_text(f"{lbl}: ({sx}, {sy})")
+        hint = tr(
+            "dialog.point_null_pick_hint",
+            "{label}: ({x}, {y})  —  Click or drag marker, Enter / OK to confirm",
+        ).format(label=lbl, x=sx, y=sy)
+        for v in self.views():
+            set_hint = getattr(v, "set_pick_hint", None)
+            if callable(set_hint):
+                set_hint(
+                    hint,
+                    on_cancel=lambda: self.cancel_canvas_pick(notify=True),
+                    on_confirm=self.confirm_canvas_pick,
+                )
+
+    def _nudge_pick_confirm(self, dx: float, dy: float) -> None:
+        state = getattr(self, "_pick_confirm_state", None)
+        if not state:
+            return
+        cur = state["scene_pos"]
+        self._update_pick_confirm_pos(QPointF(cur.x() + float(dx), cur.y() + float(dy)))
+
+    def confirm_canvas_pick(self) -> None:
+        """Xác nhận tọa độ đang chọn trên marker và trả về callback."""
+        state = getattr(self, "_pick_confirm_state", None)
+        pending = self._pick_request
+        if pending is None or state is None:
+            return
+        sp = QPointF(state["scene_pos"])
+        _mode, callback = pending
+        self.cancel_canvas_pick(notify=False)
+        if callable(callback):
+            from util.coord_convention import y_scene_to_user
+            try:
+                callback((round(float(sp.x()), 2), round(float(y_scene_to_user(sp.y())), 2)))
+            except Exception:
+                pass
+
+    def request_canvas_pick(
+        self,
+        mode: str,
+        callback,
+        *,
+        confirm: bool = False,
+        initial_scene_pos: Optional[QPointF] = None,
+        anchor_scene_pos: Optional[QPointF] = None,
+        coord_frame=None,
+        label: str = "",
+    ) -> None:
+        """Bat che do lay 1 diem ('point', Y huong len 0.9.0) hoac 1 widget ('widget') tren canvas.
+
+        Khi ``confirm=True`` (mode='point'): hiển thị điểm mốc chữ thập có thể bấm đặt / kéo thả /
+        nhích phím mũi tên và chỉ chốt khi người dùng bấm OK (hoặc Enter / double-click).
+        """
         if self._pick_request is not None:
             self.cancel_canvas_pick(notify=False)
         self.cancel_active_interaction()
         self._suppress_next_pick_context_menu = False
         self._pick_request = (mode, callback)
-        hint = (
-            tr("events.pick_hint_pt", "Click canvas to pick coordinates (Right-click / Esc to cancel)...")
-            if mode == "point"
-            else tr("events.pick_hint_widget", "Click a widget on canvas (Right-click / Esc to cancel)...")
-        )
-        for v in self.views():
-            v.setCursor(Qt.CursorShape.CrossCursor)
-            vp = v.viewport() if callable(getattr(v, "viewport", None)) else None
-            if vp is not None:
-                vp.setCursor(Qt.CursorShape.CrossCursor)
-            set_hint = getattr(v, "set_pick_hint", None)
-            if callable(set_hint):
-                set_hint(hint, on_cancel=lambda: self.cancel_canvas_pick(notify=True))
+
+        use_confirm = bool(confirm) and mode == "point"
+        if use_confirm:
+            from PyQt6.QtWidgets import QGraphicsLineItem
+            from gui.widget.canvas_pick_marker import CanvasPickMarkerItem
+
+            start_pos = QPointF(initial_scene_pos) if initial_scene_pos is not None else QPointF(0.0, 0.0)
+            guide_line = None
+            if anchor_scene_pos is not None:
+                anchor_pt = QPointF(anchor_scene_pos)
+                guide_line = QGraphicsLineItem(start_pos.x(), start_pos.y(), anchor_pt.x(), anchor_pt.y())
+                pen = QPen(QColor("#F97316"), 1.4, Qt.PenStyle.DashLine)
+                pen.setCosmetic(True)
+                guide_line.setPen(pen)
+                guide_line.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+                guide_line.setZValue(9990.0)
+                guide_line._is_modifier = True
+                self.addItem(guide_line)
+            else:
+                anchor_pt = None
+
+            marker = CanvasPickMarkerItem()
+            self.addItem(marker)
+            self._pick_confirm_state = {
+                "scene_pos": start_pos,
+                "anchor_scene_pos": anchor_pt,
+                "coord_frame": coord_frame,
+                "label": str(label or ""),
+                "dragging": False,
+                "marker": marker,
+                "guide_line": guide_line,
+            }
+            self._set_pick_views_cursor(Qt.CursorShape.CrossCursor)
+            self._update_pick_confirm_pos(start_pos)
+        else:
+            hint = (
+                tr("events.pick_hint_pt", "Click canvas to pick coordinates (Right-click / Esc to cancel)...")
+                if mode == "point"
+                else tr("events.pick_hint_widget", "Click a widget on canvas (Right-click / Esc to cancel)...")
+            )
+            self._set_pick_views_cursor(Qt.CursorShape.CrossCursor)
+            for v in self.views():
+                set_hint = getattr(v, "set_pick_hint", None)
+                if callable(set_hint):
+                    set_hint(hint, on_cancel=lambda: self.cancel_canvas_pick(notify=True))
+
         app = QApplication.instance()
         if app is not None:
             flt = _PickEscapeFilter(self)
@@ -744,6 +911,7 @@ class WidgetPanel(QGraphicsScene):
         """Huy che do pick dang cho va khoi phuc con tro."""
         pending = self._pick_request
         self._pick_request = None
+        self._clear_pick_confirm_items()
         flt = getattr(self, "_pick_escape_filter", None)
         if flt is not None:
             self._pick_escape_filter = None
@@ -777,6 +945,24 @@ class WidgetPanel(QGraphicsScene):
     def mousePressEvent(self, event):
         """Xử lý sự kiện nhấn chuột thông qua State Machine CanvasMouseControl."""
         if self._pick_request is not None:
+            state = getattr(self, "_pick_confirm_state", None)
+            if state is not None:
+                if event.button() == Qt.MouseButton.RightButton:
+                    self._suppress_next_pick_context_menu = True
+                    self.cancel_canvas_pick(notify=True)
+                    event.accept()
+                    return
+                if event.button() == Qt.MouseButton.LeftButton:
+                    state["dragging"] = True
+                    marker = state.get("marker")
+                    if marker is not None:
+                        marker.set_interaction_state(hovered=True, dragging=True)
+                    self._update_pick_confirm_pos(event.scenePos())
+                    self._set_pick_views_cursor(Qt.CursorShape.ClosedHandCursor)
+                    event.accept()
+                    return
+                event.accept()
+                return
             mode, callback = self._pick_request
             if event.button() == Qt.MouseButton.RightButton:
                 self._suppress_next_pick_context_menu = True
@@ -802,6 +988,21 @@ class WidgetPanel(QGraphicsScene):
 
     def mouseMoveEvent(self, event):
         """Xử lý sự kiện rê chuột thông qua State Machine CanvasMouseControl."""
+        if self._pick_request is not None and getattr(self, "_pick_confirm_state", None) is not None:
+            state = self._pick_confirm_state
+            marker = state.get("marker")
+            if state.get("dragging"):
+                self._update_pick_confirm_pos(event.scenePos())
+                event.accept()
+                return
+            near = self._is_near_pick_marker(event.scenePos())
+            if marker is not None:
+                marker.set_interaction_state(hovered=near, dragging=False)
+            self._set_pick_views_cursor(
+                Qt.CursorShape.OpenHandCursor if near else Qt.CursorShape.CrossCursor
+            )
+            event.accept()
+            return
         if self.mouse_control and self.mouse_control.mouse_move(event):
             return
         super().mouseMoveEvent(event)
@@ -810,22 +1011,68 @@ class WidgetPanel(QGraphicsScene):
 
     def mouseReleaseEvent(self, event):
         """Xử lý sự kiện nhả chuột thông qua State Machine CanvasMouseControl."""
+        if self._pick_request is not None and getattr(self, "_pick_confirm_state", None) is not None:
+            state = self._pick_confirm_state
+            if event.button() == Qt.MouseButton.LeftButton and state.get("dragging"):
+                state["dragging"] = False
+                self._update_pick_confirm_pos(event.scenePos())
+                near = self._is_near_pick_marker(event.scenePos())
+                marker = state.get("marker")
+                if marker is not None:
+                    marker.set_interaction_state(hovered=near, dragging=False)
+                self._set_pick_views_cursor(
+                    Qt.CursorShape.OpenHandCursor if near else Qt.CursorShape.CrossCursor
+                )
+                event.accept()
+                return
+            event.accept()
+            return
         if self.mouse_control and self.mouse_control.mouse_release(event):
             return
         super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event):
         """Xử lý nhấp đúp chuột mở PropertyDialog hoặc InlineEditor."""
+        if self._pick_request is not None and getattr(self, "_pick_confirm_state", None) is not None:
+            if event.button() == Qt.MouseButton.LeftButton:
+                self._update_pick_confirm_pos(event.scenePos())
+                self.confirm_canvas_pick()
+            event.accept()
+            return
         if self.mouse_control and self.mouse_control.mouse_double_click(event):
             return
         super().mouseDoubleClickEvent(event)
 
     def keyPressEvent(self, event):
         """Xử lý phím tắt thông qua CanvasMouseControl (Delete, Backspace, Escape)."""
-        if self._pick_request is not None and event.key() == Qt.Key.Key_Escape:
-            self.cancel_canvas_pick(notify=True)
-            event.accept()
-            return
+        if self._pick_request is not None:
+            key = event.key()
+            if key == Qt.Key.Key_Escape:
+                self.cancel_canvas_pick(notify=True)
+                event.accept()
+                return
+            if getattr(self, "_pick_confirm_state", None) is not None:
+                if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                    self.confirm_canvas_pick()
+                    event.accept()
+                    return
+                step = 10.0 if (event.modifiers() & Qt.KeyboardModifier.ShiftModifier) else 1.0
+                if key == Qt.Key.Key_Left:
+                    self._nudge_pick_confirm(-step, 0.0)
+                    event.accept()
+                    return
+                if key == Qt.Key.Key_Right:
+                    self._nudge_pick_confirm(step, 0.0)
+                    event.accept()
+                    return
+                if key == Qt.Key.Key_Up:
+                    self._nudge_pick_confirm(0.0, -step)
+                    event.accept()
+                    return
+                if key == Qt.Key.Key_Down:
+                    self._nudge_pick_confirm(0.0, step)
+                    event.accept()
+                    return
         if self.mouse_control and self.mouse_control.key_press(event):
             return
         super().keyPressEvent(event)

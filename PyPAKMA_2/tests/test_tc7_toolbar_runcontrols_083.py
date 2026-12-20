@@ -103,3 +103,70 @@ def test_tc7_201_tam_dung_doi_nut_pause_thanh_mui_play(view):
     pause_key = get_icon(Icons.PAUSE).pixmap(QSize(24, 24)).cacheKey()
     assert view.pause_action.icon().pixmap(QSize(24, 24)).cacheKey() == pause_key, \
         "Luc dang chay, nut Pause phai dung icon pause.gif"
+
+
+def test_toolbar_logical_grouping_settings_position_and_distinct_icons(view):
+    """Settings nam canh Help o cum he thong ben phai, Mode doi icon dung truc giac, sub-toolbar khong trung icon."""
+    from PyQt6.QtCore import QSize
+    from util.i18n import I18nManager
+    from util.resource_manager import validate_all_assets
+
+    assert validate_all_assets() is True
+
+    I18nManager.get_instance().set_language("en")
+    texts = [a.text() for a in _toolbar_actions(view) if a.text()]
+
+    # Thu tu nhom logic: File -> Edit -> Project -> Simulation -> Mode / Settings / Help / Exit
+    idx = {t: i for i, t in enumerate(texts)}
+    assert texts[0] == "New"
+    assert texts[-1] == "Exit"
+    assert idx["New"] < idx["Open"] < idx["Save"] < idx["Print"] < idx["Snapshot"]
+    assert idx["Snapshot"] < idx["Undo"] < idx["Redo"] < idx["Cut"] < idx["Copy"] < idx["Paste"]
+    assert idx["Paste"] < idx["Project Options"] < idx["Measle Setup"] < idx["Event Log"]
+    assert idx["Event Log"] < idx["Toggle Mode"] < idx["Settings"] < idx["Help"] < idx["Exit"]
+    # Settings khong con nam kep giua Project Options va Measle Setup
+    assert idx["Settings"] == idx["Help"] - 1
+
+    # Mode button: checkable, Design = UNLOCKED (unchecked), Presentation = LOCKED (checked)
+    assert view.mode_action.isCheckable()
+    assert not view.mode_action.isChecked()
+    unlocked_key = get_icon(Icons.UNLOCKED).pixmap(QSize(24, 24)).cacheKey()
+    locked_key = get_icon(Icons.LOCKED).pixmap(QSize(24, 24)).cacheKey()
+    assert view.mode_action.icon().pixmap(QSize(24, 24)).cacheKey() == unlocked_key
+    assert "lock" in view.mode_action.toolTip().lower()
+    assert "unlock" not in view.mode_action.toolTip().lower()
+
+    view.toggle_mode()
+    assert view.is_presentation_mode is True
+    assert view.mode_action.isChecked() is True
+    assert view.mode_action.icon().pixmap(QSize(24, 24)).cacheKey() == locked_key
+    assert "unlock" in view.mode_action.toolTip().lower()
+
+    I18nManager.get_instance().set_language("vi")
+    assert "mở khóa" in view.mode_action.toolTip().lower()
+    view.toggle_mode()
+    assert view.is_presentation_mode is False
+    assert view.mode_action.isChecked() is False
+    assert view.mode_action.icon().pixmap(QSize(24, 24)).cacheKey() == unlocked_key
+    assert "khóa chỉnh sửa" in view.mode_action.toolTip().lower()
+    I18nManager.get_instance().set_language("en")
+
+    # Sub-toolbar Animation & Model: Grid dau tien, Delete All cuoi cung, khong trung icon voi Main Toolbar
+    anim_texts = [a.text() for a in view.graph_view.btnbar.actions() if a.text()]
+    assert anim_texts[0] == "Toggle Grid"
+    assert anim_texts[-1] == "Delete All"
+
+    model_texts = [a.text() for a in view.pm_view.btnbar.actions() if a.text()]
+    assert model_texts[0] == "Toggle Grid"
+    assert model_texts[-1] == "Delete All"
+
+    ev_log_img = get_icon(Icons.EVENT_LOG).pixmap(QSize(24, 24)).toImage()
+    load_img = get_icon(Icons.LOAD).pixmap(QSize(24, 24)).toImage()
+    ev_board_img = get_icon(Icons.EVENT_BOARD).pixmap(QSize(24, 24)).toImage()
+    live_vals_img = get_icon(Icons.LIVE_VALUES).pixmap(QSize(24, 24)).toImage()
+    import_img = get_icon(Icons.IMPORT_DATA).pixmap(QSize(24, 24)).toImage()
+    for img in (ev_board_img, live_vals_img, import_img):
+        assert not img.isNull()
+    assert ev_board_img != ev_log_img
+    assert live_vals_img != ev_log_img
+    assert import_img != load_img

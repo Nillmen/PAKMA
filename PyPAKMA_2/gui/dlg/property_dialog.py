@@ -652,7 +652,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                 pending = getattr(self, "_pending_canvas_pick", None)
                 if pending is None:
                     return rc
-                panel, mode, callback, saved_geom = pending
+                panel, mode, callback, saved_geom, pick_kwargs = pending
                 self._pending_canvas_pick = None
                 self._canvas_pick_active = True
                 result_box = [None]
@@ -666,9 +666,16 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                         if status_bar is not None:
                             from util.i18n import tr
                             hint = (
-                                tr("events.pick_hint_pt", "Click canvas to pick coordinates (Right-click / Esc to cancel)...")
-                                if mode == "point"
-                                else tr("events.pick_hint_widget", "Click a widget on canvas (Right-click / Esc to cancel)...")
+                                tr(
+                                    "dialog.point_null_pick_tip",
+                                    "Pick or drag the null point directly on the workspace, then press OK / Enter (Right-click / Esc to cancel).",
+                                )
+                                if (mode == "point" and pick_kwargs.get("confirm"))
+                                else (
+                                    tr("events.pick_hint_pt", "Click canvas to pick coordinates (Right-click / Esc to cancel)...")
+                                    if mode == "point"
+                                    else tr("events.pick_hint_widget", "Click a widget on canvas (Right-click / Esc to cancel)...")
+                                )
                             )
                             status_bar.showMessage(hint, 0)
                     views[0].setFocus()
@@ -682,7 +689,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                 if app is not None:
                     app.aboutToQuit.connect(loop.quit)
                 try:
-                    panel.request_canvas_pick(mode, _done)
+                    self._invoke_canvas_picker(panel.request_canvas_pick, mode, _done, pick_kwargs)
                     if not sip.isdeleted(self):
                         loop.exec()
                 finally:
@@ -708,14 +715,25 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         finally:
             self._in_exec = False
 
-    def run_canvas_pick(self, panel, mode: str, callback) -> bool:
-        """Tạm ẩn hộp thoại để người dùng bấm chọn điểm/vật trên ``panel``, rồi mở lại."""
+    @staticmethod
+    def _invoke_canvas_picker(picker, mode: str, callback, pick_kwargs: dict) -> None:
+        """Gọi ``request_canvas_pick`` có tương thích ngược với các mock 2 tham số trong test."""
+        if pick_kwargs:
+            try:
+                picker(mode, callback, **pick_kwargs)
+                return
+            except TypeError:
+                pass
+        picker(mode, callback)
+
+    def run_canvas_pick(self, panel, mode: str, callback, **pick_kwargs) -> bool:
+        """Tạm ẩn hộp thoại để người dùng chọn/kéo điểm hoặc chọn vật trên ``panel``, rồi mở lại."""
         picker = getattr(panel, "request_canvas_pick", None)
         if not callable(picker):
             return False
         saved_geom = self.geometry() if self.isVisible() else None
         if getattr(self, "_in_exec", False):
-            self._pending_canvas_pick = (panel, mode, callback, saved_geom)
+            self._pending_canvas_pick = (panel, mode, callback, saved_geom, dict(pick_kwargs))
             self.hide()
             return True
 
@@ -743,7 +761,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                 self.raise_()
                 self.activateWindow()
 
-        picker(mode, _done_nonmodal)
+        self._invoke_canvas_picker(picker, mode, _done_nonmodal, pick_kwargs)
         return True
 
     def reject(self):

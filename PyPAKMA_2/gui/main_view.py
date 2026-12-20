@@ -2,7 +2,7 @@ import os
 import time
 from PyQt6 import sip
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QToolBar,
+    QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QToolBar, QSizePolicy,
     QApplication, QSlider, QComboBox, QToolButton, QFrame, QLabel, QPushButton
 )
 from PyQt6.QtCore import QSize, Qt
@@ -271,12 +271,13 @@ class MainView(QWidget):
                 self.tabbed_pane.setTabText(index, tr(text_key, text_default))
                 if tip_key:
                     self.tabbed_pane.setTabToolTip(index, tr(tip_key, tip_default or ""))
+        self._sync_mode_action()
 
     def create_button_bar(self):
         """
-        Ánh xạ 1:1 từ MainView.java -> createButtonBar() (dòng 81-181).
-        Thứ tự các nút CHÍNH XÁC theo thứ tự xuất hiện trong mã Java.
-        Sử dụng hằng số định danh từ lớp Icons (Resource Manager).
+        Thanh công cụ chính phân nhóm theo luồng làm việc:
+          [File & Export] | [Undo/Redo] | [Clipboard] | [Project & Diagnostics]
+          | [Simulation Controls] [Script-only]  <spacer>  [Mode] | [Settings, Help] | [Exit]
         """
         toolbar = QToolBar("Main Toolbar")
         toolbar.setIconSize(QSize(MAIN_TOOLBAR_ICON_SIZE, MAIN_TOOLBAR_ICON_SIZE))
@@ -288,22 +289,7 @@ class MainView(QWidget):
                 (action, text_key, text_default, tip_key, tip_default))
             return action
 
-        # --- exit ---
-        act = toolbar.addAction(get_icon(Icons.EXIT), tr("ui.exit", "Exit"))
-        act.setToolTip(tr("ui.exit_tip", "Closes this application"))
-        reg(act, "ui.exit", "Exit", "ui.exit_tip", "Closes this application")
-        act.triggered.connect(self.exit_application)
-        toolbar.addSeparator()
-
-        # --- locked (Mode toggle) ---
-        self.mode_action = toolbar.addAction(get_icon(Icons.LOCKED), tr("ui.toggle_mode", "Toggle Mode"))
-        self.mode_action.setToolTip(tr("ui.toggle_mode_tip", "Toggle presentation/design mode"))
-        reg(self.mode_action, "ui.toggle_mode", "Toggle Mode",
-            "ui.toggle_mode_tip", "Toggle presentation/design mode")
-        self.mode_action.triggered.connect(self.toggle_mode)
-        self.design_buttons.append(self.mode_action)
-        toolbar.addSeparator()
-
+        # ========== 1. FILE & EXPORT ==========
         # --- new ---
         act = toolbar.addAction(get_icon(Icons.NEW), tr("ui.new", "New"))
         act.setToolTip(tr("ui.new_tip", "Create new project"))
@@ -331,34 +317,51 @@ class MainView(QWidget):
         act.setShortcut("Ctrl+P")
         reg(act, "ui.print", "Print", "ui.print_tip", "Print the active window [Ctrl+P]")
         act.triggered.connect(self.print_active_window)
+
+        # --- snapshot (xuat anh SVG cua canvas Animation/Model) ---
+        self.snapshot_action = toolbar.addAction(
+            get_icon(Icons.SNAPSHOT), tr("ui.snapshot", "Snapshot"))
+        self.snapshot_action.setToolTip(
+            tr("ui.snapshot_tip", "Take a SVG snapshot of the visible panel"))
+        reg(self.snapshot_action, "ui.snapshot", "Snapshot",
+            "ui.snapshot_tip", "Take a SVG snapshot of the visible panel")
+        self.snapshot_action.triggered.connect(self.take_snapshot)
         toolbar.addSeparator()
 
-        # --- Compile (Chỉ hiện ở tab Script) ---
-        self.compile_button = toolbar.addAction(
-            get_icon(Icons.COMPILE), tr("ui.compile", "Compile"))
-        self.compile_button.setToolTip(tr("ui.compile_tip", "Compile PASCL Script [F8]"))
-        reg(self.compile_button, "ui.compile", "Compile",
-            "ui.compile_tip", "Compile PASCL Script [F8]")
-        self.compile_button.triggered.connect(self.compile_script)
-        self.design_buttons.append(self.compile_button)
+        # ========== 2. EDIT (UNDO/REDO | CLIPBOARD) ==========
+        # --- Undo ---
+        toolbar.addAction(self.undo_action)
+        reg(self.undo_action, "ui.undo", "Undo", None, None)
+        self.design_buttons.append(self.undo_action)
 
-        # --- prjoptions ---
+        # --- Redo ---
+        toolbar.addAction(self.redo_action)
+        reg(self.redo_action, "ui.redo", "Redo", None, None)
+        self.design_buttons.append(self.redo_action)
+        toolbar.addSeparator()
+
+        # --- Cut / Copy / Paste (thu tu chuan desktop) ---
+        toolbar.addAction(self.cut_action)
+        reg(self.cut_action, "ui.cut", "Cut", None, None)
+        self.design_buttons.append(self.cut_action)
+
+        toolbar.addAction(self.copy_action)
+        reg(self.copy_action, "ui.copy", "Copy", None, None)
+        self.design_buttons.append(self.copy_action)
+
+        toolbar.addAction(self.paste_action)
+        reg(self.paste_action, "ui.paste", "Paste", None, None)
+        self.design_buttons.append(self.paste_action)
+        toolbar.addSeparator()
+
+        # ========== 3. PROJECT & DIAGNOSTICS ==========
+        # --- prjoptions (cai dat cap DU AN .pap) ---
         act = toolbar.addAction(get_icon(Icons.PRJ_OPTIONS), tr("ui.project_options", "Project Options"))
         act.setToolTip(tr("ui.project_options_tip", "Change project options"))
         reg(act, "ui.project_options", "Project Options",
             "ui.project_options_tip", "Change project options")
         act.triggered.connect(self.open_project_options)
         self.design_buttons.append(act)
-
-        # --- settings (cai dat cap ung dung: ngon ngu, chu, thu muc, in, cua so) ---
-        # PAKMA 2002 co menu PAKMA-Einstellungen; JPAKMA khong co (Language lay tu
-        # Locale cua he dieu hanh). Day la nut cua TOAN BO ung dung nen KHONG
-        # design_buttons (che do presentation van can doi ngon ngu/chu).
-        act = toolbar.addAction(get_icon(Icons.SETTINGS), tr("ui.settings", "Settings"))
-        act.setToolTip(tr("ui.settings_tip", "Application settings (language, fonts, folders)"))
-        reg(act, "ui.settings", "Settings",
-            "ui.settings_tip", "Application settings (language, fonts, folders)")
-        act.triggered.connect(self.open_settings)
 
         # --- measlesetup ---
         act = toolbar.addAction(get_icon(Icons.MEASLE_SETUP), tr("ui.measle_setup", "Measle Setup"))
@@ -373,25 +376,9 @@ class MainView(QWidget):
         reg(act, "ui.event_log", "Event Log", "ui.event_log_tip", "Open script history & event log")
         act.triggered.connect(self.open_history_log)
         self.design_buttons.append(act)
-
-        # --- snapshot ---
-        self.snapshot_action = toolbar.addAction(
-            get_icon(Icons.SNAPSHOT), tr("ui.snapshot", "Snapshot"))
-        self.snapshot_action.setToolTip(
-            tr("ui.snapshot_tip", "Take a SVG snapshot of the visible panel"))
-        reg(self.snapshot_action, "ui.snapshot", "Snapshot",
-            "ui.snapshot_tip", "Take a SVG snapshot of the visible panel")
-        self.snapshot_action.triggered.connect(self.take_snapshot)
-
-        # --- Font (Chỉ hiện ở tab Script) ---
-        self.font_button = toolbar.addAction(
-            get_icon(Icons.FONT), tr("ui.font", "Font"))
-        self.font_button.setToolTip(tr("ui.font_tip", "Choose display font"))
-        reg(self.font_button, "ui.font", "Font", "ui.font_tip", "Choose display font")
-        self.font_button.triggered.connect(self.choose_font)
-        self.design_buttons.append(self.font_button)
         toolbar.addSeparator()
 
+        # ========== 4. SIMULATION CONTROLS ==========
         # --- run ---
         self.run_button = self.run_action
         toolbar.addAction(self.run_action)
@@ -409,39 +396,60 @@ class MainView(QWidget):
         toolbar.addAction(self.step_action)
         toolbar.addAction(self.replay_action)
         toolbar.addAction(self.reset_action)
+
+        # --- Nut ngu canh chi cua tab Script (dat cuoi khoi trai de chuyen tab khong xo lech nut nao) ---
+        self._script_sep = toolbar.addSeparator()
+        self.compile_button = toolbar.addAction(
+            get_icon(Icons.COMPILE), tr("ui.compile", "Compile"))
+        self.compile_button.setToolTip(tr("ui.compile_tip", "Compile PASCL Script [F8]"))
+        reg(self.compile_button, "ui.compile", "Compile",
+            "ui.compile_tip", "Compile PASCL Script [F8]")
+        self.compile_button.triggered.connect(self.compile_script)
+        self.design_buttons.append(self.compile_button)
+
+        self.font_button = toolbar.addAction(
+            get_icon(Icons.FONT), tr("ui.font", "Font"))
+        self.font_button.setToolTip(tr("ui.font_tip", "Choose display font"))
+        reg(self.font_button, "ui.font", "Font", "ui.font_tip", "Choose display font")
+        self.font_button.triggered.connect(self.choose_font)
+        self.design_buttons.append(self.font_button)
+
+        # ========== KHOANG TRONG DAY CUM HE THONG VE BEN PHAI ==========
+        spacer = QWidget(toolbar)
+        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        toolbar.addWidget(spacer)
+
+        # ========== 5. MODE & SYSTEM (CAN PHAI) ==========
+        # --- locked/unlocked (Mode toggle: mo khoa = Design, dong khoa + checked = Presentation) ---
+        self.mode_action = toolbar.addAction(get_icon(Icons.UNLOCKED), tr("ui.toggle_mode", "Toggle Mode"))
+        self.mode_action.setCheckable(True)
+        self.mode_action.setChecked(False)
+        # Tooltip dong theo trang thai khoa/mo khoa do _sync_mode_action() quan ly
+        reg(self.mode_action, "ui.toggle_mode", "Toggle Mode", None, None)
+        self.mode_action.triggered.connect(self.toggle_mode)
+        self._sync_mode_action()
         toolbar.addSeparator()
 
-        # --- Copy ---
-        toolbar.addAction(self.copy_action)
-        reg(self.copy_action, "ui.copy", "Copy", None, None)
-        self.design_buttons.append(self.copy_action)
-
-        # --- Cut ---
-        toolbar.addAction(self.cut_action)
-        reg(self.cut_action, "ui.cut", "Cut", None, None)
-        self.design_buttons.append(self.cut_action)
-
-        # --- Paste ---
-        toolbar.addAction(self.paste_action)
-        reg(self.paste_action, "ui.paste", "Paste", None, None)
-        self.design_buttons.append(self.paste_action)
-
-        # --- Undo ---
-        toolbar.addAction(self.undo_action)
-        reg(self.undo_action, "ui.undo", "Undo", None, None)
-        self.design_buttons.append(self.undo_action)
-
-        # --- Redo ---
-        toolbar.addAction(self.redo_action)
-        reg(self.redo_action, "ui.redo", "Redo", None, None)
-        self.design_buttons.append(self.redo_action)
-        toolbar.addSeparator()
+        # --- settings (cai dat cap ung dung: ngon ngu, chu, thu muc, in, cua so) ---
+        # Dat canh Help o cum he thong ben phai, tach han khoi Project Options.
+        act = toolbar.addAction(get_icon(Icons.SETTINGS), tr("ui.settings", "Settings"))
+        act.setToolTip(tr("ui.settings_tip", "Application settings (language, fonts, folders)"))
+        reg(act, "ui.settings", "Settings",
+            "ui.settings_tip", "Application settings (language, fonts, folders)")
+        act.triggered.connect(self.open_settings)
 
         # --- Help ---
         act = toolbar.addAction(get_icon(Icons.HELP), tr("ui.help", "Help"))
         act.setToolTip(tr("ui.help_tip", "Show help"))
         reg(act, "ui.help", "Help", "ui.help_tip", "Show help")
         act.triggered.connect(self.open_help)
+        toolbar.addSeparator()
+
+        # --- exit (dat cuoi cung ben phai, tranh bam nham khi thao tac File ben trai) ---
+        act = toolbar.addAction(get_icon(Icons.EXIT), tr("ui.exit", "Exit"))
+        act.setToolTip(tr("ui.exit_tip", "Closes this application"))
+        reg(act, "ui.exit", "Exit", "ui.exit_tip", "Closes this application")
+        act.triggered.connect(self.exit_application)
 
         # Trang thai khoi diem cho cum nut chay (engine dang STOPPED).
         self._refresh_run_controls(self.pme_engine.state)
@@ -655,15 +663,17 @@ class MainView(QWidget):
 
         is_script = isinstance(self.current_view, ScriptView)
 
-        # --- font / compile: chi o tab Script ---
+        # --- font / compile: chi o tab Script (cung vach ngan) ---
+        if getattr(self, "_script_sep", None) is not None:
+            self._script_sep.setVisible(is_script)
         if self.font_button:
             self.font_button.setVisible(is_script)
         if self.compile_button:
             self.compile_button.setVisible(is_script)
 
-        # --- snapshot: an khi o tab Script (canvas khong phai WidgetPanel) ---
+        # --- snapshot: giu co dinh vi tri, chi vo hieu hoa o tab Script de toolbar khong bi xo lech ---
         if self.snapshot_action is not None:
-            self.snapshot_action.setVisible(not is_script)
+            self.snapshot_action.setEnabled(not is_script)
 
         # --- Copy / Cut / Paste (+ Undo/Redo cho Script) ---
         if is_script:
@@ -1094,17 +1104,37 @@ class MainView(QWidget):
         if hasattr(self, "script_view") and self.script_view:
             self.script_view.set_document(doc)
         self.is_presentation_mode = False
-        if hasattr(self, "mode_action") and self.mode_action:
-            self.mode_action.setIcon(get_icon(Icons.LOCKED))
+        self._sync_mode_action()
         # Nap du an moi -> cap nhat lai nut Step (xm neu kich ban PASCL).
         self._refresh_run_controls(self.pme_engine.state)
 
-    def toggle_mode(self):
+    def _sync_mode_action(self):
+        """Đồng bộ icon, trạng thái bật/tắt và tooltip nút Mode theo trạng thái khóa hiện tại."""
+        act = getattr(self, "mode_action", None)
+        if act is None:
+            return
+        locked = bool(getattr(self, "is_presentation_mode", False))
+        act.blockSignals(True)
+        try:
+            act.setChecked(locked)
+            act.setIcon(get_icon(Icons.LOCKED if locked else Icons.UNLOCKED))
+            if locked:
+                act.setToolTip(tr(
+                    "ui.toggle_mode_unlock_tip",
+                    "Presentation mode (locked) — Click to unlock editing (Design mode)",
+                ))
+            else:
+                act.setToolTip(tr(
+                    "ui.toggle_mode_lock_tip",
+                    "Design mode — Click to lock editing (Presentation mode)",
+                ))
+        finally:
+            act.blockSignals(False)
+
+    def toggle_mode(self, *_args):
         """Chuyển đổi Presentation Mode / Design Mode (Ánh xạ từ ModeAction.java)."""
         self.is_presentation_mode = not getattr(self, "is_presentation_mode", False)
-        icon_id = Icons.UNLOCKED if self.is_presentation_mode else Icons.LOCKED
-        if hasattr(self, "mode_action") and self.mode_action:
-            self.mode_action.setIcon(get_icon(icon_id))
+        self._sync_mode_action()
         for v in self.views:
             if hasattr(v, "set_presentation_mode"):
                 v.set_presentation_mode(self.is_presentation_mode)

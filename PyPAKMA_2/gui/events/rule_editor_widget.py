@@ -651,7 +651,13 @@ class _ActionRowWidget(QWidget):
 
     def _on_pick_point(self) -> None:
         if callable(self._request_pick):
-            self._request_pick("point", self._apply_picked_point)
+            from PyQt6.QtCore import QPointF
+            from util.coord_convention import y_user_to_scene
+            init_pt = QPointF(float(self.spin_x.value()), float(y_user_to_scene(self.spin_y.value())))
+            try:
+                self._request_pick("point", self._apply_picked_point, initial_scene_pos=init_pt)
+            except TypeError:
+                self._request_pick("point", self._apply_picked_point)
 
     def _apply_picked_point(self, pt) -> None:
         if pt is not None and len(pt) == 2:
@@ -761,6 +767,69 @@ class _ActionRowWidget(QWidget):
             )
             set_status_label_retain_slot(self._lbl_val_status, val_validates)
             self.edit_attr.set_value_mode("disabled", reset_armed=reset_arm)
+
+    def retranslate_ui(self) -> None:
+        """Cập nhật toàn bộ nhãn / combo / tooltip / placeholder của hàng hành động khi đổi ngôn ngữ."""
+        prev_loading = self._loading_action
+        self._loading_action = True
+        try:
+            self.cmb_action.blockSignals(True)
+            try:
+                for i, (_key, i18n_k, default_lbl) in enumerate(ACTION_ITEMS):
+                    if i < self.cmb_action.count():
+                        self.cmb_action.setItemText(i, tr(i18n_k, default_lbl))
+            finally:
+                self.cmb_action.blockSignals(False)
+            _lock_combo_width_to_items(self.cmb_action, min_w=150)
+
+            self.btn_pick_tgt.setText(tr("events.btn_pick", "Pick"))
+            self.btn_pick_tgt.setToolTip(tr("events.tip_pick_target", "Pick target widget on canvas"))
+
+            self.cmb_visible.blockSignals(True)
+            try:
+                if self.cmb_visible.count() >= 2:
+                    self.cmb_visible.setItemText(0, tr("events.vis_show", "Show"))
+                    self.cmb_visible.setItemText(1, tr("events.vis_hide", "Hide"))
+            finally:
+                self.cmb_visible.blockSignals(False)
+            _lock_combo_width_to_items(self.cmb_visible, min_w=84)
+
+            self.cmb_sim_cmd.blockSignals(True)
+            try:
+                for i, (_cmd_key, i18n_k, default_lbl) in enumerate(SIM_CMD_ITEMS):
+                    if i < self.cmb_sim_cmd.count():
+                        self.cmb_sim_cmd.setItemText(i, tr(i18n_k, default_lbl))
+            finally:
+                self.cmb_sim_cmd.blockSignals(False)
+            _lock_combo_width_to_items(self.cmb_sim_cmd, min_w=135)
+
+            self.spin_msg_dur.setToolTip(
+                tr("events.tip_msg_duration", "Auto-hide duration in seconds (0 = stay until closed)")
+            )
+            self.edit_attr.setPlaceholderText(tr("events.ph_attr", "attr"))
+            self.edit_attr.set_empty_error_message(
+                tr("events.err_attr_empty", "Attribute name is required")
+            )
+            self.btn_pick_pt.setText(tr("events.btn_pick_pt", "Pick"))
+
+            act = self.cmb_action.currentData()
+            if act == ACTION_SHOW_MESSAGE:
+                self.edit_val.setPlaceholderText(tr("events.ph_message", "Notification text..."))
+                self.edit_val._field_label_text = tr("events.field_do_message", "Do — Message")
+            elif act == ACTION_SET_VAR:
+                self.edit_val.setPlaceholderText(tr("events.ph_var_value", "0, 1, v0*cos(phi)..."))
+                self.edit_val._field_label_text = tr("events.field_do_var_expr", "Do — Variable formula")
+            elif act in (ACTION_ROTATE_TO, ACTION_ROTATE_BY):
+                self.edit_val.setPlaceholderText(tr("events.ph_value", "value"))
+                self.edit_val._field_label_text = tr("events.field_do_angle", "Do — Angle (deg)")
+            else:
+                self.edit_val.setPlaceholderText(tr("events.ph_value", "value"))
+                self.edit_val._field_label_text = tr("events.field_do_value", "Do — Value")
+            self.edit_attr._field_label_text = tr("events.field_do_attr", "Do — Attribute name")
+            self.edit_val._run_validation()
+            self.edit_attr._run_validation()
+        finally:
+            self._loading_action = prev_loading
 
     def load_action(self, spec: ActionSpec) -> None:
         self._loading_action = True
@@ -887,7 +956,8 @@ class RuleEditorWidget(QWidget):
         root.setSpacing(4)
 
         # --- Thong tin chung + When ---
-        grp_when = QGroupBox(tr("events.grp_when", "When"), self)
+        self.grp_when = QGroupBox(tr("events.grp_when", "When"), self)
+        grp_when = self.grp_when
         form_w = QFormLayout(grp_when)
         form_w.setContentsMargins(10, 6, 10, 6)
         form_w.setHorizontalSpacing(10)
@@ -1027,7 +1097,8 @@ class RuleEditorWidget(QWidget):
         root.addWidget(if_frame)
 
         # --- Do (actions) ---
-        grp_do = QGroupBox(tr("events.grp_do", "Do"), self)
+        self.grp_do = QGroupBox(tr("events.grp_do", "Do"), self)
+        grp_do = self.grp_do
         v_do = QVBoxLayout(grp_do)
         v_do.setContentsMargins(10, 6, 10, 8)
         v_do.setSpacing(6)
@@ -1038,9 +1109,9 @@ class RuleEditorWidget(QWidget):
 
         add_act_row = QHBoxLayout()
         add_act_row.setContentsMargins(0, 2, 0, 0)
-        btn_add_act = QPushButton(tr("events.btn_add_action", "+ Add action"), grp_do)
-        btn_add_act.clicked.connect(lambda: self.add_action_row())
-        add_act_row.addWidget(btn_add_act)
+        self.btn_add_act = QPushButton(tr("events.btn_add_action", "+ Add action"), grp_do)
+        self.btn_add_act.clicked.connect(lambda: self.add_action_row())
+        add_act_row.addWidget(self.btn_add_act)
         add_act_row.addStretch()
         v_do.addLayout(add_act_row)
         root.addWidget(grp_do)
@@ -1095,6 +1166,89 @@ class RuleEditorWidget(QWidget):
             _lock_combo_width_to_items(row.cmb_action, min_w=150)
             _lock_combo_width_to_items(row.cmb_visible, min_w=84)
             _lock_combo_width_to_items(row.cmb_sim_cmd, min_w=135)
+
+    def retranslate_ui(self) -> None:
+        """Dịch lại toàn bộ nhãn, nhóm, combo, nút và hàng hành động khi hot-switch ngôn ngữ."""
+        prev_loading = self._loading
+        self._loading = True
+        try:
+            self.grp_when.setTitle(tr("events.grp_when", "When"))
+            form_labels = (
+                (self.cmb_trigger, "events.lbl_trigger", "Trigger:"),
+                (self._row_src_w, "events.lbl_source", "Widget:"),
+                (self._row_ov_w, "events.lbl_pair", "Objects A / B:"),
+                (self.cmb_var, "events.lbl_var", "Variable:"),
+                (self._row_cmp_w, "events.lbl_cond", "Condition:"),
+                (self.spin_interval, "events.lbl_interval", "Interval:"),
+            )
+            for field, key, default_lbl in form_labels:
+                lbl = self._form_when.labelForField(field)
+                if isinstance(lbl, QLabel):
+                    lbl.setText(tr(key, default_lbl))
+
+            self.cmb_trigger.blockSignals(True)
+            try:
+                for i, (_key, i18n_k, default_lbl) in enumerate(TRIGGER_ITEMS):
+                    if i < self.cmb_trigger.count():
+                        self.cmb_trigger.setItemText(i, tr(i18n_k, default_lbl))
+            finally:
+                self.cmb_trigger.blockSignals(False)
+
+            pick_txt = tr("events.btn_pick", "Pick")
+            pick_tip = tr("events.tip_pick_target", "Pick target widget on canvas")
+            self.btn_pick_src.setText(pick_txt)
+            self.btn_pick_a.setText(pick_txt)
+            self.btn_pick_a.setToolTip(pick_tip)
+            self.btn_pick_b.setText(pick_txt)
+            self.btn_pick_b.setToolTip(pick_tip)
+
+            self.cmb_edge.blockSignals(True)
+            try:
+                edge_items = (
+                    ("events.edge_enter", "Enter"),
+                    ("events.edge_exit", "Exit"),
+                    ("events.edge_both", "Both"),
+                )
+                for i, (key, default_lbl) in enumerate(edge_items):
+                    if i < self.cmb_edge.count():
+                        self.cmb_edge.setItemText(i, tr(key, default_lbl))
+            finally:
+                self.cmb_edge.blockSignals(False)
+
+            self.edit_threshold._field_label_text = tr("events.field_when_cond", "When — Condition")
+            self._sync_threshold_validation_mode(reset_armed=False)
+
+            self.cb_if.setText(tr("events.lbl_if", "If:"))
+            self.cmb_if_kind.blockSignals(True)
+            try:
+                if self.cmb_if_kind.count() >= 2:
+                    self.cmb_if_kind.setItemText(0, tr("events.if_widget", "Widget"))
+                    self.cmb_if_kind.setItemText(1, tr("events.if_var", "Variable"))
+            finally:
+                self.cmb_if_kind.blockSignals(False)
+
+            self.edit_if_val._field_label_text = tr("events.field_if_val", "If — Value")
+            self._sync_if_validation_mode(reset_armed=False)
+
+            self.grp_do.setTitle(tr("events.grp_do", "Do"))
+            self.btn_add_act.setText(tr("events.btn_add_action", "+ Add action"))
+            for row in self._action_rows:
+                row.retranslate_ui()
+
+            self.cmb_repeat.blockSignals(True)
+            try:
+                if self.cmb_repeat.count() >= 2:
+                    self.cmb_repeat.setItemText(0, tr("events.rep_repeat", "Repeat"))
+                    self.cmb_repeat.setItemText(1, tr("events.rep_once", "Once"))
+            finally:
+                self.cmb_repeat.blockSignals(False)
+
+            self.spin_delay.setPrefix(tr("events.lbl_delay", "Delay: "))
+            self.spin_cooldown.setPrefix(tr("events.lbl_cooldown", "Cooldown: "))
+            self.cb_enabled.setText(tr("events.lbl_enabled", "Enabled"))
+            self._relock_fixed_combo_widths()
+        finally:
+            self._loading = prev_loading
 
     def changeEvent(self, event):
         super().changeEvent(event)

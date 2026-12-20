@@ -320,12 +320,14 @@ class WidgetView(QGraphicsView):
                 bar.raise_()
             self._schedule_reposition()
 
-    def set_pick_hint(self, text: str = "", *, on_cancel=None) -> None:
-        """Hiện/ẩn banner gợi ý nổi ở top-center kèm nút Hủy khi đang chọn điểm/vật trên canvas."""
+    def set_pick_hint(self, text: str = "", *, on_cancel=None, on_confirm=None) -> None:
+        """Hiện/ẩn banner gợi ý nổi ở top-center kèm nút OK (nếu có xác nhận) và nút Hủy."""
         self._pick_cancel_cb = on_cancel if text else None
+        self._pick_confirm_cb = on_confirm if text else None
         banner = getattr(self, "pick_banner", None)
         if not text:
             if banner is not None:
+                banner.setMinimumWidth(0)
                 banner.hide()
             return
         from util.i18n import tr
@@ -337,26 +339,53 @@ class WidgetView(QGraphicsView):
             banner.setCursor(Qt.CursorShape.ArrowCursor)
             lay = QHBoxLayout(banner)
             lay.setContentsMargins(12, 6, 8, 6)
-            lay.setSpacing(10)
+            lay.setSpacing(8)
             lbl = QLabel(banner)
             lbl.setObjectName("CanvasPickLabel")
-            btn = QPushButton(banner)
-            btn.setObjectName("CanvasPickCancelBtn")
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            btn.clicked.connect(self._on_pick_cancel_clicked)
+            btn_ok = QPushButton(banner)
+            btn_ok.setObjectName("CanvasPickOkBtn")
+            btn_ok.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_ok.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_ok.clicked.connect(self._on_pick_confirm_clicked)
+            btn_cancel = QPushButton(banner)
+            btn_cancel.setObjectName("CanvasPickCancelBtn")
+            btn_cancel.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_cancel.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_cancel.clicked.connect(self._on_pick_cancel_clicked)
             lay.addWidget(lbl)
-            lay.addWidget(btn)
+            lay.addWidget(btn_ok)
+            lay.addWidget(btn_cancel)
             banner._lbl = lbl
-            banner._btn_cancel = btn
+            banner._btn_ok = btn_ok
+            banner._btn_cancel = btn_cancel
             self.pick_banner = banner
             self.add_floating_control(banner, margin=12, corner="top-center")
+        was_hidden = banner.isHidden()
         banner._lbl.setText(str(text))
+        has_confirm = callable(on_confirm)
+        banner._btn_ok.setText(tr("dialog.btn_ok", "OK"))
+        banner._btn_ok.setVisible(has_confirm)
         banner._btn_cancel.setText(tr("dialog.btn_cancel", "Cancel"))
+        if was_hidden:
+            banner.setMinimumWidth(0)
         banner.adjustSize()
+        if has_confirm:
+            # Giữ chiều rộng không co giật khi số chữ số tọa độ (x, y) thay đổi lúc kéo marker.
+            banner.setMinimumWidth(max(banner.minimumWidth(), banner.sizeHint().width()))
+            banner.adjustSize()
         banner.setVisible(True)
         banner.raise_()
         self._reposition_floating()
+
+    def _on_pick_confirm_clicked(self) -> None:
+        cb = getattr(self, "_pick_confirm_cb", None)
+        if callable(cb):
+            cb()
+            return
+        scene = self.scene()
+        confirm = getattr(scene, "confirm_canvas_pick", None)
+        if callable(confirm):
+            confirm()
 
     def _on_pick_cancel_clicked(self) -> None:
         cb = self._pick_cancel_cb
@@ -393,7 +422,12 @@ class WidgetView(QGraphicsView):
         vùng cũ của vật được chuyển sang viewport, để lại bóng ma pixel (vd tường và
         bia đích trong kanone.pap).
         """
-        if event.type() == QEvent.Type.Paint and not self._flushing_scene_paint:
+        if (
+            event.type() == QEvent.Type.Paint
+            and not self._flushing_scene_paint
+            and hasattr(event, "region")
+            and hasattr(event, "rect")
+        ):
             scene = self.scene()
             if scene is not None:
                 reg = event.region()

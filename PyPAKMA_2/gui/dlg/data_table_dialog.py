@@ -90,8 +90,10 @@ class ModelDataTableDialog(QDialog):
         self.btn_choose = QPushButton(
             tr("dialog.data_table_choose", "Import CSV / TSV / XLSX..."), self
         )
+        self.btn_choose.setAutoDefault(False)
         self.btn_choose.clicked.connect(self._on_choose_file)
         self.btn_clear = QPushButton(tr("dialog.data_table_clear", "Clear"), self)
+        self.btn_clear.setAutoDefault(False)
         self.btn_clear.clicked.connect(self._on_clear)
         self.lbl_file = QLabel(self)
         self.lbl_file.setWordWrap(True)
@@ -177,6 +179,12 @@ class ModelDataTableDialog(QDialog):
             Qt.Orientation.Horizontal,
             self,
         )
+        ok_btn = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        if ok_btn is not None:
+            ok_btn.setDefault(True)
+        cancel_btn = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        if cancel_btn is not None:
+            cancel_btn.setAutoDefault(False)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)

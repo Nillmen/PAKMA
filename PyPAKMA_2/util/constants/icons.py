@@ -43,6 +43,9 @@ class Icons:
     GRID = "grid.gif"
     WC_CENTER = "wccenter.gif"
     GROUPS = "groups.gif"
+    EVENT_BOARD = "event_board.png"
+    LIVE_VALUES = "live_values.png"
+    IMPORT_DATA = "import_data.png"
     CLEAR_CANVAS = "clearcanvas.gif"
 
     # --- Collapse Buttons (Collapsor) ---

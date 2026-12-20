@@ -310,6 +310,25 @@ QLabel#CanvasPickLabel {
     background: transparent;
 }
 
+QPushButton#CanvasPickOkBtn {
+    background-color: #16a34a;
+    color: #ffffff;
+    border: 1px solid #86efac;
+    border-radius: 9px;
+    padding: 2px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    min-height: 0px;
+}
+
+QPushButton#CanvasPickOkBtn:hover {
+    background-color: #15803d;
+}
+
+QPushButton#CanvasPickOkBtn:pressed {
+    background-color: #166534;
+}
+
 QPushButton#CanvasPickCancelBtn {
     background-color: rgba(255, 255, 255, 42);
     color: #ffffff;

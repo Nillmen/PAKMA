@@ -9,7 +9,7 @@ Kéo cạnh để thay đổi độ dài thang; xoay 360 độ để dựng than
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QPointF, QRectF
-from PyQt6.QtGui import QPainter, QColor, QPen, QFont
+from PyQt6.QtGui import QPainter, QPainterPath, QColor, QPen, QFont
 
 from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
@@ -59,7 +59,20 @@ class ScaleWidget(Widget):
     # P1/P2 (adapter bbox): 2 góc hộp bao — như rect/oval.
     supports_point_binding = True
     min_resize_width = 40.0
-    min_resize_height = 24.0
+    max_depth_horizontal = 80.0
+    max_depth_vertical = 100.0
+
+    @property
+    def min_resize_height(self) -> float:
+        return 40.0 if self.is_vertical() else 24.0
+
+    @property
+    def max_resize_width(self) -> Optional[float]:
+        return self.max_depth_vertical if self.is_vertical() else None
+
+    @property
+    def max_resize_height(self) -> Optional[float]:
+        return None if self.is_vertical() else self.max_depth_horizontal
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_SCALE}1", parent=None,
                  width: float = SCALE_DEFAULT_WIDTH, height: float = SCALE_DEFAULT_HEIGHT):
@@ -362,12 +375,50 @@ class ScaleWidget(Widget):
     # ------------------------------------------------------------------
     # Hình học
     # ------------------------------------------------------------------
+    def shape(self) -> QPainterPath:
+        """Giới hạn vùng bắt click theo đúng khung thước (tránh lấn sang vật lân cận qua lề nhãn)."""
+        path = QPainterPath()
+        path.addRect(self._rect.adjusted(-4.0, -4.0, 4.0, 4.0))
+        return path
+
     def boundingRect(self) -> QRectF:
         margin = max(RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0, POINT_MARKER_MARGIN)
         # Chừa đủ biên cho nhãn số chia và nhãn đơn vị/tên phần tử ở phía trên/dưới/phải.
-        extra_v = max(margin, 24.0)
-        extra_h = max(margin, 32.0)
+        extra_v = max(margin, 56.0)
+        extra_h = max(margin, 52.0)
         return self._rect.adjusted(-extra_h, -extra_v, extra_h, extra_v)
+
+    def _pointer_segment(self, p0: QPointF, p1: QPointF, r: QRectF,
+                         major_len: float, vertical: bool, frac: float):
+        """Trả về 2 đầu mút kim chỉ bám gọn theo thân thước (vạch chia + trục) thay vì kéo xuyên vùng trống."""
+        if vertical:
+            y = p0.y() + (p1.y() - p0.y()) * frac
+            x_start = max(r.left() + 2.0, p0.x() - 2.0)
+            x_end = min(r.right() - 2.0, p0.x() + major_len + 4.0)
+            if x_end < x_start:
+                x_end = x_start
+            return QPointF(x_start, y), QPointF(x_end, y)
+        x = p0.x() + (p1.x() - p0.x()) * frac
+        y_top = max(r.top() + 2.0, p0.y() - major_len - 4.0)
+        y_bottom = min(r.bottom() - 2.0, p0.y() + 2.0)
+        if y_bottom < y_top:
+            y_bottom = y_top
+        return QPointF(x, y_top), QPointF(x, y_bottom)
+
+    def _caption_rect(self, r: QRectF, p0: QPointF, major_len: float,
+                      label_box: float, vertical: bool, above_left: bool) -> QRectF:
+        """Hộp vẽ nhãn đơn vị/tên tham chiếu luôn neo sát phần vạch + số của thước."""
+        if vertical:
+            x = p0.x() + (6.0 if above_left else major_len + 6.0)
+            if above_left:
+                y = r.top() - label_box * 1.5 - 2.0
+            else:
+                y = r.bottom() + label_box * 0.5 + 2.0
+            return QRectF(x, y, max(60.0, r.width()), label_box)
+        if above_left:
+            content_top = p0.y() - major_len - label_box - 2.0
+            return QRectF(r.left(), content_top - label_box - 2.0, max(40.0, r.width()), label_box)
+        return QRectF(r.left(), r.bottom() + 2.0, max(40.0, r.width()), label_box)
 
     def _geometry(self):
         """Trả về (điểm đầu, điểm cuối) của đường thang (neo sát mép để không thừa 50% khoảng trống)."""
@@ -453,22 +504,20 @@ class ScaleWidget(Widget):
                     if is_major:
                         val = vmin + (vmax - vmin) * frac
                         painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
+                        tick_lbl_w = max(52.0, label_box * 3.0)
                         painter.drawText(
-                            QRectF(pos.x() - 26.0, pos.y() - length - label_box - 2.0, 52.0, label_box),
+                            QRectF(pos.x() - tick_lbl_w / 2.0, pos.y() - length - label_box - 2.0,
+                                   tick_lbl_w, label_box),
                             Qt.AlignmentFlag.AlignCenter, format_number(val))
 
-        # Kim chỉ giá trị (tuỳ chọn)
+        # Kim chỉ giá trị (tuỳ chọn) — bám theo thân vạch chia thay vì kéo suốt chiều cao/rộng hộp
         if value is not None:
             frac = (value - vmin) / (vmax - vmin)
             frac = max(0.0, min(1.0, frac))
             painter.setPen(QPen(QColor(SCALE_COLOR_POINTER), 2.0, Qt.PenStyle.SolidLine,
                                 Qt.PenCapStyle.RoundCap))
-            if vertical:
-                y = p0.y() + (p1.y() - p0.y()) * frac
-                painter.drawLine(QPointF(r.left() + 2.0, y), QPointF(r.right() - 2.0, y))
-            else:
-                x = p0.x() + (p1.x() - p0.x()) * frac
-                painter.drawLine(QPointF(x, r.top() + 2.0), QPointF(x, r.bottom() - 2.0))
+            ptr_a, ptr_b = self._pointer_segment(p0, p1, r, major_len, vertical, frac)
+            painter.drawLine(ptr_a, ptr_b)
 
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
@@ -476,10 +525,8 @@ class ScaleWidget(Widget):
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(sel_fill)
             painter.drawRect(r.adjusted(1, 1, -1, -1))
-            # Marker P1/P2 đẩy ngoài 2 góc chéo hộp bao (né hàng số chia ở mép trên thang ngang).
-            self.paint_bbox_point_markers(
-                painter, r, p1_side=("top" if self.is_vertical() else "left")
-            )
+            # Marker P1/P2 đẩy ngoài 2 góc chéo hộp bao (P1 đẩy sang trái để né cả hàng số ngang lẫn nhãn đơn vị dọc).
+            self.paint_bbox_point_markers(painter, r, p1_side="left")
 
         painter.restore()
 
@@ -520,9 +567,10 @@ class ScaleWidget(Widget):
                 pos = QPointF(p0.x() + (p1.x() - p0.x()) * frac, p0.y())
                 painter.drawLine(pos, QPointF(pos.x(), pos.y() - major_len))
                 painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
+                tick_lbl_w = max(52.0, label_box * 3.0)
                 painter.drawText(
-                    QRectF(pos.x() - 26.0, pos.y() - major_len - label_box - 2.0,
-                           52.0, label_box),
+                    QRectF(pos.x() - tick_lbl_w / 2.0, pos.y() - major_len - label_box - 2.0,
+                           tick_lbl_w, label_box),
                     Qt.AlignmentFlag.AlignCenter, label)
 
         # Đơn vị (và số mũ nếu có) + tên phần tử tham chiếu
@@ -537,19 +585,9 @@ class ScaleWidget(Widget):
 
         painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
         above_left = self.unit_position() == SCALE_UNIT_POS_ABOVE_LEFT
-        if vertical:
-            x = p0.x() + (6.0 if above_left else major_len + 6.0)
-            y = r.top() - label_box if above_left else r.bottom() + 2.0
-            painter.drawText(QRectF(x, y, max(60.0, r.width()), label_box),
-                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                             caption)
-        else:
-            if above_left:
-                box = QRectF(r.left(), r.top() - label_box, max(40.0, r.width()), label_box)
-            else:
-                box = QRectF(r.left(), r.bottom() + 2.0, max(40.0, r.width()), label_box)
-            painter.drawText(box, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                             caption)
+        box = self._caption_rect(r, p0, major_len, label_box, vertical, above_left)
+        align = (Qt.AlignmentFlag.AlignLeft if vertical else Qt.AlignmentFlag.AlignRight) | Qt.AlignmentFlag.AlignVCenter
+        painter.drawText(box, align, caption)
 
     # ------------------------------------------------------------------
     # Thuộc tính
