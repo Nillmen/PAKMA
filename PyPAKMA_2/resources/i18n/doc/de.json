@@ -473,7 +473,7 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<p>Die Hauptsymbolleiste ist von links nach rechts in <b>5 logische Gruppen</b> gegliedert:</p><ol><li><b>Datei &amp; Export:</b> <b>Neu</b>, <b>Öffnen</b> (<code>.pap</code>/<code>.xml</code>), <b>Speichern (Strg+S)</b>, <b>Drucken (Strg+P)</b> und <b>Schnappschuss</b> (SVG/PNG).</li><li><b>Bearbeiten:</b> <b>Rückgängig (Strg+Z)</b>, <b>Wiederholen (Strg+Y)</b> | <b>Ausschneiden</b>, <b>Kopieren</b>, <b>Einfügen</b> (je aktivem Tab).</li><li><b>Projekt &amp; Diagnose:</b> <b>Projektoptionen</b> (für das geöffnete <code>.pap</code>), <b>Messquellen-Setup</b> und <b>Ereignisprotokoll</b>.</li><li><b>Simulationssteuerung:</b> <b>Start / Stopp (F9)</b>, <b>Pause / Weiter (Leertaste)</b>, <b>Schritt (F11)</b>, <b>Wiedergabe (F10)</b>, <b>Zurücksetzen (Strg+R)</b>. <i>(Im Tab Skript erscheinen <b>Kompilieren (F8)</b> und <b>Schriftart</b> am Ende dieser Gruppe, ohne linke Schaltflächen zu verschieben).</i></li><li><b>Systembereich (rechtsbündig):</b> <b>Modus sperren/entsperren (🔓/🔒)</b> | <b>Einstellungen (⚙️ — Programmweit)</b>, <b>Hilfe (❓)</b> | <b>Beenden (⏻)</b>.</li></ol>",
+          "content_html": "<p>Die Hauptsymbolleiste ist von links nach rechts in <b>5 logische Gruppen</b> gegliedert:</p><ol><li><b>Datei &amp; Export:</b> <b>Neu</b>, <b>Öffnen</b> (<code>.pap</code>/<code>.xml</code>), <b>Speichern (Strg+S)</b> mit Auswahlmenü <b>Speichern unter... (Strg+Umschalt+S)</b>, <b>Drucken (Strg+P)</b> und <b>Schnappschuss</b> (SVG/PNG).</li><li><b>Bearbeiten:</b> <b>Rückgängig (Strg+Z)</b>, <b>Wiederholen (Strg+Y)</b> | <b>Ausschneiden</b>, <b>Kopieren</b>, <b>Einfügen</b> (je aktivem Tab).</li><li><b>Projekt &amp; Diagnose:</b> <b>Projektoptionen</b> (für das geöffnete <code>.pap</code>), <b>Messquellen-Setup</b> und <b>Ereignisprotokoll</b>.</li><li><b>Simulationssteuerung:</b> <b>Start / Stopp (F9)</b>, <b>Pause / Weiter (Leertaste)</b>, <b>Schritt (F11)</b>, <b>Wiedergabe (F10)</b>, <b>Zurücksetzen (Strg+R)</b>. <i>(Im Tab Skript erscheinen <b>Kompilieren (F8)</b> und <b>Schriftart</b> am Ende dieser Gruppe, ohne linke Schaltflächen zu verschieben).</i></li><li><b>Systembereich (rechtsbündig):</b> <b>Modus sperren/entsperren (🔓/🔒)</b> | <b>Einstellungen (⚙️ — Programmweit)</b>, <b>Hilfe (❓)</b> | <b>Beenden (⏻)</b>.</li></ol>",
           "tips": [
             "Häufiger Fehler: die Schaltfläche <b>Compile</b> im Model-Tab suchen. Sie gehört zum Skript-Tab; in den anderen Tabs wird der Code beim Wechsel automatisch erzeugt."
           ]
@@ -494,8 +494,8 @@
               "default_val": null
             },
             {
-              "name": "Save (Ctrl+S)",
-              "description": "Aktuelles Projekt in eine .pap- oder .xml-Datei speichern.",
+              "name": "Save (Ctrl+S) / Save As... (Ctrl+Shift+S)",
+              "description": "Speichert direkt in die geöffnete .pap- oder .xml-Datei (Strg+S) oder per Pfeilmenü / Strg+Umschalt+S unter einem neuen Namen. Zeigt ein * bei ungespeicherten Änderungen, fragt vor Schließen / Neu / Öffnen nach, setzt laufende Simulationen vor dem Schreiben auf den Entwurf zurück und schreibt atomar über eine temporäre Datei.",
               "item_type": "Action",
               "default_val": null
             },

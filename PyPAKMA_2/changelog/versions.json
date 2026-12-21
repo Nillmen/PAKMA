@@ -8,15 +8,16 @@
     {
       "version": "0.13.0",
       "week": 14,
-      "release_date": "2026-12-20",
-      "title": "Hệ trục tọa độ 2D, Mặt nạ ảnh Mask, Nhập bảng dữ liệu & Tài liệu 56 chủ đề",
-      "summary": "Bản 0.13.0 đồng bộ hoàn chỉnh Hệ trục tọa độ 2D trên toàn ứng dụng, bổ sung Mặt nạ ảnh (Mask) cho 10 loại vectơ và hình khối (hỗ trợ liên kết ảnh tĩnh/đa ảnh động, cắt hình và nhuộm màu), cùng nhập bảng dữ liệu CSV/TSV/Excel. Vòng đời mô phỏng giữ khung hình cuối, hiện tiến độ thời gian, thêm chạy vô hạn, tối ưu tốc độ và sửa vết hình, đồng hồ, thước chia, Bảng Sự Kiện cùng mở rộng tài liệu lên 56 chủ đề. Tệp .pap/.pm cũ vẫn tương thích ngược.",
+      "release_date": "2026-12-21",
+      "title": "Hệ trục tọa độ 2D, Mặt nạ ảnh Mask, Nhập bảng dữ liệu, Lưu dự án & Tài liệu 56 chủ đề",
+      "summary": "Bản 0.13.0 đồng bộ hoàn chỉnh Hệ trục tọa độ 2D trên toàn ứng dụng, bổ sung Mặt nạ ảnh (Mask) cho 10 loại vectơ và hình khối (hỗ trợ liên kết ảnh tĩnh/đa ảnh động, cắt hình và nhuộm màu), nhập bảng dữ liệu CSV/TSV/Excel, cùng biểu tượng ứng dụng và quy trình Lưu/Lưu thành chuẩn desktop (dấu * chưa lưu, xác nhận trước khi đóng/tạo mới/mở tệp, tự khôi phục trạng thái thiết kế và ghi an toàn). Vòng đời mô phỏng giữ khung hình cuối, hiện tiến độ thời gian, thêm chạy vô hạn, tối ưu tốc độ và mở rộng tài liệu lên 56 chủ đề. Tệp .pap/.pm cũ vẫn tương thích ngược.",
       "is_current": true,
       "file": "releases/0.13.0.md",
       "highlights": [
         "Thêm thẻ Mặt nạ ảnh (Mask) cho 10 loại vectơ & hình khối: liên kết Image/MultiImage động, Clip, Tile và Tint",
         "Đồng bộ Hệ trục tọa độ 2D, nhãn P1/P2 nổi chống che & đủ 9 điểm neo Relative không trùng lặp (gồm góc 45°)",
         "Hỗ trợ nhập bảng dữ liệu CSV/TSV/Excel chạy mô phỏng, giữ khung hình cuối, chạy vô hạn & tối ưu tốc độ chạy",
+        "Hoàn thiện biểu tượng ứng dụng và Lưu (Ctrl+S) / Lưu thành (Ctrl+Shift+S), theo dõi chưa lưu (*), hỏi xác nhận & ghi tệp an toàn",
         "Tổ chức lại thanh công cụ/biểu tượng, sửa Thước chia, Đồng hồ kim, Văn bản, Bàn cảm ứng và i18n Bảng Sự Kiện",
         "Mở rộng tài liệu hướng dẫn tích hợp lên 56 chủ đề (Việt/Anh/Đức) phủ đầy đủ công cụ và hộp thoại cho người mới"
       ]

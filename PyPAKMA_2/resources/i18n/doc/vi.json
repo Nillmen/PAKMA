@@ -475,7 +475,7 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<p>Thanh công cụ chính được chia thành <b>5 cụm theo đúng luồng làm việc từ trái sang phải</b>:</p><ol><li><b>Tệp &amp; Xuất:</b> <b>New</b> (tạo mới), <b>Open</b> (mở <code>.pap</code>/<code>.xml</code>), <b>Save (Ctrl+S)</b>, <b>Print (Ctrl+P)</b> và <b>Snapshot</b> (xuất ảnh SVG/PNG).</li><li><b>Chỉnh sửa:</b> <b>Undo (Ctrl+Z)</b>, <b>Redo (Ctrl+Y)</b> | <b>Cut</b>, <b>Copy</b>, <b>Paste</b> (tự áp dụng theo thẻ đang mở).</li><li><b>Dự án &amp; Chẩn đoán:</b> <b>Project Options</b> (tham số của bài mô phỏng đang mở), <b>Measle Setup</b> (cảm biến/nguồn đo), <b>Event Log</b> (nhật ký &amp; lịch sử kịch bản).</li><li><b>Điều khiển mô phỏng:</b> <b>Run / Stop (F9)</b>, <b>Pause / Resume (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, <b>Reset (Ctrl+R)</b>. <i>(Khi mở thẻ Script, <b>Compile (F8)</b> và <b>Font</b> xuất hiện thêm ở cuối khối này mà không làm xô lệch các nút bên trái).</i></li><li><b>Cụm Hệ thống (căn sát mép phải):</b> <b>Khóa / Mở khóa chế độ (🔓/🔒)</b> | <b>Settings (⚙️ — cài đặt toàn phần mềm)</b>, <b>Help (❓)</b> | <b>Exit (⏻)</b>.</li></ol>",
+          "content_html": "<p>Thanh công cụ chính được chia thành <b>5 cụm theo đúng luồng làm việc từ trái sang phải</b>:</p><ol><li><b>Tệp &amp; Xuất:</b> <b>New</b> (tạo mới), <b>Open</b> (mở <code>.pap</code>/<code>.xml</code>), <b>Save (Ctrl+S)</b> kèm mũi tên xổ xuống <b>Save As... (Ctrl+Shift+S)</b>, <b>Print (Ctrl+P)</b> và <b>Snapshot</b> (xuất ảnh SVG/PNG).</li><li><b>Chỉnh sửa:</b> <b>Undo (Ctrl+Z)</b>, <b>Redo (Ctrl+Y)</b> | <b>Cut</b>, <b>Copy</b>, <b>Paste</b> (tự áp dụng theo thẻ đang mở).</li><li><b>Dự án &amp; Chẩn đoán:</b> <b>Project Options</b> (tham số của bài mô phỏng đang mở), <b>Measle Setup</b> (cảm biến/nguồn đo), <b>Event Log</b> (nhật ký &amp; lịch sử kịch bản).</li><li><b>Điều khiển mô phỏng:</b> <b>Run / Stop (F9)</b>, <b>Pause / Resume (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, <b>Reset (Ctrl+R)</b>. <i>(Khi mở thẻ Script, <b>Compile (F8)</b> và <b>Font</b> xuất hiện thêm ở cuối khối này mà không làm xô lệch các nút bên trái).</i></li><li><b>Cụm Hệ thống (căn sát mép phải):</b> <b>Khóa / Mở khóa chế độ (🔓/🔒)</b> | <b>Settings (⚙️ — cài đặt toàn phần mềm)</b>, <b>Help (❓)</b> | <b>Exit (⏻)</b>.</li></ol>",
           "tips": [
             "Lỗi thường gặp: tìm nút <b>Compile</b> khi đang ở thẻ Model. Nút này chỉ hoạt động ở thẻ Script; ở các thẻ khác, mã được sinh tự động khi chuyển sang Script."
           ]
@@ -496,8 +496,8 @@
               "default_val": null
             },
             {
-              "name": "Save (Ctrl+S)",
-              "description": "Lưu dự án hiện hành vào file .pap hoặc .xml.",
+              "name": "Save (Ctrl+S) / Save As... (Ctrl+Shift+S)",
+              "description": "Lưu đè nhanh dự án hiện hành vào tệp .pap hoặc .xml (Ctrl+S), hoặc bấm mũi tên xổ xuống / Ctrl+Shift+S để Lưu thành tệp mới. Tiêu đề cửa sổ hiện dấu * khi có thay đổi chưa lưu, tự hỏi xác nhận trước khi Đóng / Tạo mới / Mở tệp khác, tự khôi phục trạng thái thiết kế trước khi ghi nếu mô phỏng đang chạy/dừng giữa chừng và ghi an toàn qua tệp tạm.",
               "item_type": "Action",
               "default_val": null
             },
