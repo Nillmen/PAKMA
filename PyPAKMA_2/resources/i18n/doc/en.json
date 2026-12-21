@@ -473,7 +473,7 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<p>The main toolbar is organized into <b>5 logical groups from left to right</b>:</p><ol><li><b>File &amp; Export:</b> <b>New</b>, <b>Open</b> (<code>.pap</code>/<code>.xml</code>), <b>Save (Ctrl+S)</b>, <b>Print (Ctrl+P)</b>, and <b>Snapshot</b> (SVG/PNG export).</li><li><b>Edit:</b> <b>Undo (Ctrl+Z)</b>, <b>Redo (Ctrl+Y)</b> | <b>Cut</b>, <b>Copy</b>, <b>Paste</b> (scoped per active tab).</li><li><b>Project &amp; Diagnostics:</b> <b>Project Options</b> (current <code>.pap</code> settings), <b>Measle Setup</b> (measurement sources), and <b>Event Log</b> (script history &amp; log).</li><li><b>Simulation Controls:</b> <b>Run / Stop (F9)</b>, <b>Pause / Resume (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, and <b>Reset (Ctrl+R)</b>. <i>(On the Script tab, <b>Compile (F8)</b> and <b>Font</b> appear at the end of this group without shifting any buttons to the left).</i></li><li><b>System Cluster (right-aligned):</b> <b>Lock / Unlock Mode (🔓/🔒)</b> | <b>Settings (⚙️ — app-wide preferences)</b>, <b>Help (❓)</b> | <b>Exit (⏻)</b>.</li></ol>",
+          "content_html": "<p>The main toolbar is organized into <b>5 logical groups from left to right</b>:</p><ol><li><b>File &amp; Export:</b> <b>New</b>, <b>Open</b> (<code>.pap</code>/<code>.xml</code>), <b>Save (Ctrl+S)</b> with dropdown <b>Save As... (Ctrl+Shift+S)</b>, <b>Print (Ctrl+P)</b>, and <b>Snapshot</b> (SVG/PNG export).</li><li><b>Edit:</b> <b>Undo (Ctrl+Z)</b>, <b>Redo (Ctrl+Y)</b> | <b>Cut</b>, <b>Copy</b>, <b>Paste</b> (scoped per active tab).</li><li><b>Project &amp; Diagnostics:</b> <b>Project Options</b> (current <code>.pap</code> settings), <b>Measle Setup</b> (measurement sources), and <b>Event Log</b> (script history &amp; log).</li><li><b>Simulation Controls:</b> <b>Run / Stop (F9)</b>, <b>Pause / Resume (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, and <b>Reset (Ctrl+R)</b>. <i>(On the Script tab, <b>Compile (F8)</b> and <b>Font</b> appear at the end of this group without shifting any buttons to the left).</i></li><li><b>System Cluster (right-aligned):</b> <b>Lock / Unlock Mode (🔓/🔒)</b> | <b>Settings (⚙️ — app-wide preferences)</b>, <b>Help (❓)</b> | <b>Exit (⏻)</b>.</li></ol>",
           "tips": [
             "Common mistake: looking for the <b>Compile</b> button while the Model tab is open. It belongs to the Script tab; on the other tabs the code is generated as soon as you switch over."
           ]
@@ -494,8 +494,8 @@
               "default_val": null
             },
             {
-              "name": "Save (Ctrl+S)",
-              "description": "Save the current project to a .pap or .xml file.",
+              "name": "Save (Ctrl+S) / Save As... (Ctrl+Shift+S)",
+              "description": "Save directly to the active .pap or .xml file (Ctrl+S), or use the dropdown arrow / Ctrl+Shift+S to Save As a new file. Displays * in the title bar when unsaved changes exist, prompts before Closing / New / Open, automatically resets to design state before writing if a simulation is active, and performs atomic temp-file replacement.",
               "item_type": "Action",
               "default_val": null
             },
