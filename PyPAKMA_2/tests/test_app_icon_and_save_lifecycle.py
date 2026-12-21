@@ -45,7 +45,11 @@ def test_save_and_save_as_actions_separated_with_dropdown_and_shortcuts(qtbot, t
     assert save_btn.objectName() == "SaveSplitButton"
     assert save_btn.popupMode() == QToolButton.ToolButtonPopupMode.MenuButtonPopup
     assert mv.save_action.menu() is not None
-    assert mv.save_as_action in mv.save_action.menu().actions()
+    menu_actions = mv.save_action.menu().actions()
+    assert len(menu_actions) == 2
+    assert menu_actions[0].shortcut() == QKeySequence("Ctrl+S")
+    assert menu_actions[1] is mv.save_as_action
+    assert menu_actions[1].shortcut() == QKeySequence("Ctrl+Shift+S")
     # Đảm bảo QSS chừa đủ chỗ cho mũi tên xổ xuống bên phải icon Save (không che icon)
     from util.resource_manager import load_stylesheet
     main_qss = load_stylesheet("main.qss")
@@ -266,3 +270,45 @@ def test_atomic_write_preserves_existing_file_on_write_failure(tmp_path, monkeyp
     assert target.read_bytes() == original_bytes
     leftovers = list(tmp_path.glob(".pakma_save_*.tmp"))
     assert leftovers == []
+
+
+def test_opening_and_running_demo_pap_does_not_mark_dirty_or_prompt_on_close(qtbot, monkeypatch):
+    """Mở tệp .pap mẫu, chuyển tab và chạy thử mô phỏng không được làm bẩn tài liệu hay hỏi lưu khi đóng."""
+    from gui.main_frame import MainFrame
+
+    demo_pap = pathlib.Path(__file__).resolve().parents[2] / "demo-pap" / "gekpendel.pap"
+    if not demo_pap.is_file():
+        pytest.skip("demo-pap/gekpendel.pap not found")
+
+    frame = MainFrame()
+    qtbot.addWidget(frame)
+    mv = frame.main_view
+
+    prompt_called = []
+    monkeypatch.setattr(
+        mv,
+        "_ask_unsaved_changes_choice",
+        lambda name: prompt_called.append(name) or "cancel",
+    )
+
+    mv.load_file(str(demo_pap))
+    assert mv.document.is_dirty is False
+
+    mv.tabbed_pane.setCurrentIndex(1)
+    mv.tabbed_pane.setCurrentIndex(2)
+    mv.tabbed_pane.setCurrentIndex(0)
+
+    mv.run_action.trigger()
+    qtbot.wait(30)
+    mv.pause_action.trigger()
+    assert mv.document.is_dirty is False
+    assert not frame.windowTitle().endswith(" *")
+
+    mv.reset_action.trigger()
+    assert mv.document.is_dirty is False
+
+    ev = QCloseEvent()
+    frame.closeEvent(ev)
+    assert ev.isAccepted()
+    assert prompt_called == []
+
