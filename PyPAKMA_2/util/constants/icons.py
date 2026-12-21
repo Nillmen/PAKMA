@@ -115,6 +115,7 @@ class Icons:
     DEV_OK = "dev_ok.gif"
     DEV_ERROR = "dev_error.gif"
     LOGO = "jpakma-logo.png"
+    APP_ICON = "app_icon.ico"
 
     # --- Vector & Arrow Designs ---
     ARROW_DESIGN_NONE = "arrowdesignnone.gif"

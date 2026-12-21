@@ -229,6 +229,12 @@ class GroupFrame(QWidget):
             except RuntimeError:
                 self.panel = None
 
+    def _mark_doc_dirty(self):
+        if self._panel_alive():
+            doc = getattr(self.panel, "document", None)
+            if doc is not None and hasattr(doc, "mark_dirty"):
+                doc.mark_dirty()
+
     def _create_group_from_selection(self):
         """Tạo nhóm mới từ các đối tượng đang được chọn trên Canvas."""
         if not self._panel_alive():
@@ -253,6 +259,7 @@ class GroupFrame(QWidget):
                 self._groups[name].add(w.name)
                 w.model.put("group", name)
             self._group_counter += 1
+            self._mark_doc_dirty()
             self.refresh_table()
 
     def _remove_selected_group(self):
@@ -262,6 +269,7 @@ class GroupFrame(QWidget):
             for w in self._get_widgets_by_names(self._groups[g_name]):
                 w.model.remove("group")
             del self._groups[g_name]
+            self._mark_doc_dirty()
             self.refresh_table()
 
     def _toggle_group_visibility(self, group_name: str, visible: bool):
@@ -270,6 +278,7 @@ class GroupFrame(QWidget):
             for w in self._get_widgets_by_names(self._groups[group_name]):
                 w.setVisible(visible)
                 w.model.put("hidden", 0 if visible else 1)
+            self._mark_doc_dirty()
             self.panel.update()
 
     def _toggle_group_lock(self, group_name: str, locked: bool):
@@ -278,3 +287,4 @@ class GroupFrame(QWidget):
             for w in self._get_widgets_by_names(self._groups[group_name]):
                 w.model.put("locked", 1 if locked else 0)
                 w.setFlag(w.GraphicsItemFlag.ItemIsMovable, not locked)
+            self._mark_doc_dirty()

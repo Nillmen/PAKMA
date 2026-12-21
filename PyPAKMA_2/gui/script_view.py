@@ -60,7 +60,9 @@ class ScriptView(QWidget):
         # "Enable editing" và xác nhận hộp thoại cảnh báo mới sửa được.
         self._edit_unlocked: bool = False
         self._presentation_mode: bool = False
+        self._suppress_dirty: bool = False
         self.init_ui()
+        self._wire_dirty_signals()
         # Dang ky hot-switch: nhan tab / nut / placeholder cua ScriptView doi theo ngon ngu.
         I18nManager.get_instance().register_retranslate_target(self)
 
@@ -526,27 +528,56 @@ class ScriptView(QWidget):
         )
         return True
 
+    def _wire_dirty_signals(self):
+        """Gắn tín hiệu textChanged cho cả 5 ô soạn thảo để đánh dấu tài liệu chưa lưu khi người dùng gõ."""
+        for ed in (self.text_pane, self.txt_setup, self.txt_update,
+                   self.txt_tidyup, self.txt_subroutines):
+            ed.textChanged.connect(self._on_editor_text_changed)
+
+    def _on_editor_text_changed(self):
+        if self._suppress_dirty:
+            return
+        doc = getattr(self, "document", None)
+        if doc is not None and hasattr(doc, "mark_dirty"):
+            doc.mark_dirty()
+
+    def set_editor_text_silently(self, editor, text: str):
+        """Cập nhật nội dung trình soạn thảo từ hệ thống mà không đánh dấu tài liệu là đã sửa."""
+        if editor is None:
+            return
+        prev = self._suppress_dirty
+        self._suppress_dirty = True
+        try:
+            editor.setPlainText(text)
+        finally:
+            self._suppress_dirty = prev
+
     def set_document(self, doc):
         """Nạp nội dung kịch bản PASCL và các tab mở rộng Extensions từ Document."""
         self.document = doc
         # Luôn khóa lại chế độ chỉ đọc khi nạp tài liệu mới để tránh sửa nhầm
         self.set_editing_enabled(False)
-        if not doc:
-            self.text_pane.setPlainText("")
-            self.txt_setup.setPlainText("")
-            self.txt_update.setPlainText("")
-            self.txt_tidyup.setPlainText("")
-            self.txt_subroutines.setPlainText("")
-            return
+        prev = self._suppress_dirty
+        self._suppress_dirty = True
+        try:
+            if not doc:
+                self.text_pane.setPlainText("")
+                self.txt_setup.setPlainText("")
+                self.txt_update.setPlainText("")
+                self.txt_tidyup.setPlainText("")
+                self.txt_subroutines.setPlainText("")
+                return
 
-        code = doc.script_content or ""
-        self.text_pane.setPlainText(code)
+            code = doc.script_content or ""
+            self.text_pane.setPlainText(code)
 
-        if hasattr(doc, "settings") and doc.settings:
-            self.txt_setup.setPlainText(doc.settings.setup_script or "")
-            self.txt_update.setPlainText(doc.settings.update_script or "")
-            self.txt_tidyup.setPlainText(doc.settings.tidyup_script or "")
-            self.txt_subroutines.setPlainText(doc.settings.subs_script or "")
+            if hasattr(doc, "settings") and doc.settings:
+                self.txt_setup.setPlainText(doc.settings.setup_script or "")
+                self.txt_update.setPlainText(doc.settings.update_script or "")
+                self.txt_tidyup.setPlainText(doc.settings.tidyup_script or "")
+                self.txt_subroutines.setPlainText(doc.settings.subs_script or "")
+        finally:
+            self._suppress_dirty = prev
 
         # Lưu lại mốc nạp ban đầu nếu danh sách snapshot rỗng
         if code.strip() and not self.snapshots:
@@ -649,7 +680,7 @@ class ScriptView(QWidget):
 
             script = auto_generate_script(self.document)
             if script:
-                self.text_pane.setPlainText(script)
+                self.set_editor_text_silently(self.text_pane, script)
         except Exception as e:
             ts = time.strftime("%Y-%m-%d %H:%M:%S")
             self.msg_list.appendPlainText(f"[{ts}] [AutoGen] Error generating script from model: {e}\n")

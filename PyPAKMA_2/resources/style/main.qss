@@ -566,6 +566,38 @@ QToolBar QToolButton:disabled {
     color: #94a3b8;
 }
 
+/* Nút công cụ tách đôi có mũi tên xổ xuống (MenuButtonPopup, vd: Lưu / Lưu thành...) */
+QToolBar QToolButton#SaveSplitButton {
+    padding: 3px 16px 3px 4px;
+}
+
+QToolBar QToolButton#SaveSplitButton::menu-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 14px;
+    background-color: transparent;
+    border: none;
+    border-top-right-radius: 3px;
+    border-bottom-right-radius: 3px;
+}
+
+QToolBar QToolButton#SaveSplitButton::menu-button:hover {
+    background-color: #cbd5e1;
+    border-left: 1px solid #94a3b8;
+}
+
+QToolBar QToolButton#SaveSplitButton::menu-button:pressed,
+QToolBar QToolButton#SaveSplitButton::menu-button:open {
+    background-color: #cbd5e1;
+    border-left: 1px solid #94a3b8;
+}
+
+QToolBar QToolButton#SaveSplitButton::menu-arrow {
+    image: url("@IMAGES_DIR@/combo_arrow.svg");
+    width: 8px;
+    height: 5px;
+}
+
 /* Thanh trạng thái dưới cùng (QStatusBar) */
 QStatusBar {
     background-color: #f8fafc;

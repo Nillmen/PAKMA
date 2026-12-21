@@ -59,6 +59,7 @@ def _help_html() -> str:
         "<p><b>Menus &amp; commands</b></p>"
         "<table cellpadding=\"2\" cellspacing=\"0\">"
         "<tr><td><code>Ctrl+S</code></td><td>Save</td></tr>"
+        "<tr><td><code>Ctrl+Shift+S</code></td><td>Save As...</td></tr>"
         "<tr><td><code>Ctrl+P</code></td><td>Print</td></tr>"
         "<tr><td><code>Ctrl+Z</code></td><td>Undo</td></tr>"
         "<tr><td><code>Ctrl+Y</code></td><td>Redo</td></tr>"
