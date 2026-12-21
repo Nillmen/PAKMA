@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -96,12 +97,21 @@ def _iter_demo_pap_files(base: Path):
             yield f, Path("demo-pap") / rel_dir / fn
 
 
+def _read_main_root_file(name: str) -> bytes | None:
+    """Ưu tiên lấy README.md / requirements.txt / .gitignore bản công khai từ nhánh main nếu có."""
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", str(ROOT), "show", f"main:{name}"],
+            stderr=subprocess.DEVNULL,
+        )
+        return out
+    except Exception:
+        p = ROOT / name
+        return p.read_bytes() if p.is_file() else None
+
+
 def _iter_main_style_source_files():
     """Tra ve toan bo cay ma nguon gon giong 1:1 voi nhanh main."""
-    for name in ROOT_FILES:
-        p = ROOT / name
-        if p.is_file():
-            yield p, Path(name)
     yield from _iter_demo_pap_files(DEMO_PAP_DIR)
     yield from _iter_pypakma_files(SOURCE_ROOT)
 
@@ -150,6 +160,11 @@ def main() -> int:
     src_count = 0
     src_zip = SUMMIT / SOURCE_ZIP_NAME
     with zipfile.ZipFile(src_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name in ROOT_FILES:
+            raw = _read_main_root_file(name)
+            if raw is not None:
+                zf.writestr((Path("source") / name).as_posix(), raw)
+                src_count += 1
         for f, rel in _iter_main_style_source_files():
             arc = (Path("source") / rel).as_posix()
             zf.write(f, arc)
