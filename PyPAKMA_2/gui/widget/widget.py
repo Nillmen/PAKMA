@@ -3285,7 +3285,11 @@ class Widget(QGraphicsItem):
         if dialog_cls:
             with wait_cursor():
                 dlg = dialog_cls(self, parent=parent_view)
-            dlg.exec()
+            if dlg.exec():
+                scene = self.scene()
+                doc = getattr(scene, "document", None) if scene is not None else None
+                if doc is not None and hasattr(doc, "mark_dirty"):
+                    doc.mark_dirty()
             return
 
         # 2. Hoặc mở qua create_property_dialog() (PropertyDialog đa tab cho Animation Widgets)

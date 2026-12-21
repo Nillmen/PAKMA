@@ -264,8 +264,8 @@ class PMView(QWidget):
         dlg = ModelDataTableDialog(cur, integrator_var=tvar, parent=self.window())
         if dlg.exec() == QDialog.DialogCode.Accepted:
             save_model_data_table(doc, dlg.result_table())
-            if hasattr(doc, "is_modified"):
-                doc.is_modified = True
+            if hasattr(doc, "mark_dirty"):
+                doc.mark_dirty()
         self._sync_data_table_banner()
 
     def _sync_data_table_banner(self):

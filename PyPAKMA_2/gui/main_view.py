@@ -3,9 +3,11 @@ import time
 from PyQt6 import sip
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QToolBar, QSizePolicy,
-    QApplication, QSlider, QComboBox, QToolButton, QFrame, QLabel, QPushButton
+    QApplication, QSlider, QComboBox, QToolButton, QFrame, QLabel, QPushButton,
+    QMenu, QMessageBox
 )
 from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QAction
 
 from gui.graph_view import GraphView
 from gui.pme_view_bridge import PMEViewBridge
@@ -25,6 +27,7 @@ from gui.action.run_action import (
 from pme.pme_engine import PMEEngine
 from pme.pms_script_generator import PMScriptGenerator
 from model.document import Document
+from model.notification_center import NotificationCenter
 from util.constants import (
     MAIN_TOOLBAR_ICON_SIZE, FILE_DIALOG_FILTER_PROJECTS, FILE_DIALOG_FILTER_SAVE,
     ATTR_AUTO_SCRIPT,
@@ -70,6 +73,10 @@ class MainView(QWidget):
         self.pme_engine.rule_message.connect(self._on_rule_message)
         self.is_presentation_mode = False
         self.mode_action = None
+        self.save_action = None
+        self.save_as_action = None
+        self._non_cmd_dirty = False
+        self._syncing_cmd_dirty = False
 
         self.run_action = RunSimulationAction(self.pme_engine, self)
         self.pause_action = PauseSimulationAction(self.pme_engine, self)
@@ -144,6 +151,7 @@ class MainView(QWidget):
 
         # Tab 2: Script (ScriptView)
         self.script_view = ScriptView(self)
+        self.script_view.set_document(self.document)
         self.views.append(self.script_view)
         self.tabbed_pane.addTab(self.script_view,
                                 get_icon(Icons.TAB_SCRIPT),
@@ -160,6 +168,7 @@ class MainView(QWidget):
         # Noi signal selection (canvas) / trang thai soan thao (Script) de cac nut
         # Copy/Cut/Paste... cap nhat truc tiep, khong giu trang thai cu.
         self._wire_toolbar_state()
+        self._wire_dirty_tracking()
         # Khởi tạo trạng thái ban đầu và kết nối Undo/Redo cho Tab 0
         self.on_tab_changed(0)
 
@@ -296,7 +305,7 @@ class MainView(QWidget):
         act = toolbar.addAction(get_icon(Icons.NEW), tr("ui.new", "New"))
         act.setToolTip(tr("ui.new_tip", "Create new project"))
         reg(act, "ui.new", "New", "ui.new_tip", "Create new project")
-        act.triggered.connect(self.new_project)
+        act.triggered.connect(self.request_new_project)
         self.design_buttons.append(act)
 
         # --- load ---
@@ -305,13 +314,41 @@ class MainView(QWidget):
         reg(act, "ui.open", "Open", "ui.open_tip", "Open existing project")
         act.triggered.connect(self.open_file_dialog)
 
-        # --- save ---
-        act = toolbar.addAction(get_icon(Icons.SAVE), tr("ui.save", "Save"))
-        act.setToolTip(tr("ui.save_tip", "Save project as .pap or .xml [Ctrl+S]"))
-        act.setShortcut("Ctrl+S")
-        reg(act, "ui.save", "Save", "ui.save_tip", "Save project as .pap or .xml [Ctrl+S]")
-        act.triggered.connect(self.save_file_as)
-        self.design_buttons.append(act)
+        # --- save (Ctrl+S) + menu xo xuong Save As (Ctrl+Shift+S) ---
+        self.save_action = toolbar.addAction(get_icon(Icons.SAVE), tr("ui.save", "Save"))
+        self.save_action.setToolTip(tr("ui.save_tip", "Save project [Ctrl+S]"))
+        self.save_action.setShortcut("Ctrl+S")
+        reg(self.save_action, "ui.save", "Save", "ui.save_tip", "Save project [Ctrl+S]")
+        self.save_action.triggered.connect(self.save_file)
+        self.design_buttons.append(self.save_action)
+
+        self.save_as_action = QAction(get_icon(Icons.SAVE), tr("ui.save_as", "Save As..."), self)
+        self.save_as_action.setToolTip(
+            tr("ui.save_as_tip", "Save project to a new .pap or .xml file [Ctrl+Shift+S]")
+        )
+        self.save_as_action.setShortcut("Ctrl+Shift+S")
+        reg(
+            self.save_as_action,
+            "ui.save_as",
+            "Save As...",
+            "ui.save_as_tip",
+            "Save project to a new .pap or .xml file [Ctrl+Shift+S]",
+        )
+        self.save_as_action.triggered.connect(self.save_file_as)
+        self.addAction(self.save_as_action)
+        self.design_buttons.append(self.save_as_action)
+
+        save_menu = QMenu(self)
+        act_menu_save = QAction(get_icon(Icons.SAVE), tr("ui.save", "Save"), save_menu)
+        reg(act_menu_save, "ui.save", "Save", None, None)
+        act_menu_save.triggered.connect(self.save_file)
+        save_menu.addAction(act_menu_save)
+        save_menu.addAction(self.save_as_action)
+        self.save_action.setMenu(save_menu)
+        save_btn = toolbar.widgetForAction(self.save_action)
+        if isinstance(save_btn, QToolButton):
+            save_btn.setObjectName("SaveSplitButton")
+            save_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
 
         # --- print (in cua so dang hien thi, giong PAKMA 2002) ---
         act = toolbar.addAction(get_icon(Icons.PRINT), tr("ui.print", "Print"))
@@ -760,6 +797,64 @@ class MainView(QWidget):
             if act is not None:
                 act.triggered.connect(lambda *_: self.update_buttons())
 
+    def _wire_dirty_tracking(self):
+        """Liên kết Undo/Redo của 2 canvas và NotificationCenter để theo dõi trạng thái chưa lưu."""
+        for v in (self.graph_view, self.pm_view):
+            sc = getattr(v, "canvas_scene", None)
+            proc = getattr(sc, "command_processor", None) if sc is not None else None
+            if proc is not None and hasattr(proc, "history_changed"):
+                proc.history_changed.connect(self._on_command_history_changed)
+        center = NotificationCenter.default_center()
+        for ev in ("document_dirty", "document_clean", "document_cleared"):
+            center.add_observer(ev, self._on_doc_dirty_event)
+        self.destroyed.connect(self._unwire_dirty_tracking)
+
+    def _unwire_dirty_tracking(self, *_args):
+        center = NotificationCenter.default_center()
+        for ev in ("document_dirty", "document_clean", "document_cleared"):
+            center.remove_observer(ev, self._on_doc_dirty_event)
+
+    def _on_doc_dirty_event(self, event_name: str, data=None):
+        if sip.isdeleted(self):
+            return
+        if data is not None and data is not getattr(self, "document", None):
+            return
+        if self._syncing_cmd_dirty:
+            return
+        if event_name == "document_dirty":
+            self._non_cmd_dirty = True
+        elif event_name in ("document_clean", "document_cleared"):
+            self._non_cmd_dirty = False
+            self._mark_command_processors_clean()
+
+    def _mark_command_processors_clean(self):
+        for v in (getattr(self, "graph_view", None), getattr(self, "pm_view", None)):
+            sc = getattr(v, "canvas_scene", None) if v is not None else None
+            proc = getattr(sc, "command_processor", None) if sc is not None else None
+            if proc is not None and hasattr(proc, "set_clean"):
+                proc.set_clean()
+
+    def _on_command_history_changed(self):
+        if sip.isdeleted(self) or getattr(self, "document", None) is None:
+            return
+        all_clean = True
+        for v in (getattr(self, "graph_view", None), getattr(self, "pm_view", None)):
+            sc = getattr(v, "canvas_scene", None) if v is not None else None
+            proc = getattr(sc, "command_processor", None) if sc is not None else None
+            if proc is not None and hasattr(proc, "is_clean") and not proc.is_clean():
+                all_clean = False
+                break
+        self._syncing_cmd_dirty = True
+        try:
+            if all_clean and not self._non_cmd_dirty:
+                if self.document.is_dirty:
+                    self.document.mark_clean()
+            else:
+                if not self.document.is_dirty:
+                    self.document.mark_dirty()
+        finally:
+            self._syncing_cmd_dirty = False
+
     def on_tab_changed(self, index):
         """
         Ánh xạ từ TabListener (inner class) trong MainView.java.
@@ -817,7 +912,10 @@ class MainView(QWidget):
 
             script = auto_generate_script(self.document)
             if script:
-                self.script_view.text_pane.setPlainText(script)
+                if hasattr(self.script_view, "set_editor_text_silently"):
+                    self.script_view.set_editor_text_silently(self.script_view.text_pane, script)
+                else:
+                    self.script_view.text_pane.setPlainText(script)
         except Exception as e:
             import traceback
             print(f"[AutoGenScript] Error generating script from model: {e}")
@@ -1048,7 +1146,11 @@ class MainView(QWidget):
             for attr_name, key in mapping:
                 ed = getattr(self.script_view, attr_name, None)
                 if ed is not None:
-                    ed.setPlainText(str(settings.get(key, "") or ""))
+                    val = str(settings.get(key, "") or "")
+                    if hasattr(self.script_view, "set_editor_text_silently"):
+                        self.script_view.set_editor_text_silently(ed, val)
+                    else:
+                        ed.setPlainText(val)
             from gui.dlg.extensions_editor_widget import ExtensionsEditorWidget
             had_before = getattr(self, "_had_extensions_before_projopt", False)
             self._had_extensions_before_projopt = False
@@ -1057,6 +1159,8 @@ class MainView(QWidget):
             else:
                 # Đồng bộ bản sinh tự động ở tab Script ngay sau khi lưu Extensions/Options
                 self._auto_generate_script()
+        if getattr(self, "document", None) is not None and hasattr(self.document, "mark_dirty"):
+            self.document.mark_dirty()
 
     def on_legacy_script_cleared(self):
         """Dong bo lai script sau khi nguoi dung xoa ma PASCL cu (Extensions / Event script).
@@ -1080,11 +1184,17 @@ class MainView(QWidget):
         if should_auto_generate_script(self.document):
             script = auto_generate_script(self.document)
             if script and hasattr(self, "script_view") and self.script_view:
-                self.script_view.text_pane.setPlainText(script)
+                if hasattr(self.script_view, "set_editor_text_silently"):
+                    self.script_view.set_editor_text_silently(self.script_view.text_pane, script)
+                else:
+                    self.script_view.text_pane.setPlainText(script)
         elif auto_on:
             self.document.script_content = ""
             if hasattr(self, "script_view") and self.script_view:
-                self.script_view.text_pane.setPlainText("")
+                if hasattr(self.script_view, "set_editor_text_silently"):
+                    self.script_view.set_editor_text_silently(self.script_view.text_pane, "")
+                else:
+                    self.script_view.text_pane.setPlainText("")
 
     def set_document(self, doc: Document, progress=None):
         """Thiết lập tài liệu Document hiện tại và đồng bộ sang tất cả các Tab và PME Engine.
@@ -1107,6 +1217,10 @@ class MainView(QWidget):
             self.script_view.set_document(doc)
         self.is_presentation_mode = False
         self._sync_mode_action()
+        self._non_cmd_dirty = False
+        self._mark_command_processors_clean()
+        if doc is not None and hasattr(doc, "mark_clean"):
+            doc.mark_clean()
         # Nap du an moi -> cap nhat lai nut Step (xm neu kich ban PASCL).
         self._refresh_run_controls(self.pme_engine.state)
 
@@ -1346,8 +1460,59 @@ class MainView(QWidget):
                "that you may write to it.", name=os.path.basename(file_path)),
             detail=technical_detail(file_path, exc))
 
-    def open_file_dialog(self):
+    def _ask_unsaved_changes_choice(self, proj_name: str) -> str:
+        """Hiển thị hộp thoại xác nhận khi có thay đổi chưa lưu. Trả 'save' | 'discard' | 'cancel'."""
+        box = QMessageBox(self.window() or self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(tr("ui.unsaved_title", "Unsaved Changes"))
+        box.setText(
+            tr(
+                "ui.unsaved_prompt",
+                "Do you want to save changes to \"{name}\" before continuing?",
+                name=proj_name,
+            )
+        )
+        btn_save = box.addButton(tr("ui.btn_save", "Save"), QMessageBox.ButtonRole.AcceptRole)
+        btn_discard = box.addButton(tr("ui.btn_dont_save", "Don't Save"), QMessageBox.ButtonRole.DestructiveRole)
+        btn_cancel = box.addButton(tr("common.cancel", "Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(btn_save)
+        box.setEscapeButton(btn_cancel)
+        box.exec()
+
+        clicked = box.clickedButton()
+        if clicked is btn_save:
+            return "save"
+        if clicked is btn_discard:
+            return "discard"
+        return "cancel"
+
+    def confirm_unsaved_changes(self) -> bool:
+        """Hỏi người dùng nếu dự án hiện tại có thay đổi chưa lưu.
+
+        Trả True nếu được phép tiếp tục (đã sạch, đã lưu thành công, hoặc chọn Không lưu).
+        Trả False nếu người dùng bấm Hủy hoặc thao tác lưu bị hủy / thất bại.
+        """
+        doc = getattr(self, "document", None)
+        if doc is None or not getattr(doc, "is_dirty", False):
+            return True
+        if doc.file_path:
+            proj_name = os.path.basename(doc.file_path)
+        elif doc.title:
+            proj_name = doc.title
+        else:
+            proj_name = tr("ui.untitled", "Untitled")
+
+        choice = self._ask_unsaved_changes_choice(proj_name)
+        if choice == "save":
+            return bool(self.save_file())
+        if choice == "discard":
+            return True
+        return False
+
+    def open_file_dialog(self, _checked: bool = False, *, confirm: bool = True):
         """Mở hộp thoại chọn tệp dự án PAKMA để nạp lên giao diện."""
+        if confirm and not self.confirm_unsaved_changes():
+            return
         file_path, _ = file_dialog.get_open_file_name(
             self,
             tr('ui.open_project', "Open PAKMA Project"),
@@ -1356,8 +1521,16 @@ class MainView(QWidget):
         if file_path:
             self.load_file(file_path)
 
-    def new_project(self):
+    def request_new_project(self, _checked: bool = False):
+        """Tạo dự án mới từ tương tác người dùng (có hỏi lưu nếu dự án cũ chưa lưu)."""
+        if not self.confirm_unsaved_changes():
+            return
+        self.new_project()
+
+    def new_project(self, *, confirm: bool = False):
         """Tạo một dự án mới hoàn toàn trống."""
+        if confirm and not self.confirm_unsaved_changes():
+            return
         from util.task_progress import wait_cursor
         with wait_cursor():
             new_doc = Document()
@@ -1576,13 +1749,22 @@ class MainView(QWidget):
             if new_anim_elements or gr_active:
                 doc.animation_elements = new_anim_elements
 
-    def save_file(self) -> bool:
+    def _prepare_document_for_save(self):
+        """Đảm bảo mô phỏng đã trở về trạng thái thiết kế trước khi đồng bộ Document để lưu."""
+        from util.constants import SIM_STATE_STOPPED
+        engine = getattr(self, "pme_engine", None)
+        if engine is not None and getattr(engine, "state", SIM_STATE_STOPPED) != SIM_STATE_STOPPED:
+            if hasattr(engine, "reset"):
+                engine.reset()
+        self.sync_document_from_views()
+        self._auto_generate_script()
+
+    def save_file(self, _checked: bool = False) -> bool:
         """Lưu dự án hiện tại vào file đã nạp hoặc gọi save_file_as nếu chưa có đường dẫn."""
         if not hasattr(self, "document") or not self.document or not self.document.file_path:
             return self.save_file_as()
 
-        self.sync_document_from_views()
-        self._auto_generate_script()
+        self._prepare_document_for_save()
         from model.document_writer import DocumentWriter
         from util.task_progress import TaskProgress
         from util.i18n import tr
@@ -1626,7 +1808,7 @@ class MainView(QWidget):
             self._report_save_failure(self.document.file_path)
         return success
 
-    def save_file_as(self) -> bool:
+    def save_file_as(self, _checked: bool = False) -> bool:
         """Mở hộp thoại Lưu dự án cho phép chọn định dạng .pap (nén) hoặc .xml (thuần)."""
         if not hasattr(self, "document") or self.document is None:
             self.document = Document()
@@ -1649,8 +1831,7 @@ class MainView(QWidget):
             else:
                 file_path += ".pap"
 
-        self.sync_document_from_views()
-        self._auto_generate_script()
+        self._prepare_document_for_save()
         from model.document_writer import DocumentWriter
         from util.task_progress import TaskProgress
 

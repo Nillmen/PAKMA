@@ -4,6 +4,8 @@ Tuần tự hóa đối tượng Document thành tệp XML định dạng chuẩ
 Bảo lưu đầy đủ thông tin vị trí, công thức, biến, siêu dữ liệu và các chốt bẻ góc via# của đường liên kết mũi tên.
 """
 import gzip
+import os
+import tempfile
 from datetime import datetime
 from typing import Any
 from model.document import Document
@@ -30,18 +32,31 @@ class DocumentWriter:
         if progress and getattr(progress, 'canceled', False):
             return False
 
+        tmp_path = None
         try:
+            target_dir = os.path.dirname(os.path.abspath(file_path)) or "."
+            fd, tmp_path = tempfile.mkstemp(
+                prefix=".pakma_save_", suffix=".tmp", dir=target_dir
+            )
+            os.close(fd)
             if compress:
-                with gzip.open(file_path, "wt", encoding="utf-8") as f:
+                with gzip.open(tmp_path, "wt", encoding="utf-8") as f:
                     f.write(xml_string)
             else:
-                with open(file_path, "w", encoding="utf-8") as f:
+                with open(tmp_path, "w", encoding="utf-8") as f:
                     f.write(xml_string)
 
+            os.replace(tmp_path, file_path)
+            tmp_path = None
             doc.file_path = file_path
             doc.mark_clean()
             return True
         except Exception as e:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
             print(f"[DocumentWriter] Error writing file {file_path}: {e}")
             return False
 
