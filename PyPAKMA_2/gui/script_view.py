@@ -535,7 +535,7 @@ class ScriptView(QWidget):
             ed.textChanged.connect(self._on_editor_text_changed)
 
     def _on_editor_text_changed(self):
-        if self._suppress_dirty:
+        if self._suppress_dirty or not self._edit_unlocked:
             return
         doc = getattr(self, "document", None)
         if doc is not None and hasattr(doc, "mark_dirty"):

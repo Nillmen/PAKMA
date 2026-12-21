@@ -40,11 +40,14 @@ class PMEViewBridge:
             sync()
 
     def set_script_text(self, script: str):
-        """Hiển thị kịch bản PASCL vừa sinh trong ScriptView (nếu đang mở)."""
+        """Hiển thị kịch bản PASCL vừa sinh trong ScriptView (nếu đang mở) mà không làm bẩn trạng thái lưu."""
         script_view = getattr(self.main_view, "script_view", None)
         pane = getattr(script_view, "text_pane", None)
         if pane is not None:
-            pane.setPlainText(script)
+            if hasattr(script_view, "set_editor_text_silently"):
+                script_view.set_editor_text_silently(pane, script)
+            else:
+                pane.setPlainText(script)
 
     def show_animation_tab(self):
         """Chuyển sang Tab Hoạt họa để người dùng theo dõi."""

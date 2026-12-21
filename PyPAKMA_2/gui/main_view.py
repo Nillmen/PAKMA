@@ -340,6 +340,8 @@ class MainView(QWidget):
 
         save_menu = QMenu(self)
         act_menu_save = QAction(get_icon(Icons.SAVE), tr("ui.save", "Save"), save_menu)
+        act_menu_save.setShortcut("Ctrl+S")
+        act_menu_save.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
         reg(act_menu_save, "ui.save", "Save", None, None)
         act_menu_save.triggered.connect(self.save_file)
         save_menu.addAction(act_menu_save)
