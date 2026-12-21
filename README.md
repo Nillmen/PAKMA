@@ -57,15 +57,16 @@ PAKMA/
 └── .gitignore          # Quy tắc loại trừ tệp tạm & bản build
 ```
 
-Chi tiết kiến trúc kỹ thuật và lộ trình phát triển xem thêm tại [PyPAKMA_2/README.md](PyPAKMA_2/README.md) và [PyPAKMA_2/changelog/releases/0.13.0.md](PyPAKMA_2/changelog/releases/0.13.0.md).
+Chi tiết lịch sử thay đổi và ghi chú phát hành xem tại [PyPAKMA_2/changelog/releases/0.13.0.md](PyPAKMA_2/changelog/releases/0.13.0.md).
 
 ---
 
 ## 🧪 Chạy kiểm thử tự động
 
 ```bash
-cd PyPAKMA_2
 pip install -r requirements.txt
+pip install pytest pytest-qt
+cd PyPAKMA_2
 python -m pytest tests -q
 ```
 

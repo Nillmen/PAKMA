@@ -17,6 +17,8 @@ build/
 dist/
 PyPAKMA_2/build/
 PyPAKMA_2/dist/
+*.egg-info/
+*.egg
 *.exe
 *.rar
 *.zip
