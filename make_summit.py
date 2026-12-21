@@ -1,13 +1,18 @@
 # -*- coding: utf-8 -*-
 """
-Tao thu muc `summit` (de cua ghi de neu da co) o ngoi cung trong PAKMA, ben trong gom:
-  1. Ban copy cua document/TienTrinh_ChucNang_PyPAKMA.xlsx
-  2. source.zip        -> nen cua thu mục `source` (ban sach cua PyPAKMA_2,
-                          da loai bo build/, dist/, __pycache__/, scratch/,
-                          *.pyc/*.pyo, .gitignore, PyPAKMA.spec va cac hinh
-                          test lac o goc PyPAKMA_2).
-  3. PyPAKMA.zip   -> nen cua PyPAKMA_2/dist/PyPAKMA (ban .exe CHAY DUOC,
-                          gom PyPAKMA.exe + thu muc _internal/ canh no).
+Tao thu muc `summit` (ghi de neu da co) o ngoai cung trong PAKMA, ben trong gom:
+  1. Ban copy cua document/TienTrinh_ChucNang_PyPAKMA.xlsx (neu ton tai)
+  2. source.zip  -> ban ma nguon gon GIONG NHANH `main` cua repo, gom:
+                      - PyPAKMA_2/ (gom PyPAKMA.spec, lib/*.inc; da loai bo
+                        build/, dist/, __pycache__/, .pytest_cache/, scratch/,
+                        logs/, document/, *.pyc/*.pyo/*.log, hinh test lac o goc
+                        va 3 tep trung lap README.md/requirements.txt/.gitignore)
+                      - demo-pap/  (bo thi nghiem mau .pap sach)
+                      - README.md
+                      - requirements.txt
+                      - .gitignore
+  3. PyPAKMA.zip -> nen cua PyPAKMA_2/dist/PyPAKMA (ban .exe CHAY DUOC,
+                    gom PyPAKMA.exe + thu muc _internal/ canh no).
 
 Chi dung stdlib. Chay:  py make_summit.py
 """
@@ -20,57 +25,92 @@ from datetime import datetime
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# Cau hinh duong dan (dieu chinh o day neu cay thu muc doi cho)
+# Cau hinh duong dan dong theo vi tri file make_summit.py
 # ---------------------------------------------------------------------------
-ROOT = Path(r"D:\tam\stu\reverse\PAKMA")
+ROOT = Path(__file__).resolve().parent
 SOURCE_ROOT = ROOT / "PyPAKMA_2"
+DEMO_PAP_DIR = ROOT / "demo-pap"
+ROOT_FILES = ("README.md", "requirements.txt", ".gitignore")
 XLSX_SRC = ROOT / "document" / "TienTrinh_ChucNang_PyPAKMA.xlsx"
 BUILD_SRC = SOURCE_ROOT / "dist" / "PyPAKMA"
 SUMMIT = ROOT / "summit"
 
-# Ten thu muc bi loai bo o BAT KY CAP nao trong cay source.
+# Ten thu muc bi loai bo o BAT KY CAP nao trong cay PyPAKMA_2/.
 EXCLUDE_DIR_NAMES = {
-    "__pycache__", ".git", ".idea", ".vscode",
-    "build", "dist", "scratch",
+    "__pycache__", ".git", ".idea", ".vscode", ".cursor", ".kilo",
+    "build", "dist", "scratch", "logs", "agent_sessions",
     ".mypy_cache", ".pytest_cache", ".pytest_cache_v",
 }
-# Duoi file bi loai bo o bat ky dau.
-EXCLUDE_FILE_SUFFIXES = {".pyc", ".pyo", ".pyd", ".log"}
-# Ten file cu the bi loai bo o bat ky dau.
-EXCLUDE_FILE_NAMES = {".gitignore", "PyPAKMA.spec"}
-# Dinh dang bi loai bo khi nam NGAY o goc PyPAKMA_2 (hinh test lac),
-# KHONG anh huong resources/ ben trong goi.
-EXCLUDE_ROOT_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".gif"}
+# Thu muc rac/cu nam ngay o goc PyPAKMA_2/.
+EXCLUDE_PYPAKMA_ROOT_DIRS = {"document"}
+# Duoi file bi loai bo o bat ky dau trong PyPAKMA_2/.
+EXCLUDE_FILE_SUFFIXES = {".pyc", ".pyo", ".pyd", ".log", ".bak", ".swp", ".swo"}
+# Tep trung lap ngay o goc PyPAKMA_2/ (da co ban goc tren main -> khong lap lai).
+EXCLUDE_PYPAKMA_ROOT_FILES = {"README.md", "requirements.txt", ".gitignore"}
+# Dinh dang hinh test lac nam ngay o goc PyPAKMA_2/ (KHONG anh huong resources/).
+EXCLUDE_PYPAKMA_ROOT_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".gif"}
+# Tep thu nghiem cuc bo trong demo-pap/ (khong theo doi tren main).
+EXCLUDE_DEMO_FILES = {"Spring-mass_2.pap", "bouncing_ball_points.pap"}
 
 XLSX_NAME = "TienTrinh_ChucNang_PyPAKMA.xlsx"
 SOURCE_ZIP_NAME = "source.zip"
 BUILD_ZIP_NAME = "PyPAKMA.zip"
 
 
-def _iter_source_files(base: Path):
-    """Yeu (duong_dan_tuydoi, duong_dan_tuong_doi_trong_zip)."""
+def _iter_pypakma_files(base: Path):
+    """Tra ve (duong_dan_tuyet_doi, duong_dan_tuong_doi_trong_PyPAKMA_2)."""
     for dirpath, dirnames, filenames in os.walk(base):
-        # Cat tuy bao tai cho cac thu muc bi loai (khong buoc vao nua).
-        dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIR_NAMES]
         dp = Path(dirpath)
         rel_dir = dp.relative_to(base)
         at_root = (rel_dir == Path("."))
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if d not in EXCLUDE_DIR_NAMES
+            and not (at_root and d in EXCLUDE_PYPAKMA_ROOT_DIRS)
+        )
         for fn in sorted(filenames):
             f = dp / fn
             if f.suffix.lower() in EXCLUDE_FILE_SUFFIXES:
                 continue
-            if fn in EXCLUDE_FILE_NAMES:
+            if at_root and fn in EXCLUDE_PYPAKMA_ROOT_FILES:
                 continue
-            # Hinh lac o goc PyPAKMA_2 -> bo; hinh trong resources/ van giu.
-            if at_root and f.suffix.lower() in EXCLUDE_ROOT_SUFFIXES:
+            if at_root and f.suffix.lower() in EXCLUDE_PYPAKMA_ROOT_SUFFIXES:
                 continue
-            yield f, rel_dir / Path(fn)
+            yield f, Path("PyPAKMA_2") / rel_dir / fn
 
 
-def _zip_tree(zf: zipfile.ZipFile, base: Path, arc_prefix: str, log_title: str):
+def _iter_demo_pap_files(base: Path):
+    """Tra ve cac tep mau .pap sach trong demo-pap/ (khop nhanh main)."""
+    if not base.is_dir():
+        return
+    for dirpath, dirnames, filenames in os.walk(base):
+        dp = Path(dirpath)
+        rel_dir = dp.relative_to(base)
+        dirnames[:] = sorted(d for d in dirnames if d not in EXCLUDE_DIR_NAMES)
+        for fn in sorted(filenames):
+            if fn in EXCLUDE_DEMO_FILES:
+                continue
+            f = dp / fn
+            if f.suffix.lower() in EXCLUDE_FILE_SUFFIXES:
+                continue
+            yield f, Path("demo-pap") / rel_dir / fn
+
+
+def _iter_main_style_source_files():
+    """Tra ve toan bo cay ma nguon gon giong 1:1 voi nhanh main."""
+    for name in ROOT_FILES:
+        p = ROOT / name
+        if p.is_file():
+            yield p, Path(name)
+    yield from _iter_demo_pap_files(DEMO_PAP_DIR)
+    yield from _iter_pypakma_files(SOURCE_ROOT)
+
+
+def _zip_tree(zf: zipfile.ZipFile, base: Path, arc_prefix: str):
     """Nen toan bo cay cua `base` (giu nguyen, khong loc) duoi `arc_prefix`."""
     n = 0
     for dirpath, dirnames, filenames in os.walk(base):
+        dirnames.sort()
         dp = Path(dirpath)
         rel = dp.relative_to(base)
         for fn in sorted(filenames):
@@ -82,40 +122,44 @@ def _zip_tree(zf: zipfile.ZipFile, base: Path, arc_prefix: str, log_title: str):
 
 
 def main() -> int:
-    # Kiem tra bang dia.
-    for p, label in [(SOURCE_ROOT, "PyPAKMA_2 (nguon)"),
-                     (XLSX_SRC, "file xlsx tien trinh"),
-                     (BUILD_SRC, "thu muc dist/PyPAKMA (ban exe chay duoc)")]:
+    # Kiem tra cac nguon bat buoc tren dia.
+    for p, label in [
+        (SOURCE_ROOT, "PyPAKMA_2 (nguon)"),
+        (DEMO_PAP_DIR, "demo-pap (du an mau)"),
+        (BUILD_SRC, "thu muc dist/PyPAKMA (ban exe chay duoc)"),
+    ]:
         if not p.exists():
             print(f"[LOI] Khong thay {label}: {p}")
             return 1
 
-    # 1) De cua `summit` va tao lai moi (quy tac: co thi ghi de).
+    # 1) Xoa `summit` cu va tao lai moi (quy tac: co thi ghi de).
     if SUMMIT.exists():
         shutil.rmtree(SUMMIT)
-        print(f"[OK] Da xoa `summit` cu (se tao lai).")
+        print("[OK] Da xoa `summit` cu (se tao lai).")
     SUMMIT.mkdir(parents=True)
     print(f"[OK] Tao thu muc: {SUMMIT}")
 
-    # 2) Chep xlsx tien trinh.
-    shutil.copy2(XLSX_SRC, SUMMIT / XLSX_NAME)
-    print(f"[OK] Copy   : {XLSX_NAME}")
+    # 2) Chep xlsx tien trinh (neu ton tai).
+    if XLSX_SRC.is_file():
+        shutil.copy2(XLSX_SRC, SUMMIT / XLSX_NAME)
+        print(f"[OK] Copy   : {XLSX_NAME}")
+    else:
+        print(f"[BO QUA] Khong thay {XLSX_SRC}")
 
-    # 3) Nen `source` (ban sach cua PyPAKMA_2).
+    # 3) Nen `source.zip` theo dung cau truc sach cua nhanh `main`.
     src_count = 0
     src_zip = SUMMIT / SOURCE_ZIP_NAME
     with zipfile.ZipFile(src_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-        for f, rel in _iter_source_files(SOURCE_ROOT):
+        for f, rel in _iter_main_style_source_files():
             arc = (Path("source") / rel).as_posix()
             zf.write(f, arc)
             src_count += 1
-    print(f"[OK] Nen    : {SOURCE_ZIP_NAME}  ({src_count} file, goc 'source/')")
+    print(f"[OK] Nen    : {SOURCE_ZIP_NAME}  ({src_count} file, goc 'source/', cau truc giong nhanh main)")
 
     # 4) Nen dist/PyPAKMA (ban exe chay duoc) giu nguyen.
-    build_count = 0
     build_zip = SUMMIT / BUILD_ZIP_NAME
     with zipfile.ZipFile(build_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-        build_count = _zip_tree(zf, BUILD_SRC, "PyPAKMA", "dist")
+        build_count = _zip_tree(zf, BUILD_SRC, "PyPAKMA")
     print(f"[OK] Nen    : {BUILD_ZIP_NAME}  ({build_count} file, goc 'PyPAKMA/')")
 
     # Tom tat kich thuoc.
