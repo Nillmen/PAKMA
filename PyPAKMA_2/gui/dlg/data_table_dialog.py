@@ -57,6 +57,8 @@ class ModelDataTableDialog(QDialog):
         self.setWindowTitle(tr("dialog.data_table_title", "Model Data Table (Import)"))
         self.setMinimumSize(640, 440)
         self.resize(760, 520)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_EXPANDABLE
+        configure_dialog_window(self, mode=WINDOW_MODE_EXPANDABLE, modal=True)
         self._build_ui()
 
         if initial_table and initial_table.has_data():

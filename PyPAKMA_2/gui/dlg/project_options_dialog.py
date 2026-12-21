@@ -63,16 +63,9 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         self.on_saved_callback = on_saved
 
         self.setWindowTitle(tr('projopt.title', PROJECT_OPTIONS_TITLE))
-        self.setModal(True)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
         self.setMinimumWidth(PROJECT_OPTIONS_MIN_WIDTH)
-
-        # Nạp CSS ngoài nếu cần
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
-            if dlg_css:
-                self.setStyleSheet(dlg_css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
 
         self.init_ui()
         if self.settings_model:

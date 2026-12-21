@@ -52,13 +52,8 @@ class GraphenProperties(DialogWidthAutoFitMixin, QDialog):
         self.scale_names = scale_names
         self.setWindowTitle(tr('dialog.title_graph_properties', TITLE_GRAPH_PROPERTIES))
         self.setMinimumWidth(380)
-        self.setModal(True)
-
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
-            if dlg_css:
-                self.setStyleSheet(dlg_css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)

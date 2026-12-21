@@ -93,14 +93,8 @@ class HelpDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setModal(True)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
-
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            css = load_stylesheet(FILE_DIALOG_QSS)
-            if css:
-                self.setStyleSheet(css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 12, 12, 12)

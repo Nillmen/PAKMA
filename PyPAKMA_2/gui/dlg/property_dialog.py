@@ -75,18 +75,9 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         init_size, min_size = compute_bounded_dialog_size(dialog_available_bounds(self))
         self.setMinimumSize(min_size)
         self.resize(init_size)
-        self.setModal(True)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
         self._positioned_once = False
-
-        # Nạp stylesheet từ resources/style/dialog.qss nếu app chưa nạp
-        from PyQt6.QtWidgets import QApplication
-        from util.resource_manager import load_stylesheet
-        from util.constants import FILE_DIALOG_QSS
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
-            if dlg_css:
-                self.setStyleSheet(dlg_css)
 
         # 2. Bố cục chính
         main_layout = QVBoxLayout(self)

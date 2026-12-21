@@ -31,15 +31,8 @@ class PMConsistencyDialog(QDialog):
     def __init__(self, iCS: int = 0, iTI: int = 0, iSE: int = 0, iTL: int = 0, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr('dialog.title_consistency_failed', TITLE_CONSISTENCY_FAILED))
-        self.setModal(True)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
-
-        # Nạp stylesheet chuyên biệt từ file QSS bên ngoài nếu ứng dụng chưa nạp
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
-            if dlg_css:
-                self.setStyleSheet(dlg_css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True, fixed_size=True)
 
         # Cấu trúc giao diện chuẩn Java PMConsistencyDialog
         main_layout = QHBoxLayout(self)

@@ -25,14 +25,8 @@ class InspectorDialog(QDialog):
         self._syncing = False
 
         self.setWindowTitle(tr("action.inspector", ACTION_INSPECTOR))
-        self.setModal(False)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
-
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            css = load_stylesheet(FILE_DIALOG_QSS)
-            if css:
-                self.setStyleSheet(css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=False)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 12, 12, 12)

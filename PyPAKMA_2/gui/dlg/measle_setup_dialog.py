@@ -80,13 +80,8 @@ class MeasleSetupDialog(QDialog):
 
         self.setObjectName("measleSetupDialog")
         self.setWindowTitle(tr("measle.setup_title", "Measle Setup"))
-        self.setModal(True)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
-        app = QApplication_instance()
-        if app and not app.styleSheet():
-            css = load_stylesheet(FILE_DIALOG_QSS)
-            if css:
-                self.setStyleSheet(css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_EXPANDABLE
+        configure_dialog_window(self, mode=WINDOW_MODE_EXPANDABLE, modal=True)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)

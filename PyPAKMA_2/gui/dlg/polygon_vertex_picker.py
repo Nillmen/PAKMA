@@ -700,6 +700,8 @@ class PolygonZoomPickerDialog(QDialog):
         self.setWindowTitle(tr("sheets.polygon_zoom_title", "Polygon point selector (Zoom & Pan)"))
         self.setMinimumSize(400, 340)
         self.resize(POLY_ZOOM_DIALOG_WIDTH, POLY_ZOOM_DIALOG_HEIGHT)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
         self._source_picker = source_picker
 
         lay = QVBoxLayout(self)

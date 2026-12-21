@@ -156,7 +156,9 @@ class EventBoardFrame(QWidget):
     COL_ENABLED, COL_OWNER, COL_RULE, COL_STATUS = range(4)
 
     def __init__(self, doc, panel=None, pme_engine=None, parent=None):
-        super().__init__(parent, Qt.WindowType.Tool)
+        super().__init__(parent)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_EXPANDABLE
+        configure_dialog_window(self, mode=WINDOW_MODE_EXPANDABLE, modal=False)
         self.doc = doc
         self.panel = panel
         self.pme_engine = pme_engine

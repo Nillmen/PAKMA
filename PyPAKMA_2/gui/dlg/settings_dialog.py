@@ -46,15 +46,9 @@ class SettingsDialog(QDialog):
 
         self.setWindowTitle(tr("settings.title", "Settings"))
         self.setObjectName("settingsDialog")   # QSS thu gon khoang trong cua nhom
-        self.setModal(True)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
         self.setMinimumWidth(SETTINGS_MIN_WIDTH)
-
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
-            if dlg_css:
-                self.setStyleSheet(dlg_css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
 
         self.init_ui()
         self.load_values()

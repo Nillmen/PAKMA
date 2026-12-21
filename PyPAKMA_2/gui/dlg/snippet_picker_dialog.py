@@ -108,6 +108,8 @@ class SnippetPickerDialog(QDialog):
 
         self.setWindowTitle(tr("script.snippet_title", "Insert PASCL Snippet"))
         self.resize(620, 400)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 10)
