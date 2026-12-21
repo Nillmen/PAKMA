@@ -32,7 +32,9 @@ class GroupFrame(QWidget):
     FRAME_TITLE = GROUP_FRAME_TITLE
 
     def __init__(self, panel: WidgetPanel, parent=None):
-        super().__init__(parent, Qt.WindowType.Tool)
+        super().__init__(parent)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_EXPANDABLE
+        configure_dialog_window(self, mode=WINDOW_MODE_EXPANDABLE, modal=False)
         self.panel = panel
         self._groups: Dict[str, Set[str]] = {}  # {group_name: {widget_names...}}
         self._group_counter = 1

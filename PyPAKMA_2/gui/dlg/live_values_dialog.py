@@ -66,6 +66,8 @@ class LiveValuesDialog(QDialog):
 
         self.setWindowTitle(tr("livevals.title", "Live values"))
         self.resize(780, 480)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_EXPANDABLE
+        configure_dialog_window(self, mode=WINDOW_MODE_EXPANDABLE, modal=False)
 
         self._build_ui()
         self._wire_engine()

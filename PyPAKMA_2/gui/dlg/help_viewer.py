@@ -36,12 +36,8 @@ class DocumentViewerDialog(QDialog):
 
         self.setWindowTitle(tr("doc.title", "Documents"))
         self.resize(960, 680)
-
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            css = load_stylesheet(FILE_DIALOG_QSS)
-            if css:
-                self.setStyleSheet(css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_EXPANDABLE
+        configure_dialog_window(self, mode=WINDOW_MODE_EXPANDABLE, modal=False)
 
         self._build_ui()
         self._populate_tree()

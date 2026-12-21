@@ -43,9 +43,11 @@ def test_all_6_behavior_presets_create_valid_rules():
 def test_event_board_crud_undo_redo_and_test_button(qtbot):
     doc, panel, engine, board, _btn, txt, _r1, _r2 = _setup_board(qtbot)
 
-    # Non-modal Tool window
+    # Cửa sổ phụ non-modal chuẩn (có đủ nút thu nhỏ/phóng to toàn màn hình, không dùng khung Tool)
     assert not board.isModal()
-    assert board.windowFlags() & Qt.WindowType.Tool
+    assert board.windowFlags() & Qt.WindowType.Window
+    assert board.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint
+    assert not (board.windowFlags() & Qt.WindowType.Tool == Qt.WindowType.Tool)
 
     # Them 1 mau preset click_text -> di qua CommandProcessor (co the Undo/Redo)
     rule = board.add_preset_rule("click_text")

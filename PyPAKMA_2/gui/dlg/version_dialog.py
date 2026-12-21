@@ -40,13 +40,8 @@ class VersionHistoryDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(tr("version.title", "Versions"))
         self.resize(900, 620)
-
-        # Áp dụng stylesheet hệ thống
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            css = load_stylesheet(FILE_DIALOG_QSS)
-            if css:
-                self.setStyleSheet(css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_EXPANDABLE
+        configure_dialog_window(self, mode=WINDOW_MODE_EXPANDABLE, modal=False)
 
         self.changelog_dir = self._resolve_changelog_dir()
         self.versions_data = self._load_versions_json()

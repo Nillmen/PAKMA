@@ -61,8 +61,8 @@ class InputAssistanceDialog(QDialog):
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.setWindowTitle(tr("dialog.input_assistant_title"))
-        self.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.WindowCloseButtonHint)
-        self.setModal(False)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=False)
         self.target_line_edit: Optional[QWidget] = None
         self.current_variables: List[str] = []
         self._last_result: Optional[float] = None

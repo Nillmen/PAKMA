@@ -46,15 +46,8 @@ class BasePropertyDialog(DialogWidthAutoFitMixin, QDialog):
         disp_title = getattr(self.widget, "display_name", getattr(self.widget, "name", "Widget"))
         self.setWindowTitle(f"{tr('dialog.properties_of', 'Properties of ')}{disp_title}")
         self.resize(DLG_DEFAULT_WIDTH, DLG_DEFAULT_HEIGHT)
-        self.setModal(True)
-
-        # Nạp stylesheet nếu app chưa nạp
-        from PyQt6.QtWidgets import QApplication
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
-            if dlg_css:
-                self.setStyleSheet(dlg_css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
 
         self.edit_name = None
         self.edit_desc = None
