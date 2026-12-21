@@ -224,7 +224,6 @@ python -m pytest tests -q
 ```
 
 - Bộ kiểm thử hiện có **1050+ test** (pytest + pytest-qt), phủ: i18n (đủ khoá ba ngôn ngữ, chặn chuỗi viết cứng), đọc/ghi `.pap`, widget & hộp thoại thuộc tính, hệ liên kết điểm P1/P2/P3/Points, Hệ trục tọa độ 2D, Mặt nạ ảnh Bitmap Mask, Bảng Sự Kiện No-code, PME/PASCL và các bộ hồi quy TC7/TC8/TC9/TC10/TC11/TC12.
-- Kiểm thử theo kịch bản tay dành cho người test: xem [Huong_dan_test.txt](../Huong_dan_test.txt).
 
 ---
 

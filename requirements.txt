@@ -1,4 +1,4 @@
-# PyPAKMA Dependencies
+# PyPAKMA 2 Dependencies
 
 # Core UI & Graphics Framework
 PyQt6>=6.6.0
@@ -7,9 +7,11 @@ pyqtgraph>=0.13.3
 # Scientific Computation & Data Buffers
 numpy>=1.26.0
 
+# Experimental Data Table Import (.xlsx)
+openpyxl>=3.1.0
+
 # Hardware & Serial Sensor Communication (Vernier LabPro)
 pyserial>=3.5
 
 # Image & Resource Assets Processing
 Pillow>=10.0.0
-
