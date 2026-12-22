@@ -8,9 +8,9 @@
     {
       "version": "0.13.0",
       "week": 14,
-      "release_date": "2026-12-21",
+      "release_date": "2026-12-22",
       "title": "Hệ trục tọa độ 2D, Mặt nạ ảnh Mask, Nhập bảng dữ liệu, Lưu dự án & Tài liệu 56 chủ đề",
-      "summary": "Bản 0.13.0 đồng bộ hoàn chỉnh Hệ trục tọa độ 2D trên toàn ứng dụng, bổ sung Mặt nạ ảnh (Mask) cho 10 loại vectơ và hình khối (hỗ trợ liên kết ảnh tĩnh/đa ảnh động, cắt hình và nhuộm màu), nhập bảng dữ liệu CSV/TSV/Excel, cùng biểu tượng ứng dụng và quy trình Lưu/Lưu thành chuẩn desktop (dấu * chưa lưu, xác nhận trước khi đóng/tạo mới/mở tệp, tự khôi phục trạng thái thiết kế và ghi an toàn). Vòng đời mô phỏng giữ khung hình cuối, hiện tiến độ thời gian, thêm chạy vô hạn, tối ưu tốc độ và mở rộng tài liệu lên 56 chủ đề. Tệp .pap/.pm cũ vẫn tương thích ngược.",
+      "summary": "Bản 0.13.0 đồng bộ hoàn chỉnh Hệ trục tọa độ 2D trên toàn ứng dụng, bổ sung Mặt nạ ảnh (Mask) cho 10 loại vectơ và hình khối (hỗ trợ liên kết ảnh tĩnh/đa ảnh động, cắt hình và nhuộm màu), nhập bảng dữ liệu CSV/TSV/Excel, cùng biểu tượng ứng dụng và quy trình Lưu/Lưu thành chuẩn desktop (dấu * chưa lưu, xác nhận trước khi đóng/tạo mới/mở tệp, tự khôi phục trạng thái thiết kế và ghi an toàn). Vòng đời mô phỏng giữ khung hình cuối, hiện tiến độ thời gian, thêm chạy vô hạn, tối ưu tốc độ và hoàn thiện toàn bộ 56 chủ đề tài liệu hướng dẫn 3 ngôn ngữ khớp sát thực tế. Tệp .pap/.pm cũ vẫn tương thích ngược.",
       "is_current": true,
       "file": "releases/0.13.0.md",
       "highlights": [
@@ -19,7 +19,7 @@
         "Hỗ trợ nhập bảng dữ liệu CSV/TSV/Excel chạy mô phỏng, giữ khung hình cuối, chạy vô hạn & tối ưu tốc độ chạy",
         "Hoàn thiện biểu tượng ứng dụng, đồng nhất khung 21 hộp thoại (compact/expandable) và Lưu (Ctrl+S) / Lưu thành (Ctrl+Shift+S) an toàn",
         "Tổ chức lại thanh công cụ/biểu tượng, sửa Thước chia, Đồng hồ kim, Văn bản, Bàn cảm ứng và i18n Bảng Sự Kiện",
-        "Mở rộng tài liệu hướng dẫn tích hợp lên 56 chủ đề (Việt/Anh/Đức) phủ đầy đủ công cụ và hộp thoại cho người mới"
+        "Mở rộng và rà soát đồng bộ toàn bộ 56 chủ đề tài liệu hướng dẫn (Việt/Anh/Đức), bổ sung đủ 4 tab Extensions Script, 3 bộ giải ODE và chuẩn hóa 5 khối Mô hình"
       ]
     },
     {
