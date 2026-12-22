@@ -14,7 +14,7 @@ from util.constants import APP_QT_STYLE, APP_FONT_FAMILY
 from util.app_settings import AppSettings
 
 
-def _set_windows_app_user_model_id(app_id: str = "PAKMA.PyPAKMA.2") -> None:
+def _set_windows_app_user_model_id(app_id: str = "PAKMA.PyPAKMA") -> None:
     """Gan AppUserModelID tren Windows de Taskbar hien dung icon PyPAKMA thay vi icon Python."""
     if sys.platform != "win32":
         return

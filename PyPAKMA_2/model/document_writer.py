@@ -69,7 +69,7 @@ class DocumentWriter:
     def generate_xml(cls, doc: Document, progress=None) -> str:
         """Sinh chuỗi XML hoàn chỉnh theo chuẩn pakma-project."""
         date_str = doc.date or datetime.now().strftime("%d.%m.%Y")
-        creator = doc.creator or "PyPAKMA 2"
+        creator = doc.creator or "PyPAKMA"
         title = doc.title or ""
         author = doc.author or ""
         keywords = doc.keywords or ""

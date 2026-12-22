@@ -3,7 +3,7 @@ Thông số hình học, phông chữ và kích thước các phần tử giao d
 """
 
 # --- Cửa sổ chính (Main Frame) ---
-APP_TITLE = "PyPAKMA 2"
+APP_TITLE = "PyPAKMA"
 DEFAULT_WINDOW_WIDTH = 1024
 DEFAULT_WINDOW_HEIGHT = 768
 MIN_WINDOW_WIDTH = 640

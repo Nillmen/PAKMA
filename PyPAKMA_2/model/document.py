@@ -24,7 +24,7 @@ class Document:
         self.is_dirty: bool = False
         self.title: str = ""
         self.author: str = ""
-        self.creator: str = "PyPAKMA 2"
+        self.creator: str = "PyPAKMA"
         self.date: str = ""
         self.keywords: str = ""
 
