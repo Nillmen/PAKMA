@@ -397,7 +397,7 @@
     "tab_script": {
       "category_id": "workspaces",
       "title": "Script Tab (ScriptView)",
-      "summary": "The PASCL scripting environment, with Extensions sub-tabs and an error console.",
+      "summary": "PASCL scripting environment with the 4 Extensions sub-tabs (SetupAnimation, UpdateAnimation, TidyupAnimation, Subroutines) and compilation Console.",
       "icon": "scriptview.gif",
       "tags": [
         "script",
@@ -415,35 +415,85 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Visibility:</b> the <b>Script</b> tab is hidden by default to keep the UI clean for no-code users; re-enable it anytime in <b>Settings</b>.</li><li><b>Default Read-only lock:</b> all 5 script editors start locked to protect auto-generated PASCL code; click <b>Enable editing</b> on the banner and confirm to edit manually.</li><li><b>Extensions → Script sync:</b> edits in <i>Extensions</i> sub-tabs automatically update the <i>Script</i> tab when switching back or saving <i>Project Options</i> (if auto-generate is enabled).</li><li><b>Authoring tools:</b> use <b>Insert Snippet...</b> for 10 event templates, <b>Ctrl+F</b> to find/replace, and <b>F8</b> to compile.</li></ol>",
+          "content_html": "<ol><li><b>Show the Script tab:</b> the <b>Script</b> tab is hidden by default to keep the interface clean for No-code users; enable it anytime under <b>Settings</b>.</li><li><b>Read-only protection by default:</b> all 5 editors (<i>Script</i> and the 4 <i>Extensions</i> sub-tabs) open read-only to protect auto-generated code; click <b>Enable editing</b> on the top banner and confirm to edit manually.</li><li><b>Extensions → Script sync:</b> code written in the 4 <i>Extensions</i> sub-tabs is merged automatically into the main script when switching back to <i>Script</i> or saving <i>Project Options</i> (with auto-generation enabled).</li><li><b>Editing tools:</b> click <b>Get current code</b> on the <i>Extensions</i> bar to pull the currently active generated snippet; use <b>Insert Snippet...</b> for 10 PASCL templates, <b>Ctrl+F</b> for Find &amp; Replace, <b>F8</b> to compile, and double-click any error line in the Console to jump straight to that line and column.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: editing the generated code by hand and then changing the model - the next code generation overwrites that part. Put custom code into the <i>Extensions</i> tab."
+            "Common mistake: editing generated code directly in the Script tab while auto-script is enabled — the next run or regeneration will overwrite it. Put custom code in the 4 <i>Extensions</i> sub-tabs, or switch execution mode to <i>PASCL Script</i> in Project Options."
           ]
         },
         {
-          "heading": "Script Tab Layout",
-          "content_html": "<p>The interface is split 85% / 15% by a splitter:</p><ul><li><b>Editor tabs</b>:<br>- <i>Main script</i>: the full PASCL simulation script, generated automatically from the Model tab or written by hand.<br>- <i>Extension 0..3</i>: extra script pages for helper functions or parallel test scripts.</li><li><b>Console pane</b>: Shows the compile message 'Compile successful' or the exact line and column of a syntax error.</li></ul>"
+          "heading": "The 4 Extensions Sub-tabs & Execution Lifecycle",
+          "content_html": "<p>The <b>Extensions</b> tab sits right next to <b>Script</b> and provides 4 lifecycle hooks injected into the simulation:</p>",
+          "items": [
+            {
+              "name": "SetupAnimation",
+              "description": "Runs once at simulation start (t = t0). Use it to initialize helper variables, reset initial positions/colors/visibility, or clear previous state.",
+              "item_type": "Lifecycle hook",
+              "default_val": null
+            },
+            {
+              "name": "UpdateAnimation",
+              "description": "Runs repeatedly after every time step dt during simulation. Use it to update dynamic properties, check collisions, or run per-frame custom logic.",
+              "item_type": "Lifecycle hook",
+              "default_val": null
+            },
+            {
+              "name": "TidyupAnimation",
+              "description": "Runs once when the simulation stops or finishes (reaching t_end or a Break condition). Use it for cleanup or displaying summary results.",
+              "item_type": "Lifecycle hook",
+              "default_val": null
+            },
+            {
+              "name": "Subroutines",
+              "description": "Defines shared procedures and functions for the script, as well as widget onChange event handlers for buttons and interactive controls.",
+              "item_type": "Declarations",
+              "default_val": null
+            }
+          ],
+          "tips": [
+            "Click <b>Get current code</b> above the 4 <i>Extensions</i> sub-tabs to load the active generated code (including widget onChange handlers in <i>Subroutines</i>) without manual copying."
+          ]
         },
         {
-          "heading": "Specific action buttons",
+          "heading": "Console Toolbar & Editor Utilities",
+          "content_html": "<p>Below the editors (separated by a draggable splitter), the <b>Console</b> displays compilation results, <code>print</code>/<code>println</code> output, and syntax errors (double-click an error line to jump directly to its line and column):</p>",
           "items": [
             {
               "name": "Compile (F8)",
-              "description": "Compile the whole script and load it into the PME virtual machine, ready to run."
+              "description": "Compiles the PASCL script into an AST for the PME virtual machine and records a history snapshot.",
+              "item_type": "Action",
+              "default_val": null
             },
             {
-              "name": "Font",
-              "description": "Change the font family and size of the editor area."
+              "name": "Insert Snippet...",
+              "description": "Opens a picker for 10 ready-made PASCL snippets (auto-filling real canvas widget names and required include lines).",
+              "item_type": "Action",
+              "default_val": null
             },
             {
-              "name": "History / Diff",
-              "description": "Open a dialog comparing the history of script revisions."
+              "name": "Find & Replace (Ctrl+F)",
+              "description": "Opens the inline Find & Replace bar (case sensitivity, Replace, and cancelable Replace All with atomic undo).",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "History & Log...",
+              "description": "Opens the compilation history dialog to view raw snapshots, compare line-by-line diffs, restore older code, or export a .txt log.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Font... / Clear",
+              "description": "Changes the font family/size across all 5 script editors (persisted per user); Clear empties the Console output.",
+              "item_type": "Action",
+              "default_val": null
             }
-          ]
+          ],
+          "tips": []
         },
         {
-          "heading": "Read-Only Mode & Get Current Code",
-          "content_html": "<p>While a project runs in automatic/ODE mode, <b>Script</b>, <b>Extensions</b>, and legacy <b>Event script</b> are locked read-only with a shortcut banner to <b>Project Options</b> to prevent overwriting generated code. When switching to manual scripting, click <b>Get current code</b> to copy the generated PASCL code (including Model + Event Board) as a starting point.</p>",
+          "heading": "Read-only Mode & Get Current Code",
+          "content_html": "<p>While a project runs in automatic model mode (<i>Auto</i> / <i>ODE</i>), the <b>Script</b>, <b>Extensions</b>, and legacy <b>Event script</b> panes stay read-only to prevent accidental overwrites. To switch to manual scripting, choose <i>PASCL Script</i> in <b>Project Options → General</b> and click <b>Get current code</b> to use the generated Model + Event Board code as a starting point.</p>",
           "items": [],
           "tips": []
         }
@@ -606,7 +656,7 @@
     "event_board": {
       "category_id": "workspaces",
       "title": "No-code Event Board",
-      "summary": "Build interactive button actions, target collisions, variable assignments, and simulation controls without writing PASCL code.",
+      "summary": "Build interactive button clicks, collisions, variable thresholds, timers, and simulation control without writing PASCL code.",
       "icon": "event_board.png",
       "tags": [
         "event_board",
@@ -623,16 +673,97 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open Event Board:</b> click the <b>lightning-bolt (Events)</b> icon on the Animation sub-toolbar.</li><li><b>Start from presets or from scratch:</b> pick from <b>7 built-in Behaviors</b> (such as <i>Hit target → hide, notify &amp; restart</i> or <i>Button click → change text</i>) or click <b>+ Add</b>.</li><li><b>Visual canvas picking:</b> click <b>Pick</b> to select a target widget in one click; for coordinate actions (<i>Move to / Move by</i>), an <b>interactive draggable marker + OK/Cancel bar</b> lets you fine-tune Y-up coordinates before confirming.</li><li><b>Safe live testing &amp; undo:</b> click <b>Test</b> to preview immediately, <b>Reset preview</b> to restore canvas state, <b>Apply changes</b> to save, and <b>Ctrl+Z / Ctrl+Y</b> to undo/redo rules.</li></ol>",
+          "content_html": "<ol><li><b>Open Event Board:</b> click the <b>lightning icon (Events)</b> on the Animation sub-toolbar (the window supports fullscreen maximize for editing many rules comfortably).</li><li><b>Add from presets or from scratch:</b> choose one of the <b>7 built-in Behavior presets</b> (e.g., <i>Toggle color on click</i>, <i>Collision hit → hide, notify &amp; restart</i>, <i>Periodic blink</i>) or click <b>+ Add</b>.</li><li><b>Configure When – If – Do:</b> pick one of 8 trigger types, optionally add a secondary <i>If</i> condition, and chain one or more actions; click <b>Pick</b> to select target widgets or coordinates directly on the Canvas.</li><li><b>Test, inspect Event Log &amp; Undo:</b> click <b>Test</b> to preview immediately on Canvas, check the <b>Event Log</b> tab to trace rule firings, toggle <b>Compact</b> mode to save space, and use <b>Ctrl+Z / Ctrl+Y</b> to undo anytime.</li></ol>",
+          "items": [],
           "tips": [
-            "Supported actions include color/visibility/position changes, Set variable, Simulation control (Pause/Stop/Reset/Restart), and floating Show message banners.",
-            "The legacy Event script tab inside Properties is hidden by default and only shown automatically for older files that already contain onChange scripts."
+            "The legacy Event script tab in Properties is hidden by default to avoid duplication and only appears for older projects that already contain event script code.",
+            "Switching UI language (Vietnamese / English / German) retranslates the entire Event Board, rule editor, and event log live without losing unsaved drafts."
           ]
         },
         {
-          "heading": "Filtering, Live Preview & Unified Validation",
-          "content_html": "<p>Event Board live-updates <b>On</b>, <b>Owner</b>, <b>Rule</b> (with optional <i>If</i> guard), and <b>Status</b> as you edit. Use <b>Filter</b> to focus on a specific object or the current canvas selection. Switching UI language (Vietnamese / English / German) updates the entire Event Board, Rule Editor, and Event Log live without losing unsaved drafts.</p>",
-          "items": [],
+          "heading": "8 Trigger Types (When)",
+          "content_html": "",
+          "items": [
+            {
+              "name": "Value changed",
+              "description": "Fires when a user clicks a Button or changes a Scrollbar, Checkbox, Radiobutton, Touchpad, or Input field.",
+              "item_type": "Trigger",
+              "default_val": null
+            },
+            {
+              "name": "Value condition",
+              "description": "Fires when a control's value satisfies a comparison (=, !=, >, >=, <, <=).",
+              "item_type": "Trigger",
+              "default_val": null
+            },
+            {
+              "name": "Overlap (Collision)",
+              "description": "Detects two Canvas objects overlapping in 3 modes: Enter, Stay, or Leave.",
+              "item_type": "Trigger",
+              "default_val": null
+            },
+            {
+              "name": "Variable condition",
+              "description": "Fires when a Model variable/formula meets a threshold (e.g. y <= 0, v > 10).",
+              "item_type": "Trigger",
+              "default_val": null
+            },
+            {
+              "name": "Simulation time",
+              "description": "Fires when simulation time t reaches or exceeds a chosen timestamp.",
+              "item_type": "Trigger",
+              "default_val": null
+            },
+            {
+              "name": "Timer (Periodic)",
+              "description": "Fires repeatedly at a fixed time interval (seconds) — ideal for blinking or periodic pulses.",
+              "item_type": "Trigger",
+              "default_val": null
+            },
+            {
+              "name": "On Start / On Stop",
+              "description": "Two lifecycle triggers that run once when simulation starts or stops/finishes.",
+              "item_type": "Trigger",
+              "default_val": null
+            }
+          ],
+          "tips": []
+        },
+        {
+          "heading": "14 Action Types (Do)",
+          "content_html": "",
+          "items": [
+            {
+              "name": "Text & Color (Set text, Set color, Toggle color)",
+              "description": "Updates displayed text, sets a color, or alternates between two colors (blink).",
+              "item_type": "Visual",
+              "default_val": null
+            },
+            {
+              "name": "Visibility (Set visible, Toggle visible)",
+              "description": "Shows, hides, or toggles visibility of any Canvas widget.",
+              "item_type": "Visual",
+              "default_val": null
+            },
+            {
+              "name": "Position & Rotation (Move to/by, Rotate to/by)",
+              "description": "Moves an object to a target coordinate (with draggable Pick marker + OK/Cancel), shifts relatively, or rotates.",
+              "item_type": "Geometry",
+              "default_val": null
+            },
+            {
+              "name": "Values & Variables (Set value, Set attribute, Set variable)",
+              "description": "Updates a widget's value/attribute or assigns a new value/expression to a Model variable (e.g. bounce v = -0.8*v).",
+              "item_type": "Data",
+              "default_val": null
+            },
+            {
+              "name": "Simulation Control & Message (Simulation control, Show message)",
+              "description": "Pauses, stops, resets, or restarts the simulation, and shows a floating banner notification with configurable duration.",
+              "item_type": "Control",
+              "default_val": null
+            }
+          ],
           "tips": []
         }
       ],
@@ -840,7 +971,7 @@
     "widget_arrow": {
       "category_id": "components",
       "title": "Vector & Arrow System",
-      "summary": "Component types representing velocity, acceleration and force vectors, plus vector chains.",
+      "summary": "4 vector & arrow tools on the Palette (Arrow, Vector, Chain vector, Multi vector) for forces, velocities, accelerations, and vector sums.",
       "icon": "multiarrow.gif",
       "tags": [
         "arrow",
@@ -860,54 +991,48 @@
       ],
       "sections": [
         {
-          "heading": "Step-by-step guide",
-          "content_html": "<ol><li><b>Choose a type:</b> pick <i>Arrow</i> (block arrow), <i>Vector</i> (physics arrow), <i>Chain vector</i> (head-to-tail sum), or <i>Multi vector</i> (shared-origin bundle) under <i>Shapes &amp; drawing</i>.</li><li><b>Place on Canvas:</b> click on the Canvas and drag P1 (tail) and P2 (tip).</li><li><b>Bind physical quantities:</b> open Properties → <b>Geometry</b> tab to attach P1 to a moving body and bind P2 to velocity or force components (vx, vy or Fx, Fy), or configure multiple components in <b>Elements</b> for Chain/Multi vectors.</li><li><b>Style the vector:</b> choose head/tail shapes in <b>Vector Properties</b>, tail width in <b>Anchor</b>, and colors/dashes in <b>Display</b>.</li></ol>",
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Choose a tool:</b> select <i>Arrow</i> (block arrow), <i>Vector</i> (slim physics vector), <i>Chain vector</i> (head-to-tail sum), or <i>Multi vector</i> (multiple vectors sharing an origin) under <i>Shapes &amp; drawing</i>.</li><li><b>Place on Canvas:</b> click once and drag endpoints P1 (tail) and P2 (tip).</li><li><b>Bind physical quantities:</b> open Properties → <b>Geometry</b> to attach P1 to a moving object and bind P2 to (vx, vy) or (Fx, Fy) (or use <b>Vector Properties</b> / <b>Elements</b> for Chain/Multi vector).</li><li><b>Customize appearance:</b> pick tip/tail designs in <b>Vector Properties</b>, adjust shaft width in <b>Anchor</b>, colors in <b>Display</b>, or overlay graphics in <b>Mask</b>.</li></ol>",
           "items": [],
           "tips": [
-            "Attach P1 to a moving object's Center and set P2 to Relative to P1 with (vx, vy) × Factor so the velocity arrow rides cleanly with the object!",
-            "To skin a vector with custom graphics (e.g. a wind gust instead of an arrow), open the Mask tab, link an Image or MultiImage widget, and choose Stretch or Tile with Keep upright enabled."
+            "Attach P1 to a moving body's Center and set P2 to Relative to P1 with (vx, vy) × Factor so the velocity vector follows the body continuously.",
+            "To render a vector as custom artwork (e.g., wind streaks), open the Mask tab, link an Image/MultiImage, choose Stretch or Tile, and enable Keep upright when pointing left."
           ]
         },
         {
-          "heading": "5 Vector & Arrow Types",
+          "heading": "4 Vector & Arrow Tools on the Palette",
           "content_html": "",
           "items": [
             {
-              "name": "SimpleArrowWidget",
-              "description": "Lightweight straight arrow defined by two endpoints P1–P2 for quick diagram pointers.",
-              "item_type": "Basic Arrow",
-              "default_val": ""
-            },
-            {
-              "name": "ArrowWidget",
-              "description": "Block-style arrow with customizable shaft width (Anchor tab), fill/border colors, and rotation.",
+              "name": "ArrowWidget (Arrow)",
+              "description": "Block arrow with customizable shaft breadth (Anchor / Width), fill/border colors, smooth rotation, and Bitmap Mask support.",
               "item_type": "Block Arrow",
-              "default_val": ""
+              "default_val": null
             },
             {
-              "name": "VectorWidget",
-              "description": "Slim physics vector for forces, velocities, and accelerations with 7 head/tail designs and dynamic scaling.",
+              "name": "VectorWidget (Vector)",
+              "description": "Slim physics vector for force, velocity, or acceleration with 7 tip/tail designs, dynamic scaling, and Bitmap Mask support. (Legacy SimpleArrowWidget elements in old .pap files map seamlessly here.)",
               "item_type": "Physics Vector",
-              "default_val": ""
+              "default_val": null
             },
             {
-              "name": "ChainVectorWidget",
-              "description": "Head-to-tail polygon of vectors with optional resultant sum arrow and an Image tab to attach a bitmap at the tip.",
+              "name": "ChainVectorWidget (Chain vector)",
+              "description": "Head-to-tail polygon chain of vectors with optional resultant sum, an End anchor for Relative binding, and an Image tab for tip artwork.",
               "item_type": "Vector Sum",
-              "default_val": ""
+              "default_val": null
             },
             {
-              "name": "MultiVectorWidget",
-              "description": "Manages a list of component vectors sharing one origin (Elements tab) to show multiple forces acting on a body.",
+              "name": "MultiVectorWidget (Multi vector)",
+              "description": "Manages a list of component vectors sharing a single origin (Elements tab) to visualize multiple forces on one body simultaneously.",
               "item_type": "Multi-Component",
-              "default_val": ""
+              "default_val": null
             }
           ],
           "tips": []
         },
         {
-          "heading": "7 head / tail styles for VectorWidget",
-          "content_html": "<p>The <b>Vector Properties</b> tab supports 7 distinct head and tail designs: <i>None</i>, <i>Standard arrow</i>, <i>Barbed arrow</i>, <i>Flat bar</i>, <i>Open circle</i>, <i>Left hook</i>, and <i>Right hook</i>. (Legacy <code>.pap</code> files with extended head styles remain fully supported.)</p>",
+          "heading": "7 Tip / Tail Designs for VectorWidget",
+          "content_html": "<p>The <b>Vector Properties</b> tab offers 7 clear head/tail styles: <i>None</i>, <i>Standard arrow</i>, <i>Barbed arrow</i>, <i>Flat bar</i>, <i>Hollow ring</i>, <i>Left hook</i>, and <i>Right hook</i>. (Legacy <code>.pap</code> files with extended arrowhead codes continue to render accurately.)</p>",
           "items": [],
           "tips": []
         }
@@ -1266,7 +1391,7 @@
     "widget_controls": {
       "category_id": "components",
       "title": "Interactive Control Blocks (User Controls)",
-      "summary": "Buttons, sliders, input boxes and touchpads that let users interact while the simulation runs.",
+      "summary": "6 interactive user controls (Button, Radiobuttons, Checkboxes, Scrollbar, 2D Touchpad, Input field) for adjusting parameters while a simulation runs.",
       "icon": "button.gif",
       "tags": [
         "controls",
@@ -1285,52 +1410,52 @@
       ],
       "sections": [
         {
-          "heading": "Step-by-step guide",
-          "content_html": "<ol><li><b>Choose a control:</b> pick <i>Button</i>, <i>Radiobuttons</i>, <i>Checkboxes</i>, <i>Scrollbar</i>, <i>2D Input (Touchpad)</i>, or <i>Input field</i> under <i>Input controls</i>.</li><li><b>Place on Canvas:</b> click once on the Canvas and drag handles to size comfortably.</li><li><b>Connect to Model or Events:</b> double-click to open Properties → configure Min/Max or options; link to a <b>Steer</b> block in the Model tab, reference via <b>@o.&lt;Name&gt;.value</b>, or add actions in the <b>On Change</b> tab (visual <i>Event builder</i> or <i>Advanced PASCL</i>).</li><li><b>Interact live:</b> press <b>Run (F9)</b> or switch to Presentation Mode (lock icon on the top-left) to click and drag controls while the simulation runs.</li></ol>",
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Pick a control:</b> choose <i>Button</i>, <i>Radiobuttons</i>, <i>Checkboxes</i>, <i>Scrollbar</i>, <i>2D Input (Touchpad)</i>, or <i>Input field</i> under <i>Input controls</i>.</li><li><b>Place on Canvas:</b> click once on the Canvas and drag handles to size comfortably.</li><li><b>Connect to Model or Events:</b> double-click for Properties to set Min/Max or options; feed into Model via a <b>Measure block (GUI Element mode)</b>, reference via <b>@o.&lt;Name&gt;.value</b>, or attach behavior via <b>Event Board</b> / <b>On Change</b>.</li><li><b>Interact live:</b> press <b>Run (F9)</b> or click the <b>Lock / Unlock Mode (🔓/🔒)</b> button in the <b>top-right system cluster</b> (next to Settings ⚙️) to click and drag controls interactively.</li></ol>",
           "items": [],
           "tips": [
-            "In Design mode, clicking a control selects its frame for moving/editing; lock Mode or press Run (F9) to interact with it as an end user."
+            "In Design mode, clicking a control selects it for moving/editing; switch to Presentation mode (🔒 at top-right) or run the simulation to operate it like an end user."
           ]
         },
         {
-          "heading": "6 Interactive User Controls",
-          "content_html": "<p>Each control provides a dedicated way to steer parameters live during a simulation:</p>",
+          "heading": "The 6 Interactive Controls",
+          "content_html": "<p>Each control provides a distinct live-input style during simulation:</p>",
           "items": [
             {
               "name": "Button (ButtonWidget)",
-              "description": "Push or toggle button triggering one-shot actions (e.g. Fire, Toggle trails, Reset) via the On Change tab or Event Board.",
+              "description": "Push or toggle button to trigger actions (e.g., 'Fire', 'Toggle stamps', 'Reset'). Typically wired via Event Board or On Change.",
               "item_type": "Trigger / Toggle",
-              "default_val": ""
+              "default_val": null
             },
             {
               "name": "Radiobuttons (OptionWidget)",
-              "description": "Mutually exclusive group picking 1 choice out of several options (e.g. Earth / Moon / Mars gravity).",
+              "description": "Exclusive single-choice option group (e.g., selecting Earth / Moon / Mars gravity).",
               "item_type": "Single choice",
-              "default_val": ""
+              "default_val": null
             },
             {
               "name": "Checkboxes (ChoiceWidget)",
-              "description": "Independent on/off toggles for multiple flags at once (e.g. show/hide individual force vectors).",
+              "description": "Independent multi-choice checkboxes (e.g., toggling force vectors F1, F2, friction).",
               "item_type": "Multi choice",
-              "default_val": ""
+              "default_val": null
             },
             {
               "name": "Scrollbar (ScrollbarWidget)",
-              "description": "Horizontal or vertical slider adjusting a numeric value smoothly between Min and Max while running.",
+              "description": "Horizontal or vertical continuous 1D slider between Min and Max (mass, thrust, spring stiffness).",
               "item_type": "1D Continuous",
-              "default_val": ""
+              "default_val": null
             },
             {
               "name": "2D Input (TouchpadWidget)",
-              "description": "Two-axis pad controlling an (X, Y) pair simultaneously—ideal for initial launch velocity direction and magnitude (as in kanone.pap).",
+              "description": "2D continuous pad controlling an (X, Y) pair simultaneously with an Invert Y option (matching Y-up physics axes in demos like kanone.pap).",
               "item_type": "2D Continuous",
-              "default_val": ""
+              "default_val": null
             },
             {
               "name": "Input field (EditWidget)",
-              "description": "Direct keyboard input box for entering exact numbers or text parameters.",
+              "description": "Direct keyboard input box for entering exact numerical parameters or text.",
               "item_type": "Numeric / Text",
-              "default_val": ""
+              "default_val": null
             }
           ],
           "tips": []
@@ -1482,7 +1607,7 @@
     "pm_variation": {
       "category_id": "components",
       "title": "Derivative / Rate Block (PMVariationWidget)",
-      "summary": "An intermediate block representing a first-order derivative fed into a Cumulate block.",
+      "summary": "Rate-of-change / 1st-order derivative block (d<Name>) computed from an input formula and wired into a Cumulate state block.",
       "icon": "pm_variation.gif",
       "tags": [
         "variation",
@@ -1495,14 +1620,17 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Place the block:</b> pick <i>Variation Widget</i> and put it right after the matching Cumulate block.</li><li><b>Pick the source:</b> open its dialog and select the state variable this block differentiates.</li><li><b>Connect the result:</b> drag the derivative result into the force or acceleration expression.</li><li><b>Close the loop:</b> Variation → Function → Cumulate → Variation must form a closed loop before the system can evolve on its own.</li></ol>",
+          "content_html": "<ol><li><b>Place the block:</b> select <i>Variation</i> on the Model tab and give it a clear name (PyPAKMA automatically creates the read-only derivative symbol <code>d&lt;Name&gt;</code>, e.g. naming it <code>v</code> produces <code>dv</code>).</li><li><b>Connect inputs &amp; enter formula:</b> draw arrows from input variables (e.g. <code>F</code>, <code>m</code>) into <i>Variation</i>, then double-click to enter <i>Calculation of variation</i> (e.g. <code>F / m</code>).</li><li><b>Feed into Cumulate:</b> connect an arrow from <i>Variation</i> into the target <i>Cumulate</i> block so the ODE solver integrates the state variable over each step <code>dt</code>.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: wiring the closed loop in the wrong direction raises a cycle error during compilation; check the direction of every connection."
+            "Common mistake: closing a loop made solely of Function/Variation blocks without passing through a Cumulate state block triggers an Algebraic Loop error."
           ]
         },
         {
-          "heading": "Role in the Closed Loop",
-          "content_html": "<p>Usually placed between the force computation block F and the velocity integrator v to express the relation <code>dv/dt = F/m</code>.</p>"
+          "heading": "Role in Differential Equations",
+          "content_html": "<p><b>PMVariationWidget</b> represents the right-hand side of a first-order ODE (for instance, <code>dv = F / m</code> feeding velocity <code>v</code>, or <code>dx = v</code> feeding position <code>x</code>).</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1513,7 +1641,7 @@
     "pm_measure": {
       "category_id": "components",
       "title": "Measurement Signal Block (PMMeasureWidget)",
-      "summary": "A block that receives real-time data from hardware or a simulated source.",
+      "summary": "Model block that brings live values from Animation GUI controls (Scrollbar/Button/Touchpad...) or Measle sensor channels into the physical model.",
       "icon": "pm_measure.gif",
       "tags": [
         "measure",
@@ -1527,14 +1655,30 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Place the block:</b> pick <i>Measure Widget</i>, open its dialog and choose the measurement channel or the variable to feed into the model.</li><li><b>Map it:</b> assign the measured value to a model variable so you can compare it with the simulation result.</li><li><b>Wire it:</b> drag a connection to the block that uses the measured value.</li></ol>",
+          "content_html": "<ol><li><b>Place the block:</b> select <i>Measure</i> on the Model palette, click on the Canvas, and double-click to open its properties.</li><li><b>Choose Measurement Source:</b><br>- <i>Scrollbar / Button (GUI Element):</i> bind directly to an Animation control (Scrollbar, Touchpad, Input field, Button...) — works immediately <b>with no hardware</b>.<br>- <i>Sensor Channel:</i> bind to a channel configured in <b>Measle Setup</b> (<i>Synthetic</i> generator or <i>Vernier LabPro</i> hardware).</li><li><b>Set unit &amp; connect:</b> enter <i>Unit</i> (e.g., V, m, N), enable <i>Output in animation</i> if needed, and connect an <i>Effect Arrow</i> to downstream <i>Function</i> / <i>Cumulate</i> blocks.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: the measure block stays empty because <b>Start</b> was never pressed in Measle Setup."
+            "When using <i>Sensor Channel</i>, remember to open <b>Measle Setup</b> and click <b>Start</b> before running the simulation."
           ]
         },
         {
-          "heading": "Bringing Experimental Data into the Model",
-          "content_html": "<p>Lets you compare a real sensor signal directly against the theoretical model running in parallel.</p>"
+          "heading": "Two Source Modes of PMMeasureWidget",
+          "content_html": "",
+          "items": [
+            {
+              "name": "Scrollbar / Button (GUI Element)",
+              "description": "Reads the live value of an Animation control (thread-safe during simulation), enabling real-time interactive parameter tuning via sliders or touchpads.",
+              "item_type": "No hardware",
+              "default_val": null
+            },
+            {
+              "name": "Sensor Channel (Measle)",
+              "description": "Streams live measurements from a Measle Setup channel (Synthetic waveform generator or serial Vernier LabPro sensor).",
+              "item_type": "Hardware / Synthetic",
+              "default_val": null
+            }
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1545,7 +1689,7 @@
     "pm_adopt": {
       "category_id": "components",
       "title": "Adopt / Assign Block (PMAdoptWidget)",
-      "summary": "A block that assigns variable values at event milestones.",
+      "summary": "Assignment block that copies an input value (In) into a target state variable (Out) upon a Trigger (1–4) or when a Condition expression holds.",
       "icon": "pm_adopt.gif",
       "tags": [
         "adopt",
@@ -1558,14 +1702,30 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Place the block:</b> pick <i>Adopt Widget</i> in the palette of the Model tab.</li><li><b>Pick the variables:</b> open its dialog and choose the source and the target variable that receives the value.</li><li><b>Wire it:</b> drag a connection from the source into this block; the value is taken over at the matching moment of the simulation loop.</li></ol>",
+          "content_html": "<ol><li><b>Place &amp; wire:</b> add an <i>Adopt</i> block in Model, draw an incoming arrow from the source variable (<i>In</i>) and an outgoing arrow to the target state variable (<i>Out</i>).</li><li><b>Choose Adoption Mode:</b> double-click and pick:<br>- <i>By Trigger (1–4):</i> adopts the value only when the matching <i>PMTrigger</i> channel key is pressed.<br>- <i>By Condition:</i> adopts the value whenever the logical expression (e.g. <code>t &lt; 8</code>, <code>x &lt;= 0</code>) evaluates to true.</li><li><b>Apply:</b> click <b>OK</b>; during simulation the target variable updates instantly when the trigger or condition fires.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: using Adopt instead of a direct link inside an expression. Adopt writes a value into a state variable, it does not replace a connection."
+            "Common mistake: using Adopt instead of a regular wire into a Function. Adopt is for conditional/event-based state assignment (such as reversing velocity on bounce or latching a reading)."
           ]
         },
         {
-          "heading": "Adoption Mechanism",
-          "content_html": "<p>Immediately assigns a computed value from one stream to another variable when a trigger signal arrives.</p>"
+          "heading": "Properties of PMAdoptWidget",
+          "content_html": "",
+          "items": [
+            {
+              "name": "Connections (In → Out)",
+              "description": "Automatically displays the connected source variable and destination variable.",
+              "item_type": "link",
+              "default_val": null
+            },
+            {
+              "name": "Adoption Mode (Trigger 1–4 / Condition)",
+              "description": "Choose between manual PMTrigger channel (1..4) or a validated Model-scope logical condition.",
+              "item_type": "choice / expr",
+              "default_val": null
+            }
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1576,7 +1736,7 @@
     "pm_steer": {
       "category_id": "components",
       "title": "External Steering Block (PMSteerWidget)",
-      "summary": "A block that receives user interaction from external buttons or scrollbars.",
+      "summary": "Output control / relay switching block (Bit pattern or Switch relay driven by a logical condition) for external hardware interfaces.",
       "icon": "pm_steer.gif",
       "tags": [
         "steer",
@@ -1589,14 +1749,30 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Place the block:</b> pick <i>Steer Widget</i> and click once on the canvas.</li><li><b>Pick a parameter:</b> open its dialog and choose the parameter to steer plus the steering source (a slider on the Animation tab or an expression).</li><li><b>Experiment:</b> run the simulation and change the value to watch the immediate response of the system.</li></ol>",
+          "content_html": "<ol><li><b>Place the block:</b> select <i>Steer</i> on the Model palette and wire any input variables needed by its condition.</li><li><b>Choose Control Mode:</b> double-click → pick <i>Bit pattern</i> (outputs a bit pattern from input values) or <i>Switch relay</i> (opens/closes a relay according to the <i>Relay open if</i> condition, e.g. <code>t &gt; 5</code>).</li><li><b>Expose to Animation (optional):</b> check <i>Output in animation</i> to visualize the relay state on the Animation canvas.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: Steer only affects parameters declared through it; parameters used in expressions without being declared there will not change."
+            "To adjust a Model parameter from an Animation Scrollbar or Touchpad, use a <b>Measure block (Scrollbar / Button mode)</b> rather than Steer."
           ]
         },
         {
-          "heading": "Dynamic Parameter Control",
-          "content_html": "<p>When the user drags a scrollbar on the Animation tab, the value inside PMSteerWidget is updated in the PME model immediately.</p>"
+          "heading": "Properties of PMSteerWidget",
+          "content_html": "",
+          "items": [
+            {
+              "name": "Control Mode (Bit pattern / Switch relay)",
+              "description": "Switches between binary bit-pattern output and conditional relay switching.",
+              "item_type": "choice",
+              "default_val": null
+            },
+            {
+              "name": "Relay open if (Condition)",
+              "description": "Logical condition determining when the relay opens in Switch relay mode (e.g. t > 5 or temp > 80).",
+              "item_type": "expr",
+              "default_val": null
+            }
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1607,7 +1783,7 @@
     "pm_trigger": {
       "category_id": "components",
       "title": "Threshold Trigger Block (PMTriggerWidget)",
-      "summary": "A block that detects threshold conditions (e.g. collision, amplitude exceeded) to reverse or stop.",
+      "summary": "Keyboard-activated trigger block (keys a–z) firing on trigger channel 1–4 to drive Adopt blocks during simulation.",
       "icon": "pm_trigger.gif",
       "tags": [
         "trigger",
@@ -1621,14 +1797,36 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Place the block:</b> pick <i>Trigger Widget</i> and click once on the canvas.</li><li><b>Set the threshold:</b> open its dialog and enter the threshold, the comparison direction and the action to perform when it is crossed.</li><li><b>Wire it:</b> drag a connection to the state variable to be changed (for example flip the sign of the velocity on impact).</li></ol>",
+          "content_html": "<ol><li><b>Place the block:</b> select <i>Trigger</i> on the Model palette and click on the Canvas.</li><li><b>Assign key &amp; channel:</b> double-click to pick <i>Trigger key</i> (<code>a</code> to <code>z</code>) and <i>Trigger number</i> (<code>1</code>, <code>2</code>, <code>3</code>, or <code>4</code>).</li><li><b>Pair with Adopt:</b> create an <i>Adopt</i> block set to <i>Trigger</i> mode with the matching channel <code>1..4</code>; pressing that key during simulation triggers immediate value adoption.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: the comparison direction of the threshold is inverted, so the event fires continuously; check the sign of the condition."
+            "For automatic collision or threshold detection without pressing a key, use <b>Condition</b> mode on an <i>Adopt</i> block or use the <b>Event Board</b>."
           ]
         },
         {
-          "heading": "Handling Elastic Collision Events",
-          "content_html": "<p>Used to simulate a ball bouncing off a wall (flip the sign of velocity when position x hits the wall threshold).</p>"
+          "heading": "Properties of PMTriggerWidget",
+          "content_html": "",
+          "items": [
+            {
+              "name": "Trigger key (a–z)",
+              "description": "Keyboard letter pressed during simulation to emit a manual trigger pulse.",
+              "item_type": "choice",
+              "default_val": null
+            },
+            {
+              "name": "Trigger number (1–4)",
+              "description": "Trigger channel index (1, 2, 3, or 4) matched by Adopt blocks in Trigger mode.",
+              "item_type": "int",
+              "default_val": null
+            },
+            {
+              "name": "Output in animation",
+              "description": "Exposes the trigger state for use in Animation expressions.",
+              "item_type": "bool",
+              "default_val": null
+            }
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1706,7 +1904,7 @@
     "widget_ref_graph": {
       "category_id": "components",
       "title": "Reference Graph (RefGraph)",
-      "summary": "Loads sample experimental data into the graph to compare against theoretical simulation results.",
+      "summary": "Compare experimental measurement data against theoretical simulation curves using Import Data (CSV/TSV/XLSX) and multi-curve GraphWidget.",
       "icon": "graph.gif",
       "tags": [
         "ref_graph",
@@ -1720,14 +1918,18 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Place the graph:</b> pick <i>Reference graph</i> in the <i>Gauges &amp; measurement</i> group.</li><li><b>Enter the data:</b> open Properties and type the measured points into the data table.</li><li><b>Compare:</b> select the matching model variable so it is drawn next to the measured curve.</li></ol>",
+          "content_html": "<ol><li><b>Load experimental data:</b> switch to the <b>Model</b> tab → click <b>Import Data...</b> to load a <code>CSV / TSV / Excel (.xlsx)</code> file containing measured columns (e.g., <code>t_exp</code>, <code>x_exp</code>).</li><li><b>Place a 2D Graph:</b> switch to <b>Animation</b> → place a <b>GraphWidget</b> (under <i>Gauges &amp; measurement</i>).</li><li><b>Plot both curves together:</b> right-click the graph → <b>Create curve...</b> to plot the theoretical model variable (e.g., <code>x</code>) alongside the experimental column on the same scale.</li><li><b>Fit parameters:</b> tune constants (damping, stiffness) until the simulated curve matches the experimental trace.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: different units on the two axes shift the curves apart; check the scales before drawing conclusions about the error."
+            "Note: there is no standalone 'Reference graph' button on the Animation palette; reference curve comparisons are done directly in <b>GraphWidget</b> combined with <b>Import Data</b> (legacy reference elements in older .pap files remain supported on load).",
+            "Common mistake: mismatched axis scales make curves appear offset; make sure both curves share the same <i>Scale</i> in <i>Skalen Properties</i>."
           ]
         },
         {
-          "heading": "Assessing Deviation Between Model and Reality",
-          "content_html": "<p>Load a table of sample data from a text file or a previous experiment and overlay it on the live graph, then tune damping and stiffness coefficients to match reality.</p>"
+          "heading": "Evaluating Model vs. Experimental Error",
+          "content_html": "<p>By combining imported columns with <i>Function</i> blocks in Model, you can compute a live residual <code>err = x - x_exp</code> and plot it or track it inside <b>Live Values</b>.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -1919,7 +2121,7 @@
     "dialog_properties": {
       "category_id": "dialogs",
       "title": "Properties Dialog",
-      "summary": "The central window for renaming an object and setting its coordinates, size, colour and angle.",
+      "summary": "Central dialog for renaming widgets and configuring geometry, appearance, bitmap masks, coordinates, and widget-specific options.",
       "icon": "editfield.gif",
       "tags": [
         "properties",
@@ -1929,8 +2131,8 @@
       "widget_classes": [],
       "sections": [
         {
-          "heading": "Step-by-step guide",
-          "content_html": "<ol><li><b>Open &amp; smart placement:</b> double-click a widget or right-click → <b>Properties...</b>; the dialog opens in the widest free area beside the object so it stays visible.</li><li><b>Rename &amp; show labels:</b> edit the identifier in the top <i>Name</i> field (used by <b>@o</b> references); check <b>Show all element names</b> in the footer to preview every widget name on the Canvas.</li><li><b>Standard tabs:</b> <b>Geometry</b> (P1/P2 points, X/Y formulas, rotation), <b>Display</b> (colors, dynamic color formulas, opacity, border/dashes), <b>Coordinate system</b> (attach to 2D Coordinates or Graph Scale), plus type-specific tabs (<i>Axes</i>, <i>Scale</i>, <i>Vector Properties</i>, <i>Image</i>, <i>Video</i>, <i>On Change</i>…).</li><li><b>Save or cancel safely:</b> click <b>OK</b> (with formula validation) to apply, or <b>Cancel</b> to revert all live previews.</li></ol>",
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Smart opening &amp; placement:</b> double-click a widget or right-click → <b>Properties...</b>; the dialog uses a clean compact window frame <code>[X]</code> (resizable by dragging borders without accidental fullscreen stretching) and positions itself beside the widget so it doesn't cover what you are editing.</li><li><b>Rename &amp; inspect names:</b> edit the identifier in <i>Name</i> at the top (used by <b>@o</b>); check <b>Show all element names</b> at the bottom to display every object's name on the Canvas.</li><li><b>Standard tabs:</b> <b>Geometry</b> (P1/P2/P3/Points, X/Y formulas, rotation), <b>Display</b> (fill/border colors, dynamic RGB/opacity formulas, line style), <b>Mask</b> (bitmap mask for 10 vector &amp; shape widgets), <b>Coordinate system</b> (attach to 2D Coordinates or Graph Scale), plus widget-specific tabs (<i>Axes</i>, <i>Scale</i>, <i>Arc</i>, <i>Vector Properties</i>, <i>Image</i>, <i>Video</i>, <i>On Change</i>...).</li><li><b>Safe Apply / Cancel:</b> click <b>OK</b> to save (with formula validation) or <b>Cancel</b> to restore the original state before opening.</li></ol>",
           "items": [],
           "tips": [
             "The Input Assistance button at the bottom-left activates automatically whenever the active tab contains formula fields."
@@ -2221,7 +2423,7 @@
     "dialog_project_options": {
       "category_id": "dialogs",
       "title": "Project Options Dialog",
-      "summary": "Set the time step dt, the numerical integration algorithm and simulation start-up options.",
+      "summary": "Per-project (.pap) configuration for execution mode, auto-scripting, stamping, time step dt, numerical solvers, and the 4 Extensions hooks.",
       "icon": "prjoptions.gif",
       "tags": [
         "project_options",
@@ -2234,40 +2436,49 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open:</b> click <b>Project Options (☑A/B)</b> in the Project group on the main toolbar (separate from app-wide <i>Settings ⚙️</i> on the right).</li><li><b>General tab:</b> configure auto-start on load (<i>Start script on load</i>), showing model blocks in Animation, and project-level options.</li><li><b>Calculation tab:</b> choose the numerical solver (<i>Euler</i>, <i>Euler enhanced</i>, <i>Runge-Kutta 4</i>), start time <code>t0</code>, step <code>dt</code>, <code>End time</code>, <i>Time speed-up</i>, and one of <b>3 break conditions</b>: <i>t &gt; end time</i> (shows live <code>t / t_end</code> badge and ends in <b>Finished</b> state), <i>Condition</i> (boolean expression), or <i>Never (stop manually)</i> (runs continuously until stopped).</li><li><b>Manual PASCL script projects:</b> for legacy scripted <code>.pap</code> files (such as <code>emotor.pap</code>, <code>kanone.pap</code>), the Calculation tab displays a clear notice indicating that time and stop rules are controlled by the script.</li><li><b>Apply:</b> click <b>OK</b>; changes take effect on the next run.</li></ol>",
+          "content_html": "<ol><li><b>Open:</b> click <b>Project Options (☑A/B)</b> in the Project cluster of the main toolbar (separate from app-wide <i>Settings ⚙️</i> on the right).</li><li><b>General tab:</b> configure <i>Loading</i> (run immediately on load, remember window size), <i>Script &amp; Execution</i> (<i>Auto script</i>, single vs endless loop, execution mode <i>Auto / ODE / PASCL Script</i>, <i>Number format</i>), <i>Stamping</i> (stamp every N steps &amp; clear stamps on restart), and <i>Modeling</i> (show Model diagram behind Animation).</li><li><b>Calculation tab:</b> choose the solver (<i>Euler</i>, <i>Euler, enhanced</i>, <i>Runge-Kutta</i>), start time <code>t0</code>, step <code>dt</code>, <code>End time</code>, <i>Time speed-up</i>, implicit <i>Time variable</i> (default <code>t</code>), and 1 of <b>3 break conditions</b>: <i>t &gt; end time</i>, <i>Condition</i> (logical expression), or <i>Never (stop manually)</i>.</li><li><b>Manual PASCL projects:</b> for classic script-driven <code>.pap</code> files (such as <code>emotor.pap</code> or <code>kanone.pap</code>), the Calculation tab displays an info banner noting that timing and stopping are controlled by the script.</li><li><b>Extensions tab (when shown):</b> stores the 4 PASCL lifecycle hooks (<code>SetupAnimation</code>, <code>UpdateAnimation</code>, <code>TidyupAnimation</code>, <code>Subroutines</code>) and syncs them to the Script tab on OK.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: shrinking dt too far slows the simulation down noticeably; reduce it only while the result is not yet stable.",
-            "The Extensions tab (when present in Project Options) holds 4 advanced PASCL lifecycle hooks (SetupAnimation, UpdateAnimation, TidyupAnimation, Subroutines)—beginners should prefer the visual Event Board instead."
+            "Common mistake: making dt overly tiny slows down animation significantly; only decrease dt if numerical results are unstable.",
+            "Beginners do not need <i>Extensions</i> — use the <b>Event Board</b> for visual no-code interactivity."
           ]
         },
         {
-          "heading": "Numerical Computation Parameters",
+          "heading": "Key Settings on General & Calculation Tabs",
+          "content_html": "",
           "items": [
             {
-              "name": "Start t0 / dt / End time / Speed-up",
-              "description": "Configure start time t0, integration step dt (e.g. 0.01–0.1 s), end time, and speed-up factor; the top-right badge displays live progress t / t_end.",
-              "item_type": "float",
-              "default_val": "0.01"
+              "name": "Execution mode & Auto script",
+              "description": "Choose Auto (detect automatically), ODE (model solver only), or PASCL Script (manual script); toggle Auto script to regenerate code from Model.",
+              "item_type": "choice / bool",
+              "default_val": null
+            },
+            {
+              "name": "Stamping (Every N steps / Clear on restart)",
+              "description": "Sets how many steps elapse between trail stamps for stamped objects, and whether old stamps clear automatically on restart.",
+              "item_type": "int / bool",
+              "default_val": null
+            },
+            {
+              "name": "Number format / Show Model in Animation / Auto Start",
+              "description": "Default display number format, faint Model diagram overlay behind Animation, and automatic start upon loading the .pap file.",
+              "item_type": "settings",
+              "default_val": null
+            },
+            {
+              "name": "Start t0 / dt / End time / Speed-up / Time variable",
+              "description": "Sets initial time t0, step dt, end time, playback speed multiplier, and implicit time variable name (default t); top-right canvas badge shows live t / t_end.",
+              "item_type": "float / string",
+              "default_val": null
             },
             {
               "name": "Integration & Break condition",
-              "description": "Choose Euler, enhanced Euler, or Runge-Kutta 4 solver, plus 3 stop modes: t > end time, custom Condition expression, or Never (run indefinitely).",
+              "description": "Selects Euler, Enhanced Euler, or Runge-Kutta 4, along with 3 break modes: t > end time, Condition expression, or Never (run until manually stopped).",
               "item_type": "choice",
-              "default_val": "Runge-Kutta 4"
-            },
-            {
-              "name": "Auto Start",
-              "description": "Start the simulation automatically when a project file is loaded.",
-              "item_type": "bool",
-              "default_val": "false"
-            },
-            {
-              "name": "Show Model in Animation",
-              "description": "Draw a faint block diagram of the physical model behind the Animation tab.",
-              "item_type": "bool",
-              "default_val": "false"
+              "default_val": null
             }
-          ]
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2386,7 +2597,7 @@
     "dialog_settings": {
       "category_id": "dialogs",
       "title": "Application Settings Dialog",
-      "summary": "Configure UI language, global font size, Script tab visibility, live P1/P2 evaluation, and overlay label colors.",
+      "summary": "App-wide preferences (saved per machine): language, UI font size, canvas overlay colors, Script tab visibility, default folders, printing, and window geometry.",
       "icon": "settings.png",
       "tags": [
         "settings",
@@ -2404,11 +2615,11 @@
       ],
       "sections": [
         {
-          "heading": "Step-by-step guide",
-          "content_html": "<ol><li><b>Open Settings:</b> click <b>Settings (⚙️)</b> in the <b>right-hand system cluster</b> of the main toolbar (right next to <b>Help ❓</b>, separate from per-project <i>Project Options</i>).</li><li><b>Language &amp; Font Size:</b> switch between <i>Tiếng Việt</i>, <i>English</i>, and <i>Deutsch</i> or adjust UI font size (pt) — every window (including Event Board and toolbars) updates live with no restart.</li><li><b>Script Tab (Advanced):</b> enable <i>Show Script tab</i> to inspect or manually edit PASCL code (hidden and read-only by default for safety).</li><li><b>Display &amp; Workspace Options:</b> toggle <i>Live P1/P2 point binding</i>, set default project folders, printing dialog behavior (native OS Print Dialog), and canvas tag / P1-P2 marker colors.</li></ol>",
+          "heading": "Step-by-step usage",
+          "content_html": "<ol><li><b>Open Settings:</b> click <b>Settings (⚙️)</b> in the <b>right-hand system cluster</b> of the main toolbar (right next to <b>Help ❓</b>, separate from per-project <i>Project Options</i>).</li><li><b>Language &amp; Font Size:</b> switch between <i>Tiếng Việt</i>, <i>English</i>, and <i>Deutsch</i> or adjust UI font size (pt) — every window (including Event Board and toolbars) updates live with no restart.</li><li><b>Display &amp; Canvas Overlay Colors:</b> customize <i>Element name color</i>, <i>P1/P2/P3 point marker color</i>, and toggle <i>Live P1/P2 point binding</i>.</li><li><b>Script Tab, Folders, Printing &amp; Window Memory:</b> toggle <i>Show Script tab</i> for PASCL scripting; set the default project folder (the app also <b>remembers the last Open and Save folders separately</b>); configure OS Print Dialog &amp; default printer; and enable <b>Remember window geometry</b> across sessions.</li></ol>",
           "items": [],
           "tips": [
-            "Settings are stored per user and apply across all opened projects."
+            "Settings are stored locally in QSettings for all projects and never overwrite .pap project files."
           ]
         }
       ]
@@ -2617,7 +2828,7 @@
     "pascl_syntax": {
       "category_id": "pme_simulation",
       "title": "PASCL Scripting Language Syntax",
-      "summary": "PAKMA's dedicated programming language modelled on the Pascal standard.",
+      "summary": "PAKMA's Pascal-inspired scripting language: script structure, variables, loops, widget control API, and built-in math functions.",
       "icon": "scriptview.gif",
       "tags": [
         "pascl",
@@ -2629,19 +2840,48 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Look at an example:</b> open the Script tab after building a model to see the generated structure.</li><li><b>Edit code:</b> edit inside the <i>Script</i> tab; put custom code into the <i>Extensions</i> tab so it is not overwritten on regeneration.</li><li><b>Use functions:</b> call the built-in mathematical functions (sin, cos, sqrt, log, exp, ...) and the time variable <code>t</code>.</li><li><b>Verify:</b> press <b>Compile (F8)</b> and read the console messages to fix one line at a time.</li></ol>",
+          "content_html": "<ol><li><b>Inspect generated code:</b> build a small Model diagram and open the Script tab to see the standard PASCL structure generated by PyPAKMA.</li><li><b>Place custom code safely:</b> put initialization, per-step updates, cleanup, or helpers inside the 4 <i>Extensions</i> sub-tabs (<code>SetupAnimation</code>, <code>UpdateAnimation</code>, <code>TidyupAnimation</code>, <code>Subroutines</code>).</li><li><b>Include libraries &amp; control widgets:</b> use <code>include \"lib/jpakma.inc\";</code> (or <code>pakma_events.inc</code>) and call methods on widget names such as <code>o1.setPos(x, y)</code> or <code>t1.setText(...)</code>.</li><li><b>Verify syntax:</b> press <b>Compile (F8)</b> and double-click error lines in the Console to jump straight to the exact line/column.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: using <code>^</code> for exponentiation; in PASCL use <code>**</code> or the <code>pow</code> function."
+            "Common mistake: using <code>^</code> for exponentiation inside raw PASCL code; use <code>pow(a, b)</code> or <code>a ** b</code> instead (formula fields in Properties/Model automatically normalize <code>^</code>)."
           ]
         },
         {
-          "heading": "Sample Script Structure",
-          "content_html": "<p>A standard PASCL source file simulating a harmonic pendulum oscillation:</p>",
-          "code_sample": "t0 := 0;\ndt := 0.01;\nt_end := 20.0;\nt := 0;\n\nk := 10.0;   {Spring stiffness N/m}\nm := 1.0;    {Mass kg}\nx := 5.0;    {Initial position}\nv := 0.0;    {Initial velocity}\n\nrepeat\n    F := -k * x;\n    a := F / m;\n    v := v + a * dt;\n    x := x + v * dt;\n    t := t + dt;\nuntil t >= t_end;"
+          "heading": "Sample Script Structure & Core Syntax",
+          "content_html": "<p>Minimal PASCL script simulating a harmonic oscillator with Console output:</p><pre><code>include \"lib/jpakma.inc\";\nvar t, dt, x, v, a, k, m;\n\nprocedure UpdateStep;\nbegin\n  a := -k * x / m;\n  v := v + a * dt;\n  x := x + v * dt;\n  o1.setPos(200 + x * 40, 180);\nend;\n\nbegin\n  t := 0; dt := 0.05; k := 10; m := 1; x := 2; v := 0;\n  while t &lt;= 10 do begin\n    UpdateStep;\n    println(\"t = \" + round(t * 100) / 100 + \", x = \" + x);\n    t := t + dt;\n  end;\nend.</code></pre>",
+          "items": [
+            {
+              "name": "include \"lib/...\";",
+              "description": "Loads standard include libraries from PyPAKMA_2/lib/ (jpakma.inc, const.inc, sub.inc, pakma_events.inc).",
+              "item_type": "Directive",
+              "default_val": null
+            },
+            {
+              "name": "var / := / if / while / for",
+              "description": "Variable declarations, := assignment, if ... then ... else branching, while ... do and for i := a to b do loops.",
+              "item_type": "Syntax",
+              "default_val": null
+            },
+            {
+              "name": "procedure / function",
+              "description": "Declares reusable procedures (no return value) and functions (returning via function name or return).",
+              "item_type": "Syntax",
+              "default_val": null
+            },
+            {
+              "name": "Widget & Console API",
+              "description": "Calls <Name>.setPos(x, y), setEndpoints(x1, y1, x2, y2), setText(s), setColor(r, g, b), setVisible(0/1), getValue(), stamp(); use print(...) / println(...) for Console logs.",
+              "item_type": "API",
+              "default_val": null
+            }
+          ],
+          "tips": []
         },
         {
-          "heading": "Built-in Mathematical Functions",
-          "content_html": "<p>The system provides ready-to-use real-number functions:</p><ul><li><code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>: Trigonometry (angle in radians).</li><li><code>exp(x)</code>, <code>ln(x)</code>: Base-e exponential and natural logarithm.</li><li><code>sqrt(x)</code>: Square root.</li><li><code>abs(x)</code>: Absolute value.</li><li><code>rnd()</code>: Random number in the range [0, 1].</li></ul>"
+          "heading": "Built-in Math Functions",
+          "content_html": "<p>Standard floating-point math functions and constants (trigonometric angles in radians):</p><ul><li><b>Trigonometry:</b> <code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>, <code>asin(x)</code>, <code>acos(x)</code>, <code>atan(x)</code>, <code>atan2(y, x)</code>.</li><li><b>Exponentials, roots &amp; logs:</b> <code>exp(x)</code>, <code>ln(x)</code>, <code>log10(x)</code>, <code>sqrt(x)</code>, <code>pow(a, b)</code>.</li><li><b>Rounding, comparison &amp; random:</b> <code>abs(x)</code>, <code>sign(x)</code>, <code>min(a, b)</code>, <code>max(a, b)</code>, <code>round(x)</code>, <code>int(x)</code>, <code>frac(x)</code>, <code>rnd()</code> (in [0, 1]), plus constant <code>pi</code>.</li></ul>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2652,7 +2892,7 @@
     "numerical_solvers": {
       "category_id": "pme_simulation",
       "title": "Numerical Differential Solvers",
-      "summary": "Comparing the first-order Euler method and fourth-order Runge-Kutta (RK4).",
+      "summary": "Comparison of PyPAKMA's 3 numerical ODE solvers: 1st-order Euler, 2nd-order Enhanced Euler (Heun), and 4th-order Runge-Kutta (RK4).",
       "icon": "prjoptions.gif",
       "tags": [
         "solvers",
@@ -2665,25 +2905,36 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open the options:</b> press <b>Project Options</b> and select the <i>Calculation</i> tab.</li><li><b>Pick a method:</b> Euler (fast, least accurate), enhanced Euler or Runge-Kutta (more accurate).</li><li><b>Set the parameters:</b> enter the time step dt, t0, tEnd and the break condition if needed.</li><li><b>Cross-check:</b> run the simulation with two different values of dt to estimate the numerical error.</li></ol>",
+          "content_html": "<ol><li><b>Open options:</b> click <b>Project Options</b> and switch to the <i>Calculation</i> tab.</li><li><b>Choose a solver:</b> pick <i>Euler</i> (simple for teaching), <i>Euler, enhanced</i> (balanced speed and accuracy), or <i>Runge-Kutta</i> (highest accuracy).</li><li><b>Set parameters:</b> configure <code>t0</code>, step size <code>dt</code>, <code>End time</code>, and break condition.</li><li><b>Check convergence:</b> halve <code>dt</code> and re-run; if the trajectory barely changes, the numerical solution is stable.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: using Euler with a large dt on an oscillating system makes the amplitude grow (divergence); reduce dt or switch to Runge-Kutta."
+            "Common mistake: using 1st-order Euler with a large dt on harmonic oscillators or orbital motion causes artificial amplitude growth; reduce dt or switch to <b>Runge-Kutta (RK4)</b>."
           ]
         },
         {
-          "heading": "Choosing the Right Solver",
+          "heading": "Comparing the 3 Numerical Solvers",
+          "content_html": "",
           "items": [
             {
-              "name": "Euler Scripter (1st order)",
-              "description": "A simple method: x(t+dt) = x(t) + v(t)*dt. Very fast, but in long harmonic oscillations accumulated error can make the amplitude drift upward.",
-              "item_type": "Algorithm"
+              "name": "Euler (1st Order)",
+              "description": "Advances using the slope at the start of the step: x(t + dt) = x(t) + f(t, x)·dt. Fast and transparent for lessons, but O(dt) global error causes energy drift on long oscillations.",
+              "item_type": "Algorithm",
+              "default_val": null
             },
             {
-              "name": "Runge-Kutta 4 (RK4 - recommended)",
-              "description": "Computes four coefficients k1, k2, k3, k4 per step dt. Conserves energy accurately with no phase drift in pendulum and planetary oscillation systems.",
-              "item_type": "Algorithm"
+              "name": "Euler, enhanced (Heun — 2nd Order)",
+              "description": "Takes a predictor Euler step and averages the slopes at the start and end of the interval (predictor–corrector). Significantly more accurate (O(dt²) error) while staying lightweight.",
+              "item_type": "Algorithm",
+              "default_val": null
+            },
+            {
+              "name": "Runge-Kutta (RK4 — 4th Order, recommended)",
+              "description": "Combines 4 weighted slope evaluations k1, k2, k3, k4 per step (O(dt⁴) error). Preserves energy and phase accurately for pendulums, springs, RLC circuits, and orbits.",
+              "item_type": "Algorithm",
+              "default_val": null
             }
-          ]
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2755,7 +3006,7 @@
     "oscilloscope": {
       "category_id": "measle",
       "title": "Oscilloscope",
-      "summary": "A tool to measure and display oscillating voltage signals over time or as Lissajous figures.",
+      "summary": "Real-time oscilloscope viewer (pyqtgraph) embedded in Measle Setup for inspecting sensor and Synthetic waveforms.",
       "icon": "anagauge.gif",
       "tags": [
         "oscilloscope",
@@ -2766,14 +3017,17 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open it:</b> open <b>Measle Setup</b>; the oscilloscope pane sits in the lower half of the window.</li><li><b>Pick a channel:</b> select the channel to display in the <i>Display channel</i> field.</li><li><b>Set the time window:</b> enter the <i>Time span</i> in seconds.</li><li><b>Start:</b> press <b>Start</b> to load data onto the screen.</li></ol>",
+          "content_html": "<ol><li><b>Open:</b> click <b>Measle Setup</b> on the main toolbar; the <b>Oscilloscope</b> occupies the lower half of the window (you can maximize Measle Setup fullscreen for a larger view).</li><li><b>Select channel:</b> pick the signal to display under <i>Display channel</i>.</li><li><b>Adjust time window:</b> set <i>Time span (s)</i> in seconds to control the horizontal time window.</li><li><b>Acquire &amp; inspect:</b> click <b>Start</b> to stream waveforms live; scroll to zoom and drag to pan directly on the plot.</li></ol>",
+          "items": [],
           "tips": [
-            "Common mistake: a time span that is too short makes the wave race across the screen; increase it to see a full period."
+            "Common mistake: a very small Time span causes the waveform to scroll too fast; set Time span to 2–5 periods for a clear reading."
           ]
         },
         {
-          "heading": "Exploring Wave Signals",
-          "content_html": "<p>Provides Time/Div and Volts/Div knobs just like a real oscilloscope in a physics laboratory.</p>"
+          "heading": "Inspecting Waveforms",
+          "content_html": "<p>Built on <code>pyqtgraph</code> with a live grid, automatic Y-axis scaling, and interactive mouse zoom/pan for examining amplitude and period.</p>",
+          "items": [],
+          "tips": []
         }
       ],
       "related_topics": [
@@ -2784,7 +3038,7 @@
     "shortcuts_table": {
       "category_id": "shortcuts",
       "title": "Shortcut & Canvas Navigation Reference",
-      "summary": "A complete reference of keyboard shortcuts and mouse techniques on the canvas.",
+      "summary": "Complete reference of keyboard shortcuts, Canvas mouse navigation, and Pick-mode controls.",
       "icon": "ed_Redo.gif",
       "tags": [
         "shortcuts",
@@ -2797,24 +3051,32 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Work on the canvas:</b> use the Pointer first, drag the object body, or hold <b>Shift</b>/<b>Ctrl</b> to select several objects.</li><li><b>Run a simulation:</b> <b>F9</b> runs, <b>Space</b> pauses, <b>F11</b> steps, <b>F10</b> rewinds and <b>Ctrl+R</b> resets.</li><li><b>When a shortcut does nothing:</b> click once on the canvas so the view has keyboard focus, then try again.</li></ol>",
+          "content_html": "<ol><li><b>Canvas basics:</b> use Pointer to select/move items, or hold <b>Shift</b>/<b>Ctrl</b> for multi-selection.</li><li><b>Safe saving:</b> <b>Ctrl+S</b> saves directly to the current file, <b>Ctrl+Shift+S</b> opens Save As; an asterisk <code>*</code> in the title bar marks unsaved edits and prompts before Closing, New, or Open.</li><li><b>Simulation control:</b> <b>F9</b> Run/Stop, <b>Space</b> Pause/Resume, <b>F11</b> Step, <b>F10</b> Replay, <b>Ctrl+R</b> Reset.</li><li><b>If a shortcut does not respond:</b> click once on the Canvas to give it keyboard focus and try again.</li></ol>",
+          "items": [],
           "tips": [
-            "Only the shortcuts listed here are bound; New, Open, Toggle Grid, and Help buttons have no assigned shortcut.",
-            "In Pick... mode (picking a point on the Canvas): click or drag the crosshair marker, nudge with Arrow keys (1 px) or Shift + Arrow keys (10 px), press Enter or click OK to confirm, and press Esc to cancel."
+            "Only shortcuts listed in this table are bound; New, Open, Toggle Grid, and Help currently have no keyboard shortcut.",
+            "In Pick... mode on Canvas: click or drag the crosshair to position, use Arrow keys (1 px) or Shift + Arrow keys (10 px) for fine nudging, press Enter or OK to confirm, and Esc to cancel."
           ]
         },
         {
           "heading": "File & Editing Shortcuts",
+          "content_html": "",
           "items": [
             {
-              "name": "New / Open (button)",
-              "description": "Create a blank project or open an existing (.pap, .xml) file from the toolbar (no shortcut).",
+              "name": "New / Open (buttons)",
+              "description": "Create a new project or open an existing (.pap, .xml) file from the toolbar (no shortcut).",
               "item_type": "Toolbar",
               "default_val": null
             },
             {
               "name": "Ctrl + S",
-              "description": "Save the current project.",
+              "description": "Save directly to the active project file (opens Save As automatically for untitled projects).",
+              "item_type": "Shortcut",
+              "default_val": null
+            },
+            {
+              "name": "Ctrl + Shift + S",
+              "description": "Save As...: save the project to a new .pap or .xml file.",
               "item_type": "Shortcut",
               "default_val": null
             },
@@ -2825,106 +3087,141 @@
               "default_val": null
             },
             {
-              "name": "Ctrl + Z",
-              "description": "Undo last edit.",
-              "item_type": "Shortcut",
-              "default_val": null
-            },
-            {
-              "name": "Ctrl + Y",
-              "description": "Redo last undone edit.",
+              "name": "Ctrl + Z / Ctrl + Y",
+              "description": "Undo and Redo per active tab; undoing back to the saved state clears the * dirty marker.",
               "item_type": "Shortcut",
               "default_val": null
             },
             {
               "name": "Ctrl + C / Ctrl + X / Ctrl + V",
-              "description": "Copy, Cut, and Paste selected widgets.",
+              "description": "Copy, Cut, and Paste selected objects.",
               "item_type": "Shortcut",
               "default_val": null
             },
             {
               "name": "Ctrl + D",
-              "description": "Duplicate selected widgets.",
+              "description": "Duplicate selected objects.",
               "item_type": "Shortcut",
               "default_val": null
             },
             {
               "name": "Ctrl + A",
-              "description": "Select all widgets on the active canvas.",
+              "description": "Select all widgets on the active Canvas.",
               "item_type": "Shortcut",
               "default_val": null
             },
             {
-              "name": "Toggle Grid (button)",
-              "description": "Toggle canvas alignment grid from the top button bar (no shortcut).",
-              "item_type": "Toolbar",
+              "name": "Ctrl + F",
+              "description": "Open Find & Replace inside the Script tab.",
+              "item_type": "Shortcut",
+              "default_val": null
+            },
+            {
+              "name": "Esc",
+              "description": "Cancel Pick... mode, finish drawing polygons/connections, or return to the Pointer tool.",
+              "item_type": "Shortcut",
               "default_val": null
             },
             {
               "name": "Delete",
-              "description": "Delete selected widgets.",
+              "description": "Delete the currently selected widgets or connections.",
               "item_type": "Shortcut",
               "default_val": null
             }
-          ]
+          ],
+          "tips": []
         },
         {
           "heading": "Simulation Control Shortcuts",
+          "content_html": "",
           "items": [
             {
               "name": "F8",
-              "description": "Compile the script."
+              "description": "Compile the PASCL script.",
+              "item_type": null,
+              "default_val": null
             },
             {
               "name": "F9",
-              "description": "Start the simulation (Run)."
+              "description": "Start or stop the simulation (Run / Stop).",
+              "item_type": null,
+              "default_val": null
             },
             {
               "name": "F10",
-              "description": "Play back recorded simulation frames using the Replay Bar (0.25x–8x)."
+              "description": "Replay recorded simulation frames via the Replay Bar (0.25x–8x speed).",
+              "item_type": null,
+              "default_val": null
             },
             {
               "name": "F11",
-              "description": "Step one time increment (dt)."
+              "description": "Advance by a single time step (Step dt).",
+              "item_type": null,
+              "default_val": null
             },
             {
               "name": "Space",
-              "description": "Pause or resume the simulation."
+              "description": "Pause or resume the simulation.",
+              "item_type": null,
+              "default_val": null
             },
             {
               "name": "Ctrl + R",
-              "description": "Reset the simulation back to its initial state."
+              "description": "Reset simulation back to initial design state.",
+              "item_type": null,
+              "default_val": null
             }
-          ]
+          ],
+          "tips": []
         },
         {
-          "heading": "Mouse Actions on the Canvas",
+          "heading": "Canvas Mouse Controls",
+          "content_html": "",
           "items": [
             {
-              "name": "Mouse wheel",
-              "description": "Zoom the canvas in or out around the mouse cursor."
+              "name": "Mouse Wheel",
+              "description": "Zoom in / out centered at the cursor position.",
+              "item_type": null,
+              "default_val": null
             },
             {
               "name": "Ctrl + 0",
-              "description": "Reset zoom to the default 100%."
+              "description": "Reset zoom level back to 100%.",
+              "item_type": null,
+              "default_val": null
             },
             {
-              "name": "Drag on empty area / middle button",
-              "description": "Pan the workspace (Pan Canvas)."
+              "name": "Drag empty area / Middle-drag",
+              "description": "Pan the workspace canvas.",
+              "item_type": null,
+              "default_val": null
             },
             {
-              "name": "Shift / Ctrl + drag",
-              "description": "Draw a rubber-band rectangle to select multiple objects at once."
+              "name": "Shift / Ctrl + Drag",
+              "description": "Rubber-band rectangle selection of multiple widgets.",
+              "item_type": null,
+              "default_val": null
             },
             {
-              "name": "Double-click a widget",
-              "description": "Open that widget's detailed property dialog."
+              "name": "Alt + Drag label (Model tab)",
+              "description": "Detach and reposition a Model block's name label independently of the block.",
+              "item_type": null,
+              "default_val": null
             },
             {
-              "name": "Right-click a widget",
-              "description": "Open the context menu: Rotate, Shear, Z-Order, Stamp trail, Open user guide."
+              "name": "Double-click widget",
+              "description": "Open the widget's Properties dialog (on a connection wire: insert a bend waypoint).",
+              "item_type": null,
+              "default_val": null
+            },
+            {
+              "name": "Right-click widget",
+              "description": "Open context menu: Properties..., Rotate, Shear, Z-Order, Stamp, View Documentation.",
+              "item_type": null,
+              "default_val": null
             }
-          ]
+          ],
+          "tips": []
         }
       ],
       "related_topics": [
