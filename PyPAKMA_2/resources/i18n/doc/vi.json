@@ -417,10 +417,10 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Bật hiển thị thẻ Script:</b> mặc định thẻ <b>Script</b> được ẩn để giao diện gọn cho người dùng No-code; có thể bật lại bất kỳ lúc nào trong <b>Cài đặt (Settings)</b>.</li><li><b>Chế độ chỉ đọc mặc định:</b> cả 5 trình soạn thảo (<i>Script</i> và 4 thẻ con của <i>Extensions</i>) đều khóa Read-only để bảo vệ mã tự sinh; nhấn <b>Enable editing</b> trên banner và xác nhận nếu cần sửa tay.</li><li><b>Extensions → Script:</b> mã đặt trong 4 thẻ con của <i>Extensions</i> tự động ghép vào kịch bản chính khi chuyển về thẻ <i>Script</i> hoặc lưu <i>Project Options</i> (khi bật tự sinh mã).</li><li><b>Lấy mã hiện tại &amp; Tiện ích soạn thảo:</b> nhấn <b>Get current code</b> trên thanh <i>Extensions</i> để kéo nhanh đoạn mã đang chạy của thẻ con tương ứng; nhấn <b>Insert Snippet...</b> để chèn 10 mẫu PASCL sẵn có, <b>Ctrl+F</b> để tìm/thay thế, <b>F8</b> để biên dịch và nháy đúp vào dòng lỗi ở Console để nhảy thẳng tới đúng dòng/cột lỗi.</li></ol>",
+          "content_html": "<ol><li><b>Bật hiển thị thẻ Script:</b> mặc định thẻ <b>Script</b> được ẩn để giao diện gọn cho người dùng No-code; có thể bật lại bất kỳ lúc nào trong <b>Cài đặt (Settings)</b>.</li><li><b>Xem trước tự sinh vs Sửa thủ công:</b> khi <i>Tự sinh kịch bản (Auto-generate script)</i> đang bật và dự án có khối Mô hình / onChange / Extensions, thẻ chính <i>Script</i> hiển thị ở chế độ <b>Xem trước chỉ đọc</b> (banner xanh) để tránh sửa rồi bị ghi đè khi chạy/lưu. Ngay trên banner có 2 nút 1 chạm: <b>Sửa trong Extensions</b> (nhảy thẳng sang 4 thẻ mở rộng được lưu và tự ghép) hoặc <b>Chuyển sang kịch bản thủ công</b> (xác nhận tắt tự sinh để sửa, lưu và chạy trực tiếp; có thể bấm <b>Bật lại tự sinh mã</b> bất kỳ lúc nào).</li><li><b>Extensions → Script:</b> mã đặt trong 4 thẻ con của <i>Extensions</i> tự động ghép vào kịch bản chính khi chuyển về thẻ <i>Script</i> hoặc lưu <i>Project Options</i> (khi bật tự sinh mã).</li><li><b>Lấy mã hiện tại &amp; Tiện ích soạn thảo:</b> nhấn <b>Get current code</b> trên thanh <i>Extensions</i> để kéo nhanh đoạn mã đang chạy của thẻ con tương ứng; nhấn <b>Insert Snippet...</b> để chèn 10 mẫu PASCL sẵn có vào đúng thẻ đang mở, <b>Ctrl+F</b> để tìm/thay thế, <b>F8</b> để biên dịch và nháy đúp vào dòng lỗi ở Console để nhảy thẳng tới đúng dòng/cột lỗi.</li></ol>",
           "items": [],
           "tips": [
-            "Lỗi thường gặp: sửa tay trực tiếp trong thẻ Script khi chế độ tự sinh đang bật — lần chạy hoặc sinh mã kế tiếp sẽ ghi đè. Hãy viết phần tùy biến vào 4 thẻ con của <i>Extensions</i>, hoặc chuyển chế độ chạy sang <i>Manual PASCL Script</i> trong Project Options."
+            "Mẹo chọn chế độ: muốn giữ tự động đồng bộ từ sơ đồ Mô hình nhưng vẫn thêm logic riêng, hãy chọn <b>Sửa trong Extensions</b>; chỉ chọn <b>Chuyển sang kịch bản thủ công</b> khi bạn muốn toàn quyền sửa toàn bộ mã PASCL (các thay đổi sau đó trên tab Mô hình sẽ không tự ghi đè nữa)."
           ]
         },
         {
@@ -494,8 +494,8 @@
           "tips": []
         },
         {
-          "heading": "Chế độ chỉ đọc & Lấy mã hiện tại",
-          "content_html": "<p>Khi dự án đang ở chế độ mô hình tự động (<i>Auto</i> / <i>ODE</i>), các vùng <b>Script</b>, <b>Extensions</b> và <b>Event script</b> cũ được khóa chỉ đọc để tránh vô tình làm hỏng mã tự sinh. Khi muốn chuyển sang lập trình thủ công, chọn <i>PASCL Script</i> trong <b>Project Options → General</b> và bấm <b>Get current code</b> để lấy toàn bộ mã vừa sinh từ Model + Event Board làm điểm khởi đầu.</p>",
+          "heading": "Chế độ tự sinh, Kịch bản thủ công & Lấy mã hiện tại",
+          "content_html": "<p>Khi <b>Auto-generate script</b> đang bật, thẻ chính <b>Script</b> luôn khóa chỉ đọc ở dạng xem trước trực tiếp (banner xanh) để bạn không bao giờ bị mất công sửa do ghi đè lúc chạy hoặc lưu. Dùng nút <b>Sửa trong Extensions</b> để thêm mã tùy biến an toàn (giữ nguyên qua mọi lần chạy/lưu), hoặc bấm <b>Chuyển sang kịch bản thủ công</b> ngay trên banner để tắt tự sinh và sửa trực tiếp toàn bộ kịch bản (nút <b>Bật lại tự sinh mã</b> luôn sẵn sàng nếu muốn quay về tự sinh). Với 4 thẻ <b>Extensions</b>, bấm <b>Get current code</b> để kéo nhanh đoạn mã đang chạy làm điểm khởi đầu.</p>",
           "items": [],
           "tips": []
         }

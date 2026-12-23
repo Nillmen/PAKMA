@@ -761,7 +761,8 @@ class MainView(QWidget):
             return None
         cur = outer.currentWidget()
         ext = getattr(sv, "extensions_tabs", None)
-        if ext is not None and cur is ext:
+        ext_page = getattr(sv, "extensions_page", None)
+        if ext is not None and (cur is ext or (ext_page is not None and cur is ext_page)):
             cur = ext.currentWidget()
         if isinstance(cur, QPlainTextEdit):
             return cur
@@ -922,6 +923,8 @@ class MainView(QWidget):
             import traceback
             print(f"[AutoGenScript] Error generating script from model: {e}")
             traceback.print_exc()
+        if hasattr(self.script_view, "refresh_mode_banner"):
+            self.script_view.refresh_mode_banner()
 
     def open_project_options(self):
         """Mở hộp thoại cấu hình dự án (ProjectOptionsDialog - nút prjoptions.gif)."""
@@ -1161,6 +1164,8 @@ class MainView(QWidget):
             else:
                 # Đồng bộ bản sinh tự động ở tab Script ngay sau khi lưu Extensions/Options
                 self._auto_generate_script()
+            if hasattr(self.script_view, "refresh_mode_banner"):
+                self.script_view.refresh_mode_banner()
         if getattr(self, "document", None) is not None and hasattr(self.document, "mark_dirty"):
             self.document.mark_dirty()
 
