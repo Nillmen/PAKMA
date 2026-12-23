@@ -165,20 +165,20 @@ class ScriptView(QWidget):
         self.txt_setup = QPlainTextEdit()
         self.txt_setup.setObjectName("ScriptEditor")
         self.txt_setup.setFont(editor_font)
-        self.txt_setup.setPlaceholderText(tr("ui.ph_setup", "// SetupAnimation code..."))
-        self.extensions_tabs.addTab(self.txt_setup, tr("ui.ext_setup", "SetupAnimation"))
+        self.txt_setup.setPlaceholderText(tr("ui.ph_setup", "// Setup Animation code..."))
+        self.extensions_tabs.addTab(self.txt_setup, tr("ui.ext_setup", "Setup Animation"))
 
         self.txt_update = QPlainTextEdit()
         self.txt_update.setObjectName("ScriptEditor")
         self.txt_update.setFont(editor_font)
-        self.txt_update.setPlaceholderText(tr("ui.ph_update", "// UpdateAnimation code..."))
-        self.extensions_tabs.addTab(self.txt_update, tr("ui.ext_update", "UpdateAnimation"))
+        self.txt_update.setPlaceholderText(tr("ui.ph_update", "// Update Animation code..."))
+        self.extensions_tabs.addTab(self.txt_update, tr("ui.ext_update", "Update Animation"))
 
         self.txt_tidyup = QPlainTextEdit()
         self.txt_tidyup.setObjectName("ScriptEditor")
         self.txt_tidyup.setFont(editor_font)
-        self.txt_tidyup.setPlaceholderText(tr("ui.ph_tidyup", "// TidyupAnimation code..."))
-        self.extensions_tabs.addTab(self.txt_tidyup, tr("ui.ext_tidyup", "TidyupAnimation"))
+        self.txt_tidyup.setPlaceholderText(tr("ui.ph_tidyup", "// Tidy Up Animation code..."))
+        self.extensions_tabs.addTab(self.txt_tidyup, tr("ui.ext_tidyup", "Tidy Up Animation"))
 
         self.txt_subroutines = QPlainTextEdit()
         self.txt_subroutines.setObjectName("ScriptEditor")
@@ -640,9 +640,9 @@ class ScriptView(QWidget):
                 return False
 
         tab_specs = (
-            ("setup", self.txt_setup, "setup_script", tr("ui.ext_setup", "SetupAnimation")),
-            ("update", self.txt_update, "update_script", tr("ui.ext_update", "UpdateAnimation")),
-            ("tidyup", self.txt_tidyup, "tidyup_script", tr("ui.ext_tidyup", "TidyupAnimation")),
+            ("setup", self.txt_setup, "setup_script", tr("ui.ext_setup", "Setup Animation")),
+            ("update", self.txt_update, "update_script", tr("ui.ext_update", "Update Animation")),
+            ("tidyup", self.txt_tidyup, "tidyup_script", tr("ui.ext_tidyup", "Tidy Up Animation")),
             ("subs", self.txt_subroutines, "subs_script", tr("ui.ext_subs", "Subroutines")),
         )
         idx = self.extensions_tabs.currentIndex()
@@ -1285,16 +1285,16 @@ class ScriptView(QWidget):
         self.script_tab_pane.setTabText(1, tr("ui.extensions", "Extensions"))
 
         # --- 4 tab con Extensions ---
-        self.extensions_tabs.setTabText(0, tr("ui.ext_setup", "SetupAnimation"))
-        self.extensions_tabs.setTabText(1, tr("ui.ext_update", "UpdateAnimation"))
-        self.extensions_tabs.setTabText(2, tr("ui.ext_tidyup", "TidyupAnimation"))
+        self.extensions_tabs.setTabText(0, tr("ui.ext_setup", "Setup Animation"))
+        self.extensions_tabs.setTabText(1, tr("ui.ext_update", "Update Animation"))
+        self.extensions_tabs.setTabText(2, tr("ui.ext_tidyup", "Tidy Up Animation"))
         self.extensions_tabs.setTabText(3, tr("ui.ext_subs", "Subroutines"))
 
         # --- Placeholder cua cac trinh soan thao ---
         self.text_pane.setPlaceholderText(tr("ui.ph_script", "// Enter PASCL script here..."))
-        self.txt_setup.setPlaceholderText(tr("ui.ph_setup", "// SetupAnimation code..."))
-        self.txt_update.setPlaceholderText(tr("ui.ph_update", "// UpdateAnimation code..."))
-        self.txt_tidyup.setPlaceholderText(tr("ui.ph_tidyup", "// TidyupAnimation code..."))
+        self.txt_setup.setPlaceholderText(tr("ui.ph_setup", "// Setup Animation code..."))
+        self.txt_update.setPlaceholderText(tr("ui.ph_update", "// Update Animation code..."))
+        self.txt_tidyup.setPlaceholderText(tr("ui.ph_tidyup", "// Tidy Up Animation code..."))
         self.txt_subroutines.setPlaceholderText(tr("ui.ph_subs", "// Subroutines code..."))
         self.msg_list.setPlaceholderText(tr("ui.ph_console", "Console Output / Compilation Messages..."))
 
