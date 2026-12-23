@@ -1,6 +1,6 @@
 """
-Widget dung chung cho 4 o Extensions PASCL (SetupAnimation, UpdateAnimation,
-TidyupAnimation, Subroutines) gan vao ProjectOptionsDialog (chi doc + dieu huong
+Widget dung chung cho 4 o Extensions PASCL (Setup Animation, Update Animation,
+Tidy Up Animation, Subroutines) gan vao ProjectOptionsDialog (chi doc + dieu huong
 sang Settings / tab Script) va bo loc ReadOnlyScriptRedirectFilter dung chung
 cho ca Extensions lan Event script trong Properties.
 """
@@ -207,14 +207,14 @@ class ExtensionsEditorWidget(QWidget):
         self.tabs = QTabWidget(self)
         font = QFont("Consolas", 9)
 
-        self.txt_setup = self._make_editor(font, tr("ui.ph_setup", "// SetupAnimation code..."))
-        self.txt_update = self._make_editor(font, tr("ui.ph_update", "// UpdateAnimation code..."))
-        self.txt_tidyup = self._make_editor(font, tr("ui.ph_tidyup", "// TidyupAnimation code..."))
+        self.txt_setup = self._make_editor(font, tr("ui.ph_setup", "// Setup Animation code..."))
+        self.txt_update = self._make_editor(font, tr("ui.ph_update", "// Update Animation code..."))
+        self.txt_tidyup = self._make_editor(font, tr("ui.ph_tidyup", "// Tidy Up Animation code..."))
         self.txt_subs = self._make_editor(font, tr("ui.ph_subs", "// Subroutines code..."))
 
-        self.tabs.addTab(self.txt_setup, tr("ui.ext_setup", "SetupAnimation"))
-        self.tabs.addTab(self.txt_update, tr("ui.ext_update", "UpdateAnimation"))
-        self.tabs.addTab(self.txt_tidyup, tr("ui.ext_tidyup", "TidyupAnimation"))
+        self.tabs.addTab(self.txt_setup, tr("ui.ext_setup", "Setup Animation"))
+        self.tabs.addTab(self.txt_update, tr("ui.ext_update", "Update Animation"))
+        self.tabs.addTab(self.txt_tidyup, tr("ui.ext_tidyup", "Tidy Up Animation"))
         self.tabs.addTab(self.txt_subs, tr("ui.ext_subs", "Subroutines"))
 
         editors = (self.txt_setup, self.txt_update, self.txt_tidyup, self.txt_subs)
