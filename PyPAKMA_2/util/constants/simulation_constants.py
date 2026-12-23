@@ -38,6 +38,7 @@ ATTR_FRAME_SIZE = "frameSize"
 ATTR_RESTORE_FRAME_SIZE = "restoreFrameSize"
 ATTR_RUN_LOOP = "loopMode"
 ATTR_MODEL_IN_ANIMATION = "modelInAnimation"
+ATTR_MODEL_DATA_TABLE = "modelDataTable"
 
 # Giá trị mặc định chuẩn Java JPAKMA
 DEFAULT_SIM_PROGRAM_OPTION = 0       # 0: Euler, 1: Runge-Kutta 4
@@ -61,6 +62,7 @@ TOOLTIP_SIM_RUN = "Run simulation (F9)"
 TOOLTIP_SIM_STOP = "Stop simulation (F9)"
 TOOLTIP_SIM_PAUSE = "Pause simulation (Space)"
 TOOLTIP_SIM_RESUME = "Resume simulation (Space)"
+TOOLTIP_SIM_RUN_AGAIN = "Run again from start (Space)"
 TOOLTIP_SIM_STEP = "Single step (F11)"
 TOOLTIP_SIM_REPLAY = "Replay trace (F10)"
 TOOLTIP_SIM_RESET = "Reset simulation to t0"
@@ -75,7 +77,13 @@ SHORTCUT_SIM_PAUSE = "Space"
 SIM_STATE_STOPPED = "STOPPED"
 SIM_STATE_RUNNING = "RUNNING"
 SIM_STATE_PAUSED = "PAUSED"
+SIM_STATE_FINISHED = "FINISHED"
 SIM_STATE_REPLAYING = "REPLAYING"
+
+# Break condition options (coreBreakOption)
+BREAK_OPTION_END_TIME = 0
+BREAK_OPTION_CONDITION = 1
+BREAK_OPTION_NEVER = 2
 
 # Solver Core Program Options
 SOLVER_OPT_EULER_LN = 0
@@ -140,6 +148,7 @@ LBL_TIME_SPEED_UP = "Time speed-up:"
 GRP_BREAK_CONDITION = "Break condition"
 LBL_BREAK_END = "t > end time"
 LBL_BREAK_COND = "Condition"
+LBL_BREAK_NEVER = "Never (stop manually)"
 
 GRP_IMPLICIT_VAR = "Implicit variable"
 LBL_TIME_VAR = "Time variable:"

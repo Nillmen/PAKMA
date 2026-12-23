@@ -47,9 +47,11 @@ def _help_html() -> str:
         "<h3>Tips</h3>"
         "<ul>"
         "<li>Double-click a widget to open its property dialog (the unified <b>Geometry</b> tab combines P1/P2 points and Formulas).</li>"
+        "<li>Type <b>@</b> (<b>@v</b>, <b>@f</b>, <b>@o</b>) in any formula or <i>Null point</i> field to insert variables, functions, or properties across 37 widget types.</li>"
+        "<li>In the <b>Model</b> tab, use <b>Import Data...</b> to drive simulations from a CSV/TSV/XLSX table and <b>Values...</b> to inspect/export step values.</li>"
         "<li>Use the <b>Event Board</b> on the Animation toolbar to create interactive rules without writing code.</li>"
-        "<li>The <b>Script</b> tab is hidden by default in <b>Settings</b> (and locked read-only); when enabled, it holds the <b>Compile</b> and <b>Font</b> buttons.</li>"
-        "<li>Press <b>Ctrl+S</b> to save quickly.</li>"
+        "<li>The <b>Script</b> tab is hidden by default in <b>Settings</b> (and locked read-only); when enabled, use <b>Get current code</b> to switch to manual scripting.</li>"
+        "<li>Press <b>Ctrl+S</b> to save quickly, and <b>Ctrl+R</b> to reset the simulation back to design state.</li>"
         "</ul>")
     shortcuts = tr(
         "help.shortcuts",
@@ -57,6 +59,7 @@ def _help_html() -> str:
         "<p><b>Menus &amp; commands</b></p>"
         "<table cellpadding=\"2\" cellspacing=\"0\">"
         "<tr><td><code>Ctrl+S</code></td><td>Save</td></tr>"
+        "<tr><td><code>Ctrl+Shift+S</code></td><td>Save As...</td></tr>"
         "<tr><td><code>Ctrl+P</code></td><td>Print</td></tr>"
         "<tr><td><code>Ctrl+Z</code></td><td>Undo</td></tr>"
         "<tr><td><code>Ctrl+Y</code></td><td>Redo</td></tr>"
@@ -90,14 +93,8 @@ class HelpDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setModal(True)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
-
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            css = load_stylesheet(FILE_DIALOG_QSS)
-            if css:
-                self.setStyleSheet(css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 12, 12, 12)

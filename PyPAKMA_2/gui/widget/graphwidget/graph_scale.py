@@ -86,12 +86,15 @@ class GraphScale:
         self._data_ymax = None
 
     def to_screen(self, px: float, py: float, plot_rect: QRectF) -> QPointF:
-        """Chuyển đổi tọa độ vật lý (px, py) sang tọa độ màn hình QPointF(sx, sy) trong plot_rect."""
+        """Chuyển đổi tọa độ vật lý (px, py) sang tọa độ màn hình QPointF(sx, sy) trong plot_rect.
+
+        Hỗ trợ trục đảo (x_max < x_min hoặc y_max < y_min); chỉ chặn khoảng suy biến |d| <= 1e-12.
+        """
         dx = self.x_max - self.x_min
         dy = self.y_max - self.y_min
-        if dx <= 0.0:
+        if abs(dx) <= 1e-12:
             dx = 1.0
-        if dy <= 0.0:
+        if abs(dy) <= 1e-12:
             dy = 1.0
 
         sx = plot_rect.left() + (px - self.x_min) / dx * plot_rect.width()
@@ -100,11 +103,17 @@ class GraphScale:
 
     def to_world(self, sx: float, sy: float, plot_rect: QRectF) -> Tuple[float, float]:
         """Chuyển đổi tọa độ màn hình pixel (sx, sy) sang tọa độ vật lý (px, py)."""
-        w = max(1.0, plot_rect.width())
-        h = max(1.0, plot_rect.height())
+        w = plot_rect.width() if abs(plot_rect.width()) > 1e-12 else 1.0
+        h = plot_rect.height() if abs(plot_rect.height()) > 1e-12 else 1.0
+        dx = self.x_max - self.x_min
+        dy = self.y_max - self.y_min
+        if abs(dx) <= 1e-12:
+            dx = 1.0
+        if abs(dy) <= 1e-12:
+            dy = 1.0
 
-        px = self.x_min + (sx - plot_rect.left()) / w * (self.x_max - self.x_min)
-        py = self.y_min + (plot_rect.bottom() - sy) / h * (self.y_max - self.y_min)
+        px = self.x_min + (sx - plot_rect.left()) / w * dx
+        py = self.y_min + (plot_rect.bottom() - sy) / h * dy
         return (px, py)
 
     def load_from_model(self, model, prefix: str):
@@ -262,6 +271,8 @@ class GraphScale:
         """
         if not (math.isfinite(px) and math.isfinite(py)):
             return
+        changed_x = False
+        changed_y = False
         if not getattr(self, "_auto_bounds_initialized", False):
             # Ghi nhận biên thiết kế ngay trước lần autoscale đầu tiên
             self._design_xmin = self.x_min
@@ -273,26 +284,34 @@ class GraphScale:
             self._data_xmax = px
             self._data_ymin = py
             self._data_ymax = py
+            changed_x = True
+            changed_y = True
         else:
             if self._data_xmin is None or px < self._data_xmin:
                 self._data_xmin = px
+                changed_x = True
             if self._data_xmax is None or px > self._data_xmax:
                 self._data_xmax = px
+                changed_x = True
             if self._data_ymin is None or py < self._data_ymin:
                 self._data_ymin = py
+                changed_y = True
             if self._data_ymax is None or py > self._data_ymax:
                 self._data_ymax = py
+                changed_y = True
 
-        self.x_min, self.x_max = self._compute_auto_axis(
-            self._data_xmin, self._data_xmax,
-            getattr(self, "_design_xmin", 0.0),
-            getattr(self, "_design_xmax", 1.0),
-        )
-        self.y_min, self.y_max = self._compute_auto_axis(
-            self._data_ymin, self._data_ymax,
-            getattr(self, "_design_ymin", 0.0),
-            getattr(self, "_design_ymax", 1.0),
-        )
+        if changed_x:
+            self.x_min, self.x_max = self._compute_auto_axis(
+                self._data_xmin, self._data_xmax,
+                getattr(self, "_design_xmin", 0.0),
+                getattr(self, "_design_xmax", 1.0),
+            )
+        if changed_y:
+            self.y_min, self.y_max = self._compute_auto_axis(
+                self._data_ymin, self._data_ymax,
+                getattr(self, "_design_ymin", 0.0),
+                getattr(self, "_design_ymax", 1.0),
+            )
 
     def save_to_model(self, model, prefix: str):
         """Lưu thuộc tính vào WidgetModel với tiền tố scale{index}_."""

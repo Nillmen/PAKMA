@@ -39,6 +39,9 @@ class OvalWidget(Widget):
     # Ràng buộc P1/P2 (Phase 3): oval là hình khối bbox -> dùng adapter bbox
     # (P1 = góc trên-trái, P2 = góc dưới-phải), giống rect.
     supports_point_binding = True
+    supports_image_mask = True
+    mask_kind = "shape"
+    mask_supports_clip = True
 
     # Hằng số thuộc tính XML (Ánh xạ 1:1 từ OvalWidget.java)
     ATTR_STARTANGLE = ATTR_START_ANGLE
@@ -78,6 +81,7 @@ class OvalWidget(Widget):
 
     def _load_image_from_model(self):
         """Giải mã ảnh nhúng (hex) hoặc nạp ảnh từ đường dẫn/URL (chuẩn ImageWidget.java)."""
+        self._image_pixmap = None
         if not hasattr(self, "model") or not self.model:
             return
 
@@ -106,6 +110,9 @@ class OvalWidget(Widget):
     def update_from_model(self):
         """Cập nhật lại hình học, ảnh nhúng, viền và màu sắc từ model."""
         super().update_from_model()
+        self._mask_embed_cache = None
+        self._mask_prepared_cache = None
+        self._image_pixmap = None
         self._load_image_from_model()
         if hasattr(self, "model") and self.model:
             self.border_width = border_width(self.model, 0.0)
@@ -142,23 +149,41 @@ class OvalWidget(Widget):
         aa = int(self.model.get(self.ATTR_ARCANGLE, -1)) if hasattr(self, "model") and self.model else -1
         sa = int(self.model.get(self.ATTR_STARTANGLE, 0)) if hasattr(self, "model") and self.model else 0
 
-        # 1. Nền: ảnh HOẶC màu tô + viền
-        # JPAKMA OvalWidget.java: paintComponent chi ve fill+border khi
-        # getImage()==null. Khi co image, ImageWidget.paintImage ve anh
-        # (clip oval), border bi bo qua -> Khong ve border khi co image.
-        if self._image_pixmap and not self._image_pixmap.isNull():
-            # JPAKMA OvalWidget.paintImage: clip theo duong ellipse de anh bi
-            # cat hinh bau duc (truoc day dung setClipRect -> 4 goc anh lo ra
-            # ngoai oval). save/restore de clip + opacity chi tac dong len anh.
-            painter.save()
-            clip = QPainterPath()
-            clip.addEllipse(r)
-            painter.setClipPath(clip)
-            if self.color and self.color.alpha() < 255:
-                painter.setOpacity(self.color.alpha() / 255.0)
-            painter.drawPixmap(r.toRect(), self._image_pixmap)
-            painter.restore()
-        else:
+        # 1. Nền: Bitmap Mask (Image/MultiImage liên kết hoặc ảnh nhúng) HOẶC màu tô + viền
+        from gui.util.bitmap_mask import resolve_active_mask, paint_shape_mask
+        from util.constants import MASK_MODE_CLIP, MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
+        if mask_pm is None and self._image_pixmap and not self._image_pixmap.isNull():
+            mask_pm = self._image_pixmap
+
+        def _oval_clip_path() -> QPainterPath:
+            cp = QPainterPath()
+            if aa >= 0:
+                cp.moveTo(r.center())
+                cp.arcTo(r, float(sa), float(aa))
+                cp.closeSubpath()
+            else:
+                cp.addEllipse(r)
+            return cp
+
+        def _draw_oval_border():
+            if border_w <= 0:
+                return
+            pen = QPen(b_col, border_w)
+            if dash_pattern:
+                pen.setDashPattern(dash_pattern)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            b2 = border_w / 2.0
+            r_b = r.adjusted(b2, b2, -b2, -b2)
+            if aa >= 0:
+                baa = int(self.model.get(self.ATTR_BORDERARCANGLE, aa)) if self.model else aa
+                bsa = int(self.model.get(self.ATTR_BORDERSTARTANGLE, sa)) if self.model else sa
+                painter.drawArc(r_b, int(bsa * 16), int(baa * 16))
+            else:
+                painter.drawEllipse(r_b)
+
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
             if border_w > 0:
                 pen = QPen(b_col, border_w)
                 if dash_pattern:
@@ -171,20 +196,23 @@ class OvalWidget(Widget):
 
             if aa >= 0:
                 painter.drawPie(r, int(sa * 16), int(aa * 16))
-                if border_w > 0:
-                    baa = int(self.model.get(self.ATTR_BORDERARCANGLE, aa))
-                    bsa = int(self.model.get(self.ATTR_BORDERSTARTANGLE, sa))
-                    b2 = border_w / 2.0
-                    r_arc = r.adjusted(b2, b2, -b2, -b2)
-                    painter.setBrush(Qt.BrushStyle.NoBrush)
-                    painter.drawArc(r_arc, int(bsa * 16), int(baa * 16))
+                _draw_oval_border()
             else:
                 painter.drawEllipse(r)
-                if border_w > 0:
-                    b2 = border_w / 2.0
-                    r_b = r.adjusted(b2, b2, -b2, -b2)
-                    painter.setBrush(Qt.BrushStyle.NoBrush)
-                    painter.drawEllipse(r_b)
+                _draw_oval_border()
+
+        if mask_pm is not None:
+            clip_p = _oval_clip_path() if mask_spec.mode == MASK_MODE_CLIP else None
+            # Tương thích JPAKMA: ảnh nhúng cũ trên OvalWidget (không có maskmode) vẫn cắt elip gọn
+            if clip_p is None and mask_spec.has_embedded and not (self.model and self.model.contains("maskmode")):
+                painter.save()
+                painter.setClipPath(_oval_clip_path())
+                paint_shape_mask(painter, self, mask_pm, mask_spec, r, clip_path=None)
+                painter.restore()
+            else:
+                paint_shape_mask(painter, self, mask_pm, mask_spec, r, clip_path=clip_p)
+            if mask_spec.mode == MASK_MODE_CLIP:
+                _draw_oval_border()
 
         # 3. Khung viền đứt đoạn khi được chọn
         if self.isSelected():
@@ -205,6 +233,10 @@ class OvalWidget(Widget):
 
         painter.restore()
 
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import bbox_marker_specs
+        return bbox_marker_specs(self, self.rect())
+
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho OvalWidget (Geometry, Display, Coordinate system).
         Ảnh được tách riêng sang đối tượng ImageWidget; OvalWidget vẫn giữ
@@ -212,12 +244,14 @@ class OvalWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.oval_arc_sheet import OvalArcSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(OvalArcSheet(pd))
         return pd

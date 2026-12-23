@@ -49,6 +49,20 @@ class GraphCurve:
 
         # Dữ liệu điểm số học [(x0, y0), (x1, y1), ...]
         self.points: List[Tuple[float, float]] = []
+        # Cache QPainterPath tăng dần (do GraphWidget quản lý khi vẽ).
+        self._cached_path = None
+        self._cached_path_key = None
+        self._cached_path_len: int = 0
+        self._cached_path_first = None
+        self._cached_path_last = None
+
+    def invalidate_path_cache(self):
+        """Xóa cache QPainterPath khi tập điểm bị reset hoặc thay thế."""
+        self._cached_path = None
+        self._cached_path_key = None
+        self._cached_path_len = 0
+        self._cached_path_first = None
+        self._cached_path_last = None
 
     def add_point(self, x: float, y: float):
         """Thêm một điểm tọa độ vật lý mới vào đường cong."""
@@ -57,10 +71,12 @@ class GraphCurve:
     def clear(self):
         """Xóa toàn bộ điểm dữ liệu trên đường cong."""
         self.points.clear()
+        self.invalidate_path_cache()
 
     def set_data(self, points: List[Tuple[float, float]]):
         """Gán trực tiếp mảng các điểm dữ liệu."""
         self.points = list(points)
+        self.invalidate_path_cache()
 
     def load_from_model(self, model, prefix: str):
         """Nạp thuộc tính từ WidgetModel với tiền tố curve{index}_."""

@@ -41,16 +41,8 @@ class CodeHistoryLogDialog(QDialog):
         self.setWindowTitle(tr('history.window_title', "Script Version History & Compilation Log"))
         self.resize(920, 600)
         self.setMinimumSize(750, 480)
-
-        # Nạp stylesheet từ resources/style/dialog.qss nếu app chưa nạp
-        from PyQt6.QtWidgets import QApplication
-        from util.resource_manager import load_stylesheet
-        from util.constants import FILE_DIALOG_QSS
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
-            if dlg_css:
-                self.setStyleSheet(dlg_css)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_EXPANDABLE
+        configure_dialog_window(self, mode=WINDOW_MODE_EXPANDABLE, modal=True)
 
         self._init_ui()
         self._populate_snapshots()

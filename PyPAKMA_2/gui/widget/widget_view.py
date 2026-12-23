@@ -4,7 +4,7 @@
 và vùng chọn nhiều đối tượng (Rubberband Selection).
 """
 from PyQt6.QtWidgets import QGraphicsView
-from PyQt6.QtCore import Qt, QPoint, QPointF, QRect, pyqtSignal, QEvent, QTimer
+from PyQt6.QtCore import Qt, QCoreApplication, QPoint, QPointF, QRect, pyqtSignal, QEvent, QTimer
 from PyQt6.QtGui import QPainter, QWheelEvent, QKeyEvent, QMouseEvent
 
 from util.constants import Icons, ZOOM_DEFAULT, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP_FACTOR, ZOOM_BAR_MARGIN
@@ -25,6 +25,7 @@ class WidgetView(QGraphicsView):
 
     def __init__(self, scene=None, parent=None, show_axis_hint: bool = False):
         super().__init__(scene, parent)
+        self._flushing_scene_paint = False
         self.setRenderHints(
             QPainter.RenderHint.Antialiasing |
             QPainter.RenderHint.SmoothPixmapTransform
@@ -32,6 +33,8 @@ class WidgetView(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
+        # Cache nền lưới vào pixmap để tránh vẽ lại hàng trăm đường kẻ mỗi frame animation.
+        self.setCacheMode(QGraphicsView.CacheModeFlag.CacheBackground)
         # Nhan su kien ban phim (Space de pan, Ctrl+0 de reset zoom) khi click vao canvas.
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
@@ -67,6 +70,9 @@ class WidgetView(QGraphicsView):
         # Lop phu text mo, trong suot hien thi toa do con tro (x, y) khi re tren workspace
         from gui.widget.cursor_coord_overlay import CursorCoordOverlay
         self.cursor_overlay = CursorCoordOverlay(self)
+        # Thanh goi y noi khi dang o che do chon diem/doi tuong tren canvas (tao lazy).
+        self.pick_banner = None
+        self._pick_cancel_cb = None
 
         # Lắng nghe Resize của CHÍNH viewport (không phải view) để định vị lại
         # thanh nổi mỗi khi viewport đổi kích thước do cửa sổ layout lần đầu hoặc
@@ -258,6 +264,9 @@ class WidgetView(QGraphicsView):
             if corner == "top-left":
                 x = vx + margin
                 y = vy + margin
+            elif corner == "top-center":
+                x = vx + max(margin, (vw - w) // 2)
+                y = vy + margin
             elif corner == "top-right":
                 x = vx + vw - w - margin
                 y = vy + margin
@@ -268,10 +277,13 @@ class WidgetView(QGraphicsView):
                 x = vx + margin
                 y = vy + vh - h - margin
             rect = QRect(x, y, w, h)
-            # Tranh chong lan: day len tren vat da dat, khong vuot qua dinh viewport.
+            # Tranh chong lan: day len tren (voi bottom-*) hoac xuong duoi (voi top-*).
             for other in placed:
                 if rect.intersects(other):
-                    rect.moveBottom(other.top() - margin)
+                    if corner.startswith("top-"):
+                        rect.moveTop(other.bottom() + margin)
+                    else:
+                        rect.moveBottom(other.top() - margin)
             rect.moveTop(max(vy + margin, rect.top()))
             widget.move(rect.x(), rect.y())
             placed.append(rect)
@@ -308,6 +320,83 @@ class WidgetView(QGraphicsView):
                 bar.raise_()
             self._schedule_reposition()
 
+    def set_pick_hint(self, text: str = "", *, on_cancel=None, on_confirm=None) -> None:
+        """Hiện/ẩn banner gợi ý nổi ở top-center kèm nút OK (nếu có xác nhận) và nút Hủy."""
+        self._pick_cancel_cb = on_cancel if text else None
+        self._pick_confirm_cb = on_confirm if text else None
+        banner = getattr(self, "pick_banner", None)
+        if not text:
+            if banner is not None:
+                banner.setMinimumWidth(0)
+                banner.hide()
+            return
+        from util.i18n import tr
+        if banner is None:
+            from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton
+            banner = QFrame(self)
+            banner.setObjectName("CanvasPickBanner")
+            banner.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+            banner.setCursor(Qt.CursorShape.ArrowCursor)
+            lay = QHBoxLayout(banner)
+            lay.setContentsMargins(12, 6, 8, 6)
+            lay.setSpacing(8)
+            lbl = QLabel(banner)
+            lbl.setObjectName("CanvasPickLabel")
+            btn_ok = QPushButton(banner)
+            btn_ok.setObjectName("CanvasPickOkBtn")
+            btn_ok.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_ok.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_ok.clicked.connect(self._on_pick_confirm_clicked)
+            btn_cancel = QPushButton(banner)
+            btn_cancel.setObjectName("CanvasPickCancelBtn")
+            btn_cancel.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn_cancel.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn_cancel.clicked.connect(self._on_pick_cancel_clicked)
+            lay.addWidget(lbl)
+            lay.addWidget(btn_ok)
+            lay.addWidget(btn_cancel)
+            banner._lbl = lbl
+            banner._btn_ok = btn_ok
+            banner._btn_cancel = btn_cancel
+            self.pick_banner = banner
+            self.add_floating_control(banner, margin=12, corner="top-center")
+        was_hidden = banner.isHidden()
+        banner._lbl.setText(str(text))
+        has_confirm = callable(on_confirm)
+        banner._btn_ok.setText(tr("dialog.btn_ok", "OK"))
+        banner._btn_ok.setVisible(has_confirm)
+        banner._btn_cancel.setText(tr("dialog.btn_cancel", "Cancel"))
+        if was_hidden:
+            banner.setMinimumWidth(0)
+        banner.adjustSize()
+        if has_confirm:
+            # Giữ chiều rộng không co giật khi số chữ số tọa độ (x, y) thay đổi lúc kéo marker.
+            banner.setMinimumWidth(max(banner.minimumWidth(), banner.sizeHint().width()))
+            banner.adjustSize()
+        banner.setVisible(True)
+        banner.raise_()
+        self._reposition_floating()
+
+    def _on_pick_confirm_clicked(self) -> None:
+        cb = getattr(self, "_pick_confirm_cb", None)
+        if callable(cb):
+            cb()
+            return
+        scene = self.scene()
+        confirm = getattr(scene, "confirm_canvas_pick", None)
+        if callable(confirm):
+            confirm()
+
+    def _on_pick_cancel_clicked(self) -> None:
+        cb = self._pick_cancel_cb
+        if callable(cb):
+            cb()
+            return
+        scene = self.scene()
+        cancel = getattr(scene, "cancel_canvas_pick", None)
+        if callable(cancel):
+            cancel(notify=True)
+
     def resizeEvent(self, event):
         """Giữ các điều khiển nổi bám đúng goc khi canvas bi thay doi kich thuoc."""
         super().resizeEvent(event)
@@ -322,6 +411,33 @@ class WidgetView(QGraphicsView):
         super().changeEvent(event)
         if event.type() == QEvent.Type.FontChange:
             self._schedule_reposition()
+
+    def viewportEvent(self, event):
+        """Đẩy hết MetaCall chờ của scene trước khi Qt xử lý QPaintEvent cục bộ.
+
+        Trong Qt 6, nếu lớp phủ nổi (vd SimStatusBadge cập nhật t, CursorCoordOverlay)
+        hoặc hệ điều hành gửi Paint cục bộ trong khoảng giữa lúc item.setPos()/
+        scene.update() chạy và lúc _q_emitUpdated()/_q_processDirtyItems() kịp phát,
+        QGraphicsView::viewportEvent có thể xóa cờ/vùng bẩn chờ của scene trước khi
+        vùng cũ của vật được chuyển sang viewport, để lại bóng ma pixel (vd tường và
+        bia đích trong kanone.pap).
+        """
+        if (
+            event.type() == QEvent.Type.Paint
+            and not self._flushing_scene_paint
+            and hasattr(event, "region")
+            and hasattr(event, "rect")
+        ):
+            scene = self.scene()
+            if scene is not None:
+                reg = event.region()
+                if reg.rectCount() > 1 or event.rect() != self.viewport().rect():
+                    self._flushing_scene_paint = True
+                    try:
+                        QCoreApplication.sendPostedEvents(scene, int(QEvent.Type.MetaCall))
+                    finally:
+                        self._flushing_scene_paint = False
+        return super().viewportEvent(event)
 
     def eventFilter(self, obj, event):
         """Dinh lại vị trí điều khiển nổi khi viewport Resize, an cursor_overlay khi chuot roi khoi."""
@@ -430,6 +546,13 @@ class WidgetView(QGraphicsView):
           4. Thực thi công cụ khi Toolbar đang chọn tool khác Pointer.
         """
         current_scene = self.scene()
+        if getattr(current_scene, "_pick_request", None) is not None:
+            # Khi đang pick tọa độ/đối tượng: vẫn cho pan bằng chuột giữa;
+            # chuột trái/phải chuyển thẳng xuống WidgetPanel.mousePressEvent
+            # để không nuốt click nền trống thành pan hay kích hoạt tool vẽ.
+            if event.button() != Qt.MouseButton.MiddleButton:
+                super().mousePressEvent(event)
+                return
         active_tool = getattr(current_scene, "current_tool", Icons.POINTER)
 
         # 1. Neu dang chon cong cu ve component -> mac dinh TAO doi tuong MOI
@@ -551,7 +674,7 @@ class WidgetView(QGraphicsView):
         # cursor Cross de cursor huong cua chinh diem neo (resize) tu hien, bao
         # nguoi dung noi day keo nong duoc ngay khong can doi sang mui ten.
         move_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
-        if self._is_creation_tool(move_tool):
+        if self._is_creation_tool(move_tool) and getattr(self.scene(), "_pick_request", None) is None:
             if self._handle_item_at(event.pos()) is not None:
                 self.viewport().unsetCursor()
             else:
@@ -571,8 +694,11 @@ class WidgetView(QGraphicsView):
                     scene.clearSelection()
             self._pan_should_deselect = False
             self._pan_moved = False
-            curr_tool = getattr(self.scene(), "current_tool", Icons.POINTER)
-            if curr_tool != Icons.POINTER:
+            curr_scene = self.scene()
+            curr_tool = getattr(curr_scene, "current_tool", Icons.POINTER)
+            if getattr(curr_scene, "_pick_request", None) is not None:
+                self.setCursor(Qt.CursorShape.CrossCursor)
+            elif curr_tool != Icons.POINTER:
                 self.setCursor(Qt.CursorShape.CrossCursor)
             else:
                 self.unsetCursor()

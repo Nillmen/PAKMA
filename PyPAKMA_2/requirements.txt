@@ -5,6 +5,9 @@ pyqtgraph>=0.13.3
 # Scientific Computation & Data Buffers
 numpy>=1.26.0
 
+# Experimental Data Table Import (.xlsx)
+openpyxl>=3.1.0
+
 # Hardware & Serial Sensor Communication (Vernier LabPro)
 pyserial>=3.5
 

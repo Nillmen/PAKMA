@@ -113,6 +113,8 @@ class AppSettings(QObject):
         super().__init__(parent)
         # store = object có value()/setValue() (QSettings thật hoặc kho giả trong test).
         self._store = store
+        self._cache: dict[str, Any] = {}
+        self._cache_store: Any = store
 
     @classmethod
     def get_instance(cls) -> "AppSettings":
@@ -129,21 +131,39 @@ class AppSettings(QObject):
     def store(self):
         if self._store is None or (isinstance(self._store, QObject) and sip.isdeleted(self._store)):
             self._store = QSettings(ORG_NAME, APP_NAME)
+            self._cache.clear()
+            self._cache_store = self._store
+        elif self._store is not self._cache_store:
+            self._cache.clear()
+            self._cache_store = self._store
         return self._store
 
     # ------------------------------------------------------------------
     # Lớp cơ bản
     # ------------------------------------------------------------------
     def get(self, key: str, default: Any = None) -> Any:
-        value = self.store.value(key, default)
+        store = self.store
+        # KEY_LANGUAGE do I18nManager ghi trực tiếp vào QSettings (không qua AppSettings.set).
+        if key == KEY_LANGUAGE:
+            value = store.value(key, default)
+            return default if value is None else value
+        if key in self._cache:
+            cached = self._cache[key]
+            return default if cached is None else cached
+        value = store.value(key, None)
+        self._cache[key] = value
         return default if value is None else value
 
     def set(self, key: str, value: Any) -> None:
+        store = self.store
         if value is None:
-            self.store.remove(key)
+            store.remove(key)
+            self._cache.pop(key, None)
         else:
-            self.store.setValue(key, value)
-        self.store.sync()
+            store.setValue(key, value)
+            if key != KEY_LANGUAGE:
+                self._cache[key] = value
+        store.sync()
         self.changed.emit(key)
 
     # ------------------------------------------------------------------
@@ -224,6 +244,7 @@ class AppSettings(QObject):
         enabled = bool(enabled)
         if not enabled:
             self.store.remove(KEY_WINDOW_GEOMETRY)  # tắt là xoá dữ liệu cũ
+            self._cache.pop(KEY_WINDOW_GEOMETRY, None)
         self.set(KEY_REMEMBER_WINDOW, enabled)
 
     def window_geometry(self):

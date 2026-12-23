@@ -116,6 +116,7 @@ class ClipboardManager:
 
         self._paste_count += 1
         created_widgets: List[Widget] = []
+        name_map: dict[str, str] = {}
 
         # Tính toán độ lệch vị trí (mỗi lần Paste tiếp tục dịch thêm một nấc)
         step = self._paste_count
@@ -147,6 +148,9 @@ class ClipboardManager:
 
                 # 1. Sinh tên mới duy nhất trong Scene
                 new_name = panel.generate_name(prefix)
+                old_name = str(item_data.get("name") or "").strip()
+                if old_name:
+                    name_map[old_name.lower()] = new_name
 
                 # 2. Khởi tạo Widget mới và gắn ngữ cảnh tài liệu / chế độ thiết kế
                 w = widget_cls(name=new_name)
@@ -178,7 +182,7 @@ class ClipboardManager:
                     for k, v in item_data.get("model_attrs", {}).items():
                         w.model.set(k, v)
                     w.model.name = new_name
-                    w.model.set("Name", new_name)
+                    w.model.set("name", new_name)
                     if "__NAME__" in item_data.get("model_attrs", {}):
                         w.model.set("__NAME__", new_name)
                     if "p_from_scene" in item_data and "p_to_scene" in item_data:
@@ -212,12 +216,33 @@ class ClipboardManager:
         if not created_widgets:
             return None
 
+        # Remap coordsys khi nhân bản đồng thời cả hệ trục và widget gắn kèm
+        remapped_widgets: List[Widget] = []
+        if name_map:
+            from util.constants import ATTR_COORDSYS
+            for w in created_widgets:
+                mdl = getattr(w, "model", None)
+                if mdl is None:
+                    continue
+                for key in (ATTR_COORDSYS, "coordSys"):
+                    raw_cs = mdl.get(key, None)
+                    if isinstance(raw_cs, str):
+                        mapped = name_map.get(raw_cs.strip().lower())
+                        if mapped:
+                            mdl.set(key, mapped)
+                            if w not in remapped_widgets:
+                                remapped_widgets.append(w)
+
         cmd = PasteWidgetCommand(panel, created_widgets)
         processor = getattr(panel, "command_processor", None)
         if processor:
             processor.execute(cmd)
         else:
             cmd.execute(None)
+
+        for w in remapped_widgets:
+            if hasattr(w, "update_from_model"):
+                w.update_from_model()
 
         return cmd
 

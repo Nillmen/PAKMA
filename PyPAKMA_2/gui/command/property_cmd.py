@@ -82,6 +82,30 @@ class ChangePropertyCommand(Command):
                 model.put("name", to_name)
             if hasattr(self.widget, "name"):
                 self.widget.name = to_name
+            # Lan truyền đổi tên trên các widget đang sống trên scene (gồm coordsys / _target)
+            sc = self.widget.scene() if (hasattr(self.widget, "scene") and callable(self.widget.scene)) else None
+            if sc is not None:
+                from gui.widget.widget import Widget
+                from util.math_util import rewrite_object_reference
+                from util import scene_index
+                low_from = from_name.strip().lower()
+                for it in sc.items():
+                    if not isinstance(it, Widget) or getattr(it, "model", None) is None:
+                        continue
+                    for k, v in list(it.model.data.items()):
+                        if not isinstance(v, str):
+                            continue
+                        if (k.endswith("_target") or k.lower() == "coordsys") and v.strip().lower() == low_from:
+                            nv = to_name
+                        elif low_from in v.lower():
+                            nv = rewrite_object_reference(v, from_name, to_name)
+                        else:
+                            continue
+                        if nv != v:
+                            it.model.data[k] = nv
+                            if isinstance(getattr(it.model, "properties", None), dict) and k in it.model.properties:
+                                it.model.properties[k] = nv
+                scene_index.invalidate(sc)
 
         # Cap nhat hinh hoc/thuoc tinh tu model TRUOC, roi moi phuc hoi pos
         # voi _ignore_position_change=True de itemChange khong ghi de nguoc model.data["x"/"y"].
@@ -103,6 +127,10 @@ class ChangePropertyCommand(Command):
         try:
             from gui.widget.widget import Widget
             if isinstance(self.widget, Widget):
+                if hasattr(self.widget, "apply_design_location_preview"):
+                    from util.constants import POS_SOURCE_LOCATION
+                    if not hasattr(self.widget, "effective_pos_source") or self.widget.effective_pos_source() == POS_SOURCE_LOCATION:
+                        self.widget.apply_design_location_preview()
                 Widget.cascade_formula_updates(self.widget)
         except Exception:
             pass

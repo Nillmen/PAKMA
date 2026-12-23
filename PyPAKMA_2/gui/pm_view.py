@@ -7,7 +7,8 @@ Bao gồm:
 """
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
                               QToolBar, QScrollArea, QToolButton,
-                              QFrame, QButtonGroup)
+                              QFrame, QButtonGroup, QLabel, QPushButton,
+                              QDialog)
 from PyQt6.QtCore import Qt, QSize
 
 from util.constants import (BUTTONBAR_ICON_SIZE, PALETTE_ICON_SIZE,
@@ -70,12 +71,7 @@ class PMView(QWidget):
         self.btnbar.setMovable(False)
         btnbar = self.btnbar
 
-        act_trash = btnbar.addAction(get_icon(Icons.TRASH), tr("ui.btn_delete_all", "Delete All"))
-        bind_text(act_trash, "ui.btn_delete_all", "Delete All")
-        bind_tip(act_trash, "ui.btn_delete_all_tip", "Delete all objects on this panel")
-        act_trash.triggered.connect(self.canvas_scene.delete_all)
-        self.design_buttons.append(act_trash)
-
+        # --- Hien thi ---
         act_grid = btnbar.addAction(get_icon(Icons.GRID), tr("ui.btn_grid", "Toggle Grid"))
         bind_text(act_grid, "ui.btn_grid", "Toggle Grid")
         bind_tip(act_grid, "ui.btn_grid_tip", "Toggle grid")
@@ -83,10 +79,12 @@ class PMView(QWidget):
         act_grid.setChecked(True)
         act_grid.toggled.connect(self.canvas_scene.toggle_grid)
         self.design_buttons.append(act_grid)
+        btnbar.addSeparator()
 
+        # --- Theo doi gia tri & nap bang du lieu ---
         # Nut mo bang gia tri chay cua cac khoi PM (bo sung ma JPAKMA con thieu,
         # lay y tu bang bien fpakvars.pas cua PAKMA 2002).
-        act_values = btnbar.addAction(get_icon(Icons.EVENT_LOG),
+        act_values = btnbar.addAction(get_icon(Icons.LIVE_VALUES),
                                       tr("ui.btn_live_values", "Values..."))
         bind_text(act_values, "ui.btn_live_values", "Values...")
         bind_tip(act_values, "ui.btn_live_values_tip",
@@ -94,7 +92,51 @@ class PMView(QWidget):
         act_values.triggered.connect(self._open_live_values)
         self.design_buttons.append(act_values)
 
+        self.act_import_data = btnbar.addAction(
+            get_icon(Icons.IMPORT_DATA),
+            tr("ui.btn_import_data", "Import Data..."),
+        )
+        bind_text(self.act_import_data, "ui.btn_import_data", "Import Data...")
+        bind_tip(
+            self.act_import_data,
+            "ui.btn_import_data_tip",
+            "Import a CSV/TSV/XLSX table to drive simulation instead of ODE formulas",
+        )
+        self.act_import_data.setCheckable(True)
+        self.act_import_data.triggered.connect(self._open_data_table_dialog)
+        self.design_buttons.append(self.act_import_data)
+        btnbar.addSeparator()
+
+        # --- Xoa toan bo (dat cuoi thanh sau vach ngan de tranh bam nham) ---
+        act_trash = btnbar.addAction(get_icon(Icons.TRASH), tr("ui.btn_delete_all", "Delete All"))
+        bind_text(act_trash, "ui.btn_delete_all", "Delete All")
+        bind_tip(act_trash, "ui.btn_delete_all_tip", "Delete all objects on this panel")
+        act_trash.triggered.connect(self.canvas_scene.delete_all)
+        self.design_buttons.append(act_trash)
+
         main_layout.addWidget(btnbar)
+
+        # Thanh báo ngắn gọn khi tab Model đang chạy theo bảng dữ liệu đã import.
+        self.table_banner = QFrame(self)
+        self.table_banner.setObjectName("modelDataTableBanner")
+        self.table_banner.setStyleSheet(
+            "#modelDataTableBanner { background: #EFF6FF; border-bottom: 1px solid #BFDBFE; }"
+        )
+        b_lay = QHBoxLayout(self.table_banner)
+        b_lay.setContentsMargins(10, 4, 10, 4)
+        b_lay.setSpacing(8)
+        self._table_banner_lbl = QLabel(self.table_banner)
+        self._table_banner_lbl.setStyleSheet("color: #1E3A8A; font-weight: 500;")
+        self._table_banner_btn = QPushButton(
+            tr("ui.btn_configure_data_table", "Configure..."), self.table_banner
+        )
+        bind_text(self._table_banner_btn, "ui.btn_configure_data_table", "Configure...")
+        self._table_banner_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._table_banner_btn.clicked.connect(self._open_data_table_dialog)
+        b_lay.addWidget(self._table_banner_lbl, 1)
+        b_lay.addWidget(self._table_banner_btn, 0)
+        self.table_banner.setVisible(False)
+        main_layout.addWidget(self.table_banner)
 
         # ========== 3. CONTENT AREA (Toolbar dọc trái + Canvas phải) ==========
         content_layout = QHBoxLayout()
@@ -196,6 +238,67 @@ class PMView(QWidget):
         self._live_values_dlg.raise_()
         self._live_values_dlg.activateWindow()
 
+    def _get_doc(self):
+        doc = getattr(self, "doc", None) or getattr(self, "document", None)
+        if doc is not None:
+            return doc
+        host = self.parent()
+        while host is not None and not hasattr(host, "document"):
+            host = host.parent()
+        return getattr(host, "document", None) if host is not None else None
+
+    def _open_data_table_dialog(self, _checked: bool = False):
+        """Mở hộp thoại import / cấu hình bảng dữ liệu CSV/TSV/XLSX cho tab Model."""
+        doc = self._get_doc()
+        if doc is None:
+            self._sync_data_table_banner()
+            return
+        from gui.dlg.data_table_dialog import ModelDataTableDialog
+        from model.data_table import load_model_data_table, save_model_data_table
+        from util.constants import ATTR_IMPLICIT_VARIABLE, DEFAULT_SIM_IMPLICIT_VAR
+
+        cur = load_model_data_table(doc)
+        tvar = DEFAULT_SIM_IMPLICIT_VAR
+        if getattr(doc, "settings", None) is not None:
+            tvar = doc.settings.get_string(ATTR_IMPLICIT_VARIABLE, DEFAULT_SIM_IMPLICIT_VAR) or DEFAULT_SIM_IMPLICIT_VAR
+        dlg = ModelDataTableDialog(cur, integrator_var=tvar, parent=self.window())
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            save_model_data_table(doc, dlg.result_table())
+            if hasattr(doc, "mark_dirty"):
+                doc.mark_dirty()
+        self._sync_data_table_banner()
+
+    def _sync_data_table_banner(self):
+        """Cập nhật trạng thái nút Import Data và thanh thông báo bảng đang hoạt động."""
+        doc = self._get_doc()
+        tbl = None
+        if doc is not None:
+            from model.data_table import load_model_data_table
+            tbl = load_model_data_table(doc)
+        active = bool(tbl is not None and tbl.is_active())
+        self.act_import_data.blockSignals(True)
+        try:
+            self.act_import_data.setChecked(active)
+        finally:
+            self.act_import_data.blockSignals(False)
+        if active and tbl is not None:
+            name = tbl.source_name or tr("dialog.data_table_unnamed", "Imported table")
+            cols_preview = ", ".join(tbl.variable_names()[:8])
+            if len(tbl.variable_names()) > 8:
+                cols_preview += ", ..."
+            self._table_banner_lbl.setText(
+                tr(
+                    "ui.banner_data_table_active",
+                    "Running from data table: {name} ({rows} rows) — variables: {cols}",
+                    name=name,
+                    rows=len(tbl.rows),
+                    cols=cols_preview or "-",
+                )
+            )
+            self.table_banner.setVisible(not getattr(self, "_presentation_mode", False))
+        else:
+            self.table_banner.setVisible(False)
+
     def _on_tool_finished(self):
         """Tự động chuyển về công cụ Pointer khi đặt xong Node/Arrow."""
         self.pointer_btn.setChecked(True)
@@ -289,13 +392,16 @@ class PMView(QWidget):
                     conn.set_pylons_from_points(pylon_points)
 
         self.canvas_scene.set_design_mode(True)
+        self._sync_data_table_banner()
         self.canvas_view.center_on_content()
         from PyQt6.QtCore import QTimer
         QTimer.singleShot(0, self.canvas_view.center_on_content)
 
     def set_presentation_mode(self, mode: bool):
         """Chuyển đổi giữa chế độ Thiết kế (Design Mode) và Trình chiếu / Tương tác (Presentation Mode)."""
+        self._presentation_mode = bool(mode)
         self.btnbar.setVisible(not mode)
+        self._sync_data_table_banner()
         # An TOAN BO ScrollArea (nhu Animation an palette_scroll) -> an luon nen
         # xam cua palette; neu chi an phan ben trong thi khung ScrollArea van con
         # thanh doc trang khong khi khoa (Presentation mode).

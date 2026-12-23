@@ -87,7 +87,7 @@ ATTR_ALL_DASHED = "alldashed"
 ATTR_HEAD_POS = "headpos"
 ATTR_TAIL_POS = "tailpos"
 
-# VectorWidget head/foot design types (0-7)
+# VectorWidget head/foot design types (0-6; 7 = legacy Heuer, hidden from UI)
 ARROW_DESIGN_NONE = 0
 ARROW_DESIGN_ANGLE = 1
 ARROW_DESIGN_BACKANGLE = 2
@@ -95,7 +95,7 @@ ARROW_DESIGN_FLAT = 3
 ARROW_DESIGN_RING = 4
 ARROW_DESIGN_LHOOK = 5
 ARROW_DESIGN_RHOOK = 6
-ARROW_DESIGN_HEUER = 7
+ARROW_DESIGN_HEUER = 7  # Legacy JPAKMA value; mapped to ARROW_DESIGN_ANGLE on load
 
 # VectorWidget shaft design types
 ARROW_DESIGN_SIMPLE_SHAFT = 0

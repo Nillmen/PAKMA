@@ -98,10 +98,10 @@ class MultiVectorWidget(Widget):
         alpha = self.model.get_int(ATTR_ALPHA, 255)
         self.setOpacity(max(0.0, min(1.0, float(alpha) / 255.0)))
         if hasattr(self, "setRotation"):
-            try:
-                self.setRotation(float(self.model.get("angle", 0.0) or 0.0))
-            except (TypeError, ValueError):
-                pass
+            # `angle` của MultiVectorWidget là góc mặc định (rad) của từng vector con
+            # trong _recompute_vectors(), KHÔNG phải góc xoay (độ) của cả item quanh (0, 0).
+            if abs(float(self.rotation())) > 1e-9:
+                self.setRotation(0.0)
         if not self.is_design_mode:
             self.setVisible(not self.model.get_bool("hidden", False))
         else:
@@ -126,13 +126,20 @@ class MultiVectorWidget(Widget):
 
         self.prepareGeometryChange()
 
+        coord_w = self._resolve_coord_widget()
+        frame = self._coord_frame(coord_w) if coord_w is not None else None
+
         if overrides is None and not getattr(self, "_in_init", False):
             cur = self.pos()
             if abs(cur.x()) > 1e-9 or abs(cur.y()) > 1e-9:
-                self.model.put(ATTR_FROM_X, float(self.model.get(ATTR_FROM_X, 0.0)) + cur.x())
-                self.model.put(ATTR_FROM_Y, float(self.model.get(ATTR_FROM_Y, 0.0)) + cur.y())
-                self.model.put(ATTR_TO_X, float(self.model.get(ATTR_TO_X, 100.0)) + cur.x())
-                self.model.put(ATTR_TO_Y, float(self.model.get(ATTR_TO_Y, 0.0)) + cur.y())
+                if frame is not None:
+                    dmx, dmy = frame.delta_from_scene(cur.x(), cur.y())
+                else:
+                    dmx, dmy = cur.x(), cur.y()
+                self.model.put(ATTR_FROM_X, float(self.model.get(ATTR_FROM_X, 0.0)) + dmx)
+                self.model.put(ATTR_FROM_Y, float(self.model.get(ATTR_FROM_Y, 0.0)) + dmy)
+                self.model.put(ATTR_TO_X, float(self.model.get(ATTR_TO_X, 100.0)) + dmx)
+                self.model.put(ATTR_TO_Y, float(self.model.get(ATTR_TO_Y, 0.0)) + dmy)
                 self._in_init = True
                 self.setPos(0.0, 0.0)
                 self._in_init = False
@@ -142,8 +149,14 @@ class MultiVectorWidget(Widget):
         x2 = _get_f(ATTR_TO_X, 100.0)
         y2 = _get_f(ATTR_TO_Y, 0.0)
 
-        self._p_from = QPointF(x1, y1)
-        self._p_to = QPointF(x2, y2)
+        def _to_scene_pt(wx: float, wy: float) -> QPointF:
+            if frame is None:
+                return QPointF(wx, wy)
+            sx, sy = frame.to_scene(wx, wy)
+            return QPointF(sx, sy)
+
+        self._p_from = _to_scene_pt(x1, y1)
+        self._p_to = _to_scene_pt(x2, y2)
 
         count = _get_i(ATTR_COUNT, 5)
         if count < 0:
@@ -198,10 +211,11 @@ class MultiVectorWidget(Widget):
         self._vectors.clear()
         self._tips.clear()
 
-        min_x = min(x1, x2)
-        max_x = max(x1, x2)
-        min_y = min(y1, y2)
-        max_y = max(y1, y2)
+        min_x = min(self._p_from.x(), self._p_to.x())
+        max_x = max(self._p_from.x(), self._p_to.x())
+        min_y = min(self._p_from.y(), self._p_to.y())
+        max_y = max(self._p_from.y(), self._p_to.y())
+        sin_sign = 1.0 if (frame is not None and frame.sy < 0.0) else -1.0
 
         for i in range(count):
             xf = x1 + (dx * (i + offset)) / divisions
@@ -241,19 +255,19 @@ class MultiVectorWidget(Widget):
                     yt = yf + (-rx * si + ry * co)
                 else:
                     xt = xf + length * math.cos(phi)
-                    yt = yf - length * math.sin(phi)
+                    yt = yf + sin_sign * length * math.sin(phi)
 
             vec_col = get_color(self.model, f"color{i}", default_color)
-            foot_pt = QPointF(xf, yf)
-            tip_pt = QPointF(xt, yt)
+            foot_pt = _to_scene_pt(xf, yf)
+            tip_pt = _to_scene_pt(xt, yt)
 
             self._vectors.append((foot_pt, tip_pt, vec_col))
             self._tips.append(tip_pt)
 
-            min_x = min(min_x, xf, xt)
-            max_x = max(max_x, xf, xt)
-            min_y = min(min_y, yf, yt)
-            max_y = max(max_y, yf, yt)
+            min_x = min(min_x, foot_pt.x(), tip_pt.x())
+            max_x = max(max_x, foot_pt.x(), tip_pt.x())
+            min_y = min(min_y, foot_pt.y(), tip_pt.y())
+            max_y = max(max_y, foot_pt.y(), tip_pt.y())
 
         # Cập nhật thứ tự lớp (zorder)
         z = self.model.get_int(ATTR_ZORDER, None)
@@ -306,13 +320,30 @@ class MultiVectorWidget(Widget):
             return self.mapToScene(self._p_from)
         if prop in ("endx", "endy", "end"):
             return self.mapToScene(self._p_to)
-        if prop in ("middlex", "middley", "middle"):
+        if prop in ("center", "middlex", "middley", "middle"):
             mid = QPointF(
                 (self._p_from.x() + self._p_to.x()) / 2.0,
                 (self._p_from.y() + self._p_to.y()) / 2.0,
             )
             return self.mapToScene(mid)
         return super().get_anchor_scene_pos(anchor)
+
+    def relative_ref_points(self) -> list:
+        return [
+            ("P1", "P1 (Start)"),
+            ("Center", "Center (Middle)"),
+            ("P2", "P2 (End)"),
+        ]
+
+    def canonical_ref_point(self, ref_point: str) -> str:
+        low = (ref_point or "").strip().lower()
+        if low == "start":
+            return "P1"
+        if low == "end":
+            return "P2"
+        if low == "middle":
+            return "Center"
+        return (ref_point or "").strip()
 
     def boundingRect(self) -> QRectF:
         """Khu vực bao quanh động bao phủ toàn bộ đường chuẩn, các thân vector và ngọn."""
@@ -478,6 +509,10 @@ class MultiVectorWidget(Widget):
             self.update_from_model()
 
         super().mouseReleaseEvent(event)
+
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import segment_marker_specs
+        return segment_marker_specs(self, self._p_from, self._p_to)
 
     def create_property_dialog(self, parent=None):
         """Hộp thoại thuộc tính cho MultiVectorWidget.

@@ -39,12 +39,12 @@ def to_qcolor(val, default=None):
     if isinstance(val, (int, float)):
         return decode_color_int(int(val))
     if isinstance(val, str):
+        if val.startswith("#") or val.isalpha():
+            return QColor(val)
         try:
             return decode_color_int(int(val))
         except ValueError:
             pass
-        if val.startswith("#") or val.isalpha():
-            return QColor(val)
     if isinstance(val, (tuple, list)) and len(val) >= 3:
         return QColor(*val)
     return default

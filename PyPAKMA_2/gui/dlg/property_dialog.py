@@ -3,11 +3,12 @@
 Hộp thoại cấu hình thuộc tính đa tab cho các đối tượng Animation Widget trên Canvas.
 """
 from typing import List, Optional
+from PyQt6 import sip
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
+    QApplication, QDialog, QVBoxLayout, QHBoxLayout, QTabWidget,
     QPushButton, QWidget, QLabel, QLineEdit, QMessageBox, QCheckBox
 )
-from PyQt6.QtCore import Qt, QPointF, QTimer
+from PyQt6.QtCore import Qt, QEventLoop, QPointF, QTimer
 
 from model.widget_model import WidgetModel
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
@@ -66,6 +67,7 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self._initial_rotation = float(self.widget.rotation()) if (self.widget and hasattr(self.widget, "rotation")) else 0.0
         self._initial_shear = float(getattr(self.widget, "_shear_deg", 0.0)) if self.widget else 0.0
         self.sheets: List[PropertyDialogSheet] = []
+        self._last_coord_frame = None
 
         # 1. Cấu hình cửa sổ (giới hạn kích thước theo màn hình khả dụng)
         name = model.name if hasattr(model, "name") and model.name else "Widget"
@@ -73,18 +75,9 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         init_size, min_size = compute_bounded_dialog_size(dialog_available_bounds(self))
         self.setMinimumSize(min_size)
         self.resize(init_size)
-        self.setModal(True)
+        from gui.util.window_chrome import configure_dialog_window, WINDOW_MODE_COMPACT
+        configure_dialog_window(self, mode=WINDOW_MODE_COMPACT, modal=True)
         self._positioned_once = False
-
-        # Nạp stylesheet từ resources/style/dialog.qss nếu app chưa nạp
-        from PyQt6.QtWidgets import QApplication
-        from util.resource_manager import load_stylesheet
-        from util.constants import FILE_DIALOG_QSS
-        app = QApplication.instance()
-        if app and not app.styleSheet():
-            dlg_css = load_stylesheet(FILE_DIALOG_QSS)
-            if dlg_css:
-                self.setStyleSheet(dlg_css)
 
         # 2. Bố cục chính
         main_layout = QVBoxLayout(self)
@@ -168,6 +161,71 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
     def get_model(self) -> WidgetModel:
         return self.model
+
+    def _find_coordsys_sheet(self):
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        for sheet in self.sheets:
+            if isinstance(sheet, CoordinateSystemSheet):
+                return sheet
+        return None
+
+    def active_coordsys_key(self) -> tuple[str, int]:
+        """Khóa hệ tọa độ đang hoạt động (ưu tiên lựa chọn pending trên CoordinateSystemSheet)."""
+        cs_sheet = self._find_coordsys_sheet()
+        if cs_sheet is not None:
+            return cs_sheet.selected_coordsys()
+        if self.model is not None:
+            from util.constants import ATTR_COORDSYS, ATTR_COORDSYS_IDX
+            cs = str(self.model.get(ATTR_COORDSYS) or self.model.get("coordSys") or "").strip()
+            if cs:
+                raw_idx = self.model.get(ATTR_COORDSYS_IDX, None)
+                try:
+                    idx = int(raw_idx) if raw_idx is not None else -1
+                except (TypeError, ValueError):
+                    idx = -1
+                return (cs, idx)
+        return ("", -1)
+
+    def _resolve_frame_for_key(self, cs_name: str, scale_idx: int):
+        from util.coord_convention import CoordFrame
+        clean = str(cs_name or "").strip()
+        if not clean:
+            return CoordFrame.screen()
+        scene = self.scene
+        if self.widget is not None and hasattr(self.widget, "scene"):
+            try:
+                scene = self.widget.scene() or scene
+            except Exception:
+                pass
+        if scene is not None:
+            from util import scene_index
+            cw = scene_index.find_widget(scene, clean)
+            if cw is not None and cw is not self.widget:
+                idx = int(scale_idx) if int(scale_idx) >= 0 else 0
+                if hasattr(cw, "coord_frame"):
+                    return cw.coord_frame(idx)
+                if self.widget is not None and hasattr(self.widget, "_coord_frame"):
+                    return self.widget._coord_frame(cw, idx)
+        return CoordFrame.screen()
+
+    def active_coord_frame(self):
+        """CoordFrame đang hoạt động trong hộp thoại (ưu tiên pending từ CoordinateSystemSheet)."""
+        cs, idx = self.active_coordsys_key()
+        return self._resolve_frame_for_key(cs, idx)
+
+    def _on_coordsys_changed(self, cs_name: str, scale_idx: int):
+        from util.coord_convention import CoordFrame
+        old_frame = self._last_coord_frame if self._last_coord_frame is not None else CoordFrame.screen()
+        new_frame = self._resolve_frame_for_key(cs_name, scale_idx)
+        self._last_coord_frame = new_frame
+        for sheet in self.sheets:
+            if hasattr(sheet, "on_coordsys_changed") and callable(sheet.on_coordsys_changed):
+                sheet.on_coordsys_changed(old_frame, new_frame)
+
+    def _on_mask_state_changed(self, active: bool, mode: str, tint: bool):
+        for sheet in self.sheets:
+            if hasattr(sheet, "set_mask_override") and callable(sheet.set_mask_override):
+                sheet.set_mask_override(active, mode, tint)
 
     def all_point_sheets(self, built_only: bool = False) -> list:
         """Trả về tất cả PointBindingSheet thuộc hộp thoại này (kể cả khi nhúng trong OrtSheet).
@@ -304,6 +362,18 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
         sheet.load_properties(self.model)
         if hasattr(sheet, "bind_formula_contexts"):
             sheet.bind_formula_contexts()
+        if hasattr(sheet, "coordsys_changed"):
+            self._last_coord_frame = self.active_coord_frame()
+            sheet.coordsys_changed.connect(self._on_coordsys_changed)
+        if hasattr(sheet, "mask_state_changed"):
+            sheet.mask_state_changed.connect(self._on_mask_state_changed)
+            if hasattr(sheet, "current_mask_state"):
+                self._on_mask_state_changed(*sheet.current_mask_state())
+        elif hasattr(sheet, "set_mask_override"):
+            for existing in self.sheets:
+                if existing is not sheet and hasattr(existing, "current_mask_state"):
+                    sheet.set_mask_override(*existing.current_mask_state())
+                    break
 
         # Do chieu ngang dialog theo noi dung sheet moi chen: QScrollArea khong
         # lan chieu rong widget con, nen tu do va dang ky LayoutRequest cua no.
@@ -506,8 +576,19 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
 
             if self.widget and hasattr(self.widget, "name"):
                 self.widget.name = new_name
+                if hasattr(self.widget, "_refresh_coord_frame"):
+                    self.widget._refresh_coord_frame()
+                elif hasattr(self.widget, "_refresh_coord_frames"):
+                    self.widget._refresh_coord_frames()
             if self.parent() and hasattr(self.parent(), "name"):
                 self.parent().name = new_name
+            from util import scene_index
+            scene_index.invalidate(self.scene)
+            if self.widget is not None and hasattr(self.widget, "scene"):
+                try:
+                    scene_index.invalidate(self.widget.scene())
+                except Exception:
+                    pass
             self.setWindowTitle(f"{tr('dialog.properties_of', TITLE_PROPERTIES_OF)}{new_name}")
 
         if doc and hasattr(doc, "transaction"):
@@ -545,8 +626,8 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
             for k, v in list(it.model.data.items()):
                 if not isinstance(v, str):
                     continue
-                # Khoá target của P1/P2 lưu tên trần (vd p1_target='rect2').
-                if k.endswith("_target") and v.strip().lower() == low_old:
+                # Khoá target của P1/P2 và coordsys lưu tên trần (vd p1_target='rect2', coordsys='ax1').
+                if (k.endswith("_target") or k.lower() == "coordsys") and v.strip().lower() == low_old:
                     nv = new_name
                 elif low_old in v.lower():
                     nv = rewrite_object_reference(v, old_name, new_name)
@@ -556,14 +637,148 @@ class PropertyDialog(DialogWidthAutoFitMixin, QDialog):
                     it.model.data[k] = nv
                     if k in it.model.properties:
                         it.model.properties[k] = nv
+        from util import scene_index
+        scene_index.invalidate(scene)
 
     def save_properties(self):
-        """Duyệt lưu thuộc tính của toàn bộ các sheets."""
-        for sheet in self.sheets:
+        """Duyệt lưu thuộc tính của toàn bộ các sheets (lưu CoordinateSystemSheet TRƯỚC các sheet hình học)."""
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
+        ordered = [s for s in self.sheets if isinstance(s, CoordinateSystemSheet)]
+        ordered.extend(s for s in self.sheets if not isinstance(s, CoordinateSystemSheet))
+        for sheet in ordered:
             sheet.save_properties(self.model)
+
+    def exec(self) -> int:
+        """Hỗ trợ tạm ẩn modal để chọn điểm trực tiếp trên canvas mà không đóng dialog."""
+        self._in_exec = True
+        try:
+            while True:
+                rc = super().exec()
+                pending = getattr(self, "_pending_canvas_pick", None)
+                if pending is None:
+                    return rc
+                panel, mode, callback, saved_geom, pick_kwargs = pending
+                self._pending_canvas_pick = None
+                self._canvas_pick_active = True
+                result_box = [None]
+                loop = QEventLoop(self)
+                status_bar = None
+                views = panel.views() if hasattr(panel, "views") else []
+                if views:
+                    win = views[0].window()
+                    if win is not None and hasattr(win, "statusBar") and callable(win.statusBar):
+                        status_bar = win.statusBar()
+                        if status_bar is not None:
+                            from util.i18n import tr
+                            hint = (
+                                tr(
+                                    "dialog.point_null_pick_tip",
+                                    "Pick or drag the null point directly on the workspace, then press OK / Enter (Right-click / Esc to cancel).",
+                                )
+                                if (mode == "point" and pick_kwargs.get("confirm"))
+                                else (
+                                    tr("events.pick_hint_pt", "Click canvas to pick coordinates (Right-click / Esc to cancel)...")
+                                    if mode == "point"
+                                    else tr("events.pick_hint_widget", "Click a widget on canvas (Right-click / Esc to cancel)...")
+                                )
+                            )
+                            status_bar.showMessage(hint, 0)
+                    views[0].setFocus()
+
+                def _done(res):
+                    result_box[0] = res
+                    if loop.isRunning():
+                        loop.quit()
+
+                app = QApplication.instance()
+                if app is not None:
+                    app.aboutToQuit.connect(loop.quit)
+                try:
+                    self._invoke_canvas_picker(panel.request_canvas_pick, mode, _done, pick_kwargs)
+                    if not sip.isdeleted(self):
+                        loop.exec()
+                finally:
+                    if app is not None:
+                        try:
+                            app.aboutToQuit.disconnect(loop.quit)
+                        except Exception:
+                            pass
+                    if status_bar is not None and not sip.isdeleted(status_bar):
+                        status_bar.clearMessage()
+                    self._canvas_pick_active = False
+
+                if sip.isdeleted(self):
+                    return QDialog.DialogCode.Rejected
+                if callable(callback):
+                    try:
+                        callback(result_box[0])
+                    except Exception:
+                        pass
+                if saved_geom is not None:
+                    self.resize(saved_geom.size())
+                    self.move(saved_geom.topLeft())
+        finally:
+            self._in_exec = False
+
+    @staticmethod
+    def _invoke_canvas_picker(picker, mode: str, callback, pick_kwargs: dict) -> None:
+        """Gọi ``request_canvas_pick`` có tương thích ngược với các mock 2 tham số trong test."""
+        if pick_kwargs:
+            try:
+                picker(mode, callback, **pick_kwargs)
+                return
+            except TypeError:
+                pass
+        picker(mode, callback)
+
+    def run_canvas_pick(self, panel, mode: str, callback, **pick_kwargs) -> bool:
+        """Tạm ẩn hộp thoại để người dùng chọn/kéo điểm hoặc chọn vật trên ``panel``, rồi mở lại."""
+        picker = getattr(panel, "request_canvas_pick", None)
+        if not callable(picker):
+            return False
+        saved_geom = self.geometry() if self.isVisible() else None
+        if getattr(self, "_in_exec", False):
+            self._pending_canvas_pick = (panel, mode, callback, saved_geom, dict(pick_kwargs))
+            self.hide()
+            return True
+
+        # Trường hợp mở không-modal (vd pd.show() trong test): ẩn tạm rồi hiện lại trong callback.
+        was_visible = self.isVisible()
+        self._canvas_pick_active = True
+        if was_visible:
+            self.hide()
+        views = panel.views() if hasattr(panel, "views") else []
+        if views:
+            views[0].setFocus()
+
+        def _done_nonmodal(res):
+            self._canvas_pick_active = False
+            if callable(callback):
+                try:
+                    callback(res)
+                except Exception:
+                    pass
+            if was_visible and not sip.isdeleted(self):
+                if saved_geom is not None:
+                    self.resize(saved_geom.size())
+                    self.move(saved_geom.topLeft())
+                self.show()
+                self.raise_()
+                self.activateWindow()
+
+        self._invoke_canvas_picker(picker, mode, _done_nonmodal, pick_kwargs)
+        return True
 
     def reject(self):
         """Khi bấm Cancel hoặc đóng cửa sổ (Escape/X): khôi phục nguyên vẹn hình học & model nếu live preview đã dời."""
+        if getattr(self, "_pending_canvas_pick", None) is not None or getattr(self, "_canvas_pick_active", False):
+            return
+        for sheet in getattr(self, "sheets", ()):
+            if hasattr(sheet, "on_dialog_rejected") and callable(sheet.on_dialog_rejected):
+                try:
+                    sheet.on_dialog_rejected()
+                except Exception:
+                    pass
         w = getattr(self, "widget", None)
         if w is not None:
             if getattr(self, "_initial_model_data", None) is not None and getattr(self, "model", None) is not None:

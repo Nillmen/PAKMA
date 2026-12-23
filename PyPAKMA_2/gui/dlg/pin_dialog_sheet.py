@@ -26,7 +26,7 @@ from util.constants import (
     ATTR_RIGID_CONNECTION, ATTR_TARGET_COUNT, ATTR_TARGET_NAME, ATTR_TARGET_KEY,
     ATTR_FROM, ATTR_TO
 )
-from util.coord_convention import y_scene_to_user, y_user_to_scene
+from util.coord_convention import CoordFrame
 from util.i18n import tr
 from util.math_util import format_number, wrap_deg_angle_term, unwrap_deg_angle_term
 
@@ -158,18 +158,26 @@ class PinDialogSheet(PropertyDialogSheet):
         self._loading = True
         try:
             self.bind_formula_contexts()
-            # 1. Nạp tọa độ vị trí
+            # 1. Nạp tọa độ vị trí (quy đổi qua hệ tọa độ đang hoạt động)
+            frame = self.active_coord_frame()
+            raw_x = float(model.get(ATTR_X, 0) or 0)
+            raw_y = float(model.get(ATTR_Y, 0) or 0)
+            ux, uy = frame.from_scene(raw_x, raw_y)
+            self._loaded_raw_xy = (raw_x, raw_y)
+
             xterm = model.get_string(ATTR_TERM_X, "")
             if xterm:
                 self.edit_x.setText(xterm)
             else:
-                self.edit_x.setText(format_number(model.get(ATTR_X, 0)))
+                self.edit_x.setText(format_number(ux))
 
             yterm = model.get_string(ATTR_TERM_Y, "")
             if yterm:
                 self.edit_y.setText(yterm)
             else:
-                self.edit_y.setText(format_number(y_scene_to_user(float(model.get(ATTR_Y, 0)))))
+                self.edit_y.setText(format_number(uy))
+            self._loaded_x_text = self.edit_x.text().strip()
+            self._loaded_y_text = self.edit_y.text().strip()
 
             # 2. Nạp góc quay (nhận diện công thức bọc *pi/180 -> Độ, công thức thô -> Radian)
             angle_term = model.get_string(ATTR_TERM_ANGLE, "")
@@ -215,14 +223,51 @@ class PinDialogSheet(PropertyDialogSheet):
         finally:
             self._loading = False
 
+    def on_coordsys_changed(self, old_frame: CoordFrame, new_frame: CoordFrame):
+        """Quy đổi tọa độ số tĩnh của Pin từ old_frame -> scene -> new_frame; giữ công thức."""
+        prev = self._loading
+        self._loading = True
+        try:
+            raw_x, raw_y = getattr(self, "_loaded_raw_xy", (0.0, 0.0))
+            tx = self.edit_x.text().strip()
+            try:
+                vx = float(tx.replace(",", "."))
+                sx = raw_x if tx == getattr(self, "_loaded_x_text", None) else old_frame.to_scene(vx, 0.0)[0]
+                ntx = format_number(new_frame.from_scene(sx, 0.0)[0])
+                self.edit_x.blockSignals(True)
+                self.edit_x.setText(ntx)
+                self.edit_x.blockSignals(False)
+                self._loaded_x_text = ntx
+                raw_x = sx
+            except ValueError:
+                pass
+            ty = self.edit_y.text().strip()
+            try:
+                vy = float(ty.replace(",", "."))
+                sy = raw_y if ty == getattr(self, "_loaded_y_text", None) else old_frame.to_scene(0.0, vy)[1]
+                nty = format_number(new_frame.from_scene(0.0, sy)[1])
+                self.edit_y.blockSignals(True)
+                self.edit_y.setText(nty)
+                self.edit_y.blockSignals(False)
+                self._loaded_y_text = nty
+                raw_y = sy
+            except ValueError:
+                pass
+            self._loaded_raw_xy = (raw_x, raw_y)
+        finally:
+            self._loading = prev
+
     def save_properties(self, model: WidgetModel):
         for _ed in (self.edit_x, self.edit_y, self.edit_angle):
             _ed.normalize_self_refs()
+        frame = self.active_coord_frame()
+        raw_x, raw_y = getattr(self, "_loaded_raw_xy", (float(model.get(ATTR_X, 0) or 0), float(model.get(ATTR_Y, 0) or 0)))
         # 1. Lưu tọa độ vị trí
         tx = self.edit_x.text().strip()
         try:
-            vx = float(tx.replace(",", "."))
-            model.put(ATTR_X, int(vx) if vx.is_integer() else vx)
+            vx_u = float(tx.replace(",", "."))
+            vx = raw_x if tx == getattr(self, "_loaded_x_text", None) else frame.to_scene(vx_u, 0.0)[0]
+            model.put(ATTR_X, int(vx) if float(vx).is_integer() else vx)
             model.remove(ATTR_TERM_X)
         except ValueError:
             if tx:
@@ -232,8 +277,9 @@ class PinDialogSheet(PropertyDialogSheet):
 
         ty = self.edit_y.text().strip()
         try:
-            vy = y_user_to_scene(float(ty.replace(",", ".")))
-            model.put(ATTR_Y, int(vy) if vy.is_integer() else vy)
+            vy_u = float(ty.replace(",", "."))
+            vy = raw_y if ty == getattr(self, "_loaded_y_text", None) else frame.to_scene(0.0, vy_u)[1]
+            model.put(ATTR_Y, int(vy) if float(vy).is_integer() else vy)
             model.remove(ATTR_TERM_Y)
         except ValueError:
             if ty:

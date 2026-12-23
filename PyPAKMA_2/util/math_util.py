@@ -56,20 +56,26 @@ SAFE_MATH_FUNCTIONS = {
 # lớn nhất trong eval_math_term. Cache mã byte theo đúng chuỗi biểu thức.
 _COMPILE_CACHE: Dict[str, Any] = {}
 _COMPILE_CACHE_MAX = 4096
+_COMPILE_ERROR = object()
 
 # Bảng tra cứu dùng lại giữa các lần gọi (không chứa biến người dùng) -> không
 # phải copy toàn bộ SAFE_MATH_FUNCTIONS ở mỗi lần gọi.
 _SAFE_LOCALS: Dict[str, Any] = dict(SAFE_MATH_FUNCTIONS)
+_SAFE_GLOBALS: Dict[str, Any] = {"__builtins__": None, **SAFE_MATH_FUNCTIONS}
 
 
 def _compile_term(expr: str):
-    """Biên dịch (có cache) biểu thức; trả None nếu cú pháp sai."""
+    """Biên dịch (có cache theo chuỗi gốc, kể cả kết quả lỗi) biểu thức; trả None nếu cú pháp sai."""
     code = _COMPILE_CACHE.get(expr)
     if code is not None:
-        return code
+        return None if code is _COMPILE_ERROR else code
+    compiled_expr = normalize_power_operator(expr) if "^" in expr else expr
     try:
-        code = compile(expr, "<formula>", "eval")
+        code = compile(compiled_expr, "<formula>", "eval")
     except (SyntaxError, ValueError, TypeError):
+        if len(_COMPILE_CACHE) >= _COMPILE_CACHE_MAX:
+            _COMPILE_CACHE.clear()
+        _COMPILE_CACHE[expr] = _COMPILE_ERROR
         return None
     if len(_COMPILE_CACHE) >= _COMPILE_CACHE_MAX:
         _COMPILE_CACHE.clear()
@@ -208,23 +214,28 @@ def eval_math_term(expr: str, context: Optional[Dict[str, Any]] = None) -> Any:
     if not clean_expr:
         return None
 
-    compiled_expr = normalize_power_operator(clean_expr) if "^" in clean_expr else clean_expr
-    code = _compile_term(compiled_expr)
+    # Đường nhanh cho tên biến đơn có sẵn trong context (tránh compile/eval hoàn toàn).
+    if context and clean_expr in context:
+        val = context[clean_expr]
+        if isinstance(val, (int, float)):
+            return float(val)
+        if isinstance(val, str):
+            return val
+        return None
+
+    code = _compile_term(clean_expr)
     if code is None:
         # Mã màu hex / tên màu không có dấu nháy đơn vẫn được giữ nguyên.
         return clean_expr if clean_expr.startswith("#") else None
 
     try:
-        # Sử dụng eval an toàn với __builtins__ bị vô hiệu hóa
-        if context:
-            scope = dict(_SAFE_LOCALS)
-            scope.update(context)
-            result = eval(code, {"__builtins__": None}, scope)
-        else:
-            result = eval(code, {"__builtins__": None}, _SAFE_LOCALS)
+        # Truyền _SAFE_GLOBALS làm globals và context làm locals (Python tra locals trước globals)
+        # để không phải copy 39 hàm toán học ở mỗi lần gọi. Khi không có context dùng dict rỗng
+        # cho locals để tránh walrus (:=) ghi vào _SAFE_GLOBALS.
+        result = eval(code, _SAFE_GLOBALS, context if context else {})
         if isinstance(result, (int, float)):
             return float(result)
-        if isinstance(result, (str, bool)):
+        if isinstance(result, str):
             return result
         return None
     except Exception:

@@ -58,6 +58,15 @@ def has_pm_widgets(doc: Any) -> bool:
     return bool(getattr(model, "widgets", None))
 
 
+def has_active_data_table(doc: Any) -> bool:
+    """Du an co bang du lieu import dang bat o tab Model hay khong."""
+    if doc is None:
+        return False
+    from model.data_table import load_model_data_table
+    tbl = load_model_data_table(doc)
+    return bool(tbl is not None and tbl.is_active())
+
+
 def has_pascl_onchange(doc: Any) -> bool:
     """Du an co it nhat 1 animation widget gan kich ban su kien PASCL (onChange)."""
     elements = getattr(doc, "animation_elements", None) if doc is not None else None
@@ -95,7 +104,7 @@ def should_auto_generate_script(doc: Any) -> bool:
     - Du an cu khong co PM, khong onChange, khong Extensions (vd sinusbommel.pap
       tu viet __SCRIPT__) -> False de khong ghi de kich ban thu cong.
     """
-    if doc is None:
+    if doc is None or has_active_data_table(doc):
         return False
     settings = getattr(doc, "settings", None)
     if not _get_settings_bool(settings, ATTR_AUTO_SCRIPT, True):
@@ -150,6 +159,9 @@ def is_script_driven(doc: Any) -> bool:
     if mode == SCRIPT_MODE_SCRIPT:
         return True
 
+    if has_active_data_table(doc):
+        return False
+
     settings = getattr(doc, "settings", None)
     if not _get_settings_bool(settings, ATTR_AUTO_SCRIPT, True):
         return True
@@ -161,6 +173,55 @@ def is_script_driven(doc: Any) -> bool:
         return True
 
     return not has_pm_widgets(doc)
+
+
+def is_manual_script(
+    doc: Any,
+    *,
+    auto_script: Optional[bool] = None,
+    script_mode: Optional[str] = None,
+) -> bool:
+    """True khi dự án chạy kịch bản PASCL thủ công (không tự sinh từ Calculation tab).
+
+    Cho phép truyền `auto_script` / `script_mode` đang chọn trên UI (chưa bấm OK)
+    để `ProjectOptionsDialog` phản ánh trực tiếp trạng thái tab Calculation.
+    """
+    if doc is None:
+        return False
+    if auto_script is None and script_mode is None:
+        return is_script_driven(doc) and not should_auto_generate_script(doc)
+    script_content = getattr(doc, "script_content", "") or ""
+    if not script_content.strip():
+        return False
+    settings = getattr(doc, "settings", None)
+    eff_mode = (script_mode or get_script_mode(doc)).strip().lower()
+    if eff_mode not in VALID_SCRIPT_MODES:
+        eff_mode = SCRIPT_MODE_AUTO
+    if eff_mode == SCRIPT_MODE_ODE:
+        return False
+    eff_auto = (
+        bool(auto_script)
+        if auto_script is not None
+        else _get_settings_bool(settings, ATTR_AUTO_SCRIPT, True)
+    )
+    has_table = has_active_data_table(doc)
+    if eff_mode == SCRIPT_MODE_AUTO and has_table:
+        return False
+    has_pm = has_pm_widgets(doc)
+    has_oc = has_pascl_onchange(doc)
+    would_script = (
+        eff_mode == SCRIPT_MODE_SCRIPT
+        or not eff_auto
+        or has_extension_scripts(doc, include_all=False)
+        or has_oc
+        or not has_pm
+    )
+    would_autogen = (
+        eff_auto
+        and not has_table
+        and (has_pm or has_oc or has_extension_scripts(doc, include_all=True))
+    )
+    return would_script and not would_autogen
 
 
 def has_event_rules(doc: Any) -> bool:
@@ -189,6 +250,8 @@ def resolve_run_mode(doc: Any) -> str:
     """
     if is_script_driven(doc):
         return RUN_MODE_SCRIPT
+    if has_active_data_table(doc):
+        return RUN_MODE_ODE
     if not has_pm_widgets(doc) and has_event_rules(doc):
         return RUN_MODE_INTERACTIVE
     return RUN_MODE_ODE

@@ -4,17 +4,19 @@ import sys
 
 block_cipher = None
 
-project_dir = r"D:\tam\stu\reverse\PAKMA\PyPAKMA_2"
-root_dir = r"D:\tam\stu\reverse\PAKMA"
+project_dir = os.path.abspath(SPECPATH)
+root_dir = os.path.dirname(project_dir)
 
 datas = [
     (os.path.join(project_dir, "resources"), "resources"),
     (os.path.join(project_dir, "lib"), "lib"),
-    # changelog/versions.json duoc util/app_version.doc truc tiep tai luc chay
+    # changelog/versions.json duoc util/app_version doc truc tiep tai luc chay
     # (duong dan tinh tu _MEIPASS), thieu no thi About hien "0.0.0".
     (os.path.join(project_dir, "changelog"), "changelog"),
-    (os.path.join(root_dir, "demo-pap"), "demo-pap"),
 ]
+demo_pap_dir = os.path.join(root_dir, "demo-pap")
+if os.path.isdir(demo_pap_dir):
+    datas.append((demo_pap_dir, "demo-pap"))
 
 hiddenimports = [
     "PyQt6.QtCore",
@@ -25,6 +27,7 @@ hiddenimports = [
     "PyQt6.QtPrintSupport",
     "pyqtgraph",
     "numpy",
+    "openpyxl",
     "serial",
     "gui",
     "model",

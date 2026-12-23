@@ -8,7 +8,7 @@ from util.i18n import tr, I18nManager
 from util.constants import (APP_TITLE, APP_FONT_FAMILY, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT,
                             MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
 from util.app_settings import AppSettings, KEY_UI_FONT_SIZE
-from util.resource_manager import apply_app_stylesheet
+from util.resource_manager import apply_app_stylesheet, get_app_icon
 
 
 class MainFrame(QMainWindow):
@@ -24,6 +24,10 @@ class MainFrame(QMainWindow):
         super().__init__()
         self._title = ""
         self.document_dirty = False
+        self._skip_close_prompt = False
+        app_icon = get_app_icon()
+        if not app_icon.isNull():
+            self.setWindowIcon(app_icon)
         self.setWindowTitle(APP_TITLE)
         self.resize(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
         self.setMinimumSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
@@ -85,12 +89,29 @@ class MainFrame(QMainWindow):
     def _apply_window_title(self):
         """Dựng lại tiêu đề cửa sổ: APP_TITLE - ten du an (+ " *" khi chua luu)."""
         if not self._title:
-            super().setWindowTitle(APP_TITLE)
+            if self.document_dirty:
+                untitled = tr("ui.untitled", "Untitled")
+                super().setWindowTitle(f"{APP_TITLE} - {untitled} *")
+            else:
+                super().setWindowTitle(APP_TITLE)
             return
         mark = " *" if self.document_dirty else ""
         super().setWindowTitle(f"{APP_TITLE} - {self._title}{mark}")
 
     def closeEvent(self, event):
+        if not getattr(self, "_skip_close_prompt", False):
+            mv = getattr(self, "main_view", None)
+            if mv is not None and hasattr(mv, "confirm_unsaved_changes"):
+                if not mv.confirm_unsaved_changes():
+                    event.ignore()
+                    return
+        mv = getattr(self, "main_view", None)
+        engine = getattr(mv, "pme_engine", None) if mv is not None else None
+        if engine is not None and hasattr(engine, "stop"):
+            try:
+                engine.stop()
+            except Exception:
+                pass
         self._remember_window_geometry()
         self._unsubscribe_document()
         self._cleanup_media()

@@ -9,7 +9,7 @@ Kéo cạnh để thay đổi độ dài thang; xoay 360 độ để dựng than
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QPointF, QRectF
-from PyQt6.QtGui import QPainter, QColor, QPen, QFont
+from PyQt6.QtGui import QPainter, QPainterPath, QColor, QPen, QFont
 
 from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
@@ -33,6 +33,7 @@ from util.dash_utils import parse_dash_pattern
 from util.math_util import format_number
 from util.shape_style import border_width
 from util import scale_ticks
+from util.text_scale import scaled_font_size
 
 
 class ScaleWidget(Widget):
@@ -57,6 +58,21 @@ class ScaleWidget(Widget):
     PREFIX = SHAPE_PREFIX_SCALE
     # P1/P2 (adapter bbox): 2 góc hộp bao — như rect/oval.
     supports_point_binding = True
+    min_resize_width = 40.0
+    max_depth_horizontal = 80.0
+    max_depth_vertical = 100.0
+
+    @property
+    def min_resize_height(self) -> float:
+        return 40.0 if self.is_vertical() else 24.0
+
+    @property
+    def max_resize_width(self) -> Optional[float]:
+        return self.max_depth_vertical if self.is_vertical() else None
+
+    @property
+    def max_resize_height(self) -> Optional[float]:
+        return None if self.is_vertical() else self.max_depth_horizontal
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_SCALE}1", parent=None,
                  width: float = SCALE_DEFAULT_WIDTH, height: float = SCALE_DEFAULT_HEIGHT):
@@ -168,7 +184,18 @@ class ScaleWidget(Widget):
         is_end = self.ref_point_kind() == SCALE_REF_POINT_END
         if hasattr(ref, "to_world") and not hasattr(ref, "p_from"):
             if not is_end:
+                if hasattr(ref, "coord_frame") and not hasattr(ref, "get_scale"):
+                    ox, oy = ref.to_screen(0.0, 0.0)
+                    return QPointF(ox, oy)
                 return QPointF(ref.scenePos())
+            # CoordinateWidget: vạch chia dương (lùi 23 px theo xdirection/ydirection)
+            if not hasattr(ref, "get_scale") and hasattr(ref, "to_screen"):
+                from util.constants import ATTR_XRANGE, ATTR_YRANGE
+                rm = getattr(ref, "model", None)
+                xr = float(rm.get(ATTR_XRANGE, 25.0) or 25.0) if rm is not None else 25.0
+                yr = float(rm.get(ATTR_YRANGE, 25.0) or 25.0) if rm is not None else 25.0
+                px, py = ref.to_screen(xr, yr)
+                return QPointF(px, py)
             r = ref.rect() if hasattr(ref, "rect") else QRectF()
             return ref.mapToScene(QPointF(r.right(), r.top()))
         if hasattr(ref, "p_from") and hasattr(ref, "p_to"):
@@ -179,17 +206,50 @@ class ScaleWidget(Widget):
                 return QPointF(float(pt[0]), float(pt[1]))
         return QPointF(ref.scenePos())
 
+    def _resolve_scale_coord_frame(self):
+        """Trả về ``(coord_widget, CoordFrame)`` cho thang đo (hỗ trợ cả GraphWidget + coordsysidx)."""
+        from util.constants import ATTR_COORDSYS_IDX
+        ref = self.reference_widget()
+        if ref is not None:
+            if hasattr(ref, "coord_frame") or hasattr(ref, "to_screen"):
+                idx = self._coordsys_index()
+                return ref, self._coord_frame(ref, idx)
+            ref_model = getattr(ref, "model", None)
+            if ref_model is not None:
+                try:
+                    cs_name = ref_model.get(ATTR_COORDSYS) or ref_model.get("coordSys")
+                except Exception:
+                    cs_name = None
+                if cs_name:
+                    scene = self.scene()
+                    if scene is not None:
+                        from util import scene_index
+                        try:
+                            coord = scene_index.find_widget(scene, str(cs_name))
+                        except Exception:
+                            coord = None
+                        if coord is not None and (hasattr(coord, "coord_frame") or hasattr(coord, "to_screen")):
+                            try:
+                                ridx = int(ref_model.get(ATTR_COORDSYS_IDX, 0) or 0)
+                            except (TypeError, ValueError):
+                                ridx = 0
+                            return coord, self._coord_frame(coord, ridx if ridx >= 0 else 0)
+        own = self._resolve_coord_widget()
+        if own is not None:
+            return own, self._coord_frame(own)
+        return None, None
+
     def reference_pointer_value(self, vmin: float, vmax: float) -> Optional[float]:
         """Giá trị kim chỉ đọc từ mốc Start/End của phần tử tham chiếu (nếu không phải CoordinateWidget)."""
         ref = self.reference_widget()
-        if ref is None or hasattr(ref, "to_world"):
+        if ref is None or hasattr(ref, "coord_frame") or hasattr(ref, "to_world"):
             return None
         rp = self.reference_point_scene()
         if rp is None:
             return None
-        coord = self.coordinate_widget()
-        if coord is not None:
-            w = coord.to_world(rp.x(), rp.y())
+        coord, frame = self._resolve_scale_coord_frame()
+        if coord is not None and frame is not None:
+            w = frame.from_scene(rp.x(), rp.y())
             return float(w[1] if self.is_vertical() else w[0])
         p0, p1 = self._geometry()
         s0 = self.mapToScene(p0)
@@ -204,60 +264,39 @@ class ScaleWidget(Widget):
     def coordinate_widget(self):
         """Hệ toạ độ dùng để đọc giá trị 2 đầu thang.
 
-        PAKMA đọc biến đổi toạ độ CỦA PHẦN TỬ tham chiếu (null + f_xb). PyPAKMA
-        chỉ có một hệ toạ độ dùng chung, nên: nếu phần tử tham chiếu chính là
-        hệ toạ độ thì dùng nó, nếu không thì theo `coordsys` gắn trên phần tử đó
-        (hoặc hệ toạ độ gắn trực tiếp trên chính ScaleWidget).
+        Nếu phần tử tham chiếu chính là hệ toạ độ thì dùng nó; nếu không thì theo
+        `coordsys` gắn trên phần tử đó; cuối cùng fallback sang `coordsys` gắn trực
+        tiếp trên chính ScaleWidget (kể cả khi ``ref is None``).
         """
-        ref = self.reference_widget()
-        if ref is None:
-            return None
-        if hasattr(ref, "to_world"):
-            return ref
-        ref_model = getattr(ref, "model", None)
-        if ref_model is not None:
-            try:
-                cs_name = ref_model.get(ATTR_COORDSYS)
-            except Exception:
-                cs_name = None
-            if cs_name:
-                scene = self.scene()
-                if scene is not None:
-                    from util import scene_index
-                    try:
-                        coord = scene_index.find_widget(scene, str(cs_name))
-                    except Exception:
-                        coord = None
-                    if coord is not None and hasattr(coord, "to_world"):
-                        return coord
-        return self._resolve_coord_widget()
+        coord, _frame = self._resolve_scale_coord_frame()
+        return coord
 
     def value_range(self):
         """(vmin, vmax) của thang.
 
-        Có phần tử tham chiếu -> đọc toạ độ vật lý của 2 đầu thang qua hệ toạ độ
-        (thang tự bám theo trục, đúng tinh thần tsSkala). Không có -> dùng
-        scalemin / scalemax như trước. `scalekeepzero` kéo dải cho chứa 0.
+        Có phần tử tham chiếu hoặc `coordsys` -> đọc toạ độ vật lý của 2 đầu thang
+        qua ``CoordFrame`` (thang tự bám theo trục, đúng tinh thần tsSkala). Không có
+        -> dùng scalemin / scalemax. `scalekeepzero` kéo dải cho chứa 0.
         """
         vmin, vmax = SCALE_MIN, SCALE_MAX
         if hasattr(self, "model") and self.model:
             vmin = self.model.get_double(ATTR_SCALE_MIN, SCALE_MIN)
             vmax = self.model.get_double(ATTR_SCALE_MAX, SCALE_MAX)
 
-        coord = self.coordinate_widget()
-        if coord is not None:
+        coord, frame = self._resolve_scale_coord_frame()
+        if coord is not None and frame is not None:
             p0, p1 = self._geometry()
             s0 = self.mapToScene(p0)
             s1 = self.mapToScene(p1)
-            w0 = coord.to_world(s0.x(), s0.y())
-            w1 = coord.to_world(s1.x(), s1.y())
+            w0 = frame.from_scene(s0.x(), s0.y())
+            w1 = frame.from_scene(s1.x(), s1.y())
             a0, a1 = (w0[1], w1[1]) if self.is_vertical() else (w0[0], w1[0])
             # Nếu tham chiếu tới CoordinateWidget ở mốc End, dời gốc 0 sang điểm cuối trục.
             ref = self.reference_widget()
             if ref is coord and self.ref_point_kind() == SCALE_REF_POINT_END:
                 rp = self.reference_point_scene()
                 if rp is not None:
-                    rw = coord.to_world(rp.x(), rp.y())
+                    rw = frame.from_scene(rp.x(), rp.y())
                     offset = rw[1] if self.is_vertical() else rw[0]
                     a0 -= offset
                     a1 -= offset
@@ -336,22 +375,64 @@ class ScaleWidget(Widget):
     # ------------------------------------------------------------------
     # Hình học
     # ------------------------------------------------------------------
+    def shape(self) -> QPainterPath:
+        """Giới hạn vùng bắt click theo đúng khung thước (tránh lấn sang vật lân cận qua lề nhãn)."""
+        path = QPainterPath()
+        path.addRect(self._rect.adjusted(-4.0, -4.0, 4.0, 4.0))
+        return path
+
     def boundingRect(self) -> QRectF:
         margin = max(RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0, POINT_MARKER_MARGIN)
         # Chừa đủ biên cho nhãn số chia và nhãn đơn vị/tên phần tử ở phía trên/dưới/phải.
-        extra_v = max(margin, 24.0)
-        extra_h = max(margin, 32.0)
+        extra_v = max(margin, 56.0)
+        extra_h = max(margin, 52.0)
         return self._rect.adjusted(-extra_h, -extra_v, extra_h, extra_v)
 
+    def _pointer_segment(self, p0: QPointF, p1: QPointF, r: QRectF,
+                         major_len: float, vertical: bool, frac: float):
+        """Trả về 2 đầu mút kim chỉ bám gọn theo thân thước (vạch chia + trục) thay vì kéo xuyên vùng trống."""
+        if vertical:
+            y = p0.y() + (p1.y() - p0.y()) * frac
+            x_start = max(r.left() + 2.0, p0.x() - 2.0)
+            x_end = min(r.right() - 2.0, p0.x() + major_len + 4.0)
+            if x_end < x_start:
+                x_end = x_start
+            return QPointF(x_start, y), QPointF(x_end, y)
+        x = p0.x() + (p1.x() - p0.x()) * frac
+        y_top = max(r.top() + 2.0, p0.y() - major_len - 4.0)
+        y_bottom = min(r.bottom() - 2.0, p0.y() + 2.0)
+        if y_bottom < y_top:
+            y_bottom = y_top
+        return QPointF(x, y_top), QPointF(x, y_bottom)
+
+    def _caption_rect(self, r: QRectF, p0: QPointF, major_len: float,
+                      label_box: float, vertical: bool, above_left: bool) -> QRectF:
+        """Hộp vẽ nhãn đơn vị/tên tham chiếu luôn neo sát phần vạch + số của thước."""
+        if vertical:
+            x = p0.x() + (6.0 if above_left else major_len + 6.0)
+            if above_left:
+                y = r.top() - label_box * 1.5 - 2.0
+            else:
+                y = r.bottom() + label_box * 0.5 + 2.0
+            return QRectF(x, y, max(60.0, r.width()), label_box)
+        if above_left:
+            content_top = p0.y() - major_len - label_box - 2.0
+            return QRectF(r.left(), content_top - label_box - 2.0, max(40.0, r.width()), label_box)
+        return QRectF(r.left(), r.bottom() + 2.0, max(40.0, r.width()), label_box)
+
     def _geometry(self):
-        """Trả về (điểm đầu, điểm cuối) của đường thang."""
+        """Trả về (điểm đầu, điểm cuối) của đường thang (neo sát mép để không thừa 50% khoảng trống)."""
         r = self.rect()
+        depth = max(1.0, r.width() if self.is_vertical() else r.height())
+        pad = max(3.0, min(6.0, depth * 0.10))
         if self.is_vertical():
-            p0 = QPointF(r.center().x(), r.bottom())
-            p1 = QPointF(r.center().x(), r.top())
+            x = r.left() + pad
+            p0 = QPointF(x, r.bottom())
+            p1 = QPointF(x, r.top())
         else:
-            p0 = QPointF(r.left(), r.center().y())
-            p1 = QPointF(r.right(), r.center().y())
+            y = r.bottom() - pad
+            p0 = QPointF(r.left(), y)
+            p1 = QPointF(r.right(), y)
         return p0, p1
 
     # ------------------------------------------------------------------
@@ -381,18 +462,20 @@ class ScaleWidget(Widget):
         painter.setPen(base_pen)
         painter.drawLine(p0, p1)
 
-        font = QFont(SHAPE_FONT_FAMILY)
-        font.setPointSize(SCALE_FONT_SIZE)
-        painter.setFont(font)
-
         span = (p1.y() - p0.y()) if vertical else (p1.x() - p0.x())
-        # Bề dày thực của thang chi phối chiều dài vạch chia.
-        depth = r.width() if vertical else r.height()
-        major_len = max(6.0, min(abs(span) * 0.30, depth * 0.45))
+        # Bề dày thực của thang chi phối cỡ chữ & chiều dài vạch chia để số nằm gọn trong khung.
+        depth = max(1.0, r.width() if vertical else r.height())
+        pad = max(3.0, min(6.0, depth * 0.10))
+        font = QFont(SHAPE_FONT_FAMILY)
+        font.setPointSize(scaled_font_size(SCALE_FONT_SIZE, depth, 42.0, min_size=6, max_factor=2.5))
+        painter.setFont(font)
+        label_box = float(painter.fontMetrics().height())
+        if vertical:
+            major_len = max(4.0, min(abs(span) * 0.25, depth * 0.30, 28.0))
+        else:
+            avail = max(4.0, depth - 2.0 * pad - label_box - 2.0)
+            major_len = max(4.0, min(abs(span) * 0.25, depth * 0.36, avail, 28.0))
         minor_len = major_len * 0.5
-
-        # 5 khoảng nhỏ giữa 2 vạch chính để thang đọc mượt như thước thật.
-        label_box = 16.0
         if self.pakma_mode():
             self._paint_value_ticks(painter, p0, p1, vmin, vmax, span,
                                     major_len, label_box, vertical, r, tick_col)
@@ -421,22 +504,20 @@ class ScaleWidget(Widget):
                     if is_major:
                         val = vmin + (vmax - vmin) * frac
                         painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
+                        tick_lbl_w = max(52.0, label_box * 3.0)
                         painter.drawText(
-                            QRectF(pos.x() - 26.0, pos.y() - length - label_box - 2.0, 52.0, label_box),
+                            QRectF(pos.x() - tick_lbl_w / 2.0, pos.y() - length - label_box - 2.0,
+                                   tick_lbl_w, label_box),
                             Qt.AlignmentFlag.AlignCenter, format_number(val))
 
-        # Kim chỉ giá trị (tuỳ chọn)
+        # Kim chỉ giá trị (tuỳ chọn) — bám theo thân vạch chia thay vì kéo suốt chiều cao/rộng hộp
         if value is not None:
             frac = (value - vmin) / (vmax - vmin)
             frac = max(0.0, min(1.0, frac))
             painter.setPen(QPen(QColor(SCALE_COLOR_POINTER), 2.0, Qt.PenStyle.SolidLine,
                                 Qt.PenCapStyle.RoundCap))
-            if vertical:
-                y = p0.y() + (p1.y() - p0.y()) * frac
-                painter.drawLine(QPointF(r.left() + 2.0, y), QPointF(r.right() - 2.0, y))
-            else:
-                x = p0.x() + (p1.x() - p0.x()) * frac
-                painter.drawLine(QPointF(x, r.top() + 2.0), QPointF(x, r.bottom() - 2.0))
+            ptr_a, ptr_b = self._pointer_segment(p0, p1, r, major_len, vertical, frac)
+            painter.drawLine(ptr_a, ptr_b)
 
         if self.isSelected():
             painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
@@ -444,16 +525,18 @@ class ScaleWidget(Widget):
             sel_fill.setAlpha(SELECTION_FILL_ALPHA)
             painter.setBrush(sel_fill)
             painter.drawRect(r.adjusted(1, 1, -1, -1))
-            # Marker P1/P2 đẩy ngoài 2 góc chéo hộp bao (né hàng số chia ở mép trên thang ngang).
-            self.paint_bbox_point_markers(
-                painter, r, p1_side=("top" if self.is_vertical() else "left")
-            )
+            # Marker P1/P2 đẩy ngoài 2 góc chéo hộp bao (P1 đẩy sang trái để né cả hàng số ngang lẫn nhãn đơn vị dọc).
+            self.paint_bbox_point_markers(painter, r, p1_side="left")
 
         painter.restore()
 
     # ------------------------------------------------------------------
     # Vẽ kiểu tsSkala: vạch chia theo giá trị + đơn vị + tên phần tử tham chiếu
     # ------------------------------------------------------------------
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import bbox_marker_specs
+        return bbox_marker_specs(self, self.rect(), p1_side="left")
+
     def _paint_value_ticks(self, painter, p0, p1, vmin, vmax, span, major_len,
                            label_box, vertical, r, tick_col):
         """Vạch chia đặt tại bội số của bước chia (không chia đều khoảng)."""
@@ -488,9 +571,10 @@ class ScaleWidget(Widget):
                 pos = QPointF(p0.x() + (p1.x() - p0.x()) * frac, p0.y())
                 painter.drawLine(pos, QPointF(pos.x(), pos.y() - major_len))
                 painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
+                tick_lbl_w = max(52.0, label_box * 3.0)
                 painter.drawText(
-                    QRectF(pos.x() - 26.0, pos.y() - major_len - label_box - 2.0,
-                           52.0, label_box),
+                    QRectF(pos.x() - tick_lbl_w / 2.0, pos.y() - major_len - label_box - 2.0,
+                           tick_lbl_w, label_box),
                     Qt.AlignmentFlag.AlignCenter, label)
 
         # Đơn vị (và số mũ nếu có) + tên phần tử tham chiếu
@@ -505,19 +589,9 @@ class ScaleWidget(Widget):
 
         painter.setPen(QPen(QColor(SCALE_COLOR_TEXT)))
         above_left = self.unit_position() == SCALE_UNIT_POS_ABOVE_LEFT
-        if vertical:
-            x = p0.x() + (6.0 if above_left else major_len + 6.0)
-            y = r.top() - label_box if above_left else r.bottom() + 2.0
-            painter.drawText(QRectF(x, y, max(60.0, r.width()), label_box),
-                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                             caption)
-        else:
-            if above_left:
-                box = QRectF(r.left(), r.top() - label_box, max(40.0, r.width()), label_box)
-            else:
-                box = QRectF(r.left(), r.bottom() + 2.0, max(40.0, r.width()), label_box)
-            painter.drawText(box, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                             caption)
+        box = self._caption_rect(r, p0, major_len, label_box, vertical, above_left)
+        align = (Qt.AlignmentFlag.AlignLeft if vertical else Qt.AlignmentFlag.AlignRight) | Qt.AlignmentFlag.AlignVCenter
+        painter.drawText(box, align, caption)
 
     # ------------------------------------------------------------------
     # Thuộc tính

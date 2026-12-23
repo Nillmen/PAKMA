@@ -34,6 +34,9 @@ class RectWidget(Widget):
     resize_handle_positions = TWO_CORNER_HANDLES
     # Phase 3: Rect tham gia ràng buộc P1/P2 live (khi cờ cài đặt bật).
     supports_point_binding = True
+    supports_image_mask = True
+    mask_kind = "shape"
+    mask_supports_clip = False
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_RECT}1", parent=None,
                  width: float = RECT_DEFAULT_WIDTH, height: float = RECT_DEFAULT_HEIGHT):
@@ -63,6 +66,7 @@ class RectWidget(Widget):
 
     def _load_image_from_model(self):
         """Giải mã ảnh nhúng (hex GIF) hoặc nạp ảnh từ đường dẫn/URL theo chuẩn Java ImageWidget."""
+        self._image_pixmap = None
         if not hasattr(self, "model") or not self.model:
             return
 
@@ -90,6 +94,9 @@ class RectWidget(Widget):
     def update_from_model(self):
         """Cập nhật lại hình học, ảnh nhúng, viền và màu sắc từ model."""
         super().update_from_model()
+        self._mask_embed_cache = None
+        self._mask_prepared_cache = None
+        self._image_pixmap = None
         self._load_image_from_model()
         if hasattr(self, "model") and self.model:
             # Doc border tu model; file khong co key -> 0 (giong JPAKMA default).
@@ -144,17 +151,14 @@ class RectWidget(Widget):
                 ])
                 has_poly = True
 
-        # 1. Nền: ảnh HOẶC màu tô + viền
-        # JPAKMA RectWidget.java: paintComponent chi ve fill+border khi
-        # getImage()==null. Khi co image, ImageWidget.paintImage ve anh,
-        # super.paintWidget -> paintComponent bi bo qua (if image==null fail).
-        # -> Khong ve border khi co image (giong JPAKMA).
-        if self._image_pixmap and not self._image_pixmap.isNull():
-            if self.color and self.color.alpha() < 255:
-                painter.setOpacity(self.color.alpha() / 255.0)
-            painter.drawPixmap(r.toRect(), self._image_pixmap)
-            painter.setOpacity(1.0)
-        else:
+        # 1. Nền: Bitmap Mask (Image/MultiImage liên kết hoặc ảnh nhúng) HOẶC màu tô + viền
+        from gui.util.bitmap_mask import resolve_active_mask, paint_shape_mask
+        from util.constants import MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
+        if mask_pm is None and self._image_pixmap and not self._image_pixmap.isNull():
+            mask_pm = self._image_pixmap
+
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
             fill_col = self.color if self.color else self.fill_color
             painter.setBrush(QBrush(fill_col) if filled else Qt.BrushStyle.NoBrush)
             if border_w > 0:
@@ -168,6 +172,9 @@ class RectWidget(Widget):
                 painter.drawPolygon(poly)
             else:
                 painter.drawRect(r)
+
+        if mask_pm is not None:
+            paint_shape_mask(painter, self, mask_pm, mask_spec, r, clip_path=None)
 
         # 3. Khung viền đứt đoạn khi được chọn
         if self.isSelected():
@@ -186,6 +193,10 @@ class RectWidget(Widget):
 
         painter.restore()
 
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import bbox_marker_specs
+        return bbox_marker_specs(self, self.rect())
+
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho RectWidget (Geometry, Display, Coordinate system).
         Ảnh được tách riêng sang đối tượng ImageWidget; RectWidget vẫn giữ
@@ -193,11 +204,13 @@ class RectWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         # Tab Geometry thống nhất: Đa điểm (P1/P2) mặc định + 1 điểm & Kích thước (Công thức).
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         return pd

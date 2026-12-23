@@ -60,7 +60,9 @@ class ScriptView(QWidget):
         # "Enable editing" và xác nhận hộp thoại cảnh báo mới sửa được.
         self._edit_unlocked: bool = False
         self._presentation_mode: bool = False
+        self._suppress_dirty: bool = False
         self.init_ui()
+        self._wire_dirty_signals()
         # Dang ky hot-switch: nhan tab / nut / placeholder cua ScriptView doi theo ngon ngu.
         I18nManager.get_instance().register_retranslate_target(self)
 
@@ -69,18 +71,32 @@ class ScriptView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        # ========== BANNER KHÓA CHỈ ĐỌC / MỞ KHÓA SỬA ==========
+        # ========== BANNER TRẠNG THÁI CHẾ ĐỘ SCRIPT (AUTO / MANUAL / READ-ONLY) ==========
         self.lock_banner = QFrame(self)
         self.lock_banner.setObjectName("ScriptLockBanner")
         lock_lay = QHBoxLayout(self.lock_banner)
         lock_lay.setContentsMargins(10, 5, 10, 5)
-        lock_lay.setSpacing(8)
+        lock_lay.setSpacing(6)
         self.lbl_lock_info = QLabel("", self.lock_banner)
         self.lbl_lock_info.setWordWrap(True)
+
+        self.btn_switch_extensions = QPushButton("", self.lock_banner)
+        self.btn_switch_extensions.setObjectName("ScriptModeActionButton")
+        self.btn_switch_extensions.clicked.connect(self._on_switch_to_extensions_clicked)
+        self.btn_switch_extensions.setVisible(False)
+
+        self.btn_switch_manual = QPushButton("", self.lock_banner)
+        self.btn_switch_manual.setObjectName("ScriptModeActionButton")
+        self.btn_switch_manual.clicked.connect(self._on_switch_manual_clicked)
+        self.btn_switch_manual.setVisible(False)
+
         self.btn_toggle_edit = QPushButton("", self.lock_banner)
         self.btn_toggle_edit.setObjectName("ScriptUnlockButton")
         self.btn_toggle_edit.clicked.connect(self._on_toggle_edit_clicked)
+
         lock_lay.addWidget(self.lbl_lock_info, 1)
+        lock_lay.addWidget(self.btn_switch_extensions, 0)
+        lock_lay.addWidget(self.btn_switch_manual, 0)
         lock_lay.addWidget(self.btn_toggle_edit, 0)
         layout.addWidget(self.lock_banner)
 
@@ -306,24 +322,68 @@ class ScriptView(QWidget):
         """True nếu người dùng đã mở khóa sửa script và không ở Presentation Mode."""
         return bool(self._edit_unlocked and not self._presentation_mode)
 
+    def is_auto_script_enabled(self) -> bool:
+        """True nếu cờ Auto-generate script (ATTR_AUTO_SCRIPT) đang bật trên Document."""
+        doc = getattr(self, "document", None)
+        settings = getattr(doc, "settings", None) if doc is not None else None
+        if settings is None:
+            return True
+        from util.constants import ATTR_AUTO_SCRIPT
+        if hasattr(settings, "get_bool"):
+            return bool(settings.get_bool(ATTR_AUTO_SCRIPT, True))
+        return bool(settings.get(ATTR_AUTO_SCRIPT, True))
+
+    def is_auto_script_overwriting_main(self) -> bool:
+        """True khi Auto-generate đang bật và sẽ tự sinh ghi đè lên thẻ chính Script (`text_pane`)."""
+        doc = getattr(self, "document", None)
+        if doc is None:
+            return False
+        from pme.execution_mode import should_auto_generate_script
+        return bool(should_auto_generate_script(doc))
+
+    def refresh_mode_banner(self) -> None:
+        """Đồng bộ lại banner và quyền chỉ đọc theo trạng thái Auto/Manual mới nhất."""
+        self._apply_lock_state()
+
     def set_editing_enabled(self, enabled: bool) -> None:
         """Bật / tắt quyền sửa script trực tiếp (không hiện popup xác nhận)."""
         self._edit_unlocked = bool(enabled)
         self._apply_lock_state()
 
     def _apply_lock_state(self) -> None:
-        """Đồng bộ Read-only trên cả 5 trình soạn thảo, nút Snippet, FindReplace và banner."""
+        """Đồng bộ Read-only cho từng pane và banner rõ ràng giữa Auto-generate vs Thủ công."""
         editable = self.is_editing_enabled()
-        read_only = not editable
-        for pane in self._editor_panes():
-            pane.setReadOnly(read_only)
+        auto_overwrites_main = self.is_auto_script_overwriting_main()
+        auto_enabled = self.is_auto_script_enabled()
+        on_main_script_tab = (
+            hasattr(self, "script_tab_pane") and self.script_tab_pane.currentIndex() == 0
+        )
+
+        # Thẻ chính `Script` luôn giữ chỉ đọc khi Auto-generate đang tự sinh ghi đè,
+        # để người dùng không bao giờ sửa "ảo" rồi bị xóa mất khi bấm Run / Save.
+        main_editable = editable and not auto_overwrites_main
+        ext_editable = editable
+        self.text_pane.setReadOnly(not main_editable)
+        for pane in (self.txt_setup, self.txt_update, self.txt_tidyup, self.txt_subroutines):
+            pane.setReadOnly(not ext_editable)
+
+        active_pane_editable = main_editable if on_main_script_tab else ext_editable
         if hasattr(self, "btn_insert_snippet"):
-            self.btn_insert_snippet.setEnabled(editable)
+            self.btn_insert_snippet.setEnabled(active_pane_editable)
         if hasattr(self, "btn_get_current_code"):
             self.btn_get_current_code.setEnabled(not self._presentation_mode)
         if hasattr(self, "find_bar"):
-            self.find_bar.set_replace_enabled(editable)
+            self.find_bar.set_replace_enabled(active_pane_editable)
+
         if hasattr(self, "lock_banner"):
+            has_ext_btn = hasattr(self, "btn_switch_extensions")
+            has_man_btn = hasattr(self, "btn_switch_manual")
+            if has_ext_btn:
+                self.btn_switch_extensions.setVisible(False)
+            if has_man_btn:
+                self.btn_switch_manual.setVisible(False)
+            self.btn_toggle_edit.setVisible(True)
+
             if self._presentation_mode:
                 state = "locked"
                 self.lbl_lock_info.setText(tr(
@@ -332,6 +392,86 @@ class ScriptView(QWidget):
                 ))
                 self.btn_toggle_edit.setText(tr("script.btn_enable_edit", "Enable editing"))
                 self.btn_toggle_edit.setEnabled(False)
+            elif auto_overwrites_main and on_main_script_tab:
+                # Chế độ Tự sinh mã trên thẻ Script: báo rõ chỉ xem trước + 2 nút chuyển chế độ 1 chạm
+                state = "auto_preview"
+                self.lbl_lock_info.setText(tr(
+                    "script.lock_banner_auto_preview",
+                    "Auto-generate script is ON — this main Script tab is a live preview (direct edits would be overwritten on Run/Save). Edit in Extensions, or switch to Manual Script.",
+                ))
+                self.btn_toggle_edit.setVisible(False)
+                if has_ext_btn:
+                    self.btn_switch_extensions.setText(
+                        tr("script.btn_edit_extensions", "Edit in Extensions")
+                    )
+                    self.btn_switch_extensions.setToolTip(
+                        tr(
+                            "script.tip_edit_extensions",
+                            "Switch to the Extensions tab (edits there are preserved and combined with auto-generated code)",
+                        )
+                    )
+                    self.btn_switch_extensions.setEnabled(True)
+                    self.btn_switch_extensions.setVisible(True)
+                if has_man_btn:
+                    self.btn_switch_manual.setText(
+                        tr("script.btn_switch_manual", "Switch to Manual Script")
+                    )
+                    self.btn_switch_manual.setToolTip(
+                        tr(
+                            "script.tip_switch_manual",
+                            "Turn off Auto-generate script so manual edits in the main Script tab are saved and executed",
+                        )
+                    )
+                    self.btn_switch_manual.setEnabled(True)
+                    self.btn_switch_manual.setVisible(True)
+            elif auto_overwrites_main and not on_main_script_tab:
+                # Đang ở thẻ Extensions khi Auto-generate bật: sửa Extensions luôn được lưu & chạy thật
+                if editable:
+                    state = "unlocked"
+                    self.lbl_lock_info.setText(tr(
+                        "script.lock_banner_ext_unlocked",
+                        "Editing Extensions (Auto-generate ON) — code in these 4 tabs is saved and injected automatically when running.",
+                    ))
+                    self.btn_toggle_edit.setText(tr("script.btn_lock_edit", "Lock (Read-only)"))
+                    self.btn_toggle_edit.setEnabled(True)
+                else:
+                    state = "locked"
+                    self.lbl_lock_info.setText(tr(
+                        "script.lock_banner_ext_locked",
+                        "Read-only (Auto-generate ON) — unlock to edit the 4 Extensions tabs (preserved across runs and saves).",
+                    ))
+                    self.btn_toggle_edit.setText(tr("script.btn_enable_edit", "Enable editing"))
+                    self.btn_toggle_edit.setEnabled(True)
+            elif not auto_enabled:
+                # Chế độ kịch bản thủ công (Auto-generate TẮT): hiện rõ + cho phép bật lại Auto-generate
+                if has_man_btn and self.document is not None:
+                    self.btn_switch_manual.setText(
+                        tr("script.btn_reenable_auto", "Re-enable Auto-generate")
+                    )
+                    self.btn_switch_manual.setToolTip(
+                        tr(
+                            "script.tip_reenable_auto",
+                            "Turn Auto-generate script back ON and regenerate code from Model/Extensions",
+                        )
+                    )
+                    self.btn_switch_manual.setEnabled(True)
+                    self.btn_switch_manual.setVisible(True)
+                if editable:
+                    state = "unlocked"
+                    self.lbl_lock_info.setText(tr(
+                        "script.lock_banner_manual_unlocked",
+                        "Manual Script mode (Auto-generate OFF) — edits in Script are saved and executed directly.",
+                    ))
+                    self.btn_toggle_edit.setText(tr("script.btn_lock_edit", "Lock (Read-only)"))
+                    self.btn_toggle_edit.setEnabled(True)
+                else:
+                    state = "locked"
+                    self.lbl_lock_info.setText(tr(
+                        "script.lock_banner_manual_locked",
+                        "Manual Script mode (Auto-generate OFF, Read-only) — unlock to edit PASCL directly.",
+                    ))
+                    self.btn_toggle_edit.setText(tr("script.btn_enable_edit", "Enable editing"))
+                    self.btn_toggle_edit.setEnabled(True)
             elif editable:
                 state = "unlocked"
                 self.lbl_lock_info.setText(tr(
@@ -348,6 +488,7 @@ class ScriptView(QWidget):
                 ))
                 self.btn_toggle_edit.setText(tr("script.btn_enable_edit", "Enable editing"))
                 self.btn_toggle_edit.setEnabled(True)
+
             if self.lock_banner.property("lockState") != state:
                 self.lock_banner.setProperty("lockState", state)
                 st = self.lock_banner.style()
@@ -355,10 +496,98 @@ class ScriptView(QWidget):
                     st.unpolish(self.lock_banner)
                     st.polish(self.lock_banner)
 
+    def _on_switch_to_extensions_clicked(self) -> None:
+        """Chuyển thẳng sang tab con Extensions và mở khóa sửa 4 thẻ mở rộng (giữ nguyên Auto-generate)."""
+        if self._presentation_mode:
+            return
+        if hasattr(self, "script_tab_pane"):
+            self.script_tab_pane.setCurrentIndex(1)
+        if not self._edit_unlocked:
+            self.set_editing_enabled(True)
+        else:
+            self._apply_lock_state()
+
+    def _on_switch_manual_clicked(self) -> None:
+        if self._presentation_mode:
+            return
+        if self.is_auto_script_enabled():
+            self.request_switch_to_manual_mode()
+        else:
+            self.request_enable_auto_script()
+
+    def request_switch_to_manual_mode(self) -> bool:
+        """Hỏi xác nhận tắt Auto-generate script để mở khóa sửa trực tiếp thẻ chính Script (được lưu & chạy thật)."""
+        if self._presentation_mode or self.document is None:
+            return False
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(tr("script.switch_manual_title", "Switch to Manual Script"))
+        box.setText(tr(
+            "script.switch_manual_confirm",
+            "Turn off 'Auto-generate script' to edit the main Script directly?\n\n"
+            "• All edits you make in the Script tab will be saved and executed.\n"
+            "• Future changes in the Model tab will no longer auto-overwrite this script unless you re-enable Auto-generate.\n"
+            "• If you only want to add custom logic while keeping auto-generation, use the Extensions tab instead.",
+        ))
+        btn_switch = box.addButton(
+            tr("script.btn_switch_manual", "Switch to Manual Script"),
+            QMessageBox.ButtonRole.AcceptRole,
+        )
+        btn_cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(btn_cancel)
+        box.exec()
+        if box.clickedButton() is not btn_switch:
+            return False
+
+        from util.constants import ATTR_AUTO_SCRIPT
+        settings = getattr(self.document, "settings", None)
+        if settings is not None and hasattr(settings, "put"):
+            settings.put(ATTR_AUTO_SCRIPT, False)
+        self.document.script_content = self.text_pane.toPlainText()
+        if hasattr(self.document, "mark_dirty"):
+            self.document.mark_dirty()
+        self.set_editing_enabled(True)
+        return True
+
+    def request_enable_auto_script(self) -> bool:
+        """Bật lại Auto-generate script (hỏi xác nhận vì sẽ sinh đè lại mã chính từ Model/Extensions)."""
+        if self._presentation_mode or self.document is None:
+            return False
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(tr("script.reenable_auto_title", "Re-enable Auto-generate Script"))
+        box.setText(tr(
+            "script.reenable_auto_confirm",
+            "Turn 'Auto-generate script' back ON?\n\n"
+            "If the project has Model blocks or Extensions, the main Script tab will be regenerated from them and overwrite manual edits in the main Script tab.",
+        ))
+        btn_enable = box.addButton(
+            tr("script.btn_reenable_auto", "Re-enable Auto-generate"),
+            QMessageBox.ButtonRole.AcceptRole,
+        )
+        btn_cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(btn_cancel)
+        box.exec()
+        if box.clickedButton() is not btn_enable:
+            return False
+
+        from util.constants import ATTR_AUTO_SCRIPT
+        settings = getattr(self.document, "settings", None)
+        if settings is not None and hasattr(settings, "put"):
+            settings.put(ATTR_AUTO_SCRIPT, True)
+        if hasattr(self.document, "mark_dirty"):
+            self.document.mark_dirty()
+        self._create_script_from_model()
+        self._apply_lock_state()
+        return True
+
     def request_enable_editing(self) -> bool:
-        """Hiển thị hộp thoại cảnh báo xác nhận trước khi mở khóa chỉnh sửa script."""
+        """Hiển thị hộp thoại xác nhận trước khi mở khóa chỉnh sửa script."""
         if self._presentation_mode:
             return False
+        on_main = hasattr(self, "script_tab_pane") and self.script_tab_pane.currentIndex() == 0
+        if on_main and self.is_auto_script_overwriting_main():
+            return self.request_switch_to_manual_mode()
         if self._edit_unlocked:
             return True
         box = QMessageBox(self)
@@ -391,16 +620,16 @@ class ScriptView(QWidget):
             self.request_enable_editing()
 
     def _on_inner_tab_changed(self, idx: int):
-        """Chuyển từ tab con Extensions (1) về tab Script (0): cập nhật bản sinh tự động nếu đang bật autoScript."""
-        if idx != 0 or self.document is None:
-            return
-        settings = getattr(self.document, "settings", None)
-        if settings is not None:
-            settings.setup_script = self.txt_setup.toPlainText()
-            settings.update_script = self.txt_update.toPlainText()
-            settings.tidyup_script = self.txt_tidyup.toPlainText()
-            settings.subs_script = self.txt_subroutines.toPlainText()
-        self._create_script_from_model()
+        """Đồng bộ bản sinh tự động khi quay về tab Script (0) và luôn cập nhật banner theo tab con hiện tại."""
+        if idx == 0 and self.document is not None:
+            settings = getattr(self.document, "settings", None)
+            if settings is not None:
+                settings.setup_script = self.txt_setup.toPlainText()
+                settings.update_script = self.txt_update.toPlainText()
+                settings.tidyup_script = self.txt_tidyup.toPlainText()
+                settings.subs_script = self.txt_subroutines.toPlainText()
+            self._create_script_from_model()
+        self._apply_lock_state()
 
     def get_current_extension_code(self, *_args, confirm_overwrite: bool = True) -> bool:
         """Keo ma PASCL hien hanh vao dung tab con Extensions dang mo (Setup/Update/Tidyup/Subroutines)."""
@@ -526,27 +755,56 @@ class ScriptView(QWidget):
         )
         return True
 
+    def _wire_dirty_signals(self):
+        """Gắn tín hiệu textChanged cho cả 5 ô soạn thảo để đánh dấu tài liệu chưa lưu khi người dùng gõ."""
+        for ed in (self.text_pane, self.txt_setup, self.txt_update,
+                   self.txt_tidyup, self.txt_subroutines):
+            ed.textChanged.connect(self._on_editor_text_changed)
+
+    def _on_editor_text_changed(self):
+        if self._suppress_dirty or not self._edit_unlocked:
+            return
+        doc = getattr(self, "document", None)
+        if doc is not None and hasattr(doc, "mark_dirty"):
+            doc.mark_dirty()
+
+    def set_editor_text_silently(self, editor, text: str):
+        """Cập nhật nội dung trình soạn thảo từ hệ thống mà không đánh dấu tài liệu là đã sửa."""
+        if editor is None:
+            return
+        prev = self._suppress_dirty
+        self._suppress_dirty = True
+        try:
+            editor.setPlainText(text)
+        finally:
+            self._suppress_dirty = prev
+
     def set_document(self, doc):
         """Nạp nội dung kịch bản PASCL và các tab mở rộng Extensions từ Document."""
         self.document = doc
         # Luôn khóa lại chế độ chỉ đọc khi nạp tài liệu mới để tránh sửa nhầm
         self.set_editing_enabled(False)
-        if not doc:
-            self.text_pane.setPlainText("")
-            self.txt_setup.setPlainText("")
-            self.txt_update.setPlainText("")
-            self.txt_tidyup.setPlainText("")
-            self.txt_subroutines.setPlainText("")
-            return
+        prev = self._suppress_dirty
+        self._suppress_dirty = True
+        try:
+            if not doc:
+                self.text_pane.setPlainText("")
+                self.txt_setup.setPlainText("")
+                self.txt_update.setPlainText("")
+                self.txt_tidyup.setPlainText("")
+                self.txt_subroutines.setPlainText("")
+                return
 
-        code = doc.script_content or ""
-        self.text_pane.setPlainText(code)
+            code = doc.script_content or ""
+            self.text_pane.setPlainText(code)
 
-        if hasattr(doc, "settings") and doc.settings:
-            self.txt_setup.setPlainText(doc.settings.setup_script or "")
-            self.txt_update.setPlainText(doc.settings.update_script or "")
-            self.txt_tidyup.setPlainText(doc.settings.tidyup_script or "")
-            self.txt_subroutines.setPlainText(doc.settings.subs_script or "")
+            if hasattr(doc, "settings") and doc.settings:
+                self.txt_setup.setPlainText(doc.settings.setup_script or "")
+                self.txt_update.setPlainText(doc.settings.update_script or "")
+                self.txt_tidyup.setPlainText(doc.settings.tidyup_script or "")
+                self.txt_subroutines.setPlainText(doc.settings.subs_script or "")
+        finally:
+            self._suppress_dirty = prev
 
         # Lưu lại mốc nạp ban đầu nếu danh sách snapshot rỗng
         if code.strip() and not self.snapshots:
@@ -595,7 +853,8 @@ class ScriptView(QWidget):
 
     def open_snippet_picker(self):
         """Mo thu vien mau PASCL (tu dien ten widget that tren canvas), chen ma va tu them include."""
-        if not self.is_editing_enabled():
+        pane = self._active_editor() if hasattr(self, "_active_editor") else self.text_pane
+        if not self.is_editing_enabled() or (pane is not None and pane.isReadOnly()):
             return
         from gui.dlg.snippet_picker_dialog import SnippetPickerDialog
 
@@ -605,13 +864,13 @@ class ScriptView(QWidget):
         self.insert_snippet(dlg.selected_snippet)
 
     def insert_snippet(self, snippet: dict):
-        """Chen 1 snippet dict vao pane dang mo (uu tien text_pane) va dam bao include."""
+        """Chen 1 snippet dict vao pane dang mo (uu tien pane active) va dam bao include."""
         from gui.dlg.snippet_picker_dialog import ensure_include_line
 
         code = (snippet.get("code") or "").strip()
         if not code:
             return
-        pane = self._active_editor_pane() if hasattr(self, "_active_editor_pane") else self.text_pane
+        pane = self._active_editor() if hasattr(self, "_active_editor") else self.text_pane
         if pane is None:
             pane = self.text_pane
         cursor = pane.textCursor()
@@ -649,7 +908,7 @@ class ScriptView(QWidget):
 
             script = auto_generate_script(self.document)
             if script:
-                self.text_pane.setPlainText(script)
+                self.set_editor_text_silently(self.text_pane, script)
         except Exception as e:
             ts = time.strftime("%Y-%m-%d %H:%M:%S")
             self.msg_list.appendPlainText(f"[{ts}] [AutoGen] Error generating script from model: {e}\n")

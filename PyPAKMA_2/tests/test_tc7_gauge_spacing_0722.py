@@ -147,3 +147,62 @@ def test_tc7_119_linear_gauge_uses_ratio(qtbot):
     gauge.model.put("majorTicks", 10)
     gauge.update_from_model()
     assert _render(gauge) != with_ratio
+
+
+def _captured_labels(widget, monkeypatch):
+    """Vẽ widget bằng painter spy để thu thập đúng các chuỗi số được drawText vẽ lên mặt đồng hồ."""
+    r = widget.rect()
+    img = QImage(int(r.width()) + 8, int(r.height()) + 8, QImage.Format.Format_ARGB32)
+    img.fill(QColor(255, 255, 255))
+    drawn = []
+
+    class _SpyPainter(QPainter):
+        def drawText(self, *args):
+            if args and isinstance(args[-1], str):
+                drawn.append(args[-1])
+            return super().drawText(*args)
+
+    painter = _SpyPainter(img)
+    painter.translate(-r.left(), -r.top())
+    widget.paint(painter, None)
+    painter.end()
+    return drawn
+
+
+def test_gauge_narrow_range_shows_max_label_and_auto_scales_stale_step(qtbot, monkeypatch):
+    """Đổi min=-1, max=1 khi tickstep cũ = 10 (hoặc num_steps = 1 lẻ) vẫn hiện đủ nhãn '-1' và '1'."""
+    from PyQt6.QtCore import QRectF
+    from gui.widget.gauges.thermometer import ThermometerWidget
+    from util.constants import ATTR_MIN, ATTR_MAX, ATTR_TICKSTEP
+
+    for cls in (AnalogGaugeWidget, LinearGaugeWidget, ThermometerWidget):
+        g = cls("g_range")
+        g.setRect(QRectF(-160, -130, 320, 260))
+        g.model.put(ATTR_MIN, -1.0)
+        g.model.put(ATTR_MAX, 1.0)
+        g.model.put(ATTR_TICKSTEP, 10.0)
+        g.model.put(ATTR_TICKRATIO, 2)
+        g.update_from_model()
+        labels = _captured_labels(g, monkeypatch)
+        assert "-1" in labels and "1" in labels, f"{cls.__name__} missing endpoints: {labels}"
+
+        # tickstep = 2.0 (num_steps = 1) vẫn phải vẽ nhãn '1' dù 1 % 2 != 0
+        g.model.put(ATTR_TICKSTEP, 2.0)
+        g.update_from_model()
+        labels_1 = _captured_labels(g, monkeypatch)
+        assert "-1" in labels_1 and "1" in labels_1, f"{cls.__name__} missing max for 1-step: {labels_1}"
+
+    # ScaledGaugeDialogSheet tự co Graduation khi user chỉ đổi min/max (0..100 -> -1..1)
+    ag = AnalogGaugeWidget("ag_sheet")
+    sheet = make_sheet(qtbot, ag)
+    sheet.load_properties(ag.model)
+    sheet.edit_min.setText("-1")
+    sheet.edit_max.setText("1")
+    sheet.save_properties(ag.model)
+    assert float(ag.model.get(ATTR_TICKSTEP)) == pytest.approx(0.2)
+
+    # Nếu user chủ động nhập Graduation = 2 -> tôn trọng giá trị đã nhập
+    sheet.load_properties(ag.model)
+    sheet.edit_step.setText("2")
+    sheet.save_properties(ag.model)
+    assert float(ag.model.get(ATTR_TICKSTEP)) == pytest.approx(2.0)

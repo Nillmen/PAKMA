@@ -4,6 +4,7 @@ Bộ điều phối mô phỏng vật lý trung tâm (Physics Modeling Engine - 
 Quản lý vòng đời mô phỏng, luồng vi phân nền (PMEThread), bộ đệm lưu vết chuyển động
 (SimulationTraceBuffer), 3 chế độ vận hành (F9/F10/F11) và phân phối dữ liệu hoạt họa thời gian thực.
 """
+import math
 from typing import Optional, Any
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from model.document import Document
@@ -14,8 +15,10 @@ from pme.solvers.base_solver import BaseSolver
 from pme.solvers.euler_solver import EulerSolver
 from pme.solvers.rk4_solver import RungeKutta4Solver
 from pme.pme_thread import PMEThread
+from util.math_util import eval_math_term
 from util.constants import (
-    SIM_STATE_STOPPED, SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_REPLAYING,
+    SIM_STATE_STOPPED, SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_FINISHED, SIM_STATE_REPLAYING,
+    BREAK_OPTION_END_TIME, BREAK_OPTION_CONDITION, BREAK_OPTION_NEVER,
     SOLVER_OPT_EULER_LN, SOLVER_OPT_EULER_ENHANCED_LN, SOLVER_OPT_RK4_LN,
     SOLVER_OPT_EULER_QN, SOLVER_OPT_EULER_ENHANCED_QN, SOLVER_OPT_RK4_QN,
     ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT,
@@ -87,6 +90,7 @@ class PMEEngine(QObject):
         self._interactive_dt: float = 0.05
         self._interactive_active: bool = False
         self._last_rule_t: float = 0.0
+        self._on_stop_fired: bool = False
 
         from pme.rules.rule_engine import RuleEngine
         self.rule_engine = RuleEngine()
@@ -152,8 +156,73 @@ class PMEEngine(QObject):
     def is_stopped(self) -> bool:
         return self.state == SIM_STATE_STOPPED
 
+    def is_finished_state(self) -> bool:
+        return self.state == SIM_STATE_FINISHED
+
     def is_replaying(self) -> bool:
         return self.state == SIM_STATE_REPLAYING
+
+    @staticmethod
+    def _extract_legacy_script_end_time(script: str) -> Optional[float]:
+        """Đọc mốc `tEnde` trong kịch bản chuẩn do JPAKMA tự sinh cũ (`tEnde := X;` + `if (t > tEnde) then break;`)."""
+        if not script:
+            return None
+        import re
+        if not re.search(r"if\s*\(\s*t\s*>\s*tEnde\s*\)\s*then\s*break\b", script):
+            return None
+        m = re.search(r"(?m)^\s*tEnde\s*:=\s*([0-9]+(?:\.[0-9]+)?)\s*;", script)
+        if not m:
+            return None
+        val = float(m.group(1))
+        return val if math.isfinite(val) else None
+
+    def get_time_limit(self) -> tuple[Optional[float], bool]:
+        """Trả về ``(t_end_display, is_endless)`` cho huy hiệu trạng thái trên Canvas."""
+        if self._interactive_active or self.is_replaying():
+            return (None, False)
+        if self._is_script_driven():
+            from pme.execution_mode import should_auto_generate_script
+            settings = getattr(self.doc, "settings", None) if self.doc is not None else None
+            if settings is None:
+                return (None, False)
+            if not should_auto_generate_script(self.doc):
+                auto_flag = (
+                    bool(settings.get_bool(ATTR_AUTO_SCRIPT, True))
+                    if hasattr(settings, "get_bool")
+                    else bool(settings.get(ATTR_AUTO_SCRIPT, True))
+                )
+                if auto_flag:
+                    legacy_end = self._extract_legacy_script_end_time(
+                        getattr(self.doc, "script_content", "") or ""
+                    )
+                    if legacy_end is not None:
+                        return (legacy_end, False)
+                return (None, False)
+            params = ModelParameters(settings)
+            times = None
+        else:
+            solver = self.solver
+            if solver is None:
+                return (None, False)
+            params = getattr(solver, "params", None)
+            times = getattr(solver, "_times", None)
+        break_opt = (
+            getattr(params, "break_option", BREAK_OPTION_END_TIME)
+            if params is not None
+            else BREAK_OPTION_END_TIME
+        )
+        if times is not None:
+            if times and break_opt == BREAK_OPTION_END_TIME:
+                return (float(times[-1]), False)
+            return (None, False)
+        if break_opt == BREAK_OPTION_NEVER:
+            return (None, True)
+        if break_opt == BREAK_OPTION_CONDITION:
+            return (None, False)
+        t_end = getattr(params, "t_end", None)
+        if t_end is not None and math.isfinite(float(t_end)):
+            return (float(t_end), False)
+        return (None, False)
 
     def _collect_measure_channels(self) -> list:
         """Tổng hợp tên kênh đo (measureType==9) được các PM Measure tham chiếu."""
@@ -255,8 +324,16 @@ class PMEEngine(QObject):
         # Chèn provider đo lường (nếu mô hình có PM Measure) vào bộ giải.
         provider = self._build_measle_provider()
 
+        # Ưu tiên chạy theo bảng dữ liệu đã import nếu người dùng bật trong tab Model.
+        from model.data_table import load_model_data_table
+        data_table = load_model_data_table(self.doc)
+        if data_table is not None and data_table.is_active():
+            from pme.solvers.table_solver import TableSolver
+            solver = TableSolver(
+                self.doc, data_table, self.topology, provider=provider,
+                gui_control_reader=self.get_gui_control_value)
         # Ánh xạ tùy chọn phương pháp giải số
-        if opt in (SOLVER_OPT_RK4_LN, SOLVER_OPT_RK4_QN):
+        elif opt in (SOLVER_OPT_RK4_LN, SOLVER_OPT_RK4_QN):
             solver = RungeKutta4Solver(
                 self.doc, self.topology, provider=provider,
                 gui_control_reader=self.get_gui_control_value)
@@ -288,9 +365,14 @@ class PMEEngine(QObject):
     # =========================================================================
 
     def run_or_stop(self):
-        """Thực thi hoặc Dừng/Reset mô phỏng (Phím tắt F9 / Nút Run)."""
-        if self.is_running() or self.is_paused():
-            self.reset()
+        """Thực thi hoặc Dừng mô phỏng (Phím tắt F9 / Nút Run-Stop).
+
+        B1: khi đang chạy / tạm dừng / vừa hoàn tất, bấm ■ trả widget + video
+        về trạng thái thiết kế và mở khóa chỉnh sửa nhưng GIỮ lại đường cong
+        đồ thị và vệt stamp (chỉ nút Reset Ctrl+R mới xóa sạch chúng).
+        """
+        if self.is_running() or self.is_paused() or self.is_finished_state():
+            self.stop(restore_design=True)
         elif self.is_replaying():
             self.exit_replay(restore_design=True)
         else:
@@ -329,7 +411,14 @@ class PMEEngine(QObject):
 
     def start_simulation(self):
         """Bắt đầu chạy mô phỏng vi phân liên tục hoặc kịch bản hoạt họa (Chế độ F9)."""
-        self.stop()
+        # Nếu khởi chạy lại từ PAUSED/FINISHED/RUNNING/REPLAYING, phải khôi phục hình học
+        # thiết kế TRƯỚC khi chụp _snapshot_design_geometry() để không chụp nhầm frame cuối.
+        need_restore = (self.state != SIM_STATE_STOPPED) and bool(getattr(self, "_design_snapshot", None))
+        if self.is_replaying():
+            self.exit_replay(restore_design=need_restore)
+        else:
+            self.stop(restore_design=need_restore)
+        self._on_stop_fired = False
 
         from util.task_progress import wait_cursor
         with wait_cursor():
@@ -409,7 +498,8 @@ class PMEEngine(QObject):
         with wait_cursor():
             self.topology = ModelTopology(self.doc)
         # De check_consistency(show_dialog=True) ngoai wait_cursor de dialog bao loi khong bi con tro cho
-        if not self.topology.check_consistency(show_dialog=True):
+        from pme.execution_mode import has_active_data_table
+        if not has_active_data_table(self.doc) and not self.topology.check_consistency(show_dialog=True):
             return
 
         with wait_cursor():
@@ -434,9 +524,9 @@ class PMEEngine(QObject):
         self.dispatch_simulation_step(self.solver.time, self.solver.state)
         self._save_frame_meta(idx0)
 
-        # Khởi tạo luồng tính toán nền (emit_initial=False để không lặp lại t0)
-        self.thread = PMEThread(self.solver, emit_initial=False)
-        self.thread.step_computed.connect(self._on_step_computed)
+        # Khởi tạo luồng tính toán nền (emit_initial=False để không lặp lại t0, bật batch queue tránh nghẽn event loop)
+        self.thread = PMEThread(self.solver, emit_initial=False, use_batch_queue=True)
+        self.thread.steps_ready.connect(self._on_steps_ready)
         self.thread.simulation_finished.connect(self._on_simulation_finished)
         self.thread.simulation_stopped.connect(self._on_simulation_stopped)
 
@@ -485,11 +575,13 @@ class PMEEngine(QObject):
                 self.state_changed.emit(self.state)
 
     def toggle_pause(self):
-        """Hoán đổi trạng thái Pause / Resume."""
+        """Hoán đổi trạng thái Pause / Resume; khi đã FINISHED thì chạy lại từ đầu (Phương án A)."""
         if self.is_running():
             self.pause()
         elif self.is_paused():
             self.resume()
+        elif self.is_finished_state():
+            self.start_simulation()
 
     def single_step(self):
         """Tiến đúng 1 bước vi phân dt (Chế độ F11)."""
@@ -501,7 +593,11 @@ class PMEEngine(QObject):
 
         from pme.execution_mode import resolve_run_mode, RUN_MODE_INTERACTIVE
 
+        if self.is_finished_state():
+            self.stop(restore_design=bool(getattr(self, "_design_snapshot", None)))
+
         if self.is_stopped():
+            self._on_stop_fired = False
             # Chụp snapshot thiết kế và đồng bộ thay đổi trên canvas vào Document trước khi bước
             self._snapshot_design_geometry()
             self._snapshot_design_overrides()
@@ -538,8 +634,9 @@ class PMEEngine(QObject):
                 return
 
             # Chế độ ODE: khởi tạo mô hình, ghi khung t0 và bước đúng 1 nhịp dt
+            from pme.execution_mode import has_active_data_table
             self.topology = ModelTopology(self.doc)
-            if not self.topology.check_consistency(show_dialog=True):
+            if not has_active_data_table(self.doc) and not self.topology.check_consistency(show_dialog=True):
                 return
             self.solver = self._create_solver()
             self._start_measle()
@@ -550,8 +647,8 @@ class PMEEngine(QObject):
             self.dispatch_simulation_step(self.solver.time, self.solver.state)
             self._save_frame_meta(idx0)
 
-            self.thread = PMEThread(self.solver, emit_initial=False)
-            self.thread.step_computed.connect(self._on_step_computed)
+            self.thread = PMEThread(self.solver, emit_initial=False, use_batch_queue=True)
+            self.thread.steps_ready.connect(self._on_steps_ready)
             self.thread.simulation_finished.connect(self._on_simulation_finished)
             self.thread.simulation_stopped.connect(self._on_simulation_stopped)
 
@@ -571,9 +668,13 @@ class PMEEngine(QObject):
             elif self.thread and self.thread.isRunning():
                 self.thread.trigger_single_step()
 
-    def stop(self):
-        """Dừng hoàn toàn quá trình mô phỏng."""
-        was_active = self.state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED)
+    def stop(self, *, restore_design: bool = False):
+        """Dừng hoàn toàn quá trình mô phỏng.
+
+        ``restore_design=True``: trả widget về trạng thái thiết kế (dùng cho nút ■ Stop F9
+        và khi khởi chạy lại từ FINISHED/PAUSED mà vẫn giữ nguyên đồ thị & vệt stamp).
+        """
+        was_active = self.state in (SIM_STATE_RUNNING, SIM_STATE_PAUSED, SIM_STATE_FINISHED)
         stop_t = self._interactive_t if self._interactive_active else (
             self.solver.time if self.solver is not None else self._last_rule_t
         )
@@ -586,22 +687,39 @@ class PMEEngine(QObject):
         if self.script_interpreter:
             self.script_interpreter.stop()
             self.script_interpreter = None
-        if self.thread and self.thread.isRunning():
+        if self.thread:
+            try:
+                self.thread.steps_ready.disconnect()
+            except Exception:
+                pass
             try:
                 self.thread.step_computed.disconnect()
+            except Exception:
+                pass
+            try:
                 self.thread.simulation_finished.disconnect()
+            except Exception:
+                pass
+            try:
                 self.thread.simulation_stopped.disconnect()
             except Exception:
                 pass
-            self.thread.stop_simulation()
-            self.thread.wait(500)
+            if self.thread.isRunning():
+                self.thread.stop_simulation()
+                self.thread.wait(500)
+            else:
+                if hasattr(self.thread, "clear_pending_queue"):
+                    self.thread.clear_pending_queue()
         self._stop_measle()
         self._control_videos("stop")
-        if was_active:
+        if was_active and not self._on_stop_fired:
             self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        self._on_stop_fired = False
         self._restore_design_overrides()
         self._clear_rule_var_overrides()
         self.rule_engine.reset_runtime()
+        if restore_design:
+            self._restore_design_geometry()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
 
@@ -697,7 +815,7 @@ class PMEEngine(QObject):
     def reset(self):
         """Dung/Reset: dua solver ve t0 va (ap2 JPAKMA) hoi phuc widget ve
         TRANG THAI THIET KE truoc khi chay animation (khong dung o t0/frame cuoi)."""
-        from pme.execution_mode import has_pm_widgets
+        from pme.execution_mode import has_pm_widgets, has_active_data_table
 
         self.stop()
         self._replay_graph_cache = {}
@@ -710,7 +828,7 @@ class PMEEngine(QObject):
             self.state_changed.emit(self.state)
             return
 
-        if not has_pm_widgets(self.doc):
+        if not has_pm_widgets(self.doc) and not has_active_data_table(self.doc):
             reset_graphs = getattr(self.view, "reset_graphs", None)
             if callable(reset_graphs):
                 reset_graphs()
@@ -724,14 +842,14 @@ class PMEEngine(QObject):
         else:
             self.solver.reset()
 
-        # Xóa các đường cong đồ thị
+        # Phat trang thai khoi dau tai t0 (cap gia tri solver/Model tab), sau do
+        # hoi phuc HINH HOC widget ve thiet ke va xoa sach do thi / vet stamp
+        # (tranh dispatch_simulation_step chen lai 1 diem (t0, y0) hoac 1 vet stamp thua).
+        self.dispatch_simulation_step(self.solver.time, self.solver.state)
         reset_graphs = getattr(self.view, "reset_graphs", None)
         if callable(reset_graphs):
             reset_graphs()
-
-        # Phat trang thai khoi dau tai t0 (cap gia tri solver/Model tab), sau do
-        # hoi phuc HINH HOC widget ve thiet ke (ap2 JPAKMA setDesignMode->update).
-        self.dispatch_simulation_step(self.solver.time, self.solver.state)
+        self.clear_canvas_stamps()
         self._restore_design_geometry()
         self.state = SIM_STATE_STOPPED
         self.state_changed.emit(self.state)
@@ -921,14 +1039,18 @@ class PMEEngine(QObject):
         scene, items = self._get_rule_scene_and_items()
         self.rule_engine.fire_lifecycle(trigger_type, t, state, scene, items)
 
-    def _tick_rules(self, t: float, state: dict, *, from_step: bool = False):
+    def _tick_rules(self, t: float, state: dict, *, from_step: bool = False, items=None):
         """Cham luat Event Board khi dang RUNNING hoac vua tien 1 buoc Single Step (khong chay luc Reset/Replay)."""
         allowed = (self.state == SIM_STATE_RUNNING) or (from_step and self.state == SIM_STATE_PAUSED)
-        if not allowed or not self.rule_engine.has_enabled_rules():
+        if not allowed or not self.rule_engine.has_enabled_step_rules():
             return
         dt = max(0.0, float(t) - self._last_rule_t)
         self._last_rule_t = float(t)
-        scene, items = self._get_rule_scene_and_items()
+        if items is None:
+            scene, items = self._get_rule_scene_and_items()
+        else:
+            get_scene = getattr(self.view, "animation_scene", None)
+            scene = get_scene() if callable(get_scene) else None
         self.rule_engine.tick(float(t), state, scene, items, dt=dt)
 
     def _capture_graph_counts(self) -> Optional[dict]:
@@ -976,9 +1098,24 @@ class PMEEngine(QObject):
             except Exception:
                 pass
 
-    def _save_frame_meta(self, frame_index: int, *, force_visual: bool = False):
+    @staticmethod
+    def _graph_counts_from_list(graphs) -> Optional[dict]:
+        if not graphs:
+            return None
+        counts: dict = {}
+        for g in graphs:
+            try:
+                counts[id(g)] = [len(c.points) for c in g.curves]
+            except Exception:
+                pass
+        return counts if counts else None
+
+    def _save_frame_meta(self, frame_index: int, *, force_visual: bool = False, graphs=None):
         """Luu kem so diem do thi va (khi can) anh chup truc quan cua khung `frame_index`."""
-        gcounts = self._capture_graph_counts()
+        if graphs is not None:
+            gcounts = self._graph_counts_from_list(graphs)
+        else:
+            gcounts = self._capture_graph_counts()
         vframe = None
         if force_visual or self.rule_engine.has_enabled_rules():
             vframe = self._capture_visual_frame()
@@ -1003,12 +1140,82 @@ class PMEEngine(QObject):
             return
         self._step_interactive_once()
 
+    @staticmethod
+    def _append_graph_points_only(graphs, t: float, state: dict) -> None:
+        """Ghi điểm trực tiếp vào GraphWidget cho các bước trung gian khi gộp lô (không mất điểm)."""
+        if not graphs:
+            return
+        ctx = state if state.get("t") == t else {**state, "t": t}
+        for g in graphs:
+            for idx, curve in enumerate(g.curves):
+                px = eval_math_term(curve.term_x_func, ctx) if curve.term_x_func else t
+                py = eval_math_term(curve.term_y_func, ctx) if curve.term_y_func else None
+                if px is not None and py is not None:
+                    g.add_point(idx, px, py)
+
+    def _on_steps_ready(self, generation: int):
+        """Xả lô bước tính từ PMEThread; giữ đủ mọi điểm dữ liệu nhưng gộp vẽ widget khi GUI chậm."""
+        if self.state == SIM_STATE_STOPPED or self.thread is None:
+            return
+        batch = self.thread.drain_steps(expected_gen=generation)
+        if not batch:
+            return
+        self._process_step_batch(batch)
+
+    def _drain_pending_steps(self):
+        """Xả các bước còn lại trước khi kết thúc tự nhiên để không bỏ sót khung cuối."""
+        if self.state == SIM_STATE_STOPPED or self.thread is None:
+            return
+        batch = self.thread.drain_steps(expected_gen=self.thread.generation)
+        if batch:
+            self._process_step_batch(batch)
+
+    def _process_step_batch(self, batch):
+        if len(batch) == 1:
+            t, state = batch[0]
+            self._on_step_computed(t, state)
+            return
+
+        get_items = getattr(self.view, "animation_items", None)
+        raw_items = get_items() if callable(get_items) else []
+        non_stamp, _, graphs = self._get_scene_cache(raw_items)
+        has_rules = self.rule_engine.has_enabled_rules()
+        has_stamps = any(
+            hasattr(it, "model") and it.model and it.model.get_bool(ATTR_STAMP, False)
+            for it in non_stamp
+        )
+        can_coalesce = (not has_rules) and (not has_stamps)
+
+        if not can_coalesce:
+            for t, state in batch:
+                if self.state == SIM_STATE_STOPPED:
+                    return
+                self._on_step_computed(t, state)
+            return
+
+        # Bước trung gian: ghi đủ trace_buffer, phát step_dispatched và nối điểm GraphWidget;
+        # bỏ qua cập nhật hình học/repaint lặp lại của widget thường (sẽ vẽ ở bước cuối lô).
+        for t, state in batch[:-1]:
+            if self.state == SIM_STATE_STOPPED:
+                return
+            idx = self.trace_buffer.append(t, state)
+            self.step_dispatched.emit(t, state)
+            self._append_graph_points_only(graphs, t, state)
+            gcounts = self._graph_counts_from_list(graphs)
+            if gcounts is not None:
+                self.trace_buffer.update_frame_meta(idx, graph_counts=gcounts)
+
+        if self.state != SIM_STATE_STOPPED:
+            t_last, state_last = batch[-1]
+            self._on_step_computed(t_last, state_last)
+
     def _on_step_computed(self, t: float, state: dict):
         """Xử lý khi luồng nền tính toán xong 1 bước vi phân."""
         idx = self.trace_buffer.append(t, state)
-        self.dispatch_simulation_step(t, state)
-        self._tick_rules(t, state, from_step=True)
-        self._save_frame_meta(idx)
+        res = self.dispatch_simulation_step(t, state)
+        non_stamp, graphs = res if isinstance(res, tuple) and len(res) == 2 else (None, None)
+        self._tick_rules(t, state, from_step=True, items=non_stamp)
+        self._save_frame_meta(idx, graphs=graphs)
 
     def _on_script_frame(self):
         """Che do kich ban: phat mot buoc tinh moi khi kich ban ngat khung hinh.
@@ -1033,25 +1240,35 @@ class PMEEngine(QObject):
         self._save_frame_meta(idx, force_visual=True)
 
     def _on_simulation_finished(self):
-        """Xu ly khi mo phong hoan tat: hoi phuc widget ve thiet ke (ap2 JPAKMA
-        RUNTIME_STOP), khong de object dung lai o frame cuoi cua animation."""
+        """Xử lý khi mô phỏng hoàn tất: giữ nguyên frame cuối ở trạng thái FINISHED
+        (khóa Design Mode để tránh sửa nhầm tọa độ gốc); chỉ trả về thiết kế khi
+        người dùng bấm Stop (F9) hoặc Reset (Ctrl+R)."""
+        if self.state == SIM_STATE_STOPPED:
+            return
+        self._drain_pending_steps()
+        was_interactive = self._interactive_active
         self._interactive_timer.stop()
         self._interactive_active = False
-        stop_t = self.solver.time if self.solver is not None else self._last_rule_t
+        stop_t = self._interactive_t if was_interactive else (
+            self.solver.time if self.solver is not None else self._last_rule_t
+        )
         stop_state = dict(self.solver.state) if (self.solver is not None and hasattr(self.solver, "state")) else {}
-        self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
-        self._control_videos("stop")
+        if not self._on_stop_fired:
+            self._on_stop_fired = True
+            self._fire_rule_lifecycle("on_stop", stop_t, stop_state)
+        # Tạm dừng video tại khung hình cuối (khớp vật thể trên canvas); chỉ tua về đầu khi Stop/Reset.
+        self._control_videos("pause")
         self._restore_design_overrides()
         self._clear_rule_var_overrides()
         self.rule_engine.reset_runtime()
         self._stop_measle()
-        self._restore_design_geometry()
-        self.state = SIM_STATE_STOPPED
+        self.state = SIM_STATE_FINISHED
         self.state_changed.emit(self.state)
         self.simulation_finished.emit()
 
     def _on_simulation_stopped(self):
-        if self.state != SIM_STATE_STOPPED:
+        # PMEThread.run() phát simulation_stopped ngay sau simulation_finished -> không ghi đè FINISHED.
+        if self.state not in (SIM_STATE_STOPPED, SIM_STATE_FINISHED):
             self.state = SIM_STATE_STOPPED
             self.state_changed.emit(self.state)
 
@@ -1068,9 +1285,12 @@ class PMEEngine(QObject):
         tầng PME chỉ giữ snapshot dạng dict.
         """
         self._design_snapshot = {}
-        # Vào phiên chạy mới: bỏ cache danh sách vật thể phụ thuộc hình học.
+        # Vào phiên chạy mới: bỏ cache danh sách vật thể phụ thuộc hình học & đồ thị.
         self._referrers_cache = None
+        self._graphs_cache = None
         self._referrers_cache_len = -1
+        self._model_val_cache = None
+        self._model_val_cache_len = -1
         panel = self._get_animation_panel()
         snapshot = getattr(panel, "snapshot_design_state", None)
         if callable(snapshot):
@@ -1135,28 +1355,39 @@ class PMEEngine(QObject):
         except Exception:
             return None
 
-    def _get_referrers(self, items):
-        """Vật thể có term tham chiếu vật khác - TÍNH SẴN một lần cho cả phiên chạy.
+    def _get_scene_cache(self, items):
+        """Cache danh sách non-stamp, referrers và graphs.
 
-        Trước đây mỗi khung hình đều duyệt mọi item và quét toàn bộ model.data
-        của từng vật để tìm tham chiếu `'<Tên>...'`. Danh sách này chỉ thay đổi
-        khi Scene thêm/bớt vật thể nên được cache lại (tự dựng lại khi số item
-        đổi hoặc có vật đã bị xoá khỏi Scene).
+        Lọc bỏ các QGraphicsPixmapItem vết stamping (`_is_stamp=True`) trước khi
+        so sánh số lượng để tránh làm vỡ cache mỗi khung hình khi bật Stamping.
         """
-        cached = getattr(self, "_referrers_cache", None)
-        if cached is not None and getattr(self, "_referrers_cache_len", -1) == len(items):
+        non_stamp = [it for it in items if not getattr(it, "_is_stamp", False)]
+        n = len(non_stamp)
+        cached_ref = getattr(self, "_referrers_cache", None)
+        cached_graphs = getattr(self, "_graphs_cache", None)
+        if (cached_ref is not None and cached_graphs is not None
+                and getattr(self, "_referrers_cache_len", -1) == n):
             try:
-                if all(it.scene() is not None for it in cached):
-                    return cached
+                if (all(it.scene() is not None for it in cached_ref)
+                        and all(it.scene() is not None for it in cached_graphs)):
+                    return non_stamp, cached_ref, cached_graphs
             except RuntimeError:
                 pass
-        referrers = [
-            it for it in items
-            if hasattr(it, "apply_simulation_step") and self._has_object_ref_terms(it)
-        ]
+        referrers = []
+        graphs = []
+        for it in non_stamp:
+            if hasattr(it, "apply_simulation_step") and self._has_object_ref_terms(it):
+                referrers.append(it)
+            if hasattr(it, "curves") and hasattr(it, "add_point"):
+                graphs.append(it)
         self._referrers_cache = referrers
-        self._referrers_cache_len = len(items)
-        return referrers
+        self._graphs_cache = graphs
+        self._referrers_cache_len = n
+        return non_stamp, referrers, graphs
+
+    def _get_referrers(self, items):
+        """Vật thể có term tham chiếu vật khác - TÍNH SẴN một lần cho cả phiên chạy."""
+        return self._get_scene_cache(items)[1]
 
     def dispatch_simulation_step(self, t: float, state: dict[str, float], *,
                                  is_replay: bool = False,
@@ -1169,6 +1400,8 @@ class PMEEngine(QObject):
         - Model Tab: Cập nhật chỉ số hiển thị của MeasureWidget
         """
         self.step_dispatched.emit(t, state)
+        non_stamp_out = None
+        graphs_out = None
 
         # 1. Cập nhật Tab Hoạt họa (Animation Tab - GraphView)
         if is_replay:
@@ -1179,13 +1412,13 @@ class PMEEngine(QObject):
                 get_items = getattr(self.view, "animation_items", None)
                 items = get_items() if callable(get_items) else []
                 if items:
-                    for item in items:
+                    non_stamp, referrers, _ = self._get_scene_cache(items)
+                    for item in non_stamp:
                         if hasattr(item, "apply_simulation_step"):
                             try:
                                 item.apply_simulation_step(t, state, skip_graph=True)
                             except TypeError:
                                 item.apply_simulation_step(t, state)
-                    referrers = self._get_referrers(items)
                     for _ in range(3):
                         changed = False
                         for item in referrers:
@@ -1206,10 +1439,13 @@ class PMEEngine(QObject):
         else:
             get_items = getattr(self.view, "animation_items", None)
             items = get_items() if callable(get_items) else []
-            if items:
+            non_stamp, referrers, graphs = self._get_scene_cache(items)
+            non_stamp_out = non_stamp
+            graphs_out = graphs
+            if non_stamp:
                 stamp_step = self.doc.settings.get_int(ATTR_STAMP_STEP, 1)
 
-                for item in items:
+                for item in non_stamp:
                     # Cập nhật động lực học
                     if hasattr(item, "apply_simulation_step"):
                         item.apply_simulation_step(t, state)
@@ -1224,7 +1460,6 @@ class PMEEngine(QObject):
                                     item.stamp_current_state()
 
                 # === Pass bu dependency (boi canh thu tu Z-order) ===
-                referrers = self._get_referrers(items)
                 for _ in range(3):
                     changed = False
                     for item in referrers:
@@ -1240,12 +1475,24 @@ class PMEEngine(QObject):
             if self.is_paused():
                 self._control_videos("seek", t=t)
 
-        # 2. Cập nhật Tab Mô hình (Model Tab - PMView)
+        # 2. Cập nhật Tab Mô hình (chỉ giữ cache các item thật sự có set_current_value)
         get_model_items = getattr(self.view, "model_items", None)
-        for item in (get_model_items() if callable(get_model_items) else []):
-            if hasattr(item, "set_current_value") and hasattr(item, "name"):
+        if callable(get_model_items):
+            m_items = get_model_items()
+            m_len = len(m_items)
+            if (getattr(self, "_model_val_cache_len", -1) != m_len
+                    or getattr(self, "_model_val_cache_view", None) is not self.view):
+                self._model_val_cache = [
+                    it for it in m_items
+                    if hasattr(it, "set_current_value") and hasattr(it, "name")
+                ]
+                self._model_val_cache_len = m_len
+                self._model_val_cache_view = self.view
+            for item in self._model_val_cache:
                 if item.name in state:
                     item.set_current_value(state[item.name])
+
+        return non_stamp_out, graphs_out
 
     def clear_canvas_stamps(self):
         """Xóa sạch các vệt quỹ đạo Stamping trên Canvas."""

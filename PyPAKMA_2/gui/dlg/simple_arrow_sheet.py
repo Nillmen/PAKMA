@@ -37,7 +37,6 @@ VECTOR_DESIGN_ITEMS = [
     (ARROW_DESIGN_RING, "sheets.head_ring", "Ring", Icons.ARROW_DESIGN_RING),
     (ARROW_DESIGN_LHOOK, "sheets.head_lhook", "Left Hook", Icons.ARROW_DESIGN_LHOOK),
     (ARROW_DESIGN_RHOOK, "sheets.head_rhook", "Right Hook", Icons.ARROW_DESIGN_RHOOK),
-    (ARROW_DESIGN_HEUER, "sheets.head_heuer", "Heuer", Icons.ARROW_DESIGN_ANGLE),
 ]
 
 DASH_PRESETS = [
@@ -158,14 +157,18 @@ class SimpleArrowSheet(FusspunktSheet):
         self._loaded_all_dashed = model.get(ATTR_ALL_DASHED, None)
         self._loaded_head_pos = model.get(ATTR_HEAD_POS, None)
         self._loaded_tail_pos = model.get(ATTR_TAIL_POS, None)
-        # Đuôi vector
+        # Đuôi vector (map giá trị legacy Heuer = 7 về mũi nhọn chuẩn)
         f_val = model.get_int(ATTR_DESIGN_FOOT, ARROW_DESIGN_FLAT)
+        if f_val == ARROW_DESIGN_HEUER:
+            f_val = ARROW_DESIGN_ANGLE
         idx_foot = self.combo_foot.findData(f_val)
         if idx_foot >= 0:
             self.combo_foot.setCurrentIndex(idx_foot)
 
-        # Đầu vector
+        # Đầu vector (map giá trị legacy Heuer = 7 về mũi nhọn chuẩn)
         h_val = model.get_int(ATTR_DESIGN_HEAD, ARROW_DESIGN_ANGLE)
+        if h_val == ARROW_DESIGN_HEUER:
+            h_val = ARROW_DESIGN_ANGLE
         idx_head = self.combo_head.findData(h_val)
         if idx_head >= 0:
             self.combo_head.setCurrentIndex(idx_head)

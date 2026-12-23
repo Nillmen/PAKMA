@@ -27,7 +27,7 @@ __all__ = [
     "Icons",
     "get_project_root", "get_resources_dir", "get_images_dir", "get_styles_dir",
     "get_image_path", "get_style_path",
-    "get_icon",
+    "get_icon", "get_app_icon",
     "load_stylesheet", "load_all_stylesheets", "apply_app_stylesheet",
     "ui_font_scale", "scale_css_font_sizes",
     "apply_light_palette",
@@ -127,6 +127,22 @@ def get_icon(filename: str) -> QIcon:
             icon.addPixmap(disabled, QIcon.Mode.Disabled)
         _ICON_CACHE[filename] = icon
     return _ICON_CACHE[filename]
+
+
+_APP_ICON_CACHE = None
+
+
+def get_app_icon() -> QIcon:
+    """Lay bieu tuong ung dung da kich thuoc (.ico) cho cua so, hop thoai va thanh tac vu."""
+    global _APP_ICON_CACHE
+    if _APP_ICON_CACHE is None or _APP_ICON_CACHE.isNull():
+        ico_path = get_image_path(Icons.APP_ICON)
+        icon = QIcon(ico_path) if os.path.exists(ico_path) else QIcon()
+        if icon.isNull():
+            logo_path = get_image_path(Icons.LOGO)
+            icon = QIcon(logo_path) if os.path.exists(logo_path) else QIcon()
+        _APP_ICON_CACHE = icon
+    return _APP_ICON_CACHE
 
 
 # ========== 3. QUẢN LÝ STYLESHEET (CSS / QSS LOADER) ==========

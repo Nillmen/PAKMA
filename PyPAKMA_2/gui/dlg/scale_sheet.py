@@ -18,6 +18,7 @@ from gui.input.number_line_edit import NumberLineEdit, parse_number
 from model.widget_model import WidgetModel
 from util.constants import (
     LBL_MORE_PROPERTIES,
+    ATTR_X, ATTR_Y, ATTR_WIDTH, ATTR_HEIGHT, ATTR_TERM_WIDTH, ATTR_TERM_HEIGHT,
     SCALE_MIN, SCALE_MAX, SCALE_TICKS,
     ATTR_SCALE_MIN, ATTR_SCALE_MAX, ATTR_SCALE_TICKS, ATTR_SCALE_VERTICAL,
     ATTR_SCALE_VALUE, ATTR_TERM_VALUE,
@@ -260,7 +261,11 @@ class ScaleSheet(PropertyDialogSheet):
         ticks = parse_number(self.edit_ticks.text(), None)
         if ticks is not None and int(ticks) > 0:
             model.put(ATTR_SCALE_TICKS, int(ticks))
-        model.put(ATTR_SCALE_VERTICAL, 0 if self.rad_x.isChecked() else 1)
+        old_vertical = bool(model.get_int(ATTR_SCALE_VERTICAL, 0))
+        new_vertical = not self.rad_x.isChecked()
+        model.put(ATTR_SCALE_VERTICAL, 1 if new_vertical else 0)
+        if old_vertical != new_vertical:
+            self._adjust_box_for_orientation(model, new_vertical)
 
         ref = self.combo_ref.currentData() or ""
         if ref:
@@ -320,3 +325,61 @@ class ScaleSheet(PropertyDialogSheet):
         else:
             model.remove(ATTR_SCALE_VALUE)
             model.remove(ATTR_TERM_VALUE)
+
+    def _adjust_box_for_orientation(self, model: WidgetModel, new_vertical: bool):
+        """Đổi ngang <-> dọc: hoán đổi rộng/cao quanh tâm và kẹp độ dày hợp lý nếu hộp chưa khớp hướng mới."""
+        if model.get(ATTR_TERM_WIDTH) or model.get(ATTR_TERM_HEIGHT):
+            return
+        try:
+            from util.point_binding import MODE_ABSOLUTE, MODE_FIXED, point_attr, read_binding
+            for p in ("P1", "P2"):
+                if model.contains(point_attr(p, "mode")):
+                    b = read_binding(model, p)
+                    if (b.mode not in (MODE_FIXED, MODE_ABSOLUTE)
+                            or b.has_variable or b.displace or b.polar):
+                        return
+        except Exception:
+            pass
+
+        owner_widget = getattr(self.owner, "widget", None)
+        raw_w = model.get(ATTR_WIDTH, None)
+        raw_h = model.get(ATTR_HEIGHT, None)
+        try:
+            w = float(raw_w) if raw_w is not None else (
+                float(owner_widget.rect().width()) if owner_widget is not None else 0.0
+            )
+            h = float(raw_h) if raw_h is not None else (
+                float(owner_widget.rect().height()) if owner_widget is not None else 0.0
+            )
+        except (TypeError, ValueError):
+            return
+        if w <= 0.0 or h <= 0.0:
+            return
+        if new_vertical and w <= h:
+            return
+        if (not new_vertical) and h <= w:
+            return
+
+        max_h = float(getattr(owner_widget, "max_depth_horizontal", 80.0))
+        max_v = float(getattr(owner_widget, "max_depth_vertical", 100.0))
+        if new_vertical:
+            nw = max(40.0, min(max_v, h))
+            nh = max(40.0, w)
+        else:
+            nw = max(40.0, h)
+            nh = max(24.0, min(max_h, w))
+
+        model.put(ATTR_WIDTH, int(nw) if float(nw).is_integer() else nw)
+        model.put(ATTR_HEIGHT, int(nh) if float(nh).is_integer() else nh)
+        raw_x = model.get(ATTR_X, None)
+        raw_y = model.get(ATTR_Y, None)
+        if raw_x is not None and raw_y is not None:
+            try:
+                nx = float(raw_x) + (w - nw) / 2.0
+                ny = float(raw_y) + (h - nh) / 2.0
+                model.put(ATTR_X, int(nx) if float(nx).is_integer() else nx)
+                model.put(ATTR_Y, int(ny) if float(ny).is_integer() else ny)
+            except (TypeError, ValueError):
+                pass
+        if owner_widget is not None and hasattr(owner_widget, "sync_point_binding_cache_from_geometry"):
+            owner_widget.sync_point_binding_cache_from_geometry()

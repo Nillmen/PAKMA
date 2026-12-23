@@ -194,12 +194,7 @@ class GraphView(QWidget):
         self.btnbar.setMovable(False)
         btnbar = self.btnbar
 
-        act_trash = btnbar.addAction(get_icon(Icons.TRASH), tr("ui.btn_delete_all", "Delete All"))
-        bind_text(act_trash, "ui.btn_delete_all", "Delete All")
-        bind_tip(act_trash, "ui.btn_delete_all_tip", "Delete all objects on this panel")
-        act_trash.triggered.connect(self.canvas_scene.delete_all)
-        self.design_buttons.append(act_trash)
-
+        # --- Hien thi ---
         act_grid = btnbar.addAction(get_icon(Icons.GRID), tr("ui.btn_grid", "Toggle Grid"))
         bind_text(act_grid, "ui.btn_grid", "Toggle Grid")
         bind_tip(act_grid, "ui.btn_grid_tip", "Toggle grid")
@@ -207,7 +202,9 @@ class GraphView(QWidget):
         act_grid.setChecked(True)
         act_grid.toggled.connect(self.canvas_scene.toggle_grid)
         self.design_buttons.append(act_grid)
+        btnbar.addSeparator()
 
+        # --- Quan ly doi tuong, nhom & su kien ---
         act_wc = btnbar.addAction(get_icon(Icons.WC_CENTER), tr("ui.btn_wc", "Widget Control Center"))
         bind_text(act_wc, "ui.btn_wc", "Widget Control Center")
         bind_tip(act_wc, "ui.btn_wc_tip", "Launch object control center")
@@ -220,16 +217,24 @@ class GraphView(QWidget):
         act_groups.triggered.connect(self.open_group_frame)
         self.design_buttons.append(act_groups)
 
-        act_events = btnbar.addAction(get_icon(Icons.EVENT_LOG), tr("ui.btn_events", "Events"))
+        act_events = btnbar.addAction(get_icon(Icons.EVENT_BOARD), tr("ui.btn_events", "Events"))
         bind_text(act_events, "ui.btn_events", "Events")
         bind_tip(act_events, "ui.btn_events_tip", "Event Board")
         act_events.triggered.connect(lambda: self.open_event_board())
         self.design_buttons.append(act_events)
+        btnbar.addSeparator()
 
+        # --- Don dep & xoa (dat cuoi thanh sau vach ngan de tranh bam nham) ---
         act_clear = btnbar.addAction(get_icon(Icons.CLEAR_CANVAS), tr("ui.btn_clear", "Clear Canvas"))
         bind_text(act_clear, "ui.btn_clear", "Clear Canvas")
         bind_tip(act_clear, "ui.btn_clear_tip", "Clear canvas from stamped objects")
         act_clear.triggered.connect(self.clear_canvas_trails)
+
+        act_trash = btnbar.addAction(get_icon(Icons.TRASH), tr("ui.btn_delete_all", "Delete All"))
+        bind_text(act_trash, "ui.btn_delete_all", "Delete All")
+        bind_tip(act_trash, "ui.btn_delete_all_tip", "Delete all objects on this panel")
+        act_trash.triggered.connect(self.canvas_scene.delete_all)
+        self.design_buttons.append(act_trash)
 
         main_layout.addWidget(btnbar)
 
@@ -387,11 +392,11 @@ class GraphView(QWidget):
         self._event_board_frame.activateWindow()
         return self._event_board_frame
 
-    def update_sim_status_badge(self, state: str, t=None):
-        """Cap nhat huy hieu trang thai Chay / Tam dung / Phat lai tren goc canvas."""
+    def update_sim_status_badge(self, state: str, t=None, *, t_end=None, is_endless: bool = False):
+        """Cap nhat huy hieu trang thai Chay / Tam dung / Hoan tat / Phat lai tren goc canvas."""
         badge = getattr(self, "sim_status_badge", None)
         if badge is not None:
-            badge.update_status(state, t=t)
+            badge.update_status(state, t=t, t_end=t_end, is_endless=is_endless)
 
     def update_sim_badge_time(self, t: float):
         badge = getattr(self, "sim_status_badge", None)
@@ -467,6 +472,23 @@ class GraphView(QWidget):
         if unmapped:
             print("[Animation] Bo qua doi tuong khong co lop Widget tuong thich: "
                   + ", ".join(sorted(set(unmapped))))
+
+        # Các widget lưu tọa độ theo giá trị world của coordsys (ChainVector/MultiVector)
+        # cần tính lại sau khi toàn bộ CoordinateWidget/GraphWidget đã nằm trên Scene.
+        from util import scene_index
+        from util.constants import ATTR_COORDSYS
+        scene_index.invalidate(self.canvas_scene)
+        for w in self.animation_widgets:
+            if hasattr(w, "is_point_only_widget") and w.is_point_only_widget():
+                mdl = getattr(w, "model", None)
+                if mdl is not None and (mdl.get(ATTR_COORDSYS) or mdl.get("coordSys")):
+                    w._in_init = True
+                    try:
+                        w.update_from_model()
+                    finally:
+                        w._in_init = False
+                    if mdl.contains(ATTR_HIDDEN):
+                        w.setVisible(mdl.get_int(ATTR_HIDDEN, 0) == 0)
 
         self.canvas_scene.set_design_mode(True)
         if getattr(self, "_event_board_frame", None) is not None:

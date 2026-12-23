@@ -39,11 +39,18 @@ class ArrowWidget(Widget):
     # ResistorChain) là 2 điểm from(đuôi)/to(đầu) — dùng adapter from/to.
     supports_point_binding = True
     point_geometry_kind = "fromto"
+    supports_image_mask = True
+    mask_kind = "segment"
+    mask_supports_clip = False
 
     def _add_point_binding_sheets(self, pd):
         """Thêm tab Geometry thống nhất (song song Đa điểm P1/P2 và Công thức 2 điểm) — đặt TRƯỚC Display."""
         from gui.dlg.ort_sheet import OrtSheet
         pd.add_sheet(OrtSheet(pd))
+
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import segment_marker_specs
+        return segment_marker_specs(self, self.p_from, self.p_to)
 
     def _draw_p1p2_markers(self, painter: QPainter):
         """Vẽ pill nhãn P1/P2 đẩy ra ngoài 2 đầu mút khi được chọn."""
@@ -113,11 +120,14 @@ class ArrowWidget(Widget):
         if math.isnan(p2.x()) or math.isnan(p2.y()):
             p2 = p1
         from util.constants import POINT_MARKER_MARGIN
+        from gui.util.bitmap_mask import mask_segment_margin
+        default_thick = getattr(self, "breadth", 24.0) or 24.0
         margin = max(
-            getattr(self, "breadth", 24.0) or 24.0,
+            default_thick,
             getattr(self, "head_size", 20.0) or 20.0,
             24.0,
             POINT_MARKER_MARGIN,
+            mask_segment_margin(self, default_thick),
         ) + 12.0
         min_x = min(p1.x(), p2.x()) - margin
         min_y = min(p1.y(), p2.y()) - margin
@@ -135,7 +145,10 @@ class ArrowWidget(Widget):
         path.moveTo(p1)
         path.lineTo(p2)
         stroker = QPainterPathStroker()
-        stroke_w = max(getattr(self, "breadth", 24.0) or 24.0, getattr(self, "head_size", 20.0) or 20.0, 24.0) + 6.0
+        from gui.util.bitmap_mask import mask_segment_margin
+        default_thick = getattr(self, "breadth", 24.0) or 24.0
+        mask_w = mask_segment_margin(self, default_thick) * 2.0
+        stroke_w = max(default_thick, getattr(self, "head_size", 20.0) or 20.0, 24.0, mask_w) + 6.0
         stroker.setWidth(stroke_w)
         stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
         stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -262,6 +275,7 @@ class ArrowWidget(Widget):
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self._sync_name_tag()
+        self._sync_point_markers()
         self.update()
 
         # Dinh vi lan cuoi sau khi tha diem mut (dam bao vat phu thuoc nam dung
@@ -314,7 +328,7 @@ class ArrowWidget(Widget):
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self._sync_name_tag()
 
-    def set_endpoints(self, scene_from: QPointF, scene_to: QPointF, commit_model: bool = True):
+    def set_endpoints(self, scene_from: QPointF, scene_to: QPointF, commit_model: bool = True) -> bool:
         """Cập nhật tọa độ 2 điểm mút (Gốc & Ngọn) từ Scene Coordinates.
 
         commit_model=False: chi di chuyen HINH (item tren canvas) phuc vu live
@@ -326,26 +340,52 @@ class ArrowWidget(Widget):
         khoi scene.items() (app tuong da xoa) nhung van con in 'bong ma' tren
         view. Nho do, loi ghost dien ra du la Oval hay Rect (khong ph thuoc
         loai doi tuong duoc dinh).
+        Trả True nếu có thay đổi hình học/model, False nếu giữ nguyên (no-op).
         """
-        if not (math.isfinite(scene_from.x()) and math.isfinite(scene_from.y())
-                and math.isfinite(scene_to.x()) and math.isfinite(scene_to.y())):
-            return
+        fx, fy = scene_from.x(), scene_from.y()
+        tx, ty = scene_to.x(), scene_to.y()
+        if not (math.isfinite(fx) and math.isfinite(fy)
+                and math.isfinite(tx) and math.isfinite(ty)):
+            return False
+        dx = tx - fx
+        dy = ty - fy
+        cur_pos = self.pos()
+        visual_same = (
+            abs(cur_pos.x() - fx) <= 1e-6
+            and abs(cur_pos.y() - fy) <= 1e-6
+            and abs(self.p_from.x()) <= 1e-6
+            and abs(self.p_from.y()) <= 1e-6
+            and abs(self.p_to.x() - dx) <= 1e-6
+            and abs(self.p_to.y() - dy) <= 1e-6
+        )
+        mdl = self.model if (commit_model and hasattr(self, "model")) else None
+        if visual_same:
+            if mdl is None:
+                return False
+            mf = mdl.get_point(ATTR_FROM, None)
+            mt = mdl.get_point(ATTR_TO, None)
+            if (mf is not None and mt is not None
+                    and abs(float(mf[0]) - fx) <= 1e-6 and abs(float(mf[1]) - fy) <= 1e-6
+                    and abs(float(mt[0]) - tx) <= 1e-6 and abs(float(mt[1]) - ty) <= 1e-6):
+                return False
         self._in_init = True
         self.setPos(scene_from)
         self._in_init = False
         self.prepareGeometryChange()
         self.p_from = QPointF(0.0, 0.0)
-        self.p_to = QPointF(scene_to.x() - scene_from.x(), scene_to.y() - scene_from.y())
-        if commit_model and hasattr(self, "model") and self.model:
-            self.model.set_point(ATTR_FROM, scene_from.x(), scene_from.y())
-            self.model.set_point(ATTR_TO, scene_to.x(), scene_to.y())
-            self.model.put(ATTR_X, scene_from.x())
-            self.model.put(ATTR_Y, scene_from.y())
+        self.p_to = QPointF(dx, dy)
+        if mdl is not None:
+            mdl.set_point(ATTR_FROM, fx, fy)
+            mdl.set_point(ATTR_TO, tx, ty)
+            mdl.put(ATTR_X, fx)
+            mdl.put(ATTR_Y, fy)
             self.sync_point_binding_cache_from_geometry()
         if hasattr(self, "arrow_modifier") and self.arrow_modifier:
             self.arrow_modifier.update_positions(self.p_from, self.p_to)
         self._sync_name_tag()
+        self._sync_point_markers()
         self.update()
+        return True
 
     def set_polar(self, length: float, angle_rad: float):
         """Đặt điểm ngọn theo độ dài và góc xoay radian."""
@@ -494,87 +534,95 @@ class ArrowWidget(Widget):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        dx = p2.x() - p1.x()
-        dy = p2.y() - p1.y()
-        length = math.hypot(dx, dy)
-        if length < 1.0:
-            length = 1.0
+        from gui.util.bitmap_mask import resolve_active_mask, paint_segment_mask
+        from util.constants import MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+            dx = p2.x() - p1.x()
+            dy = p2.y() - p1.y()
+            length = math.hypot(dx, dy)
+            if length < 1.0:
+                length = 1.0
 
-        # Vector đơn vị hướng theo mũi tên
-        mx = dx / length
-        my = dy / length
+            # Vector đơn vị hướng theo mũi tên
+            mx = dx / length
+            my = dy / length
 
-        # Vector pháp tuyến vuông góc
-        nx = -my
-        ny = mx
+            # Vector pháp tuyến vuông góc
+            nx = -my
+            ny = mx
 
-        breadth = self.breadth
+            breadth = self.breadth
 
-        if getattr(self, "head_design", DESIGN_HEAD_DEFAULT) == DESIGN_HEAD_HAT:
-            # Hat Design (Ánh xạ 1:1 từ updatePathHatDesign trong ArrowWidget.java / PAKMA cổ điển)
-            hat_scale = 1.2
-            hat_length = min(14.0, length)
-            neck_x = p2.x() - mx * hat_length
-            neck_y = p2.y() - my * hat_length
-            stem_w = breadth * 0.5
+            if getattr(self, "head_design", DESIGN_HEAD_DEFAULT) == DESIGN_HEAD_HAT:
+                # Hat Design (Ánh xạ 1:1 từ updatePathHatDesign trong ArrowWidget.java / PAKMA cổ điển)
+                hat_scale = 1.2
+                hat_length = min(14.0, length)
+                neck_x = p2.x() - mx * hat_length
+                neck_y = p2.y() - my * hat_length
+                stem_w = breadth * 0.5
 
-            poly = QPolygonF([
-                QPointF(p1.x() + nx * stem_w, p1.y() + ny * stem_w),
-                QPointF(neck_x + nx * stem_w, neck_y + ny * stem_w),
-                QPointF(neck_x + nx * stem_w * hat_scale, neck_y + ny * stem_w * hat_scale),
-                p2,  # Đỉnh nhọn mũi tên
-                QPointF(neck_x - nx * stem_w * hat_scale, neck_y - ny * stem_w * hat_scale),
-                QPointF(neck_x - nx * stem_w, neck_y - ny * stem_w),
-                QPointF(p1.x() - nx * stem_w, p1.y() - ny * stem_w),
-            ])
-        else:
-            # Default Design (Khối 7 điểm chuẩn xác 1:1 theo ArrowWidget.java)
-            stem_h2 = breadth * 0.22  # Bề dày nửa thân
-            head_h2 = breadth * 0.5   # Bề rộng nửa đầu mũi tên
-            head_len = min(length * 0.4, breadth * 1.3)
+                poly = QPolygonF([
+                    QPointF(p1.x() + nx * stem_w, p1.y() + ny * stem_w),
+                    QPointF(neck_x + nx * stem_w, neck_y + ny * stem_w),
+                    QPointF(neck_x + nx * stem_w * hat_scale, neck_y + ny * stem_w * hat_scale),
+                    p2,  # Đỉnh nhọn mũi tên
+                    QPointF(neck_x - nx * stem_w * hat_scale, neck_y - ny * stem_w * hat_scale),
+                    QPointF(neck_x - nx * stem_w, neck_y - ny * stem_w),
+                    QPointF(p1.x() - nx * stem_w, p1.y() - ny * stem_w),
+                ])
+            else:
+                # Default Design (Khối 7 điểm chuẩn xác 1:1 theo ArrowWidget.java)
+                stem_h2 = breadth * 0.22  # Bề dày nửa thân
+                head_h2 = breadth * 0.5   # Bề rộng nửa đầu mũi tên
+                head_len = min(length * 0.4, breadth * 1.3)
 
-            neck_x = p2.x() - mx * head_len
-            neck_y = p2.y() - my * head_len
+                neck_x = p2.x() - mx * head_len
+                neck_y = p2.y() - my * head_len
 
-            poly = QPolygonF([
-                QPointF(p1.x() + nx * stem_h2, p1.y() + ny * stem_h2),
-                QPointF(neck_x + nx * stem_h2, neck_y + ny * stem_h2),
-                QPointF(neck_x + nx * head_h2, neck_y + ny * head_h2),
-                p2,  # Đỉnh nhọn mũi tên
-                QPointF(neck_x - nx * head_h2, neck_y - ny * head_h2),
-                QPointF(neck_x - nx * stem_h2, neck_y - ny * stem_h2),
-                QPointF(p1.x() - nx * stem_h2, p1.y() - ny * stem_h2),
-            ])
+                poly = QPolygonF([
+                    QPointF(p1.x() + nx * stem_h2, p1.y() + ny * stem_h2),
+                    QPointF(neck_x + nx * stem_h2, neck_y + ny * stem_h2),
+                    QPointF(neck_x + nx * head_h2, neck_y + ny * head_h2),
+                    p2,  # Đỉnh nhọn mũi tên
+                    QPointF(neck_x - nx * head_h2, neck_y - ny * head_h2),
+                    QPointF(neck_x - nx * stem_h2, neck_y - ny * stem_h2),
+                    QPointF(p1.x() - nx * stem_h2, p1.y() - ny * stem_h2),
+                ])
 
-        from util.constants import ATTR_DASHES
-        from util.dash_utils import parse_dash_pattern
-        from util.shape_style import border_width as _border_width
+            from util.constants import ATTR_DASHES
+            from util.dash_utils import parse_dash_pattern
+            from util.shape_style import border_width as _border_width
 
-        fill_col = self.color if self.color else self.fill_color
-        painter.setBrush(QBrush(fill_col))
+            fill_col = self.color if self.color else self.fill_color
+            painter.setBrush(QBrush(fill_col))
 
-        b_col = self.border_color
-        b_w = self.border_width
-        dash_pattern = []
-        if hasattr(self, "model") and self.model:
-            b_w = _border_width(self.model, ARROW_SHAPE_BORDER_WIDTH)
-            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
-                  or get_color(self.model, "bordercolor", None))
-            if bc:
-                b_col = bc
-            dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
-            if dashes_str:
-                dash_pattern = parse_dash_pattern(dashes_str)
+            b_col = self.border_color
+            b_w = self.border_width
+            dash_pattern = []
+            if hasattr(self, "model") and self.model:
+                b_w = _border_width(self.model, ARROW_SHAPE_BORDER_WIDTH)
+                bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                      or get_color(self.model, "bordercolor", None))
+                if bc:
+                    b_col = bc
+                dashes_str = self.model.get_string(ATTR_DASHES, "") or ""
+                if dashes_str:
+                    dash_pattern = parse_dash_pattern(dashes_str)
 
-        if b_w > 0:
-            pen = QPen(b_col, b_w, Qt.PenStyle.SolidLine,
-                       Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-            if dash_pattern:
-                pen.setDashPattern(dash_pattern)
-            painter.setPen(pen)
-        else:
-            painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawPolygon(poly)
+            if b_w > 0:
+                pen = QPen(b_col, b_w, Qt.PenStyle.SolidLine,
+                           Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+                if dash_pattern:
+                    pen.setDashPattern(dash_pattern)
+                painter.setPen(pen)
+            else:
+                painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawPolygon(poly)
+
+        if mask_pm is not None:
+            paint_segment_mask(painter, self, mask_pm, mask_spec, p1, p2,
+                               default_thickness=max(20.0, self.breadth))
 
         painter.restore()
         self._draw_p1p2_markers(painter)
@@ -676,15 +724,33 @@ class ArrowWidget(Widget):
         endx/endy tro p_to, middlex/middley tro trung diem (== tam vat 2 mut).
         """
         prop = (anchor or "center").strip().lower()
-        if prop in ("startx", "starty"):
+        if prop in ("start", "startx", "starty"):
             return self.mapToScene(self.p_from)
-        if prop in ("endx", "endy"):
+        if prop in ("end", "endx", "endy"):
             return self.mapToScene(self.p_to)
-        if prop in ("center", "middlex", "middley"):
+        if prop in ("center", "middle", "middlex", "middley"):
             mid = QPointF((self.p_from.x() + self.p_to.x()) / 2.0,
                           (self.p_from.y() + self.p_to.y()) / 2.0)
             return self.mapToScene(mid)
         return super().get_anchor_scene_pos(anchor)
+
+    def relative_ref_points(self) -> list:
+        """Đối tượng 2 đầu mút: 3 điểm hình học rõ ràng P1 (Start), Center (Middle), P2 (End)."""
+        return [
+            ("P1", "P1 (Start)"),
+            ("Center", "Center (Middle)"),
+            ("P2", "P2 (End)"),
+        ]
+
+    def canonical_ref_point(self, ref_point: str) -> str:
+        low = (ref_point or "").strip().lower()
+        if low == "start":
+            return "P1"
+        if low == "end":
+            return "P2"
+        if low == "middle":
+            return "Center"
+        return (ref_point or "").strip()
 
     @staticmethod
     def calc_anchor_scene_pos(target_widget: Widget, anchor: str = "center") -> QPointF:
@@ -750,19 +816,19 @@ class ArrowWidget(Widget):
             xterm = self.model.get_string(ATTR_START_X_TERM, "")
             yterm = self.model.get_string(ATTR_START_Y_TERM, "")
 
-        from util.coord_convention import y_user_to_scene
+        frame = self._coord_frame()
 
         def _ev(term, is_x):
             term = (term or "").strip()
             if not term:
                 return None
             try:
-                v = float(self._eval_bound_term(term, {}, is_x=is_x))
+                v = float(self._eval_bound_term(term, {}, is_x=is_x, receiver_frame=frame))
             except (TypeError, ValueError):
                 return None
             if not math.isfinite(v):
                 return None
-            return v if is_x else y_user_to_scene(v)
+            return frame.to_scene(v, 0.0)[0] if is_x else frame.to_scene(0.0, v)[1]
 
         nx = _ev(xterm, True)
         ny = _ev(yterm, False)
@@ -826,6 +892,8 @@ class ArrowWidget(Widget):
     def update_from_model(self):
         """Cập nhật tọa độ và kích thước từ model sau khi lưu PropertyDialog."""
         super().update_from_model()
+        self._mask_embed_cache = None
+        self._mask_prepared_cache = None
         if hasattr(self, "model") and self.model:
             pt_from = self.model.get_point(ATTR_FROM, None)
             pt_to = self.model.get_point(ATTR_TO, None)
@@ -848,10 +916,13 @@ class ArrowWidget(Widget):
                     self.arrow_modifier.update_positions(self.p_from, self.p_to)
 
             b = self.model.get_double(ATTR_BREADTH, -1.0)
+            new_hd = self.model.get_int(ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT)
+            if (b > 0 and b != getattr(self, "breadth", None)) or new_hd != getattr(self, "head_design", None):
+                self.prepareGeometryChange()
             if b > 0:
                 self.breadth = b
 
-            self.head_design = self.model.get_int(ATTR_DESIGN_HEAD, DESIGN_HEAD_DEFAULT)
+            self.head_design = new_hd
 
             c = get_color(self.model, "color", None)
             if c:
@@ -873,11 +944,13 @@ class ArrowWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.simple_arrow_sheet import ArrowSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         self._add_point_binding_sheets(pd)
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         # P1/P2 lo 2 điểm; bỏ Endpunkt/Fusspunkt để tránh trùng.
         pd.add_sheet(ArrowSheet(pd), PropertyDialog.FRONT)

@@ -6,13 +6,65 @@ Hoàn toàn tách biệt khỏi các thư viện GUI (PyQt6) và tương thích 
 from typing import Any
 
 
+class _VersionedDict(dict):
+    """dict theo dõi phiên bản mỗi lần ghi/xóa để cache lowercase không bị stale."""
+    __slots__ = ("version",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.version = 0
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        self.version += 1
+
+    def __delitem__(self, key):
+        super().__delitem__(key)
+        self.version += 1
+
+    def clear(self):
+        super().clear()
+        self.version += 1
+
+    def update(self, *args, **kwargs):
+        super().update(*args, **kwargs)
+        self.version += 1
+
+    def pop(self, *args):
+        existed = bool(args) and (args[0] in self)
+        res = super().pop(*args)
+        if existed:
+            self.version += 1
+        return res
+
+    def popitem(self):
+        res = super().popitem()
+        self.version += 1
+        return res
+
+    def setdefault(self, key, default=None):
+        existed = key in self
+        res = super().setdefault(key, default)
+        if not existed:
+            self.version += 1
+        return res
+
+    def __ior__(self, other):
+        res = super().__ior__(other)
+        self.version += 1
+        return res
+
+
 class WidgetModel:
     """
     Lớp dữ liệu thuần túy đại diện cho Node trên mô hình vật lý hoặc đối tượng đồ họa (Ánh xạ từ WidgetModel.java).
     Hỗ trợ cả truy cập thuộc tính trực tiếp lẫn dạng từ điển linh hoạt để khớp với cấu trúc thuộc tính XML.
     """
     def __init__(self, name: Any = "", widget_type: str = "", x: float = 0.0, y: float = 0.0):
-        self.data: dict[str, Any] = {}
+        self.data: dict[str, Any] = _VersionedDict()
+        self._data_lower: dict[str, Any] = {}
+        self._data_cache_ver: int = -1
+        self._data_cache_obj = None
         self.doc = None
         if not isinstance(name, str):
             # Hỗ trợ cú pháp khởi tạo Java: WidgetModel(doc, name)
@@ -29,20 +81,52 @@ class WidgetModel:
         self.expression = ""
         self.value = 0.0
         self.comment = ""
-        self.properties: dict[str, Any] = {}
+        self.properties: dict[str, Any] = _VersionedDict()
+        self._props_lower: dict[str, Any] = {}
+        self._props_cache_ver: int = -1
+        self._props_cache_obj = None
 
     def get(self, key: str, default: Any = None) -> Any:
         """Lấy giá trị thuộc tính theo khóa (tương thích Java Model.get)."""
         if key in self.data:
             return self.data[key]
-        for k, v in self.data.items():
-            if k.lower() == str(key).lower():
-                return v
+        key_low = str(key).lower()
+        data = self.data
+        if isinstance(data, _VersionedDict):
+            if self._data_cache_obj is not data or self._data_cache_ver != data.version:
+                lower_map = {}
+                for k, v in data.items():
+                    lk = k.lower()
+                    if lk not in lower_map:
+                        lower_map[lk] = v
+                self._data_lower = lower_map
+                self._data_cache_ver = data.version
+                self._data_cache_obj = data
+            if key_low in self._data_lower:
+                return self._data_lower[key_low]
+        else:
+            for k, v in data.items():
+                if k.lower() == key_low:
+                    return v
         if hasattr(self, key):
             return getattr(self, key)
-        for k, v in self.properties.items():
-            if k.lower() == str(key).lower():
-                return v
+        props = self.properties
+        if isinstance(props, _VersionedDict):
+            if self._props_cache_obj is not props or self._props_cache_ver != props.version:
+                lower_map = {}
+                for k, v in props.items():
+                    lk = k.lower()
+                    if lk not in lower_map:
+                        lower_map[lk] = v
+                self._props_lower = lower_map
+                self._props_cache_ver = props.version
+                self._props_cache_obj = props
+            if key_low in self._props_lower:
+                return self._props_lower[key_low]
+        else:
+            for k, v in props.items():
+                if k.lower() == key_low:
+                    return v
         return default
 
     def put(self, key: str, value: Any):

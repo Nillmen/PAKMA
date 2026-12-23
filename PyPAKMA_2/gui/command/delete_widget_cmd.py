@@ -131,10 +131,11 @@ class DeleteWidgetCommand(Command):
                     if hasattr(self.panel, "widget_removed"):
                         self.panel.widget_removed.emit(item)
 
-            # 5. Tự động gỡ liên kết điểm P1/P2/... của các vật còn lại đang trỏ vào vật vừa xóa
-            #    (lưu snapshot để Ctrl+Z khôi phục nguyên vẹn cả vật bị xóa lẫn liên kết cũ).
+            # 5. Tự động gỡ liên kết điểm P1/P2/... và khóa coordsys/coordsysidx của các vật
+            #    còn lại đang trỏ vào vật vừa xóa (lưu snapshot để Ctrl+Z khôi phục nguyên vẹn).
             self._detached_point_snapshots = []
             if deleted_names:
+                from util.constants import ATTR_COORDSYS, ATTR_COORDSYS_IDX
                 from util.point_binding import (
                     detach_point_bindings_for_targets,
                     point_binding_targets,
@@ -144,13 +145,17 @@ class DeleteWidgetCommand(Command):
                         continue
                     if getattr(other, "_is_handle", False) or getattr(other, "_is_modifier", False):
                         continue
-                    if not getattr(other, "supports_point_binding", False):
-                        continue
                     mdl = getattr(other, "model", None)
                     if mdl is None:
                         continue
                     pts = getattr(other, "point_names", ("P1", "P2"))
-                    if not (point_binding_targets(mdl, pts) & deleted_names):
+                    has_pb_ref = bool(
+                        getattr(other, "supports_point_binding", False)
+                        and (point_binding_targets(mdl, pts) & deleted_names)
+                    )
+                    cs_val = str(mdl.get(ATTR_COORDSYS) or mdl.get("coordSys") or "").strip().lower()
+                    has_cs_ref = bool(cs_val and cs_val in deleted_names)
+                    if not has_pb_ref and not has_cs_ref:
                         continue
                     old_data = dict(mdl.data)
                     old_props = (
@@ -158,9 +163,17 @@ class DeleteWidgetCommand(Command):
                         if isinstance(getattr(mdl, "properties", None), dict)
                         else None
                     )
-                    if detach_point_bindings_for_targets(
+                    changed_any = False
+                    if has_pb_ref and detach_point_bindings_for_targets(
                         mdl, pts, deleted_names, geometry=other.point_adapter()
                     ):
+                        changed_any = True
+                    if has_cs_ref:
+                        mdl.remove(ATTR_COORDSYS)
+                        mdl.remove("coordSys")
+                        mdl.remove(ATTR_COORDSYS_IDX)
+                        changed_any = True
+                    if changed_any:
                         self._detached_point_snapshots.append((other, old_data, old_props))
 
             self.panel.clearSelection()

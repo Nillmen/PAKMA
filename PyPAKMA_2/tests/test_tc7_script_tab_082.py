@@ -282,3 +282,95 @@ def test_script_view_extensions_to_script_sync_on_inner_tab_switch(qtbot):
     view.script_tab_pane.setCurrentIndex(0)
     assert doc.settings.setup_script == 'println("from_setup_ext");'
     assert 'println("from_setup_ext");' in view.text_pane.toPlainText()
+
+
+def test_script_view_auto_preview_vs_extensions_and_manual_switch(qtbot, monkeypatch):
+    """Auto-generate ON + co Model block -> tab Script chinh la ban xem truoc chi doc
+    (khong cho sua ao bi ghi de); 2 nut 1 cham chuyen sang Extensions hoac Manual Script."""
+    from PyQt6.QtWidgets import QMessageBox
+    from gui.main_view import MainView
+    from gui.widget.pm_constant_widget import PMConstantWidget
+    from pme.execution_mode import is_script_driven, should_auto_generate_script
+    from util.constants import ATTR_AUTO_SCRIPT
+
+    mv = MainView()
+    qtbot.addWidget(mv)
+    # Them 1 khoi Constant vao tab Model de Auto-generate script hoat dong
+    const_node = PMConstantWidget("k")
+    const_node.value = 3.5
+    mv.pm_view.canvas_scene.addItem(const_node)
+    mv.sync_document_from_views()
+
+    sv = mv.script_view
+    # Chuyen sang tab Script (index 2) -> tu sinh + banner auto_preview
+    mv.on_tab_changed(2)
+    assert should_auto_generate_script(mv.document) is True
+    assert sv.lock_banner.property("lockState") == "auto_preview"
+    assert sv.text_pane.isReadOnly() is True
+    assert sv.btn_toggle_edit.isHidden() is True
+    assert sv.btn_switch_extensions.isHidden() is False
+    assert sv.btn_switch_manual.isHidden() is False
+    assert sv.btn_insert_snippet.isEnabled() is False
+    assert sv.find_bar.btn_replace.isEnabled() is False
+
+    # Ke ca goi set_editing_enabled(True) khi dang o tab chinh Script, text_pane van phai chi doc
+    sv.set_editing_enabled(True)
+    assert sv.text_pane.isReadOnly() is True
+    assert sv.txt_setup.isReadOnly() is False
+
+    # Reset ve khoa -> bam "Edit in Extensions" chuyen thang sang tab Extensions va mo khoa 4 tab con
+    sv.set_editing_enabled(False)
+    sv.btn_switch_extensions.click()
+    assert sv.script_tab_pane.currentIndex() == 1
+    assert sv.lock_banner.property("lockState") == "unlocked"
+    assert sv.text_pane.isReadOnly() is True
+    assert sv.txt_setup.isReadOnly() is False
+    assert sv.btn_insert_snippet.isEnabled() is True
+    assert sv.find_bar.btn_replace.isEnabled() is True
+    assert mv._current_script_editor() is sv.txt_setup
+
+    # Quay lai tab Script chinh -> banner tu ve auto_preview va text_pane van chi doc
+    sv.script_tab_pane.setCurrentIndex(0)
+    assert sv.lock_banner.property("lockState") == "auto_preview"
+    assert sv.text_pane.isReadOnly() is True
+
+    # Gia lap bam Cancel khi hoi chuyen sang Manual Script -> khong doi co ATTR_AUTO_SCRIPT
+    monkeypatch.setattr(QMessageBox, "exec", lambda box_self: int(QMessageBox.StandardButton.Cancel))
+    monkeypatch.setattr(QMessageBox, "clickedButton", lambda box_self: box_self.defaultButton())
+    assert sv.request_switch_to_manual_mode() is False
+    assert mv.document.settings.get_bool(ATTR_AUTO_SCRIPT, True) is True
+    assert sv.text_pane.isReadOnly() is True
+
+    # Gia lap xac nhan "Switch to Manual Script" -> tat Auto-generate, mo khoa text_pane, luu & giu sua tay
+    def _accept_btn(box_self):
+        for b in box_self.buttons():
+            if box_self.buttonRole(b) == QMessageBox.ButtonRole.AcceptRole:
+                return b
+        return None
+
+    monkeypatch.setattr(QMessageBox, "clickedButton", _accept_btn)
+    sv.btn_switch_manual.click()
+    assert mv.document.settings.get_bool(ATTR_AUTO_SCRIPT, True) is False
+    assert should_auto_generate_script(mv.document) is False
+    assert is_script_driven(mv.document) is True
+    assert sv.text_pane.isReadOnly() is False
+    assert sv.lock_banner.property("lockState") == "unlocked"
+    assert sv.btn_switch_manual.isHidden() is False
+    assert sv.btn_toggle_edit.isHidden() is False
+    assert mv.document.is_dirty is True
+
+    # Sua tay trong tab Script chinh -> goi _auto_generate_script / chuyen tab KHONG ghi de mat!
+    custom_marker = '// USER_MANUAL_EDIT_KEPT\nprintln("manual_ok");\n'
+    sv.text_pane.setPlainText(custom_marker)
+    mv._auto_generate_script()
+    assert sv.text_pane.toPlainText() == custom_marker
+    assert mv.document.script_content == custom_marker
+
+    # Bam "Re-enable Auto-generate" va xac nhan -> bat lai Auto-generate, sinh lai ma tu Model, khoa chi doc
+    sv.btn_switch_manual.click()
+    assert mv.document.settings.get_bool(ATTR_AUTO_SCRIPT, False) is True
+    assert should_auto_generate_script(mv.document) is True
+    assert sv.lock_banner.property("lockState") == "auto_preview"
+    assert sv.text_pane.isReadOnly() is True
+    assert "USER_MANUAL_EDIT_KEPT" not in sv.text_pane.toPlainText()
+    assert "k" in sv.text_pane.toPlainText()

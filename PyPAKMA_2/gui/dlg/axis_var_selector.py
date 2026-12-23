@@ -13,8 +13,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QSizePolicy, QWidget
+from PyQt6.QtCore import QEvent, Qt, pyqtSignal
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from util.constants.reference_constants import (
     REF_GROUP_LABELS,
@@ -46,6 +46,29 @@ _PROP_GROUP_I18N = {
     "state": ("dialog.point_prop_group_state", "— Value —"),
     "special": ("dialog.point_prop_group_special", "— Special —"),
 }
+
+
+def fit_combo_popup_width(cb: QComboBox, max_width: int = 340):
+    """Đảm bảo danh sách thả xuống của QComboBox đủ rộng để không cắt tên dài."""
+    if cb is None:
+        return
+    view = cb.view()
+    if view is None:
+        return
+    fm = view.fontMetrics()
+    widest = 0
+    for i in range(cb.count()):
+        txt = cb.itemText(i)
+        if txt:
+            w = fm.horizontalAdvance(txt)
+            if w > widest:
+                widest = w
+    if widest <= 0:
+        return
+    # Chừa lề trái/phải + vùng scrollbar dọc để mục dài nhất hiển thị trọn vẹn.
+    need = min(max_width, max(cb.minimumWidth(), widest + 48))
+    if view.minimumWidth() != need:
+        view.setMinimumWidth(need)
 
 
 def add_combo_section_header(cb: QComboBox, title: str):
@@ -169,18 +192,23 @@ class AxisVarSelector(QWidget):
         allow_anchors: bool = True,
         min_source_width: int = 84,
         min_prop_width: int = 92,
+        stacked: bool = False,
     ):
         super().__init__(parent)
         self._axis = "y" if str(axis).lower() == "y" else "x"
         self._allow_anchors = bool(allow_anchors)
+        self._stacked = bool(stacked)
         self._model_vars: List[str] = []
         self._objects: List[Tuple[str, Any]] = []
         self._obj_by_low: Dict[str, Tuple[str, Any]] = {}
         self._signals_blocked = False
 
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Preferred if self._stacked else QSizePolicy.Policy.Fixed,
+        )
 
-        lay = QHBoxLayout(self)
+        lay = QVBoxLayout(self) if self._stacked else QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(4)
 
@@ -208,9 +236,14 @@ class AxisVarSelector(QWidget):
         )
         self.prop_combo.setVisible(False)
 
-        lay.addWidget(self.source_combo, 10)
-        lay.addWidget(self.prop_combo, 11)
+        if self._stacked:
+            lay.addWidget(self.source_combo)
+            lay.addWidget(self.prop_combo)
+        else:
+            lay.addWidget(self.source_combo, 10)
+            lay.addWidget(self.prop_combo, 11)
 
+        fit_combo_popup_width(self.source_combo)
         self.source_combo.currentIndexChanged.connect(self._on_source_changed)
         self.prop_combo.currentIndexChanged.connect(self._on_prop_changed)
         self._sync_tooltips()
@@ -308,6 +341,7 @@ class AxisVarSelector(QWidget):
             self.source_combo.setCurrentIndex(0)
         finally:
             self.source_combo.blockSignals(False)
+        fit_combo_popup_width(self.source_combo)
 
     # ------------------------------------------------------------ đọc / ghi
     def current_expr(self) -> str:
@@ -336,7 +370,7 @@ class AxisVarSelector(QWidget):
             if not s:
                 self.source_combo.setCurrentIndex(0)
                 self.prop_combo.clear()
-                self.prop_combo.setVisible(False)
+                self._set_prop_visible(False)
             else:
                 parsed = parse_anim_ref_expr(s)
                 if parsed is not None:
@@ -350,6 +384,7 @@ class AxisVarSelector(QWidget):
                         self.source_combo.addItem(
                             canon_name, f"{OBJ_DATA_PREFIX}{canon_name}"
                         )
+                        fit_combo_popup_width(self.source_combo)
                         idx = self.source_combo.count() - 1
                     self.source_combo.setCurrentIndex(idx)
                     raw_sel = str(self.source_combo.currentData() or "")
@@ -357,15 +392,16 @@ class AxisVarSelector(QWidget):
                     self._populate_props_for_object(
                         canon, preferred_prop=prop_name, preserve_prop=prop_name
                     )
-                    self.prop_combo.setVisible(True)
+                    self._set_prop_visible(True)
                 else:
                     idx = self._find_model_var(s)
                     if idx < 0:
                         self.source_combo.addItem(s, s)
+                        fit_combo_popup_width(self.source_combo)
                         idx = self.source_combo.count() - 1
                     self.source_combo.setCurrentIndex(idx)
                     self.prop_combo.clear()
-                    self.prop_combo.setVisible(False)
+                    self._set_prop_visible(False)
         finally:
             self.source_combo.blockSignals(False)
             self.prop_combo.blockSignals(False)
@@ -391,7 +427,7 @@ class AxisVarSelector(QWidget):
             self._populate_props_for_object(
                 canon, preferred_prop=prop_name or ""
             )
-            self.prop_combo.setVisible(True)
+            self._set_prop_visible(True)
             if prop_name:
                 p_idx = self.find_prop(prop_name)
                 if p_idx >= 0:
@@ -448,6 +484,7 @@ class AxisVarSelector(QWidget):
         """Tương thích QComboBox.addItem() khi test/caller bổ sung biến mô hình."""
         val = text if userData is None else userData
         self.source_combo.addItem(text, val)
+        fit_combo_popup_width(self.source_combo)
 
     def count(self) -> int:
         return self.source_combo.count()
@@ -484,6 +521,25 @@ class AxisVarSelector(QWidget):
         super().setEnabled(enabled)
         self.source_combo.setEnabled(enabled)
         self.prop_combo.setEnabled(enabled)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event is not None and event.type() == QEvent.Type.FontChange:
+            fit_combo_popup_width(self.source_combo)
+            fit_combo_popup_width(self.prop_combo)
+
+    def _set_prop_visible(self, visible: bool):
+        visible = bool(visible)
+        changed = self.prop_combo.isHidden() == visible
+        self.prop_combo.setVisible(visible)
+        if changed:
+            self.updateGeometry()
+            lay = self.layout()
+            if lay is not None:
+                lay.activate()
+            pw = self.parentWidget()
+            if pw is not None:
+                pw.updateGeometry()
 
     # ------------------------------------------------------------ nội bộ
     def _populate_props_for_object(
@@ -545,18 +601,19 @@ class AxisVarSelector(QWidget):
                 self.prop_combo.setCurrentIndex(sel_idx)
         finally:
             self.prop_combo.blockSignals(False)
+        fit_combo_popup_width(self.prop_combo)
 
     def _sync_prop_for_current_source(self):
         raw = self.source_combo.currentData()
         if isinstance(raw, str) and raw.startswith(OBJ_DATA_PREFIX):
             obj_name = raw[len(OBJ_DATA_PREFIX):].strip()
             self._populate_props_for_object(obj_name)
-            self.prop_combo.setVisible(True)
+            self._set_prop_visible(True)
         else:
             self.prop_combo.blockSignals(True)
             self.prop_combo.clear()
             self.prop_combo.blockSignals(False)
-            self.prop_combo.setVisible(False)
+            self._set_prop_visible(False)
         self._sync_tooltips()
 
     def _on_source_changed(self, _index: int):

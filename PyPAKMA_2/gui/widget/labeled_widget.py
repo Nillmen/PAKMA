@@ -112,10 +112,12 @@ class LabeledWidget(Widget):
         from gui.dlg.labels_sheet import LabelsSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(LabelsSheet(pd), PropertyDialog.FRONT)
         return pd
 

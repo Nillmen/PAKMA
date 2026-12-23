@@ -46,6 +46,9 @@ class CircleWidget(ArrowWidget):
     # Ràng buộc P1/P2 (Phase 3): circle là 2 điểm from(tâm)/to(vành).
     supports_point_binding = True
     point_geometry_kind = "fromto"
+    supports_image_mask = True
+    mask_kind = "shape"
+    mask_supports_clip = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_CIRCLE}1", parent=None,
                  width: float = CIRCLE_DEFAULT_WIDTH, height: float = CIRCLE_DEFAULT_HEIGHT):
@@ -138,9 +141,9 @@ class CircleWidget(ArrowWidget):
         """Tọa độ Scene của điểm neo (rotation-safe qua mapToScene)."""
         anch = (anchor or "center").strip().lower()
         r = self.radius()
-        if anch in ("center", "centerx", "centery", "startx", "starty"):
+        if anch in ("center", "centerx", "centery", "start", "startx", "starty", "p1"):
             return self.mapToScene(self.p_from)
-        if anch in ("endx", "endy"):
+        if anch in ("end", "endx", "endy", "p2"):
             return self.mapToScene(self.p_to)
         if anch in ("left", "leftx", "lefty"):
             return self.mapToScene(QPointF(-r, 0.0))
@@ -150,7 +153,7 @@ class CircleWidget(ArrowWidget):
             return self.mapToScene(QPointF(0.0, -r))
         if anch in ("bottom", "bottomx", "bottomy"):
             return self.mapToScene(QPointF(0.0, r))
-        if anch in ("middlex", "middley"):
+        if anch in ("middle", "middlex", "middley"):
             mid = QPointF((self.p_from.x() + self.p_to.x()) / 2.0,
                           (self.p_from.y() + self.p_to.y()) / 2.0)
             return self.mapToScene(mid)
@@ -158,15 +161,38 @@ class CircleWidget(ArrowWidget):
         # hop bao nhu vat khoi. d = r/sqrt(2) -> |(d, d)| = r.
         d = r / math.sqrt(2.0)
         corners = {
-            "topleftx": (-d, -d), "toplefty": (-d, -d),
-            "toprightx": (d, -d), "toprighty": (d, -d),
-            "bottomleftx": (-d, d), "bottomlefty": (-d, d),
-            "bottomrightx": (d, d), "bottomrighty": (d, d),
+            "topleft": (-d, -d), "topleftx": (-d, -d), "toplefty": (-d, -d),
+            "topright": (d, -d), "toprightx": (d, -d), "toprighty": (d, -d),
+            "bottomleft": (-d, d), "bottomleftx": (-d, d), "bottomlefty": (-d, d),
+            "bottomright": (d, d), "bottomrightx": (d, d), "bottomrighty": (d, d),
         }
         if anch in corners:
             px, py = corners[anch]
             return self.mapToScene(QPointF(px, py))
         return super().get_anchor_scene_pos(anchor)
+
+    def relative_ref_points(self) -> list:
+        """Circle: gộp P1 vào Center (P1) để hết trùng lặp; đủ 8 điểm trên vành (gồm 4 góc 45°) + P2."""
+        return [
+            ("Center", "Center (P1)"),
+            ("P2", "Perimeter (P2)"),
+            ("Top", "Top"),
+            ("Bottom", "Bottom"),
+            ("Left", "Left"),
+            ("Right", "Right"),
+            ("TopLeft", "TopLeft (45°)"),
+            ("TopRight", "TopRight (45°)"),
+            ("BottomLeft", "BottomLeft (45°)"),
+            ("BottomRight", "BottomRight (45°)"),
+        ]
+
+    def canonical_ref_point(self, ref_point: str) -> str:
+        low = (ref_point or "").strip().lower()
+        if low in ("p1", "start"):
+            return "Center"
+        if low == "end":
+            return "P2"
+        return (ref_point or "").strip()
 
     # ------------------------------------------------------------------
     # Thuộc tính giao diện & Phong cách
@@ -226,17 +252,42 @@ class CircleWidget(ArrowWidget):
 
         # Vẽ hình tròn khi bán kính > 0 (nếu r == 0 thì co nhỏ biến mất hoàn toàn)
         if r > 0.001:
-            if border_w > 0:
-                pen = QPen(self._border_color(), border_w, Qt.PenStyle.SolidLine)
-                dash = self._dash_pattern()
-                if dash:
-                    pen.setDashPattern(dash)
-                painter.setPen(pen)
-            else:
-                painter.setPen(Qt.PenStyle.NoPen)
+            from gui.util.bitmap_mask import resolve_active_mask, paint_shape_mask
+            from util.constants import MASK_MODE_CLIP, MASK_MODE_OVERLAY
+            mask_pm, mask_spec = resolve_active_mask(self)
 
-            painter.setBrush(QBrush(self._fill_color()) if filled else Qt.BrushStyle.NoBrush)
-            painter.drawEllipse(center, r, r)
+            def _draw_circle_border():
+                if border_w > 0:
+                    pen = QPen(self._border_color(), border_w, Qt.PenStyle.SolidLine)
+                    dash = self._dash_pattern()
+                    if dash:
+                        pen.setDashPattern(dash)
+                    painter.setPen(pen)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.drawEllipse(center, r, r)
+
+            if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+                if border_w > 0:
+                    pen = QPen(self._border_color(), border_w, Qt.PenStyle.SolidLine)
+                    dash = self._dash_pattern()
+                    if dash:
+                        pen.setDashPattern(dash)
+                    painter.setPen(pen)
+                else:
+                    painter.setPen(Qt.PenStyle.NoPen)
+
+                painter.setBrush(QBrush(self._fill_color()) if filled else Qt.BrushStyle.NoBrush)
+                painter.drawEllipse(center, r, r)
+
+            if mask_pm is not None:
+                c_rect = QRectF(center.x() - r, center.y() - r, 2.0 * r, 2.0 * r)
+                clip_p = None
+                if mask_spec.mode == MASK_MODE_CLIP:
+                    clip_p = QPainterPath()
+                    clip_p.addEllipse(c_rect)
+                paint_shape_mask(painter, self, mask_pm, mask_spec, c_rect, clip_path=clip_p)
+                if mask_spec.mode == MASK_MODE_CLIP:
+                    _draw_circle_border()
 
         # Trạng thái được chọn (Selected)
         if self.isSelected():
@@ -264,6 +315,10 @@ class CircleWidget(ArrowWidget):
     # ------------------------------------------------------------------
     # Hộp thoại thuộc tính đa tab
     # ------------------------------------------------------------------
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import circle_marker_specs
+        return circle_marker_specs(self, self.p_from, self.p_to)
+
     def create_property_dialog(self, parent=None):
         """
         Tạo hộp thoại thuộc tính đa tab cho CircleWidget (PAKMA Delphi TKreis):
@@ -278,12 +333,14 @@ class CircleWidget(ArrowWidget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         # Tab Geometry thống nhất (song song P1/P2 và Công thức Tâm/Chu vi-Bán kính) đặt TRƯỚC Display.
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         return pd
 

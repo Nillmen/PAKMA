@@ -33,6 +33,12 @@ class ScriptContext(QObject):
         # Cache Wrapper theo tên: PASCL truy cập cùng một vật thể rất nhiều lần
         # mỗi bước, không cần dựng lại WidgetWrapper (và không quét lại Scene).
         self._wrapper_cache: dict = {}
+        # Bảng tên (chữ thường) -> widget & bảng nhóm dựng trên GUI thread để ScriptThread
+        # tra cứu coordsys / setGroupVisible mà không gọi scene.items() từ luồng nền.
+        self._name_map: dict = {}
+        self._group_map: dict[str, list[str]] = {}
+        self.legacy_y_down: bool = False
+        self.refresh_widget_map()
 
         self.ui_action_dispatched.connect(self._execute_gui_action)
 
@@ -40,6 +46,119 @@ class ScriptContext(QObject):
         self._flush_timer.setInterval(25)  # 40 FPS
         self._flush_timer.timeout.connect(self._flush_dirty_widgets)
         self._flush_timer.start()
+
+    def is_gui_thread(self) -> bool:
+        """True nếu lời gọi hiện tại đang chạy trên luồng GUI sở hữu ScriptContext."""
+        try:
+            from PyQt6.QtCore import QThread
+            return self.thread() == QThread.currentThread()
+        except Exception:
+            return True
+
+    def refresh_widget_map(self):
+        """Dựng bảng tên (chữ thường) -> item trên GUI thread và làm mới cache CoordFrame."""
+        if not self.scene or not self.is_gui_thread():
+            return
+        new_map: dict = {}
+        group_map: dict[str, list[str]] = {}
+
+        def _add_group_member(g_key: str, w_key: str):
+            gk = str(g_key or "").strip().lower()
+            wk = str(w_key or "").strip().lower()
+            if not gk or not wk:
+                return
+            bucket = group_map.setdefault(gk, [])
+            if wk not in bucket:
+                bucket.append(wk)
+
+        from util.coord_convention import is_legacy_jpakma_creator
+        doc = getattr(self.scene, "document", None)
+        self.legacy_y_down = is_legacy_jpakma_creator(
+            getattr(doc, "creator", "") if doc is not None else ""
+        )
+        doc_groups = getattr(doc, "groups", None) if doc is not None else None
+        if isinstance(doc_groups, dict):
+            for gid, ginfo in doc_groups.items():
+                if not isinstance(ginfo, dict):
+                    continue
+                g_disp = str(ginfo.get("name") or "").strip()
+                for m in ginfo.get("members", ()):
+                    _add_group_member(gid, m)
+                    if g_disp and g_disp.lower() != str(gid).strip().lower():
+                        _add_group_member(g_disp, m)
+
+        try:
+            items = self.scene.items()
+        except (RuntimeError, AttributeError):
+            return
+        for it in items:
+            if getattr(it, "_is_handle", False) or getattr(it, "_is_modifier", False):
+                continue
+            nm = str(getattr(it, "name", "") or "").strip().lower()
+            if nm:
+                new_map.setdefault(nm, it)
+            mdl = getattr(it, "model", None)
+            mnm = str(getattr(mdl, "name", "") or "").strip().lower() if mdl is not None else ""
+            if mnm:
+                new_map.setdefault(mnm, it)
+            if mdl is not None:
+                g_attr = mdl.get("group", "")
+                if isinstance(g_attr, str) and g_attr.strip():
+                    _add_group_member(g_attr, nm or mnm)
+            # Đảm bảo _cached_coord_frame / _cached_coord_frames sẵn sàng trước khi ScriptThread chạy
+            if hasattr(it, "coord_frame") and callable(it.coord_frame):
+                try:
+                    it.coord_frame(0)
+                except Exception:
+                    pass
+        self._name_map = new_map
+        self._group_map = group_map
+
+    def get_group_widgets(self, group_name: str) -> list[Any]:
+        """Trả về danh sách widget item thuộc nhóm theo ID hoặc tên hiển thị (an toàn luồng)."""
+        key = str(group_name or "").strip().lower()
+        if not key:
+            return []
+        result = []
+        seen = set()
+        for w_key in self._group_map.get(key, ()):
+            it = self._name_map.get(w_key)
+            if it is not None and id(it) not in seen:
+                seen.add(id(it))
+                result.append(it)
+        if not result and self.scene is not None and self.is_gui_thread():
+            try:
+                for it in self.scene.items():
+                    mdl = getattr(it, "model", None)
+                    if mdl is not None and str(mdl.get("group", "") or "").strip().lower() == key:
+                        if id(it) not in seen:
+                            seen.add(id(it))
+                            result.append(it)
+            except Exception:
+                pass
+        return result
+
+    def find_widget_item(self, name: str) -> Optional[Any]:
+        """Tra cứu widget item an toàn luồng (không phân biệt hoa/thường)."""
+        key = str(name or "").strip().lower()
+        if not key:
+            return None
+        hit = self._name_map.get(key)
+        if hit is not None:
+            return hit
+        cached = self._wrapper_cache.get(key)
+        if cached is not None:
+            return cached[0]
+        if self.scene is not None and self.is_gui_thread():
+            try:
+                from util import scene_index
+                it = scene_index.find_widget(self.scene, key)
+                if it is not None:
+                    self._name_map[key] = it
+                    return it
+            except Exception:
+                pass
+        return None
 
     def dispatch_to_gui(self, func, *args):
         """Chuyển giao hành động cập nhật GUI an toàn sang luồng GUI qua Queued Signal."""
@@ -96,11 +215,15 @@ class ScriptContext(QObject):
         if cached is not None:
             item, wrapper = cached
             try:
-                if item.scene() is self.scene:
+                if not self.is_gui_thread() or item.scene() is self.scene:
                     return wrapper
             except RuntimeError:
                 pass
             self._wrapper_cache.pop(target_name, None)
+
+        if not self.is_gui_thread():
+            hit = self._name_map.get(target_name)
+            return self._wrap_widget(hit, target_name) if hit is not None else None
 
         try:
             from util import scene_index
@@ -137,6 +260,8 @@ class ScriptContext(QObject):
         """Bọc item thành WidgetWrapper và lưu vào cache theo tên tra cứu."""
         wrapper = WidgetWrapper(item, self.scene, self)
         self._wrapper_cache[key] = (item, wrapper)
+        if isinstance(key, str) and key:
+            self._name_map[key] = item
         return wrapper
 
     def wrap_widget(self, item) -> WidgetWrapper:

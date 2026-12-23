@@ -296,6 +296,58 @@ QPushButton#ZoomResetButton:pressed {
     background-color: #cbd5e1;
 }
 
+/* Banner gợi ý nổi ở top-center Canvas khi đang chọn điểm/đối tượng (Pick...) */
+QFrame#CanvasPickBanner {
+    background-color: rgba(30, 64, 175, 235);
+    border: 1px solid #1d4ed8;
+    border-radius: 14px;
+}
+
+QLabel#CanvasPickLabel {
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    background: transparent;
+}
+
+QPushButton#CanvasPickOkBtn {
+    background-color: #16a34a;
+    color: #ffffff;
+    border: 1px solid #86efac;
+    border-radius: 9px;
+    padding: 2px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    min-height: 0px;
+}
+
+QPushButton#CanvasPickOkBtn:hover {
+    background-color: #15803d;
+}
+
+QPushButton#CanvasPickOkBtn:pressed {
+    background-color: #166534;
+}
+
+QPushButton#CanvasPickCancelBtn {
+    background-color: rgba(255, 255, 255, 42);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 130);
+    border-radius: 9px;
+    padding: 2px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    min-height: 0px;
+}
+
+QPushButton#CanvasPickCancelBtn:hover {
+    background-color: rgba(255, 255, 255, 72);
+}
+
+QPushButton#CanvasPickCancelBtn:pressed {
+    background-color: rgba(255, 255, 255, 105);
+}
+
 /* Banner báo lỗi runtime PASCL / mô phỏng trên MainView */
 QFrame#RuntimeErrorBanner {
     background-color: #FEF2F2;
@@ -327,6 +379,15 @@ QFrame#ScriptLockBanner QLabel {
     font-weight: 500;
 }
 
+QFrame#ScriptLockBanner[lockState="auto_preview"] {
+    background-color: #EFF6FF;
+    border-bottom: 1px solid #93C5FD;
+}
+
+QFrame#ScriptLockBanner[lockState="auto_preview"] QLabel {
+    color: #1E40AF;
+}
+
 QFrame#ScriptLockBanner[lockState="unlocked"] {
     background-color: #FFFBEB;
     border-bottom: 1px solid #FCD34D;
@@ -336,10 +397,22 @@ QFrame#ScriptLockBanner[lockState="unlocked"] QLabel {
     color: #92400E;
 }
 
-QPushButton#ScriptUnlockButton {
+QPushButton#ScriptUnlockButton,
+QPushButton#ScriptModeActionButton {
     padding: 3px 10px;
     border-radius: 4px;
     font-weight: 600;
+}
+
+QPushButton#ScriptModeActionButton {
+    border: 1px solid #93C5FD;
+    background-color: #FFFFFF;
+    color: #1D4ED8;
+}
+
+QPushButton#ScriptModeActionButton:hover {
+    background-color: #DBEAFE;
+    border-color: #3B82F6;
 }
 
 /* Thanh thao tac Get current code trong tab con Extensions cua ScriptView */
@@ -512,6 +585,38 @@ QToolBar QToolButton:checked {
 
 QToolBar QToolButton:disabled {
     color: #94a3b8;
+}
+
+/* Nút công cụ tách đôi có mũi tên xổ xuống (MenuButtonPopup, vd: Lưu / Lưu thành...) */
+QToolBar QToolButton#SaveSplitButton {
+    padding: 3px 16px 3px 4px;
+}
+
+QToolBar QToolButton#SaveSplitButton::menu-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 14px;
+    background-color: transparent;
+    border: none;
+    border-top-right-radius: 3px;
+    border-bottom-right-radius: 3px;
+}
+
+QToolBar QToolButton#SaveSplitButton::menu-button:hover {
+    background-color: #cbd5e1;
+    border-left: 1px solid #94a3b8;
+}
+
+QToolBar QToolButton#SaveSplitButton::menu-button:pressed,
+QToolBar QToolButton#SaveSplitButton::menu-button:open {
+    background-color: #cbd5e1;
+    border-left: 1px solid #94a3b8;
+}
+
+QToolBar QToolButton#SaveSplitButton::menu-arrow {
+    image: url("@IMAGES_DIR@/combo_arrow.svg");
+    width: 8px;
+    height: 5px;
 }
 
 /* Thanh trạng thái dưới cùng (QStatusBar) */

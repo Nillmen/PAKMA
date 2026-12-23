@@ -11,7 +11,7 @@ from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.number_line_edit import is_pure_number
 from model.widget_model import WidgetModel
-from util.coord_convention import y_scene_to_user, y_user_to_scene
+from util.coord_convention import CoordFrame
 from util.i18n import tr
 from util.math_util import format_number
 from util.constants import (
@@ -123,7 +123,10 @@ class FusspunktSheet(PropertyDialogSheet):
         widget = getattr(owner, "widget", None) if owner else None
         if widget is None or not hasattr(widget, "preview_endpoint_point_from_text"):
             return
-        widget.preview_endpoint_point_from_text("from", self.edit_x.text(), self.edit_y.text())
+        widget.preview_endpoint_point_from_text(
+            "from", self.edit_x.text(), self.edit_y.text(),
+            coord_frame=self.active_coord_frame(),
+        )
 
     def _get_scene_from_owner(self):
         """Resolve QGraphicsScene tu owner (dong nhat voi _populate_target_combo cu)."""
@@ -172,25 +175,23 @@ class FusspunktSheet(PropertyDialogSheet):
         # ưu tiên điểm để tránh tọa độ giật ngược khi OK. Term công thức thật giữ nguyên.
         pt_from = model.get_point(ATTR_FROM, (0.0, 0.0))
         self._loaded_pt_from = (float(pt_from[0]), float(pt_from[1]))
+        frame = self.active_coord_frame()
+        ufx, ufy = frame.from_scene(self._loaded_pt_from[0], self._loaded_pt_from[1])
         # Gia tri HIEN TAI tren workspace cua diem 'from' (kha dung khi term
         # UNDETERMINED - vd tham chieu vat da bi xoa).
-        self.edit_x.set_current_value(pt_from[0])
-        self.edit_y.set_current_value(y_scene_to_user(pt_from[1]))
+        self.edit_x.set_current_value(ufx)
+        self.edit_y.set_current_value(ufy)
         xterm = model.get_string(ATTR_START_X_TERM, "")
         if xterm and not is_pure_number(xterm):
             self.edit_x.setText(xterm)
         else:
-            self.edit_x.setText(format_number(pt_from[0]))
+            self.edit_x.setText(format_number(ufx))
 
         yterm = model.get_string(ATTR_START_Y_TERM, "")
         if yterm and not is_pure_number(yterm):
             self.edit_y.setText(yterm)
         else:
-            try:
-                val = float(yterm.replace(",", ".")) if (yterm and is_pure_number(yterm)) else pt_from[1]
-                self.edit_y.setText(format_number(y_scene_to_user(val)))
-            except ValueError:
-                self.edit_y.setText(format_number(y_scene_to_user(pt_from[1])))
+            self.edit_y.setText(format_number(ufy))
 
         # Ep moi tham chieu <chinh-no>.<token> (symbolic vong tron, vd
         # <spring1>.length trong diem start cua chinh no) ve HANG SO hien tai
@@ -238,6 +239,50 @@ class FusspunktSheet(PropertyDialogSheet):
                     if hasattr(self, "res_breadth"):
                         self.res_breadth.setVisible(False)
 
+    def on_coordsys_changed(self, old_frame: CoordFrame, new_frame: CoordFrame):
+        """Quy đổi tọa độ số tĩnh của điểm gốc từ old_frame -> scene -> new_frame; giữ công thức."""
+        if not self.start_point_enabled:
+            return
+        loaded_from = getattr(self, "_loaded_pt_from", (0.0, 0.0))
+        raw_x, raw_y = float(loaded_from[0]), float(loaded_from[1])
+        has_formula = False
+        tx = self.edit_x.text().strip()
+        try:
+            vx = float(tx.replace(",", "."))
+            sx = raw_x if tx == getattr(self, "_loaded_x_text", None) else old_frame.to_scene(vx, 0.0)[0]
+            ntx = format_number(new_frame.from_scene(sx, 0.0)[0])
+            self.edit_x.blockSignals(True)
+            self.edit_x.setText(ntx)
+            self.edit_x.blockSignals(False)
+            self.edit_x.set_current_value(new_frame.from_scene(sx, 0.0)[0])
+            self._loaded_x_text = ntx
+            raw_x = sx
+        except ValueError:
+            if tx:
+                has_formula = True
+        ty = self.edit_y.text().strip()
+        try:
+            vy = float(ty.replace(",", "."))
+            sy = raw_y if ty == getattr(self, "_loaded_y_text", None) else old_frame.to_scene(0.0, vy)[1]
+            nty = format_number(new_frame.from_scene(0.0, sy)[1])
+            self.edit_y.blockSignals(True)
+            self.edit_y.setText(nty)
+            self.edit_y.blockSignals(False)
+            self.edit_y.set_current_value(new_frame.from_scene(0.0, sy)[1])
+            self._loaded_y_text = nty
+            raw_y = sy
+        except ValueError:
+            if ty:
+                has_formula = True
+        self._loaded_pt_from = (raw_x, raw_y)
+        if has_formula:
+            owner = self.get_owner()
+            widget = getattr(owner, "widget", None) if owner else None
+            if widget is not None and hasattr(widget, "preview_endpoint_point_from_text"):
+                widget.preview_endpoint_point_from_text(
+                    "from", self.edit_x.text(), self.edit_y.text(), coord_frame=new_frame
+                )
+
     def save_properties(self, model: WidgetModel):
         if not self.start_point_enabled:
             # Điểm đầu do P1/P2 lo -> chỉ lưu breadth (nếu sheet này phụ trách).
@@ -268,14 +313,15 @@ class FusspunktSheet(PropertyDialogSheet):
             tx = f"{prefix}.x"
             self.edit_x.setText(tx)
 
+        frame = self.active_coord_frame()
         try:
-            val_x = float(tx)
+            val_x = frame.to_scene(float(tx.replace(",", ".")), 0.0)[0]
             is_num_x = True
         except ValueError:
             is_num_x = False
 
         try:
-            val_y = y_user_to_scene(float(ty))
+            val_y = frame.to_scene(0.0, float(ty.replace(",", ".")))[1]
             is_num_y = True
         except ValueError:
             is_num_y = False
@@ -325,20 +371,21 @@ class FusspunktSheet(PropertyDialogSheet):
         # duoc token gop legacy (left/right/top/bottom) nen 'rightx' roi nhanh
         # ve TAM doi tuong (bug: bam OK keo mút ve center du preview dung).
         widget = getattr(getattr(self, "owner", None), "widget", None)
+        frame = self.active_coord_frame()
         if widget is not None and hasattr(widget, "_eval_bound_term"):
             try:
                 v = widget._eval_bound_term(term, {}, is_x=is_x)
                 if v is not None:
                     fv = float(v)
                     if math.isfinite(fv):
-                        return fv if is_x else y_user_to_scene(fv)
+                        return frame.to_scene(fv, 0.0)[0] if is_x else frame.to_scene(0.0, fv)[1]
             except (TypeError, ValueError):
                 pass
         if not term:
             return fallback
         try:
-            fv = float(term)
-            return fv if is_x else y_user_to_scene(fv)
+            fv = float(term.replace(",", "."))
+            return frame.to_scene(fv, 0.0)[0] if is_x else frame.to_scene(0.0, fv)[1]
         except ValueError:
             pass
 

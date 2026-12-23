@@ -65,13 +65,11 @@ class MouseMeasureWidget(Widget):
 
     def sample_cursor(self, scene_pos: QPointF) -> tuple[float, float]:
         """Ghi nhận toạ độ chuột trên Scene (quy đổi sang hệ toạ độ gắn kèm hoặc Y-hướng-lên)."""
-        from util.coord_convention import y_scene_to_user
-        coord_w = self._resolve_coord_widget()
-        if coord_w is not None and hasattr(coord_w, "to_world"):
-            mx, my = coord_w.to_world(float(scene_pos.x()), float(scene_pos.y()))
-        else:
-            mx = float(scene_pos.x())
-            my = float(y_scene_to_user(float(scene_pos.y())))
+        mx, my = self._scene_to_user_pt(
+            self._resolve_coord_widget(),
+            float(scene_pos.x()),
+            float(scene_pos.y()),
+        )
         self.model.put("mouseX", mx)
         self.model.put("mouseY", my)
         try:
@@ -123,11 +121,13 @@ class MouseMeasureWidget(Widget):
         from gui.dlg.mouse_measure_dialog_sheet import MouseMeasureDialogSheet
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
         from gui.dlg.on_change_script_sheet import OnChangeScriptSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(CoordinateSystemSheet(pd))
         pd.add_sheet(MouseMeasureDialogSheet(pd), PropertyDialog.FRONT)
         # JPAKMA InteractiveWidgetBase: tab Event script luon them cuoi (BACK).
         pd.add_sheet(OnChangeScriptSheet(pd))

@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
     QToolButton, QWidget, QCheckBox, QRadioButton, QButtonGroup, QStackedWidget,
     QSizePolicy, QSpinBox, QPushButton, QMessageBox, QComboBox,
 )
-from gui.dlg.property_dialog_sheet import PropertyDialogSheet
+from gui.dlg.property_dialog_sheet import PropertyDialogSheet, format_coordsys_cross_hint
 from gui.dlg.point_picker_widget import PointPickerWidget
 from gui.input.formula_line_edit import FormulaLineEdit, install_angle_wrap
 from gui.input.number_line_edit import make_number_validator
@@ -40,7 +40,7 @@ from util.constants import (
     LBL_POS_SOURCE_LOCATION, LBL_SELECT_POINT,
     LBL_CARTESIAN_COORDS, LBL_POLAR_COORDS, LBL_LENGTH, LBL_ANGLE_ROT,
 )
-from util.coord_convention import y_scene_to_user, y_user_to_scene
+from util.coord_convention import CoordFrame
 from util.i18n import tr
 from util.math_util import (
     format_number, wrap_shear_deg, wrap_deg_angle_term, unwrap_deg_angle_term,
@@ -438,9 +438,14 @@ class OrtSheet(PropertyDialogSheet):
             self.polygon_points_sheet.chk_closed.toggled.connect(self._on_poly_closed_toggled)
 
         # Thanh chuyển chế độ nguồn điều khiển duy nhất (chỉ hiện với widget hỗ trợ cả 2)
+        self._lbl_coordsys_badge = QLabel("", self)
+        self._lbl_coordsys_badge.setObjectName("coordsysBadge")
+        self._lbl_coordsys_badge.setVisible(False)
         if self._dual_mode:
             self._pos_source_row = self._build_pos_source_row(self, owner_widget)
             layout.addWidget(self._pos_source_row)
+        else:
+            layout.addWidget(self._lbl_coordsys_badge, 0, Qt.AlignmentFlag.AlignRight)
 
         if not self.is_points_only:
             if self._is_fromto:
@@ -450,6 +455,12 @@ class OrtSheet(PropertyDialogSheet):
             self._pos_source_stack.addWidget(self._location_page)
 
         layout.addWidget(self._pos_source_stack)
+
+        self._lbl_cross_coordsys_hint = QLabel("", self)
+        self._lbl_cross_coordsys_hint.setObjectName("pointPolyDesc")
+        self._lbl_cross_coordsys_hint.setWordWrap(True)
+        self._lbl_cross_coordsys_hint.setVisible(False)
+        layout.addWidget(self._lbl_cross_coordsys_hint)
 
         # Khung Góc xoay + mục "Advanced" thu gọn (chỉ dành cho widget khối, không áp cho 2 điểm mút)
         if not self.is_points_only and not self._is_fromto:
@@ -568,6 +579,8 @@ class OrtSheet(PropertyDialogSheet):
         lay.addWidget(self.btn_source_points)
         lay.addWidget(self.btn_source_location)
         lay.addStretch(1)
+        if getattr(self, "_lbl_coordsys_badge", None) is not None:
+            lay.addWidget(self._lbl_coordsys_badge)
         return row
 
     def _picker_shape_kind(self, owner_widget) -> str:
@@ -906,28 +919,30 @@ class OrtSheet(PropertyDialogSheet):
         widget = self._resolve_owner_widget()
         if widget is None or not hasattr(widget, "_endpoint_targets_scene") or not hasattr(widget, "set_endpoints"):
             return
+        frame = self.active_coord_frame()
         is_polar = bool(self.rb_fromto_polar.isChecked())
-        x1 = widget._finite_term_value(self.edit_start_x.text(), {}, True)
-        y1 = widget._finite_term_value(self.edit_start_y.text(), {}, False)
+        x1 = widget._finite_term_value(self.edit_start_x.text(), {}, True, receiver_frame=frame)
+        y1 = widget._finite_term_value(self.edit_start_y.text(), {}, False, receiver_frame=frame)
         x2 = y2 = length = angle = None
         if is_polar:
-            length = widget._finite_term_value(self.edit_length.text(), {}, True)
+            length = widget._finite_term_value(self.edit_length.text(), {}, True, receiver_frame=frame)
             ang_txt = self.edit_end_angle.text().strip()
             if ang_txt:
                 if self.rb_fromto_deg.isChecked():
                     try:
                         angle = math.radians(float(ang_txt.replace(",", ".")))
                     except ValueError:
-                        angle = widget._finite_term_value(f"({ang_txt})*pi/180", {}, False)
+                        angle = widget._finite_term_value(f"({ang_txt})*pi/180", {}, False, receiver_frame=frame)
                 else:
-                    angle = widget._finite_term_value(ang_txt, {}, False)
+                    angle = widget._finite_term_value(ang_txt, {}, False, receiver_frame=frame)
         else:
-            x2 = widget._finite_term_value(self.edit_end_x.text(), {}, True)
-            y2 = widget._finite_term_value(self.edit_end_y.text(), {}, False)
+            x2 = widget._finite_term_value(self.edit_end_x.text(), {}, True, receiver_frame=frame)
+            y2 = widget._finite_term_value(self.edit_end_y.text(), {}, False, receiver_frame=frame)
         pts = widget._endpoint_targets_scene(
             x1, y1, x2, y2, length=length, angle=angle,
-            polar=is_polar, coord_w=widget._resolve_coord_widget(),
+            polar=is_polar, coord_frame=frame,
         )
+        self._update_cross_coordsys_hint()
         if pts is None:
             return
         widget._preview_no_model_write = True
@@ -1292,6 +1307,7 @@ class OrtSheet(PropertyDialogSheet):
                 self.btn_advanced.setVisible(adv_available)
                 if not adv_available and self._adv_panel is not None:
                     self._adv_panel.setVisible(False)
+        self._update_cross_coordsys_hint()
 
         self._update_stack_policies()
         if self.isVisible():
@@ -1526,13 +1542,19 @@ class OrtSheet(PropertyDialogSheet):
         widget = self._resolve_owner_widget()
         if widget is None or not hasattr(widget, "preview_location_from_text"):
             return
+        frame = self.active_coord_frame()
         base_x = base_y = 0.0
-        if self._delta_enabled():
-            base_x = self._parse_float(self.edit_x0.text(), 0.0)
-            base_y = y_user_to_scene(self._parse_float(self.edit_y0.text(), 0.0))
+        rel = self._delta_enabled()
+        if rel:
+            base_x, base_y = frame.to_scene(
+                self._parse_float(self.edit_x0.text(), 0.0),
+                self._parse_float(self.edit_y0.text(), 0.0),
+            )
         widget.preview_location_from_text(self.edit_x.text(), self.edit_y.text(),
                                           anchor_name=self._selected_anchor(),
-                                          base_x=base_x, base_y=base_y)
+                                          base_x=base_x, base_y=base_y,
+                                          coord_frame=frame, is_delta=rel)
+        self._update_cross_coordsys_hint()
 
     def _live_preview_size(self, *args, force: bool = False):
         """Xem trước SỐNG Width / Height ở trang Formula (không ghi model)."""
@@ -1552,7 +1574,11 @@ class OrtSheet(PropertyDialogSheet):
                 return
         widget = self._resolve_owner_widget()
         if widget is not None and hasattr(widget, "preview_size_from_text"):
-            widget.preview_size_from_text(self.edit_w.text(), self.edit_h.text())
+            widget.preview_size_from_text(
+                self.edit_w.text(), self.edit_h.text(),
+                coord_frame=self.active_coord_frame(),
+            )
+        self._update_cross_coordsys_hint()
 
     def _live_preview_angle(self, *args):
         """Xem trước SỐNG góc xoay (Rotation) trên Canvas (dùng cho cả Points & Formula)."""
@@ -1604,20 +1630,27 @@ class OrtSheet(PropertyDialogSheet):
             except Exception:
                 new_ax = new_ay = None
             if new_ax is not None and new_ay is not None:
+                frame = self.active_coord_frame()
                 rel = self._delta_enabled()
-                base_x = self._parse_float(self.edit_x0.text(), 0.0) if rel else 0.0
-                base_y = y_user_to_scene(self._parse_float(self.edit_y0.text(), 0.0)) if rel else 0.0
+                if rel:
+                    base_x, base_y = frame.to_scene(
+                        self._parse_float(self.edit_x0.text(), 0.0),
+                        self._parse_float(self.edit_y0.text(), 0.0),
+                    )
+                    new_ux, new_uy = frame.delta_from_scene(new_ax - base_x, new_ay - base_y)
+                else:
+                    new_ux, new_uy = frame.from_scene(new_ax, new_ay)
                 if x_static:
-                    disp_x = self._fmt(new_ax - base_x if rel else new_ax)
+                    disp_x = self._fmt(new_ux)
                     self.edit_x.setText(disp_x)
-                    self.edit_x.set_current_value(new_ax - base_x if rel else new_ax)
+                    self.edit_x.set_current_value(new_ux)
                     if st is not None:
                         st["x"] = disp_x
                         st["raw_ax"] = new_ax
                 if y_static:
-                    disp_y = self._fmt(y_scene_to_user(new_ay - base_y if rel else new_ay))
+                    disp_y = self._fmt(new_uy)
                     self.edit_y.setText(disp_y)
-                    self.edit_y.set_current_value(y_scene_to_user(new_ay - base_y if rel else new_ay))
+                    self.edit_y.set_current_value(new_uy)
                     if st is not None:
                         st["y"] = disp_y
                         st["raw_ay"] = new_ay
@@ -1658,11 +1691,11 @@ class OrtSheet(PropertyDialogSheet):
         self.edit_y0.setEnabled(checked)
         if checked:
             base_x, base_y = self._design_anchor_pos()
+            bux, buy = self.active_coord_frame().from_scene(base_x, base_y)
             if not self.edit_x0.text().strip():
-                self.edit_x0.setText(self._fmt(base_x))
+                self.edit_x0.setText(self._fmt(bux))
             if not self.edit_y0.text().strip():
-                # 0.8.11: ô Y₀ hiển thị Y-hướng-lên -> lật từ scene sang user.
-                self.edit_y0.setText(self._fmt(y_scene_to_user(base_y)))
+                self.edit_y0.setText(self._fmt(buy))
         self._live_preview_location()
 
     def _on_advanced_toggled(self, checked: bool):
@@ -1999,10 +2032,12 @@ class OrtSheet(PropertyDialogSheet):
         if self.is_points_only:
             self._initial_pos_source = POS_SOURCE_POINTS
             self.set_pos_source(POS_SOURCE_POINTS, sync_refit=False)
+            self._update_coordsys_badge()
             return
 
         if self._is_fromto:
             self._load_fromto_formula(model)
+            self._update_coordsys_badge()
             return
 
         exported_vars = self.get_exported_variables()
@@ -2040,60 +2075,61 @@ class OrtSheet(PropertyDialogSheet):
         design_ax = cx0 + off_x0
         design_ay = cy0 + off_y0
 
-        # Che do Delta (vi tri tuong doi): goc (X0, Y0) nam trong model, con hai o
-        # X/Y chi hien DO DOI so voi goc -> khong bi "nhay" khi chay mo phong.
+        # Che do Delta (vi tri tuong doi): goc (X0, Y0) nam trong model (Scene px),
+        # con cac o hien thi duoc quy doi qua active_coord_frame().
+        frame = self.active_coord_frame()
         rel = bool(model.get_int(ATTR_POS_RELATIVE, 0))
         base_x = self._parse_float(model.get(ATTR_BASE_X, design_ax), design_ax) if rel else 0.0
         base_y = self._parse_float(model.get(ATTR_BASE_Y, design_ay), design_ay) if rel else 0.0
+        bux, buy = frame.from_scene(base_x, base_y) if rel else (0.0, 0.0)
+        if rel:
+            cur_ux, cur_uy = frame.delta_from_scene(design_ax - base_x, design_ay - base_y)
+        else:
+            cur_ux, cur_uy = frame.from_scene(design_ax, design_ay)
+        cur_uw, cur_uh = frame.size_from_scene(w0, h0)
+
         self.chk_delta.blockSignals(True)
         self.chk_delta.setChecked(rel)
         self.chk_delta.blockSignals(False)
         self.edit_x0.setEnabled(rel)
         self.edit_y0.setEnabled(rel)
-        # X₀/Y₀ là tọa độ scene đã lật sang quy ước hiển thị (0.8.11): Y₀ dương
-        # nghĩa là gốc nằm PHÍA TRÊN đỉnh trên-trái, ngược với trị lưu trong model.
-        self.edit_x0.setText(self._fmt(base_x) if rel else "")
-        self.edit_y0.setText(self._fmt(y_scene_to_user(base_y)) if rel else "")
+        self.edit_x0.setText(self._fmt(bux) if rel else "")
+        self.edit_y0.setText(self._fmt(buy) if rel else "")
 
         # Gia tri HIEN TAI tren workspace (diem neo + kich thuoc): dung lam phuong
         # an hien thi khi term UNDETERMINED (vd tham chieu vat da bi xoa).
-        self.edit_x.set_current_value(design_ax - base_x if rel else design_ax)
-        self.edit_y.set_current_value(
-            y_scene_to_user(design_ay - base_y if rel else design_ay))
-        self.edit_w.set_current_value(w0)
-        self.edit_h.set_current_value(h0)
+        self.edit_x.set_current_value(cur_ux)
+        self.edit_y.set_current_value(cur_uy)
+        self.edit_w.set_current_value(cur_uw)
+        self.edit_h.set_current_value(cur_uh)
 
-        # 1. Nap Toa do X (ANCHOR = center + off_x; center -> off_x=0 = cu)
-        #    Delta -> o nhap hien DO DOI = vi tri neo - X0.
+        # 1. Nap Toa do X (ANCHOR = center + off_x; Delta -> do doi so voi X0)
         xterm = model.get_string(ATTR_TERM_X, "")
         if xterm:
             self.edit_x.setText(xterm)
         else:
-            self.edit_x.setText(self._fmt(design_ax - base_x if rel else design_ax))
+            self.edit_x.setText(self._fmt(cur_ux))
 
-        # 2. Nap Toa do Y (ANCHOR = center + off_y; center -> off_y=0 = cu)
-        #    Toan bo bieu thuc yterm va so thuan deu thong nhat theo quy uoc
-        #    Y-huong-len; neu khong co yterm thi doi toa do scene sang Y-len.
+        # 2. Nap Toa do Y
         yterm = model.get_string(ATTR_TERM_Y, "")
         if yterm:
             self.edit_y.setText(yterm)
         else:
-            self.edit_y.setText(self._fmt(
-                y_scene_to_user(design_ay - base_y if rel else design_ay)))
+            self.edit_y.setText(self._fmt(cur_uy))
 
         # 3. Nạp Chiều rộng Width
         wterm = model.get_string(ATTR_TERM_WIDTH, "")
         if wterm:
             self.edit_w.setText(wterm)
         else:
-            self.edit_w.setText(self._fmt(w0))
+            self.edit_w.setText(self._fmt(cur_uw))
 
         # 4. Nạp Chiều cao Height
         hterm = model.get_string(ATTR_TERM_HEIGHT, "")
         if hterm:
             self.edit_h.setText(hterm)
         else:
-            self.edit_h.setText(self._fmt(h0))
+            self.edit_h.setText(self._fmt(cur_uh))
 
         # Ep moi tham chieu <chinh-no>.<token> (symbolic vong tron, vd o vi tri
         # cua rect tham chieu chinh width/height/neo cua no) ve HANG SO hien tai.
@@ -2146,6 +2182,7 @@ class OrtSheet(PropertyDialogSheet):
             initial_source = POS_SOURCE_LOCATION
         self._initial_pos_source = initial_source
         self.set_pos_source(initial_source, sync_refit=False)
+        self._update_coordsys_badge(frame)
 
     def _save_embedded_points(self, model: WidgetModel, force: bool = False):
         """Lưu toàn bộ cấu hình Đa điểm nhúng (PointBindingSheet / PolygonPointsSheet)."""
@@ -2177,10 +2214,11 @@ class OrtSheet(PropertyDialogSheet):
 
         # 2. Giải tất cả điểm MỘT LẦN và áp vào hình học widget (kèm eval_var cho <Obj>.prop).
         visiting = set()
+        frame = self.active_coord_frame()
         coords = {
             p: resolve_point_live(
                 model, p, first._lookup, visiting, first.geometry,
-                eval_var=first._eval_var_design,
+                eval_var=first._eval_var_design, coord_frame=frame,
             )
             for p in first.points
         }
@@ -2242,13 +2280,16 @@ class OrtSheet(PropertyDialogSheet):
         else:
             model.remove(ATTR_SELF_ANCHOR)
         st = getattr(self, "_loaded_state", None) or {}
+        frame = self.active_coord_frame()
         if self._can_resize:
             tw = self.edit_w.text().strip()
             try:
-                w_val = float(tw)
+                w_u = float(tw.replace(",", "."))
                 if tw == st.get("w") and "raw_w" in st:
                     w_val = float(st["raw_w"])
-                model.put(ATTR_WIDTH, int(w_val) if w_val.is_integer() else w_val)
+                else:
+                    w_val, _ = frame.size_to_scene(w_u, 0.0)
+                model.put(ATTR_WIDTH, int(w_val) if float(w_val).is_integer() else w_val)
                 model.remove(ATTR_TERM_WIDTH)
                 w_used = w_val
             except ValueError:
@@ -2260,10 +2301,12 @@ class OrtSheet(PropertyDialogSheet):
 
             th = self.edit_h.text().strip()
             try:
-                h_val = float(th)
+                h_u = float(th.replace(",", "."))
                 if th == st.get("h") and "raw_h" in st:
                     h_val = float(st["raw_h"])
-                model.put(ATTR_HEIGHT, int(h_val) if h_val.is_integer() else h_val)
+                else:
+                    _, h_val = frame.size_to_scene(0.0, h_u)
+                model.put(ATTR_HEIGHT, int(h_val) if float(h_val).is_integer() else h_val)
                 model.remove(ATTR_TERM_HEIGHT)
                 h_used = h_val
             except ValueError:
@@ -2314,20 +2357,23 @@ class OrtSheet(PropertyDialogSheet):
         rel = self._delta_enabled()
         fallback_ax = float(model.get(ATTR_X, 0)) + 0.5 * w_used + off_x
         fallback_ay = float(model.get(ATTR_Y, 0)) + 0.5 * h_used + off_y
+        fb_ux, fb_uy = frame.from_scene(fallback_ax, fallback_ay)
         if rel and self.edit_x0.text().strip() == st.get("x0") and st.get("rel") and "raw_base_x" in st:
             base_x = float(st["raw_base_x"])
+        elif rel:
+            base_x = frame.to_scene(self._parse_float(self.edit_x0.text(), fb_ux), 0.0)[0]
         else:
-            base_x = self._parse_float(self.edit_x0.text(), fallback_ax) if rel else 0.0
+            base_x = 0.0
         if rel and self.edit_y0.text().strip() == st.get("y0") and st.get("rel") and "raw_base_y" in st:
             base_y = float(st["raw_base_y"])
+        elif rel:
+            base_y = frame.to_scene(0.0, self._parse_float(self.edit_y0.text(), fb_uy))[1]
         else:
-            base_y = (y_user_to_scene(self._parse_float(self.edit_y0.text(),
-                                                        y_scene_to_user(fallback_ay)))
-                      if rel else 0.0)
+            base_y = 0.0
         if rel:
             model.put(ATTR_POS_RELATIVE, 1)
-            model.put(ATTR_BASE_X, int(base_x) if base_x.is_integer() else base_x)
-            model.put(ATTR_BASE_Y, int(base_y) if base_y.is_integer() else base_y)
+            model.put(ATTR_BASE_X, int(base_x) if float(base_x).is_integer() else base_x)
+            model.put(ATTR_BASE_Y, int(base_y) if float(base_y).is_integer() else base_y)
         else:
             model.remove(ATTR_POS_RELATIVE)
             model.remove(ATTR_BASE_X)
@@ -2336,14 +2382,17 @@ class OrtSheet(PropertyDialogSheet):
         # Lưu X: X = tọa độ CHÍNH điểm neo -> center = ax - off_x -> tl_x = (ax - off_x) - w/2
         tx = self.edit_x.text().strip()
         try:
-            delta_x = float(tx)
+            delta_x = float(tx.replace(",", "."))
             if (tx == st.get("x") and rel == st.get("rel")
-                    and _anch == st.get("anchor") and st.get("raw_ax") is not None):
+                    and _anch == st.get("anchor") and st.get("raw_ax") is not None
+                    and (not rel or self.edit_x0.text().strip() == st.get("x0"))):
                 ax = float(st["raw_ax"])
+            elif rel:
+                ax = base_x + frame.delta_to_scene(delta_x, 0.0)[0]
             else:
-                ax = base_x + delta_x if rel else delta_x
+                ax = frame.to_scene(delta_x, 0.0)[0]
             tl_x = (ax - off_x) - 0.5 * w_used
-            model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
+            model.put(ATTR_X, int(tl_x) if float(tl_x).is_integer() else tl_x)
             model.remove(ATTR_TERM_X)
         except ValueError:
             if tx:
@@ -2352,19 +2401,22 @@ class OrtSheet(PropertyDialogSheet):
                 model.remove(ATTR_TERM_X)
             if rel:
                 tl_x = (base_x - off_x) - 0.5 * w_used
-                model.put(ATTR_X, int(tl_x) if tl_x.is_integer() else tl_x)
+                model.put(ATTR_X, int(tl_x) if float(tl_x).is_integer() else tl_x)
 
-        # Lưu Y: tương tự X (quy đổi Y hướng lên -> Scene trước khi trừ off_y)
+        # Lưu Y: quy đổi qua active_coord_frame() trước khi trừ off_y
         ty = self.edit_y.text().strip()
         try:
-            delta_y = float(ty)
+            delta_y = float(ty.replace(",", "."))
             if (ty == st.get("y") and rel == st.get("rel")
-                    and _anch == st.get("anchor") and st.get("raw_ay") is not None):
+                    and _anch == st.get("anchor") and st.get("raw_ay") is not None
+                    and (not rel or self.edit_y0.text().strip() == st.get("y0"))):
                 ay = float(st["raw_ay"])
+            elif rel:
+                ay = base_y + frame.delta_to_scene(0.0, delta_y)[1]
             else:
-                ay = base_y - delta_y if rel else y_user_to_scene(delta_y)
+                ay = frame.to_scene(0.0, delta_y)[1]
             tl_y = (ay - off_y) - 0.5 * h_used
-            model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
+            model.put(ATTR_Y, int(tl_y) if float(tl_y).is_integer() else tl_y)
             model.remove(ATTR_TERM_Y)
         except ValueError:
             if ty:
@@ -2373,7 +2425,7 @@ class OrtSheet(PropertyDialogSheet):
                 model.remove(ATTR_TERM_Y)
             if rel:
                 tl_y = (base_y - off_y) - 0.5 * h_used
-                model.put(ATTR_Y, int(tl_y) if tl_y.is_integer() else tl_y)
+                model.put(ATTR_Y, int(tl_y) if float(tl_y).is_integer() else tl_y)
 
         # Đồng bộ cache p*_x/y (nếu model từng có ở chế độ tĩnh) để chuyển sang Points không bị lệch
         if self._built_point_sheets():
@@ -2403,12 +2455,14 @@ class OrtSheet(PropertyDialogSheet):
         for ed in edits:
             ed.set_allowed_variables(exported_vars, model_variables=all_vars)
 
+        frame = self.active_coord_frame()
         pt_from = model.get_point(ATTR_FROM, (0.0, 0.0)) or (0.0, 0.0)
         pt_to = model.get_point(ATTR_TO, (100.0, 0.0)) or (100.0, 0.0)
         fx, fy = float(pt_from[0]), float(pt_from[1])
         tx, ty = float(pt_to[0]), float(pt_to[1])
-        length = math.hypot(tx - fx, ty - fy)
-        ang_rad = math.atan2(-(ty - fy), tx - fx)
+        ufx, ufy = frame.from_scene(fx, fy)
+        utx, uty = frame.from_scene(tx, ty)
+        length, ang_rad = frame.polar_from_scene(tx - fx, ty - fy)
 
         self.rb_fromto_rad.blockSignals(True)
         self.rb_fromto_deg.blockSignals(True)
@@ -2417,10 +2471,10 @@ class OrtSheet(PropertyDialogSheet):
         self.rb_fromto_rad.blockSignals(False)
         self.rb_fromto_deg.blockSignals(False)
 
-        self.edit_start_x.set_current_value(fx)
-        self.edit_start_y.set_current_value(y_scene_to_user(fy))
-        self.edit_end_x.set_current_value(tx)
-        self.edit_end_y.set_current_value(y_scene_to_user(ty))
+        self.edit_start_x.set_current_value(ufx)
+        self.edit_start_y.set_current_value(ufy)
+        self.edit_end_x.set_current_value(utx)
+        self.edit_end_y.set_current_value(uty)
         self.edit_length.set_current_value(length)
         self.edit_end_angle.set_current_value(ang_rad)
 
@@ -2431,10 +2485,10 @@ class OrtSheet(PropertyDialogSheet):
         len_term = model.get_string(ATTR_TERM_LENGTH, "")
         ang_term = model.get_string(ATTR_TERM_ANGLE, "")
 
-        self.edit_start_x.setText(sx_term if sx_term else self._fmt(fx))
-        self.edit_start_y.setText(sy_term if sy_term else self._fmt(y_scene_to_user(fy)))
-        self.edit_end_x.setText(ex_term if ex_term else self._fmt(tx))
-        self.edit_end_y.setText(ey_term if ey_term else self._fmt(y_scene_to_user(ty)))
+        self.edit_start_x.setText(sx_term if sx_term else self._fmt(ufx))
+        self.edit_start_y.setText(sy_term if sy_term else self._fmt(ufy))
+        self.edit_end_x.setText(ex_term if ex_term else self._fmt(utx))
+        self.edit_end_y.setText(ey_term if ey_term else self._fmt(uty))
         self.edit_length.setText(len_term if len_term else self._fmt(length))
         if ang_term:
             ang_disp, ang_was_deg = unwrap_deg_angle_term(ang_term)
@@ -2487,6 +2541,7 @@ class OrtSheet(PropertyDialogSheet):
             initial_source = POS_SOURCE_POINTS
         self._initial_pos_source = initial_source
         self.set_pos_source(initial_source, sync_refit=False)
+        self._update_coordsys_badge(frame)
 
     def _save_fromto_formula(self, model: WidgetModel):
         """Lưu công thức & toạ độ từ trang Formula của vật 2 điểm mút."""
@@ -2499,6 +2554,7 @@ class OrtSheet(PropertyDialogSheet):
             ed.normalize_self_refs()
 
         st = getattr(self, "_loaded_fromto_state", None) or {}
+        frame = self.active_coord_frame()
         pt_from = model.get_point(ATTR_FROM, (0.0, 0.0)) or (0.0, 0.0)
         pt_to = model.get_point(ATTR_TO, (100.0, 0.0)) or (100.0, 0.0)
         fx, fy = float(pt_from[0]), float(pt_from[1])
@@ -2508,7 +2564,7 @@ class OrtSheet(PropertyDialogSheet):
         s_x1 = self.edit_start_x.text().strip()
         try:
             v = float(s_x1.replace(",", "."))
-            fx = float(st["raw_fx"]) if (s_x1 == st.get("x1") and "raw_fx" in st) else v
+            fx = float(st["raw_fx"]) if (s_x1 == st.get("x1") and "raw_fx" in st) else frame.to_scene(v, 0.0)[0]
             model.remove(ATTR_START_X_TERM)
         except ValueError:
             if s_x1:
@@ -2519,7 +2575,7 @@ class OrtSheet(PropertyDialogSheet):
         s_y1 = self.edit_start_y.text().strip()
         try:
             v = float(s_y1.replace(",", "."))
-            fy = float(st["raw_fy"]) if (s_y1 == st.get("y1") and "raw_fy" in st) else y_user_to_scene(v)
+            fy = float(st["raw_fy"]) if (s_y1 == st.get("y1") and "raw_fy" in st) else frame.to_scene(0.0, v)[1]
             model.remove(ATTR_START_Y_TERM)
         except ValueError:
             if s_y1:
@@ -2537,7 +2593,7 @@ class OrtSheet(PropertyDialogSheet):
             s_x2 = self.edit_end_x.text().strip()
             try:
                 v = float(s_x2.replace(",", "."))
-                tx = float(st["raw_tx"]) if (s_x2 == st.get("x2") and "raw_tx" in st) else v
+                tx = float(st["raw_tx"]) if (s_x2 == st.get("x2") and "raw_tx" in st) else frame.to_scene(v, 0.0)[0]
                 model.remove(ATTR_END_X_TERM)
             except ValueError:
                 if s_x2:
@@ -2548,7 +2604,7 @@ class OrtSheet(PropertyDialogSheet):
             s_y2 = self.edit_end_y.text().strip()
             try:
                 v = float(s_y2.replace(",", "."))
-                ty = float(st["raw_ty"]) if (s_y2 == st.get("y2") and "raw_ty" in st) else y_user_to_scene(v)
+                ty = float(st["raw_ty"]) if (s_y2 == st.get("y2") and "raw_ty" in st) else frame.to_scene(0.0, v)[1]
                 model.remove(ATTR_END_Y_TERM)
             except ValueError:
                 if s_y2:
@@ -2560,7 +2616,7 @@ class OrtSheet(PropertyDialogSheet):
             model.remove(ATTR_END_X_TERM)
             model.remove(ATTR_END_Y_TERM)
 
-            use_len = math.hypot(tx - fx, ty - fy)
+            use_len, use_ang = frame.polar_from_scene(tx - fx, ty - fy)
             s_len = self.edit_length.text().strip()
             try:
                 v = float(s_len.replace(",", "."))
@@ -2572,7 +2628,6 @@ class OrtSheet(PropertyDialogSheet):
                 else:
                     model.remove(ATTR_TERM_LENGTH)
 
-            use_ang = math.atan2(-(ty - fy), tx - fx)
             s_ang = self.edit_end_angle.text().strip()
             in_deg = bool(self.rb_fromto_deg is not None and self.rb_fromto_deg.isChecked())
             try:
@@ -2588,8 +2643,9 @@ class OrtSheet(PropertyDialogSheet):
                 else:
                     model.remove(ATTR_TERM_ANGLE)
 
-            tx = fx + use_len * math.cos(use_ang)
-            ty = fy - use_len * math.sin(use_ang)
+            dsx, dsy = frame.polar_to_scene(use_len, use_ang)
+            tx = fx + dsx
+            ty = fy + dsy
 
         model.set_point(ATTR_FROM, fx, fy)
         model.set_point(ATTR_TO, tx, ty)
@@ -2600,7 +2656,6 @@ class OrtSheet(PropertyDialogSheet):
         # theo giá trị giải được để widget nhảy đúng vị trí ngay khi lưu (không chờ Play).
         widget = self._resolve_owner_widget()
         if widget is not None and hasattr(widget, "_finite_term_value") and hasattr(widget, "_endpoint_targets_scene"):
-            coord_w = widget._resolve_coord_widget() if hasattr(widget, "_resolve_coord_widget") else None
             ex1 = widget._finite_term_value(model.get_string(ATTR_START_X_TERM, ""), {}, True)
             ey1 = widget._finite_term_value(model.get_string(ATTR_START_Y_TERM, ""), {}, False)
             ex2 = widget._finite_term_value(model.get_string(ATTR_END_X_TERM, ""), {}, True)
@@ -2612,7 +2667,7 @@ class OrtSheet(PropertyDialogSheet):
                 widget.set_endpoints(QPointF(fx, fy), QPointF(tx, ty), commit_model=False)
             pts = widget._endpoint_targets_scene(
                 ex1, ey1, ex2, ey2, length=elen, angle=eang,
-                polar=is_polar, coord_w=coord_w,
+                polar=is_polar, coord_frame=frame,
             )
             if pts is not None:
                 model.set_point(ATTR_FROM, pts[0].x(), pts[0].y())
@@ -2623,3 +2678,252 @@ class OrtSheet(PropertyDialogSheet):
         if self._built_point_sheets():
             for ps in self._built_point_sheets():
                 ps.save_properties(model, force=False)
+
+    # ------------------------------------------------------------------
+    # Đồng bộ khi người dùng đổi Coordinate system trong PropertyDialog
+    # ------------------------------------------------------------------
+    def _update_coordsys_badge(self, frame: Optional[CoordFrame] = None):
+        """Hiển thị nhãn gọn báo hệ trục đang dùng (ẩn khi là Screen coordinates)."""
+        badge = getattr(self, "_lbl_coordsys_badge", None)
+        if badge is None:
+            return
+        fr = frame if frame is not None else self.active_coord_frame()
+        cs_name, _cs_idx = self.active_coordsys_key()
+        if fr.is_screen and not cs_name:
+            badge.setVisible(False)
+            badge.setText("")
+        else:
+            lbl = fr.label or cs_name
+            badge.setText(tr("dialog.coordsys_badge", "Coords: {name}", name=lbl))
+            badge.setVisible(True)
+        self._update_cross_coordsys_hint()
+
+    def _update_cross_coordsys_hint(self):
+        """Hiện dòng chú thích mờ khi công thức @o tham chiếu vật thuộc hệ quy chiếu khác."""
+        lbl = getattr(self, "_lbl_cross_coordsys_hint", None)
+        if lbl is None:
+            return
+        if self.is_points_only or self.current_pos_source() != POS_SOURCE_LOCATION:
+            lbl.setVisible(False)
+            lbl.setText("")
+            return
+        scene = self._resolve_scene_for_owner()
+        owner_w = self._resolve_owner_widget()
+        if scene is None:
+            lbl.setVisible(False)
+            return
+        from gui.widget.widget import Widget
+        names = set()
+        for it in scene.items():
+            if not isinstance(it, Widget) or it is owner_w:
+                continue
+            nm = str(getattr(it, "name", "") or "").strip()
+            if nm:
+                names.add(nm)
+        refs = extract_refs(self._location_terms(), {n.lower() for n in names}) if names else set()
+        hint = format_coordsys_cross_hint(scene, owner_w, self.active_coordsys_key(), refs)
+        lbl.setText(hint)
+        lbl.setVisible(bool(hint))
+
+    def on_coordsys_changed(self, old_frame: CoordFrame, new_frame: CoordFrame):
+        """Quy đổi toàn bộ ô số tĩnh từ old_frame -> scene -> new_frame; giữ nguyên công thức."""
+        prev_loading = getattr(self, "_loading_sheet", False)
+        self._loading_sheet = True
+        has_block_formula = False
+        has_size_formula = False
+        has_fromto_formula = False
+        try:
+            # 1. Block mode
+            if not self.is_points_only and not self._is_fromto and self.edit_x is not None:
+                st = getattr(self, "_loaded_state", None)
+                rel = self._delta_enabled()
+                base_x = base_y = 0.0
+                if rel:
+                    tx0 = self.edit_x0.text().strip()
+                    ty0 = self.edit_y0.text().strip()
+                    if st is not None and tx0 == st.get("x0") and "raw_base_x" in st:
+                        base_x = float(st["raw_base_x"])
+                    elif tx0:
+                        base_x = old_frame.to_scene(self._parse_float(tx0, 0.0), 0.0)[0]
+                    if st is not None and ty0 == st.get("y0") and "raw_base_y" in st:
+                        base_y = float(st["raw_base_y"])
+                    elif ty0:
+                        base_y = old_frame.to_scene(0.0, self._parse_float(ty0, 0.0))[1]
+                    nbux, nbuy = new_frame.from_scene(base_x, base_y)
+                    if tx0:
+                        ntx0 = self._fmt(nbux)
+                        self.edit_x0.setText(ntx0)
+                        if st is not None:
+                            st["x0"] = ntx0
+                            st["raw_base_x"] = base_x
+                    if ty0:
+                        nty0 = self._fmt(nbuy)
+                        self.edit_y0.setText(nty0)
+                        if st is not None:
+                            st["y0"] = nty0
+                            st["raw_base_y"] = base_y
+
+                tx = self.edit_x.text().strip()
+                if _is_static_number(tx):
+                    vx = float(tx.replace(",", "."))
+                    if st is not None and tx == st.get("x") and st.get("raw_ax") is not None:
+                        ax = float(st["raw_ax"])
+                    elif rel:
+                        ax = base_x + old_frame.delta_to_scene(vx, 0.0)[0]
+                    else:
+                        ax = old_frame.to_scene(vx, 0.0)[0]
+                    nux = new_frame.delta_from_scene(ax - base_x, 0.0)[0] if rel else new_frame.from_scene(ax, 0.0)[0]
+                    ntx = self._fmt(nux)
+                    self.edit_x.blockSignals(True)
+                    self.edit_x.setText(ntx)
+                    self.edit_x.blockSignals(False)
+                    self.edit_x.set_current_value(nux)
+                    if st is not None:
+                        st["x"] = ntx
+                        st["raw_ax"] = ax
+                elif tx:
+                    has_block_formula = True
+
+                ty = self.edit_y.text().strip()
+                if _is_static_number(ty):
+                    vy = float(ty.replace(",", "."))
+                    if st is not None and ty == st.get("y") and st.get("raw_ay") is not None:
+                        ay = float(st["raw_ay"])
+                    elif rel:
+                        ay = base_y + old_frame.delta_to_scene(0.0, vy)[1]
+                    else:
+                        ay = old_frame.to_scene(0.0, vy)[1]
+                    nuy = new_frame.delta_from_scene(0.0, ay - base_y)[1] if rel else new_frame.from_scene(0.0, ay)[1]
+                    nty = self._fmt(nuy)
+                    self.edit_y.blockSignals(True)
+                    self.edit_y.setText(nty)
+                    self.edit_y.blockSignals(False)
+                    self.edit_y.set_current_value(nuy)
+                    if st is not None:
+                        st["y"] = nty
+                        st["raw_ay"] = ay
+                elif ty:
+                    has_block_formula = True
+
+                if self.edit_w is not None:
+                    tw = self.edit_w.text().strip()
+                    if _is_static_number(tw):
+                        vw = float(tw.replace(",", "."))
+                        sw = float(st["raw_w"]) if (st is not None and tw == st.get("w") and "raw_w" in st) else old_frame.size_to_scene(vw, 0.0)[0]
+                        nuw = new_frame.size_from_scene(sw, 0.0)[0]
+                        ntw = self._fmt(nuw)
+                        self.edit_w.blockSignals(True)
+                        self.edit_w.setText(ntw)
+                        self.edit_w.blockSignals(False)
+                        self.edit_w.set_current_value(nuw)
+                        if st is not None:
+                            st["w"] = ntw
+                            st["raw_w"] = sw
+                    elif tw:
+                        has_size_formula = True
+
+                if self.edit_h is not None:
+                    th = self.edit_h.text().strip()
+                    if _is_static_number(th):
+                        vh = float(th.replace(",", "."))
+                        sh = float(st["raw_h"]) if (st is not None and th == st.get("h") and "raw_h" in st) else old_frame.size_to_scene(0.0, vh)[1]
+                        nuh = new_frame.size_from_scene(0.0, sh)[1]
+                        nth = self._fmt(nuh)
+                        self.edit_h.blockSignals(True)
+                        self.edit_h.setText(nth)
+                        self.edit_h.blockSignals(False)
+                        self.edit_h.set_current_value(nuh)
+                        if st is not None:
+                            st["h"] = nth
+                            st["raw_h"] = sh
+                    elif th:
+                        has_size_formula = True
+
+            # 2. From-to mode
+            elif not self.is_points_only and self._is_fromto and self.edit_start_x is not None:
+                st = getattr(self, "_loaded_fromto_state", None)
+                fx = float(st["raw_fx"]) if (st and "raw_fx" in st) else 0.0
+                fy = float(st["raw_fy"]) if (st and "raw_fy" in st) else 0.0
+                tx = float(st["raw_tx"]) if (st and "raw_tx" in st) else 0.0
+                ty = float(st["raw_ty"]) if (st and "raw_ty" in st) else 0.0
+
+                def _conv_axis(ed, key_txt, key_raw, cur_raw, is_x):
+                    nonlocal has_fromto_formula
+                    s = ed.text().strip()
+                    if _is_static_number(s):
+                        v = float(s.replace(",", "."))
+                        raw = float(st[key_raw]) if (st and s == st.get(key_txt) and key_raw in st) else (
+                            old_frame.to_scene(v, 0.0)[0] if is_x else old_frame.to_scene(0.0, v)[1]
+                        )
+                        nu = new_frame.from_scene(raw, 0.0)[0] if is_x else new_frame.from_scene(0.0, raw)[1]
+                        ns = self._fmt(nu)
+                        ed.blockSignals(True)
+                        ed.setText(ns)
+                        ed.blockSignals(False)
+                        ed.set_current_value(nu)
+                        if st is not None:
+                            st[key_txt] = ns
+                            st[key_raw] = raw
+                        return raw
+                    if s:
+                        has_fromto_formula = True
+                    return cur_raw
+
+                fx = _conv_axis(self.edit_start_x, "x1", "raw_fx", fx, True)
+                fy = _conv_axis(self.edit_start_y, "y1", "raw_fy", fy, False)
+                tx = _conv_axis(self.edit_end_x, "x2", "raw_tx", tx, True)
+                ty = _conv_axis(self.edit_end_y, "y2", "raw_ty", ty, False)
+
+                s_len = self.edit_length.text().strip()
+                s_ang = self.edit_end_angle.text().strip()
+                in_deg = bool(self.rb_fromto_deg is not None and self.rb_fromto_deg.isChecked())
+                if _is_static_number(s_len) and _is_static_number(s_ang):
+                    if st and s_len == st.get("len") and s_ang == st.get("ang") and not in_deg:
+                        dsx, dsy = tx - fx, ty - fy
+                    else:
+                        ol = float(s_len.replace(",", "."))
+                        oa = float(s_ang.replace(",", "."))
+                        oa_rad = math.radians(oa) if in_deg else oa
+                        dsx, dsy = old_frame.polar_to_scene(ol, oa_rad)
+                    nl, na_rad = new_frame.polar_from_scene(dsx, dsy)
+                    na_disp = math.degrees(na_rad) if in_deg else na_rad
+                    nsl, nsa = self._fmt(nl), self._fmt(na_disp)
+                    self.edit_length.blockSignals(True)
+                    self.edit_length.setText(nsl)
+                    self.edit_length.blockSignals(False)
+                    self.edit_length.set_current_value(nl)
+                    self.edit_end_angle.blockSignals(True)
+                    self.edit_end_angle.setText(nsa)
+                    self.edit_end_angle.blockSignals(False)
+                    self.edit_end_angle.set_current_value(na_rad)
+                    if st is not None:
+                        st["len"] = nsl
+                        st["ang"] = nsa
+                        st["raw_len"] = nl
+                        st["raw_ang"] = na_rad
+                else:
+                    if s_len and not _is_static_number(s_len):
+                        has_fromto_formula = True
+                    if s_ang and not _is_static_number(s_ang):
+                        has_fromto_formula = True
+
+            # 3. Các sheet/panel con
+            if self._poly_formula_vertices_panel is not None:
+                self._poly_formula_vertices_panel.on_coordsys_changed(old_frame, new_frame)
+            for ps in self._built_point_sheets():
+                if hasattr(ps, "on_coordsys_changed") and callable(ps.on_coordsys_changed):
+                    ps.on_coordsys_changed(old_frame, new_frame)
+            if self.polygon_points_sheet is not None and hasattr(self.polygon_points_sheet, "on_coordsys_changed"):
+                self.polygon_points_sheet.on_coordsys_changed(old_frame, new_frame)
+
+            self._update_coordsys_badge(new_frame)
+        finally:
+            self._loading_sheet = prev_loading
+
+        if self.current_pos_source() == POS_SOURCE_LOCATION:
+            if has_block_formula:
+                self._live_preview_location(force=True)
+            if has_size_formula:
+                self._live_preview_size(force=True)
+            if has_fromto_formula:
+                self._live_preview_fromto(force=True)

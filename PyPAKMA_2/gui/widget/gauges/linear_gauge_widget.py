@@ -2,6 +2,7 @@
 Ánh xạ từ LinearGaugeWidget.java & ScaledGaugeWidget.java trong de.uniwuerzburg.physik.pakma.gui.widget.gauges.
 Thước đo mức thẳng (Linear Gauge) có vạch chia độ chính/phụ, nhãn số và kim chỉ mức.
 """
+import math
 from typing import Optional
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
@@ -21,8 +22,9 @@ from util.constants import (
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
-from util.text_scale import scaled_font_size
+from util.text_scale import scaled_font_size, fit_font_size
 from util.math_util import format_axis_label
+from util.scale_ticks import nice_step
 
 
 class LinearGaugeWidget(AbstractGaugeWidget):
@@ -30,6 +32,10 @@ class LinearGaugeWidget(AbstractGaugeWidget):
     Thước đo mức thẳng (Ánh xạ từ LinearGaugeWidget.java / lingauge.gif).
     """
     PREFIX = GAUGE_PREFIX_LINEAR
+    min_resize_width = 84.0
+    min_resize_height = 36.0
+    min_aspect_ratio = 1.8
+    max_aspect_ratio = 10.0
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_LINEAR}1", parent: QWidget = None,
                  width: float = LINEAR_GAUGE_DEFAULT_WIDTH, height: float = LINEAR_GAUGE_DEFAULT_HEIGHT,
@@ -115,96 +121,152 @@ class LinearGaugeWidget(AbstractGaugeWidget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6.0, 6.0)
 
-        # 2. Vạch chia độ và thanh đo ngang
-        margin_x = 22.0
+        # 2. Tiêu đề mô tả & đơn vị (chỉ chừa băng trên khi có text/unit)
+        pad_top = max(3.0, min(10.0, r.height() * 0.06))
+        pad_bottom = max(3.0, min(10.0, r.height() * 0.06))
+        text = str(self.model.get("text", "") or "") if hasattr(self, "model") and self.model else ""
+        if hasattr(self, "model") and self.model and "unit" in self.model.data:
+            unit_str = str(self.model.get("unit", "") or "").strip()
+        else:
+            unit_str = str(self.unit or "").strip()
+        show_unit = bool(unit_str and unit_str != text)
+        header_h = 0.0
+        if text or show_unit:
+            max_hdr_h = max(9.0, r.height() * 0.28)
+            base_hdr_fs = scaled_font_size(SHAPE_FONT_SIZE_BOLD, r.height(), LINEAR_GAUGE_DEFAULT_HEIGHT, min_size=5)
+            hdr_sample = f"{text} {unit_str}".strip()
+            hdr_fs = fit_font_size(
+                SHAPE_FONT_FAMILY, hdr_sample,
+                max(24.0, r.width() - 16.0), max_hdr_h,
+                base_hdr_fs, min_size=5,
+            )
+            hdr_font = QFont(SHAPE_FONT_FAMILY, hdr_fs)
+            painter.setFont(hdr_font)
+            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TEXT)))
+            hdr_lh = painter.fontMetrics().height()
+            hdr_rect = QRectF(r.left() + 8.0, r.top() + pad_top, max(8.0, r.width() - 16.0), hdr_lh)
+            if text:
+                painter.drawText(hdr_rect, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, text)
+            if show_unit:
+                painter.drawText(hdr_rect, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, unit_str)
+            header_h = hdr_lh + max(2.0, pad_top * 0.5)
+
+        # 3. Vạch chia độ và thanh đo ngang co giãn tỉ lệ theo vùng thân còn lại
+        min_v = float(self.model.get("min", self.min_val)) if hasattr(self, "model") and self.model else self.min_val
+        max_v = float(self.model.get("max", self.max_val)) if hasattr(self, "model") and self.model else self.max_val
+        mdl_data = getattr(self.model, "data", None) if (hasattr(self, "model") and self.model) else None
+        has_val = bool(mdl_data) and ("value" in mdl_data or "Value" in mdl_data or "VALUE" in mdl_data)
+        curr_v = float(self.model.get("value", self.value)) if has_val else float(self.value)
+        tick_spacing = (
+            float(self.model.get("tickstep", self.model.get("tickSpacing", (max_v - min_v) / 10.0)))
+            if hasattr(self, "model") and self.model
+            else (max_v - min_v) / 10.0
+        )
+        span_init = max_v - min_v
+        if tick_spacing <= 0 or (span_init > 0 and tick_spacing > span_init * (1.0 + 1e-9)):
+            tick_spacing = nice_step(span_init / 10.0) if span_init > 0 else 1.0
+        major_every = (
+            int(self.model.get("tickratio", self.model.get("majorTicks", 2)))
+            if hasattr(self, "model") and self.model
+            else 2
+        )
+        if major_every < 1:
+            major_every = 1
+
+        body_top = r.top() + pad_top + header_h
+        body_h = max(16.0, r.bottom() - pad_bottom - body_top)
+        pen_scale = max(0.75, min(2.4, body_h / 38.0))
+
+        sample_lbl = max(
+            format_axis_label(min_v, tick_spacing * major_every),
+            format_axis_label(max_v, tick_spacing * major_every),
+            key=len,
+        )
+        max_lbl_h = max(8.0, body_h * 0.36)
+        base_tick_fs = scaled_font_size(7, body_h, 38.0, min_size=5)
+        tick_fs = fit_font_size(
+            SHAPE_FONT_FAMILY, sample_lbl,
+            max(18.0, r.width() * 0.35), max_lbl_h,
+            base_tick_fs, min_size=5,
+        )
+        painter.setFont(QFont(SHAPE_FONT_FAMILY, tick_fs))
+        fm = painter.fontMetrics()
+        lh = fm.height()
+        max_end_w = max(
+            fm.horizontalAdvance(format_axis_label(min_v, tick_spacing * major_every)),
+            fm.horizontalAdvance(format_axis_label(max_v, tick_spacing * major_every)),
+        )
+
+        needle_h = max(6.0, body_h * 0.27)
+        needle_half = max(3.0, needle_h * 0.55)
+        margin_x = max(needle_half + 4.0, min(r.width() * 0.20, max_end_w * 0.55 + 6.0))
         scale_left = r.left() + margin_x
         scale_right = r.right() - margin_x
         scale_width = scale_right - scale_left
-        scale_y = r.bottom() - 18.0
 
-        if scale_width > 20.0:
-            # Đường ray chia độ
-            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_BORDER), 1.2))
+        major_h = max(4.0, body_h * 0.23)
+        minor_h = major_h * 0.58
+        lbl_gap = max(1.5, body_h * 0.04)
+        total_stack = lh + lbl_gap + major_h + 1.0 + needle_h
+        scale_y = body_top + (body_h - total_stack) / 2.0 + lh + lbl_gap + major_h
+
+        if scale_width > 16.0:
+            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_BORDER), 1.2 * pen_scale))
             painter.drawLine(QPointF(scale_left, scale_y), QPointF(scale_right, scale_y))
 
-            min_v = float(self.model.get("min", self.min_val))
-            max_v = float(self.model.get("max", self.max_val))
-            has_val = any(k.lower() == "value" for k in getattr(self.model, "data", ()))
-            curr_v = float(self.model.get("value", self.value)) if has_val else float(self.value)
-            # JPAKMA (ScaledGaugeWidget.update): key chuan la "tickstep";
-            # con doc "tickSpacing" de tuong thich file .pap cu.
-            tick_spacing = float(self.model.get("tickstep", self.model.get("tickSpacing", (max_v - min_v) / 10.0)))
-            if tick_spacing <= 0:
-                tick_spacing = (max_v - min_v) / 10.0
-
-            tick_fs = scaled_font_size(7, r.height(), LINEAR_GAUGE_DEFAULT_HEIGHT)
-            painter.setFont(QFont(SHAPE_FONT_FAMILY, tick_fs))
-
-            # Số vạch nhỏ giữa hai vạch có số: "tickratio" là tên của JPAKMA
-            # (ô Spacing), "majorTicks" là tên PyPAKMA ghi ở dưới.
-            major_every = int(self.model.get("tickratio",
-                                            self.model.get("majorTicks", 2)))
-            if major_every < 1:
-                major_every = 1
-
-            # Vẽ các vạch chia độ (Ticks) — không còn cắt trắng khi num_steps > 20;
-            # tự giãn bước nhãn nếu mật độ dày để tránh chồng chữ.
             span_val = max_v - min_v
-            num_steps = int(round(span_val / tick_spacing)) if span_val > 0 else 0
+            num_steps = max(1, int(round(span_val / tick_spacing))) if span_val > 0 else 0
             if num_steps > 0:
                 step_px = scale_width / float(num_steps)
                 tick_stride = max(1, num_steps // 120) if num_steps > 120 else 1
-                label_stride = major_every
-                while label_stride < num_steps and (step_px * label_stride) < 26.0:
-                    label_stride += major_every
-                for i in range(0, num_steps + 1, tick_stride):
+                min_lbl_gap = max(20.0, max_end_w + 8.0)
+                k_max = max(1, (num_steps + major_every - 1) // major_every)
+                major_px = step_px * major_every
+                if major_px <= 0.0:
+                    label_stride = major_every * k_max
+                else:
+                    k_gap = max(1, math.ceil(min_lbl_gap / major_px))
+                    label_stride = major_every * min(k_gap, k_max)
+                    if label_stride < num_steps and (step_px * label_stride) < min_lbl_gap:
+                        label_stride += major_every
+                tick_indices = list(range(0, num_steps + 1, tick_stride))
+                if tick_indices[-1] != num_steps:
+                    tick_indices.append(num_steps)
+                last_labeled_idx = -10**9
+                for i in tick_indices:
+                    is_endpoint = (i == num_steps)
                     tx = scale_left + i * step_px
-                    val = min_v + i * tick_spacing
+                    val = max_v if is_endpoint else (min_v + i * tick_spacing)
 
-                    if i % major_every == 0:
-                        # Vạch chính (Major tick)
-                        painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MAJOR), 1.4))
-                        painter.drawLine(QPointF(tx, scale_y - 8.0), QPointF(tx, scale_y))
-                        if i % label_stride == 0:
-                            # Nhãn số (chỉ ở vạch chính đủ khoảng cách)
+                    if i % major_every == 0 or is_endpoint:
+                        painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MAJOR), 1.35 * pen_scale))
+                        painter.drawLine(QPointF(tx, scale_y - major_h), QPointF(tx, scale_y))
+                        draw_lbl = (i % label_stride == 0) or (
+                            is_endpoint and (step_px * (i - last_labeled_idx)) >= min_lbl_gap
+                        )
+                        if draw_lbl:
+                            last_labeled_idx = i
                             lbl_str = format_axis_label(val, tick_spacing * label_stride)
-                            fm = painter.fontMetrics()
-                            lw = fm.horizontalAdvance(lbl_str) + 4
-                            lh = fm.height()
-                            lbl_r = QRectF(tx - lw / 2, scale_y - 9.0 - lh, lw, lh)
+                            lw = fm.horizontalAdvance(lbl_str) + 4.0
+                            lbl_r = QRectF(tx - lw / 2.0, scale_y - major_h - lbl_gap - lh, lw, lh)
+                            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TEXT)))
                             painter.drawText(lbl_r, Qt.AlignmentFlag.AlignCenter, lbl_str)
                     else:
-                        # Vạch phụ (Minor tick)
-                        painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MINOR), 1.0))
-                        painter.drawLine(QPointF(tx, scale_y - 5.0), QPointF(tx, scale_y))
+                        painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TICK_MINOR), 0.9 * pen_scale))
+                        painter.drawLine(QPointF(tx, scale_y - minor_h), QPointF(tx, scale_y))
 
-            # 3. Vẽ kim chỉ mức (Needle Indicator)
+            # 4. Vẽ kim chỉ mức (Needle Indicator) tỉ lệ theo thân thước
             norm_val = (curr_v - min_v) / (max_v - min_v) if max_v != min_v else 0.5
             norm_val = max(0.0, min(1.0, norm_val))
             needle_x = scale_left + norm_val * scale_width
 
-            # Kim tam giác chỉ ngược lên hoặc xuống
             needle_head = QPolygonF([
                 QPointF(needle_x, scale_y + 1.0),
-                QPointF(needle_x - 5.0, scale_y + 10.0),
-                QPointF(needle_x + 5.0, scale_y + 10.0)
+                QPointF(needle_x - needle_half, scale_y + 1.0 + needle_h),
+                QPointF(needle_x + needle_half, scale_y + 1.0 + needle_h),
             ])
             painter.setBrush(QBrush(QColor(LINEAR_GAUGE_COLOR_NEEDLE)))
-            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_VALUE_BAR), 1.0))
+            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_VALUE_BAR), max(0.8, pen_scale)))
             painter.drawPolygon(needle_head)
-
-        # 4. Tiêu đề mô tả & đơn vị (hiển thị nếu người dùng cấu hình trong model)
-        text = str(self.model.get("text", "") or "")
-        if "unit" in self.model.data:
-            unit_str = str(self.model.get("unit", "") or "").strip()
-        else:
-            unit_str = str(self.unit or "").strip()
-        if text or unit_str:
-            painter.setFont(QFont(SHAPE_FONT_FAMILY, scaled_font_size(SHAPE_FONT_SIZE_BOLD, r.height(), LINEAR_GAUGE_DEFAULT_HEIGHT)))
-            painter.setPen(QPen(QColor(LINEAR_GAUGE_COLOR_TEXT)))
-            if text:
-                painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, text)
-            if unit_str and unit_str != text:
-                painter.drawText(r.adjusted(8, 4, -8, 0), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, unit_str)
 
         painter.restore()

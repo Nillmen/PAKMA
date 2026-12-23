@@ -1,7 +1,24 @@
 # PyPAKMA (Version 2)
 
-> ✅ **TRẠNG THÁI: HOÀN THIỆN CÁC PHÂN HỆ LÕI & ĐANG TỐI ƯU HÓA NGHIỆM THU (v0.11.3)**  
-> Toàn bộ 5 phân hệ cốt lõi gồm **Giao diện PyQt6 thuần Code**, **Canvas 2D/3D & Hệ thống Widget (20/20 liên kết điểm P1/P2/P3/Points)**, **Tầng Dữ liệu XML/GZIP `.pap`/`.pm`**, **Động cơ Giải số PME (Euler/RK4) & Máy ảo Kịch bản PASCL**, **Bảng Sự Kiện No-code (Event Board)** và **Phân hệ Đo lường Measle** đã vận hành đồng bộ và vượt qua **770+ test tự động**.
+> ✅ **TRẠNG THÁI: PHIÊN BẢN v0.13.0**  
+> Toàn bộ các phân hệ cốt lõi gồm **Giao diện PyQt6 thuần Code**, **Canvas 2D/3D & Hệ thống Widget (37 loại đối tượng, liên kết điểm P1/P2/P3/Points, Hệ quy chiếu Coordinate System, Mặt nạ ảnh Bitmap Mask, Pick điểm kéo thả + OK/Hủy)**, **Tầng Dữ liệu XML/GZIP `.pap`/`.pm` & Import bảng CSV/TSV/XLSX**, **Động cơ Giải số PME (Euler/RK4) & Máy ảo Kịch bản PASCL**, **Bảng Sự Kiện No-code (Event Board)** và **Phân hệ Đo lường Measle** đã vận hành đồng bộ (3 ngôn ngữ Việt / Anh / Đức).
+
+---
+
+## 🚀 Hướng dẫn sử dụng nhanh cho người mới (Quick Start)
+
+1. **Khởi chạy phần mềm:** chạy `python main.py` (trong thư mục `PyPAKMA_2/`) hoặc mở file `.exe` đã đóng gói. Nhấn nút **Open** trên thanh công cụ để xem thử các thí nghiệm mẫu có sẵn trong `demo-pap/` (vd. `gekpendel.pap`, `kanone.pap`, `emotor.pap`, `mondlandung.pap`).
+2. **Làm quen thanh công cụ chính (trái → phải):**
+   - **Tệp & Xuất:** `New`, `Open`, `Save (Ctrl+S)`, `Print (Ctrl+P)`, `Snapshot` (SVG/PNG).
+   - **Chỉnh sửa:** `Undo / Redo` | `Cut / Copy / Paste`.
+   - **Dự án:** `Project Options` (thuật toán giải số, thời gian `t0/dt/t_end`, 3 điều kiện dừng), `Measle Setup`, `Event Log`.
+   - **Chạy mô phỏng:** `Run / Stop (F9)`, `Pause / Resume (Space)`, `Step (F11)`, `Replay (F10)`, `Reset (Ctrl+R)`.
+   - **Góc phải (Hệ thống):** `Khóa/Mở khóa chế độ Trình chiếu (🔓/🔒)` | `Settings (⚙️ — ngôn ngữ, cỡ chữ, thư mục)`, `Help (❓ — tài liệu hướng dẫn chi tiết 56 chủ đề)` | `Exit (⏻)`.
+3. **Tạo thí nghiệm đầu tiên trong 3 bước không cần viết code:**
+   - **Thẻ Model:** đặt các khối toán học (*Constant*, *Cumulate*, *Function*...) rồi kéo dây *Effect Arrow* nối quan hệ; nháy đúp các biến cần dùng để bật hiển thị sang *Animation* (hoặc bấm **Import Data...** nếu đã có bảng CSV/Excel).
+   - **Thẻ Animation:** đặt hình vẽ, vectơ, đồng hồ đo, đồ thị; nháy đúp vào vật → thẻ **Geometry** (*Points P1/P2* hoặc *Location*), gõ **`@v` / `@f` / `@o`** để chèn nhanh biến/hàm/thuộc tính, hoặc dùng thẻ **Mask** để thay thế/phủ hiển thị bằng ảnh từ `Image`/`MultiImage`. Khi đặt *Null point*, bấm **Pick...** để kéo thả trực tiếp điểm mốc chữ thập trên canvas rồi bấm **OK / Enter**.
+   - **Chạy & tương tác:** bấm **Run (`F9`)** để chạy ngay; bấm **Reset (`Ctrl+R`)** để đưa vật & đồ thị về trạng thái thiết kế. Muốn thêm tương tác bấm nút / va chạm / thông báo, bấm nút biểu tượng **tia sét (Event Board)** trên thanh phụ thẻ Animation và chọn mẫu sẵn trong **Behaviors**.
+4. **Mẹo thao tác nhanh trên Canvas:** lăn chuột để Zoom, kéo nền trống hoặc giữ chuột giữa để Pan, giữ **Shift/Ctrl + kéo** để chọn nhiều vật, nháy đúp mở Properties, mở nút **Help (❓) → Tài liệu...** bất kỳ lúc nào để tra cứu chi tiết từng công cụ.
 
 ---
 
@@ -17,9 +34,9 @@ Dự án áp dụng nguyên lý kiến trúc kết hợp:
    - **Pure Python Code UI Architecture**: 100% giao diện được viết bằng code thuần hướng đối tượng (OOP) trên nền PyQt6, hoàn toàn **KHÔNG** dùng file `.ui` kéo thả của Qt Designer, giúp kiểm soát tối đa vòng đời và khả năng mở rộng.
 2. **Nâng cấp hiệu năng bằng các thư viện Python tiên tiến**:
    - **Đồ họa Canvas**: Sử dụng `QGraphicsScene` và `QGraphicsView` với cơ chế tăng tốc phần cứng C++ của Qt.
-   - **Đồ thị thời gian thực**: Tích hợp `pyqtgraph` (GPU / OpenGL) thay thế cho việc vẽ CPU điểm ảnh cũ.
+   - **Đồ thị thời gian thực**: Vẽ 2D trực tiếp bằng `QPainter` gốc của Qt (khử răng cưa mượt, quản lý nhiều trục/thang đo, không phụ thuộc thư viện đồ thị ngoài).
    - **Tính toán số học**: Tích hợp `numpy` lõi C tăng tốc độ vector hóa dữ liệu mảng.
-   - **Giao tiếp cảm biến phần cứng**: Dùng `pyserial` tương thích 60-bit Windows hiện đại kết nối cảm biến Vernier LabPro.
+   - **Giao tiếp cảm biến phần cứng**: Dùng `pyserial` tương thích 64-bit Windows hiện đại kết nối cảm biến Vernier LabPro.
    - **Định kiểu giao diện (Styling)**: Bóc tách 100% style ra các file QSS (`resources/style/`).
 
 ---
@@ -153,7 +170,7 @@ python main.py
 ## 🌐 Đa ngôn ngữ (i18n)
 
 - Ba ngôn ngữ: **Tiếng Việt / English / Deutsch**. Đổi ngay trong app tại
-  **Project Options → Ngôn ngữ giao diện** (không cần khởi động lại; lựa chọn được nhớ cho lần chạy sau).
+  **Settings (⚙️) → Ngôn ngữ giao diện** (không cần khởi động lại; lựa chọn được nhớ cho lần chạy sau).
 - Toàn bộ chuỗi giao diện nằm trong `resources/i18n/{vi,en,de}.json` (khoá dạng `mục.tên`, mỗi file có `language_name`).
 - Hộp thoại chuẩn của Qt dùng `qtbase_<lang>.qm` do Qt cung cấp; riêng tiếng Việt Qt không phát hành
   `qtbase_vi.qm` nên app dùng bảng dịch Python `util/qt_builtin_translations.py`.
@@ -206,7 +223,7 @@ cd PyPAKMA_2
 python -m pytest tests -q
 ```
 
-- Bộ kiểm thử hiện có **770+ test** (pytest + pytest-qt), phủ: i18n (đủ khoá ba ngôn ngữ, chặn chuỗi viết cứng), đọc/ghi `.pap`, widget & hộp thoại thuộc tính, hệ liên kết điểm P1/P2/P3/Points, Bảng Sự Kiện No-code, PME/PASCL và các bộ hồi quy TC7/TC8/TC9/TC10/TC11.
+- Bộ kiểm thử hiện có **1050+ test** (pytest + pytest-qt), phủ: i18n (đủ khoá ba ngôn ngữ, chặn chuỗi viết cứng), đọc/ghi `.pap`, widget & hộp thoại thuộc tính, hệ liên kết điểm P1/P2/P3/Points, Hệ trục tọa độ 2D, Mặt nạ ảnh Bitmap Mask, Bảng Sự Kiện No-code, PME/PASCL và các bộ hồi quy TC7/TC8/TC9/TC10/TC11/TC12.
 - Kiểm thử theo kịch bản tay dành cho người test: xem [Huong_dan_test.txt](../Huong_dan_test.txt).
 
 ---

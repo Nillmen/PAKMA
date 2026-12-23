@@ -10,6 +10,7 @@ from PyQt6.QtGui import (
 )
 
 from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
+from gui.widget.resize_handle import FOUR_CORNER_HANDLES
 from gui.util.color_codec import get_color
 from util.constants import (
     COLOR_SELECTION_BORDER, COLOR_SELECTION_FILL, SELECTION_FILL_ALPHA,
@@ -27,8 +28,9 @@ from util.constants import (
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
-from util.text_scale import scaled_font_size
+from util.text_scale import scaled_font_size, fit_font_size
 from util.math_util import format_axis_label
+from util.scale_ticks import nice_step
 
 
 class AnalogGaugeWidget(AbstractGaugeWidget):
@@ -37,6 +39,9 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
     Hiển thị mặt đồng hồ tròn với vạch chia độ chính/phụ, kim quay và núm xoay tâm.
     """
     PREFIX = GAUGE_PREFIX_ANALOG
+    resize_handle_positions = FOUR_CORNER_HANDLES
+    min_resize_width = 76.0
+    min_resize_height = 58.0
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_ANALOG}1", parent=None,
                  width: float = ANALOG_DEFAULT_WIDTH, height: float = ANALOG_DEFAULT_HEIGHT):
@@ -131,87 +136,147 @@ class AnalogGaugeWidget(AbstractGaugeWidget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 8.0, 8.0)
 
-        # 3. Tính toán hình học Skala (Chuẩn theo AnalogGaugeWidget.java)
+        # 3. Tính toán hình học Skala (cung TRÒN đều R = min(...), không méo elip,
+        # căn cân đối theo khung thực tế và chỉ chừa băng đáy khi có nhãn 'text').
+        pad_x = max(5.0, min(14.0, r.width() * 0.06))
+        pad_top = max(5.0, min(14.0, r.height() * 0.07))
+        pad_bottom = max(4.0, min(12.0, r.height() * 0.06))
+
+        text = str(self.model.get("text", "") or "") if hasattr(self, "model") and self.model else ""
+        caption_h = 0.0
+        caption_font = None
+        if text:
+            max_cap_h = max(10.0, r.height() * 0.16)
+            base_cap_fs = scaled_font_size(ANALOG_FONT_SIZE_LABEL, min(r.width(), r.height()), ANALOG_DEFAULT_HEIGHT)
+            cap_fs = fit_font_size(
+                ANALOG_FONT_FAMILY, text,
+                max(20.0, r.width() - 2.0 * pad_x), max_cap_h,
+                base_cap_fs, weight=QFont.Weight.Bold, min_size=5,
+            )
+            caption_font = QFont(ANALOG_FONT_FAMILY, cap_fs, QFont.Weight.Bold)
+            painter.setFont(caption_font)
+            caption_h = painter.fontMetrics().height() + 2.0
+
+        span_deg = ANALOG_SPAN_ANGLE
+        half_span_rad = math.radians(span_deg / 2.0)
+        cos_edge = max(0.25, math.sin(half_span_rad))  # span 120° -> ±60° từ đỉnh -> 0.866
+        avail_w = max(24.0, r.width() - 2.0 * pad_x)
+        avail_h = max(24.0, r.height() - pad_top - pad_bottom - caption_h)
+
+        # Tổng chiều cao cụm mặt đồng hồ ≈ R + pivot_r (với pivot_r ≈ 0.07 * R).
+        rad_from_w = avail_w / (2.0 * cos_edge)
+        rad_from_h = avail_h / 1.075
+        radius = max(14.0, min(rad_from_w, rad_from_h))
+        pivot_r = max(2.5, min(10.0, radius * 0.068))
+        dial_h = radius + pivot_r
+
         cx = r.center().x()
-        cy = r.bottom() - 14.0
-        rx = max(15.0, (r.width() - 20.0) / 2.0)
-        ry = max(15.0, r.height() - 32.0)
+        cy = r.top() + pad_top + (avail_h - dial_h) / 2.0 + radius
+
+        # Vẽ cung nền mảnh nối các vạch chia để mặt đồng hồ gọn, rõ tỉ lệ
+        scale_k = max(0.6, min(2.8, radius / 62.0))
+        arc_rect = QRectF(cx - radius, cy - radius, 2.0 * radius, 2.0 * radius)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(ANALOG_COLOR_BORDER), max(0.9, 1.1 * scale_k)))
+        start_end = ANALOG_START_ANGLE - span_deg
+        painter.drawArc(arc_rect, int(round(start_end * 16)), int(round(span_deg * 16)))
 
         # Vạch chia độ cung tròn từ ANALOG_START_ANGLE (150°)
-        span_deg = ANALOG_SPAN_ANGLE
         val_range = max(0.001, self.max_val - self.min_val)
-        num_steps = int(val_range / self.tick_spacing)
-        step_deg = span_deg / max(1, num_steps)
+        tick_sp = self.tick_spacing if self.tick_spacing > 0 else nice_step(val_range / 10.0)
+        if tick_sp > val_range * (1.0 + 1e-9):
+            # Bước vạch cũ lớn hơn toàn bộ dải min..max (vd đổi 0..100 -> -1..1 mà giữ tickstep=10)
+            tick_sp = nice_step(val_range / 10.0)
+        num_steps = max(1, int(round(val_range / tick_sp)))
+        tick_stride = max(1, num_steps // 120) if num_steps > 120 else 1
+        step_deg = span_deg / float(num_steps)
+        major_every = max(1, int(self.major_ticks))
 
-        tick_fs = scaled_font_size(ANALOG_FONT_SIZE_TICK, r.height(), ANALOG_DEFAULT_HEIGHT)
+        tick_fs = scaled_font_size(ANALOG_FONT_SIZE_TICK, radius, 62.0, min_size=5, max_factor=3.5)
         painter.setFont(QFont(ANALOG_FONT_FAMILY, tick_fs, QFont.Weight.Normal))
-        painter.setPen(QPen(QColor(ANALOG_COLOR_TEXT), 1.0))
+        fm = painter.fontMetrics()
+        lh = fm.height()
 
-        tick_idx = 0
-        cur_deg = ANALOG_START_ANGLE
-        min_angle_limit = ANALOG_START_ANGLE - span_deg - 0.1
-        while cur_deg >= min_angle_limit:
+        # Tự giãn nhãn vạch chính nếu khoảng cung giữa hai nhãn quá chật
+        sample_lbl = max(
+            format_axis_label(self.min_val, tick_sp * major_every),
+            format_axis_label(self.max_val, tick_sp * major_every),
+            key=len,
+        )
+        min_arc_gap = fm.horizontalAdvance(sample_lbl) + 6.0
+        label_r = radius * 0.71
+        step_arc = label_r * math.radians(step_deg)
+        k_max = max(1, (num_steps + major_every - 1) // major_every)
+        major_arc = step_arc * major_every
+        if major_arc <= 0.0:
+            label_stride = major_every * k_max
+        else:
+            k_gap = max(1, math.ceil(min_arc_gap / major_arc))
+            label_stride = major_every * min(k_gap, k_max)
+            if label_stride < num_steps and (step_arc * label_stride) < min_arc_gap:
+                label_stride += major_every
+
+        tick_indices = list(range(0, num_steps + 1, tick_stride))
+        if tick_indices[-1] != num_steps:
+            tick_indices.append(num_steps)
+        last_labeled_idx = -10**9
+
+        for tick_idx in tick_indices:
+            is_endpoint = (tick_idx == num_steps)
+            cur_deg = ANALOG_START_ANGLE - tick_idx * step_deg
             rad = math.radians(cur_deg)
             cos_a = math.cos(rad)
             sin_a = math.sin(rad)
 
-            # Điểm ngoài
-            p_out = QPointF(cx + cos_a * rx, cy - sin_a * ry)
+            p_out = QPointF(cx + cos_a * radius, cy - sin_a * radius)
+            is_major = (tick_idx % major_every == 0) or is_endpoint
+            factor = 0.85 if is_major else 0.925
+            p_in = QPointF(cx + cos_a * (radius * factor), cy - sin_a * (radius * factor))
 
-            is_major = (tick_idx % self.major_ticks == 0)
-            factor = 0.86 if is_major else 0.93
-            p_in = QPointF(cx + cos_a * (rx * factor), cy - sin_a * (ry * factor))
-
-            # Nét vẽ vạch
-            pen_w = 1.4 if is_major else 0.8
+            pen_w = max(0.7, (1.4 if is_major else 0.85) * scale_k)
             painter.setPen(QPen(QColor(ANALOG_COLOR_TICK_MAJOR if is_major else ANALOG_COLOR_TICK_MINOR), pen_w))
             painter.drawLine(p_in, p_out)
 
-            # Số hiển thị ở vạch chính
-            if is_major:
-                tick_val = self.min_val + tick_idx * self.tick_spacing
-                # Nhãn vạch chính: bước giữa hai nhãn = tick_spacing * major_ticks,
-                # đủ chữ số thập phân để nhãn không trùng nhau ở thang nhỏ.
-                val_str = format_axis_label(
-                    tick_val, self.tick_spacing * max(1, self.major_ticks))
-                tc_x = cx + cos_a * (rx * 0.72)
-                tc_y = cy - sin_a * (ry * 0.72)
-                fm = painter.fontMetrics()
-                lw = fm.horizontalAdvance(val_str) + 4
-                lh = fm.height()
-                painter.drawText(QRectF(tc_x - lw / 2, tc_y - lh / 2, lw, lh),
+            draw_lbl = is_major and (tick_idx % label_stride == 0)
+            if not draw_lbl and is_endpoint and (step_arc * (tick_idx - last_labeled_idx)) >= min_arc_gap:
+                draw_lbl = True
+            if draw_lbl:
+                last_labeled_idx = tick_idx
+                tick_val = self.max_val if is_endpoint else (self.min_val + tick_idx * tick_sp)
+                val_str = format_axis_label(tick_val, tick_sp * label_stride)
+                tc_x = cx + cos_a * label_r
+                tc_y = cy - sin_a * label_r
+                lw = fm.horizontalAdvance(val_str) + 4.0
+                painter.setPen(QPen(QColor(ANALOG_COLOR_TEXT), 1.0))
+                painter.drawText(QRectF(tc_x - lw / 2.0, tc_y - lh / 2.0, lw, lh),
                                  Qt.AlignmentFlag.AlignCenter, val_str)
-
-            cur_deg -= step_deg
-            tick_idx += 1
 
         # 4. Vẽ kim chỉ thị (Pointer)
         clamped_val = max(self.min_val, min(self.max_val, self.value))
         ratio = (clamped_val - self.min_val) / val_range
         needle_deg = ANALOG_START_ANGLE - ratio * span_deg
         n_rad = math.radians(needle_deg)
-        nx = cx + math.cos(n_rad) * (rx * 0.88)
-        ny = cy - math.sin(n_rad) * (ry * 0.88)
+        nx = cx + math.cos(n_rad) * (radius * 0.88)
+        ny = cy - math.sin(n_rad) * (radius * 0.88)
 
-        # Kim màu đỏ nổi bật
-        needle_pen = QPen(QColor(ANALOG_COLOR_NEEDLE), 1.8, Qt.PenStyle.SolidLine,
-                          Qt.PenCapStyle.RoundCap)
+        needle_pen = QPen(QColor(ANALOG_COLOR_NEEDLE), max(1.2, 1.8 * scale_k),
+                          Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
         painter.setPen(needle_pen)
         painter.drawLine(QPointF(cx, cy), QPointF(nx, ny))
 
-        # Núm xoay tâm đồng hồ
+        # Núm xoay tâm đồng hồ tỉ lệ theo bán kính
         painter.setBrush(QBrush(QColor(ANALOG_COLOR_PIVOT)))
-        painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL), 1.0))
-        painter.drawEllipse(QPointF(cx, cy), 4.5, 4.5)
+        painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL), max(0.8, 0.9 * scale_k)))
+        painter.drawEllipse(QPointF(cx, cy), pivot_r, pivot_r)
 
-        # 5. Nhãn mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model, không hiển thị tên biến nội bộ)
-        text = self.model.get("text", "")
-        if text:
-            painter.setFont(QFont(ANALOG_FONT_FAMILY, scaled_font_size(ANALOG_FONT_SIZE_LABEL, r.height(), ANALOG_DEFAULT_HEIGHT), QFont.Weight.Bold))
+        # 5. Nhãn mô tả (chỉ hiển thị nếu người dùng cấu hình 'text' trong model)
+        if text and caption_font is not None:
+            painter.setFont(caption_font)
             painter.setPen(QPen(QColor(ANALOG_COLOR_LABEL)))
-            # Chiều cao = đúng dòng chữ đo được (không dùng 14 cố định) -> phóng to không cắt chữ.
-            lh = painter.fontMetrics().height()
-            painter.drawText(QRectF(r.left(), r.bottom() - lh - 2.0, r.width(), lh),
-                             Qt.AlignmentFlag.AlignCenter, str(text))
+            cap_lh = painter.fontMetrics().height()
+            painter.drawText(
+                QRectF(r.left() + pad_x, r.bottom() - pad_bottom - cap_lh, avail_w, cap_lh),
+                Qt.AlignmentFlag.AlignCenter, text,
+            )
 
         painter.restore()

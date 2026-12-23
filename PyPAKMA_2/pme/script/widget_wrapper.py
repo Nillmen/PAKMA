@@ -78,9 +78,39 @@ class WidgetWrapper:
         try:
             if hasattr(self._widget, "model") and self._widget.model:
                 self._widget.model.put(key, value)
+                # Nếu script đổi vị trí/kích thước/dải của CoordinateWidget (vd leiterschaukelind.pap),
+                # cập nhật ngay _cached_coord_frame thuần Python (0 lời gọi Qt, an toàn luồng).
+                if (str(key) in ("x", "y", "width", "height", "xrange", "yrange", "xdirection", "ydirection")
+                        and hasattr(self._widget, "_cached_coord_frame")
+                        and not hasattr(self._widget, "_cached_coord_frames")):
+                    self._refresh_axis_frame_from_model(self._widget)
                 if hasattr(self._context, "mark_widget_dirty"):
                     self._context.mark_widget_dirty(self._widget)
         except RuntimeError:
+            pass
+
+    @staticmethod
+    def _refresh_axis_frame_from_model(widget):
+        """Cập nhật _cached_coord_frame của CoordinateWidget thuần Python từ model (không gọi Qt)."""
+        try:
+            from util.coord_convention import CoordFrame
+            m = widget.model
+            x = float(m.get("x", 0.0) or 0.0)
+            y = float(m.get("y", 0.0) or 0.0)
+            w = float(m.get("width", 100.0) or 100.0)
+            h = float(m.get("height", 100.0) or 100.0)
+            xr = float(m.get("xrange", 25.0) if m.get("xrange", None) is not None else 25.0)
+            yr = float(m.get("yrange", 25.0) if m.get("yrange", None) is not None else 25.0)
+            xd = int(m.get("xdirection", 1) if m.get("xdirection", None) is not None else 1)
+            yd = int(m.get("ydirection", 0) if m.get("ydirection", None) is not None else 0)
+            margin = float(getattr(widget, "DASH_MARGIN", 23.0))
+            widget._cached_coord_frame = CoordFrame.from_axes(
+                x + w / 2.0, y + h / 2.0,
+                max(1.0, w / 2.0 - margin), max(1.0, h / 2.0 - margin),
+                xr, yr, xd, yd,
+                label=str(getattr(widget, "name", "") or ""),
+            )
+        except Exception:
             pass
 
     def getAttr(self, key: str, default: Any = 0) -> Any:
@@ -149,55 +179,258 @@ class WidgetWrapper:
         """
         return _java_rgb(self.getAttr(str(attr), 0))
 
+    def _is_gui_thread(self) -> bool:
+        ctx = self._context
+        if ctx is not None and hasattr(ctx, "is_gui_thread") and callable(ctx.is_gui_thread):
+            return bool(ctx.is_gui_thread())
+        return True
+
     def _get_coordsys_name(self) -> Optional[str]:
         """Lấy tên hệ tọa độ gắn kèm nếu có (coordsys / coordSys)."""
         if hasattr(self._widget, "model") and self._widget.model:
             cs = self._widget.model.get("coordsys") or self._widget.model.get("coordSys")
             if cs:
-                return str(cs)
+                return str(cs).strip()
         if hasattr(self._widget, "coordsys") and getattr(self._widget, "coordsys"):
-            return str(getattr(self._widget, "coordsys"))
+            return str(getattr(self._widget, "coordsys")).strip()
         return None
 
-    def _transform_point(self, x: float, y: float) -> tuple[float, float]:
-        """Đổi tọa độ SCRIPT (Y hướng lên, quy ước 0.9.0) sang model/scene.
+    def _get_coordsys_index(self) -> int:
+        if hasattr(self._widget, "model") and self._widget.model:
+            raw = self._widget.model.get("coordsysidx", 0)
+            try:
+                idx = int(raw if raw is not None else 0)
+                return idx if idx >= 0 else 0
+            except (TypeError, ValueError):
+                return 0
+        return 0
 
-        Widget gắn coordsys: to_screen() tự quy chiếu Y hướng lên vật lý của
-        hệ đó nên giữ nguyên, KHÔNG đảo thêm. Widget thường (tọa độ canvas):
-        dao dau y - diem that DUY NHAT thuc hien quy uoc Y huong len toan cuc.
-        """
+    def _resolve_coord_widget(self) -> Optional[Any]:
+        """Tra cứu widget hệ tọa độ gắn kèm (an toàn luồng trên ScriptThread)."""
         coord_name = self._get_coordsys_name()
-        if not coord_name or not self._scene:
-            return float(x), -float(y)
-        coord_w = next((it for it in self._scene.items() if getattr(it, "name", "") == coord_name and hasattr(it, "to_screen")), None)
-        if coord_w:
-            return coord_w.to_screen(float(x), float(y))
-        return float(x), -float(y)
+        if not coord_name:
+            return None
+        coord_w = None
+        ctx = self._context
+        if ctx is not None and hasattr(ctx, "find_widget_item") and callable(ctx.find_widget_item):
+            coord_w = ctx.find_widget_item(coord_name)
+        elif self._scene is not None and self._is_gui_thread():
+            try:
+                from util import scene_index
+                coord_w = scene_index.find_widget(self._scene, coord_name)
+            except Exception:
+                coord_w = None
+        return None if coord_w is self._widget else coord_w
+
+    def _get_coord_frame(self):
+        """Trả về CoordFrame bất biến của widget (an toàn luồng trên ScriptThread)."""
+        from util.coord_convention import CoordFrame
+        screen_frame = (
+            CoordFrame.screen_y_down()
+            if getattr(self._context, "legacy_y_down", False)
+            else CoordFrame.screen()
+        )
+        coord_w = self._resolve_coord_widget()
+        if coord_w is None:
+            return screen_frame
+        idx = self._get_coordsys_index()
+        if self._is_gui_thread() and hasattr(coord_w, "coord_frame") and callable(coord_w.coord_frame):
+            try:
+                return coord_w.coord_frame(idx)
+            except Exception:
+                pass
+        if self._is_gui_thread() and hasattr(coord_w, "to_screen") and callable(coord_w.to_screen):
+            try:
+                is_graph = hasattr(coord_w, "get_scale")
+                ox, oy = coord_w.to_screen(0.0, 0.0, idx) if is_graph else coord_w.to_screen(0.0, 0.0)
+                ux, uy = coord_w.to_screen(1.0, 1.0, idx) if is_graph else coord_w.to_screen(1.0, 1.0)
+                return CoordFrame(ox=float(ox), oy=float(oy), sx=float(ux - ox), sy=float(uy - oy))
+            except Exception:
+                pass
+        # Luồng nền (ScriptThread): chỉ đọc cache CoordFrame bất biến, không gọi API Qt.
+        frames = getattr(coord_w, "_cached_coord_frames", None)
+        if frames:
+            return frames[idx] if 0 <= idx < len(frames) else frames[0]
+        cached = getattr(coord_w, "_cached_coord_frame", None)
+        if cached is not None:
+            return cached
+        return screen_frame
+
+    def _transform_point(self, x: float, y: float) -> tuple[float, float]:
+        """Đổi tọa độ script (hệ quy chiếu của widget hoặc Screen Y-lên) sang Scene px."""
+        return self._get_coord_frame().to_scene(float(x), float(y))
 
     def _transform_delta(self, dx: float, dy: float) -> tuple[float, float]:
-        """Chuyển đổi kích thước độ dài nếu widget gắn với coordsys (deltaTransformToScreen)."""
-        coord_name = self._get_coordsys_name()
-        if not coord_name or not self._scene:
-            return float(dx), float(dy)
-        coord_w = next((it for it in self._scene.items() if getattr(it, "name", "") == coord_name and hasattr(it, "delta_to_screen")), None)
-        if coord_w:
-            return coord_w.delta_to_screen(float(dx), float(dy))
-        return float(dx), float(dy)
+        """Chuyển đổi kích thước (luôn không âm) sang Scene px (hỗ trợ cả GraphWidget)."""
+        return self._get_coord_frame().size_to_scene(float(dx), float(dy))
+
+    def _scene_size(self) -> tuple[float, float]:
+        """Kích thước nội bộ (width, height) theo Scene px (không quy đổi coordsys)."""
+        mdl = getattr(self._widget, "model", None)
+        if mdl is not None:
+            mw = mdl.get("width", None)
+            mh = mdl.get("height", None)
+            if mw is not None and mh is not None:
+                try:
+                    return float(mw), float(mh)
+                except (TypeError, ValueError):
+                    pass
+        if self._is_gui_thread() and hasattr(self._widget, "rect"):
+            try:
+                r = self._widget.rect()
+                return float(r.width()), float(r.height())
+            except Exception:
+                pass
+        return float(self.getAttr("width", 0.0) or 0.0), float(self.getAttr("height", 0.0) or 0.0)
+
+    def _scene_xy(self) -> tuple[float, float]:
+        """Tọa độ gốc Scene px (top-left; riêng Oval/Circle là center như quy ước cũ)."""
+        cls_name = self._widget.__class__.__name__
+        is_oval = cls_name == "OvalWidget"
+        is_circle = cls_name == "CircleWidget"
+        is_center_cls = is_oval or is_circle
+        mdl = getattr(self._widget, "model", None)
+        if mdl is not None and (not self._is_gui_thread() or not hasattr(self._widget, "mapToScene") or mdl.contains("x")):
+            mx = mdl.get("x", None)
+            my = mdl.get("y", None)
+            if mx is not None and my is not None:
+                try:
+                    fx, fy = float(mx), float(my)
+                    # OvalWidget lưu x,y là top-left -> cộng w/2, h/2; CircleWidget lưu x,y là tâm sẵn.
+                    if is_oval:
+                        w, h = self._scene_size()
+                        return fx + w / 2.0, fy + h / 2.0
+                    return fx, fy
+                except (TypeError, ValueError):
+                    pass
+        if self._is_gui_thread() and hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
+            try:
+                pt = self._widget.mapToScene(
+                    self._widget.rect().center() if is_center_cls else self._widget.rect().topLeft()
+                )
+                return float(pt.x()), float(pt.y())
+            except Exception:
+                pass
+        if self._is_gui_thread() and hasattr(self._widget, "scenePos"):
+            try:
+                sp = self._widget.scenePos()
+                return float(sp.x()), float(sp.y())
+            except Exception:
+                pass
+        return float(self.getAttr("x", 0.0) or 0.0), float(self.getAttr("y", 0.0) or 0.0)
+
+    def _scene_center(self) -> tuple[float, float]:
+        """Tọa độ tâm Scene px của widget khối."""
+        if self._is_gui_thread() and hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
+            try:
+                pt = self._widget.mapToScene(self._widget.rect().center())
+                return float(pt.x()), float(pt.y())
+            except Exception:
+                pass
+        mdl = getattr(self._widget, "model", None)
+        if mdl is not None and mdl.contains("x") and mdl.contains("y"):
+            try:
+                if self._widget.__class__.__name__ == "CircleWidget":
+                    return float(mdl.get("x")), float(mdl.get("y"))
+                w, h = self._scene_size()
+                return float(mdl.get("x")) + w / 2.0, float(mdl.get("y")) + h / 2.0
+            except (TypeError, ValueError):
+                pass
+        sx, sy = self._scene_xy()
+        w, h = self._scene_size()
+        return sx + w / 2.0, sy + h / 2.0
+
+    def _scene_endpoint(self, which: str) -> tuple[float, float]:
+        """Tọa độ Scene px của điểm mút 'from' hoặc 'to'."""
+        pt = self.getAttr(which, None)
+        if pt is not None and isinstance(pt, (list, tuple)) and len(pt) >= 2:
+            return float(pt[0]), float(pt[1])
+        mdl = getattr(self._widget, "model", None)
+        if mdl is not None and hasattr(mdl, "get_point"):
+            p = mdl.get_point(which, None)
+            if p is not None and len(p) >= 2:
+                return float(p[0]), float(p[1])
+        attr_local = "p_from" if which == "from" else "p_to"
+        if self._is_gui_thread() and hasattr(self._widget, "mapToScene") and hasattr(self._widget, attr_local):
+            try:
+                sp = self._widget.mapToScene(getattr(self._widget, attr_local))
+                return float(sp.x()), float(sp.y())
+            except Exception:
+                pass
+        sx, sy = self._scene_xy()
+        if which == "to":
+            w, h = self._scene_size()
+            return sx + w, sy + h
+        return sx, sy
+
+    def _dispatch_move(self, fx: float, fy: float, top_left_x: float, top_left_y: float,
+                       cx: float, cy: float, *, is_center: bool):
+        """Đồng bộ model/GUI cho moveTo & moveCenterTo; với GraphWidget trên luồng nền,
+        đổi tọa độ trên GUI thread sau khi addGraphPoint/clearGraph trước đó đã chạy."""
+        has_dispatch = hasattr(self._context, "dispatch_to_gui")
+        coord_w = self._resolve_coord_widget() if (has_dispatch and not self._is_gui_thread()) else None
+        if coord_w is not None and hasattr(coord_w, "_cached_coord_frames"):
+            mdl = getattr(self._widget, "model", None)
+            if mdl is not None:
+                mdl.put("x", top_left_x)
+                mdl.put("y", top_left_y)
+            self._context.dispatch_to_gui(
+                self._apply_move_in_graph_frame,
+                self._widget, coord_w, self._get_coordsys_index(), fx, fy, is_center,
+            )
+            return
+        self.setAttr("x", top_left_x)
+        self.setAttr("y", top_left_y)
+        if has_dispatch:
+            self._context.dispatch_to_gui(self._apply_move_to, self._widget, cx, cy)
+        else:
+            self._apply_move_to(self._widget, cx, cy)
+
+    @staticmethod
+    def _apply_move_in_graph_frame(widget, graph_w, scale_idx: int, fx: float, fy: float, is_center: bool):
+        """Tính lại tọa độ trong GraphWidget trên GUI thread để khớp biên auto-scale sau addGraphPoint."""
+        try:
+            frame = graph_w.coord_frame(scale_idx) if hasattr(graph_w, "coord_frame") else None
+            if frame is None:
+                return
+            sx, sy = frame.to_scene(fx, fy)
+            if hasattr(widget, "rect"):
+                r = widget.rect()
+                w, h = float(r.width()), float(r.height())
+            elif getattr(widget, "model", None) is not None:
+                w = float(widget.model.get("width", 0.0) or 0.0)
+                h = float(widget.model.get("height", 0.0) or 0.0)
+            else:
+                w, h = 0.0, 0.0
+            if is_center:
+                off_x, off_y = 0.0, 0.0
+                if hasattr(widget, "self_anchor_scene_offset"):
+                    off = widget.self_anchor_scene_offset()
+                    off_x, off_y = float(off.x()), float(off.y())
+                cx, cy = sx - off_x, sy - off_y
+                top_left_x, top_left_y = cx - w / 2.0, cy - h / 2.0
+            else:
+                top_left_x, top_left_y = sx, sy
+                cx, cy = sx + w / 2.0, sy + h / 2.0
+            mdl = getattr(widget, "model", None)
+            if mdl is not None:
+                mdl.put("x", top_left_x)
+                mdl.put("y", top_left_y)
+            if hasattr(widget, "setPos"):
+                widget.setPos(cx, cy)
+            if hasattr(widget, "update"):
+                widget.update()
+        except Exception:
+            pass
 
     def moveTo(self, x: float, y: float):
         """Di chuyển tọa độ vị trí của widget (Ánh xạ MoveWidgetCommand.java / MovePolygonWidgetCommand.java)."""
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
-        w = float(self.getWidth() or 0.0)
-        h = float(self.getHeight() or 0.0)
-        self.setAttr("x", sx)
-        self.setAttr("y", sy)
+        w, h = self._scene_size()
         center_x = sx + w / 2.0
         center_y = sy + h / 2.0
-        if hasattr(self._context, "dispatch_to_gui"):
-            self._context.dispatch_to_gui(self._apply_move_to, self._widget, center_x, center_y)
-        else:
-            self._apply_move_to(self._widget, center_x, center_y)
+        self._dispatch_move(fx, fy, sx, sy, center_x, center_y, is_center=False)
 
     @staticmethod
     def _apply_move_to(widget, cx, cy):
@@ -212,6 +445,7 @@ class WidgetWrapper:
     def resize(self, w: float, h: float):
         """Thay đổi kích thước width và height của widget (Ánh xạ ResizePolygonWidgetCommand.java)."""
         sw, sh = self._transform_delta(float(w), float(h))
+        sw, sh = abs(sw), abs(sh)
         self.setAttr("width", sw)
         self.setAttr("height", sh)
         if hasattr(self._context, "dispatch_to_gui"):
@@ -310,26 +544,29 @@ class WidgetWrapper:
         """Di chuyển tâm (hoặc điểm neo self_anchor đã chọn) của widget tới tọa độ (x, y)."""
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
-        w = float(self.getWidth() or 0.0)
-        h = float(self.getHeight() or 0.0)
+        w, h = self._scene_size()
         off_x = 0.0
         off_y = 0.0
-        if hasattr(self._widget, "self_anchor_scene_offset"):
+        if self._is_gui_thread() and hasattr(self._widget, "self_anchor_scene_offset"):
             try:
                 off = self._widget.self_anchor_scene_offset()
                 off_x, off_y = float(off.x()), float(off.y())
+            except Exception:
+                pass
+        elif hasattr(self._widget, "model") and self._widget.model is not None:
+            try:
+                from util.constants import ATTR_SELF_ANCHOR, SELF_ANCHOR_DEFAULT, SELF_ANCHOR_GRID
+                anch = str(self._widget.model.get(ATTR_SELF_ANCHOR, "") or SELF_ANCHOR_DEFAULT).strip().lower()
+                u, v = SELF_ANCHOR_GRID.get(anch, (0.5, 0.5))
+                off_x = (u - 0.5) * w
+                off_y = (v - 0.5) * h
             except Exception:
                 pass
         cx = sx - off_x
         cy = sy - off_y
         top_left_x = cx - w / 2.0
         top_left_y = cy - h / 2.0
-        self.setAttr("x", top_left_x)
-        self.setAttr("y", top_left_y)
-        if hasattr(self._context, "dispatch_to_gui"):
-            self._context.dispatch_to_gui(self._apply_move_to, self._widget, cx, cy)
-        else:
-            self._apply_move_to(self._widget, cx, cy)
+        self._dispatch_move(fx, fy, top_left_x, top_left_y, cx, cy, is_center=True)
 
     def moveStart(self, x: float, y: float):
         """Đặt điểm gốc bắt đầu (from) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
@@ -367,6 +604,9 @@ class WidgetWrapper:
         """Đặt điểm ngọn kết thúc (to) cho widget 2 điểm mút (BarWidget, ArrowWidget)."""
         fx, fy = float(x), float(y)
         sx, sy = self._transform_point(fx, fy)
+        self._set_end_scene(sx, sy)
+
+    def _set_end_scene(self, sx: float, sy: float):
         if hasattr(self._widget, "model") and self._widget.model:
             self._widget.model.set_point("to", sx, sy)
         self.setAttr("to", (sx, sy))
@@ -396,32 +636,14 @@ class WidgetWrapper:
             pass
 
     def moveEndPolar(self, r: float, phi: float):
-        """Đặt điểm ngọn theo tọa độ cực: góc phi đếm NGƯỢC chiều theo quy
-        ước Y hướng lên (0.9.0), nhất quán cả widget thường lẫn coordsys.
+        """Đặt điểm ngọn theo tọa độ cực tính từ điểm gốc `from` (khớp JPAKMA ArrowWidgetCommand).
 
-        Chỉ goi _transform_point MOT LAN (qua moveEnd) - truong hop coordsys
-        truoc day bien doi 2 lan (toi trung to_screen), nay tra ve dung he.
+        ``p2_scene = p1_scene + frame.polar_to_scene(r, phi)`` — hoạt động thống nhất
+        cho cả Screen coordinates lẫn widget gắn CoordinateWidget / GraphWidget.
         """
-        import math
-        fr, fphi = float(r), float(phi)
-        coord_name = self._get_coordsys_name()
-        if coord_name:
-            self.moveEnd(fr * math.cos(fphi), fr * math.sin(fphi))
-            return
-        fx, fy = 0.0, 0.0
-        if hasattr(self._widget, "model") and self._widget.model:
-            pt_from = self._widget.model.get_point("from", None)
-            if pt_from:
-                fx, fy = float(pt_from[0]), float(pt_from[1])
-            elif hasattr(self._widget, "scenePos"):
-                sp = self._widget.scenePos()
-                fx, fy = sp.x(), sp.y()
-        elif hasattr(self._widget, "scenePos"):
-            sp = self._widget.scenePos()
-            fx, fy = sp.x(), sp.y()
-        # diem goc doc tu model (Y xuong) -> quy sang script (Y len) roi cong
-        # vector cuc; moveEnd dao nguoc ve model: hinh hoc y het nhu cu.
-        self.moveEnd(fx + fr * math.cos(fphi), -fy + fr * math.sin(fphi))
+        fx, fy = self._scene_endpoint("from")
+        dsx, dsy = self._get_coord_frame().polar_to_scene(float(r), float(phi))
+        self._set_end_scene(fx + dsx, fy + dsy)
 
     def moveVector(self, x1: float, y1: float, x2: float, y2: float):
         """Đặt đồng thời cả điểm gốc và điểm ngọn cho vector."""
@@ -494,124 +716,82 @@ class WidgetWrapper:
         self.moveEnd(x, y)
 
     def getX(self) -> float:
-        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
-            if self._widget.__class__.__name__ in ("OvalWidget", "CircleWidget"):
-                return float(self._widget.mapToScene(self._widget.rect().center()).x())
-            return float(self._widget.mapToScene(self._widget.rect().topLeft()).x())
-        elif hasattr(self._widget, "scenePos"):
-            return float(self._widget.scenePos().x())
-        return float(self.getAttr("x", 0.0))
+        sx, sy = self._scene_xy()
+        return float(self._get_coord_frame().from_scene(sx, sy)[0])
 
     def getY(self) -> float:
-        """Y theo quy uoc script 0.9.0 (HUONG LEN) = -gia tri model/scene."""
-        return -self._model_y()
+        """Y theo hệ quy chiếu của chính widget (Screen -> Y hướng lên qua util.coord_convention)."""
+        sx, sy = self._scene_xy()
+        return float(self._get_coord_frame().from_scene(sx, sy)[1])
 
     def _model_y(self) -> float:
         """Y thô trong model/scene (Y hướng xuống, quy ước JPAKMA gốc)."""
-        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
-            if self._widget.__class__.__name__ in ("OvalWidget", "CircleWidget"):
-                return float(self._widget.mapToScene(self._widget.rect().center()).y())
-            return float(self._widget.mapToScene(self._widget.rect().topLeft()).y())
-        elif hasattr(self._widget, "scenePos"):
-            return float(self._widget.scenePos().y())
-        return float(self.getAttr("y", 0.0))
+        return float(self._scene_xy()[1])
 
     def getWidth(self) -> float:
-        if hasattr(self._widget, "rect"):
-            return float(self._widget.rect().width())
-        return float(self.getAttr("width", 0.0))
+        sw, sh = self._scene_size()
+        return float(self._get_coord_frame().size_from_scene(sw, sh)[0])
 
     def getHeight(self) -> float:
-        if hasattr(self._widget, "rect"):
-            return float(self._widget.rect().height())
-        return float(self.getAttr("height", 0.0))
+        sw, sh = self._scene_size()
+        return float(self._get_coord_frame().size_from_scene(sw, sh)[1])
 
     def getRadius(self) -> float:
-        """Bán kính của CircleWidget / OvalWidget."""
-        if hasattr(self._widget, "radius") and callable(self._widget.radius):
-            return float(self._widget.radius())
+        """Bán kính của CircleWidget / OvalWidget (quy đổi về hệ quy chiếu của widget)."""
+        if self._is_gui_thread() and hasattr(self._widget, "radius") and callable(self._widget.radius):
+            try:
+                r_s = float(self._widget.radius())
+                return float(self._get_coord_frame().size_from_scene(r_s, 0.0)[0])
+            except Exception:
+                pass
         return min(self.getWidth(), self.getHeight()) / 2.0
 
     def getLength(self) -> float:
         """Chiều dài của đối tượng 2 điểm mút (Arrow, Vector, Spring, Circle)."""
-        import math
-        if hasattr(self._widget, "p_from") and hasattr(self._widget, "p_to"):
-            return float(math.hypot(self._widget.p_to.x() - self._widget.p_from.x(),
-                                    self._widget.p_to.y() - self._widget.p_from.y()))
+        if (hasattr(self._widget, "p_from") and hasattr(self._widget, "p_to")):
+            fx, fy = self._scene_endpoint("from")
+            tx, ty = self._scene_endpoint("to")
+            return float(self._get_coord_frame().length_from_scene(tx - fx, ty - fy))
         return self.getWidth()
 
     def getCenterX(self) -> float:
-        """Tọa độ X tâm đối tượng hình khối."""
-        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
-            return float(self._widget.mapToScene(self._widget.rect().center()).x())
-        return self.getX() + self.getWidth() / 2.0
+        """Tọa độ X tâm đối tượng hình khối (theo hệ quy chiếu của widget)."""
+        cx, cy = self._scene_center()
+        return float(self._get_coord_frame().from_scene(cx, cy)[0])
 
     def getCenterY(self) -> float:
-        """Tọa độ Y tâm đối tượng hình khối (Y hướng lên - 0.9.0)."""
-        return -self._model_center_y()
+        """Tọa độ Y tâm đối tượng hình khối (theo hệ quy chiếu của widget)."""
+        cx, cy = self._scene_center()
+        return float(self._get_coord_frame().from_scene(cx, cy)[1])
 
     def _model_center_y(self) -> float:
-        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "rect"):
-            return float(self._widget.mapToScene(self._widget.rect().center()).y())
-        return self._model_y() + self.getHeight() / 2.0
+        return float(self._scene_center()[1])
 
     def getStartX(self) -> float:
         """Tọa độ X điểm gốc của widget 2 điểm mút (Arrow, Spring, Bar)."""
-        pt = self.getAttr("from", None)
-        if pt is not None and isinstance(pt, (list, tuple)) and len(pt) >= 1:
-            return float(pt[0])
-        if hasattr(self._widget, "model") and self._widget.model:
-            p = self._widget.model.get_point("from", None)
-            if p is not None:
-                return float(p[0])
-        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "p_from"):
-            return float(self._widget.mapToScene(self._widget.p_from).x())
-        return self.getX()
+        fx, fy = self._scene_endpoint("from")
+        return float(self._get_coord_frame().from_scene(fx, fy)[0])
 
     def getStartY(self) -> float:
-        """Tọa độ Y điểm gốc của widget 2 điểm mút (Y hướng lên - 0.9.0)."""
-        return -self._model_start_y()
+        """Tọa độ Y điểm gốc của widget 2 điểm mút (theo hệ quy chiếu của widget)."""
+        fx, fy = self._scene_endpoint("from")
+        return float(self._get_coord_frame().from_scene(fx, fy)[1])
 
     def _model_start_y(self) -> float:
-        pt = self.getAttr("from", None)
-        if pt is not None and isinstance(pt, (list, tuple)) and len(pt) >= 2:
-            return float(pt[1])
-        if hasattr(self._widget, "model") and self._widget.model:
-            p = self._widget.model.get_point("from", None)
-            if p is not None:
-                return float(p[1])
-        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "p_from"):
-            return float(self._widget.mapToScene(self._widget.p_from).y())
-        return self._model_y()
+        return float(self._scene_endpoint("from")[1])
 
     def getEndX(self) -> float:
         """Tọa độ X điểm ngọn của widget 2 điểm mút."""
-        pt = self.getAttr("to", None)
-        if pt is not None and isinstance(pt, (list, tuple)) and len(pt) >= 1:
-            return float(pt[0])
-        if hasattr(self._widget, "model") and self._widget.model:
-            p = self._widget.model.get_point("to", None)
-            if p is not None:
-                return float(p[0])
-        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "p_to"):
-            return float(self._widget.mapToScene(self._widget.p_to).x())
-        return self.getX() + self.getWidth()
+        tx, ty = self._scene_endpoint("to")
+        return float(self._get_coord_frame().from_scene(tx, ty)[0])
 
     def getEndY(self) -> float:
-        """Tọa độ Y điểm ngọn của widget 2 điểm mút (Y hướng lên - 0.9.0)."""
-        return -self._model_end_y()
+        """Tọa độ Y điểm ngọn của widget 2 điểm mút (theo hệ quy chiếu của widget)."""
+        tx, ty = self._scene_endpoint("to")
+        return float(self._get_coord_frame().from_scene(tx, ty)[1])
 
     def _model_end_y(self) -> float:
-        pt = self.getAttr("to", None)
-        if pt is not None and isinstance(pt, (list, tuple)) and len(pt) >= 2:
-            return float(pt[1])
-        if hasattr(self._widget, "model") and self._widget.model:
-            p = self._widget.model.get_point("to", None)
-            if p is not None:
-                return float(p[1])
-        if hasattr(self._widget, "mapToScene") and hasattr(self._widget, "p_to"):
-            return float(self._widget.mapToScene(self._widget.p_to).y())
-        return self._model_y() + self.getHeight()
+        return float(self._scene_endpoint("to")[1])
 
     def getPointX(self, attr: str = "to") -> float:
         """Ánh xạ GetPointXFunctionNode trong Java."""
@@ -788,6 +968,15 @@ class WidgetGroupWrapper:
     def setVisible(self, val: Any):
         for w in self._wrappers:
             w.setVisible(val)
+
+    def __getitem__(self, idx: Any) -> Optional[WidgetWrapper]:
+        try:
+            i = int(idx)
+        except (TypeError, ValueError):
+            return None
+        if 0 <= i < len(self._wrappers):
+            return self._wrappers[i]
+        return None
 
     def __iter__(self):
         return iter(self._wrappers)

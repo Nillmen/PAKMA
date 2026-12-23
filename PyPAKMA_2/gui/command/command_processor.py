@@ -16,12 +16,22 @@ class CommandProcessor(QObject):
     can_undo_changed = pyqtSignal(bool)
     can_redo_changed = pyqtSignal(bool)
     command_executed = pyqtSignal(object)
+    history_changed = pyqtSignal()
 
     def __init__(self, max_history: int = 50, parent=None):
         super().__init__(parent)
         self.max_history = max_history
         self.undo_stack: list[Command] = []
         self.redo_stack: list[Command] = []
+        self._clean_index: Optional[int] = 0
+
+    def set_clean(self):
+        """Đánh dấu vị trí hiện tại trên undo_stack là trạng thái đã lưu (sạch)."""
+        self._clean_index = len(self.undo_stack)
+
+    def is_clean(self) -> bool:
+        """Trả True nếu ngăn xếp Undo đang đứng đúng tại mốc đã lưu gần nhất."""
+        return self._clean_index is not None and len(self.undo_stack) == self._clean_index
 
     def execute(self, cmd: Command) -> bool:
         """Thực thi lệnh mới và đẩy vào undo_stack, đồng thời xóa redo_stack."""
@@ -30,12 +40,21 @@ class CommandProcessor(QObject):
 
         if cmd.execute(self):
             if cmd.is_revertible():
+                if self._clean_index is not None and len(self.undo_stack) < self._clean_index:
+                    self._clean_index = None
                 self.undo_stack.append(cmd)
                 if len(self.undo_stack) > self.max_history:
                     self.undo_stack.pop(0)
+                    if self._clean_index is not None:
+                        self._clean_index -= 1
+                        if self._clean_index < 0:
+                            self._clean_index = None
                 self.redo_stack.clear()
+            else:
+                self._clean_index = None
 
             self.command_executed.emit(cmd)
+            self.history_changed.emit()
 
             if self.can_undo() != prev_can_undo:
                 self.can_undo_changed.emit(self.can_undo())
@@ -58,12 +77,19 @@ class CommandProcessor(QObject):
             cmd._processor = self
             prev_can_undo = self.can_undo()
             prev_can_redo = self.can_redo()
+            if self._clean_index is not None and len(self.undo_stack) < self._clean_index:
+                self._clean_index = None
             self.undo_stack.append(cmd)
             if len(self.undo_stack) > self.max_history:
                 self.undo_stack.pop(0)
+                if self._clean_index is not None:
+                    self._clean_index -= 1
+                    if self._clean_index < 0:
+                        self._clean_index = None
             self.redo_stack.clear()
 
             self.command_executed.emit(cmd)
+            self.history_changed.emit()
 
             if self.can_undo() != prev_can_undo:
                 self.can_undo_changed.emit(self.can_undo())
@@ -91,6 +117,7 @@ class CommandProcessor(QObject):
         cmd = self.undo_stack.pop()
         if cmd.undo(self):
             self.redo_stack.append(cmd)
+            self.history_changed.emit()
 
             if self.can_undo() != prev_can_undo:
                 self.can_undo_changed.emit(self.can_undo())
@@ -113,6 +140,7 @@ class CommandProcessor(QObject):
         cmd = self.redo_stack.pop()
         if cmd.execute(self):
             self.undo_stack.append(cmd)
+            self.history_changed.emit()
 
             if self.can_undo() != prev_can_undo:
                 self.can_undo_changed.emit(self.can_undo())
@@ -131,6 +159,7 @@ class CommandProcessor(QObject):
 
         self.undo_stack.clear()
         self.redo_stack.clear()
+        self._clean_index = 0
 
         if prev_can_undo:
             self.can_undo_changed.emit(False)

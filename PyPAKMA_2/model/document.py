@@ -24,7 +24,7 @@ class Document:
         self.is_dirty: bool = False
         self.title: str = ""
         self.author: str = ""
-        self.creator: str = "PyPAKMA 2"
+        self.creator: str = "PyPAKMA"
         self.date: str = ""
         self.keywords: str = ""
 
@@ -38,6 +38,7 @@ class Document:
         self.connections_data: list[dict[str, Any]] = []
         self.raw_widgets: list[dict[str, Any]] = []
         self.metadata_items: dict[str, Any] = {}
+        self.groups: dict[str, dict[str, Any]] = {}
 
         # Hàng đợi giao dịch (Transaction Queue từ Document.java)
         self._transaction_level: int = 0
@@ -130,6 +131,8 @@ class Document:
         self.animation_elements.clear()
         self.connections_data.clear()
         self.raw_widgets.clear()
+        self.metadata_items.clear()
+        self.groups.clear()
         self.model.clear()
         self.settings = SettingsModel(doc=self)
         self.mark_clean()
@@ -180,6 +183,13 @@ class Document:
         self.model.rename_widget(old_name, new_name)
         if old_name in self.metadata_items:
             self.metadata_items[new_name] = self.metadata_items.pop(old_name)
+        for gid, ginfo in self.groups.items():
+            members = ginfo.get("members")
+            if isinstance(members, list) and old_name in members:
+                ginfo["members"] = [new_name if m == old_name else m for m in members]
+            grp_meta = self.metadata_items.get(gid)
+            if isinstance(grp_meta, dict) and old_name in grp_meta:
+                grp_meta[new_name] = grp_meta.pop(old_name)
         low_old = old_name.lower()
         for elem in self.animation_elements:
             if isinstance(elem, dict):
@@ -189,7 +199,7 @@ class Document:
                 for k, v in list(elem.items()):
                     if not isinstance(v, str):
                         continue
-                    if k.endswith("_target") and v.strip().lower() == low_old:
+                    if (k.endswith("_target") or k.lower() == "coordsys") and v.strip().lower() == low_old:
                         nv = new_name
                     elif low_old in v.lower():
                         nv = rewrite_object_reference(v, old_name, new_name)

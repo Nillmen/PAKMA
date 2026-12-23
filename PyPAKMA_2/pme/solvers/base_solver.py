@@ -3,6 +3,7 @@ Lớp cơ sở trừu tượng cho các bộ giải phương trình vi phân s�
 Quản lý từ điển trạng thái các biến {var_name: value}, thời gian t, bước nhảy dt,
 và môi trường toán học số học an toàn.
 """
+import math
 from typing import Optional, Any
 from model.document import Document
 from model.widget_model import WidgetModel
@@ -12,6 +13,7 @@ from util.math_util import eval_math_term
 from util.constants import (
     ATTR_FORMULA, ATTR_START, ATTR_CONDITION, ATTR_TRIGGER_CONDITION,
     ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE, ATTR_GUI_ELEMENT,
+    BREAK_OPTION_END_TIME,
 )
 from measle.measle_manager import NoopMeasleProvider
 
@@ -193,9 +195,15 @@ class BaseSolver:
 
     def is_finished(self) -> bool:
         """Kiểm tra xem quá trình mô phỏng đã đạt điều kiện dừng chưa."""
-        if self.time >= self.params.t_end - 1e-12:
-            return True
-        if self.params.break_condition_string and self.params.break_condition_string != "false":
+        break_opt = getattr(self.params, "break_option", BREAK_OPTION_END_TIME)
+        if break_opt == BREAK_OPTION_END_TIME:
+            if math.isfinite(self.params.t_end) and self.time >= self.params.t_end - 1e-12:
+                return True
+        if (
+            getattr(self.params, "has_custom_break_condition", True)
+            and self.params.break_condition_string
+            and self.params.break_condition_string != "false"
+        ):
             try:
                 res = eval_math_term(self.params.break_condition_string, self.state)
                 if res:

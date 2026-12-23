@@ -44,47 +44,70 @@ def _model_num(model, *keys: str) -> Optional[float]:
     return None
 
 
-def eval_widget_scalar_value(widget, token: str) -> Optional[float]:
-    """Doc gia tri vo huong (khong phai anchor) cho moi Animation Widget."""
+def eval_widget_scalar_value(widget, token: str, receiver_frame=None) -> Optional[float]:
+    """Doc gia tri vo huong (khong phai anchor) cho moi Animation Widget.
+
+    Neu ``receiver_frame`` la he quy chieu khac Screen, quy doi cac thuoc tinh
+    hinh hoc (``width/w``, ``height/h``, ``length``, ``breadth``, ``radius``)
+    ve don vi cua ``receiver_frame``; cac thuoc tinh phi hinh hoc (``angle``,
+    ``value``, ``xrange``, ``yrange``, ``duration``...) giu nguyen.
+    """
     if widget is None:
         return None
     t = (token or "").strip().lower()
     if not t:
         return None
     model = getattr(widget, "model", None)
+    use_frame = (receiver_frame is not None and not getattr(receiver_frame, "is_screen", True))
 
     # --- 1. Kich thuoc hop bao ---
     if t in ("width", "w"):
+        v = None
         if hasattr(widget, "rect"):
             try:
-                return _finite_float(widget.rect().width())
+                v = _finite_float(widget.rect().width())
             except Exception:
-                pass
-        return _model_num(model, "width")
+                v = None
+        if v is None:
+            v = _model_num(model, "width")
+        if v is not None and use_frame:
+            return _finite_float(receiver_frame.size_from_scene(v, 0.0)[0])
+        return v
     if t in ("height", "h"):
+        v = None
         if hasattr(widget, "rect"):
             try:
-                return _finite_float(widget.rect().height())
+                v = _finite_float(widget.rect().height())
             except Exception:
-                pass
-        return _model_num(model, "height")
+                v = None
+        if v is None:
+            v = _model_num(model, "height")
+        if v is not None and use_frame:
+            return _finite_float(receiver_frame.size_from_scene(0.0, v)[1])
+        return v
 
     # --- 2. Hinh hoc 2 diem mut / vector chain / circle / oval ---
     if t == "length":
         if hasattr(widget, "p_from") and hasattr(widget, "p_to"):
             try:
-                return math.hypot(
-                    float(widget.p_to.x()) - float(widget.p_from.x()),
-                    float(widget.p_to.y()) - float(widget.p_from.y()),
-                )
+                dx = float(widget.p_to.x()) - float(widget.p_from.x())
+                dy = float(widget.p_to.y()) - float(widget.p_from.y())
+                if use_frame:
+                    return _finite_float(receiver_frame.length_from_scene(dx, dy))
+                return math.hypot(dx, dy)
             except Exception:
                 pass
         v = _model_num(model, "length")
         if v is not None:
+            if use_frame:
+                return _finite_float(receiver_frame.size_from_scene(v, 0.0)[0])
             return v
         if hasattr(widget, "rect"):
             try:
-                return _finite_float(widget.rect().width())
+                rv = _finite_float(widget.rect().width())
+                if rv is not None and use_frame:
+                    return _finite_float(receiver_frame.size_from_scene(rv, 0.0)[0])
+                return rv
             except Exception:
                 pass
         return 0.0
@@ -92,33 +115,33 @@ def eval_widget_scalar_value(widget, token: str) -> Optional[float]:
     if t == "breadth":
         raw_b = getattr(widget, "breadth", None)
         v = _finite_float(raw_b) if raw_b is not None else None
-        if v is not None:
-            return v
-        v = _model_num(model, ATTR_BREADTH)
-        if v is not None:
-            return v
-        if hasattr(widget, "rect"):
+        if v is None:
+            v = _model_num(model, ATTR_BREADTH)
+        if v is None and hasattr(widget, "rect"):
             try:
-                return _finite_float(widget.rect().width())
+                v = _finite_float(widget.rect().width())
             except Exception:
-                pass
-        return 0.0
+                v = None
+        if v is not None and use_frame:
+            return _finite_float(receiver_frame.size_from_scene(v, 0.0)[0])
+        return v if v is not None else 0.0
 
     if t == "radius":
+        v = None
         if hasattr(widget, "radius") and callable(widget.radius):
             try:
                 v = _finite_float(widget.radius())
-                if v is not None:
-                    return v
             except Exception:
-                pass
-        if hasattr(widget, "rect"):
+                v = None
+        if v is None and hasattr(widget, "rect"):
             try:
                 r = widget.rect()
-                return _finite_float(min(float(r.width()), float(r.height())) / 2.0)
+                v = _finite_float(min(float(r.width()), float(r.height())) / 2.0)
             except Exception:
-                pass
-        return 0.0
+                v = None
+        if v is not None and use_frame:
+            return _finite_float(receiver_frame.size_from_scene(v, 0.0)[0])
+        return v if v is not None else 0.0
 
     if t == "angle":
         if hasattr(widget, "p_from") and hasattr(widget, "p_to"):
@@ -445,7 +468,7 @@ def eval_widget_scalar_value(widget, token: str) -> Optional[float]:
     return None
 
 
-def eval_widget_snapshot_value(widget, token: str) -> Optional[float]:
+def eval_widget_snapshot_value(widget, token: str, receiver_frame=None) -> Optional[float]:
     """Giai gia tri so hien tai cua <widget>.<token> theo dung quy uoc cua engine.
 
     Uu tien widget._eval_bound_term() (nguon that duy nhat, da ap quy uoc Y
@@ -459,13 +482,15 @@ def eval_widget_snapshot_value(widget, token: str) -> Optional[float]:
     is_x = not (token or "").strip().lower().endswith("y")
     if name and hasattr(widget, "_eval_bound_term"):
         try:
-            val = widget._eval_bound_term(f"<{name}>.{token}", {}, is_x=is_x)
+            val = widget._eval_bound_term(
+                f"<{name}>.{token}", {}, is_x=is_x, receiver_frame=receiver_frame
+            )
             f = _finite_float(val)
             if f is not None:
                 return f
         except Exception:
             pass
-    return eval_widget_scalar_value(widget, token)
+    return eval_widget_scalar_value(widget, token, receiver_frame=receiver_frame)
 
 
 _DIMENSIONLESS_TOKENS = frozenset({

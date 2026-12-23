@@ -4,14 +4,15 @@ Tab cấu hình hiển thị cho đồng hồ đo điện tử DigitGaugeWidget.
 Cho phép gán biến đo lường (valueterm) và số chữ số hiển thị trước/sau dấu phẩy.
 """
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox
+    QVBoxLayout, QGridLayout, QLabel, QLineEdit, QGroupBox, QCheckBox
 )
 from gui.input.formula_line_edit import FormulaLineEdit
 from gui.input.number_line_edit import NumberLineEdit, parse_number
 from gui.dlg.property_dialog_sheet import PropertyDialogSheet
 from model.widget_model import WidgetModel
 from util.constants import (
-    ATTR_TERM_VALUE, ATTR_VALUE, ATTR_DOTPOS, ATTR_DIGIT, TAB_DIGITS
+    ATTR_TERM_VALUE, ATTR_VALUE, ATTR_DOTPOS, ATTR_DIGIT, TAB_DIGITS,
+    ATTR_DIGIT_SHOW_PREFIX, ATTR_DIGIT_PREFIX,
 )
 from util.i18n import tr
 
@@ -52,6 +53,22 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         self.edit_text.setPlaceholderText(tr('dialog.gauge_ph_label', "e.g. x, v, Time (or leave empty)..."))
         grid_val.addWidget(lbl_text, 2, 0)
         grid_val.addWidget(self.edit_text, 2, 1)
+
+        self.chk_show_prefix = QCheckBox(
+            tr('dialog.gauge_show_prefix', "Show prefix (e.g. x = ...)"), box_val
+        )
+        grid_val.addWidget(self.chk_show_prefix, 3, 0, 1, 2)
+
+        lbl_prefix = QLabel(tr('dialog.gauge_lbl_prefix', "Prefix:"), box_val)
+        self.edit_prefix = QLineEdit(box_val)
+        self.edit_prefix.setPlaceholderText(tr('dialog.gauge_ph_prefix', "e.g. x = , v = , T = "))
+        self.edit_prefix.setEnabled(False)
+        grid_val.addWidget(lbl_prefix, 4, 0)
+        grid_val.addWidget(self.edit_prefix, 4, 1)
+
+        self._loaded_show_prefix = None
+        self._loaded_prefix = None
+        self.chk_show_prefix.toggled.connect(self._on_show_prefix_toggled)
 
         layout.addWidget(box_val)
 
@@ -105,6 +122,27 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         self.edit_unit.setText(model.get_string("unit", ""))
         self.edit_text.setText(model.get_string("text", ""))
 
+        self._loaded_show_prefix = model.get(ATTR_DIGIT_SHOW_PREFIX, None)
+        self._loaded_prefix = model.get(ATTR_DIGIT_PREFIX, None)
+        show_prefix = bool(model.get_bool(ATTR_DIGIT_SHOW_PREFIX, False))
+        prefix_str = model.get_string(ATTR_DIGIT_PREFIX, "")
+        self.chk_show_prefix.blockSignals(True)
+        try:
+            self.chk_show_prefix.setChecked(show_prefix)
+        finally:
+            self.chk_show_prefix.blockSignals(False)
+        self.edit_prefix.setText(prefix_str)
+        self.edit_prefix.setEnabled(show_prefix)
+
+    def _on_show_prefix_toggled(self, checked: bool):
+        self.edit_prefix.setEnabled(bool(checked))
+        if checked and not self.edit_prefix.text():
+            term = self.edit_val.text().strip()
+            if term and parse_number(term, None) is None:
+                self.edit_prefix.setText(f"{term} = ")
+            else:
+                self.edit_prefix.setText("x = ")
+
     def save_properties(self, model: WidgetModel):
         vorkomma = int(parse_number(self.edit_pre.text(), 3))
         vorkomma = max(1, vorkomma)
@@ -129,7 +167,17 @@ class DigitGaugeDialogSheet(PropertyDialogSheet):
         text_str = self.edit_text.text().strip()
         model.put("text", text_str)
 
+        show_prefix = bool(self.chk_show_prefix.isChecked())
+        # Giữ nguyên khoảng trắng cuối (vd "x = ") để người dùng tuỳ chỉnh khoảng cách trước số.
+        prefix_str = self.edit_prefix.text()
+        if self._loaded_show_prefix is not None or show_prefix:
+            model.put(ATTR_DIGIT_SHOW_PREFIX, 1 if show_prefix else 0)
+        if self._loaded_prefix is not None or prefix_str:
+            model.put(ATTR_DIGIT_PREFIX, prefix_str)
+
         target_widget = getattr(self.owner, "widget", None) if self.owner else None
         if target_widget:
             target_widget.unit = unit_str
+            target_widget.show_prefix = show_prefix
+            target_widget.prefix = prefix_str
             target_widget.update()

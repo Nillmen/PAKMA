@@ -30,11 +30,15 @@ class AbstractGaugeWidget(Widget):
     def set_value(self, val: float):
         """Cập nhật giá trị hiển thị của đồng hồ đo và đồng bộ WidgetModel."""
         try:
-            self.value = float(val)
+            new_val = float(val)
         except (ValueError, TypeError):
-            self.value = 0.0
-        if hasattr(self, "model") and self.model:
-            self.model.put("value", self.value)
+            new_val = 0.0
+        mdl = self.model if hasattr(self, "model") else None
+        if new_val == self.value and (mdl is None or mdl.get("value", None) == new_val):
+            return
+        self.value = new_val
+        if mdl is not None:
+            mdl.put("value", self.value)
         self.update()
 
     def set_min_max(self, min_val: float, max_val: float):

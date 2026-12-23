@@ -288,6 +288,10 @@ class ClockWidget(Widget):
     # ------------------------------------------------------------------
     # Menu / Thuộc tính
     # ------------------------------------------------------------------
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import bbox_marker_specs
+        return bbox_marker_specs(self, self.rect())
+
     def get_context_menu(self) -> QMenu:
         menu = super().get_context_menu()
         if self._is_design_mode_active():

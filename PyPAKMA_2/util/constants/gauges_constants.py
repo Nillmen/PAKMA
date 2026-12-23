@@ -232,6 +232,7 @@ ATTR_XINC = "xinc"
 ATTR_YINC = "yinc"
 # (ATTR_GRID đã khai báo tập trung tại action_constants.py = "grid")
 ATTR_FETCHED = "fetched"
+ATTR_INVERT_Y = "invertY"
 
 # --- Graph & Plotter3D Specs ---
 GRAPH_DEFAULT_WIDTH = 220.0
@@ -385,6 +386,8 @@ PLOTTER3D_ORBIT_BTN_BORDER_INACTIVE = "#CBD5E1"
 # --- DigitGaugeDialogSheet: khoa thuoc tinh luu trong model ---
 ATTR_DOTPOS = "dotpos"
 ATTR_DIGIT = "digits"
+ATTR_DIGIT_SHOW_PREFIX = "showprefix"
+ATTR_DIGIT_PREFIX = "prefix"
 
 # --- ScaledGaugeDialogSheet: khoa thang dong ho (min/max khac gom
 # ATTR_SB_MIN/MAX cua Scrollbar du cung gia tri chuoi) ---
@@ -397,6 +400,23 @@ ATTR_GAUGE_TEXT = "text"
 # --- Image / Video empty placeholder colors ---
 COLOR_MEDIA_PLACEHOLDER_BORDER = "#94A3B8"
 COLOR_MEDIA_PLACEHOLDER_TEXT = "#64748B"
+
+# --- Bitmap Mask (visual skinning for Vector/Arrow/Shape widgets) ---
+ATTR_MASK_SOURCE = "masksource"
+ATTR_MASK_MODE = "maskmode"
+ATTR_MASK_FIT = "maskfit"
+ATTR_MASK_THICKNESS = "maskthickness"
+ATTR_MASK_ANGLE = "maskangle"
+ATTR_MASK_UPRIGHT = "maskupright"
+ATTR_MASK_TINT = "masktint"
+
+MASK_MODE_REPLACE = "replace"
+MASK_MODE_CLIP = "clip"
+MASK_MODE_OVERLAY = "overlay"
+
+MASK_FIT_STRETCH = "stretch"
+MASK_FIT_PROPORTIONAL = "proportional"
+MASK_FIT_TILE = "tile"
 
 # --- Touchpad classic scrollbar & pad chrome colors ---
 TOUCHPAD_COLOR_FRAME_BORDER = "#808080"

@@ -42,8 +42,12 @@ POINT_MODES: Tuple[str, ...] = (
     MODE_RELTO,
 )
 REF_POINTS: Tuple[str, ...] = ("P1", "P2")
-# Các điểm neo hình học trực tiếp trên vật Animation (ngoài P1/P2/P3)
-ANCHOR_REF_POINTS: Tuple[str, ...] = ("Center", "Top", "Bottom", "Left", "Right")
+# Các điểm neo hình học trực tiếp trên vật Animation (đủ 9 điểm hộp bao/vành + End cho chuỗi vectơ)
+ANCHOR_REF_POINTS: Tuple[str, ...] = (
+    "Center", "TopLeft", "Top", "TopRight",
+    "Left", "Right", "BottomLeft", "Bottom", "BottomRight",
+    "End",
+)
 ANCHOR_REF_POINTS_LOWER = frozenset(p.lower() for p in ANCHOR_REF_POINTS)
 
 # Tham chiếu trực tiếp thuộc tính đối tượng hoạt hình trong var_x / var_y: "<Ball>.centerx"
@@ -111,13 +115,17 @@ def _eval_var_scaled(
     factor: float,
     eval_var: Optional[Callable[[str], Optional[float]]],
     flip_y: bool = False,
+    is_x: bool = True,
 ) -> Optional[float]:
     """Đánh giá biến mô hình * factor (None nếu không gắn biến hoặc chưa có trị)."""
     name = (var_name or "").strip()
     if not name or not callable(eval_var):
         return None
     try:
-        val = eval_var(name)
+        if getattr(eval_var, "_accepts_axis", False):
+            val = eval_var(name, is_x=is_x)
+        else:
+            val = eval_var(name)
         if val is None:
             return None
         v = float(val)
@@ -132,17 +140,44 @@ def _eval_var_scaled(
 def _polar_delta(
     binding: PointBinding,
     eval_var: Optional[Callable[[str], Optional[float]]],
+    coord_frame=None,
 ) -> Tuple[float, float]:
-    """Vector cực (dx, dy) trong hệ scene (Y hướng xuống) có hỗ trợ biến * factor."""
-    r_dyn = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False)
+    """Vector cực (dx, dy) trong hệ scene (Y hướng xuống) có hỗ trợ biến * factor và CoordFrame."""
+    r_dyn = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False, is_x=True)
+    phi_dyn = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=False, is_x=False)
+    use_frame = (coord_frame is not None and not getattr(coord_frame, "is_screen", True))
+    if use_frame and (r_dyn is not None or phi_dyn is not None):
+        r_u, phi_u = coord_frame.polar_from_scene(
+            binding.r * math.cos(binding.phi),
+            binding.r * math.sin(binding.phi),
+        )
+        r_use = r_dyn if r_dyn is not None else r_u
+        phi_use = (phi_dyn + math.radians(binding.phi0)) if phi_dyn is not None else phi_u
+        return coord_frame.polar_to_scene(r_use, phi_use)
     r = r_dyn if r_dyn is not None else binding.r
-    phi_dyn = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=False)
     if phi_dyn is not None:
         # Biến góc phi theo hệ Y-lên (radian) + Phi0 (độ) -> lật dấu sang scene.
         phi = -(phi_dyn + math.radians(binding.phi0))
     else:
         phi = binding.phi
     return (r * math.cos(phi), r * math.sin(phi))
+
+
+def _eval_cartesian_var_delta(
+    binding: PointBinding,
+    eval_var: Optional[Callable[[str], Optional[float]]],
+    coord_frame=None,
+) -> Tuple[Optional[float], Optional[float]]:
+    """Đánh giá (var_x*factor_x, var_y*factor_y) đã quy đổi sang độ dời Scene px (Y xuống)."""
+    use_frame = (coord_frame is not None and not getattr(coord_frame, "is_screen", True))
+    vx = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False, is_x=True)
+    vy = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=(not use_frame), is_x=False)
+    if use_frame:
+        if vx is not None:
+            vx = coord_frame.delta_to_scene(vx, 0.0)[0]
+        if vy is not None:
+            vy = coord_frame.delta_to_scene(0.0, vy)[1]
+    return vx, vy
 
 
 def resolve_point(
@@ -152,41 +187,37 @@ def resolve_point(
     null_point: Optional[Tuple[float, float]] = None,
     sibling_point: Optional[Tuple[float, float]] = None,
     eval_var: Optional[Callable[[str], Optional[float]]] = None,
+    coord_frame=None,
 ) -> Tuple[float, float]:
-    """Trả toạ độ tuyệt đối của điểm.
+    """Trả toạ độ tuyệt đối (Scene px, Y xuống) của điểm.
 
-    ``lookup(target, ref_point)`` trả toạ độ tuyệt đối của điểm P1/P2 của vật
-    được tham chiếu (hoặc None nếu không tìm thấy). ``current`` là toạ độ hiện
-    tại của điểm (dùng cho fixed/const form hoặc khi tham chiếu hỏng).
-    ``null_point`` là mốc quy chiếu cho chế độ Displace/Polar tuyệt đối
-    (None = gốc (0, 0)). ``eval_var(name)`` đánh giá biến mô hình ở bước chạy
-    hiện tại (khi ``var_x``/``var_y`` được gắn kiểu PAKMA 2002).
-
-    Chế độ Absolute kiểu PAKMA (hộp thoại "Attributes"):
-      - Hằng số (Cartesian, không displace): toạ độ tuyệt đối (x, y).
-      - Displace (Cartesian): ``null_point + (dx, dy)`` (khoảng dời so với mốc).
-      - Biến mô hình (Cartesian): ``null_point + (var_x*factor_x, -var_y*factor_y)``.
-      - Polar (r, phi): ``null_point + (r*cos(phi), r*sin(phi))``.
-
-    ``sibling_point`` là toạ độ điểm ĐỐI DIỆN của CÙNG phần tử, dùng cho chế
-    độ "Rel. to P2/P1" (``MODE_RELTO``): điểm = sibling + (dx,dy)/(r,phi).
+    Khi truyền ``coord_frame`` (khác Screen):
+      - Chế độ ``Absolute`` không có ``null_point`` lấy gốc ``(frame.ox, frame.oy)``.
+      - Các biến động ``var_x*factor_x``, ``var_y*factor_y`` và cực ``Polar`` có biến
+        được quy đổi qua ``coord_frame.delta_to_scene`` / ``polar_to_scene``.
+      - Điểm mốc tham chiếu của vật khác (``lookup``) giữ nguyên vị trí Scene px thật.
+      - Các hằng số tĩnh trong ``binding`` đã được lưu sẵn theo Scene px.
     """
+    use_frame = (coord_frame is not None and not getattr(coord_frame, "is_screen", True))
     if binding.mode == MODE_RELTO:
         base = sibling_point if sibling_point is not None else current
         if binding.polar:
-            ox, oy = _polar_delta(binding, eval_var)
+            ox, oy = _polar_delta(binding, eval_var, coord_frame=coord_frame)
             return (base[0] + ox, base[1] + oy)
-        vx = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False)
-        vy = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=True)
+        vx, vy = _eval_cartesian_var_delta(binding, eval_var, coord_frame=coord_frame)
         return (base[0] + (vx if vx is not None else binding.dx),
                 base[1] + (vy if vy is not None else binding.dy))
     if binding.is_absolute:
-        base = null_point if null_point is not None else (0.0, 0.0)
+        if null_point is not None:
+            base = null_point
+        elif use_frame:
+            base = (float(coord_frame.ox), float(coord_frame.oy))
+        else:
+            base = (0.0, 0.0)
         if binding.polar:
-            ox, oy = _polar_delta(binding, eval_var)
+            ox, oy = _polar_delta(binding, eval_var, coord_frame=coord_frame)
             return (base[0] + ox, base[1] + oy)
-        vx = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False)
-        vy = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=True)
+        vx, vy = _eval_cartesian_var_delta(binding, eval_var, coord_frame=coord_frame)
         rx = (base[0] + vx) if vx is not None else (
             (base[0] + binding.dx) if binding.displace else binding.x)
         ry = (base[1] + vy) if vy is not None else (
@@ -197,10 +228,9 @@ def resolve_point(
         if base is None:
             return current
         if binding.polar and binding.has_variable:
-            ox, oy = _polar_delta(binding, eval_var)
+            ox, oy = _polar_delta(binding, eval_var, coord_frame=coord_frame)
             return (base[0] + ox, base[1] + oy)
-        vx = _eval_var_scaled(binding.var_x, binding.factor_x, eval_var, flip_y=False)
-        vy = _eval_var_scaled(binding.var_y, binding.factor_y, eval_var, flip_y=True)
+        vx, vy = _eval_cartesian_var_delta(binding, eval_var, coord_frame=coord_frame)
         return (base[0] + (vx if vx is not None else binding.dx),
                 base[1] + (vy if vy is not None else binding.dy))
     return current
@@ -456,6 +486,7 @@ def resolve_point_live(
     visiting: Optional[set] = None,
     geometry=None,
     eval_var: Optional[Callable[[str], Optional[float]]] = None,
+    coord_frame=None,
 ) -> Tuple[float, float]:
     """Giải toạ độ tuyệt đối của điểm P1/P2 từ property bag (bản LIVE).
 
@@ -481,11 +512,20 @@ def resolve_point_live(
             other = (binding.ref_point or "").strip().upper()
             if not other or other == this:
                 other = "P2" if this == "P1" else "P1"
-            sibling = resolve_point_live(model, other, lookup, visiting, geometry, eval_var=eval_var)
-            return resolve_point(binding, lookup, current, sibling_point=sibling, eval_var=eval_var)
-        return resolve_point(binding, lookup, current,
-                             null_point=null_point_value(model, point, lookup),
-                             eval_var=eval_var)
+            sibling = resolve_point_live(
+                model, other, lookup, visiting, geometry,
+                eval_var=eval_var, coord_frame=coord_frame,
+            )
+            return resolve_point(
+                binding, lookup, current, sibling_point=sibling,
+                eval_var=eval_var, coord_frame=coord_frame,
+            )
+        null_pt = null_point_value(model, point, lookup) if binding.mode == MODE_ABSOLUTE else None
+        return resolve_point(
+            binding, lookup, current,
+            null_point=null_pt,
+            eval_var=eval_var, coord_frame=coord_frame,
+        )
     finally:
         visiting.discard(key)
 
@@ -495,12 +535,13 @@ def resolve_points(
     lookup: Callable[[str, str], Optional[Tuple[float, float]]],
     geometry=None,
     eval_var: Optional[Callable[[str], Optional[float]]] = None,
+    coord_frame=None,
 ) -> Tuple[Tuple[float, float], Tuple[float, float]]:
     """Giải 2 điểm (P1, P2) của model theo adapter ``geometry`` (bản LIVE)."""
     geometry = geometry or BBOX
     visiting: set = set()
-    p1 = resolve_point_live(model, "P1", lookup, visiting, geometry, eval_var=eval_var)
-    p2 = resolve_point_live(model, "P2", lookup, visiting, geometry, eval_var=eval_var)
+    p1 = resolve_point_live(model, "P1", lookup, visiting, geometry, eval_var=eval_var, coord_frame=coord_frame)
+    p2 = resolve_point_live(model, "P2", lookup, visiting, geometry, eval_var=eval_var, coord_frame=coord_frame)
     return p1, p2
 
 

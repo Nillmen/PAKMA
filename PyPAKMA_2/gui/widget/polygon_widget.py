@@ -101,6 +101,9 @@ class PolygonWidget(Widget):
     point_geometry_kind = "poly"
     # Đa giác hỗ trợ chọn điểm neo riêng gồm Center và từng đỉnh P1..PN.
     uses_self_anchor = True
+    supports_image_mask = True
+    mask_kind = "shape"
+    mask_supports_clip = True
 
     def __init__(self, name: str = f"{SHAPE_PREFIX_POLYGON}1", parent=None,
                  width: float = POLYGON_DEFAULT_WIDTH, height: float = POLYGON_DEFAULT_HEIGHT):
@@ -188,6 +191,22 @@ class PolygonWidget(Widget):
             if 0 <= idx < len(pts):
                 return self.mapToScene(pts[idx])
         return super().get_anchor_scene_pos(anchor)
+
+    def relative_ref_points(self) -> list:
+        """Đa giác: đủ các đỉnh P1..PN cộng 9 điểm hộp bao chuẩn."""
+        verts = [(p, p) for p in (getattr(self, "point_names", ()) or ())]
+        box = [
+            ("Center", "Center"),
+            ("TopLeft", "TopLeft"),
+            ("Top", "Top"),
+            ("TopRight", "TopRight"),
+            ("Left", "Left"),
+            ("Right", "Right"),
+            ("BottomLeft", "BottomLeft"),
+            ("Bottom", "Bottom"),
+            ("BottomRight", "BottomRight"),
+        ]
+        return verts + box
 
     def uses_vertex_formulas(self) -> bool:
         """True nếu đa giác đang cấu hình công thức riêng theo từng đỉnh (Vertices)."""
@@ -420,6 +439,8 @@ class PolygonWidget(Widget):
         """Nạp hình học từ model; luôn giữ nguyên đỉnh đã lưu (không tự co giãn kép theo khung tạm)."""
         self._preview_points = None
         self._preview_is_closed = None
+        self._mask_embed_cache = None
+        self._mask_prepared_cache = None
         if hasattr(self, "model") and self.model:
             self._scaling_points = True
             try:
@@ -548,6 +569,7 @@ class PolygonWidget(Widget):
         self._hover_edge = -1
         for h in self.handles:
             h.setVisible(False)
+        self._sync_point_markers()
         self.update()
 
     def end_vertex_edit(self):
@@ -561,6 +583,7 @@ class PolygonWidget(Widget):
         self._hover_edge = -1
         self.setCursor(Qt.CursorShape.ArrowCursor)
         self._update_handles_visibility()
+        self._sync_point_markers()
         self.update()
 
     def _update_hover(self, local: QPointF):
@@ -581,6 +604,7 @@ class PolygonWidget(Widget):
             self.setCursor(Qt.CursorShape.CrossCursor)
         else:
             self.setCursor(Qt.CursorShape.ArrowCursor)
+        self._sync_point_markers()
         self.update()
 
     def _insert_vertex_at_edge(self, edge_index: int, point: pg.Point) -> int:
@@ -696,6 +720,7 @@ class PolygonWidget(Widget):
         pts[index] = QPointF(local)
         self._write_points(pts)
         self._sync_bounds_to_points()
+        self._sync_point_markers()
 
     def _finish_vertex_drag(self):
         old = self._drag_state
@@ -902,32 +927,55 @@ class PolygonWidget(Widget):
 
         poly = self.get_points()
 
-        # 1. Vẽ thân đa giác
+        # 1. Vẽ thân đa giác / Bitmap Mask
+        from gui.util.bitmap_mask import resolve_active_mask, paint_shape_mask
+        from util.constants import MASK_MODE_CLIP, MASK_MODE_OVERLAY
+        mask_pm, mask_spec = resolve_active_mask(self)
+
         fill_col = self.color if self.color else QColor(POLYGON_COLOR_FILL)
-        painter.setBrush(QBrush(fill_col) if is_filled(self.model) else Qt.BrushStyle.NoBrush)
         border_col = (
             get_color(self.model, ATTR_BORDER_COLOR, None)
             or get_color(self.model, "bordercolor", None)
             or QColor(POLYGON_COLOR_BORDER)
         )
         pen_w = border_width(self.model, POLYGON_BORDER_WIDTH)
-        if pen_w > 0:
+
+        def _make_poly_pen():
+            if pen_w <= 0:
+                return QPen(Qt.PenStyle.NoPen)
             from util.dash_utils import parse_dash_pattern
             from util.constants import ATTR_DASHES
-            poly_pen = QPen(border_col, pen_w)
+            p = QPen(border_col, pen_w)
             dashes_str = self.model.get_string(ATTR_DASHES, "") if hasattr(self, "model") and self.model else ""
             if dashes_str:
                 dp = parse_dash_pattern(dashes_str)
                 if dp:
-                    poly_pen.setDashPattern(dp)
-            painter.setPen(poly_pen)
-        else:
-            painter.setPen(Qt.PenStyle.NoPen)
+                    p.setDashPattern(dp)
+            return p
 
-        if self._is_closed():
-            painter.drawPolygon(poly)
-        else:
-            painter.drawPolyline(poly)
+        if mask_pm is None or mask_spec.mode == MASK_MODE_OVERLAY:
+            painter.setBrush(QBrush(fill_col) if is_filled(self.model) else Qt.BrushStyle.NoBrush)
+            painter.setPen(_make_poly_pen())
+            if self._is_closed():
+                painter.drawPolygon(poly)
+            else:
+                painter.drawPolyline(poly)
+
+        if mask_pm is not None:
+            target_r = poly.boundingRect() if not poly.isEmpty() else self.rect()
+            clip_p = None
+            if mask_spec.mode == MASK_MODE_CLIP and not poly.isEmpty():
+                clip_p = QPainterPath()
+                clip_p.addPolygon(poly)
+                clip_p.closeSubpath()
+            paint_shape_mask(painter, self, mask_pm, mask_spec, target_r, clip_path=clip_p)
+            if mask_spec.mode == MASK_MODE_CLIP and pen_w > 0:
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(_make_poly_pen())
+                if self._is_closed():
+                    painter.drawPolygon(poly)
+                else:
+                    painter.drawPolyline(poly)
 
         # 2. Khi được chọn
         if self.isSelected():
@@ -979,6 +1027,22 @@ class PolygonWidget(Widget):
             painter.drawRect(QRectF(p.x() - half, p.y() - half,
                                     POLYGON_VERTEX_HANDLE_SIZE, POLYGON_VERTEX_HANDLE_SIZE))
 
+    def collect_point_marker_specs(self) -> list:
+        from gui.widget.point_marker_overlay import polygon_marker_specs
+        poly = self.get_points()
+        hot_index = (
+            (self._drag_index if self._drag_index >= 0 else self._hover_index)
+            if self._vertex_edit_mode else -1
+        )
+        pts_list = [poly.at(i) for i in range(poly.count())]
+        return polygon_marker_specs(
+            self,
+            pts_list,
+            closed=self._is_closed(),
+            highlight_index=hot_index,
+            draw_dots=not self._vertex_edit_mode,
+        )
+
     def create_property_dialog(self, parent=None):
         """Tạo hộp thoại thuộc tính đa tab cho PolygonWidget (Ort, Winkel, Farb,
         Coordinate system).
@@ -987,11 +1051,13 @@ class PolygonWidget(Widget):
         from gui.dlg.property_dialog import PropertyDialog
         from gui.dlg.ort_sheet import OrtSheet
         from gui.dlg.farb_sheet import FarbSheet
+        from gui.dlg.bitmap_mask_sheet import BitmapMaskSheet
         from gui.dlg.coordinate_system_sheet import CoordinateSystemSheet
 
         pd = PropertyDialog(self.model, parent=parent, widget=self)
         # Tab Geometry thống nhất: bảng Points (P1..PN) mặc định + 1 điểm & Kích thước.
         pd.add_sheet(OrtSheet(pd))
         pd.add_sheet(FarbSheet(pd))
+        pd.add_sheet(BitmapMaskSheet(pd))
         pd.add_sheet(CoordinateSystemSheet(pd))
         return pd

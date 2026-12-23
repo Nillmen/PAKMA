@@ -289,3 +289,79 @@ def test_touchpad_engine_dispatch_bridge_and_valuex_valuey_refs():
     assert fake.vars["vx_var"] == pytest.approx(6.0)
     assert fake.vars["vy_var"] == pytest.approx(-2.0)
     assert "pad1" in fake.rule_engine.notified
+
+
+def test_touchpad_invert_y_auto_for_jpakma_and_dialog_sheet(qtbot):
+    """Tệp JPAKMA cũ tự bật invertY (Y-xuống); tệp PyPAKMA 2 giữ Y-lên; checkbox chỉ ghi khi đổi."""
+    from pathlib import Path
+    from conftest import FakeOwner
+    from gui.dlg.touchpad_dialog_sheet import TouchpadDialogSheet
+    from gui.graph_view import GraphView
+    from model.document import Document
+    from model.document_reader import DocumentReader
+    from util.constants import ATTR_INVERT_Y, ATTR_YMIN, ATTR_YMAX, ATTR_XMIN, ATTR_XMAX
+
+    # 1. File mới của PyPAKMA 2 -> Y-lên (invertY = False)
+    doc_new = Document()
+    tp = TouchpadWidget("pad_new")
+    tp.model.put(ATTR_XMIN, 0.0)
+    tp.model.put(ATTR_XMAX, 1.0)
+    tp.model.put(ATTR_YMIN, 0.0)
+    tp.model.put(ATTR_YMAX, 1.0)
+    scene = put_on_scene(tp)
+    scene.document = doc_new
+    scene.is_design_mode = False
+    assert tp.is_y_inverted() is False
+    pad_r = tp.get_pad_rect()
+    assert tp.pos_to_val(QPointF(pad_r.center().x(), pad_r.top()))[1] == pytest.approx(1.0)
+
+    # 2. File JPAKMA gốc -> tự hiểu Y-xuống (invertY = True), không cần ghi khóa vào model
+    doc_legacy = Document()
+    doc_legacy.creator = "JPAKMA 1.34.2"
+    scene.document = doc_legacy
+    assert tp.is_y_inverted() is True
+    assert not tp.model.contains(ATTR_INVERT_Y)
+    # Mép trên = 0.0 (ymin), mép dưới = 1.0 (ymax)
+    assert tp.pos_to_val(QPointF(pad_r.center().x(), pad_r.top()))[1] == pytest.approx(0.0)
+    assert tp.pos_to_val(QPointF(pad_r.center().x(), pad_r.bottom()))[1] == pytest.approx(1.0)
+    assert tp.val_to_pos(0.5, 0.0).y() == pytest.approx(pad_r.top())
+    # Nút mũi tên lên giảm Y, nút mũi tên xuống tăng Y khi invertY=True
+    tp.set_value(1, 0.5)
+    v_track = tp.get_v_scrollbar_rect()
+    up_btn, down_btn, thumb_v, _bs, _uh, _th = tp._v_scrollbar_parts(v_track)
+    tp.mousePressEvent(_make_mouse_event(up_btn.center()))
+    assert tp.get_value(1) == pytest.approx(0.45)
+    tp.mousePressEvent(_make_mouse_event(down_btn.center()))
+    assert tp.get_value(1) == pytest.approx(0.5)
+
+    # 3. TouchpadDialogSheet: mở & lưu không đổi -> không ghi bẩn invertY vào file JPAKMA cũ
+    owner = FakeOwner(widget=tp)
+    qtbot.addWidget(owner)
+    sheet = TouchpadDialogSheet(owner)
+    qtbot.addWidget(sheet)
+    sheet.load_properties(tp.model)
+    assert sheet.chk_invert_y.isChecked() is True
+    sheet.save_properties(tp.model)
+    assert not tp.model.contains(ATTR_INVERT_Y)
+
+    # Bỏ tích -> ghi tường minh 0 để ghi đè mặc định JPAKMA
+    sheet.chk_invert_y.setChecked(False)
+    sheet.save_properties(tp.model)
+    assert tp.model.contains(ATTR_INVERT_Y)
+    assert tp.is_y_inverted() is False
+
+    # 4. Kiểm chứng trực tiếp trên demo-pap/kanone.pap
+    kanone = Path(__file__).resolve().parents[2] / "demo-pap" / "kanone.pap"
+    if kanone.exists():
+        doc_k = DocumentReader.read_from_file(str(kanone))
+        gv = GraphView()
+        qtbot.addWidget(gv)
+        gv.set_document(doc_k)
+        tp_k = next(it for it in gv.canvas_scene.items() if isinstance(it, TouchpadWidget))
+        assert tp_k.is_y_inverted() is True
+        pr = tp_k.get_pad_rect()
+        # Chấm lưu sẵn value1 ~= 0.19 phải nằm ở nửa trên của pad
+        assert tp_k.val_to_pos(tp_k.get_value(0), tp_k.get_value(1)).y() < pr.center().y()
+        # Kéo lên mép trên -> value1 = 0 -> vy = 70 - 0 = 70 (ngẩng cao)
+        _, v1_top = tp_k.pos_to_val(QPointF(pr.right(), pr.top()))
+        assert 70.0 - v1_top * 70.0 == pytest.approx(70.0)

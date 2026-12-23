@@ -5,7 +5,7 @@
 from PyQt6.QtWidgets import QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import (
-    QPainter, QColor, QPen, QBrush, QFont
+    QPainter, QColor, QPen, QBrush, QFont, QFontMetricsF
 )
 
 from gui.widget.gauges.abstract_gauge import AbstractGaugeWidget
@@ -20,10 +20,14 @@ from util.constants import (
     DIGIT_FONT_FAMILY_LABEL, DIGIT_FONT_SIZE_LABEL,
     ATTR_COLOR, ATTR_BORDER, ATTR_BORDER_COLOR, ATTR_CLASS, ATTR_DASHES,
     ATTR_VALUE, ATTR_DOTPOS, ATTR_DIGIT,
+    ATTR_DIGIT_SHOW_PREFIX, ATTR_DIGIT_PREFIX,
 )
 from util.dash_utils import parse_dash_pattern
 from util.shape_style import border_width
-from util.text_scale import scaled_font_size
+from util.text_scale import scaled_font_size, fit_font_size
+
+# Chuẩn hoá chữ số 1..9 -> 0 để cache fit_font_size cho phông đơn cách Consolas đạt ~100% hit.
+_DIGIT_WIDTH_MASK = str.maketrans("123456789", "000000000")
 
 
 class DigitGaugeWidget(AbstractGaugeWidget):
@@ -32,15 +36,22 @@ class DigitGaugeWidget(AbstractGaugeWidget):
     Sử dụng viền hiển thị bóng bẩy và phông chữ đơn cách Consolas rõ nét tuyệt đối.
     """
     PREFIX = GAUGE_PREFIX_DIGITAL
+    min_resize_width = 72.0
+    min_resize_height = 28.0
+    min_aspect_ratio = 1.4
+    max_aspect_ratio = 9.0
 
     def __init__(self, name: str = f"{GAUGE_PREFIX_DIGITAL}1", parent=None,
                  width: float = DIGIT_DEFAULT_WIDTH, height: float = DIGIT_DEFAULT_HEIGHT):
-        init_unit = self.model.get_string("unit", "") if hasattr(self, "model") and self.model else ""
         super().__init__(
             name=name, parent=parent, width=width, height=height,
             min_val=-999999.0, max_val=999999.0,
-            default_val=DIGIT_DEFAULT_VALUE, unit=init_unit
+            default_val=DIGIT_DEFAULT_VALUE, unit=""
         )
+        if hasattr(self, "model") and self.model:
+            self.unit = self.model.get_string("unit", "")
+        self.show_prefix = False
+        self.prefix = ""
         self.fill_color = QColor(DIGIT_COLOR_BG)
         self.border_color = QColor(DIGIT_COLOR_BORDER)
         self.border_width = 1.5
@@ -65,6 +76,8 @@ class DigitGaugeWidget(AbstractGaugeWidget):
         super().update_from_model()
         if hasattr(self, "model") and self.model:
             self.unit = self.model.get_string("unit", "")
+            self.show_prefix = bool(self.model.get_bool(ATTR_DIGIT_SHOW_PREFIX, False))
+            self.prefix = self.model.get_string(ATTR_DIGIT_PREFIX, "")
         self.update()
 
     def create_property_dialog(self, parent=None):
@@ -127,33 +140,89 @@ class DigitGaugeWidget(AbstractGaugeWidget):
             painter.setBrush(QBrush(sel_fill))
             painter.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6.0, 6.0)
 
-        # 3. Mặt kính đen lùi vào bên trong
-        inner_rect = r.adjusted(4, 4, -4, -4)
+        # 3. Mặt kính đen lùi vào bên trong theo tỉ lệ khung
+        bezel = max(2.0, min(6.0, min(r.width(), r.height()) * 0.08))
+        inner_rect = r.adjusted(bezel, bezel, -bezel, -bezel)
         painter.setBrush(QBrush(QColor(DIGIT_COLOR_SCREEN)))
         painter.setPen(QPen(QColor(DIGIT_COLOR_INNER_BORDER), 1.0))
         painter.drawRoundedRect(inner_rect, 4.0, 4.0)
 
-        # 4. Nhãn mô tả và đơn vị ở hàng trên (chỉ hiển thị nếu có cấu hình 'text' trong model)
-        text = self.model.get("text", "")
-        if text or self.unit:
-            painter.setFont(QFont(DIGIT_FONT_FAMILY_LABEL, scaled_font_size(DIGIT_FONT_SIZE_LABEL, r.height(), DIGIT_DEFAULT_HEIGHT), QFont.Weight.Bold))
-            painter.setPen(QPen(QColor(DIGIT_COLOR_LABEL)))
-            lh = painter.fontMetrics().height()
-            if text:
-                painter.drawText(QRectF(inner_rect.left() + 6, inner_rect.top() + 2, inner_rect.width() - 50, lh),
-                                 Qt.AlignmentFlag.AlignLeft, str(text))
-            if self.unit:
-                painter.drawText(QRectF(inner_rect.right() - 40, inner_rect.top() + 2, 36, lh),
-                                 Qt.AlignmentFlag.AlignRight, self.unit)
+        pad_x = max(4.0, min(10.0, inner_rect.width() * 0.06))
+        pad_y = max(2.0, min(6.0, inner_rect.height() * 0.06))
 
-        # 5. Giá trị số hiển thị LED phát quang màu lục sáng
-        painter.setFont(QFont(DIGIT_FONT_FAMILY, scaled_font_size(DIGIT_FONT_SIZE, r.height(), DIGIT_DEFAULT_HEIGHT), QFont.Weight.Bold))
-        painter.setPen(QPen(QColor(DIGIT_COLOR_TEXT)))
-        dotpos = int(self.model.get("dotpos", 3)) if hasattr(self, "model") and self.model else 3
-        digits = int(self.model.get("digits", 5)) if hasattr(self, "model") and self.model else 5
+        # 4. Nhãn mô tả và đơn vị ở hàng trên (chỉ dành khoảng trống khi có text hoặc unit)
+        text = str(self.model.get("text", "") or "") if hasattr(self, "model") and self.model else ""
+        unit_str = str(self.unit or "")
+        header_h = 0.0
+        if text or unit_str:
+            max_hdr_h = max(9.0, inner_rect.height() * 0.32)
+            base_hdr_fs = scaled_font_size(
+                DIGIT_FONT_SIZE_LABEL, inner_rect.height(), DIGIT_DEFAULT_HEIGHT - 8.0, min_size=5
+            )
+            sample_hdr = f"{text} {unit_str}".strip()
+            hdr_fs = fit_font_size(
+                DIGIT_FONT_FAMILY_LABEL, sample_hdr,
+                max(20.0, inner_rect.width() - 2.0 * pad_x), max_hdr_h,
+                base_hdr_fs, weight=QFont.Weight.Bold, min_size=5
+            )
+            hdr_font = QFont(DIGIT_FONT_FAMILY_LABEL, hdr_fs, QFont.Weight.Bold)
+            painter.setFont(hdr_font)
+            painter.setPen(QPen(QColor(DIGIT_COLOR_LABEL)))
+            fm_hdr = QFontMetricsF(hdr_font)
+            lh = fm_hdr.height()
+            header_h = lh + pad_y * 0.5
+            unit_w = (fm_hdr.horizontalAdvance(unit_str) + 4.0) if unit_str else 0.0
+            gap = 4.0 if (text and unit_str) else 0.0
+            avail_text_w = max(0.0, inner_rect.width() - 2.0 * pad_x - unit_w - gap)
+            if text and avail_text_w > 4.0:
+                elided = fm_hdr.elidedText(text, Qt.TextElideMode.ElideRight, avail_text_w)
+                painter.drawText(
+                    QRectF(inner_rect.left() + pad_x, inner_rect.top() + pad_y, avail_text_w, lh),
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    elided,
+                )
+            if unit_str:
+                draw_uw = min(unit_w, max(0.0, inner_rect.width() - 2.0 * pad_x))
+                painter.drawText(
+                    QRectF(inner_rect.right() - pad_x - draw_uw, inner_rect.top() + pad_y, draw_uw, lh),
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                    unit_str,
+                )
+
+        # 5. Giá trị số hiển thị LED phát quang (kèm tiền tố tuỳ chọn vd "x = ...")
+        dotpos = int(self.model.get(ATTR_DOTPOS, 3)) if hasattr(self, "model") and self.model else 3
+        digits = int(self.model.get(ATTR_DIGIT, 5)) if hasattr(self, "model") and self.model else 5
         post_dec = max(0, digits - dotpos)
         val_str = f"{self.value:.{post_dec}f}"
-        val_rect = QRectF(inner_rect.left(), inner_rect.top() + 12, inner_rect.width() - 8, inner_rect.height() - 14)
-        painter.drawText(val_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, val_str)
+
+        show_prefix = (
+            bool(self.model.get_bool(ATTR_DIGIT_SHOW_PREFIX, self.show_prefix))
+            if hasattr(self, "model") and self.model
+            else bool(self.show_prefix)
+        )
+        prefix_str = (
+            self.model.get_string(ATTR_DIGIT_PREFIX, self.prefix)
+            if hasattr(self, "model") and self.model
+            else self.prefix
+        )
+        display_str = f"{prefix_str}{val_str}" if (show_prefix and prefix_str) else val_str
+
+        val_top = inner_rect.top() + pad_y + header_h
+        val_rect = QRectF(
+            inner_rect.left() + pad_x,
+            val_top,
+            max(8.0, inner_rect.width() - 2.0 * pad_x),
+            max(8.0, inner_rect.bottom() - pad_y - val_top),
+        )
+        max_fs = max(6, int(round(val_rect.height() * 0.80)))
+        led_fs = fit_font_size(
+            DIGIT_FONT_FAMILY, display_str.translate(_DIGIT_WIDTH_MASK),
+            val_rect.width(), val_rect.height(),
+            max_fs, weight=QFont.Weight.Bold, min_size=5,
+        )
+        painter.setFont(QFont(DIGIT_FONT_FAMILY, led_fs, QFont.Weight.Bold))
+        painter.setPen(QPen(QColor(DIGIT_COLOR_TEXT)))
+        align_h = Qt.AlignmentFlag.AlignHCenter if (show_prefix and prefix_str) else Qt.AlignmentFlag.AlignRight
+        painter.drawText(val_rect, align_h | Qt.AlignmentFlag.AlignVCenter, display_str)
 
         painter.restore()

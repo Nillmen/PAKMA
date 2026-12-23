@@ -3,14 +3,26 @@
 Khởi tạo ứng dụng QApplication, nạp stylesheet và hiển thị MainFrame.
 """
 import os
+import sys
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QFont
 from gui.main_frame import MainFrame
 from gui.dlg.dialog_scroll_fit import (install_group_title_clearance,
                                         install_input_height_fit)
-from util.resource_manager import apply_app_stylesheet, apply_light_palette
+from util.resource_manager import apply_app_stylesheet, apply_light_palette, get_app_icon
 from util.constants import APP_QT_STYLE, APP_FONT_FAMILY
 from util.app_settings import AppSettings
+
+
+def _set_windows_app_user_model_id(app_id: str = "PAKMA.PyPAKMA") -> None:
+    """Gan AppUserModelID tren Windows de Taskbar hien dung icon PyPAKMA thay vi icon Python."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+    except Exception:
+        pass
 
 
 class PakmaApplication(QApplication):
@@ -19,11 +31,17 @@ class PakmaApplication(QApplication):
     Tương ứng với de.uniwuerzburg.physik.pakma.gui.Application trong Java gốc.
     """
     def __init__(self, args):
+        _set_windows_app_user_model_id()
         super().__init__(args)
         self.main_frame = None
         self.setup()
 
     def setup(self):
+        # Gan bieu tuong ung dung cap QApplication de cua so chinh va moi hop thoai deu ke thua
+        app_icon = get_app_icon()
+        if not app_icon.isNull():
+            self.setWindowIcon(app_icon)
+
         # Ep kieu Fusion + khoa font mac dinh TRUOC khi tao widget de giao dien
         # render dong nhat moi may (khong phu thuoc native style Windows accent/DPI).
         self.setStyle(APP_QT_STYLE)

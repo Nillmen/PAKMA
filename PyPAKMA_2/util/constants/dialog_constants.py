@@ -469,6 +469,7 @@ ERR_NUMERIC_NOT_NUMBER = "Must be a number"
 
 # --- ButtonDialogSheet: tieu de tab (English fallback cho tr()) + khoa icon ---
 TAB_PROPERTIES = "Properties"
+TAB_MASK = "Mask"
 ATTR_ICON = "iconfile"
 
 # --- OnChangeScriptSheet: khoa luu kich ban su kien trong model ---

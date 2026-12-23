@@ -34,7 +34,7 @@ from util.constants import (
     POLYGON_MAX_POINTS,
     POLYGON_MIN_POINTS,
 )
-from util.coord_convention import y_scene_to_user
+from util.coord_convention import CoordFrame
 from util.i18n import tr
 from util.math_util import format_number
 from util.point_binding import point_attr
@@ -124,6 +124,14 @@ class PolygonFormulaVerticesPanel(QWidget):
     # ------------------------------------------------------------------
     def _owner_widget(self):
         return self.ort_sheet._resolve_owner_widget() if self.ort_sheet else None
+
+    def _active_frame(self) -> CoordFrame:
+        if self.ort_sheet is not None and hasattr(self.ort_sheet, "active_coord_frame"):
+            return self.ort_sheet.active_coord_frame()
+        w = self._owner_widget()
+        if w is not None and hasattr(w, "_coord_frame"):
+            return w._coord_frame()
+        return CoordFrame.screen()
 
     def _clear_rows(self):
         for _pt, ex, ey, _rx, _ry in self._rows:
@@ -247,10 +255,11 @@ class PolygonFormulaVerticesPanel(QWidget):
         grid.setColumnStretch(1, 1)
         self._detail_stack.addWidget(page)
 
-        user_y = y_scene_to_user(sy)
-        ex.set_current_value(sx)
+        frame = self._active_frame()
+        user_x, user_y = frame.from_scene(sx, sy)
+        ex.set_current_value(user_x)
         ey.set_current_value(user_y)
-        ex.setText(term_x if term_x else format_number(sx))
+        ex.setText(term_x if term_x else format_number(user_x))
         ey.setText(term_y if term_y else format_number(user_y))
         ex.normalize_self_refs()
         ey.normalize_self_refs()
@@ -381,9 +390,59 @@ class PolygonFormulaVerticesPanel(QWidget):
             return
         self.preview_live()
 
+    def on_coordsys_changed(self, old_frame: CoordFrame, new_frame: CoordFrame):
+        """Quy đổi tọa độ số tĩnh của các đỉnh từ old_frame -> scene -> new_frame; giữ công thức."""
+        if not self._rows:
+            return
+        prev_loading = self._loading
+        self._loading = True
+        has_formula = False
+        try:
+            for i, (_pt, ex, ey, _rx, _ry) in enumerate(self._rows):
+                meta = self._loaded_meta[i] if i < len(self._loaded_meta) else {}
+                base_x, base_y = self._base_pts[i] if i < len(self._base_pts) else (0.0, 0.0)
+                tx = ex.text().strip()
+                ty = ey.text().strip()
+                nx = _is_plain_number(tx)
+                ny = _is_plain_number(ty)
+                cur_ux, cur_uy = new_frame.from_scene(base_x, base_y)
+                ex.set_current_value(cur_ux)
+                ey.set_current_value(cur_uy)
+                if nx is not None:
+                    raw_x = float(meta["raw_x"]) if (tx == meta.get("tx") and "raw_x" in meta) else old_frame.to_scene(nx, 0.0)[0]
+                    new_ux = new_frame.from_scene(raw_x, 0.0)[0]
+                    ntx = format_number(new_ux)
+                    ex.blockSignals(True)
+                    ex.setText(ntx)
+                    ex.blockSignals(False)
+                    if i < len(self._loaded_meta):
+                        self._loaded_meta[i]["tx"] = ntx
+                        self._loaded_meta[i]["raw_x"] = raw_x
+                elif tx:
+                    has_formula = True
+                if ny is not None:
+                    raw_y = float(meta["raw_y"]) if (ty == meta.get("ty") and "raw_y" in meta) else old_frame.to_scene(0.0, ny)[1]
+                    new_uy = new_frame.from_scene(0.0, raw_y)[1]
+                    nty = format_number(new_uy)
+                    ey.blockSignals(True)
+                    ey.setText(nty)
+                    ey.blockSignals(False)
+                    if i < len(self._loaded_meta):
+                        self._loaded_meta[i]["ty"] = nty
+                        self._loaded_meta[i]["raw_y"] = raw_y
+                elif ty:
+                    has_formula = True
+                self._refresh_summary_row(i)
+        finally:
+            self._loading = prev_loading
+        if (has_formula and self.ort_sheet is not None
+                and self.ort_sheet.current_pos_source() == "location"
+                and self.ort_sheet.current_poly_formula_mode() == "vertices"):
+            self.preview_live()
+
     def _evaluate_ui_points(self) -> List[Tuple[float, float]]:
         widget = self._owner_widget()
-        coord_w = widget._resolve_coord_widget() if (widget is not None and hasattr(widget, "_resolve_coord_widget")) else None
+        frame = self._active_frame()
         out: List[Tuple[float, float]] = []
         for i, (_pt, ex, ey, _rx, _ry) in enumerate(self._rows):
             base_x, base_y = self._base_pts[i] if i < len(self._base_pts) else (0.0, 0.0)
@@ -394,39 +453,24 @@ class PolygonFormulaVerticesPanel(QWidget):
             num_x = _is_plain_number(tx)
             num_y = _is_plain_number(ty)
             if num_x is not None:
-                ux = float(meta["raw_x"]) if (tx == meta.get("tx") and "raw_x" in meta) else float(num_x)
-                sx_val = ux if coord_w is None else None
+                if tx == meta.get("tx") and "raw_x" in meta:
+                    fx = float(meta["raw_x"])
+                else:
+                    fx = frame.to_scene(float(num_x), 0.0)[0]
             else:
-                sx_val = None
-                ux = widget._finite_term_value(tx, {}, True) if (widget and tx) else None
+                ux = widget._finite_term_value(tx, {}, True, receiver_frame=frame) if (widget and tx) else None
+                fx = frame.to_scene(float(ux), 0.0)[0] if ux is not None else base_x
 
             if num_y is not None:
                 if ty == meta.get("ty") and "raw_y" in meta:
-                    sy_val = float(meta["raw_y"])
-                    uy = None
+                    fy = float(meta["raw_y"])
                 else:
-                    uy = float(num_y)
-                    sy_val = None
+                    fy = frame.to_scene(0.0, float(num_y))[1]
             else:
-                sy_val = None
-                uy = widget._finite_term_value(ty, {}, False) if (widget and ty) else None
+                uy = widget._finite_term_value(ty, {}, False, receiver_frame=frame) if (widget and ty) else None
+                fy = frame.to_scene(0.0, float(uy))[1] if uy is not None else base_y
 
-            if coord_w is not None and widget is not None:
-                cur_ux, cur_uy = widget._scene_to_user_pt(coord_w, base_x, base_y)
-                use_ux = float(num_x) if num_x is not None else (float(ux) if ux is not None else cur_ux)
-                use_uy = float(num_y) if num_y is not None else (float(uy) if uy is not None else cur_uy)
-                px, py = widget._user_to_scene_pt(coord_w, use_ux, use_uy)
-                out.append((float(px), float(py)))
-            else:
-                fx = float(sx_val) if sx_val is not None else (float(ux) if ux is not None else base_x)
-                if sy_val is not None:
-                    fy = float(sy_val)
-                elif uy is not None:
-                    from util.coord_convention import y_user_to_scene
-                    fy = float(y_user_to_scene(uy))
-                else:
-                    fy = base_y
-                out.append((fx, fy))
+            out.append((float(fx), float(fy)))
         return out
 
     def preview_live(self):
