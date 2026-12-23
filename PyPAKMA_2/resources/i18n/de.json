@@ -1533,7 +1533,22 @@
     "get_code_confirm_title": "Erweiterungscode ersetzen",
     "get_code_confirm_body": "Der Editor '{tab}' enthält bereits Code.\n\nDurch den aktuell erzeugten Code ersetzen?",
     "get_code_empty": "Kein erzeugter Code für {tab} gefunden.",
-    "get_code_loaded": "Aktueller Code in {tab} geladen."
+    "get_code_loaded": "Aktueller Code in {tab} geladen.",
+    "lock_banner_auto_preview": "Auto-Skript ist EIN — der Haupt-Tab Script dient nur als Vorschau (direkte Änderungen würden beim Start/Speichern überschrieben). Bearbeiten Sie unter Extensions oder wechseln Sie zum manuellen Skript.",
+    "lock_banner_ext_locked": "Schreibgeschützt (Auto-Skript EIN) — entsperren, um die 4 Extensions-Tabs zu bearbeiten (bleiben erhalten).",
+    "lock_banner_ext_unlocked": "Extensions werden bearbeitet (Auto-Skript EIN) — Code in diesen 4 Tabs wird gespeichert und beim Start automatisch eingebunden.",
+    "lock_banner_manual_locked": "Manueller Skriptmodus (Auto-Skript AUS, schreibgeschützt) — entsperren, um PASCL direkt zu bearbeiten.",
+    "lock_banner_manual_unlocked": "Manueller Skriptmodus (Auto-Skript AUS) — Änderungen im Tab Script werden direkt gespeichert und ausgeführt.",
+    "btn_edit_extensions": "In Extensions bearbeiten",
+    "tip_edit_extensions": "Zum Tab Extensions wechseln (Änderungen dort bleiben erhalten und werden automatisch eingebunden)",
+    "btn_switch_manual": "Zu manuellem Skript wechseln",
+    "tip_switch_manual": "Auto-Skript deaktivieren, damit manuelle Änderungen im Haupt-Tab Script gespeichert und ausgeführt werden",
+    "btn_reenable_auto": "Auto-Skript wieder aktivieren",
+    "tip_reenable_auto": "Auto-Skript wieder einschalten und Code aus Modell/Extensions neu erzeugen",
+    "switch_manual_title": "Zu manuellem Skript wechseln",
+    "switch_manual_confirm": "'Auto-Skript' deaktivieren, um das Haupt-Skript direkt zu bearbeiten?\n\n• Alle Änderungen im Tab Script werden gespeichert und direkt ausgeführt.\n• Spätere Änderungen im Tab Modell überschreiben dieses Skript nicht mehr automatisch, bis Sie Auto-Skript wieder aktivieren.\n• Wenn Sie nur Zusatzlogik bei aktivem Auto-Skript ergänzen möchten, nutzen Sie stattdessen den Tab Extensions.",
+    "reenable_auto_title": "Auto-Skript wieder aktivieren",
+    "reenable_auto_confirm": "'Auto-Skript' wieder einschalten?\n\nWenn das Projekt Modellblöcke oder Extensions enthält, wird das Haupt-Skript daraus neu erzeugt und überschreibt manuelle Änderungen im Haupt-Tab Script."
   },
   "events": {
     "board_title": "Ereignisboard",

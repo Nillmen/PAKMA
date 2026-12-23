@@ -1533,7 +1533,22 @@
     "get_code_confirm_title": "Replace Extension Code",
     "get_code_confirm_body": "The '{tab}' editor already contains code.\n\nReplace it with the current generated code?",
     "get_code_empty": "No generated code found for {tab}.",
-    "get_code_loaded": "Loaded current code into {tab}."
+    "get_code_loaded": "Loaded current code into {tab}.",
+    "lock_banner_auto_preview": "Auto-generate script is ON — this main Script tab is a live preview (direct edits would be overwritten on Run/Save). Edit in Extensions, or switch to Manual Script.",
+    "lock_banner_ext_locked": "Read-only (Auto-generate ON) — unlock to edit the 4 Extensions tabs (preserved across runs and saves).",
+    "lock_banner_ext_unlocked": "Editing Extensions (Auto-generate ON) — code in these 4 tabs is saved and injected automatically when running.",
+    "lock_banner_manual_locked": "Manual Script mode (Auto-generate OFF, Read-only) — unlock to edit PASCL directly.",
+    "lock_banner_manual_unlocked": "Manual Script mode (Auto-generate OFF) — edits in Script are saved and executed directly.",
+    "btn_edit_extensions": "Edit in Extensions",
+    "tip_edit_extensions": "Switch to the Extensions tab (edits there are preserved and combined with auto-generated code)",
+    "btn_switch_manual": "Switch to Manual Script",
+    "tip_switch_manual": "Turn off Auto-generate script so manual edits in the main Script tab are saved and executed",
+    "btn_reenable_auto": "Re-enable Auto-generate",
+    "tip_reenable_auto": "Turn Auto-generate script back ON and regenerate code from Model/Extensions",
+    "switch_manual_title": "Switch to Manual Script",
+    "switch_manual_confirm": "Turn off 'Auto-generate script' to edit the main Script directly?\n\n• All edits you make in the Script tab will be saved and executed.\n• Future changes in the Model tab will no longer auto-overwrite this script unless you re-enable Auto-generate.\n• If you only want to add custom logic while keeping auto-generation, use the Extensions tab instead.",
+    "reenable_auto_title": "Re-enable Auto-generate Script",
+    "reenable_auto_confirm": "Turn 'Auto-generate script' back ON?\n\nIf the project has Model blocks or Extensions, the main Script tab will be regenerated from them and overwrite manual edits in the main Script tab."
   },
   "events": {
     "board_title": "Event Board",

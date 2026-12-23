@@ -379,6 +379,15 @@ QFrame#ScriptLockBanner QLabel {
     font-weight: 500;
 }
 
+QFrame#ScriptLockBanner[lockState="auto_preview"] {
+    background-color: #EFF6FF;
+    border-bottom: 1px solid #93C5FD;
+}
+
+QFrame#ScriptLockBanner[lockState="auto_preview"] QLabel {
+    color: #1E40AF;
+}
+
 QFrame#ScriptLockBanner[lockState="unlocked"] {
     background-color: #FFFBEB;
     border-bottom: 1px solid #FCD34D;
@@ -388,10 +397,22 @@ QFrame#ScriptLockBanner[lockState="unlocked"] QLabel {
     color: #92400E;
 }
 
-QPushButton#ScriptUnlockButton {
+QPushButton#ScriptUnlockButton,
+QPushButton#ScriptModeActionButton {
     padding: 3px 10px;
     border-radius: 4px;
     font-weight: 600;
+}
+
+QPushButton#ScriptModeActionButton {
+    border: 1px solid #93C5FD;
+    background-color: #FFFFFF;
+    color: #1D4ED8;
+}
+
+QPushButton#ScriptModeActionButton:hover {
+    background-color: #DBEAFE;
+    border-color: #3B82F6;
 }
 
 /* Thanh thao tac Get current code trong tab con Extensions cua ScriptView */

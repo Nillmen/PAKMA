@@ -1533,7 +1533,22 @@
     "get_code_confirm_title": "Thay thế mã mở rộng",
     "get_code_confirm_body": "Ô '{tab}' đang có sẵn mã.\n\nBạn có muốn thay thế bằng mã hiện tại đang sinh ra không?",
     "get_code_empty": "Không tìm thấy mã nào đang sinh cho {tab}.",
-    "get_code_loaded": "Đã nạp mã hiện tại vào {tab}."
+    "get_code_loaded": "Đã nạp mã hiện tại vào {tab}.",
+    "lock_banner_auto_preview": "Chế độ Tự sinh mã (Auto-generate) đang BẬT — thẻ Script này chỉ để xem trước (sửa trực tiếp sẽ bị ghi đè khi Chạy/Lưu). Hãy sửa ở thẻ Extensions, hoặc chuyển sang kịch bản thủ công.",
+    "lock_banner_ext_locked": "Chế độ chỉ đọc (Auto-generate đang BẬT) — mở khóa để sửa 4 thẻ Extensions (mã tại đây luôn được lưu và tự ghép khi chạy).",
+    "lock_banner_ext_unlocked": "Đang sửa Extensions (Auto-generate đang BẬT) — mã trong 4 thẻ này sẽ được lưu và tự động ghép vào kịch bản khi chạy.",
+    "lock_banner_manual_locked": "Chế độ kịch bản thủ công (Auto-generate đang TẮT, chỉ đọc) — mở khóa để sửa trực tiếp mã PASCL.",
+    "lock_banner_manual_unlocked": "Chế độ kịch bản thủ công (Auto-generate đang TẮT) — mọi chỉnh sửa trong thẻ Script sẽ được lưu và chạy trực tiếp.",
+    "btn_edit_extensions": "Sửa ở Extensions",
+    "tip_edit_extensions": "Chuyển sang thẻ Extensions (mã sửa ở đó luôn được giữ lại và ghép cùng mã sinh tự động)",
+    "btn_switch_manual": "Chuyển sang sửa thủ công",
+    "tip_switch_manual": "Tắt Auto-generate script để mọi chỉnh sửa trong thẻ Script chính đều được lưu và thực thi",
+    "btn_reenable_auto": "Bật lại Auto-generate",
+    "tip_reenable_auto": "Bật lại Auto-generate script và sinh lại mã từ sơ đồ Model/Extensions",
+    "switch_manual_title": "Chuyển sang kịch bản thủ công",
+    "switch_manual_confirm": "Tắt 'Auto-generate script' để sửa trực tiếp thẻ Script chính?\n\n• Toàn bộ chỉnh sửa của bạn trong thẻ Script sẽ được lưu và chạy trực tiếp.\n• Các thay đổi về sau trên thẻ Model sẽ không tự động ghi đè lên mã này nữa (trừ khi bạn bật lại Auto-generate).\n• Nếu chỉ muốn thêm đoạn xử lý phụ mà vẫn giữ tự sinh từ Model, hãy dùng thẻ Extensions.",
+    "reenable_auto_title": "Bật lại Auto-generate script",
+    "reenable_auto_confirm": "Bật lại chế độ 'Auto-generate script'?\n\nNếu dự án có khối Model hoặc Extensions, mã ở thẻ Script chính sẽ được sinh lại từ chúng và ghi đè các chỉnh sửa thủ công trên thẻ Script chính."
   },
   "events": {
     "board_title": "Bảng Sự Kiện",

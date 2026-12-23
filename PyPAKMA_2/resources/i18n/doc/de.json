@@ -415,10 +415,10 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Skript-Tab einblenden:</b> der Reiter <b>Skript</b> ist für No-Code-Nutzer standardmäßig ausgeblendet und lässt sich jederzeit in den <b>Einstellungen</b> aktivieren.</li><li><b>Standard-Schreibschutz:</b> alle 5 Editoren (<i>Skript</i> und die 4 <i>Extensions</i>-Unterreiter) starten schreibgeschützt; zum manuellen Bearbeiten auf <b>Bearbeitung aktivieren</b> klicken und bestätigen.</li><li><b>Extensions → Skript:</b> Code in den 4 <i>Extensions</i>-Unterreitern wird beim Wechsel zurück zu <i>Skript</i> oder beim Speichern der <i>Projektoptionen</i> automatisch eingebunden (bei aktiver Auto-Generierung).</li><li><b>Editierhilfen:</b> mit <b>Aktuellen Code laden (Get current code)</b> ziehen Sie den aktiven Code des jeweiligen Unterreiters; nutzen Sie <b>Snippet einfügen...</b> (10 Vorlagen), <b>Strg+F</b> für Suchen/Ersetzen, <b>F8</b> zum Kompilieren und Doppelklick auf Fehlerzeilen in der Konsole, um direkt zu Zeile/Spalte zu springen.</li></ol>",
+          "content_html": "<ol><li><b>Skript-Tab einblenden:</b> der Reiter <b>Skript</b> ist für No-Code-Nutzer standardmäßig ausgeblendet und lässt sich jederzeit in den <b>Einstellungen</b> aktivieren.</li><li><b>Auto-Skript-Vorschau vs. Manuelles Skript:</b> solange <i>Auto-Skript</i> aktiv ist und das Projekt Modellblöcke, onChange-Handler oder Extensions enthält, bleibt der Hauptreiter <i>Skript</i> eine <b>schreibgeschützte Live-Vorschau</b> (blaues Banner), sodass Änderungen beim Ausführen/Speichern nie still überschrieben werden. Direkt im Banner stehen zwei 1-Klick-Schaltflächen bereit: <b>In Extensions bearbeiten</b> (wechselt direkt zu den 4 dauerhaft gespeicherten Unterreitern) oder <b>Auf manuelles Skript umstellen</b> (deaktiviert Auto-Skript nach Bestätigung, damit direkte Änderungen gespeichert und ausgeführt werden; jederzeit über <b>Auto-Skript wieder aktivieren</b> umkehrbar).</li><li><b>Extensions → Skript:</b> Code in den 4 <i>Extensions</i>-Unterreitern wird beim Wechsel zurück zu <i>Skript</i> oder beim Speichern der <i>Projektoptionen</i> automatisch eingebunden (bei aktiver Auto-Generierung).</li><li><b>Editierhilfen:</b> mit <b>Aktuellen Code laden (Get current code)</b> ziehen Sie den aktiven Code des jeweiligen Unterreiters; nutzen Sie <b>Snippet einfügen...</b> (10 Vorlagen im aktiven Editor), <b>Strg+F</b> für Suchen/Ersetzen, <b>F8</b> zum Kompilieren und Doppelklick auf Fehlerzeilen in der Konsole, um direkt zu Zeile/Spalte zu springen.</li></ol>",
           "items": [],
           "tips": [
-            "Häufiger Fehler: automatisch erzeugten Code direkt im Reiter Skript zu ändern — beim nächsten Lauf wird er überschrieben. Schreiben Sie Anpassungen in die 4 <i>Extensions</i>-Unterreiter oder wechseln Sie in den Projektoptionen auf <i>PASCL-Skript</i>."
+            "Moduswahl: wählen Sie <b>In Extensions bearbeiten</b>, um eigene Logik hinzuzufügen und die automatische Modellsynchronisation beizubehalten; wechseln Sie nur dann auf <b>Manuelles Skript</b>, wenn Sie das gesamte PASCL-Skript vollständig selbst pflegen möchten."
           ]
         },
         {
@@ -492,8 +492,8 @@
           "tips": []
         },
         {
-          "heading": "Schreibschutz & Aktuellen Code laden",
-          "content_html": "<p>Solange ein Projekt im automatischen Modellmodus (<i>Auto</i> / <i>ODE</i>) läuft, bleiben <b>Skript</b>, <b>Extensions</b> und das ältere <b>Event-Skript</b> schreibgeschützt. Für manuelles Skripting wählen Sie in <b>Projektoptionen → Allgemein</b> den Modus <i>PASCL-Skript</i> und nutzen <b>Aktuellen Code laden</b> als Ausgangspunkt.</p>",
+          "heading": "Auto-Skript-Vorschau, Manueller Modus & Aktuellen Code laden",
+          "content_html": "<p>Bei aktivem <b>Auto-Skript</b> bleibt der Hauptreiter <b>Skript</b> als schreibgeschützte Live-Vorschau (blaues Banner) geschützt, sodass manuelle Änderungen beim Starten oder Speichern nicht verloren gehen. Klicken Sie auf <b>In Extensions bearbeiten</b> für dauerhaft gespeicherte Erweiterungen oder auf <b>Auf manuelles Skript umstellen</b>, um direkt im Hauptskript zu arbeiten (mit <b>Auto-Skript wieder aktivieren</b> kehren Sie jederzeit zurück). In den <b>Extensions</b> holt <b>Aktuellen Code laden</b> den aktiven Code-Abschnitt als Startpunkt.</p>",
           "items": [],
           "tips": []
         }

@@ -415,10 +415,10 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Show the Script tab:</b> the <b>Script</b> tab is hidden by default to keep the interface clean for No-code users; enable it anytime under <b>Settings</b>.</li><li><b>Read-only protection by default:</b> all 5 editors (<i>Script</i> and the 4 <i>Extensions</i> sub-tabs) open read-only to protect auto-generated code; click <b>Enable editing</b> on the top banner and confirm to edit manually.</li><li><b>Extensions → Script sync:</b> code written in the 4 <i>Extensions</i> sub-tabs is merged automatically into the main script when switching back to <i>Script</i> or saving <i>Project Options</i> (with auto-generation enabled).</li><li><b>Editing tools:</b> click <b>Get current code</b> on the <i>Extensions</i> bar to pull the currently active generated snippet; use <b>Insert Snippet...</b> for 10 PASCL templates, <b>Ctrl+F</b> for Find &amp; Replace, <b>F8</b> to compile, and double-click any error line in the Console to jump straight to that line and column.</li></ol>",
+          "content_html": "<ol><li><b>Show the Script tab:</b> the <b>Script</b> tab is hidden by default to keep the interface clean for No-code users; enable it anytime under <b>Settings</b>.</li><li><b>Auto-generate Preview vs. Manual Script:</b> while <i>Auto-generate script</i> is ON and the project has Model blocks, onChange handlers, or Extensions, the main <i>Script</i> tab stays in <b>Live Preview (read-only)</b> mode (blue banner) so edits are never silently overwritten on Run/Save. Use the two 1-click banner buttons: <b>Edit in Extensions</b> (jumps straight to the 4 preserved sub-tabs) or <b>Switch to Manual Script</b> (confirms turning off auto-generation so direct edits are saved and executed; reversible anytime via <b>Re-enable Auto-generate</b>).</li><li><b>Extensions → Script sync:</b> code written in the 4 <i>Extensions</i> sub-tabs is merged automatically into the main script when switching back to <i>Script</i> or saving <i>Project Options</i> (with auto-generation enabled).</li><li><b>Editing tools:</b> click <b>Get current code</b> on the <i>Extensions</i> bar to pull the currently active generated snippet; use <b>Insert Snippet...</b> for 10 PASCL templates in the active editor, <b>Ctrl+F</b> for Find &amp; Replace, <b>F8</b> to compile, and double-click any error line in the Console to jump straight to that line and column.</li></ol>",
           "items": [],
           "tips": [
-            "Common mistake: editing generated code directly in the Script tab while auto-script is enabled — the next run or regeneration will overwrite it. Put custom code in the 4 <i>Extensions</i> sub-tabs, or switch execution mode to <i>PASCL Script</i> in Project Options."
+            "Choosing a mode: use <b>Edit in Extensions</b> to add custom logic while keeping automatic Model synchronization; choose <b>Switch to Manual Script</b> only when you want full manual control over the entire PASCL script (future Model edits will no longer overwrite it)."
           ]
         },
         {
@@ -492,8 +492,8 @@
           "tips": []
         },
         {
-          "heading": "Read-only Mode & Get Current Code",
-          "content_html": "<p>While a project runs in automatic model mode (<i>Auto</i> / <i>ODE</i>), the <b>Script</b>, <b>Extensions</b>, and legacy <b>Event script</b> panes stay read-only to prevent accidental overwrites. To switch to manual scripting, choose <i>PASCL Script</i> in <b>Project Options → General</b> and click <b>Get current code</b> to use the generated Model + Event Board code as a starting point.</p>",
+          "heading": "Auto-generate Preview, Manual Mode & Get Current Code",
+          "content_html": "<p>While <b>Auto-generate script</b> is ON, the main <b>Script</b> tab remains a read-only live preview (blue banner) so manual edits can never be silently discarded on Run or Save. Click <b>Edit in Extensions</b> to safely add custom code preserved across runs and saves, or click <b>Switch to Manual Script</b> on the banner to turn off auto-generation and edit the full script directly (use <b>Re-enable Auto-generate</b> anytime to switch back). Inside <b>Extensions</b>, click <b>Get current code</b> to pull the active generated section as a starting point.</p>",
           "items": [],
           "tips": []
         }
