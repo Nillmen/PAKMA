@@ -392,13 +392,15 @@ class GraphView(QWidget):
         self._event_board_frame.activateWindow()
         return self._event_board_frame
 
-    def update_sim_status_badge(self, state: str, t=None, *, t_end=None, is_endless: bool = False):
+    def update_sim_status_badge(
+        self, state: str, t=None, *, t_end=None, is_endless: bool = False, clear_time: bool = False
+    ):
         """Cap nhat huy hieu trang thai Chay / Tam dung / Hoan tat / Phat lai tren goc canvas."""
         badge = getattr(self, "sim_status_badge", None)
         if badge is not None:
-            badge.update_status(state, t=t, t_end=t_end, is_endless=is_endless)
+            badge.update_status(state, t=t, t_end=t_end, is_endless=is_endless, clear_time=clear_time)
 
-    def update_sim_badge_time(self, t: float):
+    def update_sim_badge_time(self, t):
         badge = getattr(self, "sim_status_badge", None)
         if badge is not None:
             badge.update_time(t)

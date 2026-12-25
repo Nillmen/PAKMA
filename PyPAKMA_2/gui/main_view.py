@@ -1295,10 +1295,13 @@ class MainView(QWidget):
                 else (None, False)
             )
             cur_t = None
+            clear_t = (state == SIM_STATE_RUNNING and self.pme_engine._is_script_driven())
             if state == SIM_STATE_FINISHED and self.pme_engine.solver is not None and not self.pme_engine._is_script_driven():
                 cur_t = float(self.pme_engine.solver.time)
             try:
-                self.graph_view.update_sim_status_badge(state, t=cur_t, t_end=t_end, is_endless=is_endless)
+                self.graph_view.update_sim_status_badge(
+                    state, t=cur_t, t_end=t_end, is_endless=is_endless, clear_time=clear_t
+                )
             except TypeError:
                 self.graph_view.update_sim_status_badge(state)
         if state == SIM_STATE_RUNNING:
@@ -1311,7 +1314,10 @@ class MainView(QWidget):
             return
         gv = getattr(self, "graph_view", None)
         if gv is not None and not sip.isdeleted(gv) and hasattr(gv, "update_sim_badge_time"):
-            gv.update_sim_badge_time(t)
+            if self.pme_engine._is_script_driven() and not getattr(self.pme_engine, "_last_script_has_time", True):
+                gv.update_sim_badge_time(None)
+            else:
+                gv.update_sim_badge_time(t)
         # Khi Single Step hoac Run vua ghi khung dau tien vao trace_buffer, bat ngay nut Replay
         if getattr(self, "replay_action", None) and not self.replay_action.isEnabled():
             if self.pme_engine.trace_buffer.size() > 0:
