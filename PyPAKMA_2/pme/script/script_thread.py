@@ -42,6 +42,11 @@ class ScriptThread(QThread):
                 pass
         finally:
             try:
+                if self.ctx and hasattr(self.ctx, "request_ui_flush"):
+                    self.ctx.request_ui_flush()
+            except Exception:
+                pass
+            try:
                 self.script_finished.emit()
             except Exception:
                 pass

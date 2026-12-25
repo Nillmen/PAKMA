@@ -66,6 +66,9 @@ def _java_rgb(val: Any) -> int:
     return 0
 
 
+_MISSING = object()
+
+
 class WidgetWrapper:
     """Lớp bọc đối tượng đồ họa Widget cho kịch bản tương tác."""
     def __init__(self, widget, scene, context: Any):
@@ -73,8 +76,8 @@ class WidgetWrapper:
         self._scene = scene
         self._context = context
 
-    def setAttr(self, key: str, value: Any):
-        """Thiết lập thuộc tính mô hình và đánh dấu cần làm mới."""
+    def setAttr(self, key: str, value: Any, *, mark_dirty: bool = True):
+        """Thiết lập thuộc tính mô hình và đánh dấu cần làm mới khi chưa có đường dispatch riêng."""
         try:
             if hasattr(self._widget, "model") and self._widget.model:
                 self._widget.model.put(key, value)
@@ -84,7 +87,7 @@ class WidgetWrapper:
                         and hasattr(self._widget, "_cached_coord_frame")
                         and not hasattr(self._widget, "_cached_coord_frames")):
                     self._refresh_axis_frame_from_model(self._widget)
-                if hasattr(self._context, "mark_widget_dirty"):
+                if mark_dirty and hasattr(self._context, "mark_widget_dirty"):
                     self._context.mark_widget_dirty(self._widget)
         except RuntimeError:
             pass
@@ -379,8 +382,17 @@ class WidgetWrapper:
                 self._widget, coord_w, self._get_coordsys_index(), fx, fy, is_center,
             )
             return
-        self.setAttr("x", top_left_x)
-        self.setAttr("y", top_left_y)
+        mdl = getattr(self._widget, "model", None)
+        if mdl is not None:
+            cur_x = mdl.get("x", _MISSING)
+            cur_y = mdl.get("y", _MISSING)
+            if (isinstance(cur_x, (int, float)) and isinstance(cur_y, (int, float))
+                    and abs(cur_x - top_left_x) <= 1e-5 and abs(cur_y - top_left_y) <= 1e-5
+                    and getattr(self, "_has_dispatched_move", False)):
+                return
+        self._has_dispatched_move = True
+        self.setAttr("x", top_left_x, mark_dirty=False)
+        self.setAttr("y", top_left_y, mark_dirty=False)
         if has_dispatch:
             self._context.dispatch_to_gui(self._apply_move_to, self._widget, cx, cy)
         else:
@@ -446,8 +458,8 @@ class WidgetWrapper:
         """Thay đổi kích thước width và height của widget (Ánh xạ ResizePolygonWidgetCommand.java)."""
         sw, sh = self._transform_delta(float(w), float(h))
         sw, sh = abs(sw), abs(sh)
-        self.setAttr("width", sw)
-        self.setAttr("height", sh)
+        self.setAttr("width", sw, mark_dirty=False)
+        self.setAttr("height", sh, mark_dirty=False)
         if hasattr(self._context, "dispatch_to_gui"):
             self._context.dispatch_to_gui(self._apply_resize, self._widget, sw, sh)
         else:
@@ -493,7 +505,7 @@ class WidgetWrapper:
     def setValue(self, *args):
         """Đặt giá trị value (hỗ trợ cả giá trị đơn và đa trục)."""
         if len(args) == 1:
-            self.setAttr("value", args[0])
+            self.setAttr("value", args[0], mark_dirty=False)
             if hasattr(self._context, "dispatch_to_gui"):
                 self._context.dispatch_to_gui(self._apply_set_value, self._widget, (args[0],))
             else:
@@ -501,7 +513,7 @@ class WidgetWrapper:
         elif len(args) >= 2:
             idx = int(args[0])
             val = args[1]
-            self.setAttr(f"value{idx}", val)
+            self.setAttr(f"value{idx}", val, mark_dirty=False)
             if hasattr(self._context, "dispatch_to_gui"):
                 self._context.dispatch_to_gui(self._apply_set_value, self._widget, (idx, val))
             else:
@@ -518,9 +530,15 @@ class WidgetWrapper:
             pass
 
     def setText(self, text: Any):
-        """Đặt nội dung văn bản hiển thị cho nút hoặc nhãn."""
+        """Đặt nội dung văn bản hiển thị cho nút hoặc nhãn (bỏ qua nếu không đổi)."""
         text_str = str(text)
-        self.setAttr("text", text_str)
+        mdl = getattr(self._widget, "model", None)
+        if mdl is not None and getattr(self, "_has_dispatched_text", False):
+            cur = mdl.get("text", _MISSING)
+            if isinstance(cur, str) and cur == text_str:
+                return
+        self._has_dispatched_text = True
+        self.setAttr("text", text_str, mark_dirty=False)
         if hasattr(self._context, "dispatch_to_gui"):
             self._context.dispatch_to_gui(self._apply_set_text, self._widget, text_str)
         else:
@@ -531,8 +549,11 @@ class WidgetWrapper:
         try:
             if hasattr(widget, "set_text"):
                 widget.set_text(text_str)
-            elif hasattr(widget, "update"):
-                widget.update()
+            else:
+                if getattr(widget, "content", None) is not None:
+                    widget.content = text_str
+                if hasattr(widget, "update"):
+                    widget.update()
         except Exception:
             pass
 
@@ -574,7 +595,7 @@ class WidgetWrapper:
         sx, sy = self._transform_point(fx, fy)
         if hasattr(self._widget, "model") and self._widget.model:
             self._widget.model.set_point("from", sx, sy)
-        self.setAttr("from", (sx, sy))
+        self.setAttr("from", (sx, sy), mark_dirty=False)
         if hasattr(self._context, "dispatch_to_gui"):
             self._context.dispatch_to_gui(self._apply_move_start, self._widget, sx, sy)
         else:
@@ -609,7 +630,7 @@ class WidgetWrapper:
     def _set_end_scene(self, sx: float, sy: float):
         if hasattr(self._widget, "model") and self._widget.model:
             self._widget.model.set_point("to", sx, sy)
-        self.setAttr("to", (sx, sy))
+        self.setAttr("to", (sx, sy), mark_dirty=False)
         if hasattr(self._context, "dispatch_to_gui"):
             self._context.dispatch_to_gui(self._apply_move_end, self._widget, sx, sy)
         else:
@@ -645,20 +666,65 @@ class WidgetWrapper:
         dsx, dsy = self._get_coord_frame().polar_to_scene(float(r), float(phi))
         self._set_end_scene(fx + dsx, fy + dsy)
 
+    def _set_vector_scene(self, sx1: float, sy1: float, sx2: float, sy2: float):
+        """Đặt đồng thời điểm gốc & ngọn trong đúng 1 lần cập nhật model + 1 lệnh GUI."""
+        mdl = getattr(self._widget, "model", None)
+        if mdl is not None and getattr(self, "_has_dispatched_vec", False):
+            pf = mdl.get_point("from", None)
+            pt = mdl.get_point("to", None)
+            if (pf is not None and pt is not None
+                    and abs(float(pf[0]) - sx1) <= 1e-5 and abs(float(pf[1]) - sy1) <= 1e-5
+                    and abs(float(pt[0]) - sx2) <= 1e-5 and abs(float(pt[1]) - sy2) <= 1e-5):
+                return
+        self._has_dispatched_vec = True
+        if mdl is not None:
+            mdl.set_point("from", sx1, sy1)
+            mdl.set_point("to", sx2, sy2)
+            mdl.put("from", (sx1, sy1))
+            mdl.put("to", (sx2, sy2))
+        if hasattr(self._context, "dispatch_to_gui"):
+            self._context.dispatch_to_gui(self._apply_move_vector, self._widget, sx1, sy1, sx2, sy2)
+        else:
+            self._apply_move_vector(self._widget, sx1, sy1, sx2, sy2)
+
+    @staticmethod
+    def _apply_move_vector(widget, sx1: float, sy1: float, sx2: float, sy2: float):
+        from PyQt6.QtCore import QPointF
+        try:
+            if hasattr(widget, "set_endpoints"):
+                widget.set_endpoints(QPointF(sx1, sy1), QPointF(sx2, sy2), commit_model=False)
+                return
+            if hasattr(widget, "set_from_point"):
+                widget.set_from_point(QPointF(sx1, sy1))
+            elif hasattr(widget, "p_from"):
+                widget.p_from = QPointF(sx1, sy1)
+            if hasattr(widget, "set_to_point"):
+                widget.set_to_point(QPointF(sx2, sy2))
+            elif hasattr(widget, "p_to"):
+                widget.p_to = QPointF(sx2, sy2)
+            if hasattr(widget, "update"):
+                widget.update()
+        except Exception:
+            pass
+
     def moveVector(self, x1: float, y1: float, x2: float, y2: float):
-        """Đặt đồng thời cả điểm gốc và điểm ngọn cho vector."""
-        self.moveStart(x1, y1)
-        self.moveEnd(x2, y2)
+        """Đặt đồng thời cả điểm gốc và điểm ngọn cho vector (1 lệnh gộp thay vì 2)."""
+        frame = self._get_coord_frame()
+        sx1, sy1 = frame.to_scene(float(x1), float(y1))
+        sx2, sy2 = frame.to_scene(float(x2), float(y2))
+        self._set_vector_scene(sx1, sy1, sx2, sy2)
 
     def moveVectorPolar(self, x: float, y: float, r: float, phi: float):
-        """Đặt điểm gốc và điểm ngọn theo tọa độ cực."""
-        self.moveStart(x, y)
-        self.moveEndPolar(r, phi)
+        """Đặt điểm gốc và điểm ngọn theo tọa độ cực (1 lệnh gộp thay vì 2)."""
+        frame = self._get_coord_frame()
+        sx1, sy1 = frame.to_scene(float(x), float(y))
+        dsx, dsy = frame.polar_to_scene(float(r), float(phi))
+        self._set_vector_scene(sx1, sy1, sx1 + dsx, sy1 + dsy)
 
     def rotate(self, angle: float):
         """Xoay góc quay của widget."""
         ang = float(angle)
-        self.setAttr("angle", ang)
+        self.setAttr("angle", ang, mark_dirty=False)
         if hasattr(self._context, "dispatch_to_gui"):
             self._context.dispatch_to_gui(self._apply_rotate, self._widget, ang)
         else:
@@ -691,7 +757,7 @@ class WidgetWrapper:
         import math
         from util.math_util import wrap_shear_deg
         deg = wrap_shear_deg(math.degrees(float(beta)))
-        self.setAttr("shearangle", deg)
+        self.setAttr("shearangle", deg, mark_dirty=False)
         if hasattr(self._context, "dispatch_to_gui"):
             self._context.dispatch_to_gui(self._apply_shear, self._widget, deg)
         else:
@@ -868,10 +934,19 @@ class WidgetWrapper:
         return bool(self.getAttr("visible", 1))
 
     def setVisible(self, val: Any):
-        """Ẩn/hiện widget trên scene."""
+        """Ẩn/hiện widget trên scene (bỏ qua nếu trạng thái hiển thị không đổi)."""
         is_vis = bool(val)
-        self.setAttr("visible", 1 if is_vis else 0)
-        self.setAttr("hidden", 0 if is_vis else 1)
+        vis_int = 1 if is_vis else 0
+        hid_int = 0 if is_vis else 1
+        mdl = getattr(self._widget, "model", None)
+        if mdl is not None and getattr(self, "_has_dispatched_vis", False):
+            cur_v = mdl.get("visible", _MISSING)
+            cur_h = mdl.get("hidden", _MISSING)
+            if cur_v == vis_int and cur_h == hid_int:
+                return
+        self._has_dispatched_vis = True
+        self.setAttr("visible", vis_int, mark_dirty=False)
+        self.setAttr("hidden", hid_int, mark_dirty=False)
         if hasattr(self._context, "dispatch_to_gui"):
             self._context.dispatch_to_gui(self._apply_visible, self._widget, is_vis)
         else:

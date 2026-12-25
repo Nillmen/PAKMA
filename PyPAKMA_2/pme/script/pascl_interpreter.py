@@ -135,6 +135,12 @@ class PASCLInterpreter(QObject):
         self.runtime_error.emit(message)
 
     def _on_finished(self):
+        # Xả nốt mọi cập nhật GUI còn nằm trong lô trước khi phát tín hiệu kết thúc.
+        try:
+            if self.context is not None and hasattr(self.context, "drain_ui_actions"):
+                self.context.drain_ui_actions()
+        except Exception:
+            pass
         # Ánh xạ PASCLInterpreter.java case RUNTIME_STOP_EVENT:
         # script.evalEventHandler(Script.EXIT_EVENT) trước khi dọn dẹp.
         try:

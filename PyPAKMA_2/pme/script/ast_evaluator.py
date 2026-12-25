@@ -450,50 +450,58 @@ class ASTEvaluator:
 
     def _get_var(self, name: str) -> Any:
         """Tìm giá trị biến từ phạm vi cục bộ lên phạm vi toàn cục."""
-        # 1. Kiểm tra ngăn xếp cục bộ (từ trên cùng xuống)
-        for scope in reversed(self.scope_stack):
-            if name in scope:
-                return scope[name]
+        scopes = self.scope_stack
+        if scopes:
+            if len(scopes) == 1:
+                s0 = scopes[0]
+                if name in s0:
+                    return s0[name]
+            else:
+                for scope in reversed(scopes):
+                    if name in scope:
+                        return scope[name]
 
-        # 2. Kiểm tra phạm vi toàn cục
-        if name in self.globals:
-            return self.globals[name]
+        g = self.globals
+        if name in g:
+            return g[name]
 
-        # 3. Kiểm tra hằng số
-        if name in self.constants:
-            return self.constants[name]
+        c = self.constants
+        if name in c:
+            return c[name]
 
-        # 4. Trả về 0 mặc định cho biến số học chưa khởi tạo (chuẩn PASCL)
         return 0
 
     def _set_var(self, name: str, value: Any, declare_local: bool = False):
         """Gán giá trị cho biến theo đúng phạm vi."""
-        # Nếu khai báo cục bộ rõ ràng: gán vào scope hiện tại
-        if declare_local and self.scope_stack:
-            self.scope_stack[-1][name] = value
+        scopes = self.scope_stack
+        if declare_local and scopes:
+            scopes[-1][name] = value
             return
 
-        # Nếu biến đã tồn tại trong ngăn xếp cục bộ: cập nhật scope đó
-        for scope in reversed(self.scope_stack):
-            if name in scope:
-                scope[name] = value
-                return
+        if scopes:
+            if len(scopes) == 1:
+                s0 = scopes[0]
+                if name in s0:
+                    s0[name] = value
+                    return
+            else:
+                for scope in reversed(scopes):
+                    if name in scope:
+                        scope[name] = value
+                        return
 
-        # Biến chưa tồn tại ở đâu cả: tạo mới ở phạm vi TOÀN CỤC.
-        # Ánh xạ VarTable.createVar() trong JPAKMA: mọi biến gán trong sub đều
-        # là biến toàn cục (flat var table); biến cục bộ CHỈ sinh ra từ khai
-        # báo 'local' (declare_local=True) hoặc tham số sub. Nhờ đó trạng thái
-        # tích lũy như drehw/ScrollbarWidget2Value trong emotor.pap mới sống
-        # sót giữa các lần gọi sub (nếu tạo ở scope_stack sẽ bị hủy khi return).
         self.globals[name] = value
 
     def _should_stop(self) -> bool:
         if self._bypass_stop:
             return False
-        if self.ctx is None:
+        ctx = self.ctx
+        if ctx is None:
             return True
+        if type(ctx) is ScriptContext:
+            return ctx._stopped
         try:
-            return bool(self.ctx.should_stop())
+            return bool(ctx.should_stop())
         except (RuntimeError, Exception):
             return True
 
@@ -734,256 +742,219 @@ class ASTEvaluator:
     def _exec_statement(self, stmt: ASTNode):
         if self._should_stop():
             return
+        handler = _STMT_DISPATCH.get(type(stmt))
+        if handler is not None:
+            handler(self, stmt)
 
-        # 1. Khối lệnh begin ... end
-        if isinstance(stmt, BlockNode):
-            for s in stmt.statements:
-                if self._should_stop():
-                    break
-                self._exec_statement(s)
-            return
+    def _exec_block(self, stmt: BlockNode):
+        for s in stmt.statements:
+            if self._should_stop():
+                break
+            self._exec_statement(s)
 
-        # 2. Khai báo hằng số const
-        if isinstance(stmt, ConstDefNode):
-            val = self._eval_expr(stmt.expr)
-            self.constants[stmt.name] = val
-            self.globals[stmt.name] = val
-            return
+    def _exec_const_def(self, stmt: ConstDefNode):
+        val = self._eval_expr(stmt.expr)
+        self.constants[stmt.name] = val
+        self.globals[stmt.name] = val
 
-        # 3. Khai báo biến cục bộ local
-        if isinstance(stmt, LocalVarDeclNode):
-            for item in stmt.declarations:
-                if isinstance(item, tuple):
-                    var_name, init_expr = item
-                    val = self._eval_expr(init_expr) if init_expr is not None else 0
-                    self._set_var(var_name, val, declare_local=True)
-                else:
-                    self._set_var(str(item), 0, declare_local=True)
-            return
-
-        # 4. Lệnh gán biến x := expr, x += expr
-        if isinstance(stmt, AssignNode):
-            val = self._eval_expr(stmt.expr)
-            target = stmt.target
-
-            if isinstance(target, str):
-                if stmt.op == ":=":
-                    self._set_var(target, val)
-                elif stmt.op == "+=":
-                    curr = self._get_var(target)
-                    self._set_var(target, (curr if curr is not None else 0) + val)
-                elif stmt.op == "-=":
-                    curr = self._get_var(target)
-                    self._set_var(target, (curr if curr is not None else 0) - val)
-                elif stmt.op == "*=":
-                    curr = self._get_var(target)
-                    self._set_var(target, (curr if curr is not None else 0) * val)
-                elif stmt.op == "/=":
-                    curr = self._get_var(target)
-                    self._set_var(target, (curr if curr is not None else 0) / (val if val != 0 else 1e-12))
-            elif isinstance(target, VarNode):
-                self._set_var(target.name, val)
-            elif isinstance(target, ArrayAccessNode):
-                # Gán vào mảng qua target node
-                self._exec_array_assign_node(target, val, stmt.op)
-            return
-
-        # 5. Gán phần tử mảng a[x][y] := expr
-        if isinstance(stmt, ArrayAssignNode):
-            val = self._eval_expr(stmt.expr)
-            arr = self._get_var(stmt.target)
-            if not isinstance(arr, DynamicArray):
-                arr = DynamicArray()
-                self._set_var(stmt.target, arr)
-
-            indices = [self._eval_expr(idx) for idx in stmt.indices]
-            curr = arr
-            for idx in indices[:-1]:
-                curr = curr[idx]
-
-            last_idx = indices[-1]
-            if stmt.op == ":=":
-                curr[last_idx] = val
-            elif stmt.op == "+=":
-                curr[last_idx] = (curr[last_idx] if curr[last_idx] is not None else 0) + val
-            elif stmt.op == "-=":
-                curr[last_idx] = (curr[last_idx] if curr[last_idx] is not None else 0) - val
-            elif stmt.op == "*=":
-                curr[last_idx] = (curr[last_idx] if curr[last_idx] is not None else 0) * val
-            elif stmt.op == "/=":
-                curr[last_idx] = (curr[last_idx] if curr[last_idx] is not None else 0) / (val if val != 0 else 1e-12)
-            return
-
-        # 6. Gán tập hợp widget group: g := { <w1>, <w2> } hoặc mảng giá trị a := { 10.0, 30.0 }
-        if isinstance(stmt, SetAssignNode):
-            items = []
-            all_widgets = bool(stmt.items)
-            for it in stmt.items:
-                if isinstance(it, WidgetRefNode):
-                    w = self.ctx.get_widget(it.name)
-                    if w is not None:
-                        items.append(w)
-                elif isinstance(it, str):
-                    w = self.ctx.get_widget(it)
-                    if w is not None:
-                        items.append(w)
-                    else:
-                        items.append(it)
-                        all_widgets = False
-                else:
-                    val = self._eval_expr(it)
-                    items.append(val)
-                    if not isinstance(val, WidgetWrapper):
-                        all_widgets = False
-            if all_widgets:
-                self._set_var(stmt.target, self.ctx.get_widget_group(items))
+    def _exec_local_var(self, stmt: LocalVarDeclNode):
+        for item in stmt.declarations:
+            if type(item) is tuple:
+                var_name, init_expr = item
+                val = self._eval_expr(init_expr) if init_expr is not None else 0
+                self._set_var(var_name, val, declare_local=True)
             else:
-                self._set_var(stmt.target, DynamicArray(items))
-            return
+                self._set_var(str(item), 0, declare_local=True)
 
-        # 6b. Gán phân rã { a, b } := expr (AssignFunctionNode.java: vế phải
-        # đánh giá MỘT lần, sau đó chia cho từng đích).
-        if isinstance(stmt, MultiAssignNode):
-            val = self._eval_expr(stmt.expr)
-            if isinstance(val, DynamicArray):
-                values: Optional[List[Any]] = val.to_list()
-            elif isinstance(val, (list, tuple)):
-                values = list(val)
-            else:
-                values = None
-            for idx, target in enumerate(stmt.targets):
-                if values is None:
-                    # Vế phải vô hướng -> gán cùng một giá trị cho mọi đích.
-                    self._assign_destructured(target, val)
+    def _exec_assign(self, stmt: AssignNode):
+        val = self._eval_expr(stmt.expr)
+        target = stmt.target
+        if type(target) is str:
+            op = stmt.op
+            if op == ":=":
+                self._set_var(target, val)
+            elif op == "+=":
+                curr = self._get_var(target)
+                self._set_var(target, (curr if curr is not None else 0) + val)
+            elif op == "-=":
+                curr = self._get_var(target)
+                self._set_var(target, (curr if curr is not None else 0) - val)
+            elif op == "*=":
+                curr = self._get_var(target)
+                self._set_var(target, (curr if curr is not None else 0) * val)
+            elif op == "/=":
+                curr = self._get_var(target)
+                self._set_var(target, (curr if curr is not None else 0) / (val if val != 0 else 1e-12))
+        elif isinstance(target, VarNode):
+            self._set_var(target.name, val)
+        elif isinstance(target, ArrayAccessNode):
+            self._exec_array_assign_node(target, val, stmt.op)
+
+    def _exec_array_assign(self, stmt: ArrayAssignNode):
+        val = self._eval_expr(stmt.expr)
+        arr = self._get_var(stmt.target)
+        if not isinstance(arr, DynamicArray):
+            arr = DynamicArray()
+            self._set_var(stmt.target, arr)
+
+        indices = [self._eval_expr(idx) for idx in stmt.indices]
+        curr = arr
+        for idx in indices[:-1]:
+            curr = curr[idx]
+
+        last_idx = indices[-1]
+        op = stmt.op
+        if op == ":=":
+            curr[last_idx] = val
+        elif op == "+=":
+            curr[last_idx] = (curr[last_idx] if curr[last_idx] is not None else 0) + val
+        elif op == "-=":
+            curr[last_idx] = (curr[last_idx] if curr[last_idx] is not None else 0) - val
+        elif op == "*=":
+            curr[last_idx] = (curr[last_idx] if curr[last_idx] is not None else 0) * val
+        elif op == "/=":
+            curr[last_idx] = (curr[last_idx] if curr[last_idx] is not None else 0) / (val if val != 0 else 1e-12)
+
+    def _exec_set_assign(self, stmt: SetAssignNode):
+        items = []
+        all_widgets = bool(stmt.items)
+        for it in stmt.items:
+            if isinstance(it, WidgetRefNode):
+                w = self.ctx.get_widget(it.name)
+                if w is not None:
+                    items.append(w)
+            elif isinstance(it, str):
+                w = self.ctx.get_widget(it)
+                if w is not None:
+                    items.append(w)
                 else:
-                    item = values[idx] if idx < len(values) else None
-                    self._assign_destructured(target, item)
-            return
+                    items.append(it)
+                    all_widgets = False
+            else:
+                val = self._eval_expr(it)
+                items.append(val)
+                if not isinstance(val, WidgetWrapper):
+                    all_widgets = False
+        if all_widgets:
+            self._set_var(stmt.target, self.ctx.get_widget_group(items))
+        else:
+            self._set_var(stmt.target, DynamicArray(items))
 
-        # 7. if condition then statement [else statement]
-        if isinstance(stmt, IfNode):
-            cond = self._eval_expr(stmt.condition)
-            if self._is_truthy(cond):
-                self._exec_statement(stmt.then_branch)
-            elif stmt.else_branch is not None:
-                self._exec_statement(stmt.else_branch)
-            return
+    def _exec_multi_assign(self, stmt: MultiAssignNode):
+        val = self._eval_expr(stmt.expr)
+        if isinstance(val, DynamicArray):
+            values: Optional[List[Any]] = val.to_list()
+        elif isinstance(val, (list, tuple)):
+            values = list(val)
+        else:
+            values = None
+        for idx, target in enumerate(stmt.targets):
+            if values is None:
+                self._assign_destructured(target, val)
+            else:
+                item = values[idx] if idx < len(values) else None
+                self._assign_destructured(target, item)
 
-        # 8. while condition do statement
-        if isinstance(stmt, WhileNode):
-            delay = self._eval_expr(stmt.timed_delay) if stmt.timed_delay else None
-            while not self._should_stop():
-                cond = self._eval_expr(stmt.condition)
-                if not self._is_truthy(cond):
-                    break
-                if delay is not None:
-                    self._sleep(delay)
-                try:
-                    self._exec_statement(stmt.body)
-                except BreakSignal:
-                    break
-                except ContinueSignal:
-                    continue
-            return
+    def _exec_if(self, stmt: IfNode):
+        if self._is_truthy(self._eval_expr(stmt.condition)):
+            self._exec_statement(stmt.then_branch)
+        elif stmt.else_branch is not None:
+            self._exec_statement(stmt.else_branch)
 
-        # 9. for var := start to/downto end do statement
-        if isinstance(stmt, ForNode):
-            start = int(self._eval_expr(stmt.start_expr))
-            end = int(self._eval_expr(stmt.end_expr))
-            delay = self._eval_expr(stmt.timed_delay) if stmt.timed_delay else None
-            step = -1 if (stmt.is_downto or start > end) else 1
+    def _exec_while(self, stmt: WhileNode):
+        delay = self._eval_expr(stmt.timed_delay) if stmt.timed_delay else None
+        while not self._should_stop():
+            if not self._is_truthy(self._eval_expr(stmt.condition)):
+                break
+            if delay is not None:
+                self._sleep(delay)
+            try:
+                self._exec_statement(stmt.body)
+            except BreakSignal:
+                break
+            except ContinueSignal:
+                continue
 
-            curr = start
-            while not self._should_stop():
-                if (step < 0 and curr < end) or (step > 0 and curr > end):
-                    break
-                self._set_var(stmt.var_name, curr)
-                if delay is not None:
-                    self._sleep(delay)
-                try:
-                    self._exec_statement(stmt.body)
-                except BreakSignal:
-                    break
-                except ContinueSignal:
-                    pass
-                curr += step
-            return
+    def _exec_for(self, stmt: ForNode):
+        start = int(self._eval_expr(stmt.start_expr))
+        end = int(self._eval_expr(stmt.end_expr))
+        delay = self._eval_expr(stmt.timed_delay) if stmt.timed_delay else None
+        step = -1 if (stmt.is_downto or start > end) else 1
 
-        # 10. loop statement
-        if isinstance(stmt, LoopNode):
-            delay = self._eval_expr(stmt.timed_delay) if stmt.timed_delay else None
-            while not self._should_stop():
-                if delay is not None:
-                    self._sleep(delay)
-                try:
-                    self._exec_statement(stmt.body)
-                except BreakSignal:
-                    break
-                except ContinueSignal:
-                    continue
-            return
+        curr = start
+        while not self._should_stop():
+            if (step < 0 and curr < end) or (step > 0 and curr > end):
+                break
+            self._set_var(stmt.var_name, curr)
+            if delay is not None:
+                self._sleep(delay)
+            try:
+                self._exec_statement(stmt.body)
+            except BreakSignal:
+                break
+            except ContinueSignal:
+                pass
+            curr += step
 
-        # 11. repeat statements until condition
-        if isinstance(stmt, RepeatNode):
-            while not self._should_stop():
-                try:
-                    for s in stmt.statements:
-                        self._exec_statement(s)
-                except BreakSignal:
-                    break
-                except ContinueSignal:
-                    pass
-                cond = self._eval_expr(stmt.condition)
-                if self._is_truthy(cond):
-                    break
-            return
+    def _exec_loop(self, stmt: LoopNode):
+        delay = self._eval_expr(stmt.timed_delay) if stmt.timed_delay else None
+        while not self._should_stop():
+            if delay is not None:
+                self._sleep(delay)
+            try:
+                self._exec_statement(stmt.body)
+            except BreakSignal:
+                break
+            except ContinueSignal:
+                continue
 
-        # 12. case expr of ... end
-        if isinstance(stmt, CaseNode):
-            val = self._eval_expr(stmt.expr)
-            matched = False
-            for case_val_node, case_stmt in stmt.cases:
-                c_val = self._eval_expr(case_val_node)
-                if val == c_val:
-                    self._exec_statement(case_stmt)
-                    matched = True
-                    break
-            if not matched and stmt.else_branch is not None:
-                self._exec_statement(stmt.else_branch)
-            return
+    def _exec_repeat(self, stmt: RepeatNode):
+        while not self._should_stop():
+            try:
+                for s in stmt.statements:
+                    self._exec_statement(s)
+            except BreakSignal:
+                break
+            except ContinueSignal:
+                pass
+            if self._is_truthy(self._eval_expr(stmt.condition)):
+                break
 
-        # 13. sub def
-        if isinstance(stmt, SubDefNode):
-            self.subroutines[stmt.name.lower()] = stmt
-            return
+    def _exec_case(self, stmt: CaseNode):
+        val = self._eval_expr(stmt.expr)
+        matched = False
+        for case_val_node, case_stmt in stmt.cases:
+            c_val = self._eval_expr(case_val_node)
+            if val == c_val:
+                self._exec_statement(case_stmt)
+                matched = True
+                break
+        if not matched and stmt.else_branch is not None:
+            self._exec_statement(stmt.else_branch)
 
-        # 14. timed statement
-        if isinstance(stmt, TimedNode):
-            delay = self._eval_expr(stmt.delay_expr) if stmt.delay_expr else self.timestep_ms
-            self._sleep(delay)
-            self._exec_statement(stmt.body)
-            return
+    def _exec_sub_def(self, stmt: SubDefNode):
+        self.subroutines[stmt.name.lower()] = stmt
 
-        # 15. locked statement
-        if isinstance(stmt, LockedNode):
-            self._exec_statement(stmt.body)
-            return
+    def _exec_timed(self, stmt: TimedNode):
+        delay = self._eval_expr(stmt.delay_expr) if stmt.delay_expr else self.timestep_ms
+        self._sleep(delay)
+        self._exec_statement(stmt.body)
 
-        # 16. break, continue, return
-        if isinstance(stmt, BreakNode):
-            raise BreakSignal()
+    def _exec_locked(self, stmt: LockedNode):
+        self._exec_statement(stmt.body)
 
-        if isinstance(stmt, ContinueNode):
-            raise ContinueSignal()
+    def _exec_break(self, _stmt: BreakNode):
+        raise BreakSignal()
 
-        if isinstance(stmt, ReturnNode):
-            val = self._eval_expr(stmt.expr) if stmt.expr is not None else None
-            raise ReturnSignal(val)
+    def _exec_continue(self, _stmt: ContinueNode):
+        raise ContinueSignal()
 
-        # 17. Câu lệnh biểu thức độc lập (ví dụ gọi hàm hoặc phương thức)
-        if isinstance(stmt, ExprStmtNode):
-            self._eval_expr(stmt.expr)
-            return
+    def _exec_return(self, stmt: ReturnNode):
+        val = self._eval_expr(stmt.expr) if stmt.expr is not None else None
+        raise ReturnSignal(val)
+
+    def _exec_expr_stmt(self, stmt: ExprStmtNode):
+        self._eval_expr(stmt.expr)
 
     def _exec_array_assign_node(self, target: ArrayAccessNode, val: Any, op: str):
         """Gán phần tử mảng khi target là một ArrayAccessNode."""
@@ -1032,74 +1003,58 @@ class ASTEvaluator:
     def _eval_expr(self, expr: Optional[ASTNode]) -> Any:
         if expr is None:
             return None
-
-        # 1. Hằng số (Constant)
-        if isinstance(expr, ConstantNode):
+        t = type(expr)
+        if t is ConstantNode:
             return expr.value
-
-        # 2. Biến số (Variable)
-        if isinstance(expr, VarNode):
+        if t is VarNode:
             return self._get_var(expr.name)
-
-        # 3. Tham chiếu Widget <WidgetName>
-        if isinstance(expr, WidgetRefNode):
-            if expr.name == "*":
-                return self.ctx.get_all_widgets()
-            return self.ctx.get_widget(expr.name)
-
-        # 4. Tập hợp { item1, item2, ... }
-        if isinstance(expr, SetLiteralNode):
-            items = [self._eval_expr(it) for it in expr.items]
-            return DynamicArray(items)
-
-        # 5. Truy xuất mảng a[x] hoặc a[x][y]
-        if isinstance(expr, ArrayAccessNode):
-            target_val = self._eval_expr(expr.target)
-            if not isinstance(target_val, (DynamicArray, list, dict, WidgetGroupWrapper)):
-                if isinstance(expr.target, VarNode):
-                    target_val = DynamicArray()
-                    self._set_var(expr.target.name, target_val)
-                else:
-                    return 0
-
-            curr = target_val
-            for idx_expr in expr.indices:
-                idx = self._eval_expr(idx_expr)
-                try:
-                    curr = curr[idx]
-                except Exception:
-                    return 0
-            return curr
-
-        # 6. Toán tử 1 ngôi (+, -, not, ~, ')
-        if isinstance(expr, UnaryOpNode):
-            val = self._eval_expr(expr.operand)
-            if expr.op == "-":
-                return -(val if val is not None else 0)
-            elif expr.op == "+":
-                return +(val if val is not None else 0)
-            elif expr.op == "not":
-                return 1 if not self._is_truthy(val) else 0
-            elif expr.op == "~":
-                return ~int(val if val is not None else 0)
-            elif expr.op == "'":
-                # Bản sao clone
-                return val
-            return val
-
-        # 7. Toán tử 2 ngôi (+, -, *, /, ^, div, mod, =, <>, <, <=, >, >=, and, or, xor)
-        if isinstance(expr, BinaryOpNode):
+        if t is BinaryOpNode:
             return self._eval_binary_op(expr)
-
-        # 8. Gọi hàm tích hợp hoặc hàm con (Function Call)
-        if isinstance(expr, FuncCallNode):
-            return self._eval_func_call(expr)
-
-        # 9. Gọi phương thức đối tượng (Method Call: target.method(args))
-        if isinstance(expr, MethodCallNode):
-            return self._eval_method_call(expr)
-
+        handler = _EXPR_DISPATCH.get(t)
+        if handler is not None:
+            return handler(self, expr)
         return None
+
+    def _eval_widget_ref(self, expr: WidgetRefNode) -> Any:
+        if expr.name == "*":
+            return self.ctx.get_all_widgets()
+        return self.ctx.get_widget(expr.name)
+
+    def _eval_set_literal(self, expr: SetLiteralNode) -> Any:
+        return DynamicArray([self._eval_expr(it) for it in expr.items])
+
+    def _eval_array_access(self, expr: ArrayAccessNode) -> Any:
+        target_val = self._eval_expr(expr.target)
+        if not isinstance(target_val, (DynamicArray, list, dict, WidgetGroupWrapper)):
+            if isinstance(expr.target, VarNode):
+                target_val = DynamicArray()
+                self._set_var(expr.target.name, target_val)
+            else:
+                return 0
+
+        curr = target_val
+        for idx_expr in expr.indices:
+            idx = self._eval_expr(idx_expr)
+            try:
+                curr = curr[idx]
+            except Exception:
+                return 0
+        return curr
+
+    def _eval_unary_op(self, expr: UnaryOpNode) -> Any:
+        val = self._eval_expr(expr.operand)
+        op = expr.op
+        if op == "-":
+            return -(val if val is not None else 0)
+        if op == "+":
+            return +(val if val is not None else 0)
+        if op == "not":
+            return 1 if not self._is_truthy(val) else 0
+        if op == "~":
+            return ~int(val if val is not None else 0)
+        if op == "'":
+            return val
+        return val
 
     def _eval_binary_op(self, node: BinaryOpNode) -> Any:
         left = self._eval_expr(node.left)
@@ -1286,10 +1241,47 @@ class ASTEvaluator:
         """Quy tắc kiểm tra điều kiện chân trị trong PASCL."""
         if val is None:
             return False
-        if isinstance(val, bool):
-            return val
-        if isinstance(val, (int, float)):
+        t = type(val)
+        if t is int or t is float:
             return val != 0
-        if isinstance(val, str):
+        if t is bool:
+            return val
+        if t is str:
             return len(val) > 0 and val != "0"
         return bool(val)
+
+
+_STMT_DISPATCH = {
+    BlockNode: ASTEvaluator._exec_block,
+    ConstDefNode: ASTEvaluator._exec_const_def,
+    LocalVarDeclNode: ASTEvaluator._exec_local_var,
+    AssignNode: ASTEvaluator._exec_assign,
+    ArrayAssignNode: ASTEvaluator._exec_array_assign,
+    SetAssignNode: ASTEvaluator._exec_set_assign,
+    MultiAssignNode: ASTEvaluator._exec_multi_assign,
+    IfNode: ASTEvaluator._exec_if,
+    WhileNode: ASTEvaluator._exec_while,
+    ForNode: ASTEvaluator._exec_for,
+    LoopNode: ASTEvaluator._exec_loop,
+    RepeatNode: ASTEvaluator._exec_repeat,
+    CaseNode: ASTEvaluator._exec_case,
+    SubDefNode: ASTEvaluator._exec_sub_def,
+    TimedNode: ASTEvaluator._exec_timed,
+    LockedNode: ASTEvaluator._exec_locked,
+    BreakNode: ASTEvaluator._exec_break,
+    ContinueNode: ASTEvaluator._exec_continue,
+    ReturnNode: ASTEvaluator._exec_return,
+    ExprStmtNode: ASTEvaluator._exec_expr_stmt,
+}
+
+_EXPR_DISPATCH = {
+    ConstantNode: lambda self, expr: expr.value,
+    VarNode: lambda self, expr: self._get_var(expr.name),
+    WidgetRefNode: ASTEvaluator._eval_widget_ref,
+    SetLiteralNode: ASTEvaluator._eval_set_literal,
+    ArrayAccessNode: ASTEvaluator._eval_array_access,
+    UnaryOpNode: ASTEvaluator._eval_unary_op,
+    BinaryOpNode: ASTEvaluator._eval_binary_op,
+    FuncCallNode: ASTEvaluator._eval_func_call,
+    MethodCallNode: ASTEvaluator._eval_method_call,
+}

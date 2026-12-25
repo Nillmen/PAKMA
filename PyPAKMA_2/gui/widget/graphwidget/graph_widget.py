@@ -7,7 +7,7 @@ import math
 from typing import Optional, List, Dict, Any, Tuple
 from PyQt6.QtWidgets import QGraphicsItem, QStyleOptionGraphicsItem, QWidget
 from PyQt6.QtCore import Qt, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QPainterPath, QPolygonF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QFontMetrics, QPainterPath, QPolygonF, QPixmap
 
 from gui.widget.widget import Widget
 from gui.util.color_codec import get_color
@@ -210,18 +210,36 @@ class GraphWidget(Widget):
             return self.curves[curve_id]
         return None
 
-    def add_point(self, curve_idx: int, x: float, y: float):
-        """Thêm điểm dữ liệu vào đường cong chỉ định."""
+    def add_point(self, curve_idx: int, x: float, y: float, *, defer_update: bool = False):
+        """Thêm điểm dữ liệu vào đường cong chỉ định.
+
+        `defer_update=True` dùng khi nạp nhiều điểm liên tiếp trong cùng một lô GUI:
+        tạm hoãn `_refresh_coord_frames()` và `update()` tới khi kết thúc lô qua
+        `finish_batch_points()`.
+        """
         if 0 <= curve_idx < len(self.curves):
             curve = self.curves[curve_idx]
             curve.add_point(x, y)
             scale = self.get_scale(curve.attached_scale)
+            bounds_changed = False
             if scale and getattr(scale, "auto_scale", False):
                 before = (scale.x_min, scale.x_max, scale.y_min, scale.y_max)
                 scale.update_auto_bounds(x, y)
-                if (scale.x_min, scale.x_max, scale.y_min, scale.y_max) != before:
-                    self._refresh_coord_frames()
+                bounds_changed = (scale.x_min, scale.x_max, scale.y_min, scale.y_max) != before
+            if defer_update:
+                if bounds_changed:
+                    self._deferred_bounds_dirty = True
+                return
+            if bounds_changed:
+                self._refresh_coord_frames()
             self.update()
+
+    def finish_batch_points(self):
+        """Hoàn tất một lô `add_point(..., defer_update=True)` chỉ với 1 lần refresh & update."""
+        if getattr(self, "_deferred_bounds_dirty", False):
+            self._deferred_bounds_dirty = False
+            self._refresh_coord_frames()
+        self.update()
 
     def clear_curve(self, curve_idx: int = -1):
         """Xóa dữ liệu các điểm trên đường cong."""
@@ -272,136 +290,16 @@ class GraphWidget(Widget):
         margin = RESIZE_HANDLE_SIZE + RESIZE_HANDLE_MARGIN + 4.0
         return self._rect.adjusted(-margin, -margin, margin, margin)
 
-    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
-        """Vẽ đồ thị khoa học 2D sắc nét, tự động thích ứng với kích thước thay đổi."""
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        r = self.rect()
-
-        # 1. Khung nền và viền đồ thị (tôn trọng màu, độ dày viền và nét đứt từ tab Display)
-        bw = border_width(self.model, 0.0) if (hasattr(self, "model") and self.model) else 0.0
-        bc = None
-        if hasattr(self, "model") and self.model:
-            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
-                  or get_color(self.model, "bordercolor", None))
-        if bc is None:
-            bc = getattr(self, "border_color", None) or QColor(GRAPH_COLOR_BORDER)
-        dashes_str = self.model.get_string(ATTR_DASHES, "") if (hasattr(self, "model") and self.model) else ""
-        dash_pattern = parse_dash_pattern(dashes_str) if dashes_str else []
-
-        if self.color:
-            painter.setBrush(QBrush(self.color))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawRect(r)
-        if bw > 0:
-            border_pen = QPen(bc, bw)
-            if dash_pattern:
-                border_pen.setDashPattern(dash_pattern)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(border_pen)
-            painter.drawRect(r)
-        elif not self.color and self.is_design_mode and not self.isSelected():
-            # Trong chế độ thiết kế: vẽ viền mờ 1px xám để người dùng thấy biên widget (JPAKMA line 482)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0, Qt.PenStyle.DotLine))
-            painter.drawRect(r)
-
-        # 2. Khung viền chọn khi đối tượng được chọn
-        if self.isSelected():
-            painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
-            sel_fill = QColor(COLOR_SELECTION_FILL)
-            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
-            painter.setBrush(QBrush(sel_fill))
-            painter.drawRect(r.adjusted(1, 1, -1, -1))
-
-        # 3. Vùng vẽ đồ thị bên trong (Plot Viewport) & Legend (dùng chung cache layout)
-        font_axis, font_bold, fm_axis, fm_bold, base_num_w, glh = self._cached_fonts()
-        plot_rect, legend_h, legend_items = self._get_plot_layout(r)
-
-        # Nền trắng của vùng đồ thị
-        painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
-        painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
-        painter.drawRect(plot_rect)
-
-        # 4. Lấy thang đo chính (Primary Scale)
-        primary_scale = self.scales[0] if self.scales else GraphScale()
-
-        # 5. Phông chữ & đo kích thước thực tế (chuẩn 8pt JPAKMA)
-        painter.setFont(font_axis)
-        _fm = fm_axis
-
-        # Trục X/Y có thể nằm trên/dưới/trái/phải hoặc tại gốc toạ độ;
-        # số của trục có thể ở trên/dưới (X) và trái/phải (Y).
-        x_axis_y = primary_scale.x_axis_screen_y(plot_rect)
-        y_axis_x = primary_scale.y_axis_screen_x(plot_rect)
-        labels_top = primary_scale.schrift_x == SCHRIFT_X_TOP
-        labels_right = primary_scale.schrift_y == SCHRIFT_Y_RIGHT
-        has_sec_scale = len(self.scales) > 1
-
-        # Khi hai trục đều cắt tại gốc và 0 nằm trong dải, chỉ ghi "0" MỘT lần
-        # ở góc gốc (tránh số 0 của trục X và trục Y đè nhau gần điểm origin).
-        origin_at_zero = (
-            primary_scale.pos_x_axis == POS_X_AXIS_ORIGIN
-            and primary_scale.pos_y_axis == POS_Y_AXIS_ORIGIN
-            and primary_scale.x_min <= 0.0 <= primary_scale.x_max
-            and primary_scale.y_min <= 0.0 <= primary_scale.y_max
+    def _scale_cache_sig(self, s: GraphScale):
+        return (
+            s.x_min, s.x_max, s.x_step, s.y_min, s.y_max, s.y_step,
+            s.pos_x_axis, s.pos_y_axis, s.label_x, s.label_y,
+            s.schrift_x, s.schrift_y, s.grid_x, s.grid_y,
+            s.show_grid, s.gentle_grid, s.show_margins, s.sci_not,
+            str(s.axes_color), str(s.grid_color), str(s.text_color),
         )
 
-        text_pen = QPen(QColor(primary_scale.text_color))
-        tick_pen = QPen(QColor(primary_scale.axes_color), 1.0)
-
-        # Kiểm tra gentle_grid (lưới mờ thanh mảnh)
-        grid_col = QColor(primary_scale.grid_color)
-        if primary_scale.gentle_grid:
-            grid_col.setAlpha(80)
-            grid_pen = QPen(grid_col, 0.8, Qt.PenStyle.DotLine)
-        else:
-            grid_pen = QPen(grid_col, 1.0, Qt.PenStyle.DotLine)
-
-        dx_span = primary_scale.x_max - primary_scale.x_min
-        dy_span = primary_scale.y_max - primary_scale.y_min
-        base_step_x = primary_scale.label_step_x()
-        base_step_y = primary_scale.label_step_y()
-        step_x = self._effective_axis_step(primary_scale, True, plot_rect.width(), _fm)
-        step_y = self._effective_axis_step(primary_scale, False, plot_rect.height(), _fm)
-
-        grid_step_x = primary_scale.grid_step_x() or step_x
-        grid_step_y = primary_scale.grid_step_y() or step_y
-        if primary_scale.gentle_grid:
-            grid_step_x /= 10.0
-            grid_step_y /= 10.0
-
-        # 5a. Lưới tọa độ (chỉ vẽ khi 2 đường lưới cách nhau tối thiểu 4 px)
-        px_step_x = abs(grid_step_x) * plot_rect.width() / dx_span if dx_span else 0.0
-        px_step_y = abs(grid_step_y) * plot_rect.height() / dy_span if dy_span else 0.0
-        if primary_scale.show_grid:
-            painter.setPen(grid_pen)
-            if px_step_x >= 4.0:
-                for vx in tick_values(primary_scale.x_min, primary_scale.x_max, grid_step_x):
-                    sx = primary_scale.to_screen(vx, 0.0, plot_rect).x()
-                    painter.drawLine(QPointF(sx, plot_rect.top()), QPointF(sx, plot_rect.bottom()))
-            if px_step_y >= 4.0:
-                for vy in tick_values(primary_scale.y_min, primary_scale.y_max, grid_step_y):
-                    sy = primary_scale.to_screen(0.0, vy, plot_rect).y()
-                    painter.drawLine(QPointF(plot_rect.left(), sy), QPointF(plot_rect.right(), sy))
-
-        # 5b. Vẽ trục tọa độ chính & trục Y phụ (vẽ trước curves & nhãn)
-        axis_pen = QPen(QColor(primary_scale.axes_color), 1.2)
-        painter.setPen(axis_pen)
-        painter.drawLine(QPointF(plot_rect.left(), x_axis_y), QPointF(plot_rect.right(), x_axis_y))
-        painter.drawLine(QPointF(y_axis_x, plot_rect.top()), QPointF(y_axis_x, plot_rect.bottom()))
-
-        sec_scale = None
-        if has_sec_scale:
-            cand_sec = self.scales[1]
-            if abs(cand_sec.y_max - cand_sec.y_min) > 1e-12:
-                sec_scale = cand_sec
-                painter.setPen(QPen(QColor(sec_scale.axes_color), 1.2))
-                painter.drawLine(QPointF(plot_rect.right(), plot_rect.top()),
-                                 QPointF(plot_rect.right(), plot_rect.bottom()))
-
-        # 5c. Vẽ các đường cong dữ liệu (Curves) TRƯỚC nhãn để không che chữ trục/nhãn
+    def _paint_curves_layer(self, painter: QPainter, plot_rect: QRectF, primary_scale: GraphScale) -> None:
         painter.save()
         painter.setClipRect(plot_rect)
         for curve in self.curves:
@@ -467,17 +365,123 @@ class GraphWidget(Widget):
                         self._draw_marker_geom(painter, dot_shape, s_pt, sz)
         painter.restore()
 
-        # 6. Dải Legend riêng ở mép trên (ngoài plot_rect) -> không đè label_y hay đường cong
+    def _paint_static_layers(self, bg_painter: QPainter, fg_painter: QPainter,
+                             r: QRectF, bw: float, bc: QColor, dash_pattern,
+                             plot_rect: QRectF, legend_h: float, legend_items,
+                             primary_scale: GraphScale,
+                             font_axis, font_bold, fm_axis, fm_bold, glh,
+                             between_callback=None) -> List[QRectF]:
+        """Vẽ toàn bộ lớp tĩnh: bg_painter (nền/lưới/trục dưới curve) & fg_painter (legend/vạch/nhãn trên curve)."""
+        # 1. Khung nền và viền đồ thị
+        if self.color:
+            bg_painter.setBrush(QBrush(self.color))
+            bg_painter.setPen(Qt.PenStyle.NoPen)
+            bg_painter.drawRect(r)
+        if bw > 0:
+            border_pen = QPen(bc, bw)
+            if dash_pattern:
+                border_pen.setDashPattern(dash_pattern)
+            bg_painter.setBrush(Qt.BrushStyle.NoBrush)
+            bg_painter.setPen(border_pen)
+            bg_painter.drawRect(r)
+        elif not self.color and self.is_design_mode and not self.isSelected():
+            bg_painter.setBrush(Qt.BrushStyle.NoBrush)
+            bg_painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0, Qt.PenStyle.DotLine))
+            bg_painter.drawRect(r)
+
+        # 2. Khung viền chọn khi đối tượng được chọn
+        if self.isSelected():
+            bg_painter.setPen(QPen(QColor(COLOR_SELECTION_BORDER), 1.2, Qt.PenStyle.DashLine))
+            sel_fill = QColor(COLOR_SELECTION_FILL)
+            sel_fill.setAlpha(SELECTION_FILL_ALPHA)
+            bg_painter.setBrush(QBrush(sel_fill))
+            bg_painter.drawRect(r.adjusted(1, 1, -1, -1))
+
+        # 3. Nền trắng của vùng đồ thị
+        bg_painter.setBrush(QBrush(QColor(COLOR_HANDLE_FILL)))
+        bg_painter.setPen(QPen(QColor(GRAPH_COLOR_BORDER), 1.0))
+        bg_painter.drawRect(plot_rect)
+
+        _fm = fm_axis
+        x_axis_y = primary_scale.x_axis_screen_y(plot_rect)
+        y_axis_x = primary_scale.y_axis_screen_x(plot_rect)
+        labels_top = primary_scale.schrift_x == SCHRIFT_X_TOP
+        labels_right = primary_scale.schrift_y == SCHRIFT_Y_RIGHT
+        has_sec_scale = len(self.scales) > 1
+
+        origin_at_zero = (
+            primary_scale.pos_x_axis == POS_X_AXIS_ORIGIN
+            and primary_scale.pos_y_axis == POS_Y_AXIS_ORIGIN
+            and primary_scale.x_min <= 0.0 <= primary_scale.x_max
+            and primary_scale.y_min <= 0.0 <= primary_scale.y_max
+        )
+
+        text_pen = QPen(QColor(primary_scale.text_color))
+        tick_pen = QPen(QColor(primary_scale.axes_color), 1.0)
+
+        grid_col = QColor(primary_scale.grid_color)
+        if primary_scale.gentle_grid:
+            grid_col.setAlpha(80)
+            grid_pen = QPen(grid_col, 0.8, Qt.PenStyle.DotLine)
+        else:
+            grid_pen = QPen(grid_col, 1.0, Qt.PenStyle.DotLine)
+
+        dx_span = primary_scale.x_max - primary_scale.x_min
+        dy_span = primary_scale.y_max - primary_scale.y_min
+        base_step_x = primary_scale.label_step_x()
+        base_step_y = primary_scale.label_step_y()
+        step_x = self._effective_axis_step(primary_scale, True, plot_rect.width(), _fm)
+        step_y = self._effective_axis_step(primary_scale, False, plot_rect.height(), _fm)
+
+        grid_step_x = primary_scale.grid_step_x() or step_x
+        grid_step_y = primary_scale.grid_step_y() or step_y
+        if primary_scale.gentle_grid:
+            grid_step_x /= 10.0
+            grid_step_y /= 10.0
+
+        # 5a. Lưới tọa độ (chỉ vẽ khi 2 đường lưới cách nhau tối thiểu 4 px)
+        px_step_x = abs(grid_step_x) * plot_rect.width() / dx_span if dx_span else 0.0
+        px_step_y = abs(grid_step_y) * plot_rect.height() / dy_span if dy_span else 0.0
+        if primary_scale.show_grid:
+            bg_painter.setPen(grid_pen)
+            if px_step_x >= 4.0:
+                for vx in tick_values(primary_scale.x_min, primary_scale.x_max, grid_step_x):
+                    sx = primary_scale.to_screen(vx, 0.0, plot_rect).x()
+                    bg_painter.drawLine(QPointF(sx, plot_rect.top()), QPointF(sx, plot_rect.bottom()))
+            if px_step_y >= 4.0:
+                for vy in tick_values(primary_scale.y_min, primary_scale.y_max, grid_step_y):
+                    sy = primary_scale.to_screen(0.0, vy, plot_rect).y()
+                    bg_painter.drawLine(QPointF(plot_rect.left(), sy), QPointF(plot_rect.right(), sy))
+
+        # 5b. Vẽ trục tọa độ chính & trục Y phụ (vẽ trước curves & nhãn)
+        axis_pen = QPen(QColor(primary_scale.axes_color), 1.2)
+        bg_painter.setPen(axis_pen)
+        bg_painter.drawLine(QPointF(plot_rect.left(), x_axis_y), QPointF(plot_rect.right(), x_axis_y))
+        bg_painter.drawLine(QPointF(y_axis_x, plot_rect.top()), QPointF(y_axis_x, plot_rect.bottom()))
+
+        sec_scale = None
+        if has_sec_scale:
+            cand_sec = self.scales[1]
+            if abs(cand_sec.y_max - cand_sec.y_min) > 1e-12:
+                sec_scale = cand_sec
+                bg_painter.setPen(QPen(QColor(sec_scale.axes_color), 1.2))
+                bg_painter.drawLine(QPointF(plot_rect.right(), plot_rect.top()),
+                                    QPointF(plot_rect.right(), plot_rect.bottom()))
+
+        if between_callback is not None:
+            between_callback()
+
+        # 6. Dải Legend riêng ở mép trên (ngoài plot_rect)
         placed_rects: List[QRectF] = []
         clip_bounds = r.adjusted(1.5, 1.5, -1.5, -1.5)
         if legend_items:
-            painter.setFont(font_bold)
+            fg_painter.setFont(font_bold)
             for disp_title, col, pos, item_rect in legend_items:
                 mid_y = pos.y() + fm_bold.height() / 2.0
-                painter.setPen(QPen(col, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-                painter.drawLine(QPointF(pos.x(), mid_y), QPointF(pos.x() + 8.0, mid_y))
-                painter.setPen(QPen(col))
-                painter.drawText(
+                fg_painter.setPen(QPen(col, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                fg_painter.drawLine(QPointF(pos.x(), mid_y), QPointF(pos.x() + 8.0, mid_y))
+                fg_painter.setPen(QPen(col))
+                fg_painter.drawText(
                     QRectF(pos.x() + 11.0, pos.y(), max(1.0, item_rect.width() - 11.0), fm_bold.height()),
                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                     disp_title,
@@ -504,19 +508,18 @@ class GraphWidget(Widget):
         ]
         x_texts = [primary_scale.format_value(vx, step_x) for vx in x_vals]
 
-        painter.setPen(tick_pen)
-        # Vạch phụ khi bước người dùng nhập mịn hơn bước nhãn nhưng vẫn tách biệt (>= 6 px)
+        fg_painter.setPen(tick_pen)
         if dx_span > 0.0 and 0.0 < base_step_x < step_x * 0.99:
             px_base_x = base_step_x * plot_rect.width() / dx_span
             if px_base_x >= 6.0:
                 minor_x_dir = x_tick_dir * 0.55
                 for vx in tick_values(primary_scale.x_min, primary_scale.x_max, base_step_x):
                     sx = plot_rect.left() + ((vx - primary_scale.x_min) / dx_span * plot_rect.width())
-                    painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + minor_x_dir))
+                    fg_painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + minor_x_dir))
         for sx in x_coords:
-            painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + x_tick_dir))
+            fg_painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + x_tick_dir))
         for sx in (plot_rect.left(), plot_rect.right()):
-            painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + x_tick_dir))
+            fg_painter.drawLine(QPointF(sx, x_axis_y), QPointF(sx, x_axis_y + x_tick_dir))
 
         y_vals = list(primary_scale._label_values(primary_scale.y_min, primary_scale.y_max, step_y))
         y_coords = [
@@ -531,11 +534,11 @@ class GraphWidget(Widget):
                 minor_y_dir = y_tick_dir * 0.55
                 for vy in tick_values(primary_scale.y_min, primary_scale.y_max, base_step_y):
                     sy = plot_rect.bottom() - ((vy - primary_scale.y_min) / dy_span * plot_rect.height())
-                    painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + minor_y_dir, sy))
+                    fg_painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + minor_y_dir, sy))
         for sy in y_coords:
-            painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + y_tick_dir, sy))
+            fg_painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + y_tick_dir, sy))
         for sy in (plot_rect.bottom(), plot_rect.top()):
-            painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + y_tick_dir, sy))
+            fg_painter.drawLine(QPointF(y_axis_x, sy), QPointF(y_axis_x + y_tick_dir, sy))
 
         sec_vals: List[float] = []
         sec_coords: List[float] = []
@@ -549,12 +552,12 @@ class GraphWidget(Widget):
                 for vy in sec_vals
             ]
             sec_texts = [sec_scale.format_value(vy, sec_step_y) for vy in sec_vals]
-            painter.setPen(QPen(QColor(sec_scale.axes_color), 1.0))
+            fg_painter.setPen(QPen(QColor(sec_scale.axes_color), 1.0))
             for sy in sec_coords:
-                painter.drawLine(QPointF(plot_rect.right(), sy), QPointF(plot_rect.right() + 4.0, sy))
+                fg_painter.drawLine(QPointF(plot_rect.right(), sy), QPointF(plot_rect.right() + 4.0, sy))
 
-        # 8. Số "0" duy nhất tại góc gốc (đặt đúng phía theo schrift_x / schrift_y)
-        painter.setFont(font_axis)
+        # 8. Số "0" duy nhất tại góc gốc
+        fg_painter.setFont(font_axis)
         if origin_at_zero:
             z_w = _fm.horizontalAdvance("0") + 2.0
             z_x = (y_axis_x + 4.0) if labels_right else (y_axis_x - z_w - 3.0)
@@ -563,11 +566,11 @@ class GraphWidget(Widget):
             z_y = max(top_safe_y, min(z_y, clip_bounds.bottom() - glh))
             z_rect = QRectF(z_x, z_y, z_w, glh)
             self._draw_label_no_overlap(
-                painter, "0", z_rect, Qt.AlignmentFlag.AlignCenter,
+                fg_painter, "0", z_rect, Qt.AlignmentFlag.AlignCenter,
                 text_pen, plot_rect, placed_rects, clip_bounds,
             )
 
-        # 9. Số trục X với giãn bước tự động & kẹp biên (tránh dính chữ hay đè trục phụ)
+        # 9. Số trục X
         x_zero_idx = next((i for i, v in enumerate(x_vals) if abs(v) < 1e-9), -1)
         x_keep = self._select_tick_indices(x_coords, x_texts, _fm, horizontal=True, anchor_idx=x_zero_idx)
         x_right_limit = (plot_rect.right() - 2.0) if (sec_scale is not None and abs(x_axis_y - plot_rect.bottom()) > glh) else clip_bounds.right()
@@ -581,11 +584,10 @@ class GraphWidget(Widget):
             lx = max(clip_bounds.left(), min(sx - tw / 2.0, x_right_limit - tw))
             rect = QRectF(lx, x_label_y, tw, glh)
             self._draw_label_no_overlap(
-                painter, txt, rect, Qt.AlignmentFlag.AlignCenter,
+                fg_painter, txt, rect, Qt.AlignmentFlag.AlignCenter,
                 text_pen, plot_rect, placed_rects, clip_bounds,
             )
 
-        # Marginal values cho trục X (nếu bật Show marginal values và chưa trùng vạch)
         if primary_scale.show_margins:
             for sx, val_x in ((plot_rect.left(), primary_scale.x_min),
                               (plot_rect.right(), primary_scale.x_max)):
@@ -596,11 +598,11 @@ class GraphWidget(Widget):
                 lx = max(clip_bounds.left(), min(sx - tw / 2.0, x_right_limit - tw))
                 rect = QRectF(lx, x_label_y, tw, glh)
                 self._draw_label_no_overlap(
-                    painter, txt, rect, Qt.AlignmentFlag.AlignCenter,
+                    fg_painter, txt, rect, Qt.AlignmentFlag.AlignCenter,
                     text_pen, plot_rect, placed_rects, clip_bounds,
                 )
 
-        # 10. Số trục Y với căn lề đúng hai phía (AlignLeft khi ở phải, AlignRight khi ở trái) & giãn bước dọc
+        # 10. Số trục Y
         y_zero_idx = next((i for i, v in enumerate(y_vals) if abs(v) < 1e-9), -1)
         y_keep = self._select_tick_indices(y_coords, y_texts, _fm, horizontal=False, anchor_idx=y_zero_idx)
         for i, (val_y, sy, txt) in enumerate(zip(y_vals, y_coords, y_texts)):
@@ -614,11 +616,10 @@ class GraphWidget(Widget):
             lx = max(clip_bounds.left(), min(lx, clip_bounds.right() - tw))
             rect = QRectF(lx, ly, tw, glh)
             self._draw_label_no_overlap(
-                painter, txt, rect, y_align,
+                fg_painter, txt, rect, y_align,
                 text_pen, plot_rect, placed_rects, clip_bounds,
             )
 
-        # Marginal values cho trục Y
         if primary_scale.show_margins:
             for sy, val_y in ((plot_rect.bottom(), primary_scale.y_min),
                               (plot_rect.top(), primary_scale.y_max)):
@@ -631,11 +632,11 @@ class GraphWidget(Widget):
                 lx = max(clip_bounds.left(), min(lx, clip_bounds.right() - tw))
                 rect = QRectF(lx, ly, tw, glh)
                 self._draw_label_no_overlap(
-                    painter, txt, rect, y_align,
+                    fg_painter, txt, rect, y_align,
                     text_pen, plot_rect, placed_rects, clip_bounds,
                 )
 
-        # 11. Số trục Y phụ bên phải (giãn bước dọc & không đè số trục X hay nhãn E (J))
+        # 11. Số trục Y phụ bên phải
         if sec_scale is not None:
             sec_text_pen = QPen(QColor(sec_scale.text_color))
             sec_zero_idx = next((i for i, v in enumerate(sec_vals) if abs(v) < 1e-9), -1)
@@ -650,34 +651,31 @@ class GraphWidget(Widget):
                     lx = max(clip_bounds.left(), clip_bounds.right() - tw)
                 rect = QRectF(lx, ly, tw, glh)
                 self._draw_label_no_overlap(
-                    painter, txt, rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                    fg_painter, txt, rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                     sec_text_pen, plot_rect, placed_rects, clip_bounds,
                 )
 
-        # 12. Nhãn tên trục (label_y, sec_scale.label_y, label_x) đặt tại vùng trống không đè bất kỳ nhãn nào
-        painter.setFont(font_bold)
+        # 12. Nhãn tên trục (label_y, sec_scale.label_y, label_x)
+        fg_painter.setFont(font_bold)
         lh = fm_bold.height()
 
         if primary_scale.label_y:
             lw_y = fm_bold.horizontalAdvance(primary_scale.label_y) + 2.0
             y_cands: List[QRectF] = []
-            # Đồng nhất đặt ở ĐẦU MÚT TRÊN của trục Y (căn giữa trực tiếp trên đầu trục Y)
             top_lane_y = plot_rect.top() - lh - 2.0
             if top_lane_y >= top_safe_y - 0.5:
                 cx = max(clip_bounds.left(), min(y_axis_x - lw_y / 2.0, clip_bounds.right() - lw_y))
                 y_cands.append(QRectF(cx, top_lane_y, lw_y, lh))
-                # Dự phòng lệch phải/trái cạnh đầu trục Y nếu tâm đụng nhãn khác
                 side_cx = (y_axis_x - lw_y - 4.0) if labels_right else (y_axis_x + 4.0)
                 side_cx = max(clip_bounds.left(), min(side_cx, clip_bounds.right() - lw_y))
                 y_cands.append(QRectF(side_cx, top_lane_y, lw_y, lh))
-            # Nếu lề trên bị hàng số trục X (Top) chiếm -> đặt ngay góc trên bên trong cạnh đầu trục Y
             in_x = (y_axis_x - lw_y - 6.0) if labels_right else (y_axis_x + 6.0)
             in_x = max(plot_rect.left() + 3.0, min(in_x, plot_rect.right() - lw_y - 3.0))
             y_cands.append(QRectF(in_x, plot_rect.top() + 3.0, lw_y, lh))
             y_cands.append(QRectF(in_x, plot_rect.top() + glh + 6.0, lw_y, lh))
             y_cands.append(QRectF(in_x, plot_rect.bottom() - lh - 3.0, lw_y, lh))
             self._draw_first_free_label(
-                painter, primary_scale.label_y, y_cands, Qt.AlignmentFlag.AlignCenter,
+                fg_painter, primary_scale.label_y, y_cands, Qt.AlignmentFlag.AlignCenter,
                 text_pen, plot_rect, placed_rects, clip_bounds,
             )
 
@@ -692,15 +690,13 @@ class GraphWidget(Widget):
             sec_cands.append(QRectF(max(plot_rect.left() + 3.0, plot_rect.right() - lw_sy - 5.0),
                                     plot_rect.top() + 3.0, lw_sy, lh))
             self._draw_first_free_label(
-                painter, sec_scale.label_y, sec_cands, Qt.AlignmentFlag.AlignCenter,
+                fg_painter, sec_scale.label_y, sec_cands, Qt.AlignmentFlag.AlignCenter,
                 sec_text_pen, plot_rect, placed_rects, clip_bounds,
             )
 
         if primary_scale.label_x:
             lw_x = fm_bold.horizontalAdvance(primary_scale.label_x) + 2.0
             x_cands: List[QRectF] = []
-            # Đồng nhất đặt ở ĐẦU MÚT PHẢI của trục X (đối xứng với label_y ở đầu trên trục Y)
-            # Ưu tiên 1: Ngay bên ngoài đầu phải trục X (lệch lên/xuống phía ngược hàng số trục X)
             if sec_scale is None and not labels_right and (plot_rect.right() + 5.0 + lw_x <= clip_bounds.right() + 0.5):
                 tip_x = plot_rect.right() + 5.0
                 tip_y = (x_axis_y + 2.0) if labels_top else (x_axis_y - lh + 2.0)
@@ -709,8 +705,6 @@ class GraphWidget(Widget):
                 mid_y = max(top_safe_y, min(x_axis_y - lh / 2.0, clip_bounds.bottom() - lh))
                 x_cands.append(QRectF(tip_x, mid_y, lw_x, lh))
 
-            # Ưu tiên 2: Ngay sát đầu phải phía trong plot_rect, phía ngược hàng số trục X
-            # (hoặc đầu trái nếu trục Y nằm sát mép phải và chắn góc phải)
             y_blocks_right = abs(y_axis_x - plot_rect.right()) <= 8.0
             pref_in_x = (plot_rect.left() + 4.0) if y_blocks_right else (plot_rect.right() - lw_x - 4.0)
             alt_in_x = (plot_rect.right() - lw_x - 4.0) if y_blocks_right else (plot_rect.left() + 4.0)
@@ -725,16 +719,120 @@ class GraphWidget(Widget):
             x_cands.append(QRectF(pref_in_x, pref_y, lw_x, lh))
             x_cands.append(QRectF(pref_in_x, alt_y, lw_x, lh))
             x_cands.append(QRectF(alt_in_x, pref_y, lw_x, lh))
-            # Dự phòng cuối ở lề dưới sát đầu phải nếu bên trong quá chật
             if plot_rect.bottom() + 3.0 + lh <= clip_bounds.bottom() + 0.5:
                 rx = max(clip_bounds.left(), min(plot_rect.right() - lw_x, clip_bounds.right() - lw_x))
                 x_cands.append(QRectF(rx, plot_rect.bottom() + 3.0, lw_x, lh))
 
             self._draw_first_free_label(
-                painter, primary_scale.label_x, x_cands, Qt.AlignmentFlag.AlignCenter,
+                fg_painter, primary_scale.label_x, x_cands, Qt.AlignmentFlag.AlignCenter,
                 text_pen, plot_rect, placed_rects, clip_bounds,
             )
 
+        return placed_rects
+
+    def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: Optional[QWidget] = None):
+        """Vẽ đồ thị khoa học 2D sắc nét, có cache QPixmap cho lớp lưới/trục/nhãn tĩnh."""
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        r = self.rect()
+        bw = border_width(self.model, 0.0) if (hasattr(self, "model") and self.model) else 0.0
+        bc = None
+        if hasattr(self, "model") and self.model:
+            bc = (get_color(self.model, ATTR_BORDER_COLOR, None)
+                  or get_color(self.model, "bordercolor", None))
+        if bc is None:
+            bc = getattr(self, "border_color", None) or QColor(GRAPH_COLOR_BORDER)
+        dashes_str = self.model.get_string(ATTR_DASHES, "") if (hasattr(self, "model") and self.model) else ""
+        dash_pattern = parse_dash_pattern(dashes_str) if dashes_str else []
+
+        font_axis, font_bold, fm_axis, fm_bold, _base_num_w, glh = self._cached_fonts()
+        plot_rect, legend_h, legend_items = self._get_plot_layout(r)
+        primary_scale = self.scales[0] if self.scales else GraphScale()
+
+        dev = painter.device()
+        dev_name = type(dev).__name__ if dev is not None else ""
+        can_cache = (
+            not self.isSelected()
+            and 16.0 <= r.width() <= 2400.0
+            and 16.0 <= r.height() <= 2400.0
+            and dev is not None
+            and dev_name not in ("QSvgGenerator", "QPrinter")
+        )
+
+        if can_cache:
+            try:
+                dpr = max(1.0, min(2.0, float(dev.devicePixelRatioF())))
+            except Exception:
+                dpr = 1.0
+            # Tính cả độ phóng đại view (m11) khi zoom nhẹ để chữ vẫn sắc nét
+            tf = painter.transform()
+            zoom_s = max(1.0, min(2.0, math.hypot(tf.m11(), tf.m21())))
+            eff_dpr = min(2.0, max(dpr, zoom_s))
+            pad = max(2.0, bw + 1.0)
+            cache_r = r.adjusted(-pad, -pad, pad, pad)
+            pw = max(1, int(math.ceil(cache_r.width() * eff_dpr)))
+            ph = max(1, int(math.ceil(cache_r.height() * eff_dpr)))
+
+            cache_key = (
+                round(r.left(), 2), round(r.top(), 2), round(r.width(), 2), round(r.height(), 2),
+                pw, ph, round(eff_dpr, 2),
+                bool(self.is_design_mode),
+                self.color.rgba() if self.color else None,
+                round(bw, 2), bc.rgba(), dashes_str,
+                tuple(self._scale_cache_sig(s) for s in self.scales[:2]),
+                tuple((t, c.rgba(), round(pos.x(), 1), round(pos.y(), 1)) for t, c, pos, _ in legend_items),
+            )
+            cached = getattr(self, "_static_layer_cache", None)
+            if cached is not None and cached[0] == cache_key:
+                bg_pm, fg_pm, placed_rects = cached[1]
+            else:
+                # Tái sử dụng cặp QPixmap cùng kích thước thay vì cấp phát mới mỗi khi auto_scale đổi biên.
+                prev_bg = cached[1][0] if cached is not None else None
+                prev_fg = cached[1][1] if cached is not None else None
+                if (prev_bg is not None and prev_fg is not None
+                        and prev_bg.width() == pw and prev_bg.height() == ph
+                        and abs(prev_bg.devicePixelRatio() - eff_dpr) < 1e-4):
+                    bg_pm, fg_pm = prev_bg, prev_fg
+                else:
+                    bg_pm = QPixmap(pw, ph)
+                    bg_pm.setDevicePixelRatio(eff_dpr)
+                    fg_pm = QPixmap(pw, ph)
+                    fg_pm.setDevicePixelRatio(eff_dpr)
+                bg_pm.fill(Qt.GlobalColor.transparent)
+                fg_pm.fill(Qt.GlobalColor.transparent)
+                p_bg = QPainter(bg_pm)
+                p_fg = QPainter(fg_pm)
+                try:
+                    p_bg.setRenderHint(QPainter.RenderHint.Antialiasing)
+                    p_fg.setRenderHint(QPainter.RenderHint.Antialiasing)
+                    p_fg.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+                    p_bg.translate(-cache_r.left(), -cache_r.top())
+                    p_fg.translate(-cache_r.left(), -cache_r.top())
+                    placed_rects = self._paint_static_layers(
+                        p_bg, p_fg, r, bw, bc, dash_pattern,
+                        plot_rect, legend_h, legend_items, primary_scale,
+                        font_axis, font_bold, fm_axis, fm_bold, glh,
+                    )
+                finally:
+                    p_bg.end()
+                    p_fg.end()
+                self._static_layer_cache = (cache_key, (bg_pm, fg_pm, placed_rects))
+
+            painter.drawPixmap(cache_r.topLeft(), bg_pm)
+            self._paint_curves_layer(painter, plot_rect, primary_scale)
+            painter.drawPixmap(cache_r.topLeft(), fg_pm)
+            self._last_label_rects = placed_rects
+            painter.restore()
+            return
+
+        # Đường vẽ vector trực tiếp (cho SVG/Print/Selected): vẽ curves đúng giữa nền và nhãn
+        placed_rects = self._paint_static_layers(
+            painter, painter, r, bw, bc, dash_pattern,
+            plot_rect, legend_h, legend_items, primary_scale,
+            font_axis, font_bold, fm_axis, fm_bold, glh,
+            between_callback=lambda: self._paint_curves_layer(painter, plot_rect, primary_scale),
+        )
         self._last_label_rects = placed_rects
         painter.restore()
 

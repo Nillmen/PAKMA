@@ -332,3 +332,68 @@ def test_workspace_has_no_axis_glyph_by_default(qtbot):
     zoom = view.zoom_bar
     assert zoom.x() + zoom.width() >= vp.width() - ZOOM_BAR_MARGIN - 2
     assert zoom.y() + zoom.height() >= vp.height() - ZOOM_BAR_MARGIN - 2
+
+
+def test_cursor_coord_overlay_clears_padded_viewport_region_and_insets_border(qtbot):
+    """Chống vết hằn ghosting ở DPI lẻ (125%/150%/175%, Qt 6.11):
+    1) Viền/nền vẽ thụt vào trong để mép 0px của overlay trong suốt hoàn toàn (không lem pixel).
+    2) Khi di chuyển hoặc ẩn, chủ động gọi viewport.update() phủ rộng hơn khung cũ >= 4px mỗi cạnh.
+    """
+    from PyQt6.QtGui import QImage
+
+    scene, view = _make_view(qtbot)
+    view.resize(700, 500)
+    view.show()
+    view._reposition_floating()
+    QApplication.processEvents()
+
+    overlay = view.cursor_overlay
+    vp = view.viewport()
+
+    # Hiển thị lần đầu tại (120, 120)
+    _send_move(view, QPoint(120, 120))
+    first_geom = overlay.geometry()
+    assert overlay.isVisible() is True
+
+    # Kiểm tra mép ngoài cùng 0px của overlay hoàn toàn trong suốt (viền đã thụt vào trong 1.5px)
+    img = QImage(overlay.size(), QImage.Format.Format_ARGB32)
+    img.fill(Qt.GlobalColor.transparent)
+    overlay.render(img)
+    assert img.pixelColor(0, 0).alpha() == 0
+    assert img.pixelColor(img.width() - 1, img.height() - 1).alpha() == 0
+    assert img.pixelColor(img.width() // 2, 0).alpha() == 0
+    assert img.pixelColor(img.width() // 2, img.height() - 1).alpha() == 0
+    # Bên trong hộp phải có màu nền bán trong suốt được vẽ thật
+    assert img.pixelColor(img.width() // 2, img.height() // 2).alpha() > 0
+
+    # Ghi nhận các vùng vp.update(rect) khi overlay di chuyển sang (260, 220)
+    invalidated = []
+    orig_vp_update = vp.update
+
+    def _spy_update(*args):
+        if len(args) == 1 and isinstance(args[0], QRect):
+            invalidated.append(QRect(args[0]))
+        return orig_vp_update(*args)
+
+    vp.update = _spy_update
+    try:
+        _send_move(view, QPoint(260, 220))
+        second_geom = overlay.geometry()
+        assert second_geom != first_geom
+        vp_first = QRect(vp.mapFromParent(first_geom.topLeft()), first_geom.size())
+        assert any(
+            r.contains(vp_first.adjusted(-4, -4, 4, 4))
+            for r in invalidated
+        ), f"Phải quét dư >=4px quanh khung cũ {vp_first}, nhận được: {invalidated}"
+
+        # Ẩn badge khi chuột rời viewport -> cũng phải quét dư quanh khung cuối
+        invalidated.clear()
+        view.leaveEvent(QEvent(QEvent.Type.Leave))
+        assert overlay.isVisible() is False
+        vp_second = QRect(vp.mapFromParent(second_geom.topLeft()), second_geom.size())
+        assert any(
+            r.contains(vp_second.adjusted(-4, -4, 4, 4))
+            for r in invalidated
+        ), f"Phải quét dư >=4px khi ẩn badge {vp_second}, nhận được: {invalidated}"
+    finally:
+        vp.update = orig_vp_update
