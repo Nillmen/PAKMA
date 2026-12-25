@@ -76,14 +76,39 @@ def _read_bool(model, key: str, default: bool = False) -> bool:
     return str(val).strip().lower() in ("1", "true", "yes", "on")
 
 
+_EMPTY_MASK_SPEC = MaskSpec()
+
+
+def _model_version_key(model):
+    """Khóa phiên bản nhẹ của WidgetModel để cache MaskSpec O(1) không bao giờ stale."""
+    data = getattr(model, "data", None)
+    props = getattr(model, "properties", None)
+    d_ver = getattr(data, "version", None)
+    p_ver = getattr(props, "version", None)
+    if d_ver is None or p_ver is None:
+        return None
+    return (id(data), d_ver, id(props), p_ver)
+
+
 def read_mask_spec(model) -> MaskSpec:
-    """Read a normalized MaskSpec from a WidgetModel."""
+    """Read a normalized MaskSpec from a WidgetModel (cached per _VersionedDict version)."""
     if model is None:
-        return MaskSpec()
+        return _EMPTY_MASK_SPEC
+
+    ver_key = _model_version_key(model)
+    if ver_key is not None:
+        cached = getattr(model, "_mask_spec_cache", None)
+        if cached is not None and cached[0] == ver_key:
+            return cached[1]
+
     source = str(model.get_string(ATTR_MASK_SOURCE, "") or "").strip()
     emb = str(model.get_string(ATTR_IMAGE_DATA, "") or "").strip()
     url = str(model.get_string(ATTR_IMAGE_URL, "") or "").strip()
     has_embedded = bool(emb or url)
+    if not source and not has_embedded:
+        if ver_key is not None:
+            model._mask_spec_cache = (ver_key, _EMPTY_MASK_SPEC)
+        return _EMPTY_MASK_SPEC
 
     raw_mode = str(model.get_string(ATTR_MASK_MODE, MASK_MODE_REPLACE) or MASK_MODE_REPLACE).strip().lower()
     mode = raw_mode if raw_mode in _VALID_MODES else MASK_MODE_REPLACE
@@ -102,7 +127,7 @@ def read_mask_spec(model) -> MaskSpec:
         raw_angle = 0
     angle = min((0, 90, 180, 270), key=lambda a: abs(a - raw_angle))
 
-    return MaskSpec(
+    spec = MaskSpec(
         source=source,
         has_embedded=has_embedded,
         mode=mode,
@@ -114,6 +139,9 @@ def read_mask_spec(model) -> MaskSpec:
         flip_v=_read_bool(model, ATTR_IMAGE_FLIP_V, False),
         tint=_read_bool(model, ATTR_MASK_TINT, False),
     )
+    if ver_key is not None:
+        model._mask_spec_cache = (ver_key, spec)
+    return spec
 
 
 def find_mask_source_widget(widget, source_name: str):
@@ -276,6 +304,9 @@ def segment_mask_thickness(pm: QPixmap, spec: MaskSpec, length: float,
 def mask_segment_margin(widget, default_thickness: float = 24.0) -> float:
     """Extra half-thickness margin needed for ArrowWidget.boundingRect()."""
     if widget is None or not getattr(widget, "supports_image_mask", False):
+        return 0.0
+    model = getattr(widget, "model", None)
+    if not read_mask_spec(model).is_active:
         return 0.0
     pm, spec = resolve_active_mask(widget)
     if pm is None:

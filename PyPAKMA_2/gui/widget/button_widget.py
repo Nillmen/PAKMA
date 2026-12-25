@@ -55,6 +55,7 @@ class ButtonWidget(Widget):
             if not self.model.contains(ATTR_BORDER):
                 self.model.put(ATTR_BORDER, 1)
 
+        self.setCacheMode(self.CacheMode.DeviceCoordinateCache)
         self._init_handles()
 
     def _resolve_icon_pixmap(self):
