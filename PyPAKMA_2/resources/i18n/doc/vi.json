@@ -657,14 +657,16 @@
     },
     "event_board": {
       "category_id": "workspaces",
-      "title": "Bảng Sự Kiện No-code (Event Board)",
-      "summary": "Tạo tương tác nút bấm, va chạm, thay đổi biến, điều kiện thời gian và điều khiển mô phỏng hoàn toàn không cần viết mã PASCL.",
+      "title": "Bảng Sự Kiện & Tạo Sự Kiện No-code (Event Board)",
+      "summary": "Hướng dẫn tạo sự kiện tương tác nút bấm, va chạm, thay đổi biến, điều kiện thời gian và điều khiển mô phỏng hoàn toàn không cần viết mã PASCL.",
       "icon": "event_board.png",
       "tags": [
         "event_board",
         "no_code",
         "su_kien",
+        "tao_su_kien",
         "va_cham",
+        "nut_bam",
         "rule",
         "filter",
         "lọc",
@@ -675,11 +677,11 @@
       "widget_classes": [],
       "sections": [
         {
-          "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Mở Bảng Sự Kiện:</b> bấm nút biểu tượng <b>tia sét (Events)</b> trên thanh phụ của thẻ Animation (cửa sổ hỗ trợ phóng to toàn màn hình để dễ soạn nhiều luật).</li><li><b>Tạo luật nhanh từ mẫu hoặc tự soạn:</b> chọn 1 trong <b>7 mẫu hành vi (Behaviors)</b> dựng sẵn (như <i>Đổi màu khi bấm</i>, <i>Va chạm trúng đích → ẩn, thông báo &amp; chạy lại</i>, <i>Nhấp nháy theo chu kỳ</i>) hoặc bấm <b>+ Thêm</b>.</li><li><b>Cấu hình Khi (When) – Nếu (If) – Làm (Do):</b> chọn 1 trong 8 loại kích hoạt, tùy chọn thêm điều kiện phụ <i>Nếu (If)</i>, rồi thêm một hoặc nhiều hành động thực thi liên tiếp; bấm <b>Chọn (Pick)</b> để nhấp chọn đối tượng/tọa độ trực tiếp trên Canvas.</li><li><b>Thử nghiệm, xem Nhật ký &amp; hoàn tác:</b> bấm <b>Thử (Test)</b> để chạy xem trước ngay trên canvas, chuyển sang thẻ <b>Nhật ký sự kiện (Event Log)</b> để theo dõi lượt bắn luật, bật nút <b>Gọn (Compact)</b> khi cần thu nhỏ khung danh sách và dùng <b>Ctrl+Z / Ctrl+Y</b> để hoàn tác bất kỳ lúc nào.</li></ol>",
+          "heading": "Hướng dẫn tạo sự kiện từng bước",
+          "content_html": "<ol><li><b>Mở Bảng Sự Kiện:</b> bấm nút biểu tượng <b>tia sét (Events / ⚡)</b> trên thanh phụ của thẻ Animation (cửa sổ hỗ trợ phóng to toàn màn hình để dễ soạn nhiều luật).</li><li><b>Tạo luật nhanh từ mẫu hoặc tự soạn:</b> chọn 1 trong <b>7 mẫu hành vi (Behaviors)</b> dựng sẵn (như <i>Đổi màu khi bấm</i>, <i>Va chạm trúng đích → ẩn, thông báo &amp; chạy lại</i>, <i>Nhấp nháy theo chu kỳ</i>) hoặc bấm <b>+ Thêm</b> để tạo luật mới và đặt tên mô tả dễ nhớ.</li><li><b>Chọn kích hoạt Khi (When):</b> chọn 1 trong 8 loại kích hoạt — ví dụ <i>Value changed</i> cho nút bấm/thanh trượt, <i>Overlap</i> cho va chạm giữa 2 vật (<i>Enter</i> / <i>Stay</i> / <i>Leave</i>), <i>Variable condition</i> cho ngưỡng biến Model, <i>Simulation time</i>, <i>Timer</i> hoặc <i>On Start / On Stop</i>. Bấm nút <b>Chọn (Pick)</b> để nhấp chọn đối tượng trực tiếp trên Canvas.</li><li><b>Thêm điều kiện phụ Nếu (If) &amp; chuỗi hành động Làm (Do):</b> tùy chọn thêm điều kiện phụ <i>Nếu (If)</i> để lọc tình huống, rồi thêm một hoặc nhiều hành động liên tiếp (đổi chữ/màu, ẩn/hiện, <i>Move to/by</i> kèm mốc kéo thả, gán giá trị/biến Model hoặc Pause/Stop/Reset/Restart).</li><li><b>Thử nghiệm, lọc &amp; theo dõi Nhật ký:</b> bấm <b>Thử (Test)</b> để xem trước ngay trên Canvas (bấm <i>Đặt lại xem thử</i> để hoàn nguyên), dùng ô <b>Lọc theo đối tượng</b> khi dự án có nhiều luật, mở thẻ <b>Nhật ký sự kiện (Event Log)</b> để kiểm tra lượt bắn, bật <b>Gọn (Compact)</b> khi cần thu gọn danh sách và dùng <b>Ctrl+Z / Ctrl+Y</b> để hoàn tác bất kỳ lúc nào.</li></ol>",
           "items": [],
           "tips": [
-            "Thẻ Event script cũ trong Properties được ẩn mặc định để tránh trùng lặp; chỉ tự hiện khi mở dự án cũ đã có sẵn mã sự kiện.",
+            "Thẻ Event script cũ trong Properties được ẩn mặc định để tránh trùng lặp; chỉ tự hiện khi mở dự án cũ đã có sẵn mã sự kiện. Nếu cần xử lý vòng lặp phức tạp từng khung hình hoặc đa ngôn ngữ theo nút, có thể kết hợp với thẻ Script / On Change.",
             "Khi đổi ngôn ngữ phần mềm (Việt / Anh / Đức), toàn bộ Bảng Sự Kiện, trình soạn luật và nhật ký sự kiện chuyển ngôn ngữ đồng bộ mà không mất bản nháp đang sửa."
           ]
         },
@@ -773,6 +775,7 @@
       "related_topics": [
         "tab_animation",
         "widget_controls",
+        "widget_connection",
         "dialog_project_options"
       ]
     },
@@ -1843,13 +1846,19 @@
     },
     "widget_connection": {
       "category_id": "components",
-      "title": "Dây nối Dữ liệu (ConnectionWidget)",
-      "summary": "Đường dây liên kết logic và chiều truyền tín hiệu giữa các khối trên thẻ Model.",
+      "title": "Liên kết các Widget & Dây nối Dữ liệu (Linking & ConnectionWidget)",
+      "summary": "Toàn bộ các cách liên kết trong PyPAKMA: nối dây khối Model (Effect Arrow), gắn thanh trượt/nút vào Model, liên kết bám điểm giữa các widget Animation (P1/P2, @o) và gắn hệ trục/sự kiện.",
       "icon": "multiarrow.gif",
       "tags": [
         "connection",
         "day_noi",
         "lien_ket",
+        "lien_ket_widget",
+        "widget_linking",
+        "effect_arrow",
+        "relative",
+        "@o",
+        "@v",
         "mui_ten"
       ],
       "widget_classes": [
@@ -1857,23 +1866,27 @@
       ],
       "sections": [
         {
-          "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Bật công cụ:</b> chọn <b>Effect Arrow</b> ở bảng công cụ của thẻ Model hoặc thẻ Animation.</li><li><b>Nối dây:</b> nhấn giữ chuột trên khối nguồn, kéo sang khối đích rồi thả.</li><li><b>Nối tiếp:</b> công cụ vẫn bật để bạn tạo thêm dây; nhấn <b>Esc</b>, nhấp chuột phải hoặc chọn <b>Pointer</b> để kết thúc.</li><li><b>Chỉnh dây:</b> nhấp đúp lên dây để chèn chốt gập; chuột phải → <b>Chèn chốt gập</b> hoặc <b>Xóa chốt</b>; xóa cả dây bằng <b>Xóa liên kết</b>.</li></ol>",
+          "heading": "5 cách liên kết các widget trong PyPAKMA",
+          "content_html": "<ol><li><b>Nối dây giữa các khối Model (Effect Arrow):</b> ở thẻ <b>Model</b>, chọn công cụ <b>Effect Arrow</b>, nhấn giữ trên khối nguồn và kéo sang khối đích (nhấn <b>Esc</b>, chuột phải hoặc chọn <b>Pointer</b> để dừng nối; nhấp đúp lên dây để chèn chốt gập, chuột phải để sửa/xóa). Với khối <i>Constant</i>, <i>Function</i>, <i>Cumulate</i> cần điều khiển hình vẽ bên Animation, nhớ bật <b>Output in animation</b>.</li><li><b>Liên kết điều khiển (Scrollbar / Button / Input → Model):</b> ở thẻ <b>Model</b>, đặt khối <b>Measure</b> → nhấp đúp → mục <i>Measurement Source</i> chọn <b>Scrollbar / Button</b> rồi chọn đúng tên điều khiển bên Animation (hoặc điền <i>Target variable</i> ngay trong thuộc tính của Scrollbar).</li><li><b>Liên kết bám điểm giữa các widget Animation (Points → Relative):</b> nhấp đúp vào widget cần bám (vd: <i>Spring</i>, <i>Vector</i>, <i>Line</i>, <i>Rect</i>) → thẻ <b>Geometry</b> → chế độ <b>Points (P1/P2)</b> → chọn điểm (như P2) → kiểu <b>Relative</b> → chọn <b>Đối tượng đích → Điểm neo</b> (vd: <i>Center</i>, <i>Top</i>, <i>End</i>). Khi vật đích di chuyển hoặc xoay, vật bám tự cập nhật theo (hỗ trợ cả dây chuyền phụ thuộc A → B → C).</li><li><b>Liên kết bằng công thức (Formula &amp; @o / @v):</b> ở chế độ <b>Location (Formula)</b>, gõ <b><code>@o</code></b> để chèn tham chiếu sống như <code>&lt;Ball&gt;.y + 20</code> hoặc <b><code>@v</code></b> để chèn biến Model.</li><li><b>Liên kết Hệ tọa độ &amp; Sự kiện:</b> mở thẻ <b>Coordinate system</b> trong Properties để gắn nhiều vật vào cùng một <i>Coordinates</i> hoặc <i>Graph</i> (đồng bộ tỉ lệ vật lý); hoặc dùng <b>Bảng Sự Kiện (⚡ Events)</b> để nối tương tác bấm nút/va chạm giữa các widget không cần viết code.</li></ol>",
           "tips": [
-            "Lỗi thường gặp: nhấp đúp lên dây để mở thuộc tính - nhấp đúp ở đây là chèn chốt gập. Muốn sửa dây, dùng menu chuột phải."
+            "Lỗi thường gặp: nhấp đúp lên dây Effect Arrow để mở thuộc tính — nhấp đúp ở đây là chèn chốt gập. Muốn sửa hoặc xóa dây, hãy dùng menu chuột phải hoặc phím Delete.",
+            "Nếu gắn liên kết giữa các widget Animation theo công thức hoặc Points nhưng chạy không đổi: hãy kiểm tra đã bật <i>Output in animation</i> ở biến Model nguồn chưa và tên đối tượng có viết đúng hay không."
           ]
         },
         {
-          "heading": "Nguyên lý Nối dây trong Thẻ Model",
-          "content_html": "<p>Chọn công cụ <b>Connection</b>, nhấn giữ chuột từ khối nguồn (vd: Constant m) và kéo thả sang khối đích (vd: Function a=F/m). Hệ thống sẽ tự động vẽ mũi tên định hướng và đăng ký biến vào bảng phụ thuộc.</p>",
+          "heading": "Nguyên lý Nối dây Model & Tránh Vòng lặp phụ thuộc",
+          "content_html": "<p>Khi dùng <b>Effect Arrow</b> kéo từ khối nguồn (vd: Constant <code>m</code>) sang khối đích (vd: Function <code>a = F/m</code>), hệ thống tự động đăng ký biến vào bảng phụ thuộc của PME. Tương tự, các liên kết giữa widget Animation qua <b>Points (Relative)</b> và <b><code>@o</code></b> được giải theo đồ thị phụ thuộc nhiều lượt để đảm bảo đúng thứ tự cập nhật bất kể thứ tự lớp (Z-order).</p>",
           "tips": [
-            "Nếu xuất hiện vòng lặp phụ thuộc luẩn quẩn (Algebraic Loop), hệ thống sẽ cảnh báo bằng màu đỏ.",
-            "Để xóa dây nối, chọn dây và nhấn phím Delete."
+            "Nếu xuất hiện vòng lặp phụ thuộc luẩn quẩn ở thẻ Model (Algebraic Loop) hoặc tham chiếu vòng giữa 2 widget Animation (A bám B và B lại bám A), hệ thống sẽ cảnh báo bằng màu đỏ và chặn lưu để tránh lỗi.",
+            "Trong trường hợp cần vừa chọn điểm neo của vật khác vừa dịch thêm một khoảng lệch, dùng chế độ <i>Points → Relative</i> kết hợp ô <i>Displace / Offset</i> ngay bên dưới."
           ]
         }
       ],
       "related_topics": [
         "tab_model",
+        "dialog_ort_sheet",
+        "event_board",
+        "pm_measure",
         "pme_pipeline"
       ]
     },
@@ -2209,14 +2222,16 @@
     },
     "dialog_ort_sheet": {
       "category_id": "dialogs",
-      "title": "Thẻ Hình học hợp nhất (Geometry — Points & Formula)",
-      "summary": "Thẻ trung tâm hợp nhất thiết lập liên kết đa điểm (P1/P2/P3/Points) và công thức vị trí/kích thước, bảo đảm chỉ một nguồn định vị có hiệu lực tại một thời điểm.",
+      "title": "Thiết lập Position & Thẻ Hình học (Geometry — Points & Formula)",
+      "summary": "Hướng dẫn chi tiết cách thiết lập vị trí (position), kích thước, điểm neo (Anchor), góc xoay và liên kết đa điểm P1/P2/P3 mà không gây xung đột nguồn định vị.",
       "icon": "editfield.gif",
       "tags": [
         "ort_sheet",
         "toa_do",
         "properties",
         "vi_tri",
+        "position",
+        "thiet_lap_position",
         "cong_thuc",
         "@o",
         "@v",
@@ -2229,49 +2244,58 @@
       "widget_classes": [],
       "sections": [
         {
-          "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Chọn chế độ định vị:</b> ngay đầu thẻ <b>Geometry (Hình học)</b>, chọn <b>Points (P1/P2)</b> (mặc định — định vị trực quan qua các điểm neo kiểu PAKMA) hoặc <b>Location (Formula)</b> (nhập trực tiếp X, Y, rộng, cao bằng số hoặc công thức).</li><li><b>Chế độ Points (P1/P2/P3):</b> chọn điểm P1/P2/P3 trên sơ đồ bên phải, rồi chọn 1 trong 4 kiểu liên kết: <i>Fixed</i> (giữ tại chỗ), <i>Relative</i> (bám theo điểm của vật khác), <i>Absolute</i> (tọa độ tuyệt đối hoặc biến), <i>Rel. to P1/P2</i> (tương đối theo điểm còn lại của chính vật — rất tiện vẽ vectơ lực/vận tốc). Bộ chọn đối tượng chia 2 bước (Tên vật → Thuộc tính) gọn gàng.</li><li><b>Mốc quy chiếu (Null point) &amp; Chọn điểm trực quan (Pick...):</b> hiện khi dùng <i>Displace</i>, <i>Polar</i> hoặc biến ở chế độ <i>Absolute</i>. Gõ <b><code>@o</code></b> / <b><code>@v</code></b> để lấy tọa độ chính xác từ vật khác hoặc biến Model, hoặc bấm <b>Chọn điểm... (Pick...)</b>: canvas sẽ hiện <b>điểm mốc chữ thập kéo thả được</b> kèm đường nét đứt nối tới vật và nhãn tọa độ sống — bạn có thể click, kéo thả, dùng phím mũi tên (1 px / Shift+mũi tên 10 px) để căn chuẩn rồi bấm <b>OK / Enter</b> để chốt (hoặc <b>Hủy / Esc / chuột phải</b> để bỏ).</li><li><b>Hệ tọa độ riêng (Coordinate system):</b> khi gắn vật vào một <i>Coordinates</i> hoặc <i>Graph</i> ở thẻ <b>Coordinate system</b>, toàn bộ tọa độ P1/P2, Null point, Formula và điểm mốc Pick đều tự động quy đổi theo hệ quy chiếu vật lý đó.</li><li><b>Chế độ Location (Formula):</b> nhập X, Y, Width, Height (gõ <b><code>@</code></b> mở gợi ý biến/hàm/thuộc tính của 37 loại widget), chọn <b>Điểm neo (Anchor)</b>, góc xoay <b>Phi (φ)</b> và mở <i>Advanced</i> khi cần độ lệch tương đối (Δ) hoặc góc xiên (Shear).</li></ol>",
+          "heading": "Hướng dẫn thiết lập Position từng bước",
+          "content_html": "<ol><li><b>Hiểu quy ước trục tọa độ:</b> hệ tọa độ mặc định của Canvas dùng quy ước Descartes chuẩn với gốc <code>O(0, 0)</code> ở góc dưới-trái, <b>trục Oy hướng LÊN trên</b> (<code>y &gt; 0</code> nằm phía trên gốc, khớp với thanh tọa độ con trỏ góc dưới-trái).</li><li><b>Chọn chế độ định vị:</b> mở <b>Properties → thẻ Hình học (Geometry)</b> và chọn 1 trong 2 chế độ ở đầu thẻ: <b>Points (P1/P2)</b> (định vị trực quan theo các điểm P1/P2/P3 kiểu PAKMA) hoặc <b>Location (Formula)</b> (nhập X, Y, Width, Height bằng số tĩnh hoặc công thức).</li><li><b>Thiết lập bằng Points (P1/P2/P3):</b> chọn điểm P1/P2/P3 trên sơ đồ bên phải, rồi chọn 1 trong 4 kiểu liên kết: <i>Fixed</i> (giữ cố định), <i>Absolute</i> (tọa độ tuyệt đối hoặc biến <code>@v</code> kèm hệ số), <i>Relative</i> (bám theo 1 trong 9 điểm neo của vật khác qua chọn 2 bước Đối tượng → Thuộc tính), hoặc <i>Rel. to P1/P2</i> (tính độ lệch <code>dx, dy</code> hoặc cực <code>r, φ</code> theo đầu kia của chính vật — rất tiện cho Vector/Spring/Line).</li><li><b>Dùng Mốc quy chiếu (Null point) &amp; Chọn điểm trực quan (Pick...):</b> hiện khi dùng <i>Displace</i>, <i>Polar</i> hoặc biến ở chế độ <i>Absolute</i>. Gõ <b><code>@o</code></b> / <b><code>@v</code></b> để lấy tọa độ chính xác từ vật khác hoặc biến Model, hoặc bấm <b>Chọn điểm... (Pick...)</b> để kéo thả dấu chữ thập trên Canvas (hỗ trợ mũi tên 1 px / Shift+mũi tên 10 px), rồi bấm <b>OK / Enter</b> để chốt (<b>Hủy / Esc / chuột phải</b> để bỏ).</li><li><b>Thiết lập bằng Location (Formula) &amp; Điểm neo (Anchor):</b> nhập số hoặc công thức vào X, Y, Width, Height (gõ <b><code>@</code></b> mở gợi ý 37 loại widget), chọn <b>Điểm neo (Anchor)</b> 9 vị trí để quyết định điểm nào của vật đặt vào <code>(X, Y)</code> (vd: chọn <i>Center</i> để <code>X, Y</code> là tâm vật), chỉnh góc xoay <b>Phi (φ)</b> và mở <i>Advanced</i> khi cần <b>Vị trí tương đối (Δ, X₀/Y₀)</b> hoặc góc xiên (Shear).</li><li><b>Hệ tọa độ riêng (Coordinate system):</b> khi gắn vật vào một <i>Coordinates</i> hoặc <i>Graph</i> ở thẻ <b>Coordinate system</b>, mọi tọa độ P1/P2, Null point, Formula và điểm Pick đều tự động quy đổi theo hệ quy chiếu vật lý đó.</li></ol>",
           "tips": [
-            "Lỗi thường gặp: gõ công thức vào ô X nhưng quên kiểm tra điểm neo đang chọn; tọa độ được tính theo điểm neo đó, không phải góc trái trên.",
+            "Lỗi thường gặp: gõ công thức vào ô X/Y nhưng quên kiểm tra điểm neo (Anchor) đang chọn; tọa độ X, Y luôn gắn với điểm neo đó chứ không luôn là góc trên-trái.",
             "Chế độ Relative cung cấp đầy đủ 9 điểm neo chuẩn không trùng lặp (Center, TopLeft/TopRight/BottomLeft/BottomRight, 4 điểm 45° trên vành Hình tròn, điểm End của Chuỗi vectơ) và bám chuẩn cả khi vật đích xoay; nhãn P1/P2/PN luôn nổi trên mọi hình vẽ ghép nối và tự tách khi sát nhau."
           ]
         },
         {
-          "heading": "Các tham số trong chế độ Formula (Tab Geometry)",
+          "heading": "Các tham số trong chế độ Location (Formula) của Tab Geometry",
           "items": [
             {
-              "name": "Coordinate Mode",
-              "description": "Chế độ gắn tọa độ: Theo góc trái trên (Top-Left) hoặc theo Tâm (Center).",
+              "name": "Anchor (Điểm neo tự thân)",
+              "description": "Chọn 1 trong 9 điểm neo (Center, Top-left, Top, Bottom-right...) hoặc đỉnh P1/P2/P3 của vật được đặt vào đúng tọa độ (X, Y).",
               "item_type": "choice"
             },
             {
               "name": "X, Y (Tọa độ)",
-              "description": "Nhập giá trị số cố định hoặc công thức liên kết (vd: <code>200 + 50*sin(t)</code> hoặc <code>o1.centerx</code>).",
+              "description": "Nhập giá trị số cố định hoặc công thức liên kết (vd: <code>200 + 50*sin(t)</code> hoặc <code>&lt;Cart&gt;.centerx</code>).",
               "item_type": "expression"
             },
             {
               "name": "Width, Height",
-              "description": "Kích thước bề ngang và bề dọc của linh kiện.",
+              "description": "Kích thước bề ngang và bề dọc của linh kiện (hỗ trợ cả công thức động).",
               "item_type": "expression"
             },
             {
               "name": "Rotation Phi (φ)",
-              "description": "Góc quay của đối tượng quanh tâm xoay (nhập theo Độ/Radian ngay trong thẻ Geometry).",
+              "description": "Góc quay của đối tượng quanh tâm xoay (hỗ trợ nhập theo Độ ° hoặc Radian ngay trong thẻ Geometry).",
               "item_type": "expression"
             },
             {
-              "name": "Pivot (Tâm xoay)",
-              "description": "Tọa độ tâm tương đối dùng làm điểm tựa khi xoay đối tượng.",
+              "name": "Advanced (Δ, X₀/Y₀, Pivot, Shear)",
+              "description": "Mở rộng để bật vị trí tương đối theo gốc X₀/Y₀, chỉnh tâm xoay (Pivot) hoặc góc xiên (Shear).",
               "item_type": "point"
             }
           ],
           "tips": [
             "Bộ kiểm tra công thức thống nhất hoạt động thời gian thực (bố cục cố định, không nhảy dòng): ô hợp lệ giữ nền trung tính; ô lỗi/cảnh báo hiện viền màu kèm nút <b>Chi tiết</b> mở popover xem đầy đủ nội dung lỗi."
           ]
+        },
+        {
+          "heading": "Ví dụ thực tế: Gắn & dịch chuyển Vector theo vật + Lưu ý khi chạy Script",
+          "content_html": "<p><b>Ví dụ 1 — Gắn mũi tên lực <code>VSpring</code> ở PHÍA TRÊN khối hộp <code>Bob</code> (chế độ No-code / Model):</b></p><ol><li>Nhấp đúp <code>VSpring</code> → thẻ <b>Geometry</b> → chọn <b>Points (P1/P2)</b>.</li><li>Ở khung <b>Select point</b> bên phải, chọn <b>P1</b> (gốc mũi tên) → chọn kiểu <b>Relative</b> → <i>Object:</i> <code>Bob</code>, <i>Point:</i> <code>Top</code>, <code>dx = 0</code>, <code>dy = 15</code> (nhớ: trục <b>Oy hướng LÊN</b> nên <code>dy &gt; 0</code> là dịch lên trên, <code>dy &lt; 0</code> là dịch xuống dưới).</li><li>Chọn <b>P2</b> (đầu mũi tên) → chọn <b>Rel. to P1</b> → nhập <code>dx = Fspring * 2</code> (hoặc <code>@v</code> để chọn biến lực đã xuất sang Animation) và <code>dy = 0</code>. Khi <code>Bob</code> dao động, mũi tên tự bám phía trên và đổi độ dài/chiều theo lực.</li></ol><p><b>Ví dụ 2 — Tách 2 vector không đè lên nhau (<code>VSpring</code>, <code>VExt</code>):</b></p><ul><li>Đặt <code>VSpring</code> tại <code>Bob.Top</code> với <code>dy = +15</code> (trên khối).</li><li>Đặt <code>VExt</code> tại <code>Bob.Top</code> với <code>dy = +40</code> (cao hơn <code>VSpring</code> 25 px) hoặc tại <code>Bob.Bottom</code> với <code>dy = -15</code> (phía dưới khối).</li></ul><p><b>Ví dụ 3 — Trường hợp dự án chạy bằng Script thủ công (như <code>Demo_02_Spring_Oscillator.pap</code>):</b></p><ul><li>Nếu trong <b>Tab Script</b> có lệnh <code>&lt;VSpring&gt;.moveVector(px, CY + 14, px + vfx, CY + 14);</code> thì lệnh này <b>ghi đè liên kết P1/P2</b> ở mỗi frame khi bấm Run!</li><li>Để đổi vị trí dễ nhìn hơn trong các bài chạy Script, hãy sửa trực tiếp tọa độ trong <code>sub updateVisuals()</code> (vd: đổi <code>CY + 14</code> thành <code>CY + 45</code> để đưa <code>VSpring</code> lên trên <code>Bob</code>).</li><li>Nếu một vector biến mất khi chạy (vd: <code>VExt</code> màu xanh lá), kiểm tra xem giá trị có bằng <code>0</code> không (trong <code>Demo_02</code>, chế độ mặc định là <i>Tắt dần</i> nên <code>forceOn = 0</code> → độ dài <code>VExt = 0</code>; bấm <b>Ngoại lực: BẬT</b> hoặc <b>Chế độ: Cưỡng bức</b> vector sẽ hiện lại).</li></ul>",
+          "items": [],
+          "tips": [
+            "Quy tắc vàng: chỉ chọn MỘT nguồn điều khiển vị trí cho mỗi vật — hoặc Points (P1/P2), hoặc Location (Formula), hoặc lệnh move*/setPos trong Script. Đừng vừa đặt Relative trong Properties vừa gọi moveVector() trên cùng một vector."
+          ]
         }
       ],
       "related_topics": [
         "widget_coordinate",
+        "widget_connection",
         "dialog_display",
         "widget_rect",
         "widget_spring"

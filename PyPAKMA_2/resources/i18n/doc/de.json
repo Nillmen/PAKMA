@@ -655,14 +655,16 @@
     },
     "event_board": {
       "category_id": "workspaces",
-      "title": "No-Code Event Board",
-      "summary": "Interaktive Klicks, Kollisionen, Schwellwerte, Timer und Simulationssteuerung komplett ohne PASCL-Code erstellen.",
+      "title": "Ereignisse erstellen & No-Code Event Board",
+      "summary": "Schritt-für-Schritt-Anleitung zum Erstellen interaktiver Ereignisse für Klicks, Kollisionen, Variablenschwellen, Timer und Simulationssteuerung komplett ohne PASCL-Code.",
       "icon": "event_board.png",
       "tags": [
         "event_board",
         "no_code",
         "ereignisse",
+        "ereignis_erstellen",
         "kollision",
+        "schaltflaeche",
         "regel",
         "filter",
         "owner",
@@ -672,11 +674,11 @@
       "widget_classes": [],
       "sections": [
         {
-          "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Ereignisboard öffnen:</b> auf das <b>Blitz-Symbol (Ereignisse)</b> in der Animations-Unterleiste klicken (das Fenster lässt sich für lange Regellisten maximieren).</li><li><b>Vorlage nutzen oder neu anlegen:</b> eine der <b>7 fertigen Verhaltensvorlagen</b> wählen (z. B. <i>Farbwechsel bei Klick</i>, <i>Treffer → ausblenden, melden &amp; neu starten</i>, <i>Blinken</i>) oder <b>+ Hinzufügen</b> klicken.</li><li><b>Wenn – Falls – Dann konfigurieren:</b> einen von 8 Auslösern wählen, optional eine Zusatzbedingung <i>Falls (If)</i> aktivieren und eine oder mehrere Aktionen anfügen; mit <b>Wählen (Pick)</b> Objekte oder Koordinaten direkt auf der Zeichenfläche anklicken.</li><li><b>Testen, Ereignisprotokoll &amp; Undo:</b> per <b>Test</b> sofort auf der Zeichenfläche prüfen, im Reiter <b>Ereignisprotokoll</b> alle Auslösungen verfolgen, per <b>Kompakt</b> Platz sparen und mit <b>Strg+Z / Strg+Y</b> jederzeit rückgängig machen.</li></ol>",
+          "heading": "Ereignisse Schritt für Schritt erstellen",
+          "content_html": "<ol><li><b>Ereignisboard öffnen:</b> auf das <b>Blitz-Symbol (Ereignisse / ⚡)</b> in der Animations-Unterleiste klicken (lässt sich für lange Regellisten maximieren).</li><li><b>Vorlage nutzen oder Regel anlegen:</b> eine der <b>7 fertigen Verhaltensvorlagen</b> wählen (z. B. <i>Farbwechsel bei Klick</i>, <i>Treffer → ausblenden, melden &amp; neu starten</i>, <i>Blinken</i>) oder auf <b>+ Hinzufügen</b> klicken und einen klaren Namen vergeben.</li><li><b>Auslöser wählen (Wenn / When):</b> einen von 8 Auslösern wählen — z. B. <i>Wert geändert</i> für Schaltflächen/Regler, <i>Überlappung (Overlap)</i> für Kollisionen (<i>Enter</i> / <i>Stay</i> / <i>Leave</i>), <i>Variablenbedingung</i>, <i>Simulationszeit</i>, <i>Timer</i> oder <i>Bei Start / Bei Stopp</i>; mit <b>Wählen (Pick)</b> Objekte direkt auf der Zeichenfläche anklicken.</li><li><b>Zusatzbedingung (Falls) &amp; Aktionen (Dann):</b> optional eine <i>Falls (If)</i>-Bedingung aktivieren und eine oder mehrere Aktionen anfügen (Text/Farbe ändern, ein-/ausblenden, <i>Move to/by</i> mit ziehbarem Marker, Modellvariablen setzen oder Pause/Stopp/Reset/Neustart).</li><li><b>Testen, Filtern &amp; Ereignisprotokoll:</b> per <b>Test</b> sofort auf der Zeichenfläche prüfen (<i>Vorschau zurücksetzen</i> stellt alles wieder her), Regeln per <b>Nach Objekt filtern</b> eingrenzen, im <b>Ereignisprotokoll</b> verfolgen, mit <b>Kompakt</b> Platz sparen und mit <b>Strg+Z / Strg+Y</b> rückgängig machen.</li></ol>",
           "items": [],
           "tips": [
-            "Der ältere Event-Skript-Tab in den Eigenschaften ist standardmäßig ausgeblendet und erscheint nur bei älteren Projekten mit vorhandenem Event-Code.",
+            "Der ältere Event-Skript-Tab in den Eigenschaften ist standardmäßig ausgeblendet und erscheint nur bei älteren Projekten mit vorhandenem Event-Code. Für komplexe Schleifen pro Frame lassen sich Regeln mit On Change oder dem Skript-Tab kombinieren.",
             "Beim Sprachwechsel (Deutsch / Englisch / Vietnamesisch) werden Ereignisboard, Regeleditor und Protokoll live übersetzt, ohne Entwürfe zu verlieren."
           ]
         },
@@ -770,6 +772,7 @@
       "related_topics": [
         "tab_animation",
         "widget_controls",
+        "widget_connection",
         "dialog_project_options"
       ]
     },
@@ -1837,13 +1840,18 @@
     },
     "widget_connection": {
       "category_id": "components",
-      "title": "Datenverbindungsleitung (ConnectionWidget)",
-      "summary": "Die logische Verbindung und Signalrichtung zwischen Blöcken im Modell-Tab.",
+      "title": "Widgets verknüpfen & Datenverbindungsleitung (ConnectionWidget)",
+      "summary": "Vollständige Anleitung zum Verknüpfen in PyPAKMA: Modell-Leitungen (Effect Arrow), Steuerelemente mit Modellvariablen verbinden, Animation-Widgets per Punkten/Formeln (P1/P2, @o) koppeln sowie Koordinatensysteme & Ereignisse.",
       "icon": "multiarrow.gif",
       "tags": [
         "verbindung",
         "leitung",
         "link",
+        "widgets_verknuepfen",
+        "effect_arrow",
+        "relativ",
+        "@o",
+        "@v",
         "pfeil"
       ],
       "widget_classes": [
@@ -1851,23 +1859,27 @@
       ],
       "sections": [
         {
-          "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Werkzeug einschalten:</b> <b>Effect Arrow</b> in der Palette des Model- oder des Animation-Tabs wählen.</li><li><b>Verbindung ziehen:</b> die Maustaste auf dem Quellblock drücken, zum Zielblock ziehen und loslassen.</li><li><b>Weitere Verbindungen:</b> das Werkzeug bleibt aktiv; <b>Esc</b>, ein Rechtsklick oder <b>Pointer</b> beendet den Modus.</li><li><b>Verbindung bearbeiten:</b> ein Doppelklick fügt einen Knickpunkt ein; das Kontextmenü bietet <b>Pylon einfügen</b>, <b>Pylon entfernen</b> und <b>Verbindungen löschen</b>.</li></ol>",
+          "heading": "5 Arten, Widgets in PyPAKMA zu verknüpfen",
+          "content_html": "<ol><li><b>Blöcke im Modell-Tab verbinden (Effect Arrow):</b> <b>Effect Arrow</b> in der Palette wählen, auf dem Quellblock drücken und zum Zielblock ziehen (<b>Esc</b>, Rechtsklick oder <b>Pointer</b> beendet den Modus; Doppelklick auf eine Leitung setzt einen Knickpunkt). Bei <i>Constant</i>, <i>Function</i> oder <i>Cumulate</i> <b>Output in animation</b> aktivieren, damit die Variable im Animation-Tab verfügbar ist.</li><li><b>Steuerelemente ans Modell binden (Scrollbar / Button → Modell):</b> im Modell-Tab ein <b>Measure</b>-Widget platzieren → doppelklicken → unter <i>Measurement Source</i> <b>Scrollbar / Button</b> wählen und das Steuerelement auswählen (alternativ direkt <i>Target variable</i> im Scrollbar setzen).</li><li><b>Animations-Widgets über Punkte koppeln (Punkte → Relativ):</b> das Folge-Widget doppelklicken (z. B. <i>Feder</i>, <i>Vektor</i>, <i>Linie</i>, <i>Rechteck</i>) → Tab <b>Geometrie</b> → <b>Punkte (P1/P2)</b> → Punkt wählen → <b>Relativ</b> → <b>Zielobjekt → Ankerpunkt</b> (z. B. <i>Center</i>, <i>Top</i>, <i>End</i>) wählen. Bewegt oder dreht sich das Ziel, folgt das Widget automatisch (inkl. Ketten A → B → C).</li><li><b>Per Formel koppeln (Formel &amp; @o / @v):</b> im Modus <b>Ort (Formel)</b> <b><code>@o</code></b> für Live-Verknüpfungen wie <code>&lt;Ball&gt;.y + 20</code> oder <b><code>@v</code></b> für Modellvariablen eingeben.</li><li><b>Koordinatensysteme &amp; Ereignisse:</b> im Tab <b>Koordinatensystem</b> mehrere Objekte an dasselbe <i>Koordinatensystem</i> bzw. denselben <i>Graphen</i> binden oder per <b>Ereignisboard (⚡ Events)</b> Interaktionen ohne Code verknüpfen.</li></ol>",
           "tips": [
-            "Häufiger Fehler: eine Verbindung doppelklicken, um ihre Eigenschaften zu öffnen - hier fügt ein Doppelklick einen Knickpunkt ein. Zum Bearbeiten das Kontextmenü verwenden."
+            "Häufiger Fehler: eine Effect-Arrow-Leitung doppelklicken, um Eigenschaften zu öffnen — ein Doppelklick fügt hier einen Knickpunkt ein. Zum Bearbeiten oder Löschen das Kontextmenü oder Entf verwenden.",
+            "Wenn sich eine Animations-Verknüpfung nicht bewegt, prüfen Sie, ob im Quellblock <i>Output in animation</i> aktiviert ist und der Objektname exakt stimmt."
           ]
         },
         {
-          "heading": "Verdrahtungsprinzipien im Modell-Tab",
-          "content_html": "<p>Wählen Sie das <b>Connection</b>-Werkzeug, drücken Sie die Maus auf dem Quellblock (z. B. Konstante m) und ziehen Sie zum Zielblock (z. B. Funktion a=F/m). Das System zeichnet automatisch einen Richtungspfeil und trägt die Variable in die Abhängigkeitstabelle ein.</p>",
+          "heading": "Modell-Verdrahtung & Zyklenvermeidung",
+          "content_html": "<p>Beim Ziehen mit dem <b>Effect Arrow</b> vom Quellblock (z. B. Konstante <code>m</code>) zum Zielblock (z. B. Funktion <code>a = F/m</code>) trägt PME die Abhängigkeit automatisch ein. Ebenso löst das System Animations-Verknüpfungen über <b>Punkte (Relativ)</b> und <b><code>@o</code></b> in mehreren Durchläufen auf — unabhängig von der Z-Reihenfolge.</p>",
           "tips": [
-            "Entsteht eine algebraische Schleife, warnt das System in Rot.",
-            "Um eine Leitung zu löschen, selektieren Sie sie und drücken Sie Delete."
+            "Bei algebraischen Schleifen im Modell-Tab oder zyklischen Verknüpfungen zweier Animations-Widgets (A hängt von B ab und B von A) warnt das System rot und verhindert ungültiges Speichern.",
+            "Für einen festen Versatz ab einem fremden Ankerpunkt kombinieren Sie <i>Punkte → Relativ</i> mit den Feldern unter <i>Versatz / Offset</i>."
           ]
         }
       ],
       "related_topics": [
         "tab_model",
+        "dialog_ort_sheet",
+        "event_board",
+        "pm_measure",
         "pme_pipeline"
       ]
     },
@@ -2202,14 +2214,15 @@
     },
     "dialog_ort_sheet": {
       "category_id": "dialogs",
-      "title": "Vereinter Geometrie-Tab (Punkte & Formel)",
-      "summary": "Vereintes Geometrie-Blatt für Mehrpunktbindung (P1/P2/P3/Punkte) und Formelpositionierung ohne Überschreibungs-Konflikte.",
+      "title": "Position einstellen & Vereinter Geometrie-Tab (Punkte & Formel)",
+      "summary": "Vollständige Anleitung zum Einstellen von Position, Größe, Eigen-Anker, Drehwinkel und Mehrpunktbindung P1/P2/P3 ohne Überschreibungs-Konflikte.",
       "icon": "editfield.gif",
       "tags": [
         "ort_sheet",
         "koordinaten",
         "eigenschaften",
         "position",
+        "position_einstellen",
         "formel",
         "@o",
         "@v",
@@ -2222,49 +2235,58 @@
       "widget_classes": [],
       "sections": [
         {
-          "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Positionierungsmodus wählen:</b> Oben im Tab <b>Geometrie</b> wählen Sie <b>Punkte (P1/P2)</b> (Standard-Punktbindung im PAKMA-Stil) oder <b>Ort (Formel)</b> (direkte X/Y/Breite/Höhe-Formeln).</li><li><b>Punkte-Modus (P1/P2/P3):</b> Wählen Sie P1/P2/P3 im Diagramm und einen von 4 Modi: <i>Fixiert</i>, <i>Relativ</i> (an anderem Objekt), <i>Absolut</i> oder <i>Rel. zu P1/P2</i> (Versatz vom eigenen Bezugspunkt — ideal für Kraft-/Geschwindigkeitsvektoren). Die 2-stufige Auswahl (Objekt → Eigenschaft) bleibt übersichtlich.</li><li><b>Nullpunkt &amp; interaktives Wählen (Pick...):</b> Erscheint bei <i>Versatz</i>, <i>Polar</i> oder Variablen im Modus <i>Absolut</i>. Tippen Sie <b><code>@o</code></b> / <b><code>@v</code></b> für exakte Zahlenwerte oder klicken Sie auf <b>Wählen...</b>: Ein <b>ziehbarer Fadenkreuz-Marker</b> mit gestrichelter Hilfslinie und Live-Koordinaten erscheint auf der Zeichenfläche — klicken, ziehen oder per Pfeiltasten (1 px / Umschalt 10 px) feinjustieren und mit <b>OK / Enter</b> übernehmen (<b>Abbrechen / Esc / Rechtsklick</b> verwirft).</li><li><b>Eigenes Koordinatensystem:</b> Ist das Objekt im Tab <b>Koordinatensystem</b> an ein <i>Koordinatensystem</i> oder einen <i>Graphen</i> gebunden, werden P1/P2, Nullpunkt, Formeln und Pick-Koordinaten automatisch in dessen physikalische Einheiten umgerechnet.</li><li><b>Ort-Modus (Formel):</b> Geben Sie X, Y, Breite und Höhe ein (<b><code>@</code></b> öffnet Vorschläge für alle 37 Widget-Typen), wählen Sie <b>Anker</b>, Drehwinkel <b>Phi (φ)</b> und ggf. <i>Erweitert</i> für Relativversatz (Δ) oder Scherung.</li></ol>",
+          "heading": "Position Schritt für Schritt einstellen",
+          "content_html": "<ol><li><b>Koordinatenkonvention beachten:</b> die Standard-Zeichenfläche nutzt kartesische Koordinaten mit Ursprung <code>O(0, 0)</code> unten links und <b>Y-Achse nach OBEN</b> (<code>y &gt; 0</code> liegt oberhalb des Ursprungs, passend zur Mauskoordinate unten links).</li><li><b>Positionierungsmodus wählen:</b> in <b>Eigenschaften → Geometrie</b> oben entweder <b>Punkte (P1/P2)</b> (visuelle PAKMA-Punktbindung) oder <b>Ort (Formel)</b> (direkte X/Y/Breite/Höhe-Werte oder Formeln) wählen.</li><li><b>Über Punkte (P1/P2/P3) festlegen:</b> P1/P2/P3 im Diagramm wählen und einen von 4 Modi nutzen: <i>Fixiert</i>, <i>Absolut</i> (Zahl oder Variable <code>@v</code> mit Faktor), <i>Relativ</i> (folgt einem von 9 Ankerpunkten eines anderen Objekts via 2-Schritt-Auswahl Objekt → Eigenschaft), oder <i>Rel. zu P1/P2</i> (Versatz <code>dx, dy</code> oder polar <code>r, φ</code> vom anderen Ende desselben Objekts — ideal für Vektoren, Federn und Linien).</li><li><b>Nullpunkt &amp; interaktives Wählen (Pick...):</b> erscheint bei <i>Versatz</i>, <i>Polar</i> oder Variablen im Modus <i>Absolut</i>. Tippen Sie <b><code>@o</code></b> / <b><code>@v</code></b> für exakte Zahlenwerte oder klicken Sie auf <b>Wählen...</b>, um den <b>ziehbaren Fadenkreuz-Marker</b> samt gestrichelter Hilfslinie per Maus oder Pfeiltasten (1 px / Umschalt 10 px) auszurichten, und bestätigen Sie mit <b>OK / Enter</b> (<b>Abbrechen / Esc / Rechtsklick</b> verwirft).</li><li><b>Über Ort (Formel) &amp; Anker festlegen:</b> X, Y, Breite und Höhe eingeben (<b><code>@</code></b> öffnet Vorschläge für alle 37 Widget-Typen), den 9-Punkt-<b>Anker</b> für <code>(X, Y)</code> festlegen (z. B. <i>Center</i> für Objektmitte), Drehwinkel <b>Phi (φ)</b> einstellen und unter <i>Erweitert</i> bei Bedarf Relativversatz (Δ, X₀/Y₀) oder Scherung aktivieren.</li><li><b>Eigenes Koordinatensystem:</b> ist das Objekt im Tab <b>Koordinatensystem</b> an ein <i>Koordinatensystem</i> oder einen <i>Graphen</i> gebunden, werden P1/P2, Nullpunkt, Formeln und Pick-Koordinaten automatisch in dessen physikalische Einheiten umgerechnet.</li></ol>",
           "tips": [
-            "Häufiger Fehler: eine Formel in X eintragen, ohne zu prüfen, welcher Ankerpunkt gewählt ist; die Koordinate bezieht sich auf diesen Anker, nicht auf die linke obere Ecke.",
+            "Häufiger Fehler: eine Formel in X/Y eintragen, ohne zu prüfen, welcher Ankerpunkt gewählt ist; (X, Y) platziert genau diesen gewählten Anker, nicht immer die linke obere Ecke.",
             "Der Modus Relativ bietet alle 9 überschneidungsfreien Anker (Center, TopLeft/TopRight/BottomLeft/BottomRight, 45°-Randpunkte beim Kreis, End bei der Vektorkette) inkl. Drehung; P1/P2/PN-Marker schweben stets über anderen Formen und trennen sich automatisch."
           ]
         },
         {
-          "heading": "Parameter im Formel-Modus (Geometrie-Tab)",
+          "heading": "Parameter im Ort-Modus (Formel) des Geometrie-Tabs",
           "items": [
             {
-              "name": "Coordinate Mode",
-              "description": "Koordinatenmodus: Oben-links (Top-Left) oder Zentrum (Center).",
+              "name": "Anker (Self Anchor)",
+              "description": "Legt fest, welcher der 9 Punkte (Center, Top-left, Top, Bottom-right...) oder Scheitel P1/P2/P3 auf (X, Y) gesetzt wird.",
               "item_type": "choice"
             },
             {
               "name": "X, Y (Koordinaten)",
-              "description": "Festen Zahlenwert oder verknüpfte Formel eingeben (z. B. <code>200 + 50*sin(t)</code> oder <code>o1.centerx</code>).",
+              "description": "Festen Zahlenwert oder verknüpfte Formel eingeben (z. B. <code>200 + 50*sin(t)</code> oder <code>&lt;Cart&gt;.centerx</code>).",
               "item_type": "expression"
             },
             {
               "name": "Width, Height",
-              "description": "Horizontale und vertikale Größe der Komponente.",
+              "description": "Horizontale und vertikale Größe der Komponente (unterstützt dynamische Formeln).",
               "item_type": "expression"
             },
             {
               "name": "Rotation Phi (phi)",
-              "description": "Drehwinkel des Objekts um seinen Drehpunkt.",
+              "description": "Drehwinkel um den Drehpunkt (Grad oder Bogenmaß direkt im Tab Geometrie).",
               "item_type": "expression"
             },
             {
-              "name": "Pivot",
-              "description": "Relative Drehpunktkoordinaten als Angelpunkt beim Drehen des Objekts.",
+              "name": "Erweitert (Δ, X₀/Y₀, Pivot, Scherung)",
+              "description": "Aufklappen für relativen Ursprung (X₀/Y₀), Drehpunkt (Pivot) oder Scherungswinkel.",
               "item_type": "point"
             }
           ],
           "tips": [
             "Die vereinheitlichte Echtzeit-Formelprüfung hält das Layout stabil (kein Springen): gültige Felder bleiben neutral; Fehler/Warnungen zeigen einen farbigen Rahmen und eine Schaltfläche <b>Details</b> mit der vollständigen Meldung."
           ]
+        },
+        {
+          "heading": "Praxisbeispiele: Vektoren koppeln & versetzen + Hinweis zu Skript-Überschreibungen",
+          "content_html": "<p><b>Beispiel 1 — Kraftvektor <code>VSpring</code> OBERHALB des Körpers <code>Bob</code> anheften (No-Code / Modell-Modus):</b></p><ol><li><code>VSpring</code> doppelklicken → Tab <b>Geometrie</b> → <b>Punkte (P1/P2)</b>.</li><li>Rechts unter <b>Select point</b> <b>P1</b> (Fußpunkt) wählen → <b>Relativ</b> → <i>Object:</i> <code>Bob</code>, <i>Point:</i> <code>Top</code>, <code>dx = 0</code>, <code>dy = 15</code> (Hinweis: <b>Y zeigt nach OBEN</b>, also <code>dy &gt; 0</code> nach oben, <code>dy &lt; 0</code> nach unten).</li><li><b>P2</b> (Spitze) wählen → <b>Rel. zu P1</b> → <code>dx = Fspring * 2</code> (über <code>@v</code> auswählbar) und <code>dy = 0</code>. Der Pfeil bleibt über <code>Bob</code> und skaliert mit der Kraft.</li></ol><p><b>Beispiel 2 — Mehrere Vektoren überschneidungsfrei anordnen (<code>VSpring</code>, <code>VExt</code>):</b></p><ul><li><code>VSpring</code> an <code>Bob.Top</code> mit <code>dy = +15</code> (direkt über dem Block).</li><li><code>VExt</code> an <code>Bob.Top</code> mit <code>dy = +40</code> (25 px höher) oder an <code>Bob.Bottom</code> mit <code>dy = -15</code> (unter dem Block).</li></ul><p><b>Beispiel 3 — Projekte mit manuellem PASCL-Skript (wie <code>Demo_02_Spring_Oscillator.pap</code>):</b></p><ul><li>Ruft das <b>Skript</b> jeden Frame <code>&lt;VSpring&gt;.moveVector(px, CY + 14, px + vfx, CY + 14);</code> auf, <b>überschreibt dies Ihre P1/P2-Verknüpfung</b> aus den Eigenschaften!</li><li>Um Vektoren in einem Skript-Demo zu verschieben, passen Sie die Koordinaten in <code>sub updateVisuals()</code> an (z. B. <code>CY + 14</code> → <code>CY + 45</code>).</li><li>Verschwindet ein Vektor beim Start (z. B. grüner <code>VExt</code>), prüfen Sie, ob seine Länge <code>0</code> ist (in <code>Demo_02</code> ist im Standardmodus <i>Gedämpft</i> <code>forceOn = 0</code>; schalten Sie <b>Kraft: EIN</b> oder <b>Erzwungen</b> ein).</li></ul>",
+          "items": [],
+          "tips": [
+            "Goldene Regel: nutzen Sie pro Objekt nur EINE Positionsquelle — Punkte (P1/P2), Ort (Formel) oder move*/setPos im Skript. Mischen Sie Relative-Bindungen nicht mit moveVector() auf demselben Vektor."
+          ]
         }
       ],
       "related_topics": [
         "widget_coordinate",
+        "widget_connection",
         "dialog_display",
         "widget_rect",
         "widget_spring"

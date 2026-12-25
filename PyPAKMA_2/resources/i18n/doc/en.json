@@ -655,14 +655,16 @@
     },
     "event_board": {
       "category_id": "workspaces",
-      "title": "No-code Event Board",
-      "summary": "Build interactive button clicks, collisions, variable thresholds, timers, and simulation control without writing PASCL code.",
+      "title": "Creating Events & No-code Event Board",
+      "summary": "Step-by-step guide to creating interactive events for button clicks, object collisions, variable thresholds, timers, and simulation control without writing PASCL code.",
       "icon": "event_board.png",
       "tags": [
         "event_board",
         "no_code",
         "events",
+        "create_event",
         "collision",
+        "button",
         "rule",
         "filter",
         "owner",
@@ -672,11 +674,11 @@
       "widget_classes": [],
       "sections": [
         {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open Event Board:</b> click the <b>lightning icon (Events)</b> on the Animation sub-toolbar (the window supports fullscreen maximize for editing many rules comfortably).</li><li><b>Add from presets or from scratch:</b> choose one of the <b>7 built-in Behavior presets</b> (e.g., <i>Toggle color on click</i>, <i>Collision hit → hide, notify &amp; restart</i>, <i>Periodic blink</i>) or click <b>+ Add</b>.</li><li><b>Configure When – If – Do:</b> pick one of 8 trigger types, optionally add a secondary <i>If</i> condition, and chain one or more actions; click <b>Pick</b> to select target widgets or coordinates directly on the Canvas.</li><li><b>Test, inspect Event Log &amp; Undo:</b> click <b>Test</b> to preview immediately on Canvas, check the <b>Event Log</b> tab to trace rule firings, toggle <b>Compact</b> mode to save space, and use <b>Ctrl+Z / Ctrl+Y</b> to undo anytime.</li></ol>",
+          "heading": "Step-by-step event creation",
+          "content_html": "<ol><li><b>Open Event Board:</b> click the <b>lightning icon (Events / ⚡)</b> on the Animation sub-toolbar (supports fullscreen maximize for comfortably editing large rule sets).</li><li><b>Start from a preset or create a rule:</b> pick one of the <b>7 built-in Behavior presets</b> (e.g., <i>Toggle color on click</i>, <i>Collision hit → hide, notify &amp; restart</i>, <i>Periodic blink</i>) or click <b>+ Add</b> and give the rule a clear name.</li><li><b>Choose a trigger (When):</b> select one of 8 trigger types — e.g., <i>Value changed</i> for buttons/sliders, <i>Overlap</i> for collisions between two widgets (<i>Enter</i> / <i>Stay</i> / <i>Leave</i>), <i>Variable condition</i> for Model thresholds, <i>Simulation time</i>, <i>Timer</i>, or <i>On Start / On Stop</i>. Click <b>Pick</b> to select objects directly on the Canvas.</li><li><b>Configure guard (If) &amp; actions (Do):</b> optionally add a secondary <i>If</i> condition, then chain one or more actions (update text/color, show/hide, <i>Move to/by</i> with draggable marker, update widget values or Model variables, or Pause/Stop/Reset/Restart).</li><li><b>Test, filter &amp; inspect Event Log:</b> click <b>Test</b> to preview immediately on Canvas (use <i>Reset preview</i> to revert), filter rules with <b>Filter by owner</b>, inspect firings in the <b>Event Log</b> tab, toggle <b>Compact</b> mode, and use <b>Ctrl+Z / Ctrl+Y</b> anytime to undo.</li></ol>",
           "items": [],
           "tips": [
-            "The legacy Event script tab in Properties is hidden by default to avoid duplication and only appears for older projects that already contain event script code.",
+            "The legacy Event script tab in Properties is hidden by default to avoid duplication and only appears for older projects that already contain event script code. Combine with On Change or Tab Script only when you need custom per-frame math loops.",
             "Switching UI language (Vietnamese / English / German) retranslates the entire Event Board, rule editor, and event log live without losing unsaved drafts."
           ]
         },
@@ -770,6 +772,7 @@
       "related_topics": [
         "tab_animation",
         "widget_controls",
+        "widget_connection",
         "dialog_project_options"
       ]
     },
@@ -1836,13 +1839,18 @@
     },
     "widget_connection": {
       "category_id": "components",
-      "title": "Data Connection Wire (ConnectionWidget)",
-      "summary": "The logical link and signal direction between blocks on the Model tab.",
+      "title": "Linking Widgets & Data Connection Wire (ConnectionWidget)",
+      "summary": "Complete guide to linking components in PyPAKMA: Model block wires (Effect Arrow), binding controls to Model variables, Animation point/formula linking (P1/P2, @o), coordinate frames, and events.",
       "icon": "multiarrow.gif",
       "tags": [
         "connection",
         "wire",
         "link",
+        "linking_widgets",
+        "effect_arrow",
+        "relative",
+        "@o",
+        "@v",
         "arrow"
       ],
       "widget_classes": [
@@ -1850,23 +1858,27 @@
       ],
       "sections": [
         {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Enable the tool:</b> select <b>Effect Arrow</b> in the palette of the Model tab or the Animation tab.</li><li><b>Draw a link:</b> press the mouse on the source block, drag to the target block and release.</li><li><b>Draw more links:</b> the tool stays active so you can add further connections; press <b>Esc</b>, right-click or pick <b>Pointer</b> to stop.</li><li><b>Edit a link:</b> double-click the connection to insert a bend point; the right-click menu offers <b>Insert bend point</b>, <b>Remove bend point</b> and <b>Delete connection</b>.</li></ol>",
+          "heading": "5 ways to link widgets in PyPAKMA",
+          "content_html": "<ol><li><b>Wire blocks on the Model tab (Effect Arrow):</b> select <b>Effect Arrow</b> in the Model palette, press on the source block, and drag to the target block (press <b>Esc</b>, right-click, or pick <b>Pointer</b> to exit; double-click a wire to add a bend point or right-click to edit/delete). Check <b>Output in animation</b> on <i>Constant</i>, <i>Function</i>, or <i>Cumulate</i> blocks so their variables can drive Animation widgets.</li><li><b>Link UI controls to Model (Scrollbar / Button / Input → Model):</b> on the Model tab, place a <b>Measure</b> block → double-click → under <i>Measurement Source</i> select <b>Scrollbar / Button</b> and pick the Animation widget (or enter <i>Target variable</i> directly in the Scrollbar properties).</li><li><b>Link Animation widgets by points (Points → Relative):</b> double-click the follower widget (e.g. <i>Spring</i>, <i>Vector</i>, <i>Line</i>, <i>Rect</i>) → <b>Geometry</b> tab → <b>Points (P1/P2)</b> → select an anchor (such as P2) → choose <b>Relative</b> → pick <b>Target object → Anchor</b> (e.g. <i>Center</i>, <i>Top</i>, <i>End</i>). Moving or rotating the target updates the follower automatically (supports multi-hop chains A → B → C).</li><li><b>Link via formulas (Formula &amp; @o / @v):</b> in <b>Location (Formula)</b> mode, type <b><code>@o</code></b> for live references like <code>&lt;Ball&gt;.y + 20</code> or <b><code>@v</code></b> for Model variables.</li><li><b>Link Coordinate Systems &amp; Events:</b> use the <b>Coordinate system</b> tab in Properties to attach multiple widgets to the same <i>Coordinates</i> or <i>Graph</i> scale, or use the <b>Event Board (⚡ Events)</b> to trigger interactions between widgets without code.</li></ol>",
           "tips": [
-            "Common mistake: double-clicking a connection to open its properties - here a double-click inserts a bend point. Use the right-click menu to edit a link."
+            "Common mistake: double-clicking an Effect Arrow wire to open properties — double-clicking inserts a bend point. Use the right-click menu or Delete key to modify or remove a wire.",
+            "If an Animation link doesn't move during simulation, verify that <i>Output in animation</i> is checked on the source Model block and that the referenced widget name matches exactly."
           ]
         },
         {
-          "heading": "Wiring Principles on the Model Tab",
-          "content_html": "<p>Select the <b>Connection</b> tool, press the mouse on the source block (e.g. Constant m) and drag to the target block (e.g. Function a=F/m). The system draws a directional arrow automatically and registers the variable in the dependency table.</p>",
+          "heading": "Model Wiring & Cycle Prevention",
+          "content_html": "<p>Dragging an <b>Effect Arrow</b> from a source block (e.g. Constant <code>m</code>) to a target block (e.g. Function <code>a = F/m</code>) registers the dependency in PME automatically. Likewise, Animation links via <b>Points (Relative)</b> and <b><code>@o</code></b> are resolved in multi-pass dependency order regardless of widget Z-order.</p>",
           "tips": [
-            "If an algebraic loop appears, the system warns you in red.",
-            "To delete a wire, select it and press Delete."
+            "If an algebraic loop appears on the Model tab or a circular reference occurs between two Animation widgets (A depends on B and B depends on A), PyPAKMA flags the error in red and prevents saving invalid cycles.",
+            "To anchor onto another widget's point with an offset, combine <i>Points → Relative</i> with the <i>Displace / Offset</i> fields directly below."
           ]
         }
       ],
       "related_topics": [
         "tab_model",
+        "dialog_ort_sheet",
+        "event_board",
+        "pm_measure",
         "pme_pipeline"
       ]
     },
@@ -2202,14 +2214,15 @@
     },
     "dialog_ort_sheet": {
       "category_id": "dialogs",
-      "title": "Unified Geometry Tab (Points & Formula)",
-      "summary": "Unified Geometry sheet combining multi-point binding (P1/P2/P3/Points) and formula positioning with strict single-source-of-truth isolation.",
+      "title": "Setting Position & Unified Geometry Tab (Points & Formula)",
+      "summary": "Complete guide to setting widget position, size, self-anchor, rotation, and multi-point P1/P2/P3 bindings with strict single-source-of-truth isolation.",
       "icon": "editfield.gif",
       "tags": [
         "ort_sheet",
         "coordinates",
         "properties",
         "position",
+        "setting_position",
         "formula",
         "@o",
         "@v",
@@ -2222,49 +2235,58 @@
       "widget_classes": [],
       "sections": [
         {
-          "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Choose positioning mode:</b> at the top of the <b>Geometry</b> tab, choose <b>Points (P1/P2)</b> (default PAKMA point binding) or <b>Location (Formula)</b> (direct X/Y/Width/Height formulas).</li><li><b>Points (P1/P2/P3) mode:</b> select P1/P2/P3 on the diagram and pick one of 4 modes: <i>Fixed</i>, <i>Relative</i> (linked to another object's point), <i>Absolute</i> (fixed value or variable), or <i>Rel. to P1/P2</i> (offset from the object's own anchor — ideal for force/velocity vectors). The 2-step picker (Object → Property) keeps long lists clean.</li><li><b>Null point &amp; Interactive Pick...:</b> appears when using <i>Displace</i>, <i>Polar</i>, or variables in <i>Absolute</i> mode. Type <b><code>@o</code></b> / <b><code>@v</code></b> to extract exact static coordinates, or click <b>Pick...</b> to display a <b>draggable crosshair marker</b> with a dashed guide line to the widget and live coordinate badge — click, drag, or nudge with arrow keys (1 px / Shift 10 px), then press <b>OK / Enter</b> to confirm (or <b>Cancel / Esc / Right-click</b> to abort).</li><li><b>Custom Coordinate System:</b> when attached to a <i>Coordinates</i> or <i>Graph</i> in the <b>Coordinate system</b> tab, P1/P2, Null point, Formula, and Pick coordinates all convert automatically into that physics frame.</li><li><b>Location (Formula) mode:</b> enter X, Y, Width, Height (type <b><code>@</code></b> for variables/functions/properties across 37 widget types), choose an <b>Anchor</b>, rotation <b>Phi (φ)</b>, and expand <i>Advanced</i> for relative offset (Δ) or shear.</li></ol>",
+          "heading": "Step-by-step position setup",
+          "content_html": "<ol><li><b>Understand the coordinate convention:</b> the default Canvas uses standard Cartesian coordinates with origin <code>O(0, 0)</code> at the bottom-left and <b>Y pointing UP</b> (<code>y &gt; 0</code> is above the origin, matching the live bottom-left cursor readout).</li><li><b>Choose positioning mode:</b> open <b>Properties → Geometry</b> and pick either <b>Points (P1/P2)</b> (visual PAKMA point binding) or <b>Location (Formula)</b> (direct X/Y/Width/Height numbers or formulas).</li><li><b>Positioning with Points (P1/P2/P3):</b> select P1/P2/P3 on the diagram and pick one of 4 modes: <i>Fixed</i> (stationary), <i>Absolute</i> (number or variable <code>@v</code> with optional factor), <i>Relative</i> (tracks one of 9 anchors on another object via the 2-step Object → Property picker), or <i>Rel. to P1/P2</i> (offset <code>dx, dy</code> or polar <code>r, φ</code> from the object's own other point — ideal for vectors, springs, and lines).</li><li><b>Null point &amp; Interactive Pick...:</b> appears for <i>Displace</i>, <i>Polar</i>, or variables in <i>Absolute</i> mode. Type <b><code>@o</code></b> / <b><code>@v</code></b> to snapshot coordinates, or click <b>Pick...</b> for a <b>draggable crosshair marker</b> with dashed guide line and live readout (nudge 1 px / Shift 10 px with arrow keys), then press <b>OK / Enter</b> to apply (or <b>Cancel / Esc / Right-click</b> to abort).</li><li><b>Positioning with Location (Formula) &amp; Anchor:</b> enter X, Y, Width, Height (type <b><code>@</code></b> for 37 widget types), choose a 9-point <b>Anchor</b> deciding which point of the widget sits at <code>(X, Y)</code> (e.g. pick <i>Center</i> so X, Y sets the center), set rotation <b>Phi (φ)</b>, and expand <i>Advanced</i> for relative offset (Δ, X₀/Y₀) or shear.</li><li><b>Custom Coordinate System:</b> when attached to a <i>Coordinates</i> or <i>Graph</i> in the <b>Coordinate system</b> tab, P1/P2, Null point, Formula, and Pick coordinates convert automatically into that physics frame.</li></ol>",
           "tips": [
-            "Common mistake: typing a formula into X without checking which anchor is selected; the coordinate refers to that anchor, not to the top-left corner.",
+            "Common mistake: typing a formula into X/Y without checking which Anchor is selected; (X, Y) places that chosen anchor rather than always using the top-left corner.",
             "Relative mode offers all 9 deduplicated anchors (Center, TopLeft/TopRight/BottomLeft/BottomRight, 45° rim points on Circle, End on ChainVector) with rotation-safe tracking; P1/P2/PN markers float above overlapping shapes and auto-separate cleanly."
           ]
         },
         {
-          "heading": "Parameters in Formula Mode (Geometry Tab)",
+          "heading": "Parameters in Location (Formula) Mode (Geometry Tab)",
           "items": [
             {
-              "name": "Coordinate Mode",
-              "description": "Coordinate attachment mode: Top-Left or Center.",
+              "name": "Anchor (Self Anchor)",
+              "description": "Chooses which of the 9 points (Center, Top-left, Top, Bottom-right...) or vertex P1/P2/P3 is placed at coordinate (X, Y).",
               "item_type": "choice"
             },
             {
               "name": "X, Y (Coordinates)",
-              "description": "Enter a fixed numeric value or a linked formula (e.g. <code>200 + 50*sin(t)</code> or <code>o1.centerx</code>).",
+              "description": "Enter a fixed numeric value or a linked formula (e.g. <code>200 + 50*sin(t)</code> or <code>&lt;Cart&gt;.centerx</code>).",
               "item_type": "expression"
             },
             {
               "name": "Width, Height",
-              "description": "Horizontal and vertical size of the component.",
+              "description": "Horizontal and vertical size of the component (supports dynamic formulas).",
               "item_type": "expression"
             },
             {
               "name": "Rotation Phi (phi)",
-              "description": "Rotation angle of the object around its pivot.",
+              "description": "Rotation angle around the pivot (supports Degrees or Radians directly in Geometry).",
               "item_type": "expression"
             },
             {
-              "name": "Pivot",
-              "description": "Relative pivot coordinates used as the fulcrum when rotating the object.",
+              "name": "Advanced (Δ, X₀/Y₀, Pivot, Shear)",
+              "description": "Expand to enable relative origin offsets (X₀/Y₀), edit rotation Pivot, or adjust Shear angle.",
               "item_type": "point"
             }
           ],
           "tips": [
             "Unified real-time formula validation keeps a stable zero-jump layout: valid fields stay neutral; errors/warnings show a colored border and a <b>Details</b> popover button with the full diagnostic message."
           ]
+        },
+        {
+          "heading": "Worked Examples: Linking & Offsetting Vectors + Script Override Warning",
+          "content_html": "<p><b>Example 1 — Attach force vector <code>VSpring</code> ABOVE block <code>Bob</code> (No-code / Model mode):</b></p><ol><li>Double-click <code>VSpring</code> → <b>Geometry</b> tab → <b>Points (P1/P2)</b>.</li><li>In <b>Select point</b> on the right, pick <b>P1</b> (tail) → <b>Relative</b> → <i>Object:</i> <code>Bob</code>, <i>Point:</i> <code>Top</code>, <code>dx = 0</code>, <code>dy = 15</code> (remember: <b>Y points UP</b>, so <code>dy &gt; 0</code> moves up and <code>dy &lt; 0</code> moves down).</li><li>Pick <b>P2</b> (tip) → <b>Rel. to P1</b> → enter <code>dx = Fspring * 2</code> (use <code>@v</code> to pick an exported variable) and <code>dy = 0</code>. As <code>Bob</code> oscillates, the arrow stays cleanly above it and scales with the force.</li></ol><p><b>Example 2 — Keep multiple vectors from overlapping (<code>VSpring</code>, <code>VExt</code>):</b></p><ul><li>Anchor <code>VSpring</code> at <code>Bob.Top</code> with <code>dy = +15</code> (just above the box).</li><li>Anchor <code>VExt</code> at <code>Bob.Top</code> with <code>dy = +40</code> (25 px higher) or at <code>Bob.Bottom</code> with <code>dy = -15</code> (below the box).</li></ul><p><b>Example 3 — Projects running manual PASCL Script (such as <code>Demo_02_Spring_Oscillator.pap</code>):</b></p><ul><li>If the <b>Script tab</b> calls <code>&lt;VSpring&gt;.moveVector(px, CY + 14, px + vfx, CY + 14);</code>, that command <b>overwrites your Properties → P1/P2 link</b> on every frame during simulation!</li><li>To reposition vectors in a Script-driven demo, edit the coordinates inside <code>sub updateVisuals()</code> (e.g., change <code>CY + 14</code> to <code>CY + 45</code> to lift <code>VSpring</code> above <code>Bob</code>).</li><li>If a vector disappears when running (e.g., green <code>VExt</code>), check if its magnitude is <code>0</code> (in <code>Demo_02</code>, default mode is <i>Damped</i> with <code>forceOn = 0</code> → length 0; click <b>Force: ON</b> or <b>Forced</b> mode to make it appear).</li></ul>",
+          "items": [],
+          "tips": [
+            "Golden rule: use ONE positioning source per widget — either Points (P1/P2), Location (Formula), or Script move*/setPos calls. Never mix Relative linking in Properties with moveVector() on the same widget."
+          ]
         }
       ],
       "related_topics": [
         "widget_coordinate",
+        "widget_connection",
         "dialog_display",
         "widget_rect",
         "widget_spring"
