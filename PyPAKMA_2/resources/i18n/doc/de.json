@@ -2524,14 +2524,14 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Öffnen:</b> die Schaltfläche <b>Measle Setup</b> in der Werkzeugleiste drücken.</li><li><b>Gerät:</b> <i>Synthetic (no hardware)</i> für einen Test ohne Hardware oder <i>Vernier LabPro (serial)</i> wählen; COM-Port und Baudrate eingeben, dann <b>Connect</b> drücken.</li><li><b>Kanäle:</b> die aufzuzeichnenden Kanäle einschalten und das Abtastintervall (ms) setzen.</li><li><b>Aufzeichnen:</b> <b>Start</b> drücken, um zu beginnen, und erneut drücken, um zu stoppen.</li><li><b>Oszilloskop:</b> Anzeigekanal und Zeitfenster wählen, um den Signalverlauf zu betrachten.</li></ol>",
+          "content_html": "<ol><li><b>Öffnen:</b> die Schaltfläche <b>Measle Setup</b> in der Werkzeugleiste drücken.</li><li><b>Gerät:</b> <i>Synthetic (no hardware)</i> für einen Test ohne Hardware <i>Vernier LabPro (serial)</i> oder <i>Generic Serial (Arduino/ESP32/USB-TTL/Bluetooth)</i> wählen; COM-Port und Baudrate eingeben, dann <b>Connect</b> drücken.</li><li><b>Kanäle:</b> die aufzuzeichnenden Kanäle einschalten und das Abtastintervall (ms) setzen.</li><li><b>Aufzeichnen:</b> <b>Start</b> drücken, um zu beginnen, und erneut drücken, um zu stoppen.</li><li><b>Oszilloskop:</b> Anzeigekanal und Zeitfenster wählen, um den Signalverlauf zu betrachten.</li></ol>",
           "tips": [
             "Häufiger Fehler: das Fenster während der Aufzeichnung schließen beendet den Erfassungsthread; vorher <b>Stop</b> drücken."
           ]
         },
         {
           "heading": "Messquelle wählen (Measurement Source)",
-          "content_html": "<p>Flexibel zwischen Hardwarequellen (LabPro über seriell/USB) und der simulierten <b>Synthetic</b>-Signalquelle wechseln (keine externe Hardware nötig – ideal für Unterricht und Selbststudium).</p>"
+          "content_html": "<p>Flexibel zwischen Hardwarequellen (<b>Vernier LabPro</b> über seriell/USB oder <b>Generic Serial</b> — Arduino/ESP32/USB-TTL/Bluetooth SPP, eine Zeile pro Frame mit Zahlen getrennt durch Komma/Leerzeichen für Channel#1, #2…) und der simulierten <b>Synthetic</b>-Signalquelle wechseln (keine externe Hardware nötig – ideal für Unterricht und Selbststudium).</p>"
         }
       ],
       "related_topics": [

@@ -11,7 +11,7 @@ from measle.buffer import MeasurementBuffer, DataBucket
 from measle.measle_manager import (
     MeasleManager, NoopMeasleProvider,
     get_shared_measle_manager, reset_shared_measle_manager,
-    BACKEND_SYNTHETIC, BACKEND_LABPRO,
+    BACKEND_SYNTHETIC, BACKEND_LABPRO, BACKEND_SERIAL,
 )
 from measle.measle_control_center import MeasleControlCenter
 
@@ -24,5 +24,6 @@ __all__ = [
     "reset_shared_measle_manager",
     "BACKEND_SYNTHETIC",
     "BACKEND_LABPRO",
+    "BACKEND_SERIAL",
     "MeasleControlCenter",
 ]

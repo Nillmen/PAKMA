@@ -19,6 +19,7 @@ from measle.dev.synthetic_dev import SyntheticDevice
 # Tu khoa backend (dung trong Document/.pap va dialog Phase 32).
 BACKEND_SYNTHETIC = "synthetic"
 BACKEND_LABPRO = "labpro"
+BACKEND_SERIAL = "serial"
 
 
 class NoopMeasleProvider:
@@ -94,6 +95,24 @@ class MeasleManager:
                     else:
                         self._device = dev
                         return BACKEND_LABPRO
+            except Exception:
+                pass
+        if backend == BACKEND_SERIAL:
+            try:
+                from measle.dev.serial_text_dev import SerialTextDev
+                old = self._device
+                if hasattr(old, "disconnect"):
+                    try:
+                        old.disconnect()
+                    except Exception:
+                        pass
+                dev = SerialTextDev(port=port, baudrate=baudrate)
+                if dev.connect(cancel_event=cancel_event):
+                    if cancel_event is not None and cancel_event.is_set():
+                        dev.disconnect()
+                    else:
+                        self._device = dev
+                        return BACKEND_SERIAL
             except Exception:
                 pass
         # Duong rai mac dinh: thiet bi ao (giu nguyen neu dang la synthetic).

@@ -1455,7 +1455,10 @@
     "wave_step": "Sprung",
     "status_connecting": "Verbindung zu {port} wird hergestellt...",
     "connecting_msg": "Verbindung zu Vernier LabPro an {port} wird hergestellt...",
-    "status_canceled": "Verbindung abgebrochen (synthetische Signale aktiv)."
+    "status_canceled": "Verbindung abgebrochen (synthetische Signale aktiv).",
+    "backend_serial": "Seriell (Arduino/ESP32/USB-TTL/Bluetooth)",
+    "status_serial": "Serielles Gerät verbunden.",
+    "mode_serial_value": "Wert"
   },
   "help": {
     "about": "Über",
