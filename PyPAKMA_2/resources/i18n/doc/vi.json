@@ -2533,14 +2533,14 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Mở:</b> nhấn nút <b>Measle Setup</b> trên thanh công cụ.</li><li><b>Thiết bị:</b> chọn <i>Synthetic (no hardware)</i> để thử nghiệm không cần phần cứng, hoặc <i>Vernier LabPro (serial)</i>; nhập cổng COM, tốc độ baud rồi bấm <b>Connect</b>.</li><li><b>Kênh đo:</b> bật các kênh cần đo và đặt chu kỳ lấy mẫu (ms).</li><li><b>Thu dữ liệu:</b> bấm <b>Start</b> để bắt đầu và bấm lần nữa để dừng.</li><li><b>Dao động ký:</b> chọn kênh hiển thị và khoảng thời gian để xem dạng sóng.</li></ol>",
+          "content_html": "<ol><li><b>Mở:</b> nhấn nút <b>Measle Setup</b> trên thanh công cụ.</li><li><b>Thiết bị:</b> chọn <i>Synthetic (no hardware)</i> để thử nghiệm không cần phần cứng, <i>Vernier LabPro (serial)</i> hoặc <i>Generic Serial (Arduino/ESP32/USB-TTL/Bluetooth)</i>; nhập cổng COM, tốc độ baud rồi bấm <b>Connect</b>.</li><li><b>Kênh đo:</b> bật các kênh cần đo và đặt chu kỳ lấy mẫu (ms).</li><li><b>Thu dữ liệu:</b> bấm <b>Start</b> để bắt đầu và bấm lần nữa để dừng.</li><li><b>Dao động ký:</b> chọn kênh hiển thị và khoảng thời gian để xem dạng sóng.</li></ol>",
           "tips": [
             "Lỗi thường gặp: đóng cửa sổ khi đang đo sẽ dừng luồng thu; hãy bấm <b>Stop</b> trước khi đóng."
           ]
         },
         {
           "heading": "Lựa chọn Nguồn Đo (Measurement Source)",
-          "content_html": "<p>Chuyển đổi linh hoạt giữa nguồn phần cứng (LabPro qua cổng nối tiếp/USB) và nguồn giả lập tín hiệu <b>Synthetic</b> (không yêu cầu phần cứng bên ngoài, rất thích hợp cho việc giảng dạy và tự học).</p>"
+          "content_html": "<p>Chuyển đổi linh hoạt giữa các nguồn phần cứng (<b>Vernier LabPro</b> qua cổng nối tiếp/USB, hoặc <b>Generic Serial</b> — Arduino/ESP32/USB-TTL/Bluetooth SPP, mỗi dòng gửi một frame gồm các số cách nhau bởi dấu phẩy/khoảng trắng theo thứ tự Channel#1, #2…) và nguồn giả lập tín hiệu <b>Synthetic</b> (không yêu cầu phần cứng bên ngoài, rất thích hợp cho việc giảng dạy và tự học).</p>"
         }
       ],
       "related_topics": [

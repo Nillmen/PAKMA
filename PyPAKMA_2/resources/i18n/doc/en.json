@@ -2523,14 +2523,14 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<ol><li><b>Open it:</b> press the <b>Measle Setup</b> button on the toolbar.</li><li><b>Device:</b> choose <i>Synthetic (no hardware)</i> to test without hardware, or <i>Vernier LabPro (serial)</i>; enter the COM port and the baud rate, then press <b>Connect</b>.</li><li><b>Channels:</b> enable the channels to record and set the sampling interval (ms).</li><li><b>Record:</b> press <b>Start</b> to begin and press it again to stop.</li><li><b>Oscilloscope:</b> choose the display channel and the time span to inspect the waveform.</li></ol>",
+          "content_html": "<ol><li><b>Open it:</b> press the <b>Measle Setup</b> button on the toolbar.</li><li><b>Device:</b> choose <i>Synthetic (no hardware)</i> to test without hardware, <i>Vernier LabPro (serial)</i> or <i>Generic Serial (Arduino/ESP32/USB-TTL/Bluetooth)</i>; enter the COM port and the baud rate, then press <b>Connect</b>.</li><li><b>Channels:</b> enable the channels to record and set the sampling interval (ms).</li><li><b>Record:</b> press <b>Start</b> to begin and press it again to stop.</li><li><b>Oscilloscope:</b> choose the display channel and the time span to inspect the waveform.</li></ol>",
           "tips": [
             "Common mistake: closing the window while recording stops the acquisition thread; press <b>Stop</b> first."
           ]
         },
         {
           "heading": "Choosing the Measurement Source",
-          "content_html": "<p>Switch flexibly between hardware sources (LabPro via serial/USB) and the simulated <b>Synthetic</b> signal source (no external hardware required, ideal for teaching and self-study).</p>"
+          "content_html": "<p>Switch flexibly between hardware sources (<b>Vernier LabPro</b> via serial/USB, or <b>Generic Serial</b> — Arduino/ESP32/USB-TTL/Bluetooth SPP, one line per frame with numbers separated by commas/spaces for Channel#1, #2…) and the simulated <b>Synthetic</b> signal source (no external hardware required, ideal for teaching and self-study).</p>"
         }
       ],
       "related_topics": [

@@ -1,8 +1,8 @@
 """
 Anh xa tu MeasleControlCenter.java (vong dieu khien thiet bi do luong).
-Hop thoai "Measle Setup": chon backend (Synthetic / LabPro + cong noi tiep),
-bat/tat kenh va chon dang song (synthetic) hoac mode (LabPro), nhung
-Oscilloscope xem song truc tiep, nut Start/Stop phien do.
+Hop thoai "Measle Setup": chon backend (Synthetic / LabPro / Generic Serial
++ cong noi tiep), bat/tat kenh va chon dang song (synthetic) hoac mode
+(LabPro), nhung Oscilloscope xem song truc tiep, nut Start/Stop phien do.
 
 Toan bo chay duoc KHONG can phan cung: backend LabPro that bai thi
 MeasleManager tu fallback Synthetic (dat trung P30). Cau hinh duoc luu vao
@@ -21,7 +21,7 @@ from util.resource_manager import load_stylesheet
 from util.constants import FILE_DIALOG_QSS
 from gui.dlg.dialog_scroll_fit import dialog_available_bounds, make_vscroll_container
 from measle.measle_manager import (
-    get_shared_measle_manager, BACKEND_SYNTHETIC, BACKEND_LABPRO,
+    get_shared_measle_manager, BACKEND_SYNTHETIC, BACKEND_LABPRO, BACKEND_SERIAL,
 )
 from measle.dev.device_base import CHANNEL_OFF
 from measle.dev.synthetic_dev import (
@@ -30,6 +30,7 @@ from measle.dev.synthetic_dev import (
 from measle.dev.labpro_dev import (
     MODE_OFF, MODE_VOLTAGE, MODE_CURRENT, TIME_CHANNEL as LAB_TIME,
 )
+from measle.dev.serial_text_dev import TIME_CHANNEL as SERIAL_TIME
 from measle.util.oscilloscope import Oscilloscope
 
 # Cac khoa luu trong doc.settings (round-trip .pap toi thieu).
@@ -164,6 +165,10 @@ class MeasleSetupDialog(QDialog):
         self.combo_backend = QComboBox()
         self.combo_backend.addItem(tr("measle.backend_synthetic", "Synthetic (no hardware)"), BACKEND_SYNTHETIC)
         self.combo_backend.addItem(tr("measle.backend_labpro", "Vernier LabPro (serial)"), BACKEND_LABPRO)
+        self.combo_backend.addItem(
+            tr("measle.backend_serial", "Generic Serial (Arduino/ESP32/USB-TTL/Bluetooth)"),
+            BACKEND_SERIAL,
+        )
         self.combo_backend.currentIndexChanged.connect(self._on_backend_changed)
         form.addRow(tr("measle.lbl_backend", "Device:"), self.combo_backend)
 
@@ -244,10 +249,10 @@ class MeasleSetupDialog(QDialog):
         return self.combo_backend.currentData() or BACKEND_SYNTHETIC
 
     def _sync_backend_controls(self):
-        is_labpro = self._backend_key() == BACKEND_LABPRO
-        self.edit_port.setEnabled(is_labpro)
-        self.combo_baud.setEnabled(is_labpro)
-        self.btn_connect.setEnabled(is_labpro)
+        needs_port = self._backend_key() in (BACKEND_LABPRO, BACKEND_SERIAL)
+        self.edit_port.setEnabled(needs_port)
+        self.combo_baud.setEnabled(needs_port)
+        self.btn_connect.setEnabled(needs_port)
 
     def _on_backend_changed(self):
         self._sync_backend_controls()
@@ -312,7 +317,7 @@ class MeasleSetupDialog(QDialog):
             app = QApplication_instance()
             if app is not None:
                 app.restoreOverrideCursor()
-        self.btn_connect.setEnabled(self._backend_key() == BACKEND_LABPRO)
+        self.btn_connect.setEnabled(self._backend_key() in (BACKEND_LABPRO, BACKEND_SERIAL))
 
     def _on_backend_connect_done(self, used: str, canceled: bool):
         self._cleanup_connect_ui()
@@ -327,6 +332,8 @@ class MeasleSetupDialog(QDialog):
                 tr("measle.status_canceled", "Connection canceled (using synthetic signals)."))
         elif used == BACKEND_LABPRO:
             self.lbl_status.setText(tr("measle.status_labpro", "LabPro connected."))
+        elif used == BACKEND_SERIAL:
+            self.lbl_status.setText(tr("measle.status_serial", "Serial device connected."))
         else:
             self.lbl_status.setText(tr(
                 "measle.status_synthetic",
@@ -335,7 +342,7 @@ class MeasleSetupDialog(QDialog):
 
     def _device_channels(self) -> list:
         """Ten kenh thuc (bo <off> va kenh time)."""
-        skip = {CHANNEL_OFF, SYN_TIME, LAB_TIME}
+        skip = {CHANNEL_OFF, SYN_TIME, LAB_TIME, SERIAL_TIME}
         return [c for c in self.manager.device.get_all_channel_names() if c not in skip]
 
     def _rebuild_channel_rows(self):
@@ -349,7 +356,9 @@ class MeasleSetupDialog(QDialog):
             combo.deleteLater()
         self._rows = []
 
-        is_synthetic = self.manager.backend_name() != BACKEND_LABPRO
+        backend = self.manager.backend_name()
+        is_synthetic = backend == BACKEND_SYNTHETIC
+        is_labpro = backend == BACKEND_LABPRO
         channels = self._device_channels()
         for i, name in enumerate(channels):
             cb = QCheckBox(name)
@@ -370,12 +379,15 @@ class MeasleSetupDialog(QDialog):
                     if idx >= 0:
                         combo.setCurrentIndex(idx)
                     cb.setChecked(spec.enabled)
-            else:
+            elif is_labpro:
                 for mode, label in (
                     (MODE_VOLTAGE, tr("measle.mode_voltage", "Voltage")),
                     (MODE_CURRENT, tr("measle.mode_current", "Current")),
                 ):
                     combo.addItem(label, mode)
+            else:
+                combo.addItem(tr("measle.mode_serial_value", "Value"), "value")
+                combo.setEnabled(False)
             r = i // 2
             c_base = (i % 2) * 3
             self.channels_grid.addWidget(cb, r, c_base)
@@ -392,12 +404,14 @@ class MeasleSetupDialog(QDialog):
     def _apply_channels(self) -> list:
         """Day cau hinh kenh/xuoi song xuống thiet bi; tra danh sach kenh bat."""
         enabled = []
-        is_synthetic = self.manager.backend_name() != BACKEND_LABPRO
+        backend = self.manager.backend_name()
+        is_synthetic = backend == BACKEND_SYNTHETIC
+        is_labpro = backend == BACKEND_LABPRO
         for cb, combo, name in self._rows:
             if is_synthetic:
                 self.manager.device.set_waveform(name, combo.currentData(),
                                                  enabled=cb.isChecked())
-            else:
+            elif is_labpro:
                 idx = _labpro_channel_index(name)
                 if idx >= 0:
                     self.manager.activate_channel_on_device(idx + 1,
@@ -450,7 +464,7 @@ class MeasleSetupDialog(QDialog):
         s.put(SET_INTERVAL, int(self.spin_interval.value()))
         s.put(SET_CHANNELS, ",".join(enabled_channels))
         waves = []
-        if self.manager.backend_name() != BACKEND_LABPRO:
+        if self.manager.backend_name() == BACKEND_SYNTHETIC:
             for cb, combo, name in self._rows:
                 if cb.isChecked():
                     waves.append(f"{name}={combo.currentData()}")
@@ -464,8 +478,13 @@ class MeasleSetupDialog(QDialog):
             return
         backend = str(s.get(SET_BACKEND, "") or "")
         if backend:
-            idx = self.combo_backend.findData(
-                BACKEND_LABPRO if backend == BACKEND_LABPRO else BACKEND_SYNTHETIC)
+            if backend == BACKEND_LABPRO:
+                key = BACKEND_LABPRO
+            elif backend == BACKEND_SERIAL:
+                key = BACKEND_SERIAL
+            else:
+                key = BACKEND_SYNTHETIC
+            idx = self.combo_backend.findData(key)
             if idx >= 0:
                 self.combo_backend.setCurrentIndex(idx)
         port = str(s.get(SET_PORT, "") or "")

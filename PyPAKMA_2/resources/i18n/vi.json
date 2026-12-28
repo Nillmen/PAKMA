@@ -1455,7 +1455,10 @@
     "wave_step": "Bậc thang",
     "status_connecting": "Đang kết nối {port}...",
     "connecting_msg": "Đang kết nối Vernier LabPro qua {port}...",
-    "status_canceled": "Đã hủy kết nối (đang dùng tín hiệu giả lập)."
+    "status_canceled": "Đã hủy kết nối (đang dùng tín hiệu giả lập).",
+    "backend_serial": "Thiết bị nối tiếp (Arduino/ESP32/USB-TTL/Bluetooth)",
+    "status_serial": "Đã kết nối thiết bị nối tiếp.",
+    "mode_serial_value": "Giá trị"
   },
   "help": {
     "about": "Giới thiệu",
