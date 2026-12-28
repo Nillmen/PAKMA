@@ -69,15 +69,18 @@ def test_inc_without_argument_raises():
     assert "at least one argument" in str(exc.value)
 
 
-def test_script_thread_emits_runtime_error(qtbot):
+def test_script_thread_emits_runtime_error():
+    from PyQt6.QtCore import QCoreApplication
+
     captured = []
     program = PASCLParser.from_source("nope();\n").parse()
     ctx = ScriptContext(None)
     thread = ScriptThread(program, ctx)
     thread.script_error.connect(captured.append)
     try:
-        with qtbot.waitSignal(thread.script_finished, timeout=5000):
-            thread.start()
+        thread.start()
+        assert thread.wait(5000), "ScriptThread khong ket thuc trong 5s"
+        QCoreApplication.processEvents()
     finally:
         # Cho QThread ket thuc han va dung QTimer cua ScriptContext truoc khi GC
         thread.wait(5000)

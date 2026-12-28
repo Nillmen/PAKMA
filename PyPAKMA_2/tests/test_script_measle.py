@@ -20,9 +20,15 @@ from pme.script.script_context import ScriptContext
 
 def run_script(source: str, context: ScriptContext = None) -> ASTEvaluator:
     program = PASCLParser.from_source(source).parse()
-    evaluator = ASTEvaluator(program, context or ScriptContext(None))
-    evaluator.run()
-    return evaluator
+    owns_ctx = context is None
+    ctx = context or ScriptContext(None)
+    try:
+        evaluator = ASTEvaluator(program, ctx)
+        evaluator.run()
+        return evaluator
+    finally:
+        if owns_ctx:
+            ctx.stop()
 
 
 def make_manager_context() -> ScriptContext:
