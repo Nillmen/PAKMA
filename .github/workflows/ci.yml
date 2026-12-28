@@ -84,8 +84,16 @@ jobs:
             Write-Host "=== Running batch $batchNum ($($batch.Count) files) ==="
             python -m pytest @batch --cov=PyPAKMA_2 --cov-append --cov-report= --no-header -q
             if ($LASTEXITCODE -ne 0) {
-              Write-Host "Batch $batchNum FAILED (exit code $LASTEXITCODE)"
-              $failed = $true
+              Write-Host "Batch $batchNum failed (exit code $LASTEXITCODE); re-running files individually to isolate Qt crash..."
+              foreach ($f in $batch) {
+                $name = Split-Path $f -Leaf
+                Write-Host "  -> $name"
+                python -m pytest $f --cov=PyPAKMA_2 --cov-append --cov-report= --no-header -q
+                if ($LASTEXITCODE -ne 0) {
+                  Write-Host "  FAIL: $name (exit code $LASTEXITCODE)"
+                  $failed = $true
+                }
+              }
             }
           }
           if (Test-Path .coverage) {
