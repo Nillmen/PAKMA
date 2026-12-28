@@ -66,12 +66,33 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r PyPAKMA_2/requirements.txt pytest-cov
 
-      - name: Run pytest with coverage
+      - name: Run pytest with coverage (isolated batches for Qt stability)
+        shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
           COVERAGE_CORE: ctrace
         run: |
-          python -m pytest PyPAKMA_2/tests --cov=PyPAKMA_2 --cov-report=term --cov-report=xml:coverage.xml --no-header -q
+          $ErrorActionPreference = "Stop"
+          Remove-Item -Force -ErrorAction SilentlyContinue .coverage, .coverage.*, coverage.xml
+          $files = Get-ChildItem -Path "PyPAKMA_2/tests" -Filter "test_*.py" | Sort-Object Name | Select-Object -ExpandProperty FullName
+          $batchSize = 14
+          $failed = $false
+          for ($i = 0; $i -lt $files.Count; $i += $batchSize) {
+            $end = [Math]::Min($i + $batchSize - 1, $files.Count - 1)
+            $batch = @($files[$i..$end])
+            $batchNum = [int][Math]::Floor($i / $batchSize) + 1
+            Write-Host "=== Running batch $batchNum ($($batch.Count) files) ==="
+            python -m pytest @batch --cov=PyPAKMA_2 --cov-append --cov-report= --no-header -q
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "Batch $batchNum FAILED (exit code $LASTEXITCODE)"
+              $failed = $true
+            }
+          }
+          if (Test-Path .coverage) {
+            python -m coverage report --skip-empty
+            python -m coverage xml -o coverage.xml
+          }
+          if ($failed) { exit 1 }
 
       - name: Upload coverage report artifact
         if: always()
