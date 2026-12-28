@@ -23,6 +23,7 @@ from util.constants import (
     SOLVER_OPT_EULER_QN, SOLVER_OPT_EULER_ENHANCED_QN, SOLVER_OPT_RK4_QN,
     ATTR_STAMP, ATTR_STAMP_STEP, ATTR_STAMP_CLEAR, ATTR_AUTO_SCRIPT,
     ATTR_START_TIME, ATTR_TIME_STEP, ATTR_CORE_TIME_SPEED_UP,
+    ATTR_IMPLICIT_VARIABLE, DEFAULT_SIM_IMPLICIT_VAR,
     ATTR_SETUP_SCRIPT, ATTR_UPDATE_SCRIPT,
     ATTR_MEASURE_CHANNEL, ATTR_MEASURE_TYPE
 )
@@ -39,6 +40,9 @@ REPLAY_SPEED_MAX = 8.0
 # Hang so PASCL dat san trong bang toan cuc (ast_evaluator) - khong phai do
 # nguoi dung tinh ra, loai ra khoi buoc tinh phat cho Live values.
 SCRIPT_CONST_VARIABLES = frozenset(("PI", "pi", "E", "e", "G", "NIL", "nil"))
+# Tên biến thời gian phổ biến (chữ thường) làm dự phòng cho kịch bản PASCL thủ công
+# không đặt tên biến là `t` (vd `simT` trong Demo_01..Demo_10).
+SCRIPT_TIME_VAR_FALLBACKS = ("t", "simt", "sim_t", "simtime", "sim_time", "time", "zeit")
 
 
 class PMEEngine(QObject):
@@ -90,6 +94,7 @@ class PMEEngine(QObject):
         self._interactive_dt: float = 0.05
         self._interactive_active: bool = False
         self._last_rule_t: float = 0.0
+        self._last_script_has_time: bool = True
         self._on_stop_fired: bool = False
 
         from pme.rules.rule_engine import RuleEngine
@@ -462,6 +467,7 @@ class PMEEngine(QObject):
                     self.script_interpreter.runtime_error.connect(self.script_error)
                     self.script_interpreter.console_output.connect(self.script_output)
                     self.script_interpreter.step_executed.connect(self._on_script_frame)
+                    self._last_script_has_time = False
                     self.state = SIM_STATE_RUNNING
                     self.state_changed.emit(self.state)
                     self.trace_buffer.clear()
@@ -1217,6 +1223,40 @@ class PMEEngine(QObject):
         self._tick_rules(t, state, from_step=True, items=non_stamp)
         self._save_frame_meta(idx, graphs=graphs)
 
+    def _resolve_script_time(self, state: dict) -> tuple[float, bool]:
+        """Tìm giá trị thời gian thực sự của kịch bản PASCL từ `state`.
+
+        Thứ tự ưu tiên:
+          1. Biến thời gian cấu hình trong Project Options (`ATTR_IMPLICIT_VARIABLE`, mặc định `"t"`).
+          2. Dự phòng không phân biệt hoa/thường cho các kịch bản thủ công (`simT`, `sim_t`, `time`, ...).
+        Trả về ``(t_value, has_time_var)``. Khi kịch bản chưa/không dùng biến thời gian
+        (vd `kanone.pap` đang chờ bấm nút *Feuer*), trả ``(0.0, False)`` để huy hiệu trạng thái
+        không hiển thị giả `t = 0.00s`.
+        """
+        if not state:
+            return 0.0, False
+        settings = getattr(self.doc, "settings", None) if self.doc is not None else None
+        pref = ""
+        if settings is not None:
+            raw_pref = settings.get(ATTR_IMPLICIT_VARIABLE, DEFAULT_SIM_IMPLICIT_VAR)
+            pref = str(raw_pref or DEFAULT_SIM_IMPLICIT_VAR).strip()
+        if not pref:
+            pref = DEFAULT_SIM_IMPLICIT_VAR
+
+        if pref in state:
+            return float(state[pref]), True
+
+        lower_map = {k.lower(): v for k, v in state.items()}
+        pref_low = pref.lower()
+        if pref_low in lower_map:
+            return float(lower_map[pref_low]), True
+
+        for cand in SCRIPT_TIME_VAR_FALLBACKS:
+            if cand in lower_map:
+                return float(lower_map[cand]), True
+
+        return 0.0, False
+
     def _on_script_frame(self):
         """Che do kich ban: phat mot buoc tinh moi khi kich ban ngat khung hinh.
 
@@ -1233,7 +1273,8 @@ class PMEEngine(QObject):
                     continue
                 if isinstance(value, (int, float)) and not isinstance(value, bool):
                     state[name] = float(value)
-        t = state.get("t", 0.0)
+        t, has_time = self._resolve_script_time(state)
+        self._last_script_has_time = has_time
         idx = self.trace_buffer.append(t, state)
         self.step_dispatched.emit(t, state)
         self._tick_rules(t, state)

@@ -45,6 +45,7 @@ class SimStatusBadge(QLabel):
         *,
         t_end: Any = _UNSET,
         is_endless: Any = _UNSET,
+        clear_time: bool = False,
     ) -> None:
         self._state = state or SIM_STATE_STOPPED
         if t_end is not _UNSET:
@@ -57,10 +58,11 @@ class SimStatusBadge(QLabel):
             self._is_endless = bool(is_endless)
         if t is not None:
             self._time = float(t)
-        elif self._state == SIM_STATE_STOPPED:
+        elif clear_time or self._state == SIM_STATE_STOPPED:
             self._time = None
-            self._t_end = None
-            self._is_endless = False
+            if self._state == SIM_STATE_STOPPED:
+                self._t_end = None
+                self._is_endless = False
 
         if self._state not in _VISIBLE_STATES:
             if self.isVisible():
@@ -116,7 +118,7 @@ class SimStatusBadge(QLabel):
             if parent is not None and hasattr(parent, "_reposition_floating"):
                 parent._reposition_floating()
 
-    def update_time(self, t: float) -> None:
+    def update_time(self, t: Optional[float]) -> None:
         if self._state in _VISIBLE_STATES:
-            self.update_status(self._state, t=t)
+            self.update_status(self._state, t=t, clear_time=(t is None))
 

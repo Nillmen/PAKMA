@@ -51,6 +51,8 @@ class TextWidget(Widget):
             if ATTR_CLASS not in self.model.data and ATTR_COLOR not in self.model.data:
                 self.model.set_color(ATTR_COLOR, self.text_color)
 
+        self._layout_cache_key = None
+        self._layout_cache_val = None
         self._init_handles()
 
     @property
@@ -59,11 +61,105 @@ class TextWidget(Widget):
 
     @text.setter
     def text(self, val: str):
-        self.content = str(val)
+        new_val = str(val)
+        if new_val == self.content:
+            return
+        self.content = new_val
+        self._layout_cache_key = None
         self.update()
 
     def set_text(self, val: str):
         self.text = val
+
+    @classmethod
+    def _single_line_metrics(cls):
+        """Font chuẩn 48px dùng chung để đo chữ 1 dòng không phải tạo QFontMetricsF mỗi lần paint."""
+        cached = getattr(cls, "_single_line_ref_cache", None)
+        if cached is not None:
+            return cached
+        ref_font = QFont(SHAPE_FONT_FAMILY)
+        ref_font.setPixelSize(48)
+        ref_font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+        fm = QFontMetricsF(ref_font)
+        cached = (ref_font, fm)
+        cls._single_line_ref_cache = cached
+        return cached
+
+    def _compute_text_layout(self, display_text: str, r: QRectF):
+        """Tính & lưu cache bố cục chữ theo (nội dung, rộng, cao) — dùng tìm kiếm nhị phân thay vì vòng -1."""
+        key = (display_text, round(float(r.width()), 1), round(float(r.height()), 1))
+        if getattr(self, "_layout_cache_key", None) == key:
+            return self._layout_cache_val
+
+        avail_w = max(4.0, r.width() - 6.0)
+        avail_h = max(4.0, r.height() - 2.0)
+        use_wrap = "\n" in display_text
+        if not use_wrap and any(ch.isspace() for ch in display_text) and r.height() >= 30.0:
+            # Kiểm tra nhanh ở cỡ sàn 10pt: chỉ chuyển sang wrap nếu ngay ở 10pt chuỗi vẫn tràn ngang
+            # (tương đương vòng while probe_size > 10 trước đây nhưng O(1) thay vì O(height)!).
+            probe_font = QFont(SHAPE_FONT_FAMILY, 10, QFont.Weight.Normal)
+            if QFontMetrics(probe_font).horizontalAdvance(display_text) > avail_w:
+                use_wrap = True
+
+        if use_wrap:
+            wrap_flags = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
+            lo = TEXT_MIN_FONT_SIZE
+            hi = max(lo, int(r.height() * 0.45))
+            measure_rect = QRect(0, 0, int(avail_w), 100000)
+
+            def _fits(sz: int) -> tuple[bool, QFont, bool]:
+                f = QFont(SHAPE_FONT_FAMILY, sz, QFont.Weight.Normal)
+                br = QFontMetrics(f).boundingRect(measure_rect, wrap_flags, display_text)
+                fits = (br.height() <= avail_h and br.width() <= avail_w + 1.0)
+                return fits, f, (br.height() > avail_h + 1.0)
+
+            ok_hi, f_hi, ov_hi = _fits(hi)
+            if ok_hi:
+                best_font, overflow_vertical = f_hi, ov_hi
+            else:
+                best_sz = lo
+                left, right = lo, hi - 1
+                while left <= right:
+                    mid = (left + right) // 2
+                    ok_m, _, _ = _fits(mid)
+                    if ok_m:
+                        best_sz = mid
+                        left = mid + 1
+                    else:
+                        right = mid - 1
+                _, best_font, overflow_vertical = _fits(best_sz)
+            val = ("wrap", best_font, overflow_vertical)
+        else:
+            ref_font, fm = self._single_line_metrics()
+            tbr = fm.tightBoundingRect(display_text)
+            left_over = max(0.0, -tbr.left()) if tbr.width() > 0.0 else 0.0
+            adv = max(fm.horizontalAdvance(display_text), tbr.right() + left_over)
+            ref_top = max(fm.capHeight() * 1.15, -tbr.top() if tbr.height() > 0.0 else 0.0)
+            ref_bot = max(fm.descent(), tbr.bottom() if tbr.height() > 0.0 else 0.0)
+            ref_w = max(1.0, float(adv))
+            ref_h = max(1.0, float(ref_top + ref_bot))
+
+            pad_x = min(3.0, r.width() * 0.03)
+            pad_y = min(1.0, r.height() * 0.04)
+            box_w = max(1.0, r.width() - 2.0 * pad_x)
+            box_h = max(1.0, r.height() - 2.0 * pad_y)
+            sx = box_w / ref_w
+            sy = box_h / ref_h
+            unif = min(sx, sy)
+            cap_h = max(1.0, float(fm.capHeight()))
+            if sx < sy and unif * cap_h < 7.0:
+                scale_x = sx
+                scale_y = min(sy, sx / 0.72, 7.2 / cap_h)
+            else:
+                scale_x = scale_y = unif
+
+            x0 = int(round(-ref_w / 2.0 + left_over))
+            y0 = int(round((ref_top - ref_bot) / 2.0))
+            val = ("single", ref_font, scale_x, scale_y, x0, y0)
+
+        self._layout_cache_key = key
+        self._layout_cache_val = val
+        return val
 
     def paint(self, painter: QPainter, option: QStyleOptionGraphicsItem, widget: QWidget = None):
         painter.save()
@@ -108,35 +204,9 @@ class TextWidget(Widget):
             painter.setClipRect(r)
             painter.setPen(QPen(col))
 
-            avail_w = max(4.0, r.width() - 6.0)
-            avail_h = max(4.0, r.height() - 2.0)
-            use_wrap = "\n" in display_text
-            if not use_wrap and any(ch.isspace() for ch in display_text) and r.height() >= 30.0:
-                probe_font = QFont(SHAPE_FONT_FAMILY, max(10, int(r.height() * 0.80)), QFont.Weight.Normal)
-                probe_fm = QFontMetrics(probe_font)
-                probe_size = probe_font.pointSize()
-                while probe_size > 10 and probe_fm.horizontalAdvance(display_text) > avail_w:
-                    probe_size -= 1
-                    probe_font.setPointSize(probe_size)
-                    probe_fm = QFontMetrics(probe_font)
-                if probe_fm.horizontalAdvance(display_text) > avail_w:
-                    use_wrap = True
-
-            if use_wrap:
-                wrap_flags = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap
-                font_size = max(TEXT_MIN_FONT_SIZE, int(r.height() * 0.45))
-                font = QFont(SHAPE_FONT_FAMILY, font_size, QFont.Weight.Normal)
-                fm = QFontMetrics(font)
-                measure_rect = QRect(0, 0, int(avail_w), 100000)
-                br = fm.boundingRect(measure_rect, wrap_flags, display_text)
-                while font_size > TEXT_MIN_FONT_SIZE and (
-                    br.height() > avail_h or br.width() > avail_w + 1.0
-                ):
-                    font_size -= 1
-                    font.setPointSize(font_size)
-                    fm = QFontMetrics(font)
-                    br = fm.boundingRect(measure_rect, wrap_flags, display_text)
-                overflow_vertical = br.height() > avail_h + 1.0
+            layout = self._compute_text_layout(display_text, r)
+            if layout[0] == "wrap":
+                _, font, overflow_vertical = layout
                 painter.setFont(font)
                 text_rect = r.adjusted(2.0, 1.0, -2.0, -1.0)
                 align_v = Qt.AlignmentFlag.AlignTop if overflow_vertical else Qt.AlignmentFlag.AlignVCenter
@@ -155,7 +225,11 @@ class TextWidget(Widget):
                         "\u2026",
                     )
             else:
-                self._paint_single_line(painter, r, display_text)
+                _, ref_font, scale_x, scale_y, x0, y0 = layout
+                painter.translate(r.center().x(), r.center().y())
+                painter.scale(scale_x, scale_y)
+                painter.setFont(ref_font)
+                painter.drawText(x0, y0, display_text)
             painter.restore()
 
         painter.restore()

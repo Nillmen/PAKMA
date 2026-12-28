@@ -473,3 +473,53 @@ def test_widget_view_partial_paint_preserves_old_dirty_region(qtbot):
     empty_view.show()
     empty_view.viewport().repaint(QRect(0, 0, 20, 20))
 
+
+def test_script_time_resolution_supports_simT_custom_var_and_hides_missing_time(qtbot):
+    """PMEEngine._resolve_script_time nhận diện biến thời gian cấu hình, fallback simT/time,
+    và ẩn giả 't = 0.00s' trên SimStatusBadge khi kịch bản chưa/không khai báo thời gian."""
+    from types import SimpleNamespace
+    from gui.main_view import MainView
+    from util.constants import ATTR_IMPLICIT_VARIABLE, SIM_STATE_RUNNING
+
+    doc = Document()
+    doc.settings.put(ATTR_AUTO_SCRIPT, 0)
+    doc.script_content = "simT := 0.0;"
+    eng = PMEEngine(doc)
+
+    # 1. Fallback simT (như Demo_01..Demo_10)
+    assert eng._resolve_script_time({"x": 1.0, "simT": 2.75}) == (2.75, True)
+
+    # 2. Ưu tiên biến cấu hình trong Project Options (vd tau) hơn fallback
+    doc.settings.put(ATTR_IMPLICIT_VARIABLE, "tau")
+    assert eng._resolve_script_time({"tau": 4.25, "simT": 1.0, "t": 0.5}) == (4.25, True)
+
+    # 3. Không có biến thời gian nào (vd kanone.pap đang chờ bấm nút Feuer) -> has_time = False
+    doc.settings.put(ATTR_IMPLICIT_VARIABLE, "t")
+    assert eng._resolve_script_time({"btn": 0.0, "x": 10.0}) == (0.0, False)
+
+    # 4. Tích hợp với MainView + SimStatusBadge: không có thời gian -> không hiện "t = 0.00s";
+    #    khi biến thời gian xuất hiện -> hiện ngay giá trị thực.
+    mv = MainView()
+    qtbot.addWidget(mv)
+    mv.set_document(doc)
+    mv.show()
+    try:
+        mv.pme_engine.state = SIM_STATE_RUNNING
+        mv.pme_engine.script_interpreter = SimpleNamespace(
+            thread=SimpleNamespace(evaluator=SimpleNamespace(globals={"btn": 0.0})),
+            stop=lambda: None,
+        )
+        mv._on_sim_state_changed(SIM_STATE_RUNNING)
+        mv.pme_engine._on_script_frame()
+        badge = mv.graph_view.sim_status_badge
+        assert badge.isHidden() is False
+        assert "t =" not in badge.text()
+
+        # Khi kịch bản bắt đầu tăng simT -> huy hiệu cập nhật đúng 3.50s
+        mv.pme_engine.script_interpreter.thread.evaluator.globals["simT"] = 3.5
+        mv.pme_engine._on_script_frame()
+        assert "t = 3.50s" in badge.text()
+    finally:
+        mv.pme_engine.script_interpreter = None
+        mv.pme_engine.state = SIM_STATE_STOPPED
+

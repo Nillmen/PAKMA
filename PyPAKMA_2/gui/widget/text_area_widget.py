@@ -58,6 +58,9 @@ class TextAreaWidget(Widget):
         self._file_signature = None
         self._file_text = ""
         self._last_doc_height = 0.0
+        self._doc_cache_key = None
+        self._doc_cache = None
+        self.setCacheMode(self.CacheMode.DeviceCoordinateCache)
 
         # Khoi tao noi dung mau mac dinh
         if not self.model.contains("text"):
@@ -183,7 +186,7 @@ class TextAreaWidget(Widget):
             painter.drawRect(r)
 
         # 2. Ve noi dung van ban da dong (Mau chu lay tu self.color - mac dinh den)
-        text_content, is_html_source, _ = self.source_spec()
+        text_content, is_html_source, source_sig = self.source_spec()
         is_html = is_html_source or self.model.get_bool(ATTR_HTML, False)
         try:
             align_mode = int(self.model.get(ATTR_ALIGN, 0) or 0)
@@ -199,99 +202,95 @@ class TextAreaWidget(Widget):
             font_size = max(8, int(self.model.get(ATTR_FONT_SIZE, 10)))
         except (TypeError, ValueError):
             font_size = 10
-        font = QFont(font_family)
-        font.setPixelSize(font_size)
         try:
             font_style = int(self.model.get(ATTR_FONT_STYLE, 0))
         except (TypeError, ValueError):
             font_style = 0
-        if font_style & 1:
-            font.setBold(True)
-        if font_style & 2:
-            font.setItalic(True)
-        painter.setFont(font)
 
         text_color = self.color if self.color else QColor(0, 0, 0)
 
-        if is_html:
-            # Render tài liệu HTML phong phú: căn lề + màu chữ + clip trong khung
-            doc = QTextDocument()
-            doc.setDefaultFont(font)
-            # FT-06: Qt dat documentMargin = 4 px -> lech 4 px va wrap hep 8 px.
-            doc.setDocumentMargin(0)
-            align_css = "left"
-            if align_mode == 1:
-                align_css = "center"
-            elif align_mode == 2:
-                align_css = "right"
-            doc.setTextWidth(content_rect.width())
-            # FT-01: Qt bo qua "text-align" trong style sheet -> boc noi dung
-            # trong <div align=...> truoc setHtml (dung cach JPAKMA TextAreaWidget.java).
-            # FT-03: rule "color" cua body cung bi bo qua -> boc them <span color>.
-            html_text = text_content
-            if "<html" not in html_text.lower():
-                html_text = (f"<div align=\"{align_css}\">"
-                             f"<span style=\"color:{text_color.name()}\">{html_text}</span>"
-                             f"</div>")
-            doc.setHtml(html_text)
-            cursor = QTextCursor(doc)
-            # FT-01: ep alignment cho moi block (khong tin <div align> cua
-            # bo doc HTML) va cung kieu ngat dong nhu nhanh plain text.
-            option = QTextOption()
-            option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
-            option.setAlignment(self._qalign(align_mode))
-            doc.setDefaultTextOption(option)
-            qalign = self._qalign(align_mode)
-            cursor.beginEditBlock()
-            block = doc.begin()
-            while block.isValid():
-                fmt = block.blockFormat()
-                fmt.setAlignment(qalign)
-                cursor.setPosition(block.position())
-                cursor.select(QTextCursor.SelectionType.BlockUnderCursor)
-                cursor.mergeBlockFormat(fmt)
-                block = block.next()
-            cursor.endEditBlock()
-            # FT-03: nap mau cua widget cho phan chua tu dat mau trong HTML
-            # (can khi nguoi dung ty viet the <html> -> khong boc <span>).
-            self._apply_text_color(doc, cursor, text_color)
-            self._last_doc_height = doc.size().height()
-            limit = max(0.0, self._last_doc_height - content_rect.height())
-            self._scroll = min(max(0.0, self._scroll), limit)
-            self._draw_doc_in_frame(painter, doc, content_rect, offset=self._scroll)
+        doc_key = (
+            source_sig, is_html, align_mode,
+            round(float(content_rect.width()), 1),
+            round(float(r.height()), 1),
+            font_family, font_size, font_style,
+            text_color.rgba(),
+        )
+        if getattr(self, "_doc_cache_key", None) == doc_key and getattr(self, "_doc_cache", None) is not None:
+            doc = self._doc_cache
         else:
-            # Văn bản thường: dung chung QTextDocument voi nhanh HTML de hai
-            # che do xuong dong giong het nhau (WrapAtWordBoundaryOrAnywhere:
-            # chuoi dai khong dau cach cung duoc ngat, drawText chi ngat tai
-            # khoang trang).
-            plain_font = QFont(font)
-            if ("\n" not in text_content) and text_content and r.height() <= font_size * 2.2:
-                # Khung tiêu đề 1 dòng hẹp (vd emotor2.pap 186x22): nếu font Windows chỉ rộng
-                # hơn vùng vẽ nhẹ (<= 18%), co nhẹ 1-2 px để vừa 1 dòng, tránh rớt dòng & thanh cuộn.
-                from PyQt6.QtGui import QFontMetricsF
-                adv = QFontMetricsF(plain_font).horizontalAdvance(text_content)
-                if content_rect.width() < adv <= content_rect.width() * 1.18:
-                    cur_px = font_size
-                    min_px = max(8, font_size - 2)
-                    while cur_px > min_px and adv > content_rect.width():
-                        cur_px -= 1
-                        plain_font.setPixelSize(cur_px)
-                        adv = QFontMetricsF(plain_font).horizontalAdvance(text_content)
-            doc = QTextDocument()
-            doc.setDefaultFont(plain_font)
-            doc.setDocumentMargin(0)
-            doc.setPlainText(text_content)
-            doc.setTextWidth(content_rect.width())
-            option = QTextOption()
-            option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
-            option.setAlignment(self._qalign(align_mode))
-            doc.setDefaultTextOption(option)
-            # Qt cung bo qua rule "color" cua body voi plain text -> nap tu go.
-            self._apply_text_color(doc, QTextCursor(doc), text_color)
-            self._last_doc_height = doc.size().height()
-            limit = max(0.0, self._last_doc_height - content_rect.height())
-            self._scroll = min(max(0.0, self._scroll), limit)
-            self._draw_doc_in_frame(painter, doc, content_rect, offset=self._scroll)
+            font = QFont(font_family)
+            font.setPixelSize(font_size)
+            if font_style & 1:
+                font.setBold(True)
+            if font_style & 2:
+                font.setItalic(True)
+
+            if is_html:
+                # Render tài liệu HTML phong phú: căn lề + màu chữ + clip trong khung
+                doc = QTextDocument()
+                doc.setDefaultFont(font)
+                # FT-06: Qt dat documentMargin = 4 px -> lech 4 px va wrap hep 8 px.
+                doc.setDocumentMargin(0)
+                align_css = "left"
+                if align_mode == 1:
+                    align_css = "center"
+                elif align_mode == 2:
+                    align_css = "right"
+                doc.setTextWidth(content_rect.width())
+                html_text = text_content
+                if "<html" not in html_text.lower():
+                    html_text = (f"<div align=\"{align_css}\">"
+                                 f"<span style=\"color:{text_color.name()}\">{html_text}</span>"
+                                 f"</div>")
+                doc.setHtml(html_text)
+                cursor = QTextCursor(doc)
+                option = QTextOption()
+                option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+                option.setAlignment(self._qalign(align_mode))
+                doc.setDefaultTextOption(option)
+                qalign = self._qalign(align_mode)
+                cursor.beginEditBlock()
+                block = doc.begin()
+                while block.isValid():
+                    fmt = block.blockFormat()
+                    fmt.setAlignment(qalign)
+                    cursor.setPosition(block.position())
+                    cursor.select(QTextCursor.SelectionType.BlockUnderCursor)
+                    cursor.mergeBlockFormat(fmt)
+                    block = block.next()
+                cursor.endEditBlock()
+                self._apply_text_color(doc, cursor, text_color)
+            else:
+                plain_font = QFont(font)
+                if ("\n" not in text_content) and text_content and r.height() <= font_size * 2.2:
+                    from PyQt6.QtGui import QFontMetricsF
+                    adv = QFontMetricsF(plain_font).horizontalAdvance(text_content)
+                    if content_rect.width() < adv <= content_rect.width() * 1.18:
+                        cur_px = font_size
+                        min_px = max(8, font_size - 2)
+                        while cur_px > min_px and adv > content_rect.width():
+                            cur_px -= 1
+                            plain_font.setPixelSize(cur_px)
+                            adv = QFontMetricsF(plain_font).horizontalAdvance(text_content)
+                doc = QTextDocument()
+                doc.setDefaultFont(plain_font)
+                doc.setDocumentMargin(0)
+                doc.setPlainText(text_content)
+                doc.setTextWidth(content_rect.width())
+                option = QTextOption()
+                option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+                option.setAlignment(self._qalign(align_mode))
+                doc.setDefaultTextOption(option)
+                self._apply_text_color(doc, QTextCursor(doc), text_color)
+
+            self._doc_cache_key = doc_key
+            self._doc_cache = doc
+
+        self._last_doc_height = doc.size().height()
+        limit = max(0.0, self._last_doc_height - content_rect.height())
+        self._scroll = min(max(0.0, self._scroll), limit)
+        self._draw_doc_in_frame(painter, doc, content_rect, offset=self._scroll)
 
         painter.restore()
 

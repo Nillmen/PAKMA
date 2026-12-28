@@ -54,6 +54,7 @@ class ScrollbarWidget(Widget):
         self.has_labels = True
         self._is_dragging_thumb = False
         self._thumb_rect = QRectF()
+        self.setCacheMode(self.CacheMode.DeviceCoordinateCache)
 
         # Màu/viền khởi tạo khớp 100% với Preview ở tab Display (FarbSheet)
         self.fill_color = QColor(SCROLLBAR_COLOR_TRACK)

@@ -3,11 +3,29 @@ Ngữ cảnh thực thi kịch bản (Script Execution Context) cho máy ảo PA
 Tương ứng với LocalVarStack.java và VarTable.java trong JPAKMA.
 Cung cấp API truy cập đối tượng Widget, điều phối cập nhật luồng GUI an toàn và xử lý độ trễ.
 """
+import collections
+import threading
 import time
 from typing import Any, List, Optional, Set
 from PyQt6.QtCore import QObject, pyqtSignal, QTimer
 
 from pme.script.widget_wrapper import WidgetWrapper, WidgetGroupWrapper
+
+# Các hàm áp trạng thái đồ họa có tính lũy đẳng (idempotent) trên cùng 1 widget:
+# nếu cùng (func, widget) xuất hiện nhiều lần trong một lô trước barrier (stamp/graph),
+# chỉ cần chạy lệnh cuối cùng để tránh vẽ trung gian thừa.
+_COALESCIBLE_GUI_FUNCS = frozenset({
+    WidgetWrapper._apply_move_to,
+    WidgetWrapper._apply_resize,
+    WidgetWrapper._apply_set_value,
+    WidgetWrapper._apply_set_text,
+    WidgetWrapper._apply_move_start,
+    WidgetWrapper._apply_move_end,
+    WidgetWrapper._apply_move_vector,
+    WidgetWrapper._apply_rotate,
+    WidgetWrapper._apply_shear,
+    WidgetWrapper._apply_visible,
+})
 
 
 class ScriptContext(QObject):
@@ -17,6 +35,7 @@ class ScriptContext(QObject):
     """
     step_executed = pyqtSignal()
     ui_action_dispatched = pyqtSignal(object, tuple)
+    _ui_flush_requested = pyqtSignal()
     # Mot dong output cua lenh print/println trong kich ban (ap runtimePrintEvent
     # cua PASCLEvent.java: JPAKMA in thang ConsoleMsg xuong console cuoi tab Script).
     console_output = pyqtSignal(str)
@@ -24,12 +43,16 @@ class ScriptContext(QObject):
     def __init__(self, scene, parent=None):
         super().__init__(parent)
         self.scene = scene
+        self._gui_thread_id: int = threading.get_ident()
         # Manager do luong Measle cho cac ham setupMeasurement()/getMeasurement()...
         # (WidgetFunctions.java:762-925); PMEEngine truyen vao khi chay kich ban.
         self.measle = None
         self._stopped = False
         self._paused = False
         self._pending_widgets: Set[Any] = set()
+        self._ui_queue: collections.deque = collections.deque()
+        self._ui_flush_lock = threading.Lock()
+        self._ui_flush_scheduled: bool = False
         # Cache Wrapper theo tên: PASCL truy cập cùng một vật thể rất nhiều lần
         # mỗi bước, không cần dựng lại WidgetWrapper (và không quét lại Scene).
         self._wrapper_cache: dict = {}
@@ -41,6 +64,7 @@ class ScriptContext(QObject):
         self.refresh_widget_map()
 
         self.ui_action_dispatched.connect(self._execute_gui_action)
+        self._ui_flush_requested.connect(self.drain_ui_actions)
 
         self._flush_timer = QTimer(self)
         self._flush_timer.setInterval(25)  # 40 FPS
@@ -49,11 +73,7 @@ class ScriptContext(QObject):
 
     def is_gui_thread(self) -> bool:
         """True nếu lời gọi hiện tại đang chạy trên luồng GUI sở hữu ScriptContext."""
-        try:
-            from PyQt6.QtCore import QThread
-            return self.thread() == QThread.currentThread()
-        except Exception:
-            return True
+        return threading.get_ident() == self._gui_thread_id
 
     def refresh_widget_map(self):
         """Dựng bảng tên (chữ thường) -> item trên GUI thread và làm mới cache CoordFrame."""
@@ -161,12 +181,109 @@ class ScriptContext(QObject):
         return None
 
     def dispatch_to_gui(self, func, *args):
-        """Chuyển giao hành động cập nhật GUI an toàn sang luồng GUI qua Queued Signal."""
+        """Chuyển giao hành động cập nhật GUI an toàn sang luồng GUI theo lô (batch)
+        thay vì phát hàng nghìn tín hiệu Qt rời rạc làm nghẽn vòng lặp sự kiện chuột/vẽ."""
+        if self._stopped:
+            return
+        if threading.get_ident() == self._gui_thread_id:
+            try:
+                func(*args)
+            except Exception:
+                pass
+            return
+        self._ui_queue.append((func, args))
+        if not self._ui_flush_scheduled:
+            self.request_ui_flush()
+
+    def request_ui_flush(self):
+        """Đặt lịch xả lô cập nhật GUI đúng 1 lần (coalesced signal) khi có mục chờ."""
+        if self._stopped or not self._ui_queue:
+            return
+        with self._ui_flush_lock:
+            if self._ui_flush_scheduled:
+                return
+            self._ui_flush_scheduled = True
         try:
-            if not self._stopped:
-                self.ui_action_dispatched.emit(func, args)
+            self._ui_flush_requested.emit()
         except (RuntimeError, Exception):
-            pass
+            with self._ui_flush_lock:
+                self._ui_flush_scheduled = False
+
+    def drain_ui_actions(self):
+        """Thực thi toàn bộ lô thao tác GUI đang chờ trong một lượt (gộp lệnh trùng)."""
+        with self._ui_flush_lock:
+            self._ui_flush_scheduled = False
+        if not self._ui_queue:
+            return
+        batch = []
+        q = self._ui_queue
+        while q:
+            try:
+                batch.append(q.popleft())
+            except IndexError:
+                break
+        if not batch:
+            return
+
+        # Gộp các lệnh lũy đẳng trên cùng (func, widget) trong mỗi đoạn giữa các rào chắn
+        # (stamp, addGraphPoint, clearGraph, move_in_graph_frame, ... luôn giữ nguyên thứ tự).
+        # Các chuỗi addGraphPoint liên tiếp trên cùng GraphWidget được nạp gộp để chỉ
+        # gọi _refresh_coord_frames() + update() ĐÚNG 1 LẦN mỗi lô.
+        coalescible = _COALESCIBLE_GUI_FUNCS
+        add_pt_fn = WidgetWrapper._apply_add_point
+        segment: dict = {}
+        dirty_graphs: dict = {}
+
+        def _flush_graphs():
+            if not dirty_graphs:
+                return
+            for gw in dirty_graphs.values():
+                try:
+                    if hasattr(gw, "finish_batch_points"):
+                        gw.finish_batch_points()
+                    elif hasattr(gw, "update"):
+                        gw.update()
+                except Exception:
+                    pass
+            dirty_graphs.clear()
+
+        def _run_segment():
+            if not segment:
+                return
+            for fn, a in segment.values():
+                try:
+                    fn(*a)
+                except Exception:
+                    pass
+            segment.clear()
+
+        for func, args in batch:
+            if func is add_pt_fn and len(args) == 4:
+                _run_segment()
+                gw, c_idx, fx, fy = args
+                try:
+                    if hasattr(gw, "finish_batch_points"):
+                        gw.add_point(c_idx, fx, fy, defer_update=True)
+                        dirty_graphs[id(gw)] = gw
+                    elif hasattr(gw, "add_point"):
+                        gw.add_point(c_idx, fx, fy)
+                except Exception:
+                    pass
+            elif func in coalescible and args:
+                _flush_graphs()
+                key = (func, id(args[0]))
+                if key in segment:
+                    del segment[key]
+                segment[key] = (func, args)
+            else:
+                _flush_graphs()
+                _run_segment()
+                try:
+                    func(*args)
+                except Exception:
+                    pass
+        _flush_graphs()
+        _run_segment()
 
     def console_print(self, text: str):
         """Phat mot dong output kich ban.
@@ -188,6 +305,7 @@ class ScriptContext(QObject):
 
     def _flush_dirty_widgets(self):
         """Hàm đồng bộ chạy trên GUI thread để cập nhật giao diện nhịp nhàng."""
+        self.drain_ui_actions()
         if not self._pending_widgets:
             return
         to_update = list(self._pending_widgets)
@@ -309,14 +427,14 @@ class ScriptContext(QObject):
 
     def stop(self):
         self._stopped = True
+        self._ui_queue.clear()
         if hasattr(self, "_flush_timer"):
             try:
-                from PyQt6.QtCore import QThread
-                if self.thread() == QThread.currentThread():
+                if threading.get_ident() == self._gui_thread_id:
                     if self._flush_timer.isActive():
                         self._flush_timer.stop()
                 else:
-                    self.dispatch_to_gui(self._flush_timer.stop)
+                    self.ui_action_dispatched.emit(self._flush_timer.stop, ())
             except Exception:
                 pass
 
@@ -327,10 +445,12 @@ class ScriptContext(QObject):
         self._paused = False
 
     def sleep(self, ms: float):
-        """Tạm dừng luồng có kiểm tra cờ dừng và cờ tạm dừng liên tục."""
+        """Tạm dừng luồng có kiểm tra cờ dừng/tạm dừng, xả lô GUI ngay đầu nhịp và tạo áp lực ngược nhẹ."""
+        if not self._stopped:
+            self.request_ui_flush()
         total_sec = max(0.0005, float(ms) / 1000.0)
-        start = time.time()
-        while (time.time() - start) < total_sec:
+        start = time.perf_counter()
+        while True:
             try:
                 if self._stopped:
                     return
@@ -338,7 +458,16 @@ class ScriptContext(QObject):
                     time.sleep(0.02)
             except (RuntimeError, Exception):
                 return
-            time.sleep(min(0.015, max(0.0005, total_sec - (time.time() - start))))
+            elapsed = time.perf_counter() - start
+            remaining = total_sec - elapsed
+            if remaining <= 0.0:
+                # Backpressure nhẹ: nếu luồng GUI chưa kịp xả hàng đợi quá dài, nhường CPU thêm tối đa 30ms
+                if len(self._ui_queue) > 256 and elapsed < total_sec + 0.03:
+                    self.request_ui_flush()
+                    time.sleep(0.005)
+                    continue
+                break
+            time.sleep(min(0.015, max(0.001, remaining)))
         try:
             if not self._stopped:
                 self.step_executed.emit()
