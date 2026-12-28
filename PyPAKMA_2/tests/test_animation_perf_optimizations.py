@@ -241,6 +241,10 @@ def test_widget_angle_arrow_and_point_binding_noop_guards(qtbot, monkeypatch):
 def test_gauges_tiny_tick_spacing_no_hang_and_set_value_guard(qtbot, monkeypatch):
     img = QImage(320, 260, QImage.Format.Format_ARGB32)
     opt = QStyleOptionGraphicsItem()
+    # Warm up offscreen font cache before timing so first-draw font scan doesn't flake
+    _wp = QPainter(img)
+    _wp.drawText(0, 0, "0")
+    _wp.end()
     for cls in (AnalogGaugeWidget, LinearGaugeWidget, ThermometerWidget):
         g = cls("G")
         g.min_val = 0.0

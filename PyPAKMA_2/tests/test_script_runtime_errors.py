@@ -14,9 +14,13 @@ from pme.script.signals import ScriptExecutionError
 
 def run_script(source: str) -> ASTEvaluator:
     program = PASCLParser.from_source(source).parse()
-    evaluator = ASTEvaluator(program, ScriptContext(None))
-    evaluator.run()
-    return evaluator
+    ctx = ScriptContext(None)
+    try:
+        evaluator = ASTEvaluator(program, ctx)
+        evaluator.run()
+        return evaluator
+    finally:
+        ctx.stop()
 
 
 def test_undefined_function_raises():
@@ -68,9 +72,15 @@ def test_inc_without_argument_raises():
 def test_script_thread_emits_runtime_error(qtbot):
     captured = []
     program = PASCLParser.from_source("nope();\n").parse()
-    thread = ScriptThread(program, ScriptContext(None))
+    ctx = ScriptContext(None)
+    thread = ScriptThread(program, ctx)
     thread.script_error.connect(captured.append)
-    with qtbot.waitSignal(thread.script_finished, timeout=5000):
-        thread.start()
+    try:
+        with qtbot.waitSignal(thread.script_finished, timeout=5000):
+            thread.start()
+    finally:
+        # Cho QThread ket thuc han va dung QTimer cua ScriptContext truoc khi GC
+        thread.wait(5000)
+        ctx.stop()
     assert captured, "ScriptThread phai phat script_error"
     assert "undefined function 'nope'" in captured[0]
