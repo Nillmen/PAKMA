@@ -1455,7 +1455,10 @@
     "wave_step": "Step",
     "status_connecting": "Connecting to {port}...",
     "connecting_msg": "Connecting to Vernier LabPro on {port}...",
-    "status_canceled": "Connection canceled (using synthetic signals)."
+    "status_canceled": "Connection canceled (using synthetic signals).",
+    "backend_serial": "Generic Serial (Arduino/ESP32/USB-TTL/Bluetooth)",
+    "status_serial": "Serial device connected.",
+    "mode_serial_value": "Value"
   },
   "help": {
     "about": "About",
