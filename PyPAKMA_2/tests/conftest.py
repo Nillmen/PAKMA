@@ -59,6 +59,31 @@ def _qapp(qapp):
     return qapp
 
 
+@pytest.fixture(autouse=True)
+def _cleanup_script_contexts():
+    """Dung moi ScriptContext/QTimer va luong nen tao trong test de tranh access violation trong QEventLoop.exec() tren Windows CI."""
+    import weakref
+    from pme.script.script_context import ScriptContext
+
+    live_ctxs = weakref.WeakSet()
+    orig_init = ScriptContext.__init__
+
+    def _tracked_init(self, *args, **kwargs):
+        orig_init(self, *args, **kwargs)
+        live_ctxs.add(self)
+
+    ScriptContext.__init__ = _tracked_init
+    try:
+        yield
+    finally:
+        ScriptContext.__init__ = orig_init
+        for ctx in list(live_ctxs):
+            try:
+                ctx.stop()
+            except Exception:
+                pass
+
+
 class FakeOwner(QWidget):
     """Owner toi thieu cua PropertyDialogSheet: `model`, `widget`, `scene`.
 

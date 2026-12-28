@@ -69,6 +69,7 @@ jobs:
       - name: Run pytest with coverage
         env:
           QT_QPA_PLATFORM: offscreen
+          COVERAGE_CORE: ctrace
         run: |
           python -m pytest PyPAKMA_2/tests --cov=PyPAKMA_2 --cov-report=term --cov-report=xml:coverage.xml --no-header -q
 
