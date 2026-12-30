@@ -194,6 +194,9 @@ class GraphenProperties(DialogWidthAutoFitMixin, QDialog):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
             | QDialogButtonBox.StandardButton.Cancel, self)
+        from gui.dlg.help_viewer import make_help_button
+        self.btn_help = make_help_button(self, topic_id="dialog_graphen_properties")
+        buttons.addButton(self.btn_help, QDialogButtonBox.ButtonRole.HelpRole)
         self.btn_ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
         self.btn_ok.setText(tr('dialog.btn_ok', BTN_OK))
         self.btn_ok.setDefault(True)

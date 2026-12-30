@@ -554,17 +554,11 @@ class ProjectOptionsDialog(DialogWidthAutoFitMixin, QDialog):
         self.accept()
 
     def _show_help(self):
-        """Hiển thị trợ giúp về các thông số cấu hình dự án."""
-        QMessageBox.information(
-            self, tr('projopt.help_title', "Project Options Help"),
-            tr('projopt.help_body',
-               "Project Options Configuration:\n\n"
-               "- General Tab:\n"
-               "  + Auto Script: Generates simulation equations automatically from model nodes.\n"
-               "  + Model in animation panel: Shows PM Model Nodes directly on Tab Animation.\n"
-               "  + Stamping: Leave visual trail of moving shapes every N simulation steps.\n\n"
-               "- Calculation Tab:\n"
-               "  + Integration Method: Euler vs 4th-order Runge-Kutta (RK4) numerical ODE solver.\n"
-               "  + Time Settings: Start time (t0), step increment (dt), and final time (tEnd).\n"
-               "  + Implicit Variable: Independent time coordinate name (default 't').")
+        """Mở trực tiếp chủ đề Tài liệu hướng dẫn Tùy chọn dự án (hoặc Bộ giải số ở thẻ Calculation)."""
+        from gui.dlg.help_viewer import DocumentViewerDialog
+        topic = (
+            "numerical_solvers"
+            if (hasattr(self, "tab_widget") and self.tab_widget.currentIndex() == 1)
+            else "dialog_project_options"
         )
+        DocumentViewerDialog.open_documentation(self, initial_topic=topic)
