@@ -1332,5 +1332,56 @@ QLabel#measleStatusLabel {
     font-size: 11px;
 }
 
+QLabel#measleStatusLabel[statusState="ok"] {
+    color: #15803D;
+    font-weight: 600;
+}
+
+QLabel#measleStatusLabel[statusState="error"] {
+    color: #B91C1C;
+    font-weight: 600;
+}
+
+QLabel#measleStatusLabel[statusState="connecting"] {
+    color: #1D4ED8;
+    font-weight: 600;
+}
+
+QLabel#measleStatusLabel[statusState="info"] {
+    color: #334155;
+}
+
+/* Banner huong dan tai cho gon nhe (Live Values, Event Board, Measle Setup) */
+QFrame#liveValuesGuideBanner,
+QFrame#eventBoardGuideBanner,
+QFrame#measleGuideBanner {
+    background-color: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 5px;
+}
+
+QFrame#liveValuesGuideBanner QLabel,
+QFrame#eventBoardGuideBanner QLabel,
+QFrame#measleGuideBanner QLabel {
+    color: #1E3A8A;
+    font-size: 11px;
+}
+
+QPushButton#guideHelpBtn {
+    background-color: #FFFFFF;
+    color: #1D4ED8;
+    border: 1px solid #93C5FD;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-weight: 600;
+    font-size: 11px;
+}
+
+QPushButton#guideHelpBtn:hover {
+    background-color: #DBEAFE;
+    border-color: #60A5FA;
+}
+
+
 
 

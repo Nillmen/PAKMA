@@ -73,8 +73,12 @@ class MainView(QWidget):
         self.pme_engine.rule_message.connect(self._on_rule_message)
         self.is_presentation_mode = False
         self.mode_action = None
+        self.new_action = None
+        self.open_action = None
+        self.help_action = None
         self.save_action = None
         self.save_as_action = None
+        self._quick_start_dismissed = False
         self._non_cmd_dirty = False
         self._syncing_cmd_dirty = False
 
@@ -122,6 +126,10 @@ class MainView(QWidget):
         # ---- Banner thong bao su kien tu Event Board (ACTION_SHOW_MESSAGE).
         self.rule_message_bar = self._create_rule_message_bar()
         layout.addWidget(self.rule_message_bar)
+
+        # ---- Thanh goi y bat dau nhanh cho du an trong (an tu dong khi co vat hoac dong).
+        self.quick_start_banner = self._create_quick_start_banner()
+        layout.addWidget(self.quick_start_banner)
 
         # ========== 2. TABBED PANE (3 Tab chính) ==========
         self.tabbed_pane = QTabWidget()
@@ -171,6 +179,7 @@ class MainView(QWidget):
         self._wire_dirty_tracking()
         # Khởi tạo trạng thái ban đầu và kết nối Undo/Redo cho Tab 0
         self.on_tab_changed(0)
+        self.refresh_quick_start_banner()
 
         # Dang ky nhan ban vao I18nManager de toan bo chuoi chrome duoc dich lai
         # truc tiep khi nguoi dung doi ngon ngu (KHONG can khoi dong lai ung dung).
@@ -217,6 +226,77 @@ class MainView(QWidget):
         self._rule_msg_timer.setSingleShot(True)
         self._rule_msg_timer.timeout.connect(bar.hide)
         return bar
+
+    def _create_quick_start_banner(self) -> QFrame:
+        """Thanh huong dan bat dau nhanh cho nguoi moi (chi hien khi du an dang trong)."""
+        bar = QFrame(self)
+        bar.setObjectName("QuickStartBanner")
+        hl = QHBoxLayout(bar)
+        hl.setContentsMargins(10, 4, 10, 4)
+        hl.setSpacing(8)
+        self._lbl_quick_start = QLabel(
+            tr(
+                "ui.quick_start_hint",
+                "Quick start: 1. Open a sample (.pap, Ctrl+O) or pick a tool on the left → 2. Double-click an object to edit properties → 3. Press Run (F9).",
+            ),
+            bar,
+        )
+        self._lbl_quick_start.setWordWrap(True)
+        self._btn_quick_start_guide = QPushButton(
+            tr("ui.quick_start_btn", "Quick Guide..."), bar
+        )
+        self._btn_quick_start_guide.setObjectName("QuickStartGuideBtn")
+        self._btn_quick_start_guide.setToolTip(
+            tr("ui.quick_start_btn_tip", "Open the step-by-step Quick Start guide in Documentation")
+        )
+        self._btn_quick_start_guide.clicked.connect(self._open_quick_start_guide)
+        btn_close = QPushButton("×", bar)
+        btn_close.setFixedWidth(24)
+        btn_close.setToolTip(tr("ui.quick_start_dismiss_tip", "Hide this hint"))
+        btn_close.clicked.connect(self._dismiss_quick_start_banner)
+        self._btn_quick_start_close = btn_close
+        hl.addWidget(self._lbl_quick_start, 1)
+        hl.addWidget(self._btn_quick_start_guide, 0)
+        hl.addWidget(btn_close, 0)
+        return bar
+
+    def _open_quick_start_guide(self):
+        from gui.dlg.help_viewer import DocumentViewerDialog
+        DocumentViewerDialog.open_documentation(self, initial_topic="quickstart")
+
+    def _dismiss_quick_start_banner(self):
+        self._quick_start_dismissed = True
+        if getattr(self, "quick_start_banner", None) is not None:
+            self.quick_start_banner.setVisible(False)
+
+    def _is_workspace_empty(self) -> bool:
+        from gui.widget.widget import Widget
+        for view_attr in ("graph_view", "pm_view"):
+            v = getattr(self, view_attr, None)
+            sc = getattr(v, "canvas_scene", None) if v is not None else None
+            if sc is not None and not sip.isdeleted(sc):
+                if any(isinstance(it, Widget) for it in sc.items()):
+                    return False
+        doc = getattr(self, "document", None)
+        if doc is not None:
+            if getattr(doc, "animation_elements", None):
+                return False
+            model = getattr(doc, "model", None)
+            if model is not None and getattr(model, "widgets", None):
+                return False
+        return True
+
+    def refresh_quick_start_banner(self):
+        """Chi hien thanh Quick Start khi du an trong, chua bi dong va khong o Presentation Mode."""
+        bar = getattr(self, "quick_start_banner", None)
+        if bar is None or sip.isdeleted(bar):
+            return
+        should_show = (
+            not self._quick_start_dismissed
+            and not getattr(self, "is_presentation_mode", False)
+            and self._is_workspace_empty()
+        )
+        bar.setVisible(should_show)
 
     def _on_rule_message(self, text: str, duration_s: float = 2.5):
         """Hiển thị thông báo nổi trên khung chính khi Event Board chạy ACTION_SHOW_MESSAGE."""
@@ -282,6 +362,20 @@ class MainView(QWidget):
                 self.tabbed_pane.setTabText(index, tr(text_key, text_default))
                 if tip_key:
                     self.tabbed_pane.setTabToolTip(index, tr(tip_key, tip_default or ""))
+        if getattr(self, "_lbl_quick_start", None) is not None:
+            self._lbl_quick_start.setText(
+                tr(
+                    "ui.quick_start_hint",
+                    "Quick start: 1. Open a sample (.pap, Ctrl+O) or pick a tool on the left → 2. Double-click an object to edit properties → 3. Press Run (F9).",
+                )
+            )
+        if getattr(self, "_btn_quick_start_guide", None) is not None:
+            self._btn_quick_start_guide.setText(tr("ui.quick_start_btn", "Quick Guide..."))
+            self._btn_quick_start_guide.setToolTip(
+                tr("ui.quick_start_btn_tip", "Open the step-by-step Quick Start guide in Documentation")
+            )
+        if getattr(self, "_btn_quick_start_close", None) is not None:
+            self._btn_quick_start_close.setToolTip(tr("ui.quick_start_dismiss_tip", "Hide this hint"))
         self._sync_mode_action()
 
     def create_button_bar(self):
@@ -303,16 +397,20 @@ class MainView(QWidget):
         # ========== 1. FILE & EXPORT ==========
         # --- new ---
         act = toolbar.addAction(get_icon(Icons.NEW), tr("ui.new", "New"))
-        act.setToolTip(tr("ui.new_tip", "Create new project"))
-        reg(act, "ui.new", "New", "ui.new_tip", "Create new project")
+        act.setToolTip(tr("ui.new_tip", "Create new project [Ctrl+N]"))
+        act.setShortcut("Ctrl+N")
+        reg(act, "ui.new", "New", "ui.new_tip", "Create new project [Ctrl+N]")
         act.triggered.connect(self.request_new_project)
+        self.new_action = act
         self.design_buttons.append(act)
 
         # --- load ---
         act = toolbar.addAction(get_icon(Icons.LOAD), tr("ui.open", "Open"))
-        act.setToolTip(tr("ui.open_tip", "Open existing project"))
-        reg(act, "ui.open", "Open", "ui.open_tip", "Open existing project")
+        act.setToolTip(tr("ui.open_tip", "Open existing project [Ctrl+O]"))
+        act.setShortcut("Ctrl+O")
+        reg(act, "ui.open", "Open", "ui.open_tip", "Open existing project [Ctrl+O]")
         act.triggered.connect(self.open_file_dialog)
+        self.open_action = act
 
         # --- save (Ctrl+S) + menu xo xuong Save As (Ctrl+Shift+S) ---
         self.save_action = toolbar.addAction(get_icon(Icons.SAVE), tr("ui.save", "Save"))
@@ -481,9 +579,11 @@ class MainView(QWidget):
 
         # --- Help ---
         act = toolbar.addAction(get_icon(Icons.HELP), tr("ui.help", "Help"))
-        act.setToolTip(tr("ui.help_tip", "Show help"))
-        reg(act, "ui.help", "Help", "ui.help_tip", "Show help")
+        act.setToolTip(tr("ui.help_tip", "Show help [F1]"))
+        act.setShortcut("F1")
+        reg(act, "ui.help", "Help", "ui.help_tip", "Show help [F1]")
         act.triggered.connect(self.open_help)
+        self.help_action = act
         toolbar.addSeparator()
 
         # --- exit (dat cuoi cung ben phai, tranh bam nham khi thao tac File ben trai) ---
@@ -807,6 +907,11 @@ class MainView(QWidget):
             proc = getattr(sc, "command_processor", None) if sc is not None else None
             if proc is not None and hasattr(proc, "history_changed"):
                 proc.history_changed.connect(self._on_command_history_changed)
+            if sc is not None:
+                for sig_name in ("widget_added", "widget_created", "widget_removed"):
+                    sig = getattr(sc, sig_name, None)
+                    if sig is not None:
+                        sig.connect(lambda *_a: self.refresh_quick_start_banner())
         center = NotificationCenter.default_center()
         for ev in ("document_dirty", "document_clean", "document_cleared"):
             center.add_observer(ev, self._on_doc_dirty_event)
@@ -1228,8 +1333,9 @@ class MainView(QWidget):
         self._mark_command_processors_clean()
         if doc is not None and hasattr(doc, "mark_clean"):
             doc.mark_clean()
-        # Nap du an moi -> cap nhat lai nut Step (xm neu kich ban PASCL).
+        # Nap du an moi -> cap nhat lai nut Step (xm neu kich ban PASCL) va thanh Quick Start.
         self._refresh_run_controls(self.pme_engine.state)
+        self.refresh_quick_start_banner()
 
     def _sync_mode_action(self):
         """Đồng bộ icon, trạng thái bật/tắt và tooltip nút Mode theo trạng thái khóa hiện tại."""
@@ -1261,6 +1367,7 @@ class MainView(QWidget):
         for v in self.views:
             if hasattr(v, "set_presentation_mode"):
                 v.set_presentation_mode(self.is_presentation_mode)
+        self.refresh_quick_start_banner()
 
     def _report_model_load_warning(self, message: str):
         """In mot loi nap khoi PM ra thanh trang thai va console Script.

@@ -39,6 +39,49 @@ from gui.input.pascl_highlighter import PasclHighlighter
 # Hoa thuong khong phan biet.
 _ERROR_POS_RE = re.compile(r"Line\s+(\d+)(?:,?\s*col\s+(\d+))?", re.IGNORECASE)
 
+
+def format_friendly_pascl_error(raw_error: str) -> str:
+    """Bo sung goi y sua loi de hieu cho nguoi moi, giu nguyen 'Line N, col M' de nhay dong."""
+    text = str(raw_error or "").strip()
+    low = text.lower()
+    hint = ""
+    if "';'" in text or "semicolon" in low:
+        hint = tr(
+            "script.err_hint_semicolon",
+            "Hint: Check for a missing semicolon ';' at the end of this line or the previous line.",
+        )
+    elif "')'" in text or "'('" in text or "paren" in low:
+        hint = tr(
+            "script.err_hint_paren",
+            "Hint: Check that every opening '(' has a matching closing ')'.",
+        )
+    elif "']'" in text or "'['" in text:
+        hint = tr(
+            "script.err_hint_bracket",
+            "Hint: Check that every opening '[' has a matching closing ']'.",
+        )
+    elif "unterminated string" in low or "unclosed string" in low or "string literal" in low:
+        hint = tr(
+            "script.err_hint_string",
+            "Hint: Check for a missing closing quote '\"' on a text string.",
+        )
+    elif "'end'" in low or "end of" in low or "unclosed" in low or "eof" in low:
+        hint = tr(
+            "script.err_hint_block",
+            "Hint: Check that every block (begin/if/while/for/sub) is properly closed with 'end'.",
+        )
+    elif "':='" in text or "assign" in low:
+        hint = tr(
+            "script.err_hint_assign",
+            "Hint: In PASCL, assign values using ':=' (for example: x := 10;).",
+        )
+    elif "unexpected" in low or "expected" in low:
+        hint = tr(
+            "script.err_hint_syntax",
+            "Hint: Check spelling of keywords, operators (:=, +, -, *, /), or click 'Restore' to revert to the last working script.",
+        )
+    return f"{text}\n    → {hint}" if hint else text
+
 # 0.8.12: khóa lưu font trình so script trong QSettings (cùng hồ sơ với khóa
 # "language" của util/i18n.py). Font thuộc về MÁY/NGƯỜI DÙNG (thói quen nhìn)
 # chứ không thuộc về tệp .pap, nên lưu QSettings - không round-trip qua file
@@ -277,6 +320,18 @@ class ScriptView(QWidget):
         self.btn_history.clicked.connect(self.open_history_dialog)
         bar_layout.addWidget(self.btn_history)
 
+        # Nút Khôi phục nhanh bản script hợp lệ gần nhất (giúp người mới không bị kẹt khi sửa lỗi)
+        self.btn_restore_last_valid = QPushButton(tr("script.btn_restore_valid", "Restore"))
+        self.btn_restore_last_valid.setObjectName("RestoreScriptButton")
+        self.btn_restore_last_valid.setToolTip(
+            tr(
+                "script.tip_restore_valid",
+                "Restore the last working script snapshot (or initial script) if edits caused syntax errors",
+            )
+        )
+        self.btn_restore_last_valid.clicked.connect(lambda: self.restore_last_valid_script(confirm=True))
+        bar_layout.addWidget(self.btn_restore_last_valid)
+
         # Nut chon Font cho trinh so (ap FontAction/FontChooser cua
         # ScriptView.java:417-434 - mo dialog, lay font ve ap cho vung text).
         self.btn_font = QPushButton(tr("ui.btn_font", "Font..."))
@@ -370,6 +425,9 @@ class ScriptView(QWidget):
         active_pane_editable = main_editable if on_main_script_tab else ext_editable
         if hasattr(self, "btn_insert_snippet"):
             self.btn_insert_snippet.setEnabled(active_pane_editable)
+        if hasattr(self, "btn_restore_last_valid"):
+            has_valid_snap = any(s.get("success", False) for s in self.snapshots)
+            self.btn_restore_last_valid.setEnabled(main_editable and has_valid_snap)
         if hasattr(self, "btn_get_current_code"):
             self.btn_get_current_code.setEnabled(not self._presentation_mode)
         if hasattr(self, "find_bar"):
@@ -815,6 +873,7 @@ class ScriptView(QWidget):
                 "success": True,
                 "error_count": 0
             })
+        self._apply_lock_state()
 
     def _collect_canvas_widgets_by_kind(self) -> Dict[str, List[str]]:
         """Gom ten widget that tren canvas theo nhom de tu dien vao mau snippet."""
@@ -911,7 +970,11 @@ class ScriptView(QWidget):
                 self.set_editor_text_silently(self.text_pane, script)
         except Exception as e:
             ts = time.strftime("%Y-%m-%d %H:%M:%S")
-            self.msg_list.appendPlainText(f"[{ts}] [AutoGen] Error generating script from model: {e}\n")
+            self.msg_list.appendPlainText(
+                f"[{ts}] "
+                + tr("script.autogen_error", "[AutoGen] Error generating script from model: {error}").format(error=e)
+                + "\n"
+            )
 
     def compile_script(self) -> bool:
         """
@@ -940,9 +1003,13 @@ class ScriptView(QWidget):
 
         if parser.errors:
             err_count = len(parser.errors)
-            msg = f"[{ts}] COMPILATION FAILED: {err_count} syntax error(s) found:\n"
+            msg = (
+                f"[{ts}] "
+                + tr("script.compile_failed", "COMPILATION FAILED: {count} syntax error(s) found:").format(count=err_count)
+                + "\n"
+            )
             for err in parser.errors:
-                msg += f"  • {err}\n"
+                msg += f"  • {format_friendly_pascl_error(err)}\n"
             # Hieu them mot dong dan nhan: JPAKMA cho click vao loi de nhay
             # toi dong loi; o day la bam dp vao Console.
             msg += "  " + tr("ui.console_jump_hint",
@@ -957,14 +1024,23 @@ class ScriptView(QWidget):
                 "success": False,
                 "error_count": err_count
             })
+            self._apply_lock_state()
             return False
 
         # Thành công
         stmt_count = len(prog.statements)
-        msg = f"[{ts}] COMPILATION SUCCESSFUL: {stmt_count} top-level AST statement(s) generated. (0 errors, {len(parser.warnings)} warnings)\n"
+        msg = (
+            f"[{ts}] "
+            + tr(
+                "script.compile_ok",
+                "COMPILATION SUCCESSFUL: {stmts} top-level AST statement(s) generated. (0 errors, {warnings} warnings)",
+            ).format(stmts=stmt_count, warnings=len(parser.warnings))
+            + "\n"
+        )
         if parser.warnings:
+            warn_prefix = tr("script.compile_warning_prefix", "(Warning)")
             for warn in parser.warnings:
-                msg += f"  (Warning) {warn}\n"
+                msg += f"  {warn_prefix} {warn}\n"
         self.msg_list.appendPlainText(msg)
 
         # Cập nhật mã nguồn ngược lại đối tượng Document
@@ -979,6 +1055,49 @@ class ScriptView(QWidget):
             "success": True,
             "error_count": 0
         })
+        self._apply_lock_state()
+        return True
+
+    def restore_last_valid_script(self, confirm: bool = True) -> bool:
+        """Khôi phục bản script hợp lệ gần nhất (đã biên dịch thành công hoặc bản gốc khi mở dự án)."""
+        if self._presentation_mode or self.text_pane.isReadOnly():
+            return False
+        target_snap = None
+        for snap in reversed(self.snapshots):
+            if snap.get("success", False) and (snap.get("code") is not None):
+                target_snap = snap
+                break
+        if target_snap is None:
+            return False
+        if confirm:
+            ans = QMessageBox.question(
+                self,
+                tr("script.restore_valid_title", "Restore Working Script"),
+                tr(
+                    "script.restore_valid_confirm",
+                    "Restore the last working script snapshot ({timestamp})?\n\nCurrent unsaved edits in the main Script editor will be replaced (you can still undo with Ctrl+Z).",
+                ).format(timestamp=target_snap.get("timestamp", "")),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                return False
+        restored = target_snap.get("code", "")
+        cur = self.text_pane.textCursor()
+        cur.beginEditBlock()
+        cur.select(QTextCursor.SelectionType.Document)
+        cur.insertText(restored)
+        cur.endEditBlock()
+        cur.movePosition(QTextCursor.MoveOperation.Start)
+        self.text_pane.setTextCursor(cur)
+        if self.document:
+            self.document.script_content = restored
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        self.msg_list.appendPlainText(
+            f"[{ts}] "
+            + tr("script.restored_snapshot", "Restored script source code from snapshot history.")
+            + "\n"
+        )
         return True
 
     def open_history_dialog(self):
@@ -998,7 +1117,11 @@ class ScriptView(QWidget):
         """Khôi phục mã nguồn từ snapshot vào cửa sổ soạn thảo."""
         self.text_pane.setPlainText(restored_code)
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
-        self.msg_list.appendPlainText(f"[{ts}] Restored script source code from snapshot history.\n")
+        self.msg_list.appendPlainText(
+            f"[{ts}] "
+            + tr("script.restored_snapshot", "Restored script source code from snapshot history.")
+            + "\n"
+        )
         if self.document:
             self.document.script_content = restored_code
 
@@ -1304,6 +1427,13 @@ class ScriptView(QWidget):
         self.btn_quick_compile.setToolTip(tr("ui.btn_quick_compile_tip", "Compile current PASCL script to AST [F8]"))
         self.btn_history.setText(tr("ui.btn_history", "History & Log..."))
         self.btn_history.setToolTip(tr("ui.btn_history_tip", "Review compilation history, compare Diff and restore source code"))
+        self.btn_restore_last_valid.setText(tr("script.btn_restore_valid", "Restore"))
+        self.btn_restore_last_valid.setToolTip(
+            tr(
+                "script.tip_restore_valid",
+                "Restore the last working script snapshot (or initial script) if edits caused syntax errors",
+            )
+        )
         self.btn_font.setText(tr("ui.btn_font", "Font..."))
         self.btn_font.setToolTip(tr("ui.btn_font_tip", "Choose font, style and size for the script editors"))
         self.btn_clear_console.setText(tr("ui.btn_clear_console", "Clear"))
