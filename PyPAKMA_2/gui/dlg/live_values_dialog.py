@@ -13,16 +13,17 @@ Cai tien:
 """
 from typing import Optional
 
+from PyQt6 import sip
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
     QPushButton, QLabel, QAbstractItemView, QHeaderView, QMessageBox,
     QWidget, QSplitter, QListWidget, QListWidgetItem, QComboBox,
-    QDoubleSpinBox
+    QDoubleSpinBox, QFrame
 )
 from PyQt6.QtCore import Qt
 
 from gui.util import file_dialog
-from util.i18n import tr, bind_text
+from util.i18n import tr, bind_text, bind_tip, I18nManager
 
 # Bo loc cua so "Luu tep" khi xuat CSV.
 CSV_FILTER = "CSV file (*.csv)"
@@ -44,6 +45,7 @@ class LiveValuesDialog(QDialog):
         self.var_names: list[str] = []
         self._visible_vars: set[str] = set()
         self._var_names_set: set[str] = set()
+        self._var_kinds: dict[str, str] = {}
         self._hidden: bool = False
         self._last_status_text: Optional[str] = None
 
@@ -73,6 +75,7 @@ class LiveValuesDialog(QDialog):
         self._wire_engine()
         self._setup_variables()
         self._update_status()
+        I18nManager.get_instance().register_retranslate_target(self)
 
     # ----------------------------------------------------------------- UI
 
@@ -80,6 +83,29 @@ class LiveValuesDialog(QDialog):
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(8, 8, 8, 8)
         root_layout.setSpacing(6)
+
+        # Thanh huong dan tai cho gon nhe + nut mo Tai lieu Live Values
+        self.guide_banner = QFrame(self)
+        self.guide_banner.setObjectName("liveValuesGuideBanner")
+        guide_lay = QHBoxLayout(self.guide_banner)
+        guide_lay.setContentsMargins(8, 4, 8, 4)
+        guide_lay.setSpacing(8)
+        self.lbl_guide = QLabel(self.guide_banner)
+        self.lbl_guide.setWordWrap(True)
+        bind_text(
+            self.lbl_guide,
+            "livevals.guide_hint",
+            "Track model variable values at each step. Use 'Primary' to focus on changing variables, hover any control for tips, and press Play (F9) to populate.",
+        )
+        guide_lay.addWidget(self.lbl_guide, 1)
+
+        self.btn_help = QPushButton(self.guide_banner)
+        self.btn_help.setObjectName("guideHelpBtn")
+        bind_text(self.btn_help, "livevals.btn_help", "? Guide")
+        bind_tip(self.btn_help, "livevals.tip_help", "Open the Live Values guide in Documentation")
+        self.btn_help.clicked.connect(self._open_help_topic)
+        guide_lay.addWidget(self.btn_help, 0)
+        root_layout.addWidget(self.guide_banner)
 
         # Thanh dieu khien tren cung: Bien theo doi, Khoang cach, Offset, Chieu hien thi
         top_bar = QHBoxLayout()
@@ -90,6 +116,7 @@ class LiveValuesDialog(QDialog):
         top_bar.addWidget(self.lbl_track_var)
 
         self.combo_track_var = QComboBox(self)
+        bind_tip(self.combo_track_var, "livevals.tip_track_var", "Reference variable used to decide when to record snapshots (usually time t)")
         self.combo_track_var.currentTextChanged.connect(self._on_track_var_changed)
         top_bar.addWidget(self.combo_track_var)
 
@@ -105,6 +132,7 @@ class LiveValuesDialog(QDialog):
         self.spin_interval.setDecimals(4)
         self.spin_interval.setSpecialValueText(tr("livevals.all_steps", "0 (All steps)"))
         self.spin_interval.setValue(0.0)
+        bind_tip(self.spin_interval, "livevals.tip_interval", "Minimum change in the reference variable between recorded snapshots (0 = record every step)")
         self.spin_interval.valueChanged.connect(self._on_interval_changed)
         top_bar.addWidget(self.spin_interval)
 
@@ -119,6 +147,7 @@ class LiveValuesDialog(QDialog):
         self.spin_offset.setSingleStep(0.1)
         self.spin_offset.setDecimals(4)
         self.spin_offset.setValue(0.0)
+        bind_tip(self.spin_offset, "livevals.tip_offset", "Start recording snapshots once the reference variable reaches this threshold")
         self.spin_offset.valueChanged.connect(self._on_offset_changed)
         top_bar.addWidget(self.spin_offset)
 
@@ -131,6 +160,7 @@ class LiveValuesDialog(QDialog):
         self.combo_orientation = QComboBox(self)
         self.combo_orientation.addItem(tr("livevals.orient_vertical", "Vertical (Variables in rows)"), "vertical")
         self.combo_orientation.addItem(tr("livevals.orient_horizontal", "Horizontal (Variables in columns)"), "horizontal")
+        bind_tip(self.combo_orientation, "livevals.tip_orientation", "Switch between vertical (each variable is a row) and horizontal (each variable is a column)")
         self.combo_orientation.currentIndexChanged.connect(self._on_orientation_changed)
         top_bar.addWidget(self.combo_orientation)
 
@@ -157,11 +187,19 @@ class LiveValuesDialog(QDialog):
         btn_row.setSpacing(4)
         self.btn_select_all = QPushButton(filter_widget)
         bind_text(self.btn_select_all, "livevals.select_all", "All")
+        bind_tip(self.btn_select_all, "livevals.tip_select_all", "Show all variables in the table")
         self.btn_select_all.clicked.connect(self.select_all_variables)
         btn_row.addWidget(self.btn_select_all)
 
+        self.btn_primary_only = QPushButton(filter_widget)
+        bind_text(self.btn_primary_only, "livevals.select_primary", "Primary")
+        bind_tip(self.btn_primary_only, "livevals.tip_select_primary", "Show only time and dynamic variables (hide static constants to reduce clutter)")
+        self.btn_primary_only.clicked.connect(self.select_primary_variables)
+        btn_row.addWidget(self.btn_primary_only)
+
         self.btn_deselect_all = QPushButton(filter_widget)
         bind_text(self.btn_deselect_all, "livevals.deselect_all", "None")
+        bind_tip(self.btn_deselect_all, "livevals.tip_deselect_all", "Hide all variables so you can pick just a few to watch")
         self.btn_deselect_all.clicked.connect(self.deselect_all_variables)
         btn_row.addWidget(self.btn_deselect_all)
         filter_layout.addLayout(btn_row)
@@ -169,8 +207,8 @@ class LiveValuesDialog(QDialog):
         self.list_vars = QListWidget(filter_widget)
         self.list_vars.itemChanged.connect(self._on_var_item_changed)
         filter_layout.addWidget(self.list_vars)
-        filter_widget.setMinimumWidth(120)
-        filter_widget.setMaximumWidth(220)
+        filter_widget.setMinimumWidth(155)
+        filter_widget.setMaximumWidth(240)
 
         # Bang gia tri
         self.table = QTableWidget(0, 0, self.splitter)
@@ -194,17 +232,20 @@ class LiveValuesDialog(QDialog):
         row.setSpacing(6)
         self.btn_freeze = QPushButton(self)
         bind_text(self.btn_freeze, "livevals.btn_freeze", "Freeze")
+        bind_tip(self.btn_freeze, "livevals.tip_freeze", "Pause table updates so you can inspect values without scrolling away")
         self.btn_freeze.setCheckable(True)
         self.btn_freeze.toggled.connect(self._on_freeze_toggled)
         row.addWidget(self.btn_freeze)
 
         self.btn_clear = QPushButton(self)
         bind_text(self.btn_clear, "livevals.btn_clear", "Clear")
+        bind_tip(self.btn_clear, "livevals.tip_clear", "Clear all recorded snapshot columns/rows")
         self.btn_clear.clicked.connect(self.clear_values)
         row.addWidget(self.btn_clear)
 
         self.btn_export = QPushButton(self)
         bind_text(self.btn_export, "livevals.btn_export", "Export CSV")
+        bind_tip(self.btn_export, "livevals.tip_export", "Export the currently visible variables and recorded steps to a CSV file")
         self.btn_export.clicked.connect(self.export_csv)
         row.addWidget(self.btn_export)
 
@@ -212,6 +253,7 @@ class LiveValuesDialog(QDialog):
 
         self.btn_close = QPushButton(self)
         bind_text(self.btn_close, "livevals.btn_close", "Close")
+        bind_tip(self.btn_close, "livevals.tip_close", "Close this window (re-opening keeps tracking future runs)")
         self.btn_close.clicked.connect(self.close)
         row.addWidget(self.btn_close)
 
@@ -246,6 +288,54 @@ class LiveValuesDialog(QDialog):
         params = getattr(getattr(self.engine, "solver", None), "params", None)
         return getattr(params, "integrator", None) or "t"
 
+    def _open_help_topic(self):
+        from gui.dlg.help_viewer import DocumentViewerDialog
+        DocumentViewerDialog.open_documentation(self, initial_topic="dialog_live_values")
+
+    @staticmethod
+    def _classify_widget_kind(wm) -> str:
+        cname = str(
+            (wm.get("__CLASS__", "") if hasattr(wm, "get") else "")
+            or (wm.get("className", "") if hasattr(wm, "get") else "")
+            or getattr(wm, "widget_type", "")
+            or ""
+        )
+        if "Constant" in cname:
+            return "constant"
+        if "Cumulate" in cname:
+            return "cumulate"
+        if "Variation" in cname:
+            return "variation"
+        if "Function" in cname:
+            return "function"
+        if "Measure" in cname:
+            return "measure"
+        if "Steer" in cname:
+            return "steer"
+        if "Trigger" in cname:
+            return "trigger"
+        if "Adopt" in cname:
+            return "adopt"
+        return "variable"
+
+    def _var_tooltip(self, name: str) -> str:
+        kind = self._var_kinds.get(name, "variable")
+        kind_labels = {
+            "time": tr("livevals.kind_time", "Simulation time / integrator variable"),
+            "cumulate": tr("livevals.kind_cumulate", "State variable (Cumulate — changes over time)"),
+            "variation": tr("livevals.kind_variation", "Rate of change (Variation)"),
+            "function": tr("livevals.kind_function", "Calculated function (Function)"),
+            "constant": tr("livevals.kind_constant", "Constant parameter (fixed value)"),
+            "measure": tr("livevals.kind_measure", "Measurement input (Measure)"),
+            "steer": tr("livevals.kind_steer", "Control / relay block (Steer)"),
+            "trigger": tr("livevals.kind_trigger", "Trigger block (Trigger)"),
+            "adopt": tr("livevals.kind_adopt", "Adopted value block (Adopt)"),
+            "data": tr("livevals.kind_data", "Imported data table column"),
+            "script": tr("livevals.kind_script", "Script variable"),
+            "variable": tr("livevals.kind_variable", "Model variable"),
+        }
+        return f"{name} — {kind_labels.get(kind, kind_labels['variable'])}"
+
     def _setup_variables(self):
         """Quet danh sach bien trong mo hinh va cap nhat bo loc, combobox."""
         doc = getattr(self.engine, "doc", None)
@@ -253,10 +343,12 @@ class LiveValuesDialog(QDialog):
         time_var = self._time_var_name()
 
         names = [time_var]
+        kinds: dict[str, str] = {time_var: "time"}
         for wm in widgets:
             name = getattr(wm, "name", "") or ""
             if name and name not in names:
                 names.append(name)
+                kinds[name] = self._classify_widget_kind(wm)
 
         from model.data_table import load_model_data_table
         tbl = load_model_data_table(doc)
@@ -264,10 +356,12 @@ class LiveValuesDialog(QDialog):
             for col in tbl.variable_names():
                 if col and col not in names:
                     names.append(col)
+                    kinds[col] = "data"
 
         old_vis = set(self._visible_vars)
         self.var_names = names
         self._var_names_set = set(names)
+        self._var_kinds = kinds
         self._visible_vars = set(names) if not old_vis else (old_vis & set(names)) | (set(names) - old_vis)
 
         # Cap nhat combobox theo doi bien
@@ -290,6 +384,7 @@ class LiveValuesDialog(QDialog):
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             check_state = Qt.CheckState.Checked if name in self._visible_vars else Qt.CheckState.Unchecked
             item.setCheckState(check_state)
+            item.setToolTip(self._var_tooltip(name))
         self.list_vars.blockSignals(False)
 
         self._rebuild_table()
@@ -301,6 +396,7 @@ class LiveValuesDialog(QDialog):
             return
         self.var_names.append(name)
         self._var_names_set.add(name)
+        self._var_kinds.setdefault(name, "script")
         self._visible_vars.add(name)
 
         self.combo_track_var.blockSignals(True)
@@ -311,6 +407,7 @@ class LiveValuesDialog(QDialog):
         item = QListWidgetItem(name, self.list_vars)
         item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
         item.setCheckState(Qt.CheckState.Checked)
+        item.setToolTip(self._var_tooltip(name))
         self.list_vars.blockSignals(False)
 
         self._rebuild_table()
@@ -369,6 +466,24 @@ class LiveValuesDialog(QDialog):
             self.list_vars.item(i).setCheckState(Qt.CheckState.Checked)
         self.list_vars.blockSignals(False)
         self._visible_vars = set(self.var_names)
+        self._apply_visibility()
+
+    def select_primary_variables(self):
+        """Chi chon bien thoi gian va cac bien thay doi (an hang so Constant de do roi)."""
+        primary = {
+            name for name in self.var_names
+            if self._var_kinds.get(name, "variable") != "constant"
+        }
+        if not primary:
+            primary = set(self.var_names)
+        self.list_vars.blockSignals(True)
+        for i in range(self.list_vars.count()):
+            item = self.list_vars.item(i)
+            item.setCheckState(
+                Qt.CheckState.Checked if item.text() in primary else Qt.CheckState.Unchecked
+            )
+        self.list_vars.blockSignals(False)
+        self._visible_vars = primary
         self._apply_visibility()
 
     def deselect_all_variables(self):
@@ -449,6 +564,7 @@ class LiveValuesDialog(QDialog):
                 font = item_name.font()
                 font.setBold(True)
                 item_name.setFont(font)
+                item_name.setToolTip(self._var_tooltip(name))
                 self.table.setItem(r, 0, item_name)
 
                 # Cot 1: Gia tri hien tai
@@ -771,6 +887,24 @@ class LiveValuesDialog(QDialog):
         if text != self._last_status_text:
             self._last_status_text = text
             self.lbl_status.setText(text)
+
+    def retranslate_ui(self):
+        if sip.isdeleted(self):
+            return
+        self.setWindowTitle(tr("livevals.title", "Live values"))
+        self.spin_interval.setSpecialValueText(tr("livevals.all_steps", "0 (All steps)"))
+        self.combo_orientation.blockSignals(True)
+        if self.combo_orientation.count() >= 2:
+            self.combo_orientation.setItemText(0, tr("livevals.orient_vertical", "Vertical (Variables in rows)"))
+            self.combo_orientation.setItemText(1, tr("livevals.orient_horizontal", "Horizontal (Variables in columns)"))
+        self.combo_orientation.blockSignals(False)
+        for i in range(self.list_vars.count()):
+            item = self.list_vars.item(i)
+            if item is not None:
+                item.setToolTip(self._var_tooltip(item.text()))
+        self._rebuild_table()
+        self._last_status_text = None
+        self._update_status()
 
     # ---------------------------------------------------------------- Hook
 
