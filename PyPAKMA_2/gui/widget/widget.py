@@ -3290,6 +3290,16 @@ class Widget(QGraphicsItem):
                 doc = getattr(scene, "document", None) if scene is not None else None
                 if doc is not None and hasattr(doc, "mark_dirty"):
                     doc.mark_dirty()
+                win = parent_view.window() if parent_view is not None else None
+                status_fn = getattr(win, "statusBar", None)
+                if callable(status_fn):
+                    status_fn().showMessage(
+                        tr(
+                            "ui.status_model_param_updated",
+                            "Updated model parameter '{name}' — press Run (F9) to re-run the simulation.",
+                        ).format(name=self.name),
+                        6000,
+                    )
             return
 
         # 2. Hoặc mở qua create_property_dialog() (PropertyDialog đa tab cho Animation Widgets)

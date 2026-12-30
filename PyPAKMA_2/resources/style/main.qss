@@ -780,4 +780,51 @@ QProgressBar::chunk {
     border-radius: 3px;
 }
 
+/* Thanh goi y bat dau nhanh cho du an trong (an tu dong khi da co vat hoac dong) */
+QFrame#QuickStartBanner {
+    background-color: #EFF6FF;
+    border-bottom: 1px solid #BFDBFE;
+}
+
+QFrame#QuickStartBanner QLabel {
+    color: #1E3A8A;
+    font-size: 11px;
+}
+
+QPushButton#QuickStartGuideBtn {
+    background-color: #FFFFFF;
+    color: #1D4ED8;
+    border: 1px solid #93C5FD;
+    border-radius: 4px;
+    padding: 2px 10px;
+    font-weight: 600;
+    font-size: 11px;
+}
+
+QPushButton#QuickStartGuideBtn:hover {
+    background-color: #DBEAFE;
+    border-color: #60A5FA;
+}
+
+QPushButton#RestoreScriptButton {
+    padding: 3px 10px;
+    border: 1px solid #FCD34D;
+    border-radius: 4px;
+    background-color: #FFFBEB;
+    color: #92400E;
+    font-weight: 600;
+}
+
+QPushButton#RestoreScriptButton:hover {
+    background-color: #FEF3C7;
+    border-color: #F59E0B;
+}
+
+QPushButton#RestoreScriptButton:disabled {
+    background-color: #F1F5F9;
+    color: #94A3B8;
+    border-color: #E2E8F0;
+}
+
+
 

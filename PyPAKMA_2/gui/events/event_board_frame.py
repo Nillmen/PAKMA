@@ -172,8 +172,8 @@ class EventBoardFrame(QWidget):
 
         self.setObjectName("eventBoardFrame")
         self.setWindowTitle(tr("events.board_title", "Event Board"))
-        self.resize(820, 650)
-        self.setMinimumSize(680, 480)
+        self.resize(820, 690)
+        self.setMinimumSize(680, 500)
 
         self._init_ui()
         I18nManager.get_instance().register_retranslate_target(self)
@@ -193,6 +193,29 @@ class EventBoardFrame(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
+        # --- Thanh huong dan tai cho ngan gon + nut mo Tai lieu Event Board ---
+        self.guide_banner = QFrame(self)
+        self.guide_banner.setObjectName("eventBoardGuideBanner")
+        guide_lay = QHBoxLayout(self.guide_banner)
+        guide_lay.setContentsMargins(8, 4, 8, 4)
+        guide_lay.setSpacing(8)
+        self.lbl_guide = QLabel(
+            tr(
+                "events.guide_hint",
+                "Create automatic reactions on Canvas: When [event] → (If [condition]) → Do [action]. Pick 'Behaviors' for ready-made templates or '+ Add', then use 'Test' to preview live on Canvas.",
+            ),
+            self.guide_banner,
+        )
+        self.lbl_guide.setWordWrap(True)
+        guide_lay.addWidget(self.lbl_guide, 1)
+
+        self.btn_help = QPushButton(tr("events.btn_help", "? Guide"), self.guide_banner)
+        self.btn_help.setObjectName("guideHelpBtn")
+        self.btn_help.setToolTip(tr("events.tip_help", "Open the Event Board guide in Documentation"))
+        self.btn_help.clicked.connect(self._open_help_topic)
+        guide_lay.addWidget(self.btn_help, 0)
+        root.addWidget(self.guide_banner)
+
         # --- Hang loc & nut thao tac ---
         bar = QHBoxLayout()
         bar.setContentsMargins(0, 0, 0, 0)
@@ -201,16 +224,19 @@ class EventBoardFrame(QWidget):
         bar.addWidget(self.lbl_filter)
         self.cmb_filter = QComboBox(self)
         self.cmb_filter.setMinimumWidth(120)
+        self.cmb_filter.setToolTip(tr("events.tip_filter", "Filter rules by all objects, currently selected object on Canvas, or a specific object"))
         self.cmb_filter.currentIndexChanged.connect(self._on_filter_changed)
         bar.addWidget(self.cmb_filter, 1)
 
         self.btn_add = QPushButton(tr("events.btn_add", "+ Add"), self)
+        self.btn_add.setToolTip(tr("events.tip_add", "Create a new empty event rule"))
         self.btn_add.clicked.connect(self.add_new_rule)
         bar.addWidget(self.btn_add)
 
         # Khong ghi ky tu '▾' trong text vi setMenu() da tu ve mui ten dropdown cua Qt
         self.btn_presets = QPushButton(tr("events.btn_presets", "Behaviors"), self)
         self.btn_presets.setObjectName("eventPresetsBtn")
+        self.btn_presets.setToolTip(tr("events.tip_presets", "Insert a ready-made interactive behavior template (click, collide, hit target, etc.)"))
         self.preset_menu = QMenu(self)
         self._preset_actions = []
         for key, i18n_k, default_lbl in BEHAVIOR_PRESETS:
@@ -221,23 +247,28 @@ class EventBoardFrame(QWidget):
         bar.addWidget(self.btn_presets)
 
         self.btn_duplicate = QPushButton(tr("events.btn_duplicate", "Duplicate"), self)
+        self.btn_duplicate.setToolTip(tr("events.tip_duplicate", "Duplicate the selected rule"))
         self.btn_duplicate.clicked.connect(self.duplicate_selected_rule)
         bar.addWidget(self.btn_duplicate)
 
         self.btn_test = QPushButton(tr("events.btn_test", "Test"), self)
+        self.btn_test.setToolTip(tr("events.tip_test", "Run this rule's actions right now on the Canvas to preview the effect safely"))
         self.btn_test.clicked.connect(self.test_selected_rule)
         bar.addWidget(self.btn_test)
 
         self.btn_reset_preview = QPushButton(tr("events.btn_reset_preview", "Reset preview"), self)
+        self.btn_reset_preview.setToolTip(tr("events.tip_reset_preview", "Restore Canvas objects back to their design state before Test"))
         self.btn_reset_preview.clicked.connect(self.reset_preview)
         self.btn_reset_preview.setVisible(False)
         bar.addWidget(self.btn_reset_preview)
 
         self.btn_delete = QPushButton(tr("events.btn_delete", "Delete"), self)
+        self.btn_delete.setToolTip(tr("events.tip_delete", "Delete the selected rule (can be undone with Ctrl+Z)"))
         self.btn_delete.clicked.connect(self.delete_selected_rule)
         bar.addWidget(self.btn_delete)
 
         self.btn_compact = QPushButton(tr("events.btn_compact", "Compact"), self)
+        self.btn_compact.setToolTip(tr("events.tip_compact", "Collapse the lower editor to keep more space for viewing the Canvas"))
         self.btn_compact.setCheckable(True)
         self.btn_compact.toggled.connect(self._on_compact_toggled)
         bar.addWidget(self.btn_compact)
@@ -302,6 +333,7 @@ class EventBoardFrame(QWidget):
         self.lbl_status.setProperty("statusState", "neutral")
         self.btn_apply = QPushButton(tr("events.btn_apply", "Apply changes"), footer)
         self.btn_apply.setObjectName("eventApplyBtn")
+        self.btn_apply.setToolTip(tr("events.tip_apply", "Save the rule changes into the project"))
         self.btn_apply.clicked.connect(self.apply_editor_to_selected_rule)
         self._sync_apply_btn_width()
         apply_row.addWidget(self.lbl_status, 1)
@@ -313,7 +345,7 @@ class EventBoardFrame(QWidget):
         self.bottom_tabs.addTab(editor_container, tr("events.tab_editor", "Rule editor"))
         self.bottom_tabs.addTab(self.event_log, tr("events.tab_log", "Event log"))
         self.splitter.addWidget(self.bottom_tabs)
-        self.splitter.setSizes([135, 465])
+        self.splitter.setSizes([125, 500])
 
         root.addWidget(self.splitter, 1)
 
@@ -730,6 +762,18 @@ class EventBoardFrame(QWidget):
                 return
         self._load_selected_into_editor()
 
+    def _open_help_topic(self) -> None:
+        from gui.dlg.help_viewer import DocumentViewerDialog
+        DocumentViewerDialog.open_documentation(self, initial_topic="event_board")
+
+    def _rule_targets_summary(self, rule: EventRule) -> str:
+        targets = []
+        for a in rule.do:
+            t = (a.target or "").strip()
+            if t and t not in targets:
+                targets.append(t)
+        return ", ".join(targets) if targets else tr("events.owner_global", "Global")
+
     def _load_selected_into_editor(self) -> None:
         idx = self._selected_rule_index()
         has_sel = 0 <= idx < len(self._ruleset.rules)
@@ -741,8 +785,19 @@ class EventBoardFrame(QWidget):
         self.btn_test.setEnabled(has_sel)
         self.btn_delete.setEnabled(has_sel)
         if has_sel:
-            self.editor.load_rule(self._ruleset.rules[idx])
-            self.lbl_status.setText("")
+            rule = self._ruleset.rules[idx]
+            self.editor.load_rule(rule)
+            owner = (rule.owner or "").strip() or tr("events.owner_global", "Global")
+            targets = self._rule_targets_summary(rule)
+            self.lbl_status.setProperty("statusState", "neutral")
+            self.lbl_status.style().unpolish(self.lbl_status)
+            self.lbl_status.style().polish(self.lbl_status)
+            self.lbl_status.setText(
+                tr(
+                    "events.status_rule_context",
+                    "Linked on Canvas: {owner} → affects {targets}",
+                ).format(owner=owner, targets=targets)
+            )
         else:
             self.lbl_status.setText(
                 tr("events.hint_empty", "Click '+ Add' or 'Behaviors' to create a rule.")
@@ -880,9 +935,21 @@ class EventBoardFrame(QWidget):
         rule = self.editor.build_rule(owner=self._ruleset.rules[idx].owner)
         items = list(self.panel.items())
         if self.pme_engine is not None and hasattr(self.pme_engine, "rule_engine"):
-            return self.pme_engine.rule_engine.test_rule_actions(rule, self.panel, items)
-        from pme.rules.rule_engine import RuleEngine
-        return RuleEngine().test_rule_actions(rule, self.panel, items)
+            count = self.pme_engine.rule_engine.test_rule_actions(rule, self.panel, items)
+        else:
+            from pme.rules.rule_engine import RuleEngine
+            count = RuleEngine().test_rule_actions(rule, self.panel, items)
+        targets = self._rule_targets_summary(rule)
+        self.lbl_status.setProperty("statusState", "ok")
+        self.lbl_status.style().unpolish(self.lbl_status)
+        self.lbl_status.style().polish(self.lbl_status)
+        self.lbl_status.setText(
+            tr(
+                "events.status_preview_applied",
+                "Preview applied on Canvas ({targets}) — click 'Reset preview' to restore design state.",
+            ).format(targets=targets)
+        )
+        return count
 
     def reset_preview(self) -> None:
         """Khoi phuc canvas ve trang thai thiet ke truoc khi bam nut Test."""
@@ -894,21 +961,45 @@ class EventBoardFrame(QWidget):
             restore = getattr(self.panel, "restore_design_state", None)
             if callable(restore):
                 restore(snap)
+        if self._ui_alive():
+            self.lbl_status.setProperty("statusState", "neutral")
+            self.lbl_status.style().unpolish(self.lbl_status)
+            self.lbl_status.style().polish(self.lbl_status)
+            self.lbl_status.setText(
+                tr("events.status_preview_reset", "Canvas restored to design state.")
+            )
 
     def retranslate_ui(self) -> None:
         if not self._ui_alive():
             return
         self.setWindowTitle(tr("events.board_title", "Event Board"))
+        self.lbl_guide.setText(
+            tr(
+                "events.guide_hint",
+                "Create automatic reactions on Canvas: When [event] → (If [condition]) → Do [action]. Pick 'Behaviors' for ready-made templates or '+ Add', then use 'Test' to preview live on Canvas.",
+            )
+        )
+        self.btn_help.setText(tr("events.btn_help", "? Guide"))
+        self.btn_help.setToolTip(tr("events.tip_help", "Open the Event Board guide in Documentation"))
         self.lbl_filter.setText(tr("events.lbl_filter", "Filter:"))
+        self.cmb_filter.setToolTip(tr("events.tip_filter", "Filter rules by all objects, currently selected object on Canvas, or a specific object"))
         self.btn_add.setText(tr("events.btn_add", "+ Add"))
+        self.btn_add.setToolTip(tr("events.tip_add", "Create a new empty event rule"))
         self.btn_presets.setText(tr("events.btn_presets", "Behaviors"))
+        self.btn_presets.setToolTip(tr("events.tip_presets", "Insert a ready-made interactive behavior template (click, collide, hit target, etc.)"))
         for act, i18n_k, default_lbl in getattr(self, "_preset_actions", []):
             act.setText(tr(i18n_k, default_lbl))
         self.btn_duplicate.setText(tr("events.btn_duplicate", "Duplicate"))
+        self.btn_duplicate.setToolTip(tr("events.tip_duplicate", "Duplicate the selected rule"))
         self.btn_test.setText(tr("events.btn_test", "Test"))
+        self.btn_test.setToolTip(tr("events.tip_test", "Run this rule's actions right now on the Canvas to preview the effect safely"))
         self.btn_reset_preview.setText(tr("events.btn_reset_preview", "Reset preview"))
+        self.btn_reset_preview.setToolTip(tr("events.tip_reset_preview", "Restore Canvas objects back to their design state before Test"))
         self.btn_delete.setText(tr("events.btn_delete", "Delete"))
+        self.btn_delete.setToolTip(tr("events.tip_delete", "Delete the selected rule (can be undone with Ctrl+Z)"))
         self.btn_compact.setText(tr("events.btn_compact", "Compact"))
+        self.btn_compact.setToolTip(tr("events.tip_compact", "Collapse the lower editor to keep more space for viewing the Canvas"))
+        self.btn_apply.setToolTip(tr("events.tip_apply", "Save the rule changes into the project"))
         self.bottom_tabs.setTabText(0, tr("events.tab_editor", "Rule editor"))
         self.bottom_tabs.setTabText(1, tr("events.tab_log", "Event log"))
         self._sync_apply_btn_width()

@@ -1,17 +1,33 @@
 {
   "system": "PyPAKMA",
   "product": "PyPAKMA",
-  "current_version": "0.13.0",
+  "current_version": "0.13.1",
   "current_week": 14,
   "versioning": "0.13.y - tuần 14 (20/12/2026); v0.9 = Tuần 9-10, v0.10 = Tuần 11, v0.11 = Tuần 12, v0.12 = Tuần 13, v0.13 = Tuần 14",
   "versions": [
+    {
+      "version": "0.13.1",
+      "week": 14,
+      "release_date": "2026-12-30",
+      "title": "Cải tiến UX & hướng dẫn tại chỗ từ khảo sát người dùng (Live Values, Event Board, Script)",
+      "summary": "Bản 0.13.1 nâng cấp trải nghiệm người dùng dựa trên khảo sát thử nghiệm thực tế: bổ sung thanh hướng dẫn tại chỗ kèm nút mở tài liệu cho Bảng giá trị chạy, Bảng Sự Kiện và Cài đặt đo lường; thêm bộ lọc Biến chính và chú thích đầy đủ trên Bảng giá trị; phân tách rõ màu trạng thái kết nối thiết bị đo; Việt hóa Console, gợi ý sửa lỗi cú pháp và thêm nút Khôi phục một chạm trên thẻ Script; bổ sung thanh Bắt đầu nhanh tự ẩn, phím tắt chuẩn và gợi ý nhấn F9. Tệp .pap/.pm cũ vẫn tương thích ngược.",
+      "is_current": true,
+      "file": "releases/0.13.1.md",
+      "highlights": [
+        "Bảng giá trị chạy: thêm thanh hướng dẫn tại chỗ, nút lọc Biến chính ẩn hằng số và chú thích đầy đủ cho nút & loại biến",
+        "Bảng Sự Kiện: thêm thanh hướng dẫn, chú thích toàn bộ nút, hiện ngữ cảnh Canvas đang liên kết và phản hồi khi Thử",
+        "Thẻ Script: Việt hóa thông báo Console, gợi ý sửa lỗi cú pháp dễ hiểu và thêm nút Khôi phục bản chạy được gần nhất",
+        "Cài đặt đo lường: tách rõ màu trạng thái đang kết nối / thành công / thất bại chuyển về giả lập kèm thanh hướng dẫn",
+        "Bổ sung thanh Bắt đầu nhanh tự ẩn, phím tắt Ctrl+N / Ctrl+O / F1, gợi ý chạy lại F9 và dọn nhãn tiếng Anh sót"
+      ]
+    },
     {
       "version": "0.13.0",
       "week": 14,
       "release_date": "2026-12-25",
       "title": "Hệ trục tọa độ 2D, Mặt nạ ảnh Mask, Nhập bảng dữ liệu, Lưu dự án & Tài liệu 56 chủ đề",
       "summary": "Bản 0.13.0 đồng bộ hoàn chỉnh Hệ trục tọa độ 2D trên toàn ứng dụng, bổ sung Mặt nạ ảnh (Mask) cho 10 loại vectơ và hình khối (hỗ trợ liên kết ảnh tĩnh/đa ảnh động, cắt hình và nhuộm màu), nhập bảng dữ liệu CSV/TSV/Excel, cùng biểu tượng ứng dụng và quy trình Lưu/Lưu thành chuẩn desktop (dấu * chưa lưu, xác nhận trước khi đóng/tạo mới/mở tệp, tự khôi phục trạng thái thiết kế và ghi an toàn). Vòng đời mô phỏng giữ khung hình cuối, hiện tiến độ thời gian, thêm chạy vô hạn, tối ưu tốc độ và hoàn thiện toàn bộ 56 chủ đề tài liệu hướng dẫn 3 ngôn ngữ khớp sát thực tế. Tệp .pap/.pm cũ vẫn tương thích ngược.",
-      "is_current": true,
+      "is_current": false,
       "file": "releases/0.13.0.md",
       "highlights": [
         "Thêm thẻ Mặt nạ ảnh (Mask) cho 10 loại vectơ & hình khối: liên kết Image/MultiImage động, Clip, Tile và Tint",

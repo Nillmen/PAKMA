@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QFormLayout,
     QLabel, QLineEdit, QComboBox, QCheckBox, QPushButton, QSpinBox,
     QGroupBox, QDialogButtonBox, QMessageBox, QProgressDialog, QSizePolicy,
+    QFrame,
 )
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 
@@ -78,6 +79,8 @@ class MeasleSetupDialog(QDialog):
         self._connect_worker = None
         self._connect_cancel = None
         self._connect_progress = None
+        self._requested_backend = None
+        self._requested_port = ""
 
         self.setObjectName("measleSetupDialog")
         self.setWindowTitle(tr("measle.setup_title", "Measle Setup"))
@@ -88,13 +91,14 @@ class MeasleSetupDialog(QDialog):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
-        # Boc 3 nhom vao QScrollArea cuon doc de:
+        # Boc thanh huong dan + 3 nhom vao QScrollArea cuon doc de:
         # - tren man hinh thuong (ke ca laptop 150% DPI): hien tron ven 100% khong can cuon;
         # - khi keo hep cua so hoac tang co chu lon: cuon muot thay vi ep nat Oscilloscope.
         body = QWidget(self)
         body_lay = QVBoxLayout(body)
         body_lay.setContentsMargins(0, 0, 0, 0)
-        body_lay.setSpacing(8)
+        body_lay.setSpacing(6)
+        body_lay.addWidget(self._build_guide_banner())
         body_lay.addWidget(self._build_backend_group())
         body_lay.addWidget(self._build_channels_group())
         body_lay.addWidget(self._build_scope_group(), 1)
@@ -123,6 +127,7 @@ class MeasleSetupDialog(QDialog):
         self._load_from_settings()
         self._sync_backend_controls()
         self._rebuild_channel_rows()
+        self._set_initial_status()
         self._fit_initial_size()
 
     def _fit_initial_size(self) -> None:
@@ -154,8 +159,58 @@ class MeasleSetupDialog(QDialog):
             self._fit_initial_size()
 
     # ------------------------------------------------------------------
-    # Cac nhung (group) giao dien
+    # Cac nhom (group) giao dien
     # ------------------------------------------------------------------
+    def _build_guide_banner(self) -> QFrame:
+        banner = QFrame(self)
+        banner.setObjectName("measleGuideBanner")
+        lay = QHBoxLayout(banner)
+        lay.setContentsMargins(8, 4, 8, 4)
+        lay.setSpacing(8)
+        self.lbl_guide = QLabel(
+            tr(
+                "measle.guide_hint",
+                "Synthetic generates test waveforms without hardware; LabPro and Generic Serial read live sensors via a COM port. Enable channels and click Start to preview on the Oscilloscope.",
+            ),
+            banner,
+        )
+        self.lbl_guide.setWordWrap(True)
+        lay.addWidget(self.lbl_guide, 1)
+
+        self.btn_help = QPushButton(tr("measle.btn_help", "? Guide"), banner)
+        self.btn_help.setObjectName("guideHelpBtn")
+        self.btn_help.setAutoDefault(False)
+        self.btn_help.setDefault(False)
+        self.btn_help.setToolTip(tr("measle.tip_help", "Open the Measle Setup guide in Documentation"))
+        self.btn_help.clicked.connect(self._open_help_topic)
+        lay.addWidget(self.btn_help, 0)
+        return banner
+
+    def _open_help_topic(self) -> None:
+        from gui.dlg.help_viewer import DocumentViewerDialog
+        DocumentViewerDialog.open_documentation(self, initial_topic="dialog_measle_setup")
+
+    def _set_status(self, text: str, state: str = "info") -> None:
+        self.lbl_status.setText(text)
+        if self.lbl_status.property("statusState") != state:
+            self.lbl_status.setProperty("statusState", state)
+            st = self.lbl_status.style()
+            if st is not None:
+                st.unpolish(self.lbl_status)
+                st.polish(self.lbl_status)
+
+    def _set_initial_status(self) -> None:
+        active = self.manager.backend_name()
+        if active == BACKEND_LABPRO:
+            self._set_status(tr("measle.status_labpro", "LabPro connected."), "ok")
+        elif active == BACKEND_SERIAL:
+            self._set_status(tr("measle.status_serial", "Serial device connected."), "ok")
+        else:
+            self._set_status(
+                tr("measle.status_synthetic", "Running on synthetic signals (no hardware needed)."),
+                "info",
+            )
+
     def _build_backend_group(self) -> QGroupBox:
         box = QGroupBox(tr("measle.backend_group", "Measurement device"))
         form = QFormLayout(box)
@@ -169,18 +224,22 @@ class MeasleSetupDialog(QDialog):
             tr("measle.backend_serial", "Generic Serial (Arduino/ESP32/USB-TTL/Bluetooth)"),
             BACKEND_SERIAL,
         )
+        self.combo_backend.setToolTip(tr("measle.tip_backend", "Choose between simulated waveforms (Synthetic) or a real serial measurement device"))
         self.combo_backend.currentIndexChanged.connect(self._on_backend_changed)
         form.addRow(tr("measle.lbl_backend", "Device:"), self.combo_backend)
 
         self.edit_port = QLineEdit("COM1")
+        self.edit_port.setToolTip(tr("measle.tip_port", "Serial port name (for example COM3 on Windows or /dev/ttyUSB0 on Linux)"))
         self.edit_port.setEnabled(False)
         row = QHBoxLayout()
         row.addWidget(self.edit_port)
         self.combo_baud = QComboBox()
         self.combo_baud.addItems(_BAUDRATES)
+        self.combo_baud.setToolTip(tr("measle.tip_baud", "Serial baud rate matching your hardware device"))
         self.combo_baud.setEnabled(False)
         row.addWidget(self.combo_baud)
         self.btn_connect = QPushButton(tr("measle.btn_connect", "Connect"))
+        self.btn_connect.setToolTip(tr("measle.tip_connect", "Attempt to connect to the selected serial device on the specified COM port"))
         self.btn_connect.setAutoDefault(False)
         self.btn_connect.setDefault(False)
         self.btn_connect.setEnabled(False)
@@ -256,15 +315,38 @@ class MeasleSetupDialog(QDialog):
 
     def _on_backend_changed(self):
         self._sync_backend_controls()
+        backend = self._backend_key()
+        if backend == BACKEND_SYNTHETIC:
+            if self.manager.backend_name() != BACKEND_SYNTHETIC:
+                self.manager.set_backend(BACKEND_SYNTHETIC)
+            self._set_status(
+                tr("measle.status_synthetic", "Running on synthetic signals (no hardware needed)."),
+                "info",
+            )
+        else:
+            self._set_status(
+                tr(
+                    "measle.status_ready_connect",
+                    "Not connected yet — check Port / Baud and click Connect.",
+                ),
+                "info",
+            )
         self._rebuild_channel_rows()
 
     def _apply_backend(self):
-        """Chon backend; LabPro ket noi tren luong nen kem WaitCursor + nut Cancel (BUG-03)."""
+        """Chon backend; bao trang thai dang ket noi / thanh cong / that bai ro rang."""
         backend = self._backend_key()
         port = self.edit_port.text().strip() or "COM1"
         baudrate = int(self.combo_baud.currentText())
+        self._requested_backend = backend
+        self._requested_port = port
 
         if backend != BACKEND_LABPRO:
+            if backend == BACKEND_SERIAL:
+                self._set_status(
+                    tr("measle.status_connecting", "Connecting to {port}...").format(port=port),
+                    "connecting",
+                )
             used = self.manager.set_backend(backend, port=port, baudrate=baudrate)
             self._on_backend_connect_done(used, False)
             return
@@ -275,8 +357,10 @@ class MeasleSetupDialog(QDialog):
         cancel_ev = threading.Event()
         self._connect_cancel = cancel_ev
         self.btn_connect.setEnabled(False)
-        self.lbl_status.setText(
-            tr("measle.status_connecting", "Connecting to {port}...").format(port=port))
+        self._set_status(
+            tr("measle.status_connecting", "Connecting to {port}...").format(port=port),
+            "connecting",
+        )
 
         prog = QProgressDialog(
             tr("measle.connecting_msg", "Connecting to Vernier LabPro on {port}...").format(port=port),
@@ -327,17 +411,38 @@ class MeasleSetupDialog(QDialog):
             self._connect_worker = None
         self._connect_cancel = None
 
+        req_backend = self._requested_backend
+        req_port = self._requested_port or (self.edit_port.text().strip() or "COM1")
+        self._requested_backend = None
+
         if canceled:
-            self.lbl_status.setText(
-                tr("measle.status_canceled", "Connection canceled (using synthetic signals)."))
+            self._set_status(
+                tr("measle.status_canceled", "Connection canceled (using synthetic signals)."),
+                "info",
+            )
         elif used == BACKEND_LABPRO:
-            self.lbl_status.setText(tr("measle.status_labpro", "LabPro connected."))
+            self._set_status(
+                tr("measle.status_labpro_port", "Connected to Vernier LabPro on {port}.").format(port=req_port),
+                "ok",
+            )
         elif used == BACKEND_SERIAL:
-            self.lbl_status.setText(tr("measle.status_serial", "Serial device connected."))
+            self._set_status(
+                tr("measle.status_serial_port", "Connected to Serial device on {port}.").format(port=req_port),
+                "ok",
+            )
+        elif req_backend in (BACKEND_LABPRO, BACKEND_SERIAL):
+            self._set_status(
+                tr(
+                    "measle.status_connect_failed",
+                    "Connection to {port} failed — switched to Synthetic signals. Check COM port, cable, and baud rate.",
+                ).format(port=req_port),
+                "error",
+            )
         else:
-            self.lbl_status.setText(tr(
-                "measle.status_synthetic",
-                "Running on synthetic signals (no hardware needed)."))
+            self._set_status(
+                tr("measle.status_synthetic", "Running on synthetic signals (no hardware needed)."),
+                "info",
+            )
         self._rebuild_channel_rows()
 
     def _device_channels(self) -> list:
