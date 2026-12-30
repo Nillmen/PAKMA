@@ -181,6 +181,9 @@ class ModelDataTableDialog(QDialog):
             Qt.Orientation.Horizontal,
             self,
         )
+        from gui.dlg.help_viewer import make_help_button
+        self.btn_help = make_help_button(self, topic_id="dialog_data_table")
+        buttons.addButton(self.btn_help, QDialogButtonBox.ButtonRole.HelpRole)
         ok_btn = buttons.button(QDialogButtonBox.StandardButton.Ok)
         if ok_btn is not None:
             ok_btn.setDefault(True)

@@ -231,6 +231,10 @@ class BasePropertyDialog(DialogWidthAutoFitMixin, QDialog):
         self.btn_input_ass.clicked.connect(self._on_input_assistance)
         btn_bar.addWidget(self.btn_input_ass)
 
+        from gui.dlg.help_viewer import make_help_button
+        self.btn_help = make_help_button(self, widget_resolver=lambda: self.widget)
+        btn_bar.addWidget(self.btn_help)
+
         btn_bar.addStretch()
 
         self.btn_cancel = QPushButton(tr('dialog.btn_cancel', BTN_CANCEL), self)

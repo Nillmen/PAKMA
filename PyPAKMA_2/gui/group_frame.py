@@ -113,6 +113,10 @@ class GroupFrame(QWidget):
         self.btn_select_all.clicked.connect(self._select_group_members)
         btn_layout.addWidget(self.btn_select_all)
 
+        from gui.dlg.help_viewer import make_help_button
+        self.btn_help = make_help_button(self, topic_id="dialog_wcc_groups")
+        btn_layout.addWidget(self.btn_help)
+
         layout.addLayout(btn_layout)
 
     def retranslate_ui(self):
