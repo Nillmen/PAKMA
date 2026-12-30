@@ -12,7 +12,9 @@
     "error": "Error",
     "warning": "Warning",
     "info": "Information",
-    "none": "None"
+    "none": "None",
+    "btn_guide": "? Guide",
+    "tip_guide": "Open the corresponding guide in Documentation"
   },
   "formula": {
     "valid_static": "✓ Valid static numerical value",

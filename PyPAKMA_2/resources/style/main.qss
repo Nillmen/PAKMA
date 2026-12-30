@@ -806,6 +806,20 @@ QPushButton#QuickStartGuideBtn:hover {
     border-color: #60A5FA;
 }
 
+QPushButton#guideHelpBtn {
+    background-color: #FFFFFF;
+    color: #1D4ED8;
+    border: 1px solid #93C5FD;
+    border-radius: 4px;
+    padding: 3px 9px;
+    font-weight: 600;
+}
+
+QPushButton#guideHelpBtn:hover {
+    background-color: #DBEAFE;
+    border-color: #60A5FA;
+}
+
 QPushButton#RestoreScriptButton {
     padding: 3px 10px;
     border: 1px solid #FCD34D;

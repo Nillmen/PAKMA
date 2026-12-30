@@ -12,7 +12,9 @@
     "error": "Lỗi",
     "warning": "Cảnh báo",
     "info": "Thông tin",
-    "none": "Không có"
+    "none": "Không có",
+    "btn_guide": "? Hướng dẫn",
+    "tip_guide": "Mở bài tài liệu hướng dẫn tương ứng"
   },
   "formula": {
     "valid_static": "✓ Giá trị số tĩnh hợp lệ",

@@ -350,6 +350,10 @@ class ScriptView(QWidget):
         self.btn_clear_console.clicked.connect(self.clear_console)
         bar_layout.addWidget(self.btn_clear_console)
 
+        from gui.dlg.help_viewer import make_help_button
+        self.btn_help = make_help_button(self, topic_id="tab_script")
+        bar_layout.addWidget(self.btn_help)
+
         console_layout.addWidget(bar_frame)
 
         # Khung văn bản Console (MessageList)

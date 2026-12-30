@@ -147,6 +147,10 @@ class CodeHistoryLogDialog(QDialog):
 
         btn_layout.addStretch()
 
+        from gui.dlg.help_viewer import make_help_button
+        self.btn_help = make_help_button(self, topic_id="dialog_script_history")
+        btn_layout.addWidget(self.btn_help)
+
         self.btn_close = QPushButton(tr('history.btn_close', "Close"))
         self.btn_close.setObjectName("HistoryCloseButton")
         self.btn_close.setDefault(True)

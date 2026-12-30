@@ -350,3 +350,126 @@ def test_tc13_06_vietnamese_terminology_leftovers_fixed():
         assert tr("projopt.grp_modeling", "") == "Mô hình hóa"
     finally:
         mgr.set_language(prev_lang)
+
+
+# ---------------------------------------------------------------------------
+# TC13-07: Contextual '? Guide' buttons across all major dialogs & views
+# ---------------------------------------------------------------------------
+def test_tc13_07_contextual_guide_buttons_across_dialogs(qtbot, monkeypatch):
+    from gui.dlg.code_history_log_dialog import CodeHistoryLogDialog
+    from gui.dlg.data_table_dialog import ModelDataTableDialog
+    from gui.dlg.graphen_properties import GraphenProperties
+    from gui.dlg.help_viewer import DocumentViewerDialog
+    from gui.dlg.pm_cumulate_dialog import PMCumulateDialog
+    from gui.dlg.project_options_dialog import ProjectOptionsDialog
+    from gui.dlg.property_dialog import PropertyDialog
+    from gui.dlg.settings_dialog import SettingsDialog
+    from gui.dlg.skalen_properties import SkalenProperties
+    from gui.group_frame import GroupFrame
+    from gui.widget.graphwidget.graph_curve import GraphCurve
+    from gui.widget.graphwidget.graph_scale import GraphScale
+    from gui.widget.pm_cumulate_widget import PMCumulateWidget
+    from gui.widget_control_frame import WidgetControlFrame
+    from model.help_loader import DocumentManager
+
+    opened_topics: list[str] = []
+
+    def _fake_open_doc(cls_or_parent=None, parent=None, initial_topic=None):
+        opened_topics.append(str(initial_topic or ""))
+        return None
+
+    monkeypatch.setattr(
+        DocumentViewerDialog,
+        "open_documentation",
+        classmethod(lambda cls, parent=None, initial_topic=None: _fake_open_doc(parent=parent, initial_topic=initial_topic)),
+    )
+
+    doc_mgr = DocumentManager.get_instance()
+    panel = WidgetPanel()
+
+    # 1. PMCumulateDialog -> pm_cumulate
+    pm_w = PMCumulateWidget(WidgetModel("x", "de.uniwuerzburg.physik.pakma.gui.widget.PMCumulateWidget"))
+    panel.addItem(pm_w)
+    dlg_pm = PMCumulateDialog(pm_w)
+    qtbot.addWidget(dlg_pm)
+    dlg_pm.btn_help.click()
+    assert opened_topics[-1] == "pm_cumulate"
+    dlg_pm.close()
+
+    # 2. PropertyDialog (RectWidget) -> widget_rect
+    rw = RectWidget(WidgetModel("Box1", "de.pakma.widgets.RectWidget"))
+    panel.addItem(rw)
+    dlg_prop = PropertyDialog(rw.model, widget=rw)
+    qtbot.addWidget(dlg_prop)
+    dlg_prop.btn_help.click()
+    assert opened_topics[-1] == "widget_rect"
+    dlg_prop.close()
+
+    # 3. ScriptView -> tab_script
+    sv = ScriptView()
+    qtbot.addWidget(sv)
+    sv.btn_help.click()
+    assert opened_topics[-1] == "tab_script"
+
+    # 4. ModelDataTableDialog -> dialog_data_table
+    dlg_dt = ModelDataTableDialog()
+    qtbot.addWidget(dlg_dt)
+    dlg_dt.btn_help.click()
+    assert opened_topics[-1] == "dialog_data_table"
+    dlg_dt.close()
+
+    # 5. ProjectOptionsDialog -> dialog_project_options (tab 0) & numerical_solvers (tab 1)
+    dlg_po = ProjectOptionsDialog(Document().settings)
+    qtbot.addWidget(dlg_po)
+    dlg_po.tab_widget.setCurrentIndex(0)
+    dlg_po.btn_help.click()
+    assert opened_topics[-1] == "dialog_project_options"
+    dlg_po.tab_widget.setCurrentIndex(1)
+    dlg_po.btn_help.click()
+    assert opened_topics[-1] == "numerical_solvers"
+    dlg_po.close()
+
+    # 6. SettingsDialog -> dialog_settings
+    dlg_st = SettingsDialog()
+    qtbot.addWidget(dlg_st)
+    dlg_st.btn_help.click()
+    assert opened_topics[-1] == "dialog_settings"
+    dlg_st.close()
+
+    # 7. GraphenProperties & SkalenProperties
+    dlg_gp = GraphenProperties(GraphCurve("c1"), ["Scale 1"])
+    qtbot.addWidget(dlg_gp)
+    dlg_gp.btn_help.click()
+    assert opened_topics[-1] == "dialog_graphen_properties"
+    dlg_gp.close()
+
+    dlg_sp = SkalenProperties(GraphScale("Scale 1"))
+    qtbot.addWidget(dlg_sp)
+    dlg_sp.btn_help.click()
+    assert opened_topics[-1] == "dialog_skalen_properties"
+    dlg_sp.close()
+
+    # 8. CodeHistoryLogDialog -> dialog_script_history
+    dlg_ch = CodeHistoryLogDialog(snapshots=[], current_code="")
+    qtbot.addWidget(dlg_ch)
+    dlg_ch.btn_help.click()
+    assert opened_topics[-1] == "dialog_script_history"
+    dlg_ch.close()
+
+    # 9. WidgetControlFrame & GroupFrame -> dialog_wcc_groups
+    wcc = WidgetControlFrame(panel)
+    qtbot.addWidget(wcc)
+    wcc.btn_help.click()
+    assert opened_topics[-1] == "dialog_wcc_groups"
+    wcc.close()
+
+    gf = GroupFrame(panel)
+    qtbot.addWidget(gf)
+    gf.btn_help.click()
+    assert opened_topics[-1] == "dialog_wcc_groups"
+    gf.close()
+
+    # Mọi topic mở ra đều tồn tại thật trong kho tài liệu hướng dẫn
+    for tid in opened_topics:
+        assert doc_mgr.get_topic(tid) is not None, f"Topic không tồn tại: {tid}"
+

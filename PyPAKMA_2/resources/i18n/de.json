@@ -12,7 +12,9 @@
     "error": "Fehler",
     "warning": "Warnung",
     "info": "Information",
-    "none": "Keine"
+    "none": "Keine",
+    "btn_guide": "? Anleitung",
+    "tip_guide": "Passende Anleitung in der Dokumentation öffnen"
   },
   "formula": {
     "valid_static": "✓ Gültiger statischer Zahlenwert",

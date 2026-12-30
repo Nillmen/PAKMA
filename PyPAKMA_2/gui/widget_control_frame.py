@@ -131,6 +131,10 @@ class WidgetControlFrame(QWidget):
         self.btn_props.clicked.connect(self._open_selected_properties)
         btn_layout.addWidget(self.btn_props)
 
+        from gui.dlg.help_viewer import make_help_button
+        self.btn_help = make_help_button(self, topic_id="dialog_wcc_groups")
+        btn_layout.addWidget(self.btn_help)
+
         layout.addLayout(btn_layout)
 
     def retranslate_ui(self):

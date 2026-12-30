@@ -191,10 +191,13 @@ class SettingsDialog(QDialog):
 
         layout.addStretch()
 
-        # --- Hàng nút Cancel / OK (giữ thứ tự như PropertyDialog) ------
+        # --- Hàng nút ? Hướng dẫn ... Cancel / OK (giữ thứ tự như PropertyDialog) ------
         from util.constants import BTN_OK, BTN_CANCEL
+        from gui.dlg.help_viewer import make_help_button
         btn_bar = QHBoxLayout()
         btn_bar.setSpacing(8)
+        self.btn_help = make_help_button(self, topic_id="dialog_settings")
+        btn_bar.addWidget(self.btn_help)
         btn_bar.addStretch()
         self.btn_cancel = QPushButton()
         self.btn_cancel.setObjectName("btnCancel")

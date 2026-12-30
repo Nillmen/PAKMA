@@ -17,9 +17,41 @@ from PyQt6.QtGui import QIcon, QFont
 
 from util.resource_manager import get_icon, load_stylesheet
 from util.constants import Icons, FILE_DIALOG_QSS
-from util.i18n import tr, I18nManager
+from util.i18n import tr, bind_text, bind_tip, I18nManager
 from model.help_loader import DocumentManager
 from model.help_models import DocTopic, DocCategory
+
+
+def make_help_button(
+    parent: Optional[QWidget],
+    topic_id: Optional[str] = None,
+    *,
+    topic_resolver=None,
+    widget_resolver=None,
+) -> QPushButton:
+    """Tao nut '? Huong dan' dung chung mo thang chu de tai lieu dung ngu canh."""
+    btn = QPushButton(parent)
+    btn.setObjectName("guideHelpBtn")
+    btn.setAutoDefault(False)
+    btn.setDefault(False)
+    bind_text(btn, "common.btn_guide", "? Guide")
+    bind_tip(btn, "common.tip_guide", "Open the corresponding guide in Documentation")
+
+    def _on_clicked():
+        if callable(topic_resolver):
+            tid = topic_resolver()
+            if tid:
+                DocumentViewerDialog.open_documentation(parent=parent, initial_topic=tid)
+                return
+        if callable(widget_resolver):
+            w = widget_resolver()
+            if w is not None:
+                DocumentViewerDialog.open_widget_doc(w, parent=parent)
+                return
+        DocumentViewerDialog.open_documentation(parent=parent, initial_topic=topic_id)
+
+    btn.clicked.connect(_on_clicked)
+    return btn
 
 
 class DocumentViewerDialog(QDialog):
