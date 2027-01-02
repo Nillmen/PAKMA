@@ -11,8 +11,8 @@ Tao thu muc `summit` (ghi de neu da co) o ngoai cung trong PAKMA, ben trong gom:
                       - README.md
                       - requirements.txt
                       - .gitignore
-  3. PyPAKMA.zip -> nen cua PyPAKMA_2/dist/PyPAKMA (ban .exe CHAY DUOC,
-                    gom PyPAKMA.exe + thu muc _internal/ canh no).
+  3. PyPAKMA-windows-x64.zip -> nen cua PyPAKMA_2/dist/PyPAKMA (ban .exe
+                    Windows 64-bit CHAY DUOC, gom PyPAKMA.exe + _internal/).
 
 Chi dung stdlib. Chay:  py make_summit.py
 """
@@ -55,7 +55,7 @@ EXCLUDE_DEMO_FILES = {"Spring-mass_2.pap", "bouncing_ball_points.pap"}
 
 XLSX_NAME = "TienTrinh_ChucNang_PyPAKMA.xlsx"
 SOURCE_ZIP_NAME = "source.zip"
-BUILD_ZIP_NAME = "PyPAKMA.zip"
+BUILD_ZIP_NAME = "PyPAKMA-windows-x64.zip"
 
 
 def _iter_pypakma_files(base: Path):
