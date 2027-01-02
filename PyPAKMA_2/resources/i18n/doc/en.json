@@ -456,7 +456,7 @@
         },
         {
           "heading": "Console Toolbar & Editor Utilities",
-          "content_html": "<p>Below the editors (separated by a draggable splitter), the <b>Console</b> displays compilation results, <code>print</code>/<code>println</code> output, and syntax errors (double-click an error line to jump directly to its line and column):</p>",
+          "content_html": "<p>Below the editors (separated by a draggable splitter), the <b>Console</b> displays compilation results, <code>print</code>/<code>println</code> output, and syntax errors with localized friendly fix hints (double-click an error line to jump directly to its line and column):</p>",
           "items": [
             {
               "name": "Compile (F8)",
@@ -479,6 +479,12 @@
             {
               "name": "History & Log...",
               "description": "Opens the compilation history dialog to view raw snapshots, compare line-by-line diffs, restore older code, or export a .txt log.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Restore",
+              "description": "One-click restore back to the last successfully compiled script snapshot (or initial script) if edits cause syntax errors, with confirmation and Ctrl+Z undo support.",
               "item_type": "Action",
               "default_val": null
             },
@@ -523,7 +529,7 @@
       "sections": [
         {
           "heading": "Step-by-step usage",
-          "content_html": "<p>The main toolbar is organized into <b>5 logical groups from left to right</b>:</p><ol><li><b>File &amp; Export:</b> <b>New</b>, <b>Open</b> (<code>.pap</code>/<code>.xml</code>), <b>Save (Ctrl+S)</b> with dropdown <b>Save As... (Ctrl+Shift+S)</b>, <b>Print (Ctrl+P)</b>, and <b>Snapshot</b> (SVG/PNG export).</li><li><b>Edit:</b> <b>Undo (Ctrl+Z)</b>, <b>Redo (Ctrl+Y)</b> | <b>Cut</b>, <b>Copy</b>, <b>Paste</b> (scoped per active tab).</li><li><b>Project &amp; Diagnostics:</b> <b>Project Options</b> (current <code>.pap</code> settings), <b>Measle Setup</b> (measurement sources), and <b>Event Log</b> (script history &amp; log).</li><li><b>Simulation Controls:</b> <b>Run / Stop (F9)</b>, <b>Pause / Resume (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, and <b>Reset (Ctrl+R)</b>. <i>(On the Script tab, <b>Compile (F8)</b> and <b>Font</b> appear at the end of this group without shifting any buttons to the left).</i></li><li><b>System Cluster (right-aligned):</b> <b>Lock / Unlock Mode (🔓/🔒)</b> | <b>Settings (⚙️ — app-wide preferences)</b>, <b>Help (❓)</b> | <b>Exit (⏻)</b>.</li></ol>",
+          "content_html": "<p>The main toolbar is organized into <b>5 logical groups from left to right</b>:</p><ol><li><b>File &amp; Export:</b> <b>New (Ctrl+N)</b>, <b>Open (Ctrl+O)</b> (<code>.pap</code>/<code>.xml</code>), <b>Save (Ctrl+S)</b> with dropdown <b>Save As... (Ctrl+Shift+S)</b>, <b>Print (Ctrl+P)</b>, and <b>Snapshot</b> (SVG/PNG export).</li><li><b>Edit:</b> <b>Undo (Ctrl+Z)</b>, <b>Redo (Ctrl+Y)</b> | <b>Cut</b>, <b>Copy</b>, <b>Paste</b> (scoped per active tab).</li><li><b>Project &amp; Diagnostics:</b> <b>Project Options</b> (current <code>.pap</code> settings), <b>Measle Setup</b> (measurement sources), and <b>Event Log</b> (script history &amp; log).</li><li><b>Simulation Controls:</b> <b>Run / Stop (F9)</b>, <b>Pause / Resume (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, and <b>Reset (Ctrl+R)</b>. <i>(On the Script tab, <b>Compile (F8)</b> and <b>Font</b> appear at the end of this group without shifting any buttons to the left).</i></li><li><b>System Cluster (right-aligned):</b> <b>Lock / Unlock Mode (🔓/🔒)</b> | <b>Settings (⚙️ — app-wide preferences)</b>, <b>Help (❓, F1)</b> | <b>Exit (⏻)</b>.</li></ol>",
           "tips": [
             "Common mistake: looking for the <b>Compile</b> button while the Model tab is open. It belongs to the Script tab; on the other tabs the code is generated as soon as you switch over."
           ]
@@ -532,14 +538,14 @@
           "heading": "Function button catalogue",
           "items": [
             {
-              "name": "New",
-              "description": "Create a new blank project document (no shortcut assigned).",
+              "name": "New (Ctrl+N)",
+              "description": "Create a new blank project document (shortcut Ctrl+N); blank projects display an auto-hiding Quick Start banner.",
               "item_type": "Action",
               "default_val": null
             },
             {
-              "name": "Open",
-              "description": "Open a PAKMA project file in gzipped .pap or .xml format (no shortcut assigned).",
+              "name": "Open (Ctrl+O)",
+              "description": "Open a PAKMA project file in gzipped .pap or .xml format (shortcut Ctrl+O).",
               "item_type": "Action",
               "default_val": null
             },
@@ -628,8 +634,8 @@
               "default_val": null
             },
             {
-              "name": "Help",
-              "description": "Open the Help dialog, User Documents, and Version History (no shortcut assigned).",
+              "name": "Help (F1)",
+              "description": "Open the Help dialog, User Documents, and Version History (shortcut F1; major dialogs also provide contextual ? Guide buttons).",
               "item_type": "Action",
               "default_val": null
             },
@@ -2530,7 +2536,7 @@
         },
         {
           "heading": "Choosing the Measurement Source",
-          "content_html": "<p>Switch flexibly between hardware sources (<b>Vernier LabPro</b> via serial/USB, or <b>Generic Serial</b> — Arduino/ESP32/USB-TTL/Bluetooth SPP, one line per frame with numbers separated by commas/spaces for Channel#1, #2…) and the simulated <b>Synthetic</b> signal source (no external hardware required, ideal for teaching and self-study).</p>"
+          "content_html": "<p>Switch flexibly between hardware sources (<b>Vernier LabPro</b> via serial/USB, or <b>Generic Serial</b> — Arduino/ESP32/USB-TTL/Bluetooth SPP, one line per frame with numbers separated by commas/spaces for Channel#1, #2…) and the simulated <b>Synthetic</b> signal source (no external hardware required, ideal for teaching and self-study).</p><p>The connection status bar clearly distinguishes <b>4 color-coded states</b>: Synthetic info, connecting to a COM port, connected with port name, and explicit error with safe fallback to Synthetic when the COM port/baud rate fails.</p>"
         }
       ],
       "related_topics": [
@@ -2668,7 +2674,7 @@
       "sections": [
         {
           "heading": "Step-by-step guide",
-          "content_html": "<ol><li><b>Open the table:</b> switch to the <b>Model</b> tab and click <b>Live Values</b> on the top button bar.</li><li><b>Record steps:</b> run (<b>F9</b>) or step (<b>F11</b>) the simulation; snapshots are recorded according to the tracked variable, <i>Interval</i>, and <i>Offset</i>.</li><li><b>Filter &amp; orientation:</b> check/uncheck variables on the left list and switch between <b>Vertical</b> and <b>Horizontal</b> layout.</li><li><b>Freeze &amp; export:</b> toggle <b>Freeze</b> to inspect recorded steps or click <b>Export CSV</b> to save the table to a <code>.csv</code> file.</li></ol>",
+          "content_html": "<ol><li><b>Open the table:</b> switch to the <b>Model</b> tab and click <b>Live Values</b> on the top button bar.</li><li><b>Record steps:</b> run (<b>F9</b>) or step (<b>F11</b>) the simulation; snapshots are recorded according to the tracked variable, <i>Interval</i>, and <i>Offset</i>.</li><li><b>Filter &amp; orientation:</b> click <b>Primary</b> to quickly hide static constants (focusing on time and changing variables), check/uncheck variables on the left list (hover for variable kind tooltips), and switch between <b>Vertical</b> and <b>Horizontal</b> layout.</li><li><b>Freeze &amp; export:</b> toggle <b>Freeze</b> to inspect recorded steps or click <b>Export CSV</b> to save the table to a <code>.csv</code> file.</li></ol>",
           "items": [],
           "tips": [
             "When Interval > 0, new columns/rows are recorded only when the tracked variable changes by at least Interval."
@@ -3085,8 +3091,8 @@
           "content_html": "",
           "items": [
             {
-              "name": "New / Open (buttons)",
-              "description": "Create a new project or open an existing (.pap, .xml) file from the toolbar (no shortcut).",
+              "name": "Ctrl + N / Ctrl + O",
+              "description": "Create a new project (Ctrl+N) or open an existing (.pap, .xml) project file (Ctrl+O).",
               "item_type": "Toolbar",
               "default_val": null
             },
@@ -3147,6 +3153,12 @@
             {
               "name": "Delete",
               "description": "Delete the currently selected widgets or connections.",
+              "item_type": "Shortcut",
+              "default_val": null
+            },
+            {
+              "name": "F1",
+              "description": "Open the Help dialog and User Documentation.",
               "item_type": "Shortcut",
               "default_val": null
             }

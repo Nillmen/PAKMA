@@ -17,8 +17,8 @@
         "Bảng giá trị chạy: thêm thanh hướng dẫn tại chỗ, nút lọc Biến chính ẩn hằng số và chú thích đầy đủ cho nút & loại biến",
         "Bảng Sự Kiện: thêm thanh hướng dẫn, chú thích toàn bộ nút, hiện ngữ cảnh Canvas đang liên kết và phản hồi khi Thử",
         "Thẻ Script: Việt hóa thông báo Console, gợi ý sửa lỗi cú pháp dễ hiểu và thêm nút Khôi phục bản chạy được gần nhất",
-        "Cài đặt đo lường: tách rõ màu trạng thái đang kết nối / thành công / thất bại chuyển về giả lập kèm thanh hướng dẫn",
-        "Phủ nút ? Hướng dẫn đúng ngữ cảnh trên các hộp thoại, thêm Bắt đầu nhanh, phím tắt Ctrl+N/O/F1 & gợi ý nhấn F9"
+        "Cài đặt đo lường: bổ sung backend Generic Serial (Arduino/ESP32/USB-TTL/Bluetooth), tách rõ 4 màu trạng thái kết nối và thanh hướng dẫn",
+        "Phủ nút ? Hướng dẫn đúng ngữ cảnh trên các hộp thoại, thêm Bắt đầu nhanh, phím tắt Ctrl+N/O/F1, gợi ý nhấn F9 & đồng bộ tài liệu 3 ngôn ngữ"
       ]
     },
     {
