@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Tao thu muc `summit` (ghi de neu da co) o ngoai cung trong PAKMA, ben trong gom:
-  1. Ban copy cua document/TienTrinh_ChucNang_PyPAKMA.xlsx (neu ton tai)
+  1. Ban copy cua document/Metric_PyPAKMA_Nhom3 CLC.xlsx (neu ton tai)
   2. source.zip  -> ban ma nguon gon GIONG NHANH `main` cua repo, gom:
                       - PyPAKMA_2/ (gom PyPAKMA.spec, lib/*.inc; da loai bo
                         build/, dist/, __pycache__/, .pytest_cache/, scratch/,
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent
 SOURCE_ROOT = ROOT / "PyPAKMA_2"
 DEMO_PAP_DIR = ROOT / "demo-pap"
 ROOT_FILES = ("README.md", "requirements.txt", ".gitignore")
-XLSX_SRC = ROOT / "document" / "TienTrinh_ChucNang_PyPAKMA.xlsx"
+XLSX_SRC = ROOT / "document" / "Metric_PyPAKMA_Nhom3 CLC.xlsx"
 BUILD_SRC = SOURCE_ROOT / "dist" / "PyPAKMA"
 SUMMIT = ROOT / "summit"
 
@@ -53,7 +53,7 @@ EXCLUDE_PYPAKMA_ROOT_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".gif"}
 # Tep thu nghiem cuc bo trong demo-pap/ (khong theo doi tren main).
 EXCLUDE_DEMO_FILES = {"Spring-mass_2.pap", "bouncing_ball_points.pap"}
 
-XLSX_NAME = "TienTrinh_ChucNang_PyPAKMA.xlsx"
+XLSX_NAME = "Metric_PyPAKMA_Nhom3 CLC.xlsx"
 SOURCE_ZIP_NAME = "source.zip"
 BUILD_ZIP_NAME = "PyPAKMA-windows-x64.zip"
 
