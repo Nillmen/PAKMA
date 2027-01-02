@@ -458,7 +458,7 @@
         },
         {
           "heading": "Thanh công cụ Console & Tiện ích soạn thảo",
-          "content_html": "<p>Phía dưới vùng soạn thảo (ngăn bằng thanh kéo Splitter) là <b>Console</b> hiển thị kết quả biên dịch, dòng lệnh <code>print</code>/<code>println</code> và danh sách lỗi cú pháp (nháy đúp dòng lỗi để nhảy con trỏ tới đúng dòng/cột):</p>",
+          "content_html": "<p>Phía dưới vùng soạn thảo (ngăn bằng thanh kéo Splitter) là <b>Console</b> hiển thị kết quả biên dịch, dòng lệnh <code>print</code>/<code>println</code> và danh sách lỗi cú pháp kèm gợi ý sửa lỗi ngắn gọn theo ngôn ngữ đang chọn (nháy đúp dòng lỗi để nhảy con trỏ tới đúng dòng/cột):</p>",
           "items": [
             {
               "name": "Compile (F8)",
@@ -481,6 +481,12 @@
             {
               "name": "History & Log...",
               "description": "Mở hộp thoại lịch sử các lần biên dịch để xem mã gốc, so sánh Diff từng dòng, khôi phục phiên bản cũ hoặc xuất nhật ký .txt.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Khôi phục (Restore)",
+              "description": "Khôi phục một chạm về bản kịch bản biên dịch thành công gần nhất (hoặc bản gốc ban đầu) khi chỉnh sửa gây lỗi cú pháp, có xác nhận và hỗ trợ hoàn tác Ctrl+Z.",
               "item_type": "Action",
               "default_val": null
             },
@@ -525,7 +531,7 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<p>Thanh công cụ chính được chia thành <b>5 cụm theo đúng luồng làm việc từ trái sang phải</b>:</p><ol><li><b>Tệp &amp; Xuất:</b> <b>New</b> (tạo mới), <b>Open</b> (mở <code>.pap</code>/<code>.xml</code>), <b>Save (Ctrl+S)</b> kèm mũi tên xổ xuống <b>Save As... (Ctrl+Shift+S)</b>, <b>Print (Ctrl+P)</b> và <b>Snapshot</b> (xuất ảnh SVG/PNG).</li><li><b>Chỉnh sửa:</b> <b>Undo (Ctrl+Z)</b>, <b>Redo (Ctrl+Y)</b> | <b>Cut</b>, <b>Copy</b>, <b>Paste</b> (tự áp dụng theo thẻ đang mở).</li><li><b>Dự án &amp; Chẩn đoán:</b> <b>Project Options</b> (tham số của bài mô phỏng đang mở), <b>Measle Setup</b> (cảm biến/nguồn đo), <b>Event Log</b> (nhật ký &amp; lịch sử kịch bản).</li><li><b>Điều khiển mô phỏng:</b> <b>Run / Stop (F9)</b>, <b>Pause / Resume (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, <b>Reset (Ctrl+R)</b>. <i>(Khi mở thẻ Script, <b>Compile (F8)</b> và <b>Font</b> xuất hiện thêm ở cuối khối này mà không làm xô lệch các nút bên trái).</i></li><li><b>Cụm Hệ thống (căn sát mép phải):</b> <b>Khóa / Mở khóa chế độ (🔓/🔒)</b> | <b>Settings (⚙️ — cài đặt toàn phần mềm)</b>, <b>Help (❓)</b> | <b>Exit (⏻)</b>.</li></ol>",
+          "content_html": "<p>Thanh công cụ chính được chia thành <b>5 cụm theo đúng luồng làm việc từ trái sang phải</b>:</p><ol><li><b>Tệp &amp; Xuất:</b> <b>New (Ctrl+N)</b> (tạo mới), <b>Open (Ctrl+O)</b> (mở <code>.pap</code>/<code>.xml</code>), <b>Save (Ctrl+S)</b> kèm mũi tên xổ xuống <b>Save As... (Ctrl+Shift+S)</b>, <b>Print (Ctrl+P)</b> và <b>Snapshot</b> (xuất ảnh SVG/PNG).</li><li><b>Chỉnh sửa:</b> <b>Undo (Ctrl+Z)</b>, <b>Redo (Ctrl+Y)</b> | <b>Cut</b>, <b>Copy</b>, <b>Paste</b> (tự áp dụng theo thẻ đang mở).</li><li><b>Dự án &amp; Chẩn đoán:</b> <b>Project Options</b> (tham số của bài mô phỏng đang mở), <b>Measle Setup</b> (cảm biến/nguồn đo), <b>Event Log</b> (nhật ký &amp; lịch sử kịch bản).</li><li><b>Điều khiển mô phỏng:</b> <b>Run / Stop (F9)</b>, <b>Pause / Resume (Space)</b>, <b>Step (F11)</b>, <b>Replay (F10)</b>, <b>Reset (Ctrl+R)</b>. <i>(Khi mở thẻ Script, <b>Compile (F8)</b> và <b>Font</b> xuất hiện thêm ở cuối khối này mà không làm xô lệch các nút bên trái).</i></li><li><b>Cụm Hệ thống (căn sát mép phải):</b> <b>Khóa / Mở khóa chế độ (🔓/🔒)</b> | <b>Settings (⚙️ — cài đặt toàn phần mềm)</b>, <b>Help (❓, F1)</b> | <b>Exit (⏻)</b>.</li></ol>",
           "tips": [
             "Lỗi thường gặp: tìm nút <b>Compile</b> khi đang ở thẻ Model. Nút này chỉ hoạt động ở thẻ Script; ở các thẻ khác, mã được sinh tự động khi chuyển sang Script."
           ]
@@ -534,14 +540,14 @@
           "heading": "Danh mục nút chức năng",
           "items": [
             {
-              "name": "New",
-              "description": "Khởi tạo tài liệu dự án trắng mới (chưa gán phím tắt).",
+              "name": "New (Ctrl+N)",
+              "description": "Khởi tạo tài liệu dự án trắng mới (phím tắt Ctrl+N); dự án trống hiển thị thanh Bắt đầu nhanh tự ẩn.",
               "item_type": "Action",
               "default_val": null
             },
             {
-              "name": "Open",
-              "description": "Mở file dự án PAKMA định dạng nén Gzip .pap hoặc .xml (chưa gán phím tắt).",
+              "name": "Open (Ctrl+O)",
+              "description": "Mở file dự án PAKMA định dạng nén Gzip .pap hoặc .xml (phím tắt Ctrl+O).",
               "item_type": "Action",
               "default_val": null
             },
@@ -630,8 +636,8 @@
               "default_val": null
             },
             {
-              "name": "Help",
-              "description": "Mở cửa sổ trợ giúp, tài liệu hướng dẫn và lịch sử phiên bản (nút chưa gán phím tắt).",
+              "name": "Help (F1)",
+              "description": "Mở cửa sổ trợ giúp, tài liệu hướng dẫn và lịch sử phiên bản (phím tắt F1; các hộp thoại cũng có nút ? Hướng dẫn mở thẳng đúng chủ đề).",
               "item_type": "Action",
               "default_val": null
             },
@@ -2540,7 +2546,7 @@
         },
         {
           "heading": "Lựa chọn Nguồn Đo (Measurement Source)",
-          "content_html": "<p>Chuyển đổi linh hoạt giữa các nguồn phần cứng (<b>Vernier LabPro</b> qua cổng nối tiếp/USB, hoặc <b>Generic Serial</b> — Arduino/ESP32/USB-TTL/Bluetooth SPP, mỗi dòng gửi một frame gồm các số cách nhau bởi dấu phẩy/khoảng trắng theo thứ tự Channel#1, #2…) và nguồn giả lập tín hiệu <b>Synthetic</b> (không yêu cầu phần cứng bên ngoài, rất thích hợp cho việc giảng dạy và tự học).</p>"
+          "content_html": "<p>Chuyển đổi linh hoạt giữa các nguồn phần cứng (<b>Vernier LabPro</b> qua cổng nối tiếp/USB, hoặc <b>Generic Serial</b> — Arduino/ESP32/USB-TTL/Bluetooth SPP, mỗi dòng gửi một frame gồm các số cách nhau bởi dấu phẩy/khoảng trắng theo thứ tự Channel#1, #2…) và nguồn giả lập tín hiệu <b>Synthetic</b> (không yêu cầu phần cứng bên ngoài, rất thích hợp cho việc giảng dạy và tự học).</p><p>Thanh trạng thái kết nối phân tách rõ <b>4 trạng thái màu</b>: thông tin nguồn giả lập, đang kết nối cổng COM, kết nối thành công kèm tên cổng, và báo lỗi kèm thông báo đã chuyển an toàn sang nguồn giả lập (Synthetic) khi cổng COM/tốc độ baud không khả dụng.</p>"
         }
       ],
       "related_topics": [
@@ -2680,7 +2686,7 @@
       "sections": [
         {
           "heading": "Hướng dẫn sử dụng từng bước",
-          "content_html": "<ol><li><b>Mở bảng:</b> chuyển sang thẻ <b>Model</b> và nhấn nút <b>Live Values</b> trên thanh nút phía trên Canvas.</li><li><b>Theo dõi khi chạy:</b> nhấn <b>Run (F9)</b> hoặc <b>Step (F11)</b>; bảng tự ghi lại giá trị các biến theo biến quy chiếu, khoảng ghi (<i>Interval</i>) và mốc bắt đầu (<i>Offset</i>).</li><li><b>Lọc &amp; xoay chiều bảng:</b> tích chọn các biến cần hiển thị ở cột trái và đổi kiểu trình bày <b>Dọc</b> hoặc <b>Ngang</b>.</li><li><b>Đóng băng &amp; xuất dữ liệu:</b> bật <b>Freeze</b> để xem lại bước đã ghi hoặc bấm <b>Export CSV</b> để lưu bảng ra tệp <code>.csv</code>.</li></ol>",
+          "content_html": "<ol><li><b>Mở bảng:</b> chuyển sang thẻ <b>Model</b> và nhấn nút <b>Live Values</b> trên thanh nút phía trên Canvas.</li><li><b>Theo dõi khi chạy:</b> nhấn <b>Run (F9)</b> hoặc <b>Step (F11)</b>; bảng tự ghi lại giá trị các biến theo biến quy chiếu, khoảng ghi (<i>Interval</i>) và mốc bắt đầu (<i>Offset</i>).</li><li><b>Lọc &amp; xoay chiều bảng:</b> dùng nút <b>Biến chính</b> để ẩn nhanh các hằng số tĩnh (tập trung vào thời gian và biến đang thay đổi), tích chọn từng biến ở cột trái (rê chuột xem phân loại biến) và đổi kiểu trình bày <b>Dọc</b> hoặc <b>Ngang</b>.</li><li><b>Đóng băng &amp; xuất dữ liệu:</b> bật <b>Freeze</b> để xem lại bước đã ghi hoặc bấm <b>Export CSV</b> để lưu bảng ra tệp <code>.csv</code>.</li></ol>",
           "items": [],
           "tips": [
             "Khi đặt Interval > 0, bảng chỉ ghi thêm cột/dòng mới mỗi khi biến quy chiếu thay đổi đủ ngưỡng."
@@ -3101,8 +3107,8 @@
           "content_html": "",
           "items": [
             {
-              "name": "New / Open (nút)",
-              "description": "Tạo dự án mới hoặc mở tệp dự án (.pap, .xml) từ thanh công cụ (chưa gán phím tắt).",
+              "name": "Ctrl + N / Ctrl + O",
+              "description": "Tạo dự án mới (Ctrl+N) hoặc mở tệp dự án (.pap, .xml) hiện có (Ctrl+O).",
               "item_type": "Toolbar",
               "default_val": null
             },
@@ -3164,6 +3170,12 @@
               "name": "Delete",
               "description": "Xóa đối tượng hoặc dây nối đang được chọn.",
               "item_type": "Phím tắt",
+              "default_val": null
+            },
+            {
+              "name": "F1",
+              "description": "Mở hộp thoại Trợ giúp & Tài liệu hướng dẫn sử dụng.",
+              "item_type": "Shortcut",
               "default_val": null
             }
           ],

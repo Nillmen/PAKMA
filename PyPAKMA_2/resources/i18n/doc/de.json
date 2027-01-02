@@ -456,7 +456,7 @@
         },
         {
           "heading": "Konsolenleiste & Editor-Werkzeuge",
-          "content_html": "<p>Unterhalb der Editoren (durch Splitter getrennt) zeigt die <b>Konsole</b> Kompilierungsergebnisse, <code>print</code>/<code>println</code>-Ausgaben und Syntaxfehler (Doppelklick springt direkt zu Zeile und Spalte):</p>",
+          "content_html": "<p>Unterhalb der Editoren (durch Splitter getrennt) zeigt die <b>Konsole</b> Kompilierungsergebnisse, <code>print</code>/<code>println</code>-Ausgaben und Syntaxfehler mit verständlichen Korrekturhinweisen in der gewählten Sprache (Doppelklick springt direkt zu Zeile und Spalte):</p>",
           "items": [
             {
               "name": "Kompilieren (F8)",
@@ -479,6 +479,12 @@
             {
               "name": "Verlauf & Protokoll...",
               "description": "Öffnet den Kompilierungsverlauf zum Prüfen von Rohcode, Zeilen-Diff, Wiederherstellen älterer Stände oder Export als .txt.",
+              "item_type": "Action",
+              "default_val": null
+            },
+            {
+              "name": "Wiederherstellen (Restore)",
+              "description": "Stellt mit einem Klick den letzten erfolgreich kompilierten Skriptstand (oder den Ausgangsstand) nach Syntaxfehlern wieder her – inkl. Bestätigung und Strg+Z-Rückgängig.",
               "item_type": "Action",
               "default_val": null
             },
@@ -523,7 +529,7 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<p>Die Hauptsymbolleiste ist von links nach rechts in <b>5 logische Gruppen</b> gegliedert:</p><ol><li><b>Datei &amp; Export:</b> <b>Neu</b>, <b>Öffnen</b> (<code>.pap</code>/<code>.xml</code>), <b>Speichern (Strg+S)</b> mit Auswahlmenü <b>Speichern unter... (Strg+Umschalt+S)</b>, <b>Drucken (Strg+P)</b> und <b>Schnappschuss</b> (SVG/PNG).</li><li><b>Bearbeiten:</b> <b>Rückgängig (Strg+Z)</b>, <b>Wiederholen (Strg+Y)</b> | <b>Ausschneiden</b>, <b>Kopieren</b>, <b>Einfügen</b> (je aktivem Tab).</li><li><b>Projekt &amp; Diagnose:</b> <b>Projektoptionen</b> (für das geöffnete <code>.pap</code>), <b>Messquellen-Setup</b> und <b>Ereignisprotokoll</b>.</li><li><b>Simulationssteuerung:</b> <b>Start / Stopp (F9)</b>, <b>Pause / Weiter (Leertaste)</b>, <b>Schritt (F11)</b>, <b>Wiedergabe (F10)</b>, <b>Zurücksetzen (Strg+R)</b>. <i>(Im Tab Skript erscheinen <b>Kompilieren (F8)</b> und <b>Schriftart</b> am Ende dieser Gruppe, ohne linke Schaltflächen zu verschieben).</i></li><li><b>Systembereich (rechtsbündig):</b> <b>Modus sperren/entsperren (🔓/🔒)</b> | <b>Einstellungen (⚙️ — Programmweit)</b>, <b>Hilfe (❓)</b> | <b>Beenden (⏻)</b>.</li></ol>",
+          "content_html": "<p>Die Hauptsymbolleiste ist von links nach rechts in <b>5 logische Gruppen</b> gegliedert:</p><ol><li><b>Datei &amp; Export:</b> <b>Neu (Strg+N)</b>, <b>Öffnen (Strg+O)</b> (<code>.pap</code>/<code>.xml</code>), <b>Speichern (Strg+S)</b> mit Auswahlmenü <b>Speichern unter... (Strg+Umschalt+S)</b>, <b>Drucken (Strg+P)</b> und <b>Schnappschuss</b> (SVG/PNG).</li><li><b>Bearbeiten:</b> <b>Rückgängig (Strg+Z)</b>, <b>Wiederholen (Strg+Y)</b> | <b>Ausschneiden</b>, <b>Kopieren</b>, <b>Einfügen</b> (je aktivem Tab).</li><li><b>Projekt &amp; Diagnose:</b> <b>Projektoptionen</b> (für das geöffnete <code>.pap</code>), <b>Messquellen-Setup</b> und <b>Ereignisprotokoll</b>.</li><li><b>Simulationssteuerung:</b> <b>Start / Stopp (F9)</b>, <b>Pause / Weiter (Leertaste)</b>, <b>Schritt (F11)</b>, <b>Wiedergabe (F10)</b>, <b>Zurücksetzen (Strg+R)</b>. <i>(Im Tab Skript erscheinen <b>Kompilieren (F8)</b> und <b>Schriftart</b> am Ende dieser Gruppe, ohne linke Schaltflächen zu verschieben).</i></li><li><b>Systembereich (rechtsbündig):</b> <b>Modus sperren/entsperren (🔓/🔒)</b> | <b>Einstellungen (⚙️ — Programmweit)</b>, <b>Hilfe (❓, F1)</b> | <b>Beenden (⏻)</b>.</li></ol>",
           "tips": [
             "Häufiger Fehler: die Schaltfläche <b>Compile</b> im Model-Tab suchen. Sie gehört zum Skript-Tab; in den anderen Tabs wird der Code beim Wechsel automatisch erzeugt."
           ]
@@ -532,14 +538,14 @@
           "heading": "Katalog der Funktionsschaltflächen",
           "items": [
             {
-              "name": "New",
-              "description": "Neues leeres Projektdokument anlegen (kein Tastenkürzel).",
+              "name": "Neu (Strg+N)",
+              "description": "Neues leeres Projektdokument anlegen (Tastenkürzel Strg+N); leere Projekte zeigen ein automatisch ausblendendes Schnellstart-Banner.",
               "item_type": "Action",
               "default_val": null
             },
             {
-              "name": "Open",
-              "description": "PAKMA-Projektdatei im gepackten .pap- oder .xml-Format öffnen (kein Tastenkürzel).",
+              "name": "Öffnen (Strg+O)",
+              "description": "PAKMA-Projektdatei im gepackten .pap- oder .xml-Format öffnen (Tastenkürzel Strg+O).",
               "item_type": "Action",
               "default_val": null
             },
@@ -628,8 +634,8 @@
               "default_val": null
             },
             {
-              "name": "Help",
-              "description": "Hilfedialog, Benutzerhandbuch und Versionsverlauf öffnen (kein Tastenkürzel).",
+              "name": "Hilfe (F1)",
+              "description": "Hilfedialog, Benutzerhandbuch und Versionsverlauf öffnen (Tastenkürzel F1; wichtige Dialoge bieten zudem kontextbezogene ?-Hilfeschaltflächen).",
               "item_type": "Action",
               "default_val": null
             },
@@ -2524,14 +2530,14 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Öffnen:</b> die Schaltfläche <b>Measle Setup</b> in der Werkzeugleiste drücken.</li><li><b>Gerät:</b> <i>Synthetic (no hardware)</i> für einen Test ohne Hardware <i>Vernier LabPro (serial)</i> oder <i>Generic Serial (Arduino/ESP32/USB-TTL/Bluetooth)</i> wählen; COM-Port und Baudrate eingeben, dann <b>Connect</b> drücken.</li><li><b>Kanäle:</b> die aufzuzeichnenden Kanäle einschalten und das Abtastintervall (ms) setzen.</li><li><b>Aufzeichnen:</b> <b>Start</b> drücken, um zu beginnen, und erneut drücken, um zu stoppen.</li><li><b>Oszilloskop:</b> Anzeigekanal und Zeitfenster wählen, um den Signalverlauf zu betrachten.</li></ol>",
+          "content_html": "<ol><li><b>Öffnen:</b> die Schaltfläche <b>Measle Setup</b> in der Werkzeugleiste drücken.</li><li><b>Gerät:</b> <i>Synthetic (no hardware)</i> für einen Test ohne Hardware, <i>Vernier LabPro (serial)</i> oder <i>Generic Serial (Arduino/ESP32/USB-TTL/Bluetooth)</i> wählen; COM-Port und Baudrate eingeben, dann <b>Connect</b> drücken.</li><li><b>Kanäle:</b> die aufzuzeichnenden Kanäle einschalten und das Abtastintervall (ms) setzen.</li><li><b>Aufzeichnen:</b> <b>Start</b> drücken, um zu beginnen, und erneut drücken, um zu stoppen.</li><li><b>Oszilloskop:</b> Anzeigekanal und Zeitfenster wählen, um den Signalverlauf zu betrachten.</li></ol>",
           "tips": [
             "Häufiger Fehler: das Fenster während der Aufzeichnung schließen beendet den Erfassungsthread; vorher <b>Stop</b> drücken."
           ]
         },
         {
           "heading": "Messquelle wählen (Measurement Source)",
-          "content_html": "<p>Flexibel zwischen Hardwarequellen (<b>Vernier LabPro</b> über seriell/USB oder <b>Generic Serial</b> — Arduino/ESP32/USB-TTL/Bluetooth SPP, eine Zeile pro Frame mit Zahlen getrennt durch Komma/Leerzeichen für Channel#1, #2…) und der simulierten <b>Synthetic</b>-Signalquelle wechseln (keine externe Hardware nötig – ideal für Unterricht und Selbststudium).</p>"
+          "content_html": "<p>Flexibel zwischen Hardwarequellen (<b>Vernier LabPro</b> über seriell/USB oder <b>Generic Serial</b> — Arduino/ESP32/USB-TTL/Bluetooth SPP, eine Zeile pro Frame mit Zahlen getrennt durch Komma/Leerzeichen für Channel#1, #2…) und der simulierten <b>Synthetic</b>-Signalquelle wechseln (keine externe Hardware nötig – ideal für Unterricht und Selbststudium).</p><p>Die Statusleiste unterscheidet deutlich <b>4 farbcodierte Zustände</b>: Synthetic-Hinweis, Verbindungsversuch zum COM-Port, erfolgreich verbunden mit Portname sowie klare Fehlermeldung mit sicherem Rückfall auf Synthetic bei Verbindungsfehler.</p>"
         }
       ],
       "related_topics": [
@@ -2669,7 +2675,7 @@
       "sections": [
         {
           "heading": "Schritt-für-Schritt-Anleitung",
-          "content_html": "<ol><li><b>Tabelle öffnen:</b> in den Tab <b>Model</b> wechseln und oben auf <b>Live Values</b> klicken.</li><li><b>Schritte aufzeichnen:</b> Simulation starten (<b>F9</b>) oder schrittweise ausführen (<b>F11</b>); Schnappschüsse folgen Bezugsvariable, <i>Interval</i> und <i>Offset</i>.</li><li><b>Filtern &amp; Ausrichtung:</b> Variablen links auswählen und zwischen <b>Vertikal</b> und <b>Horizontal</b> umschalten.</li><li><b>Einfrieren &amp; Export:</b> <b>Freeze</b> zum Prüfen einzelner Schritte aktivieren oder über <b>Export CSV</b> als <code>.csv</code> speichern.</li></ol>",
+          "content_html": "<ol><li><b>Tabelle öffnen:</b> in den Tab <b>Model</b> wechseln und oben auf <b>Live Values</b> klicken.</li><li><b>Schritte aufzeichnen:</b> Simulation starten (<b>F9</b>) oder schrittweise ausführen (<b>F11</b>); Schnappschüsse folgen Bezugsvariable, <i>Interval</i> und <i>Offset</i>.</li><li><b>Filtern &amp; Ausrichtung:</b> mit <b>Hauptvariablen (Primary)</b> statische Konstanten schnell ausblenden (Fokus auf Zeit und veränderliche Größen), Variablen links auswählen (Tooltips zeigen den Blocktyp) und zwischen <b>Vertikal</b> und <b>Horizontal</b> umschalten.</li><li><b>Einfrieren &amp; Export:</b> <b>Freeze</b> zum Prüfen einzelner Schritte aktivieren oder über <b>Export CSV</b> als <code>.csv</code> speichern.</li></ol>",
           "items": [],
           "tips": [
             "Bei Interval > 0 werden nur dann neue Einträge gespeichert, wenn sich die Bezugsvariable mindestens um den Intervallwert ändert."
@@ -3087,8 +3093,8 @@
           "content_html": "",
           "items": [
             {
-              "name": "Neu / Öffnen (Schaltflächen)",
-              "description": "Neues Projekt anlegen oder .pap/.xml-Datei über die Symbolleiste öffnen (kein Tastenkürzel).",
+              "name": "Strg + N / Strg + O",
+              "description": "Neues Projekt anlegen (Strg+N) oder vorhandene .pap/.xml-Projektdatei öffnen (Strg+O).",
               "item_type": "Toolbar",
               "default_val": null
             },
@@ -3150,6 +3156,12 @@
               "name": "Entf",
               "description": "Ausgewählte Widgets oder Verbindungen löschen.",
               "item_type": "Kürzel",
+              "default_val": null
+            },
+            {
+              "name": "F1",
+              "description": "Hilfedialog und Benutzerdokumentation öffnen.",
+              "item_type": "Shortcut",
               "default_val": null
             }
           ],
